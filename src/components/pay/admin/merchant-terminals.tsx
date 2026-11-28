@@ -7,6 +7,7 @@ import type { MerchantDetail } from '@/modules/billing/domain/pay-merchant-admin
 import { Badge, Field } from '../shared'
 import type { MerchantAdminAction } from './merchant-detail'
 import s from '../Pay.module.css'
+import SettingsImpact from './settings-impact'
 import o from './Merchants.module.css'
 
 type Terminal = MerchantDetail['terminals'][number]
@@ -74,6 +75,7 @@ function TerminalAccountForm({ terminal, bankAccounts, disabled, save }: {
     <p className={s.muted}>تغییر کارت برای پرداخت‌های جدید اعمال می‌شود. کارت باید در تنظیمات درگاه مجاز باشد. اگر پیامک کارت عمومی در دسترس نباشد، رسید برای بررسی دستی می‌ماند. حساب اختصاصی به منبع پیامک تأییدشده نیاز دارد.</p>
     {unavailable && <p className={o.gatewayWarning} role="status">{account?.reason || 'کارت قبلی در دسترس نیست. کارت دیگری یا تنظیمات درگاه را انتخاب کنید.'}</p>}
     {!options.some(item => item.eligible) && <p className={s.muted}>در حال حاضر کارت آماده‌ای برای تخصیص وجود ندارد.</p>}
+    {selected !== original && !unavailable && <SettingsImpact url={'/api/admin/mobocom-pay/settings-impact?' + new URLSearchParams({ kind: 'terminal', id: terminal.id, next: selected })} />}
     <button type="submit" className={s.button} disabled={disabled || unavailable || selected === original}>ذخیرهٔ کارت مقصد</button>
   </form>
 }

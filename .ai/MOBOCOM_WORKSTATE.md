@@ -1,3 +1,8 @@
+# Pay Admin follow-up and settings impact — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).
+
 # Change bank account purpose in place — 2026-11-29
 
 Continue on `fix/pay-bank-account-purpose` in `.mobocom/pay-bank-account-purpose`.

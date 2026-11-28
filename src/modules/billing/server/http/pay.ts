@@ -36,6 +36,8 @@ import {
   adminPayOverview,
   adminPayPayments,
   adminPayPaymentDetails,
+  smsSettingsImpact,
+  terminalSettingsImpact,
   payFinancialReport,
   settlementView,
   merchantView,
@@ -213,6 +215,14 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
     if (req.method === 'GET') { const center = await payCenterGet(req, actor, resource, true); if (center) return center }
     if (req.method === 'GET' && resource === 'overview') return apiOk(await adminPayOverview(actor))
     if (req.method === 'GET' && resource === 'payments') return apiOk(await adminPayPayments(actor, req.nextUrl.searchParams))
+    if (req.method === 'POST' && resource === 'payments') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      await limited('pay-admin-phone-search:' + actor.id, 25)
+      const input = await readJsonObject(req, 1024)
+      if (typeof input.phone !== 'string' || input.phone.length > 32) throw new PayError('شمارهٔ موبایل معتبر نیست', 422)
+      return apiOk(await adminPayPayments(actor, req.nextUrl.searchParams, input.phone))
+    }
     if (req.method === 'POST' && resource === 'payment-details') {
       const origin = req.headers.get('origin')
       if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
@@ -232,6 +242,15 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
     if (req.method === 'GET' && resource === 'gateway-access') return apiOk(await adminGatewayAccess(actor, req.nextUrl.searchParams.get('id')))
     if (req.method === 'GET' && resource === 'terminal-keys') return apiOk(await adminTerminalKeys(actor, req.nextUrl.searchParams.get('id')))
     if (req.method === 'GET' && resource === 'merchant-directory') return apiOk(req.nextUrl.searchParams.get('id') ? await merchantAdminDetail(actor, req.nextUrl.searchParams.get('id')!) : await merchantDirectory(actor, req.nextUrl.searchParams))
+    if (req.method === 'GET' && resource === 'settings-impact') {
+      const params = req.nextUrl.searchParams
+      const kind = params.get('kind'), id = params.get('id') ?? '', next = params.get('next')
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new PayError('شناسه معتبر نیست', 422)
+      if (kind === 'sms') return apiOk(await smsSettingsImpact(actor, id))
+      if (kind !== 'terminal' || next === null || (next !== '' && (!/^[1-9]\d{0,9}$/.test(next) || Number(next) > 2147483647)))
+        throw new PayError('تغییر پیشنهادی معتبر نیست', 422)
+      return apiOk(await terminalSettingsImpact(actor, id, next === '' ? null : Number(next)))
+    }
     if (req.method === 'GET' && resource === 'sms-sources') return apiOk(await smsSources(actor))
     if (req.method === 'GET' && resource === 'receipts') {
       const ids = req.nextUrl.searchParams.get('ids')

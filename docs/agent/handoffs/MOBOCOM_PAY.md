@@ -1,3 +1,32 @@
+## Pay Admin follow-up and settings impact — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+The payment finder opens the billing-owned case and derives pending reasons,
+receipt decisions and linked bank/SMS evidence from the existing records.
+The full verified phone finder uses the existing Payment Admin gate plus full
+staff access, same-origin POST, a strict rate limit and a strict audit without
+the search number. Match by normalized exact phone after a bounded suffix
+lookup. Apply date or merchant filters if that suffix has over 500 candidates.
+
+Bank-purpose, terminal destination and SMS edits show read-only impact before
+saving. Affected Pay rows link back to the finder. Bank preview shows direct
+terminal assignments and pool membership, with Pay identities visible only
+to Pay managers. Terminal destination changes apply on new payments. SMS
+impact uses the exact frozen source revision. Existing saves independently
+validate before writing. The earlier bank-purpose migration in this branch
+is required for changing the existing purpose.
+
+PostgreSQL verified on a fresh disposable database with a non-superuser role.
+Connected account lifecycle and collection/operations tests passed, including
+paid with a pending receipt, SMS linkage, permission boundaries, exact mobile
+lookup and an open receipt blocking purpose change. TypeScript, source and
+architecture checks and the migration manifest passed. React Doctor scoped
+to the nine affected React files reported seven warnings and zero errors.
+Local Edge exercised all four panels and invoice/order links at 1440 px
+light/dark and 390 px dark, with scoped axe and no page overflow. Evidence
+is in `var/followup/`. Bank inputs and SMS payloads were
+synthetic. This development slice is local.
+
 ## Change bank account purpose in place — 2026-11-29
 
 Continue on `fix/pay-bank-account-purpose` in `.mobocom/pay-bank-account-purpose`

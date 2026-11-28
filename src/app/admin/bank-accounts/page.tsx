@@ -2,6 +2,7 @@
 import Link from '@/components/AppLink'
 import { useCallback, useEffect, useState } from 'react'
 import styles from './bank-accounts.module.css'
+import SettingsImpact from '@/components/pay/admin/settings-impact'
 
 type CollectionUse = 'GENERAL' | 'MOBOCOM_PAY'
 type Account = { id: number; bankName: string; holderName: string; cardNumber: string; sheba: string; accountNumber: string; note: string; active: boolean; sortOrder: number; approvedCount: number; approvedMinor: string; collectionUse?: CollectionUse }
@@ -106,6 +107,7 @@ export default function BankAccountsPage() {
       <label className="studio-field"><span>ترتیب نمایش</span><input className="input" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} /></label>
       <label className="studio-field seo-wide"><span>توضیح برای مشتری (اختیاری)</span><input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="مثلاً: واریز پایا حداکثر تا پایان روز کاری بعد تأیید می‌شود" /></label>
       <label className="studio-switch seo-wide"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />فعال (روی فاکتورها نمایش داده شود)</label>
+      {form.id > 0 && purposeChanged && <div className="seo-wide"><SettingsImpact url={'/api/admin/bank-accounts?' + new URLSearchParams({ impact: String(form.id), purpose: form.collectionUse })} /></div>}
       {message?.error && <div className="xm-notice is-error seo-wide" role="alert">{message.text}{showArchived && archivedAccounts.length > 0 && <> <a href={`#${archivedAnchor}`}>مشاهده حساب‌های بایگانی‌شده</a></>}</div>}
       <div className="seo-actions seo-wide"><button type="submit" className="btn btn-primary" disabled={busy}>{form.id ? 'ذخیرهٔ تغییرات' : 'افزودن حساب'}</button>{form.id > 0 && <button type="button" className="btn btn-ghost" onClick={() => setForm(EMPTY)}>انصراف</button>}</div>
     </form>

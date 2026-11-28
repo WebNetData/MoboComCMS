@@ -13,7 +13,7 @@ function request(actor, path, method = 'GET', body) {
 async function main() {
   const fixture = await setup('pay-account-lifecycle')
   const { db, load, pay, actors: [admin, , merchant], stamp } = fixture
-  const { DELETE_account, SAVE_account } = load('src/modules/billing/server/http/card-transfer/admin.ts')
+  const { GET_accounts, DELETE_account, SAVE_account } = load('src/modules/billing/server/http/card-transfer/admin.ts')
   const template = load('src/modules/billing/domain/pay-sms-template.ts').smsBankPresets.find(item => item.bankCode === 'bankmeli')
   const bank = await db.bankAccount.create({ data: {
     bankName: stamp, holderName: 'Synthetic receiving account',
@@ -45,11 +45,24 @@ async function main() {
     const invoice = await db.invoice.create({ data: { number: stamp + '-purpose', userId: merchant.id, status: 'UNPAID', kind: 'BILLING', currency: 'IRR', total: 50000, totalMinor: 50000n } })
     purposeInvoiceId = invoice.id
     const receipt = await db.paymentReceipt.create({ data: { invoiceId: invoice.id, userId: merchant.id, bankAccountId: dedicatedId, amountMinor: 50000n } })
+    const preview = actor => GET_accounts(request(actor, '/api/admin/bank-accounts?impact=' + dedicatedId + '&purpose=GENERAL'))
+    assert.equal((await preview(merchant)).status, 403)
+    const impactResponse = await preview(admin)
+    assert.equal(impactResponse.status, 200, await impactResponse.clone().text())
+    assert.match(impactResponse.headers.get('cache-control'), /no-store/)
+    const { data: impact } = await impactResponse.json()
+    assert.equal(impact.blocked, 'OPEN_WORK')
+    assert.equal(impact.current, 'MOBOCOM_PAY')
+    assert.equal(impact.next, 'GENERAL')
+    assert.equal(impact.openReceipts, 1)
+    assert.doesNotMatch(JSON.stringify(impact), /9100090008201|8888888888888888/)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: admin.id, action: 'bank_account.change_purpose', targetId: String(dedicatedId) } }), 0)
     const blocked = await editPurpose(original, 'GENERAL')
     assert.equal(blocked.status, 409, await blocked.clone().text())
     assert.equal((await blocked.json()).code, 'PAY_BANK_ACCOUNT_IN_USE')
     await assert.rejects(db.bankAccount.update({ where: { id: dedicatedId }, data: { collectionUse: 'GENERAL' } }), /bank account purpose has open payments/)
     await db.paymentReceipt.delete({ where: { id: receipt.id } })
+    assert.equal((await (await preview(admin)).json()).data.blocked, null)
     const demoted = await editPurpose(original, 'GENERAL')
     assert.equal(demoted.status, 200, await demoted.clone().text())
     const general = (await demoted.json()).account
@@ -82,7 +95,6 @@ async function main() {
     assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: bank.id } })).active, false)
     assert.equal((await db.paySmsSource.findUniqueOrThrow({ where: { id: source.id } })).active, false)
     assert.equal((await remove(admin)).status, 200)
-    const { GET_accounts } = load('src/modules/billing/server/http/card-transfer/admin.ts')
     const accounts = await GET_accounts(request(admin, '/api/admin/bank-accounts'))
     assert.equal(accounts.status, 200)
     const listing = await accounts.json()

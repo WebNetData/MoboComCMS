@@ -4,6 +4,8 @@ import { err, ok } from '@/platform/http/response'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { auditAdmin } from '@/platform/audit/server'
 import { requirePerm } from '@/modules/identity/server/access'
+import { bankSettingsImpact } from '@/modules/billing/server/pay/settings-impact'
+import { PayError } from '@/modules/billing/domain/pay'
 import { TransferError } from '@/modules/billing/domain/card-transfer'
 import { listArchivedBankAccounts, listBankAccounts, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount } from '@/modules/billing/server/card-transfer'
 
@@ -12,7 +14,22 @@ const fail = (error: unknown) => error instanceof TransferError ? err(error.mess
 // ------------------------------------------------------------ bank accounts (gateways.manage)
 
 export async function GET_accounts(req: NextRequest) {
-  if (!await requirePerm(req, 'gateways.manage')) return err('forbidden', 403)
+  const admin = await requirePerm(req, 'gateways.manage')
+  if (!admin) return err('forbidden', 403)
+  const id = req.nextUrl.searchParams.get('impact')
+  if (id !== null) {
+    const purpose = req.nextUrl.searchParams.get('purpose')
+    if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647 || (purpose !== 'GENERAL' && purpose !== 'MOBOCOM_PAY'))
+      return err('حساب یا کاربرد پیشنهادی معتبر نیست', 422)
+    try {
+      const response = ok({ ok: true, data: await bankSettingsImpact({ id: admin.id, email: admin.email, req }, Number(id), purpose) })
+      response.headers.set('Cache-Control', 'private, no-store')
+      return response
+    } catch (error) {
+      if (error instanceof PayError) return err(error.message, error.status)
+      throw error
+    }
+  }
   const [accounts, archived, usage] = await Promise.all([
     listBankAccounts(),
     listArchivedBankAccounts(),

@@ -1,3 +1,7 @@
+Pay Admin payment follow-up and settings impact 2026-11-29: VERIFIED_LOCAL with
+connected PostgreSQL, exact phone authorization, read-only dependency previews
+and local browser coverage. [Evidence](handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).
+
 Pay receiving continuity 2026-11-28: VERIFIED_LOCAL for pinned general cards
 without SMS, unique amounts and receipt review with one wallet credit, and
 settings edits with an existing archived account. LIVE_PROVIDER_UNVERIFIED.

@@ -1,6 +1,7 @@
 import { minorToDecimal } from '@/shared/money'
 import { latinDigits } from '@/shared/text/digits'
 import { adminPaymentFilters } from './admin-payment-filters'
+import { restrictPayPhoneSearch } from './admin-payment-phone'
 import { assetBalances } from './balances'
 import { creditCurrency } from './assets'
 import type { Prisma, PayMerchant, PaySettlement, PayTerminal } from '@prisma/client'
@@ -215,7 +216,7 @@ function adminPaymentView(row: Prisma.PayPaymentGetPayload<{ include: typeof adm
   }
 }
 
-export async function adminPayPayments(actor: PayActor, params: URLSearchParams) {
+export async function adminPayPayments(actor: PayActor, params: URLSearchParams, phone?: string) {
   const page = Number(params.get('page') || 1), take = 25
   const q = (params.get('q') || '').trim().slice(0, 100)
   const normalized = latinDigits(q)
@@ -240,6 +241,7 @@ export async function adminPayPayments(actor: PayActor, params: URLSearchParams)
     else if (status) throw new PayError('وضعیت معتبر نیست')
     const filters = await adminPaymentFilters(tx, params)
     const criteria = { AND: [where, ...filters.where] }
+    if (phone !== undefined) await restrictPayPhoneSearch(actor, tx, criteria, phone)
     const [rows, total] = await Promise.all([
       tx.payPayment.findMany({ where: criteria, include: adminPaymentInclude, orderBy: filters.orderBy, take, skip: (page - 1) * take }),
       tx.payPayment.count({ where: criteria }),
@@ -252,7 +254,9 @@ export async function adminPayOverview(actor: PayActor) {
   return payTransaction(async (tx) => {
     // Settlement staff see only settlements; never bank configuration/merchant management.
     const { requirePerm } = await import('@/modules/identity/server/access')
-    const manages = Boolean(await requirePerm(actor.req, 'mobocom-pay.manage', tx))
+    const { actorHasFullAccess } = await import('@/modules/identity/server/staff-guard')
+    const admin = await requirePerm(actor.req, 'mobocom-pay.manage', tx)
+    const manages = Boolean(admin)
     await payContext(actor, tx, manages ? 'mobocom-pay.manage' : 'mobocom-pay.settle')
     const settings = await paySettings.read(tx)
     const merchants = manages
@@ -290,6 +294,7 @@ export async function adminPayOverview(actor: PayActor) {
       workQueue: { requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts },
       permissions: {
         manage: manages,
+        searchPayerPhone: Boolean(admin && !actor.machine && admin.id === actor.id && actorHasFullAccess(admin)),
         settle: Boolean(await requirePerm(actor.req, 'mobocom-pay.settle', tx)),
       },
       merchants: merchants.map((row) =>

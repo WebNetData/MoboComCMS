@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import JalaliDateInput from "@/components/date/JalaliDateInput";
 import workbench from './OperationsWorkbench.module.css'
 import type { PayPaymentView } from "@/modules/billing/domain/pay";
-import { api, labels } from "../client";
+import { api, json, labels } from "../client";
 import { ErrorNotice, Field } from "../shared";
 import { Pager, PaymentTable } from "../dashboard/tables";
 import s from "../Pay.module.css";
@@ -14,32 +14,34 @@ import PaymentIdentity from "./payment-identity";
 type PaymentPage = { items: PayPaymentView[]; page: number; pages: number; total: number };
 type Result = { request: string; data: PaymentPage } | { request: string; error: string };
 const advancedFields = ["from", "to", "dateField", "minAmount", "maxAmount", "merchant", "terminal", "provider", "receipt", "phoneLast4", "sort"] as const;
-const defaultFilters = { q: "", status: "", page: 1, advanced: [] as [string, string][] };
+const defaultFilters = { q: "", phone: "", status: "", page: 1, advanced: [] as [string, string][] };
 const providers = [
   ["CARD_TRANSFER", "کارت‌به‌کارت"], ["MOBOCOM_PAY", "موبوکام‌پی"], ["MANUAL", "پرداخت دستی"],
   ["MELLAT", "ملت"], ["FRENZYEX", "فرنزی"], ["PLISIO", "پلیسیو"], ["SNAPPPAY", "اسنپ‌پی"],
   ["DIGIPAY", "دیجی‌پی"], ["AZKI", "ازکی‌وام"], ["UNSELECTED", "درگاه انتخاب نشده"],
 ];
 
-export default function PaymentDesk() {
-  const [filters, setFilters] = useState(defaultFilters);
+export default function PaymentDesk({ canSearchPhone, initialPayment = "" }: { canSearchPhone: boolean; initialPayment?: string }) {
+  const [filters, setFilters] = useState({ ...defaultFilters, q: initialPayment });
+  const [queryInput, setQueryInput] = useState(initialPayment);
   const [result, setResult] = useState<Result>();
   const [refresh, setRefresh] = useState(0);
   const [dates, setDates] = useState({ from: "", to: "" });
   const query = new URLSearchParams([
     ["q", filters.q], ["status", filters.status], ["page", String(filters.page)], ...filters.advanced,
   ]).toString();
+  const phone = filters.phone;
   const request = query + "#" + refresh;
 
   useEffect(() => {
     const controller = new AbortController();
-    api<PaymentPage>("/api/admin/mobocom-pay/payments?" + query, { signal: controller.signal })
+    api<PaymentPage>("/api/admin/mobocom-pay/payments?" + query, { ...(phone ? json("POST", { phone }) : {}), signal: controller.signal, cache: "no-store" })
       .then(data => { if (!controller.signal.aborted) setResult({ request, data }); })
       .catch(error => {
         if (!controller.signal.aborted) setResult({ request, error: error instanceof Error ? error.message : "دریافت پرداخت‌ها ناموفق بود" });
       });
     return () => controller.abort();
-  }, [query, request]);
+  }, [query, request, phone]);
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,13 +51,15 @@ export default function PaymentDesk() {
       const value = field(name);
       return value ? [[name, value]] : [];
     });
-    setFilters({ q: field("q"), status: field("status"), page: 1, advanced });
+    setFilters({ q: field("q"), phone: field("phone"), status: field("status"), page: 1, advanced });
     setRefresh(value => value + 1);
   }
 
   function reset() {
     setDates({ from: "", to: "" });
+    setQueryInput("");
     setFilters(defaultFilters);
+    setRefresh(value => value + 1);
   }
 
   const current = result?.request === request ? result : undefined;
@@ -67,7 +71,8 @@ export default function PaymentDesk() {
         </div>
         <form className={workbench.paymentSearch} method="post" onSubmit={search} onReset={reset}>
           <div className={workbench.paymentFilters}>
-            <Field label="شماره، شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" /></Field>
+            <Field label="شماره، شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" value={queryInput} onChange={event => setQueryInput(event.target.value)} /></Field>
+            {canSearchPhone && <Field label="موبایل کامل تأییدشده"><input name="phone" type="tel" maxLength={24} autoComplete="off" dir="ltr" /></Field>}
             <Field label="وضعیت پرداخت"><select name="status"><option value="">همهٔ وضعیت‌ها</option>{["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED"].map(value => <option key={value} value={value}>{labels[value]}</option>)}<option value="BOT_ATTENTION">پرداخت‌شده، تحویل ربات نیازمند پیگیری</option></select></Field>
           </div>
           <details className={workbench.paymentAdvanced}>

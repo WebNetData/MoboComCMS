@@ -3,6 +3,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { normalizeMobile } from '@/modules/sms/domain/sms'
+import { paymentFollowup } from './payment-followup'
 import { payAudit, payContext, payTransaction, type PayActor } from './context'
 
 const receiptFields = { trackingCode: true, paidAt: true, createdAt: true, reviewedAt: true } as const
@@ -42,6 +43,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
     const receipt = collection?.receipt ?? invoice?.receipts[0]
     const notice = collection?.notice
     return {
+      followup: await paymentFollowup(tx, id),
       invoiceNumber: invoice?.number ?? null,
       transactionNumber: collection?.principalPaymentId ?? invoice?.payments[0]?.id ?? null,
       bankReference: row.bankEvent?.transferReference || notice?.transferReference || null,

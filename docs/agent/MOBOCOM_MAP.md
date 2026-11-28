@@ -1,3 +1,7 @@
+Pay Admin follow-up uses Billing's payment finder, receipt/evidence records and
+audit history. Bank-purpose, terminal and SMS editors preview open work and
+affected Pay rows before save. [Handoff](handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).
+
 Billing Pay terminal destinations and merchant workspace 2026-11-28:
 bank-account removal preserves evidence; configured cards can be assigned per
 terminal through Pay Admin. Assigned general cards retain the receipt-review
