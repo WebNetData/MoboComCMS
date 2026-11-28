@@ -1,4 +1,6 @@
 import { minorToDecimal } from '@/shared/money'
+import { latinDigits } from '@/shared/text/digits'
+import { adminPaymentFilters } from './admin-payment-filters'
 import { assetBalances } from './balances'
 import { creditCurrency } from './assets'
 import type { Prisma, PayMerchant, PaySettlement, PayTerminal } from '@prisma/client'
@@ -216,6 +218,9 @@ function adminPaymentView(row: Prisma.PayPaymentGetPayload<{ include: typeof adm
 export async function adminPayPayments(actor: PayActor, params: URLSearchParams) {
   const page = Number(params.get('page') || 1), take = 25
   const q = (params.get('q') || '').trim().slice(0, 100)
+  const normalized = latinDigits(q)
+  const references = q === normalized ? [q] : [q, normalized]
+  const transactionId = /^[1-9]\d{0,9}$/.test(normalized) && Number(normalized) <= 2147483647 ? Number(normalized) : null
   const status = params.get('status') || ''
   return payTransaction(async tx => {
     await payContext(actor, tx, 'mobocom-pay.manage')
@@ -223,14 +228,21 @@ export async function adminPayPayments(actor: PayActor, params: URLSearchParams)
     const where: Prisma.PayPaymentWhereInput = q ? { OR: [
       { id: q }, { externalId: { contains: q, mode: 'insensitive' } },
       { merchant: { name: { contains: q, mode: 'insensitive' } } },
+      { transferReference: { in: references } }, { bankEvent: { transferReference: { in: references } } },
+      { invoice: { number: { in: references } } },
+      { invoice: { baleCollections: { some: { notice: { transferReference: { in: references } } } } } },
+      { invoice: { receipts: { some: { trackingCode: { in: references }, status: { in: ['APPROVED', 'PENDING'] } } } } },
+      ...(transactionId ? [{ invoice: { payments: { some: { id: transactionId, status: 'CONFIRMED', provider: { not: 'MOBOCOM_PAY_ADJUSTMENT' } } } } }] : []),
     ] } : {}
     if (status === 'EXPIRED' || status === 'PENDING' || status === 'UNDER_REVIEW') Object.assign(where, paymentStatusFilter(status, new Date()))
     else if (status === 'BOT_ATTENTION') Object.assign(where, { status: 'PAID', botDelivery: { is: { status: { in: ['UNKNOWN', 'BLOCKED'] } } } })
     else if (status === 'PAID') where.status = status
     else if (status) throw new PayError('وضعیت معتبر نیست')
+    const filters = await adminPaymentFilters(tx, params)
+    const criteria = { AND: [where, ...filters.where] }
     const [rows, total] = await Promise.all([
-      tx.payPayment.findMany({ where, include: adminPaymentInclude, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take, skip: (page - 1) * take }),
-      tx.payPayment.count({ where }),
+      tx.payPayment.findMany({ where: criteria, include: adminPaymentInclude, orderBy: filters.orderBy, take, skip: (page - 1) * take }),
+      tx.payPayment.count({ where: criteria }),
     ])
     return { items: rows.map(adminPaymentView), page, pages: Math.max(1, Math.ceil(total / take)), total }
   })

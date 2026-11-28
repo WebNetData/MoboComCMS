@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import JalaliDateInput from "@/components/date/JalaliDateInput";
 import workbench from './OperationsWorkbench.module.css'
 import type { PayPaymentView } from "@/modules/billing/domain/pay";
 import { api, labels } from "../client";
@@ -8,16 +9,26 @@ import { ErrorNotice, Field } from "../shared";
 import { Pager, PaymentTable } from "../dashboard/tables";
 import s from "../Pay.module.css";
 import layout from "../WorkspaceContent.module.css";
+import PaymentIdentity from "./payment-identity";
 
 type PaymentPage = { items: PayPaymentView[]; page: number; pages: number; total: number };
 type Result = { request: string; data: PaymentPage } | { request: string; error: string };
-const defaultFilters = { q: "", status: "", page: 1 };
+const advancedFields = ["from", "to", "dateField", "minAmount", "maxAmount", "merchant", "terminal", "provider", "receipt", "phoneLast4", "sort"] as const;
+const defaultFilters = { q: "", status: "", page: 1, advanced: [] as [string, string][] };
+const providers = [
+  ["CARD_TRANSFER", "کارت‌به‌کارت"], ["MOBOCOM_PAY", "موبوکام‌پی"], ["MANUAL", "پرداخت دستی"],
+  ["MELLAT", "ملت"], ["FRENZYEX", "فرنزی"], ["PLISIO", "پلیسیو"], ["SNAPPPAY", "اسنپ‌پی"],
+  ["DIGIPAY", "دیجی‌پی"], ["AZKI", "ازکی‌وام"], ["UNSELECTED", "درگاه انتخاب نشده"],
+];
 
 export default function PaymentDesk() {
   const [filters, setFilters] = useState(defaultFilters);
   const [result, setResult] = useState<Result>();
   const [refresh, setRefresh] = useState(0);
-  const query = new URLSearchParams({ q: filters.q, status: filters.status, page: String(filters.page) }).toString();
+  const [dates, setDates] = useState({ from: "", to: "" });
+  const query = new URLSearchParams([
+    ["q", filters.q], ["status", filters.status], ["page", String(filters.page)], ...filters.advanced,
+  ]).toString();
   const request = query + "#" + refresh;
 
   useEffect(() => {
@@ -33,8 +44,18 @@ export default function PaymentDesk() {
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    setFilters({ q: String(values.get("q") ?? "").trim(), status: String(values.get("status") ?? ""), page: 1 });
+    const field = (name: string) => String(values.get(name) ?? "").trim();
+    const advanced = advancedFields.flatMap((name): [string, string][] => {
+      const value = field(name);
+      return value ? [[name, value]] : [];
+    });
+    setFilters({ q: field("q"), status: field("status"), page: 1, advanced });
     setRefresh(value => value + 1);
+  }
+
+  function reset() {
+    setDates({ from: "", to: "" });
+    setFilters(defaultFilters);
   }
 
   const current = result?.request === request ? result : undefined;
@@ -42,11 +63,29 @@ export default function PaymentDesk() {
     <div className={layout.workspace}>
       <section className={layout.panel} aria-labelledby="admin-payment-search">
         <div className={layout.sectionHead}>
-          <div><h2 id="admin-payment-search">جست‌وجوی پرداخت‌ها</h2><p>با شناسهٔ پرداخت، شناسهٔ سفارش یا نام پذیرنده جست‌وجو کنید.</p></div>
+          <div><h2 id="admin-payment-search">جست‌وجوی پرداخت‌ها</h2><p>با شمارهٔ فاکتور، تراکنش، پیگیری، شناسهٔ سفارش یا نام پذیرنده جست‌وجو کنید. شماره‌ها را می‌توانید با ارقام فارسی یا لاتین وارد کنید.</p></div>
         </div>
-        <form className={layout.filterForm} onSubmit={search} onReset={() => setFilters(defaultFilters)}>
-          <Field label="شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" /></Field>
-          <Field label="وضعیت"><select name="status"><option value="">همهٔ وضعیت‌ها</option>{["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED"].map(value => <option key={value} value={value}>{labels[value]}</option>)}<option value="BOT_ATTENTION">پرداخت‌شده، تحویل ربات نیازمند پیگیری</option></select></Field>
+        <form className={workbench.paymentSearch} method="post" onSubmit={search} onReset={reset}>
+          <div className={workbench.paymentFilters}>
+            <Field label="شماره، شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" /></Field>
+            <Field label="وضعیت پرداخت"><select name="status"><option value="">همهٔ وضعیت‌ها</option>{["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED"].map(value => <option key={value} value={value}>{labels[value]}</option>)}<option value="BOT_ATTENTION">پرداخت‌شده، تحویل ربات نیازمند پیگیری</option></select></Field>
+          </div>
+          <details className={workbench.paymentAdvanced}>
+            <summary>فیلترهای پیشرفته {filters.advanced.length > 0 && <small>· {filters.advanced.length.toLocaleString("fa-IR")} انتخاب</small>}</summary>
+            <div className={workbench.paymentFilters}>
+              <Field label="پذیرنده"><input name="merchant" maxLength={100} dir="auto" /></Field>
+              <Field label="پایانه"><input name="terminal" maxLength={100} dir="auto" /></Field>
+              <Field label="درگاه استفاده‌شده"><select name="provider"><option value="">همهٔ درگاه‌ها</option>{providers.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+              <Field label="وضعیت رسید"><select name="receipt"><option value="">همهٔ رسیدها</option><option value="NONE">بدون رسید</option>{["PENDING", "APPROVED", "REJECTED"].map(value => <option key={value} value={value}>{labels[value]}</option>)}</select></Field>
+              <Field label="چهار رقم آخر موبایل تأییدشده"><input name="phoneLast4" maxLength={4} inputMode="numeric" dir="ltr" /></Field>
+              <Field label="مرتب‌سازی"><select name="sort"><option value="">جدیدترین ثبت</option><option value="oldest">قدیمی‌ترین ثبت</option><option value="paidNewest">جدیدترین تأیید پرداخت</option><option value="amountHigh">بیشترین مبلغ سفارش</option><option value="amountLow">کمترین مبلغ سفارش</option></select></Field>
+              <Field label="حداقل مبلغ سفارش (ریال)"><input name="minAmount" inputMode="numeric" maxLength={16} dir="ltr" /></Field>
+              <Field label="حداکثر مبلغ سفارش (ریال)"><input name="maxAmount" inputMode="numeric" maxLength={16} dir="ltr" /></Field>
+              <Field label="مبنای تاریخ"><select name="dateField"><option value="">ثبت پرداخت</option><option value="paidAt">تأیید پرداخت</option></select></Field>
+              <Field label="از تاریخ (تهران)"><JalaliDateInput name="from" aria-label="از تاریخ (تهران)" value={dates.from} onChange={from => setDates(current => ({ ...current, from }))} /></Field>
+              <Field label="تا تاریخ (تهران)"><JalaliDateInput name="to" aria-label="تا تاریخ (تهران)" value={dates.to} onChange={to => setDates(current => ({ ...current, to }))} /></Field>
+            </div>
+          </details>
           <div className={s.actions}><button className={`${s.button} ${layout.primaryAction}`} type="submit">جست‌وجو</button><button className={s.secondary} type="reset">پاک‌کردن فیلترها</button></div>
         </form>
       </section>
@@ -55,7 +94,7 @@ export default function PaymentDesk() {
         {current && "error" in current && <><ErrorNotice error={current.error} /><button type="button" className={s.secondary} onClick={() => setRefresh(value => value + 1)}>تلاش دوباره</button></>}
         {current && "data" in current && <>
           <p role="status">{current.data.total.toLocaleString("fa-IR")} پرداخت یافت شد.</p>
-          <PaymentTable items={current.data.items} adminReceipts />
+          <PaymentTable items={current.data.items} adminReceipts renderDetails={id => <PaymentIdentity id={id} />} />
           {current.data.pages > 1 && <Pager page={current.data.page} pages={current.data.pages} setPage={page => setFilters(previous => ({ ...previous, page }))} />}
         </>}
       </div>

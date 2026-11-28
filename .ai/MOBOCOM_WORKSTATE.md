@@ -1,3 +1,13 @@
+# Pay transaction search in Admin — 2026-11-28
+
+Continue in `.mobocom/pay-admin-payment-details` on `feat/pay-admin-payment-details`.
+See [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#advanced-transaction-search-in-admin--2026-11-28).
+
+# Pay transaction details in Admin — 2026-11-28
+
+Continue in `.mobocom/pay-admin-payment-details` on `feat/pay-admin-payment-details`.
+See [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#pay-transaction-details-in-admin--2026-11-28).
+
 # Pay receiving activation — 2026-11-28
 
 Continue in `.mobocom/pay-bank-account-save` on `fix/pay-bank-account-save-conflict`.

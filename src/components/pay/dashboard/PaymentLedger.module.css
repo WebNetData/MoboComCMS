@@ -37,6 +37,7 @@
 .paymentDetails dl div { min-inline-size: 0; padding: 9px 12px; border-radius: 9px; background: var(--sds-color-background-default-default); }
 .paymentDetails dt { color: var(--sds-color-text-default-secondary); font-size: .75rem; }
 .paymentDetails dd { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.paymentDetails > section { margin-block: 16px; }
 .receiptLinks { display: flex; flex-wrap: wrap; gap: 12px; }
 .receiptLinks a:focus-visible { outline: 2px solid var(--sds-color-background-brand-default); outline-offset: 3px; }
 @media (min-width: 761px) {
@@ -51,6 +52,7 @@
   .table .detailRow { padding-top: 0; }
   .table .detailRow td { display: block; padding: 0; text-align: start; }
   .table .detailRow td::before { display: none; }
+  .paymentDetails > section dl { grid-template-columns: minmax(0, 1fr); }
   .paymentDetails { padding: 12px; }
   .paymentDetails dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 }

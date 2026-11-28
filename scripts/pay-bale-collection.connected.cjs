@@ -858,6 +858,56 @@ async function main() { try {
   assert.equal((await poolSms(correct)).receiptRequired, true)
   assert.equal((await upload(quoteId, autoQuote.collectedRial, autoCookie)).status, 'PAID')
   await settledMerchantState({ id: automatic.id, req: autoReq }, quoteId, 'AUTO')
+  const inspection = async (viewer, origin = true) => {
+    const headers = new Headers(viewer.req.headers)
+    headers.set('content-type', 'application/json')
+    if (!origin) headers.delete('origin')
+    return payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/payment-details', {
+      method: 'POST', headers, body: JSON.stringify({ id: automatic.id }),
+    }), { params: Promise.resolve({ resource: 'payment-details' }) })
+  }
+  assert.equal((await inspection(admin, false)).status, 403)
+  assert.equal((await inspection(merchantActor)).status, 403)
+  const inspected = await inspection(admin)
+  assert.equal(inspected.status, 200, await inspected.clone().text())
+  assert.match(inspected.headers.get('cache-control'), /no-store/)
+  const { data: facts } = await inspected.json()
+  const committed = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: quoteId }, include: { invoice: true, notice: true } })
+  assert.equal(facts.invoiceNumber, committed.invoice.number)
+  assert.equal(facts.transactionNumber, committed.principalPaymentId)
+  assert.equal(facts.expiresAt, committed.expiresAt.toISOString())
+  const submittedReceipt = await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: committed.receiptId } })
+  assert.equal(facts.receiptReviewedAt, submittedReceipt.reviewedAt?.toISOString() ?? null)
+  assert.equal(facts.confirmedAt, committed.paidAt.toISOString())
+  assert.equal(facts.bankOccurredFrom, committed.notice?.occurredFrom?.toISOString() ?? null)
+  assert.equal(facts.payerPhone, '+989120009999')
+  const masked = await inspection(await sessionActor(limitedSmsEditor))
+  assert.equal(masked.status, 200)
+  const { data: maskedFacts } = await masked.json()
+  assert.equal(maskedFacts.payerPhone, null)
+  assert.equal(maskedFacts.payerPhoneLast4, '9999')
+  assert.equal(await prisma.auditLog.count({ where: { action: 'mobocom-pay.payment.payer-phone.read', targetId: automatic.id } }), 1)
+  const localized = (value, digits) => String(value).replace(/\d/g, digit => digits[Number(digit)])
+  for (const q of [facts.invoiceNumber, localized(facts.invoiceNumber, '۰۱۲۳۴۵۶۷۸۹'), String(facts.transactionNumber), localized(facts.transactionNumber, '٠١٢٣٤٥٦٧٨٩')]) {
+    const result = await pay.adminPayPayments(admin, new URLSearchParams({ q }))
+    const found = result.items.find(item => item.id === automatic.id)
+    assert.ok(found)
+    assert.equal(Object.hasOwn(found, 'payerPhone'), false)
+  }
+  const paidDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' }).format(committed.paidAt)
+  const criteria = { q: facts.invoiceNumber, status: 'PAID', merchant: payMerchant.id, terminal: payTerminal.id,
+    from: paidDay, to: paidDay, dateField: 'paidAt', provider: 'CARD_TRANSFER', receipt: submittedReceipt.status,
+    phoneLast4: '۹۹۹۹', minAmount: '۱۹۱۰۰۰۰۰', maxAmount: '19100000', sort: 'amountHigh' }
+  const searchPayments = input => pay.adminPayPayments(admin, new URLSearchParams(input))
+  assert.deepEqual((await searchPayments(criteria)).items.map(item => item.id), [automatic.id])
+  for (const different of [{ status: 'PENDING' }, { terminal: randomUUID() }, { phoneLast4: '0000' },
+    { receipt: 'NONE' }, { provider: 'MANUAL' }, { maxAmount: '19100001', minAmount: '19100001' },
+    { from: '2000-01-01', to: '2000-01-01' }]) {
+    assert.equal((await searchPayments({ ...criteria, ...different })).total, 0)
+  }
+  for (const invalid of [{ minAmount: '20000000' }, { from: '2026-02-30' }, { from: '0000-01-01' }, { phoneLast4: '+989120009999' }, { sort: 'unexpected' }]) {
+    await assert.rejects(searchPayments({ ...criteria, ...invalid }), status(422))
+  }
   assert.equal((await poolSms(correct)).duplicate, true)
   const bankDestination = await prisma.bankAccount.findUniqueOrThrow({ where: { id: correct.account.id } })
   await assert.rejects(prisma.bankAccount.update({ where: { id: bankDestination.id }, data: { accountNumber: '12345678' } }))

@@ -52,6 +52,27 @@ export interface PaySettings {
 }
 export type PayReceivingPolicy = Pick<PaySettings, 'bale' | 'bankAccountIds'>
 
+export interface AdminPayPaymentDetails {
+  invoiceNumber: string | null
+  transactionNumber: number | null
+  bankReference: string | null
+  receiptReference: string | null
+  reportedReference: string | null
+  payerPhone: string | null
+  payerPhoneLast4: string | null
+  payerVerifiedAt: string | null
+  createdAt: string
+  expiresAt: string
+  invoiceIssuedAt: string | null
+  confirmedAt: string | null
+  bankOccurredAt: string | null
+  bankOccurredFrom: string | null
+  bankOccurredBefore: string | null
+  receiptPaidAt: string | null
+  receiptSubmittedAt: string | null
+  receiptReviewedAt: string | null
+}
+
 export interface PayMerchantView {
   creditCurrency: PayCreditCurrency
   baleAllowed: boolean

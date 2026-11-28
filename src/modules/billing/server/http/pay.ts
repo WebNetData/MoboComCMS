@@ -35,6 +35,7 @@ import {
   payPaymentById,
   adminPayOverview,
   adminPayPayments,
+  adminPayPaymentDetails,
   payFinancialReport,
   settlementView,
   merchantView,
@@ -212,6 +213,13 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
     if (req.method === 'GET') { const center = await payCenterGet(req, actor, resource, true); if (center) return center }
     if (req.method === 'GET' && resource === 'overview') return apiOk(await adminPayOverview(actor))
     if (req.method === 'GET' && resource === 'payments') return apiOk(await adminPayPayments(actor, req.nextUrl.searchParams))
+    if (req.method === 'POST' && resource === 'payment-details') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      const input = await readJsonObject(req, 1024)
+      if (typeof input.id !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(input.id)) throw new PayError('شناسهٔ پرداخت معتبر نیست', 422)
+      return apiOk(await adminPayPaymentDetails(actor, input.id))
+    }
     if (req.method === 'GET' && resource === 'reports') return await financialReportResponse(req, actor, 'admin')
     if (resource === 'financial-periods') {
       if (req.method === 'GET') return apiOk(await payFinancialPeriod(actor, req.nextUrl.searchParams))

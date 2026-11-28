@@ -3335,3 +3335,49 @@ component, and scoped Opengrep found zero findings.
   remain reserved, so the configured range can exhaust even without pending
   payments. Receiving can be paused via Pay settings if commissioning
   finds an issue.
+
+## Pay transaction details in Admin — 2026-11-28
+
+Continued from merged main `45cf3edf`. Admin payment search accepts an
+invoice number, confirmed payment number or transfer reference alongside
+existing filters. The existing expandable row requests details explicitly.
+The private same-origin endpoint projects the invoice and confirmed
+principal Payment ID, recorded references, verified payer contact and
+timestamps. Full phone requires full Admin access and an audit entry
+without the phone in metadata. Pay managers see up to four digits. No
+contact was added to the payment list, merchant or machine contracts.
+Times are presented in Tehran. A bank-reported minute is presented as an
+interval, and customer receipt time is identified separately. No schema
+change is required.
+
+PostgreSQL `pay-bale-collection` and `pay-private-api-access` passed.
+The connected fixture covers existing bank evidence, invoice and payment
+number lookup, masked scoped access, merchant and missing-Origin denial,
+and one audit entry for full disclosure. Edge checked the explicit reveal
+and its removal on collapse, search, exact timestamp, one-line mobile
+number and scoped axe at 1440px dark and 390px light. TypeScript, source,
+architecture and security checks passed. React Doctor reported no issues
+in the new details component. Screenshots are in `var/pay-payment-details`.
+
+The follow-up adds the effective payment deadline and the persisted receipt
+review time in the same Admin detail panel. Exact identifier searches accept
+Persian, Arabic and Latin digits. Stored literal values remain searchable.
+The connected collection and private API checks passed, along with TypeScript,
+source, architecture and scoped React Doctor. Edge verified localized invoice
+search, the `فاکتور` label, deadline and scoped axe at 1440px dark and 390px light.
+
+## Advanced transaction search in Admin — 2026-11-28
+
+The same Admin payment list combines identifier search with payment and
+receipt status, merchant and terminal, gateway used, the final four digits
+of the verified payer phone, inclusive Tehran calendar dates and the
+original order amount in rials. Results have deterministic ordering.
+Receipt status refers to stored receipts, independently of payment status.
+Filtering uses authorized database queries before counting and pagination.
+No full phone is needed, and no public API or schema change is involved.
+
+The PostgreSQL collection fixture verified combined filters, mismatches
+and invalid inputs. Private API checks, TypeScript, source, architecture
+and security checks passed. Edge verified the combined filters, Jalali
+calendar, empty results, reset, payment details and scoped axe at 1440px
+dark and 390px light. React Doctor found no issues in the payment desk.
