@@ -1,3 +1,8 @@
+# Admin category assignment trees — 2026-11-28
+
+Continue in `.mobocom/admin-category-trees` on `feat/admin-category-trees`.
+See the [content authoring handoff](../docs/agent/handoffs/CONTENT_AUTHORING.md#category-assignment-trees-in-admin--2026-11-28).
+
 # Pay and Cloud workspace scrolling and Pay Admin overview — 2026-11-28
 
 Continue in `.mobocom/pay-cloud-workspace-polish` on `feat/pay-cloud-workspace-polish`.

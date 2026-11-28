@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import AdminCrud, { type FieldDef, type ListFilter } from '../cms/AdminCrud'
 import { JournalShell } from '../journal/shared'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
-import { categoryOptions, postCategories } from '@/modules/site/domain/categories'
+import { categoryOptions, postCategories, type CategoryNode } from '@/modules/site/domain/categories'
 import { useI18n } from '@/i18n/LocaleProvider'
 import AiWritingAssistant from './AiWritingAssistant'
 import PaidAccessPanel from '@/components/admin/PaidAccessPanel'
@@ -22,7 +22,7 @@ const sectionsOf = (locale: string) => {
 }
 
 /** The article form. An author never features; while the manager reviews authors' articles they draft or send for review. */
-function postFields(t: Texts, locale: string, cats: any[], caller: { mine: boolean; authorReview: boolean }): FieldDef[] {
+function postFields(t: Texts, locale: string, cats: CategoryNode[], caller: { mine: boolean; authorReview: boolean }): FieldDef[] {
   const L = say(locale), S = sectionsOf(locale)
   // An author's published article (review on) is changed by proposal: its status, time and address stay the editor's.
   const notProposing = (form: Record<string, any>) => !(caller.authorReview && form.status === 'PUBLISHED')
@@ -32,7 +32,9 @@ function postFields(t: Texts, locale: string, cats: any[], caller: { mine: boole
     { section: S.body, key: 'excerpt', label: t.excerpt, type: 'textarea', hideInTable: true },
     { section: S.body, key: 'content', label: t.content, type: 'richtext', hideInTable: true },
     { section: S.cover, key: 'cover', label: t.cover, type: 'image', hideInTable: true },
-    { section: S.cats, key: 'categoryIds', label: L('دسته‌بندی‌ها', 'Categories'), type: 'multiselect', options: categoryOptions(cats, locale) },
+    { section: S.cats, key: 'categoryIds', label: L('دسته‌بندی‌ها', 'Categories'), type: 'multiselect', options: categoryOptions(cats, locale),
+      categoryNodes: cats.map(category => ({ ...category, name: locale === 'fa' ? category.name : category.nameEn || category.name }))
+    },
     {
       section: S.publish, key: 'status', label: t.status, type: 'select', showWhen: notProposing,
       options: [{ value: 'PUBLISHED', label: t.published }, { value: 'PENDING', label: L('در انتظار بازبینی', 'Waiting for review') }, { value: 'DRAFT', label: t.draft }],
@@ -45,7 +47,7 @@ function postFields(t: Texts, locale: string, cats: any[], caller: { mine: boole
 }
 
 /** What the list narrows by; access only while the VIP module is on. */
-function postFilters(locale: string, cats: any[], vipOn: boolean): ListFilter[] {
+function postFilters(locale: string, cats: CategoryNode[], vipOn: boolean): ListFilter[] {
   const L = say(locale)
   return [
     { key: 'state', label: L('وضعیت', 'State'), options: [{ value: 'live', label: L('منتشرشده', 'Live') }, { value: 'scheduled', label: L('زمان‌بندی‌شده', 'Scheduled') }, { value: 'pending', label: L('در انتظار بازبینی', 'Waiting for review') }, { value: 'proposed', label: L('پیشنهاد ویرایش', 'Proposed edit') }, { value: 'draft', label: L('پیش‌نویس', 'Draft') }, { value: 'trashed', label: L('سطل زباله', 'Trash') }] },
@@ -57,7 +59,7 @@ function postFilters(locale: string, cats: any[], vipOn: boolean): ListFilter[] 
 
 export default function AdminPostsPage() {
   const { t, locale } = useI18n()
-  const [cats, setCats] = useState<any[]>([])
+  const [cats, setCats] = useState<CategoryNode[]>([])
   const vipOn = useModuleEnabled('membership')
   // What the list says about the caller: a magazine author (own articles) and whether the manager reviews them.
   const [mine, setMine] = useState(false)

@@ -1,5 +1,37 @@
 # Connected content authoring — 2026-10-17
 
+## Category assignment trees in Admin — 2026-11-28
+
+Continue in `.mobocom/admin-category-trees` on `feat/admin-category-trees`,
+based on main `450b2a43`.
+
+The shared category checklist serves the Magazine, Movies and TV, Games,
+Software and Store editors. It displays nested branches, exposes a checkbox
+per category, keeps the ancestor chain visible during search and lists saved
+and newly selected paths above the tree. Matching uses the shared Persian text
+normalizer. Closing a branch preserves its checked items. Very deep paths keep
+their full labels while indentation is capped for narrow form columns.
+
+Magazine continues to save category IDs through the existing CMS owner. The
+media editors retain Taxonomy projection and primary-term selection. Store
+retains product kind eligibility, its main category and extra assignments.
+The Store publish review uses the full main-category path.
+
+Local Edge checked all five editors at 320, 390 and 1440 px across the light
+and dark themes. Duplicate leaf names, an eight-level Magazine branch,
+Persian/Arabic search normalization, keyboard expansion, selected paths,
+primary state and picker overflow were exercised. Scoped axe passed in all
+20 visual cases. A second browser run saved and reopened all five editors,
+confirming category assignments and applicable primary categories in fresh
+PostgreSQL under a non-superuser role. Focused PostgreSQL journal, taxonomy
+and product-category checks passed alongside TypeScript and repository
+source/architecture checks. React Doctor returned zero errors on the six
+changed React files and reported warnings, including render complexity and
+the taxonomy fetch whose writes are guarded by its abort signal.
+Local browser evidence is under `var/category-tree-browser/`.
+
+Rollback is a revert of the UI commit. There is no schema or contract change.
+
 Authoritative checkout: `.mobocom/autonomous-foundation`, current branch `fix/imdb-public-metadata-2026-10-17`, from owner-merged PR193/main `094559ea`. Earlier authoring/navigation work is retained. Continue this implementation, not the older root checkout. [Scenario and ownership](../../specs/content-authoring/SPEC.md).
 
 ## Implemented
