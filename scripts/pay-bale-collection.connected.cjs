@@ -875,6 +875,9 @@ async function main() { try {
   const committed = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: quoteId }, include: { invoice: true, notice: true } })
   assert.equal(facts.invoiceNumber, committed.invoice.number)
   assert.equal(facts.transactionNumber, committed.principalPaymentId)
+  assert.equal(facts.expiresAt, committed.expiresAt.toISOString())
+  const submittedReceipt = await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: committed.receiptId } })
+  assert.equal(facts.receiptReviewedAt, submittedReceipt.reviewedAt?.toISOString() ?? null)
   assert.equal(facts.confirmedAt, committed.paidAt.toISOString())
   assert.equal(facts.bankOccurredFrom, committed.notice?.occurredFrom?.toISOString() ?? null)
   assert.equal(facts.payerPhone, '+989120009999')
@@ -884,7 +887,8 @@ async function main() { try {
   assert.equal(maskedFacts.payerPhone, null)
   assert.equal(maskedFacts.payerPhoneLast4, '9999')
   assert.equal(await prisma.auditLog.count({ where: { action: 'mobocom-pay.payment.payer-phone.read', targetId: automatic.id } }), 1)
-  for (const q of [facts.invoiceNumber, String(facts.transactionNumber)]) {
+  const localized = (value, digits) => String(value).replace(/\d/g, digit => digits[Number(digit)])
+  for (const q of [facts.invoiceNumber, localized(facts.invoiceNumber, '۰۱۲۳۴۵۶۷۸۹'), String(facts.transactionNumber), localized(facts.transactionNumber, '٠١٢٣٤٥٦٧٨٩')]) {
     const result = await pay.adminPayPayments(admin, new URLSearchParams({ q }))
     const found = result.items.find(item => item.id === automatic.id)
     assert.ok(found)

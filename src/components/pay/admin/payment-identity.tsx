@@ -60,12 +60,14 @@ function PaymentIdentityFacts({ data }: { data: AdminPayPaymentDetails }) {
         <div><dt>زمان تأیید موبایل</dt><dd>{timestamp(data.payerVerifiedAt)}</dd></div>
         <div><dt>زمان ایجاد پرداخت</dt><dd>{timestamp(data.createdAt)}</dd></div>
         <div><dt>زمان صدور فاکتور</dt><dd>{timestamp(data.invoiceIssuedAt)}</dd></div>
+        <div><dt>مهلت پرداخت</dt><dd>{timestamp(data.expiresAt)}</dd></div>
         <div><dt>زمان تأیید پرداخت</dt><dd>{timestamp(data.confirmedAt)}</dd></div>
         <div><dt>زمان واریز اعلام‌شده از بانک</dt><dd>{data.bankOccurredAt ? timestamp(data.bankOccurredAt) : data.bankOccurredFrom && data.bankOccurredBefore
           ? <>{timestamp(data.bankOccurredFrom)} تا پیش از {timestamp(data.bankOccurredBefore)}</>
           : "در دسترس نیست"}</dd></div>
         {data.receiptPaidAt && <div><dt>زمان واریز اعلام‌شده روی رسید</dt><dd>{timestamp(data.receiptPaidAt)}</dd></div>}
         {data.receiptSubmittedAt && <div><dt>زمان ثبت رسید</dt><dd>{timestamp(data.receiptSubmittedAt)}</dd></div>}
+        {data.receiptReviewedAt && <div><dt>زمان بررسی رسید</dt><dd>{timestamp(data.receiptReviewedAt)}</dd></div>}
       </dl>
   </>
 }

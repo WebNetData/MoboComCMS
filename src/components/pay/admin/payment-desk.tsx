@@ -43,7 +43,7 @@ export default function PaymentDesk() {
     <div className={layout.workspace}>
       <section className={layout.panel} aria-labelledby="admin-payment-search">
         <div className={layout.sectionHead}>
-          <div><h2 id="admin-payment-search">جست‌وجوی پرداخت‌ها</h2><p>با شمارهٔ فاکتور، شمارهٔ تراکنش، شمارهٔ پیگیری، شناسهٔ سفارش یا نام پذیرنده جست‌وجو کنید.</p></div>
+          <div><h2 id="admin-payment-search">جست‌وجوی پرداخت‌ها</h2><p>با شمارهٔ فاکتور، تراکنش، پیگیری، شناسهٔ سفارش یا نام پذیرنده جست‌وجو کنید. شماره‌ها را می‌توانید با ارقام فارسی یا لاتین وارد کنید.</p></div>
         </div>
         <form className={layout.filterForm} onSubmit={search} onReset={() => setFilters(defaultFilters)}>
           <Field label="شماره، شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" /></Field>

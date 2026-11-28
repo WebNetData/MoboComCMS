@@ -1,4 +1,5 @@
 import { minorToDecimal } from '@/shared/money'
+import { latinDigits } from '@/shared/text/digits'
 import { assetBalances } from './balances'
 import { creditCurrency } from './assets'
 import type { Prisma, PayMerchant, PaySettlement, PayTerminal } from '@prisma/client'
@@ -216,7 +217,9 @@ function adminPaymentView(row: Prisma.PayPaymentGetPayload<{ include: typeof adm
 export async function adminPayPayments(actor: PayActor, params: URLSearchParams) {
   const page = Number(params.get('page') || 1), take = 25
   const q = (params.get('q') || '').trim().slice(0, 100)
-  const transactionId = /^[1-9]\d{0,9}$/.test(q) && Number(q) <= 2147483647 ? Number(q) : null
+  const normalized = latinDigits(q)
+  const references = q === normalized ? [q] : [q, normalized]
+  const transactionId = /^[1-9]\d{0,9}$/.test(normalized) && Number(normalized) <= 2147483647 ? Number(normalized) : null
   const status = params.get('status') || ''
   return payTransaction(async tx => {
     await payContext(actor, tx, 'mobocom-pay.manage')
@@ -224,10 +227,10 @@ export async function adminPayPayments(actor: PayActor, params: URLSearchParams)
     const where: Prisma.PayPaymentWhereInput = q ? { OR: [
       { id: q }, { externalId: { contains: q, mode: 'insensitive' } },
       { merchant: { name: { contains: q, mode: 'insensitive' } } },
-      { transferReference: q }, { bankEvent: { transferReference: q } },
-      { invoice: { number: q } },
-      { invoice: { baleCollections: { some: { notice: { transferReference: q } } } } },
-      { invoice: { receipts: { some: { trackingCode: q, status: { in: ['APPROVED', 'PENDING'] } } } } },
+      { transferReference: { in: references } }, { bankEvent: { transferReference: { in: references } } },
+      { invoice: { number: { in: references } } },
+      { invoice: { baleCollections: { some: { notice: { transferReference: { in: references } } } } } },
+      { invoice: { receipts: { some: { trackingCode: { in: references }, status: { in: ['APPROVED', 'PENDING'] } } } } },
       ...(transactionId ? [{ invoice: { payments: { some: { id: transactionId, status: 'CONFIRMED', provider: { not: 'MOBOCOM_PAY_ADJUSTMENT' } } } } }] : []),
     ] } : {}
     if (status === 'EXPIRED' || status === 'PENDING' || status === 'UNDER_REVIEW') Object.assign(where, paymentStatusFilter(status, new Date()))

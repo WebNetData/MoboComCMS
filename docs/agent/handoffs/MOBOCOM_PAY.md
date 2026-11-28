@@ -3358,3 +3358,10 @@ and its removal on collapse, search, exact timestamp, one-line mobile
 number and scoped axe at 1440px dark and 390px light. TypeScript, source,
 architecture and security checks passed. React Doctor reported no issues
 in the new details component. Screenshots are in `var/pay-payment-details`.
+
+The follow-up adds the effective payment deadline and the persisted receipt
+review time in the same Admin detail panel. Exact identifier searches accept
+Persian, Arabic and Latin digits. Stored literal values remain searchable.
+The connected collection and private API checks passed, along with TypeScript,
+source, architecture and scoped React Doctor. Edge verified localized invoice
+search, the `فاکتور` label, deadline and scoped axe at 1440px dark and 390px light.

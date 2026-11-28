@@ -5,7 +5,7 @@ import { decryptPanelCredential } from '@/modules/providers/server/panel-credent
 import { normalizeMobile } from '@/modules/sms/domain/sms'
 import { payAudit, payContext, payTransaction, type PayActor } from './context'
 
-const receiptFields = { trackingCode: true, paidAt: true, createdAt: true } as const
+const receiptFields = { trackingCode: true, paidAt: true, createdAt: true, reviewedAt: true } as const
 const iso = (date: Date | null | undefined) => date?.toISOString() ?? null
 
 export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<AdminPayPaymentDetails> {
@@ -17,7 +17,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
     const row = await tx.payPayment.findUnique({
       where: { id },
       select: {
-        createdAt: true, paidAt: true, transferReference: true, payerPhoneLast4: true, payerVerifiedAt: true,
+        createdAt: true, expiresAt: true, paidAt: true, transferReference: true, payerPhoneLast4: true, payerVerifiedAt: true,
         ...(canReadPhone && { payerPhoneCiphertext: true }),
         bankEvent: { select: { transferReference: true, occurredAt: true } },
         invoice: { select: {
@@ -25,7 +25,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
           payments: { where: { status: 'CONFIRMED', provider: { not: 'MOBOCOM_PAY_ADJUSTMENT' } }, orderBy: { id: 'desc' }, take: 1, select: { id: true } },
           receipts: { where: { status: { in: ['APPROVED', 'PENDING'] } }, orderBy: { id: 'desc' }, take: 1, select: receiptFields },
           baleCollections: { where: { OR: [{ status: 'PAID' }, { activeInvoiceId: { not: null } }] }, orderBy: { createdAt: 'desc' }, take: 1, select: {
-            principalPaymentId: true, receipt: { select: receiptFields },
+            principalPaymentId: true, expiresAt: true, receipt: { select: receiptFields },
             notice: { select: { transferReference: true, occurredFrom: true, occurredBefore: true } },
           } },
         } },
@@ -50,11 +50,13 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
       payerPhone: phone || null,
       payerPhoneLast4: row.payerVerifiedAt && /^\d{4}$/.test(row.payerPhoneLast4) ? row.payerPhoneLast4 : null,
       payerVerifiedAt: iso(row.payerVerifiedAt),
-      createdAt: row.createdAt.toISOString(), invoiceIssuedAt: iso(invoice?.issuedAt),
+      createdAt: row.createdAt.toISOString(), expiresAt: (collection?.expiresAt ?? row.expiresAt).toISOString(),
+      invoiceIssuedAt: iso(invoice?.issuedAt),
       confirmedAt: iso(row.paidAt ?? invoice?.paidAt),
       bankOccurredAt: iso(row.bankEvent?.occurredAt),
       bankOccurredFrom: iso(notice?.occurredFrom), bankOccurredBefore: iso(notice?.occurredBefore),
       receiptPaidAt: iso(receipt?.paidAt), receiptSubmittedAt: iso(receipt?.createdAt),
+      receiptReviewedAt: iso(receipt?.reviewedAt),
     }
   })
 }

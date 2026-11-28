@@ -62,6 +62,7 @@ export interface AdminPayPaymentDetails {
   payerPhoneLast4: string | null
   payerVerifiedAt: string | null
   createdAt: string
+  expiresAt: string
   invoiceIssuedAt: string | null
   confirmedAt: string | null
   bankOccurredAt: string | null
@@ -69,6 +70,7 @@ export interface AdminPayPaymentDetails {
   bankOccurredBefore: string | null
   receiptPaidAt: string | null
   receiptSubmittedAt: string | null
+  receiptReviewedAt: string | null
 }
 
 export interface PayMerchantView {
