@@ -3,3 +3,7 @@
 /deploy/ubuntu/mobocom-webctl text eol=lf
 /deploy/ubuntu/mobocom text eol=lf
 /deploy/ubuntu/mobocom-xrayctl text eol=lf
+
+/src/extensions/generated/*.ts text eol=lf
+/src/themes/generated/*.ts text eol=lf
+/src/themes/generated.css text eol=lf
