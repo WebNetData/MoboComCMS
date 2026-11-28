@@ -3237,3 +3237,101 @@ were found. Screenshots are local in `var/pay-admin-width`.
 `source:check` and the isolated PostgreSQL `pay-financial-period` check
 passed. React Doctor reported two maintainability warnings in the
 existing Pay Admin component (complexity and duplicate JSX).
+
+## Bank account conflict and archive recovery — 2026-11-28
+
+Continued from released main `7ead0be9` on `fix/pay-bank-account-save-conflict`.
+An attempted duplicate of a dedicated bank identifier previously returned
+HTTP 400 with the raw Prisma exception. The database remains authoritative
+for normalized card, account and Sheba collisions, including concurrent
+writes and archived dedicated accounts. The Admin form gets HTTP 409 with
+actionable copy and preserves the draft. It lists archived destinations
+with only a masked identifier and can restore the original row inactive.
+The existing permission, same-origin check and strict audit protect
+restoration. Sources remain inactive, and payment evidence and assignments
+keep their original links. This change adds no migration.
+
+The connected lifecycle fixture reproduced the original HTTP 400 before
+the fix. On PostgreSQL 17 with a disposable non-superuser database,
+`pay-account-lifecycle`, `pay-bale-collection` and
+`pay-routing-operations` passed. The lifecycle check covers normalized
+duplicates, immutable dedicated identity, permission and Origin, concurrent
+restoration, one audit record, preserved inactive source and separate
+activation. Edge checked a real dedicated archive conflict, persisted
+inactive restoration and successful distinct registration at 1440px dark
+and 390px light. Scoped axe and viewport checks passed. Local screenshots
+are in `var/bank-save`. Source, architecture and security checks passed.
+
+## Receiving continuity without SMS — 2026-11-28
+
+On `fix/pay-bank-account-save-conflict` after `7c8691b9`. An assigned
+general card inside the gateway's allowed receiving accounts retains its
+fixed destination and unique amount when SMS becomes unavailable. The
+checkout requires a receipt and uses the existing manual review path.
+New fallback quotes have no frozen SMS bindings. Site checkout and pinned
+dedicated accounts still require verified sources. An archived or inactive
+destination stays unavailable for new payments.
+
+Pay settings validate newly selected bank accounts. A previously selected
+inactive or archived account can remain selected while an unrelated
+setting changes. Keeping the explicit selection avoids an implicit
+fallback to the general account list. The operator can remove it when
+changing receiving policy. This change adds no migration.
+
+The connected fixture reproduced gateway unavailability before the fix. It
+now checks the same assigned card through quote creation, an amount divisible
+by 10 rial, receipt upload, approved manual settlement and exactly one
+wallet credit. It confirms the site and dedicated account guards remain
+active, checks settings persistence with an archived selection and rejects
+new invalid selections. Edge checked eleven Admin views at 1440px dark
+and 390px light, including the card assignment copy and persisting invoice
+expiry with an archived account selected. A selected-account contrast
+failure was corrected and scoped axe and overflow checks then passed.
+Screenshots are local in `var/pay-continuity`. No live bank feed was used.
+All 17 connected Pay checks and the historical upgrade passed on isolated
+PostgreSQL 17. Architecture, source, TypeScript, security and React Doctor
+checks also passed. Scoped Opengrep reported zero findings.
+
+## Receiving activation for public onboarding — 2026-11-28
+
+On `fix/pay-bank-account-save-conflict` after `9f5bf415`. An Admin edit
+that enables receiving evaluates the proposed SMS policy and proposed
+bank selections together. Manual card transfer readiness respects the
+same explicit selection. An active account outside that list no longer
+makes the gate pass. The settings PATCH requires an explicit same-site
+origin. The existing revision claim and audit remain in the transaction.
+No migration or public API revision is required.
+
+The public application form waits for its client handler before it accepts
+input. Its native form method is POST, so a submit before initialization
+cannot append application fields to the URL. The application still creates
+a pending merchant through the authorized endpoint.
+
+All 17 connected Pay checks and the historical upgrade passed on isolated
+PostgreSQL 17. The connected gateway regression covers changing the saved
+pool and enabling receiving in one request, refusal for the archived-only
+manual pool and missing Origin. The Admin settings browser check refuses
+the archived-only selection, persists a corrected pool and invoice expiry,
+and passes scoped axe at 1440px dark and 390px light.
+Edge at 390px also verified the guest gate, the disabled HTML-only form,
+submission with JavaScript, no application fields in the URL, one pending
+merchant with no terminal, and navigation to the status view. Scoped axe
+passed on the application form. TypeScript, architecture, source and
+security gates passed. React Doctor found no issues in the application
+component, and scoped Opengrep found zero findings.
+
+### Operational evidence before opening receiving
+
+- Verify the deployed version and run a real checkout on each enabled
+  receiving path with a dedicated test merchant and a controlled payment.
+  Check receipt admission, one wallet credit and one visible settlement
+  record. If SMS is configured, verify the approved forwarder, wrong-account
+  rejection, receipt/SMS ordering and retry on that path.
+- Review terminal policy and its card destination under the actual merchant
+  configuration. Check the merchant's delivery acknowledgment where bot
+  or webhook delivery is enabled.
+- For a higher-volume opening, review unique-amount capacity in the existing
+  transfer monitor against the expected per-price demand. Historical amounts
+  remain reserved, so the configured range can exhaust even without pending
+  payments. Receiving can be paused via Pay settings if commissioning
+  finds an issue.

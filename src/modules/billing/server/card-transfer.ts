@@ -29,6 +29,21 @@ export const receiptDirectory = () => join(process.cwd(), 'storage', 'receipts')
 export const listBankAccounts = (activeOnly = false) =>
   db.bankAccount.findMany({ where: { archivedAt: null, ...(activeOnly && { active: true, collectionUse: 'GENERAL' }) }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
 
+export const listArchivedBankAccounts = () => db.bankAccount.findMany({
+  where: { archivedAt: { not: null } },
+  select: { id: true, bankName: true, holderName: true, cardNumber: true, accountNumber: true, sheba: true },
+  orderBy: [{ archivedAt: 'desc' }, { id: 'desc' }],
+})
+
+export function restoreBankAccount(id: number, audit: Pick<AdminAuditInput, 'req' | 'actor'>) {
+  return payTransaction(async tx => {
+    const restored = await tx.bankAccount.updateMany({ where: { id, archivedAt: { not: null }, active: false }, data: { archivedAt: null } })
+    if (restored.count !== 1) throw new TransferError('حساب بایگانی‌شده پیدا نشد؛ فهرست را به‌روز کنید.', 409)
+    await auditAdminStrict({ ...audit, action: 'bank_account.restore', targetType: 'BankAccount', targetId: id, metadata: {} }, tx)
+    return { id }
+  })
+}
+
 export async function saveBankAccount(input: Record<string, unknown>) {
   const data = normalizeBankAccount(input)
   const id = Number(input.id)
@@ -38,10 +53,12 @@ export async function saveBankAccount(input: Record<string, unknown>) {
         return await db.$transaction(async tx => {
           const previous = await tx.bankAccount.findUnique({ where: { id } })
           if (!previous) throw new TransferError('حساب بانکی پیدا نشد', 404)
-          if (previous.archivedAt) throw new TransferError('این حساب بایگانی شده است؛ حساب جدید ثبت کنید', 409)
+          if (previous.archivedAt) throw new TransferError('این حساب بایگانی شده است؛ ابتدا آن را از بخش حساب‌های بایگانی‌شده برگردانید.', 409)
           if (input.collectionUse === undefined) data.collectionUse = previous.collectionUse as typeof data.collectionUse
           if (data.collectionUse !== previous.collectionUse) throw new TransferError('کاربرد حساب پس از ساخت قابل تغییر نیست؛ حساب اختصاصی تازه ثبت کنید', 409)
-          if ((previous.cardNumber !== data.cardNumber || previous.sheba !== data.sheba || previous.accountNumber !== data.accountNumber) &&
+          const identityChanged = previous.cardNumber !== data.cardNumber || previous.sheba !== data.sheba || previous.accountNumber !== data.accountNumber
+          if (identityChanged && previous.collectionUse === 'MOBOCOM_PAY') throw new TransferError('شماره‌های حساب اختصاصی قابل تغییر نیستند؛ برای مقصد متفاوت، حساب جداگانه ثبت کنید.', 409)
+          if (identityChanged &&
             (await tx.payPayment.count({ where: { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] } }) || await tx.paySmsSource.count({ where: { bankAccountId: id } }) || await tx.payBankEvent.count({ where: { bankAccountId: id } }) || await tx.payBaleNotice.count({ where: { bankAccountId: id } }) || await tx.payBaleCollection.count({ where: { bankAccountId: id } }))) throw new TransferError('این حساب سابقهٔ دریافت موبوکام‌پی دارد؛ برای شمارهٔ جدید حساب دیگری بسازید', 409)
           return tx.bankAccount.update({ where: { id }, data })
         }, { isolationLevel: 'Serializable' })

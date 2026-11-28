@@ -276,6 +276,8 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       return apiOk(settlementView(await decidePaySettlement(actor, input)))
     if (req.method === 'PATCH' && resource === 'receipts') return apiOk(await reviewPayReceipt(actor, input))
     if (req.method === 'PATCH' && resource === 'settings') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
       const expected = text(input.settingsRevision, 64)
       await updateJsonSetting('billing.mobocom-pay.v1', async (stored, tx) => {
         await payContext(actor, tx, 'mobocom-pay.manage')
@@ -283,14 +285,14 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         if (sectionSettingsRevision(before) !== expected)
           throw new PayError('تنظیمات تغییر کرده؛ صفحه را تازه کنید', 409)
         const next = normalizePaySettings(input)
-        if (!before.incomingEnabled && next.incomingEnabled && !(await listCheckoutGateways('IRR', tx, next.bale, 'pay')).length)
-          throw new PayError('ابتدا یک درگاه فعال سازگار با پرداخت ریالی تنظیم کنید', 409)
-        if (
-          next.bankAccountIds.length &&
-          (await tx.bankAccount.count({ where: { id: { in: next.bankAccountIds }, active: true } })) !==
-            next.bankAccountIds.length
-        )
-          throw new PayError('حساب بانکی فعال نیست', 409)
+        const previousAccounts = new Set(before.bankAccountIds)
+        const addedAccounts = next.bankAccountIds.filter(id => !previousAccounts.has(id))
+        if (addedAccounts.length && (await tx.bankAccount.count({
+          where: { id: { in: addedAccounts }, active: true, archivedAt: null },
+        })) !== addedAccounts.length)
+          throw new PayError('برای افزودن به فهرست دریافت، حساب بانکی فعال انتخاب کنید', 409)
+        if (!before.incomingEnabled && next.incomingEnabled && !(await listCheckoutGateways('IRR', tx, next, 'pay')).length)
+          throw new PayError('با این حساب‌ها روش دریافت ریالی آماده نیست. یک حساب فعال برای کارت‌به‌کارت یا یک درگاه ریالی دیگر تنظیم کنید.', 409)
         Object.assign(stored, next)
         await recordRevision({
           entityType: 'settings-mobocom-pay',

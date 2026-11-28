@@ -1,6 +1,7 @@
 Billing Pay terminal destinations and merchant workspace 2026-11-28:
-bank-account removal preserves evidence; verified cards can be assigned per
-terminal through Pay Admin. Public Pay home and merchant support retain their
+bank-account removal preserves evidence; configured cards can be assigned per
+terminal through Pay Admin. Assigned general cards retain the receipt-review
+path when SMS evidence is unavailable. Public Pay home and merchant support retain their
 existing URLs. [Handoff](handoffs/MOBOCOM_PAY.md#terminal-receiving-accounts-and-merchant-workspace--2026-11-28).
 
 Billing Pay transfer reliability 2026-11-28: quote deadlines and evidence

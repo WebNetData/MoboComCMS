@@ -1,9 +1,8 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
-import { PayError } from '@/modules/billing/domain/pay'
+import { PayError, type PayReceivingPolicy } from '@/modules/billing/domain/pay'
 import { applyGatewayPolicy, type GatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
-import type { BaleCollectionPolicy } from '@/modules/billing/domain/pay-bale-collection'
 import { paySettings } from '../settings'
 import { sourceOwner } from './access'
 import { autoTransferConfig, transferDisplayDefaults } from '@/modules/billing/domain/auto-transfer'
@@ -33,11 +32,12 @@ export function matchesFrozenSms(row: { sourceTypes: string; sourceBindings: str
   } catch { return false }
 }
 
-export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: BaleCollectionPolicy, merchant?: MerchantScope, destination: Destination = {}) {
-  const settings = await paySettings.read(tx)
-  const policy = proposedPolicy ?? settings.bale
+export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: PayReceivingPolicy, merchant?: MerchantScope, destination: Destination = {}) {
+  const stored = await paySettings.read(tx)
+  const settings = proposedPolicy ? { ...stored, bale: proposedPolicy.bale, bankAccountIds: proposedPolicy.bankAccountIds } : stored
+  const policy = settings.bale
   const smsEnabled = (await tx.setting.findUnique({ where: { key: 'publicApiEnabled' } }))?.value === 'true'
-  if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx) || ((!merchant || destination.assignedBankAccountId) && !smsEnabled))
+  if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx) || (!merchant && !smsEnabled))
     throw new PayError('مبلغ یکتای کارت‌به‌کارت فعال نیست', 503, 'BALE_COLLECTION_OFF')
   const gateway = gatewayId ? await tx.gateway.findUnique({ where: { id: gatewayId } }) : null
   const config = autoTransferConfig(gateway?.config)
@@ -74,7 +74,12 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
     return [{ bank, display, sms: valid.map(item => item.source), owner: valid[0]?.owner }]
   })
   const automatic = candidates.filter(candidate => candidate.sms.length > 0)
-  const pool = automatic.length || !merchant || destination.assignedBankAccountId ? automatic : candidates
+  // A pinned general account remains available for receipt review. Pinned
+  // dedicated accounts and site invoices still require verified sources.
+  const manual = destination.assignedBankAccountId
+    ? candidates.filter(({ bank }) => bank.collectionUse === 'GENERAL')
+    : candidates
+  const pool = automatic.length || !merchant ? automatic : manual
   if (!pool.length) throw new PayError(banks.length && !merchant ? 'منبع پیامک معتبر و تأییدشده برای حساب‌های دریافت آماده نیست' : 'برای کارت‌به‌کارت یک حساب مقصد فعال و قابل نمایش لازم است', 503)
   const offset = destination.routingKey ? createHash('sha256').update(destination.routingKey).digest().readUInt32BE() % pool.length : 0
   const choice = pool[offset]
@@ -83,7 +88,7 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
     : null)
   return { ...choice, sourceTypes: config.autoSources, policy, settings, owner }
 }
-export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: BaleCollectionPolicy, checkout: 'site' | 'pay' = 'site', assignedBankAccountId?: number | null): Promise<boolean> {
+export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: PayReceivingPolicy, checkout: 'site' | 'pay' = 'site', assignedBankAccountId?: number | null): Promise<boolean> {
   const merchant = checkout === 'pay' ? {} : undefined
   const check = (tx: Prisma.TransactionClient) => baleCollectionContext(tx, gatewayId, proposedPolicy, merchant, { assignedBankAccountId })
   try { if (reader) await check(reader); else await db.$transaction(check); return true }
@@ -119,7 +124,7 @@ export async function terminalBankAccounts(tx: Prisma.TransactionClient, bankAcc
     const gatewayRefs: { ref: string }[] = []
     if (!reason) {
       for (const gateway of matching) {
-        if (await baleGatewayReady(tx, gateway.id, settings.bale, 'pay', id)) gatewayRefs.push({ ref: `db:${gateway.id}` })
+        if (await baleGatewayReady(tx, gateway.id, settings, 'pay', id)) gatewayRefs.push({ ref: `db:${gateway.id}` })
       }
       if (!gatewayRefs.length) reason = 'سیاست دریافت خودکار یا منبع پیامک معتبر و تأییدشده آماده نیست'
     }

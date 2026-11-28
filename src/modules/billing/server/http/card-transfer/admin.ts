@@ -5,7 +5,7 @@ import { originIsThisSite } from '@/platform/http/origin-policy'
 import { auditAdmin } from '@/platform/audit/server'
 import { requirePerm } from '@/modules/identity/server/access'
 import { TransferError } from '@/modules/billing/domain/card-transfer'
-import { listBankAccounts, reviewReceipt, saveBankAccount, retireBankAccount } from '@/modules/billing/server/card-transfer'
+import { listArchivedBankAccounts, listBankAccounts, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount } from '@/modules/billing/server/card-transfer'
 
 const fail = (error: unknown) => error instanceof TransferError ? err(error.message, error.status) : err(error instanceof Error ? error.message : 'failed', 400)
 
@@ -13,11 +13,15 @@ const fail = (error: unknown) => error instanceof TransferError ? err(error.mess
 
 export async function GET_accounts(req: NextRequest) {
   if (!await requirePerm(req, 'gateways.manage')) return err('forbidden', 403)
-  const [accounts, usage] = await Promise.all([
+  const [accounts, archived, usage] = await Promise.all([
     listBankAccounts(),
+    listArchivedBankAccounts(),
     db.paymentReceipt.groupBy({ by: ['bankAccountId'], where: { status: 'APPROVED' }, _count: { _all: true }, _sum: { amountMinor: true } }),
   ])
-  return ok({ accounts: accounts.map((account) => {
+  return ok({ archivedAccounts: archived.map(({ id, bankName, holderName, cardNumber, accountNumber, sheba }) => ({
+    id, bankName, holderName,
+    suffix: (cardNumber || accountNumber || sheba).replace(/\D/g, '').slice(-4),
+  })), accounts: accounts.map((account) => {
     const used = usage.find((row) => row.bankAccountId === account.id)
     return { ...account, approvedCount: used?._count._all || 0, approvedMinor: (used?._sum.amountMinor || 0n).toString() }
   }) })
@@ -26,13 +30,26 @@ export async function GET_accounts(req: NextRequest) {
 export async function SAVE_account(req: NextRequest) {
   const admin = await requirePerm(req, 'gateways.manage')
   if (!admin) return err('forbidden', 403)
+  const origin = req.headers.get('origin')
+  if (!origin || !originIsThisSite(origin, req.headers.get('host'))) return err('مبدأ درخواست معتبر نیست', 403)
   const body = await req.json().catch(() => null)
-  if (!body || typeof body !== 'object') return err('invalid body')
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return err('اطلاعات حساب معتبر نیست')
   try {
+    if (body.restore === true) {
+      if (req.method !== 'PATCH' || !Number.isSafeInteger(body.id) || body.id <= 0) return err('شناسه حساب بایگانی‌شده معتبر نیست')
+      return ok(await restoreBankAccount(body.id, { req, actor: admin }))
+    }
     const account = await saveBankAccount(body)
     await auditAdmin({ req, actor: admin, action: 'bank_account.save', targetType: 'BankAccount', targetId: account.id, metadata: { bankName: account.bankName, active: account.active } })
     return ok({ account })
-  } catch (error) { return fail(error) }
+  } catch (error) {
+    if (error instanceof TransferError) return err(error.message, error.status, error.code ? { code: error.code } : undefined)
+    // The database guard also covers concurrent writes and legacy identifier formatting.
+    if (error instanceof Error && error.message.includes('dedicated bank identity cannot be aliased or exposed through another account')) {
+      return err('شماره کارت، حساب یا شبای واردشده با یک حساب اختصاصی تداخل دارد. حساب موجود را بررسی کنید. اگر بایگانی شده، همان حساب را از بخش حساب‌های بایگانی‌شده برگردانید.', 409, { code: 'PAY_BANK_ACCOUNT_IDENTITY_CONFLICT' })
+    }
+    return err('ذخیرهٔ حساب بانکی انجام نشد. دوباره تلاش کنید.', 500)
+  }
 }
 
 export async function DELETE_account(req: NextRequest) {

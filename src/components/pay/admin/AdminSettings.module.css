@@ -91,6 +91,9 @@
   border-color: color-mix(in srgb, var(--pay-accent) 55%, var(--sds-color-border-default-default));
   background: color-mix(in srgb, var(--pay-accent) 5%, var(--sds-color-background-default-default));
 }
+.account[data-selected="true"] small {
+  color: color-mix(in srgb, var(--sds-color-text-default-default) 25%, var(--sds-color-text-default-secondary));
+}
 .account:has(input:disabled) { cursor: default; opacity: .75; }
 
 .saveBar {
