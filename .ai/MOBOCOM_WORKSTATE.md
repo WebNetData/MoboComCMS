@@ -1,3 +1,9 @@
+# Pay and Cloud workspace scrolling and Pay Admin overview — 2026-11-28
+
+Continue in `.mobocom/pay-cloud-workspace-polish` on `feat/pay-cloud-workspace-polish`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#workspace-scrolling-and-admin-overview--2026-11-28)
+and [Cloud handoff](../docs/agent/handoffs/CLOUD_WORKSPACE.md#workspace-scrolling--2026-11-28).
+
 # Pay transaction search in Admin — 2026-11-28
 
 Continue in `.mobocom/pay-admin-payment-details` on `feat/pay-admin-payment-details`.

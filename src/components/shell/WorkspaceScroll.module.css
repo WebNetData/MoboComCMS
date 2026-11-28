@@ -1,0 +1,35 @@
+.rail {
+  scroll-padding-block: 8px;
+  scrollbar-gutter: stable;
+}
+
+@media (forced-colors: none) {
+  :is(:global(html), :global(body)):has(.shell), .rail {
+    --workspace-scroll-thumb: color-mix(in srgb, var(--sds-color-text-default-default) 48%, var(--sds-color-background-default-default));
+    scrollbar-width: thin;
+    scrollbar-color: var(--workspace-scroll-thumb) transparent;
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    :is(:global(html), :global(body)):has(.shell), .rail {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    :is(:global(html), :global(body)):has(.shell)::-webkit-scrollbar, .rail::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    :is(:global(html), :global(body)):has(.shell)::-webkit-scrollbar-thumb, .rail::-webkit-scrollbar-thumb {
+      background: var(--workspace-scroll-thumb);
+      background-clip: padding-box;
+      border: 1px solid transparent;
+      border-radius: var(--sds-size-radius-full);
+    }
+
+    :is(:global(html), :global(body)):has(.shell)::-webkit-scrollbar-button, .rail::-webkit-scrollbar-button {
+      display: none;
+    }
+  }
+}

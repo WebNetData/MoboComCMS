@@ -110,8 +110,6 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--cloud-muted) 38%, transparent) transparent;
   padding: 8px 14px 16px;
 }
 

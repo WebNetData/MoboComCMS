@@ -4,6 +4,7 @@ import ShellNav from '@/components/shell/ShellNav'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { merchantGroups } from './merchant-menu'
+import scroll from '@/components/shell/WorkspaceScroll.module.css'
 import s from './MerchantShell.module.css'
 
 export default function MerchantNavigation({ path, choice, onToggle, onNavigate, shown = true }: {
@@ -13,7 +14,7 @@ export default function MerchantNavigation({ path, choice, onToggle, onNavigate,
   onNavigate?: () => void
   shown?: boolean
 }) {
-  return <nav className={`${s.navigation} side-nav`} aria-label="بخش‌های پنل پذیرندگان">
+  return <nav className={`${s.navigation} ${scroll.rail} side-nav`} aria-label="بخش‌های پنل پذیرندگان">
     <Link href="/pay/merchant/payments" onClick={onNavigate} className={s.create}>
       <span><Icon name="plus" size={18} /></span>ساخت لینک پرداخت<Icon name="arrow" size={16} />
     </Link>
