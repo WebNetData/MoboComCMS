@@ -37,7 +37,7 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
   const settings = await paySettings.read(tx)
   const policy = proposedPolicy ?? settings.bale
   const smsEnabled = (await tx.setting.findUnique({ where: { key: 'publicApiEnabled' } }))?.value === 'true'
-  if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx) || ((!merchant || destination.assignedBankAccountId) && !smsEnabled))
+  if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx) || (!merchant && !smsEnabled))
     throw new PayError('مبلغ یکتای کارت‌به‌کارت فعال نیست', 503, 'BALE_COLLECTION_OFF')
   const gateway = gatewayId ? await tx.gateway.findUnique({ where: { id: gatewayId } }) : null
   const config = autoTransferConfig(gateway?.config)
@@ -74,7 +74,12 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
     return [{ bank, display, sms: valid.map(item => item.source), owner: valid[0]?.owner }]
   })
   const automatic = candidates.filter(candidate => candidate.sms.length > 0)
-  const pool = automatic.length || !merchant || destination.assignedBankAccountId ? automatic : candidates
+  // A pinned general account remains available for receipt review. Pinned
+  // dedicated accounts and site invoices still require verified sources.
+  const manual = destination.assignedBankAccountId
+    ? candidates.filter(({ bank }) => bank.collectionUse === 'GENERAL')
+    : candidates
+  const pool = automatic.length || !merchant ? automatic : manual
   if (!pool.length) throw new PayError(banks.length && !merchant ? 'منبع پیامک معتبر و تأییدشده برای حساب‌های دریافت آماده نیست' : 'برای کارت‌به‌کارت یک حساب مقصد فعال و قابل نمایش لازم است', 503)
   const offset = destination.routingKey ? createHash('sha256').update(destination.routingKey).digest().readUInt32BE() % pool.length : 0
   const choice = pool[offset]

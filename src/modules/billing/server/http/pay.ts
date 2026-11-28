@@ -285,12 +285,12 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         const next = normalizePaySettings(input)
         if (!before.incomingEnabled && next.incomingEnabled && !(await listCheckoutGateways('IRR', tx, next.bale, 'pay')).length)
           throw new PayError('ابتدا یک درگاه فعال سازگار با پرداخت ریالی تنظیم کنید', 409)
-        if (
-          next.bankAccountIds.length &&
-          (await tx.bankAccount.count({ where: { id: { in: next.bankAccountIds }, active: true } })) !==
-            next.bankAccountIds.length
-        )
-          throw new PayError('حساب بانکی فعال نیست', 409)
+        const previousAccounts = new Set(before.bankAccountIds)
+        const addedAccounts = next.bankAccountIds.filter(id => !previousAccounts.has(id))
+        if (addedAccounts.length && (await tx.bankAccount.count({
+          where: { id: { in: addedAccounts }, active: true, archivedAt: null },
+        })) !== addedAccounts.length)
+          throw new PayError('برای افزودن به فهرست دریافت، حساب بانکی فعال انتخاب کنید', 409)
         Object.assign(stored, next)
         await recordRevision({
           entityType: 'settings-mobocom-pay',

@@ -1,3 +1,8 @@
+# Pay receiving continuity — 2026-11-28
+
+Continue in `.mobocom/pay-bank-account-save` on `fix/pay-bank-account-save-conflict`.
+See [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#receiving-continuity-without-sms--2026-11-28).
+
 # Pay bank account conflict and archive recovery — 2026-11-28
 
 Continue in `.mobocom/pay-bank-account-save` on `fix/pay-bank-account-save-conflict`.

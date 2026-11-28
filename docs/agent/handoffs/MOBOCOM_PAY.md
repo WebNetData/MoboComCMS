@@ -3261,3 +3261,33 @@ activation. Edge checked a real dedicated archive conflict, persisted
 inactive restoration and successful distinct registration at 1440px dark
 and 390px light. Scoped axe and viewport checks passed. Local screenshots
 are in `var/bank-save`. Source, architecture and security checks passed.
+
+## Receiving continuity without SMS — 2026-11-28
+
+On `fix/pay-bank-account-save-conflict` after `7c8691b9`. An assigned
+general card inside the gateway's allowed receiving accounts retains its
+fixed destination and unique amount when SMS becomes unavailable. The
+checkout requires a receipt and uses the existing manual review path.
+New fallback quotes have no frozen SMS bindings. Site checkout and pinned
+dedicated accounts still require verified sources. An archived or inactive
+destination stays unavailable for new payments.
+
+Pay settings validate newly selected bank accounts. A previously selected
+inactive or archived account can remain selected while an unrelated
+setting changes. Keeping the explicit selection avoids an implicit
+fallback to the general account list. The operator can remove it when
+changing receiving policy. This change adds no migration.
+
+The connected fixture reproduced gateway unavailability before the fix. It
+now checks the same assigned card through quote creation, an amount divisible
+by 10 rial, receipt upload, approved manual settlement and exactly one
+wallet credit. It confirms the site and dedicated account guards remain
+active, checks settings persistence with an archived selection and rejects
+new invalid selections. Edge checked eleven Admin views at 1440px dark
+and 390px light, including the card assignment copy and persisting invoice
+expiry with an archived account selected. A selected-account contrast
+failure was corrected and scoped axe and overflow checks then passed.
+Screenshots are local in `var/pay-continuity`. No live bank feed was used.
+All 17 connected Pay checks and the historical upgrade passed on isolated
+PostgreSQL 17. Architecture, source, TypeScript, security and React Doctor
+checks also passed. Scoped Opengrep reported zero findings.

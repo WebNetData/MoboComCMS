@@ -62,7 +62,7 @@ function TerminalAccountForm({ terminal, bankAccounts, disabled, save }: {
   }
 
   return <form className={o.terminalAccount} onSubmit={submit}>
-    <Field label="کارت مقصد تأیید خودکار">
+    <Field label="کارت مقصد پایانه">
       <select value={selected} onChange={event => setSelected(event.target.value)}>
         <option value="">از تنظیمات درگاه استفاده شود</option>
         {selected && !account && <option value={selected} disabled>کارت انتخاب‌شده در دسترس نیست</option>}
@@ -71,7 +71,7 @@ function TerminalAccountForm({ terminal, bankAccounts, disabled, save }: {
         </option>)}
       </select>
     </Field>
-    <p className={s.muted}>تغییر کارت برای پرداخت‌های جدید اعمال می‌شود. کارت باید منبع پیامک تأییدشده داشته باشد و در تنظیمات درگاه مجاز باشد.</p>
+    <p className={s.muted}>تغییر کارت برای پرداخت‌های جدید اعمال می‌شود. کارت باید در تنظیمات درگاه مجاز باشد. اگر پیامک کارت عمومی در دسترس نباشد، رسید برای بررسی دستی می‌ماند. حساب اختصاصی به منبع پیامک تأییدشده نیاز دارد.</p>
     {unavailable && <p className={o.gatewayWarning} role="status">{account?.reason || 'کارت قبلی در دسترس نیست. کارت دیگری یا تنظیمات درگاه را انتخاب کنید.'}</p>}
     {!options.some(item => item.eligible) && <p className={s.muted}>در حال حاضر کارت آماده‌ای برای تخصیص وجود ندارد.</p>}
     <button type="submit" className={s.button} disabled={disabled || unavailable || selected === original}>ذخیرهٔ کارت مقصد</button>
