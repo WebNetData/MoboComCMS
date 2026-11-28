@@ -1071,7 +1071,15 @@
           "sha256": "c8f0a30d2a2454c465058d2f098df71bf404dd93883c622000fe27e91580eaca"
         }
       ]
+    },
+    "1.7.32": {
+      "migrations": [
+        {
+          "name": "20270418190000_pay_terminal_receiving_account",
+          "sha256": "8276dd8e180ebf97e289481dffb0c708cade796578e8669df29ffd6b19267310"
+        }
+      ]
     }
   },
-  "unreleased": ["20270418190000_pay_terminal_receiving_account"]
+  "unreleased": []
 }
