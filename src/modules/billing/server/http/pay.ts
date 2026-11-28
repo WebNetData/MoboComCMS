@@ -237,7 +237,13 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       const ids = req.nextUrl.searchParams.get('ids')
       if (ids !== null && (!/^[1-9]\d{0,9}(?:,[1-9]\d{0,9}){0,249}$/.test(ids) || ids.split(',').some(value => Number(value) > 2147483647)))
         throw new PayError('شناسه‌های رسید معتبر نیستند', 422)
-      return apiOk(await payReceipts(actor, ids?.split(',').map(Number)))
+      const status = req.nextUrl.searchParams.get('status')
+      const page = req.nextUrl.searchParams.get('page')
+      if ((status !== null && !['ALL', 'PENDING', 'APPROVED', 'REJECTED'].includes(status)) ||
+          (page !== null && !/^[1-9]\d{0,7}$/.test(page)))
+        throw new PayError('وضعیت یا شماره صفحه رسید معتبر نیست', 422)
+      return apiOk(await payReceipts(actor, ids?.split(',').map(Number),
+        ids === null && (status !== null || page !== null) ? { status: status && status !== 'ALL' ? status : undefined, page: Number(page ?? 1) } : undefined))
     }
     if (resource === 'statement-preview') {
       if (req.method === 'GET') return apiOk({ accounts: await statementAccounts(actor) })

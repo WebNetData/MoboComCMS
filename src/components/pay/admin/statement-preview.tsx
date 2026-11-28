@@ -44,7 +44,7 @@ export default function StatementImport({ result, onResult }: {
   const count = (value: number) => value.toLocaleString('fa-IR')
   const template = 'data:text/csv;charset=utf-8,' + encodeURIComponent(statementHeader + '\nSAMPLE12345,1850030,2026-11-28T11:45:00+03:30\n')
   return <section className={`${s.card} ${s.stack} ${styles.statement}`} aria-labelledby="pay-statement-heading">
-    <div className={s.sectionHead}>
+    <div className={`${s.sectionHead} ${styles.statementHeader}`}>
       <div><h3 id="pay-statement-heading">تطبیق با گردش حساب بانک</h3><p className={s.muted}>فایل واریزها فقط برای مقایسه خوانده می‌شود. تأیید وصول در کارت رسید انجام می‌شود.</p></div>
       <a className={s.secondary} href={template} download="mobocom-pay-statement.csv">دانلود قالب نمونه</a>
     </div>

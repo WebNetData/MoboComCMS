@@ -1,3 +1,8 @@
+# Compact Pay and Cloud menus and receipt queue — 2026-11-29
+
+Continue in `.mobocom/pay-cloud-compact` on `feat/pay-cloud-compact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#compact-workspace-menus-and-complete-receipt-queue--2026-11-29).
+
 # Admin category assignment trees — 2026-11-28
 
 Continue in `.mobocom/admin-category-trees` on `feat/admin-category-trees`.

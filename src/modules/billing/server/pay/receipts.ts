@@ -100,11 +100,20 @@ export async function reviewPayReceipt(actor: PayActor, input: Record<string, un
   if (!Number.isSafeInteger(id) || id < 1 || (action !== 'approve' && action !== 'reject')) throw new PayError('درخواست معتبر نیست')
   return reviewPayReceiptByStaff(actor, id, action, String(input.note || ''), input.trackingCode)
 }
-export async function payReceipts(actor: PayActor, receiptIds?: number[]) {
+export async function payReceipts(actor: PayActor, receiptIds?: number[], query?: { status?: string; page: number }) {
   return payTransaction(async tx => {
     await payContext(actor, tx, 'mobocom-pay.manage')
-    const rows = await tx.paymentReceipt.findMany({ where: { invoice: { kind: 'PAY_COLLECTION' }, ...(receiptIds && { id: { in: receiptIds } }) }, orderBy: { createdAt: 'desc' }, take: receiptIds?.length || 100, include: { autoCollection: { select: { receiptAmountRial: true } }, invoice: { include: { ...collectionProjection.select, payCollection: { include: { merchant: true } } } } } })
-    return { items: rows.flatMap(r => {
+    const scope = { invoice: { kind: 'PAY_COLLECTION', payCollection: { isNot: null } } } satisfies Prisma.PaymentReceiptWhereInput
+    const grouped = query && !receiptIds ? await tx.paymentReceipt.groupBy({ by: ['status'], where: scope, _count: { _all: true } }) : []
+    const counts = Object.fromEntries(grouped.map(row => [row.status, row._count._all])) as Record<string, number>
+    const total = query?.status ? counts[query.status] ?? 0 : grouped.reduce((sum, row) => sum + row._count._all, 0)
+    const pages = Math.max(1, Math.ceil(total / 25))
+    const page = Math.min(query?.page ?? 1, pages)
+    const rows = await tx.paymentReceipt.findMany({
+      where: { ...scope, ...(receiptIds ? { id: { in: receiptIds } } : query?.status ? { status: query.status } : {}) },
+      orderBy: [{ createdAt: query?.status === 'PENDING' ? 'asc' : 'desc' }, { id: query?.status === 'PENDING' ? 'asc' : 'desc' }],
+      skip: query && !receiptIds ? (page - 1) * 25 : undefined, take: receiptIds?.length || (query ? 25 : 100), include: { autoCollection: { select: { receiptAmountRial: true } }, invoice: { include: { ...collectionProjection.select, payCollection: { include: { merchant: true } } } } } })
+    return { counts, total, page, pages, items: rows.flatMap(r => {
       const row = r.invoice.payCollection
       if (!row) return []
       const view = paymentView({ ...row, invoice: r.invoice })

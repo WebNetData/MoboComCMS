@@ -739,6 +739,28 @@ async function main() { try {
   await assert.rejects(preview(header + 'NOMSGPAY001,9999999999999999999,' + at), status(422))
   await assert.rejects(pay.previewPayStatement(merchantActor, { bankAccountId: generalBank.id, csv: header + row }), status(403))
   assert.equal((await pay.payReceipts(admin, [manualTransfer.receiptId])).items.length, 1)
+  const oldReceipt = await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: manualTransfer.receiptId } })
+  const reviewedRows = Array.from({ length: 101 }, (_, index) => ({
+    invoiceId: oldReceipt.invoiceId, amountMinor: oldReceipt.amountMinor, status: 'REJECTED',
+    adminNote: stamp + '-queue-fixture', createdAt: new Date(oldReceipt.createdAt.getTime() + index + 1),
+  }))
+  await prisma.paymentReceipt.createMany({ data: reviewedRows })
+  try {
+    assert.equal((await pay.payReceipts(admin)).items.some(item => item.id === oldReceipt.id), false)
+    const pendingQueue = await pay.payReceipts(admin, undefined, { status: 'PENDING', page: 1 })
+    assert.ok(pendingQueue.items.some(item => item.id === oldReceipt.id), 'old pending receipt stays visible behind newer reviewed rows')
+    assert.ok(pendingQueue.items.every(item => item.status === 'PENDING'))
+    assert.ok(pendingQueue.counts.REJECTED >= 101)
+    const first = await pay.payReceipts(admin, undefined, { status: 'REJECTED', page: 1 })
+    const second = await pay.payReceipts(admin, undefined, { status: 'REJECTED', page: 2 })
+    assert.equal(first.items.length, 25)
+    assert.equal(second.items.length, 25)
+    assert.ok(second.items.every(item => !first.items.some(previous => previous.id === item.id)))
+    assert.equal((await pay.payReceipts(admin, undefined, { status: 'REJECTED', page: 999 })).page, first.pages)
+    await assert.rejects(pay.payReceipts(merchantActor, undefined, { status: 'PENDING', page: 1 }), status(403))
+  } finally {
+    await prisma.paymentReceipt.deleteMany({ where: { invoiceId: oldReceipt.invoiceId, adminNote: stamp + '-queue-fixture' } })
+  }
   assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + manualPayment.id } }), 0)
   const previewTime = now
   const savedReceipt = await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: manualTransfer.receiptId } })

@@ -33,3 +33,43 @@
     }
   }
 }
+
+/* Desktop workspaces use the account dashboard density; drawers keep their touch targets. */
+@media (min-width: 1101px) and (pointer: fine) {
+  .shell .rail :is(:global(.ws-toggle), :global(.ws-flat), :global(.ws-item)) {
+    min-block-size: 34px;
+    min-height: 34px;
+    gap: 7px;
+    padding-block: 2px;
+    font-size: .75rem;
+    line-height: 1.55;
+  }
+
+  .shell .rail :global(.ws-tile) {
+    flex: 0 0 26px;
+    min-inline-size: 26px;
+    max-inline-size: 26px;
+    inline-size: 26px;
+    block-size: 26px;
+    border-radius: 8px;
+  }
+
+  .shell .rail :global(.ws-tile) svg { width: 15px; height: 15px; }
+  .shell .rail :global(.ws-part) { margin-block-end: 2px; }
+  .shell .rail :global(.ws-caption) { margin-block: 9px 3px; }
+  .shell .rail :global(.ws-items) {
+    gap: 1px;
+    margin-block: 2px 4px;
+    margin-inline-start: 18px;
+    padding-block: 0;
+  }
+}
+
+@media (min-width: 1101px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shell .rail :global(.side-link) :global(.side-icon),
+  .shell .rail :global(.ws-toggle) :global(.ws-tile),
+  .shell .rail :global(.ws-flat) :global(.ws-tile) { transition: translate 160ms ease-out; }
+
+  .shell .rail :is(:global(.side-link), :global(.ws-toggle)):hover
+    :is(:global(.side-icon), :global(.ws-tile)) { translate: -2px 0; }
+}

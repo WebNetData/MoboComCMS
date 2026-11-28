@@ -1,3 +1,38 @@
+## Compact workspace menus and complete receipt queue — 2026-11-29
+
+Continue in `.mobocom/pay-cloud-compact` on `feat/pay-cloud-compact` from
+released main `19dd8475`. Pay and Cloud share compact desktop typography
+and 34 px menu rows without changing the global Admin sidebar. Mobile
+drawers retain touch targets of at least 44 px and Escape focus return.
+Short viewports retain native navigation scrolling. Icon motion respects
+the reduced-motion preference.
+
+Pay's receipt queue now fetches a page filtered by status, starts with the
+oldest pending receipts and shows counts across the full queue. The
+historical list has 25 rows per page. The existing statement match lookup
+continues to request its exact receipt IDs and the review logic is unchanged.
+The connected suite verifies a pending receipt behind 101 newer records,
+page boundaries, scoped access and statement lookup compatibility.
+
+Edge checked both dashboards with every group open at 1440 x 768 light/dark
+and 1920 x 920 dark. No navigation overflow occurred. The 390 px drawer
+preserved touch targets and Escape focus. The receipts desk filtered and
+paginated real fixture data on desktop and mobile. Scoped axe passed.
+Screenshots: `var/pay-cloud-compact/`.
+
+Linux repository release checks passed (1171 site, 53 integration, 4 backup,
+14 billing tests) and the native Pay PostgreSQL suite passed 17 checks.
+TypeScript, architecture and redacted Gitleaks passed. React Doctor reported
+one complexity warning on the receipt desk and zero blocking errors.
+The default Linux PostgreSQL run passed all 257 registered checks against a
+fresh migrated database under an unprivileged role. The production build and
+runtime trace check passed. The subsequent mobile statement header polish and
+validation-expression formatting passed source checks and the real browser flow.
+A Windows diagnostic run had host-specific failures. Linux is the release
+environment, and those named suites passed there. Live provider credentials
+and production traffic were outside this test environment.
+Rollback is an application revert. The slice adds no database migration.
+
 ## Workspace scrolling and Admin overview — 2026-11-28
 
 - Continue in `.mobocom/pay-cloud-workspace-polish` on
