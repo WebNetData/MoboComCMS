@@ -1,0 +1,71 @@
+"use client"
+
+import { useState } from "react"
+import type { AdminPayPaymentDetails } from "@/modules/billing/domain/pay"
+import { api } from "../client"
+import { ErrorNotice } from "../shared"
+import s from "../Pay.module.css"
+
+const tehran = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+})
+
+function timestamp(value: string | null) {
+  return value ? <time dateTime={value}><bdi>{tehran.format(new Date(value))}</bdi></time> : "ثبت نشده"
+}
+
+function identifier(value: string | number | null) {
+  return value === null ? "ثبت نشده" : <bdi dir="ltr">{value}</bdi>
+}
+
+export default function PaymentIdentity({ id }: { id: string }) {
+  const [data, setData] = useState<AdminPayPaymentDetails>()
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  async function load() {
+    if (busy) return
+    setBusy(true)
+    setError("")
+    try {
+      setData(await api<AdminPayPaymentDetails>("/api/admin/mobocom-pay/payment-details", {
+        method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+      }))
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "دریافت اطلاعات تراکنش ناموفق بود")
+    } finally { setBusy(false) }
+  }
+
+  return <section aria-label="اطلاعات تراکنش و واریز" aria-busy={busy}>
+    {data ? <PaymentIdentityFacts data={data} /> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
+      {busy ? "در حال دریافت اطلاعات…" : "نمایش شماره‌ها و زمان‌های تراکنش"}
+    </button></>}
+  </section>
+}
+
+function PaymentIdentityFacts({ data }: { data: AdminPayPaymentDetails }) {
+  const receiptReference = data.receiptReference !== data.bankReference ? data.receiptReference : null
+  const reportedReference = [data.bankReference, data.receiptReference].includes(data.reportedReference) ? null : data.reportedReference
+  const phone = data.payerPhone ?? (data.payerPhoneLast4 ? "•••• " + data.payerPhoneLast4 : null)
+  return <>
+      <p className={s.muted}>زمان‌ها به وقت تهران هستند. شمارهٔ موبایل با کد تأیید در صفحهٔ پرداخت ثبت شده است.</p>
+      <dl>
+        <div><dt>شماره فاکتور</dt><dd>{identifier(data.invoiceNumber)}</dd></div>
+        <div><dt>شماره تراکنش ثبت‌شده</dt><dd>{identifier(data.transactionNumber)}</dd></div>
+        <div><dt>شماره پیگیری بانک</dt><dd>{identifier(data.bankReference)}</dd></div>
+        {receiptReference && <div><dt>شماره پیگیری ثبت‌شده برای رسید</dt><dd>{identifier(receiptReference)}</dd></div>}
+        {reportedReference && <div><dt>شناسه پیگیری اعلام‌شده</dt><dd>{identifier(reportedReference)}</dd></div>}
+        <div><dt>موبایل تأییدشدهٔ پرداخت‌کننده</dt><dd>{identifier(phone)}</dd></div>
+        <div><dt>زمان تأیید موبایل</dt><dd>{timestamp(data.payerVerifiedAt)}</dd></div>
+        <div><dt>زمان ایجاد پرداخت</dt><dd>{timestamp(data.createdAt)}</dd></div>
+        <div><dt>زمان صدور فاکتور</dt><dd>{timestamp(data.invoiceIssuedAt)}</dd></div>
+        <div><dt>زمان تأیید پرداخت</dt><dd>{timestamp(data.confirmedAt)}</dd></div>
+        <div><dt>زمان واریز اعلام‌شده از بانک</dt><dd>{data.bankOccurredAt ? timestamp(data.bankOccurredAt) : data.bankOccurredFrom && data.bankOccurredBefore
+          ? <>{timestamp(data.bankOccurredFrom)} تا پیش از {timestamp(data.bankOccurredBefore)}</>
+          : "در دسترس نیست"}</dd></div>
+        {data.receiptPaidAt && <div><dt>زمان واریز اعلام‌شده روی رسید</dt><dd>{timestamp(data.receiptPaidAt)}</dd></div>}
+        {data.receiptSubmittedAt && <div><dt>زمان ثبت رسید</dt><dd>{timestamp(data.receiptSubmittedAt)}</dd></div>}
+      </dl>
+  </>
+}

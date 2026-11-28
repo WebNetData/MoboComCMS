@@ -26,6 +26,7 @@ export { payFinancialPeriod, changePayFinancialPeriod } from './pay/financial-pe
 export { creditPayInvoice } from './pay/credit'
 export { startPayGateway } from './pay/checkout-gateways'
 export { payGatewayOptions } from './pay/gateway-options'
+export { adminPayPaymentDetails } from './pay/admin-payment-details'
 export { adminGatewayAccess, saveGatewayAccess, terminalGatewayOptions } from './pay/gateway-access'
 export { adminTerminalKeys, changeAdminTerminalKey } from './pay/terminal-keys'
 export { requirePayPayer, requestPayPayerOtp, verifyPayPayerOtp, payPayerCookie, payPayerChallengeCookie } from './pay/payer'

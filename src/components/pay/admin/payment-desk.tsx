@@ -8,6 +8,7 @@ import { ErrorNotice, Field } from "../shared";
 import { Pager, PaymentTable } from "../dashboard/tables";
 import s from "../Pay.module.css";
 import layout from "../WorkspaceContent.module.css";
+import PaymentIdentity from "./payment-identity";
 
 type PaymentPage = { items: PayPaymentView[]; page: number; pages: number; total: number };
 type Result = { request: string; data: PaymentPage } | { request: string; error: string };
@@ -42,10 +43,10 @@ export default function PaymentDesk() {
     <div className={layout.workspace}>
       <section className={layout.panel} aria-labelledby="admin-payment-search">
         <div className={layout.sectionHead}>
-          <div><h2 id="admin-payment-search">جست‌وجوی پرداخت‌ها</h2><p>با شناسهٔ پرداخت، شناسهٔ سفارش یا نام پذیرنده جست‌وجو کنید.</p></div>
+          <div><h2 id="admin-payment-search">جست‌وجوی پرداخت‌ها</h2><p>با شمارهٔ فاکتور، شمارهٔ تراکنش، شمارهٔ پیگیری، شناسهٔ سفارش یا نام پذیرنده جست‌وجو کنید.</p></div>
         </div>
         <form className={layout.filterForm} onSubmit={search} onReset={() => setFilters(defaultFilters)}>
-          <Field label="شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" /></Field>
+          <Field label="شماره، شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" /></Field>
           <Field label="وضعیت"><select name="status"><option value="">همهٔ وضعیت‌ها</option>{["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED"].map(value => <option key={value} value={value}>{labels[value]}</option>)}<option value="BOT_ATTENTION">پرداخت‌شده، تحویل ربات نیازمند پیگیری</option></select></Field>
           <div className={s.actions}><button className={`${s.button} ${layout.primaryAction}`} type="submit">جست‌وجو</button><button className={s.secondary} type="reset">پاک‌کردن فیلترها</button></div>
         </form>
@@ -55,7 +56,7 @@ export default function PaymentDesk() {
         {current && "error" in current && <><ErrorNotice error={current.error} /><button type="button" className={s.secondary} onClick={() => setRefresh(value => value + 1)}>تلاش دوباره</button></>}
         {current && "data" in current && <>
           <p role="status">{current.data.total.toLocaleString("fa-IR")} پرداخت یافت شد.</p>
-          <PaymentTable items={current.data.items} adminReceipts />
+          <PaymentTable items={current.data.items} adminReceipts renderDetails={id => <PaymentIdentity id={id} />} />
           {current.data.pages > 1 && <Pager page={current.data.page} pages={current.data.pages} setPage={page => setFilters(previous => ({ ...previous, page }))} />}
         </>}
       </div>

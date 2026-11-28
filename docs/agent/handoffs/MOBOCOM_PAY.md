@@ -3335,3 +3335,26 @@ component, and scoped Opengrep found zero findings.
   remain reserved, so the configured range can exhaust even without pending
   payments. Receiving can be paused via Pay settings if commissioning
   finds an issue.
+
+## Pay transaction details in Admin — 2026-11-28
+
+Continued from merged main `45cf3edf`. Admin payment search accepts an
+invoice number, confirmed payment number or transfer reference alongside
+existing filters. The existing expandable row requests details explicitly.
+The private same-origin endpoint projects the invoice and confirmed
+principal Payment ID, recorded references, verified payer contact and
+timestamps. Full phone requires full Admin access and an audit entry
+without the phone in metadata. Pay managers see up to four digits. No
+contact was added to the payment list, merchant or machine contracts.
+Times are presented in Tehran. A bank-reported minute is presented as an
+interval, and customer receipt time is identified separately. No schema
+change is required.
+
+PostgreSQL `pay-bale-collection` and `pay-private-api-access` passed.
+The connected fixture covers existing bank evidence, invoice and payment
+number lookup, masked scoped access, merchant and missing-Origin denial,
+and one audit entry for full disclosure. Edge checked the explicit reveal
+and its removal on collapse, search, exact timestamp, one-line mobile
+number and scoped axe at 1440px dark and 390px light. TypeScript, source,
+architecture and security checks passed. React Doctor reported no issues
+in the new details component. Screenshots are in `var/pay-payment-details`.
