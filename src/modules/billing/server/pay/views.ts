@@ -1,5 +1,6 @@
 import { minorToDecimal } from '@/shared/money'
 import { latinDigits } from '@/shared/text/digits'
+import { adminPaymentFilters } from './admin-payment-filters'
 import { assetBalances } from './balances'
 import { creditCurrency } from './assets'
 import type { Prisma, PayMerchant, PaySettlement, PayTerminal } from '@prisma/client'
@@ -237,9 +238,11 @@ export async function adminPayPayments(actor: PayActor, params: URLSearchParams)
     else if (status === 'BOT_ATTENTION') Object.assign(where, { status: 'PAID', botDelivery: { is: { status: { in: ['UNKNOWN', 'BLOCKED'] } } } })
     else if (status === 'PAID') where.status = status
     else if (status) throw new PayError('وضعیت معتبر نیست')
+    const filters = await adminPaymentFilters(tx, params)
+    const criteria = { AND: [where, ...filters.where] }
     const [rows, total] = await Promise.all([
-      tx.payPayment.findMany({ where, include: adminPaymentInclude, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take, skip: (page - 1) * take }),
-      tx.payPayment.count({ where }),
+      tx.payPayment.findMany({ where: criteria, include: adminPaymentInclude, orderBy: filters.orderBy, take, skip: (page - 1) * take }),
+      tx.payPayment.count({ where: criteria }),
     ])
     return { items: rows.map(adminPaymentView), page, pages: Math.max(1, Math.ceil(total / take)), total }
   })

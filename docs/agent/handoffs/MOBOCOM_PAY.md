@@ -3365,3 +3365,19 @@ Persian, Arabic and Latin digits. Stored literal values remain searchable.
 The connected collection and private API checks passed, along with TypeScript,
 source, architecture and scoped React Doctor. Edge verified localized invoice
 search, the `فاکتور` label, deadline and scoped axe at 1440px dark and 390px light.
+
+## Advanced transaction search in Admin — 2026-11-28
+
+The same Admin payment list combines identifier search with payment and
+receipt status, merchant and terminal, gateway used, the final four digits
+of the verified payer phone, inclusive Tehran calendar dates and the
+original order amount in rials. Results have deterministic ordering.
+Receipt status refers to stored receipts, independently of payment status.
+Filtering uses authorized database queries before counting and pagination.
+No full phone is needed, and no public API or schema change is involved.
+
+The PostgreSQL collection fixture verified combined filters, mismatches
+and invalid inputs. Private API checks, TypeScript, source, architecture
+and security checks passed. Edge verified the combined filters, Jalali
+calendar, empty results, reset, payment details and scoped axe at 1440px
+dark and 390px light. React Doctor found no issues in the payment desk.

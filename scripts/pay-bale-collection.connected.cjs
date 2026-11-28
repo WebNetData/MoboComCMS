@@ -894,6 +894,20 @@ async function main() { try {
     assert.ok(found)
     assert.equal(Object.hasOwn(found, 'payerPhone'), false)
   }
+  const paidDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' }).format(committed.paidAt)
+  const criteria = { q: facts.invoiceNumber, status: 'PAID', merchant: payMerchant.id, terminal: payTerminal.id,
+    from: paidDay, to: paidDay, dateField: 'paidAt', provider: 'CARD_TRANSFER', receipt: submittedReceipt.status,
+    phoneLast4: '۹۹۹۹', minAmount: '۱۹۱۰۰۰۰۰', maxAmount: '19100000', sort: 'amountHigh' }
+  const searchPayments = input => pay.adminPayPayments(admin, new URLSearchParams(input))
+  assert.deepEqual((await searchPayments(criteria)).items.map(item => item.id), [automatic.id])
+  for (const different of [{ status: 'PENDING' }, { terminal: randomUUID() }, { phoneLast4: '0000' },
+    { receipt: 'NONE' }, { provider: 'MANUAL' }, { maxAmount: '19100001', minAmount: '19100001' },
+    { from: '2000-01-01', to: '2000-01-01' }]) {
+    assert.equal((await searchPayments({ ...criteria, ...different })).total, 0)
+  }
+  for (const invalid of [{ minAmount: '20000000' }, { from: '2026-02-30' }, { from: '0000-01-01' }, { phoneLast4: '+989120009999' }, { sort: 'unexpected' }]) {
+    await assert.rejects(searchPayments({ ...criteria, ...invalid }), status(422))
+  }
   assert.equal((await poolSms(correct)).duplicate, true)
   const bankDestination = await prisma.bankAccount.findUniqueOrThrow({ where: { id: correct.account.id } })
   await assert.rejects(prisma.bankAccount.update({ where: { id: bankDestination.id }, data: { accountNumber: '12345678' } }))
