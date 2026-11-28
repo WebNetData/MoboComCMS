@@ -51,7 +51,7 @@ function PaymentIdentityFacts({ data }: { data: AdminPayPaymentDetails }) {
   return <>
       <p className={s.muted}>زمان‌ها به وقت تهران هستند. شمارهٔ موبایل با کد تأیید در صفحهٔ پرداخت ثبت شده است.</p>
       <dl>
-        <div><dt>شماره فاکتور</dt><dd>{identifier(data.invoiceNumber)}</dd></div>
+        <div><dt>فاکتور</dt><dd>{identifier(data.invoiceNumber)}</dd></div>
         <div><dt>شماره تراکنش ثبت‌شده</dt><dd>{identifier(data.transactionNumber)}</dd></div>
         <div><dt>شماره پیگیری بانک</dt><dd>{identifier(data.bankReference)}</dd></div>
         {receiptReference && <div><dt>شماره پیگیری ثبت‌شده برای رسید</dt><dd>{identifier(receiptReference)}</dd></div>}
