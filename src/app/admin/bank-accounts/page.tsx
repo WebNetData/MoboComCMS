@@ -1,23 +1,31 @@
 'use client'
 import Link from '@/components/AppLink'
 import { useCallback, useEffect, useState } from 'react'
+import styles from './bank-accounts.module.css'
 
 type CollectionUse = 'GENERAL' | 'MOBOCOM_PAY'
 type Account = { id: number; bankName: string; holderName: string; cardNumber: string; sheba: string; accountNumber: string; note: string; active: boolean; sortOrder: number; approvedCount: number; approvedMinor: string; collectionUse?: CollectionUse }
+type ArchivedAccount = Pick<Account, 'id' | 'bankName' | 'holderName'> & { suffix: string }
 const EMPTY = { id: 0, bankName: '', holderName: '', cardNumber: '', sheba: '', accountNumber: '', note: '', active: true, sortOrder: 0, collectionUse: 'GENERAL' as CollectionUse, dedicatedConfirmed: false }
 const card = (value: string) => value.replace(/(\d{4})(?=\d)/g, '$1 ')
+const archivedAnchor = 'archived-bank-accounts'
 
 /** Bank accounts customers pay into with card-to-card / bank transfer. */
 export default function BankAccountsPage() {
   const [accounts, setAccounts] = useState<Account[]>([])
+  const [archivedAccounts, setArchivedAccounts] = useState<ArchivedAccount[]>([])
+  const [showArchived, setShowArchived] = useState(false)
   const [form, setForm] = useState(EMPTY)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/admin/bank-accounts', { cache: 'no-store' })
-    const data = await response.json().catch(() => null)
-    if (response.ok) setAccounts(data.accounts)
+    const response = await fetch('/api/admin/bank-accounts', { cache: 'no-store' }).catch(() => null)
+    const data = await response?.json().catch(() => null)
+    if (response?.ok && data) {
+      setAccounts(data.accounts)
+      setArchivedAccounts(data.archivedAccounts ?? [])
+    }
     else setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true })
   }, [])
   useEffect(() => { void load() }, [load])
@@ -30,10 +38,32 @@ export default function BankAccountsPage() {
     const response = await fetch('/api/admin/bank-accounts', { method: form.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => null)
     const data = await response?.json().catch(() => null)
     setBusy(false)
-    if (!response?.ok) { setMessage({ text: data?.error || 'ذخیره نشد', error: true }); return }
+    if (!response?.ok) {
+      if (data?.code === 'PAY_BANK_ACCOUNT_IDENTITY_CONFLICT') setShowArchived(true)
+      setMessage({ text: data?.error || 'ذخیره نشد', error: true })
+      return
+    }
     setMessage({ text: form.id ? 'حساب به‌روز شد' : 'حساب اضافه شد', error: false })
     setForm(EMPTY)
     void load()
+  }
+
+  async function restore(account: ArchivedAccount) {
+    if (busy || !window.confirm(`حساب بانک ${account.bankName} به‌صورت غیرفعال به فهرست برگردد؟`)) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const response = await fetch('/api/admin/bank-accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: account.id, restore: true }) })
+      if (!response.ok) {
+        const data = await response.json().catch(() => null)
+        setMessage({ text: data?.error || 'بازگردانی حساب انجام نشد.', error: true })
+        return
+      }
+      await load()
+      setMessage({ text: 'حساب به فهرست برگشت. برای استفاده دوباره، آن را از بخش ویرایش فعال کنید.', error: false })
+    } catch {
+      setMessage({ text: 'ارتباط برقرار نشد. فهرست حساب‌ها را به‌روز کنید.', error: true })
+    } finally { setBusy(false) }
   }
 
   async function remove(account: Account) {
@@ -60,7 +90,7 @@ export default function BankAccountsPage() {
 
   return <div className="xm-page" dir="rtl">
     <header className="tb-hero"><div><span className="tb-eyebrow">حساب‌های بانکی</span><h1>حساب‌های بانکی (کارت به کارت)</h1><p>مشتری روی فاکتور یکی از این حساب‌ها را می‌بیند، مبلغ را واریز می‌کند و رسید را بارگذاری می‌کند. رسیدها در <Link href="/admin/receipts">رسیدهای پرداخت</Link> تأیید می‌شوند. درگاه «کارت به کارت / انتقال بانکی» باید در <Link href="/admin/gateways">درگاه‌ها</Link> فعال باشد.</p></div></header>
-    {message && <div className={`xm-notice${message.error ? ' is-error' : ''}`} role={message.error ? "alert" : "status"}>{message.text}</div>}
+    {message && !message.error && <div className="xm-notice" role="status">{message.text}</div>}
     <form className="card seo-form" onSubmit={save}>
       {form.id ? <div className="studio-field seo-wide"><span>کاربرد حساب</span><strong>{form.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی درگاه موبوکام' : 'عمومی برای روش‌های دستی'}</strong><small className="muted">کاربرد حساب پس از ساخت قابل تغییر نیست.</small></div> : <label className="studio-field seo-wide"><span>کاربرد حساب</span><select className="input" value={form.collectionUse} onChange={(e) => setForm({ ...form, collectionUse: e.target.value as CollectionUse, dedicatedConfirmed: false })}><option value="GENERAL">عمومی برای روش‌های دستی</option><option value="MOBOCOM_PAY">اختصاصی درگاه موبوکام</option></select></label>}
       {form.collectionUse === 'MOBOCOM_PAY' && <p className="muted seo-wide">این حساب در روش‌های پرداخت دستی به مشتری نمایش داده نمی‌شود.</p>}
@@ -73,6 +103,7 @@ export default function BankAccountsPage() {
       <label className="studio-field"><span>ترتیب نمایش</span><input className="input" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} /></label>
       <label className="studio-field seo-wide"><span>توضیح برای مشتری (اختیاری)</span><input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="مثلاً: واریز پایا حداکثر تا پایان روز کاری بعد تأیید می‌شود" /></label>
       <label className="studio-switch seo-wide"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />فعال (روی فاکتورها نمایش داده شود)</label>
+      {message?.error && <div className="xm-notice is-error seo-wide" role="alert">{message.text}{showArchived && archivedAccounts.length > 0 && <> <a href={`#${archivedAnchor}`}>مشاهده حساب‌های بایگانی‌شده</a></>}</div>}
       <div className="seo-actions seo-wide"><button type="submit" className="btn btn-primary" disabled={busy}>{form.id ? 'ذخیرهٔ تغییرات' : 'افزودن حساب'}</button>{form.id > 0 && <button type="button" className="btn btn-ghost" onClick={() => setForm(EMPTY)}>انصراف</button>}</div>
     </form>
     <div className="table-wrap card"><table className="table"><thead><tr><th>بانک</th><th>صاحب حساب</th><th>کارت / شبا</th><th>رسید تأییدشده</th><th>وضعیت</th><th /></tr></thead><tbody>
@@ -86,5 +117,15 @@ export default function BankAccountsPage() {
       </tr>)}
       {!accounts.length && <tr><td colSpan={6} className="muted">هنوز حسابی ثبت نشده است؛ تا وقتی حساب فعالی نباشد، کارت به کارت در صفحهٔ پرداخت نمایش داده نمی‌شود.</td></tr>}
     </tbody></table></div>
+    {archivedAccounts.length > 0 && <details id={archivedAnchor} className="card" open={showArchived} onToggle={(event) => setShowArchived(event.currentTarget.open)}>
+      <summary>حساب‌های بایگانی‌شده</summary>
+      <p className="muted">حساب پس از بازگردانی غیرفعال است. سوابق و تنظیمات قبلی آن حفظ می‌شوند.</p>
+      <ul className={styles.archivedList} role="list">{archivedAccounts.map((account) => <li key={account.id}>
+        <div className={styles.identity}><strong>{account.bankName}</strong><span className="muted">{account.holderName}</span>
+          {account.suffix && <small className="muted">پایان شناسه <bdi>{account.suffix}</bdi></small>}
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" aria-label={`بازگردانی حساب ${account.bankName} ${account.suffix}`.trim()} disabled={busy} onClick={() => void restore(account)}>بازگردانی حساب</button>
+      </li>)}</ul>
+    </details>}
   </div>
 }

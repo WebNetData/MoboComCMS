@@ -3237,3 +3237,27 @@ were found. Screenshots are local in `var/pay-admin-width`.
 `source:check` and the isolated PostgreSQL `pay-financial-period` check
 passed. React Doctor reported two maintainability warnings in the
 existing Pay Admin component (complexity and duplicate JSX).
+
+## Bank account conflict and archive recovery — 2026-11-28
+
+Continued from released main `7ead0be9` on `fix/pay-bank-account-save-conflict`.
+An attempted duplicate of a dedicated bank identifier previously returned
+HTTP 400 with the raw Prisma exception. The database remains authoritative
+for normalized card, account and Sheba collisions, including concurrent
+writes and archived dedicated accounts. The Admin form gets HTTP 409 with
+actionable copy and preserves the draft. It lists archived destinations
+with only a masked identifier and can restore the original row inactive.
+The existing permission, same-origin check and strict audit protect
+restoration. Sources remain inactive, and payment evidence and assignments
+keep their original links. This change adds no migration.
+
+The connected lifecycle fixture reproduced the original HTTP 400 before
+the fix. On PostgreSQL 17 with a disposable non-superuser database,
+`pay-account-lifecycle`, `pay-bale-collection` and
+`pay-routing-operations` passed. The lifecycle check covers normalized
+duplicates, immutable dedicated identity, permission and Origin, concurrent
+restoration, one audit record, preserved inactive source and separate
+activation. Edge checked a real dedicated archive conflict, persisted
+inactive restoration and successful distinct registration at 1440px dark
+and 390px light. Scoped axe and viewport checks passed. Local screenshots
+are in `var/bank-save`. Source, architecture and security checks passed.
