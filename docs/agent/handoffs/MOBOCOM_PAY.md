@@ -3291,3 +3291,47 @@ Screenshots are local in `var/pay-continuity`. No live bank feed was used.
 All 17 connected Pay checks and the historical upgrade passed on isolated
 PostgreSQL 17. Architecture, source, TypeScript, security and React Doctor
 checks also passed. Scoped Opengrep reported zero findings.
+
+## Receiving activation for public onboarding — 2026-11-28
+
+On `fix/pay-bank-account-save-conflict` after `9f5bf415`. An Admin edit
+that enables receiving evaluates the proposed SMS policy and proposed
+bank selections together. Manual card transfer readiness respects the
+same explicit selection. An active account outside that list no longer
+makes the gate pass. The settings PATCH requires an explicit same-site
+origin. The existing revision claim and audit remain in the transaction.
+No migration or public API revision is required.
+
+The public application form waits for its client handler before it accepts
+input. Its native form method is POST, so a submit before initialization
+cannot append application fields to the URL. The application still creates
+a pending merchant through the authorized endpoint.
+
+All 17 connected Pay checks and the historical upgrade passed on isolated
+PostgreSQL 17. The connected gateway regression covers changing the saved
+pool and enabling receiving in one request, refusal for the archived-only
+manual pool and missing Origin. The Admin settings browser check refuses
+the archived-only selection, persists a corrected pool and invoice expiry,
+and passes scoped axe at 1440px dark and 390px light.
+Edge at 390px also verified the guest gate, the disabled HTML-only form,
+submission with JavaScript, no application fields in the URL, one pending
+merchant with no terminal, and navigation to the status view. Scoped axe
+passed on the application form. TypeScript, architecture, source and
+security gates passed. React Doctor found no issues in the application
+component, and scoped Opengrep found zero findings.
+
+### Operational evidence before opening receiving
+
+- Verify the deployed version and run a real checkout on each enabled
+  receiving path with a dedicated test merchant and a controlled payment.
+  Check receipt admission, one wallet credit and one visible settlement
+  record. If SMS is configured, verify the approved forwarder, wrong-account
+  rejection, receipt/SMS ordering and retry on that path.
+- Review terminal policy and its card destination under the actual merchant
+  configuration. Check the merchant's delivery acknowledgment where bot
+  or webhook delivery is enabled.
+- For a higher-volume opening, review unique-amount capacity in the existing
+  transfer monitor against the expected per-price demand. Historical amounts
+  remain reserved, so the configured range can exhaust even without pending
+  payments. Receiving can be paused via Pay settings if commissioning
+  finds an issue.

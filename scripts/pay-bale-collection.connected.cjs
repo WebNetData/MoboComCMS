@@ -869,9 +869,10 @@ async function main() { try {
   const archived = await pay.merchantAdminDetail(admin, payMerchant.id)
   assert.equal(archived.terminals.find(item => item.id === payTerminal.id).bankAccountId, assignedBank.id)
   assert.equal(archived.bankAccounts.find(item => item.id === assignedBank.id).eligible, false)
-  async function settingsCall(method, resource, body) {
+  async function settingsCall(method, resource, body, sameOrigin = true) {
     const headers = new Headers(admin.req.headers)
     if (body) headers.set('content-type', 'application/json')
+    if (!sameOrigin) headers.delete('origin')
     return payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/' + resource, { method, headers, body: body && JSON.stringify(body) }), { params: Promise.resolve({ resource }) })
   }
   const { data: currentSettings } = await (await settingsCall('GET', 'overview')).json()
@@ -889,6 +890,26 @@ async function main() { try {
   assert.equal((await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: quoteId } })).bankAccountId, assignedBank.id)
   assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + automatic.id } }), 1)
   await updateAssignment(admin, null)
+  const otherGateways = [gateway.id, smsGateway.id, manualGateway.id]
+  await prisma.gateway.updateMany({ where: { id: { in: otherGateways } }, data: { active: false } })
+  const previous = { ...persistedSettings.settings, incomingEnabled: false, bankAccountIds: [assignedBank.id] }
+  await put(keys[1], JSON.stringify(previous))
+  const beforeActivation = async () => {
+    const { data } = await (await settingsCall('GET', 'overview')).json()
+    return { ...data.settings, settingsRevision: data.settingsRevision, incomingEnabled: true }
+  }
+  const proposal = { ...await beforeActivation(), bankAccountIds: [generalBank.id] }
+  const enabled = await settingsCall('PATCH', 'settings', proposal)
+  assert.equal(enabled.status, 200, await enabled.clone().text())
+  const { data: liveSettings } = await (await settingsCall('GET', 'overview')).json()
+  assert.equal(liveSettings.settings.incomingEnabled, true)
+  assert.deepEqual(liveSettings.settings.bankAccountIds, [generalBank.id])
+  await put(keys[1], JSON.stringify(previous))
+  await prisma.gateway.update({ where: { id: generalGateway.id }, data: { config: '{}' } })
+  const unusable = await beforeActivation()
+  assert.equal((await settingsCall('PATCH', 'settings', unusable, false)).status, 403)
+  assert.equal((await settingsCall('PATCH', 'settings', unusable)).status, 409)
+  assert.equal(JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })).value).incomingEnabled, false)
   await put(keys[2],'{"enabled":false,"settings":{}}'); await assert.rejects(operations.transferMonitor(admin),status(404)); await assert.rejects(command(overNotice.id,'dismiss',1),status(404)); await put(keys[2],'{"enabled":true,"settings":{}}')
   console.log('Bale collection + operations desk assertions passed: exact-once receipts/auto/reviewer race, late admission, mismatch refusal, version/module/source denial, pool and latency projections')
 } finally {

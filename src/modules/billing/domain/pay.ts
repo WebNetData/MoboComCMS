@@ -50,6 +50,8 @@ export interface PaySettings {
   paymentMinutes: number
   rails: PayRail[]
 }
+export type PayReceivingPolicy = Pick<PaySettings, 'bale' | 'bankAccountIds'>
+
 export interface PayMerchantView {
   creditCurrency: PayCreditCurrency
   baleAllowed: boolean

@@ -1,9 +1,8 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
-import { PayError } from '@/modules/billing/domain/pay'
+import { PayError, type PayReceivingPolicy } from '@/modules/billing/domain/pay'
 import { applyGatewayPolicy, type GatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
-import type { BaleCollectionPolicy } from '@/modules/billing/domain/pay-bale-collection'
 import { paySettings } from '../settings'
 import { sourceOwner } from './access'
 import { autoTransferConfig, transferDisplayDefaults } from '@/modules/billing/domain/auto-transfer'
@@ -33,9 +32,10 @@ export function matchesFrozenSms(row: { sourceTypes: string; sourceBindings: str
   } catch { return false }
 }
 
-export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: BaleCollectionPolicy, merchant?: MerchantScope, destination: Destination = {}) {
-  const settings = await paySettings.read(tx)
-  const policy = proposedPolicy ?? settings.bale
+export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: PayReceivingPolicy, merchant?: MerchantScope, destination: Destination = {}) {
+  const stored = await paySettings.read(tx)
+  const settings = proposedPolicy ? { ...stored, bale: proposedPolicy.bale, bankAccountIds: proposedPolicy.bankAccountIds } : stored
+  const policy = settings.bale
   const smsEnabled = (await tx.setting.findUnique({ where: { key: 'publicApiEnabled' } }))?.value === 'true'
   if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx) || (!merchant && !smsEnabled))
     throw new PayError('مبلغ یکتای کارت‌به‌کارت فعال نیست', 503, 'BALE_COLLECTION_OFF')
@@ -88,7 +88,7 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
     : null)
   return { ...choice, sourceTypes: config.autoSources, policy, settings, owner }
 }
-export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: BaleCollectionPolicy, checkout: 'site' | 'pay' = 'site', assignedBankAccountId?: number | null): Promise<boolean> {
+export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: PayReceivingPolicy, checkout: 'site' | 'pay' = 'site', assignedBankAccountId?: number | null): Promise<boolean> {
   const merchant = checkout === 'pay' ? {} : undefined
   const check = (tx: Prisma.TransactionClient) => baleCollectionContext(tx, gatewayId, proposedPolicy, merchant, { assignedBankAccountId })
   try { if (reader) await check(reader); else await db.$transaction(check); return true }
@@ -124,7 +124,7 @@ export async function terminalBankAccounts(tx: Prisma.TransactionClient, bankAcc
     const gatewayRefs: { ref: string }[] = []
     if (!reason) {
       for (const gateway of matching) {
-        if (await baleGatewayReady(tx, gateway.id, settings.bale, 'pay', id)) gatewayRefs.push({ ref: `db:${gateway.id}` })
+        if (await baleGatewayReady(tx, gateway.id, settings, 'pay', id)) gatewayRefs.push({ ref: `db:${gateway.id}` })
       }
       if (!gatewayRefs.length) reason = 'سیاست دریافت خودکار یا منبع پیامک معتبر و تأییدشده آماده نیست'
     }
