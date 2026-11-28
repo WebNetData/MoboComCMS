@@ -1,3 +1,8 @@
+# Change bank account purpose in place — 2026-11-29
+
+Continue on `fix/pay-bank-account-purpose` in `.mobocom/pay-bank-account-purpose`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#change-bank-account-purpose-in-place--2026-11-29).
+
 # Compact Pay and Cloud menus and receipt queue — 2026-11-29
 
 Continue in `.mobocom/pay-cloud-compact` on `feat/pay-cloud-compact`.

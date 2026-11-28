@@ -44,23 +44,31 @@ export function restoreBankAccount(id: number, audit: Pick<AdminAuditInput, 'req
   })
 }
 
-export async function saveBankAccount(input: Record<string, unknown>) {
+export async function saveBankAccount(input: Record<string, unknown>, audit?: Pick<AdminAuditInput, 'req' | 'actor'>) {
   const data = normalizeBankAccount(input)
   const id = Number(input.id)
   if (Number.isSafeInteger(id) && id > 0) {
     for (let attempt = 0; ; attempt++) {
       try {
         return await db.$transaction(async tx => {
+          await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id = ${id} FOR UPDATE`)
           const previous = await tx.bankAccount.findUnique({ where: { id } })
           if (!previous) throw new TransferError('حساب بانکی پیدا نشد', 404)
           if (previous.archivedAt) throw new TransferError('این حساب بایگانی شده است؛ ابتدا آن را از بخش حساب‌های بایگانی‌شده برگردانید.', 409)
           if (input.collectionUse === undefined) data.collectionUse = previous.collectionUse as typeof data.collectionUse
-          if (data.collectionUse !== previous.collectionUse) throw new TransferError('کاربرد حساب پس از ساخت قابل تغییر نیست؛ حساب اختصاصی تازه ثبت کنید', 409)
+          const purposeChanged = data.collectionUse !== previous.collectionUse
+          if (purposeChanged && data.collectionUse === 'MOBOCOM_PAY' && input.dedicatedConfirmed !== true)
+            throw new TransferError('اختصاصی بودن حساب را صریحاً تأیید کنید', 422)
           const identityChanged = previous.cardNumber !== data.cardNumber || previous.sheba !== data.sheba || previous.accountNumber !== data.accountNumber
           if (identityChanged && previous.collectionUse === 'MOBOCOM_PAY') throw new TransferError('شماره‌های حساب اختصاصی قابل تغییر نیستند؛ برای مقصد متفاوت، حساب جداگانه ثبت کنید.', 409)
           if (identityChanged &&
-            (await tx.payPayment.count({ where: { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] } }) || await tx.paySmsSource.count({ where: { bankAccountId: id } }) || await tx.payBankEvent.count({ where: { bankAccountId: id } }) || await tx.payBaleNotice.count({ where: { bankAccountId: id } }) || await tx.payBaleCollection.count({ where: { bankAccountId: id } }))) throw new TransferError('این حساب سابقهٔ دریافت موبوکام‌پی دارد؛ برای شمارهٔ جدید حساب دیگری بسازید', 409)
-          return tx.bankAccount.update({ where: { id }, data })
+            ((purposeChanged && await tx.paymentReceipt.count({ where: { bankAccountId: id } })) || await tx.payPayment.count({ where: { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] } }) || await tx.paySmsSource.count({ where: { bankAccountId: id } }) || await tx.payBankEvent.count({ where: { bankAccountId: id } }) || await tx.payBaleNotice.count({ where: { bankAccountId: id } }) || await tx.payBaleCollection.count({ where: { bankAccountId: id } }))) throw new TransferError('این حساب سابقهٔ دریافت موبوکام‌پی دارد؛ برای شمارهٔ جدید حساب دیگری بسازید', 409)
+          const updated = await tx.bankAccount.update({ where: { id }, data })
+          if (purposeChanged && audit) await auditAdminStrict({
+            ...audit, action: 'bank_account.change_purpose', targetType: 'BankAccount', targetId: id,
+            metadata: { from: previous.collectionUse, to: updated.collectionUse },
+          }, tx)
+          return updated
         }, { isolationLevel: 'Serializable' })
       } catch (error) {
         if ((error as { code?: string }).code !== 'P2034' || attempt >= 2) throw error

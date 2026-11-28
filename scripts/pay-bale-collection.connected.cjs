@@ -66,6 +66,10 @@ async function main() { try {
   const [qa, qb, qc] = await Promise.all([prepare(a), prepare(b), prepare(c)])
   const recoveryIds=await prisma.payBaleNotice.findMany({where:{bankAccountId:{in:[bank?.id,secondBank?.id].filter(Boolean)}},select:{id:true}});if(recoveryIds.length)await prisma.backgroundJob.deleteMany({where:{kind:'pay.transfer-match',OR:recoveryIds.map(row=>({payload:{contains:row.id}}))}})
   const rows = await prisma.payBaleCollection.findMany({ where: { id: { in: [qa.txnId, qb.txnId, qc.txnId] } } }); assert.equal(new Set(rows.map(row => row.collectedRial.toString())).size, 3)
+  await assert.rejects(
+    prisma.bankAccount.update({ where: { id: bank.id }, data: { collectionUse: 'GENERAL' } }),
+    /bank account purpose has open payments/,
+  )
   assert.equal((await prepare(a)).txnId, qa.txnId)
   const request = new NextRequest('https://mobocom.invalid/pay/bank/' + qa.txnId)
   assert.equal((await baleCheckout(qa.txnId, request)).bank, null)

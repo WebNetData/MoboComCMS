@@ -39,11 +39,14 @@ export async function SAVE_account(req: NextRequest) {
       if (req.method !== 'PATCH' || !Number.isSafeInteger(body.id) || body.id <= 0) return err('شناسه حساب بایگانی‌شده معتبر نیست')
       return ok(await restoreBankAccount(body.id, { req, actor: admin }))
     }
-    const account = await saveBankAccount(body)
+    const account = await saveBankAccount(body, { req, actor: admin })
     await auditAdmin({ req, actor: admin, action: 'bank_account.save', targetType: 'BankAccount', targetId: account.id, metadata: { bankName: account.bankName, active: account.active } })
     return ok({ account })
   } catch (error) {
     if (error instanceof TransferError) return err(error.message, error.status, error.code ? { code: error.code } : undefined)
+    if (error instanceof Error && error.message.includes('bank account purpose has open payments')) {
+      return err('این حساب پرداخت یا رسید باز دارد. پس از تعیین تکلیف پرداخت‌ها و رسیدها، کاربرد حساب را تغییر دهید.', 409, { code: 'PAY_BANK_ACCOUNT_IN_USE' })
+    }
     // The database guard also covers concurrent writes and legacy identifier formatting.
     if (error instanceof Error && error.message.includes('dedicated bank identity cannot be aliased or exposed through another account')) {
       return err('شماره کارت، حساب یا شبای واردشده با یک حساب اختصاصی تداخل دارد. حساب موجود را بررسی کنید. اگر بایگانی شده، همان حساب را از بخش حساب‌های بایگانی‌شده برگردانید.', 409, { code: 'PAY_BANK_ACCOUNT_IDENTITY_CONFLICT' })

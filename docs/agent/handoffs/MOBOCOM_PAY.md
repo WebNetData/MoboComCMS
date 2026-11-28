@@ -1,3 +1,25 @@
+## Change bank account purpose in place — 2026-11-29
+
+Continue on `fix/pay-bank-account-purpose` in `.mobocom/pay-bank-account-purpose`
+from release main `19dd8475`. Admin can edit the existing bank account between
+general/manual and dedicated Pay use. The account ID and its references stay
+in place. The settings write records a strict audit event on purpose change.
+Dedicated use still requires explicit confirmation and a valid account number.
+Existing dedicated bank identifiers and the database's alias guard are retained.
+
+Migration `20270418200000_bank_account_purpose` replaces the guard in place.
+It blocks changes while an unpaid receipt, live pinned Pay payment or open
+bank collection uses the account. Archived accounts must be restored before
+editing. Deploy the migration before the new app. Application rollback restores
+the previous edit restriction with bank records and histories preserved.
+
+Verified on upgraded disposable PostgreSQL with a non-superuser account:
+`pay-account-lifecycle`, `pay-bale-collection`, `mobocom-pay`. Local Edge
+saved both directions on a single account at 1440 px light/dark and 390 px dark,
+with scoped axe and no form overflow. TypeScript and architecture checks
+passed. React Doctor reported four warnings and zero blocking errors.
+Local screenshots: `var/bank-purpose/`.
+
 ## Compact workspace menus and complete receipt queue — 2026-11-29
 
 Continue in `.mobocom/pay-cloud-compact` on `feat/pay-cloud-compact` from

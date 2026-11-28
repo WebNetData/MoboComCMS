@@ -19,7 +19,7 @@ async function main() {
     bankName: stamp, holderName: 'Synthetic receiving account',
     accountNumber: '59001', cardNumber: '7777777777777771', collectionUse: 'GENERAL', active: true,
   } })
-  let dedicatedId
+  let dedicatedId, purposeInvoiceId
   try {
     const dedicated = {
       bankName: stamp, holderName: 'Synthetic dedicated account', accountNumber: '9100090008201', cardNumber: '8888888888888888',
@@ -39,6 +39,29 @@ async function main() {
     const replacement = await save(admin, { ...dedicated, id: dedicatedId, accountNumber: '9100090008202' }, 'PATCH')
     assert.equal(replacement.status, 409)
     assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: dedicatedId } })).accountNumber, dedicated.accountNumber)
+    const { listBankAccounts } = load('src/modules/billing/server/card-transfer.ts')
+    const editPurpose = (row, collectionUse, dedicatedConfirmed = false) => save(admin, { ...row, collectionUse, dedicatedConfirmed }, 'PATCH')
+    const original = (await db.bankAccount.findUniqueOrThrow({ where: { id: dedicatedId } }))
+    const invoice = await db.invoice.create({ data: { number: stamp + '-purpose', userId: merchant.id, status: 'UNPAID', kind: 'BILLING', currency: 'IRR', total: 50000, totalMinor: 50000n } })
+    purposeInvoiceId = invoice.id
+    const receipt = await db.paymentReceipt.create({ data: { invoiceId: invoice.id, userId: merchant.id, bankAccountId: dedicatedId, amountMinor: 50000n } })
+    const blocked = await editPurpose(original, 'GENERAL')
+    assert.equal(blocked.status, 409, await blocked.clone().text())
+    assert.equal((await blocked.json()).code, 'PAY_BANK_ACCOUNT_IN_USE')
+    await assert.rejects(db.bankAccount.update({ where: { id: dedicatedId }, data: { collectionUse: 'GENERAL' } }), /bank account purpose has open payments/)
+    await db.paymentReceipt.delete({ where: { id: receipt.id } })
+    const demoted = await editPurpose(original, 'GENERAL')
+    assert.equal(demoted.status, 200, await demoted.clone().text())
+    const general = (await demoted.json()).account
+    assert.equal(general.id, dedicatedId)
+    assert.equal(general.collectionUse, 'GENERAL')
+    assert.equal((await listBankAccounts(true)).some(row => row.id === dedicatedId), true)
+    assert.equal((await editPurpose(general, 'MOBOCOM_PAY')).status, 422)
+    const promoted = await editPurpose(general, 'MOBOCOM_PAY', true)
+    assert.equal(promoted.status, 200, await promoted.clone().text())
+    assert.equal((await promoted.json()).account.id, dedicatedId)
+    assert.equal((await listBankAccounts(true)).some(row => row.id === dedicatedId), false)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: admin.id, action: 'bank_account.change_purpose', targetId: String(dedicatedId) } }), 2)
     const { source } = await pay.saveSmsSource(admin, {
       label: 'Synthetic verified SMS source', bankAccountId: bank.id,
       template, verified: true, active: true, format: 'FORWARDER_V1',
@@ -84,6 +107,10 @@ async function main() {
     assert.equal((await activated.json()).account.active, true)
     console.log('Verified account archive is authorized, repeatable, and removes the account from new receiving options.')
   } finally {
+    if (purposeInvoiceId) {
+      await db.paymentReceipt.deleteMany({ where: { invoiceId: purposeInvoiceId } })
+      await db.invoice.delete({ where: { id: purposeInvoiceId } })
+    }
     if (dedicatedId) {
       await db.paySmsSource.deleteMany({ where: { bankAccountId: dedicatedId } })
       await db.bankAccount.deleteMany({ where: { id: dedicatedId } })
