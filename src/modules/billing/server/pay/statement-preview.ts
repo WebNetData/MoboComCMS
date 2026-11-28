@@ -1,5 +1,6 @@
 import { PayError } from '@/modules/billing/domain/pay'
 import { parsePayStatement, type StatementPreview } from '@/modules/billing/domain/pay-statement'
+import { bankReferenceScope } from './bank-reference-scope'
 import { payContext, payTransaction, type PayActor } from './context'
 
 export function statementAccounts(actor: PayActor) {
@@ -26,6 +27,7 @@ export function previewPayStatement(actor: PayActor, input: Record<string, unkno
     const amounts = [...new Set(entries.map(entry => entry.amountRial))].map(BigInt)
     const references = { in: entries.map(entry => entry.reference), mode: 'insensitive' as const }
     const earliest = new Date(Math.min(...entries.map(entry => Date.parse(entry.at))))
+    const destinations = await bankReferenceScope(tx, bankAccountId)
     const [rows, receipts, bankEvents, notices] = await Promise.all([
       tx.paymentReceipt.findMany({
         where: { bankAccountId, status: 'PENDING', userId: null, currency: 'IRR', createdAt: { gte: earliest },
@@ -37,15 +39,15 @@ export function previewPayStatement(actor: PayActor, input: Record<string, unkno
           invoice: { select: { payCollection: { select: { payerVerifiedAt: true, expiresAt: true } } } } },
       }),
       tx.paymentReceipt.findMany({
-        where: { bankAccountId, userId: null, trackingCode: references,
+        where: { bankAccountId: destinations, userId: null, trackingCode: references,
           OR: [{ status: 'APPROVED' }, { invoice: { status: 'PAID' } }] },
         select: { trackingCode: true },
       }),
       tx.payBankEvent.findMany({
-        where: { bankAccountId, status: 'MATCHED', transferReference: references }, select: { transferReference: true },
+        where: { bankAccountId: destinations, status: 'MATCHED', transferReference: references }, select: { transferReference: true },
       }),
       tx.payBaleNotice.findMany({
-        where: { bankAccountId, transferReference: references, collectionMatch: { status: 'PAID' } }, select: { transferReference: true },
+        where: { bankAccountId: destinations, transferReference: references, collectionMatch: { status: 'PAID' } }, select: { transferReference: true },
       }),
     ])
     if (rows.length > 10000) throw new PayError('بازهٔ زمانی فایل را کوچک‌تر کنید و دوباره تلاش کنید', 422)

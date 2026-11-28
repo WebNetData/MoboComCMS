@@ -49,7 +49,8 @@ export async function submitPayReceipt(req: NextRequest, id: string) {
       if (row.status !== 'PENDING' || row.expiresAt <= new Date()) throw new PayError('مهلت یا وضعیت پرداخت تغییر کرده است', 409)
       if (await tx.paymentReceipt.count({ where: { invoiceId: invoice.id, status: 'PENDING' } })) throw new PayError('رسید قبلی در انتظار بررسی است', 409)
       if (input.bankAccountId && input.bankAccountId !== row.bankAccountId) throw new PayError('حساب مقصد با پرداخت مطابقت ندارد')
-      if (invoice.gateway?.provider === 'CARD_TRANSFER' && (!row.bankAccount?.active || row.bankAccount.collectionUse !== 'GENERAL')) throw new PayError('حساب مقصد برای پرداخت دستی آماده نیست', 409)
+      if (invoice.gateway?.provider === 'CARD_TRANSFER' &&
+        (!row.bankAccount || row.bankAccount.collectionUse !== 'GENERAL' || (!row.bankAccount.active && !row.bankAccount.archivedAt))) throw new PayError('حساب مقصد برای پرداخت دستی آماده نیست', 409)
       const receipt = await tx.paymentReceipt.create({ data: { ...input, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: invoice.gateway?.provider === 'CARD_TRANSFER' ? row.bankAccountId : null, invoiceId: invoice.id, userId: null, amountMinor: row.totalMinor, currency: 'IRR', image: filename, imageType: type.mimeType } })
       if (input.trackingCode && /^[A-Za-z0-9_-]{6,64}$/.test(input.trackingCode)) {
         const claim = await tx.payPayment.updateMany({ where: { id, status: 'PENDING', transferReference: row.transferReference }, data: { transferReference: input.trackingCode } })

@@ -1085,6 +1085,7 @@
     }
   },
   "unreleased": [
-    "20270418200000_bank_account_purpose"
+    "20270418200000_bank_account_purpose",
+    "20270418210000_bank_account_reregistration"
   ]
 }

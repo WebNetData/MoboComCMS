@@ -1,3 +1,38 @@
+## Remove and register bank destinations again — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+A full-access admin can remove even a destination with open work from new
+receiving. A destination with dependencies is archived and its SMS source
+versions are invalidated. A destination with no references is physically
+deleted. Historical receipts and payments stay linked to their original
+destination. An already-started Pay manual checkout can accept a receipt
+after removal while hiding the account and old transfer instructions.
+Existing DELETE clients retain the guarded behavior. New identity registration
+does not inherit terminal, Pay pool or SMS settings from the archived entry.
+Reassign the replacement in those settings where applicable.
+
+Migration `20270418210000_bank_account_reregistration` excludes archived
+accounts from the operational dedicated-alias check. It preserves the
+change-purpose trigger, historical rows and all database relationships.
+Apply it before the new app. Receipt approval, bank-event replay checking
+and statement preview look across related registrations, including chains.
+Masks and bank names stay in the operator UI. Known distinct banks keep
+independent account-number histories. When bank names cannot be resolved,
+historical account-number matches are treated conservatively for duplicate
+references. During rollback keep the new duplicate fence until any replacement
+records and open payments have been reviewed.
+
+The 16 connected Pay checks and separate historical PostgreSQL upgrade
+passed under a disposable non-superuser role. The independent source review
+found alias-chain and account-number scoping gaps; both are covered in the
+lifecycle regression. TypeScript, source, architecture, security invariants
+and the migration manifest passed. Gitleaks and the scoped OpenGrep raw-SQL
+rule reported zero findings. React Doctor reported zero errors and five
+warnings in the two touched screens. Local Edge verified archive, protection
+of a pending receipt, re-registration, physical deletion and the retired
+customer checkout at 1440 px light/dark and 390 px dark. Scoped axe covered
+the account archive. Synthetic evidence is in `var/bank-retirement/`.
+
 ## Pay Admin follow-up and settings impact — 2026-11-29
 
 Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.

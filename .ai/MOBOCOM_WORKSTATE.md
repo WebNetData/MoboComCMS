@@ -1,3 +1,8 @@
+# Remove and register bank destinations again — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#remove-and-register-bank-destinations-again--2026-11-29).
+
 # Pay Admin follow-up and settings impact — 2026-11-29
 
 Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.

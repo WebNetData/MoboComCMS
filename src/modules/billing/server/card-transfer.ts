@@ -79,7 +79,7 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
   return db.bankAccount.create({ data })
 }
 
-export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req' | 'actor'>) {
+export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req' | 'actor'>, allowDrain = false) {
   return payTransaction(async tx => {
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id = ${id} FOR UPDATE`)
     const account = await tx.bankAccount.findUnique({ where: { id }, select: { active: true, archivedAt: true } })
@@ -94,13 +94,14 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
         where: { bankAccountId: id, invoice: { status: 'UNPAID' }, OR: [
           { status: 'PENDING', expiresAt: { gt: now } },
           { status: 'UNDER_REVIEW' },
-          { status: 'REVIEW', notice: { OR: [{ transferReview: null }, { transferReview: { status: 'OPEN' } }] } },
+          { status: 'REVIEW', OR: [{ noticeId: null }, { notice: { OR: [{ transferReview: null }, { transferReview: { status: 'OPEN' } }] } }] },
           { transferReviews: { some: { status: 'OPEN' } } },
         ] },
         select: { id: true },
       }),
     ])
-    if (pendingReceipt || openPayment || openCollection) {
+    const pendingWork = Boolean(pendingReceipt || openPayment || openCollection)
+    if (pendingWork && !allowDrain) {
       throw new TransferError('ابتدا پرداخت‌ها یا رسیدهای باز این حساب را تکمیل کنید، سپس حساب را حذف کنید', 409, 'PAY_BANK_ACCOUNT_IN_USE')
     }
     const [receipts, payments, assignedPayments, events, notices, collections, sources, terminals, pay] = await Promise.all([
@@ -114,16 +115,16 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
       tx.payTerminal.count({ where: { bankAccountId: id } }),
       paySettings.read(tx),
     ])
-    const archived = Boolean(assignedPayments || notices || collections || sources || terminals)
-    const deactivated = archived || Boolean(receipts || payments || events || pay.bankAccountIds.includes(id))
+    const pinned = Boolean(assignedPayments || notices || collections || sources || terminals)
+    const deactivated = pinned || Boolean(receipts || payments || events || pay.bankAccountIds.includes(id))
+    const archived = pinned || allowDrain && deactivated
     if (!archived && deactivated && !account.active) return { id, deactivated, archived }
     if (archived) {
-      // Existing terminal assignments stay pinned and unavailable until a Pay admin changes them.
-      // Disable the SMS sources while retaining their foreign keys and old transfer evidence.
+      // Keep pinned payments and configuration references. A replacement account
+      // has its own routing and sources and must be selected explicitly.
       await tx.bankAccount.updateMany({ where: { id, archivedAt: null }, data: { active: false, archivedAt: now } })
       await tx.paySmsSource.updateMany({ where: { bankAccountId: id, active: true }, data: { active: false, version: { increment: 1 } } })
     } else if (deactivated) {
-      // Ordinary/manual account history retains the legacy reversible deactivation.
       await tx.bankAccount.updateMany({ where: { id, active: true }, data: { active: false } })
     } else {
       await tx.bankAccount.deleteMany({ where: { id, archivedAt: null } })
@@ -131,9 +132,9 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
     if (audit) await auditAdminStrict({
       ...audit, action: archived ? 'bank_account.archive' : deactivated ? 'bank_account.deactivate' : 'bank_account.delete',
       targetType: 'BankAccount', targetId: id,
-      metadata: { pinnedTerminals: terminals },
+      metadata: { pinnedTerminals: terminals, pendingWork },
     }, tx)
-    return { id, deactivated, archived }
+    return { id, deactivated, archived, pendingWork, pinnedTerminals: terminals }
   })
 }
 

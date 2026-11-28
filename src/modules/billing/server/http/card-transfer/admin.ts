@@ -3,6 +3,7 @@ import { db } from '@/platform/database/prisma'
 import { err, ok } from '@/platform/http/response'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { auditAdmin } from '@/platform/audit/server'
+import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { requirePerm } from '@/modules/identity/server/access'
 import { bankSettingsImpact } from '@/modules/billing/server/pay/settings-impact'
 import { PayError } from '@/modules/billing/domain/pay'
@@ -35,7 +36,7 @@ export async function GET_accounts(req: NextRequest) {
     listArchivedBankAccounts(),
     db.paymentReceipt.groupBy({ by: ['bankAccountId'], where: { status: 'APPROVED' }, _count: { _all: true }, _sum: { amountMinor: true } }),
   ])
-  return ok({ archivedAccounts: archived.map(({ id, bankName, holderName, cardNumber, accountNumber, sheba }) => ({
+  return ok({ canDrain: actorHasFullAccess(admin), archivedAccounts: archived.map(({ id, bankName, holderName, cardNumber, accountNumber, sheba }) => ({
     id, bankName, holderName,
     suffix: (cardNumber || accountNumber || sheba).replace(/\D/g, '').slice(-4),
   })), accounts: accounts.map((account) => {
@@ -66,7 +67,7 @@ export async function SAVE_account(req: NextRequest) {
     }
     // The database guard also covers concurrent writes and legacy identifier formatting.
     if (error instanceof Error && error.message.includes('dedicated bank identity cannot be aliased or exposed through another account')) {
-      return err('شماره کارت، حساب یا شبای واردشده با یک حساب اختصاصی تداخل دارد. حساب موجود را بررسی کنید. اگر بایگانی شده، همان حساب را از بخش حساب‌های بایگانی‌شده برگردانید.', 409, { code: 'PAY_BANK_ACCOUNT_IDENTITY_CONFLICT' })
+      return err('شماره کارت، حساب یا شبا در یک حساب ثبت‌شدهٔ دیگر استفاده شده است. برای رفع تداخل، حساب موجود را بررسی کنید.', 409, { code: 'PAY_BANK_ACCOUNT_IDENTITY_CONFLICT' })
     }
     return err('ذخیرهٔ حساب بانکی انجام نشد. دوباره تلاش کنید.', 500)
   }
@@ -79,8 +80,11 @@ export async function DELETE_account(req: NextRequest) {
   if (!origin || !originIsThisSite(origin, req.headers.get('host'))) return err('مبدأ درخواست معتبر نیست', 403)
   const id = Number(req.nextUrl.searchParams.get('id'))
   if (!Number.isSafeInteger(id) || id <= 0) return err('invalid id')
+  const mode = req.nextUrl.searchParams.get('mode')
+  if (mode !== null && mode !== 'retire') return err('روش حذف معتبر نیست', 422)
+  if (mode === 'retire' && !actorHasFullAccess(admin)) return err('حذف از دریافت‌های جدید هنگام وجود پرداخت باز به دسترسی مدیر کل نیاز دارد', 403)
   try {
-    return ok(await retireBankAccount(id, { req, actor: admin }))
+    return ok(await retireBankAccount(id, { req, actor: admin }, mode === 'retire'))
   } catch (error) {
     return error instanceof TransferError ? err(error.message, error.status, error.code ? { code: error.code } : undefined)
       : err('حذف حساب بانکی انجام نشد؛ دوباره تلاش کنید', 500)

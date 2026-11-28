@@ -30,6 +30,7 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
     const invoice = row.invoice, gateway = invoice?.gateway
     const automatic = Boolean(collection || gateway && isAutomaticTransfer(gateway))
     const manual = !automatic && (row.gatewayAttemptProvider === 'CARD_TRANSFER' || row.gatewayAttemptProvider === 'MANUAL')
+    const bankRetired = verified && manual && gateway?.provider === 'CARD_TRANSFER' && Boolean(row.bankAccount?.archivedAt)
     const methods = verified && row.status === 'PENDING' && !underReview ? await payGatewayOptions(row, tx) : []
     const canResumeLocalStart = automatic && invoice?.status === 'UNPAID' && !invoice.providerTxnId && !invoice.paymentUrl &&
       ['STARTING', 'UNKNOWN'].includes(row.gatewayAttemptStatus) && methods.some(method => method.ref === row.gatewayAttemptRef)
@@ -44,8 +45,9 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
       ...(delivery ? { botDelivery: { status: delivery.status } } : {}),
       returnUrl: !botCheckout && verified && row.status === 'PAID' ? row.terminal.returnUrl : '',
       gateways: methods,
+      ...(bankRetired ? { bankRetired: true } : {}),
       selectedGateway: verified && invoice ? { gatewayRef: row.gatewayAttemptRef, provider: row.gatewayAttemptProvider, manual,
-        status: canResumeLocalStart ? 'FAILED' : row.gatewayAttemptStatus, paymentUrl: row.status === 'PENDING' && row.gatewayAttemptStatus === 'READY' ? invoice.paymentUrl : '', instructions: gateway?.instructions || '' } : null,
+        status: canResumeLocalStart ? 'FAILED' : row.gatewayAttemptStatus, paymentUrl: row.status === 'PENDING' && row.gatewayAttemptStatus === 'READY' ? invoice.paymentUrl : '', instructions: bankRetired ? '' : gateway?.instructions || '' } : null,
       receipt: receipt ? { ...receipt, createdAt: receipt.createdAt.toISOString() } : null,
       bank: verified && row.status === 'PENDING' && manual && gateway?.provider === 'CARD_TRANSFER' && row.bankAccount?.active ? { title: row.bankAccount.bankName, bankName: row.bankAccount.bankName, holderName: row.bankAccount.holderName, cardNumber: row.bankAccount.cardNumber, iban: row.bankAccount.sheba } : null,
     }

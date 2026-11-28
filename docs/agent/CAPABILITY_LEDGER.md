@@ -1,3 +1,8 @@
+Bank destination removal and re-registration 2026-11-29: local connected
+coverage for account deletion, preserved open receipts, registration after
+archiving and prevention of reference reuse across registrations.
+[Evidence](handoffs/MOBOCOM_PAY.md#remove-and-register-bank-destinations-again--2026-11-29).
+
 Pay Admin payment follow-up and settings impact 2026-11-29: VERIFIED_LOCAL with
 connected PostgreSQL, exact phone authorization, read-only dependency previews
 and local browser coverage. [Evidence](handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).

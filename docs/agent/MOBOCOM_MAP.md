@@ -1,3 +1,7 @@
+Bank retirement removes the destination from new receiving, preserving linked
+receipts and payments where present. Re-registration uses fresh settings and a
+shared reference lookup across historical registrations. [Handoff](handoffs/MOBOCOM_PAY.md#remove-and-register-bank-destinations-again--2026-11-29).
+
 Pay Admin follow-up uses Billing's payment finder, receipt/evidence records and
 audit history. Bank-purpose, terminal and SMS editors preview open work and
 affected Pay rows before save. [Handoff](handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).

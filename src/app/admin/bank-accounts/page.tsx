@@ -1,6 +1,6 @@
 'use client'
 import Link from '@/components/AppLink'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import styles from './bank-accounts.module.css'
 import SettingsImpact from '@/components/pay/admin/settings-impact'
 
@@ -13,6 +13,7 @@ const archivedAnchor = 'archived-bank-accounts'
 
 /** Bank accounts customers pay into with card-to-card / bank transfer. */
 export default function BankAccountsPage() {
+  const canDrain = useRef(false)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [archivedAccounts, setArchivedAccounts] = useState<ArchivedAccount[]>([])
   const [showArchived, setShowArchived] = useState(false)
@@ -27,6 +28,7 @@ export default function BankAccountsPage() {
     const data = await response?.json().catch(() => null)
     if (response?.ok && data) {
       setAccounts(data.accounts)
+      canDrain.current = data.canDrain === true
       setArchivedAccounts(data.archivedAccounts ?? [])
     }
     else setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true })
@@ -42,7 +44,6 @@ export default function BankAccountsPage() {
     const data = await response?.json().catch(() => null)
     setBusy(false)
     if (!response?.ok) {
-      if (data?.code === 'PAY_BANK_ACCOUNT_IDENTITY_CONFLICT') setShowArchived(true)
       setMessage({ text: data?.error || 'ذخیره نشد', error: true })
       return
     }
@@ -70,10 +71,12 @@ export default function BankAccountsPage() {
   }
 
   async function remove(account: Account) {
-    if (busy || !window.confirm(`حساب بانک ${account.bankName} (${account.holderName}) از فهرست حساب‌های دریافت برداشته شود؟`)) return
+    if (busy) return
+    const detail = canDrain.current ? '\nاگر پرداخت یا رسیدی در جریان باشد، سوابق حفظ می‌شوند و رسیدها در پنل قابل بررسی‌اند.' : ''
+    if (!window.confirm(`حساب بانک ${account.bankName} (${account.holderName}) از فهرست دریافت حذف شود؟${detail}`)) return
     setBusy(true); setMessage(null)
     try {
-      const response = await fetch(`/api/admin/bank-accounts?id=${account.id}`, { method: 'DELETE' })
+      const response = await fetch(`/api/admin/bank-accounts?id=${account.id}${canDrain.current ? '&mode=retire' : ''}`, { method: 'DELETE' })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
         setMessage({ text: data?.error || 'حذف حساب انجام نشد', error: true })
@@ -81,8 +84,12 @@ export default function BankAccountsPage() {
       }
       if (form.id === account.id) setForm(EMPTY)
       await load()
-      const text = data?.archived ? 'حساب از فهرست دریافت برداشته شد و سوابق آن حفظ شد.'
+      if (data?.archived) setShowArchived(true)
+      const outcome = data?.archived ? 'حساب از فهرست دریافت حذف شد و سوابق آن در بایگانی ماند.'
         : data?.deactivated ? 'حساب غیرفعال شد و سوابق آن حفظ شد.' : 'حساب حذف شد.'
+      const followup = data?.pendingWork ? ' رسیدهای این حساب را از بخش رسیدها پیگیری کنید.' : ''
+      const routing = data?.pinnedTerminals ? ' کارت مقصد پایانه‌های وابسته را در موبوکام پی تغییر دهید.' : ''
+      const text = outcome + followup + routing
       setMessage({ text, error: false })
     } catch {
       setMessage({ text: 'ارتباط برقرار نشد. وضعیت حساب را پس از بازخوانی فهرست بررسی کنید.', error: true })
@@ -108,7 +115,7 @@ export default function BankAccountsPage() {
       <label className="studio-field seo-wide"><span>توضیح برای مشتری (اختیاری)</span><input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="مثلاً: واریز پایا حداکثر تا پایان روز کاری بعد تأیید می‌شود" /></label>
       <label className="studio-switch seo-wide"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />فعال (روی فاکتورها نمایش داده شود)</label>
       {form.id > 0 && purposeChanged && <div className="seo-wide"><SettingsImpact url={'/api/admin/bank-accounts?' + new URLSearchParams({ impact: String(form.id), purpose: form.collectionUse })} /></div>}
-      {message?.error && <div className="xm-notice is-error seo-wide" role="alert">{message.text}{showArchived && archivedAccounts.length > 0 && <> <a href={`#${archivedAnchor}`}>مشاهده حساب‌های بایگانی‌شده</a></>}</div>}
+      {message?.error && <div className="xm-notice is-error seo-wide" role="alert">{message.text}</div>}
       <div className="seo-actions seo-wide"><button type="submit" className="btn btn-primary" disabled={busy}>{form.id ? 'ذخیرهٔ تغییرات' : 'افزودن حساب'}</button>{form.id > 0 && <button type="button" className="btn btn-ghost" onClick={() => setForm(EMPTY)}>انصراف</button>}</div>
     </form>
     <div className="table-wrap card"><table className="table"><thead><tr><th>بانک</th><th>صاحب حساب</th><th>کارت / شبا</th><th>رسید تأییدشده</th><th>وضعیت</th><th /></tr></thead><tbody>
@@ -124,7 +131,7 @@ export default function BankAccountsPage() {
     </tbody></table></div>
     {archivedAccounts.length > 0 && <details id={archivedAnchor} className="card" open={showArchived} onToggle={(event) => setShowArchived(event.currentTarget.open)}>
       <summary>حساب‌های بایگانی‌شده</summary>
-      <p className="muted">حساب پس از بازگردانی غیرفعال است. سوابق و تنظیمات قبلی آن حفظ می‌شوند.</p>
+      <p className="muted">برای ثبت دوبارهٔ شمارهٔ کارت، حساب یا شبا از فرم افزودن حساب استفاده کنید. برای ادامه با همان پرونده، حساب را به‌صورت غیرفعال بازگردانید.</p>
       <ul className={styles.archivedList} role="list">{archivedAccounts.map((account) => <li key={account.id}>
         <div className={styles.identity}><strong>{account.bankName}</strong><span className="muted">{account.holderName}</span>
           {account.suffix && <small className="muted">پایان شناسه <bdi>{account.suffix}</bdi></small>}

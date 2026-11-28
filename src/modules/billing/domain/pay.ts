@@ -225,6 +225,7 @@ export interface PayCheckout {
   merchantFeeRial?: string
   verification: { verified: boolean; phoneLast4: string }
   gateways: { ref: string; id: number | null; name: string; provider: string; manual: boolean; isDefault: boolean; automatic?: boolean }[]
+  bankRetired?: boolean
   selectedGateway: { gatewayRef: string; provider: string; manual: boolean; paymentUrl: string; status: string; instructions: string } | null
   receipt: { id: number; status: string; adminNote: string; createdAt: string } | null
   status: PayPaymentStatus
