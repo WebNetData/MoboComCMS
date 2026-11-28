@@ -1,5 +1,15 @@
 # Dedicated Cloud customer workspace — 2026-11-26
 
+## Workspace scrolling — 2026-11-28
+
+The Cloud page and its desktop/drawer navigation use the shared native
+scrollbar styling in `src/components/shell/WorkspaceScroll.module.css`.
+The account footer stays outside the scrolling rail, and mobile drawer
+focus handling stays with the Cloud shell.
+Continue in `.mobocom/pay-cloud-workspace-polish` on
+`feat/pay-cloud-workspace-polish`. See the
+[Pay and Cloud verification](MOBOCOM_PAY.md#workspace-scrolling-and-admin-overview--2026-11-28).
+
 ## Customer dashboard redesign — 2026-11-28
 
 ### Navigation and account portrait

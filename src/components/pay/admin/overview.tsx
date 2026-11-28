@@ -5,27 +5,33 @@ import styles from "../WorkspaceContent.module.css";
 import design from "./AdminWorkspace.module.css";
 
 const root = "/admin/mobocom-pay";
-const tools = [
-  { path: "merchants", icon: "users", title: "پذیرندگان و پایانه‌ها", hint: "دسترسی، کارمزد و کلیدهای پایانه" },
-  { path: "payments", icon: "card", title: "پرداخت‌های درگاه", hint: "وضعیت، مبالغ و رسید هر پرداخت" },
-  { path: "?view=reports", icon: "chart", title: "گزارش مالی درگاه", hint: "وصول، کارمزد، اعتبار و تسویه در بازهٔ دلخواه" },
-  { path: "reconciliation", icon: "sliders", title: "میز مغایرت", hint: "تطبیق مدرک بانکی و ثبت تصمیم مالی" },
-  { path: "operations", icon: "chart", title: "پایش بانکی", hint: "آمادگی منابع و ظرفیت مبلغ‌های یکتا" },
-  { path: "bank-events", icon: "bank", title: "رویدادهای بانک", hint: "مدرک واریز و وضعیت تطبیق" },
-  { path: "webhooks", icon: "terminal", title: "عملیات وبهوک", hint: "وضعیت ارسال رویداد به پذیرندگان" },
-  { path: "settings", icon: "sliders", title: "تنظیمات درگاه", hint: "سیاست دریافت، کارمزد و مسیر تسویه" },
+const toolGroups = [
+  { id: "payments", title: "پرداخت و تطبیق بانکی", tools: [
+    { path: "payments", icon: "card", title: "پرداخت‌های درگاه", hint: "وضعیت، مبالغ و رسید هر پرداخت" },
+    { path: "reconciliation", icon: "sliders", title: "میز مغایرت", hint: "تطبیق مدرک بانکی و ثبت تصمیم مالی" },
+    { path: "bank-events", icon: "bank", title: "رویدادهای بانک", hint: "مدرک واریز و وضعیت تطبیق" },
+  ] },
+  { id: "merchants", title: "پذیرندگان و اتصال‌ها", tools: [
+    { path: "merchants", icon: "users", title: "پذیرندگان و پایانه‌ها", hint: "دسترسی، کارمزد و کلیدهای پایانه" },
+    { path: "webhooks", icon: "terminal", title: "عملیات وبهوک", hint: "وضعیت ارسال رویداد به پذیرندگان" },
+  ] },
+  { id: "operations", title: "پایش، گزارش و تنظیمات", tools: [
+    { path: "operations", icon: "chart", title: "پایش بانکی", hint: "آمادگی منابع و ظرفیت مبلغ‌های یکتا" },
+    { path: "?view=reports", icon: "chart", title: "گزارش مالی درگاه", hint: "وصول، کارمزد، اعتبار و تسویه در بازهٔ دلخواه" },
+    { path: "settings", icon: "sliders", title: "تنظیمات درگاه", hint: "سیاست دریافت، کارمزد و مسیر تسویه" },
+  ] },
 ] as const;
 
 export default function AdminOverview({ data }: { data: PayAdminOverview }) {
   const { workQueue, permissions, settings } = data;
   const queue = [
-    { href: "settlements", label: "درخواست تسویه", count: workQueue.requestedSettlements, icon: "wallet" },
-    { href: "settlements", label: "تسویه آمادهٔ انتقال", count: workQueue.approvedSettlements, icon: "bank" },
     ...(permissions.manage ? [
       { href: "receipts", label: "رسید در انتظار بررسی", count: workQueue.pendingReceipts, icon: "receipt" },
       { href: "merchants", label: "پذیرنده در انتظار بررسی", count: workQueue.pendingMerchants, icon: "users" },
     ] : []),
-  ];
+    { href: "settlements", label: "درخواست تسویه", count: workQueue.requestedSettlements, icon: "wallet" },
+    { href: "settlements", label: "تسویه آمادهٔ انتقال", count: workQueue.approvedSettlements, icon: "bank" },
+  ].sort((a, b) => Number(b.count > 0) - Number(a.count > 0));
   return (
     <div className={`${styles.workspace} ${design.overview}`}>
       <section className={styles.panel} aria-labelledby="pay-queue-title">
@@ -46,21 +52,26 @@ export default function AdminOverview({ data }: { data: PayAdminOverview }) {
       {permissions.manage && <div className={`${styles.adminColumns} ${design.overviewColumns}`}>
         <section className={styles.panel} aria-labelledby="pay-tools-title">
           <div className={styles.sectionHead}><div><h2 id="pay-tools-title">ابزارهای مدیریت</h2></div></div>
-          <ul className={`${styles.linkGrid} ${design.toolGrid}`}>
-            {tools.map(tool => <li key={tool.path}><Link href={root + (tool.path.startsWith("?") ? "" : "/") + tool.path}>
-              <span className={styles.tileIcon}><Icon name={tool.icon} size={18} /></span>
-              <span><strong>{tool.title}</strong><small>{tool.hint}</small></span>
-              <Icon name="arrow" size={15} />
-            </Link></li>)}
-          </ul>
+          <div className={design.toolGroups}>
+            {toolGroups.map(group => <section key={group.id} className={design.toolGroup} aria-labelledby={`pay-tools-${group.id}`}>
+              <h3 id={`pay-tools-${group.id}`}>{group.title}</h3>
+              <ul className={styles.linkGrid}>
+                {group.tools.map(tool => <li key={tool.path}><Link href={root + (tool.path.startsWith("?") ? "" : "/") + tool.path}>
+                  <span className={styles.tileIcon}><Icon name={tool.icon} size={18} /></span>
+                  <span><strong>{tool.title}</strong><small>{tool.hint}</small></span>
+                  <Icon name="arrow" size={15} />
+                </Link></li>)}
+              </ul>
+            </section>)}
+          </div>
         </section>
         <section className={styles.panel} aria-labelledby="pay-config-title">
           <div className={styles.sectionHead}><div><h2 id="pay-config-title">وضعیت پیکربندی</h2><p>آمادگی تنظیمات دریافت و تسویه</p></div></div>
           <dl className={`${styles.statusList} ${design.readiness}`}>
-            <div><dt>دریافت درگاه</dt><dd data-ready={settings.incomingEnabled}>{settings.incomingEnabled ? "فعال" : "غیرفعال"}</dd></div>
-            <div><dt>تطبیق پیامک بانکی</dt><dd data-ready={settings.bale.enabled}>{settings.bale.enabled ? "فعال" : "غیرفعال"}</dd></div>
+            <div><dt><Link href={root + "/settings#pay-receive-settings"}>دریافت درگاه</Link></dt><dd data-ready={settings.incomingEnabled}>{settings.incomingEnabled ? "فعال" : "غیرفعال"}</dd></div>
+            <div><dt><Link href={root + "/settings#pay-sms-policy"}>تطبیق پیامک بانکی</Link></dt><dd data-ready={settings.bale.enabled}>{settings.bale.enabled ? "فعال" : "غیرفعال"}</dd></div>
             <div><dt>صورت‌حساب بانکی</dt><dd data-ready={data.readiness.bankFeedReady}>{data.readiness.bankFeedReady ? "پیکربندی شده" : "پیکربندی نشده"}</dd></div>
-            <div><dt>مسیرهای تسویهٔ فعال</dt><dd>{settings.rails.filter(rail => rail.enabled).length.toLocaleString("fa-IR")}</dd></div>
+            <div><dt><Link href={root + "/settings#pay-settlement-settings"}>مسیرهای تسویهٔ فعال</Link></dt><dd>{settings.rails.filter(rail => rail.enabled).length.toLocaleString("fa-IR")}</dd></div>
           </dl>
           <Link className={styles.guideLink} href={root + "/operations"}>مشاهدهٔ وضعیت منابع <Icon name="arrow" size={16} /></Link>
         </section>

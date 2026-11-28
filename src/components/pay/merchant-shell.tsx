@@ -10,6 +10,7 @@ import { usePathname } from '@/platform/routing/navigation'
 import { useShellGroups } from '@/components/shell/ShellNav'
 import MerchantNavigation from './merchant-navigation'
 import MerchantDrawer from './merchant-drawer'
+import scroll from '@/components/shell/WorkspaceScroll.module.css'
 import s from './MerchantShell.module.css'
 
 function MerchantAccount({ name, email, image, authenticated, onNavigate }: { name: string; email: string; image: string; authenticated: boolean; onNavigate?: () => void }) {
@@ -35,7 +36,7 @@ export default function MerchantShell({ children, locale, theme }: { children: R
   useEffect(close, [path, close])
   const navigation = <MerchantNavigation path={path} choice={groups.choice} onToggle={groups.toggle} onNavigate={close} />
   const account = { name: session?.user?.name || '', email: session?.user?.email || '', image: session?.user?.image || '', authenticated: status === 'authenticated' }
-  return <div className={s.shell} dir="rtl">
+  return <div className={`${s.shell} ${scroll.shell}`} dir="rtl">
     <a href="#merchant-content" className={s.skip}>رفتن به محتوای پنل</a>
     <header className={s.header}>
       <Link href="/pay/merchant" className={s.brand}><span className={s.mark}><Icon name="card" size={23} /></span><bdi>MoboCom Pay</bdi></Link>

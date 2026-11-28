@@ -28,6 +28,7 @@ import PeoplePicker from './PeoplePicker'
 import StudioPicker from './StudioPicker'
 import { optionsOf, useSectionLists } from './useSectionLists'
 import ItemAudiencePanel from '@/components/admin/ItemAudiencePanel'
+import CategoryChecklist from '@/components/admin/CategoryChecklist'
 import CanonicalAliasPanel from './CanonicalAliasPanel'
 import { mediaPublicationIssues } from '@/modules/media/domain/publication'
 
@@ -513,32 +514,36 @@ type TermValue = { ids: number[]; primary: number | null }
 
 /** Category tree checkboxes with a “main category” choice (used for URLs and breadcrumbs). */
 export function TermPicker({ taxonomy, value, onChange }: { taxonomy: string; value: TermValue; onChange: (value: TermValue, projected?: Record<string, string>) => void }) {
-  const [options, setOptions] = useState<TermOption[] | null>(null)
-  const [filter, setFilter] = useState('')
+  const [result, setResult] = useState<{ taxonomy: string; options: TermOption[] | null } | null>(null)
   useEffect(() => {
-    let alive = true
-    fetch(`/api/admin/taxonomy?tax=${encodeURIComponent(taxonomy)}&options=1`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { options: [] })).then((d) => alive && setOptions(d.options || [])).catch(() => alive && setOptions([]))
-    return () => { alive = false }
+    const controller = new AbortController()
+    async function load() {
+      try {
+        const response = await fetch(`/api/admin/taxonomy?tax=${encodeURIComponent(taxonomy)}&options=1`, { cache: 'no-store', signal: controller.signal })
+        if (!response.ok) throw new Error('Taxonomy options failed to load')
+        const { options } = await response.json() as { options: TermOption[] }
+        if (!controller.signal.aborted) setResult({ taxonomy, options })
+      } catch {
+        if (!controller.signal.aborted) setResult({ taxonomy, options: null })
+      }
+    }
+    void load()
+    return () => controller.abort()
   }, [taxonomy])
-  const change = (next: TermValue) => onChange(next, options && isTaxonomy(taxonomy) ? termProjectionChange(taxonomy, options, value, next) : {})
-  const toggle = (id: number) => {
-    const ids = value.ids.includes(id) ? value.ids.filter((x) => x !== id) : [...value.ids, id]
-    change({ ids, primary: ids.includes(value.primary ?? -1) ? value.primary : ids[0] ?? null })
-  }
   const manage = <Link href={`/admin/taxonomy?tax=${taxonomy}`} target="_blank" className="text-sm">مدیریت دسته‌ها ↗</Link>
-  if (!options) return <p className="muted text-sm">در حال بارگذاری دسته‌ها…</p>
-  if (!options.length) return <p className="muted text-sm">هنوز دسته‌ای ساخته نشده. {manage}</p>
-  const shown = filter.trim() ? options.filter((o) => o.name.includes(filter.trim())) : options
-  return <div className="tx-picker">
-    <div className="tx-picker-head"><input className="input" type="search" placeholder="جست‌وجوی دسته…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="جست‌وجوی دسته" />{manage}</div>
-    <ul aria-label="دسته‌ها">
-      {shown.map((o) => <li key={o.id} style={{ paddingInlineStart: `${(filter ? 0 : o.depth - 1) * 18}px` }}>
-        <label><input type="checkbox" checked={value.ids.includes(o.id)} onChange={() => toggle(o.id)} />{o.name}</label>
-        {value.ids.includes(o.id) && <button type="button" className={`tx-primary${value.primary === o.id ? ' is-on' : ''}`} aria-pressed={value.primary === o.id} onClick={() => change({ ...value, primary: o.id })}>{value.primary === o.id ? '★ دستهٔ اصلی' : '☆ اصلی شود'}</button>}
-      </li>)}
-    </ul>
-    <small className="muted">{value.ids.length ? `${value.ids.length.toLocaleString('fa-IR')} دسته انتخاب شده؛ دستهٔ اصلی در نشانی و مسیر صفحه نمایش داده می‌شود.` : 'حداقل یک دسته انتخاب کنید.'} فیلدهای مرتبط مثل ژانر از دسته‌های انتخابی پر می‌شوند؛ ارتباط هر شاخه در مدیریت دسته‌ها قابل تنظیم است.</small>
-  </div>
+  if (result?.taxonomy !== taxonomy) return <p className="muted text-sm" role="status">در حال بارگذاری دسته‌ها…</p>
+  const { options } = result
+  if (!options) return <p className="muted text-sm" role="status">دریافت دسته‌ها ناموفق بود. {manage}</p>
+
+  const change = (next: TermValue) => onChange(next, isTaxonomy(taxonomy) ? termProjectionChange(taxonomy, options, value, next) : {})
+
+  return <CategoryChecklist label="دسته‌بندی و زیردسته" categories={options} selected={value.ids} primary={value.primary}
+    action={manage} hint="دستهٔ اصلی در مسیر صفحه نمایش داده می‌شود. دسته‌ها می‌توانند فیلدهای مرتبط مثل ژانر را هم تکمیل کنند."
+    onToggle={(id, checked) => {
+      const ids = checked ? [...value.ids, id] : value.ids.filter(item => item !== id)
+      change({ ids, primary: value.primary != null && ids.includes(value.primary) ? value.primary : ids[0] ?? null })
+    }}
+    onPrimary={id => change({ ...value, primary: id })} />
 }
 
 export type LinkRow = { label: string; kind: string; quality: string; size: string; audio: string; subtitle: boolean; language?: string; url: string; access: string; platform?: string; architecture?: string; checksum?: string; disabled?: boolean; clicks?: number; price?: string; priceVip?: string; sales?: number }

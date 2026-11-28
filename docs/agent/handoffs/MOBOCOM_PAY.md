@@ -1,3 +1,29 @@
+## Workspace scrolling and Admin overview — 2026-11-28
+
+- Continue in `.mobocom/pay-cloud-workspace-polish` on
+  `feat/pay-cloud-workspace-polish`, based on main `450b2a43`.
+- The merchant page and navigation use the same native scrollbar treatment
+  as Cloud. Menu scrolling remains independent of the account footer.
+- Admin orders actions with open items before empty queues. Its overview groups
+  the existing destinations by payment and reconciliation, merchant
+  connections, and monitoring, reporting and configuration. Configuration
+  rows link directly to the corresponding settings. The global Admin menu
+  retains its existing owner. The Pay tabs wrap within the content width
+  without horizontal scrolling.
+- Verified locally against fresh PostgreSQL with an unprivileged fixture role:
+  `cloud-workspace` and `pay-merchant-account` passed. TypeScript and
+  `git diff --check` passed. React Doctor on the six changed React files
+  returned zero errors and two existing warnings, reproduced on the base
+  Admin component (complexity and duplicate JSX).
+- Edge evidence is in `var/pay-cloud-scroll/`. Admin was checked at 320,
+  390, 1440 and 1920 px in light and dark themes, including all local tabs,
+  the priority queue with a pending merchant, settings deep link, payments
+  destination and scoped axe. Both dashboards passed at 320, 390, 768,
+  1024, 1440 and 1920 px, including a measured 8px viewport scrollbar
+  on short desktop screens, independent menu scrolling, account email
+  visibility, drawer Escape and scoped axe.
+- Rollback is a revert of the UI slice. There is no migration or payment contract change.
+
 ## Merchant dashboard redesign — 2026-11-28
 
 - Worktree `.mobocom/pay-private-api-access`, branch

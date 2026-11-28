@@ -17,6 +17,7 @@ import ProductFilesEditor from '@/components/admin/store/ProductFilesEditor'
 import OrderAsk from '../OrderAsk'
 import DeliveryTemplate from '../DeliveryTemplate'
 import CategoryTreePicker from '../CategoryTreePicker'
+import { categoryOptions as storeCategoryOptions } from '@/modules/site/domain/categories'
 import { OrganizationScope } from '@/components/media/OrganizationScope'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
 import ItemAudiencePanel from '@/components/admin/ItemAudiencePanel'
@@ -89,7 +90,7 @@ export default function ProductEditorPage() {
 
   if (!form) return <StoreShell title="ویرایش محصول">{error ? <Notice tone="error">{error}</Notice> : <div className="sa-skeleton" aria-busy="true" />}</StoreShell>
 
-  const categoryOptions = categories.map((category) => ({ value: String(category.id), label: category.name }))
+  const categoryOptions = storeCategoryOptions(categories, 'fa')
   const brandOptions = brands.map((brand) => ({ value: String(brand.id), label: brand.name }))
   // The main category's attribute group (inherited from the nearest ancestor that has one): specifications and variant attributes.
   let groupOwner = categories.find((c) => String(c.id) === String(form.categoryId))

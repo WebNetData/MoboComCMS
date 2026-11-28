@@ -31,7 +31,7 @@
 .sidebarHeading { display: flex; align-items: center; gap: 12px; padding: 0 8px 16px; border-bottom: 1px solid var(--sds-color-border-default-default); }
 .sidebarHeading strong { display: block; font-size: .9375rem; font-weight: 600; }
 .sidebarSymbol { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--sds-color-border-default-default); border-radius: 12px; color: var(--merchant-accent); }
-.navigation { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb,var(--merchant-muted) 32%,transparent) transparent; padding: 4px; margin: 0; }
+.navigation { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 4px; margin: 0; }
 .navigation :global(.ws-part) { margin: 0 0 4px; }
 .navigation :global(.ws-caption) { margin: 16px 12px 8px; padding: 0; color: var(--merchant-muted); font-size: .6875rem; font-weight: 500; }
 .navigation :global(.ws-toggle), .navigation :global(.ws-flat) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: 12px; color: inherit; background: transparent; font: inherit; font-size: .8125rem; font-weight: 600; text-decoration: none; text-align: start; cursor: pointer; }

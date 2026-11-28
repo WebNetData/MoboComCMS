@@ -8,6 +8,7 @@ import CoverField from './CoverField'
 import { OrganizationScope, useAssetOrganization } from '@/components/media/OrganizationScope'
 import type { AssetOrganization } from '@/modules/downloads/domain/organization'
 import CategoryPicker from './CategoryPicker'
+import CategoryChecklist, { type ChecklistCategory } from '@/components/admin/CategoryChecklist'
 import AiAutofill from './AiAutofill'
 import { useAiPageRecord } from '@/components/admin/ai/PageContext'
 import PublishReview, { previewValue, type ReviewRow } from './PublishReview'
@@ -29,6 +30,7 @@ export interface FieldDef {
   label: string
   type?: 'text' | 'textarea' | 'number' | 'datetime-local' | 'checkbox' | 'select' | 'multiselect' | 'richtext' | 'image'
   options?: { value: string; label: string }[]
+  categoryNodes?: ChecklistCategory[]
   /** The choices the form offers when they are fewer than the list names (an author's statuses). */
   formOptions?: { value: string; label: string }[]
   optionsFromRows?: (rows: any[], editId: number | null) => { value: string; label: string }[]
@@ -447,7 +449,17 @@ export default function AdminCrud({ type, fields: allFields, titleKey = 'title',
           placeholder={fl.label}
           dir={fl.dir || (/En$/.test(fl.key) ? 'ltr' : 'rtl')}
         /></OrganizationScope>
-      ) : fl.type === 'multiselect' ? <CategoryPicker label={fl.label} options={fl.options || []} value={form[fl.key] || []} onChange={value => setForm(current => ({ ...current, [fl.key]: value }))} /> : fl.type === 'image' ? <OrganizationScope value={inheritedOrganization || itemOrganization}><CoverField value={form[fl.key] || ''} title={form[fa ? 'title' : 'titleEn'] || form.title || ''} onChange={value => setForm(current => ({ ...current, [fl.key]: value }))} onBusy={setUploading} role={fl.key === 'cover' || fl.key === 'image' ? 'cover' : 'image'} /></OrganizationScope> : fl.type === 'textarea' ? (
+      ) : fl.type === 'multiselect' ? (
+        fl.categoryNodes ? <CategoryChecklist label={fl.label} categories={fl.categoryNodes}
+          selected={(Array.isArray(form[fl.key]) ? form[fl.key] : []).map(Number)}
+          onToggle={(id, checked) => setForm(current => {
+            const ids: unknown[] = Array.isArray(current[fl.key]) ? current[fl.key] : []
+            const previous = ids.map(String)
+            const value = checked ? [...previous, String(id)] : previous.filter(item => item !== String(id))
+            return { ...current, [fl.key]: value }
+          })} />
+        : <CategoryPicker label={fl.label} options={fl.options || []} value={form[fl.key] || []} onChange={value => setForm(current => ({ ...current, [fl.key]: value }))} />
+      ) : fl.type === 'image' ? <OrganizationScope value={inheritedOrganization || itemOrganization}><CoverField value={form[fl.key] || ''} title={form[fa ? 'title' : 'titleEn'] || form.title || ''} onChange={value => setForm(current => ({ ...current, [fl.key]: value }))} onBusy={setUploading} role={fl.key === 'cover' || fl.key === 'image' ? 'cover' : 'image'} /></OrganizationScope> : fl.type === 'textarea' ? (
         <textarea id={`${formId}-${fl.key}`} className="textarea" rows={fl.key === 'content' || fl.key === 'contentEn' ? 6 : 3} dir={fl.dir} value={form[fl.key] || ''} onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })} required={fl.required} />
       ) : fl.type === 'checkbox' ? (
         <label className="flex items-center gap-2 text-sm mx-check" style={{ minHeight: '2.75rem' }}>

@@ -85,14 +85,7 @@ export default function Admin({ initialView = "overview" }: { initialView?: stri
   };
   return (
     <section className={`${s.page} ${design.page}`} dir="rtl">
-      <WorkspaceHeader area="admin" view={initialView}>
-        {data.permissions.manage && (
-          <div className={design.bankStatus} data-ready={data.readiness.bankFeedReady}>
-            <span className={design.statusIcon}><Icon name="bank" size={19} /></span>
-            <span><small>صورت‌حساب بانکی</small><strong>{data.readiness.bankFeedReady ? "پیکربندی شده" : "پیکربندی نشده"}</strong></span>
-          </div>
-        )}
-      </WorkspaceHeader>
+      <WorkspaceHeader area="admin" view={initialView} />
       <ErrorNotice error={error} />
       <PayNavigation area="admin" current={initialView === "reports" ? "overview" : initialView} canManage={data.permissions.manage} />
       <div className={design.content} data-pay-admin-content>

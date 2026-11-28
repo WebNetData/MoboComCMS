@@ -11,6 +11,7 @@ import { useShellGroups } from '@/components/shell/ShellNav'
 import CloudNavigation from './cloud-navigation'
 import CloudDrawer from './cloud-drawer'
 import { cloudDashboardPath, cloudMenuLabel } from './cloud-menu'
+import scroll from '@/components/shell/WorkspaceScroll.module.css'
 import s from './cloud-shell.module.css'
 
 function CloudAccount({ onNavigate }: { onNavigate?: () => void }) {
@@ -37,7 +38,7 @@ export default function CloudShell({ children, locale, theme, name }: { children
   const close = useCallback(() => setOpen(false), [])
   useEffect(close, [path, close])
 
-  return <div className={s.shell} dir="rtl">
+  return <div className={`${s.shell} ${scroll.shell}`} dir="rtl">
     <a href="#cloud-content" className={s.skip}>رفتن به محتوای پنل</a>
     <header className={s.header}>
       <div className={s.headerStart}>
