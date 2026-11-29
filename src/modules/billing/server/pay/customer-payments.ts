@@ -8,6 +8,7 @@ import { payAudit, payTransaction } from './context'
 import { requirePayPayer } from './payer'
 import { collectionProjection, paymentView } from './payment-view'
 import { eligibleForRefundRequest, refundSummaryFields } from './refunds'
+import { notifyLinkedPayCustomer } from './invoice-messages'
 
 export async function claimCustomerPayment(req: NextRequest, id: string) {
   return payTransaction(async tx => {
@@ -17,11 +18,12 @@ export async function claimCustomerPayment(req: NextRequest, id: string) {
     const member = await tx.user.findUnique({ where: { id: user.id }, select: { phone: true, phoneVerifiedAt: true } })
     if (!member?.phoneVerifiedAt || normalizeMobile(member.phone) !== phone)
       throw new PayError('شمارهٔ تأییدشدهٔ حساب باید با شمارهٔ این پرداخت یکسان باشد', 403)
-    const current = await tx.payPayment.findUniqueOrThrow({ where: { id }, select: { payerAccountId: true } })
+    const current = await tx.payPayment.findUniqueOrThrow({ where: { id }, select: { payerAccountId: true, status: true } })
     if (current.payerAccountId === user.id) return { linked: true }
     const linked = await tx.payPayment.updateMany({ where: { id, payerAccountId: null }, data: { payerAccountId: user.id } })
     if (linked.count !== 1) throw new PayError('این پرداخت به حساب دیگری متصل است', 409)
     await payAudit(tx, { ...user, req }, 'payment.customer-linked', id)
+    if (current.status === 'PAID') await notifyLinkedPayCustomer(tx, id, user.id)
     return { linked: true }
   })
 }

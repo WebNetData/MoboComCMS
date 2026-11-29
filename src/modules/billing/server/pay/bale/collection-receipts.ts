@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { notifyPayReceiptRejection } from '../invoice-messages'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Prisma } from '@prisma/client'
@@ -97,6 +98,7 @@ export async function reviewCollectionReceipt(admin: { id: number; email: string
       else { const changed = await tx.payBaleCollection.updateMany({ where: { id: row.id, status: 'UNDER_REVIEW', receiptId }, data: { status: 'REVIEW', activeInvoiceId: null, reviewReason: 'RECEIPT_REJECTED' } }); if (changed.count !== 1) throw new PayError('درخواست هم‌زمان تغییر کرده است', 409) }
     }
     await auditSystemStrict({ actor: admin, action: 'mobocom-pay.transfer.receipt-review', targetType: 'mobocom-pay', targetId: row.id, metadata: { receiptId, action: paid ? 'already-paid' : action, selfReview } }, tx)
+    if (!paid && action === 'reject' && row.invoice.payCollection) await notifyPayReceiptRejection(tx, row.invoice.payCollection, receiptId)
     return receiptReviewResult(paid || action === 'approve' ? 'APPROVED' : 'REJECTED', paid,
       paid ? collectionConfirmation(row) : action === 'approve' ? { method: 'MANUAL', source: 'STAFF' } : { method: 'NONE', source: '' })
   })

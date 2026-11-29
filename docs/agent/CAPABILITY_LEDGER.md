@@ -1,3 +1,8 @@
+Merchant Pay order follow-up and customer invoice notices 2026-11-29:
+private revisioned reference/note and canonical Inbox projection, with
+connected ownership, concurrent edit and message checks.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-order-follow-up-and-invoice-messages--2026-11-29).
+
 Pay Rial reserve release and ledger comparison 2026-11-29: verified locally
 with connected PostgreSQL and scoped Edge checks. The owner excluded USDT
 refund execution. [Evidence](handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).

@@ -1,3 +1,10 @@
+# MoboCom Pay internal order follow-up and invoice messages — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. The merchant-only note
+and reference stay scoped to Billing. Linked customers view existing Pay
+notices from the canonical Inbox.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#merchant-order-follow-up-and-invoice-messages--2026-11-29).
+
 # MoboCom Pay reserve release and ledger comparison — 2026-11-29
 
 Continue on `dev` in `.mobocom/pay-sms-fee-share`. The Rial reserve can be

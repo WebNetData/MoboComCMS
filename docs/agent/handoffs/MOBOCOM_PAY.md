@@ -3753,3 +3753,32 @@ migration manifest checks passed. React Doctor reported incomplete
 maintainability coverage and two complexity warnings.
 The full final `npm run test:pay` run passed all 18 connected suites with
 the fixture and disposable database cleanup completed.
+
+## Merchant order follow-up and invoice messages — 2026-11-29
+
+Continued on `dev` from `4c34f033`. Billing adds a merchant-only order
+reference and private note behind a dedicated session endpoint. The prior
+revision protects concurrent browser edits; Audit records only the revision.
+The reference participates in exact merchant panel search, while machine and
+CSV results retain their previous projections and lookup rules. The order
+facts and hosted checkout remain independent of the private note.
+
+The linked customer can open an invoice's account Inbox messages. Billing
+emits payment confirmation and receipt rejection events through the
+canonical Inbox inside the current transaction, and reads refund decisions
+from the existing events. All message keys are exact and scoped to the
+linked customer. The view shows up to 50 actual stored messages, with no
+historical backfill and no OTP or SMS transport detail.
+
+Migration `20270419070000_pay_internal_order` adds only the optional order
+record. Retain saved private fields if rolling back the application.
+
+All 18 connected Pay suites passed after migration; the final rejection
+events were then checked with connected shared checkout and Bale collection.
+Those assertions cover isolation, revision races, exact private reference
+search, the public/CSV exclusion and invoice-scoped message chronology.
+Edge verified private edit and search, the linked customer's message
+history and scoped axe on the existing local app. TypeScript, architecture,
+security, schema parity and manifest checks passed. React Doctor reported
+the existing merchant payment component complexity warning and incomplete
+maintainability coverage. Independent source review found no concrete issue.

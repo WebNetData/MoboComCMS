@@ -15,6 +15,7 @@ import { ListControls, Pager, PaymentTable, SettlementTable } from "./tables";
 import FeeShare from "./fee-share";
 import OrderLines, { type ItemDraft } from "./order-lines";
 import PaymentLifecycle from "./payment-lifecycle";
+import InternalOrder from "./internal-order";
 import { payOrderDetails } from "@/modules/billing/domain/pay-order";
 import s from "../Pay.module.css";
 import m from "./Dashboard.module.css";
@@ -210,7 +211,10 @@ export default function Payments({
       {payments ? (
         <PaymentTable items={payments.items} renderDetails={id => {
           const row = payments.items.find(item => item.id === id);
-          return row ? <PaymentLifecycle key={id} row={row} onChanged={() => void action(async () => {})} /> : null;
+          return row ? <div className={s.stack} key={id}>
+            <PaymentLifecycle row={row} onChanged={() => void action(async () => {})} />
+            <InternalOrder paymentId={id} />
+          </div> : null;
         }} />
       ) : error ? (
         <p>دریافت فهرست ناموفق بود. از به‌روزرسانی استفاده کنید.</p>

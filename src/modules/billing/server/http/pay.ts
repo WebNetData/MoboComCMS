@@ -12,6 +12,7 @@ import { payFinancialRefundRows, payFinancialTransactionRows, payLedgerDiscrepan
 import { changeMerchantPaymentLifecycle } from '../pay/payment-lifecycle'
 import { payRefundQueue, reviewPayRefund } from '../pay/refunds'
 import { executePayRefund } from '../pay/refund-execution'
+import { readInternalPayOrder, saveInternalPayOrder } from '../pay/internal-order'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
@@ -169,6 +170,15 @@ export async function payHttp(req: NextRequest, context: { params: Promise<{ res
     if (parts.length === 2 && resource === 'payments' && req.method === 'GET') {
       const payment = await payPaymentById(actor, parts[1])
       return apiOk(machine ? machinePayment(payment) : payment)
+    }
+    if (!machine && parts.length === 2 && resource === 'internal-orders') {
+      if (!/^[A-Za-z0-9_-]{32}$/.test(parts[1])) throw new PayError('شناسهٔ پرداخت معتبر نیست', 422)
+      if (req.method === 'GET') return apiOk(await readInternalPayOrder(actor, parts[1]))
+      if (req.method === 'PATCH') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        return apiOk(await saveInternalPayOrder(actor, parts[1], await readJsonObject(req, 8192)))
+      }
     }
     if (!machine && parts.length === 2 && resource === 'payments' && req.method === 'PATCH') {
       const origin = req.headers.get('origin')

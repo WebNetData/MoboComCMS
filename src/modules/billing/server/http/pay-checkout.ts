@@ -12,6 +12,7 @@ import { claimCustomerPayment, customerPayments } from '@/modules/billing/server
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { issuePayReceiptCode, verifyPayReceiptCode } from '@/modules/billing/server/pay'
 import { requestPayRefund } from '../pay/refunds'
+import { customerPayInvoiceMessages } from '../pay/invoice-messages'
 
 export async function payCheckoutAction(req: NextRequest, context: { params: Promise<{ id: string; action: string }> }) {
   try {
@@ -62,7 +63,15 @@ export async function getPayReceiptVerification(req: NextRequest) {
   } catch (error) { return payHttpFailure(error) }
 }
 export async function getCustomerPayInvoices(req: NextRequest) {
-  try { return apiOk(await customerPayments(req)) }
+  try {
+    const payment = req.nextUrl.searchParams.get('messagesFor')
+    if (payment !== null) {
+      if (!(await rateLimitStrict('pay:invoice-messages:' + clientIp(req.headers), 100, 60000)).ok)
+        throw new PayError('درخواست زیاد است', 429)
+      return apiOk(await customerPayInvoiceMessages(req, payment))
+    }
+    return apiOk(await customerPayments(req))
+  }
   catch (error) { return payHttpFailure(error) }
 }
 export async function postCustomerPayRefund(req: NextRequest) {

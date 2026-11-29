@@ -126,3 +126,17 @@ correct merchant wallet credit including currency and withdrawable delta.
 For invoice-less legacy payments it also accepts the original matched
 bank evidence with the same account, payment, reference, amount and time.
 The report links to each payment case and exports up to 1,000 rows.
+
+## Merchant order follow-up and customer invoice messages
+
+Item 21 adds an optional merchant-only reference and freeform note keyed to
+the Pay payment. Edits claim the prior revision and record an audit event
+without copying the text. The private merchant payment list can search by
+exact reference. Notes stay outside customer checkout, versioned APIs and
+CSV. Replacement links remain distinct payments.
+
+Item 11 presents the linked customer's canonical Inbox events on the
+invoice. Payment confirmation, rejected receipt and refund outcomes point
+to this view. The server resolves exact event keys from the owned payment,
+its rejected receipts and its refund. It does not reconstruct missing
+historical Inbox events. OTP and transport messages stay in their owners.

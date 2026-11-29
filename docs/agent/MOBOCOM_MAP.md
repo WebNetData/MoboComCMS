@@ -1,3 +1,7 @@
+Merchant Pay notes and invoice notices use Billing's private payment scope
+and the canonical account Inbox.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-order-follow-up-and-invoice-messages--2026-11-29).
+
 Pay reserve release and order/collection/Wallet comparison extend the
 existing Billing queue and report.
 [Pay handoff](handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).

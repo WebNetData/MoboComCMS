@@ -6162,6 +6162,7 @@ model PayPayment {
   replacementPayment PayPayment? @relation("PayReplacement")
   supportTickets Ticket[]
   payerAccountId Int?
+  internalOrder PayInternalOrder?
   refundRequest PayRefundRequest?
   payerAccount User? @relation("PayPayerAccount", fields: [payerAccountId], references: [id], onDelete: SetNull)
   totalMinor BigInt
@@ -6201,6 +6202,16 @@ model PayPayment {
   @@index([assignedBankAccountId, status])
 }
 
+
+model PayInternalOrder {
+  paymentId String @id
+  payment PayPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  reference String @default("")
+  note String @default("")
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+  @@index([reference])
+}
 
 model PayRefundRequest {
   id String @id

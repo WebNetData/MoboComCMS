@@ -7,6 +7,7 @@ import { Badge, ErrorNotice } from './shared'
 import type { PayCheckout } from '@/modules/billing/domain/pay'
 import OrderSummary from './checkout/order-summary'
 import CustomerRefund from './customer-refund'
+import InvoiceMessages from './invoice-messages'
 import type { PayRefundSummary } from '@/modules/billing/domain/pay-refund'
 import s from './Pay.module.css'
 
@@ -47,6 +48,7 @@ export default function CustomerPayInvoices() {
         </Link>
       </div>
       {(row.canRequestRefund || row.refundRequest) && <CustomerRefund paymentId={row.id} initial={row.refundRequest} />}
+      <InvoiceMessages paymentId={row.id} />
       {row.supportTickets.length > 0 && <ul className={s.stack}>{row.supportTickets.map(ticket => <li key={ticket.id}>
         <Link href={'/dashboard/tickets/' + ticket.id}>{ticket.appealedPayReceiptId ? 'پیگیری اعتراض' : 'پیگیری تیکت'} · {ticket.id.toLocaleString('fa-IR')}</Link>
       </li>)}</ul>}

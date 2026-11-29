@@ -159,7 +159,8 @@ export async function payList(actor: PayActor, resource: 'payments' | 'settlemen
       q = (sp.get('q') || '').trim().slice(0, 100)
     const scope = { merchantId: merchant?.id || '__none__' }
     if (resource === 'payments') {
-      const where: Prisma.PayPaymentWhereInput = { ...scope, ...(q ? { OR: [{ id: q }, { externalId: { contains: q } }] } : {}) }
+      const where: Prisma.PayPaymentWhereInput = { ...scope, ...(q ? { OR: [{ id: q }, { externalId: { contains: q } },
+        ...(!actor.machine && sp.get('format') !== 'csv' ? [{ internalOrder: { is: { reference: q } } }] : [])] } : {}) }
       if (status === 'EXPIRED' && actor.machine) where.AND = [{ OR: [{ status: 'CANCELLED' }, paymentStatusFilter('EXPIRED', new Date())] }]
       else if (status === 'EXPIRED' || status === 'PENDING' || status === 'UNDER_REVIEW') Object.assign(where, paymentStatusFilter(status, new Date()))
       else if (status === 'PAID' || status === 'CANCELLED' && !actor.machine) where.status = status

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { notifyPayReceiptRejection } from './invoice-messages'
 import { Prisma } from '@prisma/client'
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -91,6 +92,7 @@ export async function reviewPayReceiptByStaff(admin: { id: number; email: string
       if (!paid.ok) throw new PayError(paid.message || 'ثبت پرداخت انجام نشد', 409)
     }
     await payAudit(tx, admin, 'receipt.' + action, row.id, { receiptId, note: clean, alreadyPaid: paid, selfReview })
+    if (!paid && action === 'reject') await notifyPayReceiptRejection(tx, row, receiptId)
     return receiptReviewResult(paid || action === 'approve' ? 'APPROVED' : 'REJECTED', paid,
       paid ? confirmation : action === 'approve' ? { method: 'MANUAL', source: 'STAFF' } : { method: 'NONE', source: '' })
   })
