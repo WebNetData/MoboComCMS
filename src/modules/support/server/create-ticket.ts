@@ -12,6 +12,8 @@ export type SupportTicketCreateInput = {
   customFields: Record<string, string | boolean>
   serviceContext?: TicketServiceContext
   orderId?: number
+  payPaymentId?: string
+  appealedPayReceiptId?: number
   productId?: number
   storeWarrantyDeviceId?: number
   subscriptionId?: number
@@ -31,6 +33,7 @@ export async function createSupportTicket(input: SupportTicketCreateInput) {
       department: input.department, customFields: JSON.stringify(input.customFields),
       serviceContext: input.serviceContext ? JSON.stringify(input.serviceContext) : undefined,
       orderId: input.orderId, productId: input.productId,
+      payPaymentId: input.payPaymentId, appealedPayReceiptId: input.appealedPayReceiptId,
       storeWarrantyDeviceId: input.storeWarrantyDeviceId,
       subscriptionId: input.subscriptionId, subscriptionUsername: input.subscriptionUsername,
       subscriptionLink: input.subscriptionLink, device: input.device, issueType: input.issueType,

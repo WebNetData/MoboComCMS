@@ -1,9 +1,10 @@
 const assert = require('node:assert/strict')
+const { NextRequest } = require('next/server')
 
 async function main() {
   assert.match(new URL(process.env.DATABASE_URL).pathname, /^\/mobocom_pay_test_/)
   const fixture = await require('./pay-center.fixture.cjs')('financial-period')
-  const { db, pay, bank, stamp, actors: [manager, reviewer, merchant] } = fixture
+  const { db, pay, bank, stamp, actors: [manager, reviewer, merchant, other] } = fixture
   try {
     const saved = await db.payFinancialPeriod.findMany({ select: { fromDay: true, toDay: true } })
     let from, to
@@ -26,9 +27,49 @@ async function main() {
     const revision = await pay.payFinancialPeriod(manager, new URLSearchParams({ from, to, revision: '1' }))
     assert.equal(revision.selectedSnapshot.from, from)
     assert.deepEqual(revision.period.history.map(row => row.action), ['CORRECT', 'CLOSE', 'REVIEW', 'SUBMIT'])
-    const record = await db.payFinancialPeriod.findUniqueOrThrow({ where: { fromDay_toDay: { fromDay: from, toDay: to } } })
+    const record = await db.payFinancialPeriod.findUniqueOrThrow({ where: { scopeKey_fromDay_toDay: { scopeKey: 'PLATFORM', fromDay: from, toDay: to } } })
     await assert.rejects(db.payFinancialPeriodRevision.updateMany({ where: { periodId: record.id, version: 1 }, data: { note: 'altered' } }))
     await assert.rejects(pay.changePayFinancialPeriod(manager, { from, to: from, action: 'SUBMIT', version: 0, reviewerId: manager.id }), error => error.status === 409)
+    const { merchantPayPeriod, changeMerchantPayPeriod } = fixture.load('src/modules/billing/server/pay/merchant-period.ts')
+    const merchantRange = new URLSearchParams({ from, to })
+    const closeInput = { from, to, action: 'CLOSE', version: 0, note: 'Synthetic merchant closing' }
+    assert.equal((await merchantPayPeriod(merchant, merchantRange)).period, null)
+    await assert.rejects(async () => merchantPayPeriod({ ...merchant, machine: true }, merchantRange), error => error.status === 403)
+    const otherMerchant = await db.payMerchant.create({ data: { id: stamp + '-other', userId: other.id, name: stamp, website: 'https://other.invalid', status: 'ACTIVE' } })
+    try {
+      const attempts = await Promise.allSettled([1, 2].map(() => changeMerchantPayPeriod(merchant, closeInput)))
+      assert.deepEqual(attempts.filter(item => item.status === 'rejected').map(item => item.reason.status), [409])
+      const closed = attempts.find(item => item.status === 'fulfilled').value
+      assert.equal(closed.period.status, 'CLOSED')
+      assert.deepEqual(closed.reviewers, [])
+      assert.deepEqual(closed.period.snapshot.completedRefunds, { count: 0, totalRial: '0' })
+      assert.equal((await merchantPayPeriod(other, merchantRange)).period, null)
+      assert.equal((await pay.payFinancialPeriod(manager, merchantRange)).period.version, 4)
+      assert.equal((await changeMerchantPayPeriod(merchant, { ...closeInput, action: 'CORRECT', version: 1, note: 'Synthetic closing correction' })).period.version, 2)
+      assert.deepEqual((await merchantPayPeriod(merchant, new URLSearchParams({ from, to, revision: '1' }))).selectedSnapshot, closed.period.snapshot)
+      const { payHttp } = fixture.load('src/modules/billing/server/http/pay.ts')
+      const download = actor => payHttp(new NextRequest('https://mobocom.invalid/api/pay/financial-periods?' + new URLSearchParams({
+        from, to, revision: '1', format: 'snapshot',
+      }), { headers: actor.req.headers }), { params: Promise.resolve({ resource: ['financial-periods'] }) })
+      const savedVersion = await download(merchant)
+      assert.equal(savedVersion.status, 200)
+      assert.match(savedVersion.headers.get('content-disposition'), /-v1\.json/)
+      assert.deepEqual(await savedVersion.json(), { version: 1, report: closed.period.snapshot })
+      assert.equal((await download(other)).status, 404)
+      await assert.rejects(changeMerchantPayPeriod(merchant, { ...closeInput, to: from }), error => error.status === 409)
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' }).format(new Date())
+      await assert.rejects(async () => changeMerchantPayPeriod(merchant, { ...closeInput, from: today, to: today }), error => error.status === 422)
+      const merchantRecord = await db.payFinancialPeriod.findFirstOrThrow({ where: { merchantId: fixture.merchant.id } })
+      await assert.rejects(db.payFinancialPeriod.updateMany({ where: { id: merchantRecord.id }, data: { merchantId: otherMerchant.id, scopeKey: 'merchant:' + otherMerchant.id } }))
+      await assert.rejects(db.$transaction(async tx => {
+        await tx.payFinancialPeriod.updateMany({ where: { id: merchantRecord.id, version: 2 }, data: { version: 3 } })
+        await tx.payFinancialPeriodRevision.create({ data: {
+          periodId: merchantRecord.id, version: 3, reviewerId: manager.id, actorId: manager.id,
+          action: 'CORRECT', note: 'Legacy platform write', snapshot: JSON.stringify(revision.selectedSnapshot),
+        } })
+      }), /snapshot scope/)
+      assert.equal((await merchantPayPeriod(merchant, merchantRange)).period.version, 2)
+    } finally { await db.payMerchant.delete({ where: { id: otherMerchant.id } }) }
     let day = '2003-01-01'
     for (let i = 1; saved.some(item => item.fromDay <= day && item.toDay >= day); i++) {
       day = new Date(Date.UTC(2003, 0, i + 1)).toISOString().slice(0, 10)
@@ -84,7 +125,17 @@ async function main() {
     await db.payDiscrepancyCase.deleteMany({ where: { id: assigned.id } })
     console.log('Financial period review, immutable revisions and discrepancy case assignment/close race passed')
   } finally {
-    await fixture.cleanup()
+    try {
+      await db.$transaction(async tx => {
+        const periods = await tx.payFinancialPeriod.findMany({ where: { merchantId: fixture.merchant.id }, select: { id: true } })
+        if (periods.length === 0) return
+        const ids = periods.map(period => period.id)
+        await tx.$executeRawUnsafe('ALTER TABLE "PayFinancialPeriodRevision" DISABLE TRIGGER "PayFinancialPeriodRevision_immutable"')
+        await tx.payFinancialPeriodRevision.deleteMany({ where: { periodId: { in: ids } } })
+        await tx.$executeRawUnsafe('ALTER TABLE "PayFinancialPeriodRevision" ENABLE TRIGGER "PayFinancialPeriodRevision_immutable"')
+        await tx.payFinancialPeriod.deleteMany({ where: { id: { in: ids } } })
+      })
+    } finally { await fixture.cleanup() }
   }
 }
 

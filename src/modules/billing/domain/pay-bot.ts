@@ -1,5 +1,6 @@
 import { PayError, type PayPaymentStatus } from './pay'
 import type { PayRoutingRule } from './pay-routing'
+import { normalizeMobile } from '@/modules/sms/domain/sms'
 
 export const BOT_ACK_POLICIES = ['JSON_OK', 'JSON_SUCCESS', 'JSON_STATUS_TRUE', 'HTTP_2XX'] as const
 export type BotAckPolicy = typeof BOT_ACK_POLICIES[number]
@@ -16,6 +17,7 @@ export interface PayBotDeliveryView {
 export interface BotPaymentInput {
   orderId: string; amountRial: string; userId: string; type: 'purchase' | 'renewal' | 'balance_increase'
   paymentCount?: number; membershipDays?: number
+  customerName?: string; username?: string; phone?: string
 }
 const own = (input: Record<string, unknown>, allowed: string[]) => Object.keys(input).every(key => allowed.includes(key))
 
@@ -33,7 +35,7 @@ function optionalInteger(value: unknown, minimum: number, field: string): number
 
 /** Only merchant-authenticated claims, never bank evidence or a canonical human identity. */
 export function parseBotPayment(input: Record<string, unknown>): BotPaymentInput {
-  if (!own(input, ['api_key','amount','order_id','user_id','username','first_name','type','payment_count','register','membership_days','balance'])) throw new PayError('فیلد درخواست پرداخت پشتیبانی نمی‌شود')
+  if (!own(input, ['api_key','amount','order_id','user_id','username','first_name','phone_number','type','payment_count','register','membership_days','balance'])) throw new PayError('فیلد درخواست پرداخت پشتیبانی نمی‌شود')
   const amount = decimalInteger(input.amount, 1, 900_000_000_000_000)
   if (amount === undefined) throw new PayError('مبلغ باید عدد صحیح و معتبر به تومان باشد')
   if (typeof input.order_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(input.order_id)) throw new PayError('شناسهٔ سفارش معتبر نیست')
@@ -47,8 +49,12 @@ export function parseBotPayment(input: Record<string, unknown>): BotPaymentInput
   optionalInteger(input.balance, 0, 'balance')
   if (input.username != null && (typeof input.username !== 'string' || !/^[A-Za-z0-9_]{0,64}$/.test(input.username))) throw new PayError('نام کاربری ربات معتبر نیست')
   if (input.first_name != null && (typeof input.first_name !== 'string' || input.first_name.length > 160 || /[\u0000-\u001f]/.test(input.first_name))) throw new PayError('نام سفارش معتبر نیست')
-  // Do not retain names, usernames, balance or history supplied by the bot.
-  return { orderId: input.order_id, amountRial: (BigInt(amount) * 10n).toString(), userId: String(userId), type, paymentCount, membershipDays }
+  const customerName = typeof input.first_name === 'string' ? input.first_name.trim() : ''
+  const username = typeof input.username === 'string' ? input.username : ''
+  const phone = typeof input.phone_number === 'string' && input.phone_number.length <= 30 ? normalizeMobile(input.phone_number) : ''
+  if (input.phone_number != null && input.phone_number !== '' && !phone) throw new PayError('شمارهٔ موبایل ارسال‌شده از ربات معتبر نیست')
+  return { orderId: input.order_id, amountRial: (BigInt(amount) * 10n).toString(), userId: String(userId), type, paymentCount, membershipDays,
+    ...(customerName && { customerName }), ...(username && { username }), ...(phone && { phone }) }
 }
 
 export function botCallbackUrl(value: unknown): string {

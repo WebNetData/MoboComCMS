@@ -179,7 +179,7 @@ async function main() { try {
   assert.equal((await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: racingQuote.id } })).status, 'PENDING')
   assert.equal(await prisma.walletTx.count({ where: { invoiceId: racingTopup.id } }), 0)
   assert.equal(await prisma.payment.count({ where: { invoiceId: racingTopup.id } }), 0)
-  const manual = await invoice(900000), qm = await prepare(manual), rm = new NextRequest('https://mobocom.invalid/pay/bank/' + qm.txnId)
+  const manual = await invoice(900000, 'IRR', 'BILLING', admin.id), qm = await prepare(manual), rm = new NextRequest('https://mobocom.invalid/pay/bank/' + qm.txnId)
   await changeBaleCheckout(qm.txnId, rm, 'accept'); await upload(qm.txnId, 900000)
   const pending = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: qm.txnId } }); assert.equal(pending.status, 'UNDER_REVIEW')
   now = pending.expiresAt.getTime() + 1000; assert.equal((await baleCheckout(qm.txnId, rm)).status, 'UNDER_REVIEW')
@@ -565,6 +565,8 @@ async function main() { try {
   const evidence = await prisma.payBaleNotice.findFirstOrThrow({ where: { bankAccountId: bank.id, amountMinor: deskRow.collectedRial } })
   const command = (noticeId, action, version = 0, collectionId) => operations.decideTransferReview(admin, { noticeId, action, version, note: 'Synthetic reviewed decision', ...(collectionId ? { collectionId } : {}) })
   let detail = await operations.transferReviewDetail(admin, evidence.id); assert.equal(detail.canConfirm, true); assert.equal(detail.difference, 'EXACT')
+  assert.equal(detail.suggestions[0]?.id, deskRow.id)
+  assert.equal(detail.suggestions[0]?.deltaRial, '0')
   const historical = await prisma.payBaleNotice.create({ data: {
     ...evidence, id: randomUUID(), sourceType: 'BALE', smsSourceId: null,
     sourceEventId: createHash('sha256').update('retired-event-' + stamp).digest('hex'),
@@ -576,8 +578,10 @@ async function main() { try {
   await assert.rejects(prisma.$transaction(tx => collectionSourceActor(tx, deskRow, historical)), error => error.code === 'PAY_SOURCE_RETIRED')
   await assert.rejects(command(historical.id, 'confirm', 0, deskRow.id), status(409))
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: deskInvoice.id } })).status, 'UNPAID')
-  await put(keys[0], 'false')
-  try { await assert.rejects(command(evidence.id, 'confirm'), status(503)) } finally { await put(keys[0], 'true') }
+  const enabledPolicy = await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })
+  const transferPolicy = JSON.parse(enabledPolicy.value)
+  await put(keys[1], JSON.stringify({ ...transferPolicy, bale: { ...transferPolicy.bale, enabled: false } }))
+  try { await assert.rejects(command(evidence.id, 'confirm'), status(503)) } finally { await put(keys[1], enabledPolicy.value) }
   assert.equal(await prisma.payTransferReview.count({ where: { noticeId: evidence.id } }), 0)
   assert.equal((await command(evidence.id, 'confirm')).financialApproval, true)
   await assert.rejects(command(evidence.id, 'confirm'), status(409))
@@ -683,9 +687,9 @@ async function main() { try {
     await prisma.user.update({ where: { id: merchantUser.id }, data: { roleId: null } })
     const full = await operations.transferCollectionReview(reviewerActor, ownQuote.id)
     assert.equal(full.canReviewReceipt, true)
-    assert.equal(full.canRejectReceipt, false)
+    assert.equal(full.canRejectReceipt, true)
     assert.equal(full.requiresTrackingCode, true)
-    await assert.rejects(reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'reject', 'Synthetic rejection'), status(403))
+    await assert.rejects(reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'reject', ''), status(422))
     assert.equal((await approveOwnReceipt()).status, 200)
     now = smsAlertAt
     try { assert.ok(!(await pay.payActionAlerts(admin)).items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT')) }
@@ -838,7 +842,9 @@ async function main() { try {
   await updateAssignment(admin, assignedBank.id)
   const detailAfterSave = await pay.merchantAdminDetail(admin, payMerchant.id)
   assert.equal(detailAfterSave.terminals.find(item => item.id === payTerminal.id).bankAccountId, assignedBank.id)
-  await put(availabilitySetting, 'false')
+  const activeSmsSources = await prisma.paySmsSource.findMany({ where: { active: true }, select: { id: true } })
+  const pausedSmsSources = { id: { in: activeSmsSources.map(source => source.id) } }
+  await prisma.paySmsSource.updateMany({ where: pausedSmsSources, data: { active: false, version: { increment: 1 } } })
   try {
     assert.equal(await pay.baleGatewayReady(undefined, gateway.id), false, 'Site collection still requires verified bank evidence')
     assert.equal(await pay.baleGatewayReady(undefined, gateway.id, undefined, 'pay', bank.id), false, 'A pinned dedicated account still requires a verified source')
@@ -859,7 +865,7 @@ async function main() { try {
     const withReceipt = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id } })
     await reviewCollectionReceipt(admin, withReceipt.receiptId, 'approve', '', 'PINNEDMANUAL' + randomUUID().replaceAll('-', ''))
     await settledMerchantState({ id: manual.id, req: manualReq }, id, 'MANUAL')
-  } finally { await put(availabilitySetting, 'true') }
+  } finally { await prisma.paySmsSource.updateMany({ where: pausedSmsSources, data: { active: true, version: { increment: 1 } } }) }
   const automatic = await pay.createPayPayment(merchantActor, { terminalId: payTerminal.id, externalId: stamp + '-pool', amountRial: '19100000', gatewayRef: 'db:' + generalGateway.id }, randomUUID())
   merchantPayments.push(automatic.id)
   assert.equal(Object.hasOwn(await pay.payPaymentById(merchantActor, automatic.id), 'assignedBankAccountId'), false)
@@ -898,7 +904,7 @@ async function main() { try {
   assert.ok(smsImpact.terminals.some(row => row.id === payTerminal.id))
   assert.ok(smsImpact.payments.some(row => row.id === automatic.id))
   const { data: otherBankImpact } = await (await impact(admin, 'sms', wrong.source.id)).json()
-  assert.equal(otherBankImpact.version, wrong.source.version)
+  assert.equal(otherBankImpact.version, wrong.source.version + 2, 'Pausing and restoring a source advances its version')
   assert.equal(otherBankImpact.openQuotes, 0)
   const terminalImpactResponse = await impact(admin, 'terminal', payTerminal.id, '')
   assert.equal(terminalImpactResponse.status, 200, await terminalImpactResponse.clone().text())
@@ -1007,19 +1013,22 @@ async function main() { try {
   const archived = await pay.merchantAdminDetail(admin, payMerchant.id)
   assert.equal(archived.terminals.find(item => item.id === payTerminal.id).bankAccountId, assignedBank.id)
   assert.equal(archived.bankAccounts.find(item => item.id === assignedBank.id).eligible, false)
-  async function settingsCall(method, resource, body, sameOrigin = true) {
-    const headers = new Headers(admin.req.headers)
+  async function settingsCall(method, resource, body, sameOrigin = true, viewer = admin) {
+    const headers = new Headers(viewer.req.headers)
     if (body) headers.set('content-type', 'application/json')
     if (!sameOrigin) headers.delete('origin')
     return payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/' + resource, { method, headers, body: body && JSON.stringify(body) }), { params: Promise.resolve({ resource }) })
   }
   const { data: currentSettings } = await (await settingsCall('GET', 'overview')).json()
   assert.ok(currentSettings.settings.bankAccountIds.includes(assignedBank.id))
-  const changedSettings = { ...currentSettings.settings, settingsRevision: currentSettings.settingsRevision, providerId: 'test-continuity' }
+  assert.equal(currentSettings.settings.receiptRetentionDays, 90)
+  const changedSettings = { ...currentSettings.settings, settingsRevision: currentSettings.settingsRevision, providerId: 'test-continuity', receiptRetentionDays: 60 }
+  assert.equal((await settingsCall('PATCH', 'settings', changedSettings, true, payOnlyActor)).status, 403)
   const savedSettings = await settingsCall('PATCH', 'settings', changedSettings)
   assert.equal(savedSettings.status, 200, await savedSettings.clone().text())
   const { data: persistedSettings } = await (await settingsCall('GET', 'overview')).json()
   assert.equal(persistedSettings.settings.providerId, 'test-continuity')
+  assert.equal(persistedSettings.settings.receiptRetentionDays, 60)
   assert.ok(persistedSettings.settings.bankAccountIds.includes(assignedBank.id))
   const invalidBank = await settingsCall('PATCH', 'settings', { ...persistedSettings.settings, settingsRevision: persistedSettings.settingsRevision, bankAccountIds: [...persistedSettings.settings.bankAccountIds, 2147483647] })
   assert.equal(invalidBank.status, 409)

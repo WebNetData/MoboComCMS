@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { notifyPayReceiptRejection } from './invoice-messages'
 import { Prisma } from '@prisma/client'
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -20,7 +21,7 @@ import { reconcileReference } from './reconcile'
 import { collectionProjection, paymentInvoiceFields, paymentView } from './payment-view'
 import { paymentConfirmation, receiptReviewResult } from './confirmation'
 import { approvalReference } from './receipt-reference'
-import { assertOwnPayReceiptApproval } from './receipt-review-access'
+import { assertOwnPayReceiptReview } from './receipt-review-access'
 
 export async function submitPayReceipt(req: NextRequest, id: string) {
   await requirePayPayer(req, id)
@@ -51,7 +52,7 @@ export async function submitPayReceipt(req: NextRequest, id: string) {
       if (input.bankAccountId && input.bankAccountId !== row.bankAccountId) throw new PayError('حساب مقصد با پرداخت مطابقت ندارد')
       if (invoice.gateway?.provider === 'CARD_TRANSFER' &&
         (!row.bankAccount || row.bankAccount.collectionUse !== 'GENERAL' || (!row.bankAccount.active && !row.bankAccount.archivedAt))) throw new PayError('حساب مقصد برای پرداخت دستی آماده نیست', 409)
-      const receipt = await tx.paymentReceipt.create({ data: { ...input, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: invoice.gateway?.provider === 'CARD_TRANSFER' ? row.bankAccountId : null, invoiceId: invoice.id, userId: null, amountMinor: row.totalMinor, currency: 'IRR', image: filename, imageType: type.mimeType } })
+      const receipt = await tx.paymentReceipt.create({ data: { ...input, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: invoice.gateway?.provider === 'CARD_TRANSFER' ? row.bankAccountId : null, invoiceId: invoice.id, userId: null, amountMinor: row.totalMinor, currency: 'IRR', image: filename, imageType: type.mimeType, imageDigest: createHash('sha256').update(bytes).digest('hex') } })
       if (input.trackingCode && /^[A-Za-z0-9_-]{6,64}$/.test(input.trackingCode)) {
         const claim = await tx.payPayment.updateMany({ where: { id, status: 'PENDING', transferReference: row.transferReference }, data: { transferReference: input.trackingCode } })
         if (claim.count !== 1) throw new PayError('پرداخت هم‌زمان تغییر کرده است', 409)
@@ -75,8 +76,8 @@ export async function reviewPayReceiptByStaff(admin: { id: number; email: string
     const receipt = await tx.paymentReceipt.findUnique({ where: { id: receiptId }, include: { invoice: { include: { ...paymentInvoiceFields, payCollection: { include: { merchant: true } } } } } })
     const row = receipt?.invoice.payCollection
     if (!receipt || !row) throw new PayError('رسید در انتظار بررسی پیدا نشد', 409)
-    const selfReview = row.merchant.userId === admin.id
-    if (selfReview) await assertOwnPayReceiptApproval(tx, admin.req, admin.id, action === 'approve')
+    const selfReview = receipt.invoice.userId === admin.id || row.merchant.userId === admin.id
+    if (selfReview) await assertOwnPayReceiptReview(tx, admin.req, admin.id)
     const paid = row.status === 'PAID' && receipt.invoice.status === 'PAID'
     const confirmation = paymentConfirmation(row, receipt.invoice.baleCollections[0], receipt.invoice.payments[0]?.raw)
     if (paid && receipt.status !== 'PENDING') return receiptReviewResult(receipt.status, true, confirmation)
@@ -91,6 +92,7 @@ export async function reviewPayReceiptByStaff(admin: { id: number; email: string
       if (!paid.ok) throw new PayError(paid.message || 'ثبت پرداخت انجام نشد', 409)
     }
     await payAudit(tx, admin, 'receipt.' + action, row.id, { receiptId, note: clean, alreadyPaid: paid, selfReview })
+    if (!paid && action === 'reject') await notifyPayReceiptRejection(tx, row, receiptId)
     return receiptReviewResult(paid || action === 'approve' ? 'APPROVED' : 'REJECTED', paid,
       paid ? confirmation : action === 'approve' ? { method: 'MANUAL', source: 'STAFF' } : { method: 'NONE', source: '' })
   })
@@ -118,7 +120,7 @@ export async function payReceipts(actor: PayActor, receiptIds?: number[], query?
       const row = r.invoice.payCollection
       if (!row) return []
       const view = paymentView({ ...row, invoice: r.invoice })
-      return [{ id: r.id, paymentId: row.id, merchantName: row.merchant.name, externalId: row.externalId, totalRial: view.customerAmountRial || r.amountMinor.toString(), reportedRial: (r.autoCollection?.receiptAmountRial ?? r.amountMinor).toString(), status: r.status, trackingCode: r.trackingCode, payerName: r.payerName, phoneLast4: row.payerPhoneLast4, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), paymentStatus: view.status, confirmation: view.confirmation, feeRial: view.feeRial, netRial: view.creditRial, creditAmount: view.creditAmount, creditCurrency: view.creditCurrency, platformFeeRial: view.platformFeeRial }]
+      return [{ id: r.id, hasImage: Boolean(r.image), paymentId: row.id, merchantName: row.merchant.name, externalId: row.externalId, totalRial: view.customerAmountRial || r.amountMinor.toString(), reportedRial: (r.autoCollection?.receiptAmountRial ?? r.amountMinor).toString(), status: r.status, trackingCode: r.trackingCode, payerName: r.payerName, phoneLast4: row.payerPhoneLast4, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), paymentStatus: view.status, confirmation: view.confirmation, feeRial: view.feeRial, netRial: view.creditRial, creditAmount: view.creditAmount, creditCurrency: view.creditCurrency, platformFeeRial: view.platformFeeRial }]
     }) }
   })
 }

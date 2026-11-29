@@ -25,6 +25,9 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     if (!await requirePerm(req, 'tickets.handle') || !await canHandleTicket(user, ticket.department)) return err('forbidden', 403)
   } else if (ticket.userId !== user.id) return err('forbidden', 403)
   const departmentConfig = await db.ticketDepartment.findUnique({ where: { slug: ticket.department }, select: { nameFa: true, nameEn: true, fields: true } })
+  const payLinkAllowed = ticket.payPaymentId && (staffView
+    ? Boolean(await requirePerm(req, 'mobocom-pay.manage'))
+    : Boolean(await db.payPayment.count({ where: { id: ticket.payPaymentId, payerAccountId: user.id } })))
   return ok({
     id: ticket.id,
     subject: ticket.subject,
@@ -36,6 +39,10 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     productId: ticket.productId,
     expertRequest: ticket.expertRequestKey?.startsWith('form:') ? 'form' : ticket.expertRequestKey?.startsWith('store:') ? 'store' : null,
     serviceContext: readTicketService(ticket.serviceContext),
+    payContext: payLinkAllowed ? {
+      paymentUrl: staffView ? '/admin/mobocom-pay/payments?payment=' + ticket.payPaymentId : '/pay/' + ticket.payPaymentId,
+      receiptId: ticket.appealedPayReceiptId,
+    } : null,
     order: ticket.order ? { id: ticket.order.id, status: ticket.order.status, createdAt: ticket.order.createdAt, currency: ticket.order.currency, totalAmount: ticket.order.totalAmount, lines: ticket.order.lines.map(line => ({ line: line.line, name: line.name, variantName: line.variantName, quantity: line.quantity })) } : null,
     customFields: JSON.parse(ticket.customFields || '{}'),
     userId: ticket.userId,

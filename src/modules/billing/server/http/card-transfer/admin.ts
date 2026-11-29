@@ -111,7 +111,7 @@ export async function GET_receipts(req: NextRequest) {
     db.paymentReceipt.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
   ])
   return ok({
-    receipts: receipts.map((receipt) => ({ ...receipt, user: receipt.user || { id: 0, name: 'مشتری درگاه پرداخت', email: '', phone: '' }, amountMinor: receipt.amountMinor.toString() })),
+    receipts: receipts.map(({ imageDigest: _digest, ...receipt }) => ({ ...receipt, user: receipt.user || { id: 0, name: 'مشتری درگاه پرداخت', email: '', phone: '' }, amountMinor: receipt.amountMinor.toString() })),
     counts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
   })
 }

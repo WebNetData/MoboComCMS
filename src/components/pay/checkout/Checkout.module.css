@@ -38,6 +38,22 @@
 .summaryLine h2 { text-align: start; }
 .summaryLine p, .disclosure { font-size: .75rem; color: var(--sds-color-text-default-secondary); }
 .summaryLine strong { font-size: 1rem; }
+.summary[data-checkout-accent] { border-inline-start: 3px solid var(--checkout-accent, var(--sds-color-background-brand-default)); }
+.summary[data-checkout-accent="OCEAN"] { --checkout-accent: #3989d7; }
+.summary[data-checkout-accent="JADE"] { --checkout-accent: #339d85; }
+.summary[data-checkout-accent="PLUM"] { --checkout-accent: #9a67d5; }
+.merchantIdentity { display: flex; align-items: center; gap: .75rem; }
+.merchantIdentity > div { min-inline-size: 0; }
+.merchantMonogram {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.5rem;
+  block-size: 2.5rem;
+  border-radius: .65rem;
+  border: 1px solid var(--checkout-accent, var(--sds-color-background-brand-default));
+  background: var(--sds-color-background-default-secondary);
+  font-weight: 700;
+}
 .disclosure summary { cursor: pointer; padding-block: 4px; }
 .disclosure dl { margin-block: 5px; font-size: .8rem; }
 .checkout .copyStatus { font-size: .75rem; color: var(--sds-color-text-default-secondary); min-block-size: 1.5em; }

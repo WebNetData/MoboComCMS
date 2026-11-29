@@ -64,7 +64,7 @@ export function adminGatewayAccess(actor: PayActor, id: unknown) {
 }
 
 export function saveGatewayAccess(actor: PayActor, input: Record<string, unknown>) {
-  if (input.confirmed !== true || Object.keys(input).some(key => !['merchantId', 'terminalId', 'mode', 'refs', 'version', 'note', 'confirmed'].includes(key))) {
+  if (input.confirmed !== true || Object.keys(input).some(key => !['merchantId', 'terminalId', 'mode', 'refs', 'version', 'note', 'confirmed', 'amountLimits'].includes(key))) {
     throw new PayError('تأیید و دلیل تغییر درگاه لازم است', 422, 'PAY_GATEWAY_POLICY_INVALID')
   }
   const merchantId = policyId(input.merchantId)
@@ -84,11 +84,22 @@ export function saveGatewayAccess(actor: PayActor, input: Record<string, unknown
       throw new PayError('فقط درگاه آماده قابل افزودن است', 422, 'PAY_GATEWAY_NOT_AVAILABLE')
     }
     const merchantPolicy = storedGatewayPolicy(merchant.gatewayPolicy)
+    const merchantRefs = new Set(merchantPolicy.refs)
     if (terminal && proposal.refs.some(ref => !current.refs.includes(ref) &&
-      (merchantPolicy.mode === 'DISABLED' || merchantPolicy.mode === 'ALLOWLIST' && !merchantPolicy.refs.includes(ref)))) {
+      (merchantPolicy.mode === 'DISABLED' || merchantPolicy.mode === 'ALLOWLIST' && !merchantRefs.has(ref)))) {
       throw new PayError('این درگاه در فهرست مجاز پذیرنده نیست', 422, 'PAY_GATEWAY_NOT_AVAILABLE')
     }
-    const next = { ...proposal, version: current.version + 1 }
+    const proposedRefs = new Set(proposal.refs)
+    const currentLimits = new Set(current.amountLimits?.map(row => row.ref))
+    const limits = input.amountLimits === undefined
+      ? current.amountLimits?.filter(row => proposal.mode !== 'ALLOWLIST' || proposedRefs.has(row.ref))
+      : proposal.amountLimits
+    if (limits?.some(limit => !active.has(limit.ref) && !currentLimits.has(limit.ref)))
+      throw new PayError('برای تعیین محدوده یک درگاه آماده انتخاب کنید', 422, 'PAY_GATEWAY_NOT_AVAILABLE')
+    if (terminal && limits?.some(limit => !currentLimits.has(limit.ref) &&
+      (merchantPolicy.mode === 'DISABLED' || merchantPolicy.mode === 'ALLOWLIST' && !merchantRefs.has(limit.ref))))
+      throw new PayError('این درگاه در فهرست مجاز پذیرنده نیست', 422, 'PAY_GATEWAY_NOT_AVAILABLE')
+    const next = { ...proposal, ...(limits?.length && { amountLimits: limits }), version: current.version + 1 }
     const gatewayPolicy = JSON.stringify(next)
     const where = { id: target.id, gatewayPolicy: target.gatewayPolicy }
     const changed = terminal ? await tx.payTerminal.updateMany({ where: { ...where, merchantId }, data: { gatewayPolicy } }) :

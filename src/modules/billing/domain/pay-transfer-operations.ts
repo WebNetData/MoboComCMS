@@ -2,6 +2,7 @@
 export type TransferMonitor = {
   asOf: string
   windowHours: number
+  merchantHealth: { automatic: number; reviewed: number; botUndelivered: number; reviewReasons: { code: string; count: number }[] }
   receiptBacklog: { count: number; olderThanMinutes: number; oldestAt: string | null }
   sources: TransferSourceHealth[]
   totals: { received: number; paid: number; awaitingReview: number; overdue: number; oldestReviewAt: string | null; p50ConfirmationMs: number | null; p95ConfirmationMs: number | null }
@@ -10,23 +11,26 @@ export type TransferMonitor = {
 export type TransferSourceHealth = {
   id: string; label: string; type: 'SMS' | 'BALE'; ready: boolean; observed: boolean
   lastReceivedAt: string | null; lastValidAt: string | null
+  lastOutcome: 'VALID' | 'REJECTED' | 'OTHER' | null
   notices: number; rejected: number; p95DeliveryMs: number | null
   health: 'NOT_READY' | 'RECENT_VALID' | 'REJECTIONS' | 'SILENT_BACKLOG' | 'UNKNOWN'
   reasons: { code: string; count: number }[]
   affected: number
 }
 export type TransferReviewState = 'OPEN' | 'DISMISSED' | 'CONFIRMED'
+export type TransferSuggestion = { id: string; invoiceNumber: string; amountRial: string; deltaRial: string; acceptedAt: string | null; receiptStatus: string | null; paid: boolean; settlementMethod: string }
 export type TransferDifference = 'UNASSIGNED' | 'EXACT' | 'UNDER' | 'OVER'
 export function transferDifference(actual: bigint, expected: bigint | null): TransferDifference {
   return expected === null ? 'UNASSIGNED' : actual === expected ? 'EXACT' : actual < expected ? 'UNDER' : 'OVER'
 }
 export type TransferReviewDetail = {
+  suggestions?: TransferSuggestion[]
   notice: { id: string; source: string; amountRial: string; receivedAt: string; sourceSentAt: string; timeBasis?: 'SERVER_RECEIPT' | 'PHONE_RECEIPT' | 'SOURCE_MESSAGE'; candidate?: boolean } | null
   version: number
   status: TransferReviewState
   difference: TransferDifference
   deltaRial: string | null
-  collection: null | { id: string; invoiceNumber: string; status: string; invoiceStatus: string; totalRial: string; principalRial: string; expiresAt: string; reason: string; receipt: null | { id: number; status: string; amountRial: string; imageUrl: string; note: string } }
+  collection: null | { id: string; invoiceNumber: string; status: string; invoiceStatus: string; totalRial: string; principalRial: string; expiresAt: string; reason: string; receipt: null | { id: number; status: string; amountRial: string; imageUrl: string | null; note: string } }
   canConfirm: boolean
   canReviewReceipt: boolean
   canRejectReceipt: boolean

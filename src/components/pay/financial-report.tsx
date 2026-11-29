@@ -1,4 +1,8 @@
 "use client";
+import LedgerDiscrepancies from "./ledger-discrepancies";
+import CheckoutFunnel from "./checkout-funnel";
+import MerchantPeriod from "./merchant-period";
+import ReceivingUsage from "./receiving-usage";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import JalaliDateInput from "@/components/date/JalaliDateInput";
@@ -137,6 +141,8 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
         </div>}
         {exportQuery && <div className={styles.exports}>
           <a className={layout.guideLink} href={endpoint + "?" + exportQuery} download><Icon name="download" size={18} /> CSV وصول روزانه</a>
+          <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=transactions"} download><Icon name="download" size={18} /> CSV جزئیات تراکنش‌ها (تا ۱۰۰۰ ردیف)</a>
+          <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=refunds"} download><Icon name="download" size={18} /> CSV بازگشت وجه ثبت‌شده</a>
           {!report?.terminalId && <>
             <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=closing"} download><Icon name="download" size={18} /> CSV جمع‌بندی بازه</a>
             <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=settlements"} download><Icon name="download" size={18} /> CSV درخواست‌های تسویه</a>
@@ -144,14 +150,18 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
         </div>}
       </section>
       {area === "admin" && <DiscrepancyCases selection={discrepancy} select={setDiscrepancy} />}
+      {area === "merchant" && <ReceivingUsage />}
       {!current && <p className={styles.empty} role="status">در حال دریافت گزارش…</p>}
       {current && "error" in current && <ErrorNotice error={current.error} />}
       {report && <>
+        {exportQuery && <LedgerDiscrepancies key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} area={area} />}
+        {exportQuery && <CheckoutFunnel key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} />}
         {report.dailyBank && <DailyBank key={report.dailyBank.day} data={report.dailyBank} onTrack={selection => {
           setDiscrepancy(selection);
           document.getElementById("pay-discrepancy-title")?.focus();
         }} />}
         {area === "admin" && <FinancialPeriod key={report.from + report.to} from={report.from} to={report.to} onSelect={selectPeriod} />}
+        {area === "merchant" && !report.terminalId && <MerchantPeriod key={report.from + report.to} from={report.from} to={report.to} selectRange={selectPeriod} />}
         <Breakdown key={report.from + report.to + report.terminalId} report={report}>
           {report.terminalId ? <p className={s.notice}>تسویه به کیف پول پذیرنده تعلق دارد. برای دیدن جمع‌بندی تسویه، «همهٔ پایانه‌ها» را انتخاب کنید.</p> : <Closing report={report} />}
         </Breakdown>

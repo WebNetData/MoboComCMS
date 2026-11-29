@@ -8,6 +8,7 @@ import { Badge, ErrorNotice, Field } from '../shared'
 import MerchantProfile from './merchant-profile'
 import MerchantCredit from './merchant-credit'
 import MerchantGatewayAccess from './merchant-gateway-access'
+import ReceivingUsage from '../receiving-usage'
 import MerchantTerminalKeys from './merchant-terminal-keys'
 import s from '../Pay.module.css'
 import o from './Merchants.module.css'
@@ -36,6 +37,7 @@ export default function MerchantDetailPanel({ id, onSaved }: { id: string; onSav
       </div>
       <MerchantTerminals terminals={data.terminals} bankAccounts={data.bankAccounts} autoAllowed={data.merchant.baleAllowed} disabled={disabled} action={action} />
       <MerchantGatewayAccess merchantId={id} disabled={busy || loading} />
+      <ReceivingUsage merchantId={id} />
       <MerchantTerminalKeys key={id} merchantId={id} disabled={busy || loading} />
       <section className={`${s.stack} ${o.historyGroup}`}><h3>سابقهٔ مدیریت · ۵۰ رویداد اخیر</h3>{!data.history.length && <p className={s.muted}>رویدادی ثبت نشده است.</p>}<ol className={o.history}>{data.history.map(h => <li key={h.id}><strong>{titles[h.action.replace('mobocom-pay.merchant.', '')] || 'تغییر پذیرندگی'}</strong><p className={s.muted}>{date(h.at)} · مدیر {h.actorId.toLocaleString('fa-IR')}</p>{h.note && <p>{h.note}</p>}</li>)}</ol></section>
     </>}

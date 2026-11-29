@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import JalaliDateInput from "@/components/date/JalaliDateInput";
 import type { PaySettlementCenter } from "@/modules/billing/domain/pay-settlement-center";
 import { newIdempotencyKey } from "@/shared/security/idempotency";
@@ -16,6 +16,7 @@ import { ListControls, Pager, PaymentTable, SettlementTable } from "./tables";
 import s from "../Pay.module.css";
 import m from "./Dashboard.module.css";
 import c from "./SettlementCenter.module.css";
+import SettlementCalendar from "./settlement-calendar";
 type Page<T> = { items: T[]; page: number; pages: number; total: number };
 function localInput(d: Date) { const n = (v: number) => String(v).padStart(2, '0'); return `${d.getFullYear()}-${n(d.getMonth()+1)}-${n(d.getDate())}T${n(d.getHours())}:${n(d.getMinutes())}` }
 function scheduleUtc(value: string, maxDays: number, now: number | null): string | null {
@@ -84,8 +85,22 @@ export default function Settlements({
   const [centerBusy, setCenterBusy] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [clock, setClock] = useState<number | null>(null);
-  async function loadCenter() { try { setCenter(await api<PaySettlementCenter>("/api/pay/settlement-center")); setCenterError("") } catch (e) { setCenterError(e instanceof Error ? e.message : "دریافت مرکز تسویه ناموفق بود") } }
-  useEffect(() => { void loadCenter() }, []);
+  const centerRequest = useRef<AbortController | null>(null);
+  const loadCenter = useCallback(async () => {
+    centerRequest.current?.abort();
+    const request = new AbortController();
+    centerRequest.current = request;
+    try {
+      const next = await api<PaySettlementCenter>("/api/pay/settlement-center", { signal: request.signal, cache: "no-store" });
+      if (!request.signal.aborted) { setCenter(next); setCenterError(""); }
+    } catch (error) {
+      if (!request.signal.aborted) setCenterError(error instanceof Error ? error.message : "دریافت مرکز تسویه ناموفق بود");
+    }
+  }, []);
+  useEffect(() => {
+    void loadCenter();
+    return () => centerRequest.current?.abort();
+  }, [loadCenter]);
   useEffect(() => { setClock(Date.now()); const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer) }, []);
   const profile = center?.destinations.find(x => x.id === profileId && x.active && x.railId === rail);
   const maxDays = Math.min(center?.maxScheduleDays ?? 30, 30);
@@ -96,7 +111,7 @@ export default function Settlements({
     <>
       <div className={c.hero}><div><span>مرکز تسویه</span><h2>برنامه‌ریزی و پیگیری انتقال</h2><p>مقصد را بررسی کنید و پیش از ثبت، نرخ و کارمزد را ببینید</p></div>{center && <p>{center.approvalThresholdRial === '0' ? 'تأیید دوم برای درخواست‌های جدید غیرفعال است' : <>آستانهٔ تأیید دوم درخواست‌های جدید: {money(center.approvalThresholdRial)}</>}</p>}</div>
       {centerError && <p role="alert">{centerError}</p>}
-      {!center && !centerError && <p role="status">در حال دریافت مقصدها…</p>}
+      {!center && !centerError && <p role="status">در حال دریافت مرکز تسویه…</p>}
       {center && <div className={c.balances}>{center.balances.map(b => <div key={b.currency}><strong>{b.currency}</strong><span>موجودی قابل استفاده: <bdi>{b.availableAmount}</bdi></span><span>رزرو شده: <bdi>{b.reservedAmount}</bdi></span><span>معادل ریالی: {b.equivalentRial != null ? money(b.equivalentRial) : 'در دسترس نیست'}</span><small>وضعیت نرخ: {b.rateStatus === 'CURRENT' ? 'به‌روز' : b.rateStatus === 'STALE' ? 'قدیمی' : 'در دسترس نیست'}{b.rateAt ? ` · ${date(b.rateAt)}` : ''}</small></div>)}</div>}
       {center && center.destinations.length > 0 && <div className={s.card}><h3>مقصدهای شما</h3>{center.destinations.map(d => <form className={c.destination} key={d.id} onSubmit={e => { e.preventDefault(); setCenterBusy(true); setCenterError(''); void api('/api/pay/settlement-destinations', json('PATCH', { id: d.id, version: d.version, label: names[d.id] ?? d.label })).then(loadCenter).catch(e => setCenterError(e instanceof Error ? e.message : 'تغییر نام ناموفق بود')).finally(() => setCenterBusy(false)) }}><Field label={`نام مقصد ${d.label}`}><input required maxLength={80} value={names[d.id] ?? d.label} onChange={e => setNames({ ...names, [d.id]: e.target.value })} /></Field><button type="submit" className={s.secondary} disabled={centerBusy || !(names[d.id] ?? d.label).trim() || (names[d.id] ?? d.label) === d.label}>ذخیره نام</button></form>)}</div>}
       {center && <details className={s.card}><summary>مدیریت مقصدهای ذخیره‌شده</summary><p>نشانی و شبکه قابل تغییر نیستند؛ برای مقصد جدید یک پروفایل بسازید</p><form className={s.stack} onSubmit={e => { e.preventDefault(); setCenterBusy(true); void api('/api/pay/settlement-destinations', json('POST', { label: profileLabel, railId: rail, destination: profileDestination })).then(() => { setProfileLabel(''); setProfileDestination(''); return loadCenter() }).catch(e => setCenterError(e instanceof Error ? e.message : 'ثبت مقصد ناموفق بود')).finally(() => setCenterBusy(false)) }}><Field label="نام مقصد"><input required value={profileLabel} onChange={e => setProfileLabel(e.target.value)} /></Field><Field label={`نشانی مقصد برای ${rail}`}><input required dir="ltr" value={profileDestination} onChange={e => setProfileDestination(e.target.value)} /></Field><div><button className={s.secondary} disabled={centerBusy} type="submit">ذخیره مقصد</button></div></form>{center.destinations.map(d => <div className={c.destination} key={d.id}><div><strong>{d.label}</strong><p><bdi>{d.asset} · {d.network} · {d.destination}</bdi></p></div><button type="button" className={s.secondary} disabled={centerBusy} onClick={() => { setCenterBusy(true); void api('/api/pay/settlement-destinations', json('PATCH', { id: d.id, version: d.version, active: !d.active })).then(loadCenter).catch(e => setCenterError(e instanceof Error ? e.message : 'تغییر مقصد ناموفق بود')).finally(() => setCenterBusy(false)) }}>{d.active ? 'غیرفعال کردن' : 'فعال کردن'}</button></div>)}</details>}
@@ -242,6 +257,7 @@ export default function Settlements({
           </div>
         )}
       </form>
+      {center && <SettlementCalendar calendar={center.calendar} refresh={() => void loadCenter()} />}
       <ListControls
         {...{ query, status, page }}
         setQuery={(x) => {

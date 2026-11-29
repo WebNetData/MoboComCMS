@@ -91,6 +91,10 @@ const JOBS: Job[] = [
     run: async () => { await (await import('@/modules/billing/server/invoice-rules')).processInvoiceRules() },
   },
   {
+    name: 'pay-receipt-retention', everyMs: 60 * 60_000,
+    run: async () => (await import('@/modules/billing/server/pay')).prunePayReceiptImages(),
+  },
+  {
     // Bulk import: restarts import jobs whose queue chain was lost and prunes week-old drafts (the work itself runs on the queue).
     name: 'imports', everyMs: 5 * 60_000,
     run: async () => (await import('@/modules/imports/server/engine')).sweepImportJobs(),

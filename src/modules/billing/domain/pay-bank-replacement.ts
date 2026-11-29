@@ -11,3 +11,7 @@ export type BankReplacementPlan = {
   gateways: { id: number; name: string; pinned: boolean }[]
   smsReady: boolean
 }
+
+export type BankReplacementScheduleView = {
+  id: string; from: number; to: number; runAt: string; status: string; reason: string
+}

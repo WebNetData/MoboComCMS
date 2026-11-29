@@ -48,7 +48,7 @@ async function main(){
  const token=created.token;assert.match(token,/^mcpbot_/)
  const stored=await db.payBotIntegration.findUniqueOrThrow({where:{id:connection.id}});assert.notEqual(stored.keyHash,token);assert.match(stored.callbackTokenCiphertext,/^encv1:/)
  assert.equal(JSON.stringify(await pay.botIntegrations(a)).includes('independent-bot-payment-secret'),false)
- const input={api_key:token,amount:10000,order_id:'order-one',user_id:123456789,type:'purchase',payment_count:3,membership_days:45,register:1735689600,balance:25000,username:'example',first_name:'علی'}
+ const input={api_key:token,amount:10000,order_id:'order-one',user_id:123456789,type:'purchase',payment_count:3,membership_days:45,register:1735689600,balance:25000,username:'example',first_name:'علی',phone_number:'09120001111'}
  const create=data=>pay.createBotPayment(new NextRequest('https://mobocom.invalid/api/v1/pay/bot/'+connection.id),connection.id,data)
  for(const section of ['restricted','unavailable']){
   state.section=section
@@ -62,6 +62,22 @@ async function main(){
  const paymentId=new URL(results[0].url).pathname.split('/').pop()
  let payment=await db.payPayment.findUniqueOrThrow({where:{id:paymentId}}),delivery=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId}})
  assert.equal(payment.amountMinor,100000n);assert.equal(payment.status,'PENDING');assert.equal(delivery.status,'WAITING')
+ assert.match(delivery.customerContactCiphertext, /^encv1:/)
+ assert.equal((await pay.adminPayPaymentDetails(r,paymentId)).botCustomer,null)
+ await db.user.update({where:{id:r.id},data:{role:'ADMIN',roleId:null}})
+ assert.deepEqual((await pay.adminPayPaymentDetails(r,paymentId)).botCustomer,
+  {telegramId:'123456789',username:'example',name:'علی',phone:'+989120001111'})
+ assert.equal(await db.auditLog.count({where:{actorUserId:r.id,action:'mobocom-pay.payment.bot-customer.read',targetId:paymentId}}),1)
+ assert.equal((await create({...input,username:'changed'})).url,results[0].url)
+ assert.equal((await pay.adminPayPaymentDetails(r,paymentId)).botCustomer.username,'example')
+ assert.equal(JSON.stringify(await pay.payPaymentById(a,paymentId)).includes('123456789'),false)
+ const history = load('src/modules/billing/server/pay/admin-customer-history.ts').adminPayCustomerHistory
+ const later = await create({...input,order_id:'order-later',type:'renewal'})
+ const laterId = new URL(later.url).pathname.split('/').pop()
+ await assert.rejects(history(a,laterId),error=>error.status===403)
+ const prior = (await history(r,laterId)).items.find(item=>item.id===paymentId)
+ assert.equal(prior?.telegramMatch,true)
+ assert.equal(prior?.phoneMatch,false)
  await pay.deliverBotPayment({deliveryId:delivery.id});assert.equal(state.sends,0)
  await assert.rejects(create({...input,amount:10001}),e=>e.status===409)
  await assert.rejects(create({...input,user_id:987654321}),e=>e.status===409)
@@ -82,6 +98,7 @@ async function main(){
  assert.equal(await db.backgroundJob.count({where:{kind:'pay.bot-delivery',payload:{contains:delivery.id}}}),0)
  await settle(paymentId,'BOTREF001');delivery=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId}})
  assert.equal(delivery.status,'QUEUED');assert.equal(await db.walletTx.count({where:{userId:a.id,type:'PAY_CREDIT'}}),1)
+ assert.ok((await pay.adminPayPayments(r,new URLSearchParams({status:'BOT_UNDELIVERED'}))).items.some(item=>item.id===paymentId))
  assert.equal(await db.backgroundJob.count({where:{kind:'pay.bot-delivery',payload:{contains:delivery.id}}}),1)
  state.section='unavailable';await assert.rejects(pay.deliverBotPayment({deliveryId:delivery.id}),/section access unavailable/);assert.equal(state.sends,0)
  assert.equal((await db.payBotDelivery.findUniqueOrThrow({where:{id:delivery.id}})).status,'QUEUED')

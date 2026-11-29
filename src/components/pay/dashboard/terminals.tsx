@@ -6,6 +6,7 @@ import { api, json } from "../client";
 import { Field } from "../shared";
 import s from "../Pay.module.css";
 import BotIntegration from "./bot-integration";
+import CheckoutBrand from "./checkout-brand";
 export default function Terminals({
   data,
   busy,
@@ -36,7 +37,7 @@ export default function Terminals({
         <h2>پایانه‌ها</h2>
         {data.terminals.length ? (
           data.terminals.map((terminal) => (
-            <div className={s.row} key={terminal.id}>
+            <div className={s.stack} key={terminal.id}><div className={s.row}>
               <div>
                 <strong>{terminal.name}</strong>
                 <small>{PAY_CHANNEL_LABELS[terminal.channelType] || PAY_CHANNEL_LABELS.WEBSITE}</small>
@@ -60,6 +61,8 @@ export default function Terminals({
                 {terminal.active ? "غیرفعال کردن" : "فعال کردن"}
               </button>
  </div>
+            </div>
+            {active && terminal.checkoutBrand && <CheckoutBrand id={terminal.id} initial={terminal.checkoutBrand} />}
             </div>
           ))
         ) : (

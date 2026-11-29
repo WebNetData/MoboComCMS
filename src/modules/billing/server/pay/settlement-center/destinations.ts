@@ -1,19 +1,34 @@
 import { randomUUID } from 'node:crypto'
 import { PayError, type PayRailId } from '@/modules/billing/domain/pay'
 import { text } from '@/modules/billing/domain/pay-policy'
-import { MAX_SETTLEMENT_SCHEDULE_DAYS, type PaySettlementDestinationView } from '@/modules/billing/domain/pay-settlement-center'
+import { MAX_SETTLEMENT_SCHEDULE_DAYS, type PaySettlementCalendarItem, type PaySettlementCenter, type PaySettlementDestinationView } from '@/modules/billing/domain/pay-settlement-center'
+import { minorToDecimal } from '@/shared/money'
 import { assetBalances } from '../balances'
 import { merchantFor, payAudit, payContext, payTransaction, type PayActor } from '../context'
 import { normalizeSettlementDestination } from '../settlements'
 
 const view = (r: { id: string; label: string; railId: string; asset: string; network: string; destination: string; active: boolean; version: number; createdAt: Date }): PaySettlementDestinationView => ({ ...r, railId: r.railId as PayRailId, createdAt: r.createdAt.toISOString() })
-export function settlementCenter(actor: PayActor) {
+export function settlementCenter(actor: PayActor): Promise<PaySettlementCenter> {
   return payTransaction(async tx => {
     const { settings } = await payContext(actor, tx)
     const merchant = await tx.payMerchant.findUnique({ where: { userId: actor.id } })
     if (!merchant || merchant.status !== 'ACTIVE') throw new PayError('پذیرندهٔ فعال لازم است', 403)
-    const destinations = await tx.paySettlementDestination.findMany({ where: { merchantId: merchant.id }, orderBy: [{ active: 'desc' }, { createdAt: 'desc' }], take: 100 })
-    return { destinations: destinations.map(view), balances: await assetBalances(tx, actor.id, merchant.id, settings.usdtRateMaxAgeMinutes), approvalThresholdRial: settings.settlementApprovalThresholdRial, maxScheduleDays: MAX_SETTLEMENT_SCHEDULE_DAYS }
+    const now = new Date()
+    const [destinations, balances, scheduled] = await Promise.all([
+      tx.paySettlementDestination.findMany({ where: { merchantId: merchant.id }, orderBy: [{ active: 'desc' }, { createdAt: 'desc' }], take: 100 }),
+      assetBalances(tx, actor.id, merchant.id, settings.usdtRateMaxAgeMinutes),
+      tx.paySettlement.findMany({
+        where: { merchantId: merchant.id, status: { in: ['REQUESTED', 'APPROVED'] }, scheduledFor: { not: null } },
+        orderBy: [{ scheduledFor: 'asc' }, { id: 'asc' }], take: 101,
+        select: { id: true, scheduledFor: true, status: true, sourceCurrency: true, sourceMinor: true },
+      }),
+    ])
+    const items = scheduled.slice(0, 100).flatMap<PaySettlementCalendarItem>(row => row.scheduledFor && (row.status === 'REQUESTED' || row.status === 'APPROVED') ? [{
+      id: row.id, scheduledFor: row.scheduledFor.toISOString(), status: row.status,
+      currency: row.sourceCurrency, amount: minorToDecimal(row.sourceMinor, row.sourceCurrency), overdue: row.scheduledFor < now,
+    }] : [])
+    return { destinations: destinations.map(view), balances, calendar: { items, hasMore: scheduled.length > 100 },
+      approvalThresholdRial: settings.settlementApprovalThresholdRial, maxScheduleDays: MAX_SETTLEMENT_SCHEDULE_DAYS }
   })
 }
 export function saveSettlementDestination(actor: PayActor, input: Record<string, unknown>) {

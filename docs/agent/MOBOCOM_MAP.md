@@ -1,3 +1,28 @@
+Pay gateway policies compare final payable amounts against the merchant and
+terminal bounds before any new gateway attempt.
+[Handoff](handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).
+
+Merchant Pay closing extends Billing's financial period owner with
+merchant-scoped immutable revisions.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).
+
+Pay checkout presentation is owned by the terminal. Checkout funnel facts
+reuse Billing's verification, start and paid states with one first-open record.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).
+
+Merchant Pay notes and invoice notices use Billing's private payment scope
+and the canonical account Inbox.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-order-follow-up-and-invoice-messages--2026-11-29).
+
+Pay reserve release and order/collection/Wallet comparison extend the
+existing Billing queue and report.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).
+
+Pay refund reviews live in Billing and appear in the paid invoice, Admin
+queue and canonical account Inbox. The private settlement center projects
+scheduled requests with canonical Wallet balances.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#refund-review-queue--2026-11-29).
+
 The unified counter device template uses Forms' staff scope, encrypted stage
 SMS, pickup and repair invoice gates, and the existing receipt sheet.
 [Handoff](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
@@ -505,3 +530,9 @@ lifecycle/metering consume it. Admin `/admin/hosting/operations` and provider
 automation fields; customer service detail exposes owner-only power controls.
 Additive migration20270409120000 adds operation history/fences; account erasure
 destroys private snapshots. [Evidence/prerequisites](handoffs/HOSTING_CLOUD.md#automatic-cloud-operations--2026-11-26).
+
+
+Pay daily receiving capacity lives in Billing's `pay/receiving-limit`
+owner and the existing payment issuance transaction. Scheduled destination
+cutovers are owned by Billing's bank-replacement flow and run through the
+existing Operations queue. See the [Pay handoff](handoffs/MOBOCOM_PAY.md#daily-receiving-capacity-and-scheduled-destination-replacement).

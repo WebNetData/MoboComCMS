@@ -56,6 +56,23 @@ async function main() {
   await assert.rejects(merchant.createTerminal(a, { name: seed, returnUrl: 'https://example.invalid/return' }))
   await merchant.changeMerchant(r, { id: m.id, status: 'ACTIVE' })
   const terminal = await merchant.createTerminal(a, { name: seed, returnUrl: 'https://example.invalid/return' })
+  const limits = load('src/modules/billing/server/pay/receiving-limit.ts')
+  const currentLimit = await limits.adminReceivingUsage(r, m.id)
+  await limits.saveReceivingLimit(r, { id:m.id, version:currentLimit.version, limitRial:'۱۰۰۰۰۰۰', note:'Synthetic daily cap', confirmed:true })
+  await assert.rejects(limits.adminReceivingUsage(a,m.id), error=>error.status===403)
+  const attempts = await Promise.allSettled(['limit-a','limit-b'].map(suffix=>payments.createPayPayment(a, {
+    terminalId:terminal.id, externalId:seed+'-'+suffix, amountRial:'1000000',
+  }, key())))
+  assert.equal(attempts.filter(result=>result.status==='fulfilled').length,1)
+  assert.equal(attempts.find(result=>result.status==='rejected').reason.code,'PAY_DAILY_RECEIVING_LIMIT')
+  const limitedPayment = attempts.find(result=>result.status==='fulfilled').value
+  let usage = await limits.readReceivingUsage(a)
+  assert.deepEqual([usage.limitRial,usage.paidRial,usage.reservedRial,usage.remainingRial],['1000000','0','1000000','0'])
+  await load('src/modules/billing/server/pay/payment-lifecycle.ts').changeMerchantPaymentLifecycle(a,limitedPayment.id,'cancel')
+  usage = await limits.adminReceivingUsage(r,m.id)
+  assert.deepEqual([usage.reservedRial,usage.remainingRial],['0','1000000'])
+  await limits.saveReceivingLimit(r,{id:m.id,version:usage.version,limitRial:null,note:'Restore fixture default',confirmed:true})
+  await db.payPayment.delete({where:{id:limitedPayment.id}})
   // Legacy bank/Wallet scenarios start after the new guest OTP boundary (covered by pay-shared-checkout).
   const makePayment = async (suffix, amount = '1000000') => {
     const row = await payments.createPayPayment(a, { terminalId: terminal.id, externalId: `${seed}-${suffix}`, amountRial: amount }, key())
@@ -65,6 +82,28 @@ async function main() {
   const p = await makePayment('one')
   assert.equal((await payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: p.amountMinor.toString() }, p.idempotencyKey)).id, p.id)
   await assert.rejects(payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: '1000001' }, p.idempotencyKey), error => error.status === 409)
+  assert.equal((await payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: '1000000' }, key())).id, p.id)
+  await assert.rejects(payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: '1000001' }, key()), error => error.code === 'PAY_ORDER_CONFLICT')
+  const orderInput = { terminalId: terminal.id, externalId: seed + '-itemized', amountRial: '1000000', description: 'Synthetic order',
+    items: [{ label: 'Service', quantity: 2, unitRial: '550000', discountRial: '100000' }] }
+  await assert.rejects(payments.createPayPayment(a, { ...orderInput, amountRial: '1000001' }, key()), error => error.status === 422)
+  const itemized = await payments.createPayPayment(a, orderInput, key())
+  assert.deepEqual(JSON.parse(itemized.orderDetails), { summary: orderInput.description, items: orderInput.items })
+  await assert.rejects(db.payPayment.update({ where: { id: itemized.id }, data: { orderDetails: '' } }), /immutable/)
+  const { changeMerchantPaymentLifecycle } = load('src/modules/billing/server/pay/payment-lifecycle.ts')
+  await assert.rejects(changeMerchantPaymentLifecycle(b, itemized.id, 'cancel'), error => [403,404].includes(error.status))
+  const [copy, repeatCopy] = await Promise.all([
+    changeMerchantPaymentLifecycle(a, itemized.id, 'replace'),
+    changeMerchantPaymentLifecycle(a, itemized.id, 'replace'),
+  ])
+  assert.equal(copy.id, repeatCopy.id)
+  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:itemized.id}})).status, 'CANCELLED')
+  const copyRow = await db.payPayment.findUniqueOrThrow({where:{id:copy.id}})
+  assert.equal(copyRow.replacesPaymentId,itemized.id)
+  assert.equal(copyRow.orderDetails,itemized.orderDetails)
+  assert.equal(copyRow.amountMinor,itemized.amountMinor)
+  await db.payPayment.delete({ where: { id: copy.id } })
+  await db.payPayment.delete({ where: { id: itemized.id } })
   await assert.rejects(views.payPaymentById(b, p.id))
   await payments.reportPayReference(p.id, 'REF000001')
   assert.equal(await db.walletTx.count({ where: { userId: owner.id, type: 'PAY_CREDIT' } }), 0)
@@ -75,6 +114,14 @@ async function main() {
   const journal = await db.payment.findUniqueOrThrow({ where: { eventKey: 'mobocom-pay:collection:' + p.id } })
   assert.equal(journal.amountMinor, p.amountMinor); assert.equal(journal.feeMinor, p.feeMinor)
   assert.equal(journal.provider, 'MOBOCOM_PAY'); assert.equal(journal.invoiceId, null)
+  const { payLedgerDiscrepancies } = load('src/modules/billing/server/pay/financial-report.ts')
+  await db.payment.delete({ where: { id: journal.id } })
+  try {
+    const legacy = await payLedgerDiscrepancies(a, 'merchant', new URLSearchParams({ terminalId: terminal.id }))
+    assert.equal(legacy.total, 0, 'legacy verified bank evidence remains sufficient without a provider journal')
+  } finally {
+    await db.payment.create({ data: journal })
+  }
   await assert.rejects(bankOwner.saveBankAccount({ ...bank, accountNumber: '987654321' }), error => error.status === 409)
   assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: bank.id } })).accountNumber, '123456789')
   const retired = await bankHttp.DELETE_account(new NextRequest(`https://example.invalid/api/admin/bank-accounts?id=${bank.id}`, { method: 'DELETE', headers: { origin: 'https://example.invalid', host: 'example.invalid', 'x-fixture-user': String(admin.id) } }))

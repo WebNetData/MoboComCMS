@@ -95,6 +95,28 @@ export async function POST(req: NextRequest) {
   if (workspace && ['orderId', 'storeWarrantyDeviceId', 'productId', 'subscriptionId'].some(key => body?.[key] != null)) {
     return err(L('Select a service from this workspace.', 'سرویس را از همین بخش انتخاب کنید.'), 422)
   }
+  let payPaymentId: string | undefined
+  let appealedPayReceiptId: number | undefined
+  if (body?.payPaymentId != null || body?.appealedPayReceiptId != null) {
+    if (workspace || body?.orderId != null || body?.storeWarrantyDeviceId != null || body?.subscriptionId != null || body?.productId != null ||
+        typeof body.payPaymentId !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(body.payPaymentId)) return err(L('Invalid payment.', 'پرداخت انتخاب‌شده معتبر نیست.'), 422)
+    const unavailable = await moduleGuard('mobocom-pay')
+    if (unavailable) return unavailable
+    const payment = await db.payPayment.findFirst({
+      where: { id: body.payPaymentId, payerAccountId: user.id }, select: { id: true, invoiceId: true },
+    })
+    if (!payment) return err(L('Payment not found.', 'پرداخت پیدا نشد.'), 404)
+    payPaymentId = payment.id
+    if (body.appealedPayReceiptId != null) {
+      if (!Number.isSafeInteger(body.appealedPayReceiptId) || !payment.invoiceId)
+        return err(L('Receipt not found.', 'رسید پیدا نشد.'), 404)
+      const receipt = await db.paymentReceipt.findFirst({
+        where: { id: body.appealedPayReceiptId, invoiceId: payment.invoiceId, status: 'REJECTED' }, select: { id: true },
+      })
+      if (!receipt) return err(L('Receipt not found.', 'رسید ردشده پیدا نشد.'), 404)
+      appealedPayReceiptId = receipt.id
+    }
+  }
   if (!workspace && body?.serviceKey != null) return err(L('Select a service in its workspace.', 'سرویس را از پنل همان بخش انتخاب کنید.'), 422)
   const department = body?.department === undefined && body?.subscriptionId !== undefined ? 'SUBSCRIPTION' : String(body?.department || '')
   const departmentConfig = await db.ticketDepartment.findUnique({ where: { slug: department } })
@@ -161,7 +183,7 @@ export async function POST(req: NextRequest) {
   catch { return err('Could not save attachments / ذخیرهٔ پیوست‌ها ممکن نشد', 500) }
   let ticket: { id: number; priority: string }
   try { ticket = await createSupportTicket({
-    userId: user.id, subject, priority, department, customFields, serviceContext, orderId, productId, storeWarrantyDeviceId,
+    userId: user.id, subject, priority, department, customFields, serviceContext, orderId, productId, storeWarrantyDeviceId, payPaymentId, appealedPayReceiptId,
     ...report, message, attachments: ticketAttachmentRows(files),
   }) } catch {
     await removeTicketFiles(files)

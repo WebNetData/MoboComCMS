@@ -24,6 +24,28 @@ const rejectionLabels: Record<string, string> = {
   INVALID_AMOUNT: 'مبلغ نامعتبر',
   ACCOUNT_MISMATCH: 'شمارهٔ حساب نامعتبر یا مشترک',
 }
+const reviewLabels: Record<string, string> = {
+  LATE_TRANSFER: 'واریز دیرهنگام', RECEIPT_REJECTED: 'رد رسید', INVOICE_ALREADY_SETTLED: 'فاکتور قبلاً تسویه شده',
+  RECEIPT_AMOUNT_MISMATCH: 'مغایرت مبلغ رسید', PAY_PURCHASE_TIME_REQUIRED: 'نیاز به زمان اصلی واریز',
+}
+
+function MerchantHealth({ data }: { data: TransferMonitor['merchantHealth'] }) {
+  const total = data.automatic + data.reviewed
+  const rate = total ? (data.automatic / total).toLocaleString('fa-IR', { style: 'percent', maximumFractionDigits: 1 }) : '—'
+  return <section className={`${s.card} ${s.stack}`} aria-labelledby="pay-merchant-health">
+    <h3 id="pay-merchant-health">سلامت دریافت و تحویل سفارش</h3>
+    <p className={s.muted}>سهم تأیید خودکار از دریافت‌های بانکی تأییدشدهٔ پذیرندگان در ۲۴ ساعت اخیر {rate}</p>
+    <dl className={o.metrics}>
+      <div><dt><Link href="/admin/mobocom-pay/payments?status=AUTO_BANK_DAY">تأیید خودکار</Link></dt><dd>{n(data.automatic)}</dd></div>
+      <div><dt><Link href="/admin/mobocom-pay/payments?status=REVIEWED_BANK_DAY">تأیید پس از بررسی</Link></dt><dd>{n(data.reviewed)}</dd></div>
+      <div data-attention={data.botUndelivered > 0}><dt><Link href="/admin/mobocom-pay/payments?status=BOT_UNDELIVERED">پرداخت‌شده، تحویل‌نشده به ربات</Link></dt><dd>{n(data.botUndelivered)}</dd></div>
+    </dl>
+    <h4>علت‌های پرتکرار پرونده‌های باز</h4>
+    {data.reviewReasons.length ? <ul>{data.reviewReasons.map(reason => <li key={reason.code}>
+      <Link href={'/admin/mobocom-pay/reconciliation?reason=' + encodeURIComponent(reason.code)}>{reviewLabels[reason.code] ?? reason.code}</Link> · {n(reason.count)}
+    </li>)}</ul> : <p className={s.muted}>علتی برای پرونده‌های باز ثبت نشده است.</p>}
+  </section>
+}
 
 function SmsSourceCard({ source }: { source: TransferSourceHealth }) {
   return <article className={o.source}>
@@ -31,6 +53,7 @@ function SmsSourceCard({ source }: { source: TransferSourceHealth }) {
     <dl className={o.facts}>
       <div><dt>آخرین پیام معتبر</dt><dd>{source.lastValidAt ? date(source.lastValidAt) : 'هنوز ثبت نشده'}</dd></div>
       <div><dt>آخرین دریافت ثبت‌شده</dt><dd>{source.lastReceivedAt ? date(source.lastReceivedAt) : 'هنوز پیامی ثبت نشده'}</dd></div>
+      <div><dt>نتیجهٔ آخرین دریافت</dt><dd>{source.lastOutcome === 'VALID' ? 'قالب معتبر' : source.lastOutcome === 'REJECTED' ? 'رد شده' : source.lastOutcome === 'OTHER' ? 'بدون تطبیق مالی' : '—'}</dd></div>
       <div><dt>دریافت / رد در ۲۴ ساعت</dt><dd>{n(source.notices)} / {n(source.rejected)}</dd></div>
       <div><dt>تأخیر تحویل · صدک ۹۵</dt><dd>{latency(source.p95DeliveryMs)}</dd></div>
     </dl>
@@ -58,10 +81,11 @@ export default function TransferMonitor() {
     <ErrorNotice error={error} />
     {loading && <p role="status">در حال دریافت شاخص‌ها…</p>}
     {data && !error && !loading && <>
+      <MerchantHealth data={data.merchantHealth} />
       <dl className={o.metrics}>
         <div><dt>پیام‌های دریافت‌شده</dt><dd>{n(data.totals.received)}</dd></div>
         <div><dt>پرداخت‌های تأییدشده</dt><dd>{n(data.totals.paid)}</dd></div>
-        <div data-attention={data.totals.awaitingReview > 0}><dt>نیازمند بررسی</dt><dd>{n(data.totals.awaitingReview)}</dd></div>
+        <div data-attention={data.totals.awaitingReview > 0}><dt><Link href="/admin/mobocom-pay/reconciliation?stage=REVIEW">نیازمند بررسی</Link></dt><dd>{n(data.totals.awaitingReview)}</dd></div>
         <div><dt>درخواست‌های با مهلت گذشته</dt><dd>{n(data.totals.overdue)}</dd></div>
       </dl>
       <div className={o.columns}>
@@ -71,7 +95,7 @@ export default function TransferMonitor() {
             <strong>{n(data.receiptBacklog.count)} رسید دست‌کم {n(data.receiptBacklog.olderThanMinutes)} دقیقه در انتظار بررسی است.</strong>
             {data.receiptBacklog.oldestAt && <p className={s.muted}>قدیمی‌ترین رسید {date(data.receiptBacklog.oldestAt)}</p>}
           </div>}
-          <div className={s.actions}><Link href="/admin/mobocom-pay/receipts" className={s.button}>بررسی رسیدها</Link><Link href="/admin/mobocom-pay/reconciliation" className={s.secondary}>میز مغایرت‌ها</Link></div>
+          <div className={s.actions}><Link href="/admin/mobocom-pay/receipts" className={s.button}>بررسی رسیدها</Link><Link href="/admin/mobocom-pay/reconciliation?stage=WAITING_SMS" className={s.secondary}>رسیدهای منتظر پیامک</Link></div>
         </section>
       </div>
       <section className={`${s.card} ${s.stack}`} aria-labelledby="pay-sms-health-title">

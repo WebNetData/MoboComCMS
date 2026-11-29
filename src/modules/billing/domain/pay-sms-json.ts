@@ -6,15 +6,26 @@ const object = (v: unknown): Record<string, unknown> => {
 }
 
 /** JSON.parse accepts duplicate identity keys. Check decoded keys at every depth first. */
-export function uniqueSmsJson(raw: string): Record<string, unknown> {
+export function uniqueSmsJson(raw: string, allowForwardedLineBreaks = false): Record<string, unknown> {
   if (raw.length > 24000) throw new PayError('حجم پیامک معتبر نیست', 413)
   let at = 0
+  let repaired: { start: number; end: number; json: string } | undefined
   const white = () => { while (/^[\t\n\r ]$/.test(raw[at] || 'x')) at++ }
-  const string = (): string => {
+  const string = (allowLineBreaks = false): string => {
     const start = at++
     while (at < raw.length) {
-      if (raw[at] === '\\') { at += 2; continue }
-      if (raw[at++] === '"') return JSON.parse(raw.slice(start, at)) as string
+      if (raw[at] === '\\') {
+        if (raw[at + 1] === '\r' || raw[at + 1] === '\n') throw new Error('escape')
+        at += 2
+        continue
+      }
+      if (raw[at++] === '"') {
+        const literal = raw.slice(start, at)
+        // Some forwarders substitute the SMS text directly into the JSON template.
+        const json = allowLineBreaks ? literal.replace(/\r/g, '\\r').replace(/\n/g, '\\n') : literal
+        if (json !== literal) repaired = { start, end: at, json }
+        return JSON.parse(json) as string
+      }
     }
     throw new Error('string')
   }
@@ -29,7 +40,10 @@ export function uniqueSmsJson(raw: string): Record<string, unknown> {
         white(); if (raw[at] !== '"') throw new Error('key')
         const key = string(); if (keys.has(key)) throw new Error('duplicate'); keys.add(key)
         white(); if (raw[at++] !== ':') throw new Error('colon')
-        value(depth + 1); white(); const end = raw[at++]
+        white()
+        if (allowForwardedLineBreaks && depth === 0 && key === 'sms' && raw[at] === '"') string(true)
+        else value(depth + 1)
+        white(); const end = raw[at++]
         if (end === '}') return
         if (end !== ',') throw new Error('comma')
       }
@@ -44,6 +58,10 @@ export function uniqueSmsJson(raw: string): Record<string, unknown> {
     }
     throw new Error('end')
   }
-  try { value(0); white(); if (at !== raw.length) throw new Error('trailing'); return object(JSON.parse(raw)) }
+  try {
+    value(0); white(); if (at !== raw.length) throw new Error('trailing')
+    const json = repaired ? raw.slice(0, repaired.start) + repaired.json + raw.slice(repaired.end) : raw
+    return object(JSON.parse(json))
+  }
   catch { throw new PayError('JSON پیامک مبهم یا نامعتبر است', 422) }
 }

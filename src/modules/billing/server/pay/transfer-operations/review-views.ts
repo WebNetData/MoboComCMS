@@ -5,7 +5,8 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { payContext, payTransaction, type PayActor } from '../context'
 import { collectionSourceActor } from '../bale/collection-proof'
 import { noticeInclude, reviewCollection } from './review-context'
-import { canApproveOwnPayReceipt } from '../receipt-review-access'
+import { canReviewOwnPayReceipt } from '../receipt-review-access'
+import { transferSuggestions } from './suggestions'
 import { smsAffectedWhere, smsInstanceId, smsObservations, smsSourceInclude, smsSourceSignal } from './sms-health'
 
 function noticeView(notice: PayBaleNotice, candidate = false): TransferReviewDetail['notice'] {
@@ -39,13 +40,11 @@ async function receiptActions(tx: Prisma.TransactionClient, actor: PayActor, row
   if (!row || row.receipt?.status !== 'PENDING') return { canReviewReceipt: false, canRejectReceipt: false, requiresTrackingCode: false }
   const paid = row.status === 'PAID' && row.invoice.status === 'PAID'
   const unpaid = row.status === 'UNDER_REVIEW' && row.invoice.status === 'UNPAID'
-  const ownMerchant = row.invoice.payCollection?.merchant.userId === actor.id
-  const ownInvoice = row.invoice.userId === actor.id
-  const independent = !ownMerchant && !ownInvoice
-  const canReviewReceipt = (paid || unpaid) && (independent || ownMerchant && await canApproveOwnPayReceipt(tx, actor.req, actor.id))
+  const selfReview = row.invoice.userId === actor.id || row.invoice.payCollection?.merchant.userId === actor.id
+  const canReviewReceipt = (paid || unpaid) && (!selfReview || await canReviewOwnPayReceipt(tx, actor.req, actor.id))
   return {
     canReviewReceipt,
-    canRejectReceipt: independent && unpaid,
+    canRejectReceipt: canReviewReceipt && unpaid,
     requiresTrackingCode: canReviewReceipt && unpaid && Boolean(row.invoice.payCollection) && !row.receipt.trackingCode,
   }
 }
@@ -58,6 +57,8 @@ export function transferReviewQueue(actor: PayActor, params: URLSearchParams): P
     const receiptsPage = Math.max(1, Math.min(10000, Math.trunc(Number(params.get('receiptsPage'))) || 1))
     const now = new Date()
     const stage = params.get('stage')
+    const reason = params.get('reason')
+    if (reason && !/^[A-Z0-9_]{1,80}$/.test(reason)) throw new PayError('علت بررسی معتبر نیست', 422)
     const sourceId = params.get('smsSource')
     const invoiceScope = await requirePerm(actor.req, 'invoices.manage', tx) ? {} : { payCollection: { isNot: null } }
     const stageWhere = transferQueueWhere(now)
@@ -67,11 +68,8 @@ export function transferReviewQueue(actor: PayActor, params: URLSearchParams): P
     if (sourceId && !sms) throw new PayError('منبع پیامک بانکی پیدا نشد', 404)
     let impact: Prisma.PayBaleCollectionWhereInput | undefined
     if (sms) {
-      const [api, observed] = await Promise.all([
-        tx.setting.findUnique({ where: { key: 'publicApiEnabled' }, select: { value: true } }),
-        smsObservations(tx, new Date(+now - 86_400_000), sms.id),
-      ])
-      const signal = await smsSourceSignal(tx, sms, api?.value === 'true' && settings.bale.enabled, now, invoiceScope, observed.find(row => row.instanceId === smsInstanceId(sms)))
+      const observed = await smsObservations(tx, new Date(+now - 86_400_000), sms.id)
+      const signal = await smsSourceSignal(tx, sms, settings.bale.enabled, now, invoiceScope, observed.find(row => row.instanceId === smsInstanceId(sms)))
       impact = smsAffectedWhere(sms, now, signal.health)
     }
     const where: Prisma.PayBaleNoticeWhereInput = { status: 'ORIGINAL_TRANSFER', direction: 'CREDIT', ...(sms && { smsSourceId: sms.id }), ...(closed ? { transferReview: { status: { in: ['CONFIRMED','DISMISSED'] } } } : {
@@ -79,6 +77,7 @@ export function transferReviewQueue(actor: PayActor, params: URLSearchParams): P
     }) }
     const receiptWhere: Prisma.PayBaleCollectionWhereInput = {
       invoice: invoiceScope,
+      ...(reason && { reviewReason: reason, status: { in: ['UNDER_REVIEW', 'REVIEW'] } }),
       AND: impact ? [impact] : [],
       OR: stage === 'WAITING_RECEIPT' || stage === 'WAITING_SMS' || stage === 'REVIEW'
         ? [stageWhere[stage]] : Object.values(stageWhere),
@@ -136,8 +135,10 @@ export function transferReviewDetail(actor: PayActor, id: string): Promise<Trans
       else { try { await collectionSourceActor(tx, c, notice) } catch (error) { if (error instanceof PayError) canConfirm = false; else throw error } }
     }
     const history = await tx.auditLog.findMany({ where: { targetType: 'mobocom-pay', OR: [{ targetId: 'transfer-review:' + id }, ...(c ? [{ targetId: c.id }] : [])] }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50 })
-    return { notice: noticeView(notice), version: record?.version || 0, status: (record?.status || 'OPEN') as TransferReviewDetail['status'], difference: transferDifference(notice.amountMinor, c?.collectedRial ?? null), deltaRial: c ? (notice.amountMinor - c.collectedRial).toString() : null, canConfirm, ...await receiptActions(tx, actor, c),
-      collection: c ? { id: c.id, invoiceNumber: c.invoice.number, status: c.status, invoiceStatus: c.invoice.status, totalRial: c.collectedRial.toString(), principalRial: c.principalRial.toString(), expiresAt: c.expiresAt.toISOString(), reason: c.reviewReason, receipt: c.receipt ? { id: c.receipt.id, status: c.receipt.status, amountRial: c.receiptAmountRial!.toString(), imageUrl: c.invoice.payCollection ? `/api/pay/receipt-image/${c.receipt.id}` : `/api/receipts/${c.receipt.id}/image`, note: c.receipt.adminNote } : null } : null,
+    const invoiceScope = await requirePerm(actor.req, 'invoices.manage', tx) ? {} : { payCollection: { isNot: null } }
+    const suggestions = !record || record.status === 'OPEN' ? await transferSuggestions(tx, notice, invoiceScope) : []
+    return { notice: noticeView(notice), suggestions, version: record?.version || 0, status: (record?.status || 'OPEN') as TransferReviewDetail['status'], difference: transferDifference(notice.amountMinor, c?.collectedRial ?? null), deltaRial: c ? (notice.amountMinor - c.collectedRial).toString() : null, canConfirm, ...await receiptActions(tx, actor, c),
+      collection: c ? { id: c.id, invoiceNumber: c.invoice.number, status: c.status, invoiceStatus: c.invoice.status, totalRial: c.collectedRial.toString(), principalRial: c.principalRial.toString(), expiresAt: c.expiresAt.toISOString(), reason: c.reviewReason, receipt: c.receipt ? { id: c.receipt.id, status: c.receipt.status, amountRial: c.receiptAmountRial!.toString(), imageUrl: c.receipt.image ? (c.invoice.payCollection ? `/api/pay/receipt-image/${c.receipt.id}` : `/api/receipts/${c.receipt.id}/image`) : null, note: c.receipt.adminNote } : null } : null,
       history: history.map(h => { let note = ''; try { const meta = JSON.parse(h.metadata); if (typeof meta.note === 'string') note = meta.note } catch {} return { id: h.id, actorId: h.actorUserId, action: h.action, note, createdAt: h.createdAt.toISOString() } }) }
   })
 }
@@ -169,7 +170,7 @@ export function transferCollectionReview(actor: PayActor, id: string): Promise<T
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
     })
     return { notice: evidence && noticeView(evidence, Boolean(candidate)), version: notice?.transferReview?.version ?? 0, status: (notice?.transferReview?.status || 'OPEN') as TransferReviewDetail['status'], difference: evidence?.amountMinor == null ? 'UNASSIGNED' : transferDifference(evidence.amountMinor, c.collectedRial), deltaRial: evidence?.amountMinor == null ? null : (evidence.amountMinor - c.collectedRial).toString(), canConfirm: false, ...await receiptActions(tx, actor, c),
-      collection: { id: c.id, invoiceNumber: c.invoice.number, status: c.status, invoiceStatus: c.invoice.status, totalRial: c.collectedRial.toString(), principalRial: c.principalRial.toString(), expiresAt: c.expiresAt.toISOString(), reason: c.reviewReason, receipt: c.receipt ? { id: c.receipt.id, status: c.receipt.status, amountRial: c.receiptAmountRial!.toString(), imageUrl: c.invoice.payCollection ? `/api/pay/receipt-image/${c.receipt.id}` : `/api/receipts/${c.receipt.id}/image`, note: c.receipt.adminNote } : null },
+      collection: { id: c.id, invoiceNumber: c.invoice.number, status: c.status, invoiceStatus: c.invoice.status, totalRial: c.collectedRial.toString(), principalRial: c.principalRial.toString(), expiresAt: c.expiresAt.toISOString(), reason: c.reviewReason, receipt: c.receipt ? { id: c.receipt.id, status: c.receipt.status, amountRial: c.receiptAmountRial!.toString(), imageUrl: c.receipt.image ? (c.invoice.payCollection ? `/api/pay/receipt-image/${c.receipt.id}` : `/api/receipts/${c.receipt.id}/image`) : null, note: c.receipt.adminNote } : null },
       history: history.map(h => {
         let note = ''
         try { const meta = JSON.parse(h.metadata); if (typeof meta.note === 'string') note = meta.note } catch {}

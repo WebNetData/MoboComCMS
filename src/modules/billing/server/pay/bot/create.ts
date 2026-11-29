@@ -9,6 +9,7 @@ import { botKeyHash, resolveBotIntegration } from './integrations'
 import { matchRoutingRule, parseRoutingSnapshot, type RoutingSnapshot } from '@/modules/billing/domain/pay-routing'
 import { storedRoutingRules } from './routing'
 import { payGatewayOptions } from '../gateway-options'
+import { encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 
 export async function createBotPayment(req: NextRequest, id: string, input: Record<string, unknown>) {
   let origin: URL
@@ -42,6 +43,9 @@ export async function createBotPayment(req: NextRequest, id: string, input: Reco
       id: randomUUID(), integrationId: integration.id, paymentId: row.id,
       configVersion: current.version, callbackUrl: current.callbackUrl, callbackTokenCiphertext: current.callbackTokenCiphertext,
       ackPolicy: current.ackPolicy, customerRefHash, orderType: parsed.type, routingSnapshot: snapshot ? JSON.stringify(snapshot) : '',
+      customerContactCiphertext: encryptPanelCredential(JSON.stringify({
+        telegramId: parsed.userId, username: parsed.username || null, name: parsed.customerName || null, phone: parsed.phone || null,
+      })),
     } }) }
     return { row, mode: current.responseMode, snapshot }
   })

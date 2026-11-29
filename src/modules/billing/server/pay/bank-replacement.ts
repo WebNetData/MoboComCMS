@@ -16,14 +16,14 @@ import { payAudit, payContext, payTransaction, type PayActor } from './context'
 
 import { paySettingsStorageId } from './settings'
 
-function bankId(value: unknown) {
+export function bankId(value: unknown) {
   const id = Number(value)
   if ((typeof value !== 'string' && typeof value !== 'number') || !/^[1-9]\d{0,9}$/.test(String(value)) || id > 2147483647)
     throw new PayError('حساب بانکی معتبر نیست', 422)
   return id
 }
 
-async function authorized(actor: PayActor, tx: Prisma.TransactionClient) {
+export async function authorizeBankReplacement(actor: PayActor, tx: Prisma.TransactionClient) {
   if (actor.machine) throw new PayError('نشست مدیر کل لازم است', 403)
   const admin = await requirePerm(actor.req, 'gateways.manage', tx)
   if (!admin || admin.id !== actor.id || !actorHasFullAccess(admin)) throw new PayError('جایگزینی حساب برای مدیر کل در دسترس است', 403)
@@ -129,18 +129,29 @@ async function prepare(tx: Prisma.TransactionClient, settings: PaySettings, from
 
 export function bankReplacementPreview(actor: PayActor, fromInput: unknown, toInput: unknown) {
   const from = bankId(fromInput), to = bankId(toInput)
-  return payTransaction(async tx => (await prepare(tx, await authorized(actor, tx), from, to)).view)
+  return payTransaction(async tx => (await prepare(tx, await authorizeBankReplacement(actor, tx), from, to)).view)
+}
+
+export async function checkedBankReplacement(tx: Prisma.TransactionClient, settings: PaySettings, from: number, to: number, fingerprint: string) {
+  const planned = await prepare(tx, settings, from, to)
+  if (planned.view.fingerprint !== fingerprint) throw new PayError('پیکربندی عوض شده است؛ پیش‌نمایش را تازه کنید', 409)
+  if (planned.view.blocking.length) throw new PayError(planned.view.blocking[0], 409)
+  return planned
 }
 
 export function replacePayBankAccount(actor: PayActor, input: Record<string, unknown>) {
   const from = bankId(input.from), to = bankId(input.to)
   if (input.confirmed !== true || typeof input.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(input.fingerprint))
     throw new PayError('ابتدا پیش‌نمایش را بررسی و جایگزینی را تأیید کنید', 422)
-  return updateJsonSetting(paySettingsStorageId, async (stored, tx) => {
-    const settings = await authorized(actor, tx)
-    const { view, routes, next, terminals } = await prepare(tx, settings, from, to)
-    if (view.fingerprint !== input.fingerprint) throw new PayError('پیکربندی عوض شده است؛ پیش‌نمایش را تازه کنید', 409)
-    if (view.blocking.length) throw new PayError(view.blocking[0], 409)
+  const fingerprint = input.fingerprint
+  return updateJsonSetting(paySettingsStorageId, async (stored, tx) =>
+    applyBankReplacement(tx, stored, actor, await authorizeBankReplacement(actor, tx), from, to, fingerprint))
+}
+
+export async function applyBankReplacement(tx: Prisma.TransactionClient, stored: Record<string, unknown>,
+  actor: Pick<PayActor, 'id' | 'email'> & { req?: PayActor['req'] }, settings: PaySettings, from: number, to: number,
+  fingerprint: string, scheduleId?: string) {
+    const { view, routes, next, terminals } = await checkedBankReplacement(tx, settings, from, to, fingerprint)
     for (const route of routes.filter(route => route.pinned)) {
       const changed = await tx.gateway.updateMany({ where: { id: route.id, config: route.config }, data: { config: route.json } })
       if (changed.count !== 1) throw new PayError('تنظیمات درگاه هم‌زمان عوض شد', 409)
@@ -156,8 +167,7 @@ export function replacePayBankAccount(actor: PayActor, input: Record<string, unk
     }
     await payAudit(tx, actor, 'bank-replacement', String(from), {
       to, pool: view.poolChanges, gateways: routes.filter(route => route.automatic).map(route => route.id),
-      terminals: terminals.map(row => row.id),
+      terminals: terminals.map(row => row.id), ...(scheduleId && { scheduleId }),
     })
     return view
-  })
 }

@@ -1,3 +1,48 @@
+# MoboCom Pay gateway amount eligibility — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. The gateway policy
+owner applies inclusive final-payable IRR bounds from merchant and terminal
+scopes. [Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).
+
+# MoboCom Pay merchant period close — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. Merchant closing and
+correction use scope-bound immutable Billing revisions.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).
+
+# MoboCom Pay checkout identity and funnel reporting — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. Checkout renders the
+terminal's presentation and keeps the recorded merchant name. Finance
+projects first opens and existing stage facts into the checkout funnel.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).
+
+# MoboCom Pay internal order follow-up and invoice messages — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. The merchant-only note
+and reference stay scoped to Billing. Linked customers view existing Pay
+notices from the canonical Inbox.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#merchant-order-follow-up-and-invoice-messages--2026-11-29).
+
+# MoboCom Pay reserve release and ledger comparison — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. The Rial reserve can be
+closed with one compensating Wallet entry when there was no bank transfer.
+The financial report compares paid invoices, collection and wallet evidence.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).
+
+# MoboCom Pay Rial refund execution — 2026-11-29
+
+Continued on `dev` in `.mobocom/pay-sms-fee-share`. Billing now links a
+funded IRR reserve, recorded bank transfer, audit and refund CSV to the
+existing Pay request. [Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#rial-refund-execution--2026-11-29).
+
+# MoboCom Pay refund review queue — 2026-11-29
+
+Continue from `dev` in `.mobocom/pay-sms-fee-share`. The paid linked invoice
+owns the customer request, staff queue, decision note and inbox event.
+[Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#refund-review-queue--2026-11-29).
+
 # Unified device intake at the counter — 2026-11-29
 
 Continue the merged Forms repair work in `.mobocom/pay-followup-impact` on
@@ -1995,3 +2040,10 @@ Continue `.mobocom/pay-private-api-access` on
 `feat/pay-cloud-expert-operations`, based on merged dashboard PR #525
 (`2e0c44af`). See the [scenario](../docs/specs/operational-follow-up/scenario.md)
 and [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#payment-follow-up-and-period-closing--2026-11-28).
+
+
+# Pay receiving capacity and scheduled destination replacement
+
+Continue the local `dev` checkout at `.mobocom/pay-sms-fee-share` from
+`4970e6b2`. The daily merchant cap, usage report and scheduled bank
+replacement are in [the Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#daily-receiving-capacity-and-scheduled-destination-replacement).

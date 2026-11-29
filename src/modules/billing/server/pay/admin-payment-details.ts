@@ -5,21 +5,24 @@ import { decryptPanelCredential } from '@/modules/providers/server/panel-credent
 import { normalizeMobile } from '@/modules/sms/domain/sms'
 import { paymentFollowup } from './payment-followup'
 import { payAudit, payContext, payTransaction, type PayActor } from './context'
+import { storedPayOrder } from '@/modules/billing/domain/pay-order'
+import { allowedDepartmentSlugs } from '@/modules/support/server/department-access'
 
-const receiptFields = { trackingCode: true, paidAt: true, createdAt: true, reviewedAt: true } as const
+const receiptFields = { id: true, invoiceId: true, imageDigest: true, bankAccountId: true, trackingCode: true, paidAt: true, createdAt: true, reviewedAt: true } as const
 const iso = (date: Date | null | undefined) => date?.toISOString() ?? null
 
-export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<AdminPayPaymentDetails> {
+export function adminPayPaymentDetails(actor: PayActor, id: string, purpose: 'view' | 'export' = 'view'): Promise<AdminPayPaymentDetails> {
   return payTransaction(async tx => {
     await payContext(actor, tx, 'mobocom-pay.manage')
     const admin = await requirePerm(actor.req, 'mobocom-pay.manage', tx)
     if (!admin || admin.id !== actor.id || actor.machine) throw new PayError('دسترسی این پرداخت مجاز نیست', 403)
-    const canReadPhone = actorHasFullAccess(admin)
+    const canReadPhone = purpose === 'view' && actorHasFullAccess(admin)
     const row = await tx.payPayment.findUnique({
       where: { id },
       select: {
-        createdAt: true, expiresAt: true, paidAt: true, transferReference: true, payerPhoneLast4: true, payerVerifiedAt: true,
+        createdAt: true, expiresAt: true, paidAt: true, transferReference: true, payerPhoneLast4: true, payerVerifiedAt: true, orderDetails: true, payerAccountId: true,
         ...(canReadPhone && { payerPhoneCiphertext: true }),
+        ...(canReadPhone && { botDelivery: { select: { customerContactCiphertext: true } } }),
         bankEvent: { select: { transferReference: true, occurredAt: true } },
         invoice: { select: {
           number: true, issuedAt: true, paidAt: true,
@@ -38,11 +41,40 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
       try { phone = normalizeMobile(decryptPanelCredential(row.payerPhoneCiphertext)) } catch { /* Old credentials may no longer decrypt. */ }
     }
     if (phone) await payAudit(tx, actor, 'payment.payer-phone.read', id)
+    let botCustomer: AdminPayPaymentDetails['botCustomer'] = null
+    if (row.botDelivery?.customerContactCiphertext) {
+      try {
+        botCustomer = JSON.parse(decryptPanelCredential(row.botDelivery.customerContactCiphertext))
+      } catch { /* A retired encryption key may make an old snapshot unavailable. */ }
+    }
+    if (botCustomer) await payAudit(tx, actor, 'payment.bot-customer.read', id)
     const invoice = row.invoice
     const collection = invoice?.baleCollections[0]
     const receipt = collection?.receipt ?? invoice?.receipts[0]
     const notice = collection?.notice
+    const [imageRepeat, referenceRepeat] = receipt ? await Promise.all([
+      receipt.imageDigest ? tx.paymentReceipt.findFirst({
+        where: { invoiceId: { not: receipt.invoiceId }, imageDigest: receipt.imageDigest }, select: { id: true },
+      }) : null,
+      receipt.trackingCode && receipt.bankAccountId ? tx.paymentReceipt.findFirst({
+        where: { invoiceId: { not: receipt.invoiceId }, bankAccountId: receipt.bankAccountId,
+          trackingCode: { equals: receipt.trackingCode, mode: 'insensitive' } }, select: { id: true },
+      }) : null,
+    ]) : [null, null]
+    if (purpose === 'export') await payAudit(tx, actor, 'payment.dossier.export', id)
+    const support = purpose === 'view' ? await requirePerm(actor.req, 'tickets.handle', tx) : null
+    const departments = support ? await allowedDepartmentSlugs(support, tx) : []
+    const supportTickets = support && row.payerAccountId ? await tx.ticket.findMany({
+      where: { payPaymentId: id, userId: row.payerAccountId, ...(departments && { department: { in: departments } }) },
+      select: { id: true, status: true, appealedPayReceiptId: true }, orderBy: { id: 'desc' }, take: 20,
+    }) : []
     return {
+      supportTickets,
+      canLinkSupportTicket: Boolean(support && row.payerAccountId),
+      order: storedPayOrder(row.orderDetails),
+      receiptAlerts: receipt && (imageRepeat || referenceRepeat)
+        ? [{ receiptId: receipt.id, repeatedImage: Boolean(imageRepeat), repeatedReference: Boolean(referenceRepeat) }] : [],
+      canReadCustomerHistory: Boolean(canReadPhone && (phone || botCustomer)),
       followup: await paymentFollowup(tx, id),
       invoiceNumber: invoice?.number ?? null,
       transactionNumber: collection?.principalPaymentId ?? invoice?.payments[0]?.id ?? null,
@@ -50,8 +82,9 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
       receiptReference: receipt?.trackingCode || null,
       reportedReference: row.transferReference || null,
       payerPhone: phone || null,
-      payerPhoneLast4: row.payerVerifiedAt && /^\d{4}$/.test(row.payerPhoneLast4) ? row.payerPhoneLast4 : null,
-      payerVerifiedAt: iso(row.payerVerifiedAt),
+      payerPhoneLast4: purpose === 'view' && row.payerVerifiedAt && /^\d{4}$/.test(row.payerPhoneLast4) ? row.payerPhoneLast4 : null,
+      payerVerifiedAt: purpose === 'view' ? iso(row.payerVerifiedAt) : null,
+      botCustomer,
       createdAt: row.createdAt.toISOString(), expiresAt: (collection?.expiresAt ?? row.expiresAt).toISOString(),
       invoiceIssuedAt: iso(invoice?.issuedAt),
       confirmedAt: iso(row.paidAt ?? invoice?.paidAt),

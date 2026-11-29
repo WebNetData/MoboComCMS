@@ -23,7 +23,7 @@ import WorkspaceHeader from "../workspace-header";
 
 type Page<T> = { items: T[]; page: number; pages: number; total: number };
 const views = ["overview", "payments", "settlements", "terminals", "api", "reports", "operations", "webhooks"];
-export default function Dashboard({ initialView = "overview" }: { initialView?: string }) {
+export default function Dashboard({ initialView = "overview", initialPayment = "" }: { initialView?: string; initialPayment?: string }) {
   const tab = Math.max(0, views.indexOf(initialView));
   const [data, setData] = useState<PayOverview | null>(null),
     [error, setError] = useState(""),
@@ -36,7 +36,7 @@ export default function Dashboard({ initialView = "overview" }: { initialView?: 
     [rail, setRail] = useState<PayRailId>("IRR_BANK"),
     [destination, setDestination] = useState(""),
     [quote, setQuote] = useState<PayQuoteView | null>(null);
-  const [query, setQuery] = useState(""),
+  const [query, setQuery] = useState(initialPayment),
     [status, setStatus] = useState(""),
     [page, setPage] = useState(1),
     [payments, setPayments] = useState<Page<PayPaymentView> | null>(null),

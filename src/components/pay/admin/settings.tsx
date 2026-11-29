@@ -16,6 +16,7 @@ import FeeFields from "./fee-fields";
 import { readFeeFields } from "./fee-form-values";
 import feeStyle from "./FeeFields.module.css";
 import { latinDigits } from "@/shared/text/digits";
+import ReceiptRetentionStatus from "./receipt-retention-status";
 export default function Settings({
   data,
   settings,
@@ -52,6 +53,7 @@ export default function Settings({
       }));
       void action("/api/admin/mobocom-pay/settings", {
         ...settings, rails, feeBps: fee.bps, flatFeeRial: fee.flat, feeCapRial: fee.cap,
+        ...(data.permissions.manageReceiptRetention && { receiptRetentionDays: Number(fields.get("receiptRetentionDays")) }),
         settingsRevision: data.settingsRevision,
       });
     } catch (failure) {
@@ -65,6 +67,7 @@ export default function Settings({
       <div className={layout.guideIndex}>
         <a className={layout.guideLink} href="#pay-receive-settings">دریافت و کارمزد</a>
         <a className={layout.guideLink} href="#pay-sms-policy">سیاست تطبیق پیامک</a>
+        <a className={layout.guideLink} href="#pay-receipt-retention">نگهداری رسیدها</a>
         <a className={layout.guideLink} href="#pay-settlement-settings">مسیرهای تسویه</a>
         <a className={layout.guideLink} href="#pay-sms-sources">منابع پیامک</a>
         <a className={layout.guideLink} href="#pay-admin-guide">راهنمای مدیریت</a>
@@ -162,6 +165,21 @@ export default function Settings({
  <p className={s.muted}>حدها باید مضرب ۱۰ ریال باشند. اگر مبلغ فاکتور مضرب ۱۰ نباشد، تا ۹ ریال گردکردن جداگانه در مبلغ نهایی لحاظ می‌شود.</p>
  </details>
  </section>
+      <section id="pay-receipt-retention" className={`${s.card} ${d.section}`} aria-labelledby="pay-receipt-retention-title">
+        <div className={d.title}>
+          <span className={d.icon}><Icon name="image" size={19} /></span>
+          <div><h2 id="pay-receipt-retention-title">نگهداری تصویر رسیدها</h2><p>مدت نگهداری تصویر رسید پس از پایان بررسی را تعیین کنید.</p></div>
+        </div>
+        <div className={d.fields}>
+          <Field label="مدت نگهداری تصویر رسید (روز)">
+            <input name="receiptRetentionDays" type="number" dir="ltr" min={0} max={3650} step={1} required
+              defaultValue={settings.receiptRetentionDays} readOnly={!data.permissions.manageReceiptRetention}
+              aria-describedby="pay-receipt-retention-help" />
+          </Field>
+        </div>
+        <p id="pay-receipt-retention-help" className={s.muted}>پیش‌فرض ۹۰ روز است. صفر پاکسازی خودکار را خاموش می‌کند. رسیدهای در انتظار بررسی و سابقهٔ مالی حفظ می‌شوند.</p>
+        {data.permissions.manageReceiptRetention && <ReceiptRetentionStatus key={data.settingsRevision} revision={data.settingsRevision} />}
+      </section>
       <section id="pay-settlement-settings" className={`${s.card} ${d.section}`} aria-labelledby="pay-settlement-settings-title">
       <div className={d.title}><span className={d.icon}><Icon name="wallet" size={19} /></span><div><h2 id="pay-settlement-settings-title">مسیرهای تسویه</h2><p>سیاست تأیید، اعتبار نرخ و کارمزد هر مسیر را مدیریت کنید.</p></div></div>
       <div className={d.fields}>

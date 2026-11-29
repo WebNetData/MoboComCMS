@@ -1,10 +1,11 @@
 import { Prisma } from '@prisma/client'
 import { PayError } from '@/modules/billing/domain/pay'
-import type { PayFinancialReport, PayReportSettlement } from '@/modules/billing/domain/pay-report'
+import type { PayFinancialReport, PayLedgerDiscrepancy, PayReportSettlement } from '@/modules/billing/domain/pay-report'
 import { minorToDecimal } from '@/shared/money'
 import { payContext, payTransaction, type PayActor } from './context'
 import { dailyBankComparison } from './daily-bank-comparison'
 import { merchantRead } from './views'
+import { collectionProjection, paymentView } from './payment-view'
 
 const dayMs = 86400000
 const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' })
@@ -19,7 +20,7 @@ function parseDay(value: string) {
   return date.getTime()
 }
 
-function range(params: URLSearchParams) {
+export function range(params: URLSearchParams) {
   const today = localDay.format(new Date())
   const to = params.get('to') || today
   const end = parseDay(to)
@@ -44,6 +45,122 @@ const amountView = (row: DayAmounts) => ({
 
 export function payFinancialReport(actor: PayActor, scope: 'admin' | 'merchant', params: URLSearchParams): Promise<PayFinancialReport> {
   return payTransaction(tx => readPayFinancialReport(tx, actor, scope, params))
+}
+
+export function payLedgerDiscrepancies(actor: PayActor, scope: 'admin' | 'merchant', params: URLSearchParams) {
+  const { from, to } = range(params)
+  return payTransaction(async tx => {
+    if (actor.machine) throw new PayError('گزارش مالی به نشست کاربری نیاز دارد', 403)
+    const merchant = scope === 'merchant' ? await merchantRead(actor, tx) : null
+    if (scope === 'merchant' && !merchant) throw new PayError('پذیرنده پیدا نشد', 404)
+    if (scope === 'admin') await payContext(actor, tx, 'mobocom-pay.manage')
+    const terminalId = params.get('terminalId')?.trim()
+    if (terminalId && (terminalId.length > 100 || !await tx.payTerminal.count({ where: { id: terminalId, ...(merchant && { merchantId: merchant.id }) } })))
+      throw new PayError('پایانهٔ گزارش پیدا نشد', 404)
+    const rows = await tx.$queryRaw<(PayLedgerDiscrepancy & { total: number })[]>`
+      WITH facts AS (
+        SELECT p.id AS "paymentId", p."externalId" AS "order", i.number AS invoice,
+          p."totalMinor"::text AS "expectedRial", p."walletTxId", p."paidAt",
+          (p."invoiceId" IS NOT NULL AND NOT COALESCE(
+            i.kind = 'PAY_COLLECTION' AND i.status = 'PAID' AND i.currency = 'IRR'
+            AND i."totalMinor" = p."totalMinor" AND i."paidAmountMinor" = p."totalMinor", false)) AS "invoiceMismatch",
+          (NOT EXISTS (
+            SELECT 1 FROM "Payment" j
+            WHERE j.status = 'CONFIRMED' AND j.currency = 'IRR' AND j."amountMinor" = p."totalMinor"
+            AND ((p."invoiceId" IS NOT NULL AND j."invoiceId" = p."invoiceId" AND j.provider <> 'MOBOCOM_PAY_ADJUSTMENT')
+              OR (p."invoiceId" IS NULL AND j."eventKey" = 'mobocom-pay:collection:' || p.id))
+          ) AND NOT (p."invoiceId" IS NULL AND EXISTS (
+            SELECT 1 FROM "PayBankEvent" b WHERE b."paymentId" = p.id AND b."targetPaymentId" = p.id
+              AND b.status = 'MATCHED' AND b."amountMinor" = p."totalMinor"
+              AND b."bankAccountId" = p."bankAccountId" AND b."transferReference" = p."transferReference"
+              AND b."occurredAt" BETWEEN p."createdAt" AND p."expiresAt"
+          ))) AS "paymentProofMissing",
+          NOT COALESCE(w."userId" = m."userId" AND w.type = 'PAY_CREDIT' AND w.status = 'DONE'
+            AND w.currency = p."creditCurrency" AND w."amountMinor" = p."creditMinor"
+            AND w."withdrawableDeltaMinor" = p."creditMinor", false) AS "walletMismatch"
+        FROM "PayPayment" p JOIN "PayMerchant" m ON m.id = p."merchantId"
+        LEFT JOIN "Invoice" i ON i.id = p."invoiceId"
+        LEFT JOIN "WalletTx" w ON w.id = p."walletTxId"
+        WHERE p.status = 'PAID'
+          AND p."paidAt" >= ((${from}::date::timestamp AT TIME ZONE 'Asia/Tehran') AT TIME ZONE 'UTC')
+          AND p."paidAt" < ((((${to}::date + 1)::timestamp) AT TIME ZONE 'Asia/Tehran') AT TIME ZONE 'UTC')
+          ${merchant ? Prisma.sql`AND p."merchantId" = ${merchant.id}` : Prisma.empty}
+          ${terminalId ? Prisma.sql`AND p."terminalId" = ${terminalId}` : Prisma.empty}
+      )
+      SELECT "paymentId", "order", invoice, "expectedRial", "walletTxId",
+        "invoiceMismatch", "paymentProofMissing", "walletMismatch", count(*) OVER ()::int AS total FROM facts
+      WHERE "invoiceMismatch" OR "paymentProofMissing" OR "walletMismatch"
+      ORDER BY "paidAt" DESC, "paymentId" LIMIT 1000
+    `
+    return { from, to, total: rows[0]?.total ?? 0, items: rows.map(({ total: _total, ...row }) => row) }
+  })
+}
+
+export function payFinancialRefundRows(actor: PayActor, scope: 'admin' | 'merchant', params: URLSearchParams) {
+  const { from, to } = range(params)
+  return payTransaction(async tx => {
+    if (actor.machine) throw new PayError('گزارش مالی به نشست کاربری نیاز دارد', 403)
+    const merchant = scope === 'merchant' ? await merchantRead(actor, tx) : null
+    if (scope === 'merchant' && !merchant) throw new PayError('پذیرنده پیدا نشد', 404)
+    if (scope === 'admin') await payContext(actor, tx, 'mobocom-pay.manage')
+    const terminalId = params.get('terminalId')?.trim()
+    if (terminalId && !await tx.payTerminal.count({ where: { id: terminalId, ...(merchant && { merchantId: merchant.id }) } }))
+      throw new PayError('پایانهٔ گزارش پیدا نشد', 404)
+    const [bounds] = await tx.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT ${from}::date::timestamp AT TIME ZONE 'Asia/Tehran' AS start,
+             ((${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Tehran') AS "end"
+    `
+    const where = { status: 'COMPLETED', completedAt: { gte: bounds.start, lt: bounds.end },
+      payment: { ...(merchant && { merchantId: merchant.id }), ...(terminalId && { terminalId }) },
+    }
+    const [rows, total] = await Promise.all([
+      tx.payRefundRequest.findMany({ where, take: 1000, orderBy: [{ completedAt: 'desc' }, { id: 'asc' }],
+        include: { payment: { select: { externalId: true, invoice: { select: { number: true } } } } } }),
+      tx.payRefundRequest.count({ where }),
+    ])
+    return { from, to, total, items: rows.map(row => ({
+      refundId: row.id, paymentId: row.paymentId, order: row.payment.externalId, invoice: row.payment.invoice?.number ?? '',
+      completedAt: row.completedAt?.toISOString(), amountRial: row.amountMinor?.toString(), walletTxId: row.reserveWalletTxId,
+      reference: row.transferReference,
+    })) }
+  })
+}
+
+export function payFinancialTransactionRows(actor: PayActor, scope: 'admin' | 'merchant', params: URLSearchParams) {
+  const { from, to } = range(params)
+  return payTransaction(async tx => {
+    if (actor.machine) throw new PayError('گزارش مالی به نشست کاربری نیاز دارد', 403)
+    const merchant = scope === 'merchant' ? await merchantRead(actor, tx) : null
+    if (scope === 'merchant' && !merchant) throw new PayError('پذیرنده پیدا نشد', 404)
+    if (scope === 'admin') await payContext(actor, tx, 'mobocom-pay.manage')
+    const terminalId = params.get('terminalId')?.trim()
+    if (terminalId && (terminalId.length > 100 || !await tx.payTerminal.count({
+      where: { id: terminalId, ...(merchant && { merchantId: merchant.id }) },
+    }))) throw new PayError('پایانهٔ گزارش پیدا نشد', 404)
+    const [bounds] = await tx.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT ${from}::date::timestamp AT TIME ZONE 'Asia/Tehran' AS start,
+             ((${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Tehran') AS "end"
+    `
+    const where = { status: 'PAID', paidAt: { gte: bounds.start, lt: bounds.end },
+      ...(merchant && { merchantId: merchant.id }), ...(terminalId && { terminalId }),
+    }
+    const [payments, total] = await Promise.all([
+      tx.payPayment.findMany({ where, include: {
+        terminal: { select: { name: true } }, invoice: { select: { ...collectionProjection.select, number: true } },
+        walletTx: { select: { status: true, type: true, currency: true, amountMinor: true } },
+      }, orderBy: [{ paidAt: 'desc' }, { id: 'desc' }], take: 1000 }),
+      tx.payPayment.count({ where }),
+    ])
+    return { from, to, total, items: payments.map(row => {
+      const view = paymentView(row)
+      const entry = row.walletTx?.type === 'PAY_CREDIT' && row.walletTx.status === 'DONE' ? row.walletTx : null
+      return { paymentId: row.id, invoice: row.invoice?.number ?? '', order: row.externalId, terminal: view.terminalName,
+        paidAt: view.paidAt, grossRial: view.customerAmountRial ?? view.totalRial, feeRial: view.platformFeeRial ?? view.feeRial,
+        netRial: view.creditRial ?? view.netRial, walletCredit: entry ? minorToDecimal(entry.amountMinor, entry.currency) : '',
+        walletCurrency: entry?.currency ?? '', url: (scope === 'admin' ? '/admin/mobocom-pay/payments?payment=' : '/pay/merchant/payments?payment=') + row.id,
+      }
+    }) }
+  })
 }
 
 export async function readPayFinancialReport(tx: Prisma.TransactionClient, actor: PayActor, scope: 'admin' | 'merchant', params: URLSearchParams): Promise<PayFinancialReport> {

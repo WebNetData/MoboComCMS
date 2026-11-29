@@ -30,8 +30,8 @@ export function eligiblePayGateways(catalog: Catalog, authority?: GatewayAuthori
     return { ref: checkoutGatewayRef(gateway), id: gateway.id, name: customerGatewayLabel(gateway), provider: gateway.provider,
       ...(automatic ? { automatic: true } : {}), manual: !automatic && ['CARD_TRANSFER', 'MANUAL'].includes(gateway.provider), isDefault: false }
   })
-  const allowed = authority ? applyGatewayPolicy(applyGatewayPolicy(items, storedGatewayPolicy(authority.merchant.gatewayPolicy)),
-    storedGatewayPolicy(authority.terminal.gatewayPolicy)) : items
+  const allowed = authority ? applyGatewayPolicy(applyGatewayPolicy(items, storedGatewayPolicy(authority.merchant.gatewayPolicy), facts?.totalMinor),
+    storedGatewayPolicy(authority.terminal.gatewayPolicy), facts?.totalMinor) : items
   return withGatewayPriority(allowed)
 }
 

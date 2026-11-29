@@ -7,9 +7,10 @@ import s from '../Pay.module.css'
 import o from './TransferOperations.module.css'
 
 const differences = { EXACT: 'مبلغ دقیق درخواست', UNDER: 'کمتر از مبلغ درخواست', OVER: 'بیشتر از مبلغ درخواست', UNASSIGNED: 'فاکتور هنوز مشخص نشده' }
+const settlementLabels: Record<string, string> = { AUTO: 'تأیید خودکار', MANUAL: 'تأیید دستی رسید', REVIEWED_NOTICE: 'تأیید پس از بررسی پیامک' }
 const actions: Record<string,string> = { 'mobocom-pay.transfer-review.assign': 'ارتباط مدرک با فاکتور', 'mobocom-pay.transfer-review.dismiss': 'بستن بررسی بدون ثبت مالی', 'mobocom-pay.transfer-review.confirm': 'تأیید واریز با بررسی مدیر', 'mobocom-pay.transfer.paid': 'ثبت قطعی پرداخت', 'mobocom-pay.transfer.receipt-review': 'تصمیم دربارهٔ رسید', 'mobocom-pay.transfer.review': 'ارجاع به بررسی', 'mobocom-pay.transfer.receipt': 'دریافت رسید' }
 type SearchResult = { items: { id: string; invoiceNumber: string; totalRial: string; status: string }[] }
-export default function TransferReviewCase({ selected, onDecided }: { selected: { kind: 'id' | 'collection'; id: string }; onDecided: () => void }) {
+export default function TransferReviewCase({ selected, onDecided, onOpen }: { selected: { kind: 'id' | 'collection'; id: string }; onDecided: () => void; onOpen: (kind: 'id' | 'collection', id: string) => void }) {
   const [data, setData] = useState<TransferReviewDetail | null>(null), [reload, setReload] = useState(0), [error, setError] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [feedback, setFeedback] = useState('')
   const [note, setNote] = useState(''), [number, setNumber] = useState(''), [results, setResults] = useState<SearchResult | null>(null), [chosen, setChosen] = useState(''), [ack, setAck] = useState(false)
   const [trackingCode, setTrackingCode] = useState('')
@@ -48,6 +49,7 @@ export default function TransferReviewCase({ selected, onDecided }: { selected: 
           <h3>مدرک بانکی</h3>
           {data.notice ? <>
             {data.notice.candidate && <p className={s.notice}>پیامک هم‌مبلغ پیدا شده و هنوز به فاکتور متصل نشده است.</p>}
+            {data.notice.candidate && <button type="button" className={s.secondary} onClick={() => onOpen('id', data.notice!.id)}>باز کردن پروندهٔ پیامک پیشنهادی</button>}
             <dl className={o.facts}>
               <div><dt>مبلغ دریافتی</dt><dd>{money(data.notice.amountRial)}</dd></div>
               <div><dt>منبع</dt><dd>{data.notice.source === 'SMS' ? 'پیامک' : 'بله'}</dd></div>
@@ -60,7 +62,20 @@ export default function TransferReviewCase({ selected, onDecided }: { selected: 
         <section className={s.stack}><h3>درخواست پرداخت</h3>{data.collection ? <dl className={o.facts}><div><dt>فاکتور</dt><dd><bdi>{data.collection.invoiceNumber}</bdi></dd></div><div><dt>مبلغ دقیق درخواست</dt><dd>{money(data.collection.totalRial)}</dd></div><div><dt>اصل فاکتور</dt><dd>{money(data.collection.principalRial)}</dd></div><div><dt>وضعیت مالی</dt><dd>{data.collection.invoiceStatus === 'PAID' ? 'پرداخت‌شده؛ ثبت دوباره مجاز نیست' : data.collection.invoiceStatus === 'UNPAID' ? 'تسویه نشده' : 'فاکتور بسته شده'}</dd></div><div><dt>پایان مهلت اولیه</dt><dd>{date(data.collection.expiresAt)}</dd></div>{data.notice && <div><dt>تطبیق مبلغ</dt><dd>{differences[data.difference]}{data.deltaRial && data.deltaRial !== '0' && ` · اختلاف: ${money(data.deltaRial)}`}</dd></div>}</dl> : <p className={s.muted}>شمارهٔ فاکتور را با مدرک پرداخت‌کننده تطبیق دهید و پایین وارد کنید.</p>}</section>
       </div>
       {manageNotice && <form className={s.stack} onSubmit={search}><h3>یافتن فاکتور مشخص</h3><Field label="شمارهٔ دقیق فاکتور"><input value={number} onChange={e => setNumber(e.target.value)} maxLength={160} required /></Field><div><button className={s.secondary} type="submit" disabled={busy || !number.trim()}>جست‌وجوی فاکتور</button></div>{results && (!results.items.length ? <p role="status">درخواست هم‌حسابی برای این شماره پیدا نشد.</p> : <Field label="انتخاب درخواست پرداخت"><select value={chosen} onChange={e => setChosen(e.target.value)}><option value="">انتخاب کنید</option>{results.items.map(r => <option key={r.id} value={r.id}>{r.invoiceNumber} · {money(r.totalRial)} · {r.status === 'PAID' ? 'پرداخت‌شده' : 'درخواست ثبت‌شده'}</option>)}</select></Field>)}</form>}
-      {receipt && <section className={s.stack}><h3>رسید ارسالی پرداخت‌کننده</h3><a href={receipt.imageUrl} target="_blank" rel="noreferrer"><img className={s.receiptImage} src={receipt.imageUrl} alt="تصویر رسید ارسالی برای بررسی واریز" /></a><p>مبلغ اعلام‌شده: {money(receipt.amountRial)} · {receipt.status === 'PENDING' ? 'در انتظار بررسی' : receipt.status === 'APPROVED' ? 'تأییدشده' : 'ردشده'}</p>{receipt.note && <p>{receipt.note}</p>}</section>}
+      {receipt && <section className={s.stack}><h3>رسید ارسالی پرداخت‌کننده</h3>{receipt.imageUrl ? <a href={receipt.imageUrl} target="_blank" rel="noreferrer"><img className={s.receiptImage} src={receipt.imageUrl} alt="تصویر رسید ارسالی برای بررسی واریز" /></a> : <p className={s.muted}>تصویر رسید در دسترس نیست</p>}<p>مبلغ اعلام‌شده: {money(receipt.amountRial)} · {receipt.status === 'PENDING' ? 'در انتظار بررسی' : receipt.status === 'APPROVED' ? 'تأییدشده' : 'ردشده'}</p>{receipt.note && <p>{receipt.note}</p>}</section>}
+      {manageNotice && Boolean(data.suggestions?.length) && <section className={s.stack} aria-label="پیشنهادهای تطبیق">
+        <h3>فاکتورهای پیشنهادی همین حساب</h3>
+        <p className={s.muted}>فاکتور هم‌مبلغ یا رسید نزدیک از نظر مبلغ و زمان را بررسی کنید. انتخاب پیشنهاد فقط برای ثبت ارتباط است.</p>
+        <ul className={s.stack}>{data.suggestions?.map(item => <li key={item.id} className={s.row}>
+          <div><bdi>{item.invoiceNumber}</bdi> · {money(item.amountRial)} · {item.deltaRial === '0' ? 'مبلغ دقیق' : <>اختلاف {money(item.deltaRial)}</>}
+            <p className={s.muted}>{item.acceptedAt ? date(item.acceptedAt) : 'پرداخت هنوز آغاز نشده'} · {item.paid ? 'پرداخت‌شده' : item.receiptStatus ? 'رسید موجود است' : 'رسید ثبت نشده'}</p>
+            {item.paid && settlementLabels[item.settlementMethod] && <p className={s.muted}>{settlementLabels[item.settlementMethod]}</p>}
+          </div>
+          {item.paid || item.deltaRial !== '0' && data.suggestions?.some(candidate => candidate.deltaRial === '0') ?
+            <button type="button" className={s.secondary} onClick={() => onOpen('collection', item.id)}>{item.paid ? 'مشاهدهٔ نتیجهٔ قبلی' : 'مشاهدهٔ پروندهٔ رسید'}</button> :
+            <button type="button" className={s.secondary} aria-pressed={chosen === item.id} onClick={() => setChosen(item.id)}>{chosen === item.id ? 'انتخاب شد' : 'انتخاب برای بررسی'}</button>}
+        </li>)}</ul>
+      </section>}
       {(manageNotice || data.canReviewReceipt && receipt?.status === 'PENDING') && <section className={o.confirm}>
         <Field label="دلیل و نتیجهٔ بررسی (۳ تا ۳۰۰ نویسه)"><textarea value={note} onChange={e => setNote(e.target.value)} minLength={3} maxLength={300} rows={3} required /></Field>
         {data.requiresTrackingCode && <Field label="شناسهٔ پیگیری بانک برای تأیید رسید"><input type="text" dir="auto" maxLength={64} value={trackingCode} onChange={e => setTrackingCode(e.target.value)} /></Field>}

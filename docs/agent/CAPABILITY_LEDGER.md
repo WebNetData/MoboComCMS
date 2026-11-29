@@ -1,3 +1,29 @@
+Pay gateway amount eligibility: optional exact Rial bounds at merchant and
+terminal scope, with connected PostgreSQL and Edge evidence.
+[Handoff](handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).
+
+Merchant Pay financial-period close 2026-11-29: merchant-owned closing,
+corrections and saved versions use the existing Billing period records.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).
+
+Pay checkout identity and funnel reporting 2026-11-29: terminal presentation,
+cohort stage counts and a scoped CSV are available in the existing workspaces.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).
+
+Merchant Pay order follow-up and customer invoice notices 2026-11-29:
+private revisioned reference/note and canonical Inbox projection, with
+connected ownership, concurrent edit and message checks.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-order-follow-up-and-invoice-messages--2026-11-29).
+
+Pay Rial reserve release and ledger comparison 2026-11-29: verified locally
+with connected PostgreSQL and scoped Edge checks. The owner excluded USDT
+refund execution. [Evidence](handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).
+
+Pay refund review and settlement calendar 2026-11-29: verified locally with
+connected PostgreSQL and scoped browser checks. Refund execution and its
+ledger effects are still open.
+[Evidence](handoffs/MOBOCOM_PAY.md#refund-review-queue--2026-11-29).
+
 Unified device intake 2026-11-29 adds a Forms counter template for phones,
 tablets, laptops, computers and other equipment, with the existing receipt,
 SMS and pickup owners. [Scope](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
@@ -575,3 +601,8 @@ use encrypted claimed intents plus canonical Jobs. Live mutations and remaining
 catalog drivers UNVERIFIED/UNIMPLEMENTED; ordinary NIC remains manual. The new
 capability status supersedes the historical connection-only entry without converting
 local fixtures into live-provider proof. [Exact continuation](handoffs/HOSTING_CLOUD.md#automatic-cloud-operations--2026-11-26).
+
+
+Pay receiving capacity and destination cutover: daily merchant caps and
+current Tehran-day usage in Admin and merchant reports, plus previewed,
+cancelable bank replacement schedules. See the [Pay handoff](handoffs/MOBOCOM_PAY.md#daily-receiving-capacity-and-scheduled-destination-replacement).

@@ -1,6 +1,7 @@
 /** MoboComPay wire contract v1. Money crosses HTTP as exact decimal strings. */
+import type { PayCheckoutBrand, PayCheckoutBrandSettings } from './pay-checkout-presentation'
 export type PayMerchantStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED'
-export type PayPaymentStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'UNDER_REVIEW'
+export type PayPaymentStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'UNDER_REVIEW' | 'CANCELLED'
 export type PaySettlementStatus = 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED'
 export type PayRailId = 'IRR_BANK' | 'TRX_TRON' | 'USDT_TRON' | 'USDT_BSC' | 'USDT_ETHEREUM'
 export type PayCreditCurrency = 'IRR' | 'USDT'
@@ -48,6 +49,7 @@ export interface PaySettings {
   maxPaymentRial: string
   minSettlementRial: string
   paymentMinutes: number
+  receiptRetentionDays: number
   rails: PayRail[]
 }
 export type PayReceivingPolicy = Pick<PaySettings, 'bale' | 'bankAccountIds'>
@@ -61,11 +63,16 @@ export interface AdminPayFollowup {
   gateway: string | null
   wait: 'PHONE' | 'GATEWAY' | 'RECEIPT' | 'BANK_SMS' | 'REVIEW' | 'EXPIRED' | 'DELIVERY' | null
   reason: string | null
-  receipts: { id: number; status: string; reference: string; note: string; amountRial: string; submittedAt: string; reviewedAt: string | null }[]
+  receipts: { id: number; status: string; reference: string; note: string; amountRial: string; submittedAt: string; reviewedAt: string | null; hasImage: boolean }[]
   evidence: { id: string; source: string; status: string; code: string; relationship: 'MATCHED' | 'ATTESTED' | 'REVIEW'; amountRial: string | null; reference: string; receivedAt: string }[]
   decisions: { id: number; action: string; decision: string | null; note: string | null; at: string }[]
 }
 export interface AdminPayPaymentDetails {
+  order: { summary: string; items: import('./pay-order').PayOrderLine[] }
+  receiptAlerts: { receiptId: number; repeatedImage: boolean; repeatedReference: boolean }[]
+  supportTickets: { id: number; status: string; appealedPayReceiptId: number | null }[]
+  canLinkSupportTicket: boolean
+  canReadCustomerHistory: boolean
   followup: AdminPayFollowup
   invoiceNumber: string | null
   transactionNumber: number | null
@@ -75,6 +82,7 @@ export interface AdminPayPaymentDetails {
   payerPhone: string | null
   payerPhoneLast4: string | null
   payerVerifiedAt: string | null
+  botCustomer: { telegramId: string; username: string | null; name: string | null; phone: string | null } | null
   createdAt: string
   expiresAt: string
   invoiceIssuedAt: string | null
@@ -85,6 +93,18 @@ export interface AdminPayPaymentDetails {
   receiptPaidAt: string | null
   receiptSubmittedAt: string | null
   receiptReviewedAt: string | null
+}
+
+export interface AdminPayCustomerHistory {
+  limited: boolean
+  items: { id: string; order: string; amountRial: string; createdAt: string; status: string; phoneMatch: boolean; telegramMatch: boolean }[]
+}
+
+export interface PayReceiptRetentionStatus {
+  days: number
+  eligible: number
+  schedulerEnabled: boolean
+  lastRun: { at: string; deleted: number; status: 'OK' | 'FAILED'; trigger: 'SCHEDULER' | 'EXTERNAL' } | null
 }
 
 export interface PayMerchantView {
@@ -100,6 +120,7 @@ export interface PayMerchantView {
   fees: PayFeeTerms
 }
 export interface PayTerminalView {
+  checkoutBrand?: PayCheckoutBrandSettings
   channelType: PayChannelType
   channelUrl: string
   baleEnabled: boolean
@@ -110,6 +131,8 @@ export interface PayTerminalView {
   createdAt: string
 }
 export interface PayPaymentView {
+  canCancel?: boolean
+  canReplace?: boolean
   requestedGatewayRef?: string
   payerPhone?: string | null
   payerPhoneLast4?: string | null
@@ -213,6 +236,9 @@ export interface PayOverview {
   readiness: { incomingEnabled: boolean; bankFeedReady: boolean }
 }
 export interface PayCheckout {
+  brand?: PayCheckoutBrand
+  order?: { summary: string; items: import('./pay-order').PayOrderLine[] }
+  tracking?: { invoice: string | null; reference: string; paidAt: string | null }
   purchase?: PayPurchase
   botDelivery?: { status: string }
   id: string
@@ -237,6 +263,7 @@ export interface PayCheckout {
   bank: { title: string; bankName: string; holderName: string; cardNumber: string; iban: string } | null
 }
 export interface PayReceiptView {
+  hasImage: boolean
   reportedRial?: string
   paymentStatus?: PayPaymentStatus; confirmation?: PayConfirmation; feeRial?: string; netRial?: string;
   creditAmount?: string; creditCurrency?: PayCreditCurrency; platformFeeRial?: string
@@ -255,8 +282,8 @@ export interface PayBankEventView {
   paymentId: string | null
 }
 export interface PayAdminOverview {
-  workQueue: { requestedSettlements: number; approvedSettlements: number; pendingMerchants: number; pendingReceipts: number }
-  permissions: { manage: boolean; settle: boolean; searchPayerPhone: boolean }
+  workQueue: { requestedSettlements: number; approvedSettlements: number; pendingMerchants: number; pendingReceipts: number; openRefunds: number }
+  permissions: { manage: boolean; settle: boolean; searchPayerPhone: boolean; manageReceiptRetention: boolean }
   merchants: PayMerchantView[]
   payments: PayPaymentView[]
   settlements: (PaySettlementView & { merchantName: string })[]

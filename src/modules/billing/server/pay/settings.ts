@@ -12,6 +12,7 @@ export const paySettings = createSectionSettingsHistory(
     providerId: value.providerId,
     bankAccountIds: value.bankAccountIds,
     feeBps: value.feeBps,
+    receiptRetentionDays: value.receiptRetentionDays,
   }),
 )
 export function bankFeedReady(providerId: string) {

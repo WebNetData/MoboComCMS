@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "@/components/AppLink";
 import { newIdempotencyKey } from "@/shared/security/idempotency";
 import type {
@@ -13,6 +13,10 @@ import { api, json, money, date } from "../client";
 import { Field } from "../shared";
 import { ListControls, Pager, PaymentTable, SettlementTable } from "./tables";
 import FeeShare from "./fee-share";
+import OrderLines, { type ItemDraft } from "./order-lines";
+import PaymentLifecycle from "./payment-lifecycle";
+import InternalOrder from "./internal-order";
+import { payOrderDetails } from "@/modules/billing/domain/pay-order";
 import s from "../Pay.module.css";
 import m from "./Dashboard.module.css";
 type Page<T> = { items: T[]; page: number; pages: number; total: number };
@@ -63,6 +67,13 @@ export default function Payments({
   setError: (x: string) => void;
 }) {
   const [created, setCreated] = useState<PayPaymentView | null>(null), [shareUrl, setShareUrl] = useState(""), [copyNotice, setCopyNotice] = useState("");
+  const [items, setItems] = useState<ItemDraft[]>([]), [description, setDescription] = useState("");
+  const itemKey = useRef(0);
+  let itemTotal = "";
+  if (items.length) {
+    try { itemTotal = payOrderDetails("", items.map(({ key: _key, ...item }) => item)).total.toString(); }
+    catch { /* A blank or invalid draft has no total yet. */ }
+  }
   const [gatewayRef, setGatewayRef] = useState(""), [gatewayTerminal, setGatewayTerminal] = useState(""), [gatewayItems, setGatewayItems] = useState<TerminalGatewayView["items"]>([]), [gatewayLoading, setGatewayLoading] = useState(false), [gatewayError, setGatewayError] = useState("");
   const noGateways = Boolean(terminal && gatewayTerminal === terminal && !gatewayLoading && !gatewayError && gatewayItems.length === 0);
   useEffect(() => {
@@ -83,6 +94,7 @@ export default function Payments({
           e.preventDefault();
           if (!active || noGateways) return;
           void action(async () => {
+            const order = payOrderDetails(description.trim(), items.map(({ key: _key, ...item }) => item));
             paymentKey.current ||= newIdempotencyKey("pay");
             const p = await api<PayPaymentView>(
               "/api/pay/payments",
@@ -91,7 +103,9 @@ export default function Payments({
                 {
                   terminalId: terminal,
                   externalId,
-                  amountRial: amount,
+                  amountRial: items.length ? order.total.toString() : amount,
+                  ...(order.summary && { description: order.summary }),
+                  ...(order.items.length > 0 && { items: order.items }),
                   ...(gatewayTerminal === terminal && gatewayRef ? { gatewayRef } : {}),
                 },
                 paymentKey.current,
@@ -100,6 +114,8 @@ export default function Payments({
             paymentKey.current = "";
             setExternalId("");
             setAmount("");
+            setDescription("");
+            setItems([]);
             setGatewayRef("");
             setPayments(null);
             setError("");
@@ -142,7 +158,8 @@ export default function Payments({
             <input
               inputMode="numeric"
               dir="ltr"
-              value={amount}
+              value={items.length ? itemTotal : amount}
+              readOnly={items.length > 0}
               onChange={(e) => {
                 setAmount(e.target.value);
                 paymentKey.current = "";
@@ -156,13 +173,17 @@ export default function Payments({
             </select>
           </Field>}
         </div>
+        <Field label="شرح سفارش برای مشتری (اختیاری)">
+          <input value={description} maxLength={240} onChange={e => { setDescription(e.target.value); paymentKey.current = ""; }} />
+        </Field>
+        <OrderLines items={items} nextKey={() => ++itemKey.current} onChange={rows => { setItems(rows); paymentKey.current = ""; }} />
         {terminal && gatewayLoading && <p className={s.muted} role="status">در حال دریافت روش‌های پرداخت این پایانه…</p>}
         {terminal && gatewayTerminal === terminal && !gatewayLoading && gatewayError && <p className={s.muted} role="status">فهرست روش‌های پرداخت در دسترس نیست؛ لینک با انتخاب روش توسط مشتری ساخته می‌شود.</p>}
         {noGateways && <p className={s.muted} role="status">برای این پایانه درگاه آماده‌ای وجود ندارد. پایانهٔ دیگری انتخاب کنید یا با پشتیبانی تماس بگیرید.</p>}
         <div>
           <button
             className={s.button}
-            disabled={busy || !active || !terminal || !externalId || !amount || noGateways}
+            disabled={busy || !active || !terminal || !externalId || !(items.length ? itemTotal && itemTotal !== "0" : amount) || noGateways}
             type="submit"
           >
             ساخت صفحه پرداخت
@@ -188,7 +209,13 @@ export default function Payments({
         kind="payments"
       />
       {payments ? (
-        <PaymentTable items={payments.items} />
+        <PaymentTable items={payments.items} renderDetails={id => {
+          const row = payments.items.find(item => item.id === id);
+          return row ? <div className={s.stack} key={id}>
+            <PaymentLifecycle row={row} onChanged={() => void action(async () => {})} />
+            <InternalOrder paymentId={id} />
+          </div> : null;
+        }} />
       ) : error ? (
         <p>دریافت فهرست ناموفق بود. از به‌روزرسانی استفاده کنید.</p>
       ) : (

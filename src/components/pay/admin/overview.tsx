@@ -28,6 +28,7 @@ export default function AdminOverview({ data }: { data: PayAdminOverview }) {
   const queue = [
     ...(permissions.manage ? [
       { href: "receipts", label: "رسید در انتظار بررسی", count: workQueue.pendingReceipts, icon: "receipt" },
+      { href: "payments#pay-refunds", label: "درخواست بازگشت وجه", count: workQueue.openRefunds, icon: "wallet" },
       { href: "merchants", label: "پذیرنده در انتظار بررسی", count: workQueue.pendingMerchants, icon: "users" },
     ] : []),
     { href: "settlements", label: "درخواست تسویه", count: workQueue.requestedSettlements, icon: "wallet" },

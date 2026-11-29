@@ -117,6 +117,7 @@ model User {
   payments       Payment[]
   walletTxs      WalletTx[]
   payMerchant PayMerchant?
+  payerPayments PayPayment[] @relation("PayPayerAccount")
   payApprovals PaySettlement[] @relation("PayApprover")
   payCompletions PaySettlement[] @relation("PayCompleter")
   paySecondApprovals PaySettlement[] @relation("PaySecondApprover")
@@ -673,6 +674,10 @@ model ResellerBotUpdate {
 model Ticket {
   /// Idempotent staff-created conversation linked to an expert work item.
   expertRequestKey String? @unique
+  payPaymentId String?
+  payPayment PayPayment? @relation(fields: [payPaymentId], references: [id], onDelete: SetNull)
+  appealedPayReceiptId Int?
+  appealedPayReceipt PaymentReceipt? @relation(fields: [appealedPayReceiptId], references: [id], onDelete: SetNull)
   storeWarrantyDeviceId Int?
   storeWarrantyDevice StoreWarrantyDevice? @relation(fields: [storeWarrantyDeviceId], references: [id], onDelete: Restrict)
 
@@ -708,6 +713,7 @@ model Ticket {
   crmOpportunity CrmOpportunity?
   @@index([department, status, updatedAt])
   @@index([assignedToId, status])
+  @@index([payPaymentId])
   @@index([orderId])
 }
 
@@ -1463,6 +1469,8 @@ model WalletTx {
   payPayment PayPayment?
   payReserve PaySettlement? @relation("PayReserve")
   payRelease PaySettlement? @relation("PayRelease")
+  payRefundReserve PayRefundRequest? @relation("PayRefundReserve")
+  payRefundRelease PayRefundRequest? @relation("PayRefundRelease")
   id           Int      @id @default(autoincrement())
   userId       Int
   amount       Float // legacy display mirror; + credit / - debit
@@ -2860,6 +2868,8 @@ model PaymentReceipt {
   paidAt        DateTime?
   image         String       @default("") // file name under storage/receipts
   imageType     String       @default("")
+  imageDigest   String       @default("")
+  appealTickets Ticket[]
   status        String       @default("PENDING") // PENDING | APPROVED | REJECTED
   adminNote     String       @default("")
   reviewedBy    Int?
@@ -2871,6 +2881,8 @@ model PaymentReceipt {
   bankAccount   BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
+  @@index([imageDigest])
+  @@index([trackingCode])
   @@index([invoiceId])
   @@index([userId])
   autoCollection PayBaleCollection?
@@ -6057,7 +6069,24 @@ model DownloadLinkHealth {
   @@index([nextCheckAt, leaseUntil])
 }
 
+model PayBankReplacementSchedule {
+  id String @id
+  fromBankId Int
+  toBankId Int
+  fingerprint String
+  actorId Int
+  authorizedAt DateTime
+  authMethod String?
+  runAt DateTime
+  status String @default("QUEUED")
+  reason String @default("")
+  finishedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([status, runAt])
+}
+
 model PayMerchant {
+  dailyReceivingLimitMinor BigInt?
   gatewayPolicy String @default("")
   creditCurrency String @default("IRR")
   baleAllowed Boolean @default(false)
@@ -6080,9 +6109,13 @@ model PayMerchant {
   quotes PaySettlementQuote[]
   settlements PaySettlement[]
   settlementDestinations PaySettlementDestination[]
+  financialPeriods PayFinancialPeriod[]
 }
 
 model PayTerminal {
+  checkoutAccent String @default("")
+  checkoutLabel String @default("")
+  checkoutBrandVersion Int @default(0)
   bankAccountId Int?
   bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
   apiKeys PayTerminalApiKey[]
@@ -6143,6 +6176,17 @@ model PayPayment {
   externalId String
   idempotencyKey String
   fingerprint String
+  orderDetails String @default("")
+  receiptVerificationCode String? @unique
+  replacesPaymentId String? @unique
+  replacesPayment PayPayment? @relation("PayReplacement", fields: [replacesPaymentId], references: [id], onDelete: SetNull)
+  replacementPayment PayPayment? @relation("PayReplacement")
+  supportTickets Ticket[]
+  payerAccountId Int?
+  internalOrder PayInternalOrder?
+  checkoutVisit PayCheckoutVisit?
+  refundRequest PayRefundRequest?
+  payerAccount User? @relation("PayPayerAccount", fields: [payerAccountId], references: [id], onDelete: SetNull)
   totalMinor BigInt
   feeBearer String @default("MERCHANT")
   invoiceId Int? @unique
@@ -6174,9 +6218,50 @@ model PayPayment {
   bankAttestations PayBankEvent[] @relation("PayAttestation")
   @@unique([merchantId, idempotencyKey])
   @@unique([terminalId, externalId])
+  @@index([payerAccountId, createdAt])
   @@index([merchantId, createdAt])
   @@index([bankAccountId, transferReference, status])
   @@index([assignedBankAccountId, status])
+}
+
+
+model PayCheckoutVisit {
+  paymentId String @id
+  payment PayPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  openedAt DateTime @default(now())
+}
+
+model PayInternalOrder {
+  paymentId String @id
+  payment PayPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  reference String @default("")
+  note String @default("")
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+  @@index([reference])
+}
+
+model PayRefundRequest {
+  id String @id
+  paymentId String @unique
+  payment PayPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  status String @default("REQUESTED")
+  reason String
+  decisionNote String @default("")
+  reviewerId Int?
+  reserveWalletTxId Int? @unique
+  reserveWalletTx WalletTx? @relation("PayRefundReserve", fields: [reserveWalletTxId], references: [id], onDelete: Restrict)
+  releaseWalletTxId Int? @unique
+  releaseWalletTx WalletTx? @relation("PayRefundRelease", fields: [releaseWalletTxId], references: [id], onDelete: Restrict)
+  releasedAt DateTime?
+  releaseNote String @default("")
+  amountMinor BigInt?
+  transferReference String? @unique
+  completedAt DateTime?
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt, id])
 }
 
 model PayBankEvent {
@@ -6221,6 +6306,9 @@ model PayDiscrepancyCase {
 
 model PayFinancialPeriod {
   id String @id
+  scopeKey String @default("PLATFORM")
+  merchantId String?
+  merchant PayMerchant? @relation(fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   fromDay String
   toDay String
   status String @default("REVIEW")
@@ -6229,7 +6317,8 @@ model PayFinancialPeriod {
   discrepancyNote String @default("")
   updatedAt DateTime @updatedAt
   revisions PayFinancialPeriodRevision[]
-  @@unique([fromDay, toDay])
+  @@unique([scopeKey, fromDay, toDay])
+  @@index([merchantId])
 }
 
 model PayFinancialPeriodRevision {
@@ -6353,6 +6442,7 @@ model PayBotDelivery {
   callbackTokenCiphertext String
   ackPolicy String
   customerRefHash String
+  customerContactCiphertext String @default("")
   orderType String
   status String @default("WAITING")
   version Int @default(1)

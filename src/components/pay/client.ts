@@ -13,6 +13,7 @@ export const labels: Record<string, string> = {
   SUSPENDED: "تعلیق شده",
   PAID: "پرداخت شده",
   EXPIRED: "منقضی",
+  CANCELLED: "لغو شده",
   REQUESTED: "درخواست شده",
   APPROVED: "تأیید شده",
   REJECTED: "رد شده",

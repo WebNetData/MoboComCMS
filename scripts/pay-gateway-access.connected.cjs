@@ -51,9 +51,32 @@ const { NextRequest } = require('next/server')
     const narrowed = await access.saveGatewayAccess(admin, {
       merchantId: merchant.id, terminalId: terminal.id, mode: 'ALLOWLIST', refs: [ref(catalog[1])],
       version: terminalPolicy.version, note: 'Narrow synthetic terminal methods', confirmed: true,
+      amountLimits: [{ ref: ref(catalog[1]), minRial: '۹۰۰۰۰۰', maxRial: '1100000' }],
     })
     assert.deepEqual(narrowed.terminals.find(x => x.id === terminal.id).effectiveRefs, [ref(catalog[1])])
     assert.deepEqual((await access.terminalGatewayOptions(owner, secondTerminal.id)).items.map(x => x.ref), [ref(catalog[1]), ref(catalog[0])])
+    assert.deepEqual(narrowed.terminals.find(x => x.id === terminal.id).policy.amountLimits,
+      [{ ref: ref(catalog[1]), minRial: '900000', maxRial: '1100000' }])
+    for (const amount of ['900000', '1100000'])
+      assert.deepEqual((await access.terminalGatewayOptions(owner, terminal.id, amount)).items.map(x => x.ref), [ref(catalog[1])])
+    for (const amount of ['899999', '1100001'])
+      assert.deepEqual((await access.terminalGatewayOptions(owner, terminal.id, amount)).items, [])
+    assert.ok((await access.terminalGatewayOptions(owner, secondTerminal.id, '1100001')).items.some(x => x.ref === ref(catalog[1])))
+    const cappedMerchant = await access.saveGatewayAccess(admin, {
+      merchantId: merchant.id, mode: 'ALLOWLIST', refs: merchantSaved.merchant.policy.refs,
+      version: merchantSaved.merchant.policy.version, note: 'Synthetic merchant maximum', confirmed: true,
+      amountLimits: [{ ref: ref(catalog[1]), minRial: '', maxRial: '1050000' }],
+    })
+    assert.deepEqual((await access.terminalGatewayOptions(owner, terminal.id, '1050001')).items, [])
+    assert.deepEqual((await access.terminalGatewayOptions(owner, terminal.id, '1050000')).items.map(x => x.ref), [ref(catalog[1])])
+    const olderEdit = await access.saveGatewayAccess(admin, {
+      merchantId: merchant.id, mode: 'ALLOWLIST', refs: cappedMerchant.merchant.policy.refs,
+      version: cappedMerchant.merchant.policy.version, note: 'Older client preserves maximum', confirmed: true,
+    })
+    assert.deepEqual(olderEdit.merchant.policy.amountLimits, cappedMerchant.merchant.policy.amountLimits)
+    await assert.rejects(pay.createPayPayment(owner, {
+      terminalId: terminal.id, externalId: stamp + '-amount-denied', amountRial: '1100001', gatewayRef: ref(catalog[1]),
+    }, randomUUID()), e => e.code === 'PAY_GATEWAY_NOT_AVAILABLE')
     await assert.rejects(access.saveGatewayAccess(admin, {
       merchantId: merchant.id, terminalId: terminal.id, mode: 'ALLOWLIST', refs: [ref(catalog[0])],
       version: terminalPolicy.version, note: 'Stale edit', confirmed: true,

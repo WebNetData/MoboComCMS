@@ -1,7 +1,9 @@
 import { PayError } from './pay'
 import { validRoutingRef } from './pay-routing'
+import { rial } from './pay-policy'
 
-export type GatewayPolicy = { mode: 'INHERIT' | 'ALLOWLIST' | 'DISABLED'; refs: string[]; version: number }
+export type GatewayAmountLimit = { ref: string; minRial: string; maxRial: string }
+export type GatewayPolicy = { mode: 'INHERIT' | 'ALLOWLIST' | 'DISABLED'; refs: string[]; version: number; amountLimits?: GatewayAmountLimit[] }
 export type PayGatewayOption = { ref: string; id: number | null; name: string; provider: string; manual: boolean; isDefault: boolean; automatic?: boolean }
 
 export function gatewayPolicyInput(input: Record<string, unknown>): GatewayPolicy {
@@ -12,7 +14,21 @@ export function gatewayPolicyInput(input: Record<string, unknown>): GatewayPolic
     (mode === 'ALLOWLIST' ? refs.length === 0 : refs.length !== 0)) {
     throw new PayError('حالت، ترتیب یا نسخهٔ تنظیمات درگاه معتبر نیست', 422, 'PAY_GATEWAY_POLICY_INVALID')
   }
-  return { mode, refs, version }
+  const { amountLimits } = input
+  if (amountLimits === undefined) return { mode, refs, version }
+  if (!Array.isArray(amountLimits) || amountLimits.length > 60) throw new PayError('محدوده‌های مبلغ معتبر نیستند', 422)
+  const seen = new Set<string>()
+  const allowedRefs = new Set(refs)
+  const limits = amountLimits.map(row => {
+    if (!row || !validRoutingRef(row.ref) || seen.has(row.ref) || (mode === 'ALLOWLIST' && !allowedRefs.has(row.ref)))
+      throw new PayError('برای هر درگاه مجاز فقط یک محدوده وارد کنید', 422)
+    seen.add(row.ref)
+    const minRial = row.minRial === '' ? '' : rial(row.minRial).toString()
+    const maxRial = row.maxRial === '' ? '' : rial(row.maxRial).toString()
+    if (minRial && maxRial && BigInt(minRial) > BigInt(maxRial)) throw new PayError('حداکثر مبلغ نمی‌تواند کمتر از حداقل باشد', 422)
+    return { ref: row.ref, minRial, maxRial }
+  }).filter(row => row.minRial || row.maxRial)
+  return { mode, refs, version, ...(limits.length > 0 && { amountLimits: limits }) }
 }
 
 export function storedGatewayPolicy(raw: string): GatewayPolicy {
@@ -24,9 +40,16 @@ export function storedGatewayPolicy(raw: string): GatewayPolicy {
   }
 }
 
-export function applyGatewayPolicy<T extends { ref: string }>(catalog: T[], policy: GatewayPolicy) {
+export function applyGatewayPolicy<T extends { ref: string }>(catalog: T[], policy: GatewayPolicy, total?: bigint) {
   if (policy.mode === 'DISABLED') return []
-  if (policy.mode === 'INHERIT') return catalog
-  const available = new Map(catalog.map(item => [item.ref, item]))
+  const limits = new Map(policy.amountLimits?.map(limit => [limit.ref, limit]))
+  const permitted = catalog.filter(item => {
+    const limit = limits.get(item.ref)
+    return total === undefined || !limit || (
+      (!limit.minRial || total >= BigInt(limit.minRial)) && (!limit.maxRial || total <= BigInt(limit.maxRial))
+    )
+  })
+  if (policy.mode === 'INHERIT') return permitted
+  const available = new Map(permitted.map(item => [item.ref, item]))
   return policy.refs.flatMap(ref => available.get(ref) ?? [])
 }

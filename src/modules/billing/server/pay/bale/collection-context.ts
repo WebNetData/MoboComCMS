@@ -37,8 +37,7 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
   const stored = await paySettings.read(tx)
   const settings = proposedPolicy ? { ...stored, bale: proposedPolicy.bale, bankAccountIds: proposedPolicy.bankAccountIds } : stored
   const policy = settings.bale
-  const smsEnabled = (await tx.setting.findUnique({ where: { key: 'publicApiEnabled' } }))?.value === 'true'
-  if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx) || (!merchant && !smsEnabled))
+  if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx))
     throw new PayError('مبلغ یکتای کارت‌به‌کارت فعال نیست', 503, 'BALE_COLLECTION_OFF')
   const gateway = gatewayId ? await tx.gateway.findUnique({ where: { id: gatewayId } }) : null
   const config = autoTransferConfig(destination.gatewayConfig ?? gateway?.config)
@@ -57,7 +56,7 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
     ? await tx.bankAccount.findMany({ where: { id: { in: ids }, active: true, archivedAt: null, ...(!merchant && { collectionUse: 'MOBOCOM_PAY' }) }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
     : fallback ? [fallback] : []
   const banks = selected ? configuredPool.filter(bank => bank.id === selected) : configuredPool
-  const configured = config.autoVerify && smsEnabled && banks.length
+  const configured = config.autoVerify && banks.length
     ? await tx.paySmsSource.findMany({ where: { bankAccountId: { in: banks.map(row => row.id) }, active: true, verified: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
     : []
   const sources = await Promise.all(configured.filter(smsCredentialsReady).map(async source => ({ source, owner: await sourceOwner(source.ownerUserId, tx) })))

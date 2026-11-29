@@ -30,6 +30,12 @@ const causes: Record<string, string> = {
 const evidenceTypes = { MATCHED: 'متصل به پرداخت', ATTESTED: 'گواهی بانکی', REVIEW: 'ارجاع‌شده برای بررسی' }
 const auditTitles: Record<string, string> = {
   'payment.create': 'پرداخت ایجاد شد', 'payment.verified': 'پرداخت تأیید شد',
+  'payment.cancel': 'پذیرنده لینک پرداخت را لغو کرد', 'payment.replace': 'پذیرنده لینک جایگزین ساخت',
+  'payment.ticket.linked': 'تیکت به پرداخت متصل شد',
+  'refund.request': 'درخواست بازگشت وجه ثبت شد', 'refund.review': 'بررسی درخواست بازگشت وجه آغاز شد',
+  'refund.ready': 'درخواست آمادهٔ هماهنگی بازگشت وجه شد', 'refund.decline': 'درخواست بازگشت وجه رد شد',
+  'refund.fund': 'مبلغ بازگشت وجه رزرو شد', 'refund.complete': 'انتقال بازگشت وجه ثبت شد',
+  'refund.release': 'رزرو بازگشت وجه آزاد شد',
   'receipt.submit': 'رسید ثبت شد', 'receipt.approve': 'رسید تأیید شد', 'receipt.reject': 'رسید رد شد',
   'bale.quote': 'مبلغ یکتا صادر شد', 'bale.accept': 'درخواست واریز پذیرفته شد',
   'transfer.review': 'واریز برای بررسی ارجاع شد', 'transfer.paid': 'واریز تأیید شد',
@@ -62,7 +68,7 @@ export default function PaymentFollowup({ data, timestamp }: {
     {data.receipts.length ? <ul className={styles.list}>{data.receipts.map(receipt => <li key={receipt.id}>
       <div className={styles.meta}><Badge value={receipt.status} /><span>{money(receipt.amountRial)}</span>{timestamp(receipt.submittedAt)}</div>
       <div className={styles.meta}>
-        <a href={'/api/pay/receipt-image/' + receipt.id} target="_blank" rel="noreferrer">تصویر رسید <bdi>{receipt.id}</bdi> (پنجرهٔ جدید)</a>
+        {receipt.hasImage ? <a href={'/api/pay/receipt-image/' + receipt.id} target="_blank" rel="noreferrer">تصویر رسید <bdi>{receipt.id}</bdi> (پنجرهٔ جدید)</a> : <span>تصویر رسید در دسترس نیست</span>}
         {receipt.reference && <bdi>{receipt.reference}</bdi>}
         {receipt.reviewedAt && <span>بررسی در {timestamp(receipt.reviewedAt)}</span>}
       </div>

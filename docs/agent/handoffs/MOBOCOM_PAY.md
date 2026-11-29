@@ -503,8 +503,15 @@ management is available through the Pay guide for an active, eligible merchant
 and by direct URL for staff. The page and key list/issue endpoints share the
 eligibility check. Existing key owners retain direct authenticated revocation.
 Examples for general REST endpoints are removed from the browser component.
-The global `publicApiEnabled` setting retains its existing meaning for bot,
-terminal, legacy machine, webhook and bank SMS routes.
+The global `publicApiEnabled` setting controls bot, terminal, legacy machine
+and webhook access. On local `dev` from 2026-11-29, bank SMS uses the Pay
+module, source credentials and receiving policy independently of this switch.
+The three-field forwarder accepts literal CR/LF within the top-level SMS
+value. Duplicate keys and malformed credentials still fail intake.
+
+Full-access staff may approve or reject receipts for their own invoice or
+merchant payment through the usual review actions. The receipt decision still
+requires its usual evidence, state claim and audit record.
 
 The key owner endpoint projects display metadata, emits the new secret once
 with private/no-store and requires same-site Origin for issue and revoke.
@@ -3443,6 +3450,26 @@ inactive restoration and successful distinct registration at 1440px dark
 and 390px light. Scoped axe and viewport checks passed. Local screenshots
 are in `var/bank-save`. Source, architecture and security checks passed.
 
+## Bot order contact and receipt image retention — 2026-11-29
+
+The authenticated bot adapter records the first order's `user_id`,
+`username`, `first_name` and optional Iranian mobile `phone_number` in
+the delivery's encrypted customer contact snapshot. Replays cannot replace
+it. Payment details disclose it only to full-access staff and audit each read.
+These fields describe the bot's customer. The verified payer mobile remains
+separate and comes from checkout OTP. Existing orders have no contact snapshot.
+
+The Pay settings revision records the image retention policy. Full-access staff
+can set an interval of 1–3650 days or enter 0 to pause; the default is 90.
+The scheduled sweep applies to reviewed Pay receipt images from the review
+date (submission date for older finalized rows without a review date). It
+preserves pending receipts and all receipt, invoice and payment records.
+An interruption after unlink is retried safely. The scheduler requires
+background jobs enabled or an hourly external cron calling
+`node scripts/run-internal-job.cjs pay-receipt-retention` with the existing
+worker secret. Already deleted files can only be recovered from a
+backup. Migration 20270418230000 is additive and remains unreleased.
+
 ## Receiving continuity without SMS — 2026-11-28
 
 On `fix/pay-bank-account-save-conflict` after `7c8691b9`. An assigned
@@ -3562,3 +3589,327 @@ and invalid inputs. Private API checks, TypeScript, source, architecture
 and security checks passed. Edge verified the combined filters, Jalali
 calendar, empty results, reset, payment details and scoped axe at 1440px
 dark and 390px light. React Doctor found no issues in the payment desk.
+
+## Customer evidence, ticket context and payment-link lifecycle — 2026-11-29
+
+Continued on `dev` in the Pay worktree. The existing Billing and Support
+owners now cover receipt image feedback, exact duplicate-file and bank
+reference signals, a public verifier for payer-issued paid receipts, an
+audited Admin dossier, receipt appeals and two-way ticket/payment links.
+Signals remain advisory and old image hashes are left empty. Customers view
+their own linked payments. Staff must have Pay access to open the linked
+Pay dossier from Support. Staff linking also requires ticket handling scope.
+
+The merchant finance report can export paid transaction rows and actual
+wallet credits for its selected period and terminal. A merchant can cancel or
+atomically replace an unstarted standalone link. Payments with an invoice,
+gateway attempt or bank signal stay under the existing review path. The
+three additive migrations have entries in the release manifest.
+
+All 18 connected Pay checks passed on a fresh migrated PostgreSQL database
+owned by a temporary non-superuser. Coverage includes competing replacements,
+started and other-merchant denial, receipt duplication, paid receipt
+verification, scoped ticket links and merchant finance rows. TypeScript,
+architecture, security, schema parity, money schema and the release manifest
+checks passed. Scoped React Doctor finished without errors and reported
+seven warnings. The dossier revokes its object URL after the download.
+Independent review identified missing links in ticket threads and stale
+context when opening a generic ticket after an appeal. Both were fixed.
+
+Edge on the existing `mobocom-app` at port 3000 exercised merchant
+cancellation, the resulting customer screen at 390px and the two-way
+payment link in the customer ticket. Scoped axe found no violations in
+the merchant confirmation. The mobile public receipt-verification form
+also showed the expected error for an invalid receipt code.
+
+The versioned merchant API projects cancelled links as `EXPIRED` in
+the existing closed status enum. The expired filter includes those links
+for API callers and the native panel keeps its explicit cancelled status.
+The connected terminal-key regression, parsed OpenAPI status checks and
+independent follow-up review passed for this projection.
+
+Open roadmap work includes refunds, payment-message history, checkout
+branding and funnel reporting, operational reference fields, routing and
+capacity policies, the full reconciliation report and period closure.
+Refund effects are pending in the CSV and settlement views. Single-step
+identity onboarding and merchant fulfilment events also remain open.
+
+## Refund review queue — 2026-11-29
+
+Continued on `dev` from `517ce25a` in the Pay worktree. The verified
+MoboCom account can submit one refund request for a paid linked payment
+from My Invoices. Operations can open the paginated refund queue from
+the existing payments panel or its overview count. Staff claim status and
+revision before recording a decision and a customer-facing note. Review
+events appear in the payment dossier, and the final decision creates one
+account inbox event without dispatching external channels.
+
+Migration `20270419040000_pay_refund_queue` adds a unique payment relation
+and checks required fields per state. It leaves paid financial histories
+intact. Roll back the local app to the previous revision if necessary and
+retain the additive table and any cases already recorded. Applied to the
+existing `mobocom-app` local database only.
+
+Independent review found stale responses could overwrite the active filter.
+All loads now use the same abortable effect. The connected suite covers
+customer ownership, same-site writes, concurrent submissions and decisions,
+the live queue count, customer-visible decision and one inbox event. Wallet
+row count and payment status remain constant through review.
+
+`npm run test:pay` passed all 18 suites on migrated PostgreSQL. The final
+queue-count and Inbox additions passed a rerun of `pay-shared-checkout`.
+Edge verified submission and the final customer-visible decision at 390px,
+plus the overview link, staff review and final-status filter at 1440px.
+Scoped axe checks passed for the customer form and admin queue.
+
+The READY decision tells the customer coordination can begin. Transfer
+confirmation, provider reversals, wallet settlement effects and completed
+refund exports remain open.
+
+## Merchant settlement calendar — 2026-11-29
+
+The existing private settlement center now returns active scheduled requests
+for that merchant only. The UI groups them by Tehran calendar date, marks when
+the scheduled time has arrived and links to the existing request report.
+Display is capped at 100 active scheduled requests with a visible notice.
+The calendar and balances refresh from the same endpoint. The Wallet account
+continues to own the available balance and open settlements own the reserve.
+There is no worker, funding change or migration for this feature.
+
+Connected `pay-settlement-center` checked the calendar projection, tenant
+isolation, available balance after reservation and disappearing cancelled
+requests. The calendar UI can roll back without changing settlement records.
+Independent review identified a stale refresh that could overwrite a fresh
+calendar or available balance. The settlement center now cancels superseded
+reads, including refreshes started before a settlement request. Edge checked
+the mobile empty state and refresh using the existing local app, with scoped
+axe and no horizontal overflow. PostgreSQL verified populated calendar rows.
+TypeScript, architecture, security, schema and release-manifest checks
+passed. Scoped React Doctor reported the existing settlement component
+complexity warning and an incomplete maintainability pass.
+
+## Rial refund execution — 2026-11-29
+
+Follow-up from `b4452186` on `dev`. The queue now supports explicit
+`READY → FUNDED → COMPLETED` actions. Pay management and settlement
+permissions are both required. Funding reserves the exact invoice total in
+the merchant's withdrawable IRR wallet. The funding relation, amount,
+source wallet owner and canonical movement are checked in PostgreSQL.
+Completion records a staff-attested external bank transfer with a unique
+reference and creates one account Inbox event. Replaying completion leaves
+the reserve debit unchanged. The original payment remains a paid history
+record. Completed refunds have a dedicated period- and terminal-scoped CSV.
+
+Independent review identified funder-unavailability and owner access issues.
+Full Admin can now record a verified handover, with the original funder
+preserved and the completing actor in Audit. A full-admin merchant-owner
+override is also audited. Ordinary staff remain under the original scope.
+
+Additive migration `20270419050000_pay_refund_execution` ran on local
+`mobocom-app`. Retain the migration and records if rolling back the UI.
+Do not operate the prior review application against funded work in progress.
+Current limits are manual bank transfer, IRR funding only, and no automatic
+release of a pending reserve. The report uses the recorded confirmation
+time and the invoice total rather than any separate collection adjustment.
+
+The connected shared checkout scenario covers conflicting approvals,
+concurrent reservation replay, reservation ownership, completion before
+funding denial, different-reference replay denial, full-admin handover audit
+and merchant-scoped CSV facts. Edge exercised request, approval, funding,
+transfer recording, completed CSV and customer status at 390/1440px with
+scoped axe. The scoped React Doctor run reported a pre-existing report
+component complexity warning and incomplete maintainability coverage.
+All 18 connected Pay suites passed, along with TypeScript, architecture,
+security, schema parity, money schema and migration manifest checks.
+
+## Refund reserve release and ledger comparison — 2026-11-29
+
+Continued on `dev` from `00fcc6bb`. Staff can close a funded Rial refund
+without a transfer after checking the bank and recording a customer-visible
+reason. The amount returns to the same merchant wallet via an exact linked
+`PAY_RELEASE` movement. The original reserve and approval note remain in
+history. The release competes on the same status/version as the bank
+transfer confirmation. The customer sees the reason and receives an Inbox
+event. Released requests are excluded from the completed-transfer export.
+USDT refund execution was excluded by the owner.
+
+The financial report now compares paid order totals with invoice status
+and amounts, collection evidence and posted wallet credit. The same Tehran
+date and terminal filters drive the merchant/Admin result and CSV. The
+independent review found a false positive for legacy invoice-less bank
+payments. The comparison now accepts the original exact matched bank proof.
+
+Migration `20270419060000_pay_refund_reserve_release` is additive. Retain
+the released facts and ledger links if rolling back the application. Do
+not use older queue code to operate on requests after this migration.
+
+Native PostgreSQL fixtures check replay, exact restored wallet balance,
+competing release/transfer completion, valid legacy bank proof and a
+missing journal on an invoice-backed payment. Edge verified the reset
+of confirmations when changing operations, the customer outcome, the
+completed-only refund CSV and the merchant ledger disclosure and CSV.
+Scoped axe passed. TypeScript, architecture, security, schema parity and
+migration manifest checks passed. React Doctor reported incomplete
+maintainability coverage and two complexity warnings.
+The full final `npm run test:pay` run passed all 18 connected suites with
+the fixture and disposable database cleanup completed.
+
+## Merchant order follow-up and invoice messages — 2026-11-29
+
+Continued on `dev` from `4c34f033`. Billing adds a merchant-only order
+reference and private note behind a dedicated session endpoint. The prior
+revision protects concurrent browser edits; Audit records only the revision.
+The reference participates in exact merchant panel search, while machine and
+CSV results retain their previous projections and lookup rules. The order
+facts and hosted checkout remain independent of the private note.
+
+The linked customer can open an invoice's account Inbox messages. Billing
+emits payment confirmation and receipt rejection events through the
+canonical Inbox inside the current transaction, and reads refund decisions
+from the existing events. All message keys are exact and scoped to the
+linked customer. The view shows up to 50 actual stored messages, with no
+historical backfill and no OTP or SMS transport detail.
+
+Migration `20270419070000_pay_internal_order` adds only the optional order
+record. Retain saved private fields if rolling back the application.
+
+All 18 connected Pay suites passed after migration; the final rejection
+events were then checked with connected shared checkout and Bale collection.
+Those assertions cover isolation, revision races, exact private reference
+search, the public/CSV exclusion and invoice-scoped message chronology.
+Edge verified private edit and search, the linked customer's message
+history and scoped axe on the existing local app. TypeScript, architecture,
+security, schema parity and manifest checks passed. React Doctor reported
+the existing merchant payment component complexity warning and incomplete
+maintainability coverage. Independent source review found no concrete issue.
+
+## Checkout identity and funnel reporting — 2026-11-29
+
+Continued on `dev` from `f58bee70`. The merchant terminal panel exposes a
+version-claimed presentation form for a preset accent and short public
+label. Public checkout shows the configured accent/label alongside the
+stored merchant name. Versioned terminal APIs retain their prior shape.
+The display updates from live terminal settings, including existing links.
+
+The existing Admin and merchant reports expose a checkout funnel and
+CSV scoped by Tehran creation date and terminal. One first-open record
+per live pending payment is written from the browser. It contains only
+payment ID and opening time. Independent IP rate-limit and same-origin
+validation protect its write without sharing the payment-action budget.
+The browser continues checkout if telemetry fails. Older progressed
+links can contribute inferred counts, which are disclosed in the report.
+
+Migration `20270419080000_pay_checkout_brand_funnel` adds checkout settings
+and the first-open relation. Rolling back the app can leave both additive
+data sources in place. The feature accepts text labels and approved accent
+presets. Logo uploads and pixel-based visitor tracking were not added.
+
+PostgreSQL checked stale and cross-merchant branding changes, rejection
+of unsupported accent input, canonical name retention, Origin enforcement,
+concurrent first-open replay and monotonic cohort conversion. Edge verified
+editing the terminal, branded guest checkout at 390px, and the funnel and
+CSV in the desktop merchant report, with scoped axe passing. The existing
+local payment intake was disabled; first-open recording was verified in
+the disposable connected PostgreSQL fixture. TypeScript, architecture,
+security, schema and migration checks passed. React Doctor reported five
+warnings in the touched surfaces and incomplete maintainability coverage.
+Independent source review had no concrete finding.
+All 18 connected Pay suites passed. The focused shared checkout suite also
+passed as operating-system UID 1000 with a fresh non-superuser database.
+
+## Merchant financial-period close — 2026-11-29
+
+Continued on `dev` from `e6fdc227`. Merchants can close finished Tehran
+date ranges, inspect saved revisions, download their saved JSON and append
+reasoned corrections. The snapshot uses the existing financial report
+plus the exact completed Rial refund sum and count. Closing records a
+snapshot and does not stop later collections, reversals or settlements.
+Each merchant's dates, closed records and overlaps are independent of the
+platform review book. The same revision table keeps old versions immutable.
+
+Migrations `20270419090000_pay_merchant_financial_period` and
+`20270419100000_pay_merchant_period_snapshot_scope` add ownership and
+scope-bound snapshots. Old-format platform writes cannot be stored under
+a merchant book. Older binaries still use unscoped reads against the
+underlying table. Replace all older readers before opening merchant periods,
+and keep the scope-aware service in rollback deployments once merchant
+periods exist. The local app uses the updated single instance on port 3000.
+
+Independent review found a stale GET could overwrite a completed POST
+and identified mixed-version compatibility. The component now aborts
+pending reads before saving and reads again afterward. Scope-bound
+revision insertion and guarded reading reject unscoped merchant data.
+
+The 18 connected Pay suites passed after the scope migration. Focused
+`pay-financial-period` passed after the scope guard and export changes.
+It covered a competing close, merchant isolation, dated overlap checks,
+past-day gating, prior revision export and rejection of a legacy unscoped
+write. Edge verified the mobile form and completed-day selection, rejection
+of a current-day close and scoped axe. TypeScript, architecture, security,
+schema and manifest checks passed. React Doctor identified three warnings
+and incomplete maintainability coverage.
+
+## Gateway amount eligibility
+
+Continued on `dev` from `d460072f`. Existing Admin gateway policies now
+accept optional inclusive IRR bounds per gateway. The editor displays
+explicit units and inherits the current authorization, reason, version
+claim and audit. Bounds at merchant and terminal scope intersect. The
+existing common eligibility filter applies them to amount previews, issuing
+payments and hosted checkout choices. Completed and started attempts retain
+their existing proof/settlement paths.
+
+PostgreSQL checked exact boundaries, Persian numeral normalization,
+out-of-band payment creation denial and terminal isolation. Focused
+`pay-gateway-access` and `pay-financial-period` passed as UID 1000 against
+a fresh isolated non-superuser database. Edge on the existing `mobocom-app`
+tested the admin editor, persisted normalized values, 390px width and
+scoped axe. Independent source review found no concrete issue.
+All 18 connected Pay suites passed. A final focused rerun also checked
+the intersection of merchant and terminal bounds and legacy write
+preservation. TypeScript, security, architecture, schema and manifest
+checks passed.
+
+No migration is required for the amount settings. Keep a policy-aware
+application while these bounds are configured, or clear the bounds first
+through the existing Admin form if rolling back to a version that does not
+interpret them. Remaining operations include the daily receiving quota,
+its consumption report, and automated scheduled destination cutover.
+
+
+## Daily receiving capacity and scheduled destination replacement
+
+Continued on local `dev` from `4970e6b2`. A full-access administrator can
+set or clear an exact Rial cap per merchant, with a reason. The Pay finance
+report and Admin merchant detail show current Tehran-day collections,
+reservations and remaining capacity and export CSV. Issuance uses the
+existing serialized merchant claim and protects idempotent replays.
+Pending, untouched links release capacity on expiry. Started attempts or
+unresolved bank and receipt evidence retain their reservation when needed.
+The limit controls new issuance and keeps existing confirmations available.
+
+Bank Accounts supports future execution of the existing replacement preview.
+The Operations queue starts eligible jobs when the worker polls. Each job
+rechecks the approving administrator's current standing, permissions and
+login method and requires the approved preview to match. The schedule
+records cancellation, completion or a block reason. The transaction claims
+the schedule and applies the replacement together. Previously pinned
+payments retain their destination.
+
+All 18 connected Pay suites passed against a fresh non-superuser PostgreSQL
+database as app UID 1000, including concurrent issuance and replacement,
+cancellation, stale previews, changed login policy and retained payment
+history. TypeScript, security, architecture, schema, migration manifest and
+whitespace checks passed. An independent source review confirmed the login
+method recheck and found no further material issue. Edge on the existing
+`mobocom-app` at port 3000 saved a cap, downloaded CSV and opened the
+schedule list. Scoped axe passed on both controls and the cap fit 390px.
+Schedule execution and cancellation were exercised in the connected
+fixture. React Doctor reported two existing component complexity warnings
+and two sequential transaction awaits, with no blocking diagnostics. Its
+maintainability scan was incomplete.
+
+Keep a cap-aware runtime while limits are enabled. Before rolling back to
+an older application, cancel pending schedules or keep a compatible worker
+servicing the queue. The migrations are additive. Verification used local
+synthetic fixtures. A production worker and live money were outside this run.

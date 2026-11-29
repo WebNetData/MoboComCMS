@@ -4,7 +4,9 @@ import { PayError, type AdminPayFollowup } from '@/modules/billing/domain/pay'
 const noticeFields = { id: true, sourceType: true, status: true, code: true, amountMinor: true, transferReference: true, receivedAt: true } as const
 const bankFields = { id: true, status: true, amountMinor: true, transferReference: true, createdAt: true } as const
 const decisionActions = [
-  'payment.create', 'payment.verified', 'receipt.submit', 'receipt.approve', 'receipt.reject',
+  'payment.create', 'payment.verified', 'payment.cancel', 'payment.replace', 'payment.ticket.linked',
+  'refund.request', 'refund.review', 'refund.ready', 'refund.decline', 'refund.fund', 'refund.complete', 'refund.release',
+  'receipt.submit', 'receipt.approve', 'receipt.reject',
   'bale.quote', 'bale.accept', 'transfer.review', 'transfer.paid', 'transfer.receipt', 'transfer.receipt-review',
   'transfer-review.assign', 'transfer-review.dismiss', 'transfer-review.confirm', 'transfer-review.reject', 'transfer-review.defer', 'transfer-review.release', 'transfer-review.resolve',
 ].map(action => 'mobocom-pay.' + action)
@@ -21,7 +23,7 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
       bankAttestations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20, select: bankFields },
       invoice: { select: { status: true, _count: { select: { receipts: { where: { status: 'PENDING' } } } }, gateway: { select: { provider: true, active: true } },
         receipts: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
-          select: { id: true, status: true, trackingCode: true, adminNote: true, amountMinor: true, createdAt: true, reviewedAt: true } },
+          select: { id: true, status: true, trackingCode: true, adminNote: true, amountMinor: true, createdAt: true, reviewedAt: true, image: true } },
         baleCollections: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
           select: { id: true, status: true, expiresAt: true, activeInvoiceId: true, reviewReason: true, sourceBindings: true,
             settlementMethod: true, receiptId: true, receiptAmountRial: true,
@@ -63,7 +65,7 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
   const reportedAmounts = new Map(collections.flatMap(collection => collection.receiptId && collection.receiptAmountRial !== null
     ? [[collection.receiptId, collection.receiptAmountRial] as const] : []))
   const receipts = (row.invoice?.receipts ?? []).map(receipt => ({
-    id: receipt.id, status: receipt.status, reference: receipt.trackingCode,
+    id: receipt.id, status: receipt.status, reference: receipt.trackingCode, hasImage: Boolean(receipt.image),
     note: receipt.adminNote, amountRial: (reportedAmounts.get(receipt.id) ?? receipt.amountMinor).toString(),
     submittedAt: receipt.createdAt.toISOString(), reviewedAt: receipt.reviewedAt?.toISOString() ?? null,
   }))
@@ -72,7 +74,9 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
   let wait: AdminPayFollowup['wait'] = null
   const now = new Date()
   let reason = current?.reviewReason || null
-  if (row.status === 'PAID') {
+  if (row.status === 'CANCELLED') {
+    wait = null
+  } else if (row.status === 'PAID') {
     if (hasPendingReceipt) { wait = 'REVIEW'; reason = 'RECEIPT_PENDING_AFTER_PAID' }
     else if (row.botDelivery && ['UNKNOWN', 'BLOCKED'].includes(row.botDelivery.status)) { wait = 'DELIVERY'; reason = row.botDelivery.status }
   } else if (!row.terminal.active || row.merchant.status !== 'ACTIVE') {
