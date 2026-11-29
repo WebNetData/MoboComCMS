@@ -3875,3 +3875,41 @@ application while these bounds are configured, or clear the bounds first
 through the existing Admin form if rolling back to a version that does not
 interpret them. Remaining operations include the daily receiving quota,
 its consumption report, and automated scheduled destination cutover.
+
+
+## Daily receiving capacity and scheduled destination replacement
+
+Continued on local `dev` from `4970e6b2`. A full-access administrator can
+set or clear an exact Rial cap per merchant, with a reason. The Pay finance
+report and Admin merchant detail show current Tehran-day collections,
+reservations and remaining capacity and export CSV. Issuance uses the
+existing serialized merchant claim and protects idempotent replays.
+Pending, untouched links release capacity on expiry. Started attempts or
+unresolved bank and receipt evidence retain their reservation when needed.
+The limit controls new issuance and keeps existing confirmations available.
+
+Bank Accounts supports future execution of the existing replacement preview.
+The Operations queue starts eligible jobs when the worker polls. Each job
+rechecks the approving administrator's current standing, permissions and
+login method and requires the approved preview to match. The schedule
+records cancellation, completion or a block reason. The transaction claims
+the schedule and applies the replacement together. Previously pinned
+payments retain their destination.
+
+All 18 connected Pay suites passed against a fresh non-superuser PostgreSQL
+database as app UID 1000, including concurrent issuance and replacement,
+cancellation, stale previews, changed login policy and retained payment
+history. TypeScript, security, architecture, schema, migration manifest and
+whitespace checks passed. An independent source review confirmed the login
+method recheck and found no further material issue. Edge on the existing
+`mobocom-app` at port 3000 saved a cap, downloaded CSV and opened the
+schedule list. Scoped axe passed on both controls and the cap fit 390px.
+Schedule execution and cancellation were exercised in the connected
+fixture. React Doctor reported two existing component complexity warnings
+and two sequential transaction awaits, with no blocking diagnostics. Its
+maintainability scan was incomplete.
+
+Keep a cap-aware runtime while limits are enabled. Before rolling back to
+an older application, cancel pending schedules or keep a compatible worker
+servicing the queue. The migrations are additive. Verification used local
+synthetic fixtures. A production worker and live money were outside this run.

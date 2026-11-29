@@ -2,6 +2,7 @@
 import LedgerDiscrepancies from "./ledger-discrepancies";
 import CheckoutFunnel from "./checkout-funnel";
 import MerchantPeriod from "./merchant-period";
+import ReceivingUsage from "./receiving-usage";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import JalaliDateInput from "@/components/date/JalaliDateInput";
@@ -149,6 +150,7 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
         </div>}
       </section>
       {area === "admin" && <DiscrepancyCases selection={discrepancy} select={setDiscrepancy} />}
+      {area === "merchant" && <ReceivingUsage />}
       {!current && <p className={styles.empty} role="status">در حال دریافت گزارش…</p>}
       {current && "error" in current && <ErrorNotice error={current.error} />}
       {report && <>

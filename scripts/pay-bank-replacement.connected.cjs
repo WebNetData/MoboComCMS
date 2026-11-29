@@ -84,8 +84,46 @@ async function main() {
     assert.equal(await db.$transaction(tx => bankCutoverAllowed(tx, bank.id, old.createdAt, gateway.id)), true)
     assert.equal(await db.$transaction(tx => bankCutoverAllowed(tx, bank.id, new Date(Date.now() + 5000), gateway.id)), false)
     assert.equal(await db.auditLog.count({ where: { action: 'mobocom-pay.bank-replacement', actorUserId: admin.id } }), 1)
+    await db.paySmsSource.deleteMany({where:{bankAccountId:duplicate.id}})
+    const schedules = load('src/modules/billing/server/pay/bank-replacement-schedule.ts')
+    const planReverse = async () => {
+      const reverse = await pay.bankReplacementPreview(admin, target.id, bank.id)
+      assert.deepEqual(reverse.blocking, [])
+      return { from: target.id, to: bank.id, fingerprint: reverse.fingerprint, confirmed: true,
+        scheduledAt: new Date(Date.now()+3600000).toISOString() }
+    }
+    const planned = await planReverse()
+    await assert.rejects(schedules.scheduleBankReplacement(merchant,planned),e=>e.status===403)
+    const cancelled = await schedules.scheduleBankReplacement(admin,planned)
+    await assert.rejects(schedules.scheduleBankReplacement(admin,planned),e=>e.status===409)
+    await assert.rejects(schedules.executeBankReplacementSchedule({id:cancelled.id}),/not due/)
+    assert.equal((await schedules.cancelBankReplacement(admin,cancelled.id)).status,'CANCELLED')
+    assert.equal((await schedules.executeBankReplacementSchedule({id:cancelled.id})).status,'CANCELLED')
+    const stale = await schedules.scheduleBankReplacement(admin,planned)
+    await db.bankAccount.update({where:{id:bank.id},data:{holderName:stamp+' updated'}})
+    await db.payBankReplacementSchedule.update({where:{id:stale.id},data:{runAt:new Date(Date.now()-1000)}})
+    assert.equal((await schedules.executeBankReplacementSchedule({id:stale.id})).status,'BLOCKED')
+    assert.equal((await db.payTerminal.findUniqueOrThrow({where:{id:terminal.id}})).bankAccountId,target.id)
+    const withdrawn = await schedules.scheduleBankReplacement(admin,await planReverse())
+    await db.payBankReplacementSchedule.update({where:{id:withdrawn.id},data:{runAt:new Date(Date.now()-1000)}})
+    await db.user.update({where:{id:admin.id},data:{loginPolicy:'{"password":false}'}})
+    try { assert.equal((await schedules.executeBankReplacementSchedule({id:withdrawn.id})).status,'BLOCKED') }
+    finally { await db.user.update({where:{id:admin.id},data:{loginPolicy:'{}'}}) }
+    assert.equal((await db.payTerminal.findUniqueOrThrow({where:{id:terminal.id}})).bankAccountId,target.id)
+    const next = await schedules.scheduleBankReplacement(admin,await planReverse())
+    const job = await db.backgroundJob.findUniqueOrThrow({where:{dedupeKey:'pay-bank-replacement:'+next.id}})
+    assert.equal(job.runAt.toISOString(),next.runAt)
+    await db.payBankReplacementSchedule.update({where:{id:next.id},data:{runAt:new Date(Date.now()-1000)}})
+    const executions = await Promise.all([schedules.executeBankReplacementSchedule({id:next.id}),schedules.executeBankReplacementSchedule({id:next.id})])
+    assert.ok(executions.every(result=>result.status==='APPLIED'))
+    assert.equal((await db.payTerminal.findUniqueOrThrow({where:{id:terminal.id}})).bankAccountId,bank.id)
+    assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:fresh.id}})).assignedBankAccountId,target.id)
+    assert.equal(await db.auditLog.count({where:{action:'mobocom-pay.bank-replacement',actorUserId:admin.id}}),2)
     console.log('Bank replacement: authorized atomic gateway/pool/terminal switch, stale plan, SMS readiness, old and new routing snapshots.')
   } finally {
+    const planned = await db.payBankReplacementSchedule.findMany({where:{actorId:admin.id},select:{id:true}})
+    if(planned.length) await db.backgroundJob.deleteMany({where:{dedupeKey:{in:planned.map(row=>'pay-bank-replacement:'+row.id)}}})
+    await db.payBankReplacementSchedule.deleteMany({where:{actorId:admin.id}})
     const invoices = await db.payPayment.findMany({ where: { merchantId: f.merchant.id, invoiceId: { not: null } }, select: { invoiceId: true } })
     if (invoices.length) await db.$transaction(async tx => {
       await tx.$executeRawUnsafe('ALTER TABLE "PayBaleCollection" DISABLE TRIGGER "PayBaleCollection_no_delete"')

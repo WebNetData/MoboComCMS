@@ -6069,7 +6069,24 @@ model DownloadLinkHealth {
   @@index([nextCheckAt, leaseUntil])
 }
 
+model PayBankReplacementSchedule {
+  id String @id
+  fromBankId Int
+  toBankId Int
+  fingerprint String
+  actorId Int
+  authorizedAt DateTime
+  authMethod String?
+  runAt DateTime
+  status String @default("QUEUED")
+  reason String @default("")
+  finishedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([status, runAt])
+}
+
 model PayMerchant {
+  dailyReceivingLimitMinor BigInt?
   gatewayPolicy String @default("")
   creditCurrency String @default("IRR")
   baleAllowed Boolean @default(false)

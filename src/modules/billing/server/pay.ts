@@ -59,5 +59,6 @@ export { issuePayReceiptCode, verifyPayReceiptCode } from './pay/receipt-verific
 export { isPaySerializationConflict } from './pay/context'
 
 export { bankReplacementPreview, replacePayBankAccount } from './pay/bank-replacement'
+export { executeBankReplacementSchedule } from './pay/bank-replacement-schedule'
 export { payActionAlerts } from './pay/action-alerts'
 export { smsSettingsImpact, terminalSettingsImpact } from './pay/settings-impact'

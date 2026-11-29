@@ -601,3 +601,8 @@ use encrypted claimed intents plus canonical Jobs. Live mutations and remaining
 catalog drivers UNVERIFIED/UNIMPLEMENTED; ordinary NIC remains manual. The new
 capability status supersedes the historical connection-only entry without converting
 local fixtures into live-provider proof. [Exact continuation](handoffs/HOSTING_CLOUD.md#automatic-cloud-operations--2026-11-26).
+
+
+Pay receiving capacity and destination cutover: daily merchant caps and
+current Tehran-day usage in Admin and merchant reports, plus previewed,
+cancelable bank replacement schedules. See the [Pay handoff](handoffs/MOBOCOM_PAY.md#daily-receiving-capacity-and-scheduled-destination-replacement).

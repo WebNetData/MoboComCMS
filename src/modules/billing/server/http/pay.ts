@@ -16,6 +16,8 @@ import { readInternalPayOrder, saveInternalPayOrder } from '../pay/internal-orde
 import { saveTerminalCheckoutBrand } from '../pay/checkout-presentation'
 import { checkoutFunnel } from '../pay/checkout-funnel'
 import { changeMerchantPayPeriod, merchantPayPeriod } from '../pay/merchant-period'
+import { adminReceivingUsage, readReceivingUsage, saveReceivingLimit } from '../pay/receiving-limit'
+import { bankReplacementSchedules, cancelBankReplacement, scheduleBankReplacement } from '../pay/bank-replacement-schedule'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
@@ -226,6 +228,12 @@ export async function payHttp(req: NextRequest, context: { params: Promise<{ res
     }
     if (parts.length !== 1) return apiErr('پیدا نشد', 404)
     if (req.method === 'GET') {
+      if (!machine && resource === 'receiving-usage') {
+        const usage = await readReceivingUsage(actor)
+        return req.nextUrl.searchParams.get('format') === 'csv'
+          ? csv([usage], 1, { filename: `mobocom-pay-receiving-${usage.day}.csv` })
+          : apiOk(usage)
+      }
       if (!machine && resource === 'reports') return await financialReportResponse(req, actor, 'merchant')
       if (!machine && resource === 'bot-integrations') return apiOk({ items: await botIntegrations(actor), gateways: await payGatewayOptions() })
       if (!machine && resource === 'bot-operations') return apiOk(req.nextUrl.searchParams.get('id') ? await botOperationDetail(actor, req.nextUrl.searchParams.get('id')!) : await botOperations(actor, Object.fromEntries(req.nextUrl.searchParams)))
@@ -316,7 +324,30 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         return apiOk(await replacePayBankAccount(actor, await readJsonObject(req, 2048)))
       }
     }
+    if (resource === 'bank-replacement-schedules') {
+      if (req.method === 'GET') return apiOk(await bankReplacementSchedules(actor))
+      if (req.method === 'POST' || req.method === 'PATCH') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        const input = await readJsonObject(req, 2048)
+        return apiOk(await (req.method === 'POST' ? scheduleBankReplacement(actor, input) : cancelBankReplacement(actor, input.id)))
+      }
+    }
     if (req.method === 'GET' && resource === 'action-alerts') return apiOk(await payActionAlerts(actor))
+    if (resource === 'receiving-usage') {
+      const id = req.nextUrl.searchParams.get('id')
+      if (req.method === 'GET') {
+        const usage = await adminReceivingUsage(actor, id)
+        if (req.nextUrl.searchParams.get('format') !== 'csv') return apiOk(usage)
+        const { version: _, ...row } = usage
+        return csv([row], 1, { filename: `mobocom-pay-receiving-${usage.day}.csv` })
+      }
+      if (req.method === 'PATCH') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        return apiOk(await saveReceivingLimit(actor, await readJsonObject(req, 4096)))
+      }
+    }
     if (resource === 'refunds') {
       if (req.method === 'GET') return apiOk(await payRefundQueue(actor, req.nextUrl.searchParams))
       if (req.method === 'PATCH') {

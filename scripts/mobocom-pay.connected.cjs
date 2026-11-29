@@ -56,6 +56,23 @@ async function main() {
   await assert.rejects(merchant.createTerminal(a, { name: seed, returnUrl: 'https://example.invalid/return' }))
   await merchant.changeMerchant(r, { id: m.id, status: 'ACTIVE' })
   const terminal = await merchant.createTerminal(a, { name: seed, returnUrl: 'https://example.invalid/return' })
+  const limits = load('src/modules/billing/server/pay/receiving-limit.ts')
+  const currentLimit = await limits.adminReceivingUsage(r, m.id)
+  await limits.saveReceivingLimit(r, { id:m.id, version:currentLimit.version, limitRial:'۱۰۰۰۰۰۰', note:'Synthetic daily cap', confirmed:true })
+  await assert.rejects(limits.adminReceivingUsage(a,m.id), error=>error.status===403)
+  const attempts = await Promise.allSettled(['limit-a','limit-b'].map(suffix=>payments.createPayPayment(a, {
+    terminalId:terminal.id, externalId:seed+'-'+suffix, amountRial:'1000000',
+  }, key())))
+  assert.equal(attempts.filter(result=>result.status==='fulfilled').length,1)
+  assert.equal(attempts.find(result=>result.status==='rejected').reason.code,'PAY_DAILY_RECEIVING_LIMIT')
+  const limitedPayment = attempts.find(result=>result.status==='fulfilled').value
+  let usage = await limits.readReceivingUsage(a)
+  assert.deepEqual([usage.limitRial,usage.paidRial,usage.reservedRial,usage.remainingRial],['1000000','0','1000000','0'])
+  await load('src/modules/billing/server/pay/payment-lifecycle.ts').changeMerchantPaymentLifecycle(a,limitedPayment.id,'cancel')
+  usage = await limits.adminReceivingUsage(r,m.id)
+  assert.deepEqual([usage.reservedRial,usage.remainingRial],['0','1000000'])
+  await limits.saveReceivingLimit(r,{id:m.id,version:usage.version,limitRial:null,note:'Restore fixture default',confirmed:true})
+  await db.payPayment.delete({where:{id:limitedPayment.id}})
   // Legacy bank/Wallet scenarios start after the new guest OTP boundary (covered by pay-shared-checkout).
   const makePayment = async (suffix, amount = '1000000') => {
     const row = await payments.createPayPayment(a, { terminalId: terminal.id, externalId: `${seed}-${suffix}`, amountRial: amount }, key())

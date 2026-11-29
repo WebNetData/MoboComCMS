@@ -530,3 +530,9 @@ lifecycle/metering consume it. Admin `/admin/hosting/operations` and provider
 automation fields; customer service detail exposes owner-only power controls.
 Additive migration20270409120000 adds operation history/fences; account erasure
 destroys private snapshots. [Evidence/prerequisites](handoffs/HOSTING_CLOUD.md#automatic-cloud-operations--2026-11-26).
+
+
+Pay daily receiving capacity lives in Billing's `pay/receiving-limit`
+owner and the existing payment issuance transaction. Scheduled destination
+cutovers are owned by Billing's bank-replacement flow and run through the
+existing Operations queue. See the [Pay handoff](handoffs/MOBOCOM_PAY.md#daily-receiving-capacity-and-scheduled-destination-replacement).

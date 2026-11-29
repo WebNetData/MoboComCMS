@@ -10,7 +10,7 @@ module.exports=async function setup(label){
  const put=(key,value)=>db.setting.upsert({where:{key},create:{key,value},update:{value}})
  for(const key of keys)snapshots.set(key,await db.setting.findUnique({where:{key}}))
  for(const[name,role]of[['first','ADMIN'],['second','ADMIN'],['owner','CUSTOMER'],['other','CUSTOMER']])users.push(await db.user.create({data:{name,email:stamp+'-'+name+'@example.invalid',passwordHash:'!',role,status:'ACTIVE'}}))
- const actors=await Promise.all(users.map(async u=>{const token=await encode({secret:process.env.NEXTAUTH_SECRET,token:{uid:String(u.id),authAt:Date.now()-1000}});return{id:u.id,email:u.email,req:new NextRequest('https://mobocom.invalid/api/pay',{headers:{cookie:'__Secure-next-auth.session-token='+token,origin:'https://mobocom.invalid'}})}}))
+ const actors=await Promise.all(users.map(async u=>{const token=await encode({secret:process.env.NEXTAUTH_SECRET,token:{uid:String(u.id),authAt:Date.now()-1000,authMethod:'password'}});return{id:u.id,email:u.email,req:new NextRequest('https://mobocom.invalid/api/pay',{headers:{cookie:'__Secure-next-auth.session-token='+token,origin:'https://mobocom.invalid'}})}}))
  let settings={...policy.defaults(),incomingEnabled:true,providerId:'fixture',minPaymentRial:'1',minSettlementRial:'1',bankAccountIds:[]}
  await put(keys[1],'{"enabled":true,"settings":{}}');await put(keys[2],'{"requireAdmin2fa":false}');await put(keys[3],'true');await put(keys[4],'{}');access.clearAdminPolicyCache()
  const bank=await db.bankAccount.create({data:{bankName:stamp,holderName:stamp,accountNumber:stamp,collectionUse:'GENERAL',active:true}});bankIds.push(bank.id)

@@ -1103,5 +1103,5 @@
       "migrations": []
     }
   },
-  "unreleased": ["20270418230000_pay_bot_contact", "20270419000000_pay_order_line_items", "20270419010000_pay_receipt_evidence", "20270419020000_pay_ticket_context", "20270419030000_pay_order_lifecycle", "20270419040000_pay_refund_queue", "20270419050000_pay_refund_execution", "20270419060000_pay_refund_reserve_release", "20270419070000_pay_internal_order", "20270419080000_pay_checkout_brand_funnel", "20270419090000_pay_merchant_financial_period", "20270419100000_pay_merchant_period_snapshot_scope"]
+  "unreleased": ["20270418230000_pay_bot_contact", "20270419000000_pay_order_line_items", "20270419010000_pay_receipt_evidence", "20270419020000_pay_ticket_context", "20270419030000_pay_order_lifecycle", "20270419040000_pay_refund_queue", "20270419050000_pay_refund_execution", "20270419060000_pay_refund_reserve_release", "20270419070000_pay_internal_order", "20270419080000_pay_checkout_brand_funnel", "20270419090000_pay_merchant_financial_period", "20270419100000_pay_merchant_period_snapshot_scope", "20270419110000_pay_daily_receiving_limit", "20270419120000_pay_bank_replacement_schedule", "20270419130000_pay_bank_schedule_auth_method"]
 }

@@ -11,6 +11,7 @@ import { validRoutingRef } from '@/modules/billing/domain/pay-routing'
 import { payCollectionBank } from './bank-destination'
 import { eligiblePayGateways, payGatewayOptions } from './gateway-options'
 import { payOrderDetails } from '@/modules/billing/domain/pay-order'
+import { assertReceivingCapacity } from './receiving-limit'
 
 export const fingerprint = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -64,6 +65,7 @@ export async function createPayPayment(actor: PayActor, input: Record<string, un
     const lockedBankIds = [...new Set([assignedBankAccountId, bankAccountId].filter(id => id !== null))]
     if (lockedBankIds.length) await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id IN (${Prisma.join(lockedBankIds)}) ORDER BY id FOR SHARE`)
     const now = new Date(), id = randomBytes(24).toString('base64url'), expiresAt = new Date(now.getTime() + settings.paymentMinutes * 60000)
+    await assertReceivingCapacity(tx, merchant, amounts.totalMinor, now)
     const credit = await acquisitionSnapshot(tx, { id, merchantId: merchant.id, name: merchant.name, currency: merchant.creditCurrency, netMinor: amounts.netMinor, totalMinor: amounts.totalMinor, expiresAt, maxAgeMinutes: settings.usdtRateMaxAgeMinutes })
     const row = await tx.payPayment.create({
       data: {

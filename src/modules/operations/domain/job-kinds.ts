@@ -3,6 +3,7 @@ export const JOB_LABEL: Record<string, string> = {
   'hosting.operation': 'اجرای امن عملیات کلاد و بررسی نتیجهٔ سامانه',
   'identity.erase-files': 'پاک‌سازی فایل‌های حساب حذف‌شده',
   'pay.webhook-delivery': 'ارسال رویداد پرداخت به پذیرنده',
+  'pay.bank-replacement': 'جایگزینی زمان‌بندی‌شدهٔ حساب دریافت',
   'pay.bot-delivery': 'تأیید سفارش پرداخت‌شده در ربات پذیرنده',
   'pay.transfer-match': 'بازیابی تطبیق واریز پیامک و بله',
   'sms.broadcast': 'ارسال گروهی پیامک',

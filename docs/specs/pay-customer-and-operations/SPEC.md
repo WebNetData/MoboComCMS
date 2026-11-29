@@ -176,3 +176,23 @@ adjustment. Both policies must allow the amount. Catalog requests that
 specify an amount, payment creation and hosted gateway selection reuse the
 same exact filter. Existing policies without bounds retain their behavior.
 Already-started transfers keep their established settlement and review path.
+
+
+## Daily receiving limit and destination replacement schedules
+
+A full-access administrator can set or clear a merchant's daily receiving
+limit, in exact rials, with a reason. The current Tehran day report and
+CSV show recorded collections, reserved amounts, and remaining capacity.
+Issuance reserves the final invoice amount including customer-paid fees
+before any bank adjustment. A pending link releases its reservation on
+expiry if payment has not started and no bank or receipt evidence needs
+review. Open payment attempts and unresolved evidence can carry over to
+the next day. Recorded payments remain confirmable at the limit.
+
+On the bank accounts page a full-access administrator can use the existing
+replacement preview to approve immediate replacement or schedule it up
+to 30 days ahead. A queued schedule can be cancelled. The worker checks
+the administrator's current authority and the approved destination and
+routing state again when the job is due. A changed plan becomes blocked
+with a reason. Queued jobs run when picked up by the worker. Existing
+attempts keep their original destination.

@@ -21,6 +21,7 @@ const HANDLERS: Record<string, { run: Handler }> = {
   'hosting.operation': { run: async payload => (await import('@/modules/hosting/server/cloud-operations')).runCloudOperation(payload) },
   'identity.erase-files': { run: async payload => (await import('@/modules/identity/server/account-erasure')).runAccountErasureFiles(payload) },
   'pay.webhook-delivery': { run: async payload => (await import('@/modules/billing/server/pay')).deliverPayWebhook(payload) },
+  'pay.bank-replacement': { run: async payload => (await import('@/modules/billing/server/pay')).executeBankReplacementSchedule(payload) },
   'pay.bot-delivery': { run: async payload => (await import('@/modules/billing/server/pay')).deliverBotPayment(payload) },
   'pay.transfer-match': { run: async payload => (await import('@/modules/billing/server/pay')).recoverTransferMatch(payload) },
   'sms.broadcast': { run: async (payload, job) => (await import('@/modules/sms/server/broadcast')).deliverBroadcast(payload, job.attempts) },

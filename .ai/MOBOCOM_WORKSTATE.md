@@ -2040,3 +2040,10 @@ Continue `.mobocom/pay-private-api-access` on
 `feat/pay-cloud-expert-operations`, based on merged dashboard PR #525
 (`2e0c44af`). See the [scenario](../docs/specs/operational-follow-up/scenario.md)
 and [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#payment-follow-up-and-period-closing--2026-11-28).
+
+
+# Pay receiving capacity and scheduled destination replacement
+
+Continue the local `dev` checkout at `.mobocom/pay-sms-fee-share` from
+`4970e6b2`. The daily merchant cap, usage report and scheduled bank
+replacement are in [the Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#daily-receiving-capacity-and-scheduled-destination-replacement).
