@@ -503,8 +503,15 @@ management is available through the Pay guide for an active, eligible merchant
 and by direct URL for staff. The page and key list/issue endpoints share the
 eligibility check. Existing key owners retain direct authenticated revocation.
 Examples for general REST endpoints are removed from the browser component.
-The global `publicApiEnabled` setting retains its existing meaning for bot,
-terminal, legacy machine, webhook and bank SMS routes.
+The global `publicApiEnabled` setting controls bot, terminal, legacy machine
+and webhook access. On local `dev` from 2026-11-29, bank SMS uses the Pay
+module, source credentials and receiving policy independently of this switch.
+The three-field forwarder accepts literal CR/LF within the top-level SMS
+value. Duplicate keys and malformed credentials still fail intake.
+
+Full-access staff may approve or reject receipts for their own invoice or
+merchant payment through the usual review actions. The receipt decision still
+requires its usual evidence, state claim and audit record.
 
 The key owner endpoint projects display metadata, emits the new secret once
 with private/no-store and requires same-site Origin for issue and revoke.

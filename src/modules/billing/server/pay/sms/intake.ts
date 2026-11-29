@@ -29,7 +29,7 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
   const { id, bearer, messageId, message, payloadHash, mode } = input
   if (!/^[a-f0-9-]{36}$/.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(bearer)) throw new PayError('کلید منبع معتبر نیست', 401)
   const received = await payTransaction(async tx => {
-    if (!await isModuleEnabled('mobocom-pay', tx) || (await tx.setting.findUnique({ where: { key: 'publicApiEnabled' } }))?.value !== 'true') throw new PayError('دریافت پیامک غیرفعال است', 403)
+    if (!await isModuleEnabled('mobocom-pay', tx)) throw new PayError('دریافت پیامک غیرفعال است', 403)
     const source = await tx.paySmsSource.findUnique({ where: { id }, include: { bankAccount: true } })
     if (!source || !source.active || !source.verified) throw new PayError('منبع پیامک غیرفعال است', 401)
     const secret = decryptPanelCredential(source.secretCiphertext), expected = Buffer.from(secret), supplied = Buffer.from(bearer)

@@ -5,7 +5,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { payContext, payTransaction, type PayActor } from '../context'
 import { collectionSourceActor } from '../bale/collection-proof'
 import { noticeInclude, reviewCollection } from './review-context'
-import { canApproveOwnPayReceipt } from '../receipt-review-access'
+import { canReviewOwnPayReceipt } from '../receipt-review-access'
 import { smsAffectedWhere, smsInstanceId, smsObservations, smsSourceInclude, smsSourceSignal } from './sms-health'
 
 function noticeView(notice: PayBaleNotice, candidate = false): TransferReviewDetail['notice'] {
@@ -39,13 +39,11 @@ async function receiptActions(tx: Prisma.TransactionClient, actor: PayActor, row
   if (!row || row.receipt?.status !== 'PENDING') return { canReviewReceipt: false, canRejectReceipt: false, requiresTrackingCode: false }
   const paid = row.status === 'PAID' && row.invoice.status === 'PAID'
   const unpaid = row.status === 'UNDER_REVIEW' && row.invoice.status === 'UNPAID'
-  const ownMerchant = row.invoice.payCollection?.merchant.userId === actor.id
-  const ownInvoice = row.invoice.userId === actor.id
-  const independent = !ownMerchant && !ownInvoice
-  const canReviewReceipt = (paid || unpaid) && (independent || ownMerchant && await canApproveOwnPayReceipt(tx, actor.req, actor.id))
+  const selfReview = row.invoice.userId === actor.id || row.invoice.payCollection?.merchant.userId === actor.id
+  const canReviewReceipt = (paid || unpaid) && (!selfReview || await canReviewOwnPayReceipt(tx, actor.req, actor.id))
   return {
     canReviewReceipt,
-    canRejectReceipt: independent && unpaid,
+    canRejectReceipt: canReviewReceipt && unpaid,
     requiresTrackingCode: canReviewReceipt && unpaid && Boolean(row.invoice.payCollection) && !row.receipt.trackingCode,
   }
 }
@@ -67,11 +65,8 @@ export function transferReviewQueue(actor: PayActor, params: URLSearchParams): P
     if (sourceId && !sms) throw new PayError('منبع پیامک بانکی پیدا نشد', 404)
     let impact: Prisma.PayBaleCollectionWhereInput | undefined
     if (sms) {
-      const [api, observed] = await Promise.all([
-        tx.setting.findUnique({ where: { key: 'publicApiEnabled' }, select: { value: true } }),
-        smsObservations(tx, new Date(+now - 86_400_000), sms.id),
-      ])
-      const signal = await smsSourceSignal(tx, sms, api?.value === 'true' && settings.bale.enabled, now, invoiceScope, observed.find(row => row.instanceId === smsInstanceId(sms)))
+      const observed = await smsObservations(tx, new Date(+now - 86_400_000), sms.id)
+      const signal = await smsSourceSignal(tx, sms, settings.bale.enabled, now, invoiceScope, observed.find(row => row.instanceId === smsInstanceId(sms)))
       impact = smsAffectedWhere(sms, now, signal.health)
     }
     const where: Prisma.PayBaleNoticeWhereInput = { status: 'ORIGINAL_TRANSFER', direction: 'CREDIT', ...(sms && { smsSourceId: sms.id }), ...(closed ? { transferReview: { status: { in: ['CONFIRMED','DISMISSED'] } } } : {

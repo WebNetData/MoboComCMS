@@ -56,7 +56,16 @@ async function main(){
  assert.match((await db.payPayment.findUniqueOrThrow({where:{id:p.id}})).payerPhoneCiphertext,/^encv1:/);assert.equal(await db.user.count({where:{id:{in:users}}}),2);
  const options=(await pay.checkoutView(p.id,req(p.id,first.cookie))).gateways;assert(options.some(g=>g.provider==='MELLAT'));assert(options.some(g=>g.provider==='CARD_TRANSFER'));const start=await gatewayOwner.startPayGateway(req(p.id,first.cookie),p.id,{gatewayRef:'db:'+gateways[0].id});invoiceIds.push(start.invoiceId);assert.equal(start.manual,true);assert.equal((await db.invoice.findUniqueOrThrow({where:{id:start.invoiceId}})).userId,null);
  const r=await receipt(p,first);await assert.rejects(receipt(p,first),e=>e.status===409);assert.equal((await pay.checkoutView(p.id,req(p.id,first.cookie))).receipt.status,'PENDING');await assert.rejects(pay.reviewPayReceipt(actor(owner),{id:r.id,action:'approve'}));
- await pay.reviewPayReceipt(actor(reviewer),{id:r.id,action:'reject',note:'رسید خوانا نیست'});const retry=await receipt(p,first,'');
+ try {
+  await db.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
+  state.reviewer = owner.id;
+  assert.equal((await pay.reviewPayReceipt(actor(owner), { id: r.id, action: 'reject', note: 'رسید خوانا نیست' })).status, 'REJECTED');
+  assert.equal(await db.payment.count({ where: { invoiceId: start.invoiceId, status: 'CONFIRMED' } }), 0);
+ } finally {
+  state.reviewer = reviewer.id;
+  await db.user.update({ where: { id: owner.id }, data: { role: owner.role } });
+ }
+ const retry=await receipt(p,first,'');
  assert.equal(retry.trackingCode, '');
  assert.equal(retry.paidAt, null);
  await assert.rejects(pay.reviewPayReceipt(actor(reviewer), { id: retry.id, action: 'approve' }), e => e.status === 422);
@@ -102,7 +111,6 @@ async function main(){
   state.reviewer = owner.id;
   await assert.rejects(pay.reviewPayReceipt(actor(owner), ownApproval), error => error.status === 403);
   await db.user.update({ where: { id: owner.id }, data: { roleId: null } });
-  await assert.rejects(pay.reviewPayReceipt(actor(owner), { ...ownApproval, action: 'reject', note: 'Synthetic review' }), error => error.status === 403);
   assert.equal((await pay.reviewPayReceipt(actor(owner), ownApproval)).status, 'APPROVED');
   assert.equal((await pay.reviewPayReceipt(actor(owner), ownApproval)).alreadyPaid, true);
   assert.equal(await db.payment.count({ where: { invoiceId: duplicateStart.invoiceId, status: 'CONFIRMED' } }), 1);

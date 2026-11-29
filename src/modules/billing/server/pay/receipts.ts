@@ -20,7 +20,7 @@ import { reconcileReference } from './reconcile'
 import { collectionProjection, paymentInvoiceFields, paymentView } from './payment-view'
 import { paymentConfirmation, receiptReviewResult } from './confirmation'
 import { approvalReference } from './receipt-reference'
-import { assertOwnPayReceiptApproval } from './receipt-review-access'
+import { assertOwnPayReceiptReview } from './receipt-review-access'
 
 export async function submitPayReceipt(req: NextRequest, id: string) {
   await requirePayPayer(req, id)
@@ -75,8 +75,8 @@ export async function reviewPayReceiptByStaff(admin: { id: number; email: string
     const receipt = await tx.paymentReceipt.findUnique({ where: { id: receiptId }, include: { invoice: { include: { ...paymentInvoiceFields, payCollection: { include: { merchant: true } } } } } })
     const row = receipt?.invoice.payCollection
     if (!receipt || !row) throw new PayError('رسید در انتظار بررسی پیدا نشد', 409)
-    const selfReview = row.merchant.userId === admin.id
-    if (selfReview) await assertOwnPayReceiptApproval(tx, admin.req, admin.id, action === 'approve')
+    const selfReview = receipt.invoice.userId === admin.id || row.merchant.userId === admin.id
+    if (selfReview) await assertOwnPayReceiptReview(tx, admin.req, admin.id)
     const paid = row.status === 'PAID' && receipt.invoice.status === 'PAID'
     const confirmation = paymentConfirmation(row, receipt.invoice.baleCollections[0], receipt.invoice.payments[0]?.raw)
     if (paid && receipt.status !== 'PENDING') return receiptReviewResult(receipt.status, true, confirmation)

@@ -179,7 +179,7 @@ async function main() { try {
   assert.equal((await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: racingQuote.id } })).status, 'PENDING')
   assert.equal(await prisma.walletTx.count({ where: { invoiceId: racingTopup.id } }), 0)
   assert.equal(await prisma.payment.count({ where: { invoiceId: racingTopup.id } }), 0)
-  const manual = await invoice(900000), qm = await prepare(manual), rm = new NextRequest('https://mobocom.invalid/pay/bank/' + qm.txnId)
+  const manual = await invoice(900000, 'IRR', 'BILLING', admin.id), qm = await prepare(manual), rm = new NextRequest('https://mobocom.invalid/pay/bank/' + qm.txnId)
   await changeBaleCheckout(qm.txnId, rm, 'accept'); await upload(qm.txnId, 900000)
   const pending = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: qm.txnId } }); assert.equal(pending.status, 'UNDER_REVIEW')
   now = pending.expiresAt.getTime() + 1000; assert.equal((await baleCheckout(qm.txnId, rm)).status, 'UNDER_REVIEW')
@@ -576,8 +576,10 @@ async function main() { try {
   await assert.rejects(prisma.$transaction(tx => collectionSourceActor(tx, deskRow, historical)), error => error.code === 'PAY_SOURCE_RETIRED')
   await assert.rejects(command(historical.id, 'confirm', 0, deskRow.id), status(409))
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: deskInvoice.id } })).status, 'UNPAID')
-  await put(keys[0], 'false')
-  try { await assert.rejects(command(evidence.id, 'confirm'), status(503)) } finally { await put(keys[0], 'true') }
+  const enabledPolicy = await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })
+  const transferPolicy = JSON.parse(enabledPolicy.value)
+  await put(keys[1], JSON.stringify({ ...transferPolicy, bale: { ...transferPolicy.bale, enabled: false } }))
+  try { await assert.rejects(command(evidence.id, 'confirm'), status(503)) } finally { await put(keys[1], enabledPolicy.value) }
   assert.equal(await prisma.payTransferReview.count({ where: { noticeId: evidence.id } }), 0)
   assert.equal((await command(evidence.id, 'confirm')).financialApproval, true)
   await assert.rejects(command(evidence.id, 'confirm'), status(409))
@@ -683,9 +685,9 @@ async function main() { try {
     await prisma.user.update({ where: { id: merchantUser.id }, data: { roleId: null } })
     const full = await operations.transferCollectionReview(reviewerActor, ownQuote.id)
     assert.equal(full.canReviewReceipt, true)
-    assert.equal(full.canRejectReceipt, false)
+    assert.equal(full.canRejectReceipt, true)
     assert.equal(full.requiresTrackingCode, true)
-    await assert.rejects(reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'reject', 'Synthetic rejection'), status(403))
+    await assert.rejects(reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'reject', ''), status(422))
     assert.equal((await approveOwnReceipt()).status, 200)
     now = smsAlertAt
     try { assert.ok(!(await pay.payActionAlerts(admin)).items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT')) }
@@ -838,7 +840,9 @@ async function main() { try {
   await updateAssignment(admin, assignedBank.id)
   const detailAfterSave = await pay.merchantAdminDetail(admin, payMerchant.id)
   assert.equal(detailAfterSave.terminals.find(item => item.id === payTerminal.id).bankAccountId, assignedBank.id)
-  await put(availabilitySetting, 'false')
+  const activeSmsSources = await prisma.paySmsSource.findMany({ where: { active: true }, select: { id: true } })
+  const pausedSmsSources = { id: { in: activeSmsSources.map(source => source.id) } }
+  await prisma.paySmsSource.updateMany({ where: pausedSmsSources, data: { active: false, version: { increment: 1 } } })
   try {
     assert.equal(await pay.baleGatewayReady(undefined, gateway.id), false, 'Site collection still requires verified bank evidence')
     assert.equal(await pay.baleGatewayReady(undefined, gateway.id, undefined, 'pay', bank.id), false, 'A pinned dedicated account still requires a verified source')
@@ -859,7 +863,7 @@ async function main() { try {
     const withReceipt = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id } })
     await reviewCollectionReceipt(admin, withReceipt.receiptId, 'approve', '', 'PINNEDMANUAL' + randomUUID().replaceAll('-', ''))
     await settledMerchantState({ id: manual.id, req: manualReq }, id, 'MANUAL')
-  } finally { await put(availabilitySetting, 'true') }
+  } finally { await prisma.paySmsSource.updateMany({ where: pausedSmsSources, data: { active: true, version: { increment: 1 } } }) }
   const automatic = await pay.createPayPayment(merchantActor, { terminalId: payTerminal.id, externalId: stamp + '-pool', amountRial: '19100000', gatewayRef: 'db:' + generalGateway.id }, randomUUID())
   merchantPayments.push(automatic.id)
   assert.equal(Object.hasOwn(await pay.payPaymentById(merchantActor, automatic.id), 'assignedBankAccountId'), false)
@@ -898,7 +902,7 @@ async function main() { try {
   assert.ok(smsImpact.terminals.some(row => row.id === payTerminal.id))
   assert.ok(smsImpact.payments.some(row => row.id === automatic.id))
   const { data: otherBankImpact } = await (await impact(admin, 'sms', wrong.source.id)).json()
-  assert.equal(otherBankImpact.version, wrong.source.version)
+  assert.equal(otherBankImpact.version, wrong.source.version + 2, 'Pausing and restoring a source advances its version')
   assert.equal(otherBankImpact.openQuotes, 0)
   const terminalImpactResponse = await impact(admin, 'terminal', payTerminal.id, '')
   assert.equal(terminalImpactResponse.status, 200, await terminalImpactResponse.clone().text())

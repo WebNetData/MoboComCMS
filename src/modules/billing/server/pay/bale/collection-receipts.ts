@@ -3,7 +3,7 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
-import { assertOwnPayReceiptApproval } from '../receipt-review-access'
+import { assertOwnPayReceiptReview } from '../receipt-review-access'
 import { requirePerm } from '@/modules/identity/server/access'
 import { sniffImage } from '@/shared/files/image-type'
 import { latinDigits, normalizeReceipt } from '@/modules/billing/domain/card-transfer'
@@ -78,9 +78,8 @@ export async function reviewCollectionReceipt(admin: { id: number; email: string
     const row = await tx.payBaleCollection.findUniqueOrThrow({ where: { id: initial.id }, include: { invoice: { include: { payCollection: { include: { merchant: true } } } }, receipt: true, notice: { select: { sourceType: true } } } })
     if (row.invoice.payCollection) await payContext({ ...admin, req }, tx, 'mobocom-pay.manage')
     else if (!await requirePerm(req, 'invoices.manage', tx)) throw new PayError('دسترسی ندارید', 403)
-    const selfMerchant = row.invoice.payCollection?.merchant.userId === admin.id
-    const selfReview = row.invoice.userId === admin.id || selfMerchant
-    if (selfReview) await assertOwnPayReceiptApproval(tx, req, admin.id, selfMerchant && action === 'approve')
+    const selfReview = row.invoice.userId === admin.id || row.invoice.payCollection?.merchant.userId === admin.id
+    if (selfReview) await assertOwnPayReceiptReview(tx, req, admin.id)
     if (!row.receipt) throw new PayError('رسید پیدا نشد', 404)
     const paid = row.status === 'PAID' && row.invoice.status === 'PAID'
     if (paid && row.receipt.status !== 'PENDING') return receiptReviewResult(row.receipt.status, true, collectionConfirmation(row))

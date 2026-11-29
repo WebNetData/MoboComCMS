@@ -63,10 +63,25 @@ module.exports = async function forwarderScenarios(h) {
     assert.equal(await prisma.payment.count({ where: { invoiceId: q.inv.id, status: 'CONFIRMED' } }), 1)
     assert.equal(await prisma.payment.count({ where: { providerTxnId: q.row.id, provider: 'MOBOCOM_PAY_ADJUSTMENT' } }), 1)
   }
+  const apiSetting = { key: 'publicApiEnabled' }
+  await prisma.setting.update({ where: apiSetting, data: { value: 'false' } })
   const first = await quote(20000000), payload = body(first.row.collectedRial)
   for (const bad of [{ ...payload, bank: 'bankmellat' }, { ...payload, token: 'x'.repeat(43) }, { ...payload, unknown: true }]) await assert.rejects(receive(bad))
   await assert.rejects(receive(`{"sms":"${payload.sms}","bank":"bankmeli","token":"${created.secret}","token":"${created.secret}"}`), e => e.status === 422)
-  assert.equal((await receive(payload)).financialApproval, true)
+  try {
+    const raw = JSON.stringify({ ...payload, sms: payload.sms.replace(' ', '\n') }).replace('\\n', '\n')
+    const request = new NextRequest('https://mobocom.invalid/api/payment/mobocom-pay/sms-forwarder/' + created.source.id, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: raw,
+    })
+    const response = await load('src/modules/billing/server/http/pay-sms.ts').POST_smsForwarder(request, {
+      params: Promise.resolve({ id: created.source.id }),
+    })
+    assert.equal(response.status, 200)
+    assert.equal((await response.json()).data.financialApproval, true)
+    assert.equal((await receive(payload)).duplicate, true)
+  } finally {
+    await prisma.setting.update({ where: apiSetting, data: { value: 'true' } })
+  }
   const stored = await prisma.payBaleNotice.findFirstOrThrow({ where: { smsSourceId: created.source.id } })
   assert.equal(stored.code, 'SMS_FORWARDER_CREDIT'); assert.equal(stored.sourceSentAt.getTime(), stored.receivedAt.getTime())
   assert.equal((await load('src/modules/billing/server/pay/transfer-operations/review-views.ts').transferReviewDetail(admin, stored.id)).notice.timeBasis, 'SERVER_RECEIPT')

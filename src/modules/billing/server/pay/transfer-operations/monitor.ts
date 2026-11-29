@@ -10,11 +10,10 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
     const { settings } = await payContext(actor, tx, 'mobocom-pay.manage')
     const now = new Date(), since = new Date(now.getTime() - 86400000)
     const olderThanMinutes = 30
-    const [observations, rejections, sms, api, confirmations, awaitingReview, overdue, oldest, principals, receipts, canSeeInvoices] = await Promise.all([
+    const [observations, rejections, sms, confirmations, awaitingReview, overdue, oldest, principals, receipts, canSeeInvoices] = await Promise.all([
       smsObservations(tx, since),
       smsRejections(tx, since),
       tx.paySmsSource.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: smsSourceInclude }),
-      tx.setting.findUnique({ where: { key: 'publicApiEnabled' } }),
       tx.$queryRaw<{ count: bigint; p50: number | null; p95: number | null }[]>(Prisma.sql`SELECT count(*) AS count,
         percentile_cont(0.5) WITHIN GROUP (ORDER BY GREATEST(0,EXTRACT(EPOCH FROM(c."paidAt"-n."sourceSentAt"))*1000)) FILTER (WHERE n."sourceType"='SMS' AND n."code" NOT LIKE 'SMS_FORWARDER%') AS p50,
         percentile_cont(0.95) WITHIN GROUP (ORDER BY GREATEST(0,EXTRACT(EPOCH FROM(c."paidAt"-n."sourceSentAt"))*1000)) FILTER (WHERE n."sourceType"='SMS' AND n."code" NOT LIKE 'SMS_FORWARDER%') AS p95
@@ -29,7 +28,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
       }),
       requirePerm(actor.req, 'invoices.manage', tx),
     ])
-    const enabled = api?.value === 'true' && settings.bale.enabled
+    const enabled = settings.bale.enabled
     const invoiceScope = canSeeInvoices ? {} : { payCollection: { isNot: null } }
     const sources: TransferMonitor['sources'] = await Promise.all(sms.map(async source => {
       const instanceId = smsInstanceId(source)

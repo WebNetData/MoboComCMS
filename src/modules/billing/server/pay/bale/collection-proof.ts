@@ -14,7 +14,7 @@ export async function collectionSourceActor(tx: Prisma.TransactionClient, row: P
   if (notice.status !== 'ORIGINAL_TRANSFER' || notice.direction !== 'CREDIT' || notice.amountMinor !== row.collectedRial || notice.bankAccountId !== row.bankAccountId)
     throw new PayError('مدرک واریز با مبلغ و مقصد درخواست برابر نیست', 409)
   const settings = await paySettings.read(tx)
-  if (!(await isModuleEnabled('mobocom-pay', tx)) || (await tx.setting.findUnique({ where: { key: 'publicApiEnabled' } }))?.value !== 'true' || !settings.bale.enabled)
+  if (!(await isModuleEnabled('mobocom-pay', tx)) || !settings.bale.enabled)
     throw new PayError('تأیید خودکار متوقف است', 503)
   const source = await tx.paySmsSource.findUnique({ where: { id: notice.smsSourceId } })
   const actor = source?.active && source.verified && source.bankAccountId === row.bankAccountId &&
