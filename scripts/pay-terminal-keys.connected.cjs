@@ -87,6 +87,20 @@ const { NextRequest } = require('next/server')
     const deniedForeignRead = await json(await machineCall('GET', `/api/v2/pay/payments/${foreignPayment.id}`, null, rotatedToken))
     assert.equal(deniedForeignRead.status, 404)
 
+    const { changeMerchantPaymentLifecycle } = h.load('src/modules/billing/server/pay/payment-lifecycle.ts')
+    await changeMerchantPaymentLifecycle(owner, paymentId, 'cancel')
+    const cancelled = await json(await machineCall('GET', `/api/v2/pay/payments/${paymentId}`, null, rotatedToken))
+    assert.equal(cancelled.status, 200)
+    assert.equal(cancelled.body.data.status, 'EXPIRED', 'versioned payment contract keeps its closed three-value status enum')
+    const { payList } = h.load('src/modules/billing/server/pay/views.ts')
+    const merchantKey = await db.apiKey.create({ data: { userId: owner.id, token: randomUUID() } })
+    try {
+      const expired = await payList({ ...owner, machine: true, keyId: merchantKey.id }, 'payments', new URLSearchParams({ status: 'EXPIRED', q: paymentId }))
+      assert.deepEqual(expired.items.map(row => row.id), [paymentId])
+    } finally {
+      await db.apiKey.delete({ where: { id: merchantKey.id } })
+    }
+
     const revoked = await json(await adminCall('PATCH', 'https://mobocom.invalid/api/admin/mobocom-pay/terminal-keys', {
       merchantId: merchant.id, terminalId: terminal.id, id: key.id, version: rotate.body.data.key.version,
       action: 'revoke', note: 'Synthetic revocation', confirmed: true,

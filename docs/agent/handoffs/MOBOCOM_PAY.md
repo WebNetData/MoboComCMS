@@ -3622,6 +3622,12 @@ payment link in the customer ticket. Scoped axe found no violations in
 the merchant confirmation. The mobile public receipt-verification form
 also showed the expected error for an invalid receipt code.
 
+The versioned merchant API projects cancelled links as `EXPIRED` in
+the existing closed status enum. The expired filter includes those links
+for API callers and the native panel keeps its explicit cancelled status.
+The connected terminal-key regression, parsed OpenAPI status checks and
+independent follow-up review passed for this projection.
+
 Open roadmap work includes refunds, payment-message history, checkout
 branding and funnel reporting, operational reference fields, routing and
 capacity policies, the full reconciliation report and period closure.

@@ -123,7 +123,11 @@ async function financialReportResponse(req: NextRequest, actor: Awaited<ReturnTy
   }
   return apiOk(report)
 }
-const machinePayment = (row: PayPaymentView) => row.status === 'UNDER_REVIEW' ? { ...row, status: 'PENDING' as const, reviewStatus: 'UNDER_REVIEW' as const } : row
+function machinePayment(row: PayPaymentView): PayPaymentView {
+  if (row.status === 'UNDER_REVIEW') return { ...row, status: 'PENDING', reviewStatus: 'UNDER_REVIEW' }
+  if (row.status === 'CANCELLED') return { ...row, status: 'EXPIRED' }
+  return row
+}
 export async function payHttp(req: NextRequest, context: { params: Promise<{ resource: string[] }> }) {
   try {
     const parts = (await context.params).resource,
@@ -172,7 +176,7 @@ export async function payHttp(req: NextRequest, context: { params: Promise<{ res
       if (resource === 'terminals') return apiOk({ items: (await payOverview(actor)).terminals })
       if (resource === 'payments' || resource === 'settlements') {
         const page = await payList(actor, resource, req.nextUrl.searchParams)
-        const items = machine && resource === 'payments' ? page.items.map(row => row.status === 'UNDER_REVIEW' ? { ...row, status: 'PENDING' as const, reviewStatus: 'UNDER_REVIEW' as const } : row) : page.items
+        const items = machine && resource === 'payments' ? (page.items as PayPaymentView[]).map(machinePayment) : page.items
         return req.nextUrl.searchParams.get('format') === 'csv' ? csv(items, page.total) : apiOk({ ...page, items })
       }
     }
