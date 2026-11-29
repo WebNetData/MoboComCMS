@@ -124,8 +124,8 @@ function PaymentFact({ label, children }: { label: string; children: ReactNode }
   return <div><dt>{label}</dt><dd>{children}</dd></div>;
 }
 
-export function PaymentTable({ items, adminReceipts = false, renderDetails }: { items: PayPaymentView[]; adminReceipts?: boolean; renderDetails?: (id: string) => ReactNode }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+export function PaymentTable({ items, adminReceipts = false, renderDetails, initiallyExpanded }: { items: PayPaymentView[]; adminReceipts?: boolean; initiallyExpanded?: string; renderDetails?: (id: string) => ReactNode }) {
+  const [expanded, setExpanded] = useState<string | null>(initiallyExpanded ?? null);
   return (
     <div className={`${s.card} ${s.tableWrap} ${ledger.ledger}`} role="region" aria-label="فهرست پرداخت‌ها" tabIndex={0}>
       <table className={`${s.table} ${ledger.table} ${ledger.paymentTable}`} role="table">

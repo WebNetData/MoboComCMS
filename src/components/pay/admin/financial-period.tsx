@@ -5,6 +5,7 @@ import type { PayPeriodAction, PayPeriodView } from "@/modules/billing/domain/pa
 import { api, date, json, money } from "../client";
 import { ErrorNotice, Field } from "../shared";
 import s from "../Pay.module.css";
+import DailyBank from "./daily-bank";
 import layout from "../WorkspaceContent.module.css";
 
 const endpoint = "/api/admin/mobocom-pay/financial-periods";
@@ -54,7 +55,7 @@ export default function FinancialPeriod({ from, to, onSelect }: { from: string; 
 
   const snapshot = data?.selectedSnapshot ?? period?.snapshot;
   return <section className={`${layout.panel} ${s.stack}`} aria-labelledby="pay-period-approval">
-    <div className={layout.sectionHead}><div><h2 id="pay-period-approval">بررسی و بستن دورهٔ مالی</h2>
+    <div className={layout.sectionHead}><div><h2 id="pay-period-approval">{from === to ? "بررسی و بستن حساب روزانه" : "بررسی و بستن دورهٔ مالی"}</h2>
       <p>برای بازهٔ انتخاب‌شده نسخه‌ای ثبت کنید. مسئول تعیین‌شده نتیجهٔ بررسی را ثبت می‌کند و پس از پایان بازه دوره را می‌بندد.</p></div>
       {period && <strong role="status">{period.status === "CLOSED" ? "دوره بسته شده" : "در انتظار بررسی"} · نسخهٔ {period.version.toLocaleString("fa-IR")}</strong>}
     </div>
@@ -94,6 +95,7 @@ export default function FinancialPeriod({ from, to, onSelect }: { from: string; 
         <p>وصول {money(snapshot.totals.receivedRial)} · خالص قرارداد {money(snapshot.totals.netRial)}</p>
         <ul>{snapshot.closing.map(row => <li key={row.currency}><bdi>{row.currency}</bdi> · اعتبار <bdi>{row.credited}</bdi> · تسویه <bdi>{row.paid}</bdi> · اختلاف <bdi>{row.difference}</bdi></li>)}</ul>
       </section>}
+      {snapshot?.dailyBank && <details><summary>مغایرت‌های نسخهٔ ثبت‌شده</summary><DailyBank data={snapshot.dailyBank} snapshot /></details>}
       {period && <details><summary>سابقهٔ بررسی و اصلاح</summary>
         <ul>{period.history.map(row => <li key={row.version}>
           <button type="button" className={s.secondary} disabled={busy} onClick={() => void showVersion(row.version)}>نسخهٔ {row.version.toLocaleString("fa-IR")}</button>

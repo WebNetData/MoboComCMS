@@ -654,6 +654,18 @@ async function main() { try {
   const merchantUser = users[1], ownReference = 'PAYOWN' + randomUUID().replaceAll('-', '')
   const reviewerActor = await sessionActor(merchantUser)
   const { payAdminHttp } = load('src/modules/billing/server/http/pay.ts')
+  const beforeAlert = now
+  const alerts = await pay.payActionAlerts(admin)
+  assert.ok(!alerts.items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT'))
+  const smsAlertAt = +(await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: ownReceipt.receiptId } })).createdAt + 16 * 60000
+  now = smsAlertAt
+  try {
+    const delayed = await pay.payActionAlerts(admin)
+    assert.ok(delayed.items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT'))
+    const deniedAlerts = await payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/action-alerts',
+      { headers: reviewerActor.req.headers }), { params: Promise.resolve({ resource: 'action-alerts' }) })
+    assert.equal(deniedAlerts.status, 403)
+  } finally { now = beforeAlert }
   async function approveOwnReceipt() {
     const body = JSON.stringify({ id: ownReceipt.receiptId, action: 'approve', trackingCode: ownReference })
     const headers = new Headers(reviewerActor.req.headers)
@@ -675,6 +687,9 @@ async function main() { try {
     assert.equal(full.requiresTrackingCode, true)
     await assert.rejects(reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'reject', 'Synthetic rejection'), status(403))
     assert.equal((await approveOwnReceipt()).status, 200)
+    now = smsAlertAt
+    try { assert.ok(!(await pay.payActionAlerts(admin)).items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT')) }
+    finally { now = beforeAlert }
     assert.equal((await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: ownReceipt.receiptId } })).status, 'APPROVED')
     assert.equal((await reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'approve', '', ownReference)).alreadyPaid, true)
     assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + ownCheckout.id } }), 1)

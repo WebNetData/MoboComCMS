@@ -1,3 +1,37 @@
+## Daily bank reconciliation and action alerts — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+Pay Admin financial reports support selecting a single Tehran day and a
+shortcut for yesterday. The daily comparison tracks booked card transfers,
+matched bank evidence and matched SMS evidence separately. It surfaces
+unmatched deposits, exact target-bound bank attestations still pending
+formal reconciliation, missing evidence, amount discrepancies and timing
+differences. The totals use exact rial arithmetic. The bank book total
+covers Pay's recorded incoming bank events and does not include SMS as an
+independent bank ledger. Daily reports do not create any payment or event.
+
+Financial-period review stores a snapshot with comparison totals, up to 15
+examples per issue category and a deterministic fingerprint for the full
+comparison. Closing rechecks the current source snapshot. A late event after
+review requires a new review. Existing snapshots and multi-day reports remain
+readable. There is no new migration for this change.
+
+The Pay Admin overview refreshes action alerts once per minute while visible
+and on request. It links delayed SMS-dependent receipts and failed/unknown
+bot delivery to the relevant payment. The bot queue link preselects the
+existing attention filter. Billing does not send external notifications.
+
+All 16 connected Pay checks passed on disposable PostgreSQL. Cases cover the
+Tehran day boundary, missing amounts, an exact late attestation, a wrong
+amount, immutable snapshots and review invalidation, scoped access and alert
+resolution. An independent source review flagged the late exact attestation,
+which now has its own class and regression. TypeScript, source, architecture,
+security invariants and scoped Gitleaks/OpenGrep checks passed. React Doctor
+reported 53 warnings, mostly existing responsive table role diagnostics,
+and zero blocking errors. Local Edge exercised report and alert cards, the
+payment link and closing, with scoped axe at 1440 px light/dark and 390 px
+dark. Synthetic evidence is under `var/daily-ops/`.
+
 ## Remove and register bank destinations again — 2026-11-29
 
 Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.

@@ -1,3 +1,8 @@
+# Daily bank reconciliation and action alerts — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#daily-bank-reconciliation-and-action-alerts--2026-11-29).
+
 # Remove and register bank destinations again — 2026-11-29
 
 Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.

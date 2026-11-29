@@ -1,3 +1,5 @@
+import type { DailyBankComparison } from './pay-reconciliation-day'
+
 export type PayReportDay = {
   date: string
   paidCount: number
@@ -24,5 +26,6 @@ export type PayFinancialReport = {
   days: PayReportDay[]
   settlements: PayReportSettlement[]
   terminalId: string | null
+  dailyBank?: DailyBankComparison
   closing: { currency: 'IRR' | 'USDT'; credited: string; paid: string; difference: string }[]
 }

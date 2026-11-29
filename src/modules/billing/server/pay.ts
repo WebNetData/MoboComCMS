@@ -54,4 +54,5 @@ export { applyPayMerchant } from './pay/public'
 export { recoverTransferMatch } from './pay/bale/match-job'
 export { isPaySerializationConflict } from './pay/context'
 
+export { payActionAlerts } from './pay/action-alerts'
 export { smsSettingsImpact, terminalSettingsImpact } from './pay/settings-impact'

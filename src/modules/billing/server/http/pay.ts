@@ -13,7 +13,7 @@ import { normalizePaySettings, text } from '@/modules/billing/domain/pay-policy'
 import { PayError, type PayPaymentView } from '@/modules/billing/domain/pay'
 import { listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { requirePayPayer, payReceipts, reviewPayReceipt, previewPayStatement, statementAccounts } from '@/modules/billing/server/pay'
-import { payFinancialPeriod, changePayFinancialPeriod } from '@/modules/billing/server/pay'
+import { payActionAlerts, payFinancialPeriod, changePayFinancialPeriod } from '@/modules/billing/server/pay'
 import { payCenterGet, payCenterWrite } from './pay-center'
 import {
   applyPayMerchant,
@@ -213,6 +213,7 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       { resource } = await context.params
     await limited('pay-admin:' + actor.id)
     if (req.method === 'GET') { const center = await payCenterGet(req, actor, resource, true); if (center) return center }
+    if (req.method === 'GET' && resource === 'action-alerts') return apiOk(await payActionAlerts(actor))
     if (req.method === 'GET' && resource === 'overview') return apiOk(await adminPayOverview(actor))
     if (req.method === 'GET' && resource === 'payments') return apiOk(await adminPayPayments(actor, req.nextUrl.searchParams))
     if (req.method === 'POST' && resource === 'payments') {

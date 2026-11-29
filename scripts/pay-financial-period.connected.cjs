@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 async function main() {
   assert.match(new URL(process.env.DATABASE_URL).pathname, /^\/mobocom_pay_test_/)
   const fixture = await require('./pay-center.fixture.cjs')('financial-period')
-  const { db, pay, actors: [manager, reviewer, merchant] } = fixture
+  const { db, pay, bank, stamp, actors: [manager, reviewer, merchant] } = fixture
   try {
     const saved = await db.payFinancialPeriod.findMany({ select: { fromDay: true, toDay: true } })
     let from, to
@@ -29,6 +29,37 @@ async function main() {
     const record = await db.payFinancialPeriod.findUniqueOrThrow({ where: { fromDay_toDay: { fromDay: from, toDay: to } } })
     await assert.rejects(db.payFinancialPeriodRevision.updateMany({ where: { periodId: record.id, version: 1 }, data: { note: 'altered' } }))
     await assert.rejects(pay.changePayFinancialPeriod(manager, { from, to: from, action: 'SUBMIT', version: 0, reviewerId: manager.id }), error => error.status === 409)
+    let day = '2003-01-01'
+    for (let i = 1; saved.some(item => item.fromDay <= day && item.toDay >= day); i++) {
+      day = new Date(Date.UTC(2003, 0, i + 1)).toISOString().slice(0, 10)
+    }
+    const boundary = Date.parse(day + 'T00:00:00+03:30')
+    const incoming = (id, at, value) => db.payBankEvent.create({ data: {
+      id: stamp + id, externalId: stamp + id, providerId: 'fixture', transferReference: id, bankAccountId: bank.id,
+      amountMinor: value, occurredAt: new Date(at), payloadHash: stamp,
+    } })
+    const dailyParams = new URLSearchParams({ from: day, to: day })
+    const dailyChange = (action, version, extra) => pay.changePayFinancialPeriod(manager, { from: day, to: day, action, version, ...extra })
+    await incoming('DAYSTART', boundary, 50n)
+    await incoming('DAYBEFORE', boundary - 1, 90n)
+    await incoming('DAYAFTER', boundary + 86400000, 110n)
+    const live = (await pay.payFinancialReport(manager, 'admin', dailyParams)).dailyBank
+    assert.equal(live.groups.BANK_ACTIVITY.count, 1)
+    assert.equal(live.groups.BANK_ACTIVITY.observed, '50')
+    assert.equal(live.groups.UNLINKED_BANK.count, 1)
+    assert.equal(live.groups.UNLINKED_BANK.observed, '50')
+    assert.equal(live.groups.UNLINKED_BANK.entries[0].reference, 'DAYSTART')
+    await assert.rejects(pay.payFinancialReport(merchant, 'admin', dailyParams), error => error.status === 403)
+    assert.equal((await pay.payFinancialReport(merchant, 'merchant', dailyParams)).dailyBank, undefined)
+    const daily = await dailyChange('SUBMIT', 0, { reviewerId: manager.id })
+    assert.deepEqual(daily.period.snapshot.dailyBank, live)
+    await dailyChange('REVIEW', 1, { note: 'Bank day compared' })
+    await incoming('DAYLATE', boundary + 1000, 75n)
+    await assert.rejects(dailyChange('CLOSE', 2, { note: 'Data changed' }), error => error.status === 409)
+    const reviewed = await dailyChange('REVIEW', 2, { note: 'Late bank row reviewed' })
+    assert.equal(reviewed.period.snapshot.dailyBank.groups.UNLINKED_BANK.count, 2)
+    assert.equal((await dailyChange('CLOSE', 3, { note: 'Daily comparison approved' })).period.status, 'CLOSED')
+    assert.equal((await pay.payFinancialPeriod(manager, new URLSearchParams({ from: day, to: day, revision: '1' }))).selectedSnapshot.dailyBank.groups.UNLINKED_BANK.count, 1)
     console.log('Financial period review, close, correction, authorization, concurrency and immutable revisions passed')
   } finally {
     await fixture.cleanup()

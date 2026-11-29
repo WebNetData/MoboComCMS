@@ -22,7 +22,7 @@ import TransferReconciliation from "./transfer-reconciliation";
 import SettlementDesk from "./settlement-desk";
 import WebhookOperations from "./webhook-operations";
 const views = ["merchants", "settlements", "payments", "bank-events", "settings", "receipts", "operations", "reconciliation", "webhooks", "reports"];
-export default function Admin({ initialView = "overview", initialPayment }: { initialView?: string; initialPayment?: string }) {
+export default function Admin({ initialView = "overview", initialPayment, initialStatus }: { initialView?: string; initialPayment?: string; initialStatus?: string }) {
   const [data, setData] = useState<PayAdminOverview | null>(null),
     [settings, setSettings] = useState<PaySettings | null>(null),
     [error, setError] = useState(""),
@@ -94,7 +94,7 @@ export default function Admin({ initialView = "overview", initialPayment }: { in
       {!forbidden && tab === 0 && <Merchants />}
       {!forbidden && tab === 1 && <SettlementDesk allowed={data.permissions.settle} />}
       {!forbidden && tab === 8 && <WebhookOperations allowed={data.permissions.manage} />}
-      {!forbidden && tab === 2 && <PaymentDesk canSearchPhone={data.permissions.searchPayerPhone} initialPayment={initialPayment} />}
+      {!forbidden && tab === 2 && <PaymentDesk canSearchPhone={data.permissions.searchPayerPhone} initialPayment={initialPayment} initialStatus={initialStatus} />}
       {!forbidden && initialView === "reports" && <FinancialReport area="admin" />}
       {!forbidden && tab === 5 && <Receipts />}
       {!forbidden && tab === 6 && <TransferMonitor />}

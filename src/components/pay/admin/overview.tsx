@@ -2,6 +2,7 @@ import Link from "@/components/AppLink";
 import Icon from "@/components/site/Icon";
 import type { PayAdminOverview } from "@/modules/billing/domain/pay";
 import styles from "../WorkspaceContent.module.css";
+import ActionAlerts from "./action-alerts";
 import design from "./AdminWorkspace.module.css";
 
 const root = "/admin/mobocom-pay";
@@ -17,7 +18,7 @@ const toolGroups = [
   ] },
   { id: "operations", title: "پایش، گزارش و تنظیمات", tools: [
     { path: "operations", icon: "chart", title: "پایش بانکی", hint: "آمادگی منابع و ظرفیت مبلغ‌های یکتا" },
-    { path: "?view=reports", icon: "chart", title: "گزارش مالی درگاه", hint: "وصول، کارمزد، اعتبار و تسویه در بازهٔ دلخواه" },
+    { path: "?view=reports", icon: "chart", title: "گزارش مالی درگاه", hint: "تطبیق روزانه، وصول، کارمزد و تسویه" },
     { path: "settings", icon: "sliders", title: "تنظیمات درگاه", hint: "سیاست دریافت، کارمزد و مسیر تسویه" },
   ] },
 ] as const;
@@ -49,6 +50,7 @@ export default function AdminOverview({ data }: { data: PayAdminOverview }) {
           </li>)}
         </ul>
       </section>
+      {permissions.manage && <ActionAlerts />}
       {permissions.manage && <div className={`${styles.adminColumns} ${design.overviewColumns}`}>
         <section className={styles.panel} aria-labelledby="pay-tools-title">
           <div className={styles.sectionHead}><div><h2 id="pay-tools-title">ابزارهای مدیریت</h2></div></div>

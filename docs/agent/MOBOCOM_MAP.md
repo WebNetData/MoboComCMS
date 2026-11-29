@@ -1,3 +1,7 @@
+Pay Admin daily bank comparison uses the existing financial-period snapshots.
+Pay overview alerts link SMS backlog and bot delivery issues to payment cases.
+[Handoff](handoffs/MOBOCOM_PAY.md#daily-bank-reconciliation-and-action-alerts--2026-11-29).
+
 Bank retirement removes the destination from new receiving, preserving linked
 receipts and payments where present. Re-registration uses fresh settings and a
 shared reference lookup across historical registrations. [Handoff](handoffs/MOBOCOM_PAY.md#remove-and-register-bank-destinations-again--2026-11-29).
