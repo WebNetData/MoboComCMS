@@ -1,7 +1,9 @@
 import { NextRequest } from 'next/server'
+import { originIsThisSite } from '@/platform/http/origin-policy'
 import { err, ok } from '@/platform/http/response'
 import { auditAdmin, auditAdminStrict } from '@/platform/audit/server'
 import { requirePerm } from '@/modules/identity/server/access'
+import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { FormsError } from '@/modules/forms/domain/forms'
 import { db } from '@/platform/database/prisma'
 import { deleteSubmissions, exportCsv, formStats, listSubmissions, updateSubmissions } from '@/modules/forms/server/service'
@@ -16,7 +18,7 @@ import { moduleGuard } from '@/extensions/server/modules'
 const staff = async (req: NextRequest) => await requirePerm(req, 'cms.pages') || await requirePerm(req, 'forms.handle')
 const mayAttachPaidServiceOrder = async (req: NextRequest) => Boolean(await requirePerm(req, 'orders.manage')) && !(await moduleGuard('store'))
 
-const failure = (error: unknown) => { if (error instanceof FormsError) return err(error.message, error.status); throw error }
+const failure = (error: unknown) => { if (error instanceof FormsError) return err(error.message, error.status, error.code ? { code: error.code } : undefined); throw error }
 const ids = (body: Record<string, unknown>) => (Array.isArray(body.ids) ? body.ids : [body.id]).map(Number)
 
 /** GET ?formId=&status=&q=&from=&to=&page= — answers; &export=csv downloads them; &view=stats gives the daily chart. */
@@ -44,7 +46,7 @@ export async function GET(req: NextRequest) {
     const formIds = (await listForms()).filter((form) => mayHandle(form, reader, builder)).map((form) => form.id!)
     const rows = await listSubmissions({ formId: 0, formIds, viewer: builder ? undefined : reader.id, stage: q.get('stage') || '', status: q.get('status') || 'ALL', q: q.get('q') || '', page: Number(q.get('page')) || 1, mine: q.get('who') === 'mine' ? reader.id : undefined, unassigned: q.get('who') === 'free' })
     const canAttachPaidServiceOrder = await mayAttachPaidServiceOrder(req)
-    return ok({ ...rows, rows: rows.rows.map((row) => ({ ...row, canAttachPaidServiceOrder })) })
+    return ok({ ...rows, rows: rows.rows.map((row) => ({ ...row, canAttachPaidServiceOrder, canOverrideRepairEstimate: row.repairEligible && actorHasFullAccess(reader) })) })
   }
   if (!Number.isSafeInteger(formId) || formId < 1) return err('شناسه نامعتبر')
   const query = { formId, entryId, viewer: builder ? undefined : reader.id, mine: q.get('who') === 'mine' ? reader.id : undefined, unassigned: q.get('who') === 'free', stage: q.get('stage') || '', status: q.get('status') || 'ALL', q: q.get('q') || '', from: q.get('from') || '', to: q.get('to') || '', page: Number(q.get('page')) || 1 }
@@ -58,7 +60,7 @@ export async function GET(req: NextRequest) {
     }
     const rows = await listSubmissions(query)
     const canAttachPaidServiceOrder = await mayAttachPaidServiceOrder(req)
-    return ok({ ...rows, rows: rows.rows.map((row) => ({ ...row, canAttachPaidServiceOrder })) })
+    return ok({ ...rows, rows: rows.rows.map((row) => ({ ...row, canAttachPaidServiceOrder, canOverrideRepairEstimate: row.repairEligible && actorHasFullAccess(reader) })) })
   } catch (error) { return failure(error) }
 }
 
@@ -100,7 +102,11 @@ export async function PATCH(req: NextRequest) {
       return ok(edited)
     }
     if (body.work && typeof body.work === 'object') {
-      const work = await workOnSubmission(one, admin, body.work, builder)
+      if (body.work.estimateOverrideReason !== undefined) {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.headers.get('host'))) return err('مبدأ درخواست معتبر نیست', 403)
+      }
+      const work = await workOnSubmission(one, admin, body.work, builder, undefined, { req, actor: admin })
       // A device handed back without the customer's code: who did it and why stays on record.
       if (work.overridden) await auditAdmin({ req, actor: admin, action: 'forms.pickup_override', targetType: 'form_submission', targetId: String(one), metadata: { reason: work.overridden } })
       // A repair handed back without its paid invoice (warranty, free work): who decided and why stays on record.

@@ -2,7 +2,7 @@
 // Pure functions with no imports, so the browser, the server and the tests share one definition.
 
 export class FormsError extends Error {
-  constructor(message: string, readonly status = 400) { super(message) }
+  constructor(message: string, readonly status = 400, readonly code?: string) { super(message) }
 }
 
 export const FIELD_TYPES = ['text', 'email', 'tel', 'textarea', 'select', 'checkbox', 'radio', 'checkboxes', 'number', 'date', 'url', 'rating', 'file', 'heading', 'paragraph', 'time', 'slider', 'hidden', 'secret', 'mobile', 'national', 'price', 'fxamount', 'total', 'jdate', 'slot', 'repeater', 'signature', 'devicelock'] as const
