@@ -66,7 +66,7 @@ export function ListControls({
         >
           <option value="">همه</option>
           {(kind === "payments"
- ? ["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED"]
+ ? ["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED", "CANCELLED"]
             : ["REQUESTED", "APPROVED", "PAID", "REJECTED"]
           ).map((x) => (
             <option key={x} value={x}>

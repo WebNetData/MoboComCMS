@@ -1,11 +1,12 @@
 // Disposable PostgreSQL only; real owners with SMS/bank transports and request identity doubled.
 const assert=require('node:assert/strict'),{randomUUID,randomBytes}=require('node:crypto'),{PrismaClient}=require('@prisma/client'),{NextRequest}=require('next/server');
 if(!/^mobocom_pay_test_/.test(new URL(process.env.DATABASE_URL||'postgresql://invalid/invalid').pathname.slice(1)))throw Error('Owned mobocom_pay_test_* database required');
-const db=new PrismaClient(),tag='pay-shared-'+randomUUID(),users=[],merchants=[],gateways=[],invoiceIds=[],images=[],snapshots=new Map(),codes=[];
+const db=new PrismaClient(),tag='pay-shared-'+randomUUID(),users=[],merchants=[],gateways=[],invoiceIds=[],images=[],snapshots=new Map(),codes=[],tickets=[];
 process.env.NEXTAUTH_SECRET='synthetic-pay-shared-secret';process.env.PANEL_CREDENTIAL_KEY=randomBytes(32).toString('hex');process.env.NEXTAUTH_URL='https://example.invalid';process.env.MOBOCOM_PAY_BANK_PROVIDER='fixture';process.env.MOBOCOM_PAY_BANK_SECRET='synthetic-bank-secret-only-0123456789';
 const state={enabled:true,reviewer:0,createCount:0,unknown:false,auditFails:false,reversalCount:0};const mocks={
- '@/platform/database/prisma':{db},'@/extensions/server/modules':{isModuleEnabled:async()=>state.enabled},
- '@/modules/identity/server/access':{resolveCurrentUser: async (id, _at, tx = db) => { const u = await tx.user.findUnique({where:{id}}); return u?.status === 'ACTIVE' ? u : null },requireUser:async(req,tx=db)=>tx.user.findUnique({where:{id:Number(req.headers.get('x-fixture-user')||-1)}}),requirePerm:async(req,perm,tx=db)=>Number(req.headers.get('x-fixture-user'))===state.reviewer&&perm==='mobocom-pay.manage'?tx.user.findUnique({where:{id:state.reviewer}}):null},
+ '@/platform/database/prisma':{db},'@/extensions/server/modules':{isModuleEnabled:async()=>state.enabled,moduleGuard:async()=>null},
+ '@/extensions/server/runtime':{emitExtensionEvent:async()=>{}},'@/modules/automation/server/engine':{emitAutomation:async()=>{}},
+ '@/modules/identity/server/access':{resolveCurrentUser: async (id, _at, tx = db) => { const u = await tx.user.findUnique({where:{id}}); return u?.status === 'ACTIVE' ? u : null },requireUser:async(req,tx=db)=>tx.user.findUnique({where:{id:Number(req.headers.get('x-fixture-user')||-1)}}),requirePerm:async(req,perm,tx=db)=>Number(req.headers.get('x-fixture-user'))===state.reviewer&&['mobocom-pay.manage','tickets.handle'].includes(perm)?tx.user.findUnique({where:{id:state.reviewer}}):null},
  '@/modules/identity/server/authentication-restrictions':{globalAuthenticationDenied:async()=>false},'@/modules/account/server/section-access':{userOpensSection:async()=>true},
  '@/modules/identity/server/human-check':{verifyHuman:async token=>token==='synthetic-human'},
  '@/modules/public-api/server/api-keys':{resolveApiCaller:async()=>null},'@/modules/public-api/server/availability':{isPublicApiEnabled:async()=>false},
@@ -61,7 +62,10 @@ async function main(){
  assert.equal((await linked.customerPayments(actor(owner).req)).items[0].id, p.id)
  assert.deepEqual((await linked.customerPayments(actor(reviewer).req)).items, [])
  assert.equal((await payer.requirePayPayer(actor(owner).req, p.id)).phone, phone)
+ const digitalReceipt = load('src/modules/billing/server/pay/receipt-verification.ts')
+ await assert.rejects(digitalReceipt.issuePayReceiptCode(actor(owner).req,p.id),error=>error.status===409)
  const options=(await pay.checkoutView(p.id,req(p.id,first.cookie))).gateways;assert(options.some(g=>g.provider==='MELLAT'));assert(options.some(g=>g.provider==='CARD_TRANSFER'));const start=await gatewayOwner.startPayGateway(req(p.id,first.cookie),p.id,{gatewayRef:'db:'+gateways[0].id});invoiceIds.push(start.invoiceId);assert.equal(start.manual,true);assert.equal((await db.invoice.findUniqueOrThrow({where:{id:start.invoiceId}})).userId,null);
+ await assert.rejects(load('src/modules/billing/server/pay/payment-lifecycle.ts').changeMerchantPaymentLifecycle(actor(owner),p.id,'cancel'),error=>error.code==='PAY_ORDER_UNDER_REVIEW')
  const r=await receipt(p,first);await assert.rejects(receipt(p,first),e=>e.status===409);assert.equal((await pay.checkoutView(p.id,req(p.id,first.cookie))).receipt.status,'PENDING');await assert.rejects(pay.reviewPayReceipt(actor(owner),{id:r.id,action:'approve'}));
  try {
   await db.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
@@ -72,6 +76,29 @@ async function main(){
   state.reviewer = reviewer.id;
   await db.user.update({ where: { id: owner.id }, data: { role: owner.role } });
  }
+ await db.ticketDepartment.create({data:{slug:tag,nameFa:'آزمایشی',nameEn:'Synthetic'}})
+ const ticketHttp = load('src/modules/support/server/http/tickets/route.ts')
+ const appeal = id => ticketHttp.POST(req('', '', { department:tag, subject:'Synthetic appeal', message:'Replacement evidence', payPaymentId:p.id, appealedPayReceiptId:r.id }, 'POST', id))
+ assert.equal((await appeal(reviewer.id)).status,404)
+ const appealResponse=await appeal(owner.id)
+ assert.equal(appealResponse.status,200,await appealResponse.clone().text())
+ const appealId=(await appealResponse.json()).id
+ tickets.push(appealId)
+ const linkedTicket=await db.ticket.findUniqueOrThrow({where:{id:appealId}})
+ assert.equal(linkedTicket.payPaymentId,p.id)
+ assert.equal(linkedTicket.appealedPayReceiptId,r.id)
+ const ticketDetail = load('src/modules/support/server/http/tickets/[id]/route.ts')
+ const ownerThread = await ticketDetail.GET(req('', '', null, 'GET', owner.id), { params: Promise.resolve({ id: String(appealId) }) })
+ assert.deepEqual((await ownerThread.json()).payContext,{paymentUrl:'/pay/'+p.id,receiptId:r.id})
+ const staffThread = await ticketDetail.GET(req('', '', null, 'GET', reviewer.id), { params: Promise.resolve({ id: String(appealId) }) })
+ assert.deepEqual((await staffThread.json()).payContext,{paymentUrl:'/admin/mobocom-pay/payments?payment='+p.id,receiptId:r.id})
+ assert.equal((await linked.customerPayments(actor(owner).req)).items[0].rejectedReceipt.id,r.id)
+ const standaloneTicket=await db.ticket.create({data:{userId:owner.id,subject:'Synthetic follow-up',department:tag}})
+ tickets.push(standaloneTicket.id)
+ const ticketOwner=load('src/modules/billing/server/pay/support-ticket.ts')
+ await assert.rejects(ticketOwner.linkPaySupportTicket(actor(owner),p.id,standaloneTicket.id),error=>error.status===403)
+ assert.equal((await ticketOwner.linkPaySupportTicket(actor(reviewer),p.id,standaloneTicket.id)).id,standaloneTicket.id)
+ assert.equal((await pay.adminPayPaymentDetails(actor(reviewer),p.id)).supportTickets.length,2)
  const retry=await receipt(p,first,'');
  assert.equal(retry.trackingCode, '');
  assert.equal(retry.paidAt, null);
@@ -89,6 +116,10 @@ async function main(){
  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date())
  const params = new URLSearchParams({ from: date, to: date })
  const comparison = (await pay.payFinancialReport(actor(reviewer), 'admin', params)).dailyBank
+ const { payFinancialTransactionRows } = load('src/modules/billing/server/pay/financial-report.ts')
+ const exportRows = await payFinancialTransactionRows(actor(owner), 'merchant', params)
+ assert.ok(exportRows.items.some(row=>row.paymentId===p.id && row.grossRial===p.totalMinor.toString() && row.url.startsWith('/pay/merchant/payments?payment=')))
+ assert.ok((await pay.payList(actor(owner),'payments',new URLSearchParams({q:p.id}))).items.some(row=>row.id===p.id))
  assert.ok(comparison.groups.NO_EVIDENCE.entries.some(row=>row.paymentId===p.id))
  assert.equal(comparison.groups.BANK_MATCHED.count, 1)
  assert.equal(comparison.groups.BANK_MATCHED.observed, auto.totalMinor.toString())
@@ -109,6 +140,18 @@ async function main(){
  const duplicateStart = await gatewayOwner.startPayGateway(req(duplicate.id, duplicateProof.cookie), duplicate.id, { gatewayRef: 'db:' + gateways[0].id });
  invoiceIds.push(duplicateStart.invoiceId);
  const duplicateReceipt = await receipt(duplicate, duplicateProof, '');
+ const detail = await pay.adminPayPaymentDetails(actor(reviewer),duplicate.id)
+ assert.deepEqual(detail.receiptAlerts,[{receiptId:duplicateReceipt.id,repeatedImage:true,repeatedReference:false}])
+ const document = await pay.adminPayPaymentDetails(actor(reviewer),p.id,'export')
+ assert.equal(document.payerPhone,null)
+ assert.equal(document.payerPhoneLast4,null)
+ const [{code}, replay] = await Promise.all([digitalReceipt.issuePayReceiptCode(actor(owner).req,p.id),digitalReceipt.issuePayReceiptCode(actor(owner).req,p.id)])
+ assert.equal(code,replay.code)
+ assert.notEqual(code,p.id)
+ const verifiedReceipt = await digitalReceipt.verifyPayReceiptCode(code)
+ assert.deepEqual(Object.keys(verifiedReceipt).sort(),['merchant','paidAt','status','totalRial'])
+ assert.equal(verifiedReceipt.status,'PAID')
+ await assert.rejects(digitalReceipt.verifyPayReceiptCode(p.id),error=>error.status===404)
  await assert.rejects(pay.reviewPayReceipt(actor(reviewer), { ...reviewInput, id: duplicateReceipt.id, trackingCode: reviewInput.trackingCode.toLowerCase() }), e => e.status === 409);
  assert.equal((await db.paymentReceipt.findUniqueOrThrow({where:{id:duplicateReceipt.id}})).status, 'PENDING');
  const limitedRole = await db.role.create({ data: { name: tag + '-limited', permissions: 'mobocom-pay.manage' } });
@@ -177,6 +220,9 @@ async function main(){
  console.log('PASS shared Pay PostgreSQL: fee sides/cap/snapshot; OTP/privacy/attempts/replay/cross-ticket; canonical receipt/reject/audit rollback/concurrency; real Mellat parser/callback/replay; single Wallet/journal; ambiguous no-retry/module-off');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{global.fetch=originalFetch;try{
+ await db.ticketMessage.deleteMany({where:{ticketId:{in:tickets}}})
+ await db.ticket.deleteMany({where:{id:{in:tickets}}})
+ await db.ticketDepartment.deleteMany({where:{slug:tag}})
  const paymentRows=await db.payPayment.findMany({where:{merchantId:{in:merchants}},select:{invoiceId:true}});const ids=[...new Set([...invoiceIds,...paymentRows.flatMap(r=>r.invoiceId?[r.invoiceId]:[])])];
  await db.payBankEvent.deleteMany({where:{bankAccountId:bank?.id||-1}});await db.payPayment.deleteMany({where:{merchantId:{in:merchants}}});await db.payTerminal.deleteMany({where:{merchantId:{in:merchants}}});await db.payMerchant.deleteMany({where:{id:{in:merchants}}});await db.paymentReceipt.deleteMany({where:{invoiceId:{in:ids}}});await db.payment.deleteMany({where:{invoiceId:{in:ids}}});await db.invoice.deleteMany({where:{id:{in:ids}}});await db.walletTx.deleteMany({where:{userId:{in:users}}});await db.walletAccount.deleteMany({where:{userId:{in:users}}});await db.userNotification.deleteMany({where:{userId:{in:users}}});await db.auditLog.deleteMany({where:{actorUserId:{in:users}}});await db.user.deleteMany({where:{id:{in:users}}});await db.gateway.deleteMany({where:{id:{in:gateways.map(g=>g.id)}}});if(bank)await db.bankAccount.delete({where:{id:bank.id}});await db.otpCode.deleteMany({where:{phone:{startsWith:'+98912000'}}});await db.smsLog.deleteMany({where:{phone:{startsWith:'+98912000'}}});for(const[key,row]of snapshots)if(row)await db.setting.update({where:{key},data:{value:row.value}});else await db.setting.deleteMany({where:{key}});for(const image of images)await require('node:fs/promises').unlink(require('node:path').join(process.cwd(),'storage/receipts',image)).catch(()=>{});
 }catch(e){console.error('Owned cleanup failed',e);process.exitCode=1}finally{await db.$disconnect()}});

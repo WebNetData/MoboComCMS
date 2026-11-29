@@ -10,6 +10,7 @@ import { payHttpFailure } from './pay'
 import { scopeBalePayerCookie } from '@/modules/billing/server/pay'
 import { claimCustomerPayment, customerPayments } from '@/modules/billing/server/pay'
 import { originIsThisSite } from '@/platform/http/origin-policy'
+import { issuePayReceiptCode, verifyPayReceiptCode } from '@/modules/billing/server/pay'
 
 export async function payCheckoutAction(req: NextRequest, context: { params: Promise<{ id: string; action: string }> }) {
   try {
@@ -43,9 +44,21 @@ export async function payCheckoutAction(req: NextRequest, context: { params: Pro
       if (!origin || !originIsThisSite(origin, req.headers.get('host'))) throw new PayError('مبدأ درخواست معتبر نیست', 403)
       return apiOk(await claimCustomerPayment(req, id))
     }
+    if (action === 'receipt-verification' && req.method === 'POST') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.headers.get('host'))) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      return apiOk(await issuePayReceiptCode(req, id))
+    }
     if (action === 'receipt-image' && req.method === 'GET') return await payReceiptImage(req, Number(req.nextUrl.searchParams.get('receiptId')), id)
     throw new PayError('پیدا نشد', 404)
   } catch (error) { return payHttpFailure(error instanceof TransferError ? new PayError(error.message, error.status) : error) }
+}
+export async function getPayReceiptVerification(req: NextRequest) {
+  try {
+    if (!(await rateLimitStrict('pay:receipt-verification:' + clientIp(req.headers), 30, 60_000)).ok)
+      throw new PayError('درخواست زیاد است', 429)
+    return apiOk(await verifyPayReceiptCode(req.nextUrl.searchParams.get('code') ?? ''))
+  } catch (error) { return payHttpFailure(error) }
 }
 export async function getCustomerPayInvoices(req: NextRequest) {
   try { return apiOk(await customerPayments(req)) }

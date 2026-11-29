@@ -56,6 +56,7 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
       {data.order && <OrderSummary order={data.order} />}
  {data.status === 'UNDER_REVIEW' ? <section className={s.notice}><h2>در حال بررسی و تأیید</h2><p role="status">رسید ثبت شد. دوباره واریز نکنید.</p><button className={s.secondary} type="button" onClick={refresh}>بررسی وضعیت</button></section>
  : data.status === "EXPIRED" ? <p className={s.notice}>مهلت این پرداخت پایان یافته است. لینک تازه را از فروشنده دریافت کنید.</p>
+ : data.status === "CANCELLED" ? <p className={s.notice}>پذیرنده این پرداخت را لغو کرده است. برای سفارش جدید از پذیرنده لینک تازه بگیرید.</p>
         : data.status === "PAID" && !data.verification.verified ? <p className={s.notice}>این سفارش قبلاً پرداخت شده است. برای مشاهدهٔ نتیجهٔ کامل از همان مرورگر پرداخت استفاده کنید یا با فروشنده تماس بگیرید. دوباره پرداخت نکنید.</p>
         : !data.verification.verified ? <PhoneVerification id={id} onVerified={refresh} />
         : data.status === "PAID" ? <CheckoutResult data={data} refresh={refresh} />

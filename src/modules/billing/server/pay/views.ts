@@ -158,21 +158,30 @@ export async function payList(actor: PayActor, resource: 'payments' | 'settlemen
       q = (sp.get('q') || '').trim().slice(0, 100)
     const scope = { merchantId: merchant?.id || '__none__' }
     if (resource === 'payments') {
-      const where: Prisma.PayPaymentWhereInput = { ...scope, ...(q ? { externalId: { contains: q } } : {}) }
+      const where: Prisma.PayPaymentWhereInput = { ...scope, ...(q ? { OR: [{ id: q }, { externalId: { contains: q } }] } : {}) }
  if (status === 'EXPIRED' || status === 'PENDING' || status === 'UNDER_REVIEW') Object.assign(where, paymentStatusFilter(status, new Date()))
-      else if (status === 'PAID') where.status = status
+      else if (status === 'PAID' || status === 'CANCELLED') where.status = status
       else if (status) throw new PayError('وضعیت معتبر نیست')
       const [rows, total] = await Promise.all([
         tx.payPayment.findMany({
           where,
-          include: { terminal: true, invoice: collectionProjection },
+          include: { terminal: true, invoice: collectionProjection, botDelivery: { select: { id: true } },
+            replacementPayment: { select: { id: true } }, bankEvent: { select: { id: true } },
+            _count: { select: { bankAttestations: true } } },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: (page - 1) * take,
           take,
         }),
         tx.payPayment.count({ where }),
       ])
-      return { items: rows.map(paymentView), page, pages: Math.max(1, Math.ceil(total / take)), total }
+      return { items: rows.map(row => {
+        const view = paymentView(row)
+        if (actor.machine || sp.get('format') === 'csv') return view
+        const unstarted = !row.invoiceId && !row.gatewayAttemptStatus && !row.transferReference && !row.botDelivery && !row.walletTxId &&
+          !row.bankEvent && !row._count.bankAttestations
+        return { ...view, canCancel: unstarted && ['PENDING', 'EXPIRED'].includes(view.status),
+          canReplace: unstarted && !row.replacementPayment && ['PENDING', 'EXPIRED', 'CANCELLED'].includes(view.status) }
+      }), page, pages: Math.max(1, Math.ceil(total / take)), total }
     }
     if (status && !['REQUESTED', 'APPROVED', 'PAID', 'REJECTED'].includes(status))
       throw new PayError('وضعیت معتبر نیست')
@@ -245,7 +254,7 @@ export async function adminPayPayments(actor: PayActor, params: URLSearchParams,
     else if (status === 'AUTO_BANK_DAY' || status === 'REVIEWED_BANK_DAY') Object.assign(where, {
       status: 'PAID', invoice: { baleCollections: { some: merchantBankPayments(status === 'AUTO_BANK_DAY' ? automaticSettlement : reviewedSettlement, new Date()) } },
     })
-    else if (status === 'PAID') where.status = status
+    else if (status === 'PAID' || status === 'CANCELLED') where.status = status
     else if (status) throw new PayError('وضعیت معتبر نیست')
     const filters = await adminPaymentFilters(tx, params)
     const criteria = { AND: [where, ...filters.where] }

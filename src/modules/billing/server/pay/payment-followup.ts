@@ -4,7 +4,8 @@ import { PayError, type AdminPayFollowup } from '@/modules/billing/domain/pay'
 const noticeFields = { id: true, sourceType: true, status: true, code: true, amountMinor: true, transferReference: true, receivedAt: true } as const
 const bankFields = { id: true, status: true, amountMinor: true, transferReference: true, createdAt: true } as const
 const decisionActions = [
-  'payment.create', 'payment.verified', 'receipt.submit', 'receipt.approve', 'receipt.reject',
+  'payment.create', 'payment.verified', 'payment.cancel', 'payment.replace', 'payment.ticket.linked',
+  'receipt.submit', 'receipt.approve', 'receipt.reject',
   'bale.quote', 'bale.accept', 'transfer.review', 'transfer.paid', 'transfer.receipt', 'transfer.receipt-review',
   'transfer-review.assign', 'transfer-review.dismiss', 'transfer-review.confirm', 'transfer-review.reject', 'transfer-review.defer', 'transfer-review.release', 'transfer-review.resolve',
 ].map(action => 'mobocom-pay.' + action)
@@ -72,7 +73,9 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
   let wait: AdminPayFollowup['wait'] = null
   const now = new Date()
   let reason = current?.reviewReason || null
-  if (row.status === 'PAID') {
+  if (row.status === 'CANCELLED') {
+    wait = null
+  } else if (row.status === 'PAID') {
     if (hasPendingReceipt) { wait = 'REVIEW'; reason = 'RECEIPT_PENDING_AFTER_PAID' }
     else if (row.botDelivery && ['UNKNOWN', 'BLOCKED'].includes(row.botDelivery.status)) { wait = 'DELIVERY'; reason = row.botDelivery.status }
   } else if (!row.terminal.active || row.merchant.status !== 'ACTIVE') {

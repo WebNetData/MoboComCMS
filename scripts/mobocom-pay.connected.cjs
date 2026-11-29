@@ -73,6 +73,19 @@ async function main() {
   const itemized = await payments.createPayPayment(a, orderInput, key())
   assert.deepEqual(JSON.parse(itemized.orderDetails), { summary: orderInput.description, items: orderInput.items })
   await assert.rejects(db.payPayment.update({ where: { id: itemized.id }, data: { orderDetails: '' } }), /immutable/)
+  const { changeMerchantPaymentLifecycle } = load('src/modules/billing/server/pay/payment-lifecycle.ts')
+  await assert.rejects(changeMerchantPaymentLifecycle(b, itemized.id, 'cancel'), error => [403,404].includes(error.status))
+  const [copy, repeatCopy] = await Promise.all([
+    changeMerchantPaymentLifecycle(a, itemized.id, 'replace'),
+    changeMerchantPaymentLifecycle(a, itemized.id, 'replace'),
+  ])
+  assert.equal(copy.id, repeatCopy.id)
+  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:itemized.id}})).status, 'CANCELLED')
+  const copyRow = await db.payPayment.findUniqueOrThrow({where:{id:copy.id}})
+  assert.equal(copyRow.replacesPaymentId,itemized.id)
+  assert.equal(copyRow.orderDetails,itemized.orderDetails)
+  assert.equal(copyRow.amountMinor,itemized.amountMinor)
+  await db.payPayment.delete({ where: { id: copy.id } })
   await db.payPayment.delete({ where: { id: itemized.id } })
   await assert.rejects(views.payPaymentById(b, p.id))
   await payments.reportPayReference(p.id, 'REF000001')

@@ -32,6 +32,42 @@ Subsequent slices:
   financial periods to cover order status, refund effects and period closure
   with exact Wallet entries.
 
+## Receipt, evidence and support delivery
+
+- Items 7 and 18 use an opaque receipt code issued only to the verified payer
+  after a paid Wallet credit and a private, audited JSON dossier for Pay
+  administrators. Public verification returns merchant, amount, time and
+  status. The public code and payment link are independent. Dossier export
+  omits structured phone and bot identity fields.
+- Items 14 and 16 extend canonical Support tickets. The verified account
+  can create a ticket for its own linked payment and reference a rejected
+  receipt from that invoice. Evidence is sent as ordinary ticket attachments
+  and remains review-only. Staff linking an existing ticket need both Pay
+  and Support permission, the same customer, department scope and a free
+  ticket without an existing service binding.
+- Items 15 and 17 are advisory. The file picker checks dimensions and
+  sampled sharpness locally. New uploads have a SHA-256 fingerprint;
+  duplicate bytes on another invoice and repeated references for the same
+  destination appear in the Pay staff dossier. Re-encoded image similarity
+  and an image digest backfill are outside this slice. Flags do not settle,
+  reject or revoke a payment.
+- Additive migrations 20270419010000 and 20270419020000 carry the evidence
+  and ticket relations. The connected shared checkout checks ownership,
+  paid-only receipt issuance, minimal public projection, file replay,
+  ticket scope and original evidence preservation.
+- Item 25 now has paid transaction CSV rows using the selected Tehran date
+  range and terminal. They include gross, total platform deductions, net
+  and actual Wallet credit with private-panel links. The 1,000 row limit
+  and full row count are sent in response headers. Refund reconciliation
+  remains dependent on the refund workflow.
+- Item 9 supports cancellation or atomic replacement for merchant-owned
+  unstarted links. Existing invoices, provider attempts, bank evidence and
+  bot orders remain in their original review owners. Replacement copies
+  the old principal and item snapshot, applies current pricing and expiry,
+  gets a new order reference, and links back to the original. Audit and
+  source state claims commit with the replacement. Migration 20270419030000
+  widens the status check and enforces an unstarted cancelled state.
+
 Verify the first delivery in PostgreSQL with `mobocom-pay` and
 `pay-shared-checkout`: changing price or line details must fail for an existing
 order, another account cannot link or enumerate a payment, a verified owner

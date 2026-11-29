@@ -23,9 +23,10 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
  const expiresAt = collection?.status === 'PENDING' ? collection.expiresAt : row.expiresAt
  const expired = row.status === 'PENDING' && !underReview && expiresAt <= new Date()
     const user = await tx.user.findUnique({ where: { id: row.merchant.userId } })
-    if (row.status !== 'PAID' && (row.merchant.status !== 'ACTIVE' || !row.terminal.active || user?.status !== 'ACTIVE' || await globalAuthenticationDenied(row.merchant.userId, new Date(), tx))) throw new PayError('دریافت این پایانه متوقف شده است', 409)
-    if (row.status !== 'PAID' && !settings.incomingEnabled) throw new PayError('دریافت موقتاً متوقف است', 503)
-    const verified = Boolean(req && !expired && await payPayerVerified(req, id, tx))
+    const accepting = row.status === 'PENDING' && !expired
+    if (accepting && (row.merchant.status !== 'ACTIVE' || !row.terminal.active || user?.status !== 'ACTIVE' || await globalAuthenticationDenied(row.merchant.userId, new Date(), tx))) throw new PayError('دریافت این پایانه متوقف شده است', 409)
+    if (accepting && !settings.incomingEnabled) throw new PayError('دریافت موقتاً متوقف است', 503)
+    const verified = Boolean(req && !expired && row.status !== 'CANCELLED' && row.status !== 'EXPIRED' && await payPayerVerified(req, id, tx))
     const delivery = verified && row.status === 'PAID' ? await tx.payBotDelivery.findUnique({ where: { paymentId: id }, select: { status: true } }) : null
     const botCheckout = row.terminal.channelType === 'BOT' || Boolean(delivery)
     const invoice = row.invoice, gateway = invoice?.gateway

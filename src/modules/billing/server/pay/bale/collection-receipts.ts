@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Prisma } from '@prisma/client'
@@ -39,7 +39,7 @@ export async function submitCollectionReceipt(req: NextRequest, id: string) {
       if (!collectionReceiptAvailability(row, new Date()).canSubmit) throw new PayError('این درخواست برای ثبت رسید قابل استفاده نیست', 409)
       const amount = rawAmount ? BigInt(rawAmount) : row.collectedRial
       if (amount !== row.principalRial && amount !== row.collectedRial) throw new PayError('مبلغ باید برابر اصل یا جمع درخواست باشد', 422)
-      const receipt = await tx.paymentReceipt.create({ data: { ...input, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: row.bankAccountId, invoiceId: row.invoiceId, userId: row.invoice.userId, amountMinor: row.dueMinor, currency: row.currency, image: filename, imageType: type.mimeType } })
+      const receipt = await tx.paymentReceipt.create({ data: { ...input, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: row.bankAccountId, invoiceId: row.invoiceId, userId: row.invoice.userId, amountMinor: row.dueMinor, currency: row.currency, image: filename, imageType: type.mimeType, imageDigest: createHash('sha256').update(bytes).digest('hex') } })
       const claim = await tx.payBaleCollection.updateMany({ where: { id, status: 'PENDING', receiptId: null, activeInvoiceId: row.invoiceId }, data: { status: 'UNDER_REVIEW', receiptId: receipt.id, receiptAmountRial: amount } })
       if (claim.count !== 1) throw new PayError('درخواست هم‌زمان تغییر کرده است', 409)
       const owner = await tx.user.findUniqueOrThrow({ where: { id: row.ownerUserId }, select: { id: true, email: true } })

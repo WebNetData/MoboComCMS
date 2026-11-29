@@ -33,14 +33,29 @@ export function customerPayments(req: NextRequest) {
     const rows = await tx.payPayment.findMany({
       where: { payerAccountId: user.id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 51,
-      include: { invoice: { select: { ...collectionProjection.select, number: true } }, merchant: { select: { name: true } } },
+      include: { invoice: { select: { ...collectionProjection.select, number: true,
+        receipts: { where: { status: 'PENDING' }, take: 1, select: { id: true } },
+      } }, merchant: { select: { name: true } },
+        supportTickets: { where: { userId: user.id }, orderBy: { id: 'desc' }, take: 5,
+          select: { id: true, status: true, appealedPayReceiptId: true } },
+      },
     })
-    return { hasMore: rows.length > 50, items: rows.slice(0, 50).map(row => {
+    const shown = rows.slice(0, 50)
+    const invoiceIds = shown.flatMap(row => row.invoiceId ? [row.invoiceId] : [])
+    const recentReceipts = invoiceIds.length ? await tx.paymentReceipt.findMany({
+      where: { invoiceId: { in: invoiceIds } }, orderBy: [{ invoiceId: 'asc' }, { id: 'desc' }],
+      distinct: ['invoiceId'], select: { invoiceId: true, id: true, status: true, adminNote: true },
+    }) : []
+    const receipts = new Map(recentReceipts.map(receipt => [receipt.invoiceId, receipt]))
+    return { hasMore: rows.length > 50, items: shown.map(row => {
       const view = paymentView(row)
+      const receipt = row.invoiceId ? receipts.get(row.invoiceId) : undefined
       return {
         id: view.id, order: view.externalId, invoice: row.invoice?.number ?? null, merchant: row.merchant.name,
         totalRial: view.customerAmountRial ?? view.totalRial, status: view.status, expiresAt: view.expiresAt, url: view.checkoutUrl,
         details: storedPayOrder(row.orderDetails),
+        rejectedReceipt: receipt?.status === 'REJECTED' ? { id: receipt.id, reason: receipt.adminNote } : null,
+        supportTickets: row.supportTickets,
       }
     }) }
   })

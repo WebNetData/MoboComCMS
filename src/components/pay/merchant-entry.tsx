@@ -11,9 +11,9 @@ export async function requestMerchantAccess() {
   return merchantPortalAccess(req)
 }
 
-export default async function MerchantEntry({ view = 'overview' }: { view?: string }) {
+export default async function MerchantEntry({ view = 'overview', initialPayment }: { view?: string; initialPayment?: string }) {
   await requireModule('mobocom-pay')
   const access = await requestMerchantAccess()
-  if (access.status === 'ACTIVE') return view === 'support' ? <MerchantSupport /> : <Dashboard initialView={view} />
+  if (access.status === 'ACTIVE') return view === 'support' ? <MerchantSupport /> : <Dashboard key={initialPayment ?? view} initialView={view} initialPayment={initialPayment} />
   return <PayRestricted status={access.status} />
 }

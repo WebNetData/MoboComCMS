@@ -55,6 +55,7 @@ export { applyPayMerchant } from './pay/public'
 export { recoverTransferMatch } from './pay/bale/match-job'
 export { prunePayReceiptImages } from './pay/receipt-retention'
 export { claimCustomerPayment, customerPayments } from './pay/customer-payments'
+export { issuePayReceiptCode, verifyPayReceiptCode } from './pay/receipt-verification'
 export { isPaySerializationConflict } from './pay/context'
 
 export { bankReplacementPreview, replacePayBankAccount } from './pay/bank-replacement'

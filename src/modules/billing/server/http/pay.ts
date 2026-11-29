@@ -7,6 +7,9 @@ import { apiOk, apiErr } from '@/modules/public-api/server/v1'
 import { loadMaintenance } from '@/modules/site/server/maintenance'
 import { requirePerm } from '@/modules/identity/server/access'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
+import { linkPaySupportTicket } from '../pay/support-ticket'
+import { payFinancialTransactionRows } from '../pay/financial-report'
+import { changeMerchantPaymentLifecycle } from '../pay/payment-lifecycle'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
@@ -97,6 +100,13 @@ function csv(items: unknown[], total: number, options?: { filename: string; colu
 }
 async function financialReportResponse(req: NextRequest, actor: Awaited<ReturnType<typeof payActor>>, scope: 'admin' | 'merchant') {
   const params = req.nextUrl.searchParams
+  if (params.get('format') === 'csv' && params.get('section') === 'transactions') {
+    const report = await payFinancialTransactionRows(actor, scope, params)
+    return csv(report.items, report.total, {
+      filename: `mobocom-pay-transactions-${report.from}-${report.to}.csv`,
+      columns: ['paymentId', 'invoice', 'order', 'terminal', 'paidAt', 'grossRial', 'feeRial', 'netRial', 'walletCredit', 'walletCurrency', 'url'],
+    })
+  }
   const report = await payFinancialReport(actor, scope, params)
   if (params.get('format') === 'csv') {
     const section = params.get('section')
@@ -138,6 +148,15 @@ export async function payHttp(req: NextRequest, context: { params: Promise<{ res
     if (parts.length === 2 && resource === 'payments' && req.method === 'GET') {
       const payment = await payPaymentById(actor, parts[1])
       return apiOk(machine ? machinePayment(payment) : payment)
+    }
+    if (!machine && parts.length === 2 && resource === 'payments' && req.method === 'PATCH') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      const { action } = await readJsonObject(req, 1024)
+      if (!/^[A-Za-z0-9_-]{32}$/.test(parts[1]) || action !== 'cancel' && action !== 'replace')
+        throw new PayError('پرداخت یا اقدام معتبر نیست', 422)
+      const changed = await changeMerchantPaymentLifecycle(actor, parts[1], action)
+      return apiOk(await payPaymentById(actor, changed.id))
     }
     if (parts.length !== 1) return apiErr('پیدا نشد', 404)
     if (req.method === 'GET') {
@@ -243,6 +262,28 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       const input = await readJsonObject(req, 1024)
       if (typeof input.id !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(input.id)) throw new PayError('شناسهٔ پرداخت معتبر نیست', 422)
       return apiOk(await adminPayPaymentDetails(actor, input.id))
+    }
+    if (req.method === 'POST' && resource === 'payment-dossier') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      await limited('pay-admin-payment-dossier:' + actor.id, 20)
+      const input = await readJsonObject(req, 1024)
+      if (typeof input.id !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(input.id))
+        throw new PayError('شناسهٔ پرداخت معتبر نیست', 422)
+      const detail = await adminPayPaymentDetails(actor, input.id, 'export')
+      const { payerPhone: _phone, payerPhoneLast4: _last4, payerVerifiedAt: _verified, botCustomer: _bot, canReadCustomerHistory: _history, ...dossier } = detail
+      return new Response(JSON.stringify({ paymentId: input.id, exportedAt: new Date().toISOString(), ...dossier }, null, 2), {
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="mobocom-pay-dossier.json"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+      })
+    }
+    if (req.method === 'POST' && resource === 'payment-ticket') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      await limited('pay-admin-payment-ticket:' + actor.id, 20)
+      const { id, ticketId } = await readJsonObject(req, 1024)
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(id) || typeof ticketId !== 'number' || !Number.isSafeInteger(ticketId) ||
+        ticketId < 1 || ticketId > 2147483647) throw new PayError('شناسهٔ پرداخت یا تیکت معتبر نیست', 422)
+      return apiOk(await linkPaySupportTicket(actor, id, ticketId))
     }
     if (req.method === 'POST' && (resource === 'payment-customer-history' || resource === 'sms-forwarder-test')) {
       const origin = req.headers.get('origin')

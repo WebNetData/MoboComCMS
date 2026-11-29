@@ -76,7 +76,7 @@ export default function PaymentDesk({ canSearchPhone, initialPayment = "", initi
             <Field label="شماره، شناسه یا نام پذیرنده"><input name="q" maxLength={100} dir="auto" value={queryInput} onChange={event => setQueryInput(event.target.value)} /></Field>
             {canSearchPhone && <Field label="موبایل کامل تأییدشده"><input name="phone" type="tel" maxLength={24} autoComplete="off" dir="ltr" /></Field>}
             <Field label="وضعیت پرداخت"><select name="status" value={statusInput} onChange={event => setStatusInput(event.target.value)}>
-              <option value="">همهٔ وضعیت‌ها</option>{["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED"].map(value => <option key={value} value={value}>{labels[value]}</option>)}
+              <option value="">همهٔ وضعیت‌ها</option>{["PENDING", "UNDER_REVIEW", "PAID", "EXPIRED", "CANCELLED"].map(value => <option key={value} value={value}>{labels[value]}</option>)}
               <option value="BOT_ATTENTION">پرداخت‌شده، تحویل ربات نیازمند پیگیری</option>
               <option value="BOT_UNDELIVERED">همهٔ پرداخت‌های تحویل‌نشده به ربات</option>
               <option value="AUTO_BANK_DAY">تأیید خودکار کارت‌به‌کارت در ۲۴ ساعت اخیر</option>

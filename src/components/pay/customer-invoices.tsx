@@ -8,7 +8,12 @@ import type { PayCheckout } from '@/modules/billing/domain/pay'
 import OrderSummary from './checkout/order-summary'
 import s from './Pay.module.css'
 
-type LinkedPayment = { id: string; order: string; invoice: string | null; merchant: string; totalRial: string; status: string; expiresAt: string; url: string; details: NonNullable<PayCheckout['order']> }
+type LinkedPayment = {
+  id: string; order: string; invoice: string | null; merchant: string; totalRial: string; status: string; expiresAt: string; url: string
+  details: NonNullable<PayCheckout['order']>
+  rejectedReceipt: { id: number; reason: string } | null
+  supportTickets: { id: number; status: string; appealedPayReceiptId: number | null }[]
+}
 
 export default function CustomerPayInvoices() {
   const [data, setData] = useState<{ items: LinkedPayment[]; hasMore: boolean }>()
@@ -30,7 +35,16 @@ export default function CustomerPayInvoices() {
       <p>سفارش <bdi>{row.order}</bdi>{row.invoice && <> · فاکتور <bdi>{row.invoice}</bdi></>} · {money(row.totalRial)}</p>
       {row.status === 'PENDING' && <p className={s.muted}>مهلت پرداخت {date(row.expiresAt)}</p>}
       {(row.details.summary || row.details.items.length > 0) && <details><summary>جزئیات سفارش</summary><OrderSummary order={row.details} /></details>}
-      <div><Link href={row.url} className={s.secondary}>{row.status === 'PENDING' ? 'ادامهٔ پرداخت' : 'پیگیری سفارش'}</Link></div>
+      {row.rejectedReceipt && <p className={s.notice}>رسید رد شد. {row.rejectedReceipt.reason}</p>}
+      <div className={s.actions}>
+        <Link href={row.url} className={s.secondary}>{row.status === 'PENDING' ? 'ادامهٔ پرداخت' : 'پیگیری سفارش'}</Link>
+        <Link href={'/dashboard/tickets?' + new URLSearchParams({ payPayment: row.id, ...(row.rejectedReceipt && { payReceipt: String(row.rejectedReceipt.id) }) })} className={s.secondary}>
+          {row.rejectedReceipt ? 'ثبت اعتراض به رد رسید' : 'درخواست پشتیبانی این پرداخت'}
+        </Link>
+      </div>
+      {row.supportTickets.length > 0 && <ul className={s.stack}>{row.supportTickets.map(ticket => <li key={ticket.id}>
+        <Link href={'/dashboard/tickets/' + ticket.id}>{ticket.appealedPayReceiptId ? 'پیگیری اعتراض' : 'پیگیری تیکت'} · {ticket.id.toLocaleString('fa-IR')}</Link>
+      </li>)}</ul>}
     </li>)}</ul>
   </section>
 }

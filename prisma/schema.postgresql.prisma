@@ -674,6 +674,10 @@ model ResellerBotUpdate {
 model Ticket {
   /// Idempotent staff-created conversation linked to an expert work item.
   expertRequestKey String? @unique
+  payPaymentId String?
+  payPayment PayPayment? @relation(fields: [payPaymentId], references: [id], onDelete: SetNull)
+  appealedPayReceiptId Int?
+  appealedPayReceipt PaymentReceipt? @relation(fields: [appealedPayReceiptId], references: [id], onDelete: SetNull)
   storeWarrantyDeviceId Int?
   storeWarrantyDevice StoreWarrantyDevice? @relation(fields: [storeWarrantyDeviceId], references: [id], onDelete: Restrict)
 
@@ -709,6 +713,7 @@ model Ticket {
   crmOpportunity CrmOpportunity?
   @@index([department, status, updatedAt])
   @@index([assignedToId, status])
+  @@index([payPaymentId])
   @@index([orderId])
 }
 
@@ -2861,6 +2866,8 @@ model PaymentReceipt {
   paidAt        DateTime?
   image         String       @default("") // file name under storage/receipts
   imageType     String       @default("")
+  imageDigest   String       @default("")
+  appealTickets Ticket[]
   status        String       @default("PENDING") // PENDING | APPROVED | REJECTED
   adminNote     String       @default("")
   reviewedBy    Int?
@@ -2872,6 +2879,8 @@ model PaymentReceipt {
   bankAccount   BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
+  @@index([imageDigest])
+  @@index([trackingCode])
   @@index([invoiceId])
   @@index([userId])
   autoCollection PayBaleCollection?
@@ -6145,6 +6154,11 @@ model PayPayment {
   idempotencyKey String
   fingerprint String
   orderDetails String @default("")
+  receiptVerificationCode String? @unique
+  replacesPaymentId String? @unique
+  replacesPayment PayPayment? @relation("PayReplacement", fields: [replacesPaymentId], references: [id], onDelete: SetNull)
+  replacementPayment PayPayment? @relation("PayReplacement")
+  supportTickets Ticket[]
   payerAccountId Int?
   payerAccount User? @relation("PayPayerAccount", fields: [payerAccountId], references: [id], onDelete: SetNull)
   totalMinor BigInt

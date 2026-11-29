@@ -3589,3 +3589,41 @@ and invalid inputs. Private API checks, TypeScript, source, architecture
 and security checks passed. Edge verified the combined filters, Jalali
 calendar, empty results, reset, payment details and scoped axe at 1440px
 dark and 390px light. React Doctor found no issues in the payment desk.
+
+## Customer evidence, ticket context and payment-link lifecycle — 2026-11-29
+
+Continued on `dev` in the Pay worktree. The existing Billing and Support
+owners now cover receipt image feedback, exact duplicate-file and bank
+reference signals, a public verifier for payer-issued paid receipts, an
+audited Admin dossier, receipt appeals and two-way ticket/payment links.
+Signals remain advisory and old image hashes are left empty. Customers view
+their own linked payments. Staff must have Pay access to open the linked
+Pay dossier from Support. Staff linking also requires ticket handling scope.
+
+The merchant finance report can export paid transaction rows and actual
+wallet credits for its selected period and terminal. A merchant can cancel or
+atomically replace an unstarted standalone link. Payments with an invoice,
+gateway attempt or bank signal stay under the existing review path. The
+three additive migrations have entries in the release manifest.
+
+All 18 connected Pay checks passed on a fresh migrated PostgreSQL database
+owned by a temporary non-superuser. Coverage includes competing replacements,
+started and other-merchant denial, receipt duplication, paid receipt
+verification, scoped ticket links and merchant finance rows. TypeScript,
+architecture, security, schema parity, money schema and the release manifest
+checks passed. Scoped React Doctor finished without errors and reported
+seven warnings. The dossier revokes its object URL after the download.
+Independent review identified missing links in ticket threads and stale
+context when opening a generic ticket after an appeal. Both were fixed.
+
+Edge on the existing `mobocom-app` at port 3000 exercised merchant
+cancellation, the resulting customer screen at 390px and the two-way
+payment link in the customer ticket. Scoped axe found no violations in
+the merchant confirmation. The mobile public receipt-verification form
+also showed the expected error for an invalid receipt code.
+
+Open roadmap work includes refunds, payment-message history, checkout
+branding and funnel reporting, operational reference fields, routing and
+capacity policies, the full reconciliation report and period closure.
+Refund effects are pending in the CSV and settlement views. Single-step
+identity onboarding and merchant fulfilment events also remain open.

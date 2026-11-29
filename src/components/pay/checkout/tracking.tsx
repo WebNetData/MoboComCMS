@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { PayCheckout } from '@/modules/billing/domain/pay'
 import { date } from '../client'
+import ReceiptCode from './receipt-code'
 import s from '../Pay.module.css'
 
 export default function CheckoutTracking({ data }: { data: PayCheckout }) {
@@ -24,5 +25,6 @@ export default function CheckoutTracking({ data }: { data: PayCheckout }) {
       }}>کپی شناسه برای پیگیری</button>
     </div>
     <p role="status">{feedback}</p>
+    {data.status === 'PAID' && <ReceiptCode id={data.id} />}
   </section>
 }

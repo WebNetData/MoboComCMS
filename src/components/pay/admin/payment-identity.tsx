@@ -6,6 +6,8 @@ import { api } from "../client"
 import { ErrorNotice } from "../shared"
 import PaymentFollowup from "./payment-followup"
 import CustomerHistory from "./customer-history"
+import PaymentDossier from "./payment-dossier"
+import PaymentTickets from "./payment-tickets"
 import s from "../Pay.module.css"
 
 const tehran = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
@@ -40,7 +42,7 @@ export default function PaymentIdentity({ id }: { id: string }) {
   }
 
   return <section aria-label="اطلاعات تراکنش و واریز" aria-busy={busy}>
-    {data ? <><PaymentFollowup data={data.followup} timestamp={timestamp} /><PaymentIdentityFacts data={data} />{data.canReadCustomerHistory && <CustomerHistory key={id} id={id} />}</> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
+    {data ? <><PaymentFollowup data={data.followup} timestamp={timestamp} /><PaymentIdentityFacts data={data} /><PaymentDossier id={id} />{data.canLinkSupportTicket && <PaymentTickets key={id} id={id} initialTickets={data.supportTickets} />}{data.canReadCustomerHistory && <CustomerHistory key={id} id={id} />}</> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
       {busy ? "در حال دریافت اطلاعات…" : "نمایش پروندهٔ پرداخت"}
     </button></>}
   </section>
@@ -69,6 +71,12 @@ function PaymentIdentityFacts({ data }: { data: AdminPayPaymentDetails }) {
   const reportedReference = [data.bankReference, data.receiptReference].includes(data.reportedReference) ? null : data.reportedReference
   return <>
     <PaymentContact data={data} />
+    {data.receiptAlerts.length > 0 && <section className={s.notice} aria-label="هشدارهای بررسی رسید">
+      <h4>هشدارهای بررسی رسید</h4>
+      <ul>{data.receiptAlerts.map(alert => <li key={alert.receiptId}>
+        رسید {alert.receiptId.toLocaleString('fa-IR')} · {[alert.repeatedImage && 'فایل تصویر یکسان در فاکتور دیگر', alert.repeatedReference && 'شمارهٔ پیگیری تکرارشده برای همین حساب'].filter(Boolean).join(' · ')}
+      </li>)}</ul>
+    </section>}
     <details>
       <summary>شماره‌ها و زمان‌های تراکنش</summary>
       <p className={s.muted}>زمان‌ها به وقت تهران هستند.</p>

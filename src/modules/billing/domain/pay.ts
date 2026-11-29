@@ -1,6 +1,6 @@
 /** MoboComPay wire contract v1. Money crosses HTTP as exact decimal strings. */
 export type PayMerchantStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED'
-export type PayPaymentStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'UNDER_REVIEW'
+export type PayPaymentStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'UNDER_REVIEW' | 'CANCELLED'
 export type PaySettlementStatus = 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED'
 export type PayRailId = 'IRR_BANK' | 'TRX_TRON' | 'USDT_TRON' | 'USDT_BSC' | 'USDT_ETHEREUM'
 export type PayCreditCurrency = 'IRR' | 'USDT'
@@ -67,6 +67,10 @@ export interface AdminPayFollowup {
   decisions: { id: number; action: string; decision: string | null; note: string | null; at: string }[]
 }
 export interface AdminPayPaymentDetails {
+  order: { summary: string; items: import('./pay-order').PayOrderLine[] }
+  receiptAlerts: { receiptId: number; repeatedImage: boolean; repeatedReference: boolean }[]
+  supportTickets: { id: number; status: string; appealedPayReceiptId: number | null }[]
+  canLinkSupportTicket: boolean
   canReadCustomerHistory: boolean
   followup: AdminPayFollowup
   invoiceNumber: string | null
@@ -125,6 +129,8 @@ export interface PayTerminalView {
   createdAt: string
 }
 export interface PayPaymentView {
+  canCancel?: boolean
+  canReplace?: boolean
   requestedGatewayRef?: string
   payerPhone?: string | null
   payerPhoneLast4?: string | null
