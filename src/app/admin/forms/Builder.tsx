@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { CHOICE_TYPES, FIELD_LABEL, OPS, OP_LABEL, WIDTH_LABEL, type Condition, type FormDefinition, type FormField, type FormStep } from '@/modules/forms/domain/forms'
 import { isContent, newField, settingsOf } from './shared'
 import { ProFieldProps } from './ProPanels'
@@ -74,8 +74,9 @@ export default function Builder({ form, onChange }: { form: FormDefinition; onCh
       <ol className="fb-list">
         {form.fields.map((f, i) => {
           const startsStep = steps.length > 0 && (i === 0 || stepIndex(form.fields[i - 1]) !== stepIndex(f))
-          return <li key={f.id} className={`fb-w-${f.width || 'full'}${startsStep ? ' fb-break' : ''}${dragging === i ? ' is-dragging' : ''}`} draggable onDragStart={() => setDragging(i)} onDragEnd={() => setDragging(null)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (dragging !== null && dragging !== i) { setFields(move(form.fields, dragging, i)); setSelected(i) } setDragging(null) }}>
-            {startsStep && <div className="fb-step-title">{steps[stepIndex(f)]?.title}</div>}
+          return <Fragment key={f.id}>
+            {startsStep && <li className="fb-step-title">{steps[stepIndex(f)]?.title}</li>}
+            <li className={`fb-w-${f.width || 'full'}${dragging === i ? ' is-dragging' : ''}`} draggable onDragStart={() => setDragging(i)} onDragEnd={() => setDragging(null)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (dragging !== null && dragging !== i) { setFields(move(form.fields, dragging, i)); setSelected(i) } setDragging(null) }}>
             <div className={`fb-field ${i === selected ? 'is-selected' : ''}`}>
               <button type="button" className="fb-pick" onClick={() => setSelected(i)} aria-pressed={i === selected}>
                 <span className="fb-kind">{FIELD_LABEL[f.type]}</span>
@@ -89,7 +90,8 @@ export default function Builder({ form, onChange }: { form: FormDefinition; onCh
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => remove(i)} disabled={form.fields.length <= 1} aria-label="حذف فیلد">حذف</button>
               </div>
             </div>
-          </li>
+            </li>
+          </Fragment>
         })}
       </ol>
     </section>

@@ -300,13 +300,6 @@ html[dir='rtl'] .rq-fact dd { text-align: right; }
 @media (prefers-reduced-motion: reduce) { .pf.pf-conv .pf-grid, .pf-cal { animation: none; } .pf-conv-progress i, .pf-quiz i em { transition: none; } }
 
 /* Builder: the canvas shows each field at its width; panels of the advanced settings. */
-.fb-forms-layout .fb-list { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-.fb-list > li { grid-column: 1 / -1; min-width: 0; }
-.fb-list > li.fb-w-twothirds { grid-column: span 8; }
-.fb-list > li.fb-w-half { grid-column: span 6; }
-.fb-list > li.fb-w-third { grid-column: span 4; }
-.fb-list > li.fb-w-quarter { grid-column: span 3; }
-.fb-list > li.fb-break { grid-column-start: 1; }
 .fb-list > li:not(.fb-w-full) .fb-field { flex-wrap: wrap; }
 .fb-list > li[draggable] { cursor: grab; }
 .fa-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 12px; }
