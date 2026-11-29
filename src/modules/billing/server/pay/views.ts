@@ -314,7 +314,7 @@ export async function adminPayOverview(actor: PayActor) {
       merchants: merchants.map((row) =>
         merchantView(row, row.user.walletAccounts[0]?.withdrawableMinor || 0n, settings),
       ),
-      payments: payments.map(adminPaymentView),
+      payments: payments.map(row => adminPaymentView(row)),
       settlements: settlements.map((row) => ({ ...settlementView(row), merchantName: row.merchant.name })),
       bankEvents: events.map((row) => ({
         id: row.id,
