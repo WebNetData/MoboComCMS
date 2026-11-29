@@ -111,6 +111,8 @@ export interface PayTerminalView {
 }
 export interface PayPaymentView {
   requestedGatewayRef?: string
+  payerPhone?: string | null
+  payerPhoneLast4?: string | null
   /** Present only in the authorized Admin payment projection. */
   receiptIds?: number[]
   botResult?: { status: import('./pay-bot').BotDeliveryStatus; attempts: number; updatedAt: string }
@@ -239,6 +241,7 @@ export interface PayReceiptView {
   paymentStatus?: PayPaymentStatus; confirmation?: PayConfirmation; feeRial?: string; netRial?: string;
   creditAmount?: string; creditCurrency?: PayCreditCurrency; platformFeeRial?: string
   id: number; paymentId: string; merchantName: string; externalId: string; totalRial: string;
+  payerPhone?: string | null
   status: string; trackingCode: string; payerName: string; phoneLast4: string; adminNote: string; createdAt: string
 }
 export interface PayBankEventView {

@@ -1,5 +1,8 @@
 import { assertFormsAvailable, formsAvailable } from '@/modules/forms/server/availability'
 import { db } from '@/platform/database/prisma'
+import { auditAdminStrict, type AdminAuditInput } from '@/platform/audit/server'
+import { requirePerm } from '@/modules/identity/server/access'
+import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { minorToNumber, toMinor } from '@/shared/money'
 import { quoteForeignAmount } from '@/modules/fx/server/fx'
 import { FxError, percentToBps } from '@/modules/fx/domain/fx'
@@ -203,7 +206,7 @@ type ExpertFormAssignment = {
   commit: (tx: Prisma.TransactionClient, assigneeId: number | null) => Promise<void>
 }
 
-export async function workOnSubmission(submissionId: number, actor: { id: number }, patch: { stage?: unknown; take?: unknown; reply?: unknown; assignTo?: unknown; pickupCode?: unknown; override?: unknown }, manager = false, expert?: ExpertFormAssignment) {
+export async function workOnSubmission(submissionId: number, actor: { id: number }, patch: { stage?: unknown; take?: unknown; reply?: unknown; assignTo?: unknown; pickupCode?: unknown; override?: unknown; estimateOverrideReason?: unknown }, manager = false, expert?: ExpertFormAssignment, audit?: Pick<AdminAuditInput, 'req' | 'actor'>) {
   await assertFormsAvailable()
   const row = await db.formSubmission.findUnique({ where: { id: submissionId }, include: { form: true } })
   if (!row) throw new FormsError('پاسخ پیدا نشد', 404)
@@ -268,7 +271,19 @@ export async function workOnSubmission(submissionId: number, actor: { id: number
       const form = await tx.siteForm.findUnique({ where: { id: row.formId }, select: { settings: true } })
       if (form?.settings !== row.form.settings) throw new FormsError('دسترسی فرم تغییر کرده است؛ صف را تازه کنید', 409)
     }
-    const unrepairedReturn = await assertRepairStage(tx, row, data.stage, steps)
+    let unrepairedReturn: boolean | void = undefined
+    let estimateOverridden = false
+    try {
+      unrepairedReturn = await assertRepairStage(tx, row, data.stage, steps)
+    } catch (error) {
+      if (!(error instanceof FormsError) || error.code !== 'REPAIR_ESTIMATE_REQUIRED' || !moved || !eligibleRepair(row) || !audit) throw error
+      const current = await requirePerm(audit.req, 'cms.pages', tx)
+      if (!current || current.id !== actor.id || !actorHasFullAccess(current)) throw error
+      const reason = typeof patch.estimateOverrideReason === 'string' ? patch.estimateOverrideReason.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''
+      if (reason.length < 5 || reason.length > 300) throw error
+      await auditAdminStrict({ req: audit.req, actor: current, action: 'forms.repair_stage.override_estimate', targetType: 'form_submission', targetId: row.id, metadata: { reason, from: row.stage, to: moved.key, estimateRevision: row.estimateRevision } }, tx)
+      estimateOverridden = true
+    }
     const changed = await tx.formSubmission.updateMany({ where: { id: row.id, repairVersion: row.repairVersion, estimateRevision: row.estimateRevision, assigneeId: row.assigneeId, stage: row.stage, payStatus: row.payStatus, data: row.data, userId: row.userId, pickupCode: row.pickupCode, receiptToken: row.receiptToken, ...(data.reply !== undefined ? { reply: row.reply } : {}), ...(data.read !== undefined ? { read: row.read } : {}), ...(data.status !== undefined ? { status: row.status } : {}) }, data })
     if (changed.count !== 1) throw new FormsError('درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید', 409)
     if (data.assigneeId !== undefined && row.userId !== null && row.orderId !== null) {
@@ -279,7 +294,7 @@ export async function workOnSubmission(submissionId: number, actor: { id: number
     }
     if (expert) await expert.commit(tx, data.assigneeId ?? null)
     if (eligibleRepair(row)) {
-      if (moved) await repairEvent(tx, row, 'STAGE', 'وضعیت کار تغییر کرد', moved.label + (unrepairedReturn ? ' — دستگاه بدون انجام تعمیر بازگردانده شد' : ''))
+      if (moved) await repairEvent(tx, row, 'STAGE', 'وضعیت کار تغییر کرد', moved.label + (unrepairedReturn ? ' — دستگاه بدون انجام تعمیر بازگردانده شد' : estimateOverridden ? ' — وضعیت با تصمیم مدیر ثبت شد' : ''))
       if (data.reply !== undefined && data.reply !== row.reply) await repairEvent(tx, row, 'REPLY', 'پیام مجموعه', data.reply || 'پیام قبلی برداشته شد')
     }
     if (moved) await queueFormStageSms({ id: row.id, title: row.form.title, data: row.data, userId: row.userId, pickupCode: data.pickupCode || row.pickupCode, receiptToken: data.receiptToken || row.receiptToken }, moved, tx)

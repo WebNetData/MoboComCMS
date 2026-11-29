@@ -73,7 +73,8 @@ export function ProFieldProps({ field, patch }: { field: FormField; patch: (valu
   </>
 }
 
-type Api = <T>(url: string, method: 'GET' | 'PATCH' | 'DELETE', body?: unknown) => Promise<{ ok: true; data: T } | { ok: false; error: string }>
+type StagePatch = { stage?: string; take?: boolean; reply?: string; pickupCode?: string; override?: string; estimateOverrideReason?: string }
+type Api = <T>(url: string, method: 'GET' | 'PATCH' | 'DELETE', body?: unknown) => Promise<{ ok: true; data: T } | { ok: false; error: string; code?: string }>
 
 /** One answer as a piece of work: its bill and payment, who has it, where it stands, the reply to its sender, and its passwords. */
 export function WorkPanel({ row, api, onChanged, onNotice }: { row: Row; api: Api; onChanged: () => void; onNotice: (tone: 'ok' | 'error', text: string) => void }) {
@@ -85,20 +86,25 @@ export function WorkPanel({ row, api, onChanged, onNotice }: { row: Row; api: Ap
   const [paidOrderId, setPaidOrderId] = useState('')
   const [busy, setBusy] = useState(false)
   const [stageError, setStageError] = useState('')
+  const [stageOverride, setStageOverride] = useState<{ body: StagePatch; done: string } | null>(null)
+  const [estimateReason, setEstimateReason] = useState('')
   const unpaid = row.payStatus === 'UNPAID'
   // A repair is invoiced at the shop counter (parts and work); the step that hands the device back may ask for it paid.
   const invoiced = row.repairInvoice?.status === 'PAID', invoiceStep = row.steps.some((step) => step.invoice)
   const finished = row.stage === 'DONE' || row.stage === 'REJECTED'
   const asksCode = !!pickup?.pickup && !!row.receivedAt, asksInvoice = !!pickup?.invoice && !invoiced
 
-  async function work(body: { stage?: string; take?: boolean; reply?: string; pickupCode?: string; override?: string }, done: string) {
+  async function work(body: StagePatch, done: string) {
     if (busy) return
     setBusy(true)
     setStageError('')
     try {
       const result = await api('/api/admin/forms/submissions', 'PATCH', { id: row.id, work: body })
       if (!result.ok) {
-        if (body.stage) setStageError(result.error)
+        if (body.stage) {
+          setStageError(result.error)
+          if (result.code === 'REPAIR_ESTIMATE_REQUIRED' && row.canOverrideRepairEstimate) setStageOverride({ body, done })
+        }
         else onNotice('error', result.error)
         return
       }
@@ -163,7 +169,11 @@ export function WorkPanel({ row, api, onChanged, onNotice }: { row: Row; api: Ap
       {unpaid ? <p className="sa-hint">تا پرداخت انجام نشود، کار روی این درخواست شروع نمی‌شود.</p> : <>
         <div className="ad-range" role="group" aria-label="وضعیت کار">{row.steps.map((step) => <button key={step.key} type="button" aria-pressed={row.stage === step.key} aria-disabled={busy || undefined} onClick={() => selectStage(step)}>{step.label}</button>)}</div>
         {stageError && <p role="alert" className="sa-notice is-error">{stageError}</p>}
-        {pickup && <div className="fp-pickup" role="group" aria-label="تحویل دستگاه">
+        {stageOverride && <div className="fp-pickup" role="group" aria-label="تغییر وضعیت با تصمیم مدیر کل">
+          <p className="sa-hint">مدیر کل می‌تواند وضعیت را با ثبت دلیل تغییر دهد.</p>
+          <label className="sa-field"><span>دلیل تغییر وضعیت</span><textarea className="input" rows={2} maxLength={300} value={estimateReason} onChange={event => setEstimateReason(event.target.value)} /></label>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy || estimateReason.trim().length < 5} onClick={() => void work({ ...stageOverride.body, estimateOverrideReason: estimateReason }, stageOverride.done)}>ثبت وضعیت با تصمیم مدیر کل</button>
+        </div>}        {pickup && <div className="fp-pickup" role="group" aria-label="تحویل دستگاه">
           {asksInvoice && <p className="sa-notice" role="status">فاکتور تعمیر این دستگاه هنوز پرداخت نشده است. <a className="sa-link" href={`/admin/store/counter?repair=${row.id}`}>صدور فاکتور تعمیر</a></p>}
           {asksCode && <label className="sa-field"><span>کد تحویل روی رسید مشتری</span><input className="input" dir="ltr" inputMode="numeric" maxLength={6} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} /></label>}
           <label className="sa-field"><span>{asksInvoice ? (asksCode ? 'بدون فاکتور یا بدون کد؟ دلیلش' : 'تحویل بدون فاکتور؟ دلیلش') : 'رسید ندارد؟ دلیل تحویل بدون کد'} <small className="sa-sub">فقط مدیر؛ با نام شما ثبت می‌شود</small></span><input className="input" maxLength={300} value={reason} placeholder={asksInvoice ? 'مثلاً تعمیر در گارانتی و رایگان بود' : 'مثلاً رسید گم شده؛ کارت ملی بررسی شد'} onChange={(e) => setReason(e.target.value)} /></label>

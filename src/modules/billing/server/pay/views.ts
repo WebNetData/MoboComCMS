@@ -9,10 +9,13 @@ import { PayError, type PayMerchantView, type PayPaymentView, type PaySettlement
 import { formatAtoms, merchantFeeTerms, defaults } from '@/modules/billing/domain/pay-policy'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { sectionSettingsRevision } from '@/modules/settings/server'
-import { payContext, payTransaction, type PayActor } from './context'
+import { payAudit, payContext, payTransaction, type PayActor } from './context'
 import { bankFeedReady, paySettings } from './settings'
 import { publicPayment } from './payments'
-import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
+import { requirePerm } from '@/modules/identity/server/access'
+import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
+import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
+import { normalizeMobile } from '@/modules/sms/domain/sms'
 
 export const terminalView = (row: PayTerminal) => ({
   channelType: row.channelType as import('@/modules/billing/domain/pay').PayChannelType, channelUrl: row.channelUrl,
@@ -200,6 +203,9 @@ export async function payPaymentById(actor: PayActor, id: string) {
   })
 }
 const adminPaymentInclude = {
+  payerPhoneCiphertext: true,
+  payerPhoneLast4: true,
+  payerVerifiedAt: true,
   botDelivery: { select: { status: true, attempts: true, updatedAt: true } },
   terminal: true, invoice: { select: {
     ...collectionProjection.select,
@@ -208,10 +214,10 @@ const adminPaymentInclude = {
   } },
 } satisfies Prisma.PayPaymentInclude
 
-function adminPaymentView(row: Prisma.PayPaymentGetPayload<{ include: typeof adminPaymentInclude }>) {
+function adminPaymentView(row: Prisma.PayPaymentGetPayload<{ include: typeof adminPaymentInclude }>, phone?: string) {
   const receipts = row.invoice?.receipts ?? []
   const bot = row.botDelivery
-  return { ...paymentView({ ...row, hasPendingReceipt: Boolean(row.invoice?._count.receipts) }), receiptIds: receipts.map(receipt => receipt.id),
+  return { ...paymentView({ ...row, hasPendingReceipt: Boolean(row.invoice?._count.receipts), ...(phone ? { payerPhone: phone } : {}) }), receiptIds: receipts.map(receipt => receipt.id),
     ...(bot && { botResult: { status: bot.status as NonNullable<PayPaymentView['botResult']>['status'], attempts: bot.attempts, updatedAt: bot.updatedAt.toISOString() } }),
   }
 }
@@ -242,11 +248,22 @@ export async function adminPayPayments(actor: PayActor, params: URLSearchParams,
     const filters = await adminPaymentFilters(tx, params)
     const criteria = { AND: [where, ...filters.where] }
     if (phone !== undefined) await restrictPayPhoneSearch(actor, tx, criteria, phone)
+    const admin = await requirePerm(actor.req, 'mobocom-pay.manage', tx)
+    const fullAccess = Boolean(admin && admin.id === actor.id && !actor.machine && actorHasFullAccess(admin))
     const [rows, total] = await Promise.all([
       tx.payPayment.findMany({ where: criteria, include: adminPaymentInclude, orderBy: filters.orderBy, take, skip: (page - 1) * take }),
       tx.payPayment.count({ where: criteria }),
     ])
-    return { items: rows.map(adminPaymentView), page, pages: Math.max(1, Math.ceil(total / take)), total }
+    const items = []
+    for (const row of rows) {
+      let phoneValue = ''
+      if (fullAccess && row.payerVerifiedAt && row.payerPhoneCiphertext) {
+        try { phoneValue = normalizeMobile(decryptPanelCredential(row.payerPhoneCiphertext)) } catch { /* legacy ciphertext */ }
+      }
+      if (phoneValue) await payAudit(tx, actor, 'payments.payer-phone.read', row.id)
+      items.push(adminPaymentView(row, phoneValue || undefined))
+    }
+    return { items, page, pages: Math.max(1, Math.ceil(total / take)), total }
   })
 }
 

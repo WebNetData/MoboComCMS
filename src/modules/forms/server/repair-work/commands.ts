@@ -62,7 +62,7 @@ export async function assertRepairStage(tx: RepairClient, row: RepairRow, next: 
   const estimate = await currentEstimate(row, tx)
   if (estimate?.status === 'REJECTED' && !estimate.supersededAt && target?.pickup) return true
   if (!estimate || estimate.supersededAt || estimate.contactHash !== repairHash('contact', repairPhone(row.data)) || estimate.receiptHash !== repairHash('receipt', row.receiptToken)) {
-    throw new FormsError('برآورد معتبر برای این پرونده وجود ندارد. در بخش «برنامه و برآورد تعمیر» برآورد تازه ثبت کنید.', 409)
+    throw new FormsError('برآورد معتبر برای این پرونده وجود ندارد. در بخش «برنامه و برآورد تعمیر» برآورد تازه ثبت کنید.', 409, 'REPAIR_ESTIMATE_REQUIRED')
   }
   if (estimate.status === 'REJECTED') throw new FormsError('مشتری برآورد هزینه را رد کرده است. برای ادامه، برآورد تازه و تأیید مشتری لازم است.', 409)
   if (estimate.status !== 'APPROVED') {
