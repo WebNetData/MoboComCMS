@@ -8,7 +8,12 @@ import { ErrorNotice, Field } from '../shared'
 import s from '../Pay.module.css'
 import layout from './AdminWorkspace.module.css'
 
-type Queue = { items: PayRefundQueueItem[]; hasMore: boolean }
+type Queue = { items: PayRefundQueueItem[]; hasMore: boolean; canExecute: boolean }
+const refundBlocks = {
+  ASSET: 'ثبت انتقال فعلاً برای پرداخت با اعتبار ریالی در دسترس است.',
+  SELF: 'رسیدگی مالی این پرداخت باید با مدیر تسویهٔ دیگری انجام شود.',
+  OPERATOR: 'ثبت انتقال با مسئول رزرو این درخواست است.',
+}
 
 export default function RefundDesk() {
   const [open, setOpen] = useState(false)
@@ -37,7 +42,7 @@ export default function RefundDesk() {
   return <details id="pay-refunds" className={layout.panel} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>صف بازگشت وجه</summary>
     {open && <div className={s.stack}>
-      <p className={s.muted}>تصمیم این صف در فاکتور مشتری نمایش داده می‌شود. «آمادهٔ هماهنگی» وضعیت رسیدگی است و انتقال بانکی را ثبت نمی‌کند.</p>
+      <p className={s.muted}>نتیجه در فاکتور مشتری نمایش داده می‌شود. پس از رزرو، مسئول تسویه انتقال را در بانک انجام می‌دهد و شناسهٔ پیگیری را اینجا ثبت می‌کند.</p>
       <div className={s.actions}>
         <Field label="وضعیت درخواست"><select value={filter} onChange={event => { setFilter(event.target.value); setPage(1); setError(''); setMessage('') }}>
           <option value="OPEN">باز و در حال رسیدگی</option>
@@ -51,7 +56,7 @@ export default function RefundDesk() {
       {!data && !error && <p role="status">در حال دریافت صف…</p>}
       {data && data.items.length === 0 && <p>درخواستی در این صفحه وجود ندارد.</p>}
       {data && data.items.length > 0 && <ul className={s.stack}>
-        {data.items.map(row => <RefundRow key={row.id + ':' + row.version} row={row} onChanged={() => { setError(''); setMessage('وضعیت درخواست به‌روز شد.'); setRevision(value => value + 1) }} />)}
+        {data.items.map(row => <RefundRow key={row.id + ':' + row.version} row={row} canExecute={data.canExecute} onChanged={() => { setError(''); setMessage('وضعیت درخواست به‌روز شد.'); setRevision(value => value + 1) }} />)}
       </ul>}
       {data && (page > 1 || data.hasMore) && <div className={s.actions}>
         <button className={s.secondary} disabled={page === 1} type="button" onClick={() => { setError(''); setPage(page - 1) }}>صفحهٔ قبل</button>
@@ -62,7 +67,7 @@ export default function RefundDesk() {
   </details>
 }
 
-function RefundRow({ row, onChanged }: { row: PayRefundQueueItem; onChanged: () => void }) {
+function RefundRow({ row, onChanged, canExecute }: { row: PayRefundQueueItem; onChanged: () => void; canExecute: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -83,6 +88,10 @@ function RefundRow({ row, onChanged }: { row: PayRefundQueueItem; onChanged: () 
     <p dir="auto">{row.reason}</p>
     <div><Link className={s.secondary} href={'/admin/mobocom-pay/payments?payment=' + row.paymentId}>پروندهٔ پرداخت</Link></div>
     {row.decisionNote && <p className={s.notice} dir="auto">{row.decisionNote}</p>}
+    {row.execution && <p>مبلغ بازگشت وجه {money(row.execution.amountRial)} {row.execution.transferReference && <> · پیگیری <bdi>{row.execution.transferReference}</bdi> · {date(row.execution.completedAt!)}</>}</p>}
+    {(row.status === 'READY' || row.status === 'FUNDED') && (canExecute && !row.executionBlock
+      ? <RefundExecution row={row} onChanged={onChanged} />
+      : <p className={s.muted}>{row.executionBlock ? refundBlocks[row.executionBlock] : 'این مرحله به دسترسی تسویه نیاز دارد.'}</p>)}
     {(row.status === 'REQUESTED' || row.status === 'REVIEWING') && <form className={s.stack} onSubmit={submit}>
       {row.status === 'REVIEWING' && <>
         <Field label="تصمیم"><select name="action"><option value="ready">آمادهٔ هماهنگی بازگشت وجه</option><option value="decline">رد درخواست</option></select></Field>
@@ -92,4 +101,32 @@ function RefundRow({ row, onChanged }: { row: PayRefundQueueItem; onChanged: () 
       <ErrorNotice error={error} />
     </form>}
   </li>
+}
+
+function RefundExecution({ row, onChanged }: { row: PayRefundQueueItem; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const fund = row.status === 'READY'
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    setBusy(true); setError('')
+    try {
+      await api('/api/admin/mobocom-pay/refunds', json('PATCH', {
+        id: row.id, version: row.version, action: fund ? 'fund' : 'complete',
+        confirmed: fields.get('confirmed') === 'on', handover: fields.get('handover') === 'on', reference: fields.get('reference'),
+      }))
+      onChanged()
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'ثبت عملیات ممکن نشد') }
+    finally { setBusy(false) }
+  }
+  return <form className={s.stack} onSubmit={submit}>
+    {!fund && <Field label="شناسهٔ پیگیری انتقال بانکی"><input name="reference" dir="ltr" required minLength={6} maxLength={100} pattern="[A-Za-z0-9_\\-]{6,100}" /></Field>}
+    <label><input type="checkbox" name="confirmed" required /> {fund
+      ? <>رزرو {money(row.amountRial)} از موجودی قابل برداشت پذیرنده را تأیید می‌کنم.</>
+      : 'انتقال به پرداخت‌کننده انجام شده و شناسهٔ بانکی را بررسی کرده‌ام.'}</label>
+    {row.requiresHandover && <label><input type="checkbox" name="handover" required /> سابقهٔ انتقال و اقدام مسئول رزرو را تطبیق داده‌ام و مسئولیت ثبت را می‌پذیرم.</label>}
+    <div><button className={s.button} type="submit" disabled={busy}>{fund ? 'رزرو مبلغ بازگشت وجه' : 'ثبت انتقال انجام‌شده'}</button></div>
+    <ErrorNotice error={error} />
+  </form>
 }

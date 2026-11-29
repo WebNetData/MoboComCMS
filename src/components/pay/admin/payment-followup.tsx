@@ -34,6 +34,7 @@ const auditTitles: Record<string, string> = {
   'payment.ticket.linked': 'تیکت به پرداخت متصل شد',
   'refund.request': 'درخواست بازگشت وجه ثبت شد', 'refund.review': 'بررسی درخواست بازگشت وجه آغاز شد',
   'refund.ready': 'درخواست آمادهٔ هماهنگی بازگشت وجه شد', 'refund.decline': 'درخواست بازگشت وجه رد شد',
+  'refund.fund': 'مبلغ بازگشت وجه رزرو شد', 'refund.complete': 'انتقال بازگشت وجه ثبت شد',
   'receipt.submit': 'رسید ثبت شد', 'receipt.approve': 'رسید تأیید شد', 'receipt.reject': 'رسید رد شد',
   'bale.quote': 'مبلغ یکتا صادر شد', 'bale.accept': 'درخواست واریز پذیرفته شد',
   'transfer.review': 'واریز برای بررسی ارجاع شد', 'transfer.paid': 'واریز تأیید شد',

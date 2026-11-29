@@ -6,7 +6,7 @@ process.env.NEXTAUTH_SECRET='synthetic-pay-shared-secret';process.env.PANEL_CRED
 const state={enabled:true,reviewer:0,createCount:0,unknown:false,auditFails:false,reversalCount:0};const mocks={
  '@/platform/database/prisma':{db},'@/extensions/server/modules':{isModuleEnabled:async()=>state.enabled,moduleGuard:async()=>null},
  '@/extensions/server/runtime':{emitExtensionEvent:async()=>{}},'@/modules/automation/server/engine':{emitAutomation:async()=>{}},
- '@/modules/identity/server/access':{resolveCurrentUser: async (id, _at, tx = db) => { const u = await tx.user.findUnique({where:{id}}); return u?.status === 'ACTIVE' ? u : null },requireUser:async(req,tx=db)=>tx.user.findUnique({where:{id:Number(req.headers.get('x-fixture-user')||-1)}}),requirePerm:async(req,perm,tx=db)=>Number(req.headers.get('x-fixture-user'))===state.reviewer&&['mobocom-pay.manage','tickets.handle'].includes(perm)?tx.user.findUnique({where:{id:state.reviewer}}):null},
+ '@/modules/identity/server/access':{resolveCurrentUser: async (id, _at, tx = db) => { const u = await tx.user.findUnique({where:{id}}); return u?.status === 'ACTIVE' ? u : null },requireUser:async(req,tx=db)=>tx.user.findUnique({where:{id:Number(req.headers.get('x-fixture-user')||-1)}}),requirePerm:async(req,perm,tx=db)=>Number(req.headers.get('x-fixture-user'))===state.reviewer&&['mobocom-pay.manage','mobocom-pay.settle','tickets.handle'].includes(perm)?tx.user.findUnique({where:{id:state.reviewer}}):null},
  '@/modules/identity/server/authentication-restrictions':{globalAuthenticationDenied:async()=>false},'@/modules/account/server/section-access':{userOpensSection:async()=>true},
  '@/modules/identity/server/human-check':{verifyHuman:async token=>token==='synthetic-human'},
  '@/modules/public-api/server/api-keys':{resolveApiCaller:async()=>null},'@/modules/public-api/server/availability':{isPublicApiEnabled:async()=>false},
@@ -168,7 +168,7 @@ async function main(){
  await assert.rejects(refund.reviewPayRefund(actor(reviewer),{id:refundRow.id,version:0,action:'ready',note:'Premature review decision'}),e=>e.status===409)
  await refund.reviewPayRefund(actor(reviewer),{id:refundRow.id,version:0,action:'review'})
  const walletRowsBeforeRefundReview = await db.walletTx.count({where:{userId:owner.id}})
- const reviewRaces = await Promise.allSettled(['ready','decline'].map(action=>refund.reviewPayRefund(actor(reviewer),{id:refundRow.id,version:1,action,note:'Synthetic public decision'})))
+ const reviewRaces = await Promise.allSettled([1,2].map(()=>refund.reviewPayRefund(actor(reviewer),{id:refundRow.id,version:1,action:'ready',note:'Synthetic public decision'})))
  assert.equal(reviewRaces.filter(result=>result.status==='fulfilled').length,1)
  assert.equal(reviewRaces.find(result=>result.status==='rejected').reason.status,409)
  const updatedCustomerPay = (await linked.customerPayments(actor(owner).req)).items.find(row=>row.id===p.id)
@@ -176,9 +176,38 @@ async function main(){
  const reviewNotice = await db.userNotification.findUniqueOrThrow({where:{dedupeKey:'pay-refund-reviewed:'+refundRow.id}})
  assert.equal(reviewNotice.userId,owner.id)
  assert.equal(reviewNotice.deliveryChannels,'-')
- assert.equal((await pay.adminPayOverview(actor(reviewer))).workQueue.openRefunds,0)
+ assert.equal((await pay.adminPayOverview(actor(reviewer))).workQueue.openRefunds,1)
  assert.equal(await db.walletTx.count({where:{userId:owner.id}}),walletRowsBeforeRefundReview)
  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:p.id}})).status,'PAID')
+ const { executePayRefund } = load('src/modules/billing/server/pay/refund-execution.ts')
+ const fund = {id:refundRow.id,version:2,action:'fund',confirmed:true}
+ const complete = {id:refundRow.id,version:3,action:'complete',confirmed:true,reference:'SYNTHETIC-REF-001'}
+ await assert.rejects(executePayRefund(actor(owner),fund),e=>e.status===403)
+ await assert.rejects(executePayRefund(actor(reviewer),complete),e=>e.status===409)
+ const balanceBefore = (await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:owner.id,currency:'IRR'}}})).withdrawableMinor
+ await Promise.all([executePayRefund(actor(reviewer),fund),executePayRefund(actor(reviewer),fund)])
+ const reserves = await db.walletTx.findMany({where:{idempotencyKey:'pay-refund-reserve:'+refundRow.id}})
+ assert.equal(reserves.length,1)
+ assert.equal(reserves[0].amountMinor,-p.totalMinor)
+ assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:owner.id,currency:'IRR'}}})).withdrawableMinor,balanceBefore-p.totalMinor)
+ const manager = await db.user.create({data:{email:tag+'-refund-manager@example.invalid',passwordHash:'fixture-only',role:'ADMIN'}})
+ users.push(manager.id)
+ state.reviewer=manager.id
+ try {
+   await assert.rejects(executePayRefund(actor(manager),complete),e=>e.status===403)
+   await Promise.all([executePayRefund(actor(manager),{...complete,handover:true}),executePayRefund(actor(manager),{...complete,handover:true})])
+   const audit = await db.auditLog.findFirstOrThrow({where:{action:'mobocom-pay.refund.complete',targetId:p.id}})
+   assert.equal(audit.actorUserId,manager.id)
+   assert.equal(JSON.parse(audit.metadata).handoverFrom,reviewer.id)
+ } finally { state.reviewer=reviewer.id }
+ assert.equal((await executePayRefund(actor(reviewer),complete)).status,'COMPLETED')
+ await assert.rejects(executePayRefund(actor(reviewer),{...complete,reference:'SYNTHETIC-REF-002'}),e=>e.status===409)
+ assert.equal(await db.auditLog.count({where:{action:'mobocom-pay.refund.complete',targetId:p.id}}),1)
+ assert.equal((await pay.adminPayOverview(actor(reviewer))).workQueue.openRefunds,0)
+ const { payFinancialRefundRows } = load('src/modules/billing/server/pay/financial-report.ts')
+ const refundRows = await payFinancialRefundRows(actor(owner),'merchant',new URLSearchParams())
+ assert.equal(refundRows.items[0].walletTxId,reserves[0].id)
+ assert.equal(refundRows.items[0].reference,complete.reference)
  await db.payRefundRequest.delete({where:{paymentId:p.id}})
  await assert.rejects(digitalReceipt.verifyPayReceiptCode(p.id),error=>error.status===404)
  await assert.rejects(pay.reviewPayReceipt(actor(reviewer), { ...reviewInput, id: duplicateReceipt.id, trackingCode: reviewInput.trackingCode.toLowerCase() }), e => e.status === 409);

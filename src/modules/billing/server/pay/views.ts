@@ -1,4 +1,5 @@
 import { minorToDecimal } from '@/shared/money'
+import { activePayRefundStatuses } from '@/modules/billing/domain/pay-refund'
 import { latinDigits } from '@/shared/text/digits'
 import { adminPaymentFilters } from './admin-payment-filters'
 import { restrictPayPhoneSearch } from './admin-payment-phone'
@@ -318,7 +319,7 @@ export async function adminPayOverview(actor: PayActor) {
       tx.paySettlement.count({ where: { status: 'APPROVED' } }),
       manages ? tx.payMerchant.count({ where: { status: 'PENDING' } }) : 0,
       manages ? tx.paymentReceipt.count({ where: { status: 'PENDING', invoice: { kind: 'PAY_COLLECTION', payCollection: { isNot: null } } } }) : 0,
-      manages ? tx.payRefundRequest.count({ where: { status: { in: ['REQUESTED', 'REVIEWING'] } } }) : 0,
+      manages ? tx.payRefundRequest.count({ where: { status: { in: activePayRefundStatuses } } }) : 0,
     ])
     return {
       workQueue: { requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts, openRefunds },

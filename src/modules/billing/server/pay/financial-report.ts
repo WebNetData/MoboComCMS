@@ -47,6 +47,36 @@ export function payFinancialReport(actor: PayActor, scope: 'admin' | 'merchant',
   return payTransaction(tx => readPayFinancialReport(tx, actor, scope, params))
 }
 
+export function payFinancialRefundRows(actor: PayActor, scope: 'admin' | 'merchant', params: URLSearchParams) {
+  const { from, to } = range(params)
+  return payTransaction(async tx => {
+    if (actor.machine) throw new PayError('گزارش مالی به نشست کاربری نیاز دارد', 403)
+    const merchant = scope === 'merchant' ? await merchantRead(actor, tx) : null
+    if (scope === 'merchant' && !merchant) throw new PayError('پذیرنده پیدا نشد', 404)
+    if (scope === 'admin') await payContext(actor, tx, 'mobocom-pay.manage')
+    const terminalId = params.get('terminalId')?.trim()
+    if (terminalId && !await tx.payTerminal.count({ where: { id: terminalId, ...(merchant && { merchantId: merchant.id }) } }))
+      throw new PayError('پایانهٔ گزارش پیدا نشد', 404)
+    const [bounds] = await tx.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT ${from}::date::timestamp AT TIME ZONE 'Asia/Tehran' AS start,
+             ((${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Tehran') AS "end"
+    `
+    const where = { status: 'COMPLETED', completedAt: { gte: bounds.start, lt: bounds.end },
+      payment: { ...(merchant && { merchantId: merchant.id }), ...(terminalId && { terminalId }) },
+    }
+    const [rows, total] = await Promise.all([
+      tx.payRefundRequest.findMany({ where, take: 1000, orderBy: [{ completedAt: 'desc' }, { id: 'asc' }],
+        include: { payment: { select: { externalId: true, invoice: { select: { number: true } } } } } }),
+      tx.payRefundRequest.count({ where }),
+    ])
+    return { from, to, total, items: rows.map(row => ({
+      refundId: row.id, paymentId: row.paymentId, order: row.payment.externalId, invoice: row.payment.invoice?.number ?? '',
+      completedAt: row.completedAt?.toISOString(), amountRial: row.amountMinor?.toString(), walletTxId: row.reserveWalletTxId,
+      reference: row.transferReference,
+    })) }
+  })
+}
+
 export function payFinancialTransactionRows(actor: PayActor, scope: 'admin' | 'merchant', params: URLSearchParams) {
   const { from, to } = range(params)
   return payTransaction(async tx => {

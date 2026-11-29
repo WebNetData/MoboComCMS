@@ -94,3 +94,21 @@ Item 26 shows scheduled open requests by Tehran date in the existing
 merchant settlement center. It presents the live withdrawable and reserved
 balance per currency. Payment and settlement state transitions remain in their
 original services.
+
+## Rial refund execution
+
+After approval, an operator with Pay management and settlement permission
+explicitly reserves the invoice total from the merchant's withdrawable IRR
+balance. The reserve and the version claim share one transaction. The
+original payment remains paid and the reserved balance appears in the
+merchant balance view while the request is funded. The amount is the
+invoice total, excluding any separate bank collection adjustment.
+
+The operator completes the record after confirming the external bank
+transfer and entering its distinct reference. A full administrator can
+record a confirmed transfer on behalf of the original operator with an
+explicit reconciliation confirmation. That handover and self-merchant
+overrides are in the audit trail. Replaying the same completed transfer
+adds no second wallet movement. The financial CSV is scoped by Tehran
+completion date, merchant and terminal. Automatic bank initiation, USDT
+refund execution and releasing unused reserves remain separate work.

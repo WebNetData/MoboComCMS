@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { isModuleEnabled } from '@/extensions/server/modules'
-import { requireUser } from '@/modules/identity/server/access'
+import { requirePerm, requireUser } from '@/modules/identity/server/access'
+import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { PayError } from '@/modules/billing/domain/pay'
-import { payRefundStatuses, type PayRefundStatus, type PayRefundQueueItem } from '@/modules/billing/domain/pay-refund'
+import { activePayRefundStatuses, payRefundStatuses, type PayRefundStatus, type PayRefundQueueItem } from '@/modules/billing/domain/pay-refund'
 import { payAudit, payContext, payTransaction, type PayActor } from './context'
 
 export const refundSummaryFields = { status: true, decisionNote: true } as const
@@ -46,17 +47,22 @@ export function payRefundQueue(actor: PayActor, params: URLSearchParams) {
     throw new PayError('فیلتر یا شمارهٔ صفحه معتبر نیست', 422)
   return payTransaction(async tx => {
     await payContext(actor, tx, 'mobocom-pay.manage')
-    const where = status === 'ALL' ? {} : { status: status === 'OPEN' ? { in: ['REQUESTED', 'REVIEWING'] } : status }
+    const staff = await requirePerm(actor.req, 'mobocom-pay.settle', tx)
+    const fullAccess = Boolean(staff && actorHasFullAccess(staff))
+    const where = status === 'ALL' ? {} : { status: status === 'OPEN' ? { in: activePayRefundStatuses } : status }
     const rows = await tx.payRefundRequest.findMany({
       where, take: 26, skip: (page - 1) * 25, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: { payment: { select: { externalId: true, totalMinor: true, merchant: { select: { name: true } } } } },
+      include: { payment: { select: { externalId: true, totalMinor: true, creditCurrency: true, merchant: { select: { name: true, userId: true } } } } },
     })
     const items: PayRefundQueueItem[] = rows.slice(0, 25).map(row => ({
       id: row.id, paymentId: row.paymentId, order: row.payment.externalId, merchant: row.payment.merchant.name,
       amountRial: row.payment.totalMinor.toString(), reason: row.reason, status: row.status as PayRefundStatus,
       decisionNote: row.decisionNote, createdAt: row.createdAt.toISOString(), version: row.version,
+      execution: row.amountMinor === null ? null : { amountRial: row.amountMinor.toString(), transferReference: row.transferReference, completedAt: row.completedAt?.toISOString() ?? null },
+      executionBlock: row.payment.creditCurrency !== 'IRR' ? 'ASSET' : !fullAccess && row.payment.merchant.userId === actor.id ? 'SELF' : !fullAccess && row.status === 'FUNDED' && row.reviewerId !== actor.id ? 'OPERATOR' : null,
+      requiresHandover: fullAccess && row.status === 'FUNDED' && row.reviewerId !== actor.id,
     }))
-    return { items, hasMore: rows.length > 25 }
+    return { items, hasMore: rows.length > 25, canExecute: Boolean(staff) }
   })
 }
 

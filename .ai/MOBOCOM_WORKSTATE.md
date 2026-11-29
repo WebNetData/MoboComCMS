@@ -1,3 +1,9 @@
+# MoboCom Pay Rial refund execution — 2026-11-29
+
+Continued on `dev` in `.mobocom/pay-sms-fee-share`. Billing now links a
+funded IRR reserve, recorded bank transfer, audit and refund CSV to the
+existing Pay request. [Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#rial-refund-execution--2026-11-29).
+
 # MoboCom Pay refund review queue — 2026-11-29
 
 Continue from `dev` in `.mobocom/pay-sms-fee-share`. The paid linked invoice

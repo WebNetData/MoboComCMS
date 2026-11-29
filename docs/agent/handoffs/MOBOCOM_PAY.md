@@ -3687,3 +3687,37 @@ axe and no horizontal overflow. PostgreSQL verified populated calendar rows.
 TypeScript, architecture, security, schema and release-manifest checks
 passed. Scoped React Doctor reported the existing settlement component
 complexity warning and an incomplete maintainability pass.
+
+## Rial refund execution — 2026-11-29
+
+Follow-up from `b4452186` on `dev`. The queue now supports explicit
+`READY → FUNDED → COMPLETED` actions. Pay management and settlement
+permissions are both required. Funding reserves the exact invoice total in
+the merchant's withdrawable IRR wallet. The funding relation, amount,
+source wallet owner and canonical movement are checked in PostgreSQL.
+Completion records a staff-attested external bank transfer with a unique
+reference and creates one account Inbox event. Replaying completion leaves
+the reserve debit unchanged. The original payment remains a paid history
+record. Completed refunds have a dedicated period- and terminal-scoped CSV.
+
+Independent review identified funder-unavailability and owner access issues.
+Full Admin can now record a verified handover, with the original funder
+preserved and the completing actor in Audit. A full-admin merchant-owner
+override is also audited. Ordinary staff remain under the original scope.
+
+Additive migration `20270419050000_pay_refund_execution` ran on local
+`mobocom-app`. Retain the migration and records if rolling back the UI.
+Do not operate the prior review application against funded work in progress.
+Current limits are manual bank transfer, IRR funding only, and no automatic
+release of a pending reserve. The report uses the recorded confirmation
+time and the invoice total rather than any separate collection adjustment.
+
+The connected shared checkout scenario covers conflicting approvals,
+concurrent reservation replay, reservation ownership, completion before
+funding denial, different-reference replay denial, full-admin handover audit
+and merchant-scoped CSV facts. Edge exercised request, approval, funding,
+transfer recording, completed CSV and customer status at 390/1440px with
+scoped axe. The scoped React Doctor run reported a pre-existing report
+component complexity warning and incomplete maintainability coverage.
+All 18 connected Pay suites passed, along with TypeScript, architecture,
+security, schema parity, money schema and migration manifest checks.

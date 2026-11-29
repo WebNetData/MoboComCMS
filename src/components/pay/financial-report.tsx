@@ -138,6 +138,7 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
         {exportQuery && <div className={styles.exports}>
           <a className={layout.guideLink} href={endpoint + "?" + exportQuery} download><Icon name="download" size={18} /> CSV وصول روزانه</a>
           <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=transactions"} download><Icon name="download" size={18} /> CSV جزئیات تراکنش‌ها (تا ۱۰۰۰ ردیف)</a>
+          <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=refunds"} download><Icon name="download" size={18} /> CSV بازگشت وجه ثبت‌شده</a>
           {!report?.terminalId && <>
             <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=closing"} download><Icon name="download" size={18} /> CSV جمع‌بندی بازه</a>
             <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=settlements"} download><Icon name="download" size={18} /> CSV درخواست‌های تسویه</a>

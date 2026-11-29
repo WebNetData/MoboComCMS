@@ -8,9 +8,10 @@ import { loadMaintenance } from '@/modules/site/server/maintenance'
 import { requirePerm } from '@/modules/identity/server/access'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { linkPaySupportTicket } from '../pay/support-ticket'
-import { payFinancialTransactionRows } from '../pay/financial-report'
+import { payFinancialRefundRows, payFinancialTransactionRows } from '../pay/financial-report'
 import { changeMerchantPaymentLifecycle } from '../pay/payment-lifecycle'
 import { payRefundQueue, reviewPayRefund } from '../pay/refunds'
+import { executePayRefund } from '../pay/refund-execution'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
@@ -101,6 +102,13 @@ function csv(items: unknown[], total: number, options?: { filename: string; colu
 }
 async function financialReportResponse(req: NextRequest, actor: Awaited<ReturnType<typeof payActor>>, scope: 'admin' | 'merchant') {
   const params = req.nextUrl.searchParams
+  if (params.get('format') === 'csv' && params.get('section') === 'refunds') {
+    const report = await payFinancialRefundRows(actor, scope, params)
+    return csv(report.items, report.total, {
+      filename: `mobocom-pay-refunds-${report.from}-${report.to}.csv`,
+      columns: ['refundId', 'paymentId', 'order', 'invoice', 'completedAt', 'amountRial', 'walletTxId', 'reference'],
+    })
+  }
   if (params.get('format') === 'csv' && params.get('section') === 'transactions') {
     const report = await payFinancialTransactionRows(actor, scope, params)
     return csv(report.items, report.total, {
@@ -256,7 +264,8 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       if (req.method === 'PATCH') {
         const origin = req.headers.get('origin')
         if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
-        return apiOk(await reviewPayRefund(actor, await readJsonObject(req, 4096)))
+        const input = await readJsonObject(req, 4096)
+        return apiOk(await (input.action === 'fund' || input.action === 'complete' ? executePayRefund(actor, input) : reviewPayRefund(actor, input)))
       }
     }
     if (req.method === 'GET' && resource === 'overview') return apiOk(await adminPayOverview(actor))
