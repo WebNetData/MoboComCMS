@@ -1,3 +1,7 @@
+The unified counter device template uses Forms' staff scope, encrypted stage
+SMS, pickup and repair invoice gates, and the existing receipt sheet.
+[Handoff](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
+
 Pay financial reports now include a cross-day discrepancy queue. Customer
 requests project the existing Forms, Store and Support records, CRM tasks link
 scoped activities, and Cloud renewal actions and history follow the existing

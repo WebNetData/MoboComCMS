@@ -86,6 +86,40 @@ unit with no data migration; reverting restores the race, so avoid concurrent
 assignment/reply operations until an alternative fix is deployed. The next
 independent Support/CRM slice is filtering before CRM pagination.
 
+## Unified device intake at the counter — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact` from the
+merged repair-invoice owner. Under Admin → Forms → Counter, a form builder can
+prepare the built-in `device-intake` template and save it as a private draft.
+The counter can use saved drafts. Eligible handlers still come from the
+form's existing staff settings. The counter prefers the saved device template
+and retains the other eligible forms.
+
+The three form steps collect transactional customer details, device condition
+and accessories, and a checklist plus description of requested work. Other
+devices require a name and IMEI is relevant to phones and tablets. The
+customer and shop receipt keep the existing sheet and URLs. The staff
+print screen includes the pickup code in the customer copy. The public link retains
+the original tracking-code projection. Acceptance and ready-for-pickup queue the
+existing encrypted Forms stage SMS. The saved screen reports whether it was
+queued and the worker follows existing SMS settings and preferences. The final
+handover uses the canonical pickup and invoice checks.
+
+On disposable PostgreSQL, `forms-counter`, `repair-invoice`,
+`repair-tracking` and `repair-approval` passed. The counter regression checks
+the queued acceptance and ready SMS through a recording transport, public and
+private receipt separation, and valid or invalid pickup after invoicing.
+The Forms unit suite passed all 30 tests. Edge exercised setup and counter
+submission at 1440 and 390 px in light and dark, verified the receipt, and
+passed scoped axe and overflow checks. Evidence is under `var/device-intake/`.
+TypeScript, source, architecture and security checks passed. React Doctor
+had no blocking errors and ten advisory warnings across the existing form
+components and counter.
+
+This adds no Prisma migration. A revert can leave a previously saved form and
+its submissions in place. They continue to use the existing generic Forms
+counter, stage SMS, tracking and receipts. No live provider was used in checks.
+
 ## Repair invoice at the counter — 2026-11-13
 
 Branch `feat/repair-invoice-2026-11-13` from main `898a0a6f`. A repair is invoiced through the Store counter sale (parts from stock, staff-priced work and bought-in parts) and linked by `FormSubmission.repairOrderId`; a step marked `invoice` hands the device back only with that invoice paid (or a manager's recorded reason). Decision and owners: PLATFORM_DECISIONS «Repair invoice at the counter». Check: `scripts/repair-invoice.connected.cjs` (registered in `run-pg-checks.cjs`). `forms-counter.connected.cjs` now mocks `moduleGuard` (it failed on main since the in-store module's guard). `store-counter.connected.cjs` still fails on main: its register has no stock location (pre-existing, untouched).

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from '@/components/AppLink'
 import PublicForm from '@/components/site/PublicForm'
-import { normalizeForm, publicForm, type FormDefinition } from '@/modules/forms/domain/forms'
+import { DEVICE_INTAKE_TEMPLATE, normalizeForm, publicForm, type FormDefinition } from '@/modules/forms/domain/forms'
 import { formShortcode } from '@/modules/forms/domain/embed'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import Builder from './Builder'
@@ -46,11 +46,21 @@ export default function FormsAdmin() {
       const selected = data.forms.some((item) => item.id === Number(wanted.get('form')))
       setQueue(wanted.get('tab') === 'queue' || !selected)
     }
-    return data.forms
+    return data
   }, [])
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search)
-    load().then((list) => {
+    load().then(({ forms: list, templates: available, canBuild: builder }) => {
+      if (wanted.get('template') === DEVICE_INTAKE_TEMPLATE && builder) {
+        const current = list.find(item => item.slug === DEVICE_INTAKE_TEMPLATE)
+        const template = available.find(item => item.id === DEVICE_INTAKE_TEMPLATE)
+        const next = current ?? template?.form
+        if (next) {
+          setForm(structuredClone(next))
+          setDirty(!current)
+          return
+        }
+      }
       const id = Number(wanted.get('form'))
       const start = list.find((f) => f.id === id) || list[0]
       if (wanted.get('tab') === 'queue') setQueue(true)
@@ -91,7 +101,7 @@ export default function FormsAdmin() {
     const r = await fetch('/api/admin/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: kind, id: form.id }) })
     const data = await r.json().catch(() => null)
     if (!r.ok) { say('error', data?.error || 'انجام نشد'); return }
-    const list = await load()
+    const { forms: list } = await load()
     if (kind === 'duplicate') { setForm(structuredClone(data)); setDirty(false); say('ok', 'کپی ساخته شد.') } else { setForm(list[0] ? structuredClone(list[0]) : null); setDirty(false); if (!list.length) setPicking(true); say('ok', 'فرم حذف شد.') }
   }
   function fromTemplate(template: Template | null) {

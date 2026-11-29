@@ -1,3 +1,7 @@
+Unified device intake 2026-11-29 adds a Forms counter template for phones,
+tablets, laptops, computers and other equipment, with the existing receipt,
+SMS and pickup owners. [Scope](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
+
 Customer and payment follow-through 2026-11-29 covers daily Pay evidence cases,
 customer service tracking, contextual CRM follow-ups and Cloud renewal history.
 [Scope and evidence](handoffs/OPERATIONS_PACK.md#customer-and-payment-follow-through--2026-11-29).

@@ -1,3 +1,8 @@
+# Unified device intake at the counter — 2026-11-29
+
+Continue the merged Forms repair work in `.mobocom/pay-followup-impact` on
+`feat/pay-followup-impact`. [Handoff](../docs/agent/handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
+
 # Customer and payment follow-through — 2026-11-29
 
 Authoritative checkout is `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
