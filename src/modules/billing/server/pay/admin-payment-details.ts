@@ -20,6 +20,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
       select: {
         createdAt: true, expiresAt: true, paidAt: true, transferReference: true, payerPhoneLast4: true, payerVerifiedAt: true,
         ...(canReadPhone && { payerPhoneCiphertext: true }),
+        ...(canReadPhone && { botDelivery: { select: { customerContactCiphertext: true } } }),
         bankEvent: { select: { transferReference: true, occurredAt: true } },
         invoice: { select: {
           number: true, issuedAt: true, paidAt: true,
@@ -38,6 +39,13 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
       try { phone = normalizeMobile(decryptPanelCredential(row.payerPhoneCiphertext)) } catch { /* Old credentials may no longer decrypt. */ }
     }
     if (phone) await payAudit(tx, actor, 'payment.payer-phone.read', id)
+    let botCustomer: AdminPayPaymentDetails['botCustomer'] = null
+    if (row.botDelivery?.customerContactCiphertext) {
+      try {
+        botCustomer = JSON.parse(decryptPanelCredential(row.botDelivery.customerContactCiphertext))
+      } catch { /* A retired encryption key may make an old snapshot unavailable. */ }
+    }
+    if (botCustomer) await payAudit(tx, actor, 'payment.bot-customer.read', id)
     const invoice = row.invoice
     const collection = invoice?.baleCollections[0]
     const receipt = collection?.receipt ?? invoice?.receipts[0]
@@ -52,6 +60,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
       payerPhone: phone || null,
       payerPhoneLast4: row.payerVerifiedAt && /^\d{4}$/.test(row.payerPhoneLast4) ? row.payerPhoneLast4 : null,
       payerVerifiedAt: iso(row.payerVerifiedAt),
+      botCustomer,
       createdAt: row.createdAt.toISOString(), expiresAt: (collection?.expiresAt ?? row.expiresAt).toISOString(),
       invoiceIssuedAt: iso(invoice?.issuedAt),
       confirmedAt: iso(row.paidAt ?? invoice?.paidAt),

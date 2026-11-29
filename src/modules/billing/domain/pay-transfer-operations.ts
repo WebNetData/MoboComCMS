@@ -26,7 +26,7 @@ export type TransferReviewDetail = {
   status: TransferReviewState
   difference: TransferDifference
   deltaRial: string | null
-  collection: null | { id: string; invoiceNumber: string; status: string; invoiceStatus: string; totalRial: string; principalRial: string; expiresAt: string; reason: string; receipt: null | { id: number; status: string; amountRial: string; imageUrl: string; note: string } }
+  collection: null | { id: string; invoiceNumber: string; status: string; invoiceStatus: string; totalRial: string; principalRial: string; expiresAt: string; reason: string; receipt: null | { id: number; status: string; amountRial: string; imageUrl: string | null; note: string } }
   canConfirm: boolean
   canReviewReceipt: boolean
   canRejectReceipt: boolean

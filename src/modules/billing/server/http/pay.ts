@@ -6,6 +6,7 @@ import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { apiOk, apiErr } from '@/modules/public-api/server/v1'
 import { loadMaintenance } from '@/modules/site/server/maintenance'
 import { requirePerm } from '@/modules/identity/server/access'
+import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { updateJsonSetting, sectionSettingsRevision } from '@/modules/settings/server'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { recordRevision } from '@/modules/content/server/revisions'
@@ -339,7 +340,12 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         const before = normalizePaySettings(stored)
         if (sectionSettingsRevision(before) !== expected)
           throw new PayError('تنظیمات تغییر کرده؛ صفحه را تازه کنید', 409)
-        const next = normalizePaySettings(input)
+        const next = normalizePaySettings({ receiptRetentionDays: before.receiptRetentionDays, ...input })
+        if (next.receiptRetentionDays !== before.receiptRetentionDays) {
+          const admin = await requirePerm(req, 'mobocom-pay.manage', tx)
+          if (!admin || admin.id !== actor.id || actor.machine || !actorHasFullAccess(admin))
+            throw new PayError('تغییر دورهٔ نگهداری رسید به دسترسی مدیر کل نیاز دارد', 403)
+        }
         const previousAccounts = new Set(before.bankAccountIds)
         const addedAccounts = next.bankAccountIds.filter(id => !previousAccounts.has(id))
         if (addedAccounts.length && (await tx.bankAccount.count({

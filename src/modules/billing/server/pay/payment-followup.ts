@@ -21,7 +21,7 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
       bankAttestations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20, select: bankFields },
       invoice: { select: { status: true, _count: { select: { receipts: { where: { status: 'PENDING' } } } }, gateway: { select: { provider: true, active: true } },
         receipts: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
-          select: { id: true, status: true, trackingCode: true, adminNote: true, amountMinor: true, createdAt: true, reviewedAt: true } },
+          select: { id: true, status: true, trackingCode: true, adminNote: true, amountMinor: true, createdAt: true, reviewedAt: true, image: true } },
         baleCollections: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
           select: { id: true, status: true, expiresAt: true, activeInvoiceId: true, reviewReason: true, sourceBindings: true,
             settlementMethod: true, receiptId: true, receiptAmountRial: true,
@@ -63,7 +63,7 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
   const reportedAmounts = new Map(collections.flatMap(collection => collection.receiptId && collection.receiptAmountRial !== null
     ? [[collection.receiptId, collection.receiptAmountRial] as const] : []))
   const receipts = (row.invoice?.receipts ?? []).map(receipt => ({
-    id: receipt.id, status: receipt.status, reference: receipt.trackingCode,
+    id: receipt.id, status: receipt.status, reference: receipt.trackingCode, hasImage: Boolean(receipt.image),
     note: receipt.adminNote, amountRial: (reportedAmounts.get(receipt.id) ?? receipt.amountMinor).toString(),
     submittedAt: receipt.createdAt.toISOString(), reviewedAt: receipt.reviewedAt?.toISOString() ?? null,
   }))

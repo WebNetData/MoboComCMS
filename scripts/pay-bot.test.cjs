@@ -5,9 +5,11 @@ require('./pay-bank-notice.cases.cjs')
 require('./pay-bale-collection.cases.cjs')
 require('./pay-usdt-equivalent.cases.cjs')
 const input={api_key:'synthetic',amount:10000,order_id:'order-1',user_id:123456789,type:'purchase'}
-test('bot request preserves exact Toman and bounds hostile claims without retaining personal context',()=>{
+test('bot request preserves exact Toman and admits bounded customer contact fields',()=>{
  const parsed=parseBotPayment({...input,first_name:'علی',username:'example',payment_count:3,register:1735689600,membership_days:-1,balance:25000})
- assert.deepEqual(parsed,{orderId:'order-1',amountRial:'100000',userId:'123456789',type:'purchase',paymentCount:3,membershipDays:-1})
+ assert.deepEqual(parsed,{orderId:'order-1',amountRial:'100000',userId:'123456789',type:'purchase',paymentCount:3,membershipDays:-1,customerName:'علی',username:'example'})
+ assert.equal(parseBotPayment({...input,phone_number:'09120001111'}).phone,'+989120001111')
+ assert.throws(()=>parseBotPayment({...input,phone_number:'invalid'}))
  for(const amount of[0,-1,1.1,'0','010000','10000.5','1e4',' 10000','10000\n','900000000000001',Number.MAX_SAFE_INTEGER,NaN,Infinity])assert.throws(()=>parseBotPayment({...input,amount}))
  for(const patch of[{user_id:0},{user_id:1.1},{type:'paid'},{order_id:'../x'},{order_id:'x'.repeat(101)},{username:'@name'},{payment_count:-1},{membership_days:-2},{balance:-1},{amountRial:'1'}])assert.throws(()=>parseBotPayment({...input,...patch}))
 })

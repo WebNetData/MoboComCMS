@@ -62,7 +62,7 @@ export default function PaymentFollowup({ data, timestamp }: {
     {data.receipts.length ? <ul className={styles.list}>{data.receipts.map(receipt => <li key={receipt.id}>
       <div className={styles.meta}><Badge value={receipt.status} /><span>{money(receipt.amountRial)}</span>{timestamp(receipt.submittedAt)}</div>
       <div className={styles.meta}>
-        <a href={'/api/pay/receipt-image/' + receipt.id} target="_blank" rel="noreferrer">تصویر رسید <bdi>{receipt.id}</bdi> (پنجرهٔ جدید)</a>
+        {receipt.hasImage ? <a href={'/api/pay/receipt-image/' + receipt.id} target="_blank" rel="noreferrer">تصویر رسید <bdi>{receipt.id}</bdi> (پنجرهٔ جدید)</a> : <span>تصویر رسید در دسترس نیست</span>}
         {receipt.reference && <bdi>{receipt.reference}</bdi>}
         {receipt.reviewedAt && <span>بررسی در {timestamp(receipt.reviewedAt)}</span>}
       </div>

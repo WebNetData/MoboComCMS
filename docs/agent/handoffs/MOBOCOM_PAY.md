@@ -3450,6 +3450,26 @@ inactive restoration and successful distinct registration at 1440px dark
 and 390px light. Scoped axe and viewport checks passed. Local screenshots
 are in `var/bank-save`. Source, architecture and security checks passed.
 
+## Bot order contact and receipt image retention — 2026-11-29
+
+The authenticated bot adapter records the first order's `user_id`,
+`username`, `first_name` and optional Iranian mobile `phone_number` in
+the delivery's encrypted customer contact snapshot. Replays cannot replace
+it. Payment details disclose it only to full-access staff and audit each read.
+These fields describe the bot's customer. The verified payer mobile remains
+separate and comes from checkout OTP. Existing orders have no contact snapshot.
+
+The Pay settings revision records the image retention policy. Full-access staff
+can set an interval of 1–3650 days or enter 0 to pause; the default is 90.
+The scheduled sweep applies to reviewed Pay receipt images from the review
+date (submission date for older finalized rows without a review date). It
+preserves pending receipts and all receipt, invoice and payment records.
+An interruption after unlink is retried safely. The scheduler requires
+background jobs enabled or an hourly external cron calling
+`node scripts/run-internal-job.cjs pay-receipt-retention` with the existing
+worker secret. Already deleted files can only be recovered from a
+backup. Migration 20270418230000 is additive and remains unreleased.
+
 ## Receiving continuity without SMS — 2026-11-28
 
 On `fix/pay-bank-account-save-conflict` after `7c8691b9`. An assigned

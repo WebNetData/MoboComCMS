@@ -206,7 +206,7 @@ const adminPaymentInclude = {
   botDelivery: { select: { status: true, attempts: true, updatedAt: true } },
   terminal: true, invoice: { select: {
     ...collectionProjection.select,
-    receipts: { orderBy: { id: 'desc' as const }, take: 20, select: { id: true } },
+    receipts: { where: { image: { not: '' } }, orderBy: { id: 'desc' as const }, take: 20, select: { id: true } },
     _count: { select: { receipts: { where: { status: 'PENDING' } } } },
   } },
 } satisfies Prisma.PayPaymentInclude
@@ -309,6 +309,7 @@ export async function adminPayOverview(actor: PayActor) {
       permissions: {
         manage: manages,
         searchPayerPhone: Boolean(admin && !actor.machine && admin.id === actor.id && actorHasFullAccess(admin)),
+        manageReceiptRetention: Boolean(admin && !actor.machine && admin.id === actor.id && actorHasFullAccess(admin)),
         settle: Boolean(await requirePerm(actor.req, 'mobocom-pay.settle', tx)),
       },
       merchants: merchants.map((row) =>

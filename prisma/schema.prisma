@@ -6353,6 +6353,7 @@ model PayBotDelivery {
   callbackTokenCiphertext String
   ackPolicy String
   customerRefHash String
+  customerContactCiphertext String @default("")
   orderType String
   status String @default("WAITING")
   version Int @default(1)

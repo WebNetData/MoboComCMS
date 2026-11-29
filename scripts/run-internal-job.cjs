@@ -8,6 +8,7 @@ const paths = {
   'store-marketing': '/api/internal/store-marketing/run',
   // Background queue (bulk import slices and other heavy admin work) and stalled-import recovery.
   imports: '/api/internal/imports/run',
+  'pay-receipt-retention': '/api/internal/pay-receipt-retention/run',
 }
 const path = paths[kind]
 if (!path) {

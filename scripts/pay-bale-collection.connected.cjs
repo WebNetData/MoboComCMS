@@ -1011,19 +1011,22 @@ async function main() { try {
   const archived = await pay.merchantAdminDetail(admin, payMerchant.id)
   assert.equal(archived.terminals.find(item => item.id === payTerminal.id).bankAccountId, assignedBank.id)
   assert.equal(archived.bankAccounts.find(item => item.id === assignedBank.id).eligible, false)
-  async function settingsCall(method, resource, body, sameOrigin = true) {
-    const headers = new Headers(admin.req.headers)
+  async function settingsCall(method, resource, body, sameOrigin = true, viewer = admin) {
+    const headers = new Headers(viewer.req.headers)
     if (body) headers.set('content-type', 'application/json')
     if (!sameOrigin) headers.delete('origin')
     return payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/' + resource, { method, headers, body: body && JSON.stringify(body) }), { params: Promise.resolve({ resource }) })
   }
   const { data: currentSettings } = await (await settingsCall('GET', 'overview')).json()
   assert.ok(currentSettings.settings.bankAccountIds.includes(assignedBank.id))
-  const changedSettings = { ...currentSettings.settings, settingsRevision: currentSettings.settingsRevision, providerId: 'test-continuity' }
+  assert.equal(currentSettings.settings.receiptRetentionDays, 90)
+  const changedSettings = { ...currentSettings.settings, settingsRevision: currentSettings.settingsRevision, providerId: 'test-continuity', receiptRetentionDays: 60 }
+  assert.equal((await settingsCall('PATCH', 'settings', changedSettings, true, payOnlyActor)).status, 403)
   const savedSettings = await settingsCall('PATCH', 'settings', changedSettings)
   assert.equal(savedSettings.status, 200, await savedSettings.clone().text())
   const { data: persistedSettings } = await (await settingsCall('GET', 'overview')).json()
   assert.equal(persistedSettings.settings.providerId, 'test-continuity')
+  assert.equal(persistedSettings.settings.receiptRetentionDays, 60)
   assert.ok(persistedSettings.settings.bankAccountIds.includes(assignedBank.id))
   const invalidBank = await settingsCall('PATCH', 'settings', { ...persistedSettings.settings, settingsRevision: persistedSettings.settingsRevision, bankAccountIds: [...persistedSettings.settings.bankAccountIds, 2147483647] })
   assert.equal(invalidBank.status, 409)

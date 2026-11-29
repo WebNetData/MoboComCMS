@@ -76,6 +76,7 @@ export function defaults(): PaySettings {
     maxPaymentRial: '1000000000',
     minSettlementRial: '100000',
     paymentMinutes: 30,
+    receiptRetentionDays: 90,
     rails: RAILS.map((row) => ({
       ...row,
       enabled: row.id === 'IRR_BANK',
@@ -136,6 +137,7 @@ export function normalizePaySettings(input: unknown): PaySettings {
     maxPaymentRial: max.toString(),
     minSettlementRial: rial(raw.minSettlementRial).toString(),
     paymentMinutes: integer(raw.paymentMinutes, 5, 120),
+    receiptRetentionDays: integer(raw.receiptRetentionDays, 0, 3650),
     rails,
   }
 }
