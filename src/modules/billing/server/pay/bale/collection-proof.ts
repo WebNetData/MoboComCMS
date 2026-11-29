@@ -5,6 +5,7 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { paySettings } from '../settings'
 import { sourceOwner } from './access'
 import { autoTransferConfig } from '@/modules/billing/domain/auto-transfer'
+import { bankCutoverAllowed } from '../bank-cutover-history'
 import { matchesFrozenSms, smsCredentialsReady } from './collection-context'
 
 /** Both automatic matching and reviewed admission recheck the same CURRENT authority. */
@@ -30,6 +31,9 @@ export async function collectionSourceActor(tx: Prisma.TransactionClient, row: P
     throw new PayError('دریافت این روش متوقف است', 503)
   const config = autoTransferConfig(invoice.gateway.config)
   const ids = config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds
-  if (!config.autoVerify || !ids.includes(row.bankAccountId)) throw new PayError('تنظیمات روش تأیید تغییر کرده است', 503)
+  const pay = invoice.payCollection
+  const pinnedAt = pay?.assignedBankAccountId === row.bankAccountId ? pay.createdAt : row.createdAt
+  if (!config.autoVerify || !ids.includes(row.bankAccountId) &&
+      !await bankCutoverAllowed(tx, row.bankAccountId, pinnedAt, row.gatewayId)) throw new PayError('تنظیمات روش تأیید تغییر کرده است', 503)
   return { actor, invoice }
 }

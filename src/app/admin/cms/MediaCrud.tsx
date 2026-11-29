@@ -8,6 +8,7 @@ import FileUpload, { CopyToServer } from '@/components/admin/FileUpload'
 import AiAutofill from './AiAutofill'
 import { useAiPageRecord } from '@/components/admin/ai/PageContext'
 import PaidAccessPanel from '@/components/admin/PaidAccessPanel'
+import { usePublicationFocus } from './use-publication-focus'
 import PublishReview, { previewValue, type ReviewRow } from './PublishReview'
 import BulkActions, { runBulkAction, type BulkAction } from './BulkActions'
 import AdminPagination from './AdminPagination'
@@ -133,6 +134,8 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
   const [loading, setLoading] = useState(true)
   const [form, setForm] = useState<Record<string, any> | null>(null)
   const [editId, setEditId] = useState<number | null>(null)
+  const qualityEnabled = ['cinema-titles', 'games', 'software'].includes(type)
+  usePublicationFocus(qualityEnabled && form !== null && editId !== null)
   useAiPageRecord(type, editId, form !== null)
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -372,6 +375,7 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
           {subtitle && <p className="muted text-sm mt-3">{subtitle}</p>}
         </div>
         <div className="flex gap-2 items-center">
+          {qualityEnabled && <a href="/admin/publication-quality" className="btn btn-ghost">{fa ? 'کنترل کیفیت انتشار' : 'Publication quality'}</a>}
           {msg && <span className={msg.tone === 'err' ? 'error-text' : 'badge badge-green'}>{msg.text}</span>}
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => (form ? setForm(null) : open())}>{form ? (fa ? 'انصراف' : 'Cancel') : `+ ${fa ? 'افزودن' : 'Add'}`}</button>
         </div>

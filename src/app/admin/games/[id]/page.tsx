@@ -11,6 +11,7 @@ import { LinksEditor, RequirementsEditor, TermPicker, type LinkRow } from '../..
 import { GamesShell, Notice, fa, send } from '../shared'
 import UpdatesEditor from './UpdatesEditor'
 import AiAutofill from '../../cms/AiAutofill'
+import { usePublicationFocus } from '../../cms/use-publication-focus'
 import PublishReview, { previewValue, type ReviewRow } from '../../cms/PublishReview'
 import type { AutofillField } from '@/modules/ai/domain/autofill'
 import { HEALTH_CHECKS, healthIssues } from '@/modules/games/domain/games'
@@ -93,6 +94,7 @@ export default function GameEditorPage() {
   const router = useRouter()
   const isNew = id === 'new'
   const [form, setForm] = useState<Form | null>(isNew ? EMPTY : null)
+  usePublicationFocus(!isNew && form !== null)
   const [franchises, setFranchises] = useState<{ id: number; title: string }[]>([])
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')

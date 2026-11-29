@@ -7,6 +7,7 @@ import { bankAmountRange, invoicePrincipalRial } from '@/modules/billing/domain/
 import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
 import { auditSystemStrict } from '@/platform/audit/server'
 import { payTransaction } from '../context'
+import { bankCutoverAllowed } from '../bank-cutover-history'
 import { baleCollectionContext } from './collection-context'
 
 export async function createBaleCollectionInTransaction(tx: Prisma.TransactionClient, invoiceNumber: string, gatewayId: number) {
@@ -23,7 +24,13 @@ export async function createBaleCollectionInTransaction(tx: Prisma.TransactionCl
     if (user?.status !== 'ACTIVE' || await globalAuthenticationDenied(invoice.userId, now, tx)) throw new PayError('حساب پرداخت‌کننده در دسترس نیست', 403)
   }
   const pay = invoice.payCollection
-  const context = await baleCollectionContext(tx, gatewayId, undefined, pay ? { merchantUserId: pay.merchant.userId, bankAccountId: pay.bankAccountId } : undefined, { routingKey: invoice.number, assignedBankAccountId: pay?.assignedBankAccountId && isAutomaticTransfer(gateway) ? pay.assignedBankAccountId : null })
+  const assigned = pay?.assignedBankAccountId && isAutomaticTransfer(gateway) ? pay.assignedBankAccountId : null
+  const merchant = pay ? { merchantUserId: pay.merchant.userId, bankAccountId: pay.bankAccountId } : undefined
+  const destination = { routingKey: invoice.number, assignedBankAccountId: assigned }
+  const context = await baleCollectionContext(tx, gatewayId, undefined, merchant, destination).catch(async error => {
+    if (!(error instanceof PayError) || !assigned || !pay || !await bankCutoverAllowed(tx, assigned, pay.createdAt, gatewayId)) throw error
+    return baleCollectionContext(tx, gatewayId, undefined, merchant, { ...destination, fixedBankAccountId: assigned, retainedCutover: true })
+  })
   const { bank, owner, policy } = context
   await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id = ${bank.id} FOR SHARE`)
   if (!owner) throw new PayError('مسئول درخواست پرداخت پیدا نشد', 409)

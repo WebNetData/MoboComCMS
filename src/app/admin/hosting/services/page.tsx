@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import Link from '@/components/AppLink'
+import { useSearchParams } from '@/platform/routing/navigation'
 import { cycleMeta, kindMeta } from '@/modules/hosting/domain/catalog'
 import { HOSTING_RENEWAL_HORIZON_DAYS, SERVICE_STATUS, type ServiceStatus } from '@/modules/hosting/domain/services'
 import { Notice, Pager, fa, faDate, send, useJson } from '../../store/shared'
@@ -39,15 +41,32 @@ function ServiceDueDate({ dueAt, reminderAt, showReminder }: { dueAt: string | n
 }
 
 export default function HostingServicesPage() {
+  return <Suspense fallback={<HostingShell title="سرویس‌های مشتریان" hint="پیگیری، تحویل و پیشینهٔ سرویس"><p role="status">در حال دریافت سرویس‌ها…</p></HostingShell>}>
+    <ServiceRoute />
+  </Suspense>
+}
+
+function ServiceRoute() {
+  const id = useSearchParams().get('serviceId')
+  if (id !== null && (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2_147_483_647)) {
+    return <HostingShell title="پیگیری سرویس" hint="پروندهٔ سرویس مشتری">
+      <Notice tone="error">شناسهٔ سرویس معتبر نیست.</Notice>
+      <Link className="btn btn-ghost" href="/admin/hosting/services">همهٔ سرویس‌ها</Link>
+    </HostingShell>
+  }
+  return <Services key={id || 'all'} serviceId={id ?? undefined} />
+}
+
+function Services({ serviceId }: { serviceId?: string }) {
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const renewalQueue = status === 'RENEWALS'
-  const { data: result, error, loading, reload } = useJson<Data>(`/api/admin/hosting/services?status=${status}&q=${encodeURIComponent(query)}&page=${page}`)
+  const { data: result, error, loading, reload } = useJson<Data>(serviceId ? `/api/admin/hosting/services?id=${serviceId}` : `/api/admin/hosting/services?status=${status}&q=${encodeURIComponent(query)}&page=${page}`)
   const data = result?.renewalQueue === renewalQueue ? result : null
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<number | null>(serviceId ? Number(serviceId) : null)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => (current ? { ...current, [key]: value } : current))
@@ -77,7 +96,8 @@ export default function HostingServicesPage() {
     void run({ op, id: row.id, reason }, 'وضعیت سرویس تغییر کرد.')
   }
 
-  return <HostingShell title="سرویس‌های مشتریان" hint="سفارش‌های پرداخت‌شده، تحویل دستی، تعلیق و حذف. هر کار در تاریخچهٔ سرویس ثبت و به مشتری اطلاع داده می‌شود.">
+  return <HostingShell title={serviceId ? 'پیگیری سرویس' : 'سرویس‌های مشتریان'} hint={serviceId ? 'وضعیت، اقدامات مدیریتی و تاریخچهٔ سرویس' : 'سفارش‌های پرداخت‌شده، تحویل دستی، تعلیق و حذف. هر کار در تاریخچهٔ سرویس ثبت و به مشتری اطلاع داده می‌شود.'}
+    actions={serviceId && <Link className="btn btn-ghost" href="/admin/hosting/operations">بازگشت به مرکز عملیات</Link>}>
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
@@ -106,18 +126,20 @@ export default function HostingServicesPage() {
     </section>}
 
     <section className="sa-card" aria-label="فهرست سرویس‌ها" aria-busy={loading}>
-      <div className="hx-filters">
+      {!serviceId && <div className="hx-filters">
         <div className="hx-choice" role="group" aria-label="وضعیت"><div>
           {[['', `همه${!status && data ? ` (${fa(data.total)})` : ''}`], ['RENEWALS', 'سررسید و تمدید'], ...Object.entries(SERVICE_STATUS).map(([id, item]) => [id, id === 'PENDING' && data?.waiting ? `${item.label} (${fa(data.waiting)})` : item.label]), ['TASKS', `کارهای افزودنی${data?.tasks ? ` (${fa(data.tasks)})` : ''}`]].map(([id, label]) => <label key={id} className={status === id ? 'is-on' : ''} data-renewals={id === 'RENEWALS' ? '' : undefined}><input type="radio" name="status" checked={status === id} onChange={() => { setStatus(id); setPage(1) }} /><span>{label}</span></label>)}
         </div></div>
         <form role="search" onSubmit={(event) => { event.preventDefault(); setQuery(q); setPage(1) }}><input className="input" type="search" aria-label="جست‌وجو" placeholder="ایمیل، دامنه، آی‌پی یا شماره" value={q} onChange={(event) => setQ(event.target.value)} /></form>
-      </div>
+      </div>}
+      {serviceId && <h2 className="hx-focused-title">{data?.services[0]?.label ?? <>سرویس <bdi>{fa(Number(serviceId))}</bdi></>}</h2>}
+      {serviceId && !data && !error && <p className="sa-hint" role="status">در حال دریافت سرویس…</p>}
       {renewalQueue && <RenewalSummary total={data?.total} />}
       {renewalQueue && <RenewalReminderBatch onQueued={() => void reload()} />}
       {renewalQueue && !data && !error && <p className="sa-hint" role="status">در حال دریافت سررسیدها…</p>}
       {data && !data.services.length && <div className="hx-empty">
-        <h2>{renewalQueue ? 'سرویسی نیازمند تمدید نیست' : status || query ? 'سرویسی با این شرایط نیست' : 'هنوز سرویسی فروخته نشده است'}</h2>
-        {!renewalQueue && <p className="sa-hint">پس از پرداخت هر سفارش میزبانی، سرویس آن این‌جا ساخته می‌شود.</p>}
+        <h2>{serviceId ? 'سرویس پیدا نشد' : renewalQueue ? 'سرویسی نیازمند تمدید نیست' : status || query ? 'سرویسی با این شرایط نیست' : 'هنوز سرویسی فروخته نشده است'}</h2>
+        {!serviceId && !renewalQueue && <p className="sa-hint">پس از پرداخت هر سفارش میزبانی، سرویس آن این‌جا ساخته می‌شود.</p>}
       </div>}
       {data && data.services.length > 0 && <div className="sa-table-wrap"><table className="sa-table">
         <thead><tr><th>{renewalQueue ? 'سرویس و سررسید' : 'سرویس'}</th><th>مشتری</th><th>دوره و مبلغ</th>{!renewalQueue && <th>تمدید</th>}<th>وضعیت</th><th><span className="sr-only">عملیات</span></th></tr></thead>
@@ -144,6 +166,7 @@ export default function HostingServicesPage() {
             </div></td>
           </tr>,
           open === row.id && <tr key={`${row.id}-history`} className="hx-history-row"><td colSpan={renewalQueue ? 5 : 6}>
+            {!row.actions.length && <p className="sa-hint">هنوز اقدامی ثبت نشده است.</p>}
             <ol className="hx-history">{row.actions.map((action) => <li key={action.id}><b>{ACTION[action.kind] || action.kind}</b> <span className="hx-spec">{action.actor === 'STAFF' ? 'کارشناس' : action.actor === 'CUSTOMER' ? 'مشتری' : 'سیستم'} · {faDate(action.createdAt, true)}{action.status === 'WAITING' ? ' · در انتظار' : action.status === 'FAILED' ? ' · ناموفق' : ''}</span>{(action.detail || action.error) && <div className="hx-spec">{action.error || action.detail}</div>}</li>)}</ol>
           </td></tr>]
         })}</tbody>

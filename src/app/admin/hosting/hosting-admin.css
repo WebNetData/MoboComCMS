@@ -72,3 +72,30 @@
 .hx-batch-delivery li, .hx-batch-outcomes li { border: 1px solid var(--border); border-radius: 9px; padding: 10px; }
 .hx-batch-delivery strong, .hx-batch-outcomes strong { color: var(--text); }
 .hx-batch-outcomes { display: grid; gap: 8px; }
+
+.admin-shell .hx-admin .hx-attention { display: grid; gap: 16px; }
+.admin-shell .hx-admin .hx-attention header :is(h2, p), .admin-shell .hx-admin .hx-attention-item :is(h3, p) { margin: 0; }
+.admin-shell .hx-admin .hx-attention header p { margin-block-start: 4px; }
+.admin-shell .hx-admin .hx-attention-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-shell .hx-admin .hx-attention-filter .btn { min-height: 44px; gap: 8px; white-space: normal; text-align: start; }
+.admin-shell .hx-admin .hx-attention-filter strong { font-variant-numeric: tabular-nums; }
+.admin-shell .hx-admin .hx-attention-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.admin-shell .hx-admin .hx-attention-item {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 16px;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-soft); overflow-wrap: anywhere;
+}
+.admin-shell .hx-admin .hx-attention-item h3 { font-size: 1rem; }
+.admin-shell .hx-admin .hx-attention-item p { margin-block-start: 4px; }
+.admin-shell .hx-admin .hx-attention-item dl { display: grid; gap: 4px; margin: 0; }
+.admin-shell .hx-admin .hx-attention-item dl > div { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.admin-shell .hx-admin .hx-attention-item dt { font-weight: 650; }
+.admin-shell .hx-admin .hx-attention-item dd { margin: 0; min-width: 0; }
+.admin-shell .hx-admin .hx-attention-item .btn { min-height: 44px; justify-self: start; }
+.admin-shell .hx-admin .hx-attention :is(button, a):focus-visible {
+  outline: 2px solid var(--sds-color-text-default-default, var(--text)); outline-offset: 2px;
+}
+.admin-shell .hx-admin .hx-attention-empty { margin: 0; padding: 16px; border: 1px dashed var(--border); border-radius: 10px; }
+.admin-shell .hx-admin .hx-focused-title { margin: 0 0 12px; }
+@media(max-width:800px) {
+  .admin-shell .hx-admin .hx-attention-item { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}

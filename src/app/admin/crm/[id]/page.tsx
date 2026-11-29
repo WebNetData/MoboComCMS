@@ -17,9 +17,11 @@ type Profile = {
   timeline: Event[]
   counts: Record<string, number>
   services: CustomerServiceHistory
+  activitySources?: Record<'payment' | 'hosting', { status: 'available' | 'restricted' | 'unavailable'; hasMore: boolean }>
+  additionalActivity?: Event[]
 }
-const ICON: Record<string, string> = { order: '🛒', ticket: '🎫', chat: '💬', wallet: '👛', return: '↩️', note: '📝', review: '⭐', signup: '👋' }
-const KINDS = [['', 'همه'], ['order', 'سفارش‌ها'], ['ticket', 'تیکت‌ها'], ['chat', 'گفت‌وگوها'], ['wallet', 'کیف پول'], ['return', 'مرجوعی'], ['review', 'نظرها'], ['note', 'یادداشت‌ها'], ['communication', 'ارتباط‌های بازاریابی'], ['service', 'خدمات و تعمیرات']] as const
+const ICON: Record<string, string> = { order: '🛒', ticket: '🎫', chat: '💬', wallet: '👛', return: '↩️', note: '📝', review: '⭐', signup: '👋', payment: '💳', hosting: '☁️' }
+const KINDS = [['', 'همه'], ['order', 'سفارش‌ها'], ['ticket', 'تیکت‌ها'], ['payment', 'پرداخت‌ها'], ['hosting', 'سرویس‌های ابری'], ['chat', 'گفت‌وگوها'], ['wallet', 'کیف پول'], ['return', 'مرجوعی'], ['review', 'نظرها'], ['note', 'یادداشت‌ها'], ['communication', 'ارتباط‌های بازاریابی'], ['service', 'خدمات و تعمیرات']] as const
 
 async function post(body: Record<string, unknown>) {
   const response = await fetch('/api/admin/crm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
@@ -57,7 +59,8 @@ export default function CustomerFile() {
   const c = data.customer
   async function addNote(event: FormEvent) { event.preventDefault(); const result = await post({ id: c.id, note }); if (result.ok) { setNote(''); void load() } else setError(result.error) }
   async function toggleTag(value: string, on: boolean) { const result = await post({ id: c.id, tag: value, on }); if (result.ok) { setTag(''); void load() } else setError(result.error) }
-  const events = kind ? data.timeline.filter((event) => event.kind === kind) : data.timeline
+  const source = kind === 'payment' || kind === 'hosting' ? data.activitySources?.[kind] : undefined
+  const events = kind ? (source ? data.additionalActivity ?? [] : data.timeline).filter(event => event.kind === kind) : data.timeline
   return <div className="sa crm-customer-file" dir="rtl">
     <nav aria-label="مسیر پرونده"><Link className="sa-link" href="/admin/crm">{CRM_TITLE}</Link></nav>
     <header className="sa-head crm-head">
@@ -85,7 +88,10 @@ export default function CustomerFile() {
 
     <div className="sa-editor">
       <section className="sa-card">
-        <header className="sa-card-head"><h2>تاریخچهٔ اخیر مشتری</h2><div className="crm-filters">{KINDS.filter(([value]) => value !== 'service' || data.services?.status === 'available').map(([value, label]) => <button key={value} type="button" className={kind === value ? 'is-active' : ''} aria-pressed={kind === value} onClick={() => setKind(value)}>{label}</button>)}</div></header>
+        <header className="sa-card-head"><h2>تاریخچهٔ اخیر مشتری</h2><div className="crm-filters">{KINDS.filter(([value]) => value === 'service' ? data.services?.status === 'available'
+          : value === 'payment' || value === 'hosting' ? data.activitySources?.[value]?.status !== 'restricted' : true).map(([value, label]) => <button key={value} type="button" className={kind === value ? 'is-active' : ''} aria-pressed={kind === value} onClick={() => setKind(value)}>{label}</button>)}</div></header>
+        {source?.status === 'unavailable' && <Notice tone="error">سابقهٔ این بخش دریافت نشد. <button type="button" className="sa-link" onClick={() => void load()}>تلاش دوباره</button></Notice>}
+        {source?.hasMore && <p className="sa-hint">۳۰ مورد اخیر نمایش داده شده است.</p>}
         <ol className="crm-timeline">{events.map((event, index) => <li key={`${event.kind}-${index}`} className={event.tone ? `is-${event.tone}` : ''}>
           <span className="crm-ico" aria-hidden="true">{ICON[event.kind] || '•'}</span>
           <div>{event.href ? <Link className="sa-link" href={event.href}><b>{event.title}</b></Link> : <b>{event.title}</b>}{event.detail && <p>{event.detail}</p>}</div>

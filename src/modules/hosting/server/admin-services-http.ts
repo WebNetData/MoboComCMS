@@ -8,12 +8,15 @@ import { completeHostingTask } from '@/modules/hosting/server/addons'
 
 const PERMISSIONS = ['hosting.manage']
 
-/** GET /api/admin/hosting/services?status=&q=&page= */
+/** GET /api/admin/hosting/services?id= or ?status=&q=&page= */
 export async function GET_admin_services(req: NextRequest) {
   const g = await adminGuard(req, 'hosting', PERMISSIONS)
   if ('response' in g) return g.response
   const url = new URL(req.url)
-  const response = ok(await adminHostingServices({ status: url.searchParams.get('status') || '', q: url.searchParams.get('q') || '', page: Number(url.searchParams.get('page')) || 1 }))
+  const service = url.searchParams.get('id')
+  const serviceId = service === null ? undefined : Number(service)
+  if (serviceId !== undefined && (!/^[1-9]\d{0,9}$/.test(service ?? '') || serviceId > 2_147_483_647)) return err('شناسهٔ سرویس معتبر نیست', 422)
+  const response = ok(await adminHostingServices({ status: url.searchParams.get('status') || '', q: url.searchParams.get('q') || '', page: Number(url.searchParams.get('page')) || 1, serviceId }))
   response.headers.set('cache-control', 'private, no-store')
   return response
 }

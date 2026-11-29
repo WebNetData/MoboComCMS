@@ -7,6 +7,7 @@ import { baleEffectiveStart, type BaleCheckout } from '@/modules/billing/domain/
 import { auditSystemStrict } from '@/platform/audit/server'
 import { payTransaction } from '../context'
 import { requirePayPayer } from '../payer'
+import { bankCutoverAllowed } from '../bank-cutover-history'
 import { baleCollectionContext, matchesFrozenSms } from './collection-context'
 import { createBaleCollectionInTransaction } from './collection-create'
 import { invoiceDueMinor } from '@/modules/billing/server/billing'
@@ -41,9 +42,17 @@ export function collectionReceiptAvailability(row: Awaited<ReturnType<typeof col
   return { lateReceiptAllowed, canSubmit: eligible && (row.expiresAt > now || lateReceiptAllowed) }
 }
 
-function checkoutContext(tx: Prisma.TransactionClient, row: Awaited<ReturnType<typeof collectionFor>>) {
+async function checkoutContext(tx: Prisma.TransactionClient, row: Awaited<ReturnType<typeof collectionFor>>) {
   const pay = row.invoice.payCollection
-  return baleCollectionContext(tx, row.gatewayId, undefined, pay ? { merchantUserId: pay.merchant.userId, bankAccountId: row.bankAccountId } : undefined, { fixedBankAccountId: row.bankAccountId })
+  const merchant = pay ? { merchantUserId: pay.merchant.userId, bankAccountId: row.bankAccountId } : undefined
+  const destination = { fixedBankAccountId: row.bankAccountId }
+  try {
+    return await baleCollectionContext(tx, row.gatewayId, undefined, merchant, destination)
+  } catch (error) {
+    const pinnedAt = pay?.assignedBankAccountId === row.bankAccountId ? pay.createdAt : row.createdAt
+    if (!(error instanceof PayError) || !await bankCutoverAllowed(tx, row.bankAccountId, pinnedAt, row.gatewayId)) throw error
+    return baleCollectionContext(tx, row.gatewayId, undefined, merchant, { ...destination, retainedCutover: true })
+  }
 }
 
 export function baleCheckout(id: string, req: NextRequest): Promise<BaleCheckout> {

@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { createSectionSettingsHistory, sectionSettingsRevision } from '@/modules/settings/server'
-import { normalizeExpertWorkPolicy, type ExpertWorkQueue, type ExpertWorkSource } from '@/modules/support/domain/expert-work-sla'
+import { normalizeExpertWorkPolicy, type ExpertWorkQueue, type ExpertWorkSource, type ExpertWorkView } from '@/modules/support/domain/expert-work-sla'
 import { EXPERT_WAIT_END, EXPERT_WAIT_START } from '@/modules/support/server/expert-work-wait'
 
 const pageSize = 25
@@ -30,29 +30,50 @@ const paidFormWork = Prisma.sql`
   FROM "FormSubmission" f
   JOIN "SiteForm" sf ON sf.id = f."formId"
   JOIN "Order" o ON o.id = f."orderId" AND o."userId" = f."userId" AND o.status = 'PAID'
-  WHERE f."payStatus" = 'PAID' AND f."paidAt" IS NOT NULL AND f.status NOT IN ('SPAM','ARCHIVED')
+  WHERE f."userId" IS NOT NULL AND f."payStatus" = 'PAID' AND f."paidAt" IS NOT NULL AND f.status NOT IN ('SPAM','ARCHIVED')
     AND f.stage NOT IN ('','DONE','REJECTED')
 `
 
-type Overdue = {
+type QueueRow = {
   id: number
   title: string
   formId: number | null
   assignee: string | null
+  assigneeId: number | null
+  ticket: ExpertWorkQueue['items'][number]['ticket']
+  pausedSince: Date | null
   claimDue: Date | null
   replyDue: Date | null
   deliveryDue: Date | null
 }
 
-export async function expertWorkQueue(source: ExpertWorkSource, after: number | null, now = new Date()): Promise<ExpertWorkQueue> {
+type Viewer = { id: number; manager: boolean; formIds: number[] }
+
+export async function expertWorkQueue(source: ExpertWorkSource, after: number | null, now = new Date(), view: ExpertWorkView = 'overdue', viewer?: Viewer): Promise<ExpertWorkQueue> {
   const policy = await expertWorkSettings(source).read()
   const work = source === 'store' ? paidStoreWork : paidFormWork
-  const rows = await db.$queryRaw<Overdue[]>(Prisma.sql`
+  const scope = viewer?.manager === false
+    ? Prisma.sql`AND (w."assigneeId" IS NULL OR w."assigneeId" = ${viewer.id}) ${source === 'form'
+      ? viewer.formIds.length ? Prisma.sql`AND w."formId" IN (${Prisma.join(viewer.formIds)})` : Prisma.sql`AND FALSE`
+      : Prisma.empty}`
+    : Prisma.empty
+  const views = {
+    all: Prisma.empty,
+    available: Prisma.sql`AND w."assigneeId" IS NULL`,
+    mine: Prisma.sql`AND w."assigneeId" = ${viewer?.id ?? null}::int`,
+    waiting: Prisma.sql`AND t.status = 'PENDING'`,
+    overdue: Prisma.sql`AND (
+      (deadlines.claim <= ${now} AND w."assigneeId" IS NULL)
+      OR (deadlines.reply <= ${now} AND t.status = 'OPEN' AND (t."lastStaffAt" IS NULL OR t."lastCustomerAt" >= t."lastStaffAt"))
+      OR deadlines.delivery <= COALESCE(paused.since, ${now})
+    )`,
+  }
+  const rows = await db.$queryRaw<QueueRow[]>(Prisma.sql`
     WITH work AS (${work})
-    SELECT w.id, w.title, w."formId", COALESCE(NULLIF(u.name, ''), NULLIF(u.email, '')) AS assignee,
-      CASE WHEN deadlines.claim <= ${now} AND w."assigneeId" IS NULL THEN deadlines.claim END AS "claimDue",
-      CASE WHEN deadlines.reply <= ${now} AND t.status = 'OPEN' THEN deadlines.reply END AS "replyDue",
-      CASE WHEN deadlines.delivery <= COALESCE(paused.since, ${now}) THEN deadlines.delivery END AS "deliveryDue"
+    SELECT w.id, w.title, w."formId", w."assigneeId", NULLIF(u.name, '') AS assignee, t.status AS ticket, paused.since AS "pausedSince",
+      CASE WHEN w."assigneeId" IS NULL THEN deadlines.claim END AS "claimDue",
+      CASE WHEN t.status = 'OPEN' AND (t."lastStaffAt" IS NULL OR t."lastCustomerAt" >= t."lastStaffAt") THEN deadlines.reply END AS "replyDue",
+      deadlines.delivery AS "deliveryDue"
     FROM work w
     LEFT JOIN "User" u ON u.id = w."assigneeId"
     LEFT JOIN "Ticket" t ON t."expertRequestKey" = ${source} || ':' || w.id::text
@@ -87,20 +108,25 @@ export async function expertWorkQueue(source: ExpertWorkSource, after: number | 
           + COALESCE(waits.elapsed, interval '0 seconds') AS delivery
     ) deadlines
     WHERE (${after}::int IS NULL OR w.id > ${after}::int)
-      AND (
-        (deadlines.claim <= ${now} AND w."assigneeId" IS NULL)
-        OR (deadlines.reply <= ${now} AND t.status = 'OPEN' AND (t."lastStaffAt" IS NULL OR t."lastCustomerAt" >= t."lastStaffAt"))
-        OR deadlines.delivery <= COALESCE(paused.since, ${now})
-      )
+      ${scope}
+      ${views[view]}
     ORDER BY w.id ASC
     LIMIT ${pageSize + 1}
   `)
   const items = rows.slice(0, pageSize).map(row => ({
-    id: row.id, title: row.title, assignee: row.assignee,
+    id: row.id, formId: row.formId, title: row.title,
+    assignee: row.assignee || (row.assigneeId ? `کارشناس ${row.assigneeId.toLocaleString('fa-IR')}` : null),
+    assigneeId: row.assigneeId, mine: row.assigneeId !== null && row.assigneeId === viewer?.id, ticket: row.ticket,
     href: source === 'store' ? `/admin/store/orders/${row.id}` : `/admin/forms?form=${row.formId}&tab=inbox&entry=${row.id}`,
     deadlines: ([
       ['claim', row.claimDue], ['reply', row.replyDue], ['delivery', row.deliveryDue],
-    ] as const).flatMap(([kind, date]) => date ? [{ kind, dueAt: date.toISOString() }] : []),
+    ] as const).flatMap(([kind, date]) => {
+      if (!date) return []
+      const paused = kind === 'delivery' && row.pausedSince !== null
+      const overdue = date <= (paused ? row.pausedSince! : now)
+      if (view === 'overdue' && !overdue) return []
+      return [{ kind, dueAt: date.toISOString(), paused, overdue }]
+    }),
   }))
-  return { policy, revision: sectionSettingsRevision(policy), items, nextAfter: rows.length > pageSize ? items.at(-1)?.id ?? null : null }
+  return { policy, revision: sectionSettingsRevision(policy), manager: viewer?.manager ?? true, items, nextAfter: rows.length > pageSize ? items.at(-1)?.id ?? null : null }
 }

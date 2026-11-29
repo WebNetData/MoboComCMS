@@ -1,0 +1,73 @@
+.workspace {
+  display: grid;
+  gap: var(--sds-size-space-400, 1rem);
+  color: var(--sds-color-text-default-default);
+}
+
+.hero, .controls, .card, .message {
+  border: 1px solid var(--sds-color-border-default-default);
+  border-radius: var(--sds-size-radius-400, 1rem);
+  background: var(--sds-color-background-default-default);
+  padding: clamp(1rem, 2.25vw, 1.65rem);
+}
+
+.hero, .controls, .cardHeader, .issue, .pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem 1rem;
+}
+
+.hero { border-inline-start: .25rem solid var(--sds-color-background-brand-default); }
+.hero h1, .card h2 { margin: 0; overflow-wrap: anywhere; }
+.hero h1 { font-size: clamp(1.4rem, 2.4vw, 2rem); }
+.hero p { margin: .5rem 0 0; color: var(--sds-color-text-default-secondary); max-inline-size: 58ch; }
+
+.metric { display: grid; gap: .25rem; }
+.metric strong { font-size: 1.8rem; }
+.metric span, .state { font-size: .82rem; color: var(--sds-color-text-default-secondary); }
+.controls { padding-block: .85rem; }
+.sections { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+.sectionButton {
+  border: 1px solid var(--sds-color-border-default-default);
+  background: var(--sds-color-background-default-default);
+  border-radius: .65rem;
+  padding: .55rem .8rem;
+  min-block-size: 2.75rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sectionButton[aria-pressed="true"] {
+  border-color: var(--sds-color-background-brand-default);
+  box-shadow: inset 0 -.18rem var(--sds-color-background-brand-default);
+  font-weight: 700;
+}
+
+.filter { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+.cards, .issues { margin: 0; padding: 0; list-style: none; display: grid; gap: .65rem; }
+.cardHeader { align-items: flex-start; }
+.card h2 { font-size: 1.05rem; margin-block-start: .2rem; }
+.issues { margin-block-start: .9rem; }
+
+.issue {
+  border: 1px solid var(--sds-color-border-default-default);
+  border-radius: .65rem;
+  padding: .6rem .75rem;
+  min-block-size: 2.65rem;
+  background: var(--sds-color-background-default-secondary);
+  color: inherit;
+}
+
+.issue:hover { text-decoration: underline; text-underline-offset: .18em; }
+.issue:focus-visible, .sectionButton:focus-visible {
+  outline: .125rem solid var(--sds-color-background-brand-default);
+  outline-offset: .18rem;
+}
+.required, .advisory { font-size: .8rem; white-space: nowrap; }
+.required { font-weight: 700; }
+.message p { margin: 0 0 .5rem; }
+.pager { justify-content: center; padding-block: .8rem; }

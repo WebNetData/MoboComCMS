@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { getSettings } from '@/modules/settings/server'
+import { crmActivity } from './crm-activity'
 import { getChatSettings } from './settings'
 import { answerSupport as botAnswer } from './assistant'
 import { supportOutcome } from '@/modules/ai/server/generation'
@@ -334,7 +335,10 @@ export async function crmProfile(userId: number, actor?: AuthedUser) {
   const snapshot = await crmSnapshot(userId, actor)
   const allowed = actor ? await allowedDepartmentSlugs(actor) : []
   if (!snapshot) throw new ChatError('مشتری پیدا نشد', 404)
-  const services = await (await import('@/modules/forms/server/customer-history')).customerServiceHistory(userId, actor)
+  const [services, activity] = await Promise.all([
+    import('@/modules/forms/server/customer-history').then(owner => owner.customerServiceHistory(userId, actor)),
+    crmActivity(userId, actor),
+  ])
   const [orders, tickets, chats, walletTx, returns, reviews, notes, subscriptions, addresses] = await Promise.all([
     db.order.findMany({ where: { userId }, orderBy: { id: 'desc' }, take: 60, select: { id: true, status: true, createdAt: true, totalMinor: true, currency: true, meta: true, productDelivery: { select: { status: true } }, lines: { select: { name: true, quantity: true }, take: 4 }, plan: { select: { name: true } } } }),
     db.ticket.findMany({ where: { userId, ...(allowed === null ? {} : { department: { in: allowed } }) }, orderBy: { id: 'desc' }, take: 40, select: { id: true, subject: true, status: true, createdAt: true, department: true } }),
@@ -352,6 +356,7 @@ export async function crmProfile(userId: number, actor?: AuthedUser) {
   const money = (minor: bigint, currency: string) => `${minorToNumber(minor, currency).toLocaleString('fa-IR')} ${currency === 'IRT' ? 'تومان' : currency === 'IRR' ? 'ریال' : currency}`
   const ORDER: Record<string, [string, CrmEvent['tone']]> = { PAID: ['پرداخت‌شده', 'ok'], PENDING: ['در انتظار پرداخت', 'warn'], FAILED: ['ناموفق', 'bad'], REFUNDED: ['بازپرداخت', 'bad'], CANCELLED: ['لغو', 'bad'] }
   const events: CrmEvent[] = [
+    ...activity.events,
     ...services.rows.map((row): CrmEvent => ({ at: new Date(row.createdAt), kind: 'service', title: `خدمات #${row.id}: ${row.title}`, detail: [row.stage, row.assignee ? `مسئول: ${row.assignee}` : 'بدون مسئول'].filter(Boolean).join(' · '), href: row.href, tone: '' })),
     { at: new Date(snapshot.createdAt), kind: 'signup', title: 'ثبت‌نام در سایت', detail: '', href: '', tone: '' },
     ...orders.map((order): CrmEvent => ({ at: order.createdAt, kind: 'order', title: `سفارش #${order.id} — ${(ORDER[order.status] || [order.status])[0]}`, detail: `${order.lines.map((l) => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ''}`).join('، ') || order.plan?.name || ''} · ${money(order.totalMinor, order.currency)}`, href: `/admin/store/orders/${order.id}`, tone: (ORDER[order.status] || ['', ''])[1] })),
@@ -365,6 +370,8 @@ export async function crmProfile(userId: number, actor?: AuthedUser) {
   ]
   return {
     customer: snapshot, subscriptions, services,
+    activitySources: activity.sources,
+    additionalActivity: activity.events.map(event => ({ ...event, at: event.at.toISOString() })),
     cities: [...new Set(addresses.map((a) => a.city).filter(Boolean))],
     notes: notes.map((note) => ({ id: note.id, body: note.body, author: authorName.get(note.adminId) || '', createdAt: note.createdAt.toISOString() })),
     timeline: timeline(events).map((event) => ({ ...event, at: event.at.toISOString() })),

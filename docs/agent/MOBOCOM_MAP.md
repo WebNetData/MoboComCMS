@@ -1,3 +1,7 @@
+The operations pack composes Support/Store/Forms expert work, CRM customer
+activity, Billing destination cutover, Hosting attention and section
+publication quality in existing Admin owners. [Handoff](handoffs/OPERATIONS_PACK.md).
+
 Pay Admin daily bank comparison uses the existing financial-period snapshots.
 Pay overview alerts link SMS backlog and bot delivery issues to payment cases.
 [Handoff](handoffs/MOBOCOM_PAY.md#daily-bank-reconciliation-and-action-alerts--2026-11-29).

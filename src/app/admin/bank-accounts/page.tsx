@@ -1,7 +1,9 @@
 'use client'
+import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import Link from '@/components/AppLink'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import styles from './bank-accounts.module.css'
+import BankReplacement from '@/components/pay/admin/bank-replacement'
 import SettingsImpact from '@/components/pay/admin/settings-impact'
 
 type CollectionUse = 'GENERAL' | 'MOBOCOM_PAY'
@@ -13,7 +15,8 @@ const archivedAnchor = 'archived-bank-accounts'
 
 /** Bank accounts customers pay into with card-to-card / bank transfer. */
 export default function BankAccountsPage() {
-  const canDrain = useRef(false)
+  const payEnabled = useModuleEnabled('mobocom-pay')
+  const [canDrain, setCanDrain] = useState(false)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [archivedAccounts, setArchivedAccounts] = useState<ArchivedAccount[]>([])
   const [showArchived, setShowArchived] = useState(false)
@@ -28,7 +31,7 @@ export default function BankAccountsPage() {
     const data = await response?.json().catch(() => null)
     if (response?.ok && data) {
       setAccounts(data.accounts)
-      canDrain.current = data.canDrain === true
+      setCanDrain(data.canDrain === true)
       setArchivedAccounts(data.archivedAccounts ?? [])
     }
     else setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true })
@@ -72,11 +75,11 @@ export default function BankAccountsPage() {
 
   async function remove(account: Account) {
     if (busy) return
-    const detail = canDrain.current ? '\nاگر پرداخت یا رسیدی در جریان باشد، سوابق حفظ می‌شوند و رسیدها در پنل قابل بررسی‌اند.' : ''
+    const detail = canDrain ? '\nاگر پرداخت یا رسیدی در جریان باشد، سوابق حفظ می‌شوند و رسیدها در پنل قابل بررسی‌اند.' : ''
     if (!window.confirm(`حساب بانک ${account.bankName} (${account.holderName}) از فهرست دریافت حذف شود؟${detail}`)) return
     setBusy(true); setMessage(null)
     try {
-      const response = await fetch(`/api/admin/bank-accounts?id=${account.id}${canDrain.current ? '&mode=retire' : ''}`, { method: 'DELETE' })
+      const response = await fetch(`/api/admin/bank-accounts?id=${account.id}${canDrain ? '&mode=retire' : ''}`, { method: 'DELETE' })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
         setMessage({ text: data?.error || 'حذف حساب انجام نشد', error: true })
@@ -129,6 +132,7 @@ export default function BankAccountsPage() {
       </tr>)}
       {!accounts.length && <tr><td colSpan={6} className="muted">هنوز حسابی ثبت نشده است؛ تا وقتی حساب فعالی نباشد، کارت به کارت در صفحهٔ پرداخت نمایش داده نمی‌شود.</td></tr>}
     </tbody></table></div>
+    {canDrain && payEnabled && <BankReplacement sources={[...accounts, ...archivedAccounts.map(account => ({ ...account, active: false }))]} active={accounts.filter(account => account.active)} onSaved={() => void load()} />}
     {archivedAccounts.length > 0 && <details id={archivedAnchor} className="card" open={showArchived} onToggle={(event) => setShowArchived(event.currentTarget.open)}>
       <summary>حساب‌های بایگانی‌شده</summary>
       <p className="muted">برای ثبت دوبارهٔ شمارهٔ کارت، حساب یا شبا از فرم افزودن حساب استفاده کنید. برای ادامه با همان پرونده، حساب را به‌صورت غیرفعال بازگردانید.</p>

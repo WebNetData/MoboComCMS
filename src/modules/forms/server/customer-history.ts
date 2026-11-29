@@ -33,7 +33,7 @@ export async function customerServiceHistory(userId: number, actor?: AuthedUser)
     return { status: 'available', hasMore: rows.length > 30 || forms.length > 200,
       rows: rows.slice(0, 30).map(row => {
         const form = byId.get(row.formId)!
-        return { id: row.id, title: form.title, stage: stepLabel(form.settings, row.stage), status: row.status, createdAt: row.createdAt.toISOString(), assignee: row.assigneeId ? names.get(row.assigneeId) || '' : '', href: `/admin/forms?form=${row.formId}&tab=inbox` }
+        return { id: row.id, title: form.title, stage: stepLabel(form.settings, row.stage), status: row.status, createdAt: row.createdAt.toISOString(), assignee: row.assigneeId ? names.get(row.assigneeId) || '' : '', href: `/admin/forms?form=${row.formId}&tab=inbox&entry=${row.id}` }
       }),
     }
   } catch { return { ...empty, status: 'unavailable' } }

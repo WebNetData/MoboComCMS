@@ -255,11 +255,11 @@ async function currentRenewalReminderTimes(rows: { id: number; userId: number; n
   return reminders
 }
 
-export async function adminHostingServices(filter: { status?: string; q?: string; page?: number }, now = new Date()) {
+export async function adminHostingServices(filter: { status?: string; q?: string; page?: number; serviceId?: number }, now = new Date()) {
   const page = Math.max(1, Math.trunc(Number(filter.page) || 1)), take = 30
   const q = String(filter.q || '').trim().slice(0, 80)
-  const renewalQueue = filter.status === 'RENEWALS'
-  const where = {
+  const renewalQueue = !filter.serviceId && filter.status === 'RENEWALS'
+  const where = filter.serviceId ? { id: filter.serviceId } : {
     ...(filter.status && filter.status in SERVICE_STATUS ? { status: filter.status } : {}),
     ...(renewalQueue ? {
       status: { in: ['ACTIVE', 'SUSPENDED'] },

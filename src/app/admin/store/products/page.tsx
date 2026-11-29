@@ -56,7 +56,7 @@ function Products() {
 
   const select = (key: string, label: string, options: [string, string][]) => <label className="sa-inline"><span>{label}</span><select className="select" value={filters[key]} onChange={(event) => go({ [key]: event.target.value })}><option value="">همه</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
 
-  return <StoreShell title="محصولات" actions={<Link href="/admin/store/products/new" className="btn btn-primary">+ افزودن محصول</Link>}>
+  return <StoreShell title="محصولات" actions={<><Link href="/admin/publication-quality" className="btn btn-ghost">کنترل کیفیت انتشار</Link><Link href="/admin/store/products/new" className="btn btn-primary">+ افزودن محصول</Link></>}>
     <ForeignPriceBanner />
     <nav className="sa-subtabs" aria-label="وضعیت محصول">{[['', 'همه', data?.counts.all], ['active', 'فعال', data?.counts.active], ['inactive', 'غیرفعال', data?.counts.inactive], ['featured', 'ویژه', undefined], ['discounted', 'تخفیف‌دار', undefined]].map(([key, label, count]) => <button key={String(key)} type="button" className={filters.status === key ? 'is-active' : ''} onClick={() => go({ status: String(key) })}>{label}{count ? <span className="num">{fa(Number(count))}</span> : null}</button>)}</nav>
     <form className="sa-toolbar" role="search" onSubmit={(event) => { event.preventDefault(); go({ q: search.trim() }) }}>

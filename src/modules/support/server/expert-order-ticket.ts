@@ -32,6 +32,15 @@ export async function readExpertOrderTicket(client: TicketReader, context: Conte
   }
 }
 
+/** An open expert conversation follows a source assignment. Independently assigned support work stays with Support. */
+export async function handoffExpertOrderTicket(tx: Prisma.TransactionClient, context: Context, previous: number | null, next: number | null) {
+  if (previous === next) return
+  await tx.ticket.updateMany({
+    where: { ...where(context), status: { not: 'CLOSED' }, assignedToId: previous },
+    data: { assignedToId: next },
+  })
+}
+
 export async function findExpertOrderTicketIds(client: TicketReader, userId: number, keys: Context['key'][]) {
   if (!keys.length) return new Map<string, number>()
   const found = await client.ticket.findMany({

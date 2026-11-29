@@ -1,3 +1,7 @@
+Operations development pack 2026-11-29: expert work, scoped CRM activity,
+bank destination replacement, hosting attention and publication quality.
+[Evidence](handoffs/OPERATIONS_PACK.md).
+
 Pay Admin daily reconciliation and action alerts 2026-11-29: connected
 coverage for date boundaries, late evidence, snapshot/review, alert escalation
 and scoped access. [Evidence](handoffs/MOBOCOM_PAY.md#daily-bank-reconciliation-and-action-alerts--2026-11-29).

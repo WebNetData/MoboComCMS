@@ -19,7 +19,7 @@ const load = sourceLoader({
 const storeRoute = load('src/app/api/admin/store/orders/[id]/expert-ticket/route.ts')
 const formRoute = load('src/app/api/admin/forms/submissions/[id]/expert-ticket/route.ts')
 const ticketsRoute = load('src/app/api/tickets/[id]/route.ts')
-const { assignOrder } = load('src/modules/store/server/order-work.ts')
+const deskRoute = load('src/app/api/admin/expert-work-sla/route.ts')
 const { transitionOrder } = load('src/modules/store/server/orders.ts')
 const { myRequests, workOnSubmission } = load('src/modules/forms/server/paid.ts')
 const { TEMPLATES } = load('src/modules/forms/domain/forms.ts')
@@ -37,6 +37,15 @@ async function request(route, url, id, user, body) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }), { params: Promise.resolve({ id: String(id) }) })
   return { status: res.status, data: await res.json() }
+}
+
+async function desk(source, actor, view = 'all', body, origin = base) {
+  const method = body ? 'PATCH' : 'GET'
+  const response = await deskRoute[method](new NextRequest(base + '/api/admin/expert-work-sla?' + new URLSearchParams({ source, view }), {
+    method, headers: { ...(origin && { origin }), 'x-fixture-user': String(actor.id), 'content-type': 'application/json' },
+    ...(body && { body: JSON.stringify(body) }),
+  }))
+  return { status: response.status, data: await response.json() }
 }
 
 async function user(name, permissions) {
@@ -57,8 +66,9 @@ async function order(userId, productId) {
 }
 
 async function main() {
-  const [buyer, stranger, specialist, colleague] = await Promise.all([
+  const [buyer, stranger, specialist, colleague, manager, unlisted] = await Promise.all([
     user('buyer'), user('stranger'), user('specialist', 'store.orders.handle,forms.handle'), user('colleague', 'store.orders.handle,forms.handle'),
+    user('manager', 'orders.manage,cms.pages'), user('unlisted', 'forms.handle'),
   ])
   const product = await db.product.create({ data: { slug: stamp, name: 'Virtual service', kind: 'VIRTUAL', price: 3000, priceMinor: 3000n } })
   ids.product = product.id
@@ -80,8 +90,23 @@ async function main() {
 
   assert.equal((await callStore(specialist, verification)).status, 403, 'unassigned store order')
   assert.equal((await callForm(specialist, verification)).status, 403, 'unassigned paid form')
-  await assignOrder(shop.id, specialist.id, scope)
-  await workOnSubmission(submission.id, specialist, { take: true })
+  assert.equal((await desk('store', stranger)).status, 403)
+  assert.equal((await desk('form', unlisted)).data.items.some(item => item.id === submission.id), false)
+  assert.ok((await desk('store', specialist, 'available')).data.items.some(item => item.id === shop.id && item.assigneeId === null))
+  const formQueue = (await desk('form', manager)).data
+  assert.ok(formQueue.items.find(item => item.id === submission.id)?.staff.some(person => person.id === colleague.id))
+  assert.equal(formQueue.items.find(item => item.id === submission.id)?.staff.some(person => person.id === unlisted.id), false)
+  const deniedOrigin = await desk('store', specialist, 'all', { id: shop.id, action: 'take', expectedAssigneeId: null }, '')
+  assert.equal(deniedOrigin.status, 403)
+  const takes = await Promise.all([
+    desk('store', specialist, 'all', { id: shop.id, action: 'take', expectedAssigneeId: null }),
+    desk('store', specialist, 'all', { id: shop.id, action: 'take', expectedAssigneeId: null }),
+  ])
+  assert.equal(takes.filter(result => result.status === 200).length, 1)
+  assert.equal(takes.find(result => result.status !== 200).status, 409)
+  assert.equal((await desk('form', specialist, 'all', { id: submission.id, action: 'take', expectedAssigneeId: null })).status, 200)
+  assert.ok((await desk('store', specialist, 'mine')).data.items.some(item => item.id === shop.id && item.mine))
+  assert.equal((await desk('store', colleague)).data.items.some(item => item.id === shop.id), false)
   assert.equal((await callStore(colleague)).status, 403, 'other specialist cannot read store work')
   assert.equal((await callForm(colleague, verification)).status, 403, 'other named specialist cannot write form work')
   assert.equal((await callStore(specialist)).data.ticket, null, 'taking an order alone creates no ticket')
@@ -123,6 +148,23 @@ async function main() {
   assert.equal(followed.status, 200)
   assert.equal(followed.data.ticket.messages.length, 3)
   assert.equal(await db.userNotification.count({ where: { userId: buyer.id, href: `/dashboard/tickets/${storeTicket.id}` } }), 2)
+  const waiting = (await desk('form', specialist, 'waiting')).data.items.find(item => item.id === submission.id)
+  assert.equal(waiting.ticket, 'PENDING')
+  assert.ok(waiting.deadlines.some(deadline => deadline.kind === 'delivery' && deadline.paused))
+  const assign = (source, id, expectedAssigneeId, assigneeId, actor = manager) =>
+    desk(source, actor, 'all', { id, action: 'assign', expectedAssigneeId, assigneeId })
+  assert.equal((await assign('store', shop.id, specialist.id, colleague.id, specialist)).status, 403)
+  assert.equal((await assign('store', shop.id, null, colleague.id)).status, 409)
+  assert.equal((await assign('store', shop.id, specialist.id, colleague.id)).status, 200)
+  assert.equal((await db.ticket.findUniqueOrThrow({ where: { id: storeTicket.id } })).assignedToId, colleague.id)
+  assert.equal((await callStore(specialist)).status, 403)
+  assert.equal((await callStore(colleague)).data.ticket.id, storeTicket.id)
+  assert.equal((await assign('store', shop.id, colleague.id, specialist.id)).status, 200)
+  assert.equal((await assign('form', submission.id, specialist.id, colleague.id)).status, 200)
+  assert.equal((await db.ticket.findUniqueOrThrow({ where: { id: formTicket.id } })).assignedToId, colleague.id)
+  assert.equal((await callForm(specialist)).status, 403)
+  assert.equal((await callForm(colleague)).data.ticket.id, formTicket.id)
+  assert.equal((await assign('form', submission.id, colleague.id, specialist.id)).status, 200)
 
   await workOnSubmission(submission.id, specialist, { stage: 'DONE' })
   assert.equal((await callForm(specialist, verification)).status, 409, 'completed form cannot send new messages')
@@ -130,7 +172,7 @@ async function main() {
   await transitionOrder({ orderId: shop.id, scope, actorId: specialist.id, to: 'DELIVERED', notify: false })
   assert.equal((await callStore(specialist, verification)).status, 409, 'delivered order cannot send new messages')
   assert.equal((await callStore(specialist)).data.ticket.id, storeTicket.id, 'existing ticket still visible after delivery')
-  console.log('Expert order tickets: two scoped queues, optional one-ticket claim, safe 2FA reply, notification, completion and account isolation passed')
+  console.log('Expert orders: paid queue filters, scoped claims, same-thread reassignment, paused deadline and safe customer replies passed')
 }
 
 async function cleanup() {

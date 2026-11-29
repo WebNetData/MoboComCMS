@@ -8,12 +8,13 @@ import { sourceOwner } from './access'
 import { autoTransferConfig, transferDisplayDefaults } from '@/modules/billing/domain/auto-transfer'
 import { smsSourceConfig } from '@/modules/billing/domain/pay-sms-source'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
+import { bankCutoverAllowed } from '../bank-cutover-history'
 import { payCollectionBank } from '../bank-destination'
 import { createHash } from 'node:crypto'
 import { smsAccountDigits } from '../sms/account'
 
 type MerchantScope = { merchantUserId?: number; bankAccountId?: number | null }
-type Destination = { fixedBankAccountId?: number; assignedBankAccountId?: number | null; routingKey?: string }
+type Destination = { gatewayConfig?: string; retainedCutover?: boolean; fixedBankAccountId?: number; assignedBankAccountId?: number | null; routingKey?: string }
 
 export function smsCredentialsReady(source: { bankCode: string; templateJson: string; secretCiphertext: string }) {
   try {
@@ -40,10 +41,12 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
   if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx) || (!merchant && !smsEnabled))
     throw new PayError('مبلغ یکتای کارت‌به‌کارت فعال نیست', 503, 'BALE_COLLECTION_OFF')
   const gateway = gatewayId ? await tx.gateway.findUnique({ where: { id: gatewayId } }) : null
-  const config = autoTransferConfig(gateway?.config)
+  const config = autoTransferConfig(destination.gatewayConfig ?? gateway?.config)
   if (!gateway?.active || !['MOBOCOM_PAY','CARD_TRANSFER'].includes(gateway.provider) || (!merchant && !config.autoVerify))
     throw new PayError('درگاه باید به حساب اختصاصی پیامک متصل باشد', 503)
-  const ids = config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds
+  const ids = destination.retainedCutover && destination.fixedBankAccountId
+    ? [destination.fixedBankAccountId]
+    : config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds
   const selected = destination.fixedBankAccountId ?? destination.assignedBankAccountId
   const fallback = !config.autoVerify && merchant && !destination.assignedBankAccountId
     ? destination.fixedBankAccountId || merchant.bankAccountId
@@ -88,9 +91,16 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
     : null)
   return { ...choice, sourceTypes: config.autoSources, policy, settings, owner }
 }
-export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: PayReceivingPolicy, checkout: 'site' | 'pay' = 'site', assignedBankAccountId?: number | null): Promise<boolean> {
+export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: PayReceivingPolicy, checkout: 'site' | 'pay' = 'site', assignedBankAccountId?: number | null, pinnedAt?: Date): Promise<boolean> {
   const merchant = checkout === 'pay' ? {} : undefined
-  const check = (tx: Prisma.TransactionClient) => baleCollectionContext(tx, gatewayId, proposedPolicy, merchant, { assignedBankAccountId })
+  const check = async (tx: Prisma.TransactionClient) => {
+    try { return await baleCollectionContext(tx, gatewayId, proposedPolicy, merchant, { assignedBankAccountId }) }
+    catch (error) {
+      if (!(error instanceof PayError) || !merchant || !pinnedAt || !assignedBankAccountId || !gatewayId ||
+          !await bankCutoverAllowed(tx, assignedBankAccountId, pinnedAt, gatewayId)) throw error
+      return baleCollectionContext(tx, gatewayId, proposedPolicy, merchant, { assignedBankAccountId, fixedBankAccountId: assignedBankAccountId, retainedCutover: true })
+    }
+  }
   try { if (reader) await check(reader); else await db.$transaction(check); return true }
   catch (error) { if (error instanceof PayError) return false; throw error }
 }
