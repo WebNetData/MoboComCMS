@@ -4,6 +4,12 @@ Claude, Codex and delegated agents use the same [session bootstrap](docs/agent/S
 
 Use the repo-local `mobocom-*` skills for scoped workflows.
 
+## Local development and release branches
+
+- Use `dev` for development and `main` for releases. On the owner's Windows workstation, the existing `mobocom-app` container reads `dev` from `.mobocom/pay-sms-fee-share`. The project root holds `main`.
+- Preview changes first at `http://localhost:3000` on the existing `mobocom-app`. Restart it with `docker restart mobocom-app` to sync the mounted source. Keep the existing container and PostgreSQL service. Do not create a separate development or test container.
+- Show the local result to the owner before opening a PR from `dev` to `main`. Cut releases from `main` after the owner approves and merges.
+
 ## Non-negotiable repository invariants
 - Audit current code before creating new architecture; repository truth wins.
 - Continue incomplete work; do not rebuild capabilities that already exist.
