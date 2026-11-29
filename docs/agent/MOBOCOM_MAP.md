@@ -1,3 +1,7 @@
+Merchant Pay closing extends Billing's financial period owner with
+merchant-scoped immutable revisions.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).
+
 Pay checkout presentation is owned by the terminal. Checkout funnel facts
 reuse Billing's verification, start and paid states with one first-open record.
 [Pay handoff](handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).

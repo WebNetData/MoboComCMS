@@ -15,6 +15,7 @@ import { executePayRefund } from '../pay/refund-execution'
 import { readInternalPayOrder, saveInternalPayOrder } from '../pay/internal-order'
 import { saveTerminalCheckoutBrand } from '../pay/checkout-presentation'
 import { checkoutFunnel } from '../pay/checkout-funnel'
+import { changeMerchantPayPeriod, merchantPayPeriod } from '../pay/merchant-period'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
@@ -174,6 +175,28 @@ export async function payHttp(req: NextRequest, context: { params: Promise<{ res
       if (!payment && !catalogue) throw new PayError('این عملیات در دسترسی کلید پایانه نیست', 403, 'PAY_TERMINAL_KEY_SCOPE')
     }
     if (req.method === 'GET') { const center = await payCenterGet(req, actor, resource); if (center) return center }
+    if (!machine && parts.length === 1 && resource === 'financial-periods') {
+      if (req.method === 'GET') {
+        const params = req.nextUrl.searchParams
+        const result = await merchantPayPeriod(actor, params)
+        if (params.get('format') !== 'snapshot') return apiOk(result)
+        const snapshot = params.has('revision') ? result.selectedSnapshot : result.period?.snapshot
+        if (!snapshot || !result.period) throw new PayError('نسخهٔ بسته‌شدهٔ گزارش پیدا نشد', 404)
+        const version = params.get('revision') ?? String(result.period.version)
+        return new Response(JSON.stringify({ version: Number(version), report: snapshot }, null, 2), {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store',
+            'Content-Disposition': `attachment; filename="mobocom-pay-period-${snapshot.from}-${snapshot.to}-v${Number(version)}.json"`,
+            'X-Content-Type-Options': 'nosniff',
+          },
+        })
+      }
+      if (req.method === 'POST') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        return apiOk(await changeMerchantPayPeriod(actor, await readJsonObject(req, 4096)))
+      }
+    }
     if (parts.length === 3 && resource === 'terminals' && parts[2] === 'gateways' && !legacyMachine && req.method === 'GET') {
       const amounts = req.nextUrl.searchParams.getAll('amountRial')
       if (amounts.length > 1) throw new PayError('مبلغ فقط یک‌بار قابل ارسال است', 422)

@@ -3816,3 +3816,35 @@ warnings in the touched surfaces and incomplete maintainability coverage.
 Independent source review had no concrete finding.
 All 18 connected Pay suites passed. The focused shared checkout suite also
 passed as operating-system UID 1000 with a fresh non-superuser database.
+
+## Merchant financial-period close — 2026-11-29
+
+Continued on `dev` from `e6fdc227`. Merchants can close finished Tehran
+date ranges, inspect saved revisions, download their saved JSON and append
+reasoned corrections. The snapshot uses the existing financial report
+plus the exact completed Rial refund sum and count. Closing records a
+snapshot and does not stop later collections, reversals or settlements.
+Each merchant's dates, closed records and overlaps are independent of the
+platform review book. The same revision table keeps old versions immutable.
+
+Migrations `20270419090000_pay_merchant_financial_period` and
+`20270419100000_pay_merchant_period_snapshot_scope` add ownership and
+scope-bound snapshots. Old-format platform writes cannot be stored under
+a merchant book. Older binaries still use unscoped reads against the
+underlying table. Replace all older readers before opening merchant periods,
+and keep the scope-aware service in rollback deployments once merchant
+periods exist. The local app uses the updated single instance on port 3000.
+
+Independent review found a stale GET could overwrite a completed POST
+and identified mixed-version compatibility. The component now aborts
+pending reads before saving and reads again afterward. Scope-bound
+revision insertion and guarded reading reject unscoped merchant data.
+
+The 18 connected Pay suites passed after the scope migration. Focused
+`pay-financial-period` passed after the scope guard and export changes.
+It covered a competing close, merchant isolation, dated overlap checks,
+past-day gating, prior revision export and rejection of a legacy unscoped
+write. Edge verified the mobile form and completed-day selection, rejection
+of a current-day close and scoped axe. TypeScript, architecture, security,
+schema and manifest checks passed. React Doctor identified three warnings
+and incomplete maintainability coverage.

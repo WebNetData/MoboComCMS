@@ -1,3 +1,7 @@
+Merchant Pay financial-period close 2026-11-29: merchant-owned closing,
+corrections and saved versions use the existing Billing period records.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).
+
 Pay checkout identity and funnel reporting 2026-11-29: terminal presentation,
 cohort stage counts and a scoped CSV are available in the existing workspaces.
 [Pay handoff](handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).

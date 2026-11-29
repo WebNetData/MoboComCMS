@@ -4,10 +4,19 @@ import { parsePermissions } from '@/modules/identity/rbac'
 import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
 import { PayError } from '@/modules/billing/domain/pay'
 import type { PayPeriodAction, PayPeriodView } from '@/modules/billing/domain/pay-financial-period'
+import type { PayFinancialReport } from '@/modules/billing/domain/pay-report'
 import { payAudit, payContext, payTransaction, type PayActor } from './context'
 import { readPayFinancialReport } from './financial-report'
 
 const actions = new Set<PayPeriodAction>(['SUBMIT', 'ASSIGN', 'REVIEW', 'CLOSE', 'CORRECT'])
+const platformScope = 'PLATFORM'
+
+function storedSnapshot(raw: string, scopeKey: string): PayFinancialReport {
+  const parsed = JSON.parse(raw)
+  if (scopeKey === platformScope) return parsed
+  if (parsed?.scopeKey !== scopeKey || !parsed.report) throw new PayError('دامنهٔ نسخهٔ دوره معتبر نیست', 409)
+  return parsed.report
+}
 
 export async function payReviewers(tx: Prisma.TransactionClient) {
   const users = await tx.user.findMany({
@@ -19,14 +28,14 @@ export async function payReviewers(tx: Prisma.TransactionClient) {
   return allowed.map(({ id, name }) => ({ id, name }))
 }
 
-async function periodView(tx: Prisma.TransactionClient, fromDay: string, toDay: string, revision?: number): Promise<PayPeriodView> {
+export async function periodView(tx: Prisma.TransactionClient, fromDay: string, toDay: string, revision?: number, scopeKey = platformScope): Promise<PayPeriodView> {
   const [period, staff, recent] = await Promise.all([
     tx.payFinancialPeriod.findUnique({
-      where: { fromDay_toDay: { fromDay, toDay } },
+      where: { scopeKey_fromDay_toDay: { scopeKey, fromDay, toDay } },
       include: { revisions: { orderBy: { version: 'desc' }, take: 30, select: { version: true, actorId: true, reviewerId: true, action: true, note: true, createdAt: true } } },
     }),
-    payReviewers(tx),
-    tx.payFinancialPeriod.findMany({ orderBy: { fromDay: 'desc' }, take: 24, select: { fromDay: true, toDay: true, status: true } }),
+    scopeKey === platformScope ? payReviewers(tx) : [],
+    tx.payFinancialPeriod.findMany({ where: { scopeKey }, orderBy: { fromDay: 'desc' }, take: 24, select: { fromDay: true, toDay: true, status: true } }),
   ])
   if (!period) return { period: null, reviewers: staff, recent }
   const snapshot = await tx.payFinancialPeriodRevision.findUniqueOrThrow({ where: { periodId_version: { periodId: period.id, version: period.version } }, select: { snapshot: true } })
@@ -37,10 +46,10 @@ async function periodView(tx: Prisma.TransactionClient, fromDay: string, toDay: 
     recent,
     period: {
       status: period.status, version: period.version, reviewerId: period.reviewerId, discrepancyNote: period.discrepancyNote,
-      snapshot: JSON.parse(snapshot.snapshot),
+      snapshot: storedSnapshot(snapshot.snapshot, scopeKey),
       history: period.revisions.map(row => ({ ...row, createdAt: row.createdAt.toISOString() })),
     },
-    ...(picked ? { selectedSnapshot: JSON.parse(picked.snapshot) } : {}),
+    ...(picked ? { selectedSnapshot: storedSnapshot(picked.snapshot, scopeKey) } : {}),
   }
 }
 
@@ -73,7 +82,7 @@ export function changePayFinancialPeriod(actor: PayActor, input: Record<string, 
     const note = typeof input.note === 'string' ? input.note.trim() : ''
     if (note.length > 500 || ((action === 'REVIEW' || action === 'CLOSE' || action === 'CORRECT') && note.length < 3)) throw new PayError('نتیجه یا دلیل را در ۳ تا ۵۰۰ نویسه ثبت کنید', 422)
 
-    const existing = await tx.payFinancialPeriod.findUnique({ where: { fromDay_toDay: { fromDay: from, toDay: to } } })
+    const existing = await tx.payFinancialPeriod.findUnique({ where: { scopeKey_fromDay_toDay: { scopeKey: platformScope, fromDay: from, toDay: to } } })
     if ((existing?.version ?? 0) !== version || (action === 'SUBMIT' ? existing !== null : existing === null)) {
       throw new PayError('دوره هم‌زمان تغییر کرد. صفحه را تازه کنید.', 409)
     }
@@ -96,7 +105,7 @@ export function changePayFinancialPeriod(actor: PayActor, input: Record<string, 
       })
       if (claimed.count !== 1) throw new PayError('دوره هم‌زمان تغییر کرد. صفحه را تازه کنید.', 409)
     } else {
-      const overlap = await tx.payFinancialPeriod.count({ where: { fromDay: { lte: to }, toDay: { gte: from } } })
+      const overlap = await tx.payFinancialPeriod.count({ where: { scopeKey: platformScope, fromDay: { lte: to }, toDay: { gte: from } } })
       if (overlap) throw new PayError('بخشی از این بازه در دورهٔ دیگری ثبت شده است', 409)
       await tx.payFinancialPeriod.create({ data: { id, status, fromDay: from, toDay: to, reviewerId } })
     }

@@ -1,6 +1,7 @@
 "use client";
 import LedgerDiscrepancies from "./ledger-discrepancies";
 import CheckoutFunnel from "./checkout-funnel";
+import MerchantPeriod from "./merchant-period";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import JalaliDateInput from "@/components/date/JalaliDateInput";
@@ -158,6 +159,7 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
           document.getElementById("pay-discrepancy-title")?.focus();
         }} />}
         {area === "admin" && <FinancialPeriod key={report.from + report.to} from={report.from} to={report.to} onSelect={selectPeriod} />}
+        {area === "merchant" && !report.terminalId && <MerchantPeriod key={report.from + report.to} from={report.from} to={report.to} selectRange={selectPeriod} />}
         <Breakdown key={report.from + report.to + report.terminalId} report={report}>
           {report.terminalId ? <p className={s.notice}>تسویه به کیف پول پذیرنده تعلق دارد. برای دیدن جمع‌بندی تسویه، «همهٔ پایانه‌ها» را انتخاب کنید.</p> : <Closing report={report} />}
         </Breakdown>

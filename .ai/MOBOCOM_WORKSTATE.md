@@ -1,3 +1,9 @@
+# MoboCom Pay merchant period close — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. Merchant closing and
+correction use scope-bound immutable Billing revisions.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).
+
 # MoboCom Pay checkout identity and funnel reporting — 2026-11-29
 
 Continue on `dev` in `.mobocom/pay-sms-fee-share`. Checkout renders the

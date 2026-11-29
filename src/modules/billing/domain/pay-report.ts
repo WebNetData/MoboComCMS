@@ -27,6 +27,7 @@ export type PayFinancialReport = {
   settlements: PayReportSettlement[]
   terminalId: string | null
   dailyBank?: DailyBankComparison
+  completedRefunds?: { count: number; totalRial: string }
   closing: { currency: 'IRR' | 'USDT'; credited: string; paid: string; difference: string }[]
 }
 

@@ -156,3 +156,13 @@ of links that have not progressed from the preceding stage. The report
 distinguishes observed openings from inference and separately counts
 links within their initial payment window. No personal data is stored in
 the opening record.
+
+## Merchant financial-period close
+
+Item 27 gives an active merchant an independent close book for completed
+Tehran date ranges, using the existing immutable period revisions. A
+merchant can close a non-overlapping range and append a reasoned correction
+to a closed snapshot. The snapshot includes the merchant's recorded
+collections, settlements and completed Rial refunds. Platform-wide review
+and closure retain their existing rules. Native coverage checks overlap,
+tenant isolation, revision claims and unchanged prior snapshots.
