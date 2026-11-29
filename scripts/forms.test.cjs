@@ -339,7 +339,7 @@ test('work somebody holds is theirs: a colleague of the same standing neither re
   assert.match(paid, /if \(!manager && row\.assigneeId && row\.assigneeId !== actor\.id\) throw new FormsError\(OTHERS_WORK, 403\)/)
   assert.match(paid, /if \(!manager && patch\.assignTo !== undefined && Number\(patch\.assignTo\) !== actor\.id\) throw new FormsError\(/)
   assert.match(route, /\{ await assertMayHandleSubmission\(id, admin, builder\); await assertOwnWork\(id, admin, builder\) \}/)
-  assert.match(route, /const work = await workOnSubmission\(one, admin, body\.work, builder\)/)
+  assert.match(route, /const work = await workOnSubmission\(one, admin, body\.work, builder, undefined, \{ req, actor: admin \}\)/)
   // The check comes before any of the actions it guards.
   const patchBody = route.slice(route.indexOf('export async function PATCH'), route.indexOf('export async function DELETE'))
   for (const action of ['editSubmission(', 'workOnSubmission(', 'revealSecrets(', 'eraseSecrets(', 'updateSubmissions(']) assert.ok(patchBody.indexOf('assertOwnWork(') < patchBody.indexOf(action), action)
