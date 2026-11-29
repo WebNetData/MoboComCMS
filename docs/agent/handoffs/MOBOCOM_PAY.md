@@ -3848,3 +3848,30 @@ write. Edge verified the mobile form and completed-day selection, rejection
 of a current-day close and scoped axe. TypeScript, architecture, security,
 schema and manifest checks passed. React Doctor identified three warnings
 and incomplete maintainability coverage.
+
+## Gateway amount eligibility
+
+Continued on `dev` from `d460072f`. Existing Admin gateway policies now
+accept optional inclusive IRR bounds per gateway. The editor displays
+explicit units and inherits the current authorization, reason, version
+claim and audit. Bounds at merchant and terminal scope intersect. The
+existing common eligibility filter applies them to amount previews, issuing
+payments and hosted checkout choices. Completed and started attempts retain
+their existing proof/settlement paths.
+
+PostgreSQL checked exact boundaries, Persian numeral normalization,
+out-of-band payment creation denial and terminal isolation. Focused
+`pay-gateway-access` and `pay-financial-period` passed as UID 1000 against
+a fresh isolated non-superuser database. Edge on the existing `mobocom-app`
+tested the admin editor, persisted normalized values, 390px width and
+scoped axe. Independent source review found no concrete issue.
+All 18 connected Pay suites passed. A final focused rerun also checked
+the intersection of merchant and terminal bounds and legacy write
+preservation. TypeScript, security, architecture, schema and manifest
+checks passed.
+
+No migration is required for the amount settings. Keep a policy-aware
+application while these bounds are configured, or clear the bounds first
+through the existing Admin form if rolling back to a version that does not
+interpret them. Remaining operations include the daily receiving quota,
+its consumption report, and automated scheduled destination cutover.

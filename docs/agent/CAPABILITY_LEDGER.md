@@ -1,3 +1,7 @@
+Pay gateway amount eligibility: optional exact Rial bounds at merchant and
+terminal scope, with connected PostgreSQL and Edge evidence.
+[Handoff](handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).
+
 Merchant Pay financial-period close 2026-11-29: merchant-owned closing,
 corrections and saved versions use the existing Billing period records.
 [Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).

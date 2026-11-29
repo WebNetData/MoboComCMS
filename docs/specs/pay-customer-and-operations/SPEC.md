@@ -166,3 +166,13 @@ to a closed snapshot. The snapshot includes the merchant's recorded
 collections, settlements and completed Rial refunds. Platform-wide review
 and closure retain their existing rules. Native coverage checks overlap,
 tenant isolation, revision claims and unchanged prior snapshots.
+
+## Per-gateway amount eligibility
+
+Admin may set an inclusive minimum or maximum for a gateway at either
+merchant or terminal scope. Bounds use the final payable amount in rials,
+including the customer-paid fee and before any separately quoted bank
+adjustment. Both policies must allow the amount. Catalog requests that
+specify an amount, payment creation and hosted gateway selection reuse the
+same exact filter. Existing policies without bounds retain their behavior.
+Already-started transfers keep their established settlement and review path.

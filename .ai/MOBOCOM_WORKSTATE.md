@@ -1,3 +1,9 @@
+# MoboCom Pay gateway amount eligibility — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. The gateway policy
+owner applies inclusive final-payable IRR bounds from merchant and terminal
+scopes. [Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).
+
 # MoboCom Pay merchant period close — 2026-11-29
 
 Continue on `dev` in `.mobocom/pay-sms-fee-share`. Merchant closing and

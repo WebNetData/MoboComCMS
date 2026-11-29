@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, json } from '../client'
 import { ErrorNotice, Field } from '../shared'
+import type { GatewayAmountLimit, GatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
 import s from '../Pay.module.css'
 import o from './Merchants.module.css'
 
 type Mode = 'INHERIT' | 'ALLOWLIST' | 'DISABLED'
 type Gateway = { ref: string; name: string; provider: string; manual: boolean; automatic?: boolean; isDefault: boolean; id: number | null }
-type Policy = { mode: Mode; refs: string[]; version: number }
+type Policy = GatewayPolicy
+type Draft = Pick<Policy, 'mode' | 'refs'> & { amountLimits: GatewayAmountLimit[]; note: string; confirmed: boolean }
+const draftFor = (policy: Policy): Draft => ({ mode: policy.mode, refs: [...policy.refs], amountLimits: policy.amountLimits ?? [], note: '', confirmed: false })
 type AccessView = {
   catalog: Gateway[]
   merchant: { id: string; name: string; policy: Policy }
@@ -25,7 +28,7 @@ export default function MerchantGatewayAccess({ merchantId, disabled = false }: 
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [reload, setReload] = useState(0)
-  const [drafts, setDrafts] = useState<Record<string, { mode: Mode; refs: string[]; note: string; confirmed: boolean }>>({})
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
 
   useEffect(() => {
     const controller = new AbortController()
@@ -38,18 +41,20 @@ export default function MerchantGatewayAccess({ merchantId, disabled = false }: 
   }, [merchantId, reload])
 
   const sortedCatalog = useMemo(() => view?.catalog ?? [], [view])
-  const getDraft = useCallback((key: string, policy: Policy) => drafts[key] ?? { mode: policy.mode, refs: [...policy.refs], note: '', confirmed: false }, [drafts])
+  const getDraft = useCallback((key: string, policy: Policy) => drafts[key] ?? draftFor(policy), [drafts])
   const edit = (key: string, policy: Policy, update: Partial<ReturnType<typeof getDraft>>) => {
-    setDrafts(current => ({ ...current, [key]: { ...(current[key] ?? { mode: policy.mode, refs: [...policy.refs], note: '', confirmed: false }), ...update } }))
+    setDrafts(current => ({ ...current, [key]: { ...(current[key] ?? draftFor(policy)), ...update } }))
     setFeedback('')
   }
   const save = async (terminalId: string | undefined, policy: Policy, draft: ReturnType<typeof getDraft>, key: string) => {
     if (!view || busy || disabled || draft.note.trim().length < reasonMin || !draft.confirmed) return
     setBusy(true); setError(''); setFeedback('')
+    const selectedRefs = new Set(draft.refs)
     try {
       const result = await api<AccessView>(`/api/admin/mobocom-pay/gateway-access?id=${encodeURIComponent(merchantId)}`, json('PATCH', {
         merchantId, ...(terminalId ? { terminalId } : {}), version: policy.version,
         mode: draft.mode, refs: draft.mode === 'ALLOWLIST' ? draft.refs : [], note: draft.note.trim(), confirmed: true,
+        amountLimits: draft.amountLimits.filter(item => draft.mode !== 'ALLOWLIST' || selectedRefs.has(item.ref)),
       }))
       setView(result); setDrafts(current => { const next = { ...current }; delete next[key]; return next })
       setFeedback('سیاست دسترسی ذخیره شد و وضعیت جاری بازخوانی شد.')
@@ -60,9 +65,12 @@ export default function MerchantGatewayAccess({ merchantId, disabled = false }: 
   const renderPolicy = (title: string, policy: Policy, key: string, terminalId?: string, active?: boolean, effectiveRefs?: string[]) => {
     const draft = getDraft(key, policy)
     const selected = new Set(draft.refs)
+    const limits = new Map(draft.amountLimits.map(row => [row.ref, row]))
+    const merchantRefs = new Set(view?.merchant.policy.refs)
     const ordered = draft.refs.map(ref => sortedCatalog.find(item => item.ref === ref)).filter((item): item is Gateway => Boolean(item))
     const unselected = sortedCatalog.filter(item => !selected.has(item.ref))
-    const unsaved = draft.mode !== policy.mode || draft.refs.join('\0') !== policy.refs.join('\0')
+    const unsaved = draft.mode !== policy.mode || draft.refs.join('\0') !== policy.refs.join('\0') ||
+      JSON.stringify(draft.amountLimits) !== JSON.stringify(policy.amountLimits ?? [])
     const inheritedOrder = effectiveRefs ?? sortedCatalog.slice().sort((a, b) => Number(b.isDefault) - Number(a.isDefault)).map(gateway => gateway.ref)
     const disabledForm = disabled || busy || loading
     const toggle = (ref: string) => edit(key, policy, { refs: selected.has(ref) ? draft.refs.filter(value => value !== ref) : [...draft.refs, ref] })
@@ -100,6 +108,24 @@ export default function MerchantGatewayAccess({ merchantId, disabled = false }: 
       </div>}
       {draft.mode === 'INHERIT' && <p className={o.gatewayEffective}>ترتیب مؤثر: <bdi>{inheritedOrder.map(ref => sortedCatalog.find(item => item.ref === ref)?.name ?? ref).join(' ← ') || 'درگاه فعالی در کاتالوگ نیست'}</bdi></p>}
       {draft.mode === 'ALLOWLIST' && draft.refs.length === 0 && <p className={o.gatewayWarning} role="status">با فهرست خالی، پرداخت تازه امکان‌پذیر نیست. برای واگذاری ترتیب به پذیرنده، حالت استفاده از تنظیمات پذیرنده را انتخاب کنید.</p>}
+      {draft.mode !== 'DISABLED' && <details className={s.card}>
+        <summary>محدودهٔ مبلغ درگاه‌ها</summary>
+        <p className={s.muted}>حداقل و حداکثر بر اساس مبلغ نهایی قابل‌پرداخت، به ریال‌اند. خانهٔ خالی یعنی برای آن سمت محدوده‌ای تعیین نشده است.</p>
+        <div className={s.stack}>{(draft.mode === 'ALLOWLIST' ? ordered : sortedCatalog.filter(gateway => !terminalId || view?.merchant.policy.mode !== 'ALLOWLIST' || merchantRefs.has(gateway.ref))).map(gateway => {
+          const row = limits.get(gateway.ref)
+          const setBound = (field: 'minRial' | 'maxRial', value: string) => {
+            const next = { ...(row ?? { ref: gateway.ref, minRial: '', maxRial: '' }), [field]: value }
+            edit(key, policy, { amountLimits: [...draft.amountLimits.filter(item => item.ref !== gateway.ref), ...(next.minRial || next.maxRial ? [next] : [])] })
+          }
+          return <fieldset key={gateway.ref} className={o.gatewayFieldset} disabled={disabledForm}>
+            <legend>{gateway.name}</legend>
+            <div className={s.actions}>
+              <Field label="حداقل (ریال)"><input dir="ltr" inputMode="numeric" maxLength={19} value={row?.minRial ?? ''} onChange={event => setBound('minRial', event.target.value)} /></Field>
+              <Field label="حداکثر (ریال)"><input dir="ltr" inputMode="numeric" maxLength={19} value={row?.maxRial ?? ''} onChange={event => setBound('maxRial', event.target.value)} /></Field>
+            </div>
+          </fieldset>
+        })}</div>
+      </details>}
       <div className={o.gatewaySave}>
         <Field label="دلیل تغییر"><textarea rows={2} minLength={reasonMin} maxLength={300} required value={draft.note} disabled={disabledForm} onChange={e => edit(key, policy, { note: e.target.value })} /></Field>
         <label className={s.check}><input type="checkbox" checked={draft.confirmed} disabled={disabledForm} onChange={e => edit(key, policy, { confirmed: e.target.checked })} />اثر این سیاست بر درخواست‌های پرداخت تازه را بررسی و تأیید می‌کنم.</label>

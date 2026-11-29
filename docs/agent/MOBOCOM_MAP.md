@@ -1,3 +1,7 @@
+Pay gateway policies compare final payable amounts against the merchant and
+terminal bounds before any new gateway attempt.
+[Handoff](handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).
+
 Merchant Pay closing extends Billing's financial period owner with
 merchant-scoped immutable revisions.
 [Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-financial-period-close--2026-11-29).
