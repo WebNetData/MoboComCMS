@@ -8,6 +8,8 @@ import { PayError } from '@/modules/billing/domain/pay'
 import { requestPayPayerOtp, verifyPayPayerOtp, payPayerCookie, payPayerChallengeCookie, startPayGateway, submitPayReceipt, payReceiptImage } from '@/modules/billing/server/pay'
 import { payHttpFailure } from './pay'
 import { scopeBalePayerCookie } from '@/modules/billing/server/pay'
+import { claimCustomerPayment, customerPayments } from '@/modules/billing/server/pay'
+import { originIsThisSite } from '@/platform/http/origin-policy'
 
 export async function payCheckoutAction(req: NextRequest, context: { params: Promise<{ id: string; action: string }> }) {
   try {
@@ -36,9 +38,18 @@ export async function payCheckoutAction(req: NextRequest, context: { params: Pro
       return response
     }
     if (action === 'receipt' && req.method === 'POST') return apiOk(await submitPayReceipt(req, id), 201)
+    if (action === 'account' && req.method === 'POST') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.headers.get('host'))) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      return apiOk(await claimCustomerPayment(req, id))
+    }
     if (action === 'receipt-image' && req.method === 'GET') return await payReceiptImage(req, Number(req.nextUrl.searchParams.get('receiptId')), id)
     throw new PayError('پیدا نشد', 404)
   } catch (error) { return payHttpFailure(error instanceof TransferError ? new PayError(error.message, error.status) : error) }
+}
+export async function getCustomerPayInvoices(req: NextRequest) {
+  try { return apiOk(await customerPayments(req)) }
+  catch (error) { return payHttpFailure(error) }
 }
 export async function payReceiptImageHttp(req: NextRequest, context: { params: Promise<{ receiptId: string }> }) {
   try { return await payReceiptImage(req, Number((await context.params).receiptId)) }

@@ -10,6 +10,7 @@ import { listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { validRoutingRef } from '@/modules/billing/domain/pay-routing'
 import { payCollectionBank } from './bank-destination'
 import { eligiblePayGateways, payGatewayOptions } from './gateway-options'
+import { payOrderDetails } from '@/modules/billing/domain/pay-order'
 
 export const fingerprint = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -22,11 +23,14 @@ export async function createPayPayment(actor: PayActor, input: Record<string, un
   const requestedGatewayRef = input.gatewayRef === undefined ? '' : input.gatewayRef
   if (input.gatewayRef !== undefined && !validRoutingRef(input.gatewayRef)) throw new PayError('شناسهٔ درگاه معتبر نیست', 422, 'PAY_GATEWAY_REF_INVALID')
   const gatewayRef = String(requestedGatewayRef)
+  const { summary, items, total } = payOrderDetails(input.description, input.items)
+  const orderDetails = summary || items.length ? JSON.stringify({ summary, items }) : ''
   const work = async (tx: Prisma.TransactionClient) => {
     const merchant = await merchantFor(actor, tx, true),
       { settings } = await payContext(actor, tx)
     const amount = rial(input.amountRial)
-    const hash = fingerprint({ terminalId, externalId, amount: amount.toString(), ...(gatewayRef ? { gatewayRef } : {}) })
+    if (items.length && total !== amount) throw new PayError('جمع ریزاقلام باید با مبلغ سفارش برابر باشد')
+    const hash = fingerprint({ terminalId, externalId, amount: amount.toString(), ...(gatewayRef ? { gatewayRef } : {}), ...(orderDetails && { orderDetails }) })
     const previous = await tx.payPayment.findUnique({
       where: { merchantId_idempotencyKey: { merchantId: merchant.id, idempotencyKey: idem } },
     })
@@ -35,6 +39,10 @@ export async function createPayPayment(actor: PayActor, input: Record<string, un
         throw new PayError('کلید تکرار با درخواست دیگری استفاده شده است', 409, 'IDEMPOTENCY_CONFLICT')
       return previous
     }
+    const existingOrder = await tx.payPayment.findFirst({ where: { terminalId, externalId, merchantId: merchant.id } })
+    if (existingOrder && !actor.botIntegrationId && existingOrder.fingerprint === hash &&
+        !await tx.payBotDelivery.count({ where: { paymentId: existingOrder.id } })) return existingOrder
+    if (existingOrder) throw new PayError('این شناسهٔ سفارش با یک پرداخت دیگر ثبت شده است؛ جزئیات سفارش قبلی را بررسی کنید', 409, 'PAY_ORDER_CONFLICT')
     const amounts = paymentAmounts(input.amountRial, settings, merchantFeeTerms(settings, merchant))
     if (!settings.incomingEnabled)
       throw new PayError('دریافت وجه هنوز آماده نیست', 503, 'PAY_NOT_READY')
@@ -42,8 +50,6 @@ export async function createPayPayment(actor: PayActor, input: Record<string, un
       where: { id: terminalId, merchantId: merchant.id, active: true },
     })
     if (!terminal) throw new PayError('پایانهٔ فعال پیدا نشد', 404)
-    if (await tx.payPayment.count({ where: { terminalId, externalId } }))
-      throw new PayError('شناسهٔ سفارش قبلاً استفاده شده است', 409)
     const bank = await payCollectionBank(tx, settings.bankAccountIds)
     const catalog = await listCheckoutGateways('IRR', tx, undefined, 'pay', terminal.bankAccountId)
     const methods = eligiblePayGateways(catalog, { merchant, terminal }, {
@@ -69,6 +75,7 @@ export async function createPayPayment(actor: PayActor, input: Record<string, un
         assignedBankAccountId,
         requestedGatewayRef: gatewayRef,
         externalId,
+        orderDetails,
         idempotencyKey: idem,
         fingerprint: hash,
         ...amounts,

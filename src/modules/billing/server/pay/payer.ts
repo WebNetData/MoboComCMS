@@ -5,6 +5,7 @@ import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { clientIp, rateLimitStrict } from '@/platform/http/rate-limit'
 import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
+import { requireUser } from '@/modules/identity/server/access'
 import { verifyHuman } from '@/modules/identity/server/human-check'
 import { requestOtp, verifyOtp, SmsError } from '@/modules/sms/server/sms'
 import { normalizeMobile } from '@/modules/sms/domain/sms'
@@ -91,7 +92,19 @@ export async function verifyPayPayerOtp(req: NextRequest, id: string, input: Rec
 /** Recheck the checkout ticket against current payment and merchant state on every use. */
 export async function requirePayPayer(req: NextRequest, id: string, tx: Client = db) {
   const token = req.cookies.get(payPayerCookie(id))?.value || ''
-  if (!validToken(token)) throw new PayError('ابتدا شمارهٔ موبایل را تأیید کنید', 401, 'PAY_PHONE_REQUIRED')
+  if (!validToken(token)) {
+    const member = await requireUser(req, tx)
+    if (!member) throw new PayError('ابتدا شمارهٔ موبایل را تأیید کنید', 401, 'PAY_PHONE_REQUIRED')
+    const owned = await tx.payPayment.findFirst({ where: { id, payerAccountId: member.id, payerVerifiedAt: { not: null } }, select: { id: true } })
+    if (!owned) throw new PayError('ابتدا شمارهٔ موبایل را تأیید کنید', 401, 'PAY_PHONE_REQUIRED')
+    const row = await payment(id, tx, true)
+    const account = await tx.user.findUnique({ where: { id: member.id }, select: { phone: true, phoneVerifiedAt: true } })
+    if (!account?.phoneVerifiedAt) throw new PayError('ابتدا شمارهٔ موبایل را تأیید کنید', 401, 'PAY_PHONE_REQUIRED')
+    let phone = ''
+    try { phone = normalizeMobile(decryptPanelCredential(row.payerPhoneCiphertext)) } catch { /* The original verification is unavailable. */ }
+    if (phone && phone === normalizeMobile(account.phone)) return { phone }
+    throw new PayError('شمارهٔ تأییدشدهٔ حساب با پرداخت یکسان نیست', 401, 'PAY_PHONE_REQUIRED')
+  }
   const row = await payment(id, tx, true)
   const expected = Buffer.from(row.payerSessionHash, 'hex'), actual = Buffer.from(digest(token), 'hex')
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual) || !row.payerVerifiedAt || !row.payerSessionExpiresAt || row.payerSessionExpiresAt <= new Date())

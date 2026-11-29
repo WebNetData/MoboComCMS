@@ -54,6 +54,13 @@ async function main(){
  await assert.rejects(payer.verifyPayPayerOtp(req(p.id),p.id,{phone,code:codes.at(-1)}));for(let i=0;i<2;i++)await assert.rejects(payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:'000000'}));assert.equal((await db.otpCode.findFirst({where:{phone},orderBy:{id:'desc'}})).attempts,2);
  const valid=await payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:codes.at(-1)}),first={cookie:payer.payPayerCookie(p.id)+'='+valid.token};await assert.rejects(payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:codes.at(-1)}));await assert.rejects(payer.requirePayPayer(req(customer.id,first.cookie),customer.id));
  assert.match((await db.payPayment.findUniqueOrThrow({where:{id:p.id}})).payerPhoneCiphertext,/^encv1:/);assert.equal(await db.user.count({where:{id:{in:users}}}),2);
+ const linked = load('src/modules/billing/server/pay/customer-payments.ts')
+ await db.user.update({ where: { id: owner.id }, data: { phone, phoneVerifiedAt: new Date() } })
+ await assert.rejects(linked.claimCustomerPayment(req(p.id, first.cookie, null, 'GET', reviewer.id), p.id), error => error.status === 403)
+ assert.equal((await linked.claimCustomerPayment(req(p.id, first.cookie, null, 'GET', owner.id), p.id)).linked, true)
+ assert.equal((await linked.customerPayments(actor(owner).req)).items[0].id, p.id)
+ assert.deepEqual((await linked.customerPayments(actor(reviewer).req)).items, [])
+ assert.equal((await payer.requirePayPayer(actor(owner).req, p.id)).phone, phone)
  const options=(await pay.checkoutView(p.id,req(p.id,first.cookie))).gateways;assert(options.some(g=>g.provider==='MELLAT'));assert(options.some(g=>g.provider==='CARD_TRANSFER'));const start=await gatewayOwner.startPayGateway(req(p.id,first.cookie),p.id,{gatewayRef:'db:'+gateways[0].id});invoiceIds.push(start.invoiceId);assert.equal(start.manual,true);assert.equal((await db.invoice.findUniqueOrThrow({where:{id:start.invoiceId}})).userId,null);
  const r=await receipt(p,first);await assert.rejects(receipt(p,first),e=>e.status===409);assert.equal((await pay.checkoutView(p.id,req(p.id,first.cookie))).receipt.status,'PENDING');await assert.rejects(pay.reviewPayReceipt(actor(owner),{id:r.id,action:'approve'}));
  try {
@@ -124,7 +131,7 @@ async function main(){
  }
  const unknown=await make('unknown'),up=await proof(unknown,3);state.unknown=true;const uncertain=await gatewayOwner.startPayGateway(req(unknown.id,up.cookie),unknown.id,{gatewayRef:'db:'+gateways[1].id});invoiceIds.push(uncertain.invoiceId);assert.equal(uncertain.status,'UNKNOWN');const count=state.createCount;await gatewayOwner.startPayGateway(req(unknown.id,up.cookie),unknown.id,{gatewayRef:'db:'+gateways[1].id});assert.equal(state.createCount,count);state.unknown=false;
  const burned=await make('burned-otp'),burnPhone='+989120008888',burn=await payer.requestPayPayerOtp(req(burned.id),burned.id,{phone:burnPhone,humanToken:'synthetic-human'}),burnCookie=payer.payPayerChallengeCookie(burned.id)+'='+burn.challengeToken,burnCode=codes.at(-1),wrongCode=burnCode==='000000'?'111111':'000000';
- for(let i=0;i<5;i++)await assert.rejects(payer.verifyPayPayerOtp(req(burned.id,burnCookie),burned.id,{phone:burnPhone,code:wrongCode}));await assert.rejects(payer.verifyPayPayerOtp(req(burned.id,burnCookie),burned.id,{phone:burnPhone,code:burnCode}));assert.equal(await db.user.count({where:{phone:{in:[phone,burnPhone]}}}),0);
+ for(let i=0;i<5;i++)await assert.rejects(payer.verifyPayPayerOtp(req(burned.id,burnCookie),burned.id,{phone:burnPhone,code:wrongCode}));await assert.rejects(payer.verifyPayPayerOtp(req(burned.id,burnCookie),burned.id,{phone:burnPhone,code:burnCode}));assert.deepEqual(await db.user.findMany({where:{phone:{in:[phone,burnPhone]}},select:{id:true}}),[{id:owner.id}]);
  const draining=await make('draining-bank'), dp=await proof(draining,90)
  const drainingStart=await gatewayOwner.startPayGateway(req(draining.id,dp.cookie),draining.id,{gatewayRef:'db:'+gateways[0].id})
  invoiceIds.push(drainingStart.invoiceId)

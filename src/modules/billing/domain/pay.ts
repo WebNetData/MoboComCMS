@@ -228,6 +228,8 @@ export interface PayOverview {
   readiness: { incomingEnabled: boolean; bankFeedReady: boolean }
 }
 export interface PayCheckout {
+  order?: { summary: string; items: import('./pay-order').PayOrderLine[] }
+  tracking?: { invoice: string | null; reference: string; paidAt: string | null }
   purchase?: PayPurchase
   botDelivery?: { status: string }
   id: string

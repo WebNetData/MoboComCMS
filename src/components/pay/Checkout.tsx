@@ -8,6 +8,9 @@ import CheckoutMethods from "./checkout/methods";
 import CheckoutProgress from "./checkout/progress";
 import CheckoutResult from "./checkout/result";
 import Purchase from "./checkout/purchase";
+import OrderSummary from "./checkout/order-summary";
+import CustomerAccount from "./checkout/customer-account";
+import CheckoutTracking from "./checkout/tracking";
 import s from "./Pay.module.css";
 import styles from "./checkout/Checkout.module.css";
 
@@ -50,12 +53,14 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
         </details>
       </section>}
       <Purchase data={data} />
+      {data.order && <OrderSummary order={data.order} />}
  {data.status === 'UNDER_REVIEW' ? <section className={s.notice}><h2>در حال بررسی و تأیید</h2><p role="status">رسید ثبت شد. دوباره واریز نکنید.</p><button className={s.secondary} type="button" onClick={refresh}>بررسی وضعیت</button></section>
  : data.status === "EXPIRED" ? <p className={s.notice}>مهلت این پرداخت پایان یافته است. لینک تازه را از فروشنده دریافت کنید.</p>
         : data.status === "PAID" && !data.verification.verified ? <p className={s.notice}>این سفارش قبلاً پرداخت شده است. برای مشاهدهٔ نتیجهٔ کامل از همان مرورگر پرداخت استفاده کنید یا با فروشنده تماس بگیرید. دوباره پرداخت نکنید.</p>
         : !data.verification.verified ? <PhoneVerification id={id} onVerified={refresh} />
         : data.status === "PAID" ? <CheckoutResult data={data} refresh={refresh} />
         : <CheckoutMethods data={data} refresh={refresh} preferredGateway={preferredGateway} />}
+      {data.verification.verified && <><CheckoutTracking key={id} data={data} /><CustomerAccount key={id + "account"} id={id} /></>}
     </>}
   </main>;
 }

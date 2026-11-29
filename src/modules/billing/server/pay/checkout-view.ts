@@ -10,6 +10,7 @@ import { publicPayment } from './payments'
 import { paySettings } from './settings'
 import { payPayerVerified } from './payer'
 import { payGatewayOptions } from './gateway-options'
+import { storedPayOrder } from '@/modules/billing/domain/pay-order'
 
 /** The public capability reveals a price summary; payment instructions require the scoped OTP ticket. */
 export async function checkoutView(id: string, req?: NextRequest): Promise<PayCheckout> {
@@ -34,10 +35,12 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
     const methods = verified && row.status === 'PENDING' && !underReview ? await payGatewayOptions(row, tx) : []
     const canResumeLocalStart = automatic && invoice?.status === 'UNPAID' && !invoice.providerTxnId && !invoice.paymentUrl &&
       ['STARTING', 'UNKNOWN'].includes(row.gatewayAttemptStatus) && methods.some(method => method.ref === row.gatewayAttemptRef)
-    const receipt = verified && invoice ? await tx.paymentReceipt.findFirst({ where: { invoiceId: invoice.id }, orderBy: { id: 'desc' }, select: { id: true, status: true, adminNote: true, createdAt: true } }) : null
+    const receipt = verified && invoice ? await tx.paymentReceipt.findFirst({ where: { invoiceId: invoice.id }, orderBy: { id: 'desc' }, select: { id: true, status: true, adminNote: true, createdAt: true, trackingCode: true } }) : null
     return {
       ...paymentFeeShares(row),
       purchase: purchaseView(row, verified),
+      ...(row.orderDetails && { order: storedPayOrder(row.orderDetails) }),
+      ...(verified && { tracking: { invoice: invoice?.number ?? null, reference: receipt?.trackingCode || row.transferReference, paidAt: row.paidAt?.toISOString() ?? null } }),
       id, merchantName: row.merchant.name, terminalName: row.terminal.name, externalId: row.externalId,
       amountRial: row.amountMinor.toString(), totalRial: row.totalMinor.toString(), feeRial: row.feeMinor.toString(), feeBearer: row.feeBearer === 'CUSTOMER' ? 'CUSTOMER' : 'MERCHANT',
  status: underReview ? 'UNDER_REVIEW' : expired ? 'EXPIRED' : row.status as PayCheckout['status'], expiresAt: expiresAt.toISOString(), transferReference: verified ? row.transferReference : '',
@@ -48,7 +51,7 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
       ...(bankRetired ? { bankRetired: true } : {}),
       selectedGateway: verified && invoice ? { gatewayRef: row.gatewayAttemptRef, provider: row.gatewayAttemptProvider, manual,
         status: canResumeLocalStart ? 'FAILED' : row.gatewayAttemptStatus, paymentUrl: row.status === 'PENDING' && row.gatewayAttemptStatus === 'READY' ? invoice.paymentUrl : '', instructions: bankRetired ? '' : gateway?.instructions || '' } : null,
-      receipt: receipt ? { ...receipt, createdAt: receipt.createdAt.toISOString() } : null,
+      receipt: receipt ? { id: receipt.id, status: receipt.status, adminNote: receipt.adminNote, createdAt: receipt.createdAt.toISOString() } : null,
       bank: verified && row.status === 'PENDING' && manual && gateway?.provider === 'CARD_TRANSFER' && row.bankAccount?.active ? { title: row.bankAccount.bankName, bankName: row.bankAccount.bankName, holderName: row.bankAccount.holderName, cardNumber: row.bankAccount.cardNumber, iban: row.bankAccount.sheba } : null,
     }
   })

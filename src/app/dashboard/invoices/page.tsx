@@ -4,6 +4,7 @@ import '../../account-orders.css'
 import { useEffect, useMemo, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
+import CustomerPayInvoices from '@/components/pay/customer-invoices'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import { CLOSE_REASON_LABEL } from '@/modules/billing/domain/invoice-rules'
 import { BASE_CURRENCY, formatCurrency } from '@/shared/money/client'
@@ -64,6 +65,7 @@ export default function CustomerInvoicesPage() {
       <div><h1>فاکتورهای من</h1><p>هر فاکتور، اینکه برای چیست و قدم بعدی آن؛ پرداخت، مشاهده یا دریافت PDF.</p></div>
       {vpnOn && <Link href="/plans" className="btn btn-primary"><Icon name="plus" size={16} /> خرید پلن</Link>}
     </header>
+    <CustomerPayInvoices />
 
     {/* The statement: what is due, what is paid, everything; each one also filters the ledger below. */}
     <div className="dt-tiles iv-summary">

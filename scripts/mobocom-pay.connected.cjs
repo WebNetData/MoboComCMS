@@ -65,6 +65,15 @@ async function main() {
   const p = await makePayment('one')
   assert.equal((await payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: p.amountMinor.toString() }, p.idempotencyKey)).id, p.id)
   await assert.rejects(payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: '1000001' }, p.idempotencyKey), error => error.status === 409)
+  assert.equal((await payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: '1000000' }, key())).id, p.id)
+  await assert.rejects(payments.createPayPayment(a, { terminalId: terminal.id, externalId: p.externalId, amountRial: '1000001' }, key()), error => error.code === 'PAY_ORDER_CONFLICT')
+  const orderInput = { terminalId: terminal.id, externalId: seed + '-itemized', amountRial: '1000000', description: 'Synthetic order',
+    items: [{ label: 'Service', quantity: 2, unitRial: '550000', discountRial: '100000' }] }
+  await assert.rejects(payments.createPayPayment(a, { ...orderInput, amountRial: '1000001' }, key()), error => error.status === 422)
+  const itemized = await payments.createPayPayment(a, orderInput, key())
+  assert.deepEqual(JSON.parse(itemized.orderDetails), { summary: orderInput.description, items: orderInput.items })
+  await assert.rejects(db.payPayment.update({ where: { id: itemized.id }, data: { orderDetails: '' } }), /immutable/)
+  await db.payPayment.delete({ where: { id: itemized.id } })
   await assert.rejects(views.payPaymentById(b, p.id))
   await payments.reportPayReference(p.id, 'REF000001')
   assert.equal(await db.walletTx.count({ where: { userId: owner.id, type: 'PAY_CREDIT' } }), 0)

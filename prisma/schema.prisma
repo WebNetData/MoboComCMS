@@ -117,6 +117,7 @@ model User {
   payments       Payment[]
   walletTxs      WalletTx[]
   payMerchant PayMerchant?
+  payerPayments PayPayment[] @relation("PayPayerAccount")
   payApprovals PaySettlement[] @relation("PayApprover")
   payCompletions PaySettlement[] @relation("PayCompleter")
   paySecondApprovals PaySettlement[] @relation("PaySecondApprover")
@@ -6143,6 +6144,9 @@ model PayPayment {
   externalId String
   idempotencyKey String
   fingerprint String
+  orderDetails String @default("")
+  payerAccountId Int?
+  payerAccount User? @relation("PayPayerAccount", fields: [payerAccountId], references: [id], onDelete: SetNull)
   totalMinor BigInt
   feeBearer String @default("MERCHANT")
   invoiceId Int? @unique
@@ -6174,6 +6178,7 @@ model PayPayment {
   bankAttestations PayBankEvent[] @relation("PayAttestation")
   @@unique([merchantId, idempotencyKey])
   @@unique([terminalId, externalId])
+  @@index([payerAccountId, createdAt])
   @@index([merchantId, createdAt])
   @@index([bankAccountId, transferReference, status])
   @@index([assignedBankAccountId, status])
