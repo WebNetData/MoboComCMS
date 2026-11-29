@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PayCheckout } from "@/modules/billing/domain/pay";
 import { api, money, date } from "./client";
 import { Badge, ErrorNotice } from "./shared";
@@ -16,6 +16,7 @@ import styles from "./checkout/Checkout.module.css";
 
 export default function Checkout({ id, preferredGateway = '' }: { id: string; preferredGateway?: string }) {
   const [data, setData] = useState<PayCheckout | null>(null), [error, setError] = useState(""), [revision, setRevision] = useState(0);
+  const recordedOpening = useRef("");
   const refresh = useCallback(() => setRevision(x => x + 1), []);
   useEffect(() => {
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout>; let polls = 0;
@@ -24,6 +25,10 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
         const row = await api<PayCheckout>(`/api/pay/checkout/${encodeURIComponent(id)}`, { signal: controller.signal });
         if (controller.signal.aborted) return;
         setData(row); setError("");
+        if (row.status === "PENDING" && recordedOpening.current !== id) {
+          recordedOpening.current = id;
+          void fetch(`/api/pay/checkout/${encodeURIComponent(id)}/opened`, { method: "POST", keepalive: true }).catch(() => {});
+        }
         const waitingForBot = row.status === "PAID" && row.botDelivery && ["QUEUED", "SENDING"].includes(row.botDelivery.status);
         const waitingForPayment = (row.status === "PENDING" && row.selectedGateway) || row.status === "UNDER_REVIEW";
         if (polls++ < 24 && row.verification.verified && (waitingForPayment || waitingForBot)) timer = setTimeout(load, 5000);
@@ -38,9 +43,12 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
     {error && <button className={s.secondary} type="button" onClick={refresh}>تلاش دوباره برای دریافت وضعیت</button>}
     {!data ? !error && <p role="status">در حال دریافت اطلاعات…</p> : <>
       {!hasTransfer && <CheckoutProgress data={data} />}
-      {!data.purchase && <section className={styles.summary} aria-label="خلاصه سفارش">
+      {!data.purchase && <section className={styles.summary} data-checkout-accent={data.brand?.accent} aria-label="خلاصه سفارش">
         <div className={styles.summaryLine}>
-          <div><h2>{data.merchantName}</h2><p>سفارش <bdi>{data.externalId}</bdi></p></div>
+          <div className={styles.merchantIdentity}>
+            {data.brand && <span className={styles.merchantMonogram} aria-hidden="true">{Array.from(data.merchantName.trim()).slice(0, 1).join('')}</span>}
+            <div><h2>{data.merchantName}</h2>{data.brand?.label && <p dir="auto">{data.brand.label}</p>}<p>سفارش <bdi>{data.externalId}</bdi></p></div>
+          </div>
           {hasTransfer || data.status !== "PENDING" ? <Badge value={data.status} /> : <strong>{money(data.totalRial)}</strong>}
         </div>
         <details className={styles.disclosure}>
@@ -51,6 +59,9 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
           </dl>
           {data.status === "PENDING" && <p>مهلت پرداخت <bdi>{date(data.expiresAt)}</bdi></p>}
         </details>
+      </section>}
+      {data.purchase && data.brand && <section className={styles.summary} data-checkout-accent={data.brand.accent} aria-label="پذیرنده">
+        <h2>{data.merchantName}</h2>{data.brand.label && <p dir="auto">{data.brand.label}</p>}
       </section>}
       <Purchase data={data} />
       {data.order && <OrderSummary order={data.order} />}

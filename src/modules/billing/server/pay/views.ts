@@ -1,5 +1,6 @@
 import { minorToDecimal } from '@/shared/money'
 import { activePayRefundStatuses } from '@/modules/billing/domain/pay-refund'
+import { terminalCheckoutBrand } from './checkout-presentation'
 import { latinDigits } from '@/shared/text/digits'
 import { adminPaymentFilters } from './admin-payment-filters'
 import { restrictPayPhoneSearch } from './admin-payment-phone'
@@ -123,7 +124,7 @@ export async function payOverview(actor: PayActor) {
     return {
       assetBalances: balances,
       merchant: merchant ? merchantView(merchant, proceeds, settings) : null,
-      terminals: terminals.map(terminalView),
+      terminals: terminals.map(row => ({ ...terminalView(row), ...(!actor.machine && { checkoutBrand: terminalCheckoutBrand(row) }) })),
       rails: settings.rails.map(({ id, asset, network, enabled }) => ({ id, asset, network, enabled })),
       payments: payments.map(paymentView),
       settlements: settlements.map(settlementView),

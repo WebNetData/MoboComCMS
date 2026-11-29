@@ -1,3 +1,10 @@
+# MoboCom Pay checkout identity and funnel reporting — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. Checkout renders the
+terminal's presentation and keeps the recorded merchant name. Finance
+projects first opens and existing stage facts into the checkout funnel.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).
+
 # MoboCom Pay internal order follow-up and invoice messages — 2026-11-29
 
 Continue on `dev` in `.mobocom/pay-sms-fee-share`. The merchant-only note

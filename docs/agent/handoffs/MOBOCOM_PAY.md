@@ -3782,3 +3782,37 @@ history and scoped axe on the existing local app. TypeScript, architecture,
 security, schema parity and manifest checks passed. React Doctor reported
 the existing merchant payment component complexity warning and incomplete
 maintainability coverage. Independent source review found no concrete issue.
+
+## Checkout identity and funnel reporting — 2026-11-29
+
+Continued on `dev` from `f58bee70`. The merchant terminal panel exposes a
+version-claimed presentation form for a preset accent and short public
+label. Public checkout shows the configured accent/label alongside the
+stored merchant name. Versioned terminal APIs retain their prior shape.
+The display updates from live terminal settings, including existing links.
+
+The existing Admin and merchant reports expose a checkout funnel and
+CSV scoped by Tehran creation date and terminal. One first-open record
+per live pending payment is written from the browser. It contains only
+payment ID and opening time. Independent IP rate-limit and same-origin
+validation protect its write without sharing the payment-action budget.
+The browser continues checkout if telemetry fails. Older progressed
+links can contribute inferred counts, which are disclosed in the report.
+
+Migration `20270419080000_pay_checkout_brand_funnel` adds checkout settings
+and the first-open relation. Rolling back the app can leave both additive
+data sources in place. The feature accepts text labels and approved accent
+presets. Logo uploads and pixel-based visitor tracking were not added.
+
+PostgreSQL checked stale and cross-merchant branding changes, rejection
+of unsupported accent input, canonical name retention, Origin enforcement,
+concurrent first-open replay and monotonic cohort conversion. Edge verified
+editing the terminal, branded guest checkout at 390px, and the funnel and
+CSV in the desktop merchant report, with scoped axe passing. The existing
+local payment intake was disabled; first-open recording was verified in
+the disposable connected PostgreSQL fixture. TypeScript, architecture,
+security, schema and migration checks passed. React Doctor reported five
+warnings in the touched surfaces and incomplete maintainability coverage.
+Independent source review had no concrete finding.
+All 18 connected Pay suites passed. The focused shared checkout suite also
+passed as operating-system UID 1000 with a fresh non-superuser database.

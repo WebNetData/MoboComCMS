@@ -1,3 +1,7 @@
+Pay checkout identity and funnel reporting 2026-11-29: terminal presentation,
+cohort stage counts and a scoped CSV are available in the existing workspaces.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).
+
 Merchant Pay order follow-up and customer invoice notices 2026-11-29:
 private revisioned reference/note and canonical Inbox projection, with
 connected ownership, concurrent edit and message checks.

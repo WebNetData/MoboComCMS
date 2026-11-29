@@ -140,3 +140,19 @@ invoice. Payment confirmation, rejected receipt and refund outcomes point
 to this view. The server resolves exact event keys from the owned payment,
 its rejected receipts and its refund. It does not reconstruct missing
 historical Inbox events. OTP and transport messages stay in their owners.
+
+## Checkout identity and funnel reporting
+
+Item 3 adds merchant-controlled preset color and optional short label per
+terminal. The hosted checkout keeps the saved merchant name and MoboCom Pay
+identity. Only validated presentation fields cross the checkout projection.
+Terminals without custom settings use the existing appearance.
+
+For item 12, one first-opening event is recorded per live hosted link.
+The existing finance range and terminal filters select a Tehran-dated
+creation cohort. Later steps are derived from existing verification,
+invoice and payment facts. Counts are nested so they can show the number
+of links that have not progressed from the preceding stage. The report
+distinguishes observed openings from inference and separately counts
+links within their initial payment window. No personal data is stored in
+the opening record.

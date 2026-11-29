@@ -51,6 +51,27 @@ async function main(){
  await pay.saveMerchantFeeShare(actor(owner), {customerFeeShareBps:null});
  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:shared.id}})).netMinor,991600n);
  const publicView=await pay.checkoutView(p.id,req(p.id));assert.equal(publicView.bank,null);assert.deepEqual(publicView.gateways,[]);assert.equal(publicView.verification.verified,false);await assert.rejects(gatewayOwner.startPayGateway(req(p.id),p.id,{gatewayRef:'db:'+gateways[0].id}),e=>e.status===401);
+ const presentation = load('src/modules/billing/server/pay/checkout-presentation.ts')
+ assert.equal(publicView.brand,undefined)
+ const brandInput = {id:terminal.id,version:0,accent:'JADE',label:'Synthetic storefront label'}
+ await assert.rejects(presentation.saveTerminalCheckoutBrand(actor(reviewer),brandInput),error=>[403,409].includes(error.status))
+ await assert.rejects(async()=>presentation.saveTerminalCheckoutBrand(actor(owner),{...brandInput,accent:'red;url(example)'}),error=>error.status===422)
+ assert.equal((await presentation.saveTerminalCheckoutBrand(actor(owner),brandInput)).version,1)
+ await assert.rejects(presentation.saveTerminalCheckoutBrand(actor(owner),brandInput),error=>error.status===409)
+ const branded = await pay.checkoutView(p.id,req(p.id))
+ assert.equal(branded.merchantName,publicView.merchantName)
+ assert.deepEqual(branded.brand,{accent:'JADE',label:brandInput.label})
+ const checkoutHttp = load('src/modules/billing/server/http/pay-checkout.ts')
+ const opening = methodRequest => checkoutHttp.payCheckoutAction(methodRequest,{params:Promise.resolve({id:p.id,action:'opened'})})
+ assert.equal((await opening(new NextRequest('https://example.invalid/api/pay/checkout/'+p.id+'/opened',{method:'POST'}))).status,403)
+ await Promise.all([1,2].map(()=>presentation.recordCheckoutOpening(p.id)))
+ assert.equal(await db.payCheckoutVisit.count({where:{paymentId:p.id}}),1)
+ const { checkoutFunnel } = load('src/modules/billing/server/pay/checkout-funnel.ts')
+ const funnelParams = new URLSearchParams({terminalId:terminal.id})
+ const beginning = (await checkoutFunnel(actor(owner),'merchant',funnelParams)).counts
+ assert.equal(beginning.observedOpened,1)
+ assert.equal(beginning.paid,0)
+ await assert.rejects(checkoutFunnel(actor(owner),'admin',funnelParams),error=>error.status===403)
  const phone='+989120009999';await assert.rejects(payer.requestPayPayerOtp(req(p.id),p.id,{phone,humanToken:'wrong'}));const challenge=await payer.requestPayPayerOtp(req(p.id),p.id,{phone,humanToken:'synthetic-human'});const challengeCookie=payer.payPayerChallengeCookie(p.id)+'='+challenge.challengeToken;
  await assert.rejects(payer.verifyPayPayerOtp(req(p.id),p.id,{phone,code:codes.at(-1)}));for(let i=0;i<2;i++)await assert.rejects(payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:'000000'}));assert.equal((await db.otpCode.findFirst({where:{phone},orderBy:{id:'desc'}})).attempts,2);
  const valid=await payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:codes.at(-1)}),first={cookie:payer.payPayerCookie(p.id)+'='+valid.token};await assert.rejects(payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:codes.at(-1)}));await assert.rejects(payer.requirePayPayer(req(customer.id,first.cookie),customer.id));
@@ -223,6 +244,10 @@ async function main(){
  const refundRows = await payFinancialRefundRows(actor(owner),'merchant',new URLSearchParams())
  assert.equal(refundRows.items[0].walletTxId,reserves[0].id)
  assert.equal(refundRows.items[0].reference,complete.reference)
+ const converted = (await checkoutFunnel(actor(owner),'merchant',funnelParams)).counts
+ assert.equal(converted.observedOpened,1)
+ assert.ok(converted.issued>=converted.opened&&converted.opened>=converted.verified&&converted.verified>=converted.started&&converted.started>=converted.paid)
+ assert.ok(converted.paid>=3)
  const conversation = await followup.customerPayInvoiceMessages(actor(owner).req,p.id)
  assert.deepEqual(conversation.items.map(row=>row.title),['رسید فاکتور رد شد','پرداخت فاکتور تأیید شد','نتیجهٔ بررسی درخواست بازگشت وجه','انتقال بازگشت وجه ثبت شد'])
  assert.ok(!JSON.stringify(conversation).includes(internalDraft.note))

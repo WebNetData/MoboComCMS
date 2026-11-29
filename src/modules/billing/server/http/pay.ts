@@ -13,6 +13,8 @@ import { changeMerchantPaymentLifecycle } from '../pay/payment-lifecycle'
 import { payRefundQueue, reviewPayRefund } from '../pay/refunds'
 import { executePayRefund } from '../pay/refund-execution'
 import { readInternalPayOrder, saveInternalPayOrder } from '../pay/internal-order'
+import { saveTerminalCheckoutBrand } from '../pay/checkout-presentation'
+import { checkoutFunnel } from '../pay/checkout-funnel'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
@@ -103,6 +105,16 @@ function csv(items: unknown[], total: number, options?: { filename: string; colu
 }
 async function financialReportResponse(req: NextRequest, actor: Awaited<ReturnType<typeof payActor>>, scope: 'admin' | 'merchant') {
   const params = req.nextUrl.searchParams
+  if (params.get('section') === 'checkout-funnel') {
+    const report = await checkoutFunnel(actor, scope, params)
+    if (params.get('format') === 'csv') {
+      return csv([{ from: report.from, to: report.to, ...report.counts }], 1, {
+        filename: `mobocom-pay-funnel-${report.from}-${report.to}.csv`,
+        columns: ['from', 'to', 'issued', 'opened', 'observedOpened', 'verified', 'started', 'paid', 'awaiting'],
+      })
+    }
+    return apiOk(report)
+  }
   if (params.get('section') === 'ledger-discrepancies') {
     const report = await payLedgerDiscrepancies(actor, scope, params)
     if (params.get('format') !== 'csv') return apiOk(report)
@@ -242,6 +254,11 @@ export async function payHttp(req: NextRequest, context: { params: Promise<{ res
       if (!req.headers.get('origin') || !originIsThisSite(req.headers.get('origin'), req.headers.get('host')))
         throw new PayError('مبدأ درخواست معتبر نیست', 403)
       return apiOk(await saveMerchantFeeShare(actor, input))
+    }
+    if (!machine && req.method === 'PATCH' && resource === 'checkout-brand') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      return apiOk(await saveTerminalCheckoutBrand(actor, input))
     }
     return apiErr('عملیات پشتیبانی نمی‌شود', 405)
   } catch (error) {

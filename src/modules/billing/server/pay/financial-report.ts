@@ -20,7 +20,7 @@ function parseDay(value: string) {
   return date.getTime()
 }
 
-function range(params: URLSearchParams) {
+export function range(params: URLSearchParams) {
   const today = localDay.format(new Date())
   const to = params.get('to') || today
   const end = parseDay(to)

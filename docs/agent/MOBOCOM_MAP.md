@@ -1,3 +1,7 @@
+Pay checkout presentation is owned by the terminal. Checkout funnel facts
+reuse Billing's verification, start and paid states with one first-open record.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#checkout-identity-and-funnel-reporting--2026-11-29).
+
 Merchant Pay notes and invoice notices use Billing's private payment scope
 and the canonical account Inbox.
 [Pay handoff](handoffs/MOBOCOM_PAY.md#merchant-order-follow-up-and-invoice-messages--2026-11-29).

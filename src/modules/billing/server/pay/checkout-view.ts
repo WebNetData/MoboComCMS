@@ -11,6 +11,7 @@ import { paySettings } from './settings'
 import { payPayerVerified } from './payer'
 import { payGatewayOptions } from './gateway-options'
 import { storedPayOrder } from '@/modules/billing/domain/pay-order'
+import { checkoutAccent } from '@/modules/billing/domain/pay-checkout-presentation'
 
 /** The public capability reveals a price summary; payment instructions require the scoped OTP ticket. */
 export async function checkoutView(id: string, req?: NextRequest): Promise<PayCheckout> {
@@ -43,6 +44,9 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
       ...(row.orderDetails && { order: storedPayOrder(row.orderDetails) }),
       ...(verified && { tracking: { invoice: invoice?.number ?? null, reference: receipt?.trackingCode || row.transferReference, paidAt: row.paidAt?.toISOString() ?? null } }),
       id, merchantName: row.merchant.name, terminalName: row.terminal.name, externalId: row.externalId,
+      ...(row.terminal.checkoutAccent || row.terminal.checkoutLabel ? {
+        brand: { accent: checkoutAccent(row.terminal.checkoutAccent), label: row.terminal.checkoutLabel },
+      } : {}),
       amountRial: row.amountMinor.toString(), totalRial: row.totalMinor.toString(), feeRial: row.feeMinor.toString(), feeBearer: row.feeBearer === 'CUSTOMER' ? 'CUSTOMER' : 'MERCHANT',
  status: underReview ? 'UNDER_REVIEW' : expired ? 'EXPIRED' : row.status as PayCheckout['status'], expiresAt: expiresAt.toISOString(), transferReference: verified ? row.transferReference : '',
       verification: { verified, phoneLast4: verified ? row.payerPhoneLast4 : '' },

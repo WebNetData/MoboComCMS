@@ -6095,6 +6095,9 @@ model PayMerchant {
 }
 
 model PayTerminal {
+  checkoutAccent String @default("")
+  checkoutLabel String @default("")
+  checkoutBrandVersion Int @default(0)
   bankAccountId Int?
   bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
   apiKeys PayTerminalApiKey[]
@@ -6163,6 +6166,7 @@ model PayPayment {
   supportTickets Ticket[]
   payerAccountId Int?
   internalOrder PayInternalOrder?
+  checkoutVisit PayCheckoutVisit?
   refundRequest PayRefundRequest?
   payerAccount User? @relation("PayPayerAccount", fields: [payerAccountId], references: [id], onDelete: SetNull)
   totalMinor BigInt
@@ -6202,6 +6206,12 @@ model PayPayment {
   @@index([assignedBankAccountId, status])
 }
 
+
+model PayCheckoutVisit {
+  paymentId String @id
+  payment PayPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  openedAt DateTime @default(now())
+}
 
 model PayInternalOrder {
   paymentId String @id

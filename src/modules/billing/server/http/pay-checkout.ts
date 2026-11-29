@@ -13,10 +13,19 @@ import { originIsThisSite } from '@/platform/http/origin-policy'
 import { issuePayReceiptCode, verifyPayReceiptCode } from '@/modules/billing/server/pay'
 import { requestPayRefund } from '../pay/refunds'
 import { customerPayInvoiceMessages } from '../pay/invoice-messages'
+import { recordCheckoutOpening } from '../pay/checkout-presentation'
 
 export async function payCheckoutAction(req: NextRequest, context: { params: Promise<{ id: string; action: string }> }) {
   try {
     const { id, action } = await context.params
+    if (action === 'opened' && req.method === 'POST') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      if (!(await rateLimitStrict('pay:checkout-opened:' + clientIp(req.headers), 45, 60000)).ok)
+        throw new PayError('درخواست زیاد است', 429)
+      await recordCheckoutOpening(id)
+      return apiOk({ accepted: true })
+    }
     if (!(await rateLimitStrict('pay:checkout-action:' + clientIp(req.headers), 90, 60000)).ok) throw new PayError('درخواست زیاد است', 429)
     const options = { httpOnly: true, secure: process.env.NODE_ENV === 'production' || req.nextUrl.protocol === 'https:', sameSite: 'lax' as const, path: `/api/pay/checkout/${id}` }
     if (action === 'otp' && req.method === 'POST') {

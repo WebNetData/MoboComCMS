@@ -1,4 +1,5 @@
 /** MoboComPay wire contract v1. Money crosses HTTP as exact decimal strings. */
+import type { PayCheckoutBrand, PayCheckoutBrandSettings } from './pay-checkout-presentation'
 export type PayMerchantStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED'
 export type PayPaymentStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'UNDER_REVIEW' | 'CANCELLED'
 export type PaySettlementStatus = 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED'
@@ -119,6 +120,7 @@ export interface PayMerchantView {
   fees: PayFeeTerms
 }
 export interface PayTerminalView {
+  checkoutBrand?: PayCheckoutBrandSettings
   channelType: PayChannelType
   channelUrl: string
   baleEnabled: boolean
@@ -234,6 +236,7 @@ export interface PayOverview {
   readiness: { incomingEnabled: boolean; bankFeedReady: boolean }
 }
 export interface PayCheckout {
+  brand?: PayCheckoutBrand
   order?: { summary: string; items: import('./pay-order').PayOrderLine[] }
   tracking?: { invoice: string | null; reference: string; paidAt: string | null }
   purchase?: PayPurchase

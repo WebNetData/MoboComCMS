@@ -1,5 +1,6 @@
 "use client";
 import LedgerDiscrepancies from "./ledger-discrepancies";
+import CheckoutFunnel from "./checkout-funnel";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import JalaliDateInput from "@/components/date/JalaliDateInput";
@@ -151,6 +152,7 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
       {current && "error" in current && <ErrorNotice error={current.error} />}
       {report && <>
         {exportQuery && <LedgerDiscrepancies key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} area={area} />}
+        {exportQuery && <CheckoutFunnel key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} />}
         {report.dailyBank && <DailyBank key={report.dailyBank.day} data={report.dailyBank} onTrack={selection => {
           setDiscrepancy(selection);
           document.getElementById("pay-discrepancy-title")?.focus();
