@@ -1470,6 +1470,7 @@ model WalletTx {
   payReserve PaySettlement? @relation("PayReserve")
   payRelease PaySettlement? @relation("PayRelease")
   payRefundReserve PayRefundRequest? @relation("PayRefundReserve")
+  payRefundRelease PayRefundRequest? @relation("PayRefundRelease")
   id           Int      @id @default(autoincrement())
   userId       Int
   amount       Float // legacy display mirror; + credit / - debit
@@ -6211,6 +6212,10 @@ model PayRefundRequest {
   reviewerId Int?
   reserveWalletTxId Int? @unique
   reserveWalletTx WalletTx? @relation("PayRefundReserve", fields: [reserveWalletTxId], references: [id], onDelete: Restrict)
+  releaseWalletTxId Int? @unique
+  releaseWalletTx WalletTx? @relation("PayRefundRelease", fields: [releaseWalletTxId], references: [id], onDelete: Restrict)
+  releasedAt DateTime?
+  releaseNote String @default("")
   amountMinor BigInt?
   transferReference String? @unique
   completedAt DateTime?

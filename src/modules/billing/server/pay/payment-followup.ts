@@ -5,7 +5,7 @@ const noticeFields = { id: true, sourceType: true, status: true, code: true, amo
 const bankFields = { id: true, status: true, amountMinor: true, transferReference: true, createdAt: true } as const
 const decisionActions = [
   'payment.create', 'payment.verified', 'payment.cancel', 'payment.replace', 'payment.ticket.linked',
-  'refund.request', 'refund.review', 'refund.ready', 'refund.decline', 'refund.fund', 'refund.complete',
+  'refund.request', 'refund.review', 'refund.ready', 'refund.decline', 'refund.fund', 'refund.complete', 'refund.release',
   'receipt.submit', 'receipt.approve', 'receipt.reject',
   'bale.quote', 'bale.accept', 'transfer.review', 'transfer.paid', 'transfer.receipt', 'transfer.receipt-review',
   'transfer-review.assign', 'transfer-review.dismiss', 'transfer-review.confirm', 'transfer-review.reject', 'transfer-review.defer', 'transfer-review.release', 'transfer-review.resolve',

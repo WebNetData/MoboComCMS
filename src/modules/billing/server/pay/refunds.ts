@@ -29,10 +29,11 @@ export function requestPayRefund(req: NextRequest, input: Record<string, unknown
     if (!await isModuleEnabled('mobocom-pay', tx)) throw new PayError('موبوکام پی غیرفعال است', 404)
     const payment = await tx.payPayment.findFirst({
       where: { id: paymentId, payerAccountId: user.id },
-      select: { status: true, paidAt: true, walletTxId: true, refundRequest: { select: refundSummaryFields } },
+      select: { status: true, paidAt: true, walletTxId: true, refundRequest: { select: { ...refundSummaryFields, releaseNote: true } } },
     })
     if (!payment) throw new PayError('پرداخت پیدا نشد', 404)
-    if (payment.refundRequest) return payment.refundRequest
+    if (payment.refundRequest) return { status: payment.refundRequest.status,
+      decisionNote: payment.refundRequest.releaseNote || payment.refundRequest.decisionNote }
     if (!eligibleForRefundRequest(payment)) throw new PayError('درخواست برای پرداخت تأییدشده قابل ثبت است', 409)
     const result = await tx.payRefundRequest.create({ data: { id: randomUUID(), paymentId, reason }, select: refundSummaryFields })
     await payAudit(tx, { ...user, req }, 'refund.request', paymentId)
@@ -58,7 +59,9 @@ export function payRefundQueue(actor: PayActor, params: URLSearchParams) {
       id: row.id, paymentId: row.paymentId, order: row.payment.externalId, merchant: row.payment.merchant.name,
       amountRial: row.payment.totalMinor.toString(), reason: row.reason, status: row.status as PayRefundStatus,
       decisionNote: row.decisionNote, createdAt: row.createdAt.toISOString(), version: row.version,
-      execution: row.amountMinor === null ? null : { amountRial: row.amountMinor.toString(), transferReference: row.transferReference, completedAt: row.completedAt?.toISOString() ?? null },
+      execution: row.amountMinor === null ? null : { amountRial: row.amountMinor.toString(), transferReference: row.transferReference,
+        completedAt: row.completedAt?.toISOString() ?? null, releasedAt: row.releasedAt?.toISOString() ?? null },
+      releaseNote: row.releaseNote,
       executionBlock: row.payment.creditCurrency !== 'IRR' ? 'ASSET' : !fullAccess && row.payment.merchant.userId === actor.id ? 'SELF' : !fullAccess && row.status === 'FUNDED' && row.reviewerId !== actor.id ? 'OPERATOR' : null,
       requiresHandover: fullAccess && row.status === 'FUNDED' && row.reviewerId !== actor.id,
     }))

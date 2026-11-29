@@ -1,3 +1,10 @@
+# MoboCom Pay reserve release and ledger comparison — 2026-11-29
+
+Continue on `dev` in `.mobocom/pay-sms-fee-share`. The Rial reserve can be
+closed with one compensating Wallet entry when there was no bank transfer.
+The financial report compares paid invoices, collection and wallet evidence.
+[Handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).
+
 # MoboCom Pay Rial refund execution — 2026-11-29
 
 Continued on `dev` in `.mobocom/pay-sms-fee-share`. Billing now links a

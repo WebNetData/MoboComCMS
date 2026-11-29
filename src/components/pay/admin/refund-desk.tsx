@@ -89,6 +89,7 @@ function RefundRow({ row, onChanged, canExecute }: { row: PayRefundQueueItem; on
     <div><Link className={s.secondary} href={'/admin/mobocom-pay/payments?payment=' + row.paymentId}>پروندهٔ پرداخت</Link></div>
     {row.decisionNote && <p className={s.notice} dir="auto">{row.decisionNote}</p>}
     {row.execution && <p>مبلغ بازگشت وجه {money(row.execution.amountRial)} {row.execution.transferReference && <> · پیگیری <bdi>{row.execution.transferReference}</bdi> · {date(row.execution.completedAt!)}</>}</p>}
+    {row.execution?.releasedAt && <p className={s.notice}>آزادسازی در {date(row.execution.releasedAt)} · <bdi>{row.releaseNote}</bdi></p>}
     {(row.status === 'READY' || row.status === 'FUNDED') && (canExecute && !row.executionBlock
       ? <RefundExecution row={row} onChanged={onChanged} />
       : <p className={s.muted}>{row.executionBlock ? refundBlocks[row.executionBlock] : 'این مرحله به دسترسی تسویه نیاز دارد.'}</p>)}
@@ -106,6 +107,7 @@ function RefundRow({ row, onChanged, canExecute }: { row: PayRefundQueueItem; on
 function RefundExecution({ row, onChanged }: { row: PayRefundQueueItem; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [release, setRelease] = useState(false)
   const fund = row.status === 'READY'
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -113,20 +115,26 @@ function RefundExecution({ row, onChanged }: { row: PayRefundQueueItem; onChange
     setBusy(true); setError('')
     try {
       await api('/api/admin/mobocom-pay/refunds', json('PATCH', {
-        id: row.id, version: row.version, action: fund ? 'fund' : 'complete',
+        id: row.id, version: row.version, action: fund ? 'fund' : release ? 'release' : 'complete',
         confirmed: fields.get('confirmed') === 'on', handover: fields.get('handover') === 'on', reference: fields.get('reference'),
+        noTransfer: release && fields.get('confirmed') === 'on', note: fields.get('releaseNote'),
       }))
       onChanged()
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'ثبت عملیات ممکن نشد') }
     finally { setBusy(false) }
   }
   return <form className={s.stack} onSubmit={submit}>
-    {!fund && <Field label="شناسهٔ پیگیری انتقال بانکی"><input name="reference" dir="ltr" required minLength={6} maxLength={100} pattern="[A-Za-z0-9_\\-]{6,100}" /></Field>}
-    <label><input type="checkbox" name="confirmed" required /> {fund
+    {!fund && <Field label="عملیات روی رزرو"><select value={release ? 'release' : 'complete'} onChange={event => { setRelease(event.target.value === 'release'); setError('') }}>
+      <option value="complete">ثبت انتقال انجام‌شده</option><option value="release">آزادسازی بدون انتقال</option>
+    </select></Field>}
+    {!fund && !release && <Field label="شناسهٔ پیگیری انتقال بانکی"><input name="reference" dir="ltr" required minLength={6} maxLength={100} pattern="[A-Za-z0-9_\\-]{6,100}" /></Field>}
+    {release && <Field label="دلیل آزادسازی برای مشتری"><textarea name="releaseNote" dir="auto" required minLength={8} maxLength={400} rows={3} /></Field>}
+    <label key={release ? 'release' : 'transfer'}><input type="checkbox" name="confirmed" required /> {fund
       ? <>رزرو {money(row.amountRial)} از موجودی قابل برداشت پذیرنده را تأیید می‌کنم.</>
+      : release ? 'پس از بررسی بانک تأیید می‌کنم که هیچ انتقالی انجام نشده و انتقالی در حال پردازش نیست.'
       : 'انتقال به پرداخت‌کننده انجام شده و شناسهٔ بانکی را بررسی کرده‌ام.'}</label>
-    {row.requiresHandover && <label><input type="checkbox" name="handover" required /> سابقهٔ انتقال و اقدام مسئول رزرو را تطبیق داده‌ام و مسئولیت ثبت را می‌پذیرم.</label>}
-    <div><button className={s.button} type="submit" disabled={busy}>{fund ? 'رزرو مبلغ بازگشت وجه' : 'ثبت انتقال انجام‌شده'}</button></div>
+    {row.requiresHandover && <label key={release ? 'release-handover' : 'transfer-handover'}><input type="checkbox" name="handover" required /> وضعیت انتقال و اقدام مسئول رزرو را تطبیق داده‌ام و مسئولیت این عملیات را می‌پذیرم.</label>}
+    <div><button className={s.button} type="submit" disabled={busy}>{fund ? 'رزرو مبلغ بازگشت وجه' : release ? 'آزادسازی مبلغ رزروشده' : 'ثبت انتقال انجام‌شده'}</button></div>
     <ErrorNotice error={error} />
   </form>
 }

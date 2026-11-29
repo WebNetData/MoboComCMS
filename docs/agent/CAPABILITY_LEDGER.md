@@ -1,3 +1,7 @@
+Pay Rial reserve release and ledger comparison 2026-11-29: verified locally
+with connected PostgreSQL and scoped Edge checks. The owner excluded USDT
+refund execution. [Evidence](handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).
+
 Pay refund review and settlement calendar 2026-11-29: verified locally with
 connected PostgreSQL and scoped browser checks. Refund execution and its
 ledger effects are still open.

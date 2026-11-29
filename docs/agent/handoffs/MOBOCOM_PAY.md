@@ -3721,3 +3721,35 @@ scoped axe. The scoped React Doctor run reported a pre-existing report
 component complexity warning and incomplete maintainability coverage.
 All 18 connected Pay suites passed, along with TypeScript, architecture,
 security, schema parity, money schema and migration manifest checks.
+
+## Refund reserve release and ledger comparison — 2026-11-29
+
+Continued on `dev` from `00fcc6bb`. Staff can close a funded Rial refund
+without a transfer after checking the bank and recording a customer-visible
+reason. The amount returns to the same merchant wallet via an exact linked
+`PAY_RELEASE` movement. The original reserve and approval note remain in
+history. The release competes on the same status/version as the bank
+transfer confirmation. The customer sees the reason and receives an Inbox
+event. Released requests are excluded from the completed-transfer export.
+USDT refund execution was excluded by the owner.
+
+The financial report now compares paid order totals with invoice status
+and amounts, collection evidence and posted wallet credit. The same Tehran
+date and terminal filters drive the merchant/Admin result and CSV. The
+independent review found a false positive for legacy invoice-less bank
+payments. The comparison now accepts the original exact matched bank proof.
+
+Migration `20270419060000_pay_refund_reserve_release` is additive. Retain
+the released facts and ledger links if rolling back the application. Do
+not use older queue code to operate on requests after this migration.
+
+Native PostgreSQL fixtures check replay, exact restored wallet balance,
+competing release/transfer completion, valid legacy bank proof and a
+missing journal on an invoice-backed payment. Edge verified the reset
+of confirmations when changing operations, the customer outcome, the
+completed-only refund CSV and the merchant ledger disclosure and CSV.
+Scoped axe passed. TypeScript, architecture, security, schema parity and
+migration manifest checks passed. React Doctor reported incomplete
+maintainability coverage and two complexity warnings.
+The full final `npm run test:pay` run passed all 18 connected suites with
+the fixture and disposable database cleanup completed.

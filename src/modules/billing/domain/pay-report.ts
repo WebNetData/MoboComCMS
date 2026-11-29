@@ -29,3 +29,14 @@ export type PayFinancialReport = {
   dailyBank?: DailyBankComparison
   closing: { currency: 'IRR' | 'USDT'; credited: string; paid: string; difference: string }[]
 }
+
+export type PayLedgerDiscrepancy = {
+  paymentId: string
+  order: string
+  invoice: string | null
+  expectedRial: string
+  walletTxId: number | null
+  invoiceMismatch: boolean
+  paymentProofMissing: boolean
+  walletMismatch: boolean
+}

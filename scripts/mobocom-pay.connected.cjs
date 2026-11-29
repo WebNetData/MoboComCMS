@@ -97,6 +97,14 @@ async function main() {
   const journal = await db.payment.findUniqueOrThrow({ where: { eventKey: 'mobocom-pay:collection:' + p.id } })
   assert.equal(journal.amountMinor, p.amountMinor); assert.equal(journal.feeMinor, p.feeMinor)
   assert.equal(journal.provider, 'MOBOCOM_PAY'); assert.equal(journal.invoiceId, null)
+  const { payLedgerDiscrepancies } = load('src/modules/billing/server/pay/financial-report.ts')
+  await db.payment.delete({ where: { id: journal.id } })
+  try {
+    const legacy = await payLedgerDiscrepancies(a, 'merchant', new URLSearchParams({ terminalId: terminal.id }))
+    assert.equal(legacy.total, 0, 'legacy verified bank evidence remains sufficient without a provider journal')
+  } finally {
+    await db.payment.create({ data: journal })
+  }
   await assert.rejects(bankOwner.saveBankAccount({ ...bank, accountNumber: '987654321' }), error => error.status === 409)
   assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: bank.id } })).accountNumber, '123456789')
   const retired = await bankHttp.DELETE_account(new NextRequest(`https://example.invalid/api/admin/bank-accounts?id=${bank.id}`, { method: 'DELETE', headers: { origin: 'https://example.invalid', host: 'example.invalid', 'x-fixture-user': String(admin.id) } }))

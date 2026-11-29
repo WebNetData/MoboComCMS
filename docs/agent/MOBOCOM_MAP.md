@@ -1,3 +1,7 @@
+Pay reserve release and order/collection/Wallet comparison extend the
+existing Billing queue and report.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#refund-reserve-release-and-ledger-comparison--2026-11-29).
+
 Pay refund reviews live in Billing and appear in the paid invoice, Admin
 queue and canonical account Inbox. The private settlement center projects
 scheduled requests with canonical Wallet balances.

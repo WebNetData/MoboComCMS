@@ -110,5 +110,19 @@ record a confirmed transfer on behalf of the original operator with an
 explicit reconciliation confirmation. That handover and self-merchant
 overrides are in the audit trail. Replaying the same completed transfer
 adds no second wallet movement. The financial CSV is scoped by Tehran
-completion date, merchant and terminal. Automatic bank initiation, USDT
-refund execution and releasing unused reserves remain separate work.
+completion date, merchant and terminal. The owner excluded USDT refund
+execution. The operator can release a funded request after confirming the
+bank has no completed or pending transfer and recording the reason.
+Release posts one matching Wallet entry and closes the request. The
+competing transfer confirmation and reserve release are mutually exclusive.
+Bank transfers remain operator-initiated.
+
+## Order, collection and wallet discrepancies
+
+The existing finance report exposes a read-only comparison for paid
+records in the selected Tehran range and terminal. It checks the exact
+invoice amount/state, matching confirmed collection evidence and the
+correct merchant wallet credit including currency and withdrawable delta.
+For invoice-less legacy payments it also accepts the original matched
+bank evidence with the same account, payment, reference, amount and time.
+The report links to each payment case and exports up to 1,000 rows.

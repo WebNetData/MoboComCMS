@@ -208,6 +208,53 @@ async function main(){
  const refundRows = await payFinancialRefundRows(actor(owner),'merchant',new URLSearchParams())
  assert.equal(refundRows.items[0].walletTxId,reserves[0].id)
  assert.equal(refundRows.items[0].reference,complete.reference)
+ const { payLedgerDiscrepancies } = load('src/modules/billing/server/pay/financial-report.ts')
+ const ledgerParams = new URLSearchParams({terminalId:terminal.id})
+ assert.equal((await payLedgerDiscrepancies(actor(owner),'merchant',ledgerParams)).total,0)
+ const confirmedJournal = await db.payment.findFirstOrThrow({where:{invoiceId:start.invoiceId,status:'CONFIRMED',provider:{not:'MOBOCOM_PAY_ADJUSTMENT'}}})
+ await db.payment.delete({where:{id:confirmedJournal.id}})
+ try {
+   const discrepancies = await payLedgerDiscrepancies(actor(owner),'merchant',ledgerParams)
+   assert.equal(discrepancies.total,1)
+   assert.equal(discrepancies.items[0].paymentId,p.id)
+   assert.equal(discrepancies.items[0].paymentProofMissing,true)
+   assert.equal(discrepancies.items[0].walletMismatch,false)
+   await assert.rejects(payLedgerDiscrepancies(actor(owner),'admin',ledgerParams),e=>e.status===403)
+ } finally {
+   await db.payment.create({data:confirmedJournal})
+ }
+ const openFundedRefund = async paymentId => {
+   await db.payPayment.updateMany({where:{id:paymentId,status:'PAID'},data:{payerAccountId:owner.id}})
+   await refund.requestPayRefund(actor(owner).req,{...refundInput,paymentId})
+   const row = await db.payRefundRequest.findUniqueOrThrow({where:{paymentId}})
+   await refund.reviewPayRefund(actor(reviewer),{id:row.id,version:0,action:'review'})
+   await refund.reviewPayRefund(actor(reviewer),{id:row.id,version:1,action:'ready',note:'Synthetic approval for release checks'})
+   await executePayRefund(actor(reviewer),{...fund,id:row.id})
+   return row.id
+ }
+ const releaseId = await openFundedRefund(customer.id)
+ const release = {id:releaseId,version:3,action:'release',confirmed:true,noTransfer:true,note:'Synthetic bank check found no transfer'}
+ await assert.rejects(async()=>executePayRefund(actor(reviewer),{...release,noTransfer:false}),e=>e.status===422)
+ const beforeRelease = (await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:owner.id,currency:'IRR'}}})).withdrawableMinor
+ await Promise.all([executePayRefund(actor(reviewer),release),executePayRefund(actor(reviewer),release)])
+ const releaseEntry = await db.walletTx.findUniqueOrThrow({where:{idempotencyKey:'pay-refund-release:'+releaseId}})
+ assert.equal(releaseEntry.amountMinor,customer.totalMinor)
+ assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:owner.id,currency:'IRR'}}})).withdrawableMinor,beforeRelease+customer.totalMinor)
+ await assert.rejects(executePayRefund(actor(reviewer),{...complete,id:releaseId}),e=>e.status===409)
+ assert.deepEqual(await refund.requestPayRefund(actor(owner).req,{...refundInput,paymentId:customer.id}),{status:'RELEASED',decisionNote:release.note})
+ assert.equal((await payFinancialRefundRows(actor(owner),'merchant',new URLSearchParams())).total,1)
+ assert.equal(await db.auditLog.count({where:{action:'mobocom-pay.refund.release',targetId:customer.id}}),1)
+ const competingId = await openFundedRefund(auto.id)
+ const resolutionRace = await Promise.allSettled([
+   executePayRefund(actor(reviewer),{...release,id:competingId}),
+   executePayRefund(actor(reviewer),{...complete,id:competingId,reference:'SYNTHETIC-COMPETING-001'}),
+ ])
+ assert.equal(resolutionRace.filter(x=>x.status==='fulfilled').length,1)
+ assert.equal(resolutionRace.find(x=>x.status==='rejected').reason.status,409)
+ const resolved = await db.payRefundRequest.findUniqueOrThrow({where:{id:competingId}})
+ assert.equal(Boolean(resolved.releaseWalletTxId),resolved.status==='RELEASED')
+ assert.equal(Boolean(resolved.transferReference),resolved.status==='COMPLETED')
+ await db.payRefundRequest.deleteMany({where:{id:{in:[releaseId,competingId]}}})
  await db.payRefundRequest.delete({where:{paymentId:p.id}})
  await assert.rejects(digitalReceipt.verifyPayReceiptCode(p.id),error=>error.status===404)
  await assert.rejects(pay.reviewPayReceipt(actor(reviewer), { ...reviewInput, id: duplicateReceipt.id, trackingCode: reviewInput.trackingCode.toLowerCase() }), e => e.status === 409);
@@ -281,6 +328,7 @@ main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{global.
  await db.ticketMessage.deleteMany({where:{ticketId:{in:tickets}}})
  await db.ticket.deleteMany({where:{id:{in:tickets}}})
  await db.ticketDepartment.deleteMany({where:{slug:tag}})
+ await db.payRefundRequest.deleteMany({where:{payment:{merchantId:{in:merchants}}}})
  const paymentRows=await db.payPayment.findMany({where:{merchantId:{in:merchants}},select:{invoiceId:true}});const ids=[...new Set([...invoiceIds,...paymentRows.flatMap(r=>r.invoiceId?[r.invoiceId]:[])])];
  await db.payBankEvent.deleteMany({where:{bankAccountId:bank?.id||-1}});await db.payPayment.deleteMany({where:{merchantId:{in:merchants}}});await db.payTerminal.deleteMany({where:{merchantId:{in:merchants}}});await db.payMerchant.deleteMany({where:{id:{in:merchants}}});await db.paymentReceipt.deleteMany({where:{invoiceId:{in:ids}}});await db.payment.deleteMany({where:{invoiceId:{in:ids}}});await db.invoice.deleteMany({where:{id:{in:ids}}});await db.walletTx.deleteMany({where:{userId:{in:users}}});await db.walletAccount.deleteMany({where:{userId:{in:users}}});await db.userNotification.deleteMany({where:{userId:{in:users}}});await db.auditLog.deleteMany({where:{actorUserId:{in:users}}});await db.user.deleteMany({where:{id:{in:users}}});await db.gateway.deleteMany({where:{id:{in:gateways.map(g=>g.id)}}});if(bank)await db.bankAccount.delete({where:{id:bank.id}});await db.otpCode.deleteMany({where:{phone:{startsWith:'+98912000'}}});await db.smsLog.deleteMany({where:{phone:{startsWith:'+98912000'}}});for(const[key,row]of snapshots)if(row)await db.setting.update({where:{key},data:{value:row.value}});else await db.setting.deleteMany({where:{key}});for(const image of images)await require('node:fs/promises').unlink(require('node:path').join(process.cwd(),'storage/receipts',image)).catch(()=>{});
 }catch(e){console.error('Owned cleanup failed',e);process.exitCode=1}finally{await db.$disconnect()}});

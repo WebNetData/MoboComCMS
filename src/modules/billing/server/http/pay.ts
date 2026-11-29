@@ -8,7 +8,7 @@ import { loadMaintenance } from '@/modules/site/server/maintenance'
 import { requirePerm } from '@/modules/identity/server/access'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { linkPaySupportTicket } from '../pay/support-ticket'
-import { payFinancialRefundRows, payFinancialTransactionRows } from '../pay/financial-report'
+import { payFinancialRefundRows, payFinancialTransactionRows, payLedgerDiscrepancies } from '../pay/financial-report'
 import { changeMerchantPaymentLifecycle } from '../pay/payment-lifecycle'
 import { payRefundQueue, reviewPayRefund } from '../pay/refunds'
 import { executePayRefund } from '../pay/refund-execution'
@@ -102,6 +102,14 @@ function csv(items: unknown[], total: number, options?: { filename: string; colu
 }
 async function financialReportResponse(req: NextRequest, actor: Awaited<ReturnType<typeof payActor>>, scope: 'admin' | 'merchant') {
   const params = req.nextUrl.searchParams
+  if (params.get('section') === 'ledger-discrepancies') {
+    const report = await payLedgerDiscrepancies(actor, scope, params)
+    if (params.get('format') !== 'csv') return apiOk(report)
+    return csv(report.items, report.total, {
+      filename: `mobocom-pay-ledger-discrepancies-${report.from}-${report.to}.csv`,
+      columns: ['paymentId', 'order', 'invoice', 'expectedRial', 'walletTxId', 'invoiceMismatch', 'paymentProofMissing', 'walletMismatch'],
+    })
+  }
   if (params.get('format') === 'csv' && params.get('section') === 'refunds') {
     const report = await payFinancialRefundRows(actor, scope, params)
     return csv(report.items, report.total, {
@@ -265,7 +273,7 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         const origin = req.headers.get('origin')
         if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
         const input = await readJsonObject(req, 4096)
-        return apiOk(await (input.action === 'fund' || input.action === 'complete' ? executePayRefund(actor, input) : reviewPayRefund(actor, input)))
+        return apiOk(await (input.action === 'fund' || input.action === 'complete' || input.action === 'release' ? executePayRefund(actor, input) : reviewPayRefund(actor, input)))
       }
     }
     if (req.method === 'GET' && resource === 'overview') return apiOk(await adminPayOverview(actor))
