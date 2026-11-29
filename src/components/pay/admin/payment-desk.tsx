@@ -1,4 +1,5 @@
 "use client";
+import RefundDesk from "./refund-desk";
 
 import { useEffect, useState, type FormEvent } from "react";
 import JalaliDateInput from "@/components/date/JalaliDateInput";
@@ -67,6 +68,7 @@ export default function PaymentDesk({ canSearchPhone, initialPayment = "", initi
   const current = result?.request === request ? result : undefined;
   return (
     <div className={layout.workspace}>
+      <RefundDesk />
       <section className={layout.panel} aria-labelledby="admin-payment-search">
         <div className={layout.sectionHead}>
           <div><h2 id="admin-payment-search">جست‌وجوی پرداخت‌ها</h2><p>با شمارهٔ فاکتور، تراکنش، پیگیری، شناسهٔ سفارش یا نام پذیرنده جست‌وجو کنید. شماره‌ها را می‌توانید با ارقام فارسی یا لاتین وارد کنید.</p></div>

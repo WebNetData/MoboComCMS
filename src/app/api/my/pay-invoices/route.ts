@@ -1,1 +1,1 @@
-export { getCustomerPayInvoices as GET } from '@/modules/billing/server/http/pay-checkout'
+export { getCustomerPayInvoices as GET, postCustomerPayRefund as POST } from '@/modules/billing/server/http/pay-checkout'

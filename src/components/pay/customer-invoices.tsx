@@ -6,12 +6,16 @@ import { api, date, money } from './client'
 import { Badge, ErrorNotice } from './shared'
 import type { PayCheckout } from '@/modules/billing/domain/pay'
 import OrderSummary from './checkout/order-summary'
+import CustomerRefund from './customer-refund'
+import type { PayRefundSummary } from '@/modules/billing/domain/pay-refund'
 import s from './Pay.module.css'
 
 type LinkedPayment = {
   id: string; order: string; invoice: string | null; merchant: string; totalRial: string; status: string; expiresAt: string; url: string
   details: NonNullable<PayCheckout['order']>
   rejectedReceipt: { id: number; reason: string } | null
+  refundRequest: PayRefundSummary | null
+  canRequestRefund: boolean
   supportTickets: { id: number; status: string; appealedPayReceiptId: number | null }[]
 }
 
@@ -42,6 +46,7 @@ export default function CustomerPayInvoices() {
           {row.rejectedReceipt ? 'ثبت اعتراض به رد رسید' : 'درخواست پشتیبانی این پرداخت'}
         </Link>
       </div>
+      {(row.canRequestRefund || row.refundRequest) && <CustomerRefund paymentId={row.id} initial={row.refundRequest} />}
       {row.supportTickets.length > 0 && <ul className={s.stack}>{row.supportTickets.map(ticket => <li key={ticket.id}>
         <Link href={'/dashboard/tickets/' + ticket.id}>{ticket.appealedPayReceiptId ? 'پیگیری اعتراض' : 'پیگیری تیکت'} · {ticket.id.toLocaleString('fa-IR')}</Link>
       </li>)}</ul>}

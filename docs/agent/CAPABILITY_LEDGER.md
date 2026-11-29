@@ -1,3 +1,8 @@
+Pay refund review and settlement calendar 2026-11-29: verified locally with
+connected PostgreSQL and scoped browser checks. Refund execution and its
+ledger effects are still open.
+[Evidence](handoffs/MOBOCOM_PAY.md#refund-review-queue--2026-11-29).
+
 Unified device intake 2026-11-29 adds a Forms counter template for phones,
 tablets, laptops, computers and other equipment, with the existing receipt,
 SMS and pickup owners. [Scope](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).

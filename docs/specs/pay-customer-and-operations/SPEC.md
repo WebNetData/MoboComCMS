@@ -72,3 +72,25 @@ Verify the first delivery in PostgreSQL with `mobocom-pay` and
 `pay-shared-checkout`: changing price or line details must fail for an existing
 order, another account cannot link or enumerate a payment, a verified owner
 can resume, and the exact-once wallet and invoice rules remain in force.
+
+## Refund review queue
+
+Item 13 uses the linked and paid Pay payment as its source. One request is
+stored per payment. A repeated customer submission reads the same request.
+Pay managers can start review then decline or mark the request ready for
+coordination, with a customer-visible explanation. Concurrent decisions
+compete on the previous revision and status. Audit events go to the Pay
+payment dossier and final decisions also create a canonical account inbox
+event. The overview counts open requests and links to the queue.
+
+The review state does not attest that money was transferred. Withdrawal
+authority, provider proof, funding and exact ledger reversals remain part of
+the separate refund-execution slice. The queue records an invoice amount for
+context and does not calculate or promise a refund amount.
+
+## Merchant settlement calendar
+
+Item 26 shows scheduled open requests by Tehran date in the existing
+merchant settlement center. It presents the live withdrawable and reserved
+balance per currency. Payment and settlement state transitions remain in their
+original services.

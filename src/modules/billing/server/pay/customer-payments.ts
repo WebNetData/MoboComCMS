@@ -7,6 +7,7 @@ import { storedPayOrder } from '@/modules/billing/domain/pay-order'
 import { payAudit, payTransaction } from './context'
 import { requirePayPayer } from './payer'
 import { collectionProjection, paymentView } from './payment-view'
+import { eligibleForRefundRequest, refundSummaryFields } from './refunds'
 
 export async function claimCustomerPayment(req: NextRequest, id: string) {
   return payTransaction(async tx => {
@@ -35,7 +36,7 @@ export function customerPayments(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 51,
       include: { invoice: { select: { ...collectionProjection.select, number: true,
         receipts: { where: { status: 'PENDING' }, take: 1, select: { id: true } },
-      } }, merchant: { select: { name: true } },
+      } }, merchant: { select: { name: true } }, refundRequest: { select: refundSummaryFields },
         supportTickets: { where: { userId: user.id }, orderBy: { id: 'desc' }, take: 5,
           select: { id: true, status: true, appealedPayReceiptId: true } },
       },
@@ -54,6 +55,8 @@ export function customerPayments(req: NextRequest) {
         id: view.id, order: view.externalId, invoice: row.invoice?.number ?? null, merchant: row.merchant.name,
         totalRial: view.customerAmountRial ?? view.totalRial, status: view.status, expiresAt: view.expiresAt, url: view.checkoutUrl,
         details: storedPayOrder(row.orderDetails),
+        refundRequest: row.refundRequest,
+        canRequestRefund: !row.refundRequest && eligibleForRefundRequest(row),
         rejectedReceipt: receipt?.status === 'REJECTED' ? { id: receipt.id, reason: receipt.adminNote } : null,
         supportTickets: row.supportTickets,
       }

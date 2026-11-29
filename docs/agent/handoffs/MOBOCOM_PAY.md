@@ -3633,3 +3633,57 @@ branding and funnel reporting, operational reference fields, routing and
 capacity policies, the full reconciliation report and period closure.
 Refund effects are pending in the CSV and settlement views. Single-step
 identity onboarding and merchant fulfilment events also remain open.
+
+## Refund review queue — 2026-11-29
+
+Continued on `dev` from `517ce25a` in the Pay worktree. The verified
+MoboCom account can submit one refund request for a paid linked payment
+from My Invoices. Operations can open the paginated refund queue from
+the existing payments panel or its overview count. Staff claim status and
+revision before recording a decision and a customer-facing note. Review
+events appear in the payment dossier, and the final decision creates one
+account inbox event without dispatching external channels.
+
+Migration `20270419040000_pay_refund_queue` adds a unique payment relation
+and checks required fields per state. It leaves paid financial histories
+intact. Roll back the local app to the previous revision if necessary and
+retain the additive table and any cases already recorded. Applied to the
+existing `mobocom-app` local database only.
+
+Independent review found stale responses could overwrite the active filter.
+All loads now use the same abortable effect. The connected suite covers
+customer ownership, same-site writes, concurrent submissions and decisions,
+the live queue count, customer-visible decision and one inbox event. Wallet
+row count and payment status remain constant through review.
+
+`npm run test:pay` passed all 18 suites on migrated PostgreSQL. The final
+queue-count and Inbox additions passed a rerun of `pay-shared-checkout`.
+Edge verified submission and the final customer-visible decision at 390px,
+plus the overview link, staff review and final-status filter at 1440px.
+Scoped axe checks passed for the customer form and admin queue.
+
+The READY decision tells the customer coordination can begin. Transfer
+confirmation, provider reversals, wallet settlement effects and completed
+refund exports remain open.
+
+## Merchant settlement calendar — 2026-11-29
+
+The existing private settlement center now returns active scheduled requests
+for that merchant only. The UI groups them by Tehran calendar date, marks when
+the scheduled time has arrived and links to the existing request report.
+Display is capped at 100 active scheduled requests with a visible notice.
+The calendar and balances refresh from the same endpoint. The Wallet account
+continues to own the available balance and open settlements own the reserve.
+There is no worker, funding change or migration for this feature.
+
+Connected `pay-settlement-center` checked the calendar projection, tenant
+isolation, available balance after reservation and disappearing cancelled
+requests. The calendar UI can roll back without changing settlement records.
+Independent review identified a stale refresh that could overwrite a fresh
+calendar or available balance. The settlement center now cancels superseded
+reads, including refreshes started before a settlement request. Edge checked
+the mobile empty state and refresh using the existing local app, with scoped
+axe and no horizontal overflow. PostgreSQL verified populated calendar rows.
+TypeScript, architecture, security, schema and release-manifest checks
+passed. Scoped React Doctor reported the existing settlement component
+complexity warning and an incomplete maintainability pass.

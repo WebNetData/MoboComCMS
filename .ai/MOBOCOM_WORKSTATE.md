@@ -1,3 +1,9 @@
+# MoboCom Pay refund review queue — 2026-11-29
+
+Continue from `dev` in `.mobocom/pay-sms-fee-share`. The paid linked invoice
+owns the customer request, staff queue, decision note and inbox event.
+[Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#refund-review-queue--2026-11-29).
+
 # Unified device intake at the counter — 2026-11-29
 
 Continue the merged Forms repair work in `.mobocom/pay-followup-impact` on

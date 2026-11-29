@@ -6160,6 +6160,7 @@ model PayPayment {
   replacementPayment PayPayment? @relation("PayReplacement")
   supportTickets Ticket[]
   payerAccountId Int?
+  refundRequest PayRefundRequest?
   payerAccount User? @relation("PayPayerAccount", fields: [payerAccountId], references: [id], onDelete: SetNull)
   totalMinor BigInt
   feeBearer String @default("MERCHANT")
@@ -6196,6 +6197,21 @@ model PayPayment {
   @@index([merchantId, createdAt])
   @@index([bankAccountId, transferReference, status])
   @@index([assignedBankAccountId, status])
+}
+
+
+model PayRefundRequest {
+  id String @id
+  paymentId String @unique
+  payment PayPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  status String @default("REQUESTED")
+  reason String
+  decisionNote String @default("")
+  reviewerId Int?
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt, id])
 }
 
 model PayBankEvent {

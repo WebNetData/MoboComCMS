@@ -14,3 +14,15 @@
 
 @media(prefers-reduced-motion:no-preference) { .hero { animation:entry 200ms ease-out both; } @keyframes entry { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } } }
 @media(max-width:520px) { .hero { padding:20px; } .balances { gap:12px; } .balances > div { padding:20px; } .destination > label { width:100%; } }
+.calendarHeader,
+.calendarEntry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.calendarHeader { justify-content: space-between; }
+.calendarDay { border-block-start: 1px solid var(--sds-color-border-default-default); padding-block-start: .75rem; }
+.calendarDay h4 { margin: 0 0 .65rem; }
+.calendarDay ul { margin: 0; padding: 0; list-style: none; }
+.calendarAmount { white-space: nowrap; }

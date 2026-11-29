@@ -313,14 +313,15 @@ export async function adminPayOverview(actor: PayActor) {
     const bankAccounts = manages ? await tx.bankAccount.findMany({
       where: { OR: [{ archivedAt: null }, { id: { in: settings.bankAccountIds } }] }, orderBy: { id: 'asc' }, take: 200,
     }) : []
-    const [requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts] = await Promise.all([
+    const [requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts, openRefunds] = await Promise.all([
       tx.paySettlement.count({ where: { status: 'REQUESTED' } }),
       tx.paySettlement.count({ where: { status: 'APPROVED' } }),
       manages ? tx.payMerchant.count({ where: { status: 'PENDING' } }) : 0,
       manages ? tx.paymentReceipt.count({ where: { status: 'PENDING', invoice: { kind: 'PAY_COLLECTION', payCollection: { isNot: null } } } }) : 0,
+      manages ? tx.payRefundRequest.count({ where: { status: { in: ['REQUESTED', 'REVIEWING'] } } }) : 0,
     ])
     return {
-      workQueue: { requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts },
+      workQueue: { requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts, openRefunds },
       permissions: {
         manage: manages,
         searchPayerPhone: Boolean(admin && !actor.machine && admin.id === actor.id && actorHasFullAccess(admin)),

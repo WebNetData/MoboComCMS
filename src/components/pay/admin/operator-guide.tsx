@@ -40,6 +40,13 @@ export default function OperatorGuide() {
         </div>
       </details>
       <details className={styles.guideDetails}>
+        <summary>درخواست بازگشت وجه را بررسی کنید</summary>
+        <div>
+          <p>درخواست به پرداخت تأییدشده متصل است. پرونده را باز کنید، رسید و نتیجهٔ وصول را بررسی کنید و توضیح تصمیم را برای مشتری ثبت کنید.</p>
+          <div><Link className={styles.guideLink} href="/admin/mobocom-pay/payments#pay-refunds">صف بازگشت وجه</Link></div>
+        </div>
+      </details>
+      <details className={styles.guideDetails}>
         <summary>تسویه را بررسی و انتقال انجام‌شده را ثبت کنید</summary>
         <div>
           <p>مبلغ و مقصد را بررسی کنید. اگر درخواست مشمول تأیید دو مدیر است، منتظر تأیید دوم بمانید. بعد از انجام انتقال، شناسه پیگیری بانک یا هش تراکنش شبکه را ثبت کنید.</p>

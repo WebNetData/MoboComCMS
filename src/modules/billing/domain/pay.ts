@@ -279,7 +279,7 @@ export interface PayBankEventView {
   paymentId: string | null
 }
 export interface PayAdminOverview {
-  workQueue: { requestedSettlements: number; approvedSettlements: number; pendingMerchants: number; pendingReceipts: number }
+  workQueue: { requestedSettlements: number; approvedSettlements: number; pendingMerchants: number; pendingReceipts: number; openRefunds: number }
   permissions: { manage: boolean; settle: boolean; searchPayerPhone: boolean; manageReceiptRetention: boolean }
   merchants: PayMerchantView[]
   payments: PayPaymentView[]

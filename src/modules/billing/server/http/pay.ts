@@ -10,6 +10,7 @@ import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { linkPaySupportTicket } from '../pay/support-ticket'
 import { payFinancialTransactionRows } from '../pay/financial-report'
 import { changeMerchantPaymentLifecycle } from '../pay/payment-lifecycle'
+import { payRefundQueue, reviewPayRefund } from '../pay/refunds'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
@@ -250,6 +251,14 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       }
     }
     if (req.method === 'GET' && resource === 'action-alerts') return apiOk(await payActionAlerts(actor))
+    if (resource === 'refunds') {
+      if (req.method === 'GET') return apiOk(await payRefundQueue(actor, req.nextUrl.searchParams))
+      if (req.method === 'PATCH') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        return apiOk(await reviewPayRefund(actor, await readJsonObject(req, 4096)))
+      }
+    }
     if (req.method === 'GET' && resource === 'overview') return apiOk(await adminPayOverview(actor))
     if (req.method === 'GET' && resource === 'payments') return apiOk(await adminPayPayments(actor, req.nextUrl.searchParams))
     if (req.method === 'POST' && resource === 'payments') {

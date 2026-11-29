@@ -1,3 +1,8 @@
+Pay refund reviews live in Billing and appear in the paid invoice, Admin
+queue and canonical account Inbox. The private settlement center projects
+scheduled requests with canonical Wallet balances.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#refund-review-queue--2026-11-29).
+
 The unified counter device template uses Forms' staff scope, encrypted stage
 SMS, pickup and repair invoice gates, and the existing receipt sheet.
 [Handoff](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
