@@ -203,9 +203,6 @@ export async function payPaymentById(actor: PayActor, id: string) {
   })
 }
 const adminPaymentInclude = {
-  payerPhoneCiphertext: true,
-  payerPhoneLast4: true,
-  payerVerifiedAt: true,
   botDelivery: { select: { status: true, attempts: true, updatedAt: true } },
   terminal: true, invoice: { select: {
     ...collectionProjection.select,

@@ -27,6 +27,9 @@ export async function matchBaleNotice(id: string) {
     if (invoice.status !== 'UNPAID') return review('INVOICE_ALREADY_SETTLED')
     // Text bank dates/account numbers never determine eligibility. Protocol/device receipt metadata does.
     if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom) return { financialApproval: false, collectionId: row.id, collectionStatus: row.status }
+    if (invoice.payCollection && !row.receiptId) {
+      return { financialApproval: false, receiptRequired: true, collectionId: row.id, collectionStatus: row.status }
+    }
     if (row.status === 'EXPIRED' || notice.receivedAt > row.expiresAt) {
       // Keep an existing receipt actionable through its normal manual owner.
       if (row.status === 'UNDER_REVIEW') {
