@@ -2,6 +2,7 @@ import { minorToDecimal } from '@/shared/money'
 import { latinDigits } from '@/shared/text/digits'
 import { adminPaymentFilters } from './admin-payment-filters'
 import { restrictPayPhoneSearch } from './admin-payment-phone'
+import { automaticSettlement, reviewedSettlement, merchantBankPayments, paidBotUndelivered } from './transfer-operations/health-metrics'
 import { assetBalances } from './balances'
 import { creditCurrency } from './assets'
 import type { Prisma, PayMerchant, PaySettlement, PayTerminal } from '@prisma/client'
@@ -240,6 +241,10 @@ export async function adminPayPayments(actor: PayActor, params: URLSearchParams,
     ] } : {}
     if (status === 'EXPIRED' || status === 'PENDING' || status === 'UNDER_REVIEW') Object.assign(where, paymentStatusFilter(status, new Date()))
     else if (status === 'BOT_ATTENTION') Object.assign(where, { status: 'PAID', botDelivery: { is: { status: { in: ['UNKNOWN', 'BLOCKED'] } } } })
+    else if (status === 'BOT_UNDELIVERED') Object.assign(where, paidBotUndelivered)
+    else if (status === 'AUTO_BANK_DAY' || status === 'REVIEWED_BANK_DAY') Object.assign(where, {
+      status: 'PAID', invoice: { baleCollections: { some: merchantBankPayments(status === 'AUTO_BANK_DAY' ? automaticSettlement : reviewedSettlement, new Date()) } },
+    })
     else if (status === 'PAID') where.status = status
     else if (status) throw new PayError('وضعیت معتبر نیست')
     const filters = await adminPaymentFilters(tx, params)

@@ -5,6 +5,7 @@ import { api, json, money } from '../client'
 import { ErrorNotice, Field } from '../shared'
 import s from '../Pay.module.css'
 import SmsForwarderGuide from './sms-forwarder-guide'
+import SmsForwarderTest from './sms-forwarder-test'
 import { parseSmsAmount } from '@/modules/billing/domain/pay-sms-template'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -141,5 +142,6 @@ export default function SmsSources({ bankAccounts }: { bankAccounts: Bank[] }) {
     </form>
     </div>
     <SmsForwarderGuide key={setup?.source.id ?? "existing"} sources={items.flatMap(item => item.format ? [{ ...item, format: item.format }] : [])} origin={origin} setup={setup} />
+    <SmsForwarderTest sources={items.filter(item => item.canEdit && item.format === 'FORWARDER_V1')} />
   </section>
 }

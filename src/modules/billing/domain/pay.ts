@@ -67,6 +67,7 @@ export interface AdminPayFollowup {
   decisions: { id: number; action: string; decision: string | null; note: string | null; at: string }[]
 }
 export interface AdminPayPaymentDetails {
+  canReadCustomerHistory: boolean
   followup: AdminPayFollowup
   invoiceNumber: string | null
   transactionNumber: number | null
@@ -87,6 +88,18 @@ export interface AdminPayPaymentDetails {
   receiptPaidAt: string | null
   receiptSubmittedAt: string | null
   receiptReviewedAt: string | null
+}
+
+export interface AdminPayCustomerHistory {
+  limited: boolean
+  items: { id: string; order: string; amountRial: string; createdAt: string; status: string; phoneMatch: boolean; telegramMatch: boolean }[]
+}
+
+export interface PayReceiptRetentionStatus {
+  days: number
+  eligible: number
+  schedulerEnabled: boolean
+  lastRun: { at: string; deleted: number; status: 'OK' | 'FAILED'; trigger: 'SCHEDULER' | 'EXTERNAL' } | null
 }
 
 export interface PayMerchantView {

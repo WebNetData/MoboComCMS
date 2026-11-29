@@ -23,7 +23,7 @@ function sourceView(row: PaySmsSource, actorId: number, fullAccess: boolean) {
   }
 }
 
-async function sourceOperator(actor: PayActor, tx: Prisma.TransactionClient) {
+export async function sourceOperator(actor: PayActor, tx: Prisma.TransactionClient) {
   await payContext(actor, tx)
   const admin = await requirePerm(actor.req, 'mobocom-pay.manage', tx)
   if (!admin || admin.id !== actor.id || actor.machine) throw new PayError('مدیریت منبع پیامک به نشست معتبر مدیر نیاز دارد', 403)

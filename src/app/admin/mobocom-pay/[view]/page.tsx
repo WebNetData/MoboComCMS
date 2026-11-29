@@ -12,6 +12,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const filters = view === 'payments' ? await searchParams : {}
   const { payment } = filters
   const initialPayment = typeof payment === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(payment) ? payment : undefined
-  const initialStatus = filters.status === 'BOT_ATTENTION' ? filters.status : undefined
+  const initialStatus = typeof filters.status === 'string' && ['BOT_ATTENTION', 'BOT_UNDELIVERED', 'AUTO_BANK_DAY', 'REVIEWED_BANK_DAY'].includes(filters.status) ? filters.status : undefined
   return <Admin key={view + (initialPayment ?? '') + (initialStatus ?? '')} initialView={view} initialPayment={initialPayment} initialStatus={initialStatus} />
 }

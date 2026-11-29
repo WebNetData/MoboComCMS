@@ -16,29 +16,34 @@ const stageLabels: Record<TransferQueueStage, string> = {
 }
 
 export default function TransferReconciliation() {
-  const smsSource = useSearchParams().get('smsSource') ?? ''
-  return <ReviewQueue key={smsSource} smsSource={smsSource} />
+  const params = useSearchParams()
+  const smsSource = params.get('smsSource') ?? ''
+  const reason = params.get('reason') ?? ''
+  const initialStage = params.get('stage') ?? ''
+  return <ReviewQueue key={JSON.stringify([smsSource, reason, initialStage])} smsSource={smsSource} reason={reason} initialStage={initialStage} />
 }
 
-function ReviewQueue({ smsSource }: { smsSource: string }) {
+function ReviewQueue({ smsSource, reason, initialStage }: { smsSource: string; reason: string; initialStage: string }) {
   const [data, setData] = useState<TransferReviewQueue | null>(null), [page, setPage] = useState(1), [closed, setClosed] = useState(false), [reload, setReload] = useState(0), [error, setError] = useState(''), [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<{ id: string; kind: 'id' | 'collection' } | null>(null)
   const [receiptsPage, setReceiptsPage] = useState(1)
-  const [stage, setStage] = useState('')
+  const [stage, setStage] = useState(Object.hasOwn(stageLabels, initialStage) ? initialStage : '')
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setError('')
     const query = new URLSearchParams({ page: String(page), closed: String(closed), receiptsPage: String(receiptsPage), stage })
     if (smsSource) query.set('smsSource', smsSource)
+    if (reason) query.set('reason', reason)
     api<TransferReviewQueue>(`/api/admin/mobocom-pay/transfer-reviews?${query}`, { signal: controller.signal }).then(d => { if (!controller.signal.aborted) setData(d) }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'دریافت صف انجام نشد') }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [page, closed, receiptsPage, stage, reload, smsSource])
+  }, [page, closed, receiptsPage, stage, reload, smsSource, reason])
   return <section className={s.stack}>
     <DeskHeader icon="sliders" title="میز بررسی واریزها" description="واریزهای دیرهنگام، مغایرت مبلغ و رسیدهای در انتظار را با سابقهٔ تصمیم‌ها بررسی کنید.">
       <button type="button" className={s.secondary} disabled={loading} onClick={() => setReload(n => n + 1)}>تازه‌سازی صف بررسی</button>
     </DeskHeader>
     <p className={s.notice}>برابری یا نزدیکی مبلغ، هویت پرداخت‌کننده را ثابت نمی‌کند. برای مبلغ کمتر یا بیشتر، نتیجهٔ رسیدگی را ثبت کنید؛ تأیید مالی فقط برای مدرک مجاز با مبلغ دقیق انجام می‌شود.</p>
     <ErrorNotice error={error} />
+    {reason && <Link href="/admin/mobocom-pay/reconciliation" className={s.secondary}>حذف فیلتر علت بررسی</Link>}
     {smsSource && <div className={s.notice}>
       {data?.smsSource && <p>رسیدهای در انتظار که به منبع «{data.smsSource.label}» وابسته‌اند. وضعیت سایر منابع و مدرک وصول را پیش از تأیید دستی بررسی کنید.</p>}
       <Link href="/admin/mobocom-pay/reconciliation" className={s.secondary}>نمایش همهٔ منابع</Link>
@@ -64,6 +69,6 @@ function ReviewQueue({ smsSource }: { smsSource: string }) {
         <nav className={s.row} aria-label="صفحه‌های درخواست‌های بررسی"><button type="button" className={s.secondary} disabled={receiptsPage <= 1} onClick={() => setReceiptsPage(n => n - 1)}>قدیمی‌تر</button><span>{data.receiptsPage.toLocaleString('fa-IR')} از {data.receiptsPages.toLocaleString('fa-IR')}</span><button type="button" className={s.secondary} disabled={receiptsPage >= data.receiptsPages} onClick={() => setReceiptsPage(n => n + 1)}>جدیدتر</button></nav>
       </section>
     </div>}
-    {selected && <TransferReviewCase key={`${selected.kind}:${selected.id}`} selected={selected} onDecided={() => setReload(n => n + 1)} />}
+    {selected && <TransferReviewCase key={`${selected.kind}:${selected.id}`} selected={selected} onDecided={() => setReload(n => n + 1)} onOpen={(kind, id) => setSelected({ kind, id })} />}
   </section>
 }

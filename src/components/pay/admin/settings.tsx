@@ -16,6 +16,7 @@ import FeeFields from "./fee-fields";
 import { readFeeFields } from "./fee-form-values";
 import feeStyle from "./FeeFields.module.css";
 import { latinDigits } from "@/shared/text/digits";
+import ReceiptRetentionStatus from "./receipt-retention-status";
 export default function Settings({
   data,
   settings,
@@ -177,6 +178,7 @@ export default function Settings({
           </Field>
         </div>
         <p id="pay-receipt-retention-help" className={s.muted}>پیش‌فرض ۹۰ روز است. صفر پاکسازی خودکار را خاموش می‌کند. رسیدهای در انتظار بررسی و سابقهٔ مالی حفظ می‌شوند.</p>
+        {data.permissions.manageReceiptRetention && <ReceiptRetentionStatus key={data.settingsRevision} revision={data.settingsRevision} />}
       </section>
       <section id="pay-settlement-settings" className={`${s.card} ${d.section}`} aria-labelledby="pay-settlement-settings-title">
       <div className={d.title}><span className={d.icon}><Icon name="wallet" size={19} /></span><div><h2 id="pay-settlement-settings-title">مسیرهای تسویه</h2><p>سیاست تأیید، اعتبار نرخ و کارمزد هر مسیر را مدیریت کنید.</p></div></div>

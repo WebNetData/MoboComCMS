@@ -149,7 +149,11 @@ async function main(){
  assert.equal(await pay.prunePayReceiptImages(), 0)
  await access(imagePath(r))
  await set('billing.mobocom-pay.v1', { ...settings, receiptRetentionDays: 90 })
+ const retention = load('src/modules/billing/server/pay/receipt-retention.ts').payReceiptRetentionStatus
+ assert.equal((await retention(actor(reviewer))).eligible, 1)
  assert.equal(await pay.prunePayReceiptImages(), 1)
+ assert.equal((await retention(actor(reviewer))).lastRun.deleted, 1)
+ assert.equal((await retention(actor(reviewer))).eligible, 0)
  assert.equal(await pay.prunePayReceiptImages(), 0)
  await assert.rejects(access(imagePath(r)), { code: 'ENOENT' })
  await access(imagePath(retained))

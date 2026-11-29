@@ -51,6 +51,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string): Promise<Adm
     const receipt = collection?.receipt ?? invoice?.receipts[0]
     const notice = collection?.notice
     return {
+      canReadCustomerHistory: Boolean(canReadPhone && (phone || botCustomer)),
       followup: await paymentFollowup(tx, id),
       invoiceNumber: invoice?.number ?? null,
       transactionNumber: collection?.principalPaymentId ?? invoice?.payments[0]?.id ?? null,

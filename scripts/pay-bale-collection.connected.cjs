@@ -565,6 +565,8 @@ async function main() { try {
   const evidence = await prisma.payBaleNotice.findFirstOrThrow({ where: { bankAccountId: bank.id, amountMinor: deskRow.collectedRial } })
   const command = (noticeId, action, version = 0, collectionId) => operations.decideTransferReview(admin, { noticeId, action, version, note: 'Synthetic reviewed decision', ...(collectionId ? { collectionId } : {}) })
   let detail = await operations.transferReviewDetail(admin, evidence.id); assert.equal(detail.canConfirm, true); assert.equal(detail.difference, 'EXACT')
+  assert.equal(detail.suggestions[0]?.id, deskRow.id)
+  assert.equal(detail.suggestions[0]?.deltaRial, '0')
   const historical = await prisma.payBaleNotice.create({ data: {
     ...evidence, id: randomUUID(), sourceType: 'BALE', smsSourceId: null,
     sourceEventId: createHash('sha256').update('retired-event-' + stamp).digest('hex'),

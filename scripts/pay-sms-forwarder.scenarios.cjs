@@ -66,6 +66,12 @@ module.exports = async function forwarderScenarios(h) {
   const apiSetting = { key: 'publicApiEnabled' }
   await prisma.setting.update({ where: apiSetting, data: { value: 'false' } })
   const first = await quote(20000000), payload = body(first.row.collectedRial)
+  const { diagnosePayForwarder } = load('src/modules/billing/server/pay/sms/diagnostic.ts')
+  const probe = data => diagnosePayForwarder(admin, { sourceId: created.source.id, payload: JSON.stringify(data) })
+  assert.equal((await probe({ ...payload, token: 'x'.repeat(43) })).code, 'SMS_TOKEN_INVALID')
+  assert.equal((await probe(payload)).code, 'EXACT_CANDIDATE')
+  assert.equal(await prisma.payBaleNotice.count({ where: { smsSourceId: created.source.id } }), 0)
+  assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: first.inv.id } })).status, 'UNPAID')
   for (const bad of [{ ...payload, bank: 'bankmellat' }, { ...payload, token: 'x'.repeat(43) }, { ...payload, unknown: true }]) await assert.rejects(receive(bad))
   await assert.rejects(receive(`{"sms":"${payload.sms}","bank":"bankmeli","token":"${created.secret}","token":"${created.secret}"}`), e => e.status === 422)
   try {

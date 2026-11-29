@@ -6,6 +6,7 @@ import { payContext, payTransaction, type PayActor } from '../context'
 import { collectionSourceActor } from '../bale/collection-proof'
 import { noticeInclude, reviewCollection } from './review-context'
 import { canReviewOwnPayReceipt } from '../receipt-review-access'
+import { transferSuggestions } from './suggestions'
 import { smsAffectedWhere, smsInstanceId, smsObservations, smsSourceInclude, smsSourceSignal } from './sms-health'
 
 function noticeView(notice: PayBaleNotice, candidate = false): TransferReviewDetail['notice'] {
@@ -56,6 +57,8 @@ export function transferReviewQueue(actor: PayActor, params: URLSearchParams): P
     const receiptsPage = Math.max(1, Math.min(10000, Math.trunc(Number(params.get('receiptsPage'))) || 1))
     const now = new Date()
     const stage = params.get('stage')
+    const reason = params.get('reason')
+    if (reason && !/^[A-Z0-9_]{1,80}$/.test(reason)) throw new PayError('علت بررسی معتبر نیست', 422)
     const sourceId = params.get('smsSource')
     const invoiceScope = await requirePerm(actor.req, 'invoices.manage', tx) ? {} : { payCollection: { isNot: null } }
     const stageWhere = transferQueueWhere(now)
@@ -74,6 +77,7 @@ export function transferReviewQueue(actor: PayActor, params: URLSearchParams): P
     }) }
     const receiptWhere: Prisma.PayBaleCollectionWhereInput = {
       invoice: invoiceScope,
+      ...(reason && { reviewReason: reason, status: { in: ['UNDER_REVIEW', 'REVIEW'] } }),
       AND: impact ? [impact] : [],
       OR: stage === 'WAITING_RECEIPT' || stage === 'WAITING_SMS' || stage === 'REVIEW'
         ? [stageWhere[stage]] : Object.values(stageWhere),
@@ -131,7 +135,9 @@ export function transferReviewDetail(actor: PayActor, id: string): Promise<Trans
       else { try { await collectionSourceActor(tx, c, notice) } catch (error) { if (error instanceof PayError) canConfirm = false; else throw error } }
     }
     const history = await tx.auditLog.findMany({ where: { targetType: 'mobocom-pay', OR: [{ targetId: 'transfer-review:' + id }, ...(c ? [{ targetId: c.id }] : [])] }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50 })
-    return { notice: noticeView(notice), version: record?.version || 0, status: (record?.status || 'OPEN') as TransferReviewDetail['status'], difference: transferDifference(notice.amountMinor, c?.collectedRial ?? null), deltaRial: c ? (notice.amountMinor - c.collectedRial).toString() : null, canConfirm, ...await receiptActions(tx, actor, c),
+    const invoiceScope = await requirePerm(actor.req, 'invoices.manage', tx) ? {} : { payCollection: { isNot: null } }
+    const suggestions = !record || record.status === 'OPEN' ? await transferSuggestions(tx, notice, invoiceScope) : []
+    return { notice: noticeView(notice), suggestions, version: record?.version || 0, status: (record?.status || 'OPEN') as TransferReviewDetail['status'], difference: transferDifference(notice.amountMinor, c?.collectedRial ?? null), deltaRial: c ? (notice.amountMinor - c.collectedRial).toString() : null, canConfirm, ...await receiptActions(tx, actor, c),
       collection: c ? { id: c.id, invoiceNumber: c.invoice.number, status: c.status, invoiceStatus: c.invoice.status, totalRial: c.collectedRial.toString(), principalRial: c.principalRial.toString(), expiresAt: c.expiresAt.toISOString(), reason: c.reviewReason, receipt: c.receipt ? { id: c.receipt.id, status: c.receipt.status, amountRial: c.receiptAmountRial!.toString(), imageUrl: c.receipt.image ? (c.invoice.payCollection ? `/api/pay/receipt-image/${c.receipt.id}` : `/api/receipts/${c.receipt.id}/image`) : null, note: c.receipt.adminNote } : null } : null,
       history: history.map(h => { let note = ''; try { const meta = JSON.parse(h.metadata); if (typeof meta.note === 'string') note = meta.note } catch {} return { id: h.id, actorId: h.actorUserId, action: h.action, note, createdAt: h.createdAt.toISOString() } }) }
   })

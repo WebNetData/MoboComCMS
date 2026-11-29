@@ -5,6 +5,7 @@ import type { AdminPayPaymentDetails } from "@/modules/billing/domain/pay"
 import { api } from "../client"
 import { ErrorNotice } from "../shared"
 import PaymentFollowup from "./payment-followup"
+import CustomerHistory from "./customer-history"
 import s from "../Pay.module.css"
 
 const tehran = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
@@ -39,7 +40,7 @@ export default function PaymentIdentity({ id }: { id: string }) {
   }
 
   return <section aria-label="اطلاعات تراکنش و واریز" aria-busy={busy}>
-    {data ? <><PaymentFollowup data={data.followup} timestamp={timestamp} /><PaymentIdentityFacts data={data} /></> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
+    {data ? <><PaymentFollowup data={data.followup} timestamp={timestamp} /><PaymentIdentityFacts data={data} />{data.canReadCustomerHistory && <CustomerHistory key={id} id={id} />}</> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
       {busy ? "در حال دریافت اطلاعات…" : "نمایش پروندهٔ پرداخت"}
     </button></>}
   </section>

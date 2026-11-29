@@ -4,6 +4,7 @@ import { payContext, payTransaction, type PayActor } from '../context'
 import { bankAmountRange } from '@/modules/billing/domain/pay-bale-collection'
 import { requirePerm } from '@/modules/identity/server/access'
 import { smsInstanceId, smsObservations, smsRejections, smsSourceInclude, smsSourceSignal, smsWatchMs } from './sms-health'
+import { automaticSettlement, reviewedSettlement, merchantBankPayments, paidBotUndelivered } from './health-metrics'
 
 export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
   return payTransaction(async tx => {
@@ -30,6 +31,14 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
     ])
     const enabled = settings.bale.enabled
     const invoiceScope = canSeeInvoices ? {} : { payCollection: { isNot: null } }
+    const [automatic, reviewed, botUndelivered, reasons] = await Promise.all([
+      tx.payBaleCollection.count({ where: merchantBankPayments(automaticSettlement, now) }),
+      tx.payBaleCollection.count({ where: merchantBankPayments(reviewedSettlement, now) }),
+      tx.payPayment.count({ where: paidBotUndelivered }),
+      tx.payBaleCollection.groupBy({ by: ['reviewReason'], where: {
+        status: { in: ['UNDER_REVIEW', 'REVIEW'] }, reviewReason: { not: '' }, invoice: { ...invoiceScope, status: 'UNPAID' },
+      }, _count: { reviewReason: true }, orderBy: { _count: { reviewReason: 'desc' } }, take: 6 }),
+    ])
     const sources: TransferMonitor['sources'] = await Promise.all(sms.map(async source => {
       const instanceId = smsInstanceId(source)
       const observation = observations.find(row => row.smsSourceId === source.id && row.instanceId === instanceId)
@@ -38,6 +47,8 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
         id: source.id, label: source.label, type: 'SMS', ...signal,
         observed: Boolean(observation && +observation.last >= +now - smsWatchMs),
         lastReceivedAt: observation?.last.toISOString() ?? null,
+        lastOutcome: !observation ? null : +observation.last === +(observation.lastRejected ?? -1) ? 'REJECTED' :
+          +observation.last === +(observation.lastValid ?? -1) ? 'VALID' : 'OTHER',
         lastValidAt: observation?.lastValid?.toISOString() ?? null,
         notices: Number(observation?.count ?? 0n), rejected: Number(observation?.rejected ?? 0n),
         p95DeliveryMs: observation?.p95 == null ? null : Math.round(observation.p95),
@@ -55,6 +66,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
       pools.push({ principalRial: p.principalRial.toString(), capacity, occupied, remaining, state: remaining === 0 ? 'EXHAUSTED' as const : remaining <= Math.max(1, Math.ceil(capacity * .1)) ? 'LOW' as const : 'AVAILABLE' as const })
     }
     return { asOf: now.toISOString(), windowHours: 24, sources,
+      merchantHealth: { automatic, reviewed, botUndelivered, reviewReasons: reasons.map(row => ({ code: row.reviewReason, count: row._count.reviewReason })) },
       receiptBacklog: { count: receipts._count, olderThanMinutes, oldestAt: receipts._min.createdAt?.toISOString() ?? null },
       totals: { received: observations.reduce((n,o) => n + Number(o.count), 0), paid: Number(confirmations[0].count), awaitingReview, overdue, oldestReviewAt: oldest?.createdAt.toISOString() || null, p50ConfirmationMs: confirmations[0].p50 === null ? null : Math.round(confirmations[0].p50), p95ConfirmationMs: confirmations[0].p95 === null ? null : Math.round(confirmations[0].p95) }, pools }
   })

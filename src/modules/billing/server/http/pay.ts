@@ -7,6 +7,9 @@ import { apiOk, apiErr } from '@/modules/public-api/server/v1'
 import { loadMaintenance } from '@/modules/site/server/maintenance'
 import { requirePerm } from '@/modules/identity/server/access'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
+import { diagnosePayForwarder } from '../pay/sms/diagnostic'
+import { adminPayCustomerHistory } from '../pay/admin-customer-history'
+import { payReceiptRetentionStatus } from '../pay/receipt-retention'
 import { updateJsonSetting, sectionSettingsRevision } from '@/modules/settings/server'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { recordRevision } from '@/modules/content/server/revisions'
@@ -241,6 +244,16 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       if (typeof input.id !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(input.id)) throw new PayError('شناسهٔ پرداخت معتبر نیست', 422)
       return apiOk(await adminPayPaymentDetails(actor, input.id))
     }
+    if (req.method === 'POST' && (resource === 'payment-customer-history' || resource === 'sms-forwarder-test')) {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      await limited('pay-admin-' + resource + ':' + actor.id, 20)
+      const input = await readJsonObject(req, resource === 'sms-forwarder-test' ? 32_000 : 1024)
+      if (resource === 'sms-forwarder-test') return apiOk(await diagnosePayForwarder(actor, input))
+      if (typeof input.id !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(input.id)) throw new PayError('شناسهٔ پرداخت معتبر نیست', 422)
+      return apiOk(await adminPayCustomerHistory(actor, input.id))
+    }
+    if (req.method === 'GET' && resource === 'receipt-retention') return apiOk(await payReceiptRetentionStatus(actor))
     if (req.method === 'GET' && resource === 'reports') return await financialReportResponse(req, actor, 'admin')
     if (resource === 'discrepancy-cases') {
       if (req.method === 'GET') {

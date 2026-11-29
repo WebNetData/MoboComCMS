@@ -18,5 +18,5 @@ export async function POST(req: NextRequest) {
   const provided = Buffer.from((req.headers.get('authorization') || '').replace(/^Bearer /, ''))
   if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) return err('unauthorized', 401)
   if (!await acquireLease('jobs.pay-receipt-retention', 3_595_000)) return ok({ skipped: true, deleted: 0 })
-  return ok({ skipped: false, deleted: await prunePayReceiptImages() })
+  return ok({ skipped: false, deleted: await prunePayReceiptImages(new Date(), 'EXTERNAL') })
 }

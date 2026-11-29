@@ -1,4 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import type { BankAccount, Prisma } from '@prisma/client'
+import type { SmsTemplateConfig } from '@/modules/billing/domain/pay-sms-template'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { uniqueSmsJson } from '@/modules/billing/domain/pay-sms-json'
 import { PayError } from '@/modules/billing/domain/pay'
@@ -23,24 +25,45 @@ export async function receiveSmsNotice(id: string, bearer: string, raw: Buffer) 
   return receiveAuthenticatedSms({ id, bearer, mode: 'EXTENDED_V1', messageId, sender, message, sentAt, payloadHash })
 }
 
-type SmsInput = { id: string; bearer: string; mode: SmsSourceFormat; messageId: string; sender?: string; message: string; sentAt?: Date; payloadHash: string; bankCode?: string }
+export type SmsInput = { id: string; bearer: string; mode: SmsSourceFormat; messageId: string; sender?: string; message: string; sentAt?: Date; payloadHash: string; bankCode?: string }
+
+export async function authenticatePaySms(tx: Prisma.TransactionClient, input: SmsInput) {
+  const { id, bearer, mode } = input
+  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(bearer)) throw new PayError('کلید منبع معتبر نیست', 401, 'SMS_TOKEN_INVALID')
+  if (!await isModuleEnabled('mobocom-pay', tx)) throw new PayError('دریافت پیامک غیرفعال است', 403)
+  const source = await tx.paySmsSource.findUnique({ where: { id }, include: { bankAccount: true } })
+  if (!source || !source.active || !source.verified) throw new PayError('منبع پیامک غیرفعال است', 401)
+  const secret = decryptPanelCredential(source.secretCiphertext), expected = Buffer.from(secret), supplied = Buffer.from(bearer)
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) throw new PayError('کلید منبع معتبر نیست', 401, 'SMS_TOKEN_INVALID')
+  const owner = await sourceOwner(source.ownerUserId, tx)
+  if (!owner || !source.bankAccount.active) throw new PayError('مجوز منبع معتبر نیست', 403)
+  let config
+  try { config = smsSourceConfig(JSON.parse(source.templateJson)) } catch { throw new PayError('قالب منبع معتبر نیست', 503) }
+  if (config.format !== mode) throw new PayError('قالب ارسال منبع با این مسیر مطابقت ندارد', 422, 'SMS_FORMAT_MISMATCH')
+  const template = config.template
+  if (template.bankCode !== source.bankCode || mode === 'FORWARDER_V1' && input.bankCode !== source.bankCode) throw new PayError('کد بانک با این منبع مطابقت ندارد', 403, 'SMS_BANK_MISMATCH')
+  return { source, owner, template }
+}
+
+export async function inspectPaySmsMessage(tx: Prisma.TransactionClient, source: { bankCode: string; bankAccountId: number; bankAccount: BankAccount }, template: SmsTemplateConfig, message: string) {
+  let parsed = parseSmsTemplate(template, message)
+  if (parsed.ok && (source.bankAccount.collectionUse === 'GENERAL' || parsed.notice.accountNumber)) {
+    const account = parsed.notice.accountNumber
+    const other = account ? await tx.paySmsSource.findMany({
+      where: { bankCode: source.bankCode, bankAccountId: { not: source.bankAccountId }, active: true, verified: true },
+      select: { bankAccount: { select: { accountNumber: true, active: true } } },
+    }) : []
+    if (!account || !matchesSmsAccount(source.bankAccount.accountNumber, account) || other.some(row => row.bankAccount.active && matchesSmsAccount(row.bankAccount.accountNumber, account))) {
+      parsed = { ok: false, code: 'ACCOUNT_MISMATCH' }
+    }
+  }
+  return parsed
+}
 /** Both wire formats share the same source authority, durable notice and financial matcher. */
 export async function receiveAuthenticatedSms(input: SmsInput) {
-  const { id, bearer, messageId, message, payloadHash, mode } = input
-  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(bearer)) throw new PayError('کلید منبع معتبر نیست', 401)
+  const { id, messageId, message, payloadHash, mode } = input
   const received = await payTransaction(async tx => {
-    if (!await isModuleEnabled('mobocom-pay', tx)) throw new PayError('دریافت پیامک غیرفعال است', 403)
-    const source = await tx.paySmsSource.findUnique({ where: { id }, include: { bankAccount: true } })
-    if (!source || !source.active || !source.verified) throw new PayError('منبع پیامک غیرفعال است', 401)
-    const secret = decryptPanelCredential(source.secretCiphertext), expected = Buffer.from(secret), supplied = Buffer.from(bearer)
-    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) throw new PayError('کلید منبع معتبر نیست', 401)
-    const owner = await sourceOwner(source.ownerUserId, tx)
-    if (!owner || !source.bankAccount.active) throw new PayError('مجوز منبع معتبر نیست', 403)
-    let config
-    try { config = smsSourceConfig(JSON.parse(source.templateJson)) } catch { throw new PayError('قالب منبع معتبر نیست', 503) }
-    if (config.format !== mode) throw new PayError('قالب ارسال منبع با این مسیر مطابقت ندارد', 422, 'SMS_FORMAT_MISMATCH')
-    const template = config.template
-    if (template.bankCode !== source.bankCode || mode === 'FORWARDER_V1' && input.bankCode !== source.bankCode) throw new PayError('کد بانک با این منبع مطابقت ندارد', 403, 'SMS_BANK_MISMATCH')
+    const { source, owner, template } = await authenticatePaySms(tx, input)
     const instanceId = hash(`${source.id}:${source.version}`), sourceEventId = hash(`${source.id}:${messageId}`)
     const previous = await tx.payBaleNotice.findFirst({ where: { smsSourceId: source.id, sourceEventId } })
     if (previous) {
@@ -52,17 +75,7 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
     if (sentAt.getTime() > now.getTime() + 60000 || sentAt.getTime() < now.getTime() - 300000) throw new PayError('زمان دریافت گوشی معتبر نیست', 422)
     if (await tx.payBaleNotice.count({ where: { smsSourceId: source.id, receivedAt: { gte: new Date(now.getTime() - 86400000) } } }) >= 10000) throw new PayError('سقف روزانهٔ پیامک پر شده است', 429)
     if (mode === 'EXTENDED_V1' && input.sender?.trim().toLowerCase() !== template.sender.trim().toLowerCase()) throw new PayError('فرستندهٔ پیامک مطابقت ندارد', 403)
-    let parsed = parseSmsTemplate(template, message)
-    if (parsed.ok && (source.bankAccount.collectionUse === 'GENERAL' || parsed.notice.accountNumber)) {
-      const account = parsed.notice.accountNumber
-      const other = account ? await tx.paySmsSource.findMany({
-        where: { bankCode: source.bankCode, bankAccountId: { not: source.bankAccountId }, active: true, verified: true },
-        select: { bankAccount: { select: { accountNumber: true, active: true } } },
-      }) : []
-      if (!account || !matchesSmsAccount(source.bankAccount.accountNumber, account) || other.some(row => row.bankAccount.active && matchesSmsAccount(row.bankAccount.accountNumber, account))) {
-        parsed = { ok: false, code: 'ACCOUNT_MISMATCH' }
-      }
-    }
+    const parsed = await inspectPaySmsMessage(tx, source, template, message)
     const credit = parsed.ok && parsed.notice.direction === 'CREDIT'
     const code = mode === 'FORWARDER_V1' ? 'SMS_FORWARDER_' + (credit ? 'CREDIT' : parsed.ok ? 'DEBIT' : parsed.code) : credit ? 'SMS_CREDIT' : parsed.ok ? 'SMS_DEBIT' : parsed.code
     const bankFingerprint = credit && source.bankAccount.collectionUse === 'GENERAL'
