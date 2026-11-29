@@ -1,5 +1,12 @@
 # Dedicated Cloud customer workspace — 2026-11-26
 
+## Compact desktop navigation — 2026-11-29
+
+Cloud shares the compact Pay navigation styles. Edge measured no navigation
+overflow when all groups were open at 1440 x 768 and 1920 x 920. The mobile
+drawer keeps its touch target sizes and focus behavior.
+[Shared handoff](MOBOCOM_PAY.md#compact-workspace-menus-and-complete-receipt-queue--2026-11-29).
+
 ## Workspace scrolling — 2026-11-28
 
 The Cloud page and its desktop/drawer navigation use the shared native

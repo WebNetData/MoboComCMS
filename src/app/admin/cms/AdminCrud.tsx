@@ -11,6 +11,7 @@ import CategoryPicker from './CategoryPicker'
 import CategoryChecklist, { type ChecklistCategory } from '@/components/admin/CategoryChecklist'
 import AiAutofill from './AiAutofill'
 import { useAiPageRecord } from '@/components/admin/ai/PageContext'
+import { usePublicationFocus } from './use-publication-focus'
 import PublishReview, { previewValue, type ReviewRow } from './PublishReview'
 import { postIssues } from '@/modules/journal/domain/journal'
 import BulkActions, { runBulkAction, type BulkAction } from './BulkActions'
@@ -151,6 +152,7 @@ export default function AdminCrud({ type, fields: allFields, titleKey = 'title',
   // What a save answered for the reader (an edit kept as a proposal), shown above the list until the next save.
   const [notice, setNotice] = useState('')
   const [showForm, setShowForm] = useState(false)
+  usePublicationFocus(type === 'posts' && showForm && editId !== null)
   useAiPageRecord(type, editId, showForm)
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -420,7 +422,7 @@ export default function AdminCrud({ type, fields: allFields, titleKey = 'title',
     <button type="button" className="btn btn-ghost" disabled={uploading} onClick={() => { setEditId(null); emptyForm(); setShowForm(false) }}>{t.cancel}</button>
   </div>
   const fieldBox = (fl: FieldDef) => fl.showWhen && !fl.showWhen(form) ? null : (
-    <div key={fl.key} className={`mx-field ${fl.type === 'multiselect' || fl.type === 'textarea' || fl.type === 'richtext' || fl.type === 'image' ? 'grid-column-span-3' : ''}${fl.wide ? ' is-wide' : ''}${isAi(fl.key) ? ' is-ai' : ''}`}>
+    <div key={fl.key} id={type === 'posts' ? 'cms-field-' + fl.key : undefined} className={`mx-field ${fl.type === 'multiselect' || fl.type === 'textarea' || fl.type === 'richtext' || fl.type === 'image' ? 'grid-column-span-3' : ''}${fl.wide ? ' is-wide' : ''}${isAi(fl.key) ? ' is-ai' : ''}`}>
       {!['checkbox', 'multiselect', 'image', 'richtext'].includes(fl.type || '') ? <label className="label" htmlFor={`${formId}-${fl.key}`}>{fl.label}{isAi(fl.key) && <span className="ai-badge">پیشنهاد AI</span>}</label> : <span className="label">{fl.label}{isAi(fl.key) && <span className="ai-badge">پیشنهاد AI</span>}</span>}
       {blockDriven && fl.key === 'content' ? (
         <div className="cms-block-body" data-choice={bodyEditor}>
@@ -497,6 +499,7 @@ export default function AdminCrud({ type, fields: allFields, titleKey = 'title',
         <div><span className="content-eyebrow">{fa ? 'مدیریت محتوا' : 'Content workspace'}</span><h1 className="h2 mt-3">{names[type] || type}</h1><p className="muted text-sm mt-3">{fa ? 'محتوا را بسازید، ویرایش کنید و زمان انتشار را خودتان انتخاب کنید.' : 'Create, edit and publish on your own schedule.'}</p></div>
         <div className="flex gap-2">
           {headerActions}
+          {type === 'posts' && <a href="/admin/publication-quality" className="btn btn-ghost">{fa ? 'کنترل کیفیت انتشار' : 'Publication quality'}</a>}
           {msg && <span className="error-text self-center">{msg}</span>}
           <button className="btn btn-primary" disabled={uploading} onClick={() => { setEditId(null); emptyForm(); setShowForm(!showForm) }}>
             {showForm ? t.cancel : `+ ${t.add}`}

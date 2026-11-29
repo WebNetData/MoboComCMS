@@ -3,12 +3,12 @@
 import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'
 
 
-import { use, useEffect, useState, type ReactNode } from 'react'
+import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { cycleMeta, kindMeta } from '@/modules/hosting/domain/catalog'
 import { SERVICE_STATUS, type ServiceStatus } from '@/modules/hosting/domain/services'
-import type { RenewalInvoice } from '@/modules/hosting/domain/workspace'
+import { renewalWalletReasonLabels, type RenewalInvoice, type RenewalWalletFailure } from '@/modules/hosting/domain/workspace'
 import { formatMoney } from '@/shared/money'
 import { startCheckout } from '@/modules/checkout/ui/client'
 import { day, daysLeft, fa, kindIcon, moment } from '@/app/dashboard/services/shared'
@@ -22,6 +22,9 @@ type Service = {
   id: number; label: string; status: string; cycle: string; hostname: string; ipv4: string; ipv6: string; panelUrl: string; loginUser: string; hasPassword: boolean; autoRenew: boolean; priceMinor: string; currency: string
   note: string; startedAt: string | null; nextDueAt: string | null; suspendedAt: string | null; createdAt: string; allowTraffic: boolean; allowUpgrade: boolean
   renewalInvoice?: RenewalInvoice | null
+  renewalWalletFailedAt?: string | null
+  walletFailure?: RenewalWalletFailure | null
+  renewalDelivery?: 'failed' | null
   product: { kind: string; name: string; cpuCores: number; ramMb: number; diskGb: number; diskType: string; trafficGb: number; bandwidthMbps: number; sites: number; mailboxes: number; databases: number; location: string; fulfillment: string }
   actions: { id: number; kind: string; status: string; actor: string; detail: string; createdAt: string }[]
 }
@@ -47,7 +50,9 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
   const [password, setPassword] = useState('')
   const [revealError, setRevealError] = useState('')
   const [busy, setBusy] = useState(false)
+  const renewalInFlight = useRef(false)
   const [renewError, setRenewError] = useState('')
+  const [autoRenewError, setAutoRenewError] = useState('')
   const [usage, setUsage] = useState<HourlyUsage | null>(null)
   const [addons, setAddons] = useState<Addons | null>(null)
   const [loads, setLoads] = useState(0)
@@ -75,25 +80,49 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
   }
 
   async function renew() {
-    if (!service) return
+    if (!service || renewalInFlight.current) return
+    renewalInFlight.current = true
     setBusy(true); setRenewError('')
     try {
-      const result = await startCheckout({ surface:surface!=='public'?surface:undefined, hostingRenewServiceId: service.id })
+      const response = await fetch(`/api/hosting/services/${encodeURIComponent(id)}`, { cache: 'no-store' })
+      if (!response.ok) {
+        setRenewError('وضعیت تمدید دریافت نشد. دوباره وضعیت را بررسی کنید.')
+        return
+      }
+      const latest: typeof service = (await response.json()).service
+      setService(latest)
+      if (latest.nextDueAt !== service.nextDueAt || !['ACTIVE', 'SUSPENDED'].includes(latest.status)) return
+      if (latest.renewalDelivery === 'failed' && latest.renewalInvoice?.status === 'PAID') {
+        const attempt = await fetch(`/api/hosting/services/${encodeURIComponent(id)}`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'retry-renewal' }),
+        })
+        if (!attempt.ok) {
+          const failure = await attempt.json().catch(() => null)
+          setRenewError(typeof failure?.error === 'string' ? failure.error : 'تلاش دوباره ثبت نشد.')
+        } else setLoads(value => value + 1)
+        return
+      }
+      if (latest.renewalInvoice) return
+      const result = await startCheckout({ surface:surface!=='public'?surface:undefined, hostingRenewServiceId: service.id, hostingRenewalDueAt: latest.nextDueAt ?? undefined })
       if (!result.ok) { if (result.code === 'GATEWAY_AMBIGUOUS' && result.invoiceUrl) { window.location.assign(checkoutPath(result.invoiceUrl, surface)); return } setRenewError(result.code === 'NO_GATEWAY' ? 'موجودی کیف پول کافی نیست و درگاه پرداختی فعال نیست.' : result.message || 'تمدید ثبت نشد'); return }
       const destination = checkoutDestination(result, surface)
       if (destination) window.location.assign(destination)
-    } catch { setRenewError('ارتباط با سرور برقرار نشد') } finally { setBusy(false) }
+      else setRenewError('نشانی پرداخت دریافت نشد. وضعیت تمدید را دوباره بررسی کنید.')
+    } catch { setRenewError('ارتباط با سرور برقرار نشد') } finally {
+      renewalInFlight.current = false
+      setBusy(false)
+    }
   }
 
   // The switch moves at once and goes back if the change was not saved.
   async function toggleAutoRenew(on: boolean) {
-    setRenewError('')
+    setAutoRenewError('')
     setService((current) => (current ? { ...current, autoRenew: on } : current))
     const response = await fetch(`/api/hosting/services/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'auto-renew', on }) }).catch(() => null)
     const data = await response?.json().catch(() => null)
     if (response?.ok) return
     setService((current) => (current ? { ...current, autoRenew: !on } : current))
-    setRenewError(String(data?.error || 'تغییر ذخیره نشد'))
+    setAutoRenewError(String(data?.error || 'تغییر ذخیره نشد'))
   }
 
   if (state === 'loading') return <div className="dt-page hs-page" dir="rtl" aria-busy="true"><div className="hs-hero is-skeleton" /></div>
@@ -107,6 +136,7 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
   const waiting = ['PENDING', 'PROVISIONING', 'FAILED'].includes(service.status)
   const usable = service.status === 'ACTIVE' || service.status === 'SUSPENDED'
   const renewalInvoice = service.renewalInvoice
+  const canRenew = Boolean(service.nextDueAt && BigInt(service.priceMinor) > 0n)
   const specs = (server
     ? [['cpu', 'پردازنده', service.product.cpuCores ? `${fa(service.product.cpuCores)} هسته` : ''], ['layers', 'رم', service.product.ramMb ? (service.product.ramMb >= 1024 ? `${fa(service.product.ramMb / 1024)} گیگابایت` : `${fa(service.product.ramMb)} مگابایت`) : ''], ['database', 'دیسک', service.product.diskGb ? `${fa(service.product.diskGb)} گیگابایت ${service.product.diskType}` : ''], ['activity', 'ترافیک ماهانه', service.product.trafficGb ? `${fa(service.product.trafficGb + (addons?.extraTrafficGb || 0))} گیگابایت${addons?.extraTrafficGb ? ` (${fa(addons.extraTrafficGb)} اضافه)` : ''}` : 'نامحدود'], ['bolt', 'پورت', service.product.bandwidthMbps ? `${fa(service.product.bandwidthMbps)} Mbps` : '']]
     : [['database', 'فضا', service.product.diskGb ? `${fa(service.product.diskGb)} گیگابایت ${service.product.diskType}` : ''], ['activity', 'ترافیک ماهانه', service.product.trafficGb ? `${fa(service.product.trafficGb + (addons?.extraTrafficGb || 0))} گیگابایت${addons?.extraTrafficGb ? ` (${fa(addons.extraTrafficGb)} اضافه)` : ''}` : 'نامحدود'], ['globe', 'سایت', service.product.sites ? fa(service.product.sites) : 'نامحدود'], ['mail', 'ایمیل', service.product.mailboxes ? fa(service.product.mailboxes) : ''], ['layers', 'پایگاه داده', service.product.databases ? fa(service.product.databases) : '']]
@@ -164,22 +194,29 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
 
       {usable && service.cycle !== 'HOURLY' && <section className="hs-panel hs-renew" aria-labelledby="hs-renew">
         <h2 id="hs-renew"><Icon name="clock" size={18} />تمدید</h2>
-        <div className="hs-renew-price"><span>هر {cycleMeta(service.cycle)?.short}</span><b className="num">{formatMoney(service.priceMinor, service.currency, 'fa-IR')}</b></div>
-        {service.nextDueAt && <p className="hs-renew-due">سررسید فعلی <time dateTime={service.nextDueAt}>{day.format(new Date(service.nextDueAt))}</time></p>}
+        <div className="hs-renew-price">
+          <span>{renewalInvoice ? 'مبلغ فاکتور تمدید' : `هر ${cycleMeta(service.cycle)?.short ?? 'دوره'}`}</span>
+          <b className="num">{formatMoney(renewalInvoice?.amountMinor ?? service.priceMinor, renewalInvoice?.currency ?? service.currency, 'fa-IR')}</b>
+        </div>
+        {service.nextDueAt && <p className="hs-renew-due">{left !== null && left <= 0 ? 'سررسید گذشته' : 'سررسید فعلی'} <time dateTime={service.nextDueAt}>{day.format(new Date(service.nextDueAt))}</time></p>}
         {renewalInvoice ? <>
           <p className="hs-renew-due">
-            {renewalInvoice.status === 'PAID' ? 'فاکتور پرداخت شده و تمدید هنوز اعمال نشده است.' : 'برای این دوره یک فاکتور در انتظار پرداخت دارید.'} <bdi>{renewalInvoice.number}</bdi>
+            {renewalInvoice.status === 'PAID' ? service.renewalDelivery === 'failed' ? 'پرداخت ثبت شده و اعمال تمدید با خطا روبه‌رو شده است.' : 'فاکتور پرداخت شده و تمدید هنوز اعمال نشده است.' : 'برای این دوره یک فاکتور در انتظار پرداخت دارید.'} <bdi>{renewalInvoice.number}</bdi>
           </p>
           <Link className="btn btn-primary" href={checkoutPath('/invoice/' + encodeURIComponent(renewalInvoice.number), surface)}>
             {renewalInvoice.status === 'PAID' ? 'مشاهدهٔ فاکتور تمدید' : 'مشاهده و پرداخت فاکتور تمدید'}
           </Link>
-        </> : <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void renew()}>{`تمدید یک دورهٔ ${cycleMeta(service.cycle)?.label || ''}`}</button>}
+          {service.renewalDelivery === 'failed' && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void renew()}>تلاش دوباره برای اعمال تمدید</button>}
+        </> : canRenew ? <>
+          {service.renewalWalletFailedAt && <p className="hs-renew-due">{service.walletFailure ? renewalWalletReasonLabels[service.walletFailure.reason] : 'تمدید خودکار برای این دوره انجام نشد.'} <time dateTime={service.renewalWalletFailedAt}>{moment.format(new Date(service.renewalWalletFailedAt))}</time></p>}
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void renew()}>{renewError ? 'بررسی و تلاش دوباره' : service.renewalWalletFailedAt ? 'تمدید دستی' : `تمدید یک دورهٔ ${cycleMeta(service.cycle)?.label || ''}`}</button>
+        </> : <p className="hs-renew-due">اطلاعات تمدید این سرویس کامل نیست. از پشتیبانی پیگیری کنید.</p>}
         <label className="hs-switch">
           <input type="checkbox" role="switch" checked={service.autoRenew} disabled={busy} onChange={(event) => void toggleAutoRenew(event.target.checked)} />
           <span className="hs-switch-track" aria-hidden="true" />
           <span>تمدید خودکار از کیف پول<small>یک روز پیش از سررسید، اگر موجودی کافی باشد.</small></span>
         </label>
-        {renewError && <p className="hs-error" role="alert">{renewError}</p>}
+        {(renewError || autoRenewError) && <p className="hs-error" role="alert">{renewError || autoRenewError}</p>}
       </section>}
 
       <section className="hs-panel" aria-labelledby="hs-specs">

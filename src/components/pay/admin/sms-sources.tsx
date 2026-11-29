@@ -9,6 +9,7 @@ import { parseSmsAmount } from '@/modules/billing/domain/pay-sms-template'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import d from './AdminSettings.module.css'
+import SettingsImpact from './settings-impact'
 
 type Template = { bankCode: string; sender: string; creditTemplate: string; debitTemplate: string; unit: 'IRR' | 'IRT'; calendar: 'JALALI' | 'GREGORIAN' }
 type Format = 'FORWARDER_V1' | 'EXTENDED_V1'
@@ -134,6 +135,7 @@ export default function SmsSources({ bankAccounts }: { bankAccounts: Bank[] }) {
       <fieldset className={d.group}><legend>وضعیت فعال‌سازی</legend>
       <label className={s.check}><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} /> قالب، فیلتر فرستنده و ارسال پیام‌های تازه را بررسی کرده‌ام</label><label className={s.check}><input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} /> فعال</label>
       </fieldset>
+      {selected?.canEdit && <SettingsImpact revision={selected.version} url={'/api/admin/mobocom-pay/settings-impact?' + new URLSearchParams({ kind: 'sms', id: selected.id })} />}
       <div className={s.actions}><button className={s.button} type="submit" disabled={busy || !selected && !canCreate}>{busy ? 'در حال ذخیره…' : 'ذخیره منبع'}</button>{selected && <button type="button" className={s.secondary} onClick={reset} disabled={busy}>منبع جدید</button>}</div>
       {saveStatus && <p role="status" className={s.notice}>{saveStatus}</p>}
     </form>

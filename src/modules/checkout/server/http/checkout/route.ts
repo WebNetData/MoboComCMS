@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
       ? { serviceId: Number(body.hostingAddon.serviceId), kind: body.hostingAddon.kind, packs: Number(body.hostingAddon.packs) || undefined, productId: Number(body.hostingAddon.productId) || undefined }
       : null,
     hostingRenewServiceId: Number.isSafeInteger(Number(body?.hostingRenewServiceId)) && Number(body?.hostingRenewServiceId) > 0 ? Number(body.hostingRenewServiceId) : null,
+    hostingRenewalDueAt: typeof body?.hostingRenewalDueAt === 'string' ? body.hostingRenewalDueAt.slice(0, 40) : null,
     expectedQuote: body?.expectedQuote && typeof body.expectedQuote === 'object' ? { amountMinor: body.expectedQuote.amountMinor, currency: body.expectedQuote.currency } : null,
     addressId: Number.isSafeInteger(Number(body?.addressId)) && Number(body?.addressId) > 0 ? Number(body.addressId) : null,
     delivery: body?.delivery && typeof body.delivery === 'object' ? { date: String(body.delivery.date || '').slice(0, 10), slotId: String(body.delivery.slotId || '').slice(0, 20) } : null,

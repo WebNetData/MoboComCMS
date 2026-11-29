@@ -13,7 +13,7 @@ import { normalizePaySettings, text } from '@/modules/billing/domain/pay-policy'
 import { PayError, type PayPaymentView } from '@/modules/billing/domain/pay'
 import { listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { requirePayPayer, payReceipts, reviewPayReceipt, previewPayStatement, statementAccounts } from '@/modules/billing/server/pay'
-import { payFinancialPeriod, changePayFinancialPeriod } from '@/modules/billing/server/pay'
+import { bankReplacementPreview, replacePayBankAccount, payActionAlerts, payFinancialPeriod, changePayFinancialPeriod, readDiscrepancyCases, saveDiscrepancyCase } from '@/modules/billing/server/pay'
 import { payCenterGet, payCenterWrite } from './pay-center'
 import {
   applyPayMerchant,
@@ -36,6 +36,8 @@ import {
   adminPayOverview,
   adminPayPayments,
   adminPayPaymentDetails,
+  smsSettingsImpact,
+  terminalSettingsImpact,
   payFinancialReport,
   settlementView,
   merchantView,
@@ -211,8 +213,26 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       { resource } = await context.params
     await limited('pay-admin:' + actor.id)
     if (req.method === 'GET') { const center = await payCenterGet(req, actor, resource, true); if (center) return center }
+    if (resource === 'bank-replacement') {
+      const params = req.nextUrl.searchParams
+      if (req.method === 'GET') return apiOk(await bankReplacementPreview(actor, params.get('from'), params.get('to')))
+      if (req.method === 'POST') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        return apiOk(await replacePayBankAccount(actor, await readJsonObject(req, 2048)))
+      }
+    }
+    if (req.method === 'GET' && resource === 'action-alerts') return apiOk(await payActionAlerts(actor))
     if (req.method === 'GET' && resource === 'overview') return apiOk(await adminPayOverview(actor))
     if (req.method === 'GET' && resource === 'payments') return apiOk(await adminPayPayments(actor, req.nextUrl.searchParams))
+    if (req.method === 'POST' && resource === 'payments') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      await limited('pay-admin-phone-search:' + actor.id, 25)
+      const input = await readJsonObject(req, 1024)
+      if (typeof input.phone !== 'string' || input.phone.length > 32) throw new PayError('شمارهٔ موبایل معتبر نیست', 422)
+      return apiOk(await adminPayPayments(actor, req.nextUrl.searchParams, input.phone))
+    }
     if (req.method === 'POST' && resource === 'payment-details') {
       const origin = req.headers.get('origin')
       if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
@@ -221,6 +241,18 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       return apiOk(await adminPayPaymentDetails(actor, input.id))
     }
     if (req.method === 'GET' && resource === 'reports') return await financialReportResponse(req, actor, 'admin')
+    if (resource === 'discrepancy-cases') {
+      if (req.method === 'GET') {
+        const response = apiOk(await readDiscrepancyCases(actor, req.nextUrl.searchParams))
+        response.headers.set('Cache-Control', 'private, no-store')
+        return response
+      }
+      if (req.method === 'POST') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        return apiOk(await saveDiscrepancyCase(actor, await readJsonObject(req, 4096)))
+      }
+    }
     if (resource === 'financial-periods') {
       if (req.method === 'GET') return apiOk(await payFinancialPeriod(actor, req.nextUrl.searchParams))
       if (req.method === 'POST') {
@@ -232,12 +264,27 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
     if (req.method === 'GET' && resource === 'gateway-access') return apiOk(await adminGatewayAccess(actor, req.nextUrl.searchParams.get('id')))
     if (req.method === 'GET' && resource === 'terminal-keys') return apiOk(await adminTerminalKeys(actor, req.nextUrl.searchParams.get('id')))
     if (req.method === 'GET' && resource === 'merchant-directory') return apiOk(req.nextUrl.searchParams.get('id') ? await merchantAdminDetail(actor, req.nextUrl.searchParams.get('id')!) : await merchantDirectory(actor, req.nextUrl.searchParams))
+    if (req.method === 'GET' && resource === 'settings-impact') {
+      const params = req.nextUrl.searchParams
+      const kind = params.get('kind'), id = params.get('id') ?? '', next = params.get('next')
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new PayError('شناسه معتبر نیست', 422)
+      if (kind === 'sms') return apiOk(await smsSettingsImpact(actor, id))
+      if (kind !== 'terminal' || next === null || (next !== '' && (!/^[1-9]\d{0,9}$/.test(next) || Number(next) > 2147483647)))
+        throw new PayError('تغییر پیشنهادی معتبر نیست', 422)
+      return apiOk(await terminalSettingsImpact(actor, id, next === '' ? null : Number(next)))
+    }
     if (req.method === 'GET' && resource === 'sms-sources') return apiOk(await smsSources(actor))
     if (req.method === 'GET' && resource === 'receipts') {
       const ids = req.nextUrl.searchParams.get('ids')
       if (ids !== null && (!/^[1-9]\d{0,9}(?:,[1-9]\d{0,9}){0,249}$/.test(ids) || ids.split(',').some(value => Number(value) > 2147483647)))
         throw new PayError('شناسه‌های رسید معتبر نیستند', 422)
-      return apiOk(await payReceipts(actor, ids?.split(',').map(Number)))
+      const status = req.nextUrl.searchParams.get('status')
+      const page = req.nextUrl.searchParams.get('page')
+      if ((status !== null && !['ALL', 'PENDING', 'APPROVED', 'REJECTED'].includes(status)) ||
+          (page !== null && !/^[1-9]\d{0,7}$/.test(page)))
+        throw new PayError('وضعیت یا شماره صفحه رسید معتبر نیست', 422)
+      return apiOk(await payReceipts(actor, ids?.split(',').map(Number),
+        ids === null && (status !== null || page !== null) ? { status: status && status !== 'ALL' ? status : undefined, page: Number(page ?? 1) } : undefined))
     }
     if (resource === 'statement-preview') {
       if (req.method === 'GET') return apiOk({ accounts: await statementAccounts(actor) })

@@ -10,6 +10,9 @@ import { Badge, ErrorNotice, Field } from "./shared";
 import s from "./Pay.module.css";
 import layout from "./WorkspaceContent.module.css";
 import styles from "./FinancialReport.module.css";
+import DailyBank from "./admin/daily-bank";
+import DiscrepancyCases, { type DiscrepancySelection } from "./admin/discrepancy-cases";
+import { lastDays } from "@/shared/time/day";
 import FinancialPeriod from "./admin/financial-period";
 
 const localDate = new Intl.DateTimeFormat("fa-IR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
@@ -78,6 +81,7 @@ function Closing({ report }: { report: PayFinancialReport }) {
 }
 
 export default function FinancialReport({ area, terminals = [] }: { area: "admin" | "merchant"; terminals?: PayTerminalView[] }) {
+  const [discrepancy, setDiscrepancy] = useState<DiscrepancySelection | null>(null);
   const endpoint = area === "admin" ? "/api/admin/mobocom-pay/reports" : "/api/pay/reports";
   const [request, setRequest] = useState({ key: 0, from: "", to: "", terminalId: "" });
   const [result, setResult] = useState<Result>();
@@ -97,6 +101,11 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     setRequest(previous => ({ key: previous.key + 1, from: String(fields.get("from") ?? ""), to: String(fields.get("to") ?? ""), terminalId: String(fields.get("terminalId") ?? "") }));
+  }
+
+  function selectPeriod(from: string, to: string) {
+    setDraft({ from, to });
+    setRequest(previous => ({ key: previous.key + 1, from, to, terminalId: "" }));
   }
 
   const current = result?.key === request.key ? result : undefined;
@@ -123,6 +132,9 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
           </Field>}
           <div className={s.actions}><button className={`${s.button} ${layout.primaryAction}`} type="submit">اعمال بازه</button></div>
         </form>
+        {area === "admin" && <div className={s.actions}>
+          <button type="button" className={s.secondary} onClick={() => { const [yesterday] = lastDays(2); selectPeriod(yesterday, yesterday); }}>تطبیق و بستن روز قبل</button>
+        </div>}
         {exportQuery && <div className={styles.exports}>
           <a className={layout.guideLink} href={endpoint + "?" + exportQuery} download><Icon name="download" size={18} /> CSV وصول روزانه</a>
           {!report?.terminalId && <>
@@ -131,13 +143,15 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
           </>}
         </div>}
       </section>
+      {area === "admin" && <DiscrepancyCases selection={discrepancy} select={setDiscrepancy} />}
       {!current && <p className={styles.empty} role="status">در حال دریافت گزارش…</p>}
       {current && "error" in current && <ErrorNotice error={current.error} />}
       {report && <>
-        {area === "admin" && <FinancialPeriod key={report.from + report.to} from={report.from} to={report.to} onSelect={(from, to) => {
-          setDraft({ from, to });
-          setRequest(previous => ({ key: previous.key + 1, from, to, terminalId: "" }));
+        {report.dailyBank && <DailyBank key={report.dailyBank.day} data={report.dailyBank} onTrack={selection => {
+          setDiscrepancy(selection);
+          document.getElementById("pay-discrepancy-title")?.focus();
         }} />}
+        {area === "admin" && <FinancialPeriod key={report.from + report.to} from={report.from} to={report.to} onSelect={selectPeriod} />}
         <Breakdown key={report.from + report.to + report.terminalId} report={report}>
           {report.terminalId ? <p className={s.notice}>تسویه به کیف پول پذیرنده تعلق دارد. برای دیدن جمع‌بندی تسویه، «همهٔ پایانه‌ها» را انتخاب کنید.</p> : <Closing report={report} />}
         </Breakdown>

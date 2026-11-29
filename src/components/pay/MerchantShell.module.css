@@ -132,3 +132,8 @@
   .content > section { padding: 24px 20px; }
 }
 @media (max-width: 360px) { .header { padding-inline: 12px; } .mark { display: none; } .content > section { padding-inline: 16px; } }
+
+@media (min-width: 1101px) and (pointer: fine) {
+  .navigation .create { min-block-size: 39px; min-height: 39px; margin-block: 0 7px; padding-block: 4px; font-size: .75rem; }
+  .navigation .create > span { flex: 0 0 26px; inline-size: 26px; block-size: 26px; }
+}

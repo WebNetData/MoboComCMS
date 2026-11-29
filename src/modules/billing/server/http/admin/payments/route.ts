@@ -8,12 +8,14 @@ export async function GET(req: NextRequest) {
   const admin = await requirePerm(req, 'finance.manage' as Permission)
   if (!admin) return err('forbidden', 403)
   const sp = req.nextUrl.searchParams
+  const paymentId = sp.get('paymentId')
+  if (paymentId !== null && (!/^\d{1,10}$/.test(paymentId) || Number(paymentId) <= 0 || Number(paymentId) > 2147483647)) return err('شناسهٔ پرداخت معتبر نیست', 422)
   const status = sp.get('status') || ''
   const provider = sp.get('provider') || ''
   const q = (sp.get('q') || '').trim()
   const take = Math.min(Number(sp.get('take')) || 200, 500)
 
-  const where: any = {}
+  const where: any = paymentId ? { id: Number(paymentId) } : {}
   if (status) where.status = status
   if (provider) where.provider = provider
   if (q) {

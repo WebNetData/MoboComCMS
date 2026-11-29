@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { validateGiftOrder } from '@/modules/store/domain/gift-order'
 import { getStoreSettings } from '@/modules/store/server/catalog'
 import { assertStoreAcceptsOrders } from '@/modules/store/server/order-acceptance'
@@ -5,7 +6,7 @@ import { db } from '@/platform/database/prisma'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { isPublishedProduct } from '@/modules/catalog/domain/product-publication'
 import { createGatewayInvoice, customerGatewayLabel, gatewayAcceptsCheckoutCurrency, gatewayCallbackUrl, isInstallmentGateway, resolveCheckoutGateway } from '@/modules/billing/server/gateways'
-import { createInvoiceForOrder, markInvoicePaid, recordProviderEvent, releaseInvoiceCredit } from '@/modules/billing/server/billing'
+import { createInvoiceForOrder, markInvoicePaid, publishInvoiceSettlement, recordProviderEvent, releaseInvoiceCredit } from '@/modules/billing/server/billing'
 import { moveWallet, walletBalance } from '@/modules/wallet/server/wallet'
 import { checkUsername, sanitizeUsername, suggestUsername, USERNAME_MIN } from '@/modules/subscriptions/server/usernames'
 import { enqueueFulfillment, processFulfillmentJob } from '@/modules/fulfillment/server/jobs'
@@ -39,7 +40,7 @@ import { tierStanding } from '@/modules/membership/server/tiers'
 import { ruleRefusal } from '@/modules/membership/server/rules'
 import { HostingError } from '@/modules/hosting/domain/catalog'
 import { HostingRefusal, hostingQuote } from '@/modules/hosting/server/services'
-import { hostingRenewalQuote } from '@/modules/hosting/server/renewal'
+import { claimRenewalCheckout, hostingRenewalQuote } from '@/modules/hosting/server/renewal'
 import { hostingAddonQuote, type AddonRequest } from '@/modules/hosting/server/addons'
 import { domainOrderQuote, domainRenewQuote, type DomainOrderRequest } from '@/modules/hosting/server/domains'
 
@@ -71,6 +72,7 @@ export interface CheckoutCommand {
   hostingName?: string | null
   /** One more term of the customer's own fixed-term hosting service, at its fixed price. */
   hostingRenewServiceId?: number | null
+  hostingRenewalDueAt?: string | null
   /** Extra traffic packs or an upgrade to a dearer plan on the customer's own service. */
   hostingAddon?: AddonRequest | null
   /** A domain registration or transfer in, and a renewal of the customer's own domain. */
@@ -110,8 +112,8 @@ function validKey(key: string) {
   return /^[A-Za-z0-9._:-]{8,128}$/.test(key)
 }
 
-async function replayOrder(userId: number, idempotencyKey: string): Promise<CheckoutOutcome | null> {
-  const order = await db.order.findUnique({ where: { idempotencyKey }, include: { invoice: true, subscriptions: { take: 1 } } })
+async function replayOrder(userId: number, where: Prisma.OrderWhereUniqueInput): Promise<CheckoutOutcome | null> {
+  const order = await db.order.findUnique({ where, include: { invoice: true, subscriptions: { take: 1 } } })
   if (!order) return null
   if (order.userId !== userId) return fail(409, 'IDEMPOTENCY_CONFLICT', 'idempotency key belongs to another request')
   const invoice = order.invoice
@@ -138,7 +140,7 @@ async function replayOrder(userId: number, idempotencyKey: string): Promise<Chec
 
 export async function executeCheckout(command: CheckoutCommand): Promise<CheckoutOutcome> {
   if (!validKey(command.idempotencyKey)) return fail(400, 'IDEMPOTENCY_REQUIRED', 'a valid Idempotency-Key is required')
-  const replay = await replayOrder(command.userId, command.idempotencyKey)
+  const replay = await replayOrder(command.userId, { idempotencyKey: command.idempotencyKey })
   if (replay) return replay
 
   const offerId = Number(command.offerId) || null
@@ -220,7 +222,8 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
       amountMinor = quote.amountMinor
       amount = legacyNumber(amountMinor, currency)
       label = quote.label
-      meta = quote.meta
+      meta = hostingRenewServiceId ? { ...quote.meta, renewalTermBound: true } : quote.meta
+      if (hostingRenewServiceId && command.hostingRenewalDueAt != null && meta.dueAt !== command.hostingRenewalDueAt) return fail(409, 'HOSTING_RENEWAL_CHANGED', 'سررسید تمدید تغییر کرده است. صفحهٔ سرویس را تازه کنید.')
     } catch (error) {
       if (error instanceof HostingRefusal) return fail(error.status, error.code, error.message)
       if (error instanceof HostingError) return fail(400, 'HOSTING', error.message)
@@ -462,9 +465,38 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
     installmentMobile = customer.phone
   }
 
-  let order
+  const invoiceFor = (orderId: number, tx?: Prisma.TransactionClient) => createInvoiceForOrder({
+    orderId,
+    userId: command.userId,
+    planId,
+    productId,
+    subtotal: legacyNumber(subtotalMinor + shippingMinor, currency),
+    discount: legacyNumber(discountMinor, currency),
+    currency,
+    gatewayId: gateway?.id ?? null,
+    walletApplied: legacyNumber(creditMinor, currency),
+    notes: [shippingMinor > 0n ? `Shipping: ${legacyNumber(shippingMinor, currency)} ${currency}` : '', creditMinor > 0n ? `Wallet credit applied: ${legacyNumber(creditMinor, currency)} ${currency}` : ''].filter(Boolean).join('\n'),
+    idempotencyKey: `checkout:${command.idempotencyKey}:invoice`,
+  }, tx)
+
+  const debitFor = (invoice: { id: number; number: string }, orderId: number, tx?: Prisma.TransactionClient) => moveWallet({
+    userId: command.userId,
+    amount: -legacyNumber(creditMinor, currency),
+    currency,
+    type: 'PURCHASE',
+    description: `${label} ${invoice.number}`,
+    orderId,
+    invoiceId: invoice.id,
+    idempotencyKey: `checkout:${command.idempotencyKey}:wallet`,
+  }, tx)
+
+  let placement
   try {
-    order = await db.$transaction(async tx => {
+    placement = await db.$transaction(async tx => {
+      if (hostingRenewServiceId) {
+        const existingId = await claimRenewalCheckout(tx, command.userId, hostingRenewServiceId, meta.dueAt, amountMinor, currency)
+        if (existingId !== null) return { existingId }
+      }
       if (formSubmissionId) await assertFormsAvailable(tx)
       if (productId) await assertStoreAcceptsOrders(tx)
       const lockedQuotation = command.storeQuotation ? await (await import('@/modules/store/server/quotations')).checkQuotation(tx, { ...command.storeQuotation, userId: command.userId, lines: orderLines, currency, subtotalMinor, channel: 'ONLINE' }) : null
@@ -494,17 +526,33 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
       if(command.shippingMode==='PICKUP' && meta.productKind==='PHYSICAL')await (await import('@/modules/store/server/pickup')).createStorePickup(tx,created.id)
       if (orderLines.length) await tx.orderEvent.create({ data: { orderId: created.id, status: 'PENDING', note: 'سفارش ثبت شد' } })
       if (promotion) await tx.promotionRedemption.create({ data: { promotionId: promotion.id, userId: command.userId, orderId: created.id } })
-      return created
+      const renewInvoice = hostingRenewServiceId ? await invoiceFor(created.id, tx) : null
+      if (renewInvoice && creditMinor > 0n) {
+        const debit = await debitFor(renewInvoice, created.id, tx)
+        if (!debit.ok) throw new HostingRefusal(debit.message || 'برداشت از کیف پول انجام نشد', 409, 'WALLET_FAILED')
+      }
+      if (renewInvoice && dueMinor === 0n) {
+        const settlement = await markInvoicePaid({ invoiceId: renewInvoice.id, provider: 'WALLET', amount: 0, raw: { source: 'wallet' } }, tx)
+        if (!settlement.ok) throw new HostingRefusal('تسویهٔ تمدید انجام نشد', 409, 'SETTLEMENT_FAILED')
+        const job = await enqueueFulfillment({ kind: 'HOSTING_RENEW', dedupeKey: `HOSTING_RENEW:order:${created.id}`, orderId: created.id, invoiceId: renewInvoice.id }, tx)
+        return { order: created, renewInvoice, renewalSettlement: { invoice: settlement.invoice, job } }
+      }
+      return { order: created, renewInvoice, renewalSettlement: null }
     })
   } catch (error) {
-    const replayAfterRace = await replayOrder(command.userId, command.idempotencyKey)
+    const replayAfterRace = await replayOrder(command.userId, { idempotencyKey: command.idempotencyKey })
     if (replayAfterRace) return replayAfterRace
     if (error instanceof Error && error.message.startsWith('PROMOTION_')) return fail(409, error.message, 'discount code could not be reserved; please retry')
     if (error instanceof ShippingError) return fail(error.status, error.code, error.message)
     if (error instanceof StoreError) return fail(error.status, error.code, error.message)
     if (error instanceof FormsError) return fail(error.status, 'FORM_REQUEST', error.message)
+    if (error instanceof HostingRefusal) return fail(error.status, error.code, error.message)
     throw error
   }
+  if ('existingId' in placement && placement.existingId !== undefined) {
+    return await replayOrder(command.userId, { id: placement.existingId }) ?? fail(409, 'HOSTING_RENEWAL_CHANGED', 'وضعیت تمدید تغییر کرده است. صفحهٔ سرویس را تازه کنید.')
+  }
+  const { order, renewInvoice, renewalSettlement } = placement
 
   await emitExtensionEvent('order.created', { orderId: order.id, userId: command.userId, planId: order.planId, productId: order.productId, totalMinor: order.totalMinor.toString(), currency: order.currency })
 
@@ -518,19 +566,7 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
   }
 
   if (formSubmissionId) await attachFormOrder(formSubmissionId, order.id)
-  const invoice = await createInvoiceForOrder({
-    orderId: order.id,
-    userId: command.userId,
-    planId,
-    productId,
-    subtotal: legacyNumber(subtotalMinor + shippingMinor, currency),
-    discount: legacyNumber(discountMinor, currency),
-    currency,
-    gatewayId: gateway?.id ?? null,
-    walletApplied: legacyNumber(creditMinor, currency),
-    notes: [shippingMinor > 0n ? `Shipping: ${legacyNumber(shippingMinor, currency)} ${currency}` : '', creditMinor > 0n ? `Wallet credit applied: ${legacyNumber(creditMinor, currency)} ${currency}` : ''].filter(Boolean).join('\n'),
-    idempotencyKey: `checkout:${command.idempotencyKey}:invoice`,
-  })
+  const invoice = renewInvoice ?? await invoiceFor(order.id)
   // A price that followed a rate holds for a while only (see billing/server/invoice-rules.ts).
   if (fxCodes.length && !invoice.fxRates) await stampFxInvoice(invoice.id, fxCodes)
   if (quotation) {
@@ -541,17 +577,8 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
     }
   }
 
-  if (creditMinor > 0n) {
-    const debit = await moveWallet({
-      userId: command.userId,
-      amount: -legacyNumber(creditMinor, currency),
-      currency,
-      type: 'PURCHASE',
-      description: `${label} ${invoice.number}`,
-      orderId: order.id,
-      invoiceId: invoice.id,
-      idempotencyKey: `checkout:${command.idempotencyKey}:wallet`,
-    })
+  if (creditMinor > 0n && !renewInvoice) {
+    const debit = await debitFor(invoice, order.id)
     if (!debit.ok) {
       await releaseInventoryReservation(order.id)
       await db.invoice.updateMany({ where: { id: invoice.id, status: { in: ['UNPAID', 'DRAFT'] } }, data: { status: 'VOID', walletApplied: 0, walletAppliedMinor: 0n } }).catch(() => {})
@@ -562,10 +589,13 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
   }
 
   if (dueMinor === 0n) {
-    const settled = await markInvoicePaid({ invoiceId: invoice.id, provider: 'WALLET', amount: 0, raw: { source: 'wallet' } })
-    if (!settled.ok) return fail(500, 'SETTLEMENT_FAILED', settled.message || 'invoice settlement failed')
+    if (renewalSettlement) await publishInvoiceSettlement(renewalSettlement.invoice)
+    else {
+      const settled = await markInvoicePaid({ invoiceId: invoice.id, provider: 'WALLET', amount: 0, raw: { source: 'wallet' } })
+      if (!settled.ok) return fail(500, 'SETTLEMENT_FAILED', settled.message || 'invoice settlement failed')
+    }
     const kind = formSubmissionId ? 'FORM_PAID' : hostingProductId ? 'HOSTING_PROVISION' : hostingRenewServiceId ? 'HOSTING_RENEW' : hostingAddon ? 'HOSTING_ADDON' : domainOrder ? 'DOMAIN_ORDER' : domainRenew ? 'DOMAIN_RENEW' : content ? 'GRANT_CONTENT' : membershipPlanId ? 'GRANT_MEMBERSHIP' : planId ? 'PROVISION_SUBSCRIPTION' : 'DELIVER_PRODUCT'
-    const job = await enqueueFulfillment({ kind, dedupeKey: `${kind}:order:${order.id}`, orderId: order.id, invoiceId: invoice.id })
+    const job = renewalSettlement?.job ?? await enqueueFulfillment({ kind, dedupeKey: `${kind}:order:${order.id}`, orderId: order.id, invoiceId: invoice.id })
     const processed = await processFulfillmentJob(job.id)
     const subscription = planId ? await db.subscription.findFirst({ where: { orderId: order.id } }) : null
     await db.order.update({ where: { id: order.id }, data: { paymentUrl: `/invoice/${invoice.number}` } }).catch(() => {})

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import {
   EXPERT_AUTHENTICATION_REQUEST, EXPERT_TICKET_SECURITY, type ExpertOrderTicket as Ticket,
 } from '@/modules/support/domain/expert-order-ticket'
@@ -18,6 +18,7 @@ async function requestTicket(endpoint: string, signal?: AbortSignal, input?: { p
 }
 
 export default function ExpertOrderTicket({ endpoint, writable = true }: { endpoint: string; writable?: boolean }) {
+  const panel = useRef<HTMLElement>(null)
   const titleId = useId()
   const guidanceId = useId()
   const [ticket, setTicket] = useState<Ticket | null>(null)
@@ -41,6 +42,12 @@ export default function ExpertOrderTicket({ endpoint, writable = true }: { endpo
     })
     return () => controller.abort()
   }, [endpoint, version])
+
+  useEffect(() => {
+    if (window.location.hash !== '#expert-order-ticket') return
+    panel.current?.focus({ preventScroll: true })
+    panel.current?.scrollIntoView({ block: 'start' })
+  }, [endpoint])
 
   function refresh() {
     setError('')
@@ -67,7 +74,7 @@ export default function ExpertOrderTicket({ endpoint, writable = true }: { endpo
   }
 
   if (loaded && !writable && !ticket) return null
-  return <section className={`sa-card sa-noprint ${s.panel}`} aria-labelledby={titleId} aria-busy={busy || !loaded && !error ? true : undefined}>
+  return <section id="expert-order-ticket" ref={panel} tabIndex={-1} className={`sa-card sa-noprint ${s.panel}`} aria-labelledby={titleId} aria-busy={busy || !loaded && !error ? true : undefined}>
     <header><h3 id={titleId}>گفت‌وگو با مشتری</h3>{ticket && <small>تیکت {ticket.id.toLocaleString('fa-IR')} · {statusLabel[ticket.status]}</small>}</header>
     {!loaded && !error && <p className={s.hint} role="status">در حال دریافت گفت‌وگو…</p>}
     {error && <p role="alert">{error}</p>}

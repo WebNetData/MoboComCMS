@@ -18,8 +18,9 @@ import CopyText from '@/components/software/CopyText'
 import DeliveredDetails from '@/components/store/DeliveredDetails'
 import { buyerDelivery, type BuyerDelivery } from '@/modules/store/server/staff-delivery'
 import { buyerDeliveryFiles } from '@/modules/store/server/delivery-files'
-import { db } from '@/platform/database/prisma'
-import { findExpertOrderTicketIds } from '@/modules/support/server/expert-order-ticket'
+import ServiceOrderTracker from '@/components/site/ServiceOrderTracker'
+import type { ServiceOrderTracker as Tracker } from '@/modules/support/domain/service-order-tracker'
+import { customerStoreServiceOrders } from '@/modules/store/server/customer-service-orders'
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 /** «۳ ساعت پیش» from a moment, at the largest unit that is at least one. */
@@ -33,7 +34,7 @@ const ago = (from: Date, now = Date.now()) => {
  * A virtual order in a specialist's hands (owner 2026-11-12): where it is — paid, taken, delivered — and when the shop
  * says it usually arrives. Past that time the buyer is told the team knows (the worker has flagged it to them).
  */
-function HandoffCard({ delivery }: { delivery: BuyerDelivery }) {
+function HandoffCard({ delivery, tracker }: { delivery: BuyerDelivery; tracker: Tracker | undefined }) {
   const steps = [{ label: 'پرداخت شد', done: true }, { label: delivery.assigned ? 'کارشناس سفارش را برداشته' : 'در صف کارشناس', done: delivery.assigned }, { label: 'تحویل', done: false }]
   const current = steps.findIndex((step) => !step.done)
   const late = delivery.hours > 0 && Date.now() - delivery.paidAt.getTime() > delivery.hours * 3_600_000
@@ -41,13 +42,13 @@ function HandoffCard({ delivery }: { delivery: BuyerDelivery }) {
     <div className="sx-handoff-head">
       <span className="sx-handoff-icon" aria-hidden="true"><StoreIcon name="clock" size={18} /></span>
       <div>
-        <h2>{delivery.assigned ? 'کارشناس در حال آماده‌سازی سفارش شماست' : 'سفارش شما به کارشناس سپرده شد'}</h2>
+        <h2>{delivery.assigned ? 'کارشناس در حال آماده‌سازی سفارش شماست' : 'سفارش شما در صف کارشناس است'}</h2>
         <p>{late ? 'آماده‌سازی کمی بیشتر از معمول طول کشیده و کارشناس در جریان است؛ به محض تحویل خبرتان می‌کنیم.' : delivery.hours > 0 ? `معمولاً تا ${fa(delivery.hours)} ساعت پس از پرداخت تحویل می‌شود؛ به محض آماده شدن خبرتان می‌کنیم.` : 'به محض آماده شدن، اطلاعات همین‌جا نشان داده می‌شود و خبرتان می‌کنیم.'}</p>
       </div>
     </div>
-    <ol className="sx-handoff-steps">{steps.map((step, index) => <li key={step.label} className={step.done ? 'is-done' : index === current ? 'is-current' : ''} aria-current={index === current ? 'step' : undefined}>
+    {tracker ? <ServiceOrderTracker tracker={tracker} /> : <ol className="sx-handoff-steps">{steps.map((step, index) => <li key={step.label} className={step.done ? 'is-done' : index === current ? 'is-current' : ''} aria-current={index === current ? 'step' : undefined}>
       <span className="sx-handoff-dot" aria-hidden="true">{step.done ? <StoreIcon name="check" size={12} /> : null}</span>{step.label}
-    </li>)}</ol>
+    </li>)}</ol>}
     <small className="sx-handoff-time">پرداخت: {ago(delivery.paidAt)}</small>
   </section>
 }
@@ -130,17 +131,17 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const shipment = await orderShipment(order.id).catch(() => null)
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
-  const expertKey = `store:${order.id}` as const
-  const [codes, handoff, handedFiles, expertTickets] = await Promise.all([
+  const [codes, handoff, handedFiles, serviceOrders] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null), buyerDeliveryFiles(user, order.id).catch(() => []),
-    findExpertOrderTicketIds(db, user, [expertKey]),
+    customerStoreServiceOrders(user, order.id),
   ])
-  const ticketId = expertTickets.get(expertKey)
+  const tracker = serviceOrders[0]?.tracker
   // Older deliveries of code orders repeat the codes as text: the codes card above already shows them.
   const delivered = handoff?.details && (handoff.details.structured || !codes.length) && (handoff.details.items.length || handoff.details.note) ? handoff.details : handedFiles.length ? { items: [], note: '' } : null
   const fileProducts = await orderFileProducts(user, order.id)
   const closed = order.fulfilment === 'CANCELLED' || order.fulfilment === 'RETURNED' || order.state.key === 'CANCELLED'
   const step = order.state.key === 'UNPAID' ? -1 : order.fulfilment === 'DELIVERED' ? TRACKING_STEPS.length : trackingIndex(order.fulfilment || 'PENDING')
+  const pendingHandoff = handoff && !closed && handoff.status !== 'DELIVERED' && !codes.length ? handoff : null
   return <div className="sx-my sx-my-detail" dir="rtl">
     <header className="sx-my-head">
       <div><Link href={base} className="sx-link"><StoreIcon name="chevron" size={15} />سفارش‌ها</Link><h1>جزئیات سفارش <span className="num">{fa(order.id)}</span></h1></div>
@@ -160,8 +161,8 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {!closed && step >= 0 && <ol className="sx-track" aria-label="مراحل سفارش">{TRACKING_STEPS.map((item, index) => <li key={item.status} className={index < step ? 'is-done' : index === step ? 'is-current' : ''} aria-current={index === step ? 'step' : undefined}>
       <span className="sx-track-dot">{index < step ? <StoreIcon name="check" size={14} /> : fa(index + 1)}</span><b>{item.label}</b>
     </li>)}</ol>}
-    {handoff && !closed && handoff.status !== 'DELIVERED' && !codes.length && <HandoffCard delivery={handoff} />}
-    {ticketId && <section className="sx-my-card" aria-label="گفت‌وگوی سفارش"><h2>گفت‌وگو با کارشناس سفارش</h2><Link className="sx-btn" href={`/dashboard/tickets/${ticketId}`}>مشاهدهٔ تیکت سفارش</Link></section>}
+    {pendingHandoff && <HandoffCard delivery={pendingHandoff} tracker={tracker} />}
+    {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
     {delivered && <section className="sx-my-card sx-delivered" aria-label="اطلاعات تحویل">
       <h2><StoreIcon name="shield" size={17} />اطلاعات تحویل{handoff?.deliveredAt && <small>تحویل {persian(handoff.deliveredAt, true)}</small>}</h2>
       {handoff?.note && <p className="sx-dlv-hint">{handoff.note}</p>}

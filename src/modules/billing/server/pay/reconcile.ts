@@ -9,6 +9,8 @@ import { payTransaction } from './context'
 import { creditPayPayment } from './credit'
 import { markInvoicePaid } from '@/modules/billing/server/billing'
 import { paySettings, bankFeedReady } from './settings'
+import { bankCutoverAllowed } from './bank-cutover-history'
+import { bankReferenceScope } from './bank-reference-scope'
 import { payGatewayOptions } from './gateway-options'
 
 export async function reconcileReference(
@@ -110,12 +112,17 @@ export async function acceptBankEvent(input: Record<string, unknown>, payloadHas
       await reconcileReference(tx, previous.bankAccountId, previous.transferReference)
       return tx.payBankEvent.findUniqueOrThrow({ where: { id: previous.id } })
     }
-    if (
-      !settings.bankAccountIds.includes(bankAccountId) ||
-      !(await tx.bankAccount.count({ where: { id: bankAccountId, active: true, collectionUse: 'GENERAL' } }))
-    )
+    if (!(await tx.bankAccount.count({ where: { id: bankAccountId, active: true, collectionUse: 'GENERAL' } })))
       throw new PayError('حساب بانکی معتبر نیست', 409)
-    if (await tx.payBankEvent.count({ where: { bankAccountId, transferReference } }))
+    if (!settings.bankAccountIds.includes(bankAccountId)) {
+      const pinned = targetPaymentId && await tx.payPayment.findFirst({
+        where: { id: targetPaymentId, bankAccountId }, select: { createdAt: true },
+      })
+      if (!pinned || !await bankCutoverAllowed(tx, bankAccountId, pinned.createdAt))
+        throw new PayError('حساب بانکی معتبر نیست', 409)
+    }
+    const destinations = await bankReferenceScope(tx, bankAccountId)
+    if (await tx.payBankEvent.count({ where: { bankAccountId: destinations, transferReference } }))
       throw new PayError('مرجع بانکی قبلاً ثبت شده است', 409)
     if (targetPaymentId && !(await tx.payPayment.count({ where: { id: targetPaymentId, bankAccountId } })))
       throw new PayError('اتصال تراکنش به پرداخت معتبر نیست', 409)

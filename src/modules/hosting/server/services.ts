@@ -13,6 +13,7 @@ import {
 } from '@/modules/hosting/domain/services'
 import { canProvision } from '@/modules/hosting/server/drivers/contract'
 import { hostingDriver } from '@/modules/hosting/server/drivers/registry'
+import { adminRenewalHistory } from '@/modules/hosting/server/renewal-workspace'
 
 /** HostingError with an HTTP status and a code for checkout. */
 export class HostingRefusal extends HostingError {
@@ -255,11 +256,11 @@ async function currentRenewalReminderTimes(rows: { id: number; userId: number; n
   return reminders
 }
 
-export async function adminHostingServices(filter: { status?: string; q?: string; page?: number }, now = new Date()) {
+export async function adminHostingServices(filter: { status?: string; q?: string; page?: number; serviceId?: number }, now = new Date()) {
   const page = Math.max(1, Math.trunc(Number(filter.page) || 1)), take = 30
   const q = String(filter.q || '').trim().slice(0, 80)
-  const renewalQueue = filter.status === 'RENEWALS'
-  const where = {
+  const renewalQueue = !filter.serviceId && filter.status === 'RENEWALS'
+  const where = filter.serviceId ? { id: filter.serviceId } : {
     ...(filter.status && filter.status in SERVICE_STATUS ? { status: filter.status } : {}),
     ...(renewalQueue ? {
       status: { in: ['ACTIVE', 'SUSPENDED'] },
@@ -276,9 +277,13 @@ export async function adminHostingServices(filter: { status?: string; q?: string
     db.hostingService.count({ where: { status: { in: ['PENDING', 'FAILED'] } } }),
     db.hostingAction.count({ where: { status: 'WAITING', kind: { in: ['TRAFFIC', 'UPGRADE'] } } }),
   ])
-  const reminders = renewalQueue ? await currentRenewalReminderTimes(rows) : null
+  const focused = filter.serviceId && rows[0]?.cycle !== 'HOURLY' ? rows[0] : null
+  const [reminders, renewalHistory] = await Promise.all([
+    renewalQueue ? currentRenewalReminderTimes(rows) : null,
+    focused ? adminRenewalHistory(focused, now) : null,
+  ])
   return {
-    page, pages: Math.max(1, Math.ceil(total / take)), total, waiting, tasks, renewalQueue,
+    page, pages: Math.max(1, Math.ceil(total / take)), total, waiting, tasks, renewalQueue, renewalHistory,
     services: rows.map(({ loginSecret, priceMinor, stoppedHourlyMinor, ...row }) => ({
       ...row,
       priceMinor: priceMinor.toString(),

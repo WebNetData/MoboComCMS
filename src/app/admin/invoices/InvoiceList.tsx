@@ -25,11 +25,12 @@ function titleOf(row: InvoiceRow) {
   return row.planName || row.productName || (row.orderId ? `سفارش #${row.orderId}` : row.notes.split('\n')[0] || 'فاکتور')
 }
 
-export default function InvoiceList({ onSummary }: { onSummary: (summary: Summary) => void }) {
+export default function InvoiceList({ onSummary, focus, initialCurrency }: { onSummary: (summary: Summary) => void; focus?: string; initialCurrency?: string }) {
+  const [focusedId, setFocusedId] = useState(/^[1-9]\d{0,9}$/.test(focus ?? '') && Number(focus) <= 2147483647 ? focus : undefined)
   const [rows, setRows] = useState<InvoiceRow[]>([])
   const [filter, setFilter] = useState('')
   const [query, setQuery] = useState('')
-  const [currency, setCurrency] = useState<string>(BASE_CURRENCY)
+  const [currency, setCurrency] = useState<string>(initialCurrency && /^[A-Z]{3,8}$/.test(initialCurrency) ? initialCurrency : BASE_CURRENCY)
   const [currencies, setCurrencies] = useState<string[]>([BASE_CURRENCY])
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
@@ -40,16 +41,17 @@ export default function InvoiceList({ onSummary }: { onSummary: (summary: Summar
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const qs = new URLSearchParams({ q: query, currency, ...(filter === 'closed' ? { closed: '1' } : { status: filter }) })
+      const qs = new URLSearchParams({ q: query, currency, ...(focusedId && { focus: focusedId }), ...(filter === 'closed' ? { closed: '1' } : { status: filter }) })
       const response = await fetch(`/api/admin/invoices?${qs}`).catch(() => null)
       const data = response?.ok ? await response.json().catch(() => null) : null
       if (data) {
         setRows(data.invoices || []); setCounts(data.counts || {}); setCurrencies(data.currencies || [currency])
         onSummary({ counts: data.counts || {}, paidTotal: data.paidTotal || 0, closedByRule: data.closedByRule || 0, expiring: data.expiring || 0, currency: data.currency, currencies: data.currencies || [] })
-        setOpen((current) => (current ? (data.invoices || []).find((row: InvoiceRow) => row.id === current.id) || current : null))
+        setOpen((current) => (focusedId ? (data.invoices || []).find((row: InvoiceRow) => row.id === Number(focusedId)) ?? null
+          : current ? (data.invoices || []).find((row: InvoiceRow) => row.id === current.id) || current : null))
       }
     } finally { setLoading(false) }
-  }, [filter, query, currency, onSummary])
+  }, [filter, query, currency, onSummary, focusedId])
   useEffect(() => { const timer = setTimeout(() => void load(), query ? 300 : 0); return () => clearTimeout(timer) }, [load, query])
 
   const done = (ok: boolean, text: string) => { setNotice({ ok, text }); void load() }
@@ -57,11 +59,11 @@ export default function InvoiceList({ onSummary }: { onSummary: (summary: Summar
   return <section className="ivd-list">
     <div className="ivd-toolbar">
       <div className="ivd-filters" role="tablist" aria-label="وضعیت فاکتور">
-        {FILTERS.map(([id, label]) => <button key={id || 'all'} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'is-on' : ''} onClick={() => setFilter(id)}>{label}{id && id !== 'closed' && counts[id] ? <i>{counts[id].toLocaleString('fa-IR')}</i> : null}</button>)}
+        {FILTERS.map(([id, label]) => <button key={id || 'all'} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'is-on' : ''} onClick={() => { setFocusedId(undefined); setFilter(id) }}>{label}{id && id !== 'closed' && counts[id] ? <i>{counts[id].toLocaleString('fa-IR')}</i> : null}</button>)}
       </div>
       <div className="ivd-toolbar-end">
-        <label className="ivd-search"><Icon name="search" size={16} /><input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="شماره، شرح، نام یا ایمیل…" aria-label="جست‌وجو" /></label>
-        <select className="select" value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="واحد پول">{[...new Set([...currencies, ...CURRENCIES])].map((code) => <option key={code} value={code}>{CURRENCY_LABEL[code] || code}</option>)}</select>
+        <label className="ivd-search"><Icon name="search" size={16} /><input className="input" value={query} onChange={(e) => { setFocusedId(undefined); setQuery(e.target.value) }} placeholder="شماره، شرح، نام یا ایمیل…" aria-label="جست‌وجو" /></label>
+        <select className="select" value={currency} onChange={(e) => { setFocusedId(undefined); setCurrency(e.target.value) }} aria-label="واحد پول">{[...new Set([...currencies, ...CURRENCIES])].map((code) => <option key={code} value={code}>{CURRENCY_LABEL[code] || code}</option>)}</select>
         <button type="button" className="btn btn-primary" onClick={() => { setCreating(true); setOpen(null) }}><Icon name="plus" size={16} /> فاکتور تازه</button>
       </div>
     </div>
@@ -88,7 +90,7 @@ export default function InvoiceList({ onSummary }: { onSummary: (summary: Summar
             <span className="ivd-row-end"><b className="num">{money(row.total, row.currency)}</b><i className={`ivd-status is-${row.status.toLowerCase()}`}>{STATUS_LABEL[row.status] || row.status}</i></span>
           </button>)}
       </div>
-      {open && <InvoicePanel key={open.id} row={open} onClose={() => setOpen(null)} onDone={done} />}
+      {open && <InvoicePanel key={open.id} row={open} onClose={() => { setFocusedId(undefined); setOpen(null) }} onDone={done} />}
     </div>
   </section>
 }

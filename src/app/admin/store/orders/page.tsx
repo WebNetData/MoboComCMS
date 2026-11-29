@@ -28,7 +28,7 @@ function Orders() {
   const [search, setSearch] = useState(q)
   useEffect(() => setSearch(q), [q])
   const query = new URLSearchParams({ tab, page: String(page), ...(q ? { q } : {}), ...(date ? { date } : {}), ...(work ? { work } : {}) })
-  const { data, error, loading } = useJson<List>(`/api/admin/store/orders?${query}`)
+  const { data, error, loading, reload } = useJson<List>(`/api/admin/store/orders?${query}`)
   const go = (patch: Record<string, string | number>) => {
     const next = new URLSearchParams({ tab, ...(q ? { q } : {}), ...(date ? { date } : {}), ...(work ? { work } : {}) })
     for (const [key, value] of Object.entries(patch)) if (value) next.set(key, String(value)); else next.delete(key)
@@ -41,7 +41,7 @@ function Orders() {
     return hours < 24 ? `${fa(hours)} ساعت پیش` : `${fa(Math.floor(hours / 24))} روز پیش`
   }
   return <StoreShell title="سفارش‌های فروشگاه">
-    {data?.canManageExpertSla && <ExpertWorkQueue source="store" />}
+    {data && <ExpertWorkQueue source="store" onChange={() => void reload()} />}
     <nav className="sa-subtabs" aria-label="فیلترهای کار سفارش" role="group">{workFilters.map(([key, label]) => <button key={key || 'all'} type="button" className={key === work ? 'is-active' : ''} aria-pressed={key === work} onClick={() => go({ work: key })}>{label}<span className="num">{fa(data?.workCounts?.[key || 'all'] ?? 0)}</span></button>)}</nav>
     <nav className="sa-subtabs" aria-label="وضعیت سفارش">{TABS.map(([key, label]) => <button key={key} type="button" className={key === tab ? 'is-active' : ''} aria-pressed={key === tab} onClick={() => go({ tab: key })}>{label}{data?.counts[key] ? <span className="num">{fa(data.counts[key])}</span> : null}</button>)}</nav>
     <form className="sa-toolbar" role="search" onSubmit={(event) => { event.preventDefault(); go({ q: search.trim() }) }}>

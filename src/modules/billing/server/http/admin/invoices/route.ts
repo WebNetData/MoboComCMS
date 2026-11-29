@@ -76,7 +76,9 @@ export async function GET(req: NextRequest) {
   const currency = normalizeCurrency(sp.get('currency') || currencies[0])
   if (!currencies.includes(currency)) currencies.push(currency)
 
-  const where: any = { currency }
+  const focus = sp.get('focus')
+  if (focus !== null && (!/^[1-9]\d{0,9}$/.test(focus) || Number(focus) > 2147483647)) return err('شناسهٔ فاکتور معتبر نیست', 422)
+  const where: any = { currency, ...(focus && { id: Number(focus) }) }
   if (status) where.status = status
   if (q) where.OR = [{ number: { contains: q } }, { title: { contains: q } }, { user: { email: { contains: q } } }, { user: { name: { contains: q } } }]
   if (sp.get('closed') === '1') { delete where.status; where.closedReason = { not: '' } }

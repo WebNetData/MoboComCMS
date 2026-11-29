@@ -9,12 +9,17 @@ import CheckoutError from '@/components/CheckoutError'
 import { fetchCheckoutGateways, startCheckout } from '@/modules/checkout/ui/client'
 import { SECRET_MASK, STAGE_LABEL, answerText, type Answer, type Stage } from '@/modules/forms/domain/forms'
 import type { CustomerRepairWorkView } from '@/modules/forms/domain/repair-work'
+import type { ServiceOrderTracker as Tracker } from '@/modules/support/domain/service-order-tracker'
+import ServiceOrderTracker from './ServiceOrderTracker'
+import styles from './service-order-tracker.module.css'
 
 type Request = {
   id: number; form: string; slug: string; createdAt: string; answers: { label: string; type: string; value: Answer }[]
-  expertTicketId: number | null
+  tracker: Tracker | null
   amount: number; currency: string; lines: { id: string; label: string; detail: string; amount: number }[]; payStatus: string; paidAt: string | null; stage: string; stageLabel?: string; receiptToken?: string; reply: string; repair: CustomerRepairWorkView | null
 }
+type StoreService = { id: number; title: string; createdAt: string; tracker: Tracker }
+
 const fa = (n: number) => Math.round(n).toLocaleString('fa-IR')
 const whenFormat = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' })
 const when = (iso: string) => whenFormat.format(new Date(iso))
@@ -27,7 +32,7 @@ const groupOf = (row: Request) => (row.payStatus === 'UNPAID' ? 'pay' : row.stag
 const FILTERS = [['', 'همه'], ['pay', 'نیاز به پرداخت'], ['active', 'در حال انجام'], ['done', 'انجام‌شده'], ['rejected', 'ردشده']] as const
 
 /** A member's own form answers: what they sent, the bill (and paying it), where the work stands and what staff wrote back. */
-export default function MyRequests() {
+export default function MyRequests({ formsOn, storeOrders }: { formsOn: boolean; storeOrders: StoreService[] }) {
   const [rows, setRows] = useState<Request[] | null>(null)
   const [error, setError] = useState('')
   const [paying, setPaying] = useState(0)
@@ -42,6 +47,7 @@ export default function MyRequests() {
   const counts = useMemo(() => (rows || []).reduce<Record<string, number>>((acc, row) => { const group = groupOf(row); acc[group] = (acc[group] || 0) + 1; return acc }, {}), [rows])
   const visible = (rows || []).filter((row) => !filter || groupOf(row) === filter)
   useEffect(() => {
+    if (!formsOn) return
     const controller = new AbortController()
     fetch('/api/me/requests', { cache: 'no-store', signal: controller.signal }).then(async (response) => {
       if (!response.ok) {
@@ -55,7 +61,7 @@ export default function MyRequests() {
       else setError('درخواست‌ها دریافت نشدند')
     }).catch(() => { if (!controller.signal.aborted) setError('ارتباط برقرار نشد') })
     return () => controller.abort()
-  }, [loadAttempt])
+  }, [formsOn, loadAttempt])
 
   async function pay(row: Request) {
     setPaying(row.id); setPayError(null)
@@ -72,8 +78,19 @@ export default function MyRequests() {
   }
 
   return <div className="rq-page dt-page">
-    <header className="dt-head"><div><h1>درخواست‌های من</h1><p>فرم‌هایی که فرستاده‌اید، وضعیت انجام کار و پیام‌های کارشناس.</p></div></header>
+    <header className="dt-head"><div><h1>درخواست‌های من</h1><p>وضعیت سفارش‌های خدماتی، فرم‌های ارسالی و پیگیری کارشناس.</p></div></header>
     <p><Link className="btn btn-ghost" href="/dashboard/content-requests">درخواست کالا و محتوا</Link></p>
+    {storeOrders.length > 0 && <section className={styles.list} aria-labelledby="service-orders-heading">
+      <h2 id="service-orders-heading">سفارش‌های خدماتی فروشگاه</h2>
+      {storeOrders.slice(0, 5).map(row => <StoreServiceCard key={row.id} row={row} />)}
+      {storeOrders.length > 5 && <details className={styles.more}>
+        <summary>نمایش {fa(storeOrders.length - 5)} سفارش دیگر</summary>
+        <div className={styles.list}>{storeOrders.slice(5).map(row => <StoreServiceCard key={row.id} row={row} />)}</div>
+      </details>}
+    </section>}
+    {!formsOn && !storeOrders.length && <div className="dt-empty"><b>درخواست خدماتی ندارید</b></div>}
+    {formsOn && <>
+    {storeOrders.length > 0 && <h2 className={styles.listHeading}>درخواست‌های فرم</h2>}
     {error && <div className="dt-empty is-bad" role="alert"><b>{error}</b><span>اتصال را بررسی کنید و دوباره تلاش کنید.</span><button type="button" className="btn btn-ghost" onClick={() => { setError(''); setRows(null); setLoadAttempt(attempt => attempt + 1) }}>تلاش دوباره</button></div>}
     {!rows && !error && <div className="dt-skeleton" role="status" aria-label="در حال دریافت درخواست‌ها" aria-busy="true"><i /><i /><i /></div>}
     {rows && !rows.length && <div className="dt-empty"><b>هنوز درخواستی نفرستاده‌اید</b><span>درخواست‌هایی که با فرم‌های سایت می‌فرستید، با وضعیت و پاسخ کارشناس این‌جا می‌آیند.</span></div>}
@@ -94,13 +111,13 @@ export default function MyRequests() {
               {row.stage && <span className={`rq-badge ${TONE[row.stage] || ''}`}>{row.stageLabel || STAGE_LABEL[row.stage as Stage]}</span>}
             </div>
           </div>
-          {(row.slug || row.receiptToken || row.repair || row.expertTicketId) && <div className="rq-actions">
-            {row.expertTicketId && <Link href={`/dashboard/tickets/${row.expertTicketId}`} className="rq-action">مشاهدهٔ تیکت سفارش</Link>}
+          {row.tracker && <ServiceOrderTracker tracker={row.tracker} />}
+           {(row.slug || row.receiptToken || row.repair) && <div className="rq-actions">
             {row.slug && <Link href={row.amount > 0 ? `/dashboard/order/forms/${encodeURIComponent(row.slug)}` : `/forms/${row.slug}`} className="rq-action">ثبت دوباره</Link>}
             {row.receiptToken && <a className="rq-action" href={`/receipt/${row.receiptToken}`} target="_blank" rel="noopener noreferrer">رسید دستگاه</a>}
             {row.repair && <Link href="/repair-status" className="rq-action">پیگیری و تأیید هزینه</Link>}
           </div>}
-          {row.stage && row.stage !== 'REJECTED' && TRACK.includes(row.stage as Stage) && <ol className="rq-track" aria-label="مراحل انجام">{TRACK.map((stage, index) => {
+          {!row.tracker && row.stage && row.stage !== 'REJECTED' && TRACK.includes(row.stage as Stage) && <ol className="rq-track" aria-label="مراحل انجام">{TRACK.map((stage, index) => {
             const passed = index < at || (complete && index === at), now = index === at && !complete
             return <li key={stage} className={passed ? 'is-done' : now ? 'is-now' : ''} aria-current={now ? 'step' : undefined}>
               <span className="rq-step" aria-hidden="true">{passed ? <Icon name="check" size={14} /> : fa(index + 1)}</span>
@@ -129,6 +146,21 @@ export default function MyRequests() {
       })}
     </div>}
     {visible.length > shown && <button type="button" className="dt-more" onClick={() => setShown((count) => count + PAGE)}>نمایش {fa(Math.min(PAGE, visible.length - shown))} درخواست دیگر <small>({fa(visible.length - shown)} باقی‌مانده)</small></button>}
+    </>}
     <p className="rq-help">برای پرسش دربارهٔ یک درخواست از <Link href="/dashboard/tickets" className="text-link">تیکت‌ها</Link> استفاده کنید.</p>
   </div>
+}
+
+function StoreServiceCard({ row }: { row: StoreService }) {
+  return <article className={`rq-card ${styles.storeOrder}`}>
+    <div className="rq-head">
+      <span className="rq-icon" aria-hidden="true"><Icon name="receipt" size={20} /></span>
+      <div className="rq-title">
+        <h3>{row.title}</h3>
+        <small><span>سفارش <b className="num">{fa(row.id)}</b></span><time dateTime={row.createdAt}>{when(row.createdAt)}</time></small>
+      </div>
+      <Link href={`/dashboard/orders/${row.id}`} className="rq-action">جزئیات سفارش</Link>
+    </div>
+    <ServiceOrderTracker tracker={row.tracker} />
+  </article>
 }

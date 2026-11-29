@@ -6,6 +6,8 @@ import type { FollowUpCounts, FollowUpQueue, FollowUpQueueItem, FollowUpQueueQue
 import { ChatError } from '@/modules/livechat/domain/livechat'
 import { crmFollowUpCustomer, followUpAssignees, mayManageFollowUps } from '@/modules/livechat/server/crm-follow-ups'
 
+import { followUpSource } from './crm-follow-up-source'
+
 const PAGE_SIZE = 20
 const open = { status: 'OPEN', user: crmFollowUpCustomer }
 
@@ -29,15 +31,20 @@ async function readItems(where: Prisma.CrmFollowUpWhereInput, take: number, acto
   const rows = await db.crmFollowUp.findMany({
     where, take, skip, orderBy: [{ dueDay: 'asc' }, { id: 'asc' }],
     select: {
+      sourceKind: true, sourceId: true,
       id: true, title: true, userId: true, version: true, dueDay: true, updatedAt: true, assigneeId: true,
       user: { select: { name: true } }, assignee: { select: { name: true } },
       opportunity: { select: { id: true, assigneeId: true } },
     },
   })
-  return rows.map(({ id, title, userId, version, dueDay, updatedAt, assigneeId, user, assignee, opportunity }) => ({
-    id, title, customerId: userId, customerName: user.name || `مشتری ${userId}`, version, dueDay, updatedAt: updatedAt.toISOString(),
-    assigneeId, assigneeName: assignee?.name || (assigneeId ? `همکار ${assigneeId}` : ''),
-    opportunityId: opportunity && (mayManageFollowUps(actor) || opportunity.assigneeId === actor.id) ? opportunity.id : null,
+  return Promise.all(rows.map(async ({ id, title, userId, version, dueDay, updatedAt, assigneeId, user, assignee, opportunity, sourceKind, sourceId }) => {
+    const source = sourceKind ? await followUpSource(userId, sourceKind, sourceId, actor) : undefined
+    return {
+      id, title: !sourceKind || source ? title : 'پیگیری مرتبط با فعالیت مشتری', customerId: userId, customerName: user.name || `مشتری ${userId}`, version, dueDay, updatedAt: updatedAt.toISOString(),
+      assigneeId, assigneeName: assignee?.name || (assigneeId ? `همکار ${assigneeId}` : ''),
+      opportunityId: opportunity && (mayManageFollowUps(actor) || opportunity.assigneeId === actor.id) ? opportunity.id : null,
+      ...(sourceKind ? { contextual: true, source } : {}),
+    }
   }))
 }
 

@@ -66,6 +66,10 @@ async function main() { try {
   const [qa, qb, qc] = await Promise.all([prepare(a), prepare(b), prepare(c)])
   const recoveryIds=await prisma.payBaleNotice.findMany({where:{bankAccountId:{in:[bank?.id,secondBank?.id].filter(Boolean)}},select:{id:true}});if(recoveryIds.length)await prisma.backgroundJob.deleteMany({where:{kind:'pay.transfer-match',OR:recoveryIds.map(row=>({payload:{contains:row.id}}))}})
   const rows = await prisma.payBaleCollection.findMany({ where: { id: { in: [qa.txnId, qb.txnId, qc.txnId] } } }); assert.equal(new Set(rows.map(row => row.collectedRial.toString())).size, 3)
+  await assert.rejects(
+    prisma.bankAccount.update({ where: { id: bank.id }, data: { collectionUse: 'GENERAL' } }),
+    /bank account purpose has open payments/,
+  )
   assert.equal((await prepare(a)).txnId, qa.txnId)
   const request = new NextRequest('https://mobocom.invalid/pay/bank/' + qa.txnId)
   assert.equal((await baleCheckout(qa.txnId, request)).bank, null)
@@ -650,6 +654,18 @@ async function main() { try {
   const merchantUser = users[1], ownReference = 'PAYOWN' + randomUUID().replaceAll('-', '')
   const reviewerActor = await sessionActor(merchantUser)
   const { payAdminHttp } = load('src/modules/billing/server/http/pay.ts')
+  const beforeAlert = now
+  const alerts = await pay.payActionAlerts(admin)
+  assert.ok(!alerts.items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT'))
+  const smsAlertAt = +(await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: ownReceipt.receiptId } })).createdAt + 16 * 60000
+  now = smsAlertAt
+  try {
+    const delayed = await pay.payActionAlerts(admin)
+    assert.ok(delayed.items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT'))
+    const deniedAlerts = await payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/action-alerts',
+      { headers: reviewerActor.req.headers }), { params: Promise.resolve({ resource: 'action-alerts' }) })
+    assert.equal(deniedAlerts.status, 403)
+  } finally { now = beforeAlert }
   async function approveOwnReceipt() {
     const body = JSON.stringify({ id: ownReceipt.receiptId, action: 'approve', trackingCode: ownReference })
     const headers = new Headers(reviewerActor.req.headers)
@@ -671,6 +687,9 @@ async function main() { try {
     assert.equal(full.requiresTrackingCode, true)
     await assert.rejects(reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'reject', 'Synthetic rejection'), status(403))
     assert.equal((await approveOwnReceipt()).status, 200)
+    now = smsAlertAt
+    try { assert.ok(!(await pay.payActionAlerts(admin)).items.some(item => item.id === ownCheckout.id && item.kind === 'SMS_WAIT')) }
+    finally { now = beforeAlert }
     assert.equal((await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: ownReceipt.receiptId } })).status, 'APPROVED')
     assert.equal((await reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'approve', '', ownReference)).alreadyPaid, true)
     assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + ownCheckout.id } }), 1)
@@ -739,6 +758,28 @@ async function main() { try {
   await assert.rejects(preview(header + 'NOMSGPAY001,9999999999999999999,' + at), status(422))
   await assert.rejects(pay.previewPayStatement(merchantActor, { bankAccountId: generalBank.id, csv: header + row }), status(403))
   assert.equal((await pay.payReceipts(admin, [manualTransfer.receiptId])).items.length, 1)
+  const oldReceipt = await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: manualTransfer.receiptId } })
+  const reviewedRows = Array.from({ length: 101 }, (_, index) => ({
+    invoiceId: oldReceipt.invoiceId, amountMinor: oldReceipt.amountMinor, status: 'REJECTED',
+    adminNote: stamp + '-queue-fixture', createdAt: new Date(oldReceipt.createdAt.getTime() + index + 1),
+  }))
+  await prisma.paymentReceipt.createMany({ data: reviewedRows })
+  try {
+    assert.equal((await pay.payReceipts(admin)).items.some(item => item.id === oldReceipt.id), false)
+    const pendingQueue = await pay.payReceipts(admin, undefined, { status: 'PENDING', page: 1 })
+    assert.ok(pendingQueue.items.some(item => item.id === oldReceipt.id), 'old pending receipt stays visible behind newer reviewed rows')
+    assert.ok(pendingQueue.items.every(item => item.status === 'PENDING'))
+    assert.ok(pendingQueue.counts.REJECTED >= 101)
+    const first = await pay.payReceipts(admin, undefined, { status: 'REJECTED', page: 1 })
+    const second = await pay.payReceipts(admin, undefined, { status: 'REJECTED', page: 2 })
+    assert.equal(first.items.length, 25)
+    assert.equal(second.items.length, 25)
+    assert.ok(second.items.every(item => !first.items.some(previous => previous.id === item.id)))
+    assert.equal((await pay.payReceipts(admin, undefined, { status: 'REJECTED', page: 999 })).page, first.pages)
+    await assert.rejects(pay.payReceipts(merchantActor, undefined, { status: 'PENDING', page: 1 }), status(403))
+  } finally {
+    await prisma.paymentReceipt.deleteMany({ where: { invoiceId: oldReceipt.invoiceId, adminNote: stamp + '-queue-fixture' } })
+  }
   assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + manualPayment.id } }), 0)
   const previewTime = now
   const savedReceipt = await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: manualTransfer.receiptId } })
@@ -844,6 +885,29 @@ async function main() { try {
   assert.equal((await prisma.bankAccount.findUniqueOrThrow({ where: { id: assignedBank.id } })).active, true)
   const correct = sources.find(item => item.account.id === poolRow.bankAccountId)
   const wrong = sources.find(item => item.account.id !== poolRow.bankAccountId)
+  const impact = async (actor, kind, id, next) => {
+    const qs = new URLSearchParams({ kind, id, ...(next === undefined ? {} : { next }) })
+    return payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/settings-impact?' + qs,
+      { headers: actor.req.headers }), { params: Promise.resolve({ resource: 'settings-impact' }) })
+  }
+  assert.equal((await impact(merchantActor, 'sms', correct.source.id)).status, 403)
+  const smsImpactResponse = await impact(admin, 'sms', correct.source.id)
+  assert.equal(smsImpactResponse.status, 200, await smsImpactResponse.clone().text())
+  const { data: smsImpact } = await smsImpactResponse.json()
+  assert.ok(smsImpact.openQuotes > 0)
+  assert.ok(smsImpact.terminals.some(row => row.id === payTerminal.id))
+  assert.ok(smsImpact.payments.some(row => row.id === automatic.id))
+  const { data: otherBankImpact } = await (await impact(admin, 'sms', wrong.source.id)).json()
+  assert.equal(otherBankImpact.version, wrong.source.version)
+  assert.equal(otherBankImpact.openQuotes, 0)
+  const terminalImpactResponse = await impact(admin, 'terminal', payTerminal.id, '')
+  assert.equal(terminalImpactResponse.status, 200, await terminalImpactResponse.clone().text())
+  const { data: terminalImpact } = await terminalImpactResponse.json()
+  assert.equal(terminalImpact.terminals[0].id, payTerminal.id)
+  assert.ok(terminalImpact.openQuotes > 0)
+  assert.ok(terminalImpact.payments.some(row => row.id === automatic.id))
+  assert.equal(terminalImpact.blocked, null)
+  assert.equal((await (await impact(admin, 'terminal', payTerminal.id, '2147483647')).json()).data.blocked, 'DESTINATION')
   assert.equal(autoQuote.bank.cardNumber, correct.account.cardNumber)
   assert.equal(BigInt(autoQuote.collectedRial) % 10n, 0n)
   const noticeText = `بانك ملي ايران\nانتقالي:${BigInt(autoQuote.collectedRial).toLocaleString('en-US')}+\nحساب:${correct.account.accountNumber}\nمانده:10,100,512,660\n0828-18:40`
@@ -881,6 +945,30 @@ async function main() { try {
   assert.equal(facts.confirmedAt, committed.paidAt.toISOString())
   assert.equal(facts.bankOccurredFrom, committed.notice?.occurredFrom?.toISOString() ?? null)
   assert.equal(facts.payerPhone, '+989120009999')
+  assert.equal(facts.followup.paymentStatus, 'PAID')
+  assert.equal(facts.followup.wait, 'REVIEW')
+  assert.equal(facts.followup.reason, 'RECEIPT_PENDING_AFTER_PAID')
+  assert.ok(facts.followup.receipts.some(receipt => receipt.id === committed.receiptId && receipt.status === submittedReceipt.status))
+  assert.ok(facts.followup.evidence.some(evidence => evidence.id === committed.noticeId && evidence.source === 'SMS' && evidence.relationship === 'MATCHED'))
+  assert.ok(facts.followup.decisions.some(event => event.action === 'mobocom-pay.transfer.paid'))
+  assert.doesNotMatch(JSON.stringify(facts.followup), /secretCiphertext|payerPhoneCiphertext|انتقالي/)
+  const limitedViewer = await sessionActor(limitedSmsEditor)
+  const phoneResponse = (actor, phone, withOrigin = true) => {
+    const headers = new Headers(actor.req.headers)
+    headers.set('content-type', 'application/json')
+    if (!withOrigin) headers.delete('origin')
+    return payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/payments?' + new URLSearchParams({ q: facts.invoiceNumber }), {
+      method: 'POST', headers, body: JSON.stringify({ phone }),
+    }), { params: Promise.resolve({ resource: 'payments' }) })
+  }
+  const phoneMatch = await phoneResponse(admin, '۰۹۱۲۰۰۰۹۹۹۹')
+  assert.equal(phoneMatch.status, 200, await phoneMatch.clone().text())
+  assert.deepEqual((await phoneMatch.json()).data.items.map(item => item.id), [automatic.id])
+  assert.equal((await (await phoneResponse(admin, '09350009999')).json()).data.total, 0)
+  assert.equal((await phoneResponse(limitedViewer, '09120009999')).status, 403)
+  assert.equal((await phoneResponse(admin, '09120009999', false)).status, 403)
+  const phoneAudit = await prisma.auditLog.findFirstOrThrow({ where: { actorUserId: admin.id, action: 'mobocom-pay.payments.payer-phone.search' } })
+  assert.doesNotMatch(phoneAudit.metadata, /9999/)
   const masked = await inspection(await sessionActor(limitedSmsEditor))
   assert.equal(masked.status, 200)
   const { data: maskedFacts } = await masked.json()

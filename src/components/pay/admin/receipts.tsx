@@ -1,6 +1,6 @@
 "use client";
 import DeskHeader from './desk-header'
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { PayReceiptView } from "@/modules/billing/domain/pay";
 import { api, json, money, date } from "../client";
 import { Badge, Field, ErrorNotice } from "../shared";
@@ -12,34 +12,66 @@ import type { StatementPreview } from "@/modules/billing/domain/pay-statement";
 const methodLabels = { NONE: "تأیید نشده", AUTO: "خودکار", MANUAL: "دستی", BANK: "بانک", PROVIDER: "ارائه‌دهنده" } as const;
 const sourceLabels = { "": "ثبت نشده", SMS: "پیامک", BALE: "بله", BANK: "بانک", STAFF: "کارشناس", PROVIDER: "ارائه‌دهنده" } as const;
 
+type ReceiptPage = { items: PayReceiptView[]; counts: Record<string, number>; total: number; page: number; pages: number };
+
 type ReviewResult = { status: string; alreadyPaid: boolean; confirmation: PayReceiptView["confirmation"]; message: string };
 
 export default function Receipts() {
-  const [rows, setRows] = useState<PayReceiptView[] | null>(null);
+  const [queuePage, setQueuePage] = useState<ReceiptPage | null>(null);
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [trackingCodes, setTrackingCodes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState("ALL");
+  const [filter, setFilter] = useState("PENDING");
   const [statement, setStatement] = useState<StatementPreview | null>(null);
-  const [matchedRows, setMatchedRows] = useState<PayReceiptView[]>([]);
-  const load = useCallback(async (result?: StatementPreview | null) => {
-    try {
-      const ids = result?.suggestions.map(item => item.receiptId).join(",");
-      const endpoint = "/api/admin/mobocom-pay/receipts";
-      const [recent, matched] = await Promise.all([
-        api<{ items: PayReceiptView[] }>(endpoint),
-        ids ? api<{ items: PayReceiptView[] }>(endpoint + "?" + new URLSearchParams({ ids })) : null,
-      ]);
-      setRows(recent.items);
-      setMatchedRows(matched?.items ?? []);
-      setError("");
-    } catch (e) { setError(e instanceof Error ? e.message : "دریافت رسیدها ناموفق بود"); }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
+  const [matchedRows, setMatchedRows] = useState<PayReceiptView[] | null>(null);
+  const status = filter === "STATEMENT" ? "PENDING" : filter;
+  const statementIds = statement?.suggestions.map(item => item.receiptId).join(",");
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({ status, page: String(page) });
+    api<ReceiptPage>("/api/admin/mobocom-pay/receipts?" + query, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setQueuePage(result); })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "دریافت رسیدها ناموفق بود");
+      });
+    return () => controller.abort();
+  }, [status, page, refresh]);
+
+  useEffect(() => {
+    if (!statementIds) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ ids: statementIds });
+    api<{ items: PayReceiptView[] }>("/api/admin/mobocom-pay/receipts?" + query, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setMatchedRows(result.items); })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "دریافت رسیدهای پیشنهادی ناموفق بود");
+      });
+    return () => controller.abort();
+  }, [statementIds, refresh]);
+
+  function filterReceipts(next: string) {
+    if (next === filter) return;
+    if ((next === "STATEMENT" ? "PENDING" : next) !== status || page !== 1) setQueuePage(null);
+    setError("");
+    setPage(1);
+    setFilter(next);
+  }
+  function goTo(next: number) {
+    setError("");
+    setQueuePage(null);
+    if (next === page) reload();
+    else setPage(next);
+  }
+  function reload() {
+    setError("");
+    setRefresh(current => current + 1);
+  }
   async function review(id: number, action: "approve" | "reject") {
-    const receipt = (filter === "STATEMENT" ? matchedRows : rows)?.find(row => row.id === id);
+    const receipt = (filter === "STATEMENT" ? matchedRows : queuePage?.items)?.find(row => row.id === id);
     if (action === "approve" && receipt && receipt.paymentStatus !== "PAID" && !receipt.trackingCode && !(trackingCodes[id] || "").trim()) {
       setError("برای تأیید وصول، شناسه پیگیری انتقال را وارد کنید");
       return;
@@ -48,27 +80,32 @@ export default function Receipts() {
     try {
       const result = await api<ReviewResult>("/api/admin/mobocom-pay/receipts", json("PATCH", { id, action, note: notes[id] || "", trackingCode: (trackingCodes[id] || "").trim() || undefined }));
       setMessage(result.message);
-      await load(statement);
+      reload();
     } catch (e) { setError(e instanceof Error ? e.message : "بررسی ناموفق بود"); }
     finally { setBusy(false); }
   }
   const proposals = new Map(statement?.suggestions.map(item => [item.receiptId, item.entry]));
-  const visible = filter === "STATEMENT" ? matchedRows.filter(r => r.status === "PENDING" && proposals.has(r.id)) : rows?.filter(r => filter === "ALL" || r.status === filter);
+  const visible = filter === "STATEMENT"
+    ? statementIds ? matchedRows?.filter(r => r.status === "PENDING" && proposals.has(r.id)) : []
+    : queuePage?.items;
+  const pending = queuePage?.counts.PENDING ?? 0;
+  const reviewed = (queuePage?.counts.APPROVED ?? 0) + (queuePage?.counts.REJECTED ?? 0);
   return <section className={`${s.stack} ${styles.queue}`}>
     <DeskHeader icon="receipt" title="صف رسیدهای مشتریان" description="تصویر و شناسهٔ انتقال را با گردش حساب بانک تطبیق دهید.">
-      <button type="button" className={s.secondary} disabled={busy} onClick={() => void load(statement)}>به‌روزرسانی رسیدها</button>
+      <button type="button" className={s.secondary} disabled={busy} onClick={reload}>به‌روزرسانی رسیدها</button>
     </DeskHeader>
     <ErrorNotice error={error} />
-    <StatementImport result={statement} onResult={result => { setStatement(result); setMatchedRows([]); setFilter(result ? "STATEMENT" : "ALL"); if (result) void load(result); }} />
+    <StatementImport result={statement} onResult={result => { setStatement(result); setMatchedRows(null); filterReceipts(result ? "STATEMENT" : "PENDING"); if (result) reload(); }} />
     {message && <p className={styles.result} role="status">{message}</p>}
-    {!rows && !error && <p role="status">در حال دریافت رسیدها…</p>}
-    {rows && <>
-      <div className={styles.summary} aria-label="خلاصه رسیدهای این نما">
-        <div><span>رسیدهای نمایش‌داده‌شده</span><strong>{rows.length.toLocaleString("fa-IR")}</strong></div>
-        <div><span>در انتظار بررسی</span><strong>{rows.filter(r => r.status === "PENDING").length.toLocaleString("fa-IR")}</strong></div>
-        <div><span>بررسی‌شده</span><strong>{rows.filter(r => r.status !== "PENDING").length.toLocaleString("fa-IR")}</strong></div>
-      </div>
-      <div className={styles.filter}><Field label="وضعیت رسید"><select value={filter} onChange={e => setFilter(e.target.value)}><option value="ALL">همه رسیدها</option><option value="PENDING">در انتظار بررسی</option><option value="APPROVED">تأیید شده</option><option value="REJECTED">رد شده</option>{statement && <option value="STATEMENT">پیشنهادهای گردش حساب</option>}</select></Field><span>{visible?.length.toLocaleString("fa-IR")} رسید</span></div>
+    {queuePage && <div className={styles.summary} aria-label="خلاصه صف رسیدها">
+      <div><span>کل رسیدها</span><strong>{(pending + reviewed).toLocaleString("fa-IR")}</strong></div>
+      <div><span>در انتظار بررسی</span><strong>{pending.toLocaleString("fa-IR")}</strong></div>
+      <div><span>بررسی‌شده</span><strong>{reviewed.toLocaleString("fa-IR")}</strong></div>
+    </div>}
+    <div className={styles.filter}><Field label="وضعیت رسید"><select value={filter} onChange={e => filterReceipts(e.target.value)}><option value="ALL">همه رسیدها</option><option value="PENDING">در انتظار بررسی</option><option value="APPROVED">تأیید شده</option><option value="REJECTED">رد شده</option>{statement && <option value="STATEMENT">پیشنهادهای گردش حساب</option>}</select></Field>
+      <span role="status">{visible ? `${(filter === "STATEMENT" ? visible.length : queuePage?.total ?? 0).toLocaleString("fa-IR")} رسید` : error ? "" : "در حال دریافت رسیدها…"}</span>
+    </div>
+    {visible && <>
       {visible?.length === 0 && <p className={styles.empty}>رسیدی با این وضعیت یافت نشد.</p>}
       {visible?.map(r => {
         const alreadyPaid = r.paymentStatus === "PAID";
@@ -94,6 +131,11 @@ export default function Receipts() {
         </article>;
       })}
       {filter !== "STATEMENT" && <p className={s.muted}>حداکثر ۱۰۰ رسید اخیر در این نما نمایش داده می‌شود</p>}
+      {filter !== "STATEMENT" && queuePage && queuePage.pages > 1 && <nav className={styles.pagination} aria-label="صفحه‌بندی رسیدها">
+        <button type="button" className={s.secondary} disabled={busy || queuePage.page <= 1} onClick={() => goTo(queuePage.page - 1)}>صفحه قبل</button>
+        <span>صفحه {queuePage.page.toLocaleString("fa-IR")} از {queuePage.pages.toLocaleString("fa-IR")}</span>
+        <button type="button" className={s.secondary} disabled={busy || queuePage.page >= queuePage.pages} onClick={() => goTo(queuePage.page + 1)}>صفحه بعد</button>
+      </nav>}
     </>}
   </section>;
 }

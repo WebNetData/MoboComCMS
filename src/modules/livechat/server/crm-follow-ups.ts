@@ -3,17 +3,19 @@ import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { parsePermissions } from '@/modules/identity/rbac'
-import type { AuthedUser } from '@/modules/identity/server/access'
+import { adminNeedsTwoFactor, currentAdminHasPermission, requireAdmin, resolveCurrentUser, type AuthedUser } from '@/modules/identity/server/access'
 import { tehranDay } from '@/shared/time/day'
 import { CRM_PERMISSIONS } from '@/modules/livechat/domain/crm-desk'
 import { type FollowUpList, type FollowUpStatus, validFollowUpDay, validFollowUpId } from '@/modules/livechat/domain/crm-follow-ups'
 import { ChatError } from '@/modules/livechat/domain/livechat'
 import { currentOpportunityActor } from './crm-opportunities/access'
+import { followUpSource } from './crm-follow-up-source'
 import { queueOpportunityFollowUpReminder } from './crm-opportunity-reminders'
 
 export const mayManageFollowUps = (actor: AuthedUser) => actor.roleId == null || Boolean(actor.permissions?.includes('users.manage'))
 const eligible = (staff: { roleId: number | null; roleRef: { permissions: string } | null }) =>
   staff.roleId == null || parsePermissions(staff.roleRef?.permissions || '').some(permission => CRM_PERMISSIONS.includes(permission))
+const mayCancelUnlinked = (actor: AuthedUser, assigneeId: number | null) => actor.roleId == null || actor.id === assigneeId
 export const crmFollowUpCustomer = { role: { not: 'ADMIN' }, erasedAt: null }
 const customerWhere = (id: number) => ({ ...crmFollowUpCustomer, id })
 const activeStaff = { role: 'ADMIN', status: 'ACTIVE', erasedAt: null }
@@ -36,10 +38,15 @@ export async function listFollowUps(userId: number, actor: AuthedUser): Promise<
     manager ? followUpAssignees() : [],
   ])
   return {
-    rows: [...open.slice(0, 50), ...closed.slice(0, 20)].map(row => ({
-      id: row.id, title: row.title, dueDay: row.dueDay, status: row.status as FollowUpStatus, version: row.version,
-      assigneeId: row.assigneeId, assigneeName: row.assignee?.name || (row.assigneeId ? `همکار ${row.assigneeId}` : ''),
-      mayEdit: row.status === 'OPEN' && (manager || row.assigneeId === actor.id),
+    rows: await Promise.all([...open.slice(0, 50), ...closed.slice(0, 20)].map(async row => {
+      const contextual = row.sourceKind !== null
+      const source = contextual ? await followUpSource(userId, row.sourceKind, row.sourceId, actor) : undefined
+      return {
+        id: row.id, title: !contextual || source ? row.title : 'پیگیری مرتبط با فعالیت مشتری', dueDay: row.dueDay, status: row.status as FollowUpStatus, version: row.version,
+        assigneeId: row.assigneeId, assigneeName: row.assignee?.name || (row.assigneeId ? `همکار ${row.assigneeId}` : ''),
+        mayEdit: row.status === 'OPEN' && (!contextual || Boolean(source)) && (manager || row.assigneeId === actor.id),
+        ...(contextual ? { contextual, source, ...(!source && row.status === 'OPEN' && mayCancelUnlinked(actor, row.assigneeId) ? { mayCancel: true } : {}), ...(source && row.result ? { result: row.result } : {}) } : {}),
+      }
     })),
     staff,
     ownId: actor.id, mayAssign: manager, today: tehranDay(), hasMore: open.length > 50 || closed.length > 20,
@@ -61,6 +68,13 @@ export async function assigneeFor(tx: Prisma.TransactionClient, actor: AuthedUse
   return staff.id
 }
 
+async function requireSourceAssignee(tx: Prisma.TransactionClient, userId: number, kind: unknown, sourceId: unknown, assigneeId: number) {
+  const assignee = await resolveCurrentUser(assigneeId, Date.now(), tx)
+  if (!assignee || await adminNeedsTwoFactor(assignee, tx) || !await followUpSource(userId, kind, sourceId, assignee, tx)) {
+    throw new ChatError('مسئول انتخاب‌شده به فعالیت اصلی دسترسی ندارد', 422)
+  }
+}
+
 export async function saveFollowUp(req: NextRequest, viewer: AuthedUser, userId: number, input: Record<string, unknown>, create: boolean) {
   const linkedId = create
     ? input.opportunityId
@@ -79,7 +93,8 @@ export async function saveFollowUp(req: NextRequest, viewer: AuthedUser, userId:
       if (linkedId) await tx.$queryRaw(Prisma.sql`SELECT id FROM "CrmOpportunity" WHERE id = ${linkedId} FOR UPDATE`)
     }
     if (!await tx.user.findFirst({ where: customerWhere(userId), select: { id: true } })) throw new ChatError('مشتری پیدا نشد', 404)
-    const actor = linkedId ? await currentOpportunityActor(req, tx, viewer.id) : viewer
+    const actor = linkedId ? await currentOpportunityActor(req, tx, viewer.id) : await requireAdmin(req, tx)
+    if (!actor || actor.id !== viewer.id || !CRM_PERMISSIONS.some(permission => currentAdminHasPermission(actor, permission))) throw new ChatError('دسترسی پیگیری تغییر کرده است', 403)
     let opportunity: { id: number; assigneeId: number | null; stage: string } | null = null
     if (linkedId) {
       opportunity = await tx.crmOpportunity.findFirst({ where: { id: linkedId, userId }, select: { id: true, assigneeId: true, stage: true } })
@@ -91,7 +106,11 @@ export async function saveFollowUp(req: NextRequest, viewer: AuthedUser, userId:
       const fields = taskFields(input)
       if (fields.dueDay < tehranDay()) throw new ChatError('موعد پیگیری تازه نمی‌تواند در گذشته باشد')
       const assigneeId = await assigneeFor(tx, actor, input.assigneeId ?? opportunity?.assigneeId ?? actor.id)
-      const row = await tx.crmFollowUp.create({ data: { ...fields, userId, assigneeId, createdById: actor.id, opportunityId: opportunity?.id }, select: { id: true, version: true } })
+      const contextual = input.sourceKind != null || input.sourceId != null
+      const source = contextual ? await followUpSource(userId, input.sourceKind, input.sourceId, actor, tx) : undefined
+      if (contextual && (!source || opportunity)) throw new ChatError('فعالیت انتخاب‌شده در این پرونده در دسترس نیست', 422)
+      if (source) await requireSourceAssignee(tx, userId, source.kind, source.id, assigneeId)
+      const row = await tx.crmFollowUp.create({ data: { ...fields, userId, assigneeId, createdById: actor.id, opportunityId: opportunity?.id, sourceKind: source?.kind, sourceId: source?.id }, select: { id: true, version: true } })
       if (opportunity) await queueOpportunityFollowUpReminder(tx, { ...row, dueDay: fields.dueDay })
       await auditAdminStrict({ req, actor, action: 'crm.follow_up.create', targetType: 'user', targetId: userId, metadata: { followUpId: row.id, assigneeId } }, tx)
       return row
@@ -109,9 +128,13 @@ export async function saveFollowUp(req: NextRequest, viewer: AuthedUser, userId:
     const assigneeId = status === 'OPEN' && input.assigneeId != null && input.assigneeId !== row.assigneeId
       ? await assigneeFor(tx, actor, input.assigneeId)
       : row.assigneeId
+    if (row.sourceKind && !(status === 'CANCELLED' && mayCancelUnlinked(actor, row.assigneeId)) && !await followUpSource(userId, row.sourceKind, row.sourceId, actor, tx)) throw new ChatError('فعالیت اصلی در محدودهٔ دسترسی شما نیست', 403)
+    if (row.sourceKind && assigneeId && assigneeId !== row.assigneeId) await requireSourceAssignee(tx, userId, row.sourceKind, row.sourceId, assigneeId)
+    const result = row.sourceKind && status === 'DONE' && typeof input.result === 'string' ? input.result.trim() : ''
+    if (row.sourceKind && status === 'DONE' && (!result || result.length > 1000)) throw new ChatError('نتیجهٔ پیگیری باید بین ۱ تا ۱۰۰۰ نویسه باشد', 422)
     const changed = await tx.crmFollowUp.updateMany({
       where: { id: row.id, userId, status: 'OPEN', version: row.version, assigneeId: row.assigneeId },
-      data: { ...fields, status, assigneeId, version: { increment: 1 } },
+      data: { ...fields, status, assigneeId, result, version: { increment: 1 } },
     })
     if (changed.count !== 1) throw new ChatError('پیگیری تغییر کرده است. فهرست را تازه کنید', 409)
     if (row.opportunityId && status === 'OPEN') await queueOpportunityFollowUpReminder(tx, { id: row.id, version: row.version + 1, dueDay: fields.dueDay })

@@ -18,7 +18,9 @@ import { queueFormStageSms } from './stage-sms'
 import { assertRepairStage, repairEvent, repairWorkView } from './repair-work'
 import { eligibleRepair } from './repair-access'
 import { customerRepairWork } from '../domain/repair-work'
-import { findExpertOrderTicketIds } from '@/modules/support/server/expert-order-ticket'
+import type { Prisma } from '@prisma/client'
+import { handoffExpertOrderTicket } from '@/modules/support/server/expert-order-ticket'
+import { customerFormWorkTrackers, recordFormAcceptance } from './service-order-tracker'
 
 // Paid forms and the work on an answer: the bill, the payment through the site's own checkout,
 // the secrets a sender hands over, and the stage staff move an answer through.
@@ -195,10 +197,19 @@ export async function assertOwnWork(submissionId: number, actor: { id: number },
   if (row.assigneeId && row.assigneeId !== actor.id) throw new FormsError(OTHERS_WORK, 403)
 }
 
-export async function workOnSubmission(submissionId: number, actor: { id: number }, patch: { stage?: unknown; take?: unknown; reply?: unknown; assignTo?: unknown; pickupCode?: unknown; override?: unknown }, manager = false) {
+type ExpertFormAssignment = {
+  expectedAssigneeId: number | null
+  authorize: (tx: Prisma.TransactionClient) => Promise<void>
+  commit: (tx: Prisma.TransactionClient, assigneeId: number | null) => Promise<void>
+}
+
+export async function workOnSubmission(submissionId: number, actor: { id: number }, patch: { stage?: unknown; take?: unknown; reply?: unknown; assignTo?: unknown; pickupCode?: unknown; override?: unknown }, manager = false, expert?: ExpertFormAssignment) {
   await assertFormsAvailable()
   const row = await db.formSubmission.findUnique({ where: { id: submissionId }, include: { form: true } })
   if (!row) throw new FormsError('پاسخ پیدا نشد', 404)
+  if (expert && (row.payStatus !== 'PAID' || !row.paidAt || row.userId === null || row.orderId === null ||
+    ['SPAM', 'ARCHIVED'].includes(row.status) || ['', 'DONE', 'REJECTED'].includes(row.stage))) throw new FormsError('این درخواست در صف خدمات پرداخت‌شده نیست', 409)
+  if (expert && row.assigneeId !== expert.expectedAssigneeId) throw new FormsError('مسئول درخواست تغییر کرده است؛ صف را تازه کنید', 409)
   if (!manager && row.assigneeId && row.assigneeId !== actor.id) throw new FormsError(OTHERS_WORK, 403)
   // Handing work to somebody else is a manager's decision; anybody may take what nobody holds.
   if (!manager && patch.assignTo !== undefined && Number(patch.assignTo) !== actor.id) throw new FormsError('سپردن کار به همکار دیگر با مدیر فرم‌ها است', 403)
@@ -250,9 +261,23 @@ export async function workOnSubmission(submissionId: number, actor: { id: number
   data.repairVersion = { increment: 1 }
   await db.$transaction(async tx => {
     await assertFormsAvailable(tx)
+    if (expert) {
+      await expert.authorize(tx)
+      const paidOrder = await tx.order.findFirst({ where: { id: row.orderId!, userId: row.userId!, status: 'PAID' }, select: { id: true } })
+      if (!paidOrder) throw new FormsError('سفارش پرداخت‌شده پیدا نشد', 409)
+      const form = await tx.siteForm.findUnique({ where: { id: row.formId }, select: { settings: true } })
+      if (form?.settings !== row.form.settings) throw new FormsError('دسترسی فرم تغییر کرده است؛ صف را تازه کنید', 409)
+    }
     const unrepairedReturn = await assertRepairStage(tx, row, data.stage, steps)
     const changed = await tx.formSubmission.updateMany({ where: { id: row.id, repairVersion: row.repairVersion, estimateRevision: row.estimateRevision, assigneeId: row.assigneeId, stage: row.stage, payStatus: row.payStatus, data: row.data, userId: row.userId, pickupCode: row.pickupCode, receiptToken: row.receiptToken, ...(data.reply !== undefined ? { reply: row.reply } : {}), ...(data.read !== undefined ? { read: row.read } : {}), ...(data.status !== undefined ? { status: row.status } : {}) }, data })
     if (changed.count !== 1) throw new FormsError('درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید', 409)
+    if (data.assigneeId !== undefined && row.userId !== null && row.orderId !== null) {
+      await handoffExpertOrderTicket(tx, { key: `form:${row.id}`, orderId: row.orderId, userId: row.userId }, row.assigneeId, data.assigneeId)
+      if (row.payStatus === 'PAID' && row.paidAt && data.assigneeId !== null && row.assigneeId !== data.assigneeId) {
+        await recordFormAcceptance(tx, row.orderId, row.id, row.userId, actor.id)
+      }
+    }
+    if (expert) await expert.commit(tx, data.assigneeId ?? null)
     if (eligibleRepair(row)) {
       if (moved) await repairEvent(tx, row, 'STAGE', 'وضعیت کار تغییر کرد', moved.label + (unrepairedReturn ? ' — دستگاه بدون انجام تعمیر بازگردانده شد' : ''))
       if (data.reply !== undefined && data.reply !== row.reply) await repairEvent(tx, row, 'REPLY', 'پیام مجموعه', data.reply || 'پیام قبلی برداشته شد')
@@ -266,7 +291,7 @@ export async function workOnSubmission(submissionId: number, actor: { id: number
       titleFa: `درخواست شما در «${row.form.title.slice(0, 80)}»: ${stage ? stepLabel(settings, stage) : 'به‌روز شد'}`, titleEn: 'Your request was updated',
       bodyFa: (data.reply || 'جزئیات را در «درخواست‌های من» ببینید.').slice(0, 300), bodyEn: '', href: '/dashboard/requests',
     }, tx)
-  })
+  }, expert ? { isolationLevel: 'Serializable' } : undefined)
   if (data.stage && data.stage !== row.stage) {
     if (data.stage === 'REJECTED') await releaseSlots(row.id)
   }
@@ -293,14 +318,17 @@ export async function tellSender(row: { id: number; title: string; data: string;
 export async function myRequests(userId: number) {
   if (!await formsAvailable()) return []
   const rows = await db.formSubmission.findMany({ where: { userId, status: { not: 'SPAM' } }, orderBy: { createdAt: 'desc' }, take: 60, include: { form: true } })
-  const expertTickets = await findExpertOrderTicketIds(db, userId, rows.filter(row => row.orderId !== null).map(row => `form:${row.id}` as const))
-  return Promise.all(rows.map(async (row) => ({
+  const requests = rows.map(row => ({ ...row, stageLabel: row.stage ? stepLabel(parseForm(row.form).settings, row.stage) : '' }))
+  const trackers = await customerFormWorkTrackers(userId, requests.flatMap(row => row.payStatus === 'PAID' && row.orderId !== null && row.paidAt
+    ? [{ id: row.id, orderId: row.orderId, paidAt: row.paidAt, stage: row.stage, stageLabel: row.stageLabel, status: row.status }] : []))
+  return Promise.all(requests.map(async (row) => ({
     id: row.id, form: row.form.title, slug: row.form.slug, createdAt: row.createdAt.toISOString(),
-    expertTicketId: expertTickets.get(`form:${row.id}`) ?? null,
+    expertTicketId: trackers.get(row.id)?.ticketId ?? null,
+    tracker: trackers.get(row.id) ?? null,
     answers: parse<StoredAnswer[]>(row.data, []).map((answer) => ({ label: answer.label, type: answer.type || 'text', value: (answer.type === 'file' || answer.type === 'signature') && Array.isArray(answer.value) ? `${answer.value.length.toLocaleString('fa-IR')} فایل` : answer.value })),
     amount: row.amountMinor > 0n ? minorToNumber(row.amountMinor, row.currency || FORM_CURRENCY) : 0, currency: row.currency || FORM_CURRENCY,
     lines: parse<PriceLine[]>(row.pricing || '[]', []), payStatus: row.payStatus, paidAt: row.paidAt?.toISOString() || null,
-    stage: row.stage, stageLabel: row.stage ? stepLabel(parseForm(row.form).settings, row.stage) : '', receiptToken: row.receiptToken, reply: row.reply, score: row.score, scoreMax: row.scoreMax,
+    stage: row.stage, stageLabel: row.stageLabel, receiptToken: row.receiptToken, reply: row.reply, score: row.score, scoreMax: row.scoreMax,
     repair: eligibleRepair(row) ? customerRepairWork(await repairWorkView(row)) : null,
   })))
 }

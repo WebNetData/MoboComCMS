@@ -51,6 +51,13 @@
 .hx-admin .hx-renewal-reminder { display: grid; gap: 2px; margin-block-start: 4px; color: var(--muted); font-size: .75rem; }
 .hx-admin .hx-history { display: grid; gap: 8px; margin: 0; padding-inline-start: 18px; }
 .hx-admin .hx-history-row td { background: var(--bg-soft); }
+.hx-admin .hx-renewal-history .hx-history { padding-block: 0 14px; padding-inline: 30px 16px; }
+.hx-admin .hx-renewal-history .sa-hint { padding: 0 16px 14px; }
+.hx-admin .hx-renewal-history li { padding-block: 10px; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.hx-admin .hx-renewal-history li:last-child { border-block-end: 0; }
+.hx-admin .hx-renewal-event { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.hx-admin .hx-renewal-event > b { flex: 1 1 14rem; }
+.hx-admin .hx-renewal-event > span { font-size: .8125rem; }
 .hx-admin .hx-task { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-start: 6px; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--primary) 9%, var(--card)); font-size: 12px; }
 .hx-batch { margin: 12px 16px 16px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
 .hx-batch-head, .hx-batch-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
@@ -72,3 +79,30 @@
 .hx-batch-delivery li, .hx-batch-outcomes li { border: 1px solid var(--border); border-radius: 9px; padding: 10px; }
 .hx-batch-delivery strong, .hx-batch-outcomes strong { color: var(--text); }
 .hx-batch-outcomes { display: grid; gap: 8px; }
+
+.admin-shell .hx-admin .hx-attention { display: grid; gap: 16px; }
+.admin-shell .hx-admin .hx-attention header :is(h2, p), .admin-shell .hx-admin .hx-attention-item :is(h3, p) { margin: 0; }
+.admin-shell .hx-admin .hx-attention header p { margin-block-start: 4px; }
+.admin-shell .hx-admin .hx-attention-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-shell .hx-admin .hx-attention-filter .btn { min-height: 44px; gap: 8px; white-space: normal; text-align: start; }
+.admin-shell .hx-admin .hx-attention-filter strong { font-variant-numeric: tabular-nums; }
+.admin-shell .hx-admin .hx-attention-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.admin-shell .hx-admin .hx-attention-item {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 16px;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-soft); overflow-wrap: anywhere;
+}
+.admin-shell .hx-admin .hx-attention-item h3 { font-size: 1rem; }
+.admin-shell .hx-admin .hx-attention-item p { margin-block-start: 4px; }
+.admin-shell .hx-admin .hx-attention-item dl { display: grid; gap: 4px; margin: 0; }
+.admin-shell .hx-admin .hx-attention-item dl > div { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.admin-shell .hx-admin .hx-attention-item dt { font-weight: 650; }
+.admin-shell .hx-admin .hx-attention-item dd { margin: 0; min-width: 0; }
+.admin-shell .hx-admin .hx-attention-item .btn { min-height: 44px; justify-self: start; }
+.admin-shell .hx-admin .hx-attention :is(button, a):focus-visible {
+  outline: 2px solid var(--sds-color-text-default-default, var(--text)); outline-offset: 2px;
+}
+.admin-shell .hx-admin .hx-attention-empty { margin: 0; padding: 16px; border: 1px dashed var(--border); border-radius: 10px; }
+.admin-shell .hx-admin .hx-focused-title { margin: 0 0 12px; }
+@media(max-width:800px) {
+  .admin-shell .hx-admin .hx-attention-item { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}

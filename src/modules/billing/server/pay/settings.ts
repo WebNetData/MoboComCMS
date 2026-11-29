@@ -1,8 +1,10 @@
 import { createSectionSettingsHistory } from '@/modules/settings/server'
 import { normalizePaySettings } from '@/modules/billing/domain/pay-policy'
 
+export const paySettingsStorageId = 'billing.mobocom-pay.v1'
+
 export const paySettings = createSectionSettingsHistory(
-  'billing.mobocom-pay.v1',
+  paySettingsStorageId,
   'settings-mobocom-pay',
   normalizePaySettings,
   (value) => ({

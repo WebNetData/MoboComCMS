@@ -1,3 +1,28 @@
+Unified device intake 2026-11-29 adds a Forms counter template for phones,
+tablets, laptops, computers and other equipment, with the existing receipt,
+SMS and pickup owners. [Scope](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
+
+Customer and payment follow-through 2026-11-29 covers daily Pay evidence cases,
+customer service tracking, contextual CRM follow-ups and Cloud renewal history.
+[Scope and evidence](handoffs/OPERATIONS_PACK.md#customer-and-payment-follow-through--2026-11-29).
+
+Operations development pack 2026-11-29: expert work, scoped CRM activity,
+bank destination replacement, hosting attention and publication quality.
+[Evidence](handoffs/OPERATIONS_PACK.md).
+
+Pay Admin daily reconciliation and action alerts 2026-11-29: connected
+coverage for date boundaries, late evidence, snapshot/review, alert escalation
+and scoped access. [Evidence](handoffs/MOBOCOM_PAY.md#daily-bank-reconciliation-and-action-alerts--2026-11-29).
+
+Bank destination removal and re-registration 2026-11-29: local connected
+coverage for account deletion, preserved open receipts, registration after
+archiving and prevention of reference reuse across registrations.
+[Evidence](handoffs/MOBOCOM_PAY.md#remove-and-register-bank-destinations-again--2026-11-29).
+
+Pay Admin payment follow-up and settings impact 2026-11-29: VERIFIED_LOCAL with
+connected PostgreSQL, exact phone authorization, read-only dependency previews
+and local browser coverage. [Evidence](handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).
+
 Pay receiving continuity 2026-11-28: VERIFIED_LOCAL for pinned general cards
 without SMS, unique amounts and receipt review with one wallet credit, and
 settings edits with an existing archived account. LIVE_PROVIDER_UNVERIFIED.

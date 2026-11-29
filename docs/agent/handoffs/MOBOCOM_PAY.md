@@ -1,3 +1,158 @@
+## Daily bank reconciliation and action alerts — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+Pay Admin financial reports support selecting a single Tehran day and a
+shortcut for yesterday. The daily comparison tracks booked card transfers,
+matched bank evidence and matched SMS evidence separately. It surfaces
+unmatched deposits, exact target-bound bank attestations still pending
+formal reconciliation, missing evidence, amount discrepancies and timing
+differences. The totals use exact rial arithmetic. The bank book total
+covers Pay's recorded incoming bank events and does not include SMS as an
+independent bank ledger. Daily reports do not create any payment or event.
+
+Financial-period review stores a snapshot with comparison totals, up to 15
+examples per issue category and a deterministic fingerprint for the full
+comparison. Closing rechecks the current source snapshot. A late event after
+review requires a new review. Existing snapshots and multi-day reports remain
+readable. There is no new migration for this change.
+
+The Pay Admin overview refreshes action alerts once per minute while visible
+and on request. It links delayed SMS-dependent receipts and failed/unknown
+bot delivery to the relevant payment. The bot queue link preselects the
+existing attention filter. Billing does not send external notifications.
+
+All 16 connected Pay checks passed on disposable PostgreSQL. Cases cover the
+Tehran day boundary, missing amounts, an exact late attestation, a wrong
+amount, immutable snapshots and review invalidation, scoped access and alert
+resolution. An independent source review flagged the late exact attestation,
+which now has its own class and regression. TypeScript, source, architecture,
+security invariants and scoped Gitleaks/OpenGrep checks passed. React Doctor
+reported 53 warnings, mostly existing responsive table role diagnostics,
+and zero blocking errors. Local Edge exercised report and alert cards, the
+payment link and closing, with scoped axe at 1440 px light/dark and 390 px
+dark. Synthetic evidence is under `var/daily-ops/`.
+
+## Remove and register bank destinations again — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+A full-access admin can remove even a destination with open work from new
+receiving. A destination with dependencies is archived and its SMS source
+versions are invalidated. A destination with no references is physically
+deleted. Historical receipts and payments stay linked to their original
+destination. An already-started Pay manual checkout can accept a receipt
+after removal while hiding the account and old transfer instructions.
+Existing DELETE clients retain the guarded behavior. New identity registration
+does not inherit terminal, Pay pool or SMS settings from the archived entry.
+Reassign the replacement in those settings where applicable.
+
+Migration `20270418210000_bank_account_reregistration` excludes archived
+accounts from the operational dedicated-alias check. It preserves the
+change-purpose trigger, historical rows and all database relationships.
+Apply it before the new app. Receipt approval, bank-event replay checking
+and statement preview look across related registrations, including chains.
+Masks and bank names stay in the operator UI. Known distinct banks keep
+independent account-number histories. When bank names cannot be resolved,
+historical account-number matches are treated conservatively for duplicate
+references. During rollback keep the new duplicate fence until any replacement
+records and open payments have been reviewed.
+
+The 16 connected Pay checks and separate historical PostgreSQL upgrade
+passed under a disposable non-superuser role. The independent source review
+found alias-chain and account-number scoping gaps; both are covered in the
+lifecycle regression. TypeScript, source, architecture, security invariants
+and the migration manifest passed. Gitleaks and the scoped OpenGrep raw-SQL
+rule reported zero findings. React Doctor reported zero errors and five
+warnings in the two touched screens. Local Edge verified archive, protection
+of a pending receipt, re-registration, physical deletion and the retired
+customer checkout at 1440 px light/dark and 390 px dark. Scoped axe covered
+the account archive. Synthetic evidence is in `var/bank-retirement/`.
+
+## Pay Admin follow-up and settings impact — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+The payment finder opens the billing-owned case and derives pending reasons,
+receipt decisions and linked bank/SMS evidence from the existing records.
+The full verified phone finder uses the existing Payment Admin gate plus full
+staff access, same-origin POST, a strict rate limit and a strict audit without
+the search number. Match by normalized exact phone after a bounded suffix
+lookup. Apply date or merchant filters if that suffix has over 500 candidates.
+
+Bank-purpose, terminal destination and SMS edits show read-only impact before
+saving. Affected Pay rows link back to the finder. Bank preview shows direct
+terminal assignments and pool membership, with Pay identities visible only
+to Pay managers. Terminal destination changes apply on new payments. SMS
+impact uses the exact frozen source revision. Existing saves independently
+validate before writing. The earlier bank-purpose migration in this branch
+is required for changing the existing purpose.
+
+PostgreSQL verified on a fresh disposable database with a non-superuser role.
+Connected account lifecycle and collection/operations tests passed, including
+paid with a pending receipt, SMS linkage, permission boundaries, exact mobile
+lookup and an open receipt blocking purpose change. TypeScript, source and
+architecture checks and the migration manifest passed. React Doctor scoped
+to the nine affected React files reported seven warnings and zero errors.
+Local Edge exercised all four panels and invoice/order links at 1440 px
+light/dark and 390 px dark, with scoped axe and no page overflow. Evidence
+is in `var/followup/`. Bank inputs and SMS payloads were
+synthetic. This development slice is local.
+
+## Change bank account purpose in place — 2026-11-29
+
+Continue on `fix/pay-bank-account-purpose` in `.mobocom/pay-bank-account-purpose`
+from release main `19dd8475`. Admin can edit the existing bank account between
+general/manual and dedicated Pay use. The account ID and its references stay
+in place. The settings write records a strict audit event on purpose change.
+Dedicated use still requires explicit confirmation and a valid account number.
+Existing dedicated bank identifiers and the database's alias guard are retained.
+
+Migration `20270418200000_bank_account_purpose` replaces the guard in place.
+It blocks changes while an unpaid receipt, live pinned Pay payment or open
+bank collection uses the account. Archived accounts must be restored before
+editing. Deploy the migration before the new app. Application rollback restores
+the previous edit restriction with bank records and histories preserved.
+
+Verified on upgraded disposable PostgreSQL with a non-superuser account:
+`pay-account-lifecycle`, `pay-bale-collection`, `mobocom-pay`. Local Edge
+saved both directions on a single account at 1440 px light/dark and 390 px dark,
+with scoped axe and no form overflow. TypeScript and architecture checks
+passed. React Doctor reported four warnings and zero blocking errors.
+Local screenshots: `var/bank-purpose/`.
+
+## Compact workspace menus and complete receipt queue — 2026-11-29
+
+Continue in `.mobocom/pay-cloud-compact` on `feat/pay-cloud-compact` from
+released main `19dd8475`. Pay and Cloud share compact desktop typography
+and 34 px menu rows without changing the global Admin sidebar. Mobile
+drawers retain touch targets of at least 44 px and Escape focus return.
+Short viewports retain native navigation scrolling. Icon motion respects
+the reduced-motion preference.
+
+Pay's receipt queue now fetches a page filtered by status, starts with the
+oldest pending receipts and shows counts across the full queue. The
+historical list has 25 rows per page. The existing statement match lookup
+continues to request its exact receipt IDs and the review logic is unchanged.
+The connected suite verifies a pending receipt behind 101 newer records,
+page boundaries, scoped access and statement lookup compatibility.
+
+Edge checked both dashboards with every group open at 1440 x 768 light/dark
+and 1920 x 920 dark. No navigation overflow occurred. The 390 px drawer
+preserved touch targets and Escape focus. The receipts desk filtered and
+paginated real fixture data on desktop and mobile. Scoped axe passed.
+Screenshots: `var/pay-cloud-compact/`.
+
+Linux repository release checks passed (1171 site, 53 integration, 4 backup,
+14 billing tests) and the native Pay PostgreSQL suite passed 17 checks.
+TypeScript, architecture and redacted Gitleaks passed. React Doctor reported
+one complexity warning on the receipt desk and zero blocking errors.
+The default Linux PostgreSQL run passed all 257 registered checks against a
+fresh migrated database under an unprivileged role. The production build and
+runtime trace check passed. The subsequent mobile statement header polish and
+validation-expression formatting passed source checks and the real browser flow.
+A Windows diagnostic run had host-specific failures. Linux is the release
+environment, and those named suites passed there. Live provider credentials
+and production traffic were outside this test environment.
+Rollback is an application revert. The slice adds no database migration.
+
 ## Workspace scrolling and Admin overview — 2026-11-28
 
 - Continue in `.mobocom/pay-cloud-workspace-polish` on

@@ -1084,5 +1084,9 @@
       "migrations": []
     }
   },
-  "unreleased": []
+  "unreleased": [
+    "20270418200000_bank_account_purpose",
+    "20270418210000_bank_account_reregistration",
+    "20270418220000_contextual_operations_followup"
+  ]
 }

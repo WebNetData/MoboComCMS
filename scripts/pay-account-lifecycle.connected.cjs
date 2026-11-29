@@ -12,14 +12,14 @@ function request(actor, path, method = 'GET', body) {
 
 async function main() {
   const fixture = await setup('pay-account-lifecycle')
-  const { db, load, pay, actors: [admin, , merchant], stamp } = fixture
-  const { DELETE_account, SAVE_account } = load('src/modules/billing/server/http/card-transfer/admin.ts')
+  const { db, load, pay, actors: [admin, , merchant], stamp, terminal, merchant: payMerchant } = fixture
+  const { GET_accounts, DELETE_account, SAVE_account } = load('src/modules/billing/server/http/card-transfer/admin.ts')
   const template = load('src/modules/billing/domain/pay-sms-template.ts').smsBankPresets.find(item => item.bankCode === 'bankmeli')
   const bank = await db.bankAccount.create({ data: {
     bankName: stamp, holderName: 'Synthetic receiving account',
     accountNumber: '59001', cardNumber: '7777777777777771', collectionUse: 'GENERAL', active: true,
   } })
-  let dedicatedId
+  let dedicatedId, purposeInvoiceId, evidenceInvoiceId, registrationId, renamedId, bridgeId, otherBankId
   try {
     const dedicated = {
       bankName: stamp, holderName: 'Synthetic dedicated account', accountNumber: '9100090008201', cardNumber: '8888888888888888',
@@ -39,6 +39,42 @@ async function main() {
     const replacement = await save(admin, { ...dedicated, id: dedicatedId, accountNumber: '9100090008202' }, 'PATCH')
     assert.equal(replacement.status, 409)
     assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: dedicatedId } })).accountNumber, dedicated.accountNumber)
+    const { listBankAccounts } = load('src/modules/billing/server/card-transfer.ts')
+    const editPurpose = (row, collectionUse, dedicatedConfirmed = false) => save(admin, { ...row, collectionUse, dedicatedConfirmed }, 'PATCH')
+    const original = (await db.bankAccount.findUniqueOrThrow({ where: { id: dedicatedId } }))
+    const invoice = await db.invoice.create({ data: { number: stamp + '-purpose', userId: merchant.id, status: 'UNPAID', kind: 'BILLING', currency: 'IRR', total: 50000, totalMinor: 50000n } })
+    purposeInvoiceId = invoice.id
+    const receipt = await db.paymentReceipt.create({ data: { invoiceId: invoice.id, userId: merchant.id, bankAccountId: dedicatedId, amountMinor: 50000n } })
+    const preview = actor => GET_accounts(request(actor, '/api/admin/bank-accounts?impact=' + dedicatedId + '&purpose=GENERAL'))
+    assert.equal((await preview(merchant)).status, 403)
+    const impactResponse = await preview(admin)
+    assert.equal(impactResponse.status, 200, await impactResponse.clone().text())
+    assert.match(impactResponse.headers.get('cache-control'), /no-store/)
+    const { data: impact } = await impactResponse.json()
+    assert.equal(impact.blocked, 'OPEN_WORK')
+    assert.equal(impact.current, 'MOBOCOM_PAY')
+    assert.equal(impact.next, 'GENERAL')
+    assert.equal(impact.openReceipts, 1)
+    assert.doesNotMatch(JSON.stringify(impact), /9100090008201|8888888888888888/)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: admin.id, action: 'bank_account.change_purpose', targetId: String(dedicatedId) } }), 0)
+    const blocked = await editPurpose(original, 'GENERAL')
+    assert.equal(blocked.status, 409, await blocked.clone().text())
+    assert.equal((await blocked.json()).code, 'PAY_BANK_ACCOUNT_IN_USE')
+    await assert.rejects(db.bankAccount.update({ where: { id: dedicatedId }, data: { collectionUse: 'GENERAL' } }), /bank account purpose has open payments/)
+    await db.paymentReceipt.delete({ where: { id: receipt.id } })
+    assert.equal((await (await preview(admin)).json()).data.blocked, null)
+    const demoted = await editPurpose(original, 'GENERAL')
+    assert.equal(demoted.status, 200, await demoted.clone().text())
+    const general = (await demoted.json()).account
+    assert.equal(general.id, dedicatedId)
+    assert.equal(general.collectionUse, 'GENERAL')
+    assert.equal((await listBankAccounts(true)).some(row => row.id === dedicatedId), true)
+    assert.equal((await editPurpose(general, 'MOBOCOM_PAY')).status, 422)
+    const promoted = await editPurpose(general, 'MOBOCOM_PAY', true)
+    assert.equal(promoted.status, 200, await promoted.clone().text())
+    assert.equal((await promoted.json()).account.id, dedicatedId)
+    assert.equal((await listBankAccounts(true)).some(row => row.id === dedicatedId), false)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: admin.id, action: 'bank_account.change_purpose', targetId: String(dedicatedId) } }), 2)
     const { source } = await pay.saveSmsSource(admin, {
       label: 'Synthetic verified SMS source', bankAccountId: bank.id,
       template, verified: true, active: true, format: 'FORWARDER_V1',
@@ -59,7 +95,6 @@ async function main() {
     assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: bank.id } })).active, false)
     assert.equal((await db.paySmsSource.findUniqueOrThrow({ where: { id: source.id } })).active, false)
     assert.equal((await remove(admin)).status, 200)
-    const { GET_accounts } = load('src/modules/billing/server/http/card-transfer/admin.ts')
     const accounts = await GET_accounts(request(admin, '/api/admin/bank-accounts'))
     assert.equal(accounts.status, 200)
     const listing = await accounts.json()
@@ -82,8 +117,79 @@ async function main() {
     const activated = await save(admin, { ...row, active: true }, 'PATCH')
     assert.equal(activated.status, 200, await activated.clone().text())
     assert.equal((await activated.json()).account.active, true)
+    const evidenceInvoice = await db.$transaction(async tx => {
+      const linked = await tx.invoice.create({ data: { number: stamp + '-evidence', status: 'UNPAID', kind: 'PAY_COLLECTION', currency: 'IRR', total: 50000, totalMinor: 50000n } })
+      await tx.payPayment.create({ data: { id: stamp, merchantId: payMerchant.id, terminalId: terminal.id, externalId: stamp,
+        idempotencyKey: stamp, fingerprint: stamp, invoiceId: linked.id, amountMinor: 50000n, totalMinor: 50000n, netMinor: 50000n, feeMinor: 0n,
+        bankAccountId: dedicatedId, expiresAt: new Date(Date.now() + 60000) } })
+      return linked
+    })
+    evidenceInvoiceId = evidenceInvoice.id
+    const historicReceipt = await db.paymentReceipt.create({ data: {
+      invoiceId: evidenceInvoiceId, bankAccountId: dedicatedId, amountMinor: 50000n, status: 'APPROVED', trackingCode: 'HISTORY-REFERENCE-123',
+    } })
+    const openReceipt = await db.paymentReceipt.create({ data: {
+      invoiceId: invoice.id, userId: merchant.id, bankAccountId: dedicatedId, amountMinor: 50000n, status: 'PENDING',
+    } })
+    const previous = await DELETE_account(request(admin, '/api/admin/bank-accounts?id=' + dedicatedId, 'DELETE'))
+    assert.equal(previous.status, 409)
+    const retirement = await DELETE_account(request(admin, '/api/admin/bank-accounts?id=' + dedicatedId + '&mode=retire', 'DELETE'))
+    assert.equal(retirement.status, 200, await retirement.clone().text())
+    const retired = await retirement.json()
+    assert.equal(retired.archived, true)
+    assert.equal(retired.pendingWork, true)
+    assert.equal((await db.paymentReceipt.findUniqueOrThrow({ where: { id: openReceipt.id } })).bankAccountId, dedicatedId)
+    assert.equal((await db.paymentReceipt.findUniqueOrThrow({ where: { id: historicReceipt.id } })).status, 'APPROVED')
+    const registered = await save(admin, { ...dedicated, collectionUse: 'GENERAL' })
+    assert.equal(registered.status, 200, await registered.clone().text())
+    registrationId = (await registered.json()).account.id
+    assert.notEqual(registrationId, dedicatedId)
+    assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: registrationId } })).active, true)
+    assert.equal((await save(admin, { id: dedicatedId, restore: true }, 'PATCH')).status, 409)
+    const { approvalReference } = load('src/modules/billing/server/pay/receipt-reference.ts')
+    await assert.rejects(db.$transaction(tx => approvalReference(tx, { id: 0, trackingCode: '', bankAccountId: registrationId }, 'HISTORY-REFERENCE-123')),
+      error => error.status === 409)
+    const renamed = await db.bankAccount.create({ data: {
+      bankName: 'بانک ملی ایران', holderName: 'Synthetic holder', accountNumber: bank.accountNumber, active: true,
+    } })
+    renamedId = renamed.id
+    await db.bankAccount.update({ where: { id: bank.id }, data: { bankName: 'ملی' } })
+    const otherBank = await db.bankAccount.create({ data: {
+      bankName: 'ملت', holderName: 'Synthetic holder', accountNumber: bank.accountNumber, active: true,
+    } })
+    otherBankId = otherBank.id
+    const archivedGeneral = await DELETE_account(request(admin, '/api/admin/bank-accounts?id=' + bank.id + '&mode=retire', 'DELETE'))
+    assert.equal(archivedGeneral.status, 200)
+    const { bankReferenceScope } = load('src/modules/billing/server/pay/bank-reference-scope.ts')
+    const historicalIds = (await db.$transaction(tx => bankReferenceScope(tx, renamed.id))).in
+    assert.ok(historicalIds.includes(bank.id))
+    assert.ok(!historicalIds.includes(otherBank.id))
+    const bridge = await db.bankAccount.create({ data: {
+      bankName: 'Synthetic historical bridge', holderName: 'Synthetic holder', cardNumber: dedicated.cardNumber,
+      accountNumber: '6543218765456', active: false, archivedAt: new Date(),
+    } })
+    bridgeId = bridge.id
+    await db.bankAccount.update({ where: { id: renamed.id }, data: { accountNumber: bridge.accountNumber } })
+    await assert.rejects(db.$transaction(tx => approvalReference(tx, { id: 0, trackingCode: '', bankAccountId: renamed.id }, 'HISTORY-REFERENCE-123')),
+      error => error.status === 409)
+    const removed = await DELETE_account(request(admin, '/api/admin/bank-accounts?id=' + registrationId + '&mode=retire', 'DELETE'))
+    assert.equal(removed.status, 200)
+    assert.equal((await removed.json()).archived, false)
+    assert.equal(await db.bankAccount.count({ where: { id: registrationId } }), 0)
+    assert.equal((await save(admin, { id: dedicatedId, restore: true }, 'PATCH')).status, 200)
+    console.log('Verified full-admin drain, bank re-registration and cross-lifecycle duplicate protection.')
     console.log('Verified account archive is authorized, repeatable, and removes the account from new receiving options.')
   } finally {
+    await db.bankAccount.deleteMany({ where: { id: { in: [registrationId, renamedId, bridgeId, otherBankId].filter(Boolean) } } })
+    if (evidenceInvoiceId) {
+      await db.paymentReceipt.deleteMany({ where: { invoiceId: evidenceInvoiceId } })
+      await db.payPayment.deleteMany({ where: { invoiceId: evidenceInvoiceId } })
+      await db.invoice.delete({ where: { id: evidenceInvoiceId } })
+    }
+    if (purposeInvoiceId) {
+      await db.paymentReceipt.deleteMany({ where: { invoiceId: purposeInvoiceId } })
+      await db.invoice.delete({ where: { id: purposeInvoiceId } })
+    }
     if (dedicatedId) {
       await db.paySmsSource.deleteMany({ where: { bankAccountId: dedicatedId } })
       await db.bankAccount.deleteMany({ where: { id: dedicatedId } })

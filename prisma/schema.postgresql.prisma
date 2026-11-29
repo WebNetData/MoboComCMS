@@ -763,6 +763,9 @@ model CrmNote {
 }
 
 model CrmFollowUp {
+  sourceKind String?
+  sourceId   Int?
+  result     String @default("")
   id          Int      @id @default(autoincrement())
   userId      Int
   opportunityId Int?
@@ -6195,6 +6198,25 @@ model PayBankEvent {
   @@unique([providerId, externalId])
   @@unique([bankAccountId, transferReference])
   @@index([status, createdAt])
+}
+
+model PayDiscrepancyCase {
+  id         Int      @id @default(autoincrement())
+  kind       String
+  sourceId   String
+  day        String
+  evidence   String
+  assigneeId Int
+  dueDay     String
+  status     String   @default("OPEN")
+  result     String   @default("")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([kind, sourceId])
+  @@index([status, dueDay, id])
+  @@index([status, updatedAt, id])
 }
 
 model PayFinancialPeriod {

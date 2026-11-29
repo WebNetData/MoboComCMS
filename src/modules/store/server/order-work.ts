@@ -1,7 +1,10 @@
 import type { Prisma } from '@prisma/client'
+import { STORE_ASSIGNMENT_NOTE_PREFIX } from '@/modules/store/domain/order-events'
 import { db } from '@/platform/database/prisma'
 import { parsePermissions } from '@/modules/identity/rbac'
 import { StoreError } from '@/modules/store/domain/store'
+import { handoffExpertOrderTicket } from '@/modules/support/server/expert-order-ticket'
+import { VIRTUAL_ORDER } from './staff-delivery'
 
 export type OrderWorkScope = { actorId: number; manager: boolean }
 export const orderVisibility = (scope?: OrderWorkScope): Prisma.OrderWhereInput => !scope || scope.manager ? {} : { status: 'PAID', OR: [{ assigneeId: null }, { assigneeId: scope.actorId }] }
@@ -24,6 +27,7 @@ export async function orderSpecialists(reader: Pick<Prisma.TransactionClient, 'u
 type AssignHooks = {
   beforeWrite: (tx: Prisma.TransactionClient) => Promise<void>
   commit: (tx: Prisma.TransactionClient, result: { id: number }) => Promise<void>
+  expert?: { expectedAssigneeId: number | null }
 }
 
 export async function assignOrder(id: number, target: unknown, scope: OrderWorkScope, hooks?: AssignHooks) {
@@ -32,9 +36,13 @@ export async function assignOrder(id: number, target: unknown, scope: OrderWorkS
   if (!scope.manager && assigneeId !== scope.actorId) throw new StoreError('واگذاری یا آزادکردن سفارش فقط با مدیر سفارش‌ها است', 403)
   return db.$transaction(async tx => {
     await hooks?.beforeWrite(tx)
-    const row = await tx.order.findFirst({ where: { id, productId: { not: null }, status: 'PAID' }, select: { assigneeId: true, productDelivery: { select: { status: true } } } })
+    const row = await tx.order.findFirst({
+      where: { id, productId: { not: null }, status: 'PAID', ...(hooks?.expert && { ...VIRTUAL_ORDER, userId: { not: null } }) },
+      select: { userId: true, assigneeId: true, productDelivery: { select: { status: true } } },
+    })
     if (!row) throw new StoreError('سفارش پرداخت‌شده پیدا نشد', 404)
-    if (!row.productDelivery || ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(row.productDelivery.status)) throw new StoreError('این سفارش در صف انجام کار نیست', 409)
+    if (hooks?.expert && hooks.expert.expectedAssigneeId !== row.assigneeId) throw new StoreError('کارشناس سفارش تغییر کرده است؛ صف را تازه کنید', 409, 'CONFLICT')
+    if (!row.productDelivery || (hooks?.expert ? !['PENDING', 'PROCESSING'].includes(row.productDelivery.status) : ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(row.productDelivery.status))) throw new StoreError('این سفارش در صف انجام کار نیست', 409)
     if (!scope.manager && row.assigneeId && row.assigneeId !== scope.actorId) throw new StoreError('این سفارش در دست همکار دیگری است', 403)
     if (assigneeId) {
       const user = await tx.user.findUnique({ where: { id: assigneeId }, select: { role: true, status: true, erasedAt: true, roleId: true, roleRef: { select: { permissions: true } } } })
@@ -42,7 +50,8 @@ export async function assignOrder(id: number, target: unknown, scope: OrderWorkS
     }
     const changed = await tx.order.updateMany({ where: { id, status: 'PAID', assigneeId: row.assigneeId }, data: { assigneeId } })
     if (changed.count !== 1) throw new StoreError('سفارش هم‌زمان به کارشناس دیگری سپرده شد', 409, 'CONFLICT')
-    const event = await tx.orderEvent.create({ data: { orderId: id, status: 'ASSIGNED', note: assigneeId ? `واگذاری به کارشناس ${assigneeId}` : 'کارشناس سفارش برداشته شد', visible: false, actorId: scope.actorId } })
+    if (row.userId !== null) await handoffExpertOrderTicket(tx, { key: `store:${id}`, orderId: id, userId: row.userId }, row.assigneeId, assigneeId)
+    const event = await tx.orderEvent.create({ data: { orderId: id, status: 'ASSIGNED', note: assigneeId ? `${STORE_ASSIGNMENT_NOTE_PREFIX}${assigneeId}` : 'کارشناس سفارش برداشته شد', visible: false, actorId: scope.actorId } })
     await hooks?.commit(tx, event)
     return { assigneeId }
   }, hooks ? { isolationLevel: 'Serializable' } : undefined)

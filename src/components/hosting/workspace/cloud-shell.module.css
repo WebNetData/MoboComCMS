@@ -394,3 +394,10 @@
   .header, .sidebar, .drawer, .footer, .skip { display: none; }
   .content > :global(.oi-page) { padding: 0; }
 }
+
+@media (min-width: 1101px) and (pointer: fine) {
+  .sidebar .navigation { padding-block: 4px 6px; }
+  .sidebar .navigation :global(.ws-caption) { margin-block: 5px 2px; }
+  .navigation .createLink { min-block-size: 39px; min-height: 39px; margin-block: 0 7px; padding-block: 4px; font-size: .75rem; }
+  .navigation .createLink > span { flex: 0 0 26px; inline-size: 26px; block-size: 26px; }
+}

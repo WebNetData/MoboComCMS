@@ -1,4 +1,4 @@
-.panel { display: grid; gap: 12px; margin-block: 12px; }
+.panel { scroll-margin-block-start: 6rem;  display: grid; gap: 12px; margin-block: 12px; }
 .panel header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
 .panel h3, .panel p { margin: 0; }
 .panel h3 { font-size: 1rem; }

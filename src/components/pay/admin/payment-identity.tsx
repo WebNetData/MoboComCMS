@@ -4,6 +4,7 @@ import { useState } from "react"
 import type { AdminPayPaymentDetails } from "@/modules/billing/domain/pay"
 import { api } from "../client"
 import { ErrorNotice } from "../shared"
+import PaymentFollowup from "./payment-followup"
 import s from "../Pay.module.css"
 
 const tehran = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
@@ -38,8 +39,8 @@ export default function PaymentIdentity({ id }: { id: string }) {
   }
 
   return <section aria-label="اطلاعات تراکنش و واریز" aria-busy={busy}>
-    {data ? <PaymentIdentityFacts data={data} /> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
-      {busy ? "در حال دریافت اطلاعات…" : "نمایش شماره‌ها و زمان‌های تراکنش"}
+    {data ? <><PaymentFollowup data={data.followup} timestamp={timestamp} /><PaymentIdentityFacts data={data} /></> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
+      {busy ? "در حال دریافت اطلاعات…" : "نمایش پروندهٔ پرداخت"}
     </button></>}
   </section>
 }
@@ -48,7 +49,8 @@ function PaymentIdentityFacts({ data }: { data: AdminPayPaymentDetails }) {
   const receiptReference = data.receiptReference !== data.bankReference ? data.receiptReference : null
   const reportedReference = [data.bankReference, data.receiptReference].includes(data.reportedReference) ? null : data.reportedReference
   const phone = data.payerPhone ?? (data.payerPhoneLast4 ? "•••• " + data.payerPhoneLast4 : null)
-  return <>
+  return <details>
+      <summary>شماره‌ها و زمان‌های تراکنش</summary>
       <p className={s.muted}>زمان‌ها به وقت تهران هستند. شمارهٔ موبایل با کد تأیید در صفحهٔ پرداخت ثبت شده است.</p>
       <dl>
         <div><dt>فاکتور</dt><dd>{identifier(data.invoiceNumber)}</dd></div>
@@ -69,5 +71,5 @@ function PaymentIdentityFacts({ data }: { data: AdminPayPaymentDetails }) {
         {data.receiptSubmittedAt && <div><dt>زمان ثبت رسید</dt><dd>{timestamp(data.receiptSubmittedAt)}</dd></div>}
         {data.receiptReviewedAt && <div><dt>زمان بررسی رسید</dt><dd>{timestamp(data.receiptReviewedAt)}</dd></div>}
       </dl>
-  </>
+  </details>
 }

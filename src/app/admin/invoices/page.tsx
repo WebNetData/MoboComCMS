@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import { useSearchParams } from '@/platform/routing/navigation'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import InvoiceList from './InvoiceList'
@@ -13,6 +14,9 @@ const TABS = [['list', 'فاکتورها', 'receipt'], ['recurring', 'دوره�
 
 /** The invoice desk: every customer's invoices, recurring invoices and the rules that close unpaid ones. */
 export default function AdminInvoicesPage() {
+  const params = useSearchParams()
+  const focus = params.get('focus') ?? ''
+  const initialCurrency = params.get('currency') ?? ''
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('list')
   const [summary, setSummary] = useState<Summary | null>(null)
   const onSummary = useCallback((value: Summary) => setSummary(value), [])
@@ -39,7 +43,7 @@ export default function AdminInvoicesPage() {
       {TABS.map(([id, label, icon]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}><Icon name={icon} size={16} />{label}</button>)}
     </nav>
 
-    {tab === 'list' && <InvoiceList onSummary={onSummary} />}
+    {tab === 'list' && <InvoiceList key={focus + ':' + initialCurrency} focus={focus} initialCurrency={initialCurrency} onSummary={onSummary} />}
     {tab === 'recurring' && <RecurringPanel />}
     {tab === 'rules' && <RulesPanel />}
   </div>

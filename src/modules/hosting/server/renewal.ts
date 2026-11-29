@@ -1,5 +1,6 @@
 // Renewal of fixed-term hosting services: the price the customer pays to extend, applying a paid renewal once,
 // automatic renewal from the wallet, reminders, suspension and termination by due date. Spec slice 3.
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { getModuleSettings, isModuleEnabled } from '@/extensions/server/modules'
@@ -8,6 +9,8 @@ import { moveWallet } from '@/modules/wallet/server/wallet'
 import { legacyNumber, normalizeCurrency } from '@/shared/money'
 import { cycleMeta } from '@/modules/hosting/domain/catalog'
 import { lifecycleSettings, lifecycleStep, renewedDue } from '@/modules/hosting/domain/services'
+import { renewalWalletReasonLabels } from '@/modules/hosting/domain/workspace'
+import { findCurrentRenewalInvoices } from './renewal-workspace'
 import { HostingRefusal } from '@/modules/hosting/server/services'
 import { cloudManaged,queueServiceOperation,recoverCloudOperations } from '@/modules/hosting/server/cloud-operations'
 
@@ -18,16 +21,16 @@ const notify = (userId: number, serviceId: number, key: string, titleFa: string,
     .then(() => 1).catch((error) => { logEvent('error', 'hosting.notify_failed', { serviceId, key, error }); return 0 })
 
 /** Whether the service's current suspension is the system's, for an unpaid term (not staff, e.g. for abuse). */
-async function unpaidSuspension(serviceId: number) {
-  const last = await db.hostingAction.findFirst({ where: { serviceId, kind: { in: ['SUSPEND', 'UNSUSPEND'] } }, orderBy: { id: 'desc' }, select: { kind: true, actor: true } })
+async function unpaidSuspension(serviceId: number, reader: Pick<Prisma.TransactionClient, 'hostingAction'> = db) {
+  const last = await reader.hostingAction.findFirst({ where: { serviceId, kind: { in: ['SUSPEND', 'UNSUSPEND'] } }, orderBy: { id: 'desc' }, select: { kind: true, actor: true } })
   return last?.kind === 'SUSPEND' && last.actor === 'SYSTEM'
 }
 
 // ============ Checkout ============
 
 /** Extending one of the customer's own services by one term, at the price fixed when it was bought. */
-export async function hostingRenewalQuote(serviceId: number, userId: number) {
-  const service = await db.hostingService.findFirst({ where: { id: serviceId, userId }, select: { id: true, status: true, cycle: true, priceMinor: true, currency: true, label: true, nextDueAt: true } })
+export async function hostingRenewalQuote(serviceId: number, userId: number, reader: Pick<Prisma.TransactionClient, 'hostingService'> = db) {
+  const service = await reader.hostingService.findFirst({ where: { id: serviceId, userId }, select: { id: true, status: true, cycle: true, priceMinor: true, currency: true, label: true, nextDueAt: true } })
   if (!service) throw new HostingRefusal('سرویس پیدا نشد', 404, 'HOSTING_SERVICE_NOT_FOUND')
   if (!['ACTIVE', 'SUSPENDED'].includes(service.status)) throw new HostingRefusal('این سرویس قابل تمدید نیست', 409, 'HOSTING_NOT_RENEWABLE')
   if (service.cycle === 'HOURLY' || !service.nextDueAt) throw new HostingRefusal('سرویس ساعتی تمدید ندارد و از کیف پول کم می‌شود', 409, 'HOSTING_NOT_RENEWABLE')
@@ -40,6 +43,42 @@ export async function hostingRenewalQuote(serviceId: number, userId: number) {
   }
 }
 
+async function lockRenewalService(tx: Prisma.TransactionClient, serviceId: number, userId: number) {
+  if (!process.env.DATABASE_URL?.startsWith('file:')) {
+    await tx.$queryRaw`SELECT id FROM "HostingService" WHERE id = ${serviceId} AND "userId" = ${userId} FOR UPDATE`
+  }
+}
+
+/** Serialize renewal order and invoice creation for the still-current term. */
+export async function claimRenewalCheckout(tx: Prisma.TransactionClient, userId: number, serviceId: number, dueAt: unknown, priceMinor: bigint, currency: string) {
+  if (!await isModuleEnabled('hosting', tx)) throw new HostingRefusal('تمدید سرویس غیرفعال است', 403, 'HOSTING_DISABLED')
+  await lockRenewalService(tx, serviceId, userId)
+  const current = await hostingRenewalQuote(serviceId, userId, tx)
+  if (current.meta.dueAt !== dueAt || current.amountMinor !== priceMinor || normalizeCurrency(current.currency) !== currency) {
+    throw new HostingRefusal('سررسید یا مبلغ تمدید تغییر کرده است. صفحهٔ سرویس را تازه کنید.', 409, 'HOSTING_RENEWAL_CHANGED')
+  }
+  const now = new Date()
+  const candidates = await tx.order.findMany({
+    where: {
+      userId,
+      AND: [
+        { meta: { contains: '"kind":"hosting-renewal"' } },
+        { meta: { contains: current.meta.dueAt } },
+      ],
+      OR: [
+        { status: 'PAID', invoice: { is: { userId, status: 'PAID' } } },
+        { status: 'PENDING', invoice: { is: { userId, status: 'UNPAID', OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } } },
+      ],
+    },
+    orderBy: [{ status: 'asc' }, { id: 'desc' }],
+    select: { id: true, meta: true },
+  })
+  return candidates.find(order => {
+    const meta = parseMeta(order.meta)
+    return meta.kind === 'hosting-renewal' && meta.serviceId === serviceId && meta.dueAt === dueAt
+  })?.id ?? null
+}
+
 // ============ Fulfilment ============
 
 /**
@@ -49,42 +88,66 @@ export async function hostingRenewalQuote(serviceId: number, userId: number) {
  */
 export async function applyHostingRenewal(orderId: number) {
   const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, userId: true, status: true, meta: true, totalMinor: true, currency: true, invoice: { select: { id: true, number: true } } } })
-  if (!order || order.status !== 'PAID') throw new Error('hosting renewal order is not paid')
+  if (!order || order.status !== 'PAID' || order.userId === null) throw new Error('hosting renewal order is not paid')
+  const buyerId = order.userId
   const meta = parseMeta(order.meta)
   const serviceId = Number(meta.serviceId)
   if (meta.kind !== 'hosting-renewal' || !serviceId) throw new Error('hosting renewal order has no service')
   const key = `renew:order:${order.id}`
-  if (await db.hostingAction.findUnique({ where: { idempotencyKey: key } })) {
-    const current=await db.hostingService.findUnique({where:{id:serviceId}})
-    if(current?.status==='SUSPENDED'&&current.nextDueAt&&current.nextDueAt>new Date()&&await unpaidSuspension(current.id)&&await cloudManaged(current.providerId))await queueServiceOperation(current.id,'UNSUSPEND',{key:'renew:'+order.id})
+  const outcome = await db.$transaction(async tx => {
+    await lockRenewalService(tx, serviceId, buyerId)
+    const service = await tx.hostingService.findUnique({ where: { id: serviceId } })
+    if (!service || service.userId !== buyerId) throw new Error('hosting renewal service is missing or not the buyer\'s')
+
+    const previous = await tx.hostingAction.findUnique({ where: { idempotencyKey: key }, select: { status: true } })
+    if (previous) return { kind: 'repeated' as const, done: previous.status === 'DONE', service }
+
+    const previousDue = service.nextDueAt
+    const oldTerm = meta.renewalTermBound === true && previousDue?.toISOString() !== meta.dueAt
+    if (service.status === 'TERMINATED' || !previousDue || oldTerm) {
+      const reason = service.status === 'TERMINATED' || !previousDue ? 'سرویس حذف شده بود' : 'سررسید سرویس پس از ساخت فاکتور تغییر کرده بود'
+      const refund = await moveWallet({
+        userId: buyerId, amount: legacyNumber(order.totalMinor, normalizeCurrency(order.currency)), currency: order.currency,
+        type: 'REFUND', description: `برگشت تمدید ${service.label} (${reason})`, orderId: order.id,
+        invoiceId: order.invoice?.id ?? null, idempotencyKey: `hosting-renew-refund:${order.id}`,
+      }, tx)
+      if (!refund.ok) throw new Error(`renewal refund failed: ${refund.message || ''}`)
+      await tx.hostingAction.create({ data: { serviceId: service.id, actorId: order.userId, actor: 'SYSTEM', kind: 'RENEW', status: 'FAILED', idempotencyKey: key, detail: `${reason}؛ مبلغ به کیف پول برگشت`, finishedAt: new Date() } })
+      return { kind: 'refunded' as const, reason, service }
+    }
+
+    const reopen = service.status === 'SUSPENDED' && await unpaidSuspension(service.id, tx)
+    const remote = reopen && await cloudManaged(service.providerId, tx)
+    const nextDueAt = renewedDue(previousDue, service.cycle)
+    const now = new Date()
+    const reopened = reopen && !remote
+    await tx.hostingAction.create({ data: { serviceId: service.id, actorId: order.userId, actor: 'CUSTOMER', kind: 'RENEW', status: 'DONE', idempotencyKey: key, detail: `تمدید ${cycleMeta(service.cycle)?.label || ''}`.trim(), finishedAt: now } })
+    const updated = await tx.hostingService.updateMany({
+      where: { id: service.id, nextDueAt: service.nextDueAt, status: service.status },
+      data: { nextDueAt, ...(reopened ? { status: 'ACTIVE', suspendedAt: null } : {}) },
+    })
+    if (updated.count !== 1) throw new Error('hosting service changed during renewal; retry')
+    if (reopened) await tx.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'UNSUSPEND', detail: 'تمدید پرداخت شد', finishedAt: now } })
+    return { kind: 'applied' as const, service, remote, reopened, nextDueAt }
+  })
+
+  const { service } = outcome
+  if (outcome.kind === 'repeated') {
+    if (outcome.done && service.status === 'SUSPENDED' && service.nextDueAt && service.nextDueAt > new Date() && await unpaidSuspension(service.id) && await cloudManaged(service.providerId)) {
+      await queueServiceOperation(service.id, 'UNSUSPEND', { key: 'renew:' + order.id })
+    }
     return { applied: false, repeated: true }
   }
-  const service = await db.hostingService.findUnique({ where: { id: serviceId } })
-  if (!service || service.userId !== order.userId) throw new Error('hosting renewal service is missing or not the buyer\'s')
-
-  if (service.status === 'TERMINATED' || !service.nextDueAt) {
-    const refund = await moveWallet({ userId: order.userId, amount: legacyNumber(order.totalMinor, normalizeCurrency(order.currency)), currency: order.currency, type: 'REFUND', description: `برگشت تمدید ${service.label} (سرویس حذف شده بود)`, orderId: order.id, invoiceId: order.invoice?.id ?? null, idempotencyKey: `hosting-renew-refund:${order.id}` })
-    if (!refund.ok) throw new Error(`renewal refund failed: ${refund.message || ''}`)
-    await db.hostingAction.create({ data: { serviceId: service.id, actorId: order.userId, actor: 'SYSTEM', kind: 'RENEW', status: 'FAILED', idempotencyKey: key, detail: 'سرویس حذف شده بود؛ مبلغ به کیف پول برگشت', finishedAt: new Date() } })
-    await notify(order.userId, service.id, `renew-refund:${order.id}`, 'تمدید انجام نشد و مبلغ برگشت', `«${service.label}» پیش از پرداخت حذف شده بود؛ مبلغ تمدید به کیف پول شما برگشت.`)
+  if (outcome.kind === 'refunded') {
+    await notify(order.userId, service.id, `renew-refund:${order.id}`, 'تمدید انجام نشد و مبلغ برگشت', `«${service.label}»: ${outcome.reason}؛ مبلغ تمدید به کیف پول شما برگشت.`)
     return { applied: false, refunded: true }
   }
 
-  const reopen = service.status === 'SUSPENDED' && await unpaidSuspension(service.id)
-  const remote=reopen&&await cloudManaged(service.providerId)
-  const nextDueAt = renewedDue(service.nextDueAt, service.cycle)
-  const now = new Date()
-  await db.$transaction(async (tx) => {
-    // The action row first: its unique key makes a second worker roll back instead of adding a second term.
-    await tx.hostingAction.create({ data: { serviceId: service.id, actorId: order.userId, actor: 'CUSTOMER', kind: 'RENEW', status: 'DONE', idempotencyKey: key, detail: `تمدید ${cycleMeta(service.cycle)?.label || ''}`.trim(), finishedAt: now } })
-    // Claim the due date the term was added to: a concurrent renewal of another order recomputes from the new one.
-    const updated = await tx.hostingService.updateMany({ where: { id: service.id, nextDueAt: service.nextDueAt, status: service.status }, data: { nextDueAt, ...(reopen&&!remote ? { status: 'ACTIVE', suspendedAt: null } : {}) } })
-    if (updated.count !== 1) throw new Error('hosting service changed during renewal; retry')
-    if (reopen&&!remote) await tx.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'UNSUSPEND', detail: 'تمدید پرداخت شد', finishedAt: now } })
-  })
-  await notify(order.userId, service.id, `renewed:${order.id}`, 'سرویس شما تمدید شد', `«${service.label}» تا ${new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'long' }).format(nextDueAt)} تمدید شد.${reopen&&!remote ? ' دسترسی دوباره باز شد.' : remote?' بازگشایی دسترسی در انتظار پاسخ میزبان است.':''}`)
-  if(remote)await queueServiceOperation(service.id,'UNSUSPEND',{key:'renew:'+order.id})
-  return { applied: true, nextDueAt, reopened: reopen&&!remote }
+  const { nextDueAt, reopened, remote } = outcome
+  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'long' }).format(nextDueAt)
+  await notify(order.userId, service.id, `renewed:${order.id}`, 'سرویس شما تمدید شد', `«${service.label}» تا ${date} تمدید شد.${reopened ? ' دسترسی دوباره باز شد.' : remote ? ' بازگشایی دسترسی در انتظار پاسخ میزبان است.' : ''}`)
+  if (remote) await queueServiceOperation(service.id, 'UNSUSPEND', { key: 'renew:' + order.id })
+  return { applied: true, nextDueAt, reopened }
 }
 
 /** Paid renewal orders that never got their job (a crash between payment and enqueue). */
@@ -114,12 +177,14 @@ export async function setServiceAutoRenew(userId: number, serviceId: number, on:
 // ============ Scheduled ============
 
 async function renewFromWallet(service: { id: number; userId: number; label: string; nextDueAt: Date }) {
+  if ((await findCurrentRenewalInvoices(service.userId, [service], new Date())).has(service.id)) return false
   const { executeCheckout } = await import('@/modules/checkout/server/checkout')
   const { getSettings } = await import('@/modules/settings/server')
   // One key per service and due date: a repeated run finds the same order instead of charging again.
-  const outcome = await executeCheckout({ userId: service.userId, hostingRenewServiceId: service.id, payWith: 'wallet', idempotencyKey: `hosting-renew-${service.id}-${service.nextDueAt.getTime()}`, siteUrl: (await getSettings()).siteUrl || process.env.NEXTAUTH_URL || '' })
-  if (outcome.ok) return true
-  await notify(service.userId, service.id, `renew-failed:${service.nextDueAt.toISOString()}`, 'تمدید خودکار انجام نشد', `«${service.label}»: ${outcome.code === 'INSUFFICIENT_FUNDS' ? 'موجودی کیف پول کافی نبود.' : outcome.message} کیف پول را شارژ کنید یا از صفحهٔ سرویس دستی تمدید کنید.`)
+  const outcome = await executeCheckout({ userId: service.userId, hostingRenewServiceId: service.id, hostingRenewalDueAt: service.nextDueAt.toISOString(), payWith: 'wallet', idempotencyKey: `hosting-renew-${service.id}-${service.nextDueAt.getTime()}`, siteUrl: (await getSettings()).siteUrl || process.env.NEXTAUTH_URL || '' })
+  if (outcome.ok) return outcome.data.paid === true
+  if (outcome.code === 'HOSTING_RENEWAL_CHANGED') return false
+  await notify(service.userId, service.id, `renew-failed:${service.nextDueAt.toISOString()}`, 'تمدید خودکار انجام نشد', `«${service.label}»: ${outcome.code === 'INSUFFICIENT_FUNDS' ? renewalWalletReasonLabels.balance : renewalWalletReasonLabels.payment} کیف پول را شارژ کنید یا از صفحهٔ سرویس دستی تمدید کنید.`)
   return false
 }
 

@@ -1,3 +1,44 @@
+# Unified device intake at the counter — 2026-11-29
+
+Continue the merged Forms repair work in `.mobocom/pay-followup-impact` on
+`feat/pay-followup-impact`. [Handoff](../docs/agent/handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
+
+# Customer and payment follow-through — 2026-11-29
+
+Authoritative checkout is `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+It contains Pay discrepancy cases, buyer service tracking, contextual CRM follow-ups
+and cloud renewals. [Handoff and results](../docs/agent/handoffs/OPERATIONS_PACK.md#customer-and-payment-follow-through--2026-11-29).
+
+# Operations development pack — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+See the [operations handoff](../docs/agent/handoffs/OPERATIONS_PACK.md).
+
+# Daily bank reconciliation and action alerts — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#daily-bank-reconciliation-and-action-alerts--2026-11-29).
+
+# Remove and register bank destinations again — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#remove-and-register-bank-destinations-again--2026-11-29).
+
+# Pay Admin follow-up and settings impact — 2026-11-29
+
+Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).
+
+# Change bank account purpose in place — 2026-11-29
+
+Continue on `fix/pay-bank-account-purpose` in `.mobocom/pay-bank-account-purpose`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#change-bank-account-purpose-in-place--2026-11-29).
+
+# Compact Pay and Cloud menus and receipt queue — 2026-11-29
+
+Continue in `.mobocom/pay-cloud-compact` on `feat/pay-cloud-compact`.
+See the [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#compact-workspace-menus-and-complete-receipt-queue--2026-11-29).
+
 # Admin category assignment trees — 2026-11-28
 
 Continue in `.mobocom/admin-category-trees` on `feat/admin-category-trees`.

@@ -25,9 +25,14 @@ async function main(){
  const second=await owner.runCloudOperation({id:op.id});assert.equal(second.status,'RUNNING');release();await one;state.hold=null
  assert.equal(state.writes,1);assert.equal((await get(op.id)).status,'UNKNOWN')
  await owner.runCloudOperation({id:op.id});assert.equal(state.writes,1,'uncertain writes are never automatically repeated');assert.equal(state.reads,1)
+ const {cloudAttention}=load('src/modules/hosting/server/cloud-operations/attention.ts')
+ const uncertainCreate=(await cloudAttention('PROVISIONING',1)).items.find(row=>row.id===service.id)
+ assert.equal(uncertainCreate?.reason, 'PROVISIONING_UNCERTAIN')
+ assert.equal(uncertainCreate?.lastAction.status, 'UNKNOWN')
  assert.equal((await db.hostingService.findUniqueOrThrow({where:{id:service.id}})).status,'PROVISIONING')
  state.result={state:'DONE',code:'SYNTHETIC_CONFIRMED',resourceId:'resource-1',data:{ipv4:'198.51.100.5',powerState:'RUNNING'}}
  await owner.runCloudOperation({id:op.id});await owner.runCloudOperation({id:op.id})
+ assert.ok(!(await cloudAttention('PROVISIONING',1)).items.some(row=>row.id===service.id))
  const active=await db.hostingService.findUniqueOrThrow({where:{id:service.id}});assert.equal(active.status,'ACTIVE');assert.equal(credentials.decryptPanelCredential(active.loginSecret),frozen.input.password);assert.equal(await db.hostingAction.count({where:{idempotencyKey:'cloud-result:'+op.id}}),1)
  assert.equal(await db.userNotification.count({where:{dedupeKey:'cloud-result:'+op.id}}),1);assert.equal(await db.walletTx.count({where:{userId:user.id}}),0,'provider settlement never credits/debits a wallet')
  const view=await owner.operationOverview();assert.doesNotMatch(JSON.stringify(view),/snapshot|synthetic-key|loginSecret/)

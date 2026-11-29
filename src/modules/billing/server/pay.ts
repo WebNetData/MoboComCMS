@@ -22,6 +22,7 @@ export {
 export { payActor, payContext, payTransaction, type PayActor } from './pay/context'
 export { paySettings, bankFeedReady } from './pay/settings'
 export { payFinancialReport } from './pay/financial-report'
+export { readDiscrepancyCases, saveDiscrepancyCase } from './pay/discrepancy-cases'
 export { payFinancialPeriod, changePayFinancialPeriod } from './pay/financial-period'
 export { creditPayInvoice } from './pay/credit'
 export { startPayGateway } from './pay/checkout-gateways'
@@ -53,3 +54,7 @@ export { transferMonitor, transferReviewQueue, transferReviewDetail, transferRev
 export { applyPayMerchant } from './pay/public'
 export { recoverTransferMatch } from './pay/bale/match-job'
 export { isPaySerializationConflict } from './pay/context'
+
+export { bankReplacementPreview, replacePayBankAccount } from './pay/bank-replacement'
+export { payActionAlerts } from './pay/action-alerts'
+export { smsSettingsImpact, terminalSettingsImpact } from './pay/settings-impact'

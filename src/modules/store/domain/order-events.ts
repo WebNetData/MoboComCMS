@@ -1,3 +1,5 @@
+export const STORE_ASSIGNMENT_NOTE_PREFIX = 'واگذاری به کارشناس '
+
 export const ORDER_OPERATIONS_LABEL: Record<string, string> = {
   DELIVERY_CHANGE_REQUESTED: 'درخواست تغییر نشانی',
   DELIVERY_CHANGE_APPROVED: 'تأیید و اعمال نشانی تازه',

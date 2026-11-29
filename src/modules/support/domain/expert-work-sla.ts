@@ -3,19 +3,28 @@ export type ExpertWorkSource = 'store' | 'form'
 export const EXPERT_WORK_LIMITS = { min: 1, max: 43_200 }
 export const EXPERT_WORK_POLICY = { claimMinutes: 60, replyMinutes: 120, deliveryMinutes: 1440 }
 export const EXPERT_WORK_POLICY_FIELDS = ['claimMinutes', 'replyMinutes', 'deliveryMinutes'] as const
+export const EXPERT_WORK_VIEWS = ['all', 'available', 'mine', 'waiting', 'overdue'] as const
 
+export type ExpertWorkView = typeof EXPERT_WORK_VIEWS[number]
 export type ExpertWorkPolicy = typeof EXPERT_WORK_POLICY
 export type ExpertWorkDeadline = 'claim' | 'reply' | 'delivery'
+export type ExpertWorkStaff = { id: number; name: string }
 
 export type ExpertWorkQueue = {
   policy: ExpertWorkPolicy
   revision: string
+  manager: boolean
   items: {
     id: number
+    formId: number | null
     title: string
     href: string
     assignee: string | null
-    deadlines: { kind: ExpertWorkDeadline; dueAt: string }[]
+    assigneeId: number | null
+    mine: boolean
+    ticket: 'OPEN' | 'PENDING' | 'CLOSED' | null
+    deadlines: { kind: ExpertWorkDeadline; dueAt: string; overdue: boolean; paused: boolean }[]
+    staff?: ExpertWorkStaff[]
   }[]
   nextAfter: number | null
 }

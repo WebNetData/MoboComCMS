@@ -8,6 +8,7 @@ const db = new PrismaClient(), prefix = `hostren-${Date.now()}`, fault = process
 const owned = { users: [], products: [] }
 process.env.PANEL_CREDENTIAL_KEY = crypto.randomBytes(32).toString('hex')
 const DAY = 86_400_000
+let failRenewalEnqueue = false
 
 function load(file) {
   if (cache.has(file)) return cache.get(file).exports
@@ -19,6 +20,13 @@ function load(file) {
   const mod = { exports: {} }; cache.set(file, mod)
   const req = (name) => {
     if (name === '@/platform/database/prisma') return { db }
+    if (name === '@/modules/fulfillment/server/jobs' && file.endsWith('checkout/server/checkout.ts')) {
+      const source = load('src/modules/fulfillment/server/jobs.ts')
+      return { ...source, enqueueFulfillment: (input, client) => {
+        if (failRenewalEnqueue && input.kind === 'HOSTING_RENEW') throw new Error('synthetic renewal queue failure')
+        return source.enqueueFulfillment(input, client)
+      } }
+    }
     if (name === '@/modules/identity/auth') return { authOptions: {} }
     if (name === '@/extensions/server/runtime') return { emitExtensionEvent: async () => {} }
     if (name === '@/modules/sms/server/sms') return { notifyAdmins: async () => {} }
@@ -84,6 +92,72 @@ async function main() {
   assert.equal((await renew(sara, a)).code, 'HOSTING_SERVICE_NOT_FOUND', 'nobody renews another member\'s service')
   assert.equal((await checkout.executeCheckout({ userId: ali.id, hostingRenewServiceId: a.id, discountCode: 'ANY10', payWith: 'wallet', idempotencyKey: `${prefix}-c-${++serial}`, siteUrl: 'x' })).code, 'PROMOTION_NOT_APPLICABLE')
 
+  const rollbackBuyer = await member('term-rollback', 5_000_000n)
+  const rollbackService = await service(rollbackBuyer)
+  const rollbackBalance = await balance(rollbackBuyer)
+  const failedKey = prefix + '-atomic-rollback'
+  failRenewalEnqueue = true
+  try {
+    await assert.rejects(renew(rollbackBuyer, rollbackService, failedKey), /synthetic renewal queue failure/)
+  } finally {
+    failRenewalEnqueue = false
+  }
+  assert.equal(await balance(rollbackBuyer), rollbackBalance)
+  assert.equal(await db.order.findUnique({ where: { idempotencyKey: failedKey } }), null)
+  assert.equal(await db.invoice.findUnique({ where: { idempotencyKey: 'checkout:' + failedKey + ':invoice' } }), null)
+  assert.equal((await renew(rollbackBuyer, rollbackService, failedKey)).data.paid, true)
+  assert.equal(await balance(rollbackBuyer), rollbackBalance - 400_000n)
+
+  // Different browser tabs and automatic renewal must share the original term's charge.
+  const raceBuyer = await member('term-race', 5_000_000n)
+  const racingService = await service(raceBuyer)
+  const raceBefore = await balance(raceBuyer)
+  const currentTerm = racingService.nextDueAt.toISOString()
+  const forTerm = (suffix) => checkout.executeCheckout({
+    userId: raceBuyer.id, hostingRenewServiceId: racingService.id, hostingRenewalDueAt: currentTerm,
+    payWith: 'wallet', idempotencyKey: `${prefix}-term-race-${suffix}`, siteUrl: 'https://example.invalid',
+  })
+  const race = await Promise.all([forTerm('first'), forTerm('second')])
+  assert(race.some(result => result.ok && result.data.paid))
+  const paidRows = await db.order.findMany({ where: { userId: raceBuyer.id, meta: { contains: currentTerm } }, include: { invoice: true } })
+  assert.equal(paidRows.length, 1)
+  assert.equal(paidRows[0].invoice.status, 'PAID')
+  assert.equal(await balance(raceBuyer), raceBefore - 400_000n)
+  const extended = await get(racingService.id)
+  assert(extended.nextDueAt > racingService.nextDueAt)
+  assert.equal((await forTerm('late')).code, 'HOSTING_RENEWAL_CHANGED')
+
+  // An already-issued invoice that is paid after a replacement applied the same term is credited back.
+  const lateTermOrder = await db.order.create({ data: {
+    userId: raceBuyer.id, totalAmount: 400000, totalMinor: 400_000n, currency: 'IRT', status: 'PAID',
+    meta: JSON.stringify({ kind: 'hosting-renewal', serviceId: racingService.id, dueAt: currentTerm, renewalTermBound: true }),
+  } })
+  assert.equal((await r.applyHostingRenewal(lateTermOrder.id)).refunded, true)
+  assert.equal((await r.applyHostingRenewal(lateTermOrder.id)).repeated, true)
+  assert.equal(await balance(raceBuyer), raceBefore)
+  assert.equal((await get(racingService.id)).nextDueAt.getTime(), extended.nextDueAt.getTime())
+
+  const scheduledAt = new Date()
+  const scheduledTerm = new Date(scheduledAt.getTime() + DAY / 2)
+  await db.hostingService.update({ where: { id: racingService.id }, data: { autoRenew: true, nextDueAt: scheduledTerm } })
+  await Promise.all([
+    r.runHostingLifecycle(scheduledAt),
+    checkout.executeCheckout({ userId: raceBuyer.id, hostingRenewServiceId: racingService.id, hostingRenewalDueAt: scheduledTerm.toISOString(), payWith: 'wallet', idempotencyKey: prefix + '-manual-race', siteUrl: 'https://example.invalid' }),
+  ])
+  assert.equal(await db.order.count({ where: { userId: raceBuyer.id, meta: { contains: scheduledTerm.toISOString() } } }), 1)
+  assert.equal(await balance(raceBuyer), raceBefore - 400_000n)
+  assert((await get(racingService.id)).nextDueAt > scheduledTerm)
+  const nextTerm = (await get(racingService.id)).nextDueAt
+  const replayedOrder = await db.order.create({ data: {
+    userId: raceBuyer.id, totalAmount: 400000, totalMinor: 400_000n, currency: 'IRT', status: 'PAID',
+    meta: JSON.stringify({ kind: 'hosting-renewal', serviceId: racingService.id, dueAt: nextTerm.toISOString(), renewalTermBound: true }),
+  } })
+  const deliveries = await Promise.all([r.applyHostingRenewal(replayedOrder.id), r.applyHostingRenewal(replayedOrder.id)])
+  assert.equal(deliveries.filter(delivery => delivery.applied).length, 1)
+  assert.equal(deliveries.filter(delivery => delivery.repeated).length, 1)
+  assert.equal(deliveries.some(delivery => delivery.refunded), false)
+  assert.equal(await balance(raceBuyer), raceBefore - 400_000n)
+
   // ---- Reminders on the listed days, once each.
   const now = new Date()
   await db.hostingService.update({ where: { id: a.id }, data: { nextDueAt: new Date(now.getTime() + 2.5 * DAY) } })
@@ -107,10 +181,41 @@ async function main() {
   assert.equal((await get(b.id)).nextDueAt.getTime(), dueSoon.getTime(), 'no money, no renewal')
   assert.equal(await notices(ali, `hosting:${b.id}:renew-failed:`), 1)
 
+  const { cloudAttention } = load('src/modules/hosting/server/cloud-operations/attention.ts')
+  const dueQueue = await cloudAttention('DUE', 1, now)
+  assert.equal(dueQueue.items.find(row => row.id === b.id)?.reason, 'DUE_SOON')
+  const walletQueue = await cloudAttention('RENEWAL_FAILED', 1, now)
+  const walletIssue = walletQueue.items.find(row => row.id === b.id)
+  assert.equal(walletIssue?.reason, 'WALLET_RENEWAL_FAILED')
+  assert.deepEqual(walletIssue?.lastAction, { kind: 'RENEW', status: 'FAILED', at: walletIssue.issueAt })
+  const paidMeta = (await r.hostingRenewalQuote(a.id, ali.id)).meta
+  const paidFailure = await db.order.create({ data: {
+    userId: ali.id, totalAmount: 400000, totalMinor: 400_000n, currency: 'IRT', status: 'PAID', meta: JSON.stringify(paidMeta),
+  } })
+  const paidInvoice = await db.invoice.create({ data: {
+    orderId: paidFailure.id, userId: ali.id, number: prefix + '-attention-paid', status: 'PAID', currency: 'IRT', totalMinor: 400_000n, paidAt: now,
+  } })
+  await db.fulfillmentJob.create({ data: {
+    kind: 'HOSTING_RENEW', status: 'FAILED', orderId: paidFailure.id, invoiceId: paidInvoice.id,
+    dedupeKey: prefix + '-attention-paid', lastError: 'synthetic internal name or secret',
+  } })
+  const paidQueue = await cloudAttention('RENEWAL_FAILED', 1, now)
+  assert.equal(paidQueue.items.find(row => row.id === a.id)?.reason, 'PAID_RENEWAL_FAILED')
+  assert.equal(paidQueue.items.filter(row => row.id === b.id).length, 1)
+  assert.doesNotMatch(JSON.stringify(paidQueue), /synthetic internal name or secret|loginSecret/)
+  const awaiting = await db.hostingService.create({ data: {
+    userId: ali.id, productId: product.id, label: prefix + '-attention-waiting', status: 'PENDING', cycle: 'MONTH', priceMinor: 400_000n,
+  } })
+  assert.equal((await cloudAttention('PROVISIONING', 1, now)).items.find(row => row.id === awaiting.id)?.reason, 'MANUAL_DELIVERY')
+  assert.deepEqual((await s.adminHostingServices({ serviceId: awaiting.id, q: 'excluded', status: 'ACTIVE' })).services.map(row => row.id), [awaiting.id])
+
   // ---- Grace days, suspension by the system, warning and termination; staff suspensions are left to staff.
   await db.hostingService.update({ where: { id: b.id }, data: { nextDueAt: new Date(now.getTime() - 2 * DAY) } })
+  assert.ok(!(await cloudAttention('RENEWAL_FAILED', 1, now)).items.some(row => row.id === b.id), 'the previous term failure leaves the queue')
+  assert.equal((await cloudAttention('DUE', 1, now)).items.find(row => row.id === b.id)?.reason, 'OVERDUE')
   await r.runHostingLifecycle(now)
   assert.equal((await get(b.id)).status, 'ACTIVE', 'still inside the three grace days')
+  assert.equal((await cloudAttention('RENEWAL_FAILED', 1, now)).items.find(row => row.id === b.id)?.reason, 'WALLET_RENEWAL_FAILED', 'a failure in the new term appears separately')
   await db.hostingService.update({ where: { id: b.id }, data: { nextDueAt: new Date(now.getTime() - 4 * DAY) } })
   await r.runHostingLifecycle(now)
   b = await get(b.id)

@@ -10,6 +10,7 @@ import ProductDeviceCompatibilityEditor from '../../../products/ProductDeviceCom
 import { Notice, StoreShell, fa, send } from '../../shared'
 import AiAutofill from '../../../cms/AiAutofill'
 import FxPricing from '../FxPricing'
+import { usePublicationFocus } from '../../../cms/use-publication-focus'
 import PublishReview, { previewValue, type ReviewRow } from '../../../cms/PublishReview'
 import type { AutofillField } from '@/modules/ai/domain/autofill'
 import ProductCodes from './Codes'
@@ -55,6 +56,7 @@ export default function ProductEditorPage() {
   const router = useRouter()
   const isNew = id === 'new'
   const [form, setForm] = useState<Form | null>(isNew ? EMPTY : null)
+  usePublicationFocus(!isNew && form !== null)
   const [categories, setCategories] = useState<Category[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
   const [error, setError] = useState('')
@@ -264,7 +266,7 @@ export default function ProductEditorPage() {
         {form.kind === 'VIRTUAL' && form.digitalMode !== 'FILES' && <DeliveryTemplate form={form} update={update} onBusy={setUploading} />}
 
         {!isNew && form.kind === 'VIRTUAL' && form.digitalMode !== 'FILES' && <ProductCodes productId={Number(id)} onStock={(stock, mode) => { setCodesOn(mode === 'CODES'); setForm((current) => current && { ...current, stock, digitalMode: mode === 'CODES' ? 'CODES' : 'MANUAL' }) }} />}
-        {!isNew && form.kind === 'VIRTUAL' && <ProductFilesEditor key={`files:${form.digitalMode || 'MANUAL'}`} productId={Number(id)} onMode={mode => { if (form.digitalMode !== mode) { setCodesOn(mode === 'CODES'); setForm(current => ({ ...current, digitalMode: mode, ...(mode === 'FILES' ? { stock: -1 } : {}) })) } }} />}
+        {!isNew && form.kind === 'VIRTUAL' && <div id="sa-files"><ProductFilesEditor key={`files:${form.digitalMode || 'MANUAL'}`} productId={Number(id)} onMode={mode => { if (form.digitalMode !== mode) { setCodesOn(mode === 'CODES'); setForm(current => ({ ...current, digitalMode: mode, ...(mode === 'FILES' ? { stock: -1 } : {}) })) } }} /></div>}
 
         <section id="sa-media" className="sa-card">
           <header className="sa-card-head"><h2>تصاویر</h2></header>
@@ -306,7 +308,7 @@ export default function ProductEditorPage() {
           {field('sortOrder', 'ترتیب نمایش', { type: 'number' })}
           <button type="button" className="btn btn-primary w-full" disabled={busy || uploading} onClick={requestSave}>{busy ? 'در حال ذخیره…' : needsReview ? 'بازبینی و انتشار' : form.active === false ? 'ذخیرهٔ پیش‌نویس' : 'ذخیره'}</button>
         </section>
-        <section className="sa-card">
+        <section id="sa-categories" className="sa-card">
           <header className="sa-card-head"><h2>دسته و برند</h2><Link href="/admin/productcats" className="sa-link">مدیریت دسته‌ها</Link></header>
           <div className="sa-field"><span>دسته‌بندی‌ها</span>
             <CategoryTreePicker categories={categories as { id: number; name: string; parentId: number | null; kind?: string }[]} kind={String(form.kind || '')} main={String(form.categoryId || '')} extras={Array.isArray(form.categoryIds) ? form.categoryIds.map(String) : []} onChange={(main, extras) => setForm((current) => ({ ...current, categoryId: main, categoryIds: extras }))} />

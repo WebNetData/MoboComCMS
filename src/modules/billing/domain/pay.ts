@@ -52,7 +52,21 @@ export interface PaySettings {
 }
 export type PayReceivingPolicy = Pick<PaySettings, 'bale' | 'bankAccountIds'>
 
+export interface AdminPayFollowup {
+  orderReference: string
+  merchantName: string
+  terminalName: string
+  paymentStatus: string
+  invoiceStatus: string | null
+  gateway: string | null
+  wait: 'PHONE' | 'GATEWAY' | 'RECEIPT' | 'BANK_SMS' | 'REVIEW' | 'EXPIRED' | 'DELIVERY' | null
+  reason: string | null
+  receipts: { id: number; status: string; reference: string; note: string; amountRial: string; submittedAt: string; reviewedAt: string | null }[]
+  evidence: { id: string; source: string; status: string; code: string; relationship: 'MATCHED' | 'ATTESTED' | 'REVIEW'; amountRial: string | null; reference: string; receivedAt: string }[]
+  decisions: { id: number; action: string; decision: string | null; note: string | null; at: string }[]
+}
 export interface AdminPayPaymentDetails {
+  followup: AdminPayFollowup
   invoiceNumber: string | null
   transactionNumber: number | null
   bankReference: string | null
@@ -211,6 +225,7 @@ export interface PayCheckout {
   merchantFeeRial?: string
   verification: { verified: boolean; phoneLast4: string }
   gateways: { ref: string; id: number | null; name: string; provider: string; manual: boolean; isDefault: boolean; automatic?: boolean }[]
+  bankRetired?: boolean
   selectedGateway: { gatewayRef: string; provider: string; manual: boolean; paymentUrl: string; status: string; instructions: string } | null
   receipt: { id: number; status: string; adminNote: string; createdAt: string } | null
   status: PayPaymentStatus
@@ -238,7 +253,7 @@ export interface PayBankEventView {
 }
 export interface PayAdminOverview {
   workQueue: { requestedSettlements: number; approvedSettlements: number; pendingMerchants: number; pendingReceipts: number }
-  permissions: { manage: boolean; settle: boolean }
+  permissions: { manage: boolean; settle: boolean; searchPayerPhone: boolean }
   merchants: PayMerchantView[]
   payments: PayPaymentView[]
   settlements: (PaySettlementView & { merchantName: string })[]

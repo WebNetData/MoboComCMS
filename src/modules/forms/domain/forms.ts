@@ -696,6 +696,9 @@ export type Receipt = {
 
 const field = (id: string, label: string, type: FieldType, extra: Partial<FormField> = {}): FormField => ({ id, label, type, required: false, options: [], ...extra })
 
+export const DEVICE_INTAKE_TEMPLATE = 'device-intake'
+export const isDeviceReceiptForm = (slug: string | undefined) => slug === DEVICE_INTAKE_TEMPLATE || slug === 'mobile-repair' || slug === 'computer-repair'
+
 export const TEMPLATES: { id: string; name: string; description: string; build: () => Omit<FormDefinition, 'id'> }[] = [
   {
     id: 'contact', name: 'تماس با ما', description: 'نام، ایمیل، موضوع و پیام؛ اعلان به ایمیل مدیر.',
@@ -811,6 +814,60 @@ export const TEMPLATES: { id: string; name: string; description: string; build: 
       field('handover', 'روش تحویل دستگاه', 'radio', { required: true, options: ['حضوری می‌آورم', 'ارسال پستی یا پیک'] }),
       field('consent', 'قوانین خدمات تعمیر را خواندم و می‌پذیرم', 'checkbox', { required: true }),
     ] }),
+  },
+  {
+    id: DEVICE_INTAKE_TEMPLATE, name: 'پذیرش دستگاه برای خدمات و تعمیرات',
+    description: 'پذیرش حضوری موبایل، تبلت، لپ‌تاپ، کامپیوتر و دستگاه‌های دیگر با ثبت خدمات، وضعیت و اقلام همراه، پیامک رسید و کد تحویل.',
+    build: () => ({
+      slug: DEVICE_INTAKE_TEMPLATE,
+      title: 'پذیرش دستگاه برای خدمات و تعمیرات',
+      description: 'مشخصات مشتری، وضعیت دستگاه و کار درخواستی را ثبت کنید تا رسید پذیرش و کد تحویل صادر شود.',
+      published: false,
+      successText: 'درخواست خدمات دستگاه ثبت شد.',
+      settings: {
+        ...DEFAULT_SETTINGS, service: true, submitLabel: 'ثبت پذیرش',
+        steps: [
+          { id: 'customer', title: 'مشتری', description: 'رسید و کد تحویل به شمارهٔ موبایل ثبت‌شده ارسال می‌شود.' },
+          { id: 'device', title: 'دستگاه', description: 'وضعیت ظاهری و اقلام همراه دستگاه را هنگام دریافت ثبت کنید.' },
+          { id: 'work', title: 'خدمات درخواستی', description: 'شرح مشکل و محدودهٔ کار را برای مشتری و کارشناس مشخص کنید.' },
+        ],
+        workflow: normalizeWorkflow([
+          { key: 'OPEN', label: 'در انتظار بررسی' },
+          { key: 'RECEIVED', label: 'دستگاه دریافت شد', message: 'دستگاه شما برای خدمات پذیرفته شد. رسید: {receipt}\nکد تحویل: {code}', sms: true, receipt: true },
+          { key: 'QUOTED', label: 'منتظر تأیید هزینه', message: 'برای بررسی و تأیید هزینهٔ خدمات از قسمت پیگیری تعمیرات اقدام کنید.', sms: true },
+          { key: 'REPAIRING', label: 'در حال انجام خدمات' },
+          { key: 'READY', label: 'آمادهٔ تحویل', message: 'دستگاه شما آمادهٔ تحویل است. رسید: {receipt}\nکد تحویل: {code}', sms: true },
+          { key: 'DONE', label: 'تحویل داده شد', pickup: true, invoice: true },
+          { key: 'REJECTED', label: 'رد شد' },
+        ]),
+        receipt: {
+          enabled: true, title: 'رسید پذیرش دستگاه',
+          customerFields: ['name', 'mobile', 'device', 'other_device', 'brand', 'model', 'serial', 'imei', 'condition', 'accessories', 'accessory_notes', 'services', 'description'],
+          terms: [
+            'وضعیت دستگاه، اقلام همراه و خدمات درخواستی در همین رسید ثبت شده‌اند.',
+            'هزینه پس از بررسی اعلام می‌شود و انجام کار مشمول هزینه طبق تأیید ثبت‌شده پیش می‌رود.',
+            'پیش از خدماتی که ممکن است اطلاعات دستگاه را تغییر دهد، وضعیت پشتیبان‌گیری را با کارشناس هماهنگ کنید.',
+            'هنگام دریافت دستگاه، رسید و کد تحویل را ارائه کنید.',
+          ].join('\n'),
+        },
+      },
+      fields: [
+        field('name', 'نام و نام خانوادگی مشتری', 'text', { required: true, step: 'customer', width: 'half', max: 120 }),
+        field('mobile', 'شمارهٔ موبایل مشتری', 'mobile', { required: true, step: 'customer', width: 'half' }),
+        field('device', 'نوع دستگاه', 'select', { required: true, step: 'device', width: 'half', options: ['موبایل', 'تبلت', 'لپ‌تاپ', 'کامپیوتر رومیزی', 'آل‌این‌وان', 'دستگاه دیگر'] }),
+        field('other_device', 'نام دستگاه دیگر', 'text', { required: true, step: 'device', width: 'half', max: 100, showIf: [{ field: 'device', op: 'eq', value: 'دستگاه دیگر' }] }),
+        field('brand', 'برند یا سازنده', 'text', { step: 'device', width: 'half', max: 90 }),
+        field('model', 'مدل یا مشخصات دستگاه', 'text', { required: true, step: 'device', width: 'half', max: 120, placeholder: 'مثلاً مدل گوشی، لپ‌تاپ یا مشخصات کیس' }),
+        field('serial', 'شمارهٔ سریال', 'text', { step: 'device', width: 'half', max: 80 }),
+        field('imei', 'IMEI دستگاه', 'text', { step: 'device', width: 'half', max: 40, showIf: [{ field: 'device', op: 'eq', value: 'موبایل' }, { field: 'device', op: 'eq', value: 'تبلت' }], logic: 'any' }),
+        field('condition', 'وضعیت ظاهری هنگام پذیرش', 'textarea', { required: true, step: 'device', max: 500, placeholder: 'خط‌وخش، ترک، آثار ضربه یا «آسیب ظاهری مشاهده نشد»' }),
+        field('accessories', 'اقلام همراه', 'checkboxes', { step: 'device', options: ['شارژر یا آداپتور', 'کابل', 'قلم', 'قاب یا کیف', 'سیم‌کارت', 'حافظهٔ جانبی', 'جعبه'] }),
+        field('accessory_notes', 'توضیح اقلام همراه', 'text', { step: 'device', max: 180, placeholder: 'تعداد، مشخصات یا اقلام دیگر' }),
+        field('services', 'خدمات درخواستی', 'checkboxes', { required: true, step: 'work', options: ['عیب‌یابی', 'تعمیر سخت‌افزاری', 'نصب یا رفع مشکل نرم‌افزار', 'سرویس و تمیزکاری', 'ارتقا یا تعویض قطعه', 'پشتیبان‌گیری یا انتقال داده', 'خدمت دیگر'] }),
+        field('description', 'شرح مشکل و کار مورد توافق', 'textarea', { required: true, step: 'work', max: 1500, placeholder: 'نشانه‌های مشکل، جزئیات خدمات یا محدودیت‌های مورد توافق را بنویسید.' }),
+        field('consent', 'شرح خدمات و وضعیت دستگاه با مشتری مرور شد', 'checkbox', { required: true, step: 'work' }),
+      ],
+    }),
   },
   {
     id: 'appointment', name: 'دریافت نوبت', description: 'روز و ساعت دلخواه، نوع خدمت و اطلاعات تماس.',

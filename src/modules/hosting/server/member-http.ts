@@ -1,11 +1,13 @@
 import type { NextRequest } from 'next/server'
+import { originIsThisSite } from '@/platform/http/origin-policy'
+import { processFulfillmentJob } from '@/modules/fulfillment/server/jobs'
 import { err, ok } from '@/platform/http/response'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { moduleGuard } from '@/extensions/server/modules'
 import { requireUser } from '@/modules/identity/server/access'
 import { HostingRefusal, memberHostingService, memberHostingServices, revealServicePassword } from '@/modules/hosting/server/services'
 import { setServiceAutoRenew } from '@/modules/hosting/server/renewal'
-import { findCurrentRenewalInvoices } from '@/modules/hosting/server/renewal-workspace'
+import { currentRenewalWalletFailures, findCurrentRenewalInvoices, failedPaidRenewalJob } from '@/modules/hosting/server/renewal-workspace'
 import { createHourlyService, hourlyUsage, terminateHourlyByCustomer } from '@/modules/hosting/server/metering'
 import { HostingError } from '@/modules/hosting/domain/catalog'
 import { customerPowerOperation } from '@/modules/hosting/server/cloud-operations/commands'
@@ -33,13 +35,17 @@ export async function GET_service(req: NextRequest, { params }: { params: Promis
   const id = await serviceId(params)
   const service = id ? await memberHostingService(user.id, id) : null
   if (!service) return err('سرویس پیدا نشد', 404)
-  const [usage, addons, invoices] = await Promise.all([
+  const term = service.cycle !== 'HOURLY' && ['ACTIVE', 'SUSPENDED'].includes(service.status) ? [service] : []
+  const [usage, addons, invoices, failures] = await Promise.all([
     service.cycle === 'HOURLY' ? hourlyUsage(user.id, id) : null,
     memberAddons(user.id, id),
-    service.cycle !== 'HOURLY' && ['ACTIVE', 'SUSPENDED'].includes(service.status)
-      ? findCurrentRenewalInvoices(user.id, [service], new Date()) : null,
+    findCurrentRenewalInvoices(user.id, term, new Date()),
+    currentRenewalWalletFailures(user.id, term),
   ])
-  return privateJson({ service: { ...service, renewalInvoice: invoices?.get(service.id) ?? null }, usage, addons })
+  const renewalInvoice = invoices.get(service.id) ?? null
+  const walletFailure = failures.get(service.id) ?? null
+  const renewalDelivery = await failedPaidRenewalJob(user.id, renewalInvoice) ? 'failed' : null
+  return privateJson({ service: { ...service, renewalInvoice, renewalWalletFailedAt: walletFailure?.at ?? null, walletFailure, renewalDelivery }, usage, addons })
 }
 
 /** POST /api/hosting/services/:id { action: 'reveal' } — the login password, to its owner, a few times a minute;
@@ -52,6 +58,20 @@ export async function POST_service(req: NextRequest, { params }: { params: Promi
   const id = await serviceId(params)
   if (!id) return err('سرویس پیدا نشد', 404)
   const body = await req.json().catch(() => null)
+  if (body?.action === 'retry-renewal') {
+    const origin = req.headers.get('origin')
+    if (!origin || !originIsThisSite(origin, req.nextUrl.host)) return err('مبدأ درخواست معتبر نیست', 403)
+    if (!(await rateLimitStrict(`hosting:renewal-retry:${user.id}`, 4, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
+    const service = await memberHostingService(user.id, id)
+    if (!service) return err('سرویس پیدا نشد', 404)
+    if (service.cycle === 'HOURLY' || !['ACTIVE', 'SUSPENDED'].includes(service.status)) return err('این سرویس قابل تمدید نیست', 409)
+    const invoices = await findCurrentRenewalInvoices(user.id, [service], new Date())
+    const job = await failedPaidRenewalJob(user.id, invoices.get(id) ?? null)
+    if (!job) return err('وضعیت تمدید تغییر کرده است. اطلاعات سرویس را تازه کنید.', 409)
+    if (job.availableAt > new Date()) return err('تلاش بعدی برای همین فاکتور زمان‌بندی شده است. کمی بعد دوباره بررسی کنید.', 409)
+    const result = await processFulfillmentJob(job.id)
+    return result.ok ? privateJson({ accepted: true }) : err('اعمال تمدید دوباره ناموفق بود. پرداخت قبلی ثبت است و دوباره بررسی می‌شود.', 409)
+  }
   if (body?.action === 'auto-renew') {
     try { return privateJson(await setServiceAutoRenew(user.id, id, body.on === true)) }
     catch (error) { if (error instanceof HostingRefusal) return err(error.message, error.status); throw error }

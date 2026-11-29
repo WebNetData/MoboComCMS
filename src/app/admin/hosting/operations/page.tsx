@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import Link from '@/components/AppLink'
+import AttentionDesk from './AttentionDesk'
 import { HostingShell } from '../shared'
 import { Notice, send, useJson, faDate } from '../../store/shared'
 type Operation = {
@@ -48,7 +49,9 @@ export default function Operations() {
     [filter, setFilter] = useState('ALL'),
     [serviceId, setService] = useState(''),
     [command, setCommand] = useState('CREATE'),
-    [confirm, setConfirm] = useState('')
+    [confirm, setConfirm] = useState(''),
+    [queueRevision, refreshQueue] = useState(0)
+  const refresh = () => { void reload(); refreshQueue(value => value + 1) }
   async function act(body: Record<string, unknown>, key: string) {
     setBusy(key)
     setNotice(null)
@@ -59,7 +62,7 @@ export default function Operations() {
         ? { tone: 'ok', text: 'درخواست ثبت شد؛ نتیجهٔ قطعی پس از پاسخ سامانه نمایش داده می‌شود.' }
         : { tone: 'error', text: r.error },
     )
-    void reload()
+    refresh()
   }
   const visible = data?.operations.filter((row) => filter === 'ALL' || row.status === filter) || []
   return (
@@ -67,7 +70,7 @@ export default function Operations() {
       title="مرکز عملیات کلاد"
       hint="سابقهٔ واقعی ساخت و کنترل سرویس‌ها و ثبت دامنه؛ هر درخواست، یک نتیجهٔ قابل پیگیری."
       actions={
-        <button className="btn btn-ghost" onClick={() => void reload()}>
+        <button className="btn btn-ghost" type="button" onClick={refresh}>
           به‌روزرسانی
         </button>
       }
@@ -78,6 +81,7 @@ export default function Operations() {
           <Notice tone={notice.tone}>{notice.text}</Notice>
         </div>
       )}
+      <AttentionDesk revision={queueRevision} />
       <div className="hx-op-stats">
         {[
           ['در حال پیگیری', data?.operations.filter((o) => ['QUEUED', 'RUNNING', 'PENDING'].includes(o.status)).length],

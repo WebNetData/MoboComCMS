@@ -50,12 +50,13 @@ export default function CheckoutMethods({ data, refresh, preferredGateway = '' }
     {selected && selected.status !== "READY" && <><p role="status">{selected.status === "FAILED" ? "اتصال به درگاه انجام نشد. می‌توانید همین روش را دوباره امتحان کنید." : "نتیجه ایجاد پرداخت هنوز قطعی نیست. برای جلوگیری از پرداخت تکراری، دوباره پرداخت نکنید و با پشتیبانی پیگیری کنید."}</p>{selected.status === "FAILED" && <button type="button" className={s.secondary} disabled={busy} onClick={() => void choose(selected.gatewayRef)}>تلاش دوباره</button>}</>}
     {selected?.status === "READY" && !selected.manual && <><p>پس از پرداخت، برای مشاهده نتیجه به همین صفحه بازگردید.</p><a className={s.button} href={selected.paymentUrl}>ادامه در صفحه امن پرداخت</a><button type="button" className={s.secondary} onClick={refresh}>بررسی نتیجه پرداخت</button></>}
     {selected?.status === "READY" && selected.manual && <>
-      <TransferAmount value={data.totalRial} onCopy={copy} />
+      {!data.bankRetired && <TransferAmount value={data.totalRial} onCopy={copy} />}
+      {data.bankRetired && <p className={s.notice}>این حساب از دریافت واریزهای جدید خارج شده است. اگر قبلاً واریز کرده‌اید، رسید همین پرداخت را ارسال کنید.</p>}
       {data.bank && (data.bank.cardNumber || data.bank.iban) && <DestinationCard bank={data.bank} onCopy={copy} />}
       {selected.instructions && (data.bank?.cardNumber
         ? <details className={styles.disclosure}><summary>راهنمای واریز</summary><p className={s.instructions}>{selected.instructions}</p></details>
         : <p className={s.instructions}>{selected.instructions}</p>)}
-      <p className={styles.copyStatus} role="status">{copyNotice || 'پس از واریز مبلغ دقیق، تصویر رسید را بفرستید.'}</p>
+      {!data.bankRetired && <p className={styles.copyStatus} role="status">{copyNotice || 'پس از واریز مبلغ دقیق، تصویر رسید را بفرستید.'}</p>}
       {data.receipt && <p className={s.notice} role="status">{data.receipt.status === "PENDING" ? "رسید دریافت شد؛ در انتظار بررسی یا تطبیق بانکی است." : data.receipt.status === "REJECTED" ? `رسید تأیید نشد: ${data.receipt.adminNote}` : "رسید تأیید شده است؛ در حال دریافت نتیجه…"}</p>}
       {receiptSubmitted ? <p className={s.notice} role="status">رسید دریافت شد. در حال بررسی و تأیید.</p> :
         data.receipt?.status !== "PENDING" && data.receipt?.status !== "APPROVED" && <>

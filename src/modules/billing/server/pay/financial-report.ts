@@ -3,6 +3,7 @@ import { PayError } from '@/modules/billing/domain/pay'
 import type { PayFinancialReport, PayReportSettlement } from '@/modules/billing/domain/pay-report'
 import { minorToDecimal } from '@/shared/money'
 import { payContext, payTransaction, type PayActor } from './context'
+import { dailyBankComparison } from './daily-bank-comparison'
 import { merchantRead } from './views'
 
 const dayMs = 86400000
@@ -115,5 +116,6 @@ export async function readPayFinancialReport(tx: Prisma.TransactionClient, actor
       const paid = BigInt(completed.find(row => row.currency === currency)?.sourceMinor ?? '0')
       return { currency, credited: minorToDecimal(credited, currency), paid: minorToDecimal(paid, currency), difference: minorToDecimal(credited - paid, currency) }
     })
-    return { from, to, totals: amountView(totals), days, settlements, terminalId, closing }
+    const dailyBank = scope === 'admin' && from === to && !terminalId ? await dailyBankComparison(tx, from) : undefined
+    return { from, to, ...(dailyBank && { dailyBank }), totals: amountView(totals), days, settlements, terminalId, closing }
 }

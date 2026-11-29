@@ -77,7 +77,7 @@ function Titles() {
 
   const select = (key: string, label: string, options: [string, string][], all = 'همه') => <label className="sa-inline"><span>{label}</span><select className="select" value={filters[key]} onChange={(event) => go({ [key]: event.target.value })}><option value="">{all}</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
 
-  return <GamesShell title="بازی‌ها" actions={<Link href="/admin/games/new" className="btn btn-primary">+ افزودن بازی</Link>}>
+  return <GamesShell title="بازی‌ها" actions={<><Link href="/admin/publication-quality" className="btn btn-ghost">کنترل کیفیت انتشار</Link><Link href="/admin/games/new" className="btn btn-primary">+ افزودن بازی</Link></>}>
     <nav className="sa-subtabs" aria-label="وضعیت">{STATUS_TABS.map(([key, label]) => {
       const count = key === '' ? data?.counts.all : data?.counts[key]
       return <button key={key} type="button" data-vip={key === 'vip' ? '' : undefined} className={filters.status === key ? 'is-active' : ''} aria-pressed={filters.status === key} onClick={() => go({ status: key })}>{label}{count ? <span className="num">{fa(count)}</span> : null}</button>

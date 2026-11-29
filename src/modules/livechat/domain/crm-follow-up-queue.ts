@@ -1,4 +1,4 @@
-import { validFollowUpId } from './crm-follow-ups'
+import { validFollowUpId, type FollowUpSourceView } from './crm-follow-ups'
 
 export const FOLLOW_UP_QUEUE_PATH = '/admin/crm/follow-ups'
 export const FOLLOW_UP_BUCKET_LABELS = { overdue: 'عقب‌افتاده', today: 'امروز', upcoming: 'آینده' } as const
@@ -8,6 +8,7 @@ export type FollowUpQueueQuery = { bucket: FollowUpBucket | 'all'; scope: Follow
 export type FollowUpCounts = Record<FollowUpBucket, number>
 export type FollowUpQueueItem = {
   id: number; customerId: number; customerName: string; title: string; version: number
+  contextual?: boolean; source?: FollowUpSourceView
   assigneeId: number | null; assigneeName: string; dueDay: string; updatedAt: string; opportunityId?: number | null
 }
 export type FollowUpQueue = {

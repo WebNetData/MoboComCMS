@@ -1,3 +1,28 @@
+The unified counter device template uses Forms' staff scope, encrypted stage
+SMS, pickup and repair invoice gates, and the existing receipt sheet.
+[Handoff](handoffs/FORMS_AND_OPERATIONS.md#unified-device-intake-at-the-counter--2026-11-29).
+
+Pay financial reports now include a cross-day discrepancy queue. Customer
+requests project the existing Forms, Store and Support records, CRM tasks link
+scoped activities, and Cloud renewal actions and history follow the existing
+Checkout and Hosting modules. [Handoff](handoffs/OPERATIONS_PACK.md#customer-and-payment-follow-through--2026-11-29).
+
+The operations pack composes Support/Store/Forms expert work, CRM customer
+activity, Billing destination cutover, Hosting attention and section
+publication quality in existing Admin owners. [Handoff](handoffs/OPERATIONS_PACK.md).
+
+Pay Admin daily bank comparison uses the existing financial-period snapshots.
+Pay overview alerts link SMS backlog and bot delivery issues to payment cases.
+[Handoff](handoffs/MOBOCOM_PAY.md#daily-bank-reconciliation-and-action-alerts--2026-11-29).
+
+Bank retirement removes the destination from new receiving, preserving linked
+receipts and payments where present. Re-registration uses fresh settings and a
+shared reference lookup across historical registrations. [Handoff](handoffs/MOBOCOM_PAY.md#remove-and-register-bank-destinations-again--2026-11-29).
+
+Pay Admin follow-up uses Billing's payment finder, receipt/evidence records and
+audit history. Bank-purpose, terminal and SMS editors preview open work and
+affected Pay rows before save. [Handoff](handoffs/MOBOCOM_PAY.md#pay-admin-follow-up-and-settings-impact--2026-11-29).
+
 Billing Pay terminal destinations and merchant workspace 2026-11-28:
 bank-account removal preserves evidence; configured cards can be assigned per
 terminal through Pay Admin. Assigned general cards retain the receipt-review

@@ -1,0 +1,54 @@
+.picker {
+  display: grid;
+  gap: 0.85rem;
+  border-inline-start: 3px solid var(--sds-color-border-brand-default, var(--primary));
+}
+.pickerHeader {
+  display: flex;
+  gap: 0.8rem 1.2rem;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pickerHeader h2,
+.pickerHeader p {
+  margin: 0;
+}
+.pickerHeader h2 {
+  font-size: 1rem;
+  margin-block-end: 0.3rem;
+}
+.field {
+  display: grid;
+  gap: 0.35rem;
+  width: min(100%, 32rem);
+}
+.field select {
+  min-inline-size: 0;
+  min-block-size: 44px;
+}
+.sms {
+  margin-block: 0.6rem 0;
+  color: var(--sds-color-text-default-default);
+}
+.sms a {
+  margin-inline-start: 0.35rem;
+}
+.intake :global(.pf) {
+  max-inline-size: none;
+  min-inline-size: 0;
+}
+
+@media (max-width: 540px) {
+  .intake :global(.pf .pf-choices) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
+    gap: 0.45rem;
+  }
+  .intake :global(.pf .pf-choice) {
+    min-block-size: 44px;
+    padding: 0.55rem 0.65rem;
+  }
+}
+.intake :global(.pf-steps) {
+  margin-block-end: 0.8rem;
+}

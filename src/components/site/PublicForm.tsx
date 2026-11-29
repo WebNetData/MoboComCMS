@@ -46,7 +46,7 @@ export default function PublicForm(props: Parameters<typeof ActivePublicForm>[0]
   return enabled ? <ActivePublicForm {...props} /> : null
 }
 
-function ActivePublicForm({ form, state = 'open', preview = false, headingLevel = 2, surface = 'public', counter }: { surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string }) => void } }) {
+function ActivePublicForm({ form, state = 'open', preview = false, headingLevel = 2, surface = 'public', counter }: { surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string; smsQueued?: boolean }) => void } }) {
   const { locale } = useI18n()
   const human = useHumanCheck('form', locale)
   const uid = useId()

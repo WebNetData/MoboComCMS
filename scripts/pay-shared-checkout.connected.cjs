@@ -70,6 +70,24 @@ async function main(){
  const callback=()=>mellat.POST_callback(new NextRequest('https://example.invalid/api/payment/mellat/callback',{method:'POST',body:form}));const response=await callback();assert.equal(new URL(response.headers.get('location')).pathname,'/pay/'+customer.id);await callback();assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:customer.id}})).status,'PAID');assert.equal(await db.walletTx.count({where:{userId:owner.id,type:'PAY_CREDIT'}}),2);assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:owner.id,currency:'IRR'}}})).balanceMinor,1990000n);
  const auto=await make('bank-evidence'),ap=await proof(auto,2),autoStart=await gatewayOwner.startPayGateway(req(auto.id,ap.cookie),auto.id,{gatewayRef:'db:'+gateways[0].id});invoiceIds.push(autoStart.invoiceId);const autoReceipt=await receipt(auto,ap,'AUTOBANK'+randomUUID().replaceAll('-','').slice(0,16));
  const bankEvent={providerId:'fixture',externalId:randomUUID(),targetPaymentId:auto.id,bankAccountId:bank.id,amountRial:auto.totalMinor.toString(),transferReference:autoReceipt.trackingCode,occurredAt:new Date().toISOString()};await pay.acceptBankEvent(bankEvent,randomUUID());assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:auto.id}})).status,'PAID');assert.equal((await db.paymentReceipt.findUniqueOrThrow({where:{id:autoReceipt.id}})).status,'APPROVED');assert.equal((await pay.reviewPayReceipt(actor(reviewer),{id:autoReceipt.id,action:'approve'})).alreadyPaid,true);assert.equal(await db.walletTx.count({where:{userId:owner.id,type:'PAY_CREDIT'}}),3);
+ const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date())
+ const params = new URLSearchParams({ from: date, to: date })
+ const comparison = (await pay.payFinancialReport(actor(reviewer), 'admin', params)).dailyBank
+ assert.ok(comparison.groups.NO_EVIDENCE.entries.some(row=>row.paymentId===p.id))
+ assert.equal(comparison.groups.BANK_MATCHED.count, 1)
+ assert.equal(comparison.groups.BANK_MATCHED.observed, auto.totalMinor.toString())
+ const lateExact={...bankEvent,externalId:randomUUID(),targetPaymentId:p.id,amountRial:p.totalMinor.toString(),transferReference:'LATEEXACT'+randomUUID().replaceAll('-','')}
+ await pay.acceptBankEvent(lateExact,randomUUID())
+ const afterAttestation=(await pay.payFinancialReport(actor(reviewer), 'admin', params)).dailyBank
+ assert.ok(afterAttestation.groups.BANK_ATTESTED.entries.some(row=>row.paymentId===p.id&&row.reference===lateExact.transferReference))
+ assert.ok(!afterAttestation.groups.NO_EVIDENCE?.entries.some(row=>row.paymentId===p.id))
+ const discrepant={...bankEvent,externalId:randomUUID(),targetPaymentId:p.id,amountRial:(p.totalMinor+10n).toString(),transferReference:'VARIANCE'+randomUUID().replaceAll('-','')}
+ await pay.acceptBankEvent(discrepant,randomUUID())
+ const mismatch=(await pay.payFinancialReport(actor(reviewer), 'admin', params)).dailyBank
+ assert.ok(mismatch.groups.AMOUNT_MISMATCH.entries.some(row=>row.paymentId===p.id&&row.observed===discrepant.amountRial))
+ assert.ok(!mismatch.groups.NO_EVIDENCE?.entries.some(row=>row.paymentId===p.id))
+ assert.ok(!mismatch.groups.UNLINKED_BANK?.entries.some(row=>row.reference===discrepant.transferReference))
+ assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:p.id}})).status,'PAID')
  const overview=await pay.payOverview(actor(owner));assert.equal(overview.stats.grossRial,'3024000');assert.equal(BigInt(overview.stats.grossRial),BigInt(overview.stats.netRial)+BigInt(overview.stats.feeRial));
  const duplicate = await make('duplicate-reviewed-reference'), duplicateProof = await proof(duplicate, 6);
  const duplicateStart = await gatewayOwner.startPayGateway(req(duplicate.id, duplicateProof.cookie), duplicate.id, { gatewayRef: 'db:' + gateways[0].id });
@@ -99,6 +117,21 @@ async function main(){
  const unknown=await make('unknown'),up=await proof(unknown,3);state.unknown=true;const uncertain=await gatewayOwner.startPayGateway(req(unknown.id,up.cookie),unknown.id,{gatewayRef:'db:'+gateways[1].id});invoiceIds.push(uncertain.invoiceId);assert.equal(uncertain.status,'UNKNOWN');const count=state.createCount;await gatewayOwner.startPayGateway(req(unknown.id,up.cookie),unknown.id,{gatewayRef:'db:'+gateways[1].id});assert.equal(state.createCount,count);state.unknown=false;
  const burned=await make('burned-otp'),burnPhone='+989120008888',burn=await payer.requestPayPayerOtp(req(burned.id),burned.id,{phone:burnPhone,humanToken:'synthetic-human'}),burnCookie=payer.payPayerChallengeCookie(burned.id)+'='+burn.challengeToken,burnCode=codes.at(-1),wrongCode=burnCode==='000000'?'111111':'000000';
  for(let i=0;i<5;i++)await assert.rejects(payer.verifyPayPayerOtp(req(burned.id,burnCookie),burned.id,{phone:burnPhone,code:wrongCode}));await assert.rejects(payer.verifyPayPayerOtp(req(burned.id,burnCookie),burned.id,{phone:burnPhone,code:burnCode}));assert.equal(await db.user.count({where:{phone:{in:[phone,burnPhone]}}}),0);
+ const draining=await make('draining-bank'), dp=await proof(draining,90)
+ const drainingStart=await gatewayOwner.startPayGateway(req(draining.id,dp.cookie),draining.id,{gatewayRef:'db:'+gateways[0].id})
+ invoiceIds.push(drainingStart.invoiceId)
+ const {retireBankAccount}=load('src/modules/billing/server/card-transfer.ts')
+ const drained=await retireBankAccount(bank.id,undefined,true)
+ assert.equal(drained.archived,true)
+ assert.equal(drained.pendingWork,true)
+ const drainingView=await pay.checkoutView(draining.id,req(draining.id,dp.cookie))
+ assert.equal(drainingView.bank,null)
+ assert.equal(drainingView.bankRetired,true)
+ assert.equal(drainingView.selectedGateway.instructions,'')
+ assert.ok(!drainingView.gateways.some(g=>g.provider==='CARD_TRANSFER'))
+ const retained=await receipt(draining,dp)
+ assert.equal(retained.status,'PENDING')
+ assert.equal(retained.bankAccountId,bank.id)
  const held=await make('held-merchant'),hp=await proof(held,5),heldStart=await gatewayOwner.startPayGateway(req(held.id,hp.cookie),held.id,{gatewayRef:'db:'+gateways[1].id});invoiceIds.push(heldStart.invoiceId);await pay.changeMerchant(actor(reviewer),{id:merchant.id,status:'SUSPENDED'});
  const heldInvoice=await db.invoice.findUniqueOrThrow({where:{id:heldStart.invoiceId}}),heldForm=new FormData();for(const[k,v]of Object.entries({RefId:heldInvoice.providerTxnId,ResCode:'0',SaleOrderId:String(mellatInfra.mellatOrderId(heldInvoice.number)),SaleReferenceId:String(Date.now())}))heldForm.set(k,v);await mellat.POST_callback(new NextRequest('https://example.invalid/api/payment/mellat/callback',{method:'POST',body:heldForm}));assert.equal(state.reversalCount,1);assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:held.id}})).status,'PENDING');assert.equal(await db.walletTx.count({where:{userId:owner.id,type:'PAY_CREDIT'}}),4);
  await assert.rejects(db.payPayment.update({where:{id:p.id},data:{totalMinor:1n}}));await assert.rejects(db.invoice.update({where:{id:invoice.id},data:{totalMinor:1n}}));
