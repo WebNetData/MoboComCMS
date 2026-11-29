@@ -1101,7 +1101,71 @@
     },
     "1.7.35": {
       "migrations": []
+    },
+    "1.7.36": {
+      "migrations": [
+        {
+          "name": "20270418230000_pay_bot_contact",
+          "sha256": "e0c81830a64183e7b395272da7f4d03d13a826d80f8e5aa7ef0f98873e9a544c"
+        },
+        {
+          "name": "20270419000000_pay_order_line_items",
+          "sha256": "abdd7950938a4e7020280948df34bbdd5ca55088756719239da7163e0df881ae"
+        },
+        {
+          "name": "20270419010000_pay_receipt_evidence",
+          "sha256": "306e8e110161701a6fef4ab7ca8557aff790d8eecaf2a0c7f0eb137c43830246"
+        },
+        {
+          "name": "20270419020000_pay_ticket_context",
+          "sha256": "408b9863fff02f62263c8065430fcb051793dd9cf943dbfd3348dda6e3305f7f"
+        },
+        {
+          "name": "20270419030000_pay_order_lifecycle",
+          "sha256": "98daf65055ba891f32bc51f9e0a2ef7a75842d15a7267ca9ab111d6093665242"
+        },
+        {
+          "name": "20270419040000_pay_refund_queue",
+          "sha256": "f6a7da5ac31a84e9ec4cdd1addd4b57b08eae731cd7997274ed54df2d275c4f1"
+        },
+        {
+          "name": "20270419050000_pay_refund_execution",
+          "sha256": "c3c2b5faee2fb8e28a20e2ffb4a959e98b1fe688f9baaf39b99f92633b07631d"
+        },
+        {
+          "name": "20270419060000_pay_refund_reserve_release",
+          "sha256": "8eec9e5f310434b8a427ea7b10c9dddcc1b73e30f22f904690ca0ed974dbfc6f"
+        },
+        {
+          "name": "20270419070000_pay_internal_order",
+          "sha256": "d1c6f84933be9a8baed67565953b9ea0e3f4af7f13b6dd24e85e497f3dbba33a"
+        },
+        {
+          "name": "20270419080000_pay_checkout_brand_funnel",
+          "sha256": "5e7b8d2ee64bf4ab46b3aa072f792a5af8dc60ab7e50278aa37c57c8f93a8019"
+        },
+        {
+          "name": "20270419090000_pay_merchant_financial_period",
+          "sha256": "ab6d661f157afcf12077134deb06897dc77019b150543cd80c48433abd331b8b"
+        },
+        {
+          "name": "20270419100000_pay_merchant_period_snapshot_scope",
+          "sha256": "36d28faa024830a88ea8b2e2921203c78f50def58bbc1fa478a629710c1a4625"
+        },
+        {
+          "name": "20270419110000_pay_daily_receiving_limit",
+          "sha256": "a9af914038ae61ec06614e5666bf2d57d363981983e0b988e33a8150603e710b"
+        },
+        {
+          "name": "20270419120000_pay_bank_replacement_schedule",
+          "sha256": "3ece4dbb4a53d174945e2af845da76d34dee0c83eebf9384960f2b96e697348e"
+        },
+        {
+          "name": "20270419130000_pay_bank_schedule_auth_method",
+          "sha256": "46fe76c8c6ac1079fa105fe440da8879d7188edffb2c4208c57ac31cb836bc23"
+        }
+      ]
     }
   },
-  "unreleased": ["20270418230000_pay_bot_contact", "20270419000000_pay_order_line_items", "20270419010000_pay_receipt_evidence", "20270419020000_pay_ticket_context", "20270419030000_pay_order_lifecycle", "20270419040000_pay_refund_queue", "20270419050000_pay_refund_execution", "20270419060000_pay_refund_reserve_release", "20270419070000_pay_internal_order", "20270419080000_pay_checkout_brand_funnel", "20270419090000_pay_merchant_financial_period", "20270419100000_pay_merchant_period_snapshot_scope", "20270419110000_pay_daily_receiving_limit", "20270419120000_pay_bank_replacement_schedule", "20270419130000_pay_bank_schedule_auth_method"]
+  "unreleased": []
 }
