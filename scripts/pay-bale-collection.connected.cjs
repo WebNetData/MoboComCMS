@@ -473,10 +473,18 @@ async function main() { try {
     return { walletBalance: account.balanceMinor, withdrawable: account.withdrawableMinor, creditId: credits[0].id,
       principalId: principal[0].id, feeId: fees[0].id, settledAt: collection.paidAt, confirmation: collection.settlementMethod, report: report.totals }
   }
-  assert.equal((await forwarded(smsQuote.principalRial)).financialApproval, false)
+  const principalOnly = await forwarded(smsQuote.principalRial)
+  assert.equal(principalOnly.financialApproval, false)
+  assert.equal(principalOnly.code, 'NO_EXACT_QUOTE')
   const waitingForReceipt = await forwarded(smsQuote.collectedRial)
   assert.equal(waitingForReceipt.financialApproval, false)
   assert.equal(waitingForReceipt.receiptRequired, true)
+  assert.equal(waitingForReceipt.code, 'RECEIPT_REQUIRED')
+  const waitingReplay = await forwarded(smsQuote.collectedRial)
+  assert.equal(waitingReplay.id, waitingForReceipt.id)
+  assert.equal(waitingReplay.duplicate, true)
+  assert.equal(waitingReplay.financialApproval, false)
+  assert.equal(waitingReplay.code, 'RECEIPT_REQUIRED')
   const receiptQueue = await operations.transferReviewQueue(admin, new URLSearchParams({ stage: 'WAITING_RECEIPT' }))
   assert.ok(receiptQueue.receipts.some(row => row.id === smsQuote.id && row.stage === 'WAITING_RECEIPT' && row.totalRial === smsQuote.collectedRial))
   const noticeCandidate = await operations.transferCollectionReview(admin, smsQuote.id)
@@ -924,7 +932,11 @@ async function main() { try {
     return (await response.json()).data
   }
   now += 3000
-  assert.equal((await poolSms(wrong)).status, 'REJECTED')
+  const wrongAccount = await poolSms(wrong)
+  assert.equal(wrongAccount.status, 'REJECTED')
+  assert.equal(wrongAccount.financialApproval, false)
+  assert.equal(wrongAccount.code, 'SMS_FORWARDER_ACCOUNT_MISMATCH')
+  assert.equal((await poolSms(wrong)).code, wrongAccount.code)
   assert.equal((await poolSms(correct)).receiptRequired, true)
   assert.equal((await upload(quoteId, autoQuote.collectedRial, autoCookie)).status, 'PAID')
   await settledMerchantState({ id: automatic.id, req: autoReq }, quoteId, 'AUTO')

@@ -3913,3 +3913,30 @@ Keep a cap-aware runtime while limits are enabled. Before rolling back to
 an older application, cancel pending schedules or keep a compatible worker
 servicing the queue. The migrations are additive. Verification used local
 synthetic fixtures. A production worker and live money were outside this run.
+
+
+## SMS Forwarder intake outcomes
+
+Continued on local dev from MoboCom v1.7.36 at `0a3651f9` following a
+report that the forwarder received HTTP 200, the payer later uploaded
+a receipt, and retransmission still produced no automatic approval.
+No matching production notice, payment currency, or response body was
+available. The local app database contained no SMS notice in the prior day.
+
+The matcher now returns a reason on common unchanged non-approval paths.
+Rejected and debit notices retain their immutable codes, including on
+retry. Unmatched amount and destination, a notice before the payment
+window, a missing payer receipt and a previously flagged review return
+distinct reasons. HTTP 200 still acknowledges intake, and payment
+confirmation still comes from `financialApproval`. Account checks,
+timing, source authority, exactly-once settlement and durable receipt
+rechecks use the same logic. No schema or financial rule changed.
+
+The regression first reproduced an HTTP 200 response without a
+`NO_EXACT_QUOTE` reason. The 18 connected Pay suites then passed
+against migrated disposable PostgreSQL. Existing connected scenarios
+cover SMS before receipt, automatic settlement on upload, retry after
+settlement, and wrong-account rejection without credit. Added assertions
+cover actionable reasons and immutable replay. Independent review of
+selection, authority, locking, settlement and replay found no issue.
+No production data was modified.
