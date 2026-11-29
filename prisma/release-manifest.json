@@ -1082,11 +1082,23 @@
     },
     "1.7.33": {
       "migrations": []
+    },
+    "1.7.34": {
+      "migrations": [
+        {
+          "name": "20270418200000_bank_account_purpose",
+          "sha256": "d9260758189d6825702f2f8fec8ae7a1943e91eed685053a154dfa14adb8e937"
+        },
+        {
+          "name": "20270418210000_bank_account_reregistration",
+          "sha256": "1805674ed966270e3db336ad5115a7472ed7855727fb9434aed0e7d218b5d561"
+        },
+        {
+          "name": "20270418220000_contextual_operations_followup",
+          "sha256": "f2e639a0d0637e9345c134e7544aa38aac3d458db985de7992b78bd7beb1a52f"
+        }
+      ]
     }
   },
-  "unreleased": [
-    "20270418200000_bank_account_purpose",
-    "20270418210000_bank_account_reregistration",
-    "20270418220000_contextual_operations_followup"
-  ]
+  "unreleased": []
 }
