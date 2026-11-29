@@ -352,7 +352,8 @@ test('MoboComPay bank bridge authenticates exact body before consuming trusted q
   const load = require('./connected-source-loader.cjs')({
     '@/platform/database/prisma': {}, '@/platform/http/rate-limit': { rateLimitStrict: async () => { limits++; return { ok: true } } },
     '@/modules/public-api/server/v1': { apiOk: data => Response.json({ ok: true, data }), apiErr: (error, status) => Response.json({ ok: false, error }, { status }) },
-    '@/modules/site/server/maintenance': {}, '@/modules/identity/server/access': {}, '@/modules/settings/server': {}, '@/platform/audit/server': {}, '@/modules/content/server/revisions': {},
+    '@/modules/site/server/maintenance': {}, '@/modules/identity/server/access': {},
+    '@/modules/settings/server': { createSectionSettingsHistory: () => ({}) }, '@/platform/audit/server': {}, '@/modules/content/server/revisions': {},
     '@/modules/billing/server/pay': { acceptBankEvent: async () => { accepted++; return { id: 'event', status: 'UNMATCHED', paymentId: null } } },
   })
   const { payBankHttp } = load('src/modules/billing/server/http/pay.ts')
