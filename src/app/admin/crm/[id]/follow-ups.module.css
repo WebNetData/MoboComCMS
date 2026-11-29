@@ -12,4 +12,19 @@
 .actions { display: grid; justify-items: start; gap: 6px; }
 .actions details { width: 100%; }
 .actions summary, .history summary { cursor: pointer; padding-block: 6px; }
-.panel :is(summary, button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: .5rem;
+  background: var(--sds-color-background-default-secondary);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: .75rem;
+  overflow-wrap: anywhere;
+}
+.result { white-space: pre-wrap; }
+.eventAction { margin-block-start: .4rem; }
+.form h3 { scroll-margin-block-start: 90px; }
+.panel :is(summary, button, input, select, textarea, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

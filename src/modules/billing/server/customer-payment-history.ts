@@ -1,11 +1,14 @@
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
 import { minorToDecimal, normalizeCurrency } from '@/shared/money'
 
-export async function customerPaymentHistory(userId: number, actor: AuthedUser | undefined) {
+export async function customerPaymentHistory(userId: number, actor: AuthedUser | undefined, id?: number, reader: Pick<Prisma.TransactionClient, 'payment'> = db) {
   if (!actor || !currentAdminHasPermission(actor, 'invoices.manage')) return { status: 'restricted' as const, rows: [], hasMore: false }
-  const rows = await db.payment.findMany({
+  const mayOpenLedger = currentAdminHasPermission(actor, 'finance.manage')
+  const rows = await reader.payment.findMany({
     where: {
+      id,
       provider: { not: 'MOBOCOM_PAY_ADJUSTMENT' },
       AND: [
         { OR: [{ userId }, { invoice: { userId } }, { order: { userId } }] },
@@ -24,7 +27,7 @@ export async function customerPaymentHistory(userId: number, actor: AuthedUser |
       id: row.id, amount: minorToDecimal(row.amountMinor, normalizeCurrency(row.currency)), currency: row.currency,
       state: row.status, at: (row.confirmedAt ?? row.createdAt).toISOString(),
       invoice: row.invoice?.number ?? null,
-      href: row.invoice ? '/admin/invoices?' + new URLSearchParams({ focus: String(row.invoice.id), currency: row.invoice.currency }) : '',
+      href: mayOpenLedger ? '/admin/payments?paymentId=' + row.id : row.invoice ? '/admin/invoices?' + new URLSearchParams({ focus: String(row.invoice.id), currency: row.invoice.currency }) : '',
     })),
   }
 }

@@ -23,9 +23,9 @@ import {
   type Snapshot,
 } from './common'
 
-export async function cloudManaged(providerId: number | null) {
+export async function cloudManaged(providerId: number | null, reader: Pick<Prisma.TransactionClient, 'hostingProvider'> = db) {
   if (!providerId) return false
-  const p = await db.hostingProvider.findUnique({ where: { id: providerId } })
+  const p = await reader.hostingProvider.findUnique({ where: { id: providerId } })
   return (
     !!p &&
     config(p.config).autoOperations === true &&

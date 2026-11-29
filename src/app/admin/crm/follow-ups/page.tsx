@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from '@/platform/routing/navigation'
+import { followUpSourceLabels } from '@/modules/livechat/domain/crm-follow-ups'
 import { CRM_TITLE } from '@/modules/livechat/domain/crm-desk'
 import {
   FOLLOW_UP_BUCKET_LABELS, FOLLOW_UP_QUEUE_PATH, followUpQueueQuery,
@@ -41,6 +42,7 @@ function QueueRows({ items, today, busy, complete }: {
       <div className={styles.record}>
         <strong dir="auto">{item.title}</strong>
         <Link className="sa-link" href={`/admin/crm/${item.customerId}#follow-ups-heading`} dir="auto">{item.customerName}</Link>
+        {item.source && <Link className="sa-link" href={item.source.href}>مشاهدهٔ {followUpSourceLabels[item.source.kind]}</Link>}
         {item.opportunityId && <Link className="sa-link" href={`/admin/crm/opportunities?id=${item.opportunityId}`}>فرصت فروش</Link>}
       </div>
       <div className={styles.details}>
@@ -49,8 +51,8 @@ function QueueRows({ items, today, busy, complete }: {
           {faDate(item.dueDay)}{item.dueDay < today ? ' · عقب‌افتاده' : ''}
         </time>
       </div>
-      <button type="button" className="btn btn-ghost btn-sm" disabled={busy !== null}
-        aria-label={`انجام شد: ${item.title}`} onClick={() => complete(item)}>{busy === item.id ? 'در حال ثبت…' : 'انجام شد'}</button>
+      {item.contextual ? (item.source && <Link className="btn btn-ghost btn-sm" href={`/admin/crm/${item.customerId}#follow-ups-heading`}>ثبت نتیجه در پرونده</Link>) : <button type="button" className="btn btn-ghost btn-sm" disabled={busy !== null}
+        aria-label={`انجام شد: ${item.title}`} onClick={() => complete(item)}>{busy === item.id ? 'در حال ثبت…' : 'انجام شد'}</button>}
     </li>)}
   </ul>
 }

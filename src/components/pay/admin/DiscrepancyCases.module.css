@@ -1,0 +1,31 @@
+.editor,
+.row {
+  border: 1px solid var(--sds-color-border-default-default);
+  border-radius: 0.9rem;
+  padding: 1rem;
+}
+.editor,
+.list {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.list {
+  list-style: none;
+  padding: 0;
+}
+.form,
+.row,
+.evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+.row { justify-content: space-between; }
+.evidence { align-items: center; font-size: 0.875rem; }
+.evidence a { color: var(--sds-color-text-default-default); text-decoration: underline; text-underline-offset: 0.2em; }
+.row p, .editor p { margin-block: 0.35rem; }
+.muted, .row p { color: var(--sds-color-text-default-default); }
+.overdue { color: var(--warning, currentColor); }
+.result { overflow-wrap: anywhere; white-space: pre-wrap; }

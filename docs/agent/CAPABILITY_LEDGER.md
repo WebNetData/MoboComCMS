@@ -1,3 +1,7 @@
+Customer and payment follow-through 2026-11-29 covers daily Pay evidence cases,
+customer service tracking, contextual CRM follow-ups and Cloud renewal history.
+[Scope and evidence](handoffs/OPERATIONS_PACK.md#customer-and-payment-follow-through--2026-11-29).
+
 Operations development pack 2026-11-29: expert work, scoped CRM activity,
 bank destination replacement, hosting attention and publication quality.
 [Evidence](handoffs/OPERATIONS_PACK.md).

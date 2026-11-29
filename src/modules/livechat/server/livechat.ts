@@ -13,7 +13,7 @@ import { publish } from '@/platform/realtime/bus'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { minorToNumber } from '@/shared/money'
 import { allowedDepartmentSlugs } from '@/modules/support/server/department-access'
-import type { AuthedUser } from '@/modules/identity/server/access'
+import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
 import {
   CRM_TAG, ChatError, cleanContact, cleanMessage, customerSegment, operatorsOnline, timeline, wantsHuman,
   type ChatSettings, type CrmEvent,
@@ -357,10 +357,10 @@ export async function crmProfile(userId: number, actor?: AuthedUser) {
   const ORDER: Record<string, [string, CrmEvent['tone']]> = { PAID: ['پرداخت‌شده', 'ok'], PENDING: ['در انتظار پرداخت', 'warn'], FAILED: ['ناموفق', 'bad'], REFUNDED: ['بازپرداخت', 'bad'], CANCELLED: ['لغو', 'bad'] }
   const events: CrmEvent[] = [
     ...activity.events,
-    ...services.rows.map((row): CrmEvent => ({ at: new Date(row.createdAt), kind: 'service', title: `خدمات #${row.id}: ${row.title}`, detail: [row.stage, row.assignee ? `مسئول: ${row.assignee}` : 'بدون مسئول'].filter(Boolean).join(' · '), href: row.href, tone: '' })),
+    ...services.rows.map((row): CrmEvent => ({ at: new Date(row.createdAt), kind: 'service', followUpSource: { kind: 'repair', id: row.id }, title: `خدمات #${row.id}: ${row.title}`, detail: [row.stage, row.assignee ? `مسئول: ${row.assignee}` : 'بدون مسئول'].filter(Boolean).join(' · '), href: row.href, tone: '' })),
     { at: new Date(snapshot.createdAt), kind: 'signup', title: 'ثبت‌نام در سایت', detail: '', href: '', tone: '' },
     ...orders.map((order): CrmEvent => ({ at: order.createdAt, kind: 'order', title: `سفارش #${order.id} — ${(ORDER[order.status] || [order.status])[0]}`, detail: `${order.lines.map((l) => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ''}`).join('، ') || order.plan?.name || ''} · ${money(order.totalMinor, order.currency)}`, href: `/admin/store/orders/${order.id}`, tone: (ORDER[order.status] || ['', ''])[1] })),
-    ...tickets.map((ticket): CrmEvent => ({ at: ticket.createdAt, kind: 'ticket', title: `تیکت #${ticket.id}: ${ticket.subject}`, detail: ticket.status === 'CLOSED' ? 'بسته' : ticket.status === 'PENDING' ? 'در انتظار پاسخ' : 'باز', href: `/admin/tickets/${ticket.id}`, tone: ticket.status === 'CLOSED' ? '' : 'warn' })),
+    ...tickets.map((ticket): CrmEvent => ({ at: ticket.createdAt, kind: 'ticket', followUpSource: actor && currentAdminHasPermission(actor, 'tickets.handle') ? { kind: 'ticket', id: ticket.id } : undefined, title: `تیکت #${ticket.id}: ${ticket.subject}`, detail: ticket.status === 'CLOSED' ? 'بسته' : ticket.status === 'PENDING' ? 'در انتظار پاسخ' : 'باز', href: `/admin/tickets/${ticket.id}`, tone: ticket.status === 'CLOSED' ? '' : 'warn' })),
     ...chats.map((chat): CrmEvent => ({ at: chat.createdAt, kind: 'chat', title: `گفت‌وگوی آنلاین #${chat.id}`, detail: `${chat.messages[0]?.body.slice(0, 100) || ''}${chat.rating ? ` · امتیاز ${chat.rating}` : ''}`, href: `/admin/chat?id=${chat.id}`, tone: chat.status === 'CLOSED' ? '' : 'warn' })),
     ...walletTx.map((tx): CrmEvent => ({ at: tx.createdAt, kind: 'wallet', title: `کیف پول: ${tx.amountMinor < 0n ? 'برداشت' : 'واریز'} ${money(tx.amountMinor < 0n ? -tx.amountMinor : tx.amountMinor, tx.currency)}`, detail: tx.description, href: '', tone: tx.amountMinor < 0n ? '' : 'ok' })),
     ...returns.map((row): CrmEvent => ({ at: row.createdAt, kind: 'return', title: `${row.kind === 'CANCEL' ? 'لغو' : 'مرجوعی'} ${row.number}`, detail: `سفارش #${row.orderId} · ${row.status}`, href: '/admin/store/returns', tone: 'warn' })),

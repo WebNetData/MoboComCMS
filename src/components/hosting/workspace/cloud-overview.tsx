@@ -157,13 +157,14 @@ function Renewals({ overview, failed, retry }: ReturnType<typeof useOverview>) {
                 <small><time dateTime={row.dueAt}>{date(row.dueAt)}</time> · {row.overdue ? 'سررسید گذشته' : 'سررسید تمدید'}{row.status === 'SUSPENDED' && ' · معلق'}</small>
               </div>
               <div className={s.renewalInvoice}>
+              {(row.invoice || row.renewable) && <strong>{formatMoney(row.invoice?.amountMinor ?? row.amountMinor, row.invoice?.currency ?? row.currency, 'fa-IR')}</strong>}
                 <small>{row.invoice
                   ? row.invoice.status === 'PAID' ? 'پرداخت‌شده؛ تمدید هنوز اعمال نشده' : 'فاکتور در انتظار پرداخت'
-                  : row.renewable ? 'فاکتور فعال برای این دوره یافت نشد' : 'قیمت تمدید تعیین نشده'}</small>
+                : !row.renewable ? 'قیمت تمدید تعیین نشده' : row.walletFailedAt ? 'تمدید خودکار انجام نشد' : 'آمادهٔ تمدید'}</small>
                 {row.invoice && <bdi>{row.invoice.number}</bdi>}
               </div>
               <Link className={s.renewalAction} aria-describedby={serviceLabelId} href={invoiceHref || (row.renewable ? serviceHref : base + '/support')}>
-                {row.invoice ? row.invoice.status === 'PAID' ? 'مشاهدهٔ فاکتور' : 'مشاهده و پرداخت' : row.renewable ? 'تمدید سرویس' : 'تماس با پشتیبانی'}
+              {row.invoice ? row.invoice.status === 'PAID' ? 'مشاهدهٔ فاکتور' : 'مشاهده و پرداخت' : !row.renewable ? 'تماس با پشتیبانی' : row.walletFailedAt ? 'تمدید دستی' : 'تمدید سرویس'}
                 <Icon name="arrow" size={15} />
               </Link>
             </li>

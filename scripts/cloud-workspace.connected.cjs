@@ -54,6 +54,17 @@ async function verifyRenewals() {
   ])
   const obsolete = await order(owner.id, owner.id, renewMeta(noInvoice), 'renewal-expired')
   await db.invoice.update({ where: { id: obsolete.invoice.id }, data: { expiresAt: now } })
+  const previousWalletFailureAt = new Date('2026-10-31T12:00:00.000Z')
+  const walletFailureAt = new Date('2026-11-28T09:00:00.000Z')
+  const walletFailure = (row, userId, dueAt, createdAt) => ({
+    userId, kind: 'HOSTING', dedupeKey: `hosting:${row.id}:renew-failed:${dueAt.toISOString()}`,
+    titleEn: 'test', titleFa: 'تست', href: `/dashboard/services/${row.id}`, createdAt,
+  })
+  await db.userNotification.createMany({ data: [
+    walletFailure(noInvoice, owner.id, noInvoice.nextDueAt, walletFailureAt),
+    walletFailure(payable, owner.id, wrongTerm, previousWalletFailureAt),
+    walletFailure(paid, other.id, paid.nextDueAt, walletFailureAt),
+  ] })
   await order(owner.id, owner.id, renewMeta(paid), 'renewal-newer-unpaid')
   await order(owner.id, owner.id, renewMeta(payable, wrongTerm), 'renewal-old-term')
   await order(owner.id, owner.id, renewMeta(payable, payable.nextDueAt, 'hosting-addon'), 'renewal-wrong-kind')
@@ -65,9 +76,16 @@ async function verifyRenewals() {
   assert.deepEqual(result.renewals.map(row => row.id), [payable.id, ...[paid.id, noInvoice.id].sort((a, b) => a - b)])
   assert(result.renewals.find(row => row.id === payable.id).overdue)
   const byId = new Map(result.renewals.map(row => [row.id, row.invoice]))
-  assert.deepEqual(byId.get(payable.id), { number: valid.invoice.number, status: 'UNPAID' })
-  assert.deepEqual(byId.get(paid.id), { number: accepted.invoice.number, status: 'PAID' })
+  assert.deepEqual(byId.get(payable.id), { number: valid.invoice.number, status: 'UNPAID', amountMinor: '1', currency: 'IRT' })
+  assert.deepEqual(byId.get(paid.id), { number: accepted.invoice.number, status: 'PAID', amountMinor: '1', currency: 'IRT' })
   assert.equal(byId.get(noInvoice.id), null)
+  const retry = result.renewals.find(row => row.id === noInvoice.id)
+  assert.equal(retry.walletFailedAt, walletFailureAt.toISOString())
+  assert.equal(retry.walletFailure.reason, 'payment')
+  assert.equal(retry.amountMinor, '100')
+  assert.equal(retry.currency, 'IRT')
+  assert.equal(result.renewals.find(row => row.id === payable.id).walletFailedAt, null)
+  assert.equal(result.renewals.find(row => row.id === paid.id).walletFailedAt, null)
   for (const row of [hourly, later, foreign]) assert(!byId.has(row.id))
 
   const notice = (row, userId, days, dueAt, createdAt, kind = 'HOSTING') => ({
@@ -84,6 +102,26 @@ async function verifyRenewals() {
     notice(noInvoice, owner.id, 3, `2026-false:${noInvoice.nextDueAt.toISOString()}`, now),
   ] })
   const admin = load('src/modules/hosting/server/services.ts')
+  const expiredHistory = (await admin.adminHostingServices({ serviceId: noInvoice.id }, now)).renewalHistory
+  assert.deepEqual(expiredHistory.invoices.map(item => [item.number, item.status]), [[obsolete.invoice.number, 'EXPIRED']])
+  assert.equal(expiredHistory.walletFailures[0].at, walletFailureAt.toISOString())
+  const payableHistory = (await admin.adminHostingServices({ serviceId: payable.id }, now)).renewalHistory
+  assert.equal(payableHistory.invoices.length, 2, 'exclude other owner, invoice owner, order kind and service')
+  assert(payableHistory.invoices.some(item => item.number === valid.invoice.number && item.status === 'UNPAID'))
+  const applied = await db.hostingAction.create({ data: {
+    serviceId: paid.id, kind: 'RENEW', actor: 'CUSTOMER', status: 'DONE', idempotencyKey: `renew:order:${accepted.row.id}`,
+  } })
+  const job = await db.fulfillmentJob.create({ data: {
+    orderId: accepted.row.id, invoiceId: accepted.invoice.id, kind: 'HOSTING_RENEW',
+    dedupeKey: `HOSTING_RENEW:order:${accepted.row.id}`, status: 'DONE', attempts: 2,
+  } })
+  try {
+    const paidHistory = (await admin.adminHostingServices({ serviceId: paid.id }, now)).renewalHistory
+    assert(paidHistory.invoices.some(item => item.number === accepted.invoice.number && item.delivery === 'applied' && item.attempts === 2))
+  } finally {
+    await db.fulfillmentJob.delete({ where: { id: job.id } })
+    await db.hostingAction.delete({ where: { id: applied.id } })
+  }
   const queue = await admin.adminHostingServices({ status: 'RENEWALS', q: `${stamp}-renewal` }, now)
   assert.equal(queue.total, 4)
   assert.equal(queue.services[0].id, payable.id)

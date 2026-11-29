@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import type { DailyBankComparison, DailyBankEntry, DailyBankKind } from '@/modules/billing/domain/pay-reconciliation-day'
 
 /** Payments are dated by confirmation. Incoming signals are dated independently. */
-export async function dailyBankComparison(tx: Prisma.TransactionClient, day: string): Promise<DailyBankComparison> {
+export async function dailyBankComparison(tx: Prisma.TransactionClient, day: string, filter?: { kind: DailyBankKind; id?: string; offset?: number }): Promise<DailyBankComparison> {
   const rows = await tx.$queryRaw<{ kind: DailyBankKind; count: number; expected: string; observed: string; entries: DailyBankEntry[]; fingerprint: string }[]>(Prisma.sql`
     WITH boundary AS (
       SELECT (${day}::date::timestamp AT TIME ZONE 'Asia/Tehran') AT TIME ZONE 'UTC' AS start,
@@ -89,13 +89,14 @@ export async function dailyBankComparison(tx: Prisma.TransactionClient, day: str
     ), ranked AS (
       SELECT *, row_number() OVER(PARTITION BY kind ORDER BY at DESC, "id") AS position
       FROM comparisons
+      ${filter ? Prisma.sql`WHERE kind = ${filter.kind} ${filter.id === undefined ? Prisma.empty : Prisma.sql`AND "id" = ${filter.id}`}` : Prisma.empty}
     )
     SELECT kind, count(*)::int AS count, coalesce(sum(expected), 0)::text AS expected, coalesce(sum(observed), 0)::text AS observed,
       coalesce(jsonb_agg(jsonb_build_object('id', "id", 'paymentId', "paymentId", 'order', "order", 'invoice', invoice,
         'bank', bank, 'expected', expected::text, 'observed', observed::text, 'source', source,
         'reference', reference, 'at', to_char(at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         'evidenceAt', to_char("evidenceAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY position)
-        FILTER (WHERE position <= 15 AND kind NOT IN ('BANK_MATCHED', 'SMS_MATCHED', 'BANK_ACTIVITY')), '[]'::jsonb) AS entries,
+        FILTER (WHERE position BETWEEN ${(filter?.offset ?? 0) + 1} AND ${(filter?.offset ?? 0) + 15} AND kind NOT IN ('BANK_MATCHED', 'SMS_MATCHED', 'BANK_ACTIVITY')), '[]'::jsonb) AS entries,
       md5(string_agg(row_to_json(ranked)::text, '' ORDER BY position)) AS fingerprint
     FROM ranked GROUP BY kind ORDER BY kind
   `)

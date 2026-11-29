@@ -51,6 +51,13 @@
 .hx-admin .hx-renewal-reminder { display: grid; gap: 2px; margin-block-start: 4px; color: var(--muted); font-size: .75rem; }
 .hx-admin .hx-history { display: grid; gap: 8px; margin: 0; padding-inline-start: 18px; }
 .hx-admin .hx-history-row td { background: var(--bg-soft); }
+.hx-admin .hx-renewal-history .hx-history { padding-block: 0 14px; padding-inline: 30px 16px; }
+.hx-admin .hx-renewal-history .sa-hint { padding: 0 16px 14px; }
+.hx-admin .hx-renewal-history li { padding-block: 10px; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.hx-admin .hx-renewal-history li:last-child { border-block-end: 0; }
+.hx-admin .hx-renewal-event { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.hx-admin .hx-renewal-event > b { flex: 1 1 14rem; }
+.hx-admin .hx-renewal-event > span { font-size: .8125rem; }
 .hx-admin .hx-task { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-start: 6px; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--primary) 9%, var(--card)); font-size: 12px; }
 .hx-batch { margin: 12px 16px 16px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
 .hx-batch-head, .hx-batch-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; }

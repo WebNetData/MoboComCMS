@@ -1,5 +1,5 @@
 import { db } from '@/platform/database/prisma'
-import type { Prisma } from '@prisma/client'
+import type { Invoice, Prisma } from '@prisma/client'
 import { PayError } from '@/modules/billing/domain/pay'
 import { maskSecret } from '@/modules/billing/server/gateways'
 import { moveWallet } from '@/modules/wallet/server/wallet'
@@ -272,17 +272,20 @@ export async function markInvoicePaid(input: MarkPaidInput, client?: Prisma.Tran
     return { ok: true as const, alreadyPaid: false, invoice: settled || invoice }
   }
   const result = await (client ? settle(client) : db.$transaction(settle))
-  if (!client && result.ok && !result.alreadyPaid) {
-    await invoicePaidEvent(result.invoice).catch(error => logEvent('error', 'inbox.payment_failed', { invoiceId: result.invoice.id, error }))
-    logEvent('info', 'payment.settled', { invoiceId: result.invoice.id, orderId: result.invoice.orderId, userId: result.invoice.userId, totalMinor: result.invoice.paidAmountMinor, currency: result.invoice.currency })
-    void import('@/modules/sms/server/sms').then(({ notifyAdmins }) => notifyAdmins('ADMIN_ORDER', { invoice: result.invoice.number, amount: formatMoney(result.invoice.paidAmountMinor, result.invoice.currency, 'fa-IR') }))
-      .catch(error => logEvent('error', 'sms.admin_failed', { invoiceId: result.invoice.id, error }))
-    if (result.invoice.orderId) await announcePaidOrder(result.invoice.orderId)
-    if (result.invoice.userId !== null) await emitExtensionEvent('payment.completed', { invoiceId: result.invoice.id, orderId: result.invoice.orderId, userId: result.invoice.userId, totalMinor: result.invoice.paidAmountMinor.toString(), currency: result.invoice.currency })
-    const { awardReferralForInvoice } = await import('@/modules/referrals/server/referrals')
-    await awardReferralForInvoice(result.invoice.id).catch(error => logEvent('error', 'referral.reward_failed', { invoiceId: result.invoice.id, message: error instanceof Error ? error.message : 'unknown' }))
-  }
+  if (!client && result.ok && !result.alreadyPaid) await publishInvoiceSettlement(result.invoice)
   return result
+}
+
+/** Publish after committing a composed settlement. */
+export async function publishInvoiceSettlement(invoice: Invoice) {
+  await invoicePaidEvent(invoice).catch(error => logEvent('error', 'inbox.payment_failed', { invoiceId: invoice.id, error }))
+  logEvent('info', 'payment.settled', { invoiceId: invoice.id, orderId: invoice.orderId, userId: invoice.userId, totalMinor: invoice.paidAmountMinor, currency: invoice.currency })
+  void import('@/modules/sms/server/sms').then(({ notifyAdmins }) => notifyAdmins('ADMIN_ORDER', { invoice: invoice.number, amount: formatMoney(invoice.paidAmountMinor, invoice.currency, 'fa-IR') }))
+    .catch(error => logEvent('error', 'sms.admin_failed', { invoiceId: invoice.id, error }))
+  if (invoice.orderId) await announcePaidOrder(invoice.orderId)
+  if (invoice.userId !== null) await emitExtensionEvent('payment.completed', { invoiceId: invoice.id, orderId: invoice.orderId, userId: invoice.userId, totalMinor: invoice.paidAmountMinor.toString(), currency: invoice.currency })
+  const { awardReferralForInvoice } = await import('@/modules/referrals/server/referrals')
+  await awardReferralForInvoice(invoice.id).catch(error => logEvent('error', 'referral.reward_failed', { invoiceId: invoice.id, message: error instanceof Error ? error.message : 'unknown' }))
 }
 /**
  * Closes an open invoice for good and gives back the wallet credit reserved on it. The invoice is

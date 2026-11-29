@@ -1,13 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import Link from '@/components/AppLink'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
-import { FOLLOW_UP_STATUS, type FollowUp, type FollowUpList } from '@/modules/livechat/domain/crm-follow-ups'
+import { FOLLOW_UP_STATUS, followUpSourceLabels, type FollowUp, type FollowUpList, type FollowUpSource } from '@/modules/livechat/domain/crm-follow-ups'
 import { faDate } from '../../store/shared'
 import styles from './follow-ups.module.css'
 
-type Fields = { title: string; dueDay: string; assigneeId?: number }
-type Save = (method: 'POST' | 'PATCH', input: Fields | (Partial<Fields> & { id: number; version: number; status?: 'DONE' | 'CANCELLED' })) => Promise<boolean>
+type Fields = { title: string; dueDay: string; assigneeId?: number; sourceKind?: FollowUpSource['kind']; sourceId?: number }
+type Save = (method: 'POST' | 'PATCH', input: Fields | (Partial<Fields> & { id: number; version: number; status?: 'DONE' | 'CANCELLED'; result?: string })) => Promise<boolean>
 
 function TaskFields({ data, task }: { data: FollowUpList; task?: FollowUp }) {
   return <>
@@ -27,6 +28,11 @@ function fieldsOf(form: HTMLFormElement): Fields {
   return { title: String(fields.get('title') ?? ''), dueDay: String(fields.get('dueDay') ?? ''), ...(staff ? { assigneeId: Number(staff) } : {}) }
 }
 
+function Source({ row }: { row: FollowUp }) {
+  if (row.source) return <Link className="sa-link" href={row.source.href}>مشاهدهٔ {followUpSourceLabels[row.source.kind]}</Link>
+  return row.contextual ? <p>دسترسی به فعالیت اصلی در محدودهٔ این حساب نیست.</p> : null
+}
+
 function TaskList({ data, busy, save }: { data: FollowUpList; busy: boolean; save: Save }) {
   const open = data.rows.filter(row => row.status === 'OPEN')
   const closed = data.rows.filter(row => row.status !== 'OPEN')
@@ -34,10 +40,22 @@ function TaskList({ data, busy, save }: { data: FollowUpList; busy: boolean; sav
     <h3>پیگیری‌های باز</h3>
     {open.length ? <ul className={styles.list}>{open.map(row => <li key={row.id}>
       <strong>{row.title}</strong>
+      <Source row={row} />
       <p>{row.assigneeName || 'بدون مسئول'} · <time dateTime={row.dueDay}>{faDate(row.dueDay)}</time>{row.dueDay < data.today ? ' · گذشته از موعد' : ''}</p>
+      {row.mayCancel && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void save('PATCH', { id: row.id, version: row.version, status: 'CANCELLED' })}>لغو پیگیری</button>}
       {row.mayEdit && <div className={styles.actions}>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void save('PATCH', { id: row.id, version: row.version, status: 'DONE' })}>انجام شد</button>
-        <details key={row.version}>
+        {row.contextual ? <details key={'result-' + row.version}>
+          <summary>ثبت نتیجه و پایان پیگیری</summary>
+          <form className={styles.form} onSubmit={event => {
+            event.preventDefault()
+            const result = String(new FormData(event.currentTarget).get('result') ?? '')
+            void save('PATCH', { id: row.id, version: row.version, status: 'DONE', result })
+          }}>
+            <label>نتیجهٔ پیگیری<textarea className="input" name="result" rows={3} required maxLength={1000} /></label>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>ثبت نتیجه</button>
+          </form>
+        </details> : <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void save('PATCH', { id: row.id, version: row.version, status: 'DONE' })}>انجام شد</button>}
+        <details key={'edit-' + row.version}>
           <summary>ویرایش پیگیری</summary>
           <form className={styles.form} onSubmit={event => {
             event.preventDefault()
@@ -54,13 +72,13 @@ function TaskList({ data, busy, save }: { data: FollowUpList; busy: boolean; sav
     </li>)}</ul> : <p>پیگیری بازی ثبت نشده است.</p>}
     {!!closed.length && <details className={styles.history}>
       <summary>سابقهٔ پیگیری‌ها</summary>
-      <ul className={styles.list}>{closed.map(row => <li key={row.id}><strong>{row.title}</strong><p>{FOLLOW_UP_STATUS[row.status]} · {row.assigneeName || 'بدون مسئول'} · <time dateTime={row.dueDay}>{faDate(row.dueDay)}</time></p></li>)}</ul>
+      <ul className={styles.list}>{closed.map(row => <li key={row.id}><strong>{row.title}</strong><p>{FOLLOW_UP_STATUS[row.status]} · {row.assigneeName || 'بدون مسئول'} · <time dateTime={row.dueDay}>{faDate(row.dueDay)}</time></p><Source row={row} />{row.result && <p className={styles.result}>{row.result}</p>}</li>)}</ul>
     </details>}
     {data.hasMore && <p>حداکثر ۵۰ پیگیری باز و ۲۰ مورد اخیر از سابقه نمایش داده می‌شود.</p>}
   </>
 }
 
-export default function FollowUps({ userId }: { userId: number }) {
+export default function FollowUps({ userId, draft, clearDraft }: { userId: number; draft?: (FollowUpSource & { title: string }) | null; clearDraft?: () => void }) {
   const href = `/api/admin/crm/follow-ups?userId=${userId}`
   const [data, setData] = useState<FollowUpList | null>(null)
   const [error, setError] = useState('')
@@ -69,6 +87,11 @@ export default function FollowUps({ userId }: { userId: number }) {
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
   const createForm = useRef<HTMLFormElement | null>(null)
+
+  const hasData = Boolean(data)
+  useEffect(() => {
+    if (draft && hasData) document.getElementById('follow-up-create')?.focus()
+  }, [draft, hasData])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -114,7 +137,8 @@ export default function FollowUps({ userId }: { userId: number }) {
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void save('POST', fieldsOf(event.currentTarget))
+    const fields = fieldsOf(event.currentTarget)
+    void save('POST', { ...fields, ...(draft ? { sourceKind: draft.kind, sourceId: draft.id } : {}) }).then(saved => { if (saved && draft) clearDraft?.() })
   }
 
   return <section className={`sa-card ${styles.panel}`} aria-labelledby="follow-ups-heading" aria-busy={busy}>
@@ -124,8 +148,9 @@ export default function FollowUps({ userId }: { userId: number }) {
     {!data && !error && <p role="status">در حال دریافت پیگیری‌ها…</p>}
     {data && <>
       <TaskList data={data} busy={busy} save={save} />
-      <form ref={createForm} className={styles.form} onSubmit={create}>
-        <h3>پیگیری تازه</h3>
+      <form key={draft ? `${draft.kind}:${draft.id}` : 'generic'} ref={createForm} className={styles.form} onSubmit={create}>
+        <h3 id="follow-up-create" tabIndex={-1}>پیگیری تازه</h3>
+        {draft && <div className={styles.context}><div><strong>{followUpSourceLabels[draft.kind]}</strong><p>{draft.title}</p></div><button type="button" className="btn btn-ghost btn-sm" onClick={clearDraft}>حذف ارتباط</button></div>}
         <TaskFields data={data} />
         {!data.mayAssign && <p>مسئول پیگیری خودتان هستید.</p>}
         <button className="btn btn-primary btn-sm" type="submit" disabled={busy}>ثبت پیگیری</button>

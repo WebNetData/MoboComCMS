@@ -5,6 +5,8 @@ import Link from '@/components/AppLink'
 import { useSearchParams } from '@/platform/routing/navigation'
 import { cycleMeta, kindMeta } from '@/modules/hosting/domain/catalog'
 import { HOSTING_RENEWAL_HORIZON_DAYS, SERVICE_STATUS, type ServiceStatus } from '@/modules/hosting/domain/services'
+import { renewalWalletReasonLabels, type HostingRenewalHistory } from '@/modules/hosting/domain/workspace'
+import { formatMoney } from '@/shared/money'
 import { Notice, Pager, fa, faDate, send, useJson } from '../../store/shared'
 import { HostingShell, toman } from '../shared'
 import RenewalReminderBatch from './RenewalReminderBatch'
@@ -15,12 +17,39 @@ type Row = {
   hasPassword: boolean; priceMinor: string; nextDueAt: string | null; renewalReminderAt: string | null; createdAt: string; allowTraffic: boolean | null; allowUpgrade: boolean | null
   user: { id: number; email: string; name: string | null }; product: { kind: string; fulfillment: string; allowTraffic: boolean; allowUpgrade: boolean }; provider: { name: string } | null; actions: Action[]
 }
-type Data = { services: Row[]; page: number; pages: number; total: number; waiting: number; tasks: number; renewalQueue: boolean }
+type Data = { services: Row[]; page: number; pages: number; total: number; waiting: number; tasks: number; renewalQueue: boolean; renewalHistory: HostingRenewalHistory | null }
 type Draft = { id: number; label: string; first: boolean; hostname: string; ipv4: string; ipv6: string; panelUrl: string; loginUser: string; password: string; note: string; allowTraffic: string; allowUpgrade: string }
 
 const ACTION: Record<string, string> = { TRAFFIC: 'ترافیک اضافه', UPGRADE: 'ارتقا', RENEW: 'تمدید', PROVISION: 'ساخت خودکار', DELIVER: 'تحویل', NOTE: 'به‌روزرسانی', SUSPEND: 'تعلیق', UNSUSPEND: 'رفع تعلیق', TERMINATE: 'حذف', REVEAL: 'نمایش رمز توسط مشتری' }
 const tri = (value: boolean | null) => (value === null ? '' : value ? 'on' : 'off')
 const fromTri = (value: string) => (value === 'on' ? true : value === 'off' ? false : null)
+const INVOICE_STATUS: Record<string, string> = { PAID: 'پرداخت‌شده', UNPAID: 'در انتظار پرداخت', EXPIRED: 'منقضی', VOID: 'باطل‌شده', PENDING: 'در انتظار ایجاد فاکتور', CANCELLED: 'لغوشده', FAILED: 'ناموفق', REFUNDED: 'برگشت‌خورده' }
+const DELIVERY_STATUS = { applied: 'تمدید اعمال شد', refunded: 'مبلغ به کیف پول برگشت', processing: 'در حال اعمال تمدید', failed: 'اعمال تمدید ناموفق', pending: 'در صف اعمال تمدید' }
+
+function RenewalHistory({ history }: { history: HostingRenewalHistory }) {
+  const events = [
+    ...history.invoices.map(invoice => ({ kind: 'invoice' as const, ...invoice })),
+    ...history.walletFailures.map(failure => ({ kind: 'failure' as const, ...failure })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  return <section className="sa-card hx-renewal-history" aria-labelledby="hx-renewal-history-title">
+    <header className="sa-card-head"><h2 id="hx-renewal-history-title">تاریخچهٔ تمدید</h2></header>
+    {!events.length ? <p className="sa-hint">هنوز فاکتور یا نتیجه‌ای برای تمدید این سرویس ثبت نشده است.</p> :
+      <ol className="hx-history">{events.map(event => <li key={`${event.kind}-${event.id}`}>
+        <div className="hx-renewal-event">
+          <b>{event.kind === 'failure' ? 'تمدید خودکار از کیف پول ناموفق بود' : event.method === 'wallet' ? 'تمدید خودکار از کیف پول' : 'درخواست تمدید دستی'}</b>
+          <time className="hx-spec" dateTime={event.at}>{faDate(event.at, true)}</time>
+        </div>
+        {event.kind === 'invoice' && <div className="hx-renewal-event">
+          <span>{event.number ? <>فاکتور <bdi>{event.number}</bdi></> : 'بدون فاکتور'} · {INVOICE_STATUS[event.status] || event.status}</span>
+          <span>{formatMoney(event.amountMinor, event.currency, 'fa-IR')}</span>
+          {event.delivery && <span>{DELIVERY_STATUS[event.delivery]}</span>}
+          {event.attempts !== null && <span>تلاش برای اعمال تمدید {fa(event.attempts)}</span>}
+        </div>}
+        {event.kind === 'failure' && <div className="hx-spec">{renewalWalletReasonLabels[event.reason]}</div>}
+        {event.dueAt && <div className="hx-spec">سررسید دوره <time dateTime={event.dueAt}>{faDate(event.dueAt)}</time></div>}
+      </li>)}</ol>}
+  </section>
+}
 
 function RenewalSummary({ total }: { total?: number }) {
   return <p className="hx-renewal-intro">
@@ -157,7 +186,8 @@ function Services({ serviceId }: { serviceId?: string }) {
             <td>{cycleMeta(row.cycle)?.label}<div className="hx-spec">{toman(row.priceMinor)}</div></td>
             {!renewalQueue && <td><ServiceDueDate dueAt={row.nextDueAt} reminderAt={null} showReminder={false} /></td>}
             <td><span className={`sa-state ${state?.tone || ''}`}>{state?.label || row.status}</span>{row.actions.filter((action) => action.status === 'WAITING' && (action.kind === 'TRAFFIC' || action.kind === 'UPGRADE')).map((action) => <div key={action.id} className="hx-task"><span>{action.detail}</span><button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void run({ op: 'complete-task', id: action.id }, 'کار انجام‌شده ثبت شد و به مشتری اطلاع داده شد.')}>اعمال شد</button></div>)}</td>
-            <td><div className="hx-actions">
+<td><div className="hx-actions">
+{!serviceId && row.cycle !== 'HOURLY' && <Link className="btn btn-ghost btn-sm" href={`/admin/hosting/services?serviceId=${row.id}#hx-renewal-history-title`}>تمدیدها</Link>}
               {row.status !== 'TERMINATED' && <button type="button" className={`btn btn-sm ${waiting ? 'btn-primary' : 'btn-ghost'}`} onClick={() => edit(row)}>{waiting ? 'تحویل' : 'ویرایش'}</button>}
               {row.status === 'ACTIVE' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => change(row, 'SUSPEND')}>تعلیق</button>}
               {row.status === 'SUSPENDED' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => change(row, 'UNSUSPEND')}>رفع تعلیق</button>}
@@ -173,5 +203,6 @@ function Services({ serviceId }: { serviceId?: string }) {
       </table></div>}
       {data && <Pager page={data.page} pages={data.pages} onPage={setPage} />}
     </section>
+{data?.renewalHistory && <RenewalHistory history={data.renewalHistory} />}
   </HostingShell>
 }

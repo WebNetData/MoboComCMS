@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from '@/platform/routing/navigation'
 import Link from '@/components/AppLink'
 import StatusBadge from '@/components/StatusBadge'
 import { useI18n } from '@/i18n/LocaleProvider'
@@ -29,6 +30,11 @@ const STATUSES = ['', 'CONFIRMED', 'PENDING', 'FAILED', 'REFUNDED']
 const PROVIDER_FA: Record<string, string> = { WALLET: 'کیف پول', PLISIO: 'Plisio (رمزارز)', CARD_TRANSFER: 'کارت به کارت', FRENZYEX: 'درگاه ارزی ریالی', MELLAT: 'بانک ملت', MANUAL: 'ثبت دستی', SNAPPPAY: 'اسنپ‌پی' }
 
 export default function AdminPaymentsPage() {
+  return <Suspense><PaymentsLedger /></Suspense>
+}
+
+function PaymentsLedger() {
+  const paymentId = useSearchParams().get('paymentId')
   const { t, locale } = useI18n()
   const isFa = locale === 'fa'
   const [rows, setRows] = useState<Payment[]>([])
@@ -38,11 +44,11 @@ export default function AdminPaymentsPage() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const res = await fetch(`/api/admin/payments?status=${status}&q=${encodeURIComponent(q)}`).catch(() => null)
+    const res = await fetch('/api/admin/payments?' + new URLSearchParams({ status, q, ...(paymentId ? { paymentId } : {}) })).catch(() => null)
     const body = res?.ok ? await res.json().catch(() => null) : null
     if (Array.isArray(body)) setRows(body)
     setLoading(false)
-  }, [status, q])
+  }, [status, q, paymentId])
 
   useEffect(() => {
     load()
@@ -71,6 +77,7 @@ export default function AdminPaymentsPage() {
           <h1 className="h2">{t.ledger}</h1>
           <p className="muted">{t.ledgerHint}</p>
         </div>
+        {paymentId && <Link href="/admin/payments" className="btn btn-ghost">نمایش همهٔ پرداخت‌ها</Link>}
         <Link href="/admin/finance" className="btn btn-ghost">{t.financeAdmin}</Link>
       </div>
 

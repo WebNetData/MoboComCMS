@@ -1,13 +1,14 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
 
-export async function customerHostingHistory(userId: number, actor: AuthedUser | undefined) {
-  if (!actor || !currentAdminHasPermission(actor, 'hosting.manage') || !await isModuleEnabled('hosting')) {
+export async function customerHostingHistory(userId: number, actor: AuthedUser | undefined, id?: number, reader: Pick<Prisma.TransactionClient, 'hostingService' | 'setting'> = db) {
+  if (!actor || !currentAdminHasPermission(actor, 'hosting.manage') || !await isModuleEnabled('hosting', reader)) {
     return { status: 'restricted' as const, rows: [], hasMore: false }
   }
-  const rows = await db.hostingService.findMany({
-    where: { userId }, take: 31, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+  const rows = await reader.hostingService.findMany({
+    where: { userId, id }, take: 31, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     select: { id: true, label: true, hostname: true, status: true, nextDueAt: true, updatedAt: true },
   })
   return {

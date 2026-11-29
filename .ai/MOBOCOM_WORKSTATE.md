@@ -1,3 +1,9 @@
+# Customer and payment follow-through — 2026-11-29
+
+Authoritative checkout is `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
+It contains Pay discrepancy cases, buyer service tracking, contextual CRM follow-ups
+and cloud renewals. [Handoff and results](../docs/agent/handoffs/OPERATIONS_PACK.md#customer-and-payment-follow-through--2026-11-29).
+
 # Operations development pack — 2026-11-29
 
 Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.

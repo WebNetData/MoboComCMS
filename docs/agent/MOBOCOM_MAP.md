@@ -1,3 +1,8 @@
+Pay financial reports now include a cross-day discrepancy queue. Customer
+requests project the existing Forms, Store and Support records, CRM tasks link
+scoped activities, and Cloud renewal actions and history follow the existing
+Checkout and Hosting modules. [Handoff](handoffs/OPERATIONS_PACK.md#customer-and-payment-follow-through--2026-11-29).
+
 The operations pack composes Support/Store/Forms expert work, CRM customer
 activity, Billing destination cutover, Hosting attention and section
 publication quality in existing Admin owners. [Handoff](handoffs/OPERATIONS_PACK.md).

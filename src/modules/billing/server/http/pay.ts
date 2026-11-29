@@ -13,7 +13,7 @@ import { normalizePaySettings, text } from '@/modules/billing/domain/pay-policy'
 import { PayError, type PayPaymentView } from '@/modules/billing/domain/pay'
 import { listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { requirePayPayer, payReceipts, reviewPayReceipt, previewPayStatement, statementAccounts } from '@/modules/billing/server/pay'
-import { bankReplacementPreview, replacePayBankAccount, payActionAlerts, payFinancialPeriod, changePayFinancialPeriod } from '@/modules/billing/server/pay'
+import { bankReplacementPreview, replacePayBankAccount, payActionAlerts, payFinancialPeriod, changePayFinancialPeriod, readDiscrepancyCases, saveDiscrepancyCase } from '@/modules/billing/server/pay'
 import { payCenterGet, payCenterWrite } from './pay-center'
 import {
   applyPayMerchant,
@@ -241,6 +241,18 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       return apiOk(await adminPayPaymentDetails(actor, input.id))
     }
     if (req.method === 'GET' && resource === 'reports') return await financialReportResponse(req, actor, 'admin')
+    if (resource === 'discrepancy-cases') {
+      if (req.method === 'GET') {
+        const response = apiOk(await readDiscrepancyCases(actor, req.nextUrl.searchParams))
+        response.headers.set('Cache-Control', 'private, no-store')
+        return response
+      }
+      if (req.method === 'POST') {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+        return apiOk(await saveDiscrepancyCase(actor, await readJsonObject(req, 4096)))
+      }
+    }
     if (resource === 'financial-periods') {
       if (req.method === 'GET') return apiOk(await payFinancialPeriod(actor, req.nextUrl.searchParams))
       if (req.method === 'POST') {

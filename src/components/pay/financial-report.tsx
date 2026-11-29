@@ -11,6 +11,7 @@ import s from "./Pay.module.css";
 import layout from "./WorkspaceContent.module.css";
 import styles from "./FinancialReport.module.css";
 import DailyBank from "./admin/daily-bank";
+import DiscrepancyCases, { type DiscrepancySelection } from "./admin/discrepancy-cases";
 import { lastDays } from "@/shared/time/day";
 import FinancialPeriod from "./admin/financial-period";
 
@@ -80,6 +81,7 @@ function Closing({ report }: { report: PayFinancialReport }) {
 }
 
 export default function FinancialReport({ area, terminals = [] }: { area: "admin" | "merchant"; terminals?: PayTerminalView[] }) {
+  const [discrepancy, setDiscrepancy] = useState<DiscrepancySelection | null>(null);
   const endpoint = area === "admin" ? "/api/admin/mobocom-pay/reports" : "/api/pay/reports";
   const [request, setRequest] = useState({ key: 0, from: "", to: "", terminalId: "" });
   const [result, setResult] = useState<Result>();
@@ -141,10 +143,14 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
           </>}
         </div>}
       </section>
+      {area === "admin" && <DiscrepancyCases selection={discrepancy} select={setDiscrepancy} />}
       {!current && <p className={styles.empty} role="status">در حال دریافت گزارش…</p>}
       {current && "error" in current && <ErrorNotice error={current.error} />}
       {report && <>
-        {report.dailyBank && <DailyBank data={report.dailyBank} />}
+        {report.dailyBank && <DailyBank key={report.dailyBank.day} data={report.dailyBank} onTrack={selection => {
+          setDiscrepancy(selection);
+          document.getElementById("pay-discrepancy-title")?.focus();
+        }} />}
         {area === "admin" && <FinancialPeriod key={report.from + report.to} from={report.from} to={report.to} onSelect={selectPeriod} />}
         <Breakdown key={report.from + report.to + report.terminalId} report={report}>
           {report.terminalId ? <p className={s.notice}>تسویه به کیف پول پذیرنده تعلق دارد. برای دیدن جمع‌بندی تسویه، «همهٔ پایانه‌ها» را انتخاب کنید.</p> : <Closing report={report} />}

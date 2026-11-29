@@ -1,3 +1,8 @@
+import { useState } from 'react'
+import { discrepancyKinds } from '@/modules/billing/domain/pay-reconciliation-day'
+import { api } from '../client'
+import s from '../Pay.module.css'
+import { discrepancyEndpoint, type DiscrepancySelection } from './discrepancy-cases'
 import Link from '@/components/AppLink'
 import type { DailyBankComparison, DailyBankEntry, DailyBankKind } from '@/modules/billing/domain/pay-reconciliation-day'
 import { jalaliDayLabel } from '@/shared/time/jalali'
@@ -21,7 +26,7 @@ const categories: { kind: DailyBankKind; title: string; detail: string }[] = [
 const clock = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' })
 const count = (value: number) => value.toLocaleString('fa-IR')
 
-function Entry({ item }: { item: DailyBankEntry }) {
+function Entry({ item, track }: { item: DailyBankEntry; track?: () => void }) {
   return <li className={styles.entry}>
     <div>
       {item.paymentId ? <Link href={root + '/payments?payment=' + encodeURIComponent(item.paymentId)}>سفارش <bdi>{item.order}</bdi></Link> : <strong>{item.bank}</strong>}
@@ -33,10 +38,45 @@ function Entry({ item }: { item: DailyBankEntry }) {
       {item.evidenceAt && <span>زمان مدرک <time dateTime={item.evidenceAt}>{clock.format(new Date(item.evidenceAt))}</time></span>}
       {item.reference && <span>شماره پیگیری <bdi>{item.reference}</bdi></span>}
     </div>
+    {track && <button type="button" className={s.secondary} onClick={track}>پیگیری مغایرت</button>}
   </li>
 }
 
-export default function DailyBank({ data, snapshot = false }: { data: DailyBankComparison; snapshot?: boolean }) {
+function IssueEntries({ data, kind, title, onTrack }: {
+  data: DailyBankComparison; kind: DailyBankKind; title: string; onTrack?: (selection: DiscrepancySelection) => void
+}) {
+  const [page, setPage] = useState<{ entries: DailyBankEntry[]; count: number; offset: number }>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const group = data.groups[kind]
+  const { entries, count: total, offset } = page ?? { entries: group?.entries ?? [], count: group?.count ?? 0, offset: 0 }
+  const trackingKind = discrepancyKinds.find(item => item === kind)
+  async function move(next: number) {
+    setBusy(true)
+    setError('')
+    try {
+      const { group: updated } = await api<{ group: { entries: DailyBankEntry[]; count: number } | null }>(
+        discrepancyEndpoint + '?' + new URLSearchParams({ day: data.day, kind, offset: String(next) }),
+      )
+      setPage({ entries: updated?.entries ?? [], count: updated?.count ?? 0, offset: next })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'دریافت ادامهٔ مغایرت‌ها ناموفق بود.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <>
+    <ul className={styles.entries}>{entries.map(item => <Entry key={item.id} item={item} track={onTrack && trackingKind ? () => onTrack({ kind: trackingKind, day: data.day, entry: item, title }) : undefined} />)}</ul>
+    {(total > entries.length || offset > 0) && <p className={styles.muted}>{count(entries.length)} مورد از {count(total)} مورد · صفحهٔ {count(Math.floor(offset / 15) + 1)}</p>}
+    {onTrack && trackingKind && (total > 15 || offset > 0) && <div className={s.actions}>
+      <button type="button" className={s.secondary} disabled={busy || offset === 0} onClick={() => void move(Math.max(0, offset - 15))}>موارد قبلی</button>
+      <button type="button" className={s.secondary} disabled={busy || offset + 15 >= total} onClick={() => void move(offset + 15)}>موارد بعدی</button>
+    </div>}
+    {error && <p role="alert" className={styles.muted}>{error}</p>}
+  </>
+}
+
+export default function DailyBank({ data, snapshot = false, onTrack }: { data: DailyBankComparison; snapshot?: boolean; onTrack?: (selection: DiscrepancySelection) => void }) {
   const active = categories.filter(item => data.groups[item.kind]?.count)
   const quiet = categories.filter(item => !data.groups[item.kind]?.count)
   return <section className={`${layout.panel} ${styles.panel}`} aria-label={snapshot ? 'تطبیق بانکی نسخهٔ ثبت‌شده' : 'تطبیق بانکی روزانه'}>
@@ -57,8 +97,7 @@ export default function DailyBank({ data, snapshot = false }: { data: DailyBankC
           {group.observed !== '0' && <span>مدرک واریز <bdi>{money(group.observed)}</bdi></span>}
         </p>}
         {examples.length > 0 && <details><summary aria-label={'مشاهدهٔ موارد ' + title}>مشاهدهٔ موارد</summary>
-          <ul className={styles.entries}>{examples.map(item => <Entry key={item.id} item={item} />)}</ul>
-          {(group?.count ?? 0) > examples.length && <p className={styles.muted}>{count(examples.length)} مورد از {count(group!.count)} مورد نمایش داده شده است.</p>}
+          <IssueEntries data={data} kind={kind} title={title} onTrack={snapshot ? undefined : onTrack} />
           {kind === 'UNLINKED_BANK' && <Link href={root + '/bank-events'}>دفتر رویدادهای بانکی</Link>}
           {kind === 'UNLINKED_SMS' && <Link href={root + '/reconciliation'}>میز مغایرت‌ها</Link>}
         </details>}

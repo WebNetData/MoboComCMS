@@ -9,7 +9,7 @@ import { readPayFinancialReport } from './financial-report'
 
 const actions = new Set<PayPeriodAction>(['SUBMIT', 'ASSIGN', 'REVIEW', 'CLOSE', 'CORRECT'])
 
-async function reviewers(tx: Prisma.TransactionClient) {
+export async function payReviewers(tx: Prisma.TransactionClient) {
   const users = await tx.user.findMany({
     where: { role: 'ADMIN', status: 'ACTIVE', erasedAt: null },
     select: { id: true, name: true, roleId: true, roleRef: { select: { permissions: true } } },
@@ -25,7 +25,7 @@ async function periodView(tx: Prisma.TransactionClient, fromDay: string, toDay: 
       where: { fromDay_toDay: { fromDay, toDay } },
       include: { revisions: { orderBy: { version: 'desc' }, take: 30, select: { version: true, actorId: true, reviewerId: true, action: true, note: true, createdAt: true } } },
     }),
-    reviewers(tx),
+    payReviewers(tx),
     tx.payFinancialPeriod.findMany({ orderBy: { fromDay: 'desc' }, take: 24, select: { fromDay: true, toDay: true, status: true } }),
   ])
   if (!period) return { period: null, reviewers: staff, recent }
@@ -81,7 +81,7 @@ export function changePayFinancialPeriod(actor: PayActor, input: Record<string, 
     if ((action === 'REVIEW' || action === 'CLOSE') && existing?.reviewerId !== actor.id) throw new PayError('فقط مسئول تعیین‌شده می‌تواند نتیجهٔ بررسی را ثبت یا دوره را ببندد', 403)
     if (action === 'CLOSE' && to >= new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' }).format(new Date())) throw new PayError('دوره پس از پایان روز آخر بسته می‌شود', 422)
     const reviewerId = action === 'SUBMIT' || action === 'ASSIGN' ? input.reviewerId : existing?.reviewerId
-    if (typeof reviewerId !== 'number' || !(await reviewers(tx)).some(user => user.id === reviewerId) || await globalAuthenticationDenied(reviewerId, new Date(), tx)) throw new PayError('مسئول مجاز بررسی را انتخاب کنید', 422)
+    if (typeof reviewerId !== 'number' || !(await payReviewers(tx)).some(user => user.id === reviewerId) || await globalAuthenticationDenied(reviewerId, new Date(), tx)) throw new PayError('مسئول مجاز بررسی را انتخاب کنید', 422)
 
     const previous = existing && await tx.payFinancialPeriodRevision.findUniqueOrThrow({ where: { periodId_version: { periodId: existing.id, version } } })
     const snapshot = action === 'ASSIGN' && previous ? previous.snapshot

@@ -41,13 +41,17 @@ export async function handoffExpertOrderTicket(tx: Prisma.TransactionClient, con
   })
 }
 
-export async function findExpertOrderTicketIds(client: TicketReader, userId: number, keys: Context['key'][]) {
-  if (!keys.length) return new Map<string, number>()
+/** Customer summaries reveal only the workflow state and link of the exact conversation. */
+export async function findExpertOrderTicketStates(client: TicketReader, userId: number, work: Pick<Context, 'key' | 'orderId'>[]) {
+  if (!work.length) return new Map<string, { id: number; status: string }>()
+  const orders = new Map<string, number>(work.map(item => [item.key, item.orderId]))
   const found = await client.ticket.findMany({
-    where: { userId, expertRequestKey: { in: keys } },
-    select: { expertRequestKey: true, id: true },
+    where: { userId, expertRequestKey: { in: [...orders.keys()] } },
+    select: { expertRequestKey: true, orderId: true, id: true, status: true },
   })
-  return new Map(found.flatMap(({ expertRequestKey, id }) => expertRequestKey ? [[expertRequestKey, id] as const] : []))
+  return new Map(found.flatMap(({ expertRequestKey, orderId, id, status }) =>
+    expertRequestKey && orderId !== null && orders.get(expertRequestKey) === orderId
+      ? [[expertRequestKey, { id, status }] as const] : []))
 }
 
 function prepareMessage(input: Input) {

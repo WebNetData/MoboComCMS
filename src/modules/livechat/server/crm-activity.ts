@@ -13,12 +13,12 @@ export async function crmActivity(userId: number, actor?: AuthedUser) {
     customerHostingHistory(userId, actor).catch(() => ({ status: 'unavailable' as const, rows: [], hasMore: false })),
   ])
   const payment: CrmEvent[] = billing.rows.map(row => ({
-    at: new Date(row.at), kind: 'payment', title: 'پرداخت #' + row.id,
+    at: new Date(row.at), kind: 'payment', followUpSource: row.href ? { kind: 'payment', id: row.id } : undefined, title: 'پرداخت #' + row.id,
     detail: [payments[row.state] ?? row.state, row.amount + ' ' + (amountUnit[row.currency] ?? row.currency), row.invoice && 'فاکتور ' + row.invoice].filter(Boolean).join(' · '),
     href: row.href, tone: row.state === 'CONFIRMED' ? 'ok' : row.state === 'FAILED' ? 'bad' : 'warn',
   }))
   const cloud: CrmEvent[] = hosting.rows.map(row => ({
-    at: new Date(row.at), kind: 'hosting', title: row.label || 'سرویس ابری #' + row.id,
+    at: new Date(row.at), kind: 'hosting', followUpSource: { kind: 'hosting', id: row.id }, title: row.label || 'سرویس ابری #' + row.id,
     detail: [SERVICE_STATUS[row.state as ServiceStatus]?.label ?? row.state, row.hostname].filter(Boolean).join(' · '),
     href: row.href, tone: row.state === 'ACTIVE' ? 'ok' : row.state === 'FAILED' ? 'bad' : 'warn',
   }))

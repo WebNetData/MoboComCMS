@@ -20,6 +20,7 @@ const storeRoute = load('src/app/api/admin/store/orders/[id]/expert-ticket/route
 const formRoute = load('src/app/api/admin/forms/submissions/[id]/expert-ticket/route.ts')
 const ticketsRoute = load('src/app/api/tickets/[id]/route.ts')
 const deskRoute = load('src/app/api/admin/expert-work-sla/route.ts')
+const { customerStoreServiceOrders } = load('src/modules/store/server/customer-service-orders.ts')
 const { transitionOrder } = load('src/modules/store/server/orders.ts')
 const { myRequests, workOnSubmission } = load('src/modules/forms/server/paid.ts')
 const { TEMPLATES } = load('src/modules/forms/domain/forms.ts')
@@ -81,9 +82,21 @@ async function main() {
     data: { formId: form.id, userId: buyer.id, orderId: paid.id, payStatus: 'PAID', paidAt: new Date(), amountMinor: paid.totalMinor, currency: paid.currency, stage: 'OPEN', data: '[]' },
   })
   const scope = { actorId: specialist.id, manager: false }
+  const trackStore = async (user = buyer) => (await customerStoreServiceOrders(user.id, shop.id))[0]?.tracker
+  const trackForm = async (user = buyer) => (await myRequests(user.id)).find(row => row.id === submission.id)?.tracker
   const callStore = (actor, body) => request(storeRoute, where.store, shop.id, actor, body)
   const callForm = (actor, body) => request(formRoute, where.form, submission.id, actor, body)
   const verification = { purpose: 'verification', version: null }
+  const unrelated = await db.ticket.create({ data: {
+    expertRequestKey: `form:${submission.id}`, orderId: shop.id, userId: buyer.id, subject: 'Wrong-order ticket', status: 'PENDING',
+  } })
+  assert.equal((await trackStore()).stage, 'در صف کارشناس')
+  assert.equal((await trackStore()).acceptedAt, null)
+  assert.equal((await trackForm()).acceptedAt, null)
+  assert.equal((await trackForm()).ticketId, null, 'a source key alone does not authorize an unrelated order link')
+  await db.ticket.delete({ where: { id: unrelated.id } })
+  assert.equal(await trackStore(stranger), undefined)
+  assert.equal(await trackForm(stranger), undefined)
   const { expertWorkQueue } = load('src/modules/support/server/expert-work-sla.ts')
   const queueAt = new Date(Date.now() + 48 * 3_600_000)
   assert.ok((await expertWorkQueue('form', null, queueAt)).items.find(item => item.id === submission.id)?.deadlines.some(deadline => deadline.kind === 'claim'))
@@ -111,6 +124,13 @@ async function main() {
   assert.equal((await callForm(colleague, verification)).status, 403, 'other named specialist cannot write form work')
   assert.equal((await callStore(specialist)).data.ticket, null, 'taking an order alone creates no ticket')
   assert.equal((await callForm(specialist)).data.ticket, null, 'taking a form alone creates no ticket')
+  const firstStore = await trackStore()
+  const firstForm = await trackForm()
+  for (const track of [firstStore, firstForm]) {
+    assert.ok(Number.isFinite(Date.parse(track.acceptedAt)))
+    assert.equal(track.ticketId, null)
+    assert.equal(track.action, 'none')
+  }
 
   assert.equal((await callForm(specialist, { purpose: 'detail', message: 'کد تأیید را بفرستید', version: null })).status, 400)
   const twoOpenings = await Promise.all([callStore(specialist, verification), callStore(specialist, verification)])
@@ -129,6 +149,8 @@ async function main() {
   assert.ok(formTicket)
   assert.equal((await expertWorkQueue('form', null, queueAt)).items.some(item => item.id === submission.id), false, 'waiting for the customer pauses delivery')
   assert.equal((await myRequests(buyer.id)).find(row => row.id === submission.id).expertTicketId, formTicket.id)
+  assert.deepEqual(await trackStore(), { ...firstStore, action: 'reply', ticketId: storeTicket.id })
+  assert.deepEqual(await trackForm(), { ...firstForm, action: 'reply', ticketId: formTicket.id })
   assert.equal((await request(ticketsRoute, where.ticket, storeTicket.id, stranger)).status, 403)
   const read = await request(ticketsRoute, where.ticket, storeTicket.id, buyer)
   assert.equal(read.data.expertRequest, 'store')
@@ -138,6 +160,7 @@ async function main() {
   const reply = message => request(ticketsRoute, where.ticket, storeTicket.id, buyer, { message, asCustomer: true })
   assert.equal((await reply('۱۲۳۴۵۶')).status, 422)
   assert.equal((await reply('تأیید را در سایت انجام دادم.')).status, 200)
+  assert.equal((await trackStore()).action, 'none')
   assert.equal(await db.orderEvent.count({ where: { orderId: shop.id, status: 'EXPERT_WAIT_END' } }), 1)
   assert.ok((await expertWorkQueue('store', null, queueAt)).items.find(item => item.id === shop.id)?.deadlines.some(deadline => deadline.kind === 'reply'))
   assert.equal((await callStore(specialist, { purpose: 'detail', message: 'از همکاری شما متشکریم.', version: storeTicket.version })).status, 409, 'stale revision')
@@ -166,13 +189,22 @@ async function main() {
   assert.equal((await callForm(colleague)).data.ticket.id, formTicket.id)
   assert.equal((await assign('form', submission.id, colleague.id, specialist.id)).status, 200)
 
+  assert.equal((await trackStore()).acceptedAt, firstStore.acceptedAt)
+  assert.equal((await trackForm()).acceptedAt, firstForm.acceptedAt)
+  assert.equal(await db.orderEvent.count({ where: { orderId: paid.id, status: 'FORM_ACCEPTED', visible: false } }), 1)
   await workOnSubmission(submission.id, specialist, { stage: 'DONE' })
+  assert.deepEqual(await trackForm(), { ...firstForm, stage: (await myRequests(buyer.id)).find(row => row.id === submission.id).stageLabel, ticketId: formTicket.id })
   assert.equal((await callForm(specialist, verification)).status, 409, 'completed form cannot send new messages')
   await transitionOrder({ orderId: shop.id, scope, actorId: specialist.id, to: 'PROCESSING', notify: false })
   await transitionOrder({ orderId: shop.id, scope, actorId: specialist.id, to: 'DELIVERED', notify: false })
   assert.equal((await callStore(specialist, verification)).status, 409, 'delivered order cannot send new messages')
   assert.equal((await callStore(specialist)).data.ticket.id, storeTicket.id, 'existing ticket still visible after delivery')
-  console.log('Expert orders: paid queue filters, scoped claims, same-thread reassignment, paused deadline and safe customer replies passed')
+  const completedStore = await trackStore()
+  assert.notEqual(completedStore.stage, firstStore.stage)
+  assert.equal(completedStore.acceptedAt, firstStore.acceptedAt)
+  assert.equal(completedStore.action, 'none')
+  assert.equal(completedStore.ticketId, storeTicket.id)
+  console.log('Expert orders: paid queue filters, scoped claims, same-thread reassignment, paused deadline, safe replies and customer tracker passed')
 }
 
 async function cleanup() {

@@ -1,3 +1,4 @@
+import { EXPERT_FORM_ACCEPTED } from '@/modules/support/domain/service-order-tracker'
 import { readGiftOrder } from '@/modules/store/domain/gift-order'
 import { assertOrderDispatchReady } from '@/modules/store/server/packing'
 import { deviceIdentifiers, type DeviceIdentifier } from '@/modules/store/domain/device-identifiers'
@@ -349,7 +350,7 @@ function loadAdminOrder(orderId: number, scope?: OrderWorkScope) {
       user: { select: { id: true, name: true, email: true, phone: true, createdAt: true } },
       productDelivery: { select: { id: true, status: true, trackingCode: true, deliveryNote: true, deliveredAt: true, address: true, scheduledDate: true, scheduledSlot: true, digitalDelivery: true } },
       invoice: { select: { id: true, number: true, status: true, discountMinor: true, walletAppliedMinor: true } },
-      events: { where: { status: { notIn: ['EXPERT_WAIT_START', 'EXPERT_WAIT_END'] } }, orderBy: { createdAt: 'asc' } },
+      events: { where: { status: { notIn: ['EXPERT_WAIT_START', 'EXPERT_WAIT_END', EXPERT_FORM_ACCEPTED] } }, orderBy: { createdAt: 'asc' } },
       payments: { select: { id: true, provider: true, status: true, amountMinor: true, currency: true, createdAt: true }, orderBy: { id: 'asc' } },
       gateway: { select: { name: true } },
     },
