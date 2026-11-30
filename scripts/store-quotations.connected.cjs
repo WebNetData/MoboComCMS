@@ -13,7 +13,7 @@ async function main(){
  const location=await db.stockLocation.create({data:{name:stamp,kind:'SHOP',active:true,sellsOnline:true}});ids.locations.push(location.id)
  const product=await db.product.create({data:{slug:stamp,name:'لپ‌تاپ آزمون پیش‌فاکتور',sku:stamp,kind:'PHYSICAL',currency:'IRT',price:1000,priceMinor:1000n,costMinor:500n,stock:20,active:true,approval:'APPROVED'}});ids.products.push(product.id)
  await db.locationStock.create({data:{locationId:location.id,productId:product.id,itemKey:product.id+':0',quantity:20}})
- await db.walletAccount.create({data:{userId:buyer.id,currency:'IRT',balanceMinor:10000n}})
+ await db.walletAccount.create({data:{userId:buyer.id,currency:'IRR',balanceMinor: 10000n * 10n}})
  const raw={userId:buyer.id,title:'پیشنهاد آزمون',expiresAt:new Date(Date.now()+3600000).toISOString(),discount:'100',lines:[{productId:product.id,quantity:1,variantId:null}]}
  viewer=buyer;assert.equal((await api.POST_admin(request('/api/admin/store/quotations','POST',raw))).status,403)
  viewer=manager;const created=await api.POST_admin(request('/api/admin/store/quotations','POST',raw));assert.equal(created.status,201);const made=await created.json(),row=await db.storeQuotation.findUniqueOrThrow({where:{id:made.id}})
@@ -24,7 +24,7 @@ async function main(){
  const oldFingerprint=preview.fingerprint
  await db.product.updateMany({where:{id:product.id},data:{price:1200,priceMinor:1200n}})
  const rejected=await api.POST_checkout(request('/api/store/quotations/'+row.token+'/checkout','POST',{confirmed:true,fingerprint:oldFingerprint,shippingMode:'PICKUP',payWith:'wallet'}),context(row.token));assert.equal(rejected.status,409)
- assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:buyer.id,currency:'IRT'}}})).balanceMinor,10000n)
+ assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:buyer.id,currency:'IRR'}}})).balanceMinor / 10n,10000n)
  preview=await owner.quotationPreview(row.token);assert(preview.changed);assert.equal(preview.cart.itemsTotal,1100)
  const payload={confirmed:true,fingerprint:preview.fingerprint,shippingMode:'PICKUP',payWith:'wallet'}
  const responses=await Promise.all([api.POST_checkout(request('/api/store/quotations/'+row.token+'/checkout','POST',payload),context(row.token)),api.POST_checkout(request('/api/store/quotations/'+row.token+'/checkout','POST',payload),context(row.token))])
@@ -32,7 +32,7 @@ async function main(){
  const paid=results.find(result=>result.paid)||results[0];assert(paid.paid)
  const replay=await api.POST_checkout(request('/api/store/quotations/'+row.token+'/checkout','POST',payload),context(row.token));assert.equal(replay.status,200);assert.equal((await replay.json()).orderId,paid.orderId)
  const online=await db.order.findUniqueOrThrow({where:{id:paid.orderId},include:{invoice:true,payments:true}});assert.equal(online.totalMinor,1100n);assert.equal(online.invoice.discountMinor,100n);assert.equal(online.invoice.totalMinor,1100n);assert(online.invoice.expiresAt<=row.expiresAt);assert.equal(online.payments.length,1);assert.equal((await db.storeQuotation.findUniqueOrThrow({where:{id:row.id}})).orderId,online.id)
- assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:buyer.id,currency:'IRT'}}})).balanceMinor,8900n)
+ assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:buyer.id,currency:'IRR'}}})).balanceMinor / 10n,8900n)
  viewer=manager
  const expires=await owner.createQuotation(raw,manager.id,async()=>{},async()=>{});const exp=await db.storeQuotation.findUniqueOrThrow({where:{id:expires.id}});await db.storeQuotation.updateMany({where:{id:exp.id,status:'OPEN'},data:{expiresAt:new Date(Date.now()-1000)}});assert(!(await owner.quotationPreview(exp.token)).available)
  const canceled=await owner.createQuotation(raw,manager.id,async()=>{},async()=>{}),cancelRow=await db.storeQuotation.findUniqueOrThrow({where:{id:canceled.id}});await owner.cancelQuotation(cancelRow.id,cancelRow.updatedAt.toISOString(),async()=>{},async()=>{});await assert.rejects(owner.cancelQuotation(cancelRow.id,cancelRow.updatedAt.toISOString(),async()=>{},async()=>{}))

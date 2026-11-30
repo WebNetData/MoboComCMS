@@ -47,10 +47,10 @@ const DAY = 86_400_000
 const member = async (key, wallet = 2_000_000n) => {
   const user = await db.user.create({ data: { email: `${prefix}-${key}@example.invalid`, passwordHash: 'test-only' } })
   owned.users.push(user.id)
-  if (wallet) await db.walletAccount.create({ data: { userId: user.id, currency: 'IRT', balanceMinor: wallet } })
+  if (wallet) await db.walletAccount.create({ data: { userId: user.id, currency: 'IRR', balanceMinor: wallet * 10n } })
   return user
 }
-const balance = async (user) => (await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: user.id, currency: 'IRT' } } })).balanceMinor
+const balance = async (user) => (await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: user.id, currency: 'IRR' } } })).balanceMinor / 10n
 const periods = (user) => db.userMembership.findMany({ where: { userId: user.id }, orderBy: { id: 'asc' } })
 const live = async (user) => (await periods(user)).filter((row) => !row.revokedAt)
 

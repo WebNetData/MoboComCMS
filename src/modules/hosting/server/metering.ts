@@ -4,7 +4,7 @@ import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { getModuleSettings, isModuleEnabled } from '@/extensions/server/modules'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
-import { moveWallet } from '@/modules/wallet/server/wallet'
+import { moveWallet, walletBalanceMinor as balanceOf } from '@/modules/wallet/server/wallet'
 import { legacyNumber, normalizeCurrency } from '@/shared/money'
 import { kindMeta } from '@/modules/hosting/domain/catalog'
 import { floorHour, hourlyMinHours, hourlyStep, hoursDue, lifecycleSettings, normalizeServiceName, runwayHours } from '@/modules/hosting/domain/services'
@@ -20,9 +20,6 @@ class Moved extends Error {}
 const notify = (userId: number, serviceId: number, key: string, titleFa: string, bodyFa: string) =>
   createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:${key}`, titleFa, titleEn: titleFa, bodyFa, bodyEn: bodyFa, href: `/dashboard/services/${serviceId}` })
     .then(() => 1).catch((error) => { logEvent('error', 'hosting.notify_failed', { serviceId, key, error }); return 0 })
-
-const balanceOf = async (userId: number, currency: string) =>
-  (await db.walletAccount.findUnique({ where: { userId_currency: { userId, currency } }, select: { balanceMinor: true } }))?.balanceMinor ?? 0n
 
 async function unpaidSuspension(serviceId: number) {
   const last = await db.hostingAction.findFirst({ where: { serviceId, kind: { in: ['SUSPEND', 'UNSUSPEND'] } }, orderBy: { id: 'desc' }, select: { kind: true, actor: true } })

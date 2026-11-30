@@ -46,15 +46,15 @@ function load(file) {
 const member = async (key, wallet) => {
   const user = await db.user.create({ data: { email: `${prefix}-${key}@example.invalid`, passwordHash: 'test-only' } })
   owned.users.push(user.id)
-  await db.walletAccount.create({ data: { userId: user.id, currency: 'IRT', balanceMinor: wallet } })
+  await db.walletAccount.create({ data: { userId: user.id, currency: 'IRR', balanceMinor: wallet * 10n } })
   return user
 }
-const balance = async (user) => (await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: user.id, currency: 'IRT' } } })).balanceMinor
-const setBalance = (user, balanceMinor) => db.walletAccount.update({ where: { userId_currency: { userId: user.id, currency: 'IRT' } }, data: { balanceMinor } })
+const balance = async (user) => (await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: user.id, currency: 'IRR' } } })).balanceMinor / 10n
+const setBalance = (user, balanceMinor) => db.walletAccount.update({ where: { userId_currency: { userId: user.id, currency: 'IRR' } }, data: { balanceMinor: balanceMinor * 10n } })
 const get = (id) => db.hostingService.findUniqueOrThrow({ where: { id } })
 const floorHour = (d) => new Date(Math.floor(d.getTime() / HOUR) * HOUR)
 const charges = (id) => db.hostingUsageCharge.findMany({ where: { serviceId: id }, orderBy: { hourStart: 'asc' } })
-const debited = async (user) => -(await db.walletTx.aggregate({ where: { userId: user.id, amountMinor: { lt: 0n } }, _sum: { amountMinor: true } }))._sum.amountMinor || 0n
+const debited = async (user) => -((await db.walletTx.aggregate({ where: { userId: user.id, currency: 'IRR', amountMinor: { lt: 0n } }, _sum: { amountMinor: true } }))._sum.amountMinor || 0n) / 10n
 
 async function main() {
   const m = load('src/modules/hosting/server/metering.ts'), s = load('src/modules/hosting/server/services.ts'), checkout = load('src/modules/checkout/server/checkout.ts')

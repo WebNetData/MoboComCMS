@@ -52,7 +52,7 @@ async function main() {
  product = await prisma.product.create({data: {slug: seed, name: seed, price: 1000, priceMinor: 1000n, currency: 'IRT', stock: 30, approval: 'APPROVED'}})
  const customer = async name => prisma.user.create({data: {email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only'}})
  const paidOrder = user => prisma.order.create({data: {userId: user.id, idempotencyKey: `${seed}-${count++}`, totalAmount: 100_000, totalMinor: 100_000n, currency: 'IRT', productId: product.id, status: 'PAID', lines: {create: [{name: 'item', productId: product.id, quantity: 1, unitPriceMinor: 100_000n, totalMinor: 100_000n}]}}})
- const wallet = async user => Number((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRT'}}}))?.balanceMinor || 0n)
+ const wallet = async user => Number(((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRR'}}}))?.balanceMinor || 0n) / 10n)
  const requests = order => prisma.returnRequest.findMany({where: {orderId: order.id}, orderBy: {id: 'asc'}})
  const request = (order, user, data = {}) => prisma.returnRequest.create({data: {number: `${seed}-${count++}`, orderId: order.id, userId: user.id, kind: 'CANCEL', requestedMinor: 100_000n, currency: 'IRT', ...data}})
  const cancel = (service, user, order) => service.createReturnRequest({form: form({kind: 'CANCEL', reason: 'changed_mind'})}, user.id, order.id)

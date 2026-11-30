@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { fetchWalletBalances, money } from '@/modules/checkout/ui/client'
+import { walletDisplayBalance } from '@/modules/wallet/domain/units'
 import { planDescription, planName } from '@/modules/catalog/domain/plan-locale'
 import { BASE_CURRENCY } from '@/shared/money/client'
 
@@ -97,7 +98,7 @@ export default function PlanCards({
 
       <div className="pricing-grid">
         {plans.map((p) => {
-          const balance = balances[p.currency] || 0
+          const balance = walletDisplayBalance(balances, p.currency)
           const monthly = p.days > 0 ? p.price / (p.days / 30) : p.price
           const covered = showWallet && status === 'authenticated' && balance >= p.price
           const partial = showWallet && status === 'authenticated' && balance > 0 && balance < p.price

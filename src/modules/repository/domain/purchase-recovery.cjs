@@ -4,6 +4,9 @@
 /** @typedef {{source:string,currency:string,paidMinor:bigint}} Receipt */
 /** @typedef {{status:string,type:string,userId:number|null,currency:string,amountMinor:bigint}} Refund */
 
+/** Match historical invoice/receipt units to the rial-denominated wallet ledger. @param {string} currency @param {bigint} minor */
+const amountProof = (currency, minor) => currency === 'IRT' || currency === 'TMN' ? `IRR:${minor * 10n}` : `${currency}:${minor}`
+
 /** @param {Payment} payment */
 function parsePurchasePayment(payment) {
   const key = /^repo:buy:([1-9]\d*):([1-9]\d*):([A-Za-z0-9_-]{8,40})$/.exec(payment.idempotencyKey || '')
@@ -17,8 +20,9 @@ function classifyPurchaseRecovery(payment, buyerExists, receipts, refund) {
   const parsed = parsePurchasePayment(payment)
   if (!parsed || !buyerExists) return 'invalid-payment'
   if (receipts.length > 1) return 'duplicate-receipts'
-  const matchingReceipt = receipts.length === 1 && receipts[0].source === 'PURCHASE' && receipts[0].currency === payment.currency && receipts[0].paidMinor === -payment.amountMinor
-  const matchingRefund = refund && refund.status === 'DONE' && refund.type === 'REFUND' && refund.userId === parsed.userId && refund.currency === payment.currency && refund.amountMinor === -payment.amountMinor
+  const paid = amountProof(payment.currency, -payment.amountMinor)
+  const matchingReceipt = receipts.length === 1 && receipts[0].source === 'PURCHASE' && amountProof(receipts[0].currency, receipts[0].paidMinor) === paid
+  const matchingRefund = refund && refund.status === 'DONE' && refund.type === 'REFUND' && refund.userId === parsed.userId && amountProof(refund.currency, refund.amountMinor) === paid
   if (refund && (receipts.length || !matchingRefund)) return 'refund-conflict'
   if (refund) return 'refunded'
   if (receipts.length && !matchingReceipt) return 'receipt-mismatch'

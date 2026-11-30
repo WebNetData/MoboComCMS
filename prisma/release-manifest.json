@@ -1170,5 +1170,5 @@
       "migrations": []
     }
   },
-  "unreleased": []
+  "unreleased": ["20270419140000_wallet_single_iranian_balance"]
 }

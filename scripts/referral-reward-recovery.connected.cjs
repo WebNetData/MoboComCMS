@@ -30,7 +30,7 @@ async function main() {
  const service = load('src/modules/referrals/server/referrals.ts')
  product = await prisma.product.create({data: {slug: seed, name: seed, price: 1000, priceMinor: 1000n, currency: 'IRT', stock: 30, approval: 'APPROVED'}})
  const referrer = await user('referrer')
- const balance = async () => Number((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: referrer.id, currency: 'IRT'}}}))?.balanceMinor || 0n)
+ const balance = async () => Number(((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: referrer.id, currency: 'IRR'}}}))?.balanceMinor || 0n) / 10n)
  const refer = async name => { const referred = await user(name); return {referred, attribution: await prisma.referralAttribution.create({data: {referredUserId: referred.id, referrerUserId: referrer.id, code: 'TEST', rewardBps: 1000}})} }
  const state_ = async row => prisma.referralAttribution.findUniqueOrThrow({where: {id: row.attribution.id}})
 

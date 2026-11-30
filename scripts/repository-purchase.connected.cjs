@@ -18,22 +18,22 @@ async function main(){const snapshots=new Map();try{
  await setting('repository.vendor.v1','{"enabled":true,"name":"owned fixture"}');await setting('extension.repository.state.v1','{"enabled":true,"settings":{}}');
  actor=await prisma.user.create({data:{email:stamp+'@example.invalid',passwordHash:'owned purchase fixture',role:'CUSTOMER'}});
  product=await prisma.repoProduct.create({data:{slug:stamp,name:stamp,priceMinor:123n,currency:'IRT',active:true}});
- await prisma.walletAccount.create({data:{userId:actor.id,currency:'IRT',balanceMinor:mode==='distinct'?150n:mode==='shortfall'?100n:500n}});
+ await prisma.walletAccount.create({data:{userId:actor.id,currency:'IRR',balanceMinor: (mode==='distinct'?150n:mode==='shortfall'?100n:500n) * 10n}});
  const vendor=load('src/modules/repository/server/vendor.ts'),request='owned-request-12345',paymentKey='repo:buy:'+actor.id+':'+product.id+':'+request;
- if(mode==='legacy'){await prisma.walletAccount.updateMany({where:{userId:actor.id,currency:'IRT'},data:{balanceMinor:377n}});await prisma.walletTx.create({data:{userId:actor.id,amount:-123,amountMinor:-123n,balanceAfter:377,balanceAfterMinor:377n,currency:'IRT',type:'PURCHASE',status:'DONE',idempotencyKey:paymentKey}});}
+ if(mode==='legacy'){await prisma.walletAccount.updateMany({where:{userId:actor.id,currency:'IRR'},data:{balanceMinor: 377n * 10n}});await prisma.walletTx.create({data:{userId:actor.id,amount:-123,amountMinor:-123n,balanceAfter:377,balanceAfterMinor:377n,currency:'IRT',type:'PURCHASE',status:'DONE',idempotencyKey:paymentKey}});}
  const snapshot=async()=>({accounts:await prisma.walletAccount.findMany({where:{userId:actor.id},orderBy:{id:'asc'}}),wallet:await prisma.walletTx.findMany({where:{userId:actor.id},orderBy:{id:'asc'}}),licenses:await prisma.repoLicense.findMany({where:{productId:product.id},orderBy:{id:'asc'}}),product:await prisma.repoProduct.findUniqueOrThrow({where:{id:product.id}})}),before=await snapshot();
  if(mode==='failure'||mode==='sold-failure'){
   licenseFault=mode==='failure';soldFault=mode==='sold-failure';await assert.rejects(()=>vendor.buyProduct(actor.id,product.id,request),mode==='failure'?/owned license issuance failure/:/owned sale increment failure/);assert.deepEqual(await snapshot(),before,'failed composed writes retain no debit/ledger/license/sale');
  }else if(mode==='concurrent'||mode==='distinct'){
   barrier=new Promise(resolve=>{release=resolve});const call=i=>vendor.buyProduct(actor.id,product.id,mode==='distinct'?request+'-'+i:request);let results;
   if(overlap)results=await Promise.allSettled([call(0),call(1)]);else{results=[];for(const i of [0,1]){try{results.push({status:'fulfilled',value:await call(i)})}catch(reason){results.push({status:'rejected',reason})}}}
-  const after=await snapshot();assert.equal(after.licenses.length,1);assert.equal(after.wallet.length,1);assert.equal(after.accounts[0].balanceMinor,mode==='distinct'?27n:377n);assert.equal(after.product.sold,1);
+  const after=await snapshot();assert.equal(after.licenses.length,1);assert.equal(after.wallet.length,1);assert.equal(after.accounts[0].balanceMinor / 10n,mode==='distinct'?27n:377n);assert.equal(after.product.sold,1);
   if(mode==='distinct'){assert.equal(results.filter(x=>x.status==='fulfilled').length,1);assert.equal(results.find(x=>x.status==='rejected').reason.status,402);}else{assert.ok(results.every(x=>x.status==='fulfilled'));assert.equal(results[0].value.licenseId,results[1].value.licenseId);}
   console.log(overlap?'actual overlapping wallet ownership':'serial one-connection portability; no overlap claim');
  }else if(mode==='shortfall'||mode==='legacy'){
   await assert.rejects(()=>vendor.buyProduct(actor.id,product.id,request),e=>e.status===(mode==='shortfall'?402:409));assert.deepEqual(await snapshot(),before,'historical payment/shortfall retains exact rows');
  }else if(mode==='success'){
-  const first=await vendor.buyProduct(actor.id,product.id,request),second=await vendor.buyProduct(actor.id,product.id,request),after=await snapshot();assert.equal(first.licenseId,second.licenseId);assert.equal(second.repeated,true);assert.equal(after.accounts[0].balanceMinor,377n);assert.equal(after.wallet.length,1);assert.equal(after.licenses.length,1);assert.equal(after.product.sold,1);
+  const first=await vendor.buyProduct(actor.id,product.id,request),second=await vendor.buyProduct(actor.id,product.id,request),after=await snapshot();assert.equal(first.licenseId,second.licenseId);assert.equal(second.repeated,true);assert.equal(after.accounts[0].balanceMinor / 10n,377n);assert.equal(after.wallet.length,1);assert.equal(after.licenses.length,1);assert.equal(after.product.sold,1);
  }else{
   let admitted=false,expectedBefore=before;const http=load('src/modules/repository/server/http/public.ts');
   const req=new NextRequest('http://owned.invalid/api/repo/mine',{method:'POST',headers:{origin:'http://owned.invalid','content-type':'application/json'},body:JSON.stringify({op:'buy',productId:product.id,requestId:request})});const json=req.json.bind(req);req.json=async()=>{const body=await json();admitted=true;

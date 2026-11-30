@@ -2,7 +2,7 @@
 import { db } from '@/platform/database/prisma'
 import { safeHappLink } from '@/modules/subscriptions/server/happ-protocol'
 import { miniAppButton, type InlineKeyboard } from '@/modules/notifications/server/telegram'
-import { walletBalances } from '@/modules/wallet/server/wallet'
+import { walletBalance, walletBalances } from '@/modules/wallet/server/wallet'
 import { formatAmount } from '@/shared/money/format'
 import { checkoutGatewayOptions } from '@/modules/billing/server/gateways'
 import { botText, type BotLocale } from '@/modules/notifications/server/telegram-locale'
@@ -111,8 +111,7 @@ export async function planPurchaseMessage(planId: number, userId: number, locale
 }
 
 async function walletTextForCurrency(userId: number, currency: string) {
-  const balances = await walletBalances(userId)
-  return balances.find((item) => item.currency === currency)?.balance || 0
+  return walletBalance(userId, currency)
 }
 
 export async function walletMessage(userId: number, locale: BotLocale) {

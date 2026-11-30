@@ -78,7 +78,7 @@ async function main(){
 
   const account=load('src/modules/account/server/http/routes.ts')
   for(const name of ['one','two'])users.push(await db.user.create({data:{email:stamp+'-'+name+'@example.invalid',name:'MiniApp '+name,passwordHash:'not-a-login-password'}}))
-  await db.walletAccount.create({data:{userId:users[0].id,currency:'IRT',balanceMinor:85000n}})
+  await db.walletAccount.create({data:{userId:users[0].id,currency:'IRR',balanceMinor: 85000n * 10n}})
   const fileProduct=await db.product.findUnique({where:{slug:stamp+'-live'}})
   const serviceOrder=await db.order.create({data:{userId:users[0].id,totalAmount:0,totalMinor:0n,currency:'IRT'}})
   const storeOrder=await db.order.create({data:{userId:users[0].id,productId:fileProduct.id,totalAmount:0,totalMinor:0n,currency:'IRT'}})

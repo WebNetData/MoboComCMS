@@ -53,10 +53,10 @@ function load(file) {
 const member = async (key, wallet) => {
   const user = await db.user.create({ data: { email: `${prefix}-${key}@example.invalid`, passwordHash: 'test-only' } })
   owned.users.push(user.id)
-  await db.walletAccount.create({ data: { userId: user.id, currency: 'IRT', balanceMinor: wallet } })
+  await db.walletAccount.create({ data: { userId: user.id, currency: 'IRR', balanceMinor: wallet * 10n } })
   return user
 }
-const balance = async (user) => (await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: user.id, currency: 'IRT' } } })).balanceMinor
+const balance = async (user) => (await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: user.id, currency: 'IRR' } } })).balanceMinor / 10n
 const get = (id) => db.hostingService.findUniqueOrThrow({ where: { id } })
 const notices = (user, part) => db.userNotification.count({ where: { userId: user.id, dedupeKey: { contains: part } } })
 
@@ -174,7 +174,7 @@ async function main() {
   assert.equal(await balance(ali), wallet - 400_000n, 'renewed from the wallet exactly once')
   assert.ok(a.nextDueAt > new Date(now.getTime() + 25 * DAY))
   let b = await service(ali)
-  await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRT' } }, data: { balanceMinor: 100n } })
+  await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRR' } }, data: { balanceMinor: 100n * 10n } })
   await r.setServiceAutoRenew(ali.id, b.id, true)
   await db.hostingService.update({ where: { id: b.id }, data: { nextDueAt: dueSoon } })
   await r.runHostingLifecycle(now)
@@ -228,7 +228,7 @@ async function main() {
   await r.runHostingLifecycle(now)
   assert.equal((await get(b.id)).status, 'TERMINATED')
 
-  await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRT' } }, data: { balanceMinor: 5_000_000n } })
+  await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRR' } }, data: { balanceMinor: 5_000_000n * 10n } })
   const c = await service(ali)
   await s.changeServiceStatus(c.id, 'SUSPEND', ali.id, 'abuse')
   await db.hostingService.update({ where: { id: c.id }, data: { suspendedAt: new Date(now.getTime() - 40 * DAY) } })
@@ -236,7 +236,7 @@ async function main() {
   assert.equal((await get(c.id)).status, 'SUSPENDED', 'a staff suspension is never turned into termination by the system')
 
   // ---- Paying for a suspended service: reopened when the system suspended it for the unpaid term, not otherwise.
-  await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRT' } }, data: { balanceMinor: 5_000_000n } })
+  await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRR' } }, data: { balanceMinor: 5_000_000n * 10n } })
   const d = await service(ali)
   await db.hostingService.update({ where: { id: d.id }, data: { nextDueAt: new Date(now.getTime() - 5 * DAY) } })
   await r.runHostingLifecycle(now)

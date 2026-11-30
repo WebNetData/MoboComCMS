@@ -69,10 +69,10 @@ async function main(){
  const extended=new Date(expiry);extended.setUTCFullYear(extended.getUTCFullYear()+1);state.result={state:'DONE',code:'REGISTRY_CONFIRMED',data:{expiresAt:extended.toISOString()}};await owner.runCloudOperation({id:renewal.id});await owner.runCloudOperation({id:renewal.id});assert.equal((await db.domain.findUniqueOrThrow({where:{id:domain.id}})).expiresAt.toISOString(),extended.toISOString())
  // Starting in a previously billed stopped hour adds only the exact running-rate difference once.
  const now=new Date(),hour=new Date(Math.floor(now.getTime()/3600000)*3600000),power=load('src/modules/hosting/server/hourly-power.ts')
- await db.walletAccount.create({data:{userId:user.id,currency:'IRT',balanceMinor:1000n}})
+ await db.walletAccount.create({data:{userId:user.id,currency:'IRR',balanceMinor: 1000n * 10n}})
  const hourly=await db.hostingService.create({data:{userId:user.id,productId:product.id,label:prefix,status:'ACTIVE',cycle:'HOURLY',priceMinor:100n,stoppedHourlyMinor:20n,powerState:'STOPPED',startedAt:hour,chargedUntil:hour}})
  await power.prepareHourlyPower(hourly.id,'START',now);await power.prepareHourlyPower(hourly.id,'START',now)
- assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:user.id,currency:'IRT'}}})).balanceMinor,900n)
+ assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:user.id,currency:'IRR'}}})).balanceMinor / 10n,900n)
  assert.equal((await db.hostingUsageCharge.findFirstOrThrow({where:{serviceId:hourly.id}})).amountMinor,100n)
  assert.equal(await db.walletTx.count({where:{userId:user.id}}),2,'one stopped-hour debit plus one running difference, despite repeats')
  const erased=await make(),erasureOp=await owner.queueServiceOperation(erased.id),financial=load('src/modules/identity/server/erasure/financial.ts');await db.$transaction(tx=>financial.eraseFinancialIdentity(tx,user.id),{timeout:15000});assert.equal((await get(erasureOp.id)).code,'ACCOUNT_ERASED');assert.equal(credentials.decryptPanelCredential((await get(op.id)).snapshot),'{"erased":true}');await owner.runCloudOperation({id:erasureOp.id})

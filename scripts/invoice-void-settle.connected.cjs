@@ -43,10 +43,10 @@ async function main() {
  const one = instance(prisma), two = instance()
  // How an expired or failed payment closes its invoice: this revision's helper, or the old callers' sequence.
  const close = async (service, id) => service.voidOpenInvoice ? service.voidOpenInvoice(id, 'test') : (await service.releaseInvoiceCredit(id, 'test'), await prisma.invoice.updateMany({where: {id, status: 'UNPAID'}, data: {status: 'VOID'}}))
- const customer = async name => { const user = await prisma.user.create({data: {email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only'}}); await prisma.walletAccount.create({data: {userId: user.id, currency: 'IRT', balanceMinor: 0n}}); state.users.push(user.id); return user }
+ const customer = async name => { const user = await prisma.user.create({data: {email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only'}}); await prisma.walletAccount.create({data: {userId: user.id, currency: 'IRR', balanceMinor: 0n * 10n}}); state.users.push(user.id); return user }
  // An invoice of 100,000 with 40,000 of the customer's wallet credit already reserved on it (and taken from the wallet).
  const invoice = (user, data = {}) => prisma.invoice.create({data: {number: `${seed}-${count++}`, userId: user.id, status: 'UNPAID', kind: 'BILLING', total: 100_000, totalMinor: 100_000n, currency: 'IRT', walletApplied: 40_000, walletAppliedMinor: 40_000n, ...data}})
- const wallet = async user => Number((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRT'}}}))?.balanceMinor || 0n)
+ const wallet = async user => Number(((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRR'}}}))?.balanceMinor || 0n) / 10n)
  const status = async row => (await prisma.invoice.findUniqueOrThrow({where: {id: row.id}})).status
  const pay = (service, row) => service.markInvoicePaid({invoiceId: row.id, amount: 60_000, provider: 'TEST', providerTxnId: `${seed}-${row.id}`})
  const settleDuring = async (row, during) => {

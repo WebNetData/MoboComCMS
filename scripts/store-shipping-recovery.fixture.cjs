@@ -17,7 +17,7 @@ async function seed() {
   const location = await db.stockLocation.findFirst({ where: { isDefault: true } }) || await db.stockLocation.create({ data: { name: 'انبار آزمایشی', isDefault: true, sellsOnline: true } })
   await db.locationStock.create({ data: { locationId: location.id, productId: product.id, variantId: variant.id, itemKey: `${product.id}:${variant.id}`, quantity: variant.stock } })
   await db.cart.create({ data: { userId: buyer.id, token: prefix + '-cart', lines: { create: { productId: product.id, variantKey: variant.id, quantity: 2 } } } })
-  await db.walletAccount.create({ data: { userId: buyer.id, currency: 'IRT', balanceMinor: 2000000n } })
+  await db.walletAccount.create({ data: { userId: buyer.id, currency: 'IRR', balanceMinor: 2000000n * 10n } })
   await db.walletTx.create({ data: { userId: buyer.id, currency: 'IRT', amount: 2000000, amountMinor: 2000000n, balanceAfter: 2000000, balanceAfterMinor: 2000000n, type: 'ADMIN_CREDIT', description: 'Synthetic shipping fixture' } })
   const addresses = await Promise.all([
     { title: 'خانه آزمایشی', province: 'تهران', city: 'تهران', isDefault: true },
@@ -64,8 +64,8 @@ async function verify() {
   }
   assert.equal(await db.order.count({ where: { userId: fixture.buyerUserId } }), 1)
   assert.equal(await db.walletTx.count({ where: { userId: fixture.buyerUserId, type: 'PURCHASE' } }), 1)
-  const wallet = await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: fixture.buyerUserId, currency: 'IRT' } } })
-  assert.equal(wallet.balanceMinor, 2000000n - row.totalMinor)
+  const wallet = await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: fixture.buyerUserId, currency: 'IRR' } } })
+  assert.equal(wallet.balanceMinor / 10n, 2000000n - row.totalMinor)
   assert.equal((await db.productVariant.findUniqueOrThrow({ where: { id: fixture.product.variantId } })).stock, 6)
   assert.ok(row.shipment, 'authorized staff created the shipment')
   assert.equal(row.shipment.trackingCode, fixture.trackingCode)

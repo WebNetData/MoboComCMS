@@ -16,7 +16,7 @@ export async function matchBaleNotice(id: string) {
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${initial.invoiceId} FOR UPDATE`)
     const row = await tx.payBaleCollection.findUniqueOrThrow({ where: { id: initial.id } })
     if (row.status === 'PAID') return { financialApproval: true, alreadyPaid: true, collectionId: row.id, collectionStatus: row.status }
-    if (row.status === 'REVIEW') return { financialApproval: false, reviewRequired: true, code: 'REVIEW_REQUIRED', collectionId: row.id, collectionStatus: row.status }
+    if (row.status === 'REVIEW') return { financialApproval: false, reviewRequired: true, code: row.reviewReason || 'REVIEW_REQUIRED', collectionId: row.id, collectionStatus: row.status }
     const { actor, invoice } = await collectionSourceActor(tx, row, notice)
     const review = async (reason: string) => {
       const claim = await tx.payBaleCollection.updateMany({ where: { id: row.id, status: row.status, principalPaymentId: null }, data: { status: 'REVIEW', activeInvoiceId: null, noticeId: notice.id, reviewReason: reason } })

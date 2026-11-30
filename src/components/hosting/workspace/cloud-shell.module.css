@@ -317,6 +317,7 @@
 .content :global(.dt-balance-main b) { font-weight: 650; }
 .content :global(.dt-balance-stats div) { border-color: var(--cloud-line); background: var(--cloud-ground); }
 .content :global(.dt-balance-more button) { border-color: var(--cloud-line); background: var(--cloud-ground); color: var(--cloud-text); }
+.content :global(.dt-tx-end b.is-in) { color: color-mix(in srgb, var(--success) 56%, var(--cloud-text)); }
 
 .footer {
   grid-area: footer;

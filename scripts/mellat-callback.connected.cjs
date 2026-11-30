@@ -43,7 +43,7 @@ async function fixture({ stock = null, status = 'UNPAID' } = {}) {
   const n = ++sequence
   const user = await prisma.user.create({ data: { email: `${seed}-${n}@example.invalid`, passwordHash: 'test-only', smsAlerts: false, emailAlerts: false, pushAlerts: false } })
   users.push(user.id)
-  await prisma.walletAccount.create({ data: { userId: user.id, currency: 'IRT', balanceMinor: 900_000n } })
+  await prisma.walletAccount.create({ data: { userId: user.id, currency: 'IRR', balanceMinor: 900_000n * 10n } })
   let product = null
   if (stock !== null) {
     product = await prisma.product.create({ data: { slug: `${seed}-${n}`, name: `callback-fixture-${n}`, price: 12_345, priceMinor: 12_345n, currency: 'IRT', stock, approval: 'APPROVED', active: true } })
@@ -77,7 +77,7 @@ async function statuses(row) {
     prisma.order.findUniqueOrThrow({ where: { id: row.order.id } }),
     prisma.payment.findMany({ where: { invoiceId: row.invoice.id } }),
     prisma.webhookInbox.findUnique({ where: { provider_eventKey: { provider: 'MELLAT', eventKey: row.eventKey } } }),
-    prisma.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: row.user.id, currency: 'IRT' } } }),
+    prisma.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: row.user.id, currency: 'IRR' } } }),
     row.product ? prisma.product.findUniqueOrThrow({ where: { id: row.product.id } }) : null,
     row.product ? prisma.inventoryReservation.findFirst({ where: { orderId: row.order.id } }) : null,
   ])
@@ -106,7 +106,7 @@ async function main() {
     await post(row, { SaleOrderId: `${row.saleOrderId}9` })
     assert.deepEqual(methodNames(), [])
     let result = await statuses(row)
-    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.wallet.balanceMinor], ['UNPAID', 'PENDING', 0, 900_000n])
+    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.wallet.balanceMinor / 10n], ['UNPAID', 'PENDING', 0, 900_000n])
     const cancel = await fixture()
     await post(cancel, { ResCode: '17' })
     assert.deepEqual(methodNames(), [])
@@ -121,7 +121,7 @@ async function main() {
     await post(row, { Amount: '1' })
     let result = await statuses(row)
     assert.deepEqual(methodNames(), ['bpVerifyRequest', 'bpInquiryRequest', 'bpSettleRequest'])
-    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.payments[0]?.amountMinor, result.wallet.balanceMinor, result.inbox?.status], ['PAID', 'PAID', 1, 12_345n, 900_000n, 'DONE'])
+    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.payments[0]?.amountMinor, result.wallet.balanceMinor / 10n, result.inbox?.status], ['PAID', 'PAID', 1, 12_345n, 900_000n, 'DONE'])
     assert.equal(result.payments[0].provider, 'MELLAT')
   }
 
@@ -132,7 +132,7 @@ async function main() {
     await post(row)
     const result = await statuses(row)
     assert.deepEqual(methodNames(), ['bpVerifyRequest', 'bpSettleRequest'])
-    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.wallet.balanceMinor], ['PAID', 'PAID', 1, 'DONE', 900_000n])
+    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.wallet.balanceMinor / 10n], ['PAID', 'PAID', 1, 'DONE', 900_000n])
   }
 
   // The durable claim permits one worker while a second simultaneous browser post is in flight.
@@ -158,10 +158,10 @@ async function main() {
     }
     let result = await statuses(row)
     assert.deepEqual(methodNames(), ['bpVerifyRequest', 'bpSettleRequest'])
-    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.inbox?.attempts, result.wallet.balanceMinor, result.product.stock, result.reservation?.status], ['PAID', 'PAID', 1, 'DONE', 1, 900_000n, 1, 'CONSUMED'])
+    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.inbox?.attempts, result.wallet.balanceMinor / 10n, result.product.stock, result.reservation?.status], ['PAID', 'PAID', 1, 'DONE', 1, 900_000n, 1, 'CONSUMED'])
     await post(row)
     result = await statuses(row)
-    assert.deepEqual([result.payments.length, result.inbox?.attempts, result.wallet.balanceMinor, result.product.stock, result.reservation?.status], [1, 1, 900_000n, 1, 'CONSUMED'], 'a replay after completion changes no financial or inventory row')
+    assert.deepEqual([result.payments.length, result.inbox?.attempts, result.wallet.balanceMinor / 10n, result.product.stock, result.reservation?.status], [1, 1, 900_000n, 1, 'CONSUMED'], 'a replay after completion changes no financial or inventory row')
   }
 
   // An ambiguous verify followed by a failed inquiry remains unpaid and retryable in the inbox.
@@ -171,7 +171,7 @@ async function main() {
     await post(row)
     let result = await statuses(row)
     assert.deepEqual(methodNames(), ['bpVerifyRequest', 'bpInquiryRequest'])
-    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.inbox?.attempts, result.wallet.balanceMinor], ['UNPAID', 'PENDING', 0, 'FAILED', 1, 900_000n])
+    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.inbox?.attempts, result.wallet.balanceMinor / 10n], ['UNPAID', 'PENDING', 0, 'FAILED', 1, 900_000n])
     resetCalls(); script('0', '0')
     await post(row)
     result = await statuses(row)
@@ -188,7 +188,7 @@ async function main() {
     const expected = 'ارتباط با بانک ملت برقرار نشد — وضعیت پرداخت از سوی بانک تأیید نشد؛ فاکتور و حساب خود را بررسی کنید و با پشتیبانی تماس بگیرید.'
     assert.equal(reason, expected)
     let result = await statuses(row)
-    assert.deepEqual([methodNames(), result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.wallet.balanceMinor], [['bpVerifyRequest', 'bpInquiryRequest'], 'UNPAID', 'PENDING', 0, 'FAILED', 900_000n])
+    assert.deepEqual([methodNames(), result.invoice.status, result.order.status, result.payments.length, result.inbox?.status, result.wallet.balanceMinor / 10n], [['bpVerifyRequest', 'bpInquiryRequest'], 'UNPAID', 'PENDING', 0, 'FAILED', 900_000n])
     resetCalls(); script('0', '0')
     await post(row)
     result = await statuses(row)
@@ -207,7 +207,7 @@ async function main() {
     assert.equal(reason, `سفارش ثبت نشد (out of stock). ${expectedMessage}`)
     const result = await statuses(row)
     assert.deepEqual(methodNames(), ['bpVerifyRequest', 'bpReversalRequest'])
-    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.product.stock, result.inbox?.status, result.inbox?.attempts, result.wallet.balanceMinor], ['UNPAID', 'PENDING', 0, 0, 'FAILED', 1, 900_000n])
+    assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.product.stock, result.inbox?.status, result.inbox?.attempts, result.wallet.balanceMinor / 10n], ['UNPAID', 'PENDING', 0, 0, 'FAILED', 1, 900_000n])
   }
 
   console.log('PostgreSQL Mellat callback: invalid/cancelled returns, verify→inquiry recovery, durable concurrent/replayed claim, retryable failed verification, and settlement refusal with unconfirmed reversal passed')

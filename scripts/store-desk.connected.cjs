@@ -60,19 +60,19 @@ async function main(){
  assert.equal((await db.formSubmission.findUniqueOrThrow({where:{id:intake.id}})).userId,customer.id)
  assert.equal((await formsOwner.receiptByToken(intake.receiptToken)).pickupCode,'','QR status receipt must not reveal handover proof')
  const repairPrint=await formsOwner.receiptOf(intake.id,'customer');assert.match(repairPrint.qr,/^data:image\/png/);assert.match(repairPrint.pickupCode,/^\d{6}$/)
- await db.walletAccount.create({data:{userId:customer.id,currency:'IRT',balanceMinor:500n}});await db.loyaltyAccount.create({data:{userId:customer.id,balance:20,lifetime:20}})
+ await db.walletAccount.create({data:{userId:customer.id,currency:'IRR',balanceMinor: 500n * 10n}});await db.loyaltyAccount.create({data:{userId:customer.id,balance:20,lifetime:20}})
  const split=sale(sessionId,item.id,{customerId:customer.id,customerPhone:phone,method:'SPLIT',redeemPoints:10,walletCode:'482913',payments:[{method:'CASH',amountMinor:'200',reference:''},{method:'CARD',amountMinor:'300',reference:'QA-TERM'},{method:'WALLET',amountMinor:'500',reference:''}]})
  const challenge=await proof(customer)
  const wrong=await call('POST',{...split,walletCode:'111111'});assert.equal(wrong.status,400);assert.equal((await db.otpCode.findUniqueOrThrow({where:{id:challenge.id}})).attempts,1)
  const result=await call('POST',split);assert.equal(result.status,200,JSON.stringify(result.body));const orderId=result.body.orderId
  assert.equal((await call('GET',null,`?order=${orderId}`)).body.receipt.method,'SPLIT','persisted receipt retains the actual split method')
- assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:customer.id,currency:'IRT'}}})).balanceMinor,100n)
+ assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:customer.id,currency:'IRR'}}})).balanceMinor / 10n,100n)
  assert.equal((await db.loyaltyAccount.findUniqueOrThrow({where:{userId:customer.id}})).balance,20,'ten spent and ten earned under the existing rules')
  const redemption=await db.loyaltyEntry.findFirstOrThrow({where:{userId:customer.id,kind:'REDEEM',orderId}})
  assert.ok(await db.walletTx.findUnique({where:{idempotencyKey:`loyalty:redeem:${redemption.id}`}}),'counter credit uses the canonical recovery identity')
  await db.loyaltyEntry.update({where:{id:redemption.id},data:{createdAt:new Date(Date.now()-20*60_000)}})
  await load('src/modules/store/server/marketing/customer-club.ts').recoverPointRedemptions()
- assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:customer.id,currency:'IRT'}}})).balanceMinor,100n,'scheduled recovery must not pay counter points a second time')
+ assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:customer.id,currency:'IRR'}}})).balanceMinor / 10n,100n,'scheduled recovery must not pay counter points a second time')
  const invoice=await db.invoice.findUniqueOrThrow({where:{orderId}});assert.equal(invoice.walletAppliedMinor,500n);assert.equal(invoice.paidAmountMinor,1000n)
  assert.equal(await db.payment.count({where:{orderId}}),3);assert.equal(await db.storeTender.count({where:{orderId}}),3)
  assert.ok((await db.otpCode.findUniqueOrThrow({where:{id:challenge.id}})).consumedAt)
@@ -91,11 +91,11 @@ async function main(){
  const context=await call('GET',null,`?customer=${customer.id}`);assert.ok(context.body.history.some(x=>x.kind==='repair'));assert.ok(context.body.history.some(x=>x.kind==='sale'&&x.channel==='COUNTER'))
  for(const fault of ['audit','payment']){
   const check=await proof(customer),payload=sale(sessionId,item.id,{customerId:customer.id,customerPhone:phone,method:'WALLET',walletCode:'482913',payments:[{method:'WALLET',amountMinor:'1000',reference:''}]})
-  await db.walletAccount.update({where:{userId_currency:{userId:customer.id,currency:'IRT'}},data:{balanceMinor:2000n}})
+  await db.walletAccount.update({where:{userId_currency:{userId:customer.id,currency:'IRR'}},data:{balanceMinor: 2000n * 10n}})
   if(fault==='audit')failAudit=true;else failPayment=true
   try{await assert.rejects(call('POST',payload),new RegExp(`${fault}-fault`))}finally{failAudit=failPayment=false}
   assert.equal(await db.order.count({where:{idempotencyKey:`counter:${manager.id}:${payload.requestId}`}}),0)
-  assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:customer.id,currency:'IRT'}}})).balanceMinor,2000n)
+  assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:customer.id,currency:'IRR'}}})).balanceMinor / 10n,2000n)
   assert.equal((await db.otpCode.findUniqueOrThrow({where:{id:check.id}})).consumedAt,null,'financial rollback preserves successful proof')
  }
  const variant=await db.productVariant.create({data:{productId:item.id,sku:`${stamp}-variant`,name:'آبی',price:1000,priceMinor:1000n,stock:5,barcode:`B-${stamp}`}})
@@ -111,7 +111,7 @@ async function main(){
  await db.product.update({where:{id:item.id},data:{stock:-1,lowStockAt:10}})
  const giftSale=await call('POST',sale(sessionId,gift.id));assert.equal(giftSale.status,200);assert.equal((await call('GET',null,`?order=${giftSale.body.orderId}`)).body.receipt.cards.length,1)
  await call('POST',sale(sessionId,unknown.id))
- await db.walletAccount.update({where:{userId_currency:{userId:customer.id,currency:'IRT'}},data:{balanceMinor:5000n}})
+ await db.walletAccount.update({where:{userId_currency:{userId:customer.id,currency:'IRR'}},data:{balanceMinor: 5000n * 10n}})
  const online=await checkout.executeCheckout({userId:customer.id,productId:unknown.id,shippingMode:'PICKUP',payWith:'wallet',idempotencyKey:`${stamp}-online`,siteUrl:'https://site.invalid'})
  assert.equal(online.ok,true,JSON.stringify(online));assert.equal(online.data.paid,true);const onlineId=online.data.orderId
  assert.equal((await db.invoice.findUniqueOrThrow({where:{orderId:onlineId}})).totalMinor,1000n,'pickup charges no shipping and requires no address')
