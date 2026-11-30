@@ -26,25 +26,29 @@ export function diagnosePayForwarder(actor: PayActor, value: Record<string, unkn
       const amountRial = parsed.notice.amountRial
       if (parsed.notice.direction !== 'CREDIT') return { stage: 'TEMPLATE', code: 'DEBIT', amountRial }
       const eventId = createHash('sha256').update(sourceId + ':' + input.messageId).digest('hex')
-      if (await tx.payBaleNotice.findFirst({ where: { smsSourceId: sourceId, sourceEventId: eventId } }))
-        return { stage: 'MATCH', code: 'ALREADY_RECEIVED', amountRial }
+      const saved = await tx.payBaleNotice.findFirst({ where: { smsSourceId: sourceId, sourceEventId: eventId } })
       const quote = await tx.payBaleCollection.findUnique({ where: { collectedRial: BigInt(amountRial) } })
       const result = (code: string) => ({ stage: 'MATCH', code, amountRial })
       if (!quote || quote.bankAccountId !== source.bankAccountId) return result('NO_EXACT_QUOTE')
       const invoiceState = await tx.invoice.findUniqueOrThrow({ where: { id: quote.invoiceId }, select: { status: true } })
       if (quote.status === 'PAID' || invoiceState.status === 'PAID') return result('ALREADY_PAID')
+      if (quote.status === 'REVIEW') return result(quote.reviewReason || 'REVIEW_REQUIRED')
       if (!matchesFrozenSms(quote, source)) return result('SOURCE_CHANGED')
       const now = new Date()
-      if (!quote.acceptedAt || now < quote.acceptedAt || now < quote.validFrom || quote.expiresAt < now ||
-          invoiceState.status !== 'UNPAID' || !['PENDING','UNDER_REVIEW'].includes(quote.status)) return result('QUOTE_UNAVAILABLE')
+      const observedAt = saved?.sourceSentAt || now
+      const receivedAt = saved?.receivedAt || now
+      if (saved && (saved.status !== 'ORIGINAL_TRANSFER' || saved.direction !== 'CREDIT')) return result(saved.code)
+      if (!quote.acceptedAt || receivedAt < quote.createdAt || observedAt < quote.acceptedAt || observedAt < quote.validFrom) return result('NOTICE_BEFORE_PAYMENT_WINDOW')
+      if (quote.status === 'EXPIRED' || quote.expiresAt < receivedAt) return result('LATE_TRANSFER')
+      if (invoiceState.status !== 'UNPAID' || !['PENDING','UNDER_REVIEW'].includes(quote.status)) return result('QUOTE_UNAVAILABLE')
       stage = 'MATCH'
-      await collectionSourceActor(tx, quote, {
+      await collectionSourceActor(tx, quote, saved || {
         sourceType: 'SMS', smsSourceId: sourceId, status: 'ORIGINAL_TRANSFER', direction: 'CREDIT',
         amountMinor: BigInt(amountRial), bankAccountId: source.bankAccountId,
         instanceId: createHash('sha256').update(`${source.id}:${source.version}`).digest('hex'),
         code: 'SMS_FORWARDER_CREDIT', sourceSentAt: now,
       })
-      return result('EXACT_CANDIDATE')
+      return result(saved ? 'ALREADY_RECEIVED' : 'EXACT_CANDIDATE')
     } catch (error) {
       if (!(error instanceof PayError)) throw error
       return { stage, code: error.code, message: error.message, amountRial: null }
