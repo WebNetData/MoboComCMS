@@ -29,8 +29,8 @@ export async function matchBaleNotice(id: string) {
     if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom)
       return { financialApproval: false, code: 'NOTICE_BEFORE_PAYMENT_WINDOW', collectionId: row.id, collectionStatus: row.status }
     if (row.status === 'EXPIRED' || notice.receivedAt > row.expiresAt) {
-      // Keep an existing receipt actionable through its normal manual owner.
-      if (row.status === 'UNDER_REVIEW') {
+      // Keep an existing receipt, or the late receipt option for an accepted Rial quote, actionable.
+      if (row.status === 'UNDER_REVIEW' || (row.status === 'PENDING' && invoice.payCollection?.creditCurrency === 'IRR')) {
         return { financialApproval: false, reviewRequired: true, code: 'LATE_TRANSFER', collectionId: row.id, collectionStatus: row.status }
       }
       return review('LATE_TRANSFER')

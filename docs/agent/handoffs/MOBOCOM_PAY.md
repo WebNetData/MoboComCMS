@@ -3940,3 +3940,30 @@ settlement, and wrong-account rejection without credit. Added assertions
 cover actionable reasons and immutable replay. Independent review of
 selection, authority, locking, settlement and replay found no issue.
 No production data was modified.
+
+
+## SMS settlement without a receipt and payer display
+
+The owner approved settling eligible merchant transfers through a
+verified bank SMS without requiring the payer to upload a receipt.
+Authorization, frozen source identity, amount, bank destination, window
+and locked-rate proof checks still apply. A pending accepted IRR
+checkout retains its late-receipt path when a notification arrives
+after its deadline. The checkout offers receipt upload for unresolved
+payments and closes the receipt dialog when polling reports payment.
+
+The full-access Admin dossier now leads with readable contact details.
+It includes the OTP-verified phone, existing bot-supplied contact, and
+the linked MoboCom profile name and Telegram identifiers if available.
+Verified mobile is stored before settlement and survives pending and
+rejected receipts. Existing encrypted fields, scoped views and exports
+keep their protections. Access to linked profile data is audited.
+
+All 18 connected Pay checks passed with a non-superuser disposable
+PostgreSQL database. The assertions cover settlement without a receipt,
+no duplicate credit, actual OTP persistence before settlement and after
+rejection, same-account profile data, export privacy, and manual
+recovery after late SMS. Edge verified the checkout polling and closing
+a receipt dialog at 390px with simulated status responses and scoped
+axe. TypeScript, security invariants and independent source review
+passed. No schema change or production verification.

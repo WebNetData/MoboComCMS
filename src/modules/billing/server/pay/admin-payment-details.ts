@@ -22,6 +22,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string, purpose: 'vi
       select: {
         createdAt: true, expiresAt: true, paidAt: true, transferReference: true, payerPhoneLast4: true, payerVerifiedAt: true, orderDetails: true, payerAccountId: true,
         ...(canReadPhone && { payerPhoneCiphertext: true }),
+        ...(canReadPhone && { payerAccount: { select: { name: true, telegramId: true, telegramUsername: true } } }),
         ...(canReadPhone && { botDelivery: { select: { customerContactCiphertext: true } } }),
         bankEvent: { select: { transferReference: true, occurredAt: true } },
         invoice: { select: {
@@ -41,6 +42,8 @@ export function adminPayPaymentDetails(actor: PayActor, id: string, purpose: 'vi
       try { phone = normalizeMobile(decryptPanelCredential(row.payerPhoneCiphertext)) } catch { /* Old credentials may no longer decrypt. */ }
     }
     if (phone) await payAudit(tx, actor, 'payment.payer-phone.read', id)
+    const payerAccount = row.payerAccount ?? null
+    if (payerAccount) await payAudit(tx, actor, 'payment.payer-account.read', id)
     let botCustomer: AdminPayPaymentDetails['botCustomer'] = null
     if (row.botDelivery?.customerContactCiphertext) {
       try {
@@ -82,6 +85,7 @@ export function adminPayPaymentDetails(actor: PayActor, id: string, purpose: 'vi
       receiptReference: receipt?.trackingCode || null,
       reportedReference: row.transferReference || null,
       payerPhone: phone || null,
+      payerAccount,
       payerPhoneLast4: purpose === 'view' && row.payerVerifiedAt && /^\d{4}$/.test(row.payerPhoneLast4) ? row.payerPhoneLast4 : null,
       payerVerifiedAt: purpose === 'view' ? iso(row.payerVerifiedAt) : null,
       botCustomer,

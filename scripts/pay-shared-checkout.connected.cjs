@@ -77,7 +77,8 @@ async function main(){
  const valid=await payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:codes.at(-1)}),first={cookie:payer.payPayerCookie(p.id)+'='+valid.token};await assert.rejects(payer.verifyPayPayerOtp(req(p.id,challengeCookie),p.id,{phone,code:codes.at(-1)}));await assert.rejects(payer.requirePayPayer(req(customer.id,first.cookie),customer.id));
  assert.match((await db.payPayment.findUniqueOrThrow({where:{id:p.id}})).payerPhoneCiphertext,/^encv1:/);assert.equal(await db.user.count({where:{id:{in:users}}}),2);
  const linked = load('src/modules/billing/server/pay/customer-payments.ts')
- await db.user.update({ where: { id: owner.id }, data: { phone, phoneVerifiedAt: new Date() } })
+ const payerAccount = { name: 'Synthetic payer', telegramId: '9012345678', telegramUsername: 'synthetic_payer' }
+ await db.user.update({ where: { id: owner.id }, data: { phone, phoneVerifiedAt: new Date(), ...payerAccount } })
  await assert.rejects(linked.claimCustomerPayment(req(p.id, first.cookie, null, 'GET', reviewer.id), p.id), error => error.status === 403)
  assert.equal((await linked.claimCustomerPayment(req(p.id, first.cookie, null, 'GET', owner.id), p.id)).linked, true)
  assert.equal((await linked.customerPayments(actor(owner).req)).items[0].id, p.id)
@@ -103,6 +104,7 @@ async function main(){
  const options=(await pay.checkoutView(p.id,req(p.id,first.cookie))).gateways;assert(options.some(g=>g.provider==='MELLAT'));assert(options.some(g=>g.provider==='CARD_TRANSFER'));const start=await gatewayOwner.startPayGateway(req(p.id,first.cookie),p.id,{gatewayRef:'db:'+gateways[0].id});invoiceIds.push(start.invoiceId);assert.equal(start.manual,true);assert.equal((await db.invoice.findUniqueOrThrow({where:{id:start.invoiceId}})).userId,null);
  await assert.rejects(load('src/modules/billing/server/pay/payment-lifecycle.ts').changeMerchantPaymentLifecycle(actor(owner),p.id,'cancel'),error=>error.code==='PAY_ORDER_UNDER_REVIEW')
  const r=await receipt(p,first);await assert.rejects(receipt(p,first),e=>e.status===409);assert.equal((await pay.checkoutView(p.id,req(p.id,first.cookie))).receipt.status,'PENDING');await assert.rejects(pay.reviewPayReceipt(actor(owner),{id:r.id,action:'approve'}));
+ assert.equal((await pay.adminPayPaymentDetails(actor(reviewer),p.id)).payerPhone,phone)
  try {
   await db.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
   state.reviewer = owner.id;
@@ -112,6 +114,12 @@ async function main(){
   state.reviewer = reviewer.id;
   await db.user.update({ where: { id: owner.id }, data: { role: owner.role } });
  }
+ const rejectedPayer = await pay.adminPayPaymentDetails(actor(reviewer),p.id)
+ assert.equal(rejectedPayer.payerPhone,phone)
+ assert.deepEqual(rejectedPayer.payerAccount,payerAccount)
+ assert.equal((await pay.adminPayPaymentDetails(actor(reviewer),p.id,'export')).payerAccount,null)
+ assert.equal(rejectedPayer.confirmedAt,null)
+ assert.ok(rejectedPayer.followup.receipts.some(row=>row.id===r.id&&row.status==='REJECTED'))
  await db.ticketDepartment.create({data:{slug:tag,nameFa:'آزمایشی',nameEn:'Synthetic'}})
  const ticketHttp = load('src/modules/support/server/http/tickets/route.ts')
  const appeal = id => ticketHttp.POST(req('', '', { department:tag, subject:'Synthetic appeal', message:'Replacement evidence', payPaymentId:p.id, appealedPayReceiptId:r.id }, 'POST', id))

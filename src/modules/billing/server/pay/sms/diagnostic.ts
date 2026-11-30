@@ -38,13 +38,12 @@ export function diagnosePayForwarder(actor: PayActor, value: Record<string, unkn
       if (!quote.acceptedAt || now < quote.acceptedAt || now < quote.validFrom || quote.expiresAt < now ||
           invoiceState.status !== 'UNPAID' || !['PENDING','UNDER_REVIEW'].includes(quote.status)) return result('QUOTE_UNAVAILABLE')
       stage = 'MATCH'
-      const { invoice } = await collectionSourceActor(tx, quote, {
+      await collectionSourceActor(tx, quote, {
         sourceType: 'SMS', smsSourceId: sourceId, status: 'ORIGINAL_TRANSFER', direction: 'CREDIT',
         amountMinor: BigInt(amountRial), bankAccountId: source.bankAccountId,
         instanceId: createHash('sha256').update(`${source.id}:${source.version}`).digest('hex'),
         code: 'SMS_FORWARDER_CREDIT', sourceSentAt: now,
       })
-      if (invoice.payCollection && !quote.receiptId) return result('RECEIPT_REQUIRED')
       return result('EXACT_CANDIDATE')
     } catch (error) {
       if (!(error instanceof PayError)) throw error
