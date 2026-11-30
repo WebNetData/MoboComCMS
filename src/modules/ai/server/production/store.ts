@@ -28,8 +28,11 @@ export async function owned(req: NextRequest, id: unknown, reader: Reader | type
 }
 export const configOf=(batch: Batch)=>JSON.parse(batch.config) as ProductionConfig
 export const outputOf=(item: Batch['items'][number])=>JSON.parse(item.output) as ProductionOutput
-export const imagesOf=(item: Batch['items'][number])=>JSON.parse(item.images) as ProductionImage[]
-export function view(batch: Batch) {return{...batch,items:batch.items.map(({lease,...item})=>({...item,seed:JSON.parse(item.seed),output:item.output?JSON.parse(item.output):null,images:JSON.parse(item.images),saved:item.saved?JSON.parse(item.saved):null})),config:JSON.parse(batch.config)}}
+export function imagesOf(item: Pick<Batch['items'][number], 'images'>): ProductionImage[] {
+  const images = JSON.parse(item.images) as ProductionImage[]
+  return images.map(image => image.caption === 'تصویرسازی با هوش مصنوعی · ' + image.alt ? { ...image, caption: '' } : image)
+}
+export function view(batch: Batch) {return{...batch,items:batch.items.map(({lease,...item})=>({...item,seed:JSON.parse(item.seed),output:item.output?JSON.parse(item.output):null,images:imagesOf(item),saved:item.saved?JSON.parse(item.saved):null})),config:JSON.parse(batch.config)}}
 export async function categories(kind: ProductionKind, config: ProductionConfig, reader: Reader | typeof db = db) {
   const rows=kind==='post'?await reader.postCategory.findMany({where:{id:{in:config.categoryIds}},select:{id:true,name:true}}):kind==='product'?await reader.productCategory.findMany({where:{id:{in:config.categoryIds}},select:{id:true,name:true}}):[]
   if(rows.length!==config.categoryIds.length)throw new ProductionError('یک دسته‌بندی حذف شده؛ تنظیمات دسته را اصلاح کنید',409)

@@ -94,3 +94,18 @@ non-whitespace source is identical to the validated Linux file.
 AI Production now saves the generated slug verbatim when available. The old save path unconditionally appended12 characters from the item UUID. Actual collisions alone choose readable -2/-3 suffixes with bounded slug-specific unique-conflict handling. Existing stored URLs are not rewritten; canonical Journal/Catalog/Site transactions, history and atomic item receipts stay intact. No schema, permission, UI, inference or extension change.
 
 Exact source was already validated on native PostgreSQL: post/product/page free slugs, actual collisions and repeated-save idempotency; owned fixtures were cleaned. Scoped installed TypeScript7.0.2 passed. The source here matches6ffbabc0 byte-for-byte after newline normalization, and main is the same b3c81884 server baseline used for that evidence. No redundant tests, new container, hosted workflow, production build or deployment were run to extract this focused PR. The registered ai-production-slug.connected.cjs is reproducible on the ordinary test DB. Owner merges and applies the web update; upgrading only the browser bridge cannot change server slug generation.
+
+## Generated image captions
+
+Continued on local dev from bbbb67bc. Bulk production leaves generated
+captions empty and retains descriptive image alt text. Existing batches
+drop the exact previous generated caption when read or saved. The legacy
+HTML builder omits empty figcaptions. Explicit captions still render and
+already-saved content is unchanged.
+
+Connected ai-production, ai-production-api and ai-production-slug passed
+on a fresh migrated PostgreSQL database. The fixture checks raw generated
+metadata, resuming an old batch, canonical blocks, and legacy page cover
+and inline images. TypeScript and architecture checks passed. Actual Edge
+at 390 px on mobocom-app verified the rendered synthetic page with both
+alt texts and no captions; the browser fixture was removed.

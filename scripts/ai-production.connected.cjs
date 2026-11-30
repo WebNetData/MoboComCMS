@@ -16,7 +16,30 @@ const req=(actor,body,origin='http://localhost:3270')=>new NextRequest('http://l
  const png=await require('sharp')({create:{width:512,height:512,channels:3,background:'#234567'}}).png().toBuffer();
  for(const index of[0,1]){claimed=await command(batch,'claim',{itemId:batch.items[0].id},actor);batch=claimed.batch;assert.equal(claimed.step.index,index);if(index===0)await assert.rejects(service.productionImage(req(actor,{}),{id:bId,version:batch.version,itemId:claimed.step.itemId,lease:claimed.step.lease,index,data:'data:image/webp;base64,AAAA'}));batch=(await service.productionImage(req(actor,{}),{id:bId,version:batch.version,itemId:claimed.step.itemId,lease:claimed.step.lease,index,data:'data:image/png;base64,'+png.toString('base64')})).batch;for(const img of batch.items[0].images)if(!owned.assets.includes(img.url))owned.assets.push(img.url)}
  assert.equal(batch.items[0].state,'REVIEW');assert.equal(batch.items[0].images.length,2);auditFails=true;await assert.rejects(command(batch,'save',{itemId:batch.items[0].id},actor));auditFails=false;assert.equal((await read(bId,actor)).items[0].state,'REVIEW');assert.equal(await db.post.count({where:{slug:{startsWith:stamp}}}),0,'audit failure rolls back content and receipt');
- const saved=await command(batch,'save',{itemId:batch.items[0].id},actor);batch=saved.batch;owned.posts.push(saved.result.id);const repeat=await command(batch,'save',{itemId:batch.items[0].id},actor);assert.equal(repeat.result.id,saved.result.id);assert.equal(await db.post.count({where:{id:saved.result.id}}),1);const post=await db.post.findUniqueOrThrow({where:{id:saved.result.id}});assert.equal(post.status,'DRAFT');assert.equal(post.editorFormat,'blocks-v1');assert(post.contentDocument.includes('content.image'));assert(/\/(api\/media\/covers|files\/blog)\//.test(post.content),'the picture is a stored cover or an organized blog picture');assert.equal(post.cover,owned.assets[0]);
+ const item=batch.items[0]
+ const rawImages=JSON.parse((await db.aiProductionItem.findUniqueOrThrow({where:{id:item.id}})).images)
+ assert.ok(rawImages.every(image=>image.alt && image.caption===''))
+ const legacyImages=rawImages.map(image=>({...image,caption:'تصویرسازی با هوش مصنوعی · '+image.alt}))
+ await db.aiProductionItem.update({where:{id:item.id},data:{images:JSON.stringify(legacyImages)}})
+ const resumed=(await read(bId,actor)).items[0]
+ assert.deepEqual(resumed.images,rawImages)
+ const {productionHtml,productionDocument}=load('src/modules/ai/server/production/document.ts')
+ const html=productionHtml(resumed.output,resumed.images)
+ assert.doesNotMatch(html,/<figcaption/)
+ assert.ok(html.includes('alt="'+rawImages[1].alt+'"'))
+ assert.match(productionHtml(resumed.output,resumed.images.map(image=>({...image,caption:'Manual caption'}))),/<figcaption>Manual caption<\/figcaption>/)
+ disabled='block-editor'
+ try{
+  const page=await productionDocument(resumed.output,resumed.images,{},true)
+  assert.equal(page.editorFormat,'legacy')
+  assert.doesNotMatch(page.content,/<figcaption/)
+  assert.ok(page.content.includes('alt="'+rawImages[0].alt+'"'))
+ }finally{disabled=''}
+ const saved=await command(batch,'save',{itemId:item.id},actor);batch=saved.batch;owned.posts.push(saved.result.id);const repeat=await command(batch,'save',{itemId:batch.items[0].id},actor);assert.equal(repeat.result.id,saved.result.id);assert.equal(await db.post.count({where:{id:saved.result.id}}),1);const post=await db.post.findUniqueOrThrow({where:{id:saved.result.id}});assert.equal(post.status,'DRAFT');assert.equal(post.editorFormat,'blocks-v1');assert(post.contentDocument.includes('content.image'));assert(/\/(api\/media\/covers|files\/blog)\//.test(post.content),'the picture is a stored cover or an organized blog picture');assert.equal(post.cover,owned.assets[0]);
+ const inlineImage=JSON.parse(post.contentDocument).blocks.find(block=>block.type==='content.image').props.image
+ assert.equal(inlineImage.alt,rawImages[1].alt)
+ assert.equal(inlineImage.caption,'')
+ assert.doesNotMatch(post.content,/<figcaption/)
  for(const kind of['product','page']){let b=await create(kind,{...config,cover:false,inline:0});b=(await command(b,'start')).batch;const x=await command(b,'claim',{itemId:b.items[0].id});b=(await command(x.batch,'text',{itemId:x.step.itemId,lease:x.step.lease,text:JSON.stringify({...generated,slug:stamp+'-'+kind})})).batch;const s=await command(b,'save',{itemId:b.items[0].id});owned[kind==='product'?'products':'pages'].push(s.result.id);if(kind==='product'){const p=await db.product.findUniqueOrThrow({where:{id:s.result.id}});assert.equal(p.active,false);assert.equal(p.stock,7);assert.equal(String(p.priceMinor),'12345')}else assert.equal((await db.page.findUniqueOrThrow({where:{id:s.result.id}})).status,'DRAFT')}
  // Concurrent claim and cancellation/revocation fence late results without replay.
  let c=await create('post',{...config,cover:false,inline:0});c=(await command(c,'start')).batch;const concurrent=await Promise.allSettled([command(c,'claim',{itemId:c.items[0].id}),command(c,'claim',{itemId:c.items[0].id})]);assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);const active=concurrent.find(x=>x.status==='fulfilled').value;c=(await command(active.batch,'pause')).batch;await assert.rejects(command(c,'text',{itemId:active.step.itemId,lease:active.step.lease,text:JSON.stringify(generated)}),e=>e.status===409);c=(await command(c,'retry',{itemId:c.items[0].id})).batch;assert.equal(c.items[0].state,'READY');disabled='journal';await assert.rejects(command(c,'start'),e=>e.status===423);disabled='';await db.user.update({where:{id:owner.id},data:{status:'BANNED'}});await assert.rejects(read(c.id),e=>e.status===403);await db.user.update({where:{id:owner.id},data:{status:'ACTIVE'}});
