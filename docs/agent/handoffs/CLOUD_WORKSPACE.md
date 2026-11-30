@@ -295,3 +295,34 @@ architecture, source, React Doctor and independent source review passed.
 The visual files are in `var/cloud-design-refinement`. Revert the
 presentation commit to roll back. No schema, rollout or provider work
 is part of this follow-up.
+
+
+## Overview design continuation
+
+Continued the in-progress Cloud overview in `.mobocom/pay-sms-fee-share`
+on local `dev` from `ba3dc398`. Retained the shared Cloud shell and the
+existing server artwork, then finished its responsive composition with
+the checked-in Cloud and SDS tokens. The renewal rows use their own panel
+width to group service, due status, invoice and action. The attention panel
+waits for the renewal list before presenting suspended services so it
+does not briefly duplicate them. The page keeps the existing Hosting
+queries and destinations. There is no data or contract migration.
+
+The connected `cloud-workspace` and `hosting-renewal` checks passed on a
+fresh PostgreSQL database with a non-superuser owner. TypeScript,
+architecture and source syntax checks also passed. React Doctor reported
+no diagnostic after the render cleanup, with its maintainability scan
+marked incomplete. Figma was unavailable in this session. Checks use the
+local browser and repository design tokens. A revert of the presentation
+commit rolls back the design.
+
+Final Edge and Playwright pass on the existing mobocom-app at port 3000
+checked 1920, 390 and 320 px in both themes with synthetic account data.
+The viewport and renewal panel had no horizontal overflow. Scoped axe
+passed, the renewal action met 44 px, and the mobile menu closed with
+Escape and restored focus. A controlled 503 showed the retry action and
+recovered to the empty account state. Initial desktop and mobile screens
+were visually reviewed. A broader intermediate pass also rendered
+1440, 1024 and 768 px in both themes before the final mobile artwork
+opacity adjustment. Screenshots and measurements are ignored under
+var/cloud-design-continuation. Browser fixture cleanup completed.

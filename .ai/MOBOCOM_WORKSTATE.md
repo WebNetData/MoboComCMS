@@ -2047,3 +2047,14 @@ and [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#payment-follow-up-and-pe
 Continue the local `dev` checkout at `.mobocom/pay-sms-fee-share` from
 `4970e6b2`. The daily merchant cap, usage report and scheduled bank
 replacement are in [the Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#daily-receiving-capacity-and-scheduled-destination-replacement).
+
+# Pay SMS Forwarder intake outcomes
+
+Continue local `dev` at `.mobocom/pay-sms-fee-share` from `0a3651f9`.
+See [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md#sms-forwarder-intake-outcomes).
+
+# Cloud overview design continuation
+
+Local `dev` at `.mobocom/pay-sms-fee-share` continues the in-progress
+Cloud overview from `ba3dc398`.
+See [Cloud workspace](../docs/agent/handoffs/CLOUD_WORKSPACE.md#overview-design-continuation).

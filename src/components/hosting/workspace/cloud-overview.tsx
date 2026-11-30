@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
-import { isServer, useCloudData, type CloudService } from '@/app/dashboard/cloud/CloudServices'
+import { isServer, useCloudData, type CloudDomain, type CloudService } from '@/app/dashboard/cloud/CloudServices'
 import { day, daysLeft, fa } from '@/app/dashboard/services/shared'
 import { HOSTING_RENEWAL_HORIZON_DAYS, SERVICE_STATUS, type ServiceStatus } from '@/modules/hosting/domain/services'
 import { DOMAIN_STATUS, type DomainStatus } from '@/modules/hosting/domain/domains'
@@ -35,7 +35,7 @@ function OverviewBanner() {
     <div className={s.heroArt} aria-hidden="true">
       <div className={s.gridPlane} />
       <div className={s.orbit} />
-      <div className={s.rack}><i /><i /><i /></div>
+      <div className={s.rack}><span /><span /><span /></div>
       <div className={s.satellite}><Icon name="cloud" size={28} /></div>
     </div>
   </header>
@@ -126,6 +126,16 @@ function Inventory({ loading, services }: { loading: boolean; services: CloudSer
 
 type AttentionItem = { key: string; href: string; label: string; status: string; at: string | null }
 
+function attentionItems(services: CloudService[], domains: CloudDomain[], renewals: CloudWorkspaceOverview['renewals'] = []): AttentionItem[] {
+  const renewalIds = new Set(renewals.map(row => row.id))
+  return [
+    ...services.filter(row => row.status === 'FAILED' || (row.status === 'SUSPENDED' && !renewalIds.has(row.id)))
+      .map(row => ({ key: 's' + row.id, href: base + '/services/' + row.id, label: row.label, status: SERVICE_STATUS[row.status as ServiceStatus]?.label ?? row.status, at: null })),
+    ...domains.filter(row => row.status === 'EXPIRED' || (row.status === 'ACTIVE' && (daysLeft(row.expiresAt) ?? Infinity) <= 30))
+      .map(row => ({ key: 'd' + row.id, href: base + '/domains/' + row.id, label: row.display, status: DOMAIN_STATUS[row.status as DomainStatus]?.label ?? row.status, at: row.status === 'ACTIVE' ? row.expiresAt : null })),
+  ].sort((a, b) => (a.at ? Date.parse(a.at) : 0) - (b.at ? Date.parse(b.at) : 0))
+}
+
 function Attention({ loading, items }: { loading: boolean; items: AttentionItem[] }) {
   return <section className={s.panel} aria-labelledby="cloud-attention">
     <div className={s.panelHead}><h2 id="cloud-attention"><Icon name="clock" size={19} />نیازمند توجه</h2>{items.length > 0 && <span className={s.badge} data-attention>{fa(items.length)} مورد</span>}</div>
@@ -137,7 +147,7 @@ function Attention({ loading, items }: { loading: boolean; items: AttentionItem[
 }
 
 function Renewals({ overview, failed, retry }: ReturnType<typeof useOverview>) {
-  return <section className={s.panel} aria-labelledby="cloud-renewals">
+  return <section className={`${s.panel} ${s.renewals}`} aria-labelledby="cloud-renewals">
     <div className={s.panelHead}>
       <h2 id="cloud-renewals"><Icon name="clock" size={19} />سررسید و تمدید سرویس‌ها</h2>
       <Link href={base + '/services'}>همهٔ سرویس‌ها<Icon name="arrow" size={15} /></Link>
@@ -151,20 +161,25 @@ function Renewals({ overview, failed, retry }: ReturnType<typeof useOverview>) {
             const serviceHref = base + '/services/' + row.id
             const invoiceHref = row.invoice ? base + '/invoices/' + encodeURIComponent(row.invoice.number) : null
             const serviceLabelId = `cloud-renewal-label-${row.id}`
-            return <li key={row.id}>
+            const urgency = row.overdue ? 'overdue' : 'upcoming'
+            return <li key={row.id} data-urgency={urgency}>
               <div className={s.rowText}>
                 <strong id={serviceLabelId}><Link href={serviceHref}><bdi>{row.label}</bdi></Link></strong>
-                <small><time dateTime={row.dueAt}>{date(row.dueAt)}</time> · {row.overdue ? 'سررسید گذشته' : 'سررسید تمدید'}{row.status === 'SUSPENDED' && ' · معلق'}</small>
+                <small className={s.renewalDate}>
+                  <time dateTime={row.dueAt}>{date(row.dueAt)}</time>
+                  <span className={s.renewalStatus}>{row.overdue ? 'سررسید گذشته' : 'سررسید تمدید'}</span>
+                  {row.status === 'SUSPENDED' && <span>معلق</span>}
+                </small>
               </div>
               <div className={s.renewalInvoice}>
-              {(row.invoice || row.renewable) && <strong>{formatMoney(row.invoice?.amountMinor ?? row.amountMinor, row.invoice?.currency ?? row.currency, 'fa-IR')}</strong>}
+                {(row.invoice || row.renewable) && <strong><bdi>{formatMoney(row.invoice?.amountMinor ?? row.amountMinor, row.invoice?.currency ?? row.currency, 'fa-IR')}</bdi></strong>}
                 <small>{row.invoice
                   ? row.invoice.status === 'PAID' ? 'پرداخت‌شده؛ تمدید هنوز اعمال نشده' : 'فاکتور در انتظار پرداخت'
-                : !row.renewable ? 'قیمت تمدید تعیین نشده' : row.walletFailedAt ? 'تمدید خودکار انجام نشد' : 'آمادهٔ تمدید'}</small>
-                {row.invoice && <bdi>{row.invoice.number}</bdi>}
+                  : !row.renewable ? 'قیمت تمدید تعیین نشده' : row.walletFailedAt ? 'تمدید خودکار انجام نشد' : 'آمادهٔ تمدید'}</small>
+                {row.invoice && <bdi dir="ltr" className={s.invoiceNumber}>{row.invoice.number}</bdi>}
               </div>
-              <Link className={s.renewalAction} aria-describedby={serviceLabelId} href={invoiceHref || (row.renewable ? serviceHref : base + '/support')}>
-              {row.invoice ? row.invoice.status === 'PAID' ? 'مشاهدهٔ فاکتور' : 'مشاهده و پرداخت' : !row.renewable ? 'تماس با پشتیبانی' : row.walletFailedAt ? 'تمدید دستی' : 'تمدید سرویس'}
+              <Link className={s.renewalAction} data-payable={row.invoice?.status === 'UNPAID' || undefined} aria-describedby={serviceLabelId} href={invoiceHref || (row.renewable ? serviceHref : base + '/support')}>
+                {row.invoice ? row.invoice.status === 'PAID' ? 'مشاهدهٔ فاکتور' : 'مشاهده و پرداخت' : !row.renewable ? 'تماس با پشتیبانی' : row.walletFailedAt ? 'تمدید دستی' : 'تمدید سرویس'}
                 <Icon name="arrow" size={15} />
               </Link>
             </li>
@@ -190,12 +205,8 @@ export default function CloudOverview() {
   const capacity = allocated.reduce((sum, row) => ({
     cpu: sum.cpu + row.product.cpuCores, ram: sum.ram + row.product.ramMb, disk: sum.disk + row.product.diskGb,
   }), { cpu: 0, ram: 0, disk: 0 })
-  const attention = [
-    ...(services ?? []).filter(row => row.status === 'FAILED' || (row.status === 'SUSPENDED' && !history.overview?.renewals.some(renewal => renewal.id === row.id)))
-      .map(row => ({ key: 's' + row.id, href: base + '/services/' + row.id, label: row.label, status: SERVICE_STATUS[row.status as ServiceStatus]?.label ?? row.status, at: row.status === 'ACTIVE' ? row.nextDueAt : null })),
-    ...(domains ?? []).filter(row => row.status === 'EXPIRED' || (row.status === 'ACTIVE' && (daysLeft(row.expiresAt) ?? Infinity) <= 30))
-      .map(row => ({ key: 'd' + row.id, href: base + '/domains/' + row.id, label: row.display, status: DOMAIN_STATUS[row.status as DomainStatus]?.label ?? row.status, at: row.status === 'ACTIVE' ? row.expiresAt : null })),
-  ].sort((a, b) => (a.at ? Date.parse(a.at) : 0) - (b.at ? Date.parse(b.at) : 0))
+  const attention = attentionItems(services ?? [], domains ?? [], history.overview?.renewals)
+  const attentionLoading = loading || (!history.overview && !history.failed)
 
   return <div className={s.page} dir="rtl" data-cloud-overview>
     <OverviewBanner />
@@ -217,9 +228,11 @@ export default function CloudOverview() {
       </section>}
     <div className={s.operations}>
       <Renewals {...history} />
-      {!failed && <Attention loading={loading} items={attention} />}
-      {!failed && <Inventory loading={loading} services={services ?? []} />}
-      {!failed && <Capacity loading={loading} hasServers={allocated.length > 0} capacity={capacity} />}
+      {!failed && <>
+        <Attention loading={attentionLoading} items={attention} />
+        <Inventory loading={loading} services={services ?? []} />
+        <Capacity loading={loading} hasServers={allocated.length > 0} capacity={capacity} />
+      </>}
       <Invoices {...history} />
       <Activity overview={history.overview} failed={history.failed} />
     </div>

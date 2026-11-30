@@ -42,7 +42,7 @@ export default function PaymentIdentity({ id }: { id: string }) {
   }
 
   return <section aria-label="اطلاعات تراکنش و واریز" aria-busy={busy}>
-    {data ? <><PaymentFollowup data={data.followup} timestamp={timestamp} /><PaymentIdentityFacts data={data} /><PaymentDossier id={id} />{data.canLinkSupportTicket && <PaymentTickets key={id} id={id} initialTickets={data.supportTickets} />}{data.canReadCustomerHistory && <CustomerHistory key={id} id={id} />}</> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
+    {data ? <><PaymentContact data={data} /><PaymentFollowup data={data.followup} timestamp={timestamp} /><PaymentIdentityFacts data={data} /><PaymentDossier id={id} />{data.canLinkSupportTicket && <PaymentTickets key={id} id={id} initialTickets={data.supportTickets} />}{data.canReadCustomerHistory && <CustomerHistory key={id} id={id} />}</> : <><ErrorNotice error={error} /><button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>
       {busy ? "در حال دریافت اطلاعات…" : "نمایش پروندهٔ پرداخت"}
     </button></>}
   </section>
@@ -51,9 +51,13 @@ export default function PaymentIdentity({ id }: { id: string }) {
 function PaymentContact({ data }: { data: AdminPayPaymentDetails }) {
   const phone = data.payerPhone ?? (data.payerPhoneLast4 ? "•••• " + data.payerPhoneLast4 : null)
   const bot = data.botCustomer
+  const account = data.payerAccount
   return <section className={s.stack} aria-label="اطلاعات تماس پرداخت‌کننده">
       <h4>اطلاعات تماس پرداخت‌کننده</h4>
       <dl>
+        {account?.name && <div><dt>نام حساب موبوکام</dt><dd><bdi>{account.name}</bdi></dd></div>}
+        {account?.telegramId && <div><dt>شناسهٔ عددی تلگرام حساب</dt><dd>{identifier(account.telegramId)}</dd></div>}
+        {account?.telegramUsername && <div><dt>نام کاربری تلگرام حساب</dt><dd>{identifier('@' + account.telegramUsername)}</dd></div>}
         <div><dt>موبایل تأییدشده در درگاه</dt><dd>{identifier(phone)}</dd></div>
         <div><dt>زمان تأیید موبایل</dt><dd>{timestamp(data.payerVerifiedAt)}</dd></div>
         {bot && <>
@@ -70,7 +74,6 @@ function PaymentIdentityFacts({ data }: { data: AdminPayPaymentDetails }) {
   const receiptReference = data.receiptReference !== data.bankReference ? data.receiptReference : null
   const reportedReference = [data.bankReference, data.receiptReference].includes(data.reportedReference) ? null : data.reportedReference
   return <>
-    <PaymentContact data={data} />
     {data.receiptAlerts.length > 0 && <section className={s.notice} aria-label="هشدارهای بررسی رسید">
       <h4>هشدارهای بررسی رسید</h4>
       <ul>{data.receiptAlerts.map(alert => <li key={alert.receiptId}>

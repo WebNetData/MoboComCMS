@@ -218,7 +218,7 @@ paths:
                 bank: { type: string, pattern: '^[a-z0-9_]{3,40}$', description: Fixed bank code configured for this source. }
                 token: { type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$', writeOnly: true, description: Per-source generated credential shown once. }
       responses:
-        '200': { description: 'Evidence recorded or replay acknowledged. A locked USDT quote or late notice may return financialApproval=false and reviewRequired=true, with code PAY_PURCHASE_TIME_REQUIRED or LATE_TRANSFER respectively.' }
+        '200': { description: 'Evidence recorded or replay acknowledged. A qualifying bank credit can confirm payment without a receipt. When financialApproval=false, code may describe a rejected or debit notice, NO_EXACT_QUOTE, NOTICE_BEFORE_PAYMENT_WINDOW, REVIEW_REQUIRED, PAY_PURCHASE_TIME_REQUIRED, or LATE_TRANSFER.' }
         default: { description: 'Authentication, origin, source, body, strict rate limit or availability failure.' }
   /api/payment/mobocom-pay/sms/{id}:
     post:

@@ -10,13 +10,13 @@ export async function matchBaleNotice(id: string) {
   return payTransaction(async tx => {
     const notice = await tx.payBaleNotice.findUniqueOrThrow({ where: { id } })
     if (notice.sourceType !== 'SMS') return { financialApproval: false }
-    if (notice.status !== 'ORIGINAL_TRANSFER' || notice.direction !== 'CREDIT' || !notice.amountMinor) return { financialApproval: false }
+    if (notice.status !== 'ORIGINAL_TRANSFER' || notice.direction !== 'CREDIT' || !notice.amountMinor) return { financialApproval: false, code: notice.code }
     const initial = await tx.payBaleCollection.findUnique({ where: { collectedRial: notice.amountMinor } })
-    if (!initial || initial.bankAccountId !== notice.bankAccountId) return { financialApproval: false }
+    if (!initial || initial.bankAccountId !== notice.bankAccountId) return { financialApproval: false, code: 'NO_EXACT_QUOTE' }
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${initial.invoiceId} FOR UPDATE`)
     const row = await tx.payBaleCollection.findUniqueOrThrow({ where: { id: initial.id } })
     if (row.status === 'PAID') return { financialApproval: true, alreadyPaid: true, collectionId: row.id, collectionStatus: row.status }
-    if (row.status === 'REVIEW') return { financialApproval: false, collectionId: row.id, collectionStatus: row.status }
+    if (row.status === 'REVIEW') return { financialApproval: false, reviewRequired: true, code: 'REVIEW_REQUIRED', collectionId: row.id, collectionStatus: row.status }
     const { actor, invoice } = await collectionSourceActor(tx, row, notice)
     const review = async (reason: string) => {
       const claim = await tx.payBaleCollection.updateMany({ where: { id: row.id, status: row.status, principalPaymentId: null }, data: { status: 'REVIEW', activeInvoiceId: null, noticeId: notice.id, reviewReason: reason } })
@@ -26,13 +26,11 @@ export async function matchBaleNotice(id: string) {
     }
     if (invoice.status !== 'UNPAID') return review('INVOICE_ALREADY_SETTLED')
     // Text bank dates/account numbers never determine eligibility. Protocol/device receipt metadata does.
-    if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom) return { financialApproval: false, collectionId: row.id, collectionStatus: row.status }
-    if (invoice.payCollection && !row.receiptId) {
-      return { financialApproval: false, receiptRequired: true, collectionId: row.id, collectionStatus: row.status }
-    }
+    if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom)
+      return { financialApproval: false, code: 'NOTICE_BEFORE_PAYMENT_WINDOW', collectionId: row.id, collectionStatus: row.status }
     if (row.status === 'EXPIRED' || notice.receivedAt > row.expiresAt) {
-      // Keep an existing receipt actionable through its normal manual owner.
-      if (row.status === 'UNDER_REVIEW') {
+      // Keep an existing receipt, or the late receipt option for an accepted Rial quote, actionable.
+      if (row.status === 'UNDER_REVIEW' || (row.status === 'PENDING' && invoice.payCollection?.creditCurrency === 'IRR')) {
         return { financialApproval: false, reviewRequired: true, code: 'LATE_TRANSFER', collectionId: row.id, collectionStatus: row.status }
       }
       return review('LATE_TRANSFER')

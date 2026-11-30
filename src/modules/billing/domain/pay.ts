@@ -68,6 +68,7 @@ export interface AdminPayFollowup {
   decisions: { id: number; action: string; decision: string | null; note: string | null; at: string }[]
 }
 export interface AdminPayPaymentDetails {
+  payerAccount?: { name: string; telegramId: string | null; telegramUsername: string } | null
   order: { summary: string; items: import('./pay-order').PayOrderLine[] }
   receiptAlerts: { receiptId: number; repeatedImage: boolean; repeatedReference: boolean }[]
   supportTickets: { id: number; status: string; appealedPayReceiptId: number | null }[]

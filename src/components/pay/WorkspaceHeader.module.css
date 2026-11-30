@@ -40,9 +40,9 @@
 .merchant[data-view="overview"] {
   min-block-size: 190px;
   overflow: hidden;
-  border-color: #504782;
-  color: #f8f6ff;
-  background: radial-gradient(ellipse at 13% 4%, #463773, transparent 64%), #201c3d;
+  border-color: var(--sds-color-border-brand-default);
+  color: var(--sds-color-text-brand-on-brand);
+  background: radial-gradient(ellipse at 13% 4%, color-mix(in srgb, var(--sds-color-text-brand-on-brand) 12%, transparent), transparent 64%), var(--sds-color-background-brand-default);
 }
 .merchant[data-view="overview"]::after {
   content: '';
@@ -50,12 +50,12 @@
   z-index: -1;
   pointer-events: none;
   inset: 0;
-  background: repeating-linear-gradient(0deg, #f3dcff23 0 1px, transparent 1px 26px), repeating-linear-gradient(90deg, #f3dcff23 0 1px, transparent 1px 26px);
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--sds-color-text-brand-on-brand) 14%, transparent) 0 1px, transparent 1px 26px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--sds-color-text-brand-on-brand) 14%, transparent) 0 1px, transparent 1px 26px);
   mask-image: radial-gradient(ellipse at 13% 70%, black, transparent 56%);
 }
 .merchant[data-view="overview"] h1 { color: inherit; font-size: clamp(1.75rem, 3.4vw, 2.85rem); }
-.merchant[data-view="overview"] :is(.context,p) { color: #e2d9f6; }
-.merchant[data-view="overview"] .viewIcon { background: #514480; color: #f4e9ff; }
+.merchant[data-view="overview"] :is(.context,p) { color: color-mix(in srgb, var(--sds-color-text-brand-on-brand) 86%, transparent); }
+.merchant[data-view="overview"] .viewIcon { background: color-mix(in srgb, var(--sds-color-text-brand-on-brand) 18%, var(--sds-color-background-brand-default)); color: var(--sds-color-text-brand-on-brand); }
 @media (max-width: 520px) {
   .merchant { min-block-size: 134px; border-radius: 16px; }
   .merchant[data-view="overview"] { min-block-size: 164px; }
