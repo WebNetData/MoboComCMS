@@ -28,9 +28,6 @@ export async function matchBaleNotice(id: string) {
     // Text bank dates/account numbers never determine eligibility. Protocol/device receipt metadata does.
     if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom)
       return { financialApproval: false, code: 'NOTICE_BEFORE_PAYMENT_WINDOW', collectionId: row.id, collectionStatus: row.status }
-    if (invoice.payCollection && !row.receiptId) {
-      return { financialApproval: false, receiptRequired: true, code: 'RECEIPT_REQUIRED', collectionId: row.id, collectionStatus: row.status }
-    }
     if (row.status === 'EXPIRED' || notice.receivedAt > row.expiresAt) {
       // Keep an existing receipt actionable through its normal manual owner.
       if (row.status === 'UNDER_REVIEW') {
