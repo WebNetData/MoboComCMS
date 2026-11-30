@@ -1165,6 +1165,9 @@
           "sha256": "46fe76c8c6ac1079fa105fe440da8879d7188edffb2c4208c57ac31cb836bc23"
         }
       ]
+    },
+    "1.7.37": {
+      "migrations": []
     }
   },
   "unreleased": []
