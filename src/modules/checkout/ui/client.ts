@@ -1,6 +1,7 @@
 'use client'
 
 import { formatCurrency, BASE_CURRENCY } from '@/shared/money/client'
+import { walletDisplayBalance } from '@/modules/wallet/domain/units'
 import { newIdempotencyKey } from '@/shared/security/idempotency'
 
 export interface CheckoutResult {
@@ -124,7 +125,7 @@ export async function fetchWalletBalances(): Promise<WalletBalanceDto[]> {
 
 export async function fetchWalletBalance(currency = BASE_CURRENCY): Promise<number> {
   const balances = await fetchWalletBalances()
-  return Number(balances.find((item) => item.currency === currency)?.balance || 0)
+  return walletDisplayBalance(Object.fromEntries(balances.map((item) => [item.currency, item.balance])), currency)
 }
 
 export const money = (n: number, currency = BASE_CURRENCY, locale = 'en-US') => formatCurrency(n, currency, locale)

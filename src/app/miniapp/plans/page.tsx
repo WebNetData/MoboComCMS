@@ -4,6 +4,7 @@ import MiniAppHeading from '../MiniAppHeading'
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { fetchCheckoutGateways, fetchWalletBalances, money, startCheckout, type CheckoutGatewayChoice } from '@/modules/checkout/ui/client'
+import { walletDisplayBalance } from '@/modules/wallet/domain/units'
 import { haptic, openLink, paymentHref } from '../telegram-client'
 import MiniAppReadState from '../MiniAppReadState'
 import { planName } from '@/modules/catalog/domain/plan-locale'
@@ -71,7 +72,7 @@ export default function MiniAppPlans() {
       const res = await startCheckout({
         planId: plan.id,
         username: username.trim() || undefined,
-        payWith: (balances[plan.currency] || 0) >= plan.price ? 'wallet' : undefined,
+        payWith: walletDisplayBalance(balances, plan.currency) >= plan.price ? 'wallet' : undefined,
         gatewayRef: selectedGatewayRef(plan.currency) || undefined,
       })
       setBusy(null)
@@ -97,7 +98,7 @@ export default function MiniAppPlans() {
     {paymentUrl && <a className="btn btn-ghost w-full mb-3" href={paymentUrl}>{locale === 'fa' ? 'باز کردن صفحه پرداخت' : 'Open payment page'}</a>}
     {loading && <p className="muted text-sm">{t.loading}</p>}
     <div className="space-y-3">{plans.map(p => {
-      const balance = balances[p.currency] || 0
+      const balance = walletDisplayBalance(balances, p.currency)
       const options = gatewaysFor(p.currency)
       const selected = selectedGatewayRef(p.currency)
       return <div key={p.id} className={`card price-card ${p.featured ? 'price-card-featured' : ''}`}>

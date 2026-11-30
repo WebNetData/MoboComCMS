@@ -3967,3 +3967,29 @@ recovery after late SMS. Edge verified the checkout polling and closing
 a receipt dialog at 390px with simulated status responses and scoped
 axe. TypeScript, security invariants and independent source review
 passed. No schema change or production verification.
+
+## Iranian wallet balance and SMS Forwarder replay
+
+The Cloud and member wallet display the same Iranian account in rial or
+toman. Checkout, top-ups, hourly Cloud billing and wallet reservations
+use a single IRR balance. The PostgreSQL migration merges existing IRT
+and TMN balances at 10 rial per toman. Historical ledger entries and
+invoice units are preserved. Legacy pending top-ups and purchase
+reversals are converted at settlement. Keep the migration and compatible
+application together, and use the standard backup and restore runbook
+before a production rollout. No production migration was run.
+
+HTTP 200 confirms SMS intake. The diagnostic now reuses the saved notice
+timestamps for retries and reports the original before-window or
+late-transfer reason, along with stored review reasons. A repeated
+notice cannot change its observation time. Verified SMS can settle
+eligible rial payments without a receipt. The reported production notice
+was unavailable in the local database, so its specific rejection reason
+remains unverified.
+
+Local evidence includes a seeded PostgreSQL upgrade covering IRR, IRT,
+TMN, USD and an unchanged historical ledger row, connected wallet and
+Pay checks, and independent source review. Edge checked the actual
+Cloud wallet at 1440px in both themes and 390px in dark mode. Both units
+showed the same balance and transaction count, including a sub-toman
+remainder, with no scoped axe violations.

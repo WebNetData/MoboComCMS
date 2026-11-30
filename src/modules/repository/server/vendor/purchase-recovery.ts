@@ -4,6 +4,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { RepoError } from '@/modules/repository/domain/repository'
 import { parsePurchasePayment, classifyPurchaseRecovery } from '@/modules/repository/domain/purchase-recovery.cjs'
 import { moveWallet } from '@/modules/wallet/server/wallet'
+import { walletAmount, walletAmountIn, walletCurrency } from '@/modules/wallet/domain/units'
 import { minorToDecimal } from '@/shared/money'
 import { sha256 } from '../crypto'
 import { assertVendorLicenseAuthority, commitVendorLicense, type VendorLicenseContext } from './license-command'
@@ -31,7 +32,10 @@ async function readPurchaseRecovery(paymentId: number, tx: Prisma.TransactionCli
   const receipts = valid ? await tx.repoLicense.findMany({ where: { userId, productId, note: `buy:${parsed!.requestId}` }, orderBy: { id: 'asc' }, select: { id: true, source: true, status: true, currency: true, paidMinor: true, updatesUntil: true } }) : []
   const refund = valid ? await tx.walletTx.findUnique({ where: { idempotencyKey: `repo:refund:${payment.id}` } }) : null
   const state = classifyPurchaseRecovery(payment, Boolean(buyer), receipts, refund)
-  const termsValid = product && product.active && product.currency === payment.currency && Number.isInteger(product.siteLimit) && product.siteLimit >= 0 && product.siteLimit <= 1000 && Number.isInteger(product.supportDays) && product.supportDays >= 0 && product.supportDays <= 3650
+  const paid = -walletAmount(payment.amountMinor, payment.currency)
+  const termsValid = product && product.active && walletCurrency(product.currency) === walletCurrency(payment.currency) &&
+    walletAmount(walletAmountIn(paid, product.currency), product.currency) === paid &&
+    Number.isInteger(product.siteLimit) && product.siteLimit >= 0 && product.siteLimit <= 1000 && Number.isInteger(product.supportDays) && product.supportDays >= 0 && product.supportDays <= 3650
   const summary = {
     payment: { id: payment.id, userId: payment.userId, productId: valid ? productId : null, requestId: parsed?.requestId || null, amountMinor: payment.amountMinor.toString(), currency: payment.currency, paidAt: payment.createdAt.toISOString(), status: payment.status, type: payment.type },
     buyer, product, state,
@@ -55,7 +59,7 @@ export async function recoverPurchase(paymentId: number, input: { mode: unknown;
     if (preview.state !== 'unfulfilled' || typeof input.evidence !== 'string' || input.evidence !== preview.evidence) throw new RepoError('وضعیت پرداخت تغییر کرده یا نیاز به بررسی دستی دارد؛ دوباره بررسی کنید', 409)
     if (input.mode === 'restore') {
       if (!preview.canRestore || input.acknowledgeCurrentTerms !== true) throw new RepoError('شرایط فعلی محصول باید بررسی و تأیید شود', 409)
-      const { license } = await issueLicense({ productId: preview.product!.id, userId: preview.buyer!.id, email: preview.buyer!.email, source: 'PURCHASE', paidMinor: -BigInt(preview.payment.amountMinor), note: `buy:${preview.payment.requestId}`, paidAt: new Date(preview.payment.paidAt) }, tx)
+      const { license } = await issueLicense({ productId: preview.product!.id, userId: preview.buyer!.id, email: preview.buyer!.email, source: 'PURCHASE', paidMinor: walletAmountIn(-walletAmount(BigInt(preview.payment.amountMinor), preview.payment.currency), preview.product!.currency), note: `buy:${preview.payment.requestId}`, paidAt: new Date(preview.payment.paidAt) }, tx)
       await tx.repoProduct.update({ where: { id: preview.product!.id }, data: { sold: { increment: 1 } } })
       return { mode: 'restore', licenseId: license.id, repeated: false }
     }

@@ -3,6 +3,7 @@ import type { Invoice, Prisma } from '@prisma/client'
 import { PayError } from '@/modules/billing/domain/pay'
 import { maskSecret } from '@/modules/billing/server/gateways'
 import { moveWallet } from '@/modules/wallet/server/wallet'
+import { walletCurrency, walletAmount } from '@/modules/wallet/domain/units'
 import { bpsAmount, formatMoney, legacyNumber, minorToDecimal, minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY } from '@/shared/money'
 import { emitExtensionEvent } from '@/extensions/server/runtime'
 import { logEvent } from '@/platform/observability/logger'
@@ -327,7 +328,10 @@ export async function releaseInvoiceCredit(invoiceId: number, description?: stri
     if (invoice.status === 'PAID') return { ok: false as const, message: 'a paid invoice keeps its credit', released: 0 }
     const claimed = await tx.invoice.updateMany({ where: { id: invoice.id, status: invoice.status, walletAppliedMinor: invoice.walletAppliedMinor }, data: { walletApplied: 0, walletAppliedMinor: 0n, ...(invoice.status === 'UNPAID' || invoice.status === 'DRAFT' ? { status: 'VOID', paymentUrl: '' } : {}) } })
     if (claimed.count !== 1) return { ok: false as const, message: 'invoice credit changed', released: 0 }
-    const original = await tx.walletTx.findFirst({ where: { invoiceId: invoice.id, userId: invoice.userId, currency, type: 'PURCHASE', status: 'DONE', amountMinor: -creditMinor }, orderBy: { id: 'asc' } })
+    const original = await tx.walletTx.findFirst({ where: {
+      invoiceId: invoice.id, userId: invoice.userId, type: 'PURCHASE', status: 'DONE',
+      OR: [{ currency, amountMinor: -creditMinor }, { currency: walletCurrency(currency), amountMinor: walletAmount(-creditMinor, currency) }],
+    }, orderBy: { id: 'asc' } })
     const move = await moveWallet({ userId: invoice.userId, amount: creditMinor.toString(), currency, type: 'REFUND', description: description || 'credit released for ' + invoice.number, orderId: invoice.orderId, invoiceId: invoice.id, idempotencyKey: 'invoice-credit-release:' + invoice.id, reversalOfId: original?.id }, tx)
     if (!move.ok) throw new Error(move.message || 'wallet credit release failed')
     return { ok: true as const, released: minorToNumber(creditMinor, currency), balance: move.balance, currency }

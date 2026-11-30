@@ -38,7 +38,7 @@ const refuses = (promise, code) => assert.rejects(promise, error => error.code =
 async function main() {
  const service = load('src/modules/store/server/marketing.ts'), wallet = load('src/modules/wallet/server/wallet.ts')
  const [buyer, friend, stranger] = await Promise.all(['buyer', 'friend', 'stranger'].map(name => prisma.user.create({data: {email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only'}})))
- const balance = async user => Number((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRT'}}}))?.balanceMinor || 0n)
+ const balance = async user => Number(((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRR'}}}))?.balanceMinor || 0n) / 10n)
  const cardsOf = key => prisma.giftCard.count({where: {note: `buy:${buyer.id}:${key}`}})
  assert.ok((await wallet.moveWallet({userId: buyer.id, amount: 500_000, currency: 'IRT', type: 'ADMIN_CREDIT', idempotencyKey: `${seed}-topup`})).ok)
 

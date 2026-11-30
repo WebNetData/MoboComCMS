@@ -73,7 +73,7 @@ async function main() {
  state.ids.push(...users.map(user => user.id))
  const [ok, stopped, undone, fresh, old, worthless, stuck] = users
  for (const user of users) await prisma.loyaltyAccount.create({data: {userId: user.id, balance: 1000, lifetime: 1000}})
- const wallet = async user => Number((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRT'}}}))?.balanceMinor || 0n)
+ const wallet = async user => Number(((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRR'}}}))?.balanceMinor || 0n) / 10n)
  const points = async user => (await prisma.loyaltyAccount.findUniqueOrThrow({where: {userId: user.id}})).balance
  // The state a redemption leaves when the process stops after taking the points: account decremented, ledger entry written, no wallet credit.
  const interrupted = async (user, amount, createdAt) => {

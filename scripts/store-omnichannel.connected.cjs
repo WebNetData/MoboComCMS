@@ -69,7 +69,7 @@ const balance = async (productId, locationId) => (await db.locationStock.findFir
   await db.order.update({ where: { id: online.id }, data: { saleSource: 'ONLINE' } })
   const walletPayload = { ...payload, requestId: randomUUID(), orderId: online.id, refund: 'WALLET', lines: [{ line: 0, quantity: 2 }], expectedRefundMinor: '2000' }
   await returns.createCounterReturn(walletPayload, actor.id, noop, noop)
-  assert.equal((await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: buyer.id, currency: 'IRT' } } })).balanceMinor, 2000n)
+  assert.equal((await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: buyer.id, currency: 'IRR' } } })).balanceMinor / 10n, 2000n)
   assert.equal(await balance(product.id, shelf.id), 0)
   assert.equal(await balance(product.id, quarantine.id), 3, 'both physical returns await inspection; neither returns to sellable shelf stock')
   const recheck = await returns.counterReturnResult(walletPayload.requestId, actor.id)

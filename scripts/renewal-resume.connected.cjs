@@ -47,7 +47,7 @@ async function main() {
   assert.ok((await wallet.moveWallet({userId: user.id, amount: 250_000, currency: 'IRT', type: 'ADMIN_CREDIT', idempotencyKey: `${seed}-fund-${name}`})).ok)
   return {user, sub: await prisma.subscription.create({data: {userId: user.id, planId: plan.id, username: `${seed}-${name}`, expiresAt: new Date(Date.now() + 86_400_000), subToken: `${seed}-${name}`}})}
  }
- const balance = async user => Number((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRT'}}}))?.balanceMinor || 0n)
+ const balance = async user => Number(((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRR'}}}))?.balanceMinor || 0n) / 10n)
  const orderOf = (sub, key) => prisma.order.findUnique({where: {idempotencyKey: `renew:${sub.id}:${key}`}, include: {invoice: true}})
  const queued = order => state.jobs.filter(job => job.orderId === order.id).length
  const renew = (sub, key) => actions.subscriptionAction(sub.id, 'renew', {idempotencyKey: key, expectedTerms: 'terms'})
@@ -83,7 +83,7 @@ async function main() {
  // --- a resumed attempt whose charge fails is closed, and the same key is then refused
  const c = await customer('c')
  await stopping('invoice', () => renew(c.sub, 'key-cccc-1'))
- await prisma.walletAccount.update({where: {userId_currency: {userId: c.user.id, currency: 'IRT'}}, data: {balanceMinor: 10n}})
+ await prisma.walletAccount.update({where: {userId_currency: {userId: c.user.id, currency: 'IRR'}}, data: {balanceMinor: 10n * 10n}})
  retry = await renew(c.sub, 'key-cccc-1')
  assert.deepEqual([retry.ok, retry.code], [false, 'WALLET_FAILED'])
  order = await orderOf(c.sub, 'key-cccc-1')

@@ -7,7 +7,7 @@ import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { isPublishedProduct } from '@/modules/catalog/domain/product-publication'
 import { createGatewayInvoice, customerGatewayLabel, gatewayAcceptsCheckoutCurrency, gatewayCallbackUrl, isInstallmentGateway, resolveCheckoutGateway } from '@/modules/billing/server/gateways'
 import { createInvoiceForOrder, markInvoicePaid, publishInvoiceSettlement, recordProviderEvent, releaseInvoiceCredit } from '@/modules/billing/server/billing'
-import { moveWallet, walletBalance } from '@/modules/wallet/server/wallet'
+import { moveWallet, walletBalanceMinor } from '@/modules/wallet/server/wallet'
 import { checkUsername, sanitizeUsername, suggestUsername, USERNAME_MIN } from '@/modules/subscriptions/server/usernames'
 import { enqueueFulfillment, processFulfillmentJob } from '@/modules/fulfillment/server/jobs'
 import { releaseInventoryReservation, reserveInventory } from '@/modules/catalog/server/inventory'
@@ -433,8 +433,8 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
     desiredUsername = clean
   }
 
-  const balance = await walletBalance(command.userId, currency)
-  const balanceMinor = toMinor(balance, currency)
+  const balanceMinor = await walletBalanceMinor(command.userId, currency)
+  const balance = minorToNumber(balanceMinor, currency)
   const walletOnly = command.payWith === 'wallet'
   if (walletOnly && balanceMinor < amountMinor) {
     return fail(402, 'INSUFFICIENT_FUNDS', 'موجودی کیف پول کافی نیست', {

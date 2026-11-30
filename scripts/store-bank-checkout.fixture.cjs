@@ -23,7 +23,7 @@ async function seed() {
   for (const [name, mode, surface, referenceId] of [['public-success', 'success', 'public', '777001'], ['dashboard-cancel', 'cancel', 'dashboard', '777002'], ['inquiry-success', 'inquiry', 'public', '777003'], ['uncertain', 'uncertain', 'public', '777004']]) {
     const buyer = await user(name)
     await db.cart.create({ data: { userId: buyer.id, token: `${prefix}-${name}`, lines: { create: { productId: product.id, variantKey: variant.id, quantity: 2 } } } })
-    await db.walletAccount.create({ data: { userId: buyer.id, currency: 'IRT', balanceMinor: 0n } })
+    await db.walletAccount.create({ data: { userId: buyer.id, currency: 'IRR', balanceMinor: 0n * 10n } })
     cases.push({ name, mode, surface, referenceId, userId: buyer.id, cookies: await cookies(buyer), checkoutPath: surface === 'dashboard' ? '/dashboard/checkout' : '/checkout/cart', product: { id: product.id, variantId: variant.id, quantity: 2, unitMinor: '110000', variantName: variant.name } })
   }
   const baseline = await db.invoice.create({ data: { number: 'BANK-QA-BASELINE', userId: cases[0].userId, subtotal: 110000, subtotalMinor: 110000n, total: 110000, totalMinor: 110000n, currency: 'IRT', gatewayId: gateway.id, providerTxnId: 'BASELINEBANK0001', status: 'UNPAID' } })
@@ -50,7 +50,7 @@ async function verify() {
     assert.equal(order.invoice.paidAmountMinor, paid ? 220000n : 0n)
     assert.equal(await db.payment.count({ where: { orderId: order.id, status: 'CONFIRMED' } }), paid ? 1 : 0)
     assert.equal(await db.walletTx.count({ where: { userId: item.userId } }), 0)
-    assert.equal((await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: item.userId, currency: 'IRT' } } })).balanceMinor, 0n)
+    assert.equal((await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: item.userId, currency: 'IRR' } } })).balanceMinor / 10n, 0n)
     const reservations = await db.inventoryReservation.findMany({ where: { orderId: order.id } })
     assert.equal(reservations.length, 1); assert.equal(reservations[0].quantity, 2)
     assert.equal(reservations[0].variantId, item.product.variantId)

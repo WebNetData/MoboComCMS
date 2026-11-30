@@ -65,12 +65,12 @@ async function main(){let nativeFile
   const beforeFiles=await fsp.readdir(path.resolve('storage/private-media'));state=await fileOwner.productFilesSnapshot(p.id);failAudit=true
   await assert.rejects(async()=>fileHttp.POST_files(await request(admin,`/api/admin/store/products/${p.id}/files?revision=${state.revision}`,'POST',content,{'Content-Type':'application/octet-stream','x-file-name':'orphan.zip'}),String(p.id)),/OWNED_AUDIT_FAILURE/);failAudit=false;assert.deepEqual(await fsp.readdir(path.resolve('storage/private-media')),beforeFiles)
   mark('current permissions, Origin, revision conflicts, price/file audit rollback and orphan cleanup')
-  for(const u of[member,buyer])await db.walletAccount.create({data:{userId:u.id,currency:'IRT',balanceMinor:1000000n}})
+  for(const u of[member,buyer])await db.walletAccount.create({data:{userId:u.id,currency:'IRR',balanceMinor: 1000000n * 10n}})
   const checkout=load('src/modules/checkout/server/checkout.ts'),args={userId:member.id,productId:p.id,payWith:'wallet',idempotencyKey:prefix+'-file',expectedQuote:{amountMinor:'180000',currency:'IRT'}}
   assert.equal((await checkout.executeCheckout({...args,expectedQuote:{amountMinor:'179999',currency:'IRT'}})).code,'PRICE_CHANGED')
   assert.equal(await db.order.count({where:{userId:member.id}}),0)
   const paid=await checkout.executeCheckout(args);assert.equal(paid.ok,true,JSON.stringify(paid));assert.equal((await db.invoice.findUniqueOrThrow({where:{orderId:paid.data.orderId}})).totalMinor,180000n)
-  assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:member.id,currency:'IRT'}}})).balanceMinor,820000n)
+  assert.equal((await db.walletAccount.findUniqueOrThrow({where:{userId_currency:{userId:member.id,currency:'IRR'}}})).balanceMinor / 10n,820000n)
   assert.equal((await checkout.executeCheckout(args)).data.orderId,paid.data.orderId)
   viewerId=member.id;response=await fileHttp.GET_download(await request(member,'/api/store/files/'+nativeFile.id),String(nativeFile.id));assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),content);assert.equal(response.headers.get('cache-control'),'private, no-store')
   response=await fileHttp.GET_download(await request(member,'/api/store/files/'+nativeFile.id,'GET',undefined,{range:'bytes=1-4'}),String(nativeFile.id));assert.equal(response.status,206);assert.deepEqual(Buffer.from(await response.arrayBuffer()),content.subarray(1,5))

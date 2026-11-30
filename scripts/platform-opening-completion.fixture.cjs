@@ -61,7 +61,7 @@ async function main() {
     userId: buyer.id, title: 'نشانی آزمون', recipient: buyer.name, mobile: buyer.phone, province: 'تهران', city: 'تهران',
     address: 'خیابان ساختگی آزمون، پلاک ۱', plaque: '۱', postalCode: '1345678901', isDefault: true,
   } })
-  await db.walletAccount.create({ data: { userId: buyer.id, currency: 'IRT', balanceMinor: 1000000n } })
+  await db.walletAccount.create({ data: { userId: buyer.id, currency: 'IRR', balanceMinor: 1000000n * 10n } })
   const post = await db.post.create({ data: {
     slug: 'opening-completion-video', title: 'ویدیوی آزمایشی گزارش و حالت کم‌مصرف', excerpt: 'محتوای ساختگی عمومی برای آزمون محلی.',
     content: '<p>این یک صفحهٔ عمومی ساختگی برای بررسی بازپخش و پشتیبانی است.</p><p>ویدیوی نمونه در کنترل صریح بارگیری می‌شود.</p>',

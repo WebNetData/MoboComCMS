@@ -6,17 +6,40 @@ import Icon from '@/components/site/Icon'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import { formatCurrency, currencyLabel, BASE_CURRENCY } from '@/shared/money/client'
+import { isToman, walletCurrency } from '@/modules/wallet/domain/units'
 import { newIdempotencyKey } from '@/shared/security/idempotency'
 import type { CheckoutGatewayChoice } from '@/modules/checkout/ui/client'
 import { transactionLabel } from '@/modules/wallet/domain/transaction-locale'
 
 interface Tx { id:number; amount:number; balanceAfter:number; currency:string; type:string; status:string; description:string; invoiceId:number|null; cloudInvoiceNumber?:string|null; orderId:number|null; createdAt:string }
 interface Balance { currency:string; balance:number }
+type WalletTotal = { toppedUp: number; spent: number; count: number }
 type WalletSurface = 'dashboard' | 'cloud'
 
 const TX_STATE:Record<string,[string,string]>={DONE:['انجام شد','is-ok'],PENDING:['در انتظار پرداخت','is-warn'],PROCESSING:['در حال انجام','is-warn'],FAILED:['ناموفق','is-bad'],REVERSED:['برگشت خورد','is-off'],CANCELLED:['لغو شد','is-off']}
 const QUICK_BY:Record<string,number[]>={IRT:[50_000,100_000,200_000,500_000,1_000_000],TMN:[50_000,100_000,200_000,500_000,1_000_000],IRR:[500_000,1_000_000,2_000_000,5_000_000,10_000_000]}
 const quickFor=(currency:string)=>QUICK_BY[currency]||[10,25,50,100,250]
+
+function walletUnits(topupCurrencies: string[], balances: Balance[]) {
+  const units = new Set([...topupCurrencies, ...balances.map(row => row.currency)])
+  if ([...units].some(unit => walletCurrency(unit) === 'IRR')) {
+    units.add('IRR')
+    if (!units.has('TMN')) units.add('IRT')
+  }
+  return [...units]
+}
+
+function totalsFor(totals: Record<string, WalletTotal>, accountCurrency: string): WalletTotal {
+  const summary = { toppedUp: 0, spent: 0, count: 0 }
+  for (const [unit, value] of Object.entries(totals)) {
+    if (walletCurrency(unit) !== accountCurrency) continue
+    const scale = isToman(unit) ? 10 : 1
+    summary.toppedUp += value.toppedUp * scale
+    summary.spent += value.spent * scale
+    summary.count += value.count
+  }
+  return summary
+}
 
 function topupKey(currency:string, amount:number, surface:WalletSurface) {
   const storage=surface==='cloud' ? `happ.wallet.topup.cloud.${currency}.${amount}` : `happ.wallet.topup.${currency}.${amount}`
@@ -41,24 +64,34 @@ export default function WalletPage({ surface = 'dashboard' }: { surface?: Wallet
   const {t,locale}=useI18n(); const isFa=locale==='fa'; const vpnOn=useModuleEnabled('vpn'); const storeOn=useModuleEnabled('store')
   const walletApi=surface==='cloud'?'/api/hosting/workspace/wallet':'/api/wallet'
   const invoiceList=surface==='cloud'?'/cloud/dashboard/invoices':'/dashboard/invoices'
-  const [balances,setBalances]=useState<Balance[]>([]); const [txs,setTxs]=useState<Tx[]>([]); const [totals,setTotals]=useState<Record<string,{toppedUp:number;spent:number;count:number}>>({})
-  const [topupCurrencies,setTopupCurrencies]=useState<string[]>([]); const [topupGateways,setTopupGateways]=useState<CheckoutGatewayChoice[]>([]); const [currency,setCurrency]=useState(BASE_CURRENCY); const [gatewayRef,setGatewayRef]=useState(''); const [amount,setAmount]=useState(()=>quickFor(BASE_CURRENCY)[1])
+  const [balances,setBalances]=useState<Balance[]>([]); const [txs,setTxs]=useState<Tx[]>([]); const [totals,setTotals]=useState<Record<string,WalletTotal>>({})
+  const [topupCurrencies,setTopupCurrencies]=useState<string[]>([]); const [topupGateways,setTopupGateways]=useState<CheckoutGatewayChoice[]>([]); const [currency,setCurrency]=useState(BASE_CURRENCY); const [gatewayRef,setGatewayRef]=useState(''); const [customAmount,setAmount]=useState<number>()
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [loading,setLoading]=useState(true)
-  const load=useCallback(async()=>{ const res=await fetch(walletApi); if(res.ok){const d=await res.json();setBalances(d.balances||[]);setTxs(d.transactions||[]);setTotals(d.totals||{});const cs=d.topupCurrencies||[];setTopupCurrencies(cs);setTopupGateways(d.topupGateways||[]);setCurrency(c=>cs.includes(c)?c:(cs[0]||d.balances?.[0]?.currency||c))} setLoading(false)},[walletApi])
+  const load=useCallback(async()=>{ const res=await fetch(walletApi); if(res.ok){const d=await res.json();const accounts=d.balances||[];const cs=d.topupCurrencies||[];const units=walletUnits(cs,accounts);setBalances(accounts);setTxs(d.transactions||[]);setTotals(d.totals||{});setTopupCurrencies(cs);setTopupGateways(d.topupGateways||[]);setCurrency(c=>units.includes(c)?c:(units[0]||c))} setLoading(false)},[walletApi])
   useEffect(()=>{load()},[load])
   const compatibleGateways=useMemo(()=>topupGateways.filter(g=>g.acceptedCurrencies.includes(currency)),[topupGateways,currency])
   useEffect(()=>{if(!compatibleGateways.some(g=>g.ref===gatewayRef))setGatewayRef(compatibleGateways.find(g=>g.isDefault)?.ref||compatibleGateways[0]?.ref||'')},[compatibleGateways,gatewayRef])
-  const balance=balances.find(b=>b.currency===currency)?.balance||0; const summary=totals[currency]||{toppedUp:0,spent:0,count:0}; const visible=useMemo(()=>txs.filter(x=>x.currency===currency),[txs,currency])
-  const money=(n:number,c=currency)=>formatCurrency(n||0,c,isFa?'fa-IR':'en-US'); const fmt=(d:string)=>new Date(d).toLocaleString(isFa?'fa-IR':'en-US')
+  const accountCurrency=walletCurrency(currency)
+  const amount=customAmount ?? quickFor(currency)[1]
+  function changeUnit(unit: string) { setCurrency(unit); setAmount(undefined) }
+  const balance=balances.find(b=>b.currency===accountCurrency)?.balance||0
+  const summary=totalsFor(totals,accountCurrency)
+  const visible=useMemo(()=>txs.filter(x=>walletCurrency(x.currency)===accountCurrency),[txs,accountCurrency])
+  const displayLocale=isFa?'fa-IR':'en-US'
+  const money=(n:number,c=currency)=>formatCurrency(n||0,c,displayLocale)
+  const accountMoney=(n:number)=>isToman(currency)
+    ? `${(n/10).toLocaleString(displayLocale,{maximumFractionDigits:1})} ${isFa?'تومان':'Toman'}`
+    : money(n)
+  const fmt=(d:string)=>new Date(d).toLocaleString(displayLocale)
   async function topUp(){ setBusy(true);setError('');const token=topupKey(currency,amount,surface); let res:Response; try{res=await fetch(walletApi,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':token.key},body:JSON.stringify({amount:String(amount),currency,gatewayRef:gatewayRef||undefined})})}catch{setBusy(false);setError(t.errGeneric);return} if(!res.ok){const data=await res.json().catch(()=>null);try{sessionStorage.removeItem(token.storage)}catch{}setBusy(false);setError(topupError(data,isFa)||t.errGeneric);return} const data=await res.json().catch(()=>null);try{sessionStorage.removeItem(token.storage)}catch{} setBusy(false);if(data?.paymentUrl)window.location.href=data.paymentUrl;else load() }
-  const currencies=[...new Set([...topupCurrencies,...balances.map(b=>b.currency)].map(c=>c==='TMN'?'IRT':c))]
-  const otherBalances=balances.filter(b=>b.currency!==currency&&b.balance>0)
+  const currencies=walletUnits(topupCurrencies,balances)
+  const otherBalances=balances.filter(b=>walletCurrency(b.currency)!==accountCurrency&&b.balance>0)
   const txState=(status:string)=>TX_STATE[status]||[status,'']
   return <div className="dt-page" dir={isFa?'rtl':'ltr'}>
     <header className="dt-head">
       <div><h1>{t.wallet}</h1><p>{surface === 'cloud' ? (isFa ? 'موجودی حساب موبوکام، شارژ و گردش کیف پول.' : 'Your MoboCom balance, top-ups and transaction history.') : vpnOn ? t.walletSub : isFa ? 'یک‌بار شارژ کنید و خریدهای سایت را از موجودی بپردازید.' : 'Top up once and pay for your purchases from the balance.'}</p></div>
       <div className="dt-head-actions">
-        {currencies.length>1&&<select className="select" value={currency} onChange={e=>setCurrency(e.target.value)} aria-label={isFa?'واحد پول':'Currency'}>{currencies.map(c=><option key={c} value={c}>{currencyLabel(c,isFa?'fa-IR':'en-US')}</option>)}</select>}
+        {currencies.length>1&&<select className="select" value={currency} onChange={e=>changeUnit(e.target.value)} aria-label={isFa?'واحد نمایش و شارژ':'Display and top-up unit'}>{currencies.map(c=><option key={c} value={c}>{currencyLabel(c,displayLocale)}</option>)}</select>}
         {surface === 'cloud' ? <Link href="/cloud/dashboard/new" className="btn btn-ghost"><Icon name="plus" size={16} /> {isFa ? 'سرویس جدید' : 'New service'}</Link> : vpnOn ? <Link href="/plans" className="btn btn-ghost">{t.browsePlans}</Link> : storeOn && <Link href="/products" className="btn btn-ghost"><Icon name="bag" size={16} /> {isFa?'فروشگاه':'Shop'}</Link>}
       </div>
     </header>
@@ -66,11 +99,11 @@ export default function WalletPage({ surface = 'dashboard' }: { surface?: Wallet
     <section className="dt-balance">
       <div className="dt-balance-main">
         <span className="dt-balance-icon" aria-hidden="true"><Icon name="wallet" size={26} /></span>
-        <div><small>{t.walletBalance}</small><b className="num">{money(balance)}</b>{otherBalances.length>0&&<span className="dt-balance-more">{otherBalances.map(b=><button key={b.currency} type="button" onClick={()=>setCurrency(b.currency)}>{money(b.balance,b.currency)}</button>)}</span>}</div>
+        <div><small>{t.walletBalance}</small><b className="num">{accountMoney(balance)}</b>{otherBalances.length>0&&<span className="dt-balance-more">{otherBalances.map(b=><button key={b.currency} type="button" onClick={()=>changeUnit(b.currency)}>{money(b.balance,b.currency)}</button>)}</span>}</div>
       </div>
       <dl className="dt-balance-stats">
-        <div><dt>{t.totalToppedUp}</dt><dd className="num">{money(summary.toppedUp)}</dd></div>
-        <div><dt>{t.totalSpent}</dt><dd className="num">{money(summary.spent)}</dd></div>
+        <div><dt>{t.totalToppedUp}</dt><dd className="num">{accountMoney(summary.toppedUp)}</dd></div>
+        <div><dt>{t.totalSpent}</dt><dd className="num">{accountMoney(summary.spent)}</dd></div>
         <div><dt>{t.txCount}</dt><dd className="num">{summary.count.toLocaleString(isFa?'fa-IR':'en-US')}</dd></div>
       </dl>
       <p className="dt-balance-hint">{t.walletPayHint}</p>

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { legacyNumber, minorToNumber, normalizeCurrency, toMinor } from '@/shared/money'
+import { walletAmount, walletAmountIn, walletCurrency } from '@/modules/wallet/domain/units'
 
 export type WalletTxType = 'TOPUP' | 'PURCHASE' | 'REFUND' | 'ADMIN_CREDIT' | 'ADMIN_DEBIT' | 'RENEWAL' | 'REFERRAL' | 'GIFT_CARD' | 'LOYALTY' | 'PAY_CREDIT' | 'PAY_RESERVE' | 'PAY_RELEASE'
 
@@ -53,10 +54,19 @@ async function ensureAccount(tx: any, userId: number, currency: string) {
  * the same balance. `idempotencyKey`/pending `txId` make retries safe.
  */
 export async function moveWallet(input: WalletMoveInput, transaction?: Prisma.TransactionClient): Promise<WalletMoveResult> {
-  const currency = normalizeCurrency(input.currency || 'USD')
+  const requestedCurrency = normalizeCurrency(input.currency || 'USD')
+  const result = await moveWalletCanonical(input, requestedCurrency, transaction)
+  if (!result.ok || result.currency === requestedCurrency || result.balanceMinor === undefined || !result.currency) return result
+  const canonicalBalance = walletAmount(result.balanceMinor, result.currency)
+  const balanceMinor = walletAmountIn(canonicalBalance, requestedCurrency)
+  return { ...result, currency: requestedCurrency, balanceMinor, balance: minorToNumber(balanceMinor, requestedCurrency) }
+}
+
+async function moveWalletCanonical(input: WalletMoveInput, requestedCurrency: string, transaction?: Prisma.TransactionClient): Promise<WalletMoveResult> {
+  const currency = walletCurrency(requestedCurrency)
   let amountMinor: bigint
   try {
-    amountMinor = toMinor(input.amount, currency)
+    amountMinor = walletAmount(toMinor(input.amount, requestedCurrency), requestedCurrency)
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : 'invalid amount' }
   }
@@ -87,7 +97,7 @@ async function moveInTransaction(tx: Prisma.TransactionClient, input: WalletMove
   if (input.idempotencyKey) {
     const previous = await tx.walletTx.findUnique({ where: { idempotencyKey: input.idempotencyKey } })
     if (previous?.status === 'DONE') {
-      if (input.funds && (previous.userId !== input.userId || previous.currency !== currency || previous.type !== input.type || previous.amountMinor !== amountMinor || previous.withdrawableDeltaMinor !== amountMinor)) throw new Error('withdrawable idempotency collision')
+      if (input.funds && (previous.userId !== input.userId || walletCurrency(previous.currency) !== currency || previous.type !== input.type || walletAmount(previous.amountMinor, previous.currency) !== amountMinor || walletAmount(previous.withdrawableDeltaMinor, previous.currency) !== amountMinor)) throw new Error('withdrawable idempotency collision')
       return {
         ok: true,
         currency: previous.currency,
@@ -109,9 +119,9 @@ async function moveInTransaction(tx: Prisma.TransactionClient, input: WalletMove
   let restoredWithdrawable = 0n
   if (input.reversalOfId) {
     const original = await tx.walletTx.findUnique({ where: { id: input.reversalOfId }, include: { reversedBy: true } })
-    if (!original || original.userId !== input.userId || original.currency !== currency || original.type !== 'PURCHASE' || original.status !== 'DONE' || original.amountMinor !== -amountMinor) return { ok: false, message: 'original purchase reservation does not match' }
+    if (!original || original.userId !== input.userId || walletCurrency(original.currency) !== currency || original.type !== 'PURCHASE' || original.status !== 'DONE' || walletAmount(original.amountMinor, original.currency) !== -amountMinor) return { ok: false, message: 'original purchase reservation does not match' }
     if (original.reversedBy) return { ok: true, currency, balance: legacyNumber(account.balanceMinor, currency), balanceMinor: account.balanceMinor, txId: original.reversedBy.id, idempotent: true }
-    restoredWithdrawable = -original.withdrawableDeltaMinor
+    restoredWithdrawable = walletAmount(-original.withdrawableDeltaMinor, original.currency)
     if (restoredWithdrawable < 0n || restoredWithdrawable > amountMinor) throw new Error('invalid original proceeds')
   }
 
@@ -120,6 +130,7 @@ async function moveInTransaction(tx: Prisma.TransactionClient, input: WalletMove
   if (input.txId) {
     const before = await tx.walletTx.findUnique({ where: { id: input.txId } })
     if (!before) return { ok: false, message: 'wallet transaction not found' }
+    if (walletCurrency(before.currency) !== currency || before.userId !== input.userId) return { ok: false, message: 'wallet transaction currency mismatch' }
     if (before.status === 'DONE') {
       return {
         ok: true,
@@ -130,7 +141,6 @@ async function moveInTransaction(tx: Prisma.TransactionClient, input: WalletMove
         idempotent: true,
       }
     }
-    if (normalizeCurrency(before.currency) !== currency) return { ok: false, message: 'wallet transaction currency mismatch' }
     const claimed = await tx.walletTx.updateMany({
       where: { id: input.txId, status: 'PENDING' },
       data: { status: 'PROCESSING' },
@@ -207,12 +217,16 @@ async function moveInTransaction(tx: Prisma.TransactionClient, input: WalletMove
 }
 
 export async function walletBalance(userId: number, currency = 'USD', reader: Pick<Prisma.TransactionClient, 'walletAccount' | 'user'> = db) {
+  return minorToNumber(await walletBalanceMinor(userId, currency, reader), currency)
+}
+
+export async function walletBalanceMinor(userId: number, currency: string, reader: Pick<Prisma.TransactionClient, 'walletAccount' | 'user'> = db) {
   const code = normalizeCurrency(currency)
-  const account = await reader.walletAccount.findUnique({ where: { userId_currency: { userId, currency: code } } })
-  if (account) return minorToNumber(account.balanceMinor, code)
-  if (code !== 'USD') return 0
+  const account = await reader.walletAccount.findUnique({ where: { userId_currency: { userId, currency: walletCurrency(code) } } })
+  if (account) return walletAmountIn(account.balanceMinor, code)
+  if (code !== 'USD') return 0n
   const user = await reader.user.findUnique({ where: { id: userId }, select: { walletBalance: true } })
-  return Number(user?.walletBalance || 0)
+  return toMinor(user?.walletBalance || 0, 'USD')
 }
 
 export async function walletBalances(userId: number) {
@@ -273,10 +287,11 @@ export async function recordPendingTopup(input: {
   description?: string
   idempotencyKey?: string | null
 }) {
-  const currency = normalizeCurrency(input.currency || 'USD')
-  const amountMinor = toMinor(input.amount, currency)
-  const balance = await walletBalance(input.userId, currency)
-  const balanceAfterMinor = toMinor(balance, currency)
+  const requestedCurrency = normalizeCurrency(input.currency || 'USD')
+  const currency = walletCurrency(requestedCurrency)
+  const amountMinor = walletAmount(toMinor(input.amount, requestedCurrency), requestedCurrency)
+  const balanceAfterMinor = await walletBalanceMinor(input.userId, currency)
+  const balance = minorToNumber(balanceAfterMinor, currency)
   return db.walletTx.create({
     data: {
       userId: input.userId,
