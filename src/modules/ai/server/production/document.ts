@@ -4,15 +4,19 @@ import type { EditorActor } from '@/modules/editor/server/documents'
 import { cleanRichText } from '@/shared/content/sanitize'
 import type { ProductionOutput, ProductionImage } from '../../domain/production'
 const escape=(v:string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+function imageFigure(image: ProductionImage) {
+  const caption = image.caption ? `<figcaption>${escape(image.caption)}</figcaption>` : ''
+  return `<figure><img src="${escape(image.url)}" alt="${escape(image.alt)}">${caption}</figure>`
+}
 export function productionHtml(output: ProductionOutput, images: ProductionImage[]) {
   return cleanRichText(output.sections.map((s,i)=>{
     const image=images.find(x=>x.index===i+1)
-    return (s.heading?`<h2>${escape(s.heading)}</h2>`:'')+s.text.split(/\n\s*\n/).map(t=>`<p>${escape(t).replace(/\n/g,'<br>')}</p>`).join('')+(image?`<figure><img src="${escape(image.url)}" alt="${escape(image.alt)}"><figcaption>${escape(image.caption)}</figcaption></figure>`:'')
+    return (s.heading?`<h2>${escape(s.heading)}</h2>`:'')+s.text.split(/\n\s*\n/).map(t=>`<p>${escape(t).replace(/\n/g,'<br>')}</p>`).join('')+(image?imageFigure(image):'')
   }).join(''))
 }
 export async function productionDocument(output: ProductionOutput, images: ProductionImage[],actor:EditorActor,includeCover=false) {
   const cover=includeCover?images.find(x=>x.index===0):undefined
-  if(!await blockEditorEnabled())return{editorFormat:'legacy',content:(cover?cleanRichText(`<figure><img src="${escape(cover.url)}" alt="${escape(cover.alt)}"><figcaption>${escape(cover.caption)}</figcaption></figure>`):'')+productionHtml(output,images),contentDocument:''}
+  if(!await blockEditorEnabled())return{editorFormat:'legacy',content:(cover?cleanRichText(imageFigure(cover)):'')+productionHtml(output,images),contentDocument:''}
   const id=()=> 'b_'+randomUUID().replaceAll('-','').slice(0,16)
   const blocks=output.sections.flatMap((s,i)=>{
     const content=[...(s.heading?[{type:'heading',attrs:{level:2},content:[{type:'text',text:s.heading}]}]:[]),...s.text.split(/\n\s*\n/).map(t=>({type:'paragraph',content:t.split('\n').flatMap((line,j)=>[...(j?[{type:'hardBreak'}]:[]),...(line?[{type:'text',text:line}]:[])])}))]

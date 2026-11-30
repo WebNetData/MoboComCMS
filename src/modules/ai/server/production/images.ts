@@ -28,7 +28,7 @@ export async function productionImage(req: NextRequest,body:Record<string,unknow
   // If a concurrent stop wins, the owned imported image stays in Library; no content is saved.
   const output=outputOf(item),url=await productionImageUrl(batch.kind,config.categoryIds[0],output.slug,index,body.data,actor.id)
   const description=index===0?output.coverDescription||output.title:output.sections[index-1].imageDescription||output.sections[index-1].heading||output.title
-  const image:ProductionImage={index,url,alt:description,caption:'تصویرسازی با هوش مصنوعی · '+description}
+  const image:ProductionImage={index,url,alt:description,caption:''}
   return db.$transaction(async tx=>{
     const fresh=(await owned(req,batch.id,tx)).batch,current=fresh.items.find(x=>x.id===item.id)!
     await claimBatch(tx,req,fresh,body.version)
