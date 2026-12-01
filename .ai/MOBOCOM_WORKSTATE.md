@@ -1,5 +1,8 @@
 # Pay receiving readiness, diagnostic steps and alerts — 2026-12-02
 
+Implementation `ef8f2c57` is pushed on dev in [PR #553](https://github.com/WebNetData/MoboComCMS/pull/553)
+to main; open for owner merge. Delivery follow-up changes documentation only.
+
 Owner authorized all3 continuations after merged PR552/main8bd45650; implemented
 on dev in `.mobocom/pay-sms-fee-share`. Existing owners now provide a saved-config
 readiness center, seven-step read-only Forwarder diagnosis with exact case links,
