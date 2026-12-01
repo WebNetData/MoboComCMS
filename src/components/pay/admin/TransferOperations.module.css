@@ -23,6 +23,16 @@
 .history li { border-inline-start: 2px solid var(--sds-color-border-default-default); padding-inline-start: 16px; }
 .history p { margin-block: 4px; overflow-wrap: anywhere; }
 .confirm { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--sds-color-border-warning-default,var(--sds-color-border-default-default)); border-radius: 12px; }
+.smsActivity { border-block-start: 1px solid var(--sds-color-border-default-default); padding-block-start: 12px; min-width: 0; }
+.smsActivity summary { cursor: pointer; font-weight: 600; padding-block: 8px; overflow-wrap: anywhere; }
+.smsActivity summary:focus-visible { outline: 2px solid var(--pay-accent); outline-offset: 4px; border-radius: 4px; }
+.smsActivity > p { margin-block: 12px; }
+.smsMessages { display: grid; gap: 16px; list-style: none; padding: 0; margin: 16px 0 0; }
+.smsMessages > li { display: grid; gap: 12px; min-width: 0; border-block-start: 1px solid var(--sds-color-border-default-default); padding-block-start: 16px; }
+.smsMessages time { font-size: .8125rem; }
+.source .facts dt,.smsMessages time { color: color-mix(in srgb,var(--sds-color-text-default-default) 80%,var(--sds-color-background-default-secondary)); }
+.smsMessages dd code,.smsId { overflow-wrap: anywhere; word-break: break-word; }
+.smsCharacters { padding: 12px; border-inline-start: 3px solid var(--sds-color-border-warning-default,var(--sds-color-border-default-default)); background: var(--sds-color-background-default-default); border-radius: 4px; }
 @media(prefers-reduced-motion:no-preference) { .case { animation: enter 160ms ease-out both; } @keyframes enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } } }
 @media(max-width:1000px) { .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) { .columns,.sources,.pools { grid-template-columns: minmax(0,1fr); } .metrics { gap: 12px; } .metrics > div { padding: 16px; } .metrics dd { font-size: 1.5rem; } }

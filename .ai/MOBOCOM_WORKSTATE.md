@@ -1,7 +1,21 @@
+# MoboCom Pay recent SMS monitor — 2026-12-01
+
+Continued on `dev` in `.mobocom/pay-sms-fee-share` from merged PR #547,
+main `5fbc30ee`. Read-only source cards now show five recent messages,
+sanitized rejection characters and current financial linkage, distinguishing
+manual/other settlement from automatic approval by that exact notice.
+All 18 connected Pay suites, focused history-boundary regressions, 16 unit
+cases, TypeScript, repository gates and independent source review passed.
+Actual local Edge checked 1440 light/dark and 390 dark, keyboard disclosure
+and scoped axe; all fixtures and the owned test DB/role were removed.
+No deployment or production write. Original live rejection remains open;
+this is observability, not a proven correction of the historical incident.
+[Evidence and continuation](../docs/agent/handoffs/MOBOCOM_PAY.md#recent-sms-monitor--2026-12-01).
+
 # MoboCom Pay SMS diagnostics and open live rejection — 2026-12-01
 
 Continue on `dev` from merged main `1b7f228e` in `.mobocom/pay-sms-fee-share`.
-Code `1c85c8f6` is in draft [PR #547](https://github.com/WebNetData/MoboComCMS/pull/547), targeting `main`.
+Code `1c85c8f6` was merged via [PR #547](https://github.com/WebNetData/MoboComCMS/pull/547); merge `5fbc30ee` verified on 2026-12-01.
 Local parser accepts valid one- and two-digit hours. New invalid notices
 audit only bounded character codes; the authorized dry run displays them.
 All 18 connected Pay suites passed as UID 1000 on disposable PostgreSQL;

@@ -7,6 +7,8 @@ import { ErrorNotice } from '../shared'
 import s from '../Pay.module.css'
 import o from './TransferOperations.module.css'
 import DeskHeader from './desk-header'
+import SmsActivity from './sms-activity'
+import { smsRejectionLabel } from '../sms-labels'
 
 const n = (value: number) => value.toLocaleString('fa-IR')
 const latency = (value: number | null) => value === null ? 'داده کافی نیست' : `${(value / 1000).toLocaleString('fa-IR', { maximumFractionDigits: 1 })} ثانیه`
@@ -16,13 +18,6 @@ const healthLabels: Record<TransferSourceHealth['health'], string> = {
   REJECTIONS: 'رد پیام در دریافت اخیر',
   SILENT_BACKLOG: 'احتمال اختلال در دریافت',
   UNKNOWN: 'اتصال زنده نامشخص',
-}
-const rejectionLabels: Record<string, string> = {
-  INVALID_CONFIG: 'الگوی نامعتبر',
-  INVALID_MESSAGE: 'پیام نامعتبر',
-  NO_UNIQUE_MATCH: 'عدم تطابق با الگوی پیامک',
-  INVALID_AMOUNT: 'مبلغ نامعتبر',
-  ACCOUNT_MISMATCH: 'شمارهٔ حساب نامعتبر یا مشترک',
 }
 const reviewLabels: Record<string, string> = {
   LATE_TRANSFER: 'واریز دیرهنگام', RECEIPT_REJECTED: 'رد رسید', INVOICE_ALREADY_SETTLED: 'فاکتور قبلاً تسویه شده',
@@ -58,8 +53,9 @@ function SmsSourceCard({ source }: { source: TransferSourceHealth }) {
       <div><dt>تأخیر تحویل · صدک ۹۵</dt><dd>{latency(source.p95DeliveryMs)}</dd></div>
     </dl>
     {source.reasons.length > 0 && <ul aria-label="علت‌های رد پیام در ۲۴ ساعت">
-      {source.reasons.map(({ code, count }) => <li key={code}>{rejectionLabels[code.replace(/^SMS_FORWARDER_/, '')] ?? 'خطای ثبت‌شده'} · {n(count)}</li>)}
+      {source.reasons.map(({ code, count }) => <li key={code}>{smsRejectionLabel(code)} · {n(count)}</li>)}
     </ul>}
+    <SmsActivity messages={source.recentMessages} />
     {source.affected > 0 && <Link href={`/admin/mobocom-pay/reconciliation?smsSource=${encodeURIComponent(source.id)}`} className={s.secondary}>
       بررسی دستی رسیدهای وابسته ({n(source.affected)})
     </Link>}
@@ -100,6 +96,7 @@ export default function TransferMonitor() {
       </div>
       <section className={`${s.card} ${s.stack}`} aria-labelledby="pay-sms-health-title">
         <h3 id="pay-sms-health-title">منابع پیامک بانکی</h3>
+        <p className={s.notice}>موفقیت ارسال در SMS Forwarder فقط دریافت درخواست را نشان می‌دهد. تأیید پرداخت را از نتیجهٔ تطبیق مالی همان پیام دنبال کنید.</p>
         <p className={s.muted}>احتمال اختلال زمانی نمایش داده می‌شود که ۱۵ دقیقه پیام معتبری ثبت نشده و رسید وابسته در انتظار مانده باشد. آمار مربوط به تنظیمات فعلی هر منبع است.</p>
         {!data.sources.length && <p className={s.emptyState}>منبع پیامکی ثبت نشده است.</p>}
         <div className={o.sources}>{data.sources.map(source => <SmsSourceCard key={source.id} source={source} />)}</div>

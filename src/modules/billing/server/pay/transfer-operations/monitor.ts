@@ -5,6 +5,7 @@ import { bankAmountRange } from '@/modules/billing/domain/pay-bale-collection'
 import { requirePerm } from '@/modules/identity/server/access'
 import { smsInstanceId, smsObservations, smsRejections, smsSourceInclude, smsSourceSignal, smsWatchMs } from './sms-health'
 import { automaticSettlement, reviewedSettlement, merchantBankPayments, paidBotUndelivered } from './health-metrics'
+import { smsRecentActivity } from './sms-activity'
 
 export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
   return payTransaction(async tx => {
@@ -31,6 +32,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
     ])
     const enabled = settings.bale.enabled
     const invoiceScope = canSeeInvoices ? {} : { payCollection: { isNot: null } }
+    const recentMessages = await smsRecentActivity(tx, sms, since, invoiceScope)
     const [automatic, reviewed, botUndelivered, reasons] = await Promise.all([
       tx.payBaleCollection.count({ where: merchantBankPayments(automaticSettlement, now) }),
       tx.payBaleCollection.count({ where: merchantBankPayments(reviewedSettlement, now) }),
@@ -45,6 +47,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
       const signal = await smsSourceSignal(tx, source, enabled, now, invoiceScope, observation)
       return {
         id: source.id, label: source.label, type: 'SMS', ...signal,
+        recentMessages: recentMessages.get(source.id) ?? [],
         observed: Boolean(observation && +observation.last >= +now - smsWatchMs),
         lastReceivedAt: observation?.last.toISOString() ?? null,
         lastOutcome: !observation ? null : +observation.last === +(observation.lastRejected ?? -1) ? 'REJECTED' :

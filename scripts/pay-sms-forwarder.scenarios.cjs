@@ -103,6 +103,9 @@ module.exports = async function forwarderScenarios(h) {
   assert.equal(observed.health, 'REJECTIONS')
   assert.ok(Date.parse(observed.lastValidAt) < Date.parse(observed.lastReceivedAt))
   assert.deepEqual(observed.reasons, [{ code: 'SMS_FORWARDER_NO_UNIQUE_MATCH', count: 1 }])
+  assert.equal(observed.recentMessages[0].outcome, 'REJECTED')
+  assert.ok(observed.recentMessages.some(message => message.id === stored.id && message.outcome === 'AUTO_PAID'))
+  assert.ok(observed.recentMessages.some(message => message.outcome === 'DEBIT'))
   const affected = await quote(20010000)
   await upload(affected.row.id, affected.row.collectedRial)
   assert.equal((await readSource()).affected, 1)
@@ -111,6 +114,7 @@ module.exports = async function forwarderScenarios(h) {
   await receiveTimestamped(envelope(710, { amount: first.row.collectedRial.toString(), reference: 'SIMPLEFIRST710' }))
   await saveSmsSource(admin, { id: created.source.id, version: resumed.source.version, label: 'Updated label', bankAccountId: bank.id, template, verified: true, active: true })
   assert.equal((await readSource()).health, 'UNKNOWN')
+  assert.deepEqual((await readSource()).recentMessages, [], 'history from an old source version must not appear as current evidence')
   assert.ok((await affectedQueue()).receipts.some(row => row.id === affected.row.id), 'a rotated source cannot prove a receipt frozen to the old version')
   assert.equal(await prisma.walletTx.count({ where: { invoiceId: affected.inv.id, status: 'DONE' } }), 0)
   assert.equal((await smsSources(admin)).items.find(s => s.id === created.source.id).format, 'FORWARDER_V1')
@@ -130,6 +134,8 @@ module.exports = async function forwarderScenarios(h) {
   const manualReceipt = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: manualFirst.row.id } })
   await reviewCollectionReceipt(admin, manualReceipt.receiptId, 'approve', '')
   assert.equal((await receive(body(manualFirst.row.collectedRial))).alreadyPaid, true)
+  const manualMessage = (await readSource()).recentMessages.find(message => message.invoiceNumber === manualFirst.inv.number)
+  assert.equal(manualMessage.outcome, 'PAID_ELSEWHERE', 'manual payment must never be shown as automatic approval by this SMS')
   await receiveTimestamped(envelope(712, { amount: manualFirst.row.collectedRial.toString(), reference: 'MANUALFIRST712' })); await once(manualFirst)
 
   const race = await quote(23000000); await upload(race.row.id, race.row.collectedRial)
@@ -197,6 +203,18 @@ module.exports = async function forwarderScenarios(h) {
       const receivedAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'mobocom-pay.sms.received', targetId: result.id } })
       const metadata = JSON.parse(receivedAudit.metadata)
       assert.deepEqual(metadata.invalidCodePoints, ['U+202B'])
+      const recentSource = async () => (await monitor()).sources.find(source => source.id === mehrSource.source.id)
+      const walletBefore = await prisma.walletTx.count()
+      const history = (await recentSource()).recentMessages
+      assert.equal(history.find(message => message.id === result.id).outcome, 'REJECTED')
+      assert.deepEqual(history.find(message => message.id === result.id).invalidCodePoints, ['U+202B'])
+      assert.equal(await prisma.walletTx.count(), walletBefore, 'reading the monitor never settles a payment')
+      assert.equal(JSON.stringify(history).includes(mehrSource.secret), false)
+      assert.equal(JSON.stringify(history).includes(bank.accountNumber), false)
+      assert.equal(JSON.stringify(history).includes('987,650'), false)
+      await prisma.auditLog.update({ where: { id: receivedAudit.id }, data: { metadata: JSON.stringify({ ...metadata, invalidCodePoints: ['U+202B', mehrSource.secret, 'U+202B', 'U+110000', 'U+0041', { sms: message }] }) } })
+      try { assert.deepEqual((await recentSource()).recentMessages.find(item => item.id === result.id).invalidCodePoints, ['U+202B']) }
+      finally { await prisma.auditLog.update({ where: { id: receivedAudit.id }, data: { metadata: receivedAudit.metadata } }) }
       assert.equal(receivedAudit.metadata.includes(mehrSource.secret), false)
       assert.equal(receivedAudit.metadata.includes(message), false)
       assert.equal(receivedAudit.metadata.includes(bank.accountNumber), false)
@@ -222,5 +240,17 @@ module.exports = async function forwarderScenarios(h) {
   const twoDigitHour = await quote(28000000)
   assert.equal((await mehrHttp(mehrMessage(bank.accountNumber, '23:45', twoDigitHour.row.collectedRial.toLocaleString('en-US')))).financialApproval, true)
   await once(twoDigitHour)
+  clock.set(clock.now() + 1000)
+  const unmatched = await mehrHttp(mehrMessage(bank.accountNumber, '23:46', '987,111'))
+  assert.equal(unmatched.code, 'NO_EXACT_QUOTE')
+  const latest = (await monitor()).sources.find(source => source.id === mehrSource.source.id).recentMessages
+  assert.equal(latest.length, 5, 'history is bounded independently for each source')
+  assert.equal(latest[0].id, unmatched.id)
+  assert.equal(latest[0].outcome, 'NO_QUOTE')
+  assert.equal(latest[0].invoiceNumber, null)
+  const historyTime = clock.now()
+  clock.set(historyTime + 86400001)
+  try { assert.deepEqual((await monitor()).sources.find(source => source.id === mehrSource.source.id).recentMessages, [], 'history excludes notices older than 24 hours') }
+  finally { clock.set(historyTime) }
   return { sourceId: created.source.id, token: created.secret, bank: template.bankCode }
 }
