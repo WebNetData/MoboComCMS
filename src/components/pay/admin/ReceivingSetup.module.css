@@ -1,0 +1,29 @@
+.guide {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  margin-block-end: 20px;
+  padding: clamp(16px, 2vw, 24px);
+  color: var(--sds-color-text-default-default);
+  background: var(--sds-color-background-default-default);
+  border: 1px solid var(--sds-color-border-default-default);
+  border-radius: 12px;
+}
+.heading h2 { margin: 0; font-size: 1.125rem; }
+.guide p { margin: 4px 0 0; line-height: 1.9; text-wrap: pretty; }
+.heading p, .steps p, .note { color: var(--sds-color-text-default-secondary); font-size: .875rem; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: start; gap: 12px; min-inline-size: 0; padding-block-start: 12px; border-block-start: 2px solid var(--sds-color-border-default-default); }
+.steps li[data-current="true"] { border-color: var(--sds-color-text-brand-default); }
+.steps a { color: var(--sds-color-text-default-default); font-weight: 650; text-underline-offset: 4px; }
+.steps a:focus-visible { outline: 2px solid var(--sds-color-text-brand-default); outline-offset: 4px; }
+.number { flex: 0 0 28px; display: grid; place-items: center; block-size: 28px; border-radius: 50%; background: var(--sds-color-background-default-secondary); font-variant-numeric: tabular-nums; }
+.guide .note { margin: 0; padding-block-start: 12px; border-block-start: 1px solid var(--sds-color-border-default-default); }
+.details summary { cursor: pointer; min-block-size: 44px; padding-block: 10px; font-size: .875rem; }
+.details a { display: inline-block; padding-block: 10px; color: var(--sds-color-text-default-default); text-decoration: underline; text-underline-offset: 3px; }
+.facts { display: grid; gap: 8px; margin: 12px 0; padding: 12px; background: var(--sds-color-background-default-secondary); border-radius: 8px; }
+.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.facts dt { color: var(--sds-color-text-default-secondary); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts p { margin: 0; font-size: .875rem; }
+@media (max-width: 760px) { .steps { grid-template-columns: minmax(0, 1fr); gap: 12px; } }

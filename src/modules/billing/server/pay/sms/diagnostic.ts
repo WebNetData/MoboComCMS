@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { PayError } from '@/modules/billing/domain/pay'
 import { invalidSmsCodePoints } from '@/modules/billing/domain/pay-sms-template'
+import { canonicalForwardedSmsIdentity } from '@/modules/billing/domain/pay-sms-source'
 import { payTransaction, type PayActor } from '../context'
 import { matchesFrozenSms } from '../bale/collection-context'
 import { collectionSourceActor } from '../bale/collection-proof'
@@ -32,7 +33,16 @@ export function diagnosePayForwarder(actor: PayActor, value: Record<string, unkn
       const amountRial = parsed.notice.amountRial
       if (parsed.notice.direction !== 'CREDIT') return { stage: 'TEMPLATE', code: 'DEBIT', amountRial }
       const eventId = createHash('sha256').update(sourceId + ':' + input.messageId).digest('hex')
-      const saved = await tx.payBaleNotice.findFirst({ where: { smsSourceId: sourceId, sourceEventId: eventId } })
+      let saved = await tx.payBaleNotice.findFirst({ where: { smsSourceId: sourceId, sourceEventId: eventId } })
+      const canonical = canonicalForwardedSmsIdentity(sourceId, source.bankCode, input.message)
+      if (!saved && canonical !== null) {
+        const digest = createHash('sha256').update(canonical).digest('hex')
+        const canonicalEventId = createHash('sha256').update(sourceId + ':forwarder:' + digest).digest('hex')
+        if (canonicalEventId !== eventId) {
+          saved = await tx.payBaleNotice.findFirst({ where: { smsSourceId: sourceId, sourceEventId: canonicalEventId } })
+          if (saved && saved.payloadHash !== digest) throw new PayError('شناسهٔ پیام تکراری با محتوای متفاوت است', 409)
+        }
+      }
       const quote = await tx.payBaleCollection.findUnique({ where: { collectedRial: BigInt(amountRial) } })
       const result = (code: string) => ({ stage: 'MATCH', code, amountRial })
       if (!quote || quote.bankAccountId !== source.bankAccountId) return result('NO_EXACT_QUOTE')

@@ -26,6 +26,25 @@ module.exports = async function forwarderScenarios(h) {
   assert.equal(noChange.source.version, original.version)
   assert.equal(noChange.secret, undefined)
   assert.equal((await smsSources(limitedEditor)).items.find(item => item.id === original.id).canEdit, false)
+  // An old account's source must remain discoverable beyond the global recent list.
+  const listBank = await prisma.bankAccount.create({ data: { bankName: 'Synthetic list pagination', holderName: 'Synthetic list pagination', collectionUse: 'MOBOCOM_PAY', accountNumber: '9090909090909', active: true } })
+  const noiseIds = Array.from({ length: 101 }, () => require('node:crypto').randomUUID())
+  try {
+    await prisma.paySmsSource.createMany({ data: noiseIds.map(id => ({ id, label: 'Synthetic list source', ownerUserId: admin.id, bankAccountId: listBank.id, bankCode: original.bankCode, templateJson: original.templateJson, secretCiphertext: original.secretCiphertext, active: false, verified: false, createdAt: new Date(original.createdAt.getTime() + 1000) })) })
+    const recent = await smsSources(admin)
+    assert.equal(recent.items.length, 100)
+    assert.equal(recent.truncated, true)
+    assert.equal(recent.items.some(item => item.id === original.id), false)
+    const scoped = await smsSources(limitedEditor, String(bank.id))
+    assert.equal(scoped.items.some(item => item.id === original.id), true)
+    assert.equal(scoped.items.every(item => item.bankAccountId === bank.id), true)
+    assert.equal(scoped.items.find(item => item.id === original.id).canEdit, false)
+    assert.equal(JSON.stringify(scoped).includes(created.secret), false)
+    for (const invalid of ['', '-1', '1.5', '1e2', '2147483648']) await assert.rejects(smsSources(admin, invalid), error => error.status === 422)
+  } finally {
+    await prisma.paySmsSource.deleteMany({ where: { id: { in: noiseIds } } })
+    await prisma.bankAccount.delete({ where: { id: listBank.id } })
+  }
   await assert.rejects(saveSmsSource(limitedEditor, { ...update, label: 'Denied' }), error => error.status === 403)
   const edited = await saveSmsSource(secondAdmin, { ...update, label: 'Edited by second admin' })
   await assert.rejects(saveSmsSource(admin, update), error => error.status === 409)
@@ -143,13 +162,16 @@ module.exports = async function forwarderScenarios(h) {
   const results = await Promise.allSettled([receive(body(race.row.collectedRial)), receiveTimestamped(envelope(713, { amount: race.row.collectedRial.toString(), reference: 'TWOSMS713' })), reviewCollectionReceipt(admin, raceReceipt.receiptId, 'approve', '')])
   assert.ok(results.some(r => r.status === 'fulfilled')); await once(race)
 
-  const beforeAccept = await quote(24000000, false), before = await receive(body(beforeAccept.row.collectedRial))
+  const beforeAccept = await quote(24000000, false)
+  const styledBefore = { ...body(beforeAccept.row.collectedRial), sms: '\u202a' + body(beforeAccept.row.collectedRial).sms + '\u202c' }
+  const before = await receive(styledBefore)
   assert.equal(before.financialApproval, false)
   assert.equal(before.code, 'NOTICE_BEFORE_PAYMENT_WINDOW')
   clock.set(clock.now() + 1000)
   await changeBaleCheckout(beforeAccept.row.id, beforeAccept.request, 'accept')
   assert.equal((await receive(body(beforeAccept.row.collectedRial))).financialApproval, false)
   assert.equal((await probe(body(beforeAccept.row.collectedRial))).code, 'NOTICE_BEFORE_PAYMENT_WINDOW')
+  assert.equal((await probe(styledBefore)).code, 'NOTICE_BEFORE_PAYMENT_WINDOW', 'dry run uses the original canonical receipt time too')
   assert.equal(await prisma.walletTx.count({ where: { invoiceId: beforeAccept.inv.id, type: 'TOPUP', status: 'DONE' } }), 0)
   const late = await quote(25000000), originalTime = clock.now(); clock.set(late.row.expiresAt.getTime() + 1000)
   assert.equal((await receive(body(late.row.collectedRial))).financialApproval, false)
@@ -194,6 +216,7 @@ module.exports = async function forwarderScenarios(h) {
   }
   for (const [message, code] of [
     [mehrMessage('7777777777777'), 'SMS_FORWARDER_ACCOUNT_MISMATCH'],
+    ['\u202a' + mehrMessage('7777777777777') + '\u202c', 'SMS_FORWARDER_ACCOUNT_MISMATCH'],
     [mehrMessage(bank.accountNumber, '24:31'), 'SMS_FORWARDER_NO_UNIQUE_MATCH'],
     ['\u202b' + mehrMessage(), 'SMS_FORWARDER_INVALID_MESSAGE'],
   ]) {
@@ -228,18 +251,32 @@ module.exports = async function forwarderScenarios(h) {
     assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: overnight.inv.id } })).status, 'UNPAID')
     assert.equal(await prisma.walletTx.count({ where: { invoiceId: overnight.inv.id, type: 'TOPUP' } }), 0)
   }
-  const overnightResult = await mehrHttp(mehrMessage())
+  const ltr = value => '\u202a' + value + '\u202c'
+  const styledOvernight = mehrMessage().split('\n').map(ltr).join('\n')
+  const overnightResult = await mehrHttp(styledOvernight)
   assert.equal(overnightResult.financialApproval, true)
   const overnightNotice = await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: overnightResult.id } })
   assert.equal(overnightNotice.code, 'SMS_FORWARDER_CREDIT')
   clock.set(clock.now() + 1000)
   const overnightReplay = await mehrHttp(mehrMessage())
   assert.equal(overnightReplay.financialApproval, true); assert.equal(overnightReplay.duplicate, true)
+  assert.equal(overnightReplay.id, overnightNotice.id)
+  const formattingRace = await Promise.all([mehrHttp(styledOvernight), mehrHttp(ltr(mehrMessage())), mehrHttp(mehrMessage())])
+  assert.ok(formattingRace.every(item => item.id === overnightNotice.id && item.duplicate === true))
   assert.equal((await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: overnightNotice.id } })).receivedAt.getTime(), overnightNotice.receivedAt.getTime())
   await once(overnight)
   const twoDigitHour = await quote(28000000)
-  assert.equal((await mehrHttp(mehrMessage(bank.accountNumber, '23:45', twoDigitHour.row.collectedRial.toLocaleString('en-US')))).financialApproval, true)
+  const twoDigitPlain = mehrMessage(bank.accountNumber, '23:45', twoDigitHour.row.collectedRial.toLocaleString('en-US'))
+  const twoDigitResult = await mehrHttp(twoDigitPlain)
+  assert.equal(twoDigitResult.financialApproval, true)
+  assert.equal((await mehrHttp(ltr(twoDigitPlain))).id, twoDigitResult.id, 'styled replay discovers legacy plain identity')
   await once(twoDigitHour)
+  const simultaneous = await quote(29000000)
+  const simultaneousText = mehrMessage(bank.accountNumber, '23:48', simultaneous.row.collectedRial.toLocaleString('en-US'))
+  const simultaneousResults = await Promise.all([mehrHttp(ltr(simultaneousText)), mehrHttp(simultaneousText)])
+  assert.equal(simultaneousResults[0].id, simultaneousResults[1].id, 'first-arrival formatting race converges on one notice')
+  assert.ok(simultaneousResults.every(item => item.financialApproval === true))
+  await once(simultaneous)
   clock.set(clock.now() + 1000)
   const unmatched = await mehrHttp(mehrMessage(bank.accountNumber, '23:46', '987,111'))
   assert.equal(unmatched.code, 'NO_EXACT_QUOTE')
@@ -252,6 +289,30 @@ module.exports = async function forwarderScenarios(h) {
   clock.set(historyTime + 86400001)
   try { assert.deepEqual((await monitor()).sources.find(source => source.id === mehrSource.source.id).recentMessages, [], 'history excludes notices older than 24 hours') }
   finally { clock.set(historyTime) }
+  // Persist the pre-fix shape directly: rejected controls had no parsed amount or fingerprint.
+  const { createHash, randomUUID } = require('node:crypto')
+  const digest = value => createHash('sha256').update(value).digest('hex')
+  const oldText = ltr(mehrMessage(bank.accountNumber, '23:47', '987,222'))
+  const oldInput = load('src/modules/billing/server/pay/sms/forwarder.ts').decodeForwardedSms(mehrSource.source.id, Buffer.from(mehrBody(oldText)))
+  const oldTime = new Date(clock.now() - 60000)
+  const oldRejected = await prisma.payBaleNotice.create({ data: {
+    id: randomUUID(), instanceId: digest(`${mehrSource.source.id}:${mehrSource.source.version}`), sourceAccountId: String(bank.id),
+    sourceEventId: digest(`${mehrSource.source.id}:${oldInput.messageId}`), messageId: (BigInt('0x' + digest(oldInput.messageId).slice(0, 15)) + 1n).toString(),
+    bankPeerId: '1', bankAccountId: bank.id, payloadHash: oldInput.payloadHash, status: 'REJECTED', code: 'SMS_FORWARDER_INVALID_MESSAGE',
+    kind: 'UNKNOWN', direction: '', sourceSentAt: oldTime, receivedAt: oldTime, sourceType: 'SMS', bankCode: 'bankmehriran', smsSourceId: mehrSource.source.id,
+  } })
+  const oldRetry = await mehrHttp(oldText)
+  assert.equal(oldRetry.id, oldRejected.id); assert.equal(oldRetry.duplicate, true); assert.equal(oldRetry.financialApproval, false)
+  const retained = await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: oldRejected.id } })
+  assert.equal(retained.code, 'SMS_FORWARDER_INVALID_MESSAGE'); assert.equal(retained.amountMinor, null)
+  assert.equal(retained.receivedAt.getTime(), oldTime.getTime()); assert.equal(retained.sourceSentAt.getTime(), oldTime.getTime())
+  const currentMehr = await prisma.paySmsSource.findUniqueOrThrow({ where: { id: mehrSource.source.id } })
+  const changedMehr = await saveSmsSource(admin, { ...settings, id: currentMehr.id, version: currentMehr.version, template: { ...mehrTemplate, creditTemplate: mehrTemplate.creditTemplate.replace('مانده:', 'باقیمانده:') } })
+  try {
+    const configChangedRetry = await mehrHttp(styledOvernight)
+    assert.equal(configChangedRetry.id, overnightNotice.id); assert.equal(configChangedRetry.duplicate, true)
+    assert.equal((await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: overnightNotice.id } })).receivedAt.getTime(), overnightNotice.receivedAt.getTime())
+  } finally { await saveSmsSource(admin, { ...settings, id: currentMehr.id, version: changedMehr.source.version, template: mehrTemplate }) }
   await require('./pay-sms-heartbeat.scenarios.cjs')(h)
   return { sourceId: created.source.id, token: created.secret, bank: template.bankCode }
 }

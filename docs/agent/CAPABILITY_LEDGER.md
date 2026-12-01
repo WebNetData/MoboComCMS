@@ -1,3 +1,14 @@
+Bank setup2026-12-01: FUNCTIONAL within local evidence. Existing account/gateway/
+SMS owners share clear setup guidance and saved configuration facts. Scoped old
+source discovery,18 PG suites and Edge persisted-state/light/dark/mobile checks
+passed. No new eligibility policy or deployment. [Evidence](handoffs/MOBOCOM_PAY.md#bank-receiving-setup-clarity--2026-12-01).
+
+SMS LTR2026-12-01: FUNCTIONAL within local evidence. Safe flat LRE/PDF,
+canonical accepted-message dedupe and original-window diagnosis pass37 units,
+18 PG suites plus final first-arrival race, types/gates and actual desktop/
+mobile browser. Old rejected raw text is unavailable; exact retries remain
+rejected and no historical reconciliation is claimed. [Evidence](handoffs/MOBOCOM_PAY.md#sms-forwarder-ltr-presentation-compatibility--2026-12-01).
+
 Security review2026-12-01: PARTIAL release assurance. Patched dependency audit0,
 stream-bounded Forms upload regression,32 native PostgreSQL suites and guest
 Edge smoke passed. Remaining callback/member-upload bounds, scanner gaps and

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { transferDisplayDefaults, type TransferDisplay } from '@/modules/billing/domain/auto-transfer'
+import ReceivingSetupGuide from '@/components/pay/admin/receiving-setup-guide'
+import setupStyles from '@/components/pay/admin/ReceivingSetup.module.css'
+import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 
 interface Gateway {
   id: number
@@ -69,6 +72,7 @@ const EMPTY = {
 }
 
 export default function AdminGatewaysPage() {
+  const payEnabled = useModuleEnabled('mobocom-pay')
   const { t, locale } = useI18n()
   const isFa = locale === 'fa'
   const [gateways, setGateways] = useState<Gateway[]>([])
@@ -223,7 +227,7 @@ export default function AdminGatewaysPage() {
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
           <h1 className="h2">{t.gatewaysAdmin}</h1>
-          <p className="muted">{t.gatewaysHint}</p>
+          <p className="muted">{isFa ? 'روش پرداخت مشتری را اینجا تعریف کنید. برای دریافت بانکی، حساب مقصد و اتصال پیامک را هم مشخص کنید.' : t.gatewaysHint}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/admin/finance" className="btn btn-ghost">{t.financeAdmin}</Link>
@@ -233,6 +237,8 @@ export default function AdminGatewaysPage() {
           </button>
         </div>
       </div>
+
+      <ReceivingSetupGuide current="gateway" payEnabled={payEnabled} />
 
       {loadError && <div className="card mb-6" role="alert"><p>{loadError}</p><button type="button" className="btn btn-ghost" onClick={() => void load()} disabled={loading || working}>تلاش دوباره</button></div>}
       {loading && <p role="status" aria-busy="true">در حال دریافت درگاه‌ها…</p>}
@@ -325,13 +331,16 @@ export default function AdminGatewaysPage() {
             </div>
           )}
  {['CARD_TRANSFER','MOBOCOM_PAY'].includes(form.provider) && <fieldset className="grid-column-span-3">
- <legend>تأیید خودکار کارت به کارت</legend>
+ <legend>روش تأیید و حساب مقصد این درگاه</legend>
  <label className="flex items-center gap-2 panel-toggle"><input type="checkbox" checked={form.autoVerify} onChange={(e) => setForm({ ...form, autoVerify: e.target.checked })} /> تأیید خودکار با پیامک بانکی</label>
- <p className="muted text-sm">رسید دستی و تطبیق خودکار به یک پرداخت می‌رسند و تأیید مالی تکرار نمی‌شود.</p>
+ <p className="muted text-sm">این گزینه فقط سیاست همین درگاه را ذخیره می‌کند. دریافت خودکار به فعال بودن سیاست مبلغ یکتا و منبع پیامکِ همان حساب هم نیاز دارد.</p>
+ {!form.autoVerify && <p className="muted text-sm">{form.provider === 'MOBOCOM_PAY' ? 'درگاه موبوکام‌پی برای ثبت به تأیید خودکار نیاز دارد. برای دریافت دستی، نوع «کارت به کارت / انتقال بانکی» را انتخاب کنید.' : 'در این حالت پرداخت با بررسی دستی رسید تأیید می‌شود. برای تطبیق خودکار پیامک، گزینهٔ تأیید خودکار همین درگاه را هم فعال کنید.'}</p>}
  {form.autoVerify && <>
  <p className="muted text-sm">منبع پیامک این حساب را در تنظیمات موبوکام‌پی تأیید و فعال کنید.</p>
- <label className="label-field"><span className="label">حساب مقصد</span><select className="select" value={form.autoBankAccountId ?? ''} onChange={(e) => setForm({ ...form, autoBankAccountId: e.target.value ? Number(e.target.value) : null })}><option value="">استفاده از فهرست حساب‌های موبوکام‌پی</option>{bankAccounts.filter(a => a.active || a.id === form.autoBankAccountId).map(a => <option key={a.id} value={a.id} disabled={!a.active}>{a.bankName} · {a.holderName}{!a.active && ' (غیرفعال)'}</option>)}</select></label>
- <p className="muted">برای استفاده از چند کارت، گزینهٔ فهرست را نگه دارید و کارت‌ها را در تنظیمات موبوکام‌پی انتخاب کنید.</p>
+ <label className="label-field"><span className="label">حساب مقصد این درگاه</span><select className="select" aria-describedby="gateway-destination-help" value={form.autoBankAccountId ?? ''} onChange={(e) => setForm({ ...form, autoBankAccountId: e.target.value ? Number(e.target.value) : null })}><option value="">فهرست مشترک حساب‌ها در تنظیمات موبوکام‌پی</option>{bankAccounts.filter(a => a.active || a.id === form.autoBankAccountId).map(a => <option key={a.id} value={a.id} disabled={!a.active}>{a.bankName} · {a.holderName} · {a.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی' : 'عمومی'} · شناسه {a.id}{!a.active && ' (غیرفعال)'}</option>)}</select></label>
+ <p id="gateway-destination-help" className="muted">انتخاب یک حساب یعنی مقصد ثابت این درگاه. گزینهٔ فهرست مشترک یعنی استفاده از حساب‌های انتخاب‌شده در تنظیمات موبوکام‌پی؛ برای هر مقصد، منبع پیامک جدا ثبت کنید. برای فاکتورهای عادی سایت، مقصد خودکار باید اختصاصی باشد. در پرداخت پذیرندگان، حساب عمومی هم پشتیبانی می‌شود.</p>
+ <div className="flex gap-2 flex-wrap"><Link href="/admin/bank-accounts" className="btn btn-ghost">ثبت یا ویرایش حساب</Link>{payEnabled && <><Link href="/admin/mobocom-pay/settings#pay-receive-settings" className="btn btn-ghost">انتخاب فهرست مشترک</Link><Link href="/admin/mobocom-pay/settings#pay-sms-sources" className="btn btn-ghost">اتصال پیامک حساب</Link></>}</div>
+ {!payEnabled && <p className="muted">موبوکام‌پی غیرفعال است؛ مسیر تأیید پیامکی در دسترس نیست.</p>}
  <fieldset className="mt-3"><legend>اطلاعات مقصد در صفحهٔ پرداخت</legend><p className="muted text-sm">مبلغ همیشه نمایش داده می‌شود. فقط مبلغ و شماره کارت دکمهٔ کپی دارند. حداقل یک شمارهٔ مقصد را انتخاب کنید.</p>
  {([['cardNumber','شماره کارت'],['bankName','نام بانک'],['holderName','نام صاحب حساب'],['accountNumber','شماره حساب'],['iban','شماره شبا']] as const).map(([key,label]) => <label key={key} className="flex items-center gap-2 panel-toggle"><input type="checkbox" checked={form.autoDisplay[key]} onChange={event => setForm({ ...form, autoDisplay: { ...form.autoDisplay, [key]: event.target.checked } })} />{label}</label>)}
  </fieldset>
@@ -408,19 +417,29 @@ export default function AdminGatewaysPage() {
               </div>
             </div>
 
-            <div className="credential-row">
+            {['CARD_TRANSFER', 'MOBOCOM_PAY'].includes(g.provider) ? <>
+              <dl className={setupStyles.facts}>
+                <div><dt>روش تأیید تنظیم‌شده</dt><dd>{g.provider === 'MOBOCOM_PAY' || g.autoVerify ? 'تطبیق پیامک بانکی' : 'بررسی دستی رسید'}</dd></div>
+                <div><dt>حساب مقصد تنظیم‌شده</dt><dd>{g.autoVerify || g.provider === 'MOBOCOM_PAY'
+                  ? g.autoBankAccountId ? (bankAccounts.find(account => account.id === g.autoBankAccountId)?.bankName ?? 'حساب در دسترس نیست') + ' · شناسه ' + g.autoBankAccountId : 'فهرست مشترک موبوکام‌پی'
+                  : 'حساب عمومی؛ تابع مسیر پرداخت'}</dd></div>
+                <div><dt>آمادگی فاکتور عادی سایت</dt><dd>{!g.active ? 'درگاه غیرفعال است' : g.usable ? 'قابل ارائه طبق بررسی سرور' : 'تنظیمات کامل نیست'}</dd></div>
+              </dl>
+              <p className="muted text-sm">برای پذیرندگان، دسترسی درگاه و مقصد پایانه هم بررسی می‌شود. آزمون تنظیمات به معنی دریافت پیام یا تأیید مالی نیست.</p>
+              {payEnabled ? <Link className="btn btn-ghost" href="/admin/mobocom-pay/settings#pay-sms-sources">بررسی اتصال پیامک حساب</Link> : <p className="muted text-sm">موبوکام‌پی غیرفعال است؛ مسیر تأیید پیامکی در دسترس نیست.</p>}
+            </> : <><div className="credential-row">
               <span className="muted text-xs">{t.apiKey}</span>
               {g.hasApiKey ? <code dir="ltr">{g.apiKeyMasked}</code> : <span className="muted">{t.notSet}</span>}
             </div>
             <div className="credential-row">
               <span className="muted text-xs">{t.secretKey}</span>
               {g.hasSecret ? <code dir="ltr">{g.secretMasked}</code> : <span className="muted">{t.notSet}</span>}
-            </div>
+            </div></>}
             {g.currencies && <div className="muted text-xs mt-2 num" dir="ltr">{t.cryptoCurrencies}: {g.currencies}</div>}
 
             <div className="flex gap-2 flex-wrap mt-4">
               <button className="btn btn-ghost imp-py-1-5" disabled={working} onClick={() => test(g)}>
-                {testing === g.id ? t.testing : `🔌 ${t.testGateway}`}
+                {testing === g.id ? t.testing : ['CARD_TRANSFER', 'MOBOCOM_PAY'].includes(g.provider) ? 'بررسی تنظیمات درگاه' : `🔌 ${t.testGateway}`}
               </button>
               <button className="btn btn-ghost imp-py-1-5" onClick={() => edit(g)}>✏️ {t.edit}</button>
               <button className="btn btn-ghost imp-py-1-5" onClick={() => patch(g.id, { active: !g.active })}>

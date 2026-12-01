@@ -1,6 +1,6 @@
 const { test } = require('node:test'), assert = require('node:assert/strict')
-const { normalizeSmsTemplate, parseSmsTemplate, parseSmsAmount, smsBankPresets, invalidSmsCodePoints } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-template.ts')
-const { smsSourceConfig, smsSourceStorage, forwardedSmsIdentity } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-source.ts')
+const { normalizeSmsTemplate, parseSmsTemplate, parseSmsAmount, smsBankPresets, invalidSmsCodePoints, canonicalSmsBankText } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-template.ts')
+const { smsSourceConfig, smsSourceStorage, forwardedSmsIdentity, canonicalForwardedSmsIdentity } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-source.ts')
 const config = { bankCode: 'fixture_bank', sender: 'fixture', creditTemplate: 'CREDIT {amount}', debitTemplate: 'DEBIT {amount}', unit: 'IRT', calendar: 'GREGORIAN' }
 test('synthetic bank shapes normalize digits, Arabic letters and whitespace without returning balance', () => {
   const samples = [
@@ -20,6 +20,33 @@ test('full match and explicit direction fail closed on unknown withdrawals', () 
   assert.equal(parseSmsAmount(config, 'DEBIT 10').direction, 'DEBIT')
   assert.equal(parseSmsAmount(config, 'prefix CREDIT 10').ok, false)
   assert.equal(parseSmsAmount({ ...config, debitTemplate: '' }, 'DEBIT 10').ok, false)
+})
+test('balanced flat LTR formatting preserves exact bank fields and does not change legacy wire identity', () => {
+  const preset = smsBankPresets.find(item => item.bankCode === 'bankmehriran')
+  const wrap = value => '\u202a' + value + '\u202c'
+  for (const time of ['0:31', '23:45']) {
+    const plain = `123456789012345678\n123,450+\n1405/9/10-${time}\nمانده:987,650`
+    const expected = parseSmsTemplate(preset, plain)
+    const variants = [wrap(plain), plain.split('\n').map(wrap).join('\n'), plain.replace('123456789012345678', wrap('123456789012345678')).replace('123,450', wrap('123,450')).replace('987,650', wrap('987,650'))]
+    for (const styled of variants) {
+      assert.deepEqual(parseSmsTemplate(preset, styled), expected)
+      assert.deepEqual(invalidSmsCodePoints(styled), [])
+      assert.equal(canonicalSmsBankText(styled), canonicalSmsBankText(plain))
+      assert.equal(canonicalForwardedSmsIdentity('source', 'bankmehriran', styled), forwardedSmsIdentity('source', 'bankmehriran', plain))
+      assert.notEqual(forwardedSmsIdentity('source', 'bankmehriran', styled), forwardedSmsIdentity('source', 'bankmehriran', plain), 'historic exact wire identities must not change')
+    }
+  }
+  assert.equal(normalizeSmsTemplate({ ...preset, creditTemplate: wrap(preset.creditTemplate) }).creditTemplate, preset.creditTemplate)
+})
+test('LTR formatting cannot join numeric pieces, hide overrides, nest or remain unmatched', () => {
+  const bad = ['CREDIT 12\u202a34\u202c', 'CREDIT \u202a12\u202c\u202a34\u202c', 'CREDIT 1\u202a,\u202c234', 'CREDIT ۱\u202a٬\u202c۲۳۴', '\u202a\u202aCREDIT 123\u202c\u202c', '\u202aCREDIT 123', 'CREDIT 123\u202c', '\u202a\u202cCREDIT 123']
+  for (const code of ['\u202b', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069', '\u0000', '\u000c', '\u0085']) bad.push('\u202aCREDIT 123' + code + '\u202c')
+  for (const message of bad) {
+    assert.deepEqual(parseSmsTemplate(config, message), { ok: false, code: 'INVALID_MESSAGE' })
+    assert.equal(canonicalForwardedSmsIdentity('source', 'fixture_bank', message), null)
+  }
+  for (const value of ['CREDIT 1,23', 'CREDIT 01', 'CREDIT 0', 'CREDIT 1,234٬567']) assert.equal(parseSmsTemplate(config, '\u202a' + value + '\u202c').ok, false)
+  assert.deepEqual(parseSmsAmount(config, '\u202aDEBIT 123\u202c'), { ok: true, amountRial: '1230', direction: 'DEBIT' })
 })
 test('invalid SMS diagnostics contain only bounded distinct control code points', () => {
   const plain = '123456789012345678\r\n123,450+\t1405/9/9-23:45\nمانده:987,650'

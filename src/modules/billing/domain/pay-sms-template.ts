@@ -8,9 +8,35 @@ const fields: Record<Token, string> = { amount: '([0-9,٬]{1,40})', account: '([
 const invalid = () => { throw new Error('Invalid SMS template configuration') }
 const normalized = (value: string) => latinDigits(value).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/\s+/g, ' ').trim()
 export const normalizedSmsText = normalized
+/** Remove flat LTR presentation wrappers, never join numeric pieces or accept direction overrides. */
+function withoutLtrFormatting(value: string): string | null {
+  let output = '', openedAt = -1
+  const numeric = (char: string) => /[0-9۰-۹٠-٩,٬]/.test(char)
+  for (let at = 0; at < value.length; at++) {
+    const char = value[at]
+    if (char !== '\u202a' && char !== '\u202c') { output += char; continue }
+    let next = at + 1
+    while (value[next] === '\u202a' || value[next] === '\u202c') next++
+    if (numeric(output.slice(-1)) && numeric(value[next] || '')) return null
+    if (char === '\u202a') {
+      if (openedAt !== -1) return null
+      openedAt = output.length
+    } else {
+      if (openedAt === -1 || !output.slice(openedAt).trim()) return null
+      openedAt = -1
+    }
+  }
+  return openedAt === -1 ? output : null
+}
+/** Parse/fingerprint normalization is separate from the immutable legacy Forwarder wire identity. */
+export function canonicalSmsBankText(text: string): string | null {
+  if (typeof text !== 'string' || text.length > 4096) return null
+  const plain = withoutLtrFormatting(text)
+  return plain === null || forbiddenSmsCharacter.test(plain) ? null : normalized(plain)
+}
 /** Bounded diagnostic facts only; never return the message or its financial fields. */
 export function invalidSmsCodePoints(text: string): string[] {
-  return [...new Set(Array.from(text).filter(char => forbiddenSmsCharacter.test(char))
+  return [...new Set(Array.from(withoutLtrFormatting(text) ?? text).filter(char => forbiddenSmsCharacter.test(char))
     .map(char => 'U+' + char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')))].slice(0, 50)
 }
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -18,11 +44,13 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 function validateTemplate(value: unknown, optional = false): string {
   if (optional && value === '') return ''
   if (typeof value !== 'string' || !value || value.length > 2000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(value)) return invalid()
-  const found = [...value.matchAll(tokenPattern)].map(item => item[1])
-  if (found.filter(item => item === 'amount').length !== 1 || ['account', 'reference', 'date', 'time'].some(token => found.filter(item => item === token).length > 1) || found.filter(item => item === 'ignore').length > 3 || /[{}]/.test(value.replace(tokenPattern, ''))) return invalid()
-  const parts = value.split(/(\{(?:amount|account|reference|date|time|ignore)\})/g)
+  const plain = withoutLtrFormatting(value)
+  if (plain === null || forbiddenSmsCharacter.test(plain)) return invalid()
+  const found = [...plain.matchAll(tokenPattern)].map(item => item[1])
+  if (found.filter(item => item === 'amount').length !== 1 || ['account', 'reference', 'date', 'time'].some(token => found.filter(item => item === token).length > 1) || found.filter(item => item === 'ignore').length > 3 || /[{}]/.test(plain.replace(tokenPattern, ''))) return invalid()
+  const parts = plain.split(/(\{(?:amount|account|reference|date|time|ignore)\})/g)
   for (let i = 1; i + 2 < parts.length; i += 2) if (!parts[i + 1] || /^[0-9۰-۹٠-٩,٬]+$/.test(parts[i + 1])) return invalid()
-  return normalized(value)
+  return normalized(plain)
 }
 const staticParts = (template: string) => template.replace(tokenPattern, '')
 export function normalizeSmsTemplate(input: unknown): SmsTemplateConfig {
@@ -60,8 +88,8 @@ type SmsNotice = { amountRial: string; accountNumber?: string; transferReference
 export function parseSmsTemplate(config: SmsTemplateConfig, text: string): { ok: true; notice: SmsNotice } | { ok: false; code: string } {
   let checked: SmsTemplateConfig
   try { checked = normalizeSmsTemplate(config) } catch { return { ok: false, code: 'INVALID_CONFIG' } }
-  if (typeof text !== 'string' || text.length > 4096 || forbiddenSmsCharacter.test(text)) return { ok: false, code: 'INVALID_MESSAGE' }
-  const message = normalized(text)
+  const message = canonicalSmsBankText(text)
+  if (message === null) return { ok: false, code: 'INVALID_MESSAGE' }
   const configuredPreset = checked.bankCode === 'bankmeli' &&
     (checked.creditTemplate === melliCreditTemplate || checked.creditTemplate === melliLegacyCreditTemplate)
   // Both spellings occur in this bank format. Keep existing saved presets

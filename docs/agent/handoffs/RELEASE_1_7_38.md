@@ -9,8 +9,16 @@ runtime switch and rollback restriction. Optional heartbeat/recovery remains
 opt-in. Original live SMS rejection and the security audit's medium-priority
 ingress/production-evidence gaps are disclosed.
 
-Status: locally validated, signed candidates ready; [PR551](https://github.com/WebNetData/MoboComCMS/pull/551)
-awaits owner merge to main. Not publicly released or tagged yet.
+Published [v1.7.38](https://github.com/WebNetData/MoboComCMS/releases/tag/v1.7.38)
+at2026-12-01T14:48:17Z after the owner merged [PR551](https://github.com/WebNetData/MoboComCMS/pull/551).
+Tag and signed manifest target main `784bb22c1e3380cc0009eb19bc88c77560a8f7e5`;
+its tree matches approved version-PR head00150b7f. The final package was rebuilt
+from an isolated checkout of that main revision, not the dirty development tree.
+All10 assets were downloaded from the draft and again after public publication;
+every SHA256 and the package signature/manifest commit passed. The release is
+stable/latest, not draft/pre-release. Published source/tag/assets are immutable.
+No production deployment was performed. The later LRE/PDF SMS correction is a
+separate development slice and is NOT included in1.7.38.
 
 ## Executed release evidence
 
@@ -51,9 +59,9 @@ awaits owner merge to main. Not publicly released or tagged yet.
   tool and checked before the final candidate. Ten assets have SHA256 receipts.
 
 Ignored logs, candidates and proofs are in the parent checkout's
-`.mobocom/security-release-evidence`. Final public assets must be rebuilt from
+`.mobocom/security-release-evidence`. Final public assets were rebuilt from
 the owner-merged main revision and verified/downloaded after publication;
-candidate signatures do not authorize a different commit. Existing publisher
+candidate signatures did not authorize a different commit. Existing publisher
 private key remains outside the source and is never shipped.
 
 No production database/deploy/provider/hosted-workflow action. Existing medium

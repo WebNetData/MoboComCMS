@@ -1,4 +1,4 @@
-import { normalizeSmsTemplate, normalizedSmsText, type SmsTemplateConfig } from './pay-sms-template'
+import { canonicalSmsBankText, normalizeSmsTemplate, normalizedSmsText, type SmsTemplateConfig } from './pay-sms-template'
 
 export type SmsSourceFormat = 'EXTENDED_V1' | 'FORWARDER_V1'
 export function smsSourceConfig(input: unknown): { template: SmsTemplateConfig; format: SmsSourceFormat } {
@@ -12,3 +12,8 @@ export function smsSourceConfig(input: unknown): { template: SmsTemplateConfig; 
 export const smsSourceStorage = (template: SmsTemplateConfig, format: SmsSourceFormat) => JSON.stringify(format === 'FORWARDER_V1' ? { version: 2, format, template } : template)
 /** Stable across JSON formatting, numeral forms and harmless whitespace, excluding credentials/time/version. */
 export const forwardedSmsIdentity = (sourceId: string, bank: string, message: string) => JSON.stringify(['SMS_FORWARDER_V1', sourceId, bank, normalizedSmsText(message).replace(/٬/g, ',')])
+/** Additional lookup only: never replace an existing exact-wire reception identity. */
+export function canonicalForwardedSmsIdentity(sourceId: string, bank: string, message: string): string | null {
+  const plain = canonicalSmsBankText(message)
+  return plain === null ? null : forwardedSmsIdentity(sourceId, bank, plain)
+}

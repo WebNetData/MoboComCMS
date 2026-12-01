@@ -3,9 +3,9 @@ import type { BankAccount, Prisma } from '@prisma/client'
 import type { SmsTemplateConfig } from '@/modules/billing/domain/pay-sms-template'
 import { uniqueSmsJson } from '@/modules/billing/domain/pay-sms-json'
 import { PayError } from '@/modules/billing/domain/pay'
-import { invalidSmsCodePoints, normalizedSmsText, parseSmsTemplate } from '@/modules/billing/domain/pay-sms-template'
+import { canonicalSmsBankText, invalidSmsCodePoints, parseSmsTemplate } from '@/modules/billing/domain/pay-sms-template'
 import { matchesSmsAccount } from './account'
-import type { SmsSourceFormat } from '@/modules/billing/domain/pay-sms-source'
+import { canonicalForwardedSmsIdentity, type SmsSourceFormat } from '@/modules/billing/domain/pay-sms-source'
 import { auditSystemStrict } from '@/platform/audit/server'
 import { authenticateSmsSource } from './authority'
 import { matchBaleNotice } from '../bale/collection-match'
@@ -60,6 +60,21 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
       await queueTransferMatch(tx,previous)
       return { received: true as const, id: previous.id, status: previous.status, duplicate: true }
     }
+    // Exact legacy identity wins, including old rejected notices. Safe presentation-only
+    // variants may also find an accepted canonical Forwarder record before reparsing.
+    const canonicalText = canonicalSmsBankText(message)
+    const canonicalIdentity = mode === 'FORWARDER_V1' ? canonicalForwardedSmsIdentity(source.id, source.bankCode, message) : null
+    const canonicalDigest = canonicalIdentity === null ? null : hash(canonicalIdentity)
+    const canonicalMessageId = canonicalDigest ? 'forwarder:' + canonicalDigest : messageId
+    const canonicalEventId = hash(`${source.id}:${canonicalMessageId}`)
+    if (canonicalDigest && canonicalEventId !== sourceEventId) {
+      const equivalent = await tx.payBaleNotice.findFirst({ where: { smsSourceId: source.id, sourceEventId: canonicalEventId } })
+      if (equivalent) {
+        if (equivalent.payloadHash !== canonicalDigest) throw new PayError('شناسهٔ پیام تکراری با محتوای متفاوت است', 409)
+        await queueTransferMatch(tx, equivalent)
+        return { received: true as const, id: equivalent.id, status: equivalent.status, duplicate: true }
+      }
+    }
     const now = new Date(), sentAt = input.sentAt || now
     if (sentAt.getTime() > now.getTime() + 60000 || sentAt.getTime() < now.getTime() - 300000) throw new PayError('زمان دریافت گوشی معتبر نیست', 422)
     if (await tx.payBaleNotice.count({ where: { smsSourceId: source.id, receivedAt: { gte: new Date(now.getTime() - 86400000) } } }) >= 10000) throw new PayError('سقف روزانهٔ پیامک پر شده است', 429)
@@ -68,7 +83,7 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
     const credit = parsed.ok && parsed.notice.direction === 'CREDIT'
     const code = mode === 'FORWARDER_V1' ? 'SMS_FORWARDER_' + (credit ? 'CREDIT' : parsed.ok ? 'DEBIT' : parsed.code) : credit ? 'SMS_CREDIT' : parsed.ok ? 'SMS_DEBIT' : parsed.code
     const bankFingerprint = credit && source.bankAccount.collectionUse === 'GENERAL'
-      ? hash(`pay-account-sms:${source.bankAccountId}:${normalizedSmsText(message)}`) : null
+      ? hash(`pay-account-sms:${source.bankAccountId}:${canonicalText}`) : null
     if (bankFingerprint) {
       const duplicate = await tx.payBaleNotice.findUnique({ where: { bankFingerprint } })
       if (duplicate) {
@@ -77,7 +92,9 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
       }
     }
     // These IDs are internal deduplication identifiers, not bank-provided evidence.
-    const row = await tx.payBaleNotice.create({ data: { id: randomUUID(), instanceId, sourceAccountId: String(source.bankAccountId), sourceEventId, messageId: (BigInt('0x' + hash(messageId).slice(0, 15)) + 1n).toString(), bankPeerId: '1', bankAccountId: source.bankAccountId, payloadHash, bankFingerprint, status: credit ? 'ORIGINAL_TRANSFER' : parsed.ok ? 'IGNORED' : 'REJECTED', code, kind: credit ? 'CARD_TRANSFER' : 'UNKNOWN', direction: parsed.ok ? parsed.notice.direction : '', amountMinor: parsed.ok ? BigInt(parsed.notice.amountRial) : null, occurredFrom: null, occurredBefore: null, transferReference: '', sourceSentAt: sentAt, receivedAt: now, sourceType: 'SMS', bankCode: source.bankCode, smsSourceId: source.id } })
+    const canonicalAccepted = parsed.ok && canonicalDigest !== null
+    const storedMessageId = canonicalAccepted ? canonicalMessageId : messageId
+    const row = await tx.payBaleNotice.create({ data: { id: randomUUID(), instanceId, sourceAccountId: String(source.bankAccountId), sourceEventId: canonicalAccepted ? canonicalEventId : sourceEventId, messageId: (BigInt('0x' + hash(storedMessageId).slice(0, 15)) + 1n).toString(), bankPeerId: '1', bankAccountId: source.bankAccountId, payloadHash: canonicalAccepted ? canonicalDigest : payloadHash, bankFingerprint, status: credit ? 'ORIGINAL_TRANSFER' : parsed.ok ? 'IGNORED' : 'REJECTED', code, kind: credit ? 'CARD_TRANSFER' : 'UNKNOWN', direction: parsed.ok ? parsed.notice.direction : '', amountMinor: parsed.ok ? BigInt(parsed.notice.amountRial) : null, occurredFrom: null, occurredBefore: null, transferReference: '', sourceSentAt: sentAt, receivedAt: now, sourceType: 'SMS', bankCode: source.bankCode, smsSourceId: source.id } })
     await auditSystemStrict({ actor: owner, action: 'mobocom-pay.sms.received', targetType: 'mobocom-pay', targetId: row.id, metadata: { sourceId: id, status: row.status, code: row.code, format: mode, timeBasis: mode === 'FORWARDER_V1' ? 'SERVER_RECEIPT' : 'PHONE_RECEIPT', ...(!parsed.ok && parsed.code === 'INVALID_MESSAGE' ? { invalidCodePoints: invalidSmsCodePoints(message) } : {}) } }, tx)
     await queueTransferMatch(tx,row)
     return { received: true as const, id: row.id, status: row.status, duplicate: false }

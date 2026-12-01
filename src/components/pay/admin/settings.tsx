@@ -17,6 +17,8 @@ import { readFeeFields } from "./fee-form-values";
 import feeStyle from "./FeeFields.module.css";
 import { latinDigits } from "@/shared/text/digits";
 import ReceiptRetentionStatus from "./receipt-retention-status";
+import ReceivingSetupGuide from "./receiving-setup-guide";
+import { useSearchParams } from "next/navigation";
 export default function Settings({
   data,
   settings,
@@ -35,6 +37,7 @@ export default function Settings({
   error: string;
 }) {
   const [feeError, setFeeError] = useState("");
+  const search = useSearchParams();
   const selectedAccounts = new Set(settings.bankAccountIds);
   useEffect(() => {
     const target = location.hash.slice(1);
@@ -62,8 +65,9 @@ export default function Settings({
   }
   return (
     <div className={d.workspace}>
+    <ReceivingSetupGuide current="sms" />
     <section className={`${layout.panel} ${d.index}`} aria-labelledby="pay-settings-index">
-      <div className={d.title}><span className={d.icon}><Icon name="sliders" size={19} /></span><div><h2 id="pay-settings-index">پیکربندی درگاه</h2><p>تنظیمات دریافت و تسویه را یکجا ذخیره کنید. منابع پیامک جداگانه ذخیره می‌شوند.</p></div></div>
+      <div className={d.title}><span className={d.icon}><Icon name="sliders" size={19} /></span><div><h2 id="pay-settings-index">تنظیمات مشترک موبوکام‌پی</h2><p>فهرست حساب‌ها و سیاست مبلغ یکتا را اینجا ذخیره کنید. مقصد ثابت هر درگاه در صفحهٔ درگاه‌ها و اتصال هر حساب در منابع پیامک ذخیره می‌شود.</p></div></div>
       <div className={layout.guideIndex}>
         <a className={layout.guideLink} href="#pay-receive-settings">دریافت و کارمزد</a>
         <a className={layout.guideLink} href="#pay-sms-policy">سیاست تطبیق پیامک</a>
@@ -94,8 +98,10 @@ export default function Settings({
       </Field>
       </div>
       <fieldset className={d.group}>
-        <legend>کارت‌ها و حساب‌های مقصد دریافت</legend>
-        <p className={s.muted}>چند حساب فعال را انتخاب کنید. برای هر حساب، منبع پیامک جداگانه ثبت کنید تا واریزهای همان حساب تطبیق داده شوند.</p>
+        <legend>فهرست مشترک حساب‌های مقصد</legend>
+        <p className={s.muted}>درگاهی که مقصدش «فهرست مشترک» است از این انتخاب‌ها استفاده می‌کند. حساب ثابتِ خود درگاه این فهرست را جایگزین می‌کند؛ کارت تعیین‌شده برای پایانه هم باید با سیاست درگاه سازگار باشد.</p>
+        <p className={s.muted}>برای هر حساب، منبع پیامک جدا لازم است. حساب عمومی در پرداخت پذیرندگان قابل استفاده است؛ دریافت خودکار فاکتور عادی سایت به حساب اختصاصی نیاز دارد. تغییر انتخاب‌ها تا «ذخیره تنظیمات» اعمال نمی‌شود.</p>
+        <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/bank-accounts">ثبت یا ویرایش حساب مقصد</Link><Link className={layout.guideLink} href="/admin/gateways">انتخاب مقصد هر درگاه</Link></div>
         {!data.bankAccounts.length && <p className={s.muted}>برای انتخاب مقصد، ابتدا یک کارت یا حساب بانکی ثبت کنید.</p>}
         <div className={d.accountGrid}>
         {data.bankAccounts.map((a) => (
@@ -151,9 +157,9 @@ export default function Settings({
       </div>
       </section>
  <section id="pay-sms-policy" className={`${s.card} ${d.section}`} aria-labelledby="pay-sms-policy-title">
- <div className={d.title}><span className={d.icon}><Icon name="phone" size={19} /></span><div><h2 id="pay-sms-policy-title">کارت‌به‌کارت هوشمند</h2><p>مبلغ یکتا و تأیید دریافت از طریق پیامک بانکی</p></div></div>
- <label className={s.check}><input type="checkbox" checked={settings.bale.enabled} onChange={(e) => update({ bale: { ...settings.bale, enabled: e.target.checked } })} /> مبلغ یکتای کارت‌به‌کارت و تأیید خودکار با پیامک</label>
- <p className={s.muted}>مبلغ واریز هر فاکتور تازه یکتا می‌شود و رقم آخر آن صفر است. رسید در هر حالت لازم است. اگر پیامک معتبر نرسد، مدیر می‌تواند رسید را دستی بررسی کند.</p>
+ <div className={d.title}><span className={d.icon}><Icon name="phone" size={19} /></span><div><h2 id="pay-sms-policy-title">سیاست مشترک مبلغ یکتا و تطبیق پیامک</h2><p>این سیاست باید همراه تنظیم درگاه و منبع پیامک همان حساب فعال باشد</p></div></div>
+ <label className={s.check}><input type="checkbox" checked={settings.bale.enabled} onChange={(e) => update({ bale: { ...settings.bale, enabled: e.target.checked } })} /> فعال‌سازی مبلغ یکتا و تطبیق پیامک برای پرداخت‌های جدید</label>
+ <p className={s.muted}>مبلغ واریز هر فاکتور تازه یکتا می‌شود و رقم آخر آن صفر است. پیامک معتبر باید با حساب مقصد، مبلغ دقیق و بازهٔ زمانی همان پرداخت مطابقت کند. در پرداخت ریالی واجد شرایط، تأیید پیامکی بدون رسید هم انجام می‌شود؛ اگر تطبیق انجام نشود، رسید برای بررسی دستی قابل ثبت است.</p>
  <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/gateways">تنظیم حساب مقصد درگاه</Link><a className={layout.guideLink} href="#pay-sms-sources">مدیریت منبع پیامک</a></div>
  <details className={feeStyle.progressive}>
  <summary>بازهٔ مبلغ تشخیص و تنظیمات سایر فاکتورهای سایت</summary>
@@ -259,7 +265,7 @@ export default function Settings({
         <Link className={layout.guideLink} href="/admin/gateways">تنظیم حساب مقصد</Link>
         <a className={layout.guideLink} href="#sms-forwarder-guide-title">راهنمای SMS Forwarder</a>
       </div>
-      <SmsSources bankAccounts={data.bankAccounts} />
+      <SmsSources key={search.get('bankAccountId') ?? 'all'} accountFilter={search.get('bankAccountId')} bankAccounts={data.bankAccounts} savedAccountIds={data.settings.bankAccountIds} savedPolicyEnabled={data.settings.bale.enabled} />
     </section>
     <OperatorGuide />
     </div>
