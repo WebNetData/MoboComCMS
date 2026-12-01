@@ -4000,6 +4000,10 @@ Continued on `dev` from `e6027851` in `.mobocom/pay-sms-fee-share` after
 confirming PR #546 merged into `main`. The same `mobocom-app` serves port
 3000; unrelated `PayLanding.module.css` remains outside this slice.
 Before recording the slice, `dev` fast-forwarded to merged main `1b7f228e`.
+Code and evidence commit: `1c85c8f6`; delivery is draft
+[PR #547](https://github.com/WebNetData/MoboComCMS/pull/547), `dev` → `main`.
+The original incident remains open; this draft is diagnostic support and
+the independently reproduced unpadded-hour correction, not live resolution.
 
 Read-only live Admin inspection showed 11 rejected SMS notices labeled
 `INVALID_MESSAGE`, no valid notice for the active source, and a manually

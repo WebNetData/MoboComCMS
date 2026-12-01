@@ -1,6 +1,7 @@
 # MoboCom Pay SMS diagnostics and open live rejection — 2026-12-01
 
 Continue on `dev` from merged main `1b7f228e` in `.mobocom/pay-sms-fee-share`.
+Code `1c85c8f6` is in draft [PR #547](https://github.com/WebNetData/MoboComCMS/pull/547), targeting `main`.
 Local parser accepts valid one- and two-digit hours. New invalid notices
 audit only bounded character codes; the authorized dry run displays them.
 All 18 connected Pay suites passed as UID 1000 on disposable PostgreSQL;
