@@ -4000,9 +4000,10 @@ Continued on `dev` from `e6027851` in `.mobocom/pay-sms-fee-share` after
 confirming PR #546 merged into `main`. The same `mobocom-app` serves port
 3000; unrelated `PayLanding.module.css` remains outside this slice.
 Before recording the slice, `dev` fast-forwarded to merged main `1b7f228e`.
-Code and evidence commit: `1c85c8f6`; delivery is draft
-[PR #547](https://github.com/WebNetData/MoboComCMS/pull/547), `dev` → `main`.
-The original incident remains open; this draft is diagnostic support and
+Code and evidence commit: `1c85c8f6`; delivered via
+[PR #547](https://github.com/WebNetData/MoboComCMS/pull/547), `dev` → `main`,
+merged as `5fbc30ee` (verified 2026-12-01).
+The original incident remains open; this change is diagnostic support and
 the independently reproduced unpadded-hour correction, not live resolution.
 
 Read-only live Admin inspection showed 11 rejected SMS notices labeled
@@ -4065,3 +4066,78 @@ notices as credit, or credit the manually settled invoice again. Local
 diagnostic improvements are not live settlement proof. No deployment,
 real-money test or historical-upgrade release gate was run in this slice.
 Rollback is a code revert; no data rollback is needed.
+
+## Recent SMS monitor — 2026-12-01
+
+Owner requested more development before their build. Continued on `dev`
+in `.mobocom/pay-sms-fee-share`, fast-forwarded to merged main `5fbc30ee`.
+Same `mobocom-app` on port 3000; unrelated `PayLanding.module.css` stays out.
+Code/evidence commit `3a874c51`; [PR #548](https://github.com/WebNetData/MoboComCMS/pull/548),
+`dev` → `main`, open for owner review/merge. No automatic merge or deployment.
+
+Billing's existing transfer monitor now returns `recentMessages` per SMS
+source (same-process typed additive contract). The private server projection
+`transfer-operations/sms-activity.ts` selects at most five notices per source,
+current source instance only, last 24 hours. It returns saved notice ID/time,
+parsed amount, analysis code, filtered forbidden Unicode code points and
+current visible quote status. It reads no raw SMS or source token and returns
+no account/balance/audit metadata. The existing `mobocom-pay.manage` guard
+and invoice scope remain authoritative; quotes require exact account and
+globally reserved amount. Only PAID + the exact notice ID + AUTO is labelled
+automatic approval by that message. Manual/other evidence is a separate
+outcome; no visible quote, review, pending, debit and rejected text are distinct.
+This is a current saved-state projection, not a reconstruction of the original
+HTTP response. There are no matcher calls, queue writes or financial decisions
+on the read path. No migration or public/forwarder contract change.
+
+The existing `/admin/mobocom-pay/operations` source cards gained a native,
+keyboard-accessible disclosure with outcome, amount, code and safe character
+facts. Older rejections without character facts explicitly say so. Existing
+SDS/MoboCom styles and layouts were retained; touched source-card secondary
+labels/timestamps now meet the scoped contrast check. No live Figma frame was
+available; design used checked-in tokens with Premium Design, Unslop,
+accessibility and selected React guidance. Label mapping stays in a plain
+`components/pay/sms-labels.ts`, not a mixed component export.
+
+Executed evidence:
+
+- Regression first failed on missing `recentMessages`; final focused
+  `node scripts/pay-bale-collection.connected.cjs` passed. Assertions cover
+  manual versus same-notice auto payment, no exact quote, source rotation,
+  five-message/24-hour bounds, invoice visibility, code-point sanitization,
+  raw-data privacy and no wallet mutation while reading.
+- All 18 `node scripts/run-pg-checks.cjs --pay` suites passed in `/app` as
+  UID 1000 against fresh `mobocom_pay_test_sms_monitor_20261201`, all 257
+  migrations applied, owning role NOSUPERUSER/NOCREATEDB/NOCREATEROLE.
+  The final 24-hour assertion was added afterward and passed in the focused
+  rerun. `node --test scripts/pay-sms-template.cases.cjs
+  scripts/pay-bale-collection.cases.cjs` passed 16/16.
+- TypeScript `--noEmit --incremental false`, `arch:check`, `source:check`
+  (3493 files), `security:check`, `audit:check`, whitespace check passed.
+  Installed React Doctor scanned both affected components with telemetry
+  and supply-chain disabled; final `--no-cache` pass had no findings.
+  Its initial mixed-export warning was fixed, not suppressed.
+- Actual Edge ran the real local monitor endpoint at 1440 light/dark and
+  390 dark; theme cookie and rendered theme were asserted. Rejected U+202B,
+  legacy missing facts, no-quote and debit states rendered; Enter opened the
+  disclosure, no horizontal overflow, scoped WCAG A/AA axe had zero violations.
+  All three screenshots were inspected. First fixture insert failed a normal
+  hash constraint and rolled back; the fixture was corrected. First axe run
+  found contrast issues, fixed in source-card styles before the passing rerun.
+- Independent read-only payment/UI review reported no actionable finding;
+  reviewer ran no tests. Source-instance/time/count/invoice scope checks were
+  added/executed by the lead. No load benchmark or query-plan claim.
+
+Ignored browser fixtures/evidence: parent checkout `.mobocom/sms-monitor-evidence`.
+Browser notices/source/admin/audits were removed with zero invoices/wallet rows
+created; final SQL verified zero browser users/sources. Owned disposable test
+database and role removed; unrelated test databases preserved. Docker initially
+was stopped and was started; first migration read raced the startup copy, then
+the ready-runtime PostgreSQL-schema migration succeeded. No hosted workflows,
+production deployment/data change, real-money test, release build or historical
+upgrade gate ran. Rollback: code revert, no data/schema rollback.
+
+Original live `INVALID_MESSAGE` cause remains unresolved. After an owner-authorized
+rollout, inspect the next normally received rejection in this monitor; do not
+infer original intake success from a manually settled quote or remove unknown
+characters to force approval. Owner builds/merges/deploys separately.

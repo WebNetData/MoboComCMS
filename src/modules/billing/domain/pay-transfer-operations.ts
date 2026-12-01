@@ -15,7 +15,15 @@ export type TransferSourceHealth = {
   notices: number; rejected: number; p95DeliveryMs: number | null
   health: 'NOT_READY' | 'RECENT_VALID' | 'REJECTIONS' | 'SILENT_BACKLOG' | 'UNKNOWN'
   reasons: { code: string; count: number }[]
+  recentMessages: TransferSmsMessage[]
   affected: number
+}
+/** Read-only snapshot of saved evidence; never a payment decision or replay of the intake response. */
+export type TransferSmsMessage = {
+  id: string; receivedAt: string; amountRial: string | null; code: string
+  outcome: 'REJECTED' | 'DEBIT' | 'NO_QUOTE' | 'AUTO_PAID' | 'PAID_ELSEWHERE' | 'REVIEW' | 'PENDING' | 'UNRESOLVED'
+  invoiceNumber: string | null
+  invalidCodePoints: string[]
 }
 export type TransferReviewState = 'OPEN' | 'DISMISSED' | 'CONFIRMED'
 export type TransferSuggestion = { id: string; invoiceNumber: string; amountRial: string; deltaRial: string; acceptedAt: string | null; receiptStatus: string | null; paid: boolean; settlementMethod: string }

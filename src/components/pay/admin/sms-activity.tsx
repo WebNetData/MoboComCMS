@@ -1,0 +1,43 @@
+import type { TransferSmsMessage } from '@/modules/billing/domain/pay-transfer-operations'
+import { date, money } from '../client'
+import s from '../Pay.module.css'
+import o from './TransferOperations.module.css'
+import { smsRejectionLabel } from '../sms-labels'
+
+const outcomes: Record<TransferSmsMessage['outcome'], { title: string; detail: string }> = {
+  REJECTED: { title: 'متن رد شد', detail: 'این پیام به مرحلهٔ تطبیق مالی نرسیده است. قالب و حساب مقصد را در تنظیمات منبع بررسی کنید.' },
+  DEBIT: { title: 'پیام برداشت', detail: 'متن به‌عنوان برداشت خوانده شده و مدرک واریز نیست.' },
+  NO_QUOTE: { title: 'فاکتور قابل‌تطبیق پیدا نشد', detail: 'در محدودهٔ دسترسی شما فاکتوری با مبلغ دقیق و حساب مقصد همین پیام پیدا نشد.' },
+  AUTO_PAID: { title: 'تأیید خودکار با همین پیام', detail: 'تأیید خودکار و ثبت مالی فاکتور به همین پیام متصل است.' },
+  PAID_ELSEWHERE: { title: 'فاکتور از مسیر دیگری پرداخت شده', detail: 'فاکتور پرداخت‌شده است؛ این وضعیت، موفقیت تأیید خودکار با همین پیام را ثابت نمی‌کند.' },
+  REVIEW: { title: 'نیازمند بررسی', detail: 'فاکتور در صف بررسی است؛ پرونده و رسید آن را در میز بررسی واریزها دنبال کنید.' },
+  PENDING: { title: 'تأیید مالی ثبت نشده', detail: 'فاکتور هم‌مبلغ پیدا شده اما تأیید مالی به این پیام متصل نشده است. مهلت، پذیرش درخواست و آمادگی منبع را بررسی کنید.' },
+  UNRESOLVED: { title: 'نتیجهٔ مالی نامشخص', detail: 'از سابقهٔ ذخیره‌شده نمی‌توان تأیید مالی این پیام را نتیجه گرفت.' },
+}
+
+export default function SmsActivity({ messages }: { messages: TransferSmsMessage[] }) {
+  return <details className={o.smsActivity}>
+    <summary>پیام‌های اخیر و نتیجهٔ تطبیق ({messages.length.toLocaleString('fa-IR')})</summary>
+    <p className={s.muted}>حداکثر ۵ پیام در ۲۴ ساعت اخیر، با تنظیمات فعلی منبع. نتیجه، وضعیت فعلی سوابق است؛ پاسخ اولیهٔ ارسال را بازسازی نمی‌کند.</p>
+    {!messages.length && <p className={s.emptyState}>پیامی در این بازه برای تنظیمات فعلی ثبت نشده است.</p>}
+    <ol className={o.smsMessages} aria-label="پیام‌های اخیر منبع">
+      {messages.map(message => <li key={message.id}>
+        <div className={s.row}>
+          <strong>{outcomes[message.outcome].title}</strong>
+          <time dateTime={message.receivedAt}>{date(message.receivedAt)}</time>
+        </div>
+        <dl className={o.facts}>
+          <div><dt>مبلغ خوانده‌شده</dt><dd>{message.amountRial === null ? 'خوانده نشد' : money(message.amountRial)}</dd></div>
+          {message.invoiceNumber && <div><dt>فاکتور</dt><dd><bdi>{message.invoiceNumber}</bdi></dd></div>}
+          <div><dt>نتیجهٔ تحلیل متن</dt><dd>{message.outcome === 'REJECTED' ? smsRejectionLabel(message.code) : message.outcome === 'DEBIT' ? 'برداشت شناسایی شد' : message.outcome === 'UNRESOLVED' ? 'نامشخص' : 'واریز شناسایی شد'}</dd></div>
+          <div><dt>کد تحلیل</dt><dd><code dir="ltr">{message.code}</code></dd></div>
+        </dl>
+        <p>{outcomes[message.outcome].detail}</p>
+        {message.code.replace(/^SMS_FORWARDER_/, '') === 'INVALID_MESSAGE' && <p className={o.smsCharacters}>
+          {message.invalidCodePoints.length ? <>نویسه‌های ردشده: <bdi>{message.invalidCodePoints.join(' · ')}</bdi></> : 'کد نویسهٔ نامعتبر برای این پیام ثبت نشده است؛ پیام‌های قدیمی‌تر ممکن است این جزئیات را نداشته باشند.'}
+        </p>}
+        <p className={s.muted}>شناسهٔ پیام: <bdi className={o.smsId}>{message.id}</bdi></p>
+      </li>)}
+    </ol>
+  </details>
+}

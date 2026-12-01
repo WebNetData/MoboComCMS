@@ -618,6 +618,9 @@ async function main() { try {
   const payOnly=await prisma.user.create({data:{email:stamp+'-pay-only@example.invalid',passwordHash:'!',role:'ADMIN',roleId:payRole.id}}); users.push(payOnly)
   const payOnlyToken=await encode({secret:process.env.NEXTAUTH_SECRET,token:{uid:String(payOnly.id),authAt:Date.now()}}),payOnlyActor={id:payOnly.id,email:payOnly.email,req:new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/transfer-reviews',{headers:{cookie:`__Secure-next-auth.session-token=${payOnlyToken}`,origin:'https://mobocom.invalid'}})}
   assert.ok((await operations.transferMonitor(payOnlyActor)).sources.length)
+  const payOnlyMessages = (await operations.transferMonitor(payOnlyActor)).sources.flatMap(source => source.recentMessages)
+  const visibleInvoices = await prisma.invoice.findMany({ where: { number: { in: payOnlyMessages.flatMap(message => message.invoiceNumber ? [message.invoiceNumber] : []) } }, select: { payCollection: { select: { id: true } } } })
+  assert.ok(visibleInvoices.every(invoice => invoice.payCollection), 'Pay-only monitor must not disclose general billing invoice numbers')
   await assert.rejects(pay.adminPayPayments(buyerActor, new URLSearchParams()), status(403))
   await assert.rejects(operations.transferReviewDetail(payOnlyActor,evidence.id),status(403))
   await assert.rejects(operations.decideTransferReview(payOnlyActor,{noticeId:overNotice.id,version:1,action:'confirm',note:'Synthetic denied approval'}),status(403))
