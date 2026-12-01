@@ -1,3 +1,22 @@
+# MoboCom Pay case, liveness and delivery recovery — 2026-12-01
+
+Owner authorized items 1/2/3. Continued on `dev`, `.mobocom/pay-sms-fee-share`,
+from merged main `0c742e87` (PR548). Existing Admin case now projects a bounded
+Code/evidence `c0f7ecd7`, [PR #549](https://github.com/WebNetData/MoboComCMS/pull/549), `dev` → `main`, ready for owner review.
+timeline with exact Wallet posting and bot/webhook facts. Opt-in authenticated
+source heartbeat is separate from bank evidence; config has its own CAS revision.
+New opted-in bot deliveries use a stable idempotency key and strict read-only
+status recovery for UNKNOWN, with no automatic verify resend or money mutation.
+18 connected Pay suites, final focused heartbeat/timeline regression, 42 units,
+populated historical upgrade through all 260 migrations, container TypeScript
+and scoped gates passed. Actual Edge 1440 light/dark +390 dark, persistence,
+keyboard and scoped axe passed; 12 screenshots inspected. Fixtures were removed.
+Final SQL verified zero browser users/sources/payments and both owned test DBs/roles removed.
+Three additive Pay migrations require compatible application rollout; the wallet
+migration from prior work remains unreleased. No production/provider action or
+release build. Original live INVALID_MESSAGE still unresolved; PayLanding CSS excluded.
+[Evidence, activation and rollback](../docs/agent/handoffs/MOBOCOM_PAY.md#payment-case-collector-liveness-and-delivery-recovery--2026-12-01).
+
 # MoboCom Pay recent SMS monitor — 2026-12-01
 
 Continued on `dev` in `.mobocom/pay-sms-fee-share` from merged PR #547,

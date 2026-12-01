@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: MoboComPay merchant API
-  version: 1.10.0
+  version: 1.11.0
   contact: { url: 'https://github.com/WebNetData/MoboComCMS' }
   description: >-
     An authorized administrator provisions and activates the merchant for an existing MoboCom identity.
@@ -188,6 +188,41 @@ paths:
       responses:
         '200': { description: Read-only JSON or private HTML receipt; mobocom-pay.settle required. }
         default: { description: Unauthorized or not found. }
+  /api/payment/mobocom-pay/sms/{id}/heartbeat:
+    post:
+      operationId: receiveSmsSourceHeartbeat
+      tags: [Bank bridge]
+      security: [{ bearerAuth: [] }]
+      description: >-
+        Optional version1 collector liveness, authenticated with the existing per-source token in Bearer.
+        Supports both SMS source formats only after owner-enabled monitoring. No cookies are accepted;
+        a supplied Origin must be same-site. Strict 1024-byte UTF-8 JSON with no duplicate/unknown fields,
+        at most 12 requests per source/minute. sourceVersion and configVersion must match current bindings.
+        sentAt allows at most 60s future/300s past skew; server receipt time determines liveness.
+        sequence must increase, including across collector restarts. An exact-sequence replay acknowledges
+        the stored serverReceivedAt without refreshing it; lower sequences conflict. Source/config changes
+        invalidate old pings. A heartbeat never creates bank evidence, jobs, credit or financial approval.
+        Three missed configured intervals marks a monitored source stale; unmonitored sources are not offline.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, sourceVersion, configVersion, sequence, sentAt]
+              properties:
+                version: { type: integer, enum: [1] }
+                sourceVersion: { type: integer, minimum: 1 }
+                configVersion: { type: integer, minimum: 1 }
+                sequence: { type: integer, minimum: 1, maximum: 9007199254740991 }
+                sentAt: { type: string, format: date-time, description: UTC ISO timestamp ending in Z. }
+      responses:
+        '200': { description: 'Liveness received or duplicate acknowledged; data has received=true, duplicate, serverReceivedAt and financialApproval=false. This never approves a payment.' }
+        '409': { description: 'Monitoring disabled, source/config binding changed, or out-of-order heartbeat.' }
+        default: { description: 'Authority, origin, freshness, strict rate-limit or body validation failure.' }
   /api/payment/mobocom-pay/sms-forwarder/{id}:
     post:
       operationId: receiveForwardedBankSms
@@ -199,8 +234,8 @@ paths:
         time is available, so previously unseen historical SMS cannot be distinguished from fresh messages.
         For a locked USDT purchase quote this evidence alone cannot approve credit; a successful receipt may
         report reviewRequired and PAY_PURCHASE_TIME_REQUIRED. Evidence received after the quote deadline
-        requires review even when a receipt is pending. Merchant collections require a receipt
-        image before financial approval; an early SMS is retained for matching after upload.
+        requires review even when a receipt is pending. A qualifying bank credit can confirm a Rial
+        payment without a receipt; receipt review remains available when automatic evidence is insufficient.
         Configure the phone to forward only fresh
         messages from the bank sender. Requests must satisfy the same-site Origin policy.
       parameters:

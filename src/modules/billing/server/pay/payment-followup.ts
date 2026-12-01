@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { PayError, type AdminPayFollowup } from '@/modules/billing/domain/pay'
+import { paymentTimeline, timelinePaymentFields } from './payment-followup/timeline'
 
 const noticeFields = { id: true, sourceType: true, status: true, code: true, amountMinor: true, transferReference: true, receivedAt: true } as const
 const bankFields = { id: true, status: true, amountMinor: true, transferReference: true, createdAt: true } as const
@@ -17,11 +18,11 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
     select: {
       id: true, externalId: true, status: true, expiresAt: true, payerVerifiedAt: true,
       gatewayAttemptProvider: true, gatewayAttemptStatus: true,
-      merchant: { select: { name: true, status: true } }, terminal: { select: { name: true, active: true } },
-      botDelivery: { select: { status: true } },
+      merchant: { select: { name: true, status: true, userId: true } }, terminal: { select: { name: true, active: true } },
+      ...timelinePaymentFields,
       bankEvent: { select: bankFields },
       bankAttestations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20, select: bankFields },
-      invoice: { select: { status: true, _count: { select: { receipts: { where: { status: 'PENDING' } } } }, gateway: { select: { provider: true, active: true } },
+      invoice: { select: { status: true, number: true, issuedAt: true, _count: { select: { receipts: { where: { status: 'PENDING' } } } }, gateway: { select: { provider: true, active: true } },
         receipts: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
           select: { id: true, status: true, trackingCode: true, adminNote: true, amountMinor: true, createdAt: true, reviewedAt: true, image: true } },
         baleCollections: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
@@ -93,21 +94,23 @@ export async function paymentFollowup(tx: Prisma.TransactionClient, id: string):
   else wait = 'GATEWAY'
 
   if (!wait) reason = null
+  const evidenceItems = [...evidence.values()].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id))
+  const decisions = history.map(event => {
+    let note: string | null = null, decision: string | null = null
+    try {
+      const stored = JSON.parse(event.metadata)
+      if (typeof stored.note === 'string') note = stored.note.slice(0, 400)
+      if (['approve', 'reject', 'already-paid', 'MANUAL', 'AUTO', 'REVIEWED_NOTICE'].includes(stored.action ?? stored.method)) decision = stored.action ?? stored.method
+    } catch { /* Historical metadata may predate this projection. */ }
+    return { id: event.id, action: event.action, note, decision, at: event.createdAt.toISOString() }
+  })
   return {
     orderReference: row.externalId, merchantName: row.merchant.name, terminalName: row.terminal.name,
     paymentStatus: row.status, invoiceStatus: row.invoice?.status ?? null,
     gateway: row.invoice?.gateway?.provider || row.gatewayAttemptProvider || null,
     wait, reason, receipts,
-    evidence: [...evidence.values()].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).slice(0, 25),
-    decisions: history.map(event => {
-      let note: string | null = null, decision: string | null = null
-      try {
-        const stored = JSON.parse(event.metadata)
-        if (typeof stored.note === 'string') note = stored.note.slice(0, 400)
-        if (['approve', 'reject', 'already-paid', 'MANUAL', 'AUTO', 'REVIEWED_NOTICE'].includes(stored.action ?? stored.method)) decision = stored.action ?? stored.method
-      } catch { /* Historical metadata may predate this projection. */ }
-      return { id: event.id, action: event.action, note, decision, at: event.createdAt.toISOString() }
-    }),
+    evidence: evidenceItems.slice(0, 25), decisions,
+    ...await paymentTimeline(tx, row, { receipts, evidence: evidenceItems, decisions }),
   }
 }
 

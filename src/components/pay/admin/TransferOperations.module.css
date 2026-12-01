@@ -33,6 +33,10 @@
 .source .facts dt,.smsMessages time { color: color-mix(in srgb,var(--sds-color-text-default-default) 80%,var(--sds-color-background-default-secondary)); }
 .smsMessages dd code,.smsId { overflow-wrap: anywhere; word-break: break-word; }
 .smsCharacters { padding: 12px; border-inline-start: 3px solid var(--sds-color-border-warning-default,var(--sds-color-border-default-default)); background: var(--sds-color-background-default-default); border-radius: 4px; }
+.smsConnection { display: grid; gap: 12px; border-block-start: 1px solid var(--sds-color-border-default-default); padding-block-start: 16px; min-width: 0; }
+.smsProtocol { display: grid; gap: 12px; margin-block-start: 16px; min-width: 0; }
+.smsProtocol pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--sds-color-background-default-default); border-radius: 8px; }
+.smsProtocol code { overflow-wrap: anywhere; }
 @media(prefers-reduced-motion:no-preference) { .case { animation: enter 160ms ease-out both; } @keyframes enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } } }
 @media(max-width:1000px) { .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) { .columns,.sources,.pools { grid-template-columns: minmax(0,1fr); } .metrics { gap: 12px; } .metrics > div { padding: 16px; } .metrics dd { font-size: 1.5rem; } }

@@ -1,3 +1,71 @@
+## Payment case, source liveness and delivery recovery — 2026-12-01
+
+Owner authorized recommendations 1/2/3 on `dev`, `.mobocom/pay-sms-fee-share`,
+based on merged main `0c742e87` (PR548). Billing owns all three slices; existing
+Identity, Audit, Operations queue, Wallet and outbound HTTPS transport remain
+canonical. Existing payment details already expose receipts, bank/SMS evidence
+and decisions; extend that case with a bounded persisted timeline, exact wallet
+posting and bot/webhook outcomes. A PAID payment does not imply order delivery.
+
+Admin payment detail keeps `mobocom-pay.manage`, current session/actor and
+existing sensitive-field guards. Timeline is read-only, deterministic and
+bounded, without free-text audit/job payloads, endpoints, secrets or contact.
+It shows current waits/actions and preserves AUTO versus reviewed settlement.
+Existing merchant delivery views remain scoped to their own merchant.
+
+Source liveness is explicitly opt-in: default unmonitored, never inferred
+offline from a quiet bank. Reuse source secret/current owner authority in
+`POST /api/payment/mobocom-pay/sms/{id}/heartbeat`, version1 body with current
+source/config versions, monotonic safe-integer sequence and fresh sentAt.
+Server receipt time is authoritative. Replayed/out-of-order/old-binding pings
+never refresh liveness; no heartbeat is a bank notice or payment proof.
+Owner/full-access source configuration uses separate CAS operational revision,
+so changing monitoring interval does not rotate frozen financial bindings.
+Monitor shows unmonitored/awaiting/online/stale independently of source readiness
+and valid-SMS history. Configuration is session-only `mobocom-pay.manage` with
+same-origin checks; ingress is strictly rate-limited with bounded strict JSON
+and authenticated bearer. No default Android heartbeat support is claimed;
+existing SMS Forwarder setup remains valid and monitoring requires a capable
+collector. No new outbound notifications or parallel health store.
+
+Bot status recovery is opt-in for future deliveries. Existing integrations and
+delivery snapshots default false. An opted-in receiver must durably deduplicate
+stable delivery UUID (`Idempotency-Key`) and implement `custom_payment_status_v1`,
+echoing both order_id and delivery_id. Existing durable follow-up can probe an
+UNKNOWN outcome under current authority and exact frozen config. Only strict
+delivered proof may mark that delivery SENT by CAS; unknown/failed/malformed
+or mismatched proof stays UNKNOWN and never resends. Status probes cannot credit
+money or change fulfilment. Manual status recheck reuses existing guarded
+recovery command/Operations job. Legacy reviewed recovery stays compatible.
+Use the existing pinned public HTTPS/TLS/no-redirect/bounded-response transport;
+no raw external response, key or token enters history. Persist intent/claims and
+recheck authority/config before the request and its completion.
+
+Additive migration `20270419150000_pay_followup_liveness_recovery` extends both
+Prisma schemas and release manifest: source monitoring fields plus default-false
+integration/delivery recovery flags. Guard immutable delivery recovery snapshot.
+Follow-up migration `20270419160000_pay_heartbeat_operational_guard` preserves
+the existing source identity/bank guards and permits only operational fields
+to change without rotating the financial source version. Operational config
+has its own increasing revision; observations advance sequence within current
+source/config and cannot rewrite financial settings or prior observations.
+Migration `20270419170000_pay_heartbeat_finite_receipt_time` excludes PostgreSQL
+infinite/out-of-application-range timestamps. A backward server clock step returns
+an explicit retryable failure without refreshing or regressing an observation.
+Module-off denies ingress/commands/jobs and preserves history. Revert code to
+disable new flows while retaining additive columns/evidence; no data rollback.
+No production migration, deployment, external callback or real-money test.
+
+Acceptance: existing connected `pay-bale-collection` scenarios cover timeline,
+source authority, source/config rotation, replay/concurrency, no-notice/no-money
+heartbeat effects and online/stale transitions; `pay-bot` covers lost ACK,
+strict status proof, config/authority races and no duplicate send/credit.
+Run all connected Pay suites on owned disposable non-superuser PostgreSQL,
+historical-upgrade check, relevant unit/security/schema/architecture/contracts,
+TypeScript, independent payment/security review, React Doctor and real Edge
+1440 light/dark +390 dark with keyboard, scoped axe and screenshot inspection.
+Actual evidence and remaining live limitations belong in the Pay handoff.
+
 ## SMS-only card transfer and manual payout — 2026-11-27
 
 Only a verified SMS source for the configured bank account can authorize

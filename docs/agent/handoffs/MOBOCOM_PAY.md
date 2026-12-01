@@ -4141,3 +4141,110 @@ Original live `INVALID_MESSAGE` cause remains unresolved. After an owner-authori
 rollout, inspect the next normally received rejection in this monitor; do not
 infer original intake success from a manually settled quote or remove unknown
 characters to force approval. Owner builds/merges/deploys separately.
+
+## Payment case, collector liveness and delivery recovery — 2026-12-01
+
+Owner authorized recommendations 1/2/3, then requested continuation. Checkout
+`.mobocom/pay-sms-fee-share`, `dev`, base merged main `0c742e87` (PR548 verified
+merged); existing `mobocom-app` port 3000. Existing PayLanding CSS remains excluded.
+Code/evidence commit `c0f7ecd7`; [PR #549](https://github.com/WebNetData/MoboComCMS/pull/549),
+`dev` → `main`, open for owner review/merge. No automatic merge/deployment.
+Scenario/compatibility contract is the first section of `docs/specs/mobocom-pay/SPEC.md`.
+
+- **Payment case:** existing `adminPayPaymentDetails`/`paymentFollowup` now return
+  a deterministic bounded timeline via `payment-followup/timeline.ts` and typed
+  `pay-payment-timeline.ts`. Creation, invoice, bank/SMS evidence, receipts,
+  decisions, exact merchant Wallet posting, bot audits and webhook attempts are
+  composed from saved owners. Wallet POSTED requires the linked DONE PAY_CREDIT
+  with exact owner/currency/credit and withdrawable delta. No free-text metadata,
+  secrets, endpoints or customer contact are copied. The existing session/manage
+  and sensitive-field guards remain. UI keeps confirmed money separate from
+  order delivery; webhook 2xx is explicitly a receiver acknowledgment.
+- **Source connection:** existing source authority was factored into `sms/authority.ts`
+  and reused by version1 `sms/{id}/heartbeat`. Both source formats work with the
+  same bearer credential, bounded strict JSON, no cookie auth, strict limits,
+  fresh sentAt and current source/config revision. Monotonic sequence and receipt
+  time CAS prevent replay refresh; exact replay returns the original server time.
+  No bank notice, queue or money is created. Monitoring defaults unmonitored;
+  configured sources show awaiting/online/stale after three missed periods.
+  Source owner/full-access Admin config uses an independent revision and never
+  rotates frozen financial source versions. A compatible collector is required;
+  ordinary SMS Forwarder setup is not claimed to emit periodic health messages.
+- **Bot recovery:** default-false integration flag is copied immutably to new
+  deliveries. The opted-in receiver must support durable Idempotency-Key UUID
+  deduplication and `custom_payment_status_v1`; exact order_id + delivery_id +
+  delivered is required. Existing Operations jobs probe UNKNOWN outcomes under
+  current authority/exact frozen configuration; result CAS changes delivery only.
+  Unknown/malformed/lost/mismatched responses never trigger verify resend or
+  financial/fulfilment mutations. Merchant recheck uses the existing recovery
+  endpoint and queue. Legacy explicit reviewed recovery remains compatible.
+  External protocol/activation is documented in `docs/MOBOCOM_PAY_EXTERNAL_BOT.md`.
+
+Three additive, manifest-listed migrations (both Prisma schemas in parity):
+`20270419150000_pay_followup_liveness_recovery` adds source observations/config and
+false bot flags with immutable delivery snapshot; `20270419160000_pay_heartbeat_operational_guard`
+preserves financial source identity/version/bank locks while allowing only the
+five operational fields plus updatedAt in a same-version claim;
+`20270419170000_pay_heartbeat_finite_receipt_time` excludes infinite/out-of-application-range
+observations. The pre-existing unreleased wallet migration is untouched.
+Deploy with compatible code. Before rolling back an activated bot contract,
+pause opted-in integrations/jobs and retain compatible recovery for uncertain
+deliveries; an older binary does not implement the new recovery contract.
+Keep additive columns/history; never down-migrate financial evidence.
+
+Executed evidence:
+
+- All 18 `node scripts/run-pg-checks.cjs --pay` suites passed in `/app` as UID1000
+  on owned non-superuser `mobocom_pay_test_case_liveness_20261201` after the source
+  guard fix. The final finite-clock hardening was followed by another passing
+  `node scripts/pay-bale-collection.connected.cjs`, including 14 rejected SQL
+  guard combinations, forged INSERT/infinity, explicit clock rollback, config/
+  source rotation, strict limits, duplicate/out-of-order/concurrent pings,
+  authorization/origin/module/bank refusal and zero financial/queue side effects.
+  Timeline helpers ran in collection, bot and webhook suites, including metadata
+  canaries/bounds and masked-contact viewers. Bot cases cover lost ACK, stable key,
+  automatic intent, exact status proof, retries/CAS and authority/config races.
+- `node --test scripts/pay-bot.test.cjs scripts/pay-sms-template.cases.cjs scripts/pay-bale-collection.cases.cjs`
+  passed 42/42. Container TypeScript `--noEmit --incremental false`, architecture,
+  source/import (3502 files), schema/money parity, migration manifest, security,
+  audit and whitespace checks passed. Host worker tsc was not usable because
+  parent dependencies/Prisma were stale; container check is authoritative.
+- `node scripts/pay-center-upgrade.connected.cjs` passed on a separate empty owned
+  non-superuser DB through all 260 migrations: historical requested/approved/paid
+  settlements, quotes, reservations and IRR/USDT balances remained byte-equivalent.
+  First attempt lacked UID1000 write access to `/app/var`; only that ephemeral
+  directory ownership was corrected, then the empty-DB run passed. No application
+  source or test assertion was weakened.
+- Spectral official OAS rules passed with zero errors and the existing retired
+  Bale endpoint success-response warning. A structural YAML comparison retained
+  every previous operation/request/response/component shape; heartbeat is additive.
+  Hurl smoke fixture was added; Hurl binary was unavailable. Real heartbeat HTTP
+  success/replay/invalid/authority cases ran via connected handler and Playwright.
+- Independent read-only broad payment review found no money/access/secret bypass.
+  The original reviewer hit a client usage limit before SQL review; a separate
+  independent guard review completed and identified the special timestamp/clock
+  issue, addressed by the finite constraint and typed clock failure/regressions.
+  Reviewers ran no runtime tests. Scoped Opengrep (19 files, four local rules)
+  had zero findings; redacted Gitleaks bot/SMS/timeline directories had no leaks.
+  Trivy config scan had no applicable config files and supplies no validation.
+- Installed React Doctor: timeline and heartbeat/monitor had zero findings;
+  bot UI had zero blocking/new diagnostics, with three identical baseline warnings.
+  Telemetry/supply-chain disabled. Actual Edge used isolated synthetic Admin and
+  merchant sessions against local HTTP, 1440 light/dark and 390 dark. Saved heartbeat
+  settings, replay time immutability, current timeline, bot opt-in, absence of an
+  unsafe resend button, queued status recheck and opt-in save/reload all passed.
+  Keyboard disclosures, no document overflow and scoped WCAG A/AA axe passed;
+  12 screenshots inspected. First browser attempt omitted the existing explicit
+  case-open button; corrected test. Initial axe found one existing eyebrow contrast
+  failure in the touched integration header, fixed only under that header selector.
+
+Ignored proof is parent `.mobocom/pay-ops-evidence/`. All browser fixtures and
+their pending status intent were removed; no live callback was used. Owned test
+DBs/roles were removed; final SQL verified zero owned test DBs and zero synthetic
+browser users, sources and payments. Unrelated databases/fixtures were preserved.
+Local graph was created, used for static owner/dependency discovery and refreshed
+incrementally after staging (3494 selected source files); it does not prove runtime health.
+No hosted workflows, release build, real-money/provider test, production migration
+or deployment. Live collector/merchant adoption of the optional protocols remains
+unverified. Original historical SMS rejection is still open; use its new safe
+facts after an owner-authorized rollout, never credit it again from copied text.

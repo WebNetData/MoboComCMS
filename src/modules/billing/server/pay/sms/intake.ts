@@ -1,15 +1,13 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { BankAccount, Prisma } from '@prisma/client'
 import type { SmsTemplateConfig } from '@/modules/billing/domain/pay-sms-template'
-import { isModuleEnabled } from '@/extensions/server/modules'
 import { uniqueSmsJson } from '@/modules/billing/domain/pay-sms-json'
 import { PayError } from '@/modules/billing/domain/pay'
 import { invalidSmsCodePoints, normalizedSmsText, parseSmsTemplate } from '@/modules/billing/domain/pay-sms-template'
 import { matchesSmsAccount } from './account'
-import { smsSourceConfig, type SmsSourceFormat } from '@/modules/billing/domain/pay-sms-source'
-import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
+import type { SmsSourceFormat } from '@/modules/billing/domain/pay-sms-source'
 import { auditSystemStrict } from '@/platform/audit/server'
-import { sourceOwner } from '../bale/access'
+import { authenticateSmsSource } from './authority'
 import { matchBaleNotice } from '../bale/collection-match'
 import { payTransaction } from '../context'
 import { queueTransferMatch } from '../bale/match-job'
@@ -29,16 +27,7 @@ export type SmsInput = { id: string; bearer: string; mode: SmsSourceFormat; mess
 
 export async function authenticatePaySms(tx: Prisma.TransactionClient, input: SmsInput) {
   const { id, bearer, mode } = input
-  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(bearer)) throw new PayError('کلید منبع معتبر نیست', 401, 'SMS_TOKEN_INVALID')
-  if (!await isModuleEnabled('mobocom-pay', tx)) throw new PayError('دریافت پیامک غیرفعال است', 403)
-  const source = await tx.paySmsSource.findUnique({ where: { id }, include: { bankAccount: true } })
-  if (!source || !source.active || !source.verified) throw new PayError('منبع پیامک غیرفعال است', 401)
-  const secret = decryptPanelCredential(source.secretCiphertext), expected = Buffer.from(secret), supplied = Buffer.from(bearer)
-  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) throw new PayError('کلید منبع معتبر نیست', 401, 'SMS_TOKEN_INVALID')
-  const owner = await sourceOwner(source.ownerUserId, tx)
-  if (!owner || !source.bankAccount.active) throw new PayError('مجوز منبع معتبر نیست', 403)
-  let config
-  try { config = smsSourceConfig(JSON.parse(source.templateJson)) } catch { throw new PayError('قالب منبع معتبر نیست', 503) }
+  const { source, owner, config } = await authenticateSmsSource(tx, id, bearer)
   if (config.format !== mode) throw new PayError('قالب ارسال منبع با این مسیر مطابقت ندارد', 422, 'SMS_FORMAT_MISMATCH')
   const template = config.template
   if (template.bankCode !== source.bankCode || mode === 'FORWARDER_V1' && input.bankCode !== source.bankCode) throw new PayError('کد بانک با این منبع مطابقت ندارد', 403, 'SMS_BANK_MISMATCH')

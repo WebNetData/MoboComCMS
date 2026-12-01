@@ -19,6 +19,7 @@ import { changeMerchantPayPeriod, merchantPayPeriod } from '../pay/merchant-peri
 import { adminReceivingUsage, readReceivingUsage, saveReceivingLimit } from '../pay/receiving-limit'
 import { bankReplacementSchedules, cancelBankReplacement, scheduleBankReplacement } from '../pay/bank-replacement-schedule'
 import { diagnosePayForwarder } from '../pay/sms/diagnostic'
+import { configureSmsHeartbeat } from '../pay/sms/heartbeat'
 import { adminPayCustomerHistory } from '../pay/admin-customer-history'
 import { payReceiptRetentionStatus } from '../pay/receipt-retention'
 import { updateJsonSetting, sectionSettingsRevision } from '@/modules/settings/server'
@@ -406,6 +407,12 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       return apiOk(await adminPayCustomerHistory(actor, input.id))
     }
     if (req.method === 'GET' && resource === 'receipt-retention') return apiOk(await payReceiptRetentionStatus(actor))
+    if (req.method === 'PATCH' && resource === 'sms-heartbeat') {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.headers.get('host'))) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      await limited('pay-admin-sms-heartbeat:' + actor.id, 30)
+      return apiOk(await configureSmsHeartbeat(actor, await readJsonObject(req, 1024)))
+    }
     if (req.method === 'GET' && resource === 'reports') return await financialReportResponse(req, actor, 'admin')
     if (resource === 'discrepancy-cases') {
       if (req.method === 'GET') {

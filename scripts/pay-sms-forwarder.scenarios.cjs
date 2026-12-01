@@ -252,5 +252,6 @@ module.exports = async function forwarderScenarios(h) {
   clock.set(historyTime + 86400001)
   try { assert.deepEqual((await monitor()).sources.find(source => source.id === mehrSource.source.id).recentMessages, [], 'history excludes notices older than 24 hours') }
   finally { clock.set(historyTime) }
+  await require('./pay-sms-heartbeat.scenarios.cjs')(h)
   return { sourceId: created.source.id, token: created.secret, bank: template.bankCode }
 }

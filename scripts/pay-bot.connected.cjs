@@ -6,7 +6,7 @@ process.env.NEXTAUTH_URL='https://mobocom.invalid'
 process.env.MOBOCOM_PAY_BANK_PROVIDER='fixture'
 process.env.MOBOCOM_PAY_BANK_SECRET='synthetic-fixture-secret-only-0123456789abcdef'
 const prisma=new PrismaClient(),stamp='bot-'+randomUUID(),users=[],keys=['billing.mobocom-pay.v1','publicApiEnabled'],snapshots=new Map()
-const state={enabled:true,globalDenied:false,maintenance:false,auditFault:false,mode:'ok',sends:0,section:'open'}
+const state={enabled:true,globalDenied:false,maintenance:false,auditFault:false,mode:'ok',sends:0,section:'open',verificationKeys:[],statusQueries:[],statusMode:'delivered',onStatusQuery:null}
 function wrap(client){return new Proxy(client,{get(target,name){if(name==='$transaction')return(work,options)=>target.$transaction(tx=>work(wrap(tx)),options);if(name==='auditLog')return new Proxy(target.auditLog,{get(model,method){if(method==='create')return args=>{if(state.auditFault&&args.data.action==='mobocom-pay.payment.verified')throw Error('late audit fault');return model.create(args)};return typeof model[method]==='function'?model[method].bind(model):model[method]}});return typeof target[name]==='function'?target[name].bind(target):target[name]}})}
 const db=wrap(prisma),mocks={
  '@/platform/database/prisma':{db},react:{...require('react'),cache:fn=>fn},
@@ -16,7 +16,15 @@ const db=wrap(prisma),mocks={
  // A non-fresh lookup represents a stale open cache; fresh reads see current authority.
  '@/modules/account/server/section-access':{userOpensSection:async(_section,_userId,fresh)=>{if(!fresh)return true;if(state.section==='unavailable')throw Error('section access unavailable');return state.section==='open'}},
  '@/modules/site/server/maintenance':{loadMaintenance:async()=>state.maintenance?{'mobocom-pay':{enabled:true}}:{}},
- '@/modules/billing/server/pay/bot/transport':{sendBotVerification:async(url,token,id)=>{state.sends++;assert.equal(url,'https://merchant.invalid/api/payment');assert.equal(token,'independent-bot-payment-secret');assert.ok(id.startsWith('order-'));if(state.mode==='not-sent')throw new (load('src/modules/billing/domain/pay-outbound.ts').PayCallbackNotSentError)();if(state.mode==='timeout')throw Error('transport interrupted');return {status:200,body:state.mode==='unknown'?'{"unknown":true}':state.mode==='boolean'?'{"status":true}':'{"ok":true}'}}},
+ '@/modules/billing/server/pay/bot/transport':{
+  sendBotVerification:async(url,token,id,key)=>{state.sends++;state.verificationKeys.push(key);assert.equal(url,'https://merchant.invalid/api/payment');assert.equal(token,'independent-bot-payment-secret');assert.ok(id.startsWith('order-'));if(state.mode==='not-sent')throw new (load('src/modules/billing/domain/pay-outbound.ts').PayCallbackNotSentError)();if(state.mode==='timeout')throw Error('transport interrupted');return {status:200,body:state.mode==='unknown'?'{"unknown":true}':state.mode==='boolean'?'{"status":true}':'{"ok":true}'}},
+  queryBotDeliveryStatus:async (url,token,orderId,deliveryId)=>{
+   state.statusQueries.push({url,token,orderId,deliveryId})
+   if(state.onStatusQuery)await state.onStatusQuery()
+   if(state.statusMode==='timeout')throw Error('status transport interrupted')
+   return {status:200,body:JSON.stringify({order_id:orderId,delivery_id:deliveryId,status:state.statusMode})}
+  },
+ },
 }
 const load=require('./connected-source-loader.cjs')(mocks),pay=load('src/modules/billing/server/pay.ts'),policy=load('src/modules/billing/domain/pay-policy.ts')
 mocks['@/modules/identity/server/access'].requireAdmin=async(req,tx=db)=>{
@@ -112,6 +120,7 @@ async function main(){
  }
  state.mode='unknown';await Promise.all([pay.deliverBotPayment({deliveryId:delivery.id}),pay.deliverBotPayment({deliveryId:delivery.id})]);assert.equal(state.sends,1)
  delivery=await db.payBotDelivery.findUniqueOrThrow({where:{id:delivery.id}});assert.equal(delivery.status,'UNKNOWN')
+ await require('./pay-payment-timeline.scenarios.cjs').assertBotTimeline({ db, pay, actor: r, paymentId, deliveryRow: delivery })
  assert.equal((await pay.payOperationalHealth()).botAttention, 1)
  const actionable=(await pay.payActionAlerts(r))
  assert.equal(actionable.totals.BOT_UNKNOWN,1)
@@ -181,6 +190,79 @@ async function main(){
  try{for(let attempt=2;attempt<=5;attempt++){virtual+=1000000;await pay.deliverBotPayment({deliveryId:pending.id})}}finally{Date.now=clock}
  queued=await db.payBotDelivery.findUniqueOrThrow({where:{id:pending.id}});assert.equal(queued.status,'BLOCKED');assert.equal(queued.lastCode,'NOT_SENT_RETRY_EXHAUSTED');assert.equal(queued.attempts,5)
  await pay.recoverBotDelivery(a,{id:pending.id,version:queued.version,action:'retry',confirmed:true});state.mode='boolean';await pay.deliverBotPayment({deliveryId:pending.id});assert.equal((await db.payBotDelivery.findUniqueOrThrow({where:{id:pending.id}})).status,'SENT');assert.equal(await db.walletTx.count({where:{userId:a.id,type:'PAY_CREDIT'}}),4,'all transport retries leave exactly one credit per payment')
+ assert.ok(state.verificationKeys.every(key=>key===undefined),'existing integrations retain the legacy callback')
+ await assert.rejects(pay.saveBotIntegration(a,{...config,version:connection.version,statusRecovery:'true'}),error=>error.status===422)
+ const optedIn=await pay.saveBotIntegration(a,{...config,version:connection.version,statusRecovery:true,callbackToken:''})
+ connection=optedIn.integration
+ assert.equal(connection.statusRecovery,true)
+ assert.equal((await db.payBotDelivery.findUniqueOrThrow({where:{id:pending.id}})).statusRecovery,false,'existing delivery is not opted in retroactively')
+
+ async function lostAcknowledgement(orderId,ref) {
+  const payment=await create({...input,api_key:rotated.token,order_id:orderId})
+  const id=new URL(payment.url).pathname.split('/').pop()
+  await settle(id,ref)
+  let delivery=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:id}})
+  assert.equal(delivery.statusRecovery,true)
+  state.mode='timeout'
+  await pay.deliverBotPayment({deliveryId:delivery.id})
+  delivery=await db.payBotDelivery.findUniqueOrThrow({where:{id:delivery.id}})
+  assert.equal(delivery.status,'UNKNOWN')
+  assert.equal(state.verificationKeys.at(-1),delivery.id)
+  const job=await db.backgroundJob.findUniqueOrThrow({where:{dedupeKey:'pay-bot-status:'+delivery.id+':'+delivery.version}})
+  assert.equal(job.kind,'pay.bot-delivery')
+  assert.equal(job.status,'QUEUED')
+  const payload=JSON.parse(job.payload)
+  assert.deepEqual(payload,{deliveryId:delivery.id,statusVersion:delivery.version})
+  return {delivery,payload,id}
+ }
+ const lost=await lostAcknowledgement('order-lost-ack','BOTREF006')
+ const sendsBeforeCheck=state.sends
+ const creditsBeforeCheck=await db.walletTx.count({where:{userId:a.id,type:'PAY_CREDIT'}})
+ await assert.rejects(pay.recoverBotDelivery(b,{id:lost.delivery.id,version:lost.delivery.version,action:'status'}),error=>error.status===404)
+ await assert.rejects(pay.recoverBotDelivery(a,{id:lost.delivery.id,version:lost.delivery.version,action:'retry',confirmed:true}),error=>error.status===409)
+ assert.equal((await pay.botOperationDetail(a,lost.delivery.id)).operation.canCheckStatus,true)
+ await Promise.all([pay.deliverBotPayment(lost.payload),pay.deliverBotPayment(lost.payload)])
+ const delivered=await db.payBotDelivery.findUniqueOrThrow({where:{id:lost.delivery.id}})
+ assert.equal(delivered.status,'SENT')
+ assert.equal(delivered.lastCode,'STATUS_DELIVERY_CONFIRMED')
+ assert.equal(delivered.attempts,1)
+ assert.equal(await db.auditLog.count({where:{targetId:delivered.id,action:'mobocom-pay.bot.status-check-result'}}),1)
+ assert.equal(state.sends,sendsBeforeCheck,'status recovery sends no second verification command')
+ assert.equal(await db.walletTx.count({where:{userId:a.id,type:'PAY_CREDIT'}}),creditsBeforeCheck)
+ const completedQueries=state.statusQueries.length
+ assert.ok(completedQueries>=1&&completedQueries<=2)
+ assert.ok(state.statusQueries.every(query=>query.url===config.callbackUrl&&query.token===config.callbackToken&&query.orderId==='order-lost-ack'&&query.deliveryId===delivered.id))
+ await pay.deliverBotPayment(lost.payload)
+ assert.equal(state.statusQueries.length,completedQueries,'completed status job version cannot be reused')
+
+ const uncertain=await lostAcknowledgement('order-still-unknown','BOTREF007')
+ const sendsBeforeUnknown=state.sends
+ state.statusMode='unknown'
+ await pay.deliverBotPayment(uncertain.payload)
+ let unresolved=await db.payBotDelivery.findUniqueOrThrow({where:{id:uncertain.delivery.id}})
+ assert.equal(unresolved.status,'UNKNOWN')
+ assert.equal(unresolved.lastCode,'STATUS_UNCONFIRMED')
+ await assert.rejects(pay.recoverBotDelivery(a,{id:unresolved.id,version:unresolved.version,action:'status'}),error=>error.status===429)
+ const realClock=Date.now
+ Date.now=()=>realClock()+16000
+ try {
+  await Promise.all([pay.recoverBotDelivery(a,{id:unresolved.id,version:unresolved.version,action:'status'}),pay.recoverBotDelivery(a,{id:unresolved.id,version:unresolved.version,action:'status'})])
+ } finally { Date.now=realClock }
+ const statusKey='pay-bot-status:'+unresolved.id+':'+unresolved.version
+ assert.equal(await db.backgroundJob.count({where:{dedupeKey:statusKey}}),1)
+ assert.equal(await db.auditLog.count({where:{targetId:unresolved.id,action:'mobocom-pay.bot.status-check-requested'}}),1)
+ state.statusMode='delivered'
+ state.onStatusQuery=async()=>{
+  state.onStatusQuery=null
+  await pay.saveBotIntegration(a,{...config,version:connection.version,callbackToken:'',statusRecovery:false})
+ }
+ await pay.deliverBotPayment(JSON.parse((await db.backgroundJob.findUniqueOrThrow({where:{dedupeKey:statusKey}})).payload))
+ unresolved=await db.payBotDelivery.findUniqueOrThrow({where:{id:unresolved.id}})
+ assert.equal(unresolved.status,'UNKNOWN','config changes during a status call invalidate a matching response')
+ assert.equal(unresolved.lastCode,'STATUS_AUTHORITY_CHANGED')
+ assert.equal((await pay.botOperationDetail(a,unresolved.id)).operation.canCheckStatus,false)
+ assert.equal(state.sends,sendsBeforeUnknown)
+ assert.equal(await db.walletTx.count({where:{userId:a.id,type:'PAY_CREDIT'}}),creditsBeforeCheck+1)
  console.log('Pay bot native acceptance: exact Toman, terminal keys, concurrent idempotency, current authority, financial/delivery atomicity, privacy, uncertain response, rotation, interrupted lease and explicit recovery passed')
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{

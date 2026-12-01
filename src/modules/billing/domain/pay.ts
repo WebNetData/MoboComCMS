@@ -1,5 +1,6 @@
 /** MoboComPay wire contract v1. Money crosses HTTP as exact decimal strings. */
 import type { PayCheckoutBrand, PayCheckoutBrandSettings } from './pay-checkout-presentation'
+import type { PayPaymentDeliverySnapshot, PayPaymentTimelineEvent } from './pay-payment-timeline'
 export type PayMerchantStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED'
 export type PayPaymentStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'UNDER_REVIEW' | 'CANCELLED'
 export type PaySettlementStatus = 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED'
@@ -63,6 +64,8 @@ export interface AdminPayFollowup {
   gateway: string | null
   wait: 'PHONE' | 'GATEWAY' | 'RECEIPT' | 'BANK_SMS' | 'REVIEW' | 'EXPIRED' | 'DELIVERY' | null
   reason: string | null
+  timeline: PayPaymentTimelineEvent[]
+  delivery: PayPaymentDeliverySnapshot
   receipts: { id: number; status: string; reference: string; note: string; amountRial: string; submittedAt: string; reviewedAt: string | null; hasImage: boolean }[]
   evidence: { id: string; source: string; status: string; code: string; relationship: 'MATCHED' | 'ATTESTED' | 'REVIEW'; amountRial: string | null; reference: string; receivedAt: string }[]
   decisions: { id: number; action: string; decision: string | null; note: string | null; at: string }[]

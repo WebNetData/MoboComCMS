@@ -6,6 +6,8 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { smsInstanceId, smsObservations, smsRejections, smsSourceInclude, smsSourceSignal, smsWatchMs } from './sms-health'
 import { automaticSettlement, reviewedSettlement, merchantBankPayments, paidBotUndelivered } from './health-metrics'
 import { smsRecentActivity } from './sms-activity'
+import { smsConnection } from '@/modules/billing/domain/pay-sms-heartbeat'
+import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 
 export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
   return payTransaction(async tx => {
@@ -32,6 +34,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
     ])
     const enabled = settings.bale.enabled
     const invoiceScope = canSeeInvoices ? {} : { payCollection: { isNot: null } }
+    const operator = !actor.machine ? await requirePerm(actor.req, 'mobocom-pay.manage', tx) : null
     const recentMessages = await smsRecentActivity(tx, sms, since, invoiceScope)
     const [automatic, reviewed, botUndelivered, reasons] = await Promise.all([
       tx.payBaleCollection.count({ where: merchantBankPayments(automaticSettlement, now) }),
@@ -48,6 +51,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
       return {
         id: source.id, label: source.label, type: 'SMS', ...signal,
         recentMessages: recentMessages.get(source.id) ?? [],
+        connection: smsConnection(source, now, Boolean(operator && (source.ownerUserId === actor.id || actorHasFullAccess(operator)))),
         observed: Boolean(observation && +observation.last >= +now - smsWatchMs),
         lastReceivedAt: observation?.last.toISOString() ?? null,
         lastOutcome: !observation ? null : +observation.last === +(observation.lastRejected ?? -1) ? 'REJECTED' :
