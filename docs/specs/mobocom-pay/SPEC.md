@@ -1,3 +1,60 @@
+## Underpaid bot purchase becomes customer wallet credit — owner 2026-12-02
+
+Status: accepted business outcome; receiver contract pending. No runtime change
+or support claim. Continue on dev in `.mobocom/pay-sms-fee-share` from merged
+PR553/main `ec032faa`.
+
+For a bot service order of75,000 toman, an actual smaller receipt such as74,000
+or74,500 must NOT fulfill the service. After authorized manual verification,
+resolve the received money into the same external bot customer's wallet rather
+than confirming the original purchase. The earlier full-versus-partial-debt
+question is superseded by this specific wallet disposition; do not model an
+automatic remaining-debt collection or silently turn it into a smaller purchase.
+Fee handling must use the chosen merchant/customer split and actual confirmed
+receipt, with gross/fee/customer-credit/merchant-credit explicitly distinguished.
+The exact customer wallet amount under each fee split still needs a precise
+contract; do not assume customer credit and merchant proceeds are identical.
+
+Existing owner evidence:
+
+- `server/pay/bale/collection-receipts.ts` admits principal/unique total only;
+  `collection-settle.ts` and canonical Billing also refuse arbitrary differences.
+- `server/pay/bot/transport.ts` sends only order verification and optional status
+  lookup; `custom_payment_verify` cannot be used for underpaid purchases.
+- Bot create accepts `balance_increase`, but this is the ORIGINAL order type,
+  not permission to repurpose an existing purchase. The customer contact is
+  encrypted and terminal/integration/order-bound; a Telegram claim is not a new
+  MoboCom Identity.
+- Pay's PAID/API/webhook/return state currently means paid purchase. Underpaid
+  resolution must not emit that legacy purchase-success contract. Original
+  request/invoice/quote/evidence and permanent amount tombstones stay intact.
+- Pay stores computed fees but not complete original bps/flat/cap/split rules.
+  Freeze future fee policies; any legacy-policy choice must be explicit and
+  auditable, never inferred from current settings or old computed totals.
+
+Before enabling, obtain the bot source/repository or customer-wallet API contract
+(no credentials). Define a versioned receiver capability for an atomic operation
+that prevents original service fulfillment and credits the exact customer/asset/
+amount once, plus idempotent retry/status proof. Reuse Billing, existing encrypted
+integration settings, Audit, Wallet and Operations/outbound owners. No arbitrary
+callback action, public-address bypass or second local customer wallet.
+
+Money acceptance and remote delivery are separate states. A local financial
+commit, HTTP2xx alone, timeout or repeated callback never proves an external
+wallet credit. Unsupported receivers keep the discrepancy in authorized review;
+no fallback to ordinary purchase verification. Preserve destination isolation,
+reference/evidence reuse fences, exact money arithmetic and manual/automatic
+race claims. Scope for excess payments and USDT is not decided by this example.
+
+Acceptance when implemented:75,000 service with74,000/74,500 verified receipts;
+no purchase verification/webhook/legacy PAID outcome; exact customer wallet amount
+and correct fees for merchant/customer/split, rounding/flat/cap and legacy policy;
+same-customer/order/terminal binding; remote unsupported/negative/ambiguous replies;
+duplicate/retry/status recovery; concurrent ordinary payment approval and wallet
+disposition; no double journal/Wallet/customer credit; original history retained;
+refund/report/polling compatibility; populated PostgreSQL upgrade and actual Admin
+browser evidence. No live bot call or money test is authorized by this spec.
+
 ## Payment case, source liveness and delivery recovery — 2026-12-01
 
 Owner authorized recommendations 1/2/3 on `dev`, `.mobocom/pay-sms-fee-share`,

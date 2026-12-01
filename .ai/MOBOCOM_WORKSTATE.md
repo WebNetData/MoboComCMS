@@ -1,3 +1,12 @@
+# Underpaid bot purchase -> external customer wallet — 2026-12-02
+
+Owner clarified75,000 service with74,000/74,500 actual deposit: no service;
+manually verified amount goes to same customer's external bot wallet with the
+chosen fee handling. Dev fast-forwarded merged PR553/main `ec032faa`. Read-only
+assessment only; current bot contract cannot issue wallet credit. Asked for bot
+source/repo/API docs (no secrets). No runtime change/migration/provider call/tests.
+[Scope, gaps and next action](../docs/agent/handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
+
 # Pay receiving readiness, diagnostic steps and alerts — 2026-12-02
 
 Implementation `ef8f2c57` is pushed on dev in [PR #553](https://github.com/WebNetData/MoboComCMS/pull/553)

@@ -1,3 +1,29 @@
+## Underpaid bot purchase wallet disposition — clarification 2026-12-02
+
+On dev after owner-merged PR553/main `ec032faa`, owner clarified that an underpaid
+75,000-toman service must not be delivered: verified74,000/74,500 should become
+the SAME customer's wallet credit inside the merchant's Telegram bot. This is
+not a smaller successful purchase or a remaining-debt instruction. Fee split,
+actual receipt and original requested amount must remain explicit.
+
+Read-only source/Graphify assessment and independent architect review confirm
+that existing exact/manual-principal collection cannot settle arbitrary amounts,
+complete fee-policy snapshots are missing, and legacy PAID/webhook/bot verify
+would falsely signal purchase success. Current transport has only
+custom_payment_verify and optional status lookup, not wallet-credit capability.
+The existing balance_increase create type does not convert an existing purchase.
+Details/acceptance: [existing Pay spec](../../specs/mobocom-pay/SPEC.md#underpaid-bot-purchase-becomes-customer-wallet-credit--owner-2026-12-02).
+
+Asked owner for bot source/repository or wallet API documentation, without token
+or bank data. Receiver capability, atomic no-service+wallet-credit semantics and
+the fee split's exact customer-credit amount must be defined before financial
+implementation. No source/migration/financial changes, provider call or runtime
+tests were performed for this clarification. No partial feature is enabled. Keep
+the ordinary purchase verify path untouched; unsupported deposits stay in review.
+Next: inspect supplied receiver contract, finalize typed/versioned disposition,
+then implement and verify native PG/races/compatibility and browser before PR.
+This documentation-only continuation needs no financial or browser rerun.
+
 ## Receiving readiness, staged diagnostics and actionable alerts — 2026-12-02
 
 Delivery: implementation commit `ef8f2c57` pushed on dev in
