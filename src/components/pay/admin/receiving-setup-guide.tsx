@@ -21,6 +21,7 @@ export default function ReceivingSetupGuide({ current, payEnabled = true }: { cu
         <div><Link href={step.href} aria-current={step.id === current ? 'step' : undefined}>{step.title}</Link><p>{step.description}</p></div>
       </li>)}
     </ol>
+    {payEnabled && <Link href="/admin/mobocom-pay/settings#pay-receiving-readiness">بررسی آمادگی حساب، درگاه و پایانه</Link>}
     {payEnabled && <details className={d.details}>
       <summary>پایانهٔ پذیرنده چه نقشی دارد؟</summary>
       <p>پایانه، اتصال وب‌سایت، ربات یا لینک پرداخت یک پذیرنده است. مجوز درگاه‌های پذیرنده و پایانه تعیین می‌کند کدام روش به مشتری ارائه شود. کارتِ تعیین‌شده برای پایانه باید با حساب‌های مجاز همان درگاه سازگار باشد؛ با انتخاب کارت، منبع پیامک خودکار ساخته نمی‌شود.</p>

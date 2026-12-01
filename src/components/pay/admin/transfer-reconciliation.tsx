@@ -20,12 +20,14 @@ export default function TransferReconciliation() {
   const smsSource = params.get('smsSource') ?? ''
   const reason = params.get('reason') ?? ''
   const initialStage = params.get('stage') ?? ''
-  return <ReviewQueue key={JSON.stringify([smsSource, reason, initialStage])} smsSource={smsSource} reason={reason} initialStage={initialStage} />
+ const notice = params.get('notice') ?? ''
+ return <ReviewQueue key={JSON.stringify([smsSource, reason, initialStage, notice])} smsSource={smsSource} reason={reason} initialStage={initialStage} notice={notice} />
 }
 
-function ReviewQueue({ smsSource, reason, initialStage }: { smsSource: string; reason: string; initialStage: string }) {
+function ReviewQueue({ smsSource, reason, initialStage, notice }: { smsSource: string; reason: string; initialStage: string; notice: string }) {
   const [data, setData] = useState<TransferReviewQueue | null>(null), [page, setPage] = useState(1), [closed, setClosed] = useState(false), [reload, setReload] = useState(0), [error, setError] = useState(''), [loading, setLoading] = useState(true)
-  const [selected, setSelected] = useState<{ id: string; kind: 'id' | 'collection' } | null>(null)
+ const validNotice = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(notice)
+ const [selected, setSelected] = useState<{ id: string; kind: 'id' | 'collection' } | null>(validNotice ? { id: notice, kind: 'id' } : null)
   const [receiptsPage, setReceiptsPage] = useState(1)
   const [stage, setStage] = useState(Object.hasOwn(stageLabels, initialStage) ? initialStage : '')
   useEffect(() => {
@@ -43,6 +45,7 @@ function ReviewQueue({ smsSource, reason, initialStage }: { smsSource: string; r
     </DeskHeader>
     <p className={s.notice}>برابری یا نزدیکی مبلغ، هویت پرداخت‌کننده را ثابت نمی‌کند. برای مبلغ کمتر یا بیشتر، نتیجهٔ رسیدگی را ثبت کنید؛ تأیید مالی فقط برای مدرک مجاز با مبلغ دقیق انجام می‌شود.</p>
     <ErrorNotice error={error} />
+ {notice && !validNotice && <ErrorNotice error="شناسهٔ مدرک واریز معتبر نیست." />}
     {reason && <Link href="/admin/mobocom-pay/reconciliation" className={s.secondary}>حذف فیلتر علت بررسی</Link>}
     {smsSource && <div className={s.notice}>
       {data?.smsSource && <p>رسیدهای در انتظار که به منبع «{data.smsSource.label}» وابسته‌اند. وضعیت سایر منابع و مدرک وصول را پیش از تأیید دستی بررسی کنید.</p>}

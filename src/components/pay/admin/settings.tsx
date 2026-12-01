@@ -18,6 +18,7 @@ import feeStyle from "./FeeFields.module.css";
 import { latinDigits } from "@/shared/text/digits";
 import ReceiptRetentionStatus from "./receipt-retention-status";
 import ReceivingSetupGuide from "./receiving-setup-guide";
+import ReceivingReadiness from "./receiving-readiness";
 import { useSearchParams } from "next/navigation";
 export default function Settings({
   data,
@@ -66,6 +67,7 @@ export default function Settings({
   return (
     <div className={d.workspace}>
     <ReceivingSetupGuide current="sms" />
+    <ReceivingReadiness />
     <section className={`${layout.panel} ${d.index}`} aria-labelledby="pay-settings-index">
       <div className={d.title}><span className={d.icon}><Icon name="sliders" size={19} /></span><div><h2 id="pay-settings-index">تنظیمات مشترک موبوکام‌پی</h2><p>فهرست حساب‌ها و سیاست مبلغ یکتا را اینجا ذخیره کنید. مقصد ثابت هر درگاه در صفحهٔ درگاه‌ها و اتصال هر حساب در منابع پیامک ذخیره می‌شود.</p></div></div>
       <div className={layout.guideIndex}>

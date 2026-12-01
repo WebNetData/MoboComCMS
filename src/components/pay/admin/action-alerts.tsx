@@ -8,6 +8,7 @@ import { ErrorNotice } from '../shared'
 import s from '../Pay.module.css'
 import layout from '../WorkspaceContent.module.css'
 import styles from './DailyBankOperations.module.css'
+import OperationalAlerts from './operational-alerts'
 
 const groups: { kind: PayActionAlertKind; label: string; queue: string }[] = [
   { kind: 'BOT_BLOCKED', label: 'تحویل ربات متوقف شده', queue: 'payments?status=BOT_ATTENTION' },
@@ -53,10 +54,10 @@ export default function ActionAlerts() {
   }, [revision])
 
   const data = result?.data
-  const hasAlerts = data && Object.values(data.totals).some(total => total > 0)
+  const hasAlerts = data && (Object.values(data.totals).some(total => total > 0) || data.operational && Object.values(data.operational).some(group => group.total > 0))
   return <section className={`${layout.panel} ${styles.panel}`} aria-labelledby="pay-action-alerts" aria-busy={!result}>
     <div className={layout.sectionHead}><div><h2 id="pay-action-alerts">هشدارهای نیازمند اقدام</h2>
-      <p>{data ? <>آخرین بررسی <time dateTime={data.asOf}>{time.format(new Date(data.asOf))}</time> · تهران</> : 'پیگیری دریافت پیامک و تحویل نتیجه به ربات'}</p></div>
+      <p>{data ? <>آخرین بررسی <time dateTime={data.asOf}>{time.format(new Date(data.asOf))}</time> · تهران</> : 'پیگیری دریافت پیامک، بررسی پرداخت و تحویل نتیجه به ربات'}</p></div>
       <button type="button" className={s.secondary} onClick={() => setRevision(value => value + 1)}>تازه‌سازی هشدارها</button>
     </div>
     <ErrorNotice error={result?.error ?? ''} />
@@ -73,5 +74,6 @@ export default function ActionAlerts() {
         <Link className={s.secondary} href={root + '/' + queue}>{kind === 'SMS_WAIT' ? 'رفتن به میز مغایرت‌ها' : 'همهٔ موارد تحویل ربات'}</Link>
       </article>
     })}</div>}
+    {data?.operational && <OperationalAlerts data={data.operational} />}
   </section>
 }

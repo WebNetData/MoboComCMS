@@ -208,6 +208,8 @@ const OPTIONAL_CHECKS = ['cloud-navigation', 'navigation-control', 'updater-gith
 const PAY_CHECKS = [
   'mobocom-pay',
   'pay-account-lifecycle',
+  'pay-receiving-readiness',
+  'pay-action-alerts',
   'pay-bank-replacement',
   'pay-shared-checkout',
   'pay-bot',

@@ -3,6 +3,8 @@ import { PayError } from '@/modules/billing/domain/pay'
 import type { PayActionAlert, PayActionAlertKind, PayActionAlerts } from '@/modules/billing/domain/pay-reconciliation-day'
 import { payContext, payTransaction, type PayActor } from './context'
 import { smsWatchMs } from './transfer-operations/sms-health'
+import { operationalAlerts } from './action-alerts/operational'
+import { smsBindingMarker, smsTypeMarker } from './action-alerts/operational'
 
 const paymentFields = { id: true, externalId: true, merchant: { select: { name: true } } } as const
 type AlertPayment = Prisma.PayPaymentGetPayload<{ select: typeof paymentFields }>
@@ -19,7 +21,7 @@ export function payActionAlerts(actor: PayActor): Promise<PayActionAlerts> {
     const smsWhere = {
       status: 'PENDING',
       createdAt: { lte: new Date(+now - smsWatchMs) },
-      autoCollection: { status: 'UNDER_REVIEW', noticeId: null, sourceTypes: { contains: '"SMS"' }, sourceBindings: { contains: '"sms":[{' } },
+      autoCollection: { status: 'UNDER_REVIEW', noticeId: null, sourceTypes: { contains: smsTypeMarker }, sourceBindings: { contains: smsBindingMarker } },
       invoice: { status: 'UNPAID', payCollection: { status: 'PENDING' } },
     } satisfies Prisma.PaymentReceiptWhereInput
     const botWhere = { status: { in: ['BLOCKED', 'UNKNOWN'] }, payment: { status: 'PAID' } } satisfies Prisma.PayBotDeliveryWhereInput
@@ -27,13 +29,14 @@ export function payActionAlerts(actor: PayActor): Promise<PayActionAlerts> {
       where: { ...botWhere, status }, take: 8, orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
       select: { updatedAt: true, payment: { select: paymentFields } },
     })
-    const [smsCount, sms, botCounts, blocked, unknown] = await Promise.all([
+    const [smsCount, sms, botCounts, blocked, unknown, operational] = await Promise.all([
       tx.paymentReceipt.count({ where: smsWhere }),
       tx.paymentReceipt.findMany({ where: smsWhere, take: 8, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: { createdAt: true, invoice: { select: { payCollection: { select: paymentFields } } } } }),
       tx.payBotDelivery.groupBy({ by: ['status'], where: botWhere, _count: { _all: true } }),
       botQueue('BLOCKED'),
       botQueue('UNKNOWN'),
+      operationalAlerts(tx, now),
     ])
     const totals = {
       SMS_WAIT: smsCount,
@@ -45,6 +48,6 @@ export function payActionAlerts(actor: PayActor): Promise<PayActionAlerts> {
       ...unknown.map(row => alert('BOT_UNKNOWN', row.payment, row.updatedAt)),
       ...sms.flatMap(row => row.invoice.payCollection ? [alert('SMS_WAIT', row.invoice.payCollection, row.createdAt)] : []),
     ]
-    return { asOf: now.toISOString(), totals, items }
+    return { asOf: now.toISOString(), totals, items, operational }
   })
 }
