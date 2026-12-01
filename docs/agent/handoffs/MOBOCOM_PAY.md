@@ -4147,6 +4147,8 @@ characters to force approval. Owner builds/merges/deploys separately.
 Owner authorized recommendations 1/2/3, then requested continuation. Checkout
 `.mobocom/pay-sms-fee-share`, `dev`, base merged main `0c742e87` (PR548 verified
 merged); existing `mobocom-app` port 3000. Existing PayLanding CSS remains excluded.
+Code/evidence commit `c0f7ecd7`; [PR #549](https://github.com/WebNetData/MoboComCMS/pull/549),
+`dev` → `main`, open for owner review/merge. No automatic merge/deployment.
 Scenario/compatibility contract is the first section of `docs/specs/mobocom-pay/SPEC.md`.
 
 - **Payment case:** existing `adminPayPaymentDetails`/`paymentFollowup` now return

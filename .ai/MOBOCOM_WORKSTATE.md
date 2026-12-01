@@ -2,6 +2,7 @@
 
 Owner authorized items 1/2/3. Continued on `dev`, `.mobocom/pay-sms-fee-share`,
 from merged main `0c742e87` (PR548). Existing Admin case now projects a bounded
+Code/evidence `c0f7ecd7`, [PR #549](https://github.com/WebNetData/MoboComCMS/pull/549), `dev` → `main`, ready for owner review.
 timeline with exact Wallet posting and bot/webhook facts. Opt-in authenticated
 source heartbeat is separate from bank evidence; config has its own CAS revision.
 New opted-in bot deliveries use a stable idempotency key and strict read-only
