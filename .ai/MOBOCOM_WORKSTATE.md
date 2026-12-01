@@ -4,6 +4,7 @@ Continued on `dev` in `.mobocom/pay-sms-fee-share` from merged PR #547,
 main `5fbc30ee`. Read-only source cards now show five recent messages,
 sanitized rejection characters and current financial linkage, distinguishing
 manual/other settlement from automatic approval by that exact notice.
+Code/evidence `3a874c51`, [PR #548](https://github.com/WebNetData/MoboComCMS/pull/548), `dev` → `main`, ready for owner review.
 All 18 connected Pay suites, focused history-boundary regressions, 16 unit
 cases, TypeScript, repository gates and independent source review passed.
 Actual local Edge checked 1440 light/dark and 390 dark, keyboard disclosure

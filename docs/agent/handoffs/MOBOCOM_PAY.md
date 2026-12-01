@@ -4072,6 +4072,8 @@ Rollback is a code revert; no data rollback is needed.
 Owner requested more development before their build. Continued on `dev`
 in `.mobocom/pay-sms-fee-share`, fast-forwarded to merged main `5fbc30ee`.
 Same `mobocom-app` on port 3000; unrelated `PayLanding.module.css` stays out.
+Code/evidence commit `3a874c51`; [PR #548](https://github.com/WebNetData/MoboComCMS/pull/548),
+`dev` → `main`, open for owner review/merge. No automatic merge or deployment.
 
 Billing's existing transfer monitor now returns `recentMessages` per SMS
 source (same-process typed additive contract). The private server projection
