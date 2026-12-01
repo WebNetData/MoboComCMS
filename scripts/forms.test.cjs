@@ -502,3 +502,38 @@ test('repair paper code binds receipt and submission independently of pickup', (
   assert.equal(parseTrackingCode('37-123456'), null)
   assert.equal(repairTrackingCode(0, token), '')
 })
+
+test('public form uploads bound streamed multipart before the upload service', async () => {
+  const { NextRequest } = require('next/server')
+  let uploaded = 0
+  const route = require('./connected-source-loader.cjs')({
+    '@/extensions/server/modules': { moduleGuard: async () => null },
+    '@/platform/http/rate-limit': { clientIp: () => '127.0.0.1' },
+    '@/modules/forms/server/service': { uploadFile: async (_slug, file) => { uploaded++; return { name: file.name } } },
+  })('src/modules/site/server/http/forms/[slug]/upload/route.ts')
+  const params = { params: Promise.resolve({ slug: 'contact' }) }
+  for (const declared of [undefined, '1']) {
+    let cancelled = false, chunks = 0
+    const body = new ReadableStream({
+      pull(controller) {
+        chunks++
+        if (chunks === 1) controller.enqueue(new TextEncoder().encode('--bounded-fixture\r\nContent-Disposition: form-data; name="file"; filename="large.txt"\r\nContent-Type: text/plain\r\n\r\n'))
+        else if (chunks < 9) controller.enqueue(new Uint8Array(1024 * 1024).fill(97))
+        else { controller.enqueue(new TextEncoder().encode('\r\n--bounded-fixture--\r\n')); controller.close() }
+      },
+      cancel() { cancelled = true },
+    })
+    const headers = { 'content-type': 'multipart/form-data; boundary=bounded-fixture' }
+    if (declared) headers['content-length'] = declared
+    const req = new NextRequest('http://localhost/api/forms/contact/upload', { method: 'POST', headers, body, duplex: 'half' })
+    const response = await route.POST(req, params)
+    assert.equal(response.status, 413, 'a missing or false Content-Length cannot bypass the streaming cap')
+    assert.equal(cancelled, true, 'the remaining body is cancelled')
+    assert.equal(uploaded, 0, 'oversized bodies never reach storage')
+  }
+  const form = new FormData()
+  form.set('file', new File(['safe fixture'], 'fixture.txt', { type: 'text/plain' }))
+  const response = await route.POST(new NextRequest('http://localhost/api/forms/contact/upload', { method: 'POST', body: form }), params)
+  assert.equal(response.status, 201)
+  assert.equal(uploaded, 1, 'a valid small upload retains the existing flow')
+})
