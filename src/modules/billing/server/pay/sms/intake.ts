@@ -4,7 +4,7 @@ import type { SmsTemplateConfig } from '@/modules/billing/domain/pay-sms-templat
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { uniqueSmsJson } from '@/modules/billing/domain/pay-sms-json'
 import { PayError } from '@/modules/billing/domain/pay'
-import { normalizedSmsText, parseSmsTemplate } from '@/modules/billing/domain/pay-sms-template'
+import { invalidSmsCodePoints, normalizedSmsText, parseSmsTemplate } from '@/modules/billing/domain/pay-sms-template'
 import { matchesSmsAccount } from './account'
 import { smsSourceConfig, type SmsSourceFormat } from '@/modules/billing/domain/pay-sms-source'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
@@ -89,7 +89,7 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
     }
     // These IDs are internal deduplication identifiers, not bank-provided evidence.
     const row = await tx.payBaleNotice.create({ data: { id: randomUUID(), instanceId, sourceAccountId: String(source.bankAccountId), sourceEventId, messageId: (BigInt('0x' + hash(messageId).slice(0, 15)) + 1n).toString(), bankPeerId: '1', bankAccountId: source.bankAccountId, payloadHash, bankFingerprint, status: credit ? 'ORIGINAL_TRANSFER' : parsed.ok ? 'IGNORED' : 'REJECTED', code, kind: credit ? 'CARD_TRANSFER' : 'UNKNOWN', direction: parsed.ok ? parsed.notice.direction : '', amountMinor: parsed.ok ? BigInt(parsed.notice.amountRial) : null, occurredFrom: null, occurredBefore: null, transferReference: '', sourceSentAt: sentAt, receivedAt: now, sourceType: 'SMS', bankCode: source.bankCode, smsSourceId: source.id } })
-    await auditSystemStrict({ actor: owner, action: 'mobocom-pay.sms.received', targetType: 'mobocom-pay', targetId: row.id, metadata: { sourceId: id, status: row.status, code: row.code, format: mode, timeBasis: mode === 'FORWARDER_V1' ? 'SERVER_RECEIPT' : 'PHONE_RECEIPT' } }, tx)
+    await auditSystemStrict({ actor: owner, action: 'mobocom-pay.sms.received', targetType: 'mobocom-pay', targetId: row.id, metadata: { sourceId: id, status: row.status, code: row.code, format: mode, timeBasis: mode === 'FORWARDER_V1' ? 'SERVER_RECEIPT' : 'PHONE_RECEIPT', ...(!parsed.ok && parsed.code === 'INVALID_MESSAGE' ? { invalidCodePoints: invalidSmsCodePoints(message) } : {}) } }, tx)
     await queueTransferMatch(tx,row)
     return { received: true as const, id: row.id, status: row.status, duplicate: false }
   })

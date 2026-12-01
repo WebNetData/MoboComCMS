@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { PayError } from '@/modules/billing/domain/pay'
+import { invalidSmsCodePoints } from '@/modules/billing/domain/pay-sms-template'
 import { payTransaction, type PayActor } from '../context'
 import { matchesFrozenSms } from '../bale/collection-context'
 import { collectionSourceActor } from '../bale/collection-proof'
@@ -22,7 +23,12 @@ export function diagnosePayForwarder(actor: PayActor, value: Record<string, unkn
       stage = 'SOURCE'
       const { source, template } = await authenticatePaySms(tx, input)
       const parsed = await inspectPaySmsMessage(tx, source, template, input.message)
-      if (!parsed.ok) return { stage: parsed.code === 'ACCOUNT_MISMATCH' ? 'ACCOUNT' : 'TEMPLATE', code: parsed.code, amountRial: null }
+      if (!parsed.ok) {
+        const codes = parsed.code === 'INVALID_MESSAGE' ? invalidSmsCodePoints(input.message) : []
+        return { stage: parsed.code === 'ACCOUNT_MISMATCH' ? 'ACCOUNT' : 'TEMPLATE', code: parsed.code, amountRial: null,
+          ...(codes.length ? { message: `متن ارسالی دارای نویسهٔ کنترلی یا جهت‌دهی نامعتبر است: ${codes.join('، ')}. ` } : {}),
+        }
+      }
       const amountRial = parsed.notice.amountRial
       if (parsed.notice.direction !== 'CREDIT') return { stage: 'TEMPLATE', code: 'DEBIT', amountRial }
       const eventId = createHash('sha256').update(sourceId + ':' + input.messageId).digest('hex')

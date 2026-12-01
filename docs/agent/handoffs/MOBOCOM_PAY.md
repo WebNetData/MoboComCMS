@@ -3993,3 +3993,71 @@ Pay checks, and independent source review. Edge checked the actual
 Cloud wallet at 1440px in both themes and 390px in dark mode. Both units
 showed the same balance and transaction count, including a sub-toman
 remainder, with no scoped axe violations.
+
+## SMS rejection diagnostics and hour compatibility — 2026-12-01
+
+Continued on `dev` from `e6027851` in `.mobocom/pay-sms-fee-share` after
+confirming PR #546 merged into `main`. The same `mobocom-app` serves port
+3000; unrelated `PayLanding.module.css` remains outside this slice.
+Before recording the slice, `dev` fast-forwarded to merged main `1b7f228e`.
+
+Read-only live Admin inspection showed 11 rejected SMS notices labeled
+`INVALID_MESSAGE`, no valid notice for the active source, and a manually
+approved reported invoice. Its exact original control character is not
+recoverable from the retained hashes. The owner confirmed `"sms":"{msg}"`;
+copied text passed the live template test. The full-body diagnostic first
+returned `NO_EXACT_QUOTE` for a different deposit, then the owner reported
+`ALREADY_PAID` for the reported amount. That proves the authorized dry run
+can parse and locate the paid invoice, not that its original intake was
+successful. No live settings, payment or production data was changed.
+
+Billing's existing owners now provide two bounded changes:
+
+- `pay-sms-template.ts` accepts one- and two-digit hours in 0–23 with
+  minutes 00–59. The unpadded-hour bug is separate from the originally
+  failing two-digit-hour SMS; it does not explain that live failure.
+- Newly rejected `INVALID_MESSAGE` notices record at most 50 distinct
+  `U+XXXX` character codes in the existing same-transaction
+  `mobocom-pay.sms.received` audit metadata. The authorized read-only
+  Forwarder diagnostic displays those codes through its existing optional
+  message field. Neither output stores or returns raw SMS, account,
+  balance or token. `/admin/audit` retains its existing `audit.view` guard.
+
+Forbidden characters remain rejected. Exact amount/account/direction,
+source authority, frozen bindings, replay identity, notice timestamps and
+exactly-once settlement rules are unchanged. Existing rejected notices
+and their audit history are not rewritten or backfilled. No schema change.
+
+Executed in `mobocom-app` as UID 1000: the hour regression first failed
+with `NO_UNIQUE_MATCH`; the connected audit regression first failed on
+missing character codes. Final template/collection unit tests passed
+16/16, focused `pay-bale-collection` passed, and all 18
+`node scripts/run-pg-checks.cjs --pay` suites passed on freshly migrated
+disposable PostgreSQL owned by a non-superuser. TypeScript
+`--noEmit --incremental false`, architecture, source/import, security,
+audit and whitespace checks passed. The ordinary incremental typecheck
+first lacked write permission for root-owned `tsconfig.tsbuildinfo`;
+an initial `/src` unit invocation lacked container-only dependencies.
+Tests were then executed from `/app`. Independent source review found no
+actionable issue; the reviewer did not execute tests.
+
+Actual local Edge tested the existing diagnostic form against the real
+HTTP endpoint at 1440 and 390: `INVALID_MESSAGE` displayed `U+202B`, the
+secret-bearing input cleared after submission, and the page did not
+overflow. Screenshots were inspected. No React/CSS controls changed.
+The first browser fixture omitted the normal session role claim and
+redirected to Dashboard; the fixture was corrected to mirror login
+claims without changing app policy. One attempt during restart found
+the source copy incomplete; the final ready-runtime run passed. Browser
+fixtures were removed, with zero notices/invoices/wallet rows created.
+Both owned disposable test databases and roles were removed; the older,
+unrelated Pay test database was preserved. Ignored local browser proof:
+`.mobocom/sms-diagnostic-evidence` in the parent checkout.
+
+The original live failure remains unresolved: inspect the exact code
+points on the next normally received rejection after an authorized
+deployment. Do not remove unknown controls, reclassify old rejected
+notices as credit, or credit the manually settled invoice again. Local
+diagnostic improvements are not live settlement proof. No deployment,
+real-money test or historical-upgrade release gate was run in this slice.
+Rollback is a code revert; no data rollback is needed.

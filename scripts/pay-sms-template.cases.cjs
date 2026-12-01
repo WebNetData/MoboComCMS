@@ -1,5 +1,5 @@
 const { test } = require('node:test'), assert = require('node:assert/strict')
-const { normalizeSmsTemplate, parseSmsTemplate, parseSmsAmount, smsBankPresets } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-template.ts')
+const { normalizeSmsTemplate, parseSmsTemplate, parseSmsAmount, smsBankPresets, invalidSmsCodePoints } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-template.ts')
 const { smsSourceConfig, smsSourceStorage, forwardedSmsIdentity } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-source.ts')
 const config = { bankCode: 'fixture_bank', sender: 'fixture', creditTemplate: 'CREDIT {amount}', debitTemplate: 'DEBIT {amount}', unit: 'IRT', calendar: 'GREGORIAN' }
 test('synthetic bank shapes normalize digits, Arabic letters and whitespace without returning balance', () => {
@@ -20,6 +20,30 @@ test('full match and explicit direction fail closed on unknown withdrawals', () 
   assert.equal(parseSmsAmount(config, 'DEBIT 10').direction, 'DEBIT')
   assert.equal(parseSmsAmount(config, 'prefix CREDIT 10').ok, false)
   assert.equal(parseSmsAmount({ ...config, debitTemplate: '' }, 'DEBIT 10').ok, false)
+})
+test('invalid SMS diagnostics contain only bounded distinct control code points', () => {
+  const plain = '123456789012345678\r\n123,450+\t1405/9/9-23:45\nمانده:987,650'
+  assert.deepEqual(invalidSmsCodePoints(plain), [])
+  assert.deepEqual(invalidSmsCodePoints('\u202b' + plain + '\u000c\u202b\u202c'), ['U+202B', 'U+000C', 'U+202C'])
+  const controls = Array.from({ length: 0xa0 }, (_, code) => String.fromCodePoint(code)).join('')
+  const diagnostic = invalidSmsCodePoints(controls)
+  assert.equal(diagnostic.length, 50)
+  assert.ok(diagnostic.every(code => /^U\+[0-9A-F]{4}$/.test(code)))
+})
+test('Mehr Iran SMS accepts an unpadded hour and keeps clock values bounded', () => {
+  const preset = smsBankPresets.find(item => item.bankCode === 'bankmehriran')
+  const message = time => `123456789012345678  \n123,450+\n1405/9/10-${time}\nمانده:987,650`
+  for (const time of ['0:31', '00:31', '9:05', '09:05', '12:34', '23:45', '23:59']) {
+    assert.deepEqual(parseSmsTemplate(preset, message(time)), {
+      ok: true, notice: { amountRial: '123450', accountNumber: '123456789012345678', date: '1405/9/10', time, kind: 'SMS_TRANSFER', direction: 'CREDIT' },
+    })
+  }
+  for (const time of ['24:00', '99:31', '0:60', '9:5', '000:31', '-1:31', '0:31:00']) {
+    assert.deepEqual(parseSmsTemplate(preset, message(time)), { ok: false, code: 'NO_UNIQUE_MATCH' })
+  }
+  for (const control of ['\u0000', '\u001b', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069']) {
+    assert.deepEqual(parseSmsTemplate(preset, control + message('0:31')), { ok: false, code: 'INVALID_MESSAGE' })
+  }
 })
 test('Bank Melli preset accepts the multiline transfer format and preserves the older spelling', () => {
   const preset = smsBankPresets.find(item => item.bankCode === 'bankmeli')
