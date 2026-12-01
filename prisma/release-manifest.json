@@ -1168,7 +1168,27 @@
     },
     "1.7.37": {
       "migrations": []
+    },
+    "1.7.38": {
+      "migrations": [
+        {
+          "name": "20270419140000_wallet_single_iranian_balance",
+          "sha256": "f8110fd0bdb75cf4f1591da77edfcf329cda1a86189e2fa2beb55ba8838e6614"
+        },
+        {
+          "name": "20270419150000_pay_followup_liveness_recovery",
+          "sha256": "6b30a78674db30a1f2ac2029dfa83a748d92393c77c6887d59fe1d3d8e8add14"
+        },
+        {
+          "name": "20270419160000_pay_heartbeat_operational_guard",
+          "sha256": "21d4aa2016083daa0efaa39a38a866e3876f57ea9b820e7d022d7313a117c97d"
+        },
+        {
+          "name": "20270419170000_pay_heartbeat_finite_receipt_time",
+          "sha256": "0deb188bf161b18aa408465c8ddcb8694ae9211ce074b0944ae61a38051ae9d3"
+        }
+      ]
     }
   },
-  "unreleased": ["20270419140000_wallet_single_iranian_balance", "20270419150000_pay_followup_liveness_recovery", "20270419160000_pay_heartbeat_operational_guard", "20270419170000_pay_heartbeat_finite_receipt_time"]
+  "unreleased": []
 }
