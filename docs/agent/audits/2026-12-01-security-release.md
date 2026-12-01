@@ -8,6 +8,7 @@ main `71bee0ed` (PR549). PR546 is also verified merged (`1b7f228e`). The
 package/released baseline remains1.7.37. Development and checks used the
 existing `mobocom-app` and localhost3000; PostgreSQL checks used an owned
 disposable database with a non-superuser role in `mobocom-postgres`.
+Implementation/evidence `11448d4b`; [PR550](https://github.com/WebNetData/MoboComCMS/pull/550), dev → main.
 
 Two bounded corrections are implemented: affected dependency versions and the
 public Forms multipart admission limit. This is not whole-site security

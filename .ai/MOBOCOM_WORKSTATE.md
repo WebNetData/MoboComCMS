@@ -2,6 +2,8 @@
 
 Continue on `dev`, `.mobocom/pay-sms-fee-share`, from merged main `71bee0ed`
 (PR549; PR546 also merged). The owner clarified security audit scope.
+Code/evidence `11448d4b`, [PR550](https://github.com/WebNetData/MoboComCMS/pull/550),
+`dev` → `main`, ready for owner review; whole-release approval remains open.
 Patched sharp/sanitizer/mail/FTP dependencies and their affected transitive
 graph; installed production/full npm audits now0. Existing Forms upload now
 uses the shared streaming multipart cap; failing-before/passing-after fixture
