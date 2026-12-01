@@ -1,5 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
+require('./pay-sms-template.cases.cjs')
 const load = require('./connected-source-loader.cjs')()
 const { parseRoutingRules, matchRoutingRule, parseRoutingSnapshot } = load('src/modules/billing/domain/pay-routing.ts')
 const rule = (changes = {}) => ({ id: 'first', name: 'First', enabled: true, minAmountToman: '', maxAmountToman: '', types: [], minPayments: 0, minMembershipDays: 0, gateways: ['db:1'], ...changes })

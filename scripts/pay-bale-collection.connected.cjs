@@ -920,8 +920,8 @@ async function main() { try {
   assert.equal(autoQuote.bank.cardNumber, correct.account.cardNumber)
   assert.equal(BigInt(autoQuote.collectedRial) % 10n, 0n)
   const noticeText = `بانك ملي ايران\nانتقالي:${BigInt(autoQuote.collectedRial).toLocaleString('en-US')}+\nحساب:${correct.account.accountNumber}\nمانده:10,100,512,660\n0828-18:40`
-  const poolSms = async source => {
-    const req = new NextRequest('https://mobocom.invalid/api/payment/mobocom-pay/sms-forwarder/' + source.source.id, { method: 'POST', headers: { origin: 'https://mobocom.invalid', 'content-type': 'application/json' }, body: JSON.stringify({ sms: noticeText, bank: 'bankmeli', token: source.secret }) })
+  const poolSms = async (source, text = noticeText) => {
+    const req = new NextRequest('https://mobocom.invalid/api/payment/mobocom-pay/sms-forwarder/' + source.source.id, { method: 'POST', headers: { origin: 'https://mobocom.invalid', 'content-type': 'application/json' }, body: JSON.stringify({ sms: text, bank: 'bankmeli', token: source.secret }) })
     const response = await smsForwarderHttp(req, { params: Promise.resolve({ id: source.source.id }) })
     assert.equal(response.status, 200)
     return (await response.json()).data
@@ -937,7 +937,12 @@ async function main() { try {
   assert.equal(pendingIdentity.payerPhone, '+989120009999')
   assert.equal(pendingIdentity.followup.wait, 'BANK_SMS')
   assert.ok(pendingIdentity.followup.receipts.some(row => row.status === 'PENDING'))
-  assert.equal((await poolSms(correct)).financialApproval, true)
+  const styledPool = await poolSms(correct, '\u202a' + noticeText + '\u202c')
+  assert.equal(styledPool.financialApproval, true)
+  const plainPoolReplay = await poolSms(correct)
+  assert.equal(plainPoolReplay.id, styledPool.id); assert.equal(plainPoolReplay.duplicate, true)
+  assert.equal((await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: styledPool.id } })).bankFingerprint,
+    createHash('sha256').update(`pay-account-sms:${correct.account.id}:${load('src/modules/billing/domain/pay-sms-template.ts').normalizedSmsText(noticeText)}`).digest('hex'), 'bank fingerprint remains compatible with historic plain SMS')
   await settledMerchantState({ id: automatic.id, req: autoReq }, quoteId, 'AUTO')
   const inspection = async (viewer, origin = true) => {
     const headers = new Headers(viewer.req.headers)

@@ -1,3 +1,72 @@
+## SMS Forwarder LTR presentation compatibility — 2026-12-01
+
+Continue on dev in `.mobocom/pay-sms-fee-share` after published1.7.38/main
+`784bb22c`. The owner reported32/32 recent rejects and the bounded diagnostic
+`U+202A`/`U+202C`. The current blanket bidi-control ban reproduces
+`SMS_FORWARDER_INVALID_MESSAGE` before amount/account matching. This identifies
+the cause of this reported rejection, not the raw contents of the older incident.
+
+Billing's existing template parser now accepts balanced, nonempty, flat LRE/PDF
+presentation pairs around whole messages, lines or values. Nested/unpaired
+controls, numeric/group-separator joining, RLE/overrides/isolates and the existing
+ASCII/C1 controls remain rejected. Full-template matching, exact grouping,
+direction, account/source authorization and one/two-digit clock checks remain.
+Configuration and client/server previews use the same bounded formatter.
+
+The legacy `normalizedSmsText`/`forwardedSmsIdentity` is unchanged. Intake checks
+the exact historical wire identity first. A separate canonical lookup can then
+find formatting-equivalent Forwarder records, checking the expected payload
+hash before using their original timestamps. Only NEW parse-approved Forwarder
+records persist canonical event IDs/hash; new rejected messages retain exact
+identities. EXTENDED wire semantics are unchanged. General-account bank
+fingerprints remove only safe presentation wrappers and stay byte-identical
+for previously accepted plain messages. Dedicated Forwarder copies converge
+through canonical event IDs. The read-only diagnostic uses the same canonical
+lookup so it cannot invent a fresh payment window for a styled retry.
+
+An old rejected exact-wire retry retains its rejection, first reception and
+unparsed amount; this patch does not automatically reparse or credit it.
+Historically rejected raw SMS was not saved, so differently styled copies cannot
+be linked back to that old rejected row. Do not treat this as a historical
+reconciliation/recovery feature; outstanding rejected invoices need authorized
+review. SMS remains an authenticated forwarding signal, not independent bank
+settlement evidence.
+
+Executed evidence:
+
+- New parser regressions failed2 before the correction, then37 scoped unit
+  cases passed. The template cases are now included by the maintained routing
+  test entry point, so normal site checks exercise them.
+- All18 connected Pay suites passed on a new non-superuser PostgreSQL fixture
+  after260 migrations. A final focused collection run also passed the added
+  first-arrival styled/plain race. Actual HTTP→ledger assertions cover both
+  hour widths, account mismatch, dangerous controls, exact-once credit,
+  formatting replay, config-change retry, original-window dry run and an
+  old-shaped rejected exact retry. No assertions were relaxed.
+- Full TypeScript, source, architecture and security invariants passed.
+  Scoped Opengrep:4 changed source files,0 findings/errors. Redacted Gitleaks
+  on the SMS owner found0 secrets. These are bounded checks, not whole-site
+  security certification. A transient TypeScript narrowing error was corrected
+  before the passing final run; no type suppression.
+- Actual Edge on localhost3000 exercised the unchanged Admin settings page
+  with an owned synthetic admin/source: desktop/mobile client sample reports
+  CREDIT123450; raw-body server dry run reads123450 and returnsNO_EXACT_QUOTE;
+  RLO still fails. Three scoped screenshots inspected. No notice, invoice or
+  payment was created. Initial browser-harness session claims/implicit-label
+  locators were corrected; no product assertion was weakened.
+- Independent read-only review found no new financial-integrity blocker in
+  the formatter/intake or shared diagnostic lookup; reviewer ran no tests.
+  All database/browser fixtures, synthetic session/token files and owned test
+  roles were removed. Ignored receipts/screenshots are in the parent's
+  `.mobocom/security-release-evidence`.
+
+No schema, migration, money-history rewrite, new UI styling, provider send,
+production data access or deployment. This fix is AFTER1.7.38 and is not in its
+immutable published assets. A production build/release of this correction has
+not run. Rollback reverts parser/intake/diagnostic changes, retains all money
+and notice history, and again rejects formatted messages. The unrelated
+PayLanding.module.css change remains excluded.
+
 ## Shared dependency security review — 2026-12-01
 
 On dev after merged PR549/main `71bee0ed`, security dependency updates retain

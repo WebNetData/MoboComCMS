@@ -1,3 +1,21 @@
+# SMS Forwarder LTR fix after1.7.38 — 2026-12-01
+
+Owner's current rejection identifies U+202A/U+202C. Billing now accepts safe
+flat pairs, retains exact rejected identities/time, canonicalizes only accepted
+new Forwarder records, and preserves plain bank fingerprints. Dry run uses
+the same original-time lookup.37 units,18 PG suites, final formatting race,
+types/source/arch/security, scoped scans and actual desktop/mobile client +
+server dry run passed; independent review has no blocker. All fixtures removed.
+No migration or production action; fix is not in published1.7.38 and requires
+normal owner merge/release. Historic rejected records are not auto-reprocessed.
+[Detailed evidence/limitations](../docs/agent/handoffs/MOBOCOM_PAY.md#sms-forwarder-ltr-presentation-compatibility--2026-12-01).
+
+# Release1.7.38 published — 2026-12-01
+
+Owner merged PR551; v1.7.38 was published from main784bb22c. Ten signed-source/
+installer/docs/checksum assets were downloaded and verified after publication.
+No production deployment. [Published release](https://github.com/WebNetData/MoboComCMS/releases/tag/v1.7.38).
+
 # Release1.7.38 preparation — 2026-12-01
 
 Owner requested release. Continue on dev from merged main `bbecad0a`/PR550;
