@@ -2,6 +2,7 @@
 
 Continue on dev in `.mobocom/pay-sms-fee-share` after published1.7.38/main
 `784bb22c`. The owner reported32/32 recent rejects and the bounded diagnostic
+Code/evidence186b666c is in [PR552](https://github.com/WebNetData/MoboComCMS/pull/552), dev → main, awaiting owner merge.
 `U+202A`/`U+202C`. The current blanket bidi-control ban reproduces
 `SMS_FORWARDER_INVALID_MESSAGE` before amount/account matching. This identifies
 the cause of this reported rejection, not the raw contents of the older incident.
