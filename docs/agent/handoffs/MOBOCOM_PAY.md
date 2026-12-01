@@ -1,3 +1,79 @@
+## Bank receiving setup clarity — 2026-12-01
+
+Owner requested a clear relationship between bank accounts, gateways and automatic
+approval. Continued on dev in `.mobocom/pay-sms-fee-share`, base72f749c7, in the
+existing mobocom-app:3000 and mobocom-postgres. This slice extends PR552 alongside
+the previously reviewed LTR correction; owner merges to main. It is not in the
+published1.7.38 assets and has not been deployed.
+
+The account registry, gateway page and Pay settings now share a scoped three-step
+guide: receiving account → gateway/destination → SMS connection/test. It explains
+merchant terminals separately. General/dedicated purpose, fixed gateway destination
+versus shared pool, policy enablement, source operator confirmation and actual
+receipt/financial outcome have distinct wording. The stale universal receipt
+requirement was removed: eligible Rial transfers can settle from valid SMS without
+a receipt; unmatched evidence keeps the existing manual review path. An automatic
+gateway's saved settings/readiness replace irrelevant empty API-key fields. Site
+readiness remains the existing server `usable` result, not a new client policy.
+
+Sources show their bound bank and internal record identifier. A read-only summary
+uses saved pool/policy and source facts; it does not claim delivery, bank settlement
+or checkout eligibility. Unsaved pool edits do not change this summary. The account
+link opens that account's sources and the single editable existing source when
+unambiguous. New-source creation stays within the selected account scope. Existing
+source ownership, CAS revision, one-time secret and save contracts remain intact.
+
+Billing's existing authenticated GET sms-sources accepts optional `bankAccountId`
+(positive decimal int32), with unchanged sourceOperator authorization before the
+query. The response adds `truncated`; no-filter clients still receive at most100
+recent items. Filtering happens before that cap, so a bank's older source remains
+discoverable behind100 other-bank records. More than100 sources for one bank still
+uses the explicit cap; absence or incompleteness is never inferred from a truncated
+response. No raw SMS or secrets are added. No money/schema/migration change.
+
+Executed evidence:
+
+- `node scripts/run-pg-checks.cjs --pay`: all18 suites passed in the existing
+  container against a fresh260-migration PostgreSQL database owned by a
+  non-superuser. The new maintained Forwarder scenario creates101 other-bank
+  sources, finds the old target with the filter, retains limited-editor canEdit
+  restrictions, redacts the token and rejects invalid IDs. Two initial fixture
+  failures (unidentifiable bank and synthetic-clock ordering) were corrected;
+  assertions and database guards were retained. A focused rerun and final full
+  Pay rerun passed.
+- Container TypeScript, source syntax/import, architecture and security invariants
+  passed. Scoped diff whitespace passed. React Doctor on7 affected React files
+  exited0 with0 errors and13 nonblocking warnings in the existing large form/fetch/
+  numeric handling; the new repeated membership lookup was corrected with a Set.
+  A separate changed-scope attempt reported incomplete maintainability evidence;
+  use the complete final files-scope receipt, not that attempt.
+- Actual Edge localhost3000: bank link → scoped existing editor; source off/on
+  saved and reread; saved-versus-draft pool state; fixed gateway destination and
+  cancelled draft; general/dedicated explanations; HTTP filtered list200,
+  invalid filter422 and guest401.1440 light/dark and390 dark scoped screenshots
+  inspected; scoped axe returned0 violations and no document overflow/page errors.
+  A final keyboard run exercised the native guide disclosure and account/source
+  links, and captured the completed guide on desktop/mobile.
+  Initial harness locators were corrected for existing implicit select labels,
+  the dictionary's cancel label and the established guest401 contract. Product
+  guards were not changed to fit tests. No payment or notice was created.
+- Independent read-only source review found and resolved manual-mode wording,
+  module-off Pay links, bounded-list absence inference and filtered new-source
+  scope. Final review reported no remaining blocker. Reviewer ran no tests.
+
+Visual guidance: Premium Design, Unslop, frontend-design, baseline-ui,
+fixing-accessibility and selected React derived-state rules, using checked-in
+MoboCom/SDS tokens. No remote Figma frame or production browser was available or
+claimed. Module-off link conditions were source-reviewed; a live module-disable
+browser toggle was not run. No production build or release of this slice ran.
+Raw local evidence is in the parent's `.mobocom/pay-setup-evidence` (browser
+script/screenshots) and `.mobocom/security-release-evidence/setup-*` receipts.
+All owned browser users, sources, banks, gateway and audit fixtures were removed;
+cleanup asserted no notices or payments. Synthetic session/token state was
+removed from the container and host. The isolated test database/role were removed.
+Rollback is an application revert; financial history and source bindings are
+preserved. The unrelated PayLanding.module.css is excluded.
+
 ## SMS Forwarder LTR presentation compatibility — 2026-12-01
 
 Code/evidence186b666c is in [PR552](https://github.com/WebNetData/MoboComCMS/pull/552), dev → main, awaiting owner merge.

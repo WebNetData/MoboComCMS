@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import styles from './bank-accounts.module.css'
 import BankReplacement from '@/components/pay/admin/bank-replacement'
 import SettingsImpact from '@/components/pay/admin/settings-impact'
+import ReceivingSetupGuide from '@/components/pay/admin/receiving-setup-guide'
 
 type CollectionUse = 'GENERAL' | 'MOBOCOM_PAY'
 type Account = { id: number; bankName: string; holderName: string; cardNumber: string; sheba: string; accountNumber: string; note: string; active: boolean; sortOrder: number; approvedCount: number; approvedMinor: string; collectionUse?: CollectionUse }
@@ -102,10 +103,19 @@ export default function BankAccountsPage() {
   }
 
   return <div className="xm-page" dir="rtl">
-    <header className="tb-hero"><div><span className="tb-eyebrow">حساب‌های بانکی</span><h1>حساب‌های بانکی (کارت به کارت)</h1><p>مشتری روی فاکتور یکی از این حساب‌ها را می‌بیند، مبلغ را واریز می‌کند و رسید را بارگذاری می‌کند. رسیدها در <Link href="/admin/receipts">رسیدهای پرداخت</Link> تأیید می‌شوند. درگاه «کارت به کارت / انتقال بانکی» باید در <Link href="/admin/gateways">درگاه‌ها</Link> فعال باشد.</p></div></header>
+    <header className="tb-hero"><div><span className="tb-eyebrow">دریافت بانکی</span><h1>حساب‌های مقصد دریافت</h1><p>مشخصات بانکی را اینجا ثبت کنید. انتخاب حساب برای پرداخت و تنظیم تأیید خودکار در مراحل بعد انجام می‌شود.</p></div></header>
+    <ReceivingSetupGuide current="account" payEnabled={payEnabled} />
     {message && !message.error && <div className="xm-notice" role="status">{message.text}</div>}
     <form className="card seo-form" onSubmit={save}>
-      <label className="studio-field seo-wide"><span>کاربرد حساب</span><select className="input" value={form.collectionUse} onChange={(e) => setForm({ ...form, collectionUse: e.target.value as CollectionUse, dedicatedConfirmed: false })}><option value="GENERAL">عمومی برای روش‌های دستی</option><option value="MOBOCOM_PAY">اختصاصی درگاه موبوکام</option></select></label>
+      <h2 className="seo-wide">{form.id ? 'ویرایش مشخصات حساب' : 'ثبت حساب مقصد'}</h2>
+      <label className="studio-field seo-wide"><span>کاربرد حساب</span><select className="input" aria-describedby="bank-purpose-help" value={form.collectionUse} onChange={(e) => setForm({ ...form, collectionUse: e.target.value as CollectionUse, dedicatedConfirmed: false })}><option value="GENERAL">عمومی؛ دریافت دستی و پرداخت پذیرندگان</option><option value="MOBOCOM_PAY">اختصاصی؛ دریافت خودکار موبوکام‌پی</option></select></label>
+      <div id="bank-purpose-help" className={`seo-wide ${styles.purposeHelp}`}>
+        <strong>{form.collectionUse === 'GENERAL' ? 'حساب عمومی' : 'حساب اختصاصی موبوکام‌پی'}</strong>
+        <p>{form.collectionUse === 'GENERAL'
+          ? 'در پرداخت دستی قابل نمایش است. برای پرداخت پذیرندگان موبوکام‌پی هم می‌توان آن را به درگاه و منبع پیامک متصل کرد؛ انتخاب «عمومی» تأیید خودکار را فعال نمی‌کند.'
+          : 'از فهرست پرداخت دستی کنار گذاشته می‌شود و برای دریافت خودکار به درگاه و منبع پیامک معتبر نیاز دارد. برای تأیید پیامکی فاکتورهای عادی سایت، حساب اختصاصی انتخاب کنید.'}</p>
+        <p>نوع کاربرد را بر اساس محل استفاده انتخاب کنید. فعال‌سازی پیامک در مرحلهٔ «اتصال پیامک و آزمون» انجام می‌شود.</p>
+      </div>
       {form.id > 0 && purposeChanged && form.collectionUse === 'GENERAL' && <p className="muted seo-wide">پس از ذخیره، اگر حساب فعال باشد، برای پرداخت دستی به مشتری نمایش داده می‌شود.</p>}
       {form.collectionUse === 'MOBOCOM_PAY' && <p className="muted seo-wide">این حساب در روش‌های پرداخت دستی به مشتری نمایش داده نمی‌شود.</p>}
       {enteringDedicated && <label className="studio-switch seo-wide"><input type="checkbox" required checked={form.dedicatedConfirmed} onChange={(e) => setForm({ ...form, dedicatedConfirmed: e.target.checked })} />این حساب بانکی فقط برای درگاه موبوکام استفاده می‌شود و در روش‌های دستی در اختیار مشتری نیست.</label>}
@@ -116,19 +126,20 @@ export default function BankAccountsPage() {
       <label className="studio-field"><span>شماره حساب {form.collectionUse === 'MOBOCOM_PAY' ? '(۱۳ رقم)' : '(اختیاری)'}</span><input className="input" dir="ltr" inputMode="numeric" required={enteringDedicated} value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />{form.collectionUse === 'MOBOCOM_PAY' && <small className="muted">شماره حساب اختصاصی را با ۱۳ رقم لاتین وارد کنید.</small>}</label>
       <label className="studio-field"><span>ترتیب نمایش</span><input className="input" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} /></label>
       <label className="studio-field seo-wide"><span>توضیح برای مشتری (اختیاری)</span><input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="مثلاً: واریز پایا حداکثر تا پایان روز کاری بعد تأیید می‌شود" /></label>
-      <label className="studio-switch seo-wide"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />فعال (روی فاکتورها نمایش داده شود)</label>
+      <label className="studio-switch seo-wide"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />حساب برای دریافت‌های جدید فعال باشد</label>
+      <p className="muted seo-wide">نمایش به مشتری به کاربرد حساب و تنظیمات درگاه و پایانه بستگی دارد. فعال بودن حساب، اتصال پیامک یا تأیید خودکار را تضمین نمی‌کند.</p>
       {form.id > 0 && purposeChanged && <div className="seo-wide"><SettingsImpact url={'/api/admin/bank-accounts?' + new URLSearchParams({ impact: String(form.id), purpose: form.collectionUse })} /></div>}
       {message?.error && <div className="xm-notice is-error seo-wide" role="alert">{message.text}</div>}
       <div className="seo-actions seo-wide"><button type="submit" className="btn btn-primary" disabled={busy}>{form.id ? 'ذخیرهٔ تغییرات' : 'افزودن حساب'}</button>{form.id > 0 && <button type="button" className="btn btn-ghost" onClick={() => setForm(EMPTY)}>انصراف</button>}</div>
     </form>
-    <div className="table-wrap card"><table className="table"><thead><tr><th>بانک</th><th>صاحب حساب</th><th>کارت / شبا</th><th>رسید تأییدشده</th><th>وضعیت</th><th /></tr></thead><tbody>
+    <div className="table-wrap card"><table className="table"><caption className={styles.caption}>حساب‌های ثبت‌شده؛ برای تنظیم پیامک هر حساب از «اتصال پیامک» استفاده کنید</caption><thead><tr><th>بانک و کاربرد</th><th>صاحب حساب</th><th>کارت / شبا</th><th>رسید تأییدشده</th><th>دریافت جدید</th><th>مدیریت</th></tr></thead><tbody>
       {accounts.map((account) => <tr key={account.id}>
-        <td><b>{account.bankName}</b>{account.collectionUse === 'MOBOCOM_PAY' && <><br /><small className="muted">اختصاصی درگاه موبوکام · خارج از روش‌های دستی</small></>}</td>
+        <td><b>{account.bankName}</b><br /><small className="muted">{account.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی موبوکام‌پی · خارج از پرداخت دستی' : 'عمومی · دستی و پرداخت پذیرندگان'}</small></td>
         <td>{account.holderName}</td>
         <td dir="ltr" className="num">{account.cardNumber ? card(account.cardNumber) : ''}{account.sheba && <><br /><small className="muted">{account.sheba}</small></>}</td>
         <td className="num">{account.approvedCount.toLocaleString('fa-IR')}</td>
         <td>{account.active ? <span className="badge badge-green">فعال</span> : <span className="badge">غیرفعال</span>}</td>
-        <td className="fr-admin-row-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm({ id: account.id, bankName: account.bankName, holderName: account.holderName, cardNumber: account.cardNumber, sheba: account.sheba, accountNumber: account.accountNumber, note: account.note, active: account.active, sortOrder: account.sortOrder, collectionUse: account.collectionUse ?? 'GENERAL', originalUse: account.collectionUse ?? 'GENERAL', dedicatedConfirmed: false })}>ویرایش</button><button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void remove(account)}>حذف</button></td>
+        <td className="fr-admin-row-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm({ id: account.id, bankName: account.bankName, holderName: account.holderName, cardNumber: account.cardNumber, sheba: account.sheba, accountNumber: account.accountNumber, note: account.note, active: account.active, sortOrder: account.sortOrder, collectionUse: account.collectionUse ?? 'GENERAL', originalUse: account.collectionUse ?? 'GENERAL', dedicatedConfirmed: false })}>ویرایش</button>{payEnabled && <Link className="btn btn-ghost btn-sm" href={`/admin/mobocom-pay/settings?bankAccountId=${account.id}#pay-sms-sources`}>اتصال پیامک</Link>}<button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void remove(account)}>حذف</button></td>
       </tr>)}
       {!accounts.length && <tr><td colSpan={6} className="muted">هنوز حسابی ثبت نشده است؛ تا وقتی حساب فعالی نباشد، کارت به کارت در صفحهٔ پرداخت نمایش داده نمی‌شود.</td></tr>}
     </tbody></table></div>

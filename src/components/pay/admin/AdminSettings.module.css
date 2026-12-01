@@ -122,6 +122,18 @@
 .test { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sds-color-border-default-default); }
 .test summary { cursor: pointer; padding-block: 8px; min-block-size: 42px; font-weight: 600; }
 .feedback:empty { display:none; }
+.connectionSummary { display: grid; gap: 12px; min-inline-size: 0; }
+.connectionSummary :is(h3, p) { margin: 0; }
+.connectionSummary p { font-size: .875rem; line-height: 1.9; color: var(--sds-color-text-default-secondary); }
+.connectionSummary a { color: var(--sds-color-text-default-default); text-decoration: underline; text-underline-offset: 3px; }
+.connectionList { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.connectionList > li { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(0, 1.3fr); gap: 12px 24px; padding: 16px; border: 1px solid var(--sds-color-border-default-default); border-radius: 10px; }
+.connectionList li > div { display: grid; align-content: start; gap: 4px; min-inline-size: 0; overflow-wrap: anywhere; }
+.connectionList span, .connectionList dt { color: var(--sds-color-text-default-secondary); font-size: .8125rem; }
+.connectionList dl { display: grid; gap: 8px; margin: 0; min-inline-size: 0; }
+.connectionList dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.connectionList dd { margin: 0; font-size: .875rem; }
+@media (max-width: 640px) { .connectionList > li { grid-template-columns: minmax(0, 1fr); } }
 .empty { padding: 18px 12px; margin: 0; color: var(--sds-color-text-default-secondary); }
 
 @media (max-width: 960px) {

@@ -1,3 +1,8 @@
+Bank setup2026-12-01: existing account/gateway/Pay settings explain destinations,
+saved source configuration and financial outcomes separately. Account-scoped SMS
+listing preserves old-source discovery within the existing authenticated owner.
+[Pay handoff](handoffs/MOBOCOM_PAY.md#bank-receiving-setup-clarity--2026-12-01).
+
 SMS LTR2026-12-01: Billing accepts safe flat LRE/PDF formatting, keeps exact
 rejected history and deduplicates accepted formatting variants. Local evidence
 and historical limits: [Pay handoff](handoffs/MOBOCOM_PAY.md#sms-forwarder-ltr-presentation-compatibility--2026-12-01).

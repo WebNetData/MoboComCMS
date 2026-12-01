@@ -26,6 +26,25 @@ module.exports = async function forwarderScenarios(h) {
   assert.equal(noChange.source.version, original.version)
   assert.equal(noChange.secret, undefined)
   assert.equal((await smsSources(limitedEditor)).items.find(item => item.id === original.id).canEdit, false)
+  // An old account's source must remain discoverable beyond the global recent list.
+  const listBank = await prisma.bankAccount.create({ data: { bankName: 'Synthetic list pagination', holderName: 'Synthetic list pagination', collectionUse: 'MOBOCOM_PAY', accountNumber: '9090909090909', active: true } })
+  const noiseIds = Array.from({ length: 101 }, () => require('node:crypto').randomUUID())
+  try {
+    await prisma.paySmsSource.createMany({ data: noiseIds.map(id => ({ id, label: 'Synthetic list source', ownerUserId: admin.id, bankAccountId: listBank.id, bankCode: original.bankCode, templateJson: original.templateJson, secretCiphertext: original.secretCiphertext, active: false, verified: false, createdAt: new Date(original.createdAt.getTime() + 1000) })) })
+    const recent = await smsSources(admin)
+    assert.equal(recent.items.length, 100)
+    assert.equal(recent.truncated, true)
+    assert.equal(recent.items.some(item => item.id === original.id), false)
+    const scoped = await smsSources(limitedEditor, String(bank.id))
+    assert.equal(scoped.items.some(item => item.id === original.id), true)
+    assert.equal(scoped.items.every(item => item.bankAccountId === bank.id), true)
+    assert.equal(scoped.items.find(item => item.id === original.id).canEdit, false)
+    assert.equal(JSON.stringify(scoped).includes(created.secret), false)
+    for (const invalid of ['', '-1', '1.5', '1e2', '2147483648']) await assert.rejects(smsSources(admin, invalid), error => error.status === 422)
+  } finally {
+    await prisma.paySmsSource.deleteMany({ where: { id: { in: noiseIds } } })
+    await prisma.bankAccount.delete({ where: { id: listBank.id } })
+  }
   await assert.rejects(saveSmsSource(limitedEditor, { ...update, label: 'Denied' }), error => error.status === 403)
   const edited = await saveSmsSource(secondAdmin, { ...update, label: 'Edited by second admin' })
   await assert.rejects(saveSmsSource(admin, update), error => error.status === 409)

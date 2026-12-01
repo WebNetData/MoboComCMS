@@ -446,7 +446,7 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         throw new PayError('تغییر پیشنهادی معتبر نیست', 422)
       return apiOk(await terminalSettingsImpact(actor, id, next === '' ? null : Number(next)))
     }
-    if (req.method === 'GET' && resource === 'sms-sources') return apiOk(await smsSources(actor))
+    if (req.method === 'GET' && resource === 'sms-sources') return apiOk(await smsSources(actor, req.nextUrl.searchParams.get('bankAccountId')))
     if (req.method === 'GET' && resource === 'receipts') {
       const ids = req.nextUrl.searchParams.get('ids')
       if (ids !== null && (!/^[1-9]\d{0,9}(?:,[1-9]\d{0,9}){0,249}$/.test(ids) || ids.split(',').some(value => Number(value) > 2147483647)))

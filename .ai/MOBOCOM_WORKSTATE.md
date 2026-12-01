@@ -1,3 +1,15 @@
+# Bank receiving setup clarity — 2026-12-01
+
+Owner requested clear account/gateway/automatic-approval setup. On dev after
+72f749c7, shared three-step guidance, account-bound source navigation, saved
+configuration summaries and truthful manual/automatic/site/merchant wording
+extend the existing owners. Optional authorized source-list bank filter finds
+old sources beyond the global100 cap; truncation is explicit. All18 Pay PG
+suites, types/source/architecture/security and actual Edge saved-state, query
+denials, desktop light/dark/mobile and scoped axe passed. Independent review
+has no remaining blocker. Extends PR552; no production action or migration.
+Not part of immutable1.7.38. [Scope and evidence](../docs/agent/handoffs/MOBOCOM_PAY.md#bank-receiving-setup-clarity--2026-12-01).
+
 # SMS Forwarder LTR fix after1.7.38 — 2026-12-01
 
 Code/evidence186b666c, [PR552](https://github.com/WebNetData/MoboComCMS/pull/552), dev → main, ready for owner review.

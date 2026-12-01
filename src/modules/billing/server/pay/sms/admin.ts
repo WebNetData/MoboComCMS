@@ -30,11 +30,14 @@ export async function sourceOperator(actor: PayActor, tx: Prisma.TransactionClie
   return actorHasFullAccess(admin)
 }
 
-export async function smsSources(actor: PayActor) {
+export async function smsSources(actor: PayActor, bankAccountId?: string | null) {
   return payTransaction(async tx => {
     const fullAccess = await sourceOperator(actor, tx)
-    const rows = await tx.paySmsSource.findMany({ orderBy: { createdAt: 'desc' }, take: 100 })
-    return { items: rows.map(row => sourceView(row, actor.id, fullAccess)), presets: smsBankPresets }
+    const id = bankAccountId == null ? undefined : Number(bankAccountId)
+    if (bankAccountId != null && (!/^[1-9]\d*$/.test(bankAccountId) || !Number.isSafeInteger(id) || id! > 2147483647))
+      throw new PayError('شناسهٔ حساب مقصد معتبر نیست', 422)
+    const rows = await tx.paySmsSource.findMany({ where: id === undefined ? {} : { bankAccountId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 101 })
+    return { items: rows.slice(0, 100).map(row => sourceView(row, actor.id, fullAccess)), truncated: rows.length > 100, presets: smsBankPresets }
   })
 }
 export async function saveSmsSource(actor: PayActor, input: Record<string, unknown>) {
