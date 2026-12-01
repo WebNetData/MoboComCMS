@@ -2,8 +2,12 @@
 
 Owner requested release. Continue on dev from merged main `bbecad0a`/PR550;
 package/lock1.7.38, four migrations sealed, operator notes and rollback warning
-prepared. Local clean-install/build and signed package verification pending.
-No publication/deployment yet; owner merges the version PR to main.
+prepared. Clean install, complete release:check,258 default +18 Pay PG suites,
+historical260-migration upgrade,6144MiB production build/runtime traces, current
+14-document AI knowledge and signed candidate verification passed. Owned test
+DBs/roles removed. [PR551](https://github.com/WebNetData/MoboComCMS/pull/551)
+awaits owner merge; public tag/assets must use that main revision. No publication
+or deployment yet. Heap4096 failed; destination BUILD_MEMORY_MB6144 is required.
 [Release handoff](../docs/agent/handoffs/RELEASE_1_7_38.md).
 
 # Security release review — 2026-12-01
