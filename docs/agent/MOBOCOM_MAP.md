@@ -1,3 +1,7 @@
+Security review2026-12-01: dependencies and public Forms multipart admission
+are corrected; remaining ingress bounds and production-image evidence remain
+open. [Findings, coverage and executed checks](audits/2026-12-01-security-release.md).
+
 Pay gateway policies compare final payable amounts against the merchant and
 terminal bounds before any new gateway attempt.
 [Handoff](handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).

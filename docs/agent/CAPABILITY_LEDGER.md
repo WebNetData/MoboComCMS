@@ -1,3 +1,8 @@
+Security review2026-12-01: PARTIAL release assurance. Patched dependency audit0,
+stream-bounded Forms upload regression,32 native PostgreSQL suites and guest
+Edge smoke passed. Remaining callback/member-upload bounds, scanner gaps and
+production evidence are explicit. [Audit](audits/2026-12-01-security-release.md).
+
 Pay gateway amount eligibility: optional exact Rial bounds at merchant and
 terminal scope, with connected PostgreSQL and Edge evidence.
 [Handoff](handoffs/MOBOCOM_PAY.md#gateway-amount-eligibility).

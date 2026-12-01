@@ -1,3 +1,21 @@
+# Security release review — 2026-12-01
+
+Continue on `dev`, `.mobocom/pay-sms-fee-share`, from merged main `71bee0ed`
+(PR549; PR546 also merged). The owner clarified security audit scope.
+Patched sharp/sanitizer/mail/FTP dependencies and their affected transitive
+graph; installed production/full npm audits now0. Existing Forms upload now
+uses the shared streaming multipart cap; failing-before/passing-after fixture
+covers missing/false Content-Length, cancellation and valid small upload.
+All18 Pay +14 selected auth/access/media PostgreSQL suites passed on260
+migrations with UID1000/non-superuser; owned database and role removed, SQL0.
+1172 site cases,53 connected units, TypeScript,4 backup and14 billing passed;
+one existing Linux certificate helper skip remains. Guest Edge Home/Login,
+PWA icon and Admin/Origin denials checked. No source UI/schema/money change.
+Security assurance remains PARTIAL: remaining ingress bounds,17 SAST parsing
+gaps, unavailable Trivy vulnerability DB and final deployed-image evidence.
+No build/deploy/provider/hosted Actions. Unrelated PayLanding CSS excluded.
+[Audit and continuation](../docs/agent/audits/2026-12-01-security-release.md).
+
 # MoboCom Pay case, liveness and delivery recovery — 2026-12-01
 
 Owner authorized items 1/2/3. Continued on `dev`, `.mobocom/pay-sms-fee-share`,

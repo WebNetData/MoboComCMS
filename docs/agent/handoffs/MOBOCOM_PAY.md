@@ -1,3 +1,14 @@
+## Shared dependency security review — 2026-12-01
+
+On dev after merged PR549/main `71bee0ed`, security dependency updates retain
+NextAuth4.24.15 and all existing payment contracts/states/migrations. All18
+connected Pay suites passed again on a fresh260-migration PostgreSQL database
+owned by a non-superuser; fixture database/role removed and SQL absence verified.
+No new Pay UI/schema change or real provider action. Shared dependencies are
+patched, but callback request-body bounds and deployed-image evidence remain
+open; this is not payment release approval. Independent-agent service failed;
+lead performed a separate diff/source review. [Full security scope and evidence](../audits/2026-12-01-security-release.md).
+
 ## Daily bank reconciliation and action alerts — 2026-11-29
 
 Continue in `.mobocom/pay-followup-impact` on `feat/pay-followup-impact`.
