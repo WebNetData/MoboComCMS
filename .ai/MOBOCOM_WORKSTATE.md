@@ -1,7 +1,8 @@
 # SMS Forwarder LTR fix after1.7.38 — 2026-12-01
 
-Owner's current rejection identifies U+202A/U+202C. Billing now accepts safe
 Code/evidence186b666c, [PR552](https://github.com/WebNetData/MoboComCMS/pull/552), dev → main, ready for owner review.
+
+Owner's current rejection identifies U+202A/U+202C. Billing now accepts safe
 flat pairs, retains exact rejected identities/time, canonicalizes only accepted
 new Forwarder records, and preserves plain bank fingerprints. Dry run uses
 the same original-time lookup.37 units,18 PG suites, final formatting race,
