@@ -42,6 +42,7 @@ export default function BotIntegration({ data }: { data: PayOverview }) {
         terminalId, version: current?.version || 0, callbackUrl: String(values.get('callbackUrl') || ''),
         callbackToken: String(values.get('callbackToken') || ''), ackPolicy: String(values.get('ackPolicy') || ''),
         responseMode: String(values.get('responseMode') || 'URL'), active: values.get('active') === 'on', rotateKey: values.get('rotateKey') === 'on',
+        statusRecovery: values.get('statusRecovery') === 'on',
       }))
       setToken(result.token || ''); setSaved(true); refresh()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'ثبت اتصال انجام نشد') }
@@ -62,6 +63,8 @@ export default function BotIntegration({ data }: { data: PayOverview }) {
           <Field label="۴. معیار پاسخ موفق ربات"><select name="ackPolicy" defaultValue={current?.ackPolicy || 'UNCONFIGURED'}>{profiles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
           <p className={s.muted}>قالب پاسخ ربات را بررسی کنید. پاسخ ناشناخته تحویل موفق محسوب نمی‌شود و خودکار تکرار نخواهد شد.</p>
           <p className={s.muted}>اگر پاسخ قطع شد، پیش از تلاش مجدد سفارش را در پنل خودتان بررسی کنید. خطای قطعی قبل از ارسال، با فاصله و حداکثر پنج بار خودکار تلاش می‌شود.</p>
+          <label className={s.check}><input name="statusRecovery" type="checkbox" defaultChecked={current?.statusRecovery ?? false} aria-describedby="bot-status-recovery-help" />استعلام وضعیت سفارش‌های جدید</label>
+          <p id="bot-status-recovery-help" className={s.muted}>وقتی پنل ربات قرارداد استعلام نسخهٔ ۱ و شناسهٔ تحویل یکتا را پشتیبانی می‌کند، این گزینه را روشن کنید.</p>
           <Field label="پاسخ ساخت لینک"><select name="responseMode" defaultValue={current?.responseMode || 'URL'}><option value="URL">یک لینک پرداخت (url)</option><option value="LINKS">فهرست دکمه‌ها (links)</option></select></Field>
           <label className={s.check}><input name="active" type="checkbox" defaultChecked={current?.active || false} />اتصال این ربات فعال باشد</label>
           {current && <label className={s.check}><input name="rotateKey" type="checkbox" />کلید ساخت لینک را تعویض کن؛ کلید قبلی از کار می‌افتد</label>}

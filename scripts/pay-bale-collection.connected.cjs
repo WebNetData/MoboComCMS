@@ -991,6 +991,7 @@ async function main() { try {
   const { data: maskedFacts } = await masked.json()
   assert.equal(maskedFacts.payerPhone, null)
   assert.equal(maskedFacts.payerPhoneLast4, '9999')
+  await require('./pay-payment-timeline.scenarios.cjs').assertBankTimeline({ prisma, facts, maskedFacts, paymentId: automatic.id, committed, submittedReceipt })
   assert.equal(await prisma.auditLog.count({ where: { action: 'mobocom-pay.payment.payer-phone.read', targetId: automatic.id } }), 2)
   const localized = (value, digits) => String(value).replace(/\d/g, digit => digits[Number(digit)])
   for (const q of [facts.invoiceNumber, localized(facts.invoiceNumber, '۰۱۲۳۴۵۶۷۸۹'), String(facts.transactionNumber), localized(facts.transactionNumber, '٠١٢٣٤٥٦٧٨٩')]) {

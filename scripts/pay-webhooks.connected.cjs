@@ -17,6 +17,7 @@ const assert=require('node:assert/strict'),{createHmac,randomUUID}=require('node
  await assert.rejects(pay.recoverWebhookDelivery(owner,{id:row.id,version:row.version,configVersion:1,action:'redeliver',ackReplay:true}),e=>e.status===409)
  await pay.recoverWebhookDelivery(owner,{id:row.id,version:row.version,configVersion:2,action:'redeliver',ackReplay:true})
  await pay.deliverPayWebhook({deliveryId:row.id});const attempts=await db.payWebhookAttempt.findMany({where:{deliveryId:row.id},orderBy:{number:'asc'}});assert.equal(attempts.length,2);assert.equal(attempts[0].configVersion,1);assert.equal(attempts[0].url,'https://receiver.invalid/hook');assert.equal(attempts[1].configVersion,2);assert.equal(h.calls[1][1],body);assert.notEqual(h.calls[1][2]['X-MoboCom-Attempt-Id'],headers['X-MoboCom-Attempt-Id'])
+ await require('./pay-payment-timeline.scenarios.cjs').assertWebhookTimeline({ db, pay, actor: admin, paymentId: paid.payment.id, secrets: [config.secret] })
  await assert.rejects(db.payWebhookAttempt.updateMany({where:{id:attempts[0].id},data:{url:'https://receiver.invalid/rewritten'}}))
  const failing=await h.paid();const failureId=(await db.payWebhookDelivery.findUniqueOrThrow({where:{paymentId:failing.payment.id}})).id;h.setTransport(async()=>({status:503,body:'untrusted secret response'}))
  for(let i=0;i<8;i++){row=await db.payWebhookDelivery.findUniqueOrThrow({where:{id:failureId}});setClock(Math.max(clock,row.nextAttemptAt.getTime()+1));await pay.deliverPayWebhook({deliveryId:failureId})}

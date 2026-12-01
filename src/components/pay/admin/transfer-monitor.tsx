@@ -9,6 +9,7 @@ import o from './TransferOperations.module.css'
 import DeskHeader from './desk-header'
 import SmsActivity from './sms-activity'
 import { smsRejectionLabel } from '../sms-labels'
+import SmsHeartbeat from './sms-heartbeat'
 
 const n = (value: number) => value.toLocaleString('fa-IR')
 const latency = (value: number | null) => value === null ? 'داده کافی نیست' : `${(value / 1000).toLocaleString('fa-IR', { maximumFractionDigits: 1 })} ثانیه`
@@ -42,7 +43,7 @@ function MerchantHealth({ data }: { data: TransferMonitor['merchantHealth'] }) {
   </section>
 }
 
-function SmsSourceCard({ source }: { source: TransferSourceHealth }) {
+function SmsSourceCard({ source, onSaved }: { source: TransferSourceHealth; onSaved: () => void }) {
   return <article className={o.source}>
     <div className={s.row}><h4>{source.label}</h4><span className={s.badge}>{healthLabels[source.health]}</span></div>
     <dl className={o.facts}>
@@ -52,6 +53,7 @@ function SmsSourceCard({ source }: { source: TransferSourceHealth }) {
       <div><dt>دریافت / رد در ۲۴ ساعت</dt><dd>{n(source.notices)} / {n(source.rejected)}</dd></div>
       <div><dt>تأخیر تحویل · صدک ۹۵</dt><dd>{latency(source.p95DeliveryMs)}</dd></div>
     </dl>
+    <SmsHeartbeat key={`${source.id}:${source.connection.configVersion}`} source={source} onSaved={onSaved} />
     {source.reasons.length > 0 && <ul aria-label="علت‌های رد پیام در ۲۴ ساعت">
       {source.reasons.map(({ code, count }) => <li key={code}>{smsRejectionLabel(code)} · {n(count)}</li>)}
     </ul>}
@@ -99,7 +101,7 @@ export default function TransferMonitor() {
         <p className={s.notice}>موفقیت ارسال در SMS Forwarder فقط دریافت درخواست را نشان می‌دهد. تأیید پرداخت را از نتیجهٔ تطبیق مالی همان پیام دنبال کنید.</p>
         <p className={s.muted}>احتمال اختلال زمانی نمایش داده می‌شود که ۱۵ دقیقه پیام معتبری ثبت نشده و رسید وابسته در انتظار مانده باشد. آمار مربوط به تنظیمات فعلی هر منبع است.</p>
         {!data.sources.length && <p className={s.emptyState}>منبع پیامکی ثبت نشده است.</p>}
-        <div className={o.sources}>{data.sources.map(source => <SmsSourceCard key={source.id} source={source} />)}</div>
+        <div className={o.sources}>{data.sources.map(source => <SmsSourceCard key={source.id} source={source} onSaved={() => setReload(value => value + 1)} />)}</div>
         <Link href="/admin/mobocom-pay/settings" className={s.secondary}>تنظیم منابع تأیید خودکار</Link>
       </section>
       <section className={`${s.card} ${s.stack}`}><h3>ظرفیت مبلغ‌های یکتا</h3><p className={s.muted}>۱۲ مبلغ پایهٔ اخیر؛ رزروها در تمام حساب‌ها دائمی‌اند. انقضا ظرفیت را آزاد نمی‌کند. هشدار از ۱۰٪ ظرفیت باقی‌مانده نمایش داده می‌شود.</p>

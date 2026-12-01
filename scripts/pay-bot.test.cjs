@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),load=require('./connected-source-loader.cjs')()
-const {parseBotPayment,botCallbackUrl,botAcknowledged}=load('src/modules/billing/domain/pay-bot.ts')
+const {parseBotPayment,botCallbackUrl,botAcknowledged,botStatusDelivered}=load('src/modules/billing/domain/pay-bot.ts')
 const {publicBotAddress}=load('src/modules/billing/server/pay/bot/transport.ts')
 require('./pay-bank-notice.cases.cjs')
 require('./pay-bale-collection.cases.cjs')
@@ -49,6 +49,29 @@ test('acknowledgement never guesses provider success or follows a redirect',()=>
  assert.equal(botAcknowledged('HTTP_2XX',200,'{"ok":false}'),false)
  for(const[policy,status,body]of[['UNCONFIGURED',200,'{"ok":true}'],['JSON_OK',200,'{"ok":"true"}'],['JSON_OK',200,'{"unknown":true}'],['JSON_OK',302,'{"ok":true}'],['JSON_OK',500,'{"ok":true}'],['JSON_OK',200,'<html>ok</html>'],['JSON_OK',200,'{"ok":true,"success":false}']])assert.equal(botAcknowledged(policy,status,body),false)
 })
+
+const deliveryId = 'c0d04abb-18bb-4a14-938a-64be786a9e34'
+test('bot status confirms only an unambiguous delivery proof for the exact order and delivery', () => {
+  const orderId = 'order-123'
+  const proof = { order_id: orderId, delivery_id: deliveryId, status: 'delivered' }
+  const body = JSON.stringify(proof)
+  assert.equal(botStatusDelivered(200, body, orderId, deliveryId), true)
+  for (const result of [
+    '{}', 'true', '[]', '<html>ok</html>',
+    JSON.stringify({ ...proof, status: 'unknown' }),
+    JSON.stringify({ ...proof, order_id: 'order-456' }),
+    JSON.stringify({ ...proof, delivery_id: '6bf5c5ce-080e-4df5-8a77-1df450ccd79e' }),
+    JSON.stringify({ ...proof, ok: true }),
+    body.replace('{', '{"status":"unknown",'),
+    body.replace('{', '{"order_id":"order-456",'),
+    body.replace('{', '{"delivery_\\u0069d":"other",'),
+  ]) {
+    assert.equal(botStatusDelivered(200, result, orderId, deliveryId), false, result)
+  }
+  for (const status of [199, 300, 404, 500, NaN]) {
+    assert.equal(botStatusDelivered(status, body, orderId, deliveryId), false)
+  }
+})
 test('bot egress denies loopback, LAN, cloud metadata, documentation and IPv4-mapped IPv6',()=>{
  for(const address of['127.0.0.1','10.1.2.3','0.0.0.0','169.254.169.254','172.16.1.1','192.168.1.1','100.64.1.1','198.18.1.1','192.0.2.1','192.88.99.1','203.0.113.5','224.0.0.1','::1','::','::ffff:127.0.0.1','fc00::1','fe80::1','2001:20::1','2001:db8::1','3fff::1','invalid'])assert.equal(publicBotAddress(address),false,address)
  for(const address of['8.8.8.8','1.1.1.1','2606:4700:4700::1111'])assert.equal(publicBotAddress(address),true,address)
@@ -67,13 +90,35 @@ test('outbound verification pins DNS, sends the distinct token/body, refuses pri
    const req=new EventEmitter();req.end=body=>{sent=body;setImmediate(()=>{const response=new EventEmitter();response.statusCode=network.status;response.destroy=()=>{};onResponse(response);response.emit('data',Buffer.from(network.body));response.emit('end')})};return req
   }},
  })
- const {sendBotVerification}=source('src/modules/billing/server/pay/bot/transport.ts')
+ const {sendBotVerification,queryBotDeliveryStatus}=source('src/modules/billing/server/pay/bot/transport.ts')
  const response=await sendBotVerification('https://merchant.example/api/payment','separate-token','order-123')
  assert.equal(response.status,200);assert.equal(lookups,1);assert.equal(requests,1);assert.equal(headers.Token,'separate-token');assert.deepEqual(JSON.parse(sent),{order_id:'order-123',actions:'custom_payment_verify'})
+ assert.equal(Object.hasOwn(headers, 'Idempotency-Key'), false)
  network.status=302;await sendBotVerification('https://merchant.example/api/payment','separate-token','order-123');assert.equal(requests,2,'redirect response must not cause a second request')
  network.answers.push({address:'127.0.0.1',family:4});await assert.rejects(sendBotVerification('https://merchant.example/api/payment','separate-token','order-123'),/BLOCKED/);assert.equal(requests,2)
  network.answers=[{address:'8.8.8.8',family:4}];network.body='x'.repeat(17000)
  await assert.rejects(sendBotVerification('https://merchant.example/api/payment','separate-token','order-123'),/TOO_LARGE/)
+ network.status = 200
+ network.body = '{"ok":true}'
+ const destination = 'https://merchant.example/api/payment'
+ const token = 'separate-token'
+ const orderId = 'order-123'
+ for (let attempt = 0; attempt < 2; attempt++) {
+  await sendBotVerification(destination, token, orderId, deliveryId)
+  assert.equal(headers.Token, token)
+  assert.equal(headers['Idempotency-Key'], deliveryId)
+  assert.deepEqual(JSON.parse(sent), { order_id: orderId, actions: 'custom_payment_verify' })
+ }
+ network.body = JSON.stringify({ order_id: orderId, delivery_id: deliveryId, status: 'delivered' })
+ const status = await queryBotDeliveryStatus(destination, token, orderId, deliveryId)
+ assert.equal(botStatusDelivered(status.status, status.body, orderId, deliveryId), true)
+ assert.equal(headers.Token, token)
+ assert.equal(headers['Idempotency-Key'], deliveryId)
+ assert.deepEqual(JSON.parse(sent), { order_id: orderId, actions: 'custom_payment_status_v1', delivery_id: deliveryId })
+ const priorLookups = lookups
+ await assert.rejects(sendBotVerification(destination, token, orderId, 'bad\r\nheader'), /BOT_DELIVERY_ID_INVALID/)
+ await assert.rejects(queryBotDeliveryStatus(destination, token, orderId, ''), /BOT_DELIVERY_ID_INVALID/)
+ assert.equal(lookups, priorLookups, 'invalid identifiers must not initiate network access')
 })
 
 test('external panel boolean status acknowledgement is explicit and every declared failure wins',()=>{

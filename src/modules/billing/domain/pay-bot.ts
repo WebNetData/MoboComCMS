@@ -1,5 +1,6 @@
 import { PayError, type PayPaymentStatus } from './pay'
 import type { PayRoutingRule } from './pay-routing'
+import { uniqueSmsJson } from './pay-sms-json'
 import { normalizeMobile } from '@/modules/sms/domain/sms'
 
 export const BOT_ACK_POLICIES = ['JSON_OK', 'JSON_SUCCESS', 'JSON_STATUS_TRUE', 'HTTP_2XX'] as const
@@ -8,11 +9,14 @@ export type BotDeliveryStatus = 'WAITING' | 'QUEUED' | 'SENDING' | 'SENT' | 'UNK
 export interface PayBotIntegrationView {
   id: string; terminalId: string; active: boolean; version: number; callbackUrl: string
   ackPolicy: string; responseMode: string; keyPrefix: string; hasCallbackToken: boolean; routingRules: PayRoutingRule[]; routingVersion: number
+  statusRecovery: boolean
 }
 export interface PayBotDeliveryView {
   id: string; paymentId: string; externalId: string; terminalName: string; status: BotDeliveryStatus
   attempts: number; version: number; lastCode: string; httpStatus: number | null; updatedAt: string
   paymentStatus: PayPaymentStatus
+  statusRecovery?: boolean
+  canCheckStatus?: boolean
 }
 export interface BotPaymentInput {
   orderId: string; amountRial: string; userId: string; type: 'purchase' | 'renewal' | 'balance_increase'
@@ -75,4 +79,22 @@ export function botAcknowledged(policy: string, status: number, body: string): b
   if (data.ok === false || data.success === false || data.status === false || data.status === 'error' || data.status === 'failed') return false
   if (policy === 'HTTP_2XX') return true
   return policy === 'JSON_OK' ? data.ok === true : policy === 'JSON_SUCCESS' ? data.status === 'success' : policy === 'JSON_STATUS_TRUE' ? data.status === true : false
+}
+
+export function isBotDeliveryId(id: unknown): id is string {
+  return typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
+}
+
+/** Recovery needs the destination's explicit proof for this order and delivery. */
+export function botStatusDelivered(status: number, body: string, orderId: string, deliveryId: string): boolean {
+  if (!Number.isInteger(status) || status < 200 || status >= 300 || !isBotDeliveryId(deliveryId)) return false
+  try {
+    const data = uniqueSmsJson(body)
+    return Object.keys(data).length === 3 &&
+      Object.hasOwn(data, 'order_id') && data.order_id === orderId &&
+      Object.hasOwn(data, 'delivery_id') && data.delivery_id === deliveryId &&
+      Object.hasOwn(data, 'status') && data.status === 'delivered'
+  } catch {
+    return false
+  }
 }

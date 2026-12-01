@@ -1,3 +1,4 @@
+import type { SmsConnection } from './pay-sms-heartbeat'
 /** Same-process Admin contract. Amounts are integer Rial strings; never client money decisions. */
 export type TransferMonitor = {
   asOf: string
@@ -16,6 +17,7 @@ export type TransferSourceHealth = {
   health: 'NOT_READY' | 'RECENT_VALID' | 'REJECTIONS' | 'SILENT_BACKLOG' | 'UNKNOWN'
   reasons: { code: string; count: number }[]
   recentMessages: TransferSmsMessage[]
+  connection: SmsConnection
   affected: number
 }
 /** Read-only snapshot of saved evidence; never a payment decision or replay of the intake response. */

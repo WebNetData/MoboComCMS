@@ -3,8 +3,9 @@ import { PayError } from '@/modules/billing/domain/pay'
 import { parseRoutingSnapshot } from '@/modules/billing/domain/pay-routing'
 import type { PayBotOperationView, PayBotOperationsPage, PayBotOperationDetail } from '@/modules/billing/domain/pay-operations'
 import { merchantFor, payTransaction, type PayActor } from '../context'
+import { canRequestBotStatus } from './delivery-access'
 
-const include = { payment: { include: { terminal: true, walletTx: { select: { userId: true, currency: true, type: true, status: true, amountMinor: true, withdrawableDeltaMinor: true } }, merchant: { select: { userId: true } } } } } as const
+const include = { integration: { select: { active: true, version: true, statusRecovery: true } }, payment: { include: { terminal: true, walletTx: { select: { userId: true, currency: true, type: true, status: true, amountMinor: true, withdrawableDeltaMinor: true } }, merchant: { select: { userId: true } } } } } as const
 type Row = Prisma.PayBotDeliveryGetPayload<{ include: typeof include }>
 const statuses = ['WAITING', 'QUEUED', 'SENDING', 'SENT', 'UNKNOWN', 'BLOCKED']
 export const overdueDelivery = (row: Pick<Row, 'status' | 'updatedAt' | 'lastAttemptAt'>, now = Date.now()) =>
@@ -26,6 +27,7 @@ function operationView(row: Row): PayBotOperationView {
     amountRial: row.payment.amountMinor.toString(), totalRial: row.payment.totalMinor.toString(), attempts: row.attempts, version: row.version,
     lastCode: row.lastCode, httpStatus: row.httpStatus, updatedAt: row.updatedAt.toISOString(), createdAt: row.createdAt.toISOString(),
     ruleName: parseRoutingSnapshot(row.routingSnapshot)?.ruleName || '', overdue: overdueDelivery(row), creditMatches,
+    statusRecovery: row.statusRecovery, canCheckStatus: canRequestBotStatus(row),
   }
 }
 

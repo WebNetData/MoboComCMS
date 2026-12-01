@@ -6421,6 +6421,7 @@ model PayBotIntegration {
   callbackUrl String
   callbackTokenCiphertext String
   ackPolicy String @default("UNCONFIGURED")
+  statusRecovery Boolean @default(false)
   responseMode String @default("URL")
   active Boolean @default(false)
   version Int @default(1)
@@ -6441,6 +6442,7 @@ model PayBotDelivery {
   callbackUrl String
   callbackTokenCiphertext String
   ackPolicy String
+  statusRecovery Boolean @default(false)
   customerRefHash String
   customerContactCiphertext String @default("")
   orderType String
@@ -6563,6 +6565,11 @@ model PaySmsSource {
   version Int @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  heartbeatIntervalSeconds Int?
+  heartbeatConfigVersion Int @default(0)
+  heartbeatSourceVersion Int?
+  heartbeatSequence BigInt?
+  heartbeatAt DateTime?
   bankAccount BankAccount @relation(fields:[bankAccountId], references:[id], onDelete:Restrict)
   owner User @relation(fields:[ownerUserId], references:[id], onDelete:Restrict)
   notices PayBaleNotice[]

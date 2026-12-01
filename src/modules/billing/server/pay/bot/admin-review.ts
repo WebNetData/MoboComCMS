@@ -12,6 +12,9 @@ const reasons: Record<string, string> = {
   RESPONSE_UNKNOWN: 'نتیجهٔ درخواست به پنل ربات مشخص نیست.',
   NOT_SENT_RETRY_EXHAUSTED: 'ارسال پیش از رسیدن درخواست به پنل ناموفق بود و فرصت تلاش تمام شد.',
   OPERATOR_INSPECTED_INTERRUPTION: 'وقفهٔ ارسال برای بررسی ثبت شده است.',
+  STATUS_UNCONFIRMED: 'پاسخ استعلام، تحویل این سفارش را تأیید نکرد.',
+  STATUS_RESPONSE_UNKNOWN: 'پاسخ معتبر برای استعلام وضعیت دریافت نشد.',
+  STATUS_AUTHORITY_CHANGED: 'تنظیمات یا دسترسی اتصال برای استعلام معتبر نیست.',
 }
 
 /** Minimal staff projection. Callers must require mobocom-pay.manage and an active module. */

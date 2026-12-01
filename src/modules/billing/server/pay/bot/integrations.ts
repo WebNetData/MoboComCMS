@@ -10,7 +10,7 @@ import { parseRoutingRules } from '@/modules/billing/domain/pay-routing'
 export const botKeyHash = (value: string) => createHash('sha256').update(value).digest('hex')
 export const integrationView = (row: PayBotIntegration): PayBotIntegrationView => ({
   id: row.id, terminalId: row.terminalId, active: row.active, version: row.version,
-  callbackUrl: row.callbackUrl, ackPolicy: row.ackPolicy, responseMode: row.responseMode,
+  callbackUrl: row.callbackUrl, ackPolicy: row.ackPolicy, responseMode: row.responseMode, statusRecovery: row.statusRecovery,
   keyPrefix: row.keyPrefix, hasCallbackToken: !!row.callbackTokenCiphertext, routingRules: parseRoutingRules(JSON.parse(row.routingRules)), routingVersion: row.routingVersion,
 })
 
@@ -24,9 +24,10 @@ export async function botIntegrations(actor: PayActor) {
 /** Only the merchant's authenticated browser configures destinations/secrets. */
 export async function saveBotIntegration(actor: PayActor, input: Record<string, unknown>) {
   if (actor.machine) throw new PayError('تنظیم اتصال فقط از حساب پذیرنده انجام می‌شود', 403)
-  if (Object.keys(input).some(key => !['terminalId','version','callbackUrl','callbackToken','ackPolicy','responseMode','active','rotateKey'].includes(key))) throw new PayError('تنظیم اتصال معتبر نیست')
+  if (Object.keys(input).some(key => !['terminalId','version','callbackUrl','callbackToken','ackPolicy','responseMode','active','rotateKey','statusRecovery'].includes(key))) throw new PayError('تنظیم اتصال معتبر نیست')
   if (typeof input.terminalId !== 'string' || !Number.isSafeInteger(input.version) || Number(input.version) < 0 || typeof input.active !== 'boolean' || !['URL','LINKS'].includes(String(input.responseMode)) || ![...BOT_ACK_POLICIES, 'UNCONFIGURED'].includes(String(input.ackPolicy))) throw new PayError('تنظیم اتصال معتبر نیست')
   if (input.rotateKey !== undefined && typeof input.rotateKey !== 'boolean') throw new PayError('درخواست تغییر کلید معتبر نیست')
+  if (input.statusRecovery !== undefined && typeof input.statusRecovery !== 'boolean') throw new PayError('گزینهٔ استعلام وضعیت معتبر نیست')
   if (!/^[a-f0-9]{64}$/i.test(process.env.PANEL_CREDENTIAL_KEY || '')) throw new PayError('کلید رمزگذاری سرور برای اتصال ربات آماده نیست', 503)
   const callbackUrl = botCallbackUrl(input.callbackUrl)
   if (input.active && input.ackPolicy === 'UNCONFIGURED') throw new PayError('ابتدا معیار پاسخ موفق ربات را انتخاب کنید')
@@ -46,14 +47,15 @@ export async function saveBotIntegration(actor: PayActor, input: Record<string, 
     const ciphertext = plain ? encryptPanelCredential(plain) : previous?.callbackTokenCiphertext || ''
     if (!ciphertext.startsWith('encv1:')) throw new PayError('کلید جداگانهٔ API پرداخت ربات لازم است')
     const token = !previous || input.rotateKey === true ? 'mcpbot_' + randomBytes(32).toString('base64url') : ''
-    const data = { callbackUrl, callbackTokenCiphertext: ciphertext, ackPolicy: String(input.ackPolicy), responseMode: String(input.responseMode), active: input.active as boolean, ...(token ? { keyHash: botKeyHash(token), keyPrefix: token.slice(0, 15) } : {}) }
+    const statusRecovery = typeof input.statusRecovery === 'boolean' ? input.statusRecovery : previous?.statusRecovery ?? false
+    const data = { callbackUrl, callbackTokenCiphertext: ciphertext, ackPolicy: String(input.ackPolicy), responseMode: String(input.responseMode), statusRecovery, active: input.active as boolean, ...(token ? { keyHash: botKeyHash(token), keyPrefix: token.slice(0, 15) } : {}) }
     let row: PayBotIntegration
     if (previous) {
       const claim = await tx.payBotIntegration.updateMany({ where: { id: previous.id, version: previous.version }, data: { ...data, version: { increment: 1 } } })
       if (!claim.count) throw new PayError('اتصال هم‌زمان تغییر کرده است', 409)
       row = await tx.payBotIntegration.findUniqueOrThrow({ where: { id: previous.id } })
     } else row = await tx.payBotIntegration.create({ data: { ...data, id: randomUUID(), terminalId: terminal.id, keyHash: botKeyHash(token), keyPrefix: token.slice(0, 15) } })
-    await payAudit(tx, actor, 'bot.configure', row.id, { terminalId: terminal.id, active: row.active, ackPolicy: row.ackPolicy, rotated: !!token, version: row.version })
+    await payAudit(tx, actor, 'bot.configure', row.id, { terminalId: terminal.id, active: row.active, ackPolicy: row.ackPolicy, statusRecovery: row.statusRecovery, rotated: !!token, version: row.version })
     return { integration: integrationView(row), ...(token ? { token } : {}) }
   })
 }

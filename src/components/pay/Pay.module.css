@@ -24,6 +24,7 @@
 .tableSub { display: block; font-size: .75rem; color: var(--sds-color-text-default-secondary); margin-top: 6px; }
 .badge[data-state="UNKNOWN"], .badge[data-state="BLOCKED"] { outline: 1px solid var(--sds-color-border-warning-default, var(--sds-color-border-default-default)); }
 .badge[data-state="SENT"] { background: var(--sds-color-background-positive-tertiary); color: var(--sds-color-text-positive-default); }
+.integrationHead > .eyebrow { color: color-mix(in srgb,var(--sds-color-text-default-default) 85%,var(--sds-color-background-default-default)); }
 .checkoutProgress { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); list-style: none; padding: 0; gap: 12px; margin: 24px 0; }
 .checkoutProgress li { display: flex; align-items: center; gap: 10px; font-size: .8125rem; color: color-mix(in srgb,var(--sds-color-text-default-default) 80%,var(--sds-color-background-default-default)); padding-block: 12px; border-bottom: 2px solid var(--sds-color-border-default-default); }
 .checkoutProgress li > span { display: grid; place-items: center; inline-size: 28px; block-size: 28px; flex: none; border-radius: 50%; background: var(--sds-color-background-default-secondary); color: var(--sds-color-text-default-default); }

@@ -42,7 +42,7 @@ export async function createBotPayment(req: NextRequest, id: string, input: Reco
       await tx.payBotDelivery.create({ data: {
       id: randomUUID(), integrationId: integration.id, paymentId: row.id,
       configVersion: current.version, callbackUrl: current.callbackUrl, callbackTokenCiphertext: current.callbackTokenCiphertext,
-      ackPolicy: current.ackPolicy, customerRefHash, orderType: parsed.type, routingSnapshot: snapshot ? JSON.stringify(snapshot) : '',
+      ackPolicy: current.ackPolicy, statusRecovery: current.statusRecovery, customerRefHash, orderType: parsed.type, routingSnapshot: snapshot ? JSON.stringify(snapshot) : '',
       customerContactCiphertext: encryptPanelCredential(JSON.stringify({
         telegramId: parsed.userId, username: parsed.username || null, name: parsed.customerName || null, phone: parsed.phone || null,
       })),
