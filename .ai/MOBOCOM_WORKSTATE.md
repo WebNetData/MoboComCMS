@@ -1,3 +1,11 @@
+# Release1.7.38 preparation — 2026-12-01
+
+Owner requested release. Continue on dev from merged main `bbecad0a`/PR550;
+package/lock1.7.38, four migrations sealed, operator notes and rollback warning
+prepared. Local clean-install/build and signed package verification pending.
+No publication/deployment yet; owner merges the version PR to main.
+[Release handoff](../docs/agent/handoffs/RELEASE_1_7_38.md).
+
 # Security release review — 2026-12-01
 
 Continue on `dev`, `.mobocom/pay-sms-fee-share`, from merged main `71bee0ed`

@@ -1,3 +1,13 @@
+## 1.7.38 — Wallet compatibility, payment diagnostics and security (2026-12-01)
+
+Unified Iranian wallet balance, retained SMS reception/match diagnostics,
+recent source notices, payment case timeline, opt-in collector heartbeat and
+read-only bot delivery recovery. Patch affected image/HTML/mail/FTP dependencies
+and bound public Forms multipart admission. Four PostgreSQL migrations are
+sealed; pause financial writers during the compatible runtime switch and do
+not roll back to separate toman writers after conversion without reconciliation.
+[Operator notes and remaining security limits](docs/releases/1.7.38.md).
+
 ## 1.7.29 — MoboCom Pay operations and receipts (2026-11-28)
 
 MoboCom Pay adds operator and merchant reports, guide improvements, private
