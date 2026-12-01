@@ -1,3 +1,8 @@
+Pay operations2026-12-02: FUNCTIONAL within local evidence. Saved-config readiness,
+seven-step read-only diagnosis and exact operational action links extend current
+owners.20 PG suites,37 units and scoped real Edge/a11y checks passed; no production
+or bank-connectivity certification. [Evidence and caps](handoffs/MOBOCOM_PAY.md#receiving-readiness-staged-diagnostics-and-actionable-alerts--2026-12-02).
+
 Bank setup2026-12-01: FUNCTIONAL within local evidence. Existing account/gateway/
 SMS owners share clear setup guidance and saved configuration facts. Scoped old
 source discovery,18 PG suites and Edge persisted-state/light/dark/mobile checks

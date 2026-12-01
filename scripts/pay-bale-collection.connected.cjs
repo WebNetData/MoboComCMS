@@ -927,11 +927,28 @@ async function main() { try {
     return (await response.json()).data
   }
   now += 3000
+  const { diagnosePayForwarder } = load('src/modules/billing/server/pay/sms/diagnostic.ts')
+  const diagnosePool = source => diagnosePayForwarder(admin, { sourceId: source.source.id, payload: JSON.stringify({ sms: noticeText, bank: 'bankmeli', token: source.secret }) })
+  const exactDiagnosis = await diagnosePool(correct)
+  assert.equal(exactDiagnosis.code, 'EXACT_CANDIDATE')
+  assert.equal(exactDiagnosis.paymentId, automatic.id, 'only an exact account-bound quote opens the real Pay case')
+  assert.deepEqual(exactDiagnosis.steps.map(step => step.status), Array(7).fill('PASS'))
+  const wrongDiagnosis = await diagnosePool(wrong)
+  assert.equal(wrongDiagnosis.code, 'ACCOUNT_MISMATCH')
+  assert.equal(wrongDiagnosis.paymentId, undefined)
   const wrongAccount = await poolSms(wrong)
   assert.equal(wrongAccount.status, 'REJECTED')
   assert.equal(wrongAccount.financialApproval, false)
   assert.equal(wrongAccount.code, 'SMS_FORWARDER_ACCOUNT_MISMATCH')
   assert.equal((await poolSms(wrong)).code, wrongAccount.code)
+  now += 1000
+  const unmatchedBefore = (await pay.payActionAlerts(admin)).operational.unmatchedSms.total
+  const otherBankNotice = await poolSms(wrong, noticeText.replace(correct.account.accountNumber, wrong.account.accountNumber))
+  assert.equal(otherBankNotice.financialApproval, false)
+  assert.equal(otherBankNotice.code, 'NO_EXACT_QUOTE')
+  const unmatchedAfter = (await pay.payActionAlerts(admin)).operational.unmatchedSms
+  assert.equal(unmatchedAfter.total, unmatchedBefore + 1, 'equal amount on another bank is still unlinked evidence')
+  assert.ok(unmatchedAfter.items.some(item => item.noticeId === otherBankNotice.id))
   assert.equal((await upload(quoteId, autoQuote.collectedRial, autoCookie)).status, 'UNDER_REVIEW')
   const pendingIdentity = await pay.adminPayPaymentDetails(admin, automatic.id)
   assert.equal(pendingIdentity.payerPhone, '+989120009999')

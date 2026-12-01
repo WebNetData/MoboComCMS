@@ -1,61 +1,133 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
+import Link from '@/components/AppLink'
+import type { PaySmsDiagnosticResult, PaySmsDiagnosticStep } from '@/modules/billing/domain/pay-sms-diagnostic'
 import { api, json, money } from '../client'
 import { ErrorNotice, Field } from '../shared'
 import s from '../Pay.module.css'
+import styles from './SmsForwarderTest.module.css'
 
-type Result = { stage: string; code: string; amountRial: string | null; message?: string }
 const messages: Record<string, string> = {
   ACCOUNT_MISMATCH: 'شمارهٔ حساب پیام با مقصد منبع برابر نیست یا بین چند حساب مشترک است.',
   NO_UNIQUE_MATCH: 'پیام با الگوی ثبت‌شده برابر نیست.',
   INVALID_AMOUNT: 'مبلغ از متن قابل خواندن نیست.',
   DEBIT: 'پیام برداشت است.',
   NO_EXACT_QUOTE: 'فاکتوری با این حساب مقصد و مبلغ دقیق پیدا نشد.',
-  ALREADY_RECEIVED: 'همین پیام قبلاً وارد صف دریافت شده است.',
-  ALREADY_PAID: 'فاکتور هم‌مبلغ قبلاً پرداخت شده است.',
+  ALREADY_RECEIVED: 'همین پیام قبلاً دریافت شده است.',
+  ALREADY_PAID: 'فاکتور مطابق با حساب و مبلغ، قبلاً پرداخت شده است.',
   SOURCE_CHANGED: 'منبع یا نسخهٔ آن با منبع ثبت‌شده روی فاکتور برابر نیست.',
   QUOTE_UNAVAILABLE: 'فاکتور برای تأیید خودکار در وضعیت یا بازهٔ معتبر نیست.',
-  NOTICE_BEFORE_PAYMENT_WINDOW: 'اولین دریافت این پیام پیش از شروع مهلت پرداخت یا تأیید شروع پرداخت بوده است.',
-  LATE_TRANSFER: 'پیام پس از پایان مهلت فاکتور رسیده و نیاز به بررسی دستی دارد.',
+  NOTICE_BEFORE_PAYMENT_WINDOW: 'شروع پرداخت هنوز تأیید نشده یا زمان بررسی پیش از بازهٔ مجاز است.',
+  LATE_TRANSFER: 'زمان بررسی پس از پایان مهلت فاکتور است و واریز به بررسی دستی نیاز دارد.',
   RECEIPT_REJECTED: 'رسید این فاکتور رد شده و پرونده نیاز به بررسی دستی دارد.',
   REVIEW_REQUIRED: 'این واریز نیاز به بررسی دستی دارد.',
   INVOICE_ALREADY_SETTLED: 'فاکتور قبلاً تعیین تکلیف شده است. این واریز را دستی بررسی کنید.',
   PAY_PURCHASE_TIME_REQUIRED: 'برای این پرداخت، مدرک زمان اصلی واریز یا بررسی دستی لازم است.',
   RECEIPT_REQUIRED: 'مشتری هنوز رسید را ارسال نکرده است.',
-  EXACT_CANDIDATE: 'قالب و حساب معتبرند و یک فاکتور هم‌مبلغ برای تطبیق پیدا شد.',
+  EXACT_CANDIDATE: 'فاکتور مطابق با حساب و مبلغ، شرایط این آزمون را دارد.',
+}
+
+const stepLabels: Record<PaySmsDiagnosticStep['id'], string> = {
+  PAYLOAD: 'ساختار درخواست',
+  SOURCE: 'احراز منبع پیامک',
+  AMOUNT: 'خواندن مبلغ',
+  ACCOUNT: 'تشخیص حساب مقصد',
+  MATCH: 'یافتن فاکتور',
+  TIME: 'بازهٔ پرداخت',
+  AUTHORITY: 'شرایط تأیید خودکار',
+}
+
+const statusLabels: Record<PaySmsDiagnosticStep['status'], string> = {
+  PASS: 'معتبر',
+  FAIL: 'شرط برقرار نبود',
+  NOT_RUN: 'بررسی نشد',
+  UNKNOWN: 'نامشخص',
+}
+
+const basisLabels: Record<NonNullable<PaySmsDiagnosticStep['basis']>, string> = {
+  EXPLICIT_ACCOUNT: 'شمارهٔ حساب از متن پیامک خوانده شد.',
+  SOURCE_BOUND_ACCOUNT: 'حساب از اتصال ثبت‌شدهٔ منبع تعیین شد.',
+  FIRST_RECEIPT: 'مبنا، زمان اولین دریافت ثبت‌شده است.',
+  SIMULATED_NOW: 'مبنا، زمان اجرای آزمون است.',
+}
+
+const stepActions: Record<PaySmsDiagnosticStep['id'], string> = {
+  PAYLOAD: 'ساختار JSON و سه فیلد sms، bank و token را بررسی کنید.',
+  SOURCE: 'منبع انتخاب‌شده، کد بانک و توکن همان منبع را در تنظیمات مقایسه کنید.',
+  AMOUNT: 'قالب واریز و واحد مبلغ در تنظیمات منبع را با پیام بانک مقایسه کنید.',
+  ACCOUNT: 'حساب متصل به منبع و شمارهٔ حساب داخل پیامک را مقایسه کنید.',
+  MATCH: 'حساب مقصد و مبلغ دقیق را با اطلاعات فاکتور مقایسه کنید.',
+  TIME: 'زمان دریافت پیام و مهلت فاکتور را در پروندهٔ پرداخت بررسی کنید.',
+  AUTHORITY: 'وضعیت منبع و شرایط تأیید خودکار فاکتور را بررسی کنید.',
+}
+
+function nextAction(result: PaySmsDiagnosticResult) {
+  if (result.code === 'DEBIT') return 'برای آزمون تطبیق فاکتور، پیام واریز را وارد کنید.'
+  if (result.code === 'ALREADY_RECEIVED') return 'نتیجهٔ ثبت‌شدهٔ پیام را در پایش بانکی بررسی کنید.'
+  const failed = result.steps?.find(step => step.status === 'FAIL')
+  return failed ? stepActions[failed.id] : undefined
+}
+
+function DiagnosticResult({ result }: { result: PaySmsDiagnosticResult }) {
+  const action = nextAction(result)
+  const message = Object.hasOwn(messages, result.code) ? messages[result.code] : result.message
+  return <section className={styles.result} aria-label="نتیجهٔ آزمون پیامک">
+    <div className={styles.summary} role="status">
+      <strong>{message ?? 'نمونه شرایط تطبیق را ندارد.'}</strong>
+      {result.amountRial !== null && <p>مبلغ خوانده‌شده <bdi>{money(result.amountRial)}</bdi></p>}
+      <bdi className={styles.code} dir="ltr">{result.code}</bdi>
+      {action && <p>{action}</p>}
+    </div>
+    {!!result.steps?.length && <ol className={styles.steps} role="list" aria-label="مراحل بررسی پیامک">
+      {result.steps.map(step => <li className={styles.step} data-status={step.status} key={step.id}>
+        <strong>{stepLabels[step.id]}</strong>
+        <span className={styles.status}>{statusLabels[step.status]}</span>
+        {step.basis && <p>{basisLabels[step.basis]}</p>}
+      </li>)}
+    </ol>}
+    {result.paymentId && <div><Link className={s.secondary} href={`/admin/mobocom-pay/payments?payment=${encodeURIComponent(result.paymentId)}`}>باز کردن پروندهٔ پرداخت</Link></div>}
+  </section>
 }
 
 export default function SmsForwarderTest({ sources }: { sources: { id: string; label: string }[] }) {
-  const [result, setResult] = useState<Result | null>(null)
+  const helpId = useId()
+  const [result, setResult] = useState<PaySmsDiagnosticResult | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   if (!sources.length) return null
 
+  function clearResult() {
+    setResult(null)
+    setError('')
+  }
+
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const form = event.currentTarget
     const values = new FormData(form)
-    setBusy(true); setResult(null); setError('')
+    setBusy(true)
+    clearResult()
     try {
-      setResult(await api<Result>('/api/admin/mobocom-pay/sms-forwarder-test', json('POST', {
+      setResult(await api<PaySmsDiagnosticResult>('/api/admin/mobocom-pay/sms-forwarder-test', json('POST', {
         sourceId: values.get('sourceId'), payload: values.get('payload'),
       })))
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'آزمون انجام نشد.') }
-    finally { form.reset(); setBusy(false) }
+    finally {
+      const payload = form.elements.namedItem('payload')
+      if (payload instanceof HTMLTextAreaElement) payload.value = ''
+      setBusy(false)
+    }
   }
 
-  return <form className={`${s.card} ${s.stack}`} onSubmit={run} aria-busy={busy}>
+  return <form className={`${s.card} ${s.stack}`} onSubmit={run} onChange={clearResult} aria-label="آزمون بدنهٔ SMS Forwarder" aria-busy={busy}>
     <h3>آزمون بدنهٔ SMS Forwarder</h3>
-    <p className={s.muted}>بدنهٔ سه‌فیلدی شامل پیام نمونه، شناسهٔ بانک و توکن منبع را وارد کنید. این آزمون تنظیمات سرور را می‌سنجد و پرداختی ثبت نمی‌کند.</p>
-    <Field label="منبع پیامک"><select name="sourceId" required>{sources.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}</select></Field>
-    <Field label="بدنهٔ درخواست آزمایشی"><textarea name="payload" dir="ltr" autoComplete="off" spellCheck={false} required rows={5} maxLength={12000} /></Field>
+    <p className={s.muted} id={helpId}>بدنهٔ سه‌فیلدی شامل پیام نمونه، شناسهٔ بانک و توکن منبع را وارد کنید. این بررسی آزمایشی است و پرداختی ثبت یا تأیید نمی‌کند.</p>
+    <Field label="منبع پیامک"><select name="sourceId" disabled={busy} required>{sources.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}</select></Field>
+    <Field label="بدنهٔ درخواست آزمایشی"><textarea name="payload" dir="ltr" aria-describedby={helpId} autoComplete="off" spellCheck={false} readOnly={busy} required rows={5} maxLength={12000} /></Field>
     <div><button type="submit" className={s.secondary} disabled={busy}>{busy ? 'در حال آزمایش…' : 'آزمایش اتصال و تطبیق'}</button></div>
     <ErrorNotice error={error} />
-    {result && <div className={s.notice} role="status">
-      <strong>{messages[result.code] ?? result.message ?? 'نمونه شرایط تطبیق را ندارد.'}</strong>
-      {result.amountRial && <p>مبلغ خوانده‌شده {money(result.amountRial)}</p>}
-      <bdi dir="ltr">{result.code}</bdi>
-    </div>}
+    {result && <DiagnosticResult result={result} />}
   </form>
 }

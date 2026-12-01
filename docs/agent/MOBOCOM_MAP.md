@@ -1,3 +1,8 @@
+Pay operations2026-12-02: Billing's existing collection/gateway/source rules back
+the Admin receiving-readiness center. Forwarder dry run returns ordered facts;
+existing alerts link rejection patterns, unmatched SMS and overdue reviews to
+their real source/evidence/case. [Pay handoff](handoffs/MOBOCOM_PAY.md#receiving-readiness-staged-diagnostics-and-actionable-alerts--2026-12-02).
+
 Bank setup2026-12-01: existing account/gateway/Pay settings explain destinations,
 saved source configuration and financial outcomes separately. Account-scoped SMS
 listing preserves old-source discovery within the existing authenticated owner.

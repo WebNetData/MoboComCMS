@@ -46,4 +46,33 @@ export type PayDiscrepancyQueue = {
 
 export type PayActionAlertKind = 'SMS_WAIT' | 'BOT_BLOCKED' | 'BOT_UNKNOWN'
 export type PayActionAlert = { kind: PayActionAlertKind; id: string; order: string; merchant: string; since: string }
-export type PayActionAlerts = { asOf: string; totals: Record<PayActionAlertKind, number>; items: PayActionAlert[] }
+
+export const payOperationalAlertRules = {
+  windowHours: 24,
+  rejectionMinimum: 3,
+  rejectionPercent: 50,
+  reviewMinutes: 30,
+  exampleLimit: 8,
+} as const
+
+type AlertGroup<T> = { total: number; items: T[] }
+export type PayOperationalAlerts = {
+  rejectedSources: AlertGroup<{
+    sourceId: string; sourceLabel: string; bankAccountId: number
+    received: number; rejected: number; lastRejectedAt: string
+  }>
+  unmatchedSms: AlertGroup<{
+    noticeId: string; sourceId: string; sourceLabel: string; amountRial: string; receivedAt: string
+  }>
+  delayedReview: AlertGroup<{
+    paymentId: string; order: string; merchant: string; since: string
+    timeBasis: 'RECEIPT' | 'SMS' | 'REQUEST'; reason: string | null
+  }>
+}
+
+export type PayActionAlerts = {
+  asOf: string
+  totals: Record<PayActionAlertKind, number>
+  items: PayActionAlert[]
+  operational: PayOperationalAlerts
+}

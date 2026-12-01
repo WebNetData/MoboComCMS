@@ -6,23 +6,14 @@ import { applyGatewayPolicy, type GatewayPolicy } from '@/modules/billing/domain
 import { paySettings } from '../settings'
 import { sourceOwner } from './access'
 import { autoTransferConfig, transferDisplayDefaults } from '@/modules/billing/domain/auto-transfer'
-import { smsSourceConfig } from '@/modules/billing/domain/pay-sms-source'
-import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { bankCutoverAllowed } from '../bank-cutover-history'
 import { payCollectionBank } from '../bank-destination'
 import { createHash } from 'node:crypto'
-import { smsAccountDigits } from '../sms/account'
+import { collectionDisplayReady, inspectCollectionSmsSource } from './sms-source-policy'
+export { smsCredentialsReady } from './sms-source-policy'
 
 type MerchantScope = { merchantUserId?: number; bankAccountId?: number | null }
 type Destination = { gatewayConfig?: string; retainedCutover?: boolean; fixedBankAccountId?: number; assignedBankAccountId?: number | null; routingKey?: string }
-
-export function smsCredentialsReady(source: { bankCode: string; templateJson: string; secretCiphertext: string }) {
-  try {
-    const { template } = smsSourceConfig(JSON.parse(source.templateJson))
-    return template.bankCode === source.bankCode && source.secretCiphertext.startsWith('encv1:')
-      && /^[A-Za-z0-9_-]{43}$/.test(decryptPanelCredential(source.secretCiphertext))
-  } catch { return false }
-}
 
 export function matchesFrozenSms(row: { sourceTypes: string; sourceBindings: string }, source: { id: string; version: number }) {
   try {
@@ -59,20 +50,17 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
   const configured = config.autoVerify && banks.length
     ? await tx.paySmsSource.findMany({ where: { bankAccountId: { in: banks.map(row => row.id) }, active: true, verified: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
     : []
-  const sources = await Promise.all(configured.filter(smsCredentialsReady).map(async source => ({ source, owner: await sourceOwner(source.ownerUserId, tx) })))
+  const sources = await Promise.all(configured.map(async source => {
+    const bank = banks.find(bank => bank.id === source.bankAccountId)!
+    return { source, ...await inspectCollectionSmsSource(tx, source, bank, bank.collectionUse === 'GENERAL' || configuredPool.length > 1) }
+  }))
   const candidates = banks.flatMap(bank => {
     const display = config.autoVerify ? config.autoDisplay : {
       ...transferDisplayDefaults(), cardNumber: Boolean(bank.cardNumber), accountNumber: !bank.cardNumber && !bank.sheba && Boolean(bank.accountNumber),
       iban: !bank.cardNumber && Boolean(bank.sheba), bankName: true, holderName: true,
     }
-    if (destination.assignedBankAccountId && !(display.cardNumber && bank.cardNumber)) return []
-    if (!(display.cardNumber && bank.cardNumber || display.accountNumber && bank.accountNumber || display.iban && bank.sheba)) return []
-    const needsAccount = bank.collectionUse === 'GENERAL' || configuredPool.length > 1
-    const valid = sources.filter(({ source, owner }) => {
-      if (!owner || source.bankAccountId !== bank.id) return false
-      if (!needsAccount) return true
-      return Boolean(smsAccountDigits(bank.accountNumber) && smsSourceConfig(JSON.parse(source.templateJson)).template.creditTemplate.includes('{account}'))
-    })
+    if (!collectionDisplayReady(bank, display, destination.assignedBankAccountId)) return []
+    const valid = sources.filter(({ source, owner }) => owner && source.bankAccountId === bank.id)
     return [{ bank, display, sms: valid.map(item => item.source), owner: valid[0]?.owner }]
   })
   const automatic = candidates.filter(candidate => candidate.sms.length > 0)

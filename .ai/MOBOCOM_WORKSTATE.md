@@ -1,3 +1,19 @@
+# Pay receiving readiness, diagnostic steps and alerts — 2026-12-02
+
+Implementation `ef8f2c57` is pushed on dev in [PR #553](https://github.com/WebNetData/MoboComCMS/pull/553)
+to main; open for owner merge. Delivery follow-up changes documentation only.
+
+Owner authorized all3 continuations after merged PR552/main8bd45650; implemented
+on dev in `.mobocom/pay-sms-fee-share`. Existing owners now provide a saved-config
+readiness center, seven-step read-only Forwarder diagnosis with exact case links,
+and actionable source rejection/unmatched SMS/overdue review alerts. Shared
+eligibility stays canonical; no financial mutation or migration.20 Pay PG suites,
+37 units, focused quote/account and final readiness regressions, types/gates and
+actual Edge1440 light/dark+390 dark, keyboard and scoped axe passed. Independent
+review findings corrected; all test DBs/roles/browser fixtures removed, settings
+restored and credential state deleted. No production build/deploy/release.
+[Detailed scope, checks and limits](../docs/agent/handoffs/MOBOCOM_PAY.md#receiving-readiness-staged-diagnostics-and-actionable-alerts--2026-12-02).
+
 # Bank receiving setup clarity — 2026-12-01
 
 Owner requested clear account/gateway/automatic-approval setup. On dev after

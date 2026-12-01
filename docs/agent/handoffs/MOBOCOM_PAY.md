@@ -1,3 +1,111 @@
+## Receiving readiness, staged diagnostics and actionable alerts — 2026-12-02
+
+Delivery: implementation commit `ef8f2c57` pushed on dev in
+[PR #553](https://github.com/WebNetData/MoboComCMS/pull/553), targeting main.
+Open for owner merge; no release or deployment. This delivery record is a
+documentation-only follow-up to the validated implementation.
+
+Owner authorized all three proposed continuations. Continued on dev in
+`.mobocom/pay-sms-fee-share` from merged PR552/main8bd45650. Development and
+validation used the existing mobocom-app:3000 and mobocom-postgres. Docker Desktop
+was stopped at continuation and was started; no replacement stack was created.
+Scope/spec: [existing operations diagnostics](../../specs/pay-operations-diagnostics/SPEC.md).
+
+Implemented in the existing Billing owners:
+
+- **Receiving readiness:** Settings embeds a read-only center; the existing setup
+  guide links to it. Human `mobocom-pay.manage` staff use the existing source
+  operator guard and Admin merchant guard. Same-process GET `receiving-readiness`
+  accepts optional positive-int32 gatewayId/bankAccountId and UUID terminalId.
+  It reports saved configuration for the selected gateway/account/site-or-terminal
+  scope, current blockers and existing settings links. Selector samples are bounded
+  at100 gateways/terminals plus an explicitly selected row,200 accounts and20 source
+  examples with truncation. It uses canonical collection context, catalogue,
+  eligiblePayGateways, gateway policies and manual payCollectionBank. Shared source
+  credentials/owner/account and display rules were extracted behind the existing
+  collection-context address; financial selection and history remain unchanged.
+  Manual flows ignore automatic terminal pins. Policy/gateway/account blocks leave
+  dependent source-path assessment unrun, rather than mislabeling a valid source.
+  Simple Forwarder sources are explicitly insufficient for locked-USDT time proof.
+- **SMS test:** the existing POST sms-forwarder-test retains stage/code/amountRial/
+  message and adds seven ordered facts: payload, source, amount, account, quote,
+  time and authority. Passed, failed, unrun and unknown are distinct. A lost amount
+  on account mismatch stays unknown; it is not guessed. Time explicitly uses the
+  saved first receipt or hypothetical first arrival now. Exact/canonical saved
+  hashes are checked; a Pay case link is returned only after an exact account-bound
+  quote, not for ordinary site invoices or unlinked input. Test body/token are
+  cleared from the form after use. This is a dry run of those checks, not admission,
+  ingress rate-limit/device delivery proof or cross-source bankFingerprint dedupe.
+  It never declares a new financial approval or writes a notice, job or ledger.
+- **Action alerts:** the existing endpoint/polling/cards retain SMS_WAIT and both
+  bot groups. Add rolling24h current-source-revision rejection patterns (at least3
+  rejected/conflicting admissions and at least50%), parsed positive incoming SMS
+  without an exact account/amount quote or resolved review, and unpaid Pay review
+  older than30 minutes by the saved receipt/evidence/request timestamp. Counts are
+  independent of eight displayed examples. Existing SMS_WAIT items are excluded
+  from the new review group. Exact quotes are not labelled missing; equal amounts
+  on another account remain unlinked. Source failures link account settings,
+  unmatched evidence opens the exact notice via reconciliation?notice=, and known
+  payments open their existing filtered case. No inferred payer/quote assignment,
+  outbound notification service, automatic retry or financial command was added.
+
+Executed evidence:
+
+- All20 Pay PostgreSQL suites passed on a fresh260-migration database owned by a
+  non-superuser. Added maintained pay-receiving-readiness and pay-action-alerts
+  suites. A final collection rerun passed the added same-account-reserved-quote
+  versus wrong-account/equal-amount alert regressions. A final readiness rerun
+  passed manual pin parity, USDT simple/timed source and upstream-block reporting.
+  All37 scoped routing/payment-SMS unit cases passed. Tests assert read-only
+  notice/job/audit/Payment/Wallet counts, original-time replay, source ownership,
+  permission/machine/module/scope denials, rejection ratio/revision/caps and review
+  age/resolution. No assertion or DB guard was weakened.
+- Container TypeScript, source, architecture and security invariants passed.
+  Scoped whitespace passed. React Doctor on7 affected React files exited0 with
+  no errors and3 nonblocking warnings (two component complexity, one existing
+  numeric form parse); no suppression. Scoped Opengrep ran4 local rules on7 server
+  files with0 findings; redacted Gitleaks over the owned diff/new source found0.
+  These are bounded checks, not whole-site security certification. Existing local
+  Graphify was refreshed; its source-policy impact candidates were checked against
+  current source and the actual Pay suite, not treated as runtime proof.
+- Actual Edge on localhost3000 exercised site/general blocking, merchant readiness,
+  the seven diagnostic steps (bad JSON, unknown quote, wrong account, exact Pay
+  case/simulated time), all three operational alert groups, exact notice and Pay
+  case links, invalid scope422, guest401 and foreign-Origin403.1440 light/dark and
+  390 dark screenshots inspected, scoped axe0 violations, keyboard disclosure and
+  no overflow/page errors. A separate configuration-only USDT browser fixture
+  proved simple Forwarder blocked and a saved timed source configured, in the same
+  themes/widths with scoped axe. No payment or Wallet credit occurred; only four
+  explicitly admitted synthetic source messages existed in the first fixture.
+- Independent read-only review found the manual-terminal-pin parity issue; the
+  correction and its regression passed. Final review confirmed source/display
+  extraction, exact case linkage, stage consistency and read-only alert links,
+  with no remaining blocker in that reviewed scope. Reviewer ran no tests.
+
+Initial failures were in new fixture construction (machine-call assertion form,
+permanent-review cleanup, numeric stored notice IDs and verified Pay invoice/
+receipt admission), plus the browser harness expecting case data before the
+existing explicit reveal button. Fixtures were corrected to use canonical starts
+and real DB rules. The isolated first database with incomplete cleanup was removed
+and rebuilt. Browser setup needed synthetic HTTPS collection URLs and both native
+cookie names; incomplete owned fixtures were removed between attempts. These did
+not change production guards. A CLI-only Opengrep metrics flag was unsupported;
+the supported local-rule command then ran successfully.
+
+All three owned test DBs/roles and every browser user/bank/source/gateway/merchant/
+pending payment/invoice/quote/receipt/job/audit fixture were removed. Original local
+Pay settings were restored with a value claim; synthetic cookie/token state was
+removed from host/container. Final SQL counts are0. Ignored evidence/scripts:
+parent `.mobocom/pay-operations-evidence` and `security-release-evidence/operations-*`.
+UI guidance used the existing Premium Design, Unslop, SDS, React and accessibility
+standards; no remote Figma frame, live provider, production browser or full
+production build/release was claimed. No migration, financial-history rewrite,
+hosted workflow, real funds or deployment. Readiness is a saved-settings snapshot
+refreshed by its button; it is not a live connectivity guarantee. Source lists and
+selector samples retain the stated caps. Rollback reverts read models/UI and the
+equivalent source-rule extraction, retaining all financial/source history. The
+unrelated PayLanding.module.css change remains excluded.
+
 ## Bank receiving setup clarity — 2026-12-01
 
 Owner requested a clear relationship between bank accounts, gateways and automatic

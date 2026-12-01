@@ -1,0 +1,46 @@
+.result {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.summary {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  color: var(--sds-color-text-default-default);
+  background: var(--sds-color-background-default-secondary);
+  border: 1px solid var(--sds-color-border-default-default);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.summary p,
+.step p { margin: 0; }
+.summary p:last-child { color: var(--sds-color-text-default-secondary); }
+.code { justify-self: start; font-size: .8125rem; }
+
+.steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--sds-color-border-default-default);
+  border-radius: 12px;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 9px 14px;
+}
+
+.step + .step { border-block-start: 1px solid var(--sds-color-border-default-default); }
+.step strong { font-size: .875rem; overflow-wrap: anywhere; }
+.step p { grid-column: 1 / -1; }
+.step p,
+.status { color: var(--sds-color-text-default-secondary); font-size: .8125rem; }
+.step[data-status="PASS"] .status { color: var(--sds-color-text-positive-default); }
+.step[data-status="FAIL"] .status { color: var(--sds-color-text-danger-default); }
