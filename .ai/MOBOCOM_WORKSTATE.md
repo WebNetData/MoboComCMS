@@ -1,3 +1,17 @@
+# MoboCom Pay SMS diagnostics and open live rejection — 2026-12-01
+
+Continue on `dev` from merged main `1b7f228e` in `.mobocom/pay-sms-fee-share`.
+Code `1c85c8f6` is in draft [PR #547](https://github.com/WebNetData/MoboComCMS/pull/547), targeting `main`.
+Local parser accepts valid one- and two-digit hours. New invalid notices
+audit only bounded character codes; the authorized dry run displays them.
+All 18 connected Pay suites passed as UID 1000 on disposable PostgreSQL;
+16 unit cases and independent review passed. The owner reports ALREADY_PAID
+for the manually settled invoice; original live INVALID_MESSAGE is unresolved.
+Local Edge checked the actual diagnostic at 1440/390; fixtures were removed.
+Next: inspect exact codes from normal rejection after an authorized rollout.
+No deployment or production write; unrelated PayLanding CSS is preserved.
+[Evidence and next step](../docs/agent/handoffs/MOBOCOM_PAY.md#sms-rejection-diagnostics-and-hour-compatibility--2026-12-01).
+
 # MoboCom Pay gateway amount eligibility — 2026-11-29
 
 Continue on `dev` in `.mobocom/pay-sms-fee-share`. The gateway policy

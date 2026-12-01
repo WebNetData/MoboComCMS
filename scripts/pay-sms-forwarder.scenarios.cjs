@@ -166,5 +166,61 @@ module.exports = async function forwarderScenarios(h) {
   assert.equal((await reviewCollectionReceipt(admin, held.receiptId, 'approve', '')).status, 'APPROVED')
   await once(heldLate)
   clock.set(originalTime)
+
+  // Mehr Iran sends single-digit hours overnight. Keep source/account checks
+  // and immutable notice identity in the full HTTP-to-ledger path.
+  const mehrTemplate = load('src/modules/billing/domain/pay-sms-template.ts').smsBankPresets.find(item => item.bankCode === 'bankmehriran')
+  const mehrSource = await saveSmsSource(admin, { ...settings, label: 'Synthetic Mehr Iran source', template: mehrTemplate })
+  sources.push(mehrSource.source.id)
+  const overnight = await quote(27000000)
+  const groupedAmount = overnight.row.collectedRial.toLocaleString('en-US')
+  const mehrMessage = (account = bank.accountNumber, time = '0:31', amount = groupedAmount) => `${account}  \n${amount}+\n1405/9/10-${time}\nمانده:987,650`
+  const mehrBody = sms => JSON.stringify({ sms, bank: mehrTemplate.bankCode, token: mehrSource.secret })
+  async function mehrHttp(sms) {
+    const request = new NextRequest('https://mobocom.invalid/api/payment/mobocom-pay/sms-forwarder/' + mehrSource.source.id, {
+      method: 'POST', headers: { origin: 'https://mobocom.invalid', 'content-type': 'application/json' }, body: mehrBody(sms),
+    })
+    const response = await load('src/modules/billing/server/http/pay-sms.ts').POST_smsForwarder(request, {
+      params: Promise.resolve({ id: mehrSource.source.id }),
+    })
+    assert.equal(response.status, 200)
+    return (await response.json()).data
+  }
+  for (const [message, code] of [
+    [mehrMessage('7777777777777'), 'SMS_FORWARDER_ACCOUNT_MISMATCH'],
+    [mehrMessage(bank.accountNumber, '24:31'), 'SMS_FORWARDER_NO_UNIQUE_MATCH'],
+    ['\u202b' + mehrMessage(), 'SMS_FORWARDER_INVALID_MESSAGE'],
+  ]) {
+    const result = await mehrHttp(message)
+    assert.equal(result.financialApproval, false); assert.equal(result.code, code)
+    if (code === 'SMS_FORWARDER_INVALID_MESSAGE') {
+      const receivedAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'mobocom-pay.sms.received', targetId: result.id } })
+      const metadata = JSON.parse(receivedAudit.metadata)
+      assert.deepEqual(metadata.invalidCodePoints, ['U+202B'])
+      assert.equal(receivedAudit.metadata.includes(mehrSource.secret), false)
+      assert.equal(receivedAudit.metadata.includes(message), false)
+      assert.equal(receivedAudit.metadata.includes(bank.accountNumber), false)
+      assert.equal(receivedAudit.metadata.includes('987,650'), false)
+      const diagnosis = await diagnosePayForwarder(admin, { sourceId: mehrSource.source.id, payload: mehrBody(message) })
+      assert.equal(diagnosis.code, 'INVALID_MESSAGE')
+      assert.match(diagnosis.message, /U\+202B/)
+      assert.equal(JSON.stringify(diagnosis).includes(mehrSource.secret), false)
+      assert.equal(JSON.stringify(diagnosis).includes(message), false)
+    }
+    assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: overnight.inv.id } })).status, 'UNPAID')
+    assert.equal(await prisma.walletTx.count({ where: { invoiceId: overnight.inv.id, type: 'TOPUP' } }), 0)
+  }
+  const overnightResult = await mehrHttp(mehrMessage())
+  assert.equal(overnightResult.financialApproval, true)
+  const overnightNotice = await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: overnightResult.id } })
+  assert.equal(overnightNotice.code, 'SMS_FORWARDER_CREDIT')
+  clock.set(clock.now() + 1000)
+  const overnightReplay = await mehrHttp(mehrMessage())
+  assert.equal(overnightReplay.financialApproval, true); assert.equal(overnightReplay.duplicate, true)
+  assert.equal((await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: overnightNotice.id } })).receivedAt.getTime(), overnightNotice.receivedAt.getTime())
+  await once(overnight)
+  const twoDigitHour = await quote(28000000)
+  assert.equal((await mehrHttp(mehrMessage(bank.accountNumber, '23:45', twoDigitHour.row.collectedRial.toLocaleString('en-US')))).financialApproval, true)
+  await once(twoDigitHour)
   return { sourceId: created.source.id, token: created.secret, bank: template.bankCode }
 }

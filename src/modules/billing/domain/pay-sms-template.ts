@@ -3,10 +3,16 @@ import { latinDigits } from '@/shared/text/digits'
 export type SmsTemplateConfig = { bankCode: string; sender: string; creditTemplate: string; debitTemplate: string; unit: 'IRR' | 'IRT'; calendar: 'JALALI' | 'GREGORIAN' }
 type Token = 'amount' | 'account' | 'reference' | 'date' | 'time' | 'ignore'
 const tokenPattern = /\{(amount|account|reference|date|time|ignore)\}/g
-const fields: Record<Token, string> = { amount: '([0-9,٬]{1,40})', account: '([0-9]{5,30})', reference: '([A-Za-z0-9_-]{6,64})', date: '([0-9/]{4,10})', time: '([0-9]{2}:[0-9]{2})', ignore: '(?:[0-9,٬]{1,40})' }
+const forbiddenSmsCharacter = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/
+const fields: Record<Token, string> = { amount: '([0-9,٬]{1,40})', account: '([0-9]{5,30})', reference: '([A-Za-z0-9_-]{6,64})', date: '([0-9/]{4,10})', time: '((?:[01]?[0-9]|2[0-3]):[0-5][0-9])', ignore: '(?:[0-9,٬]{1,40})' }
 const invalid = () => { throw new Error('Invalid SMS template configuration') }
 const normalized = (value: string) => latinDigits(value).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/\s+/g, ' ').trim()
 export const normalizedSmsText = normalized
+/** Bounded diagnostic facts only; never return the message or its financial fields. */
+export function invalidSmsCodePoints(text: string): string[] {
+  return [...new Set(Array.from(text).filter(char => forbiddenSmsCharacter.test(char))
+    .map(char => 'U+' + char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')))].slice(0, 50)
+}
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 function validateTemplate(value: unknown, optional = false): string {
@@ -54,7 +60,7 @@ type SmsNotice = { amountRial: string; accountNumber?: string; transferReference
 export function parseSmsTemplate(config: SmsTemplateConfig, text: string): { ok: true; notice: SmsNotice } | { ok: false; code: string } {
   let checked: SmsTemplateConfig
   try { checked = normalizeSmsTemplate(config) } catch { return { ok: false, code: 'INVALID_CONFIG' } }
-  if (typeof text !== 'string' || text.length > 4096 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(text)) return { ok: false, code: 'INVALID_MESSAGE' }
+  if (typeof text !== 'string' || text.length > 4096 || forbiddenSmsCharacter.test(text)) return { ok: false, code: 'INVALID_MESSAGE' }
   const message = normalized(text)
   const configuredPreset = checked.bankCode === 'bankmeli' &&
     (checked.creditTemplate === melliCreditTemplate || checked.creditTemplate === melliLegacyCreditTemplate)
