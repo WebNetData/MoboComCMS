@@ -100,12 +100,14 @@ verified payer can see the private wallet disposition on the original checkout.
 Ordinary MoboCom refund of this child collection is refused until an external
 wallet reversal protocol can prove that its customer credit was reversed.
 
-## Version 2 overpayment
+## Version 2 wallet credits
 
 Select `MIRZA_WALLET_V2` or `CIRO_WALLET_V2` on a fresh install to support
-overpayments. Version 2 continues to accept the version 1 protocol for existing
-underpayments. For an installed V1 receiver, keep the bot and PHP workers stopped
-during the upgrade. Preview and review before adding `--apply`.
+overpayments and shortfalls, including when a customer pays the original order
+price but misses the fee or unique amount added by MoboCom. Version 2 continues
+to accept version 1 underpayment requests. For an installed V1 receiver, keep
+the bot and PHP workers stopped during the upgrade. Preview and review before
+adding `--apply`.
 
 ```sh
 php install.php --root=/path/to/bot --profile=MIRZA_WALLET_V2 --upgrade
@@ -127,11 +129,12 @@ Credit and status requests have the V1 identity and money fields with
 `version:2` and an additional `disposition`.
 
 - `ALL_WALLET` requires a pending order with no durable service claim. It
-  credits at most the received amount and records `wallet_credited`.
+  accepts a positive received amount and credits at most that amount. This applies
+  below, at or above the original order price. It records `wallet_credited`.
 - `SURPLUS` requires the original order to be paid and to have a durable native
-  service claim. It credits at most the received amount minus the original
-  request and keeps the original paid state. A service claim records an attempt.
-  The receiver never uses it as proof that the service was delivered.
+  service claim. The received amount must exceed the original order price. The
+  credit is capped at that difference and the order keeps its paid state.
+  A service claim records an attempt.
 
 MoboCom waits for the original bot delivery to be recorded as sent before
 sending the surplus credit. The panel's configured acknowledgement is the
@@ -139,10 +142,9 @@ basis for that delivery status. A native request still running when the
 surplus commits can reach a later guarded function and be stopped there.
 Review an unresolved service in the bot before attempting recovery.
 
-The received amount must exceed the original requested amount. The credit must
-be a positive whole toman, while the actual received amount can include a
-remainder in rial. Ciro requires an explicitly priced IRT order and an active
-IRT wallet in either mode.
+The credit must be a positive whole toman, while the actual received amount can
+include a remainder in rial. Ciro requires an explicitly priced IRT order and
+an active IRT wallet in either mode.
 
 ```json
 {"version":2,"actions":"wallet_credit_v2","delivery_id":"12345678-1234-4123-8123-123456789abc","order_id":"saved-order-123","user_id":"123456789","requested_amount_rial":"750000","received_amount_rial":"760007","credit_amount_rial":"9800","currency":"IRR","disposition":"SURPLUS"}

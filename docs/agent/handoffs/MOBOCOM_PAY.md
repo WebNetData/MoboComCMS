@@ -1,3 +1,134 @@
+## Automatic checkout, USDT source and actual receipt amounts — 2026-12-02
+
+Owner requires exact unique-amount SMS automatic approval; lesser/greater
+deposits with receipts are manually bank-verified into the same customer's bot
+wallet, plus professional clear informational USDT and discoverable automatic
+rate API setup. Continued on dev in .mobocom/pay-sms-fee-share from owner-merged
+PR555/main f7fb579e. Local implementation/evidence ready; commit/PR record follows.
+Existing mobocom-app:3000 + mobocom-postgres only. No live provider/bot/real money,
+production migration, build, release or hosted workflow. Unrelated PayLanding CSS
+preserved outside this slice. Local screenshots shown before PR.
+
+Implemented with existing owners:
+
+- Canonical FX remains the only API-key/provider/rate/scheduler owner. Pay Admin
+  settings now reads sanitized GET fx-readiness: saved source/rate/time, manual/
+  lock/held/stale/missing/disabled, interval, last attempted refresh and configured
+  background runtime status. Existing Store admin guard decides canConfigure;
+  Pay permission cannot proxy Store writes. No source URL/key/custom map exposed
+  by readiness. Shared FX_ADMIN_PERMS/FX_LAST_RUN_KEY exports avoid duplicated
+  permission/key registries. Link goes to /admin/store/currency, where API key,
+  HTTPS custom JSON URL/map.USDT, input IRT versus IRR, source test, refresh,
+  active currencies, interval and jump guard already exist. Readiness is not a
+  live connectivity guarantee; no provider fetch on public polling or its reads.
+- Shared checkout/usdt-equivalent displays approved persisted CurrencyRate next
+  to the exact payable amount, including saved bank unique addition; main Pay
+  checkout also shows its own exact total. Recomputed by existing polling. All
+  display rates, including manual/locked, obey saved Pay max age; stale/missing
+  values show no invented conversion. Derived cross/USD approximation is named.
+  No BSC/network-payment suggestion in presentation. Existing acquisition locks,
+  fees/invoices/unique total are not repriced. Unchanged FX refresh now updates
+  provenance only with CAS of previously read rate/source/time/unlocked state,
+  preserving a concurrent manual update.
+- Shared receipt form adds actual paid Toman field for IRR bot collections.
+  Server normalizes digits, validates whole Toman/int64 and persists untrusted
+  reportedAmountMinor separately from canonical receipt.amountMinor. Automatic
+  quote keeps original due/unique total, stores same report in receiptAmountRial.
+  Nonbot/non-IRR/legacy principal admissions preserve existing exact behavior;
+  no arbitrary collection settlement introduced. New reported differences stop
+  automatic matching/settlement, bank reconcile and ordinary/generic invoice
+  credit until explicit financial disposition. Even an exact SMS after a
+  conflicting new receipt stays in review. Old unreported principal-receipt
+  behavior remains compatible. Rejected reports do not block corrected receipts.
+- Existing Admin receipt review defaults a reported difference to wallet-only,
+  suggests (never verifies) its reported amount and keeps staff bank reference,
+  actual amount, reason, fresh fee preview and explicit acknowledgement. Existing
+  SERVICE_SURPLUS is still a separate conscious option, never defaulted. Bank
+  review outcome links back to original order/wallet result. Reported field is
+  immutable and scoped by SQL; generic invoice credit has both source and
+  deferred SQL guards against bypassing discrepancy review.
+- New SHORTFALL_WALLET covers principal <= actual < exact payable (missing fee/
+  unique addition). V2 ALL_WALLET pending/unclaimed receiver accepts any positive
+  gross up to credit bound, including equal/below principal, without service.
+  V1 under-principal contract stays unchanged; SURPLUS still strictly requires
+  gross>principal and saved paid/native claim. New mode reuses original-cancel/
+  child-collection/immutable resolution and actual-gross fee owner. Retained
+  accepted unique adjustment is disclosed; all invariants/strict proof updated.
+
+Additive migration263,20270421120000_pay_reported_receipt_amount, registered
+unreleased: nullable receipt report, immutable/scoped reported evidence, widened
+report admission without relaxing canonical PAID money, discrepancy payment
+proof and bounded shortfall mode. Old261/262 SQL untouched. Ship with compatible
+app; no destructive rollback. Historical reports default null, never invented.
+
+Executed evidence (sanitized reports ignored in parent
+.mobocom/security-release-evidence/automation-*; browser PNG/JSON in
+.mobocom/pay-wallet-evidence/automation-*):
+
+- All22 connected Pay PostgreSQL suites on fresh263 migrations, UID1000/
+  NOSUPERUSER, passed. Final focused pay-wallet-resolution/pay-bale-collection/
+  pay-fx-automation rerun passed after review fixes and localized-principal case.
+  Real multipart less/more upload on automatic+manual bot requests, immutable
+  original/report, exact SMS cannot bypass differing receipt, wallet once,
+  generic markInvoicePaid refusal, rejected report->correct exact approval,
+  equal-principal fee-only wallet resolution, existing source/time/auto races.
+-72/72 bot/routing/SMS units,0 skips. Exact equivalent Rial/Toman rounding,
+  direct/cross/manual/locked/future/stale/rate-age inputs and report money bounds.
+- New maintained pay-fx-automation uses synthetic intercepted fetch only:
+  encrypted canonical custom API configuration, JSON path IRR->Toman, test without
+  saving rates, scheduler interval/refresh, accepted versus held jump, locked/
+  stale reporting, read authorization/secrets absent, transaction-amount
+  equivalence, concurrent manual update preserves provenance. No real API call.
+- Populated pre263 historical upgrade passed with prior paid invoice/journal/
+  Wallet and immutable V1 resolution/integration/payload byte-equivalent, null
+  historical reports and existing deferred proof accepted after upgrade.
+- Receiver worker bot_wallet_receiver ran native --existing-app in same
+  mobocom-app: Mirza/Ciro V1/V2 all pass, including V2 equal/below-principal
+  ALL_WALLET status/replay/no-service and rejected SURPLUS at those values.
+  Private UID1000 MariaDB socket/loopback PHP only; no new container/network.
+  Temp processes/trees removed. Synthetic adapters do not certify proprietary
+  bot or live provisioning. Actual bot installation/worker reload remains separate.
+- Actual Edge: saved Pay FX readiness and canonical API configuration location,
+  real rate update changes equivalent while unique gross stays exact; real
+  bank-page less-paid receipt POST200; Admin defaults wallet mode/actual amount,
+  preview/keyboard/confirm POST200, bank review links back to cancelled original
+  and pending wallet. Guest private disposition absent.1440 light/dark +390 dark,
+  scoped axe0/no overflow/page errors, screenshots visually inspected.
+- TypeScript/source/arch/schema/manifest/money/money-UI/security/audit passed.
+  React Doctor10 affected files:0 errors/14 warnings (size, existing effects/
+  loading paths, native handled form and shared-label/fragment heuristics).
+  No suppression; browser checks verify actual forms/labels/keyboard.
+- Scoped redacted Gitleaks45 initial owned files0 findings. Four Opengrep sink
+  rules on29 TS/JS files:2 existing informational upload.arrayBuffer sites already
+  behind bounded multipart +6MiB checks;2 baseline parser gaps pay.ts and
+  pay-bale-collection.ts (latter reproduced on base f7fb579e). Bounded SAST only,
+  not whole-site security certification. Final staged scan recorded at delivery.
+- Graphify incremental refresh passed,3516 selected source files; static source
+  relationships only. Independent wallet_resolution_review identified rejected
+  report poisoning, fee-only gap, provenance race and localized principal edge;
+  all corrected and final narrow source recheck found no remaining blocker.
+  Reviewer ran no tests; executed native/browser evidence above is lead/worker.
+
+Observed failures corrected: first full suite caught nonbot principal/SMS
+compatibility regression; gate narrowed to newly reported evidence, no existing
+assertion removed. Multipart fixture initially omitted valid payer capability,
+then attempted to change immutable attribution; fixed fixture before invoice
+binding. Cleanup initially hit source-notice FK; added owned notice/file cleanup.
+Disposable DB rebuilt after SQL edits/failure; fresh22 passed. Generic SQL proof
+has explicit immediate-constraint exercise plus canonical credit source guard.
+First FX browser locator included select option text; use existing label/select
+pattern. Initial UI helper ran during app copy after restart; waited for source.
+No assertion weakened to accept a financial failure.
+
+Cleanup: all owned test DBs/roles0/0 by native SQL; browser user/bank/merchant/
+terminal0/0/0/0; exact synthetic credit checked then removed, original Pay/FX
+settings and rate restored via owned fixture/CAS, credential state deleted.
+Receiver temporary PHP/MariaDB resources removed and existing localhost remains.
+No new live source enabled or real token requested. API must be entered privately
+in the existing FX page; actual provider/network readiness still needs that setup.
+Rollback disables new intake/profile/display if needed while retaining additive
+report history, original financial state and all credited receiver guards.
+
 ## Overpayment service and wallet choices — 2026-12-02
 
 Owner authorized recommendation2 after PR554: manual reviewed overpayment may

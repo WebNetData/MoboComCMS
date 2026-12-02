@@ -1,3 +1,9 @@
+Pay automated checkout2026-12-02: canonical FX config/scheduler + read-only Pay
+readiness and transaction-bound informational USDT; Billing's canonical receipt
+keeps reported actual money separate/immutable, holds differences for existing
+wallet resolution (including fee-only shortfall), exact source SMS auto preserved.
+Additive263; no second rate/wallet/identity/receipt owner. [Evidence and setup](handoffs/MOBOCOM_PAY.md#automatic-checkout-usdt-source-and-actual-receipt-amounts--2026-12-02).
+
 Pay overpayment2026-12-02: Billing's existing receipt resolution keeps original
 service PAID plus incremental child wallet, or cancelled original/full-gross
 wallet. One actual gross fee, retained quote adjustment, strict V2 receiver and

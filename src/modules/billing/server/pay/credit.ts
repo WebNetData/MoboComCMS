@@ -40,6 +40,11 @@ export async function creditPayInvoice(tx: Prisma.TransactionClient, invoiceId: 
   const invoice = await tx.invoice.findUnique({ where: { id: invoiceId } })
   if (!row || !invoice || invoice.kind !== 'PAY_COLLECTION' || invoice.status !== 'PAID' || invoice.userId !== null || invoice.orderId !== null || invoice.totalMinor !== row.totalMinor || invoice.paidAmountMinor !== row.totalMinor || invoice.currency !== 'IRR' || invoice.walletAppliedMinor !== 0n)
     throw new PayError('اتصال مالی پرداخت معتبر نیست', 409)
+  const reported = await tx.paymentReceipt.findMany({ where: { invoiceId, status: { in: ['PENDING','APPROVED'] }, reportedAmountMinor: { not: null } },
+    select: { reportedAmountMinor: true, autoCollection: { select: { collectedRial: true } } } })
+  if (reported.some(receipt => receipt.reportedAmountMinor !== (receipt.autoCollection?.collectedRial ?? row.totalMinor)) &&
+    !await tx.payWalletResolution.count({ where: { originalPaymentId: row.id, resolutionMode: 'SERVICE_SURPLUS' } }))
+    throw new PayError('رسید اختلاف مبلغ دارد؛ تصمیم صریح دربارهٔ مبلغ واقعی لازم است.', 409, 'REPORTED_AMOUNT_REVIEW')
   const provider = row.gatewayAttemptProvider
   if (!provider || !await tx.payment.count({ where: { invoiceId, provider, status: 'CONFIRMED', amountMinor: row.totalMinor, currency: 'IRR' } })) throw new PayError('تأیید پرداخت در دفتر مالی وجود ندارد', 409)
   if (row.creditCurrency === 'USDT') {

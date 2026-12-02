@@ -180,7 +180,7 @@ async function main() { try {
   assert.equal(await prisma.walletTx.count({ where: { invoiceId: racingTopup.id } }), 0)
   assert.equal(await prisma.payment.count({ where: { invoiceId: racingTopup.id } }), 0)
   const manual = await invoice(900000, 'IRR', 'BILLING', admin.id), qm = await prepare(manual), rm = new NextRequest('https://mobocom.invalid/pay/bank/' + qm.txnId)
-  await changeBaleCheckout(qm.txnId, rm, 'accept'); await upload(qm.txnId, 900000)
+  await changeBaleCheckout(qm.txnId, rm, 'accept'); await upload(qm.txnId, '۹۰۰۰۰۰')
   const pending = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: qm.txnId } }); assert.equal(pending.status, 'UNDER_REVIEW')
   now = pending.expiresAt.getTime() + 1000; assert.equal((await baleCheckout(qm.txnId, rm)).status, 'UNDER_REVIEW')
   await reviewCollectionReceipt(admin, pending.receiptId, 'approve', '')

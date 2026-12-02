@@ -1,3 +1,44 @@
+## Automatic gateway, live equivalent and reported differences — 2026-12-02
+
+Owner requires professional clear Pay checkout: exact saved unique card-transfer
+total auto-confirms only authenticated same-bank/current-source/timing SMS proof;
+less/more deposit, including a missing fee/unique addition, with uploaded receipt waits for human bank review and actual
+amount -> same bot customer wallet after fees. Existing optional service+surplus
+decision remains explicit, never automatically chosen. No guessed amount match.
+
+Extend canonical CurrencyRate/FX config/scheduler; no second provider/API key
+store and no provider fetch on public polling. API source/key/custom JSON map
+USDT and IRR-vs-IRT live in /admin/store/currency under existing Store authority.
+Pay manage gets sanitized readiness/help only, with permission-aware link.
+Equivalent uses exact payable saved total (including unique bank addition),
+approved current rate and configured Pay max age. Direct/derived-from-USD/manual/
+stale/unavailable are explicit; manual lock is not infinite freshness. Rate
+changes recompute informational USDT, never invoice/quote/fees/acquisition lock.
+Visible value/time lives next to payable amount, no network-payment suggestion.
+
+Bot IRR transfer receipt admits positive whole-toman reported actual amount,
+bounded int64, as untrusted evidence. Add optional reportedAmountMinor to the
+canonical receipt; original amountMinor stays invoice due. Canonical quote
+receiptAmountRial stores same report. No other invoice/currency gains arbitrary
+settlement. Persist amount/receipt immutable, one upload claim, scoped payer,
+bounded multipart/image, accepted/current quote and existing replay guard.
+Reported difference stops automatic/ordinary full-order approval; only reviewed
+wallet resolution uses staff-entered actual amount/reference/preview. Even an
+exact SMS arriving after a conflicting receipt cannot bypass human review.
+SHORTFALL_WALLET covers original principal through below exact payable, using V2 ALL_WALLET; its pending-only contract also accepts gross equal/below principal without service. Rejected evidence cannot poison later corrected exact payment. SQL allows only scoped reported evidence and preserves strict PAID collection
+money/state checks. Existing no-receipt/exact-receipt SMS behavior survives.
+
+Use existing receipt/admin/checkout components, SDS tokens, RTL and phone widths.
+Acceptance includes real multipart less/more upload, canonical original retained,
+reported readback, duplicate/malformed/unit/nonbot/USDT/auth/Origin denial, exact
+SMS auto versus mismatch review and wallet resolution once; native PG invariants,
+upgrade history, unit FX freshness/rounding/provenance and different amounts,
+saved custom API config/test/refresh scheduler with synthetic provider only,
+actual desktop/mobile/a11y/browser proof and independent payment review.
+Use dev, same app/PostgreSQL only; no live provider call, production or release.
+Show local result before PR. Rollback keeps additive report column/history and
+never resets money or frozen original quotes.
+
 ## Overpaid bot receipt choices — owner 2026-12-02
 
 Owner authorized recommendation2: human verified overpayment may become either

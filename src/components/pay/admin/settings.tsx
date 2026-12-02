@@ -19,6 +19,7 @@ import { latinDigits } from "@/shared/text/digits";
 import ReceiptRetentionStatus from "./receipt-retention-status";
 import ReceivingSetupGuide from "./receiving-setup-guide";
 import ReceivingReadiness from "./receiving-readiness";
+import FxReadiness from "./fx-readiness";
 import { useSearchParams } from "next/navigation";
 export default function Settings({
   data,
@@ -75,10 +76,12 @@ export default function Settings({
         <a className={layout.guideLink} href="#pay-sms-policy">سیاست تطبیق پیامک</a>
         <a className={layout.guideLink} href="#pay-receipt-retention">نگهداری رسیدها</a>
         <a className={layout.guideLink} href="#pay-settlement-settings">مسیرهای تسویه</a>
+        <a className={layout.guideLink} href="#pay-fx-readiness">نرخ تتر و منبع نرخ</a>
         <a className={layout.guideLink} href="#pay-sms-sources">منابع پیامک</a>
         <a className={layout.guideLink} href="#pay-admin-guide">راهنمای مدیریت</a>
       </div>
     </section>
+    <FxReadiness key={data.settingsRevision} />
     <section aria-label="تنظیمات دریافت و تسویه">
       <form className={d.workspace} key={data.settingsRevision} onSubmit={save} onChange={() => setFeeError("")}>
       <section id="pay-receive-settings" className={`${s.card} ${d.section}`} aria-labelledby="pay-receive-title">

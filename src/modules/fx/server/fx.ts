@@ -21,7 +21,8 @@ import {
  */
 
 const CONFIG_KEY = 'fx.config.v1'
-const LAST_RUN_KEY = 'fx.lastRun'
+export const FX_LAST_RUN_KEY = 'fx.lastRun'
+export const FX_ADMIN_PERMS = ['cms.products', 'orders.manage', 'settings.manage'] as const
 const TIMEOUT_MS = 10_000
 
 // ------------------------------------------------------------------ config
@@ -143,7 +144,7 @@ export type RefreshResult = { applied: Rates; held: Rates; repriced: number; sou
 /** Fetches, screens and applies rates. `force` also runs in manual mode (cross rates only). */
 export async function refreshRates(): Promise<RefreshResult> {
   const config = await getFxConfig()
-  await setSetting(LAST_RUN_KEY, new Date().toISOString())
+  await setSetting(FX_LAST_RUN_KEY, new Date().toISOString())
   const { rates, source, crossed } = await fetchRates(config)
   if (!Object.keys(rates).length) {
     if (config.provider === 'manual') return { applied: {}, held: {}, repriced: 0, source }
@@ -156,7 +157,14 @@ export async function refreshRates(): Promise<RefreshResult> {
   const repriced = await applyRates(apply, (code) => (crossed.includes(code) ? 'cross' : source))
   // Mark fetched-but-unchanged rates as fresh.
   const fresh = Object.keys(rates).filter((code) => !(code in apply) && !(code in hold) && !locked.includes(code))
-  if (fresh.length) await db.currencyRate.updateMany({ where: { code: { in: fresh } }, data: { fetchedAt: new Date() } })
+  // An unchanged value can change provenance (direct market quote versus derived USD).
+  for (const code of fresh) {
+    const previous = rows.find(row => row.code === code)
+    if (previous) await db.currencyRate.updateMany({
+      where: { code, rate: previous.rate, locked: false, source: previous.source, fetchedAt: previous.fetchedAt },
+      data: { fetchedAt: new Date(), source: crossed.includes(code) ? 'cross' : source },
+    })
+  }
   for (const [code, rate] of Object.entries(hold)) {
     const row = rows.find((item) => item.code === code)
     if (row?.pendingRate === rate) continue
@@ -171,7 +179,7 @@ export async function refreshRates(): Promise<RefreshResult> {
 export async function runFxJob() {
   const config = await getFxConfig()
   if (config.provider === 'manual' && !config.crossRates) return
-  const last = (await db.setting.findUnique({ where: { key: LAST_RUN_KEY } }).catch(() => null))?.value
+  const last = (await db.setting.findUnique({ where: { key: FX_LAST_RUN_KEY } }).catch(() => null))?.value
   if (last && Date.now() - new Date(last).getTime() < config.intervalMinutes * 60_000 - 30_000) return
   try { await refreshRates() } catch (error) {
     logEvent('warn', 'fx.refresh_failed', { error: error instanceof Error ? error.message : String(error) })
@@ -379,7 +387,7 @@ export async function fxOverview() {
     db.currencyRate.findMany(),
     db.currencyRateLog.findMany({ orderBy: { createdAt: 'desc' }, take: 400 }),
     db.product.groupBy({ by: ['fxCurrency'], where: { pricingMode: 'FX' }, _count: { _all: true } }).catch(() => []),
-    db.setting.findUnique({ where: { key: LAST_RUN_KEY } }).catch(() => null),
+    db.setting.findUnique({ where: { key: FX_LAST_RUN_KEY } }).catch(() => null),
     db.product.findMany({ where: { pricingMode: 'FX' }, orderBy: { repricedAt: 'desc' }, take: 30, select: { id: true, name: true, slug: true, image: true, currency: true, priceMinor: true, fxCurrency: true, fxAmountMinor: true, markupBps: true, markupFixedMinor: true, repricedAt: true, active: true } }),
   ])
   const staleMs = Math.max(config.intervalMinutes * 3, 180) * 60_000

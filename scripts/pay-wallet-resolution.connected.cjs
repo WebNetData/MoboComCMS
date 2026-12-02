@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),{randomUUID,randomBytes,createHash}=require('node:crypto'),{NextRequest}=require('next/server')
 async function main(){
  const f=await require('./pay-center.fixture.cjs')('wallet-resolution'),{db,pay,load,actors:[admin,,owner],merchant,bank,gateway}=f
- const made=[];let terminal
+ const made=[],uploadedImages=[];let terminal
  try{
   terminal=await pay.createTerminal(owner,{name:'Wallet-only synthetic bot',channelType:'BOT',returnUrl:'https://merchant.invalid/return'})
   const config={terminalId:terminal.id,version:0,callbackUrl:'https://merchant.invalid/api/payment',callbackToken:'synthetic-wallet-only-secret',ackPolicy:'JSON_OK',responseMode:'URL',active:true,walletProfile:'MIRZA_WALLET_V1'}
@@ -22,24 +22,34 @@ async function main(){
   mode='capability';let saved=await pay.saveBotIntegration(owner,config)
   assert.equal(saved.integration.walletReady,true)
   const billing=load('src/modules/billing/server/billing.ts')
-  async function pending({legacy=false,share=0,automatic=false}={}){
+  async function pending({legacy=false,share=0,automatic=false,uploadAmount}={}){
    await db.payMerchant.update({where:{id:merchant.id},data:{feeBps:200,flatFeeMinor:0n,feeCapMinor:0n,customerFeeShareBps:share}})
    const order='wallet-'+randomUUID(),input={api_key:saved.token,amount:75000,order_id:order,user_id:'123456789',type:'purchase'}
    const result=await pay.createBotPayment(new NextRequest('https://mobocom.invalid/api/v1/pay/bot/'+saved.integration.id),saved.integration.id,input)
    let id=new URL(result.url).pathname.split('/').pop(),p=await db.payPayment.findUniqueOrThrow({where:{id}})
    // Insert a legacy-shaped request; never remove a snapshot from a stored row.
    if(legacy){const originalBot=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:id}});id=randomBytes(24).toString('base64url');p=await db.payPayment.create({data:{...p,id,externalId:'legacy.'+p.externalId,idempotencyKey:'legacy.'+p.idempotencyKey,fingerprint:createHash('sha256').update(id).digest('hex'),feePolicyJson:''}});await db.payBotDelivery.create({data:{...originalBot,id:randomUUID(),paymentId:id}})}
-   let quote
-   if(automatic){const secret=randomBytes(32).toString('base64url'),cipher=load('src/modules/providers/server/panel-credentials.ts').encryptPanelCredential;await db.payPayment.update({where:{id},data:{payerVerifiedAt:new Date(),payerSessionHash:createHash('sha256').update(secret).digest('hex'),payerSessionExpiresAt:new Date(Date.now()+3600000),payerPhoneCiphertext:cipher('+989120000000'),payerPhoneLast4:'0000'}});const payer=new NextRequest('https://mobocom.invalid/pay/'+id,{headers:{cookie:'pay_payer_'+id+'='+secret}});const started=await pay.startPayGateway(payer,id,{gatewayRef:'db:'+gateway.id});quote=await db.payBaleCollection.findUniqueOrThrow({where:{activeInvoiceId:started.invoiceId}});await pay.changeBaleCheckout(quote.id,payer,'accept')}
-   const {invoice,receipt}=await db.$transaction(async tx=>{
+   let quote,payerRequest
+   if(automatic){const secret=randomBytes(32).toString('base64url'),cipher=load('src/modules/providers/server/panel-credentials.ts').encryptPanelCredential;await db.payPayment.update({where:{id},data:{payerVerifiedAt:new Date(),payerSessionHash:createHash('sha256').update(secret).digest('hex'),payerSessionExpiresAt:new Date(Date.now()+3600000),payerPhoneCiphertext:cipher('+989120000000'),payerPhoneLast4:'0000'}});const payer=new NextRequest('https://mobocom.invalid/pay/'+id,{headers:{cookie:'pay_payer_'+id+'='+secret}});const started=await pay.startPayGateway(payer,id,{gatewayRef:'db:'+gateway.id});quote=await db.payBaleCollection.findUniqueOrThrow({where:{activeInvoiceId:started.invoiceId}});await pay.changeBaleCheckout(quote.id,payer,'accept');payerRequest=payer}
+   const manualSecret=createHash('sha256').update(id).digest('base64url')
+   let {invoice,receipt}=await db.$transaction(async tx=>{
     const invoice=quote?await tx.invoice.findUniqueOrThrow({where:{id:quote.invoiceId}}):await billing.createInvoiceForOrder({userId:null,kind:'PAY_COLLECTION',currency:'IRR',subtotal:p.totalMinor.toString(),gatewayId:gateway.id},tx)
-    if(!quote)await tx.payPayment.updateMany({where:{id,status:'PENDING',invoiceId:null},data:{invoiceId:invoice.id,payerVerifiedAt:new Date(),payerSessionHash:createHash('sha256').update(id).digest('hex'),gatewayAttemptStatus:'READY',gatewayAttemptRef:'db:'+gateway.id,gatewayAttemptProvider:'CARD_TRANSFER'}})
+    if(!quote)await tx.payPayment.updateMany({where:{id,status:'PENDING',invoiceId:null},data:{invoiceId:invoice.id,payerVerifiedAt:new Date(),payerSessionHash:createHash('sha256').update(manualSecret).digest('hex'),payerSessionExpiresAt:new Date(Date.now()+3600000),payerPhoneCiphertext:load('src/modules/providers/server/panel-credentials.ts').encryptPanelCredential('+989120000000'),payerPhoneLast4:'0000',gatewayAttemptStatus:'READY',gatewayAttemptRef:'db:'+gateway.id,gatewayAttemptProvider:'CARD_TRANSFER'}})
+    if(uploadAmount!==undefined)return{invoice,receipt:null}
     const receipt=await tx.paymentReceipt.create({data:{invoiceId:invoice.id,userId:null,bankAccountId:bank.id,amountMinor:p.totalMinor,currency:'IRR',image:randomUUID()+'.png',imageType:'image/png',payerName:'Synthetic payer'}})
     if(quote)await tx.payBaleCollection.update({where:{id:quote.id},data:{status:'UNDER_REVIEW',receiptId:receipt.id,receiptAmountRial:quote.principalRial}})
     return{invoice,receipt}
    })
+   if(uploadAmount!==undefined){
+    const form=new FormData();form.set('payerName','Synthetic receipt payer');form.set('paidAmountRial',uploadAmount)
+    form.set('image',new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6zvUAAAAASUVORK5CYII=','base64')],'receipt.png',{type:'image/png'}))
+    const request=new NextRequest('https://mobocom.invalid/api/pay/checkout/'+id+'/receipt',{method:'POST',headers:{origin:'https://mobocom.invalid',cookie:payerRequest?.headers.get('cookie')||'pay_payer_'+id+'='+manualSecret},body:form})
+    await pay.submitPayReceipt(request,id)
+    receipt=await db.paymentReceipt.findFirstOrThrow({where:{invoiceId:invoice.id}})
+    uploadedImages.push(receipt.image)
+   }
    made.push({id,invoiceId:invoice.id,receiptId:receipt.id})
-   return {id,p,receipt,quote,invoiceId:invoice.id,input:{receiptId:receipt.id,receivedRial:'740000',trackingCode:'WR'+randomUUID().replaceAll('-','').slice(0,20),note:'Synthetic bank statement verified'}}
+   return {id,p,receipt,quote,payerCookie:payerRequest?.headers.get('cookie')||'pay_payer_'+id+'='+manualSecret,invoiceId:invoice.id,input:{receiptId:receipt.id,receivedRial:'740000',trackingCode:'WR'+randomUUID().replaceAll('-','').slice(0,20),note:'Synthetic bank statement verified'}}
   }
   for(const share of[0,5000,10000]){
    const fixture=await pending({share})
@@ -112,7 +122,7 @@ async function main(){
   await db.gateway.update({where:{id:gateway.id},data:{config:JSON.stringify({autoVerify:true,autoBankAccountId:bank.id})}})
   await f.setPolicy({bale:{...f.policy.defaults().bale,enabled:true}})
   await db.payMerchant.update({where:{id:merchant.id},data:{baleAllowed:true}});await db.payTerminal.update({where:{id:terminal.id},data:{baleEnabled:true}})
-  const source=(await pay.saveSmsSource(admin,{label:f.stamp,bankAccountId:bank.id,template:{bankCode:'bankmeli',sender:'bankmeli',creditTemplate:'CREDIT {amount} {account}',debitTemplate:'DEBIT {amount} {account}',unit:'IRR',calendar:'GREGORIAN'},format:'FORWARDER_V1',active:true,verified:true})).source
+  const savedSource=await pay.saveSmsSource(admin,{label:f.stamp,bankAccountId:bank.id,template:{bankCode:'bankmeli',sender:'bankmeli',creditTemplate:'CREDIT {amount} {account}',debitTemplate:'DEBIT {amount} {account}',unit:'IRR',calendar:'GREGORIAN'},format:'FORWARDER_V1',active:true,verified:true});const source=savedSource.source
   const auto=await pending({automatic:true}),autoPreview=await pay.previewWalletResolution(admin,auto.input)
   await pay.confirmWalletResolution(admin,{...auto.input,previewHash:autoPreview.previewHash,confirmed:true})
   const finalQuote=await db.payBaleCollection.findUniqueOrThrow({where:{id:auto.quote.id}})
@@ -173,9 +183,55 @@ async function main(){
   const legacyOver=await pending({legacy:true}),li={...legacyOver.input,receivedRial:'900000',resolutionMode:'OVERPAID_WALLET'},lp=await pay.previewWalletResolution(admin,li)
   await assert.rejects(pay.confirmWalletResolution(admin,{...li,previewHash:lp.previewHash,confirmed:true}),e=>e.status===422)
   await pay.confirmWalletResolution(admin,{...li,previewHash:lp.previewHash,confirmed:true,acceptCurrentFeePolicy:true})
+  const multipartImages=[]
+  for(const automatic of [true,false])for(const amount of ['740000','900000']){
+   const uploaded=await pending({automatic,uploadAmount:amount}),r=uploaded.receipt
+   multipartImages.push(r.image)
+   assert.equal(r.reportedAmountMinor,BigInt(amount));assert.equal(r.amountMinor,uploaded.p.totalMinor)
+   assert.equal((await db.invoice.findUniqueOrThrow({where:{id:uploaded.invoiceId}})).status,'UNPAID')
+   const view=(await pay.payReceipts(admin,[r.id])).items[0];assert.equal(view.reportedRial,amount)
+   await assert.rejects(pay.reviewPayReceipt(admin,{id:r.id,action:'approve',note:'Cannot approve a conflicting actual amount',trackingCode:uploaded.input.trackingCode}),e=>e.status===409)
+   await assert.rejects(db.$transaction(async tx=>{await tx.paymentReceipt.updateMany({where:{id:r.id,status:'PENDING'},data:{status:'APPROVED',reviewedBy:admin.id,reviewedAt:new Date(),trackingCode:uploaded.input.trackingCode}});const paid=await billing.markInvoicePaid({invoiceId:uploaded.invoiceId,provider:'CARD_TRANSFER',providerTxnId:uploaded.input.trackingCode,amount:uploaded.p.totalMinor.toString()},tx);assert(paid.ok);assert.equal((await tx.payPayment.findUniqueOrThrow({where:{id:uploaded.id}})).status,'PAID');await tx.$executeRawUnsafe('SET CONSTRAINTS ALL IMMEDIATE')}),e=>e.code==='REPORTED_AMOUNT_REVIEW'||/reported discrepancy needs its explicit financial disposition/.test(e.message),'generic canonical approval cannot bypass Pay SQL disposition proof')
+   await assert.rejects(db.paymentReceipt.update({where:{id:r.id},data:{reportedAmountMinor:730000n}}))
+   await assert.rejects(db.$transaction(async tx=>{
+    await tx.paymentReceipt.updateMany({where:{id:r.id,status:'PENDING'},data:{status:'APPROVED',reviewedBy:admin.id,reviewedAt:new Date(),trackingCode:uploaded.input.trackingCode}})
+    await tx.invoice.updateMany({where:{id:uploaded.invoiceId,status:'UNPAID'},data:{status:'PAID',paidAt:new Date(),paidAmount:Number(uploaded.p.totalMinor),paidAmountMinor:uploaded.p.totalMinor}})
+    const credit=await load('src/modules/wallet/server/wallet.ts').moveWallet({userId:merchant.userId,amount:uploaded.p.creditMinor.toString(),currency:'IRR',type:'PAY_CREDIT',funds:'WITHDRAWABLE',idempotencyKey:'pay-credit:'+uploaded.id},tx);assert(credit.ok&&credit.txId)
+    await tx.payment.create({data:{invoiceId:uploaded.invoiceId,provider:'CARD_TRANSFER',providerTxnId:uploaded.input.trackingCode,eventKey:'invoice:'+uploaded.invoiceId+':payment:CARD_TRANSFER:'+uploaded.input.trackingCode,currency:'IRR',amount:Number(uploaded.p.totalMinor),amountMinor:uploaded.p.totalMinor,status:'CONFIRMED',confirmedAt:new Date()}})
+    await tx.payPayment.updateMany({where:{id:uploaded.id,status:'PENDING'},data:{status:'PAID',paidAt:new Date(),walletTxId:credit.txId}})
+    await tx.$executeRawUnsafe('SET CONSTRAINTS ALL IMMEDIATE')
+   }),/reported discrepancy needs its explicit financial disposition/,'native SQL rejects complete canonical money rows that skip the discrepancy disposition')
+   if(automatic){
+    const beforeQuote=await db.payBaleCollection.findUniqueOrThrow({where:{id:uploaded.quote.id}});assert.equal(beforeQuote.receiptAmountRial,BigInt(amount))
+    const received=await load('src/modules/billing/server/pay/sms/forwarder.ts').receiveForwardedSms(source.id,Buffer.from(JSON.stringify({sms:'CREDIT '+beforeQuote.collectedRial+' 5900900000002',bank:'bankmeli',token:savedSource.secret})))
+    const notice=await db.payBaleNotice.findFirstOrThrow({where:{smsSourceId:source.id,amountMinor:beforeQuote.collectedRial}})
+    const result=await load('src/modules/billing/server/pay/bale/collection-match.ts').matchBaleNotice(notice.id)
+    assert.equal(result.financialApproval,false);assert.equal(result.code,'REPORTED_AMOUNT_REVIEW')
+    assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:uploaded.id}})).status,'PENDING')
+   }
+   const input={...uploaded.input,receivedRial:amount,resolutionMode:amount==='740000'?'UNDERPAID_WALLET':'OVERPAID_WALLET'}
+   const preview=await pay.previewWalletResolution(admin,input),confirmed=await pay.confirmWalletResolution(admin,{...input,previewHash:preview.previewHash,confirmed:true})
+   assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:uploaded.id}})).status,'CANCELLED')
+   assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:confirmed.settlementPaymentId}})).totalMinor,BigInt(amount))
+  }
+  const rejected=await pending({uploadAmount:'740000'})
+  multipartImages.push(rejected.receipt.image)
+  await pay.reviewPayReceipt(admin,{id:rejected.receipt.id,action:'reject',note:'Synthetic mistaken reported deposit rejected'})
+  const exactForm=new FormData();exactForm.set('payerName','Synthetic corrected payer');exactForm.set('paidAmountRial',rejected.p.totalMinor.toString());exactForm.set('image',new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6zvUAAAAASUVORK5CYII=','base64')],'receipt.png',{type:'image/png'}))
+  await pay.submitPayReceipt(new NextRequest('https://mobocom.invalid/api/pay/checkout/'+rejected.id+'/receipt',{method:'POST',headers:{origin:'https://mobocom.invalid',cookie:rejected.payerCookie},body:exactForm}),rejected.id)
+  const exactReceipt=await db.paymentReceipt.findFirstOrThrow({where:{invoiceId:rejected.invoiceId,status:'PENDING'}});made.push({receiptId:exactReceipt.id});multipartImages.push(exactReceipt.image)
+  await pay.reviewPayReceipt(admin,{id:exactReceipt.id,action:'approve',note:'Synthetic corrected exact deposit verified',trackingCode:'CORRECTED'+randomUUID().replaceAll('-','').slice(0,20)})
+  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:rejected.id}})).status,'PAID','rejected old discrepancy cannot poison the replacement exact receipt')
+  const feeOnly=await pending({automatic:true,uploadAmount:'750000'});multipartImages.push(feeOnly.receipt.image)
+  const fi={...feeOnly.input,receivedRial:'750000',resolutionMode:'SHORTFALL_WALLET'},fp=await pay.previewWalletResolution(admin,fi)
+  const fc=await pay.confirmWalletResolution(admin,{...fi,previewHash:fp.previewHash,confirmed:true})
+  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:feeOnly.id}})).status,'CANCELLED');assert.equal(JSON.parse((await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:fc.settlementPaymentId}})).walletPayload).disposition,'ALL_WALLET')
+  for(const image of multipartImages)await require('fs/promises').unlink(require('path').join(load('src/modules/billing/server/card-transfer.ts').receiptDirectory(),image))
+  console.log('Actual multipart receipt differences: less/more automatic and manual bot requests, immutable canonical/report evidence, exact SMS cannot bypass review, same-customer wallet resolution passed')
   console.log('V2 overpayments: both dispositions, actual-gross aggregate fees, saved adjustment, exact canonical journals/Wallet, replay/conflicting choice, rollback, strict proof and ordered surplus passed')
   console.log('Wallet-only native PostgreSQL: frozen merchant/customer/split fees, preserved original, exact child ledger/Wallet, SQL proof, races/replays, strict bot acknowledgement and no service event passed')
- }finally{
+ }catch(error){console.error('Primary wallet resolution regression failure:',error);throw error}finally{
+  for(const image of uploadedImages)await require('fs/promises').unlink(require('path').join(load('src/modules/billing/server/card-transfer.ts').receiptDirectory(),image)).catch(error=>{if(error.code!=='ENOENT')throw error})
   const ids=(await db.payPayment.findMany({where:{merchantId:merchant.id},select:{id:true}})).map(p=>p.id)
   await db.$transaction(async tx=>{await tx.$executeRawUnsafe('ALTER TABLE "PayWalletResolution" DISABLE TRIGGER "PayWalletResolution_immutable"');await tx.payWalletResolution.deleteMany({where:{originalPaymentId:{in:ids}}});await tx.$executeRawUnsafe('ALTER TABLE "PayWalletResolution" ENABLE TRIGGER "PayWalletResolution_immutable"')})
   const deliveries=await db.payBotDelivery.findMany({where:{paymentId:{in:ids}},select:{id:true}})
@@ -184,6 +240,7 @@ async function main(){
   const quoteIds=(await db.payBaleCollection.findMany({where:{invoice:{payCollection:{merchantId:merchant.id}}},select:{id:true}})).map(q=>q.id)
   if(quoteIds.length)await db.$transaction(async tx=>{await tx.$executeRawUnsafe('ALTER TABLE "PayBaleCollection" DISABLE TRIGGER "PayBaleCollection_no_delete"');await tx.payBaleCollection.deleteMany({where:{id:{in:quoteIds}}});await tx.$executeRawUnsafe('ALTER TABLE "PayBaleCollection" ENABLE TRIGGER "PayBaleCollection_no_delete"')})
   await db.paymentReceipt.deleteMany({where:{id:{in:made.map(x=>x.receiptId)}}})
+  await db.payBaleNotice.deleteMany({where:{bankAccountId:bank.id}})
   await db.paySmsSource.deleteMany({where:{bankAccountId:bank.id}})
   await f.cleanup()
  }

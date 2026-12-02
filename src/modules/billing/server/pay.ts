@@ -63,4 +63,5 @@ export { bankReplacementPreview, replacePayBankAccount } from './pay/bank-replac
 export { executeBankReplacementSchedule } from './pay/bank-replacement-schedule'
 export { payActionAlerts } from './pay/action-alerts'
 export { receivingReadiness } from './pay/receiving-readiness'
+export { payFxReadiness, type PayFxReadiness } from './pay/fx-readiness'
 export { smsSettingsImpact, terminalSettingsImpact } from './pay/settings-impact'

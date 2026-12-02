@@ -227,6 +227,27 @@ async function main(){
    assert.throws(()=>sql(`UPDATE ${table} SET payment_Status='wallet_credited' WHERE id_order='over-surplus'`))
    assert.throws(()=>sql(`DELETE FROM ${table} WHERE id_order='over-surplus'`))
 
+   for (const [id, received, credit] of [
+    ['fee-only-shortfall','750000','735000'],
+    ['principal-shortfall','749997','734990'],
+   ]) {
+    order(id)
+    const shortfall={...overpayment(id,'ALL_WALLET'),received_amount_rial:received,credit_amount_rial:credit}
+    const beforeCredit=balance()
+    assert.equal(request({...shortfall,disposition:'SURPLUS',credit_amount_rial:'10'}).status,422)
+    assert.equal(balance(),beforeCredit,'invalid surplus leaves the wallet alone')
+    assert.deepEqual(lookup(shortfall).json,proof(shortfall,'not_found'))
+    const accepted=request(shortfall)
+    assert.equal(accepted.status,200)
+    assert.deepEqual(accepted.json,proof(shortfall))
+    assert.deepEqual(request(shortfall),accepted)
+    assert.deepEqual(lookup(shortfall).json,proof(shortfall))
+    assert.equal(balance(),beforeCredit+Number(credit)/10,'shortfall applies once')
+    assert.equal(orderState(id),'wallet_credited')
+    assert.equal(client('service',id).status,409)
+    assert.throws(()=>paid(id))
+   }
+
    order('over-all-wallet-race')
    const overRace=await Promise.all([
     parallel('request',overpayment('over-all-wallet-race','ALL_WALLET')),
@@ -240,7 +261,7 @@ async function main(){
     assert.equal(request(overpayment('over-usd','ALL_WALLET')).status,409)
     assert.equal(balance(),saved)
    }
-   console.log(nextProfile+': preserved V1 history and proof, all-wallet versus paid surplus, exact bounds, replay, state guards and races passed')
+   console.log(nextProfile+': preserved V1 history, shortfall and overpayment all-wallet, paid surplus bounds, replay, service guards and races passed')
   }
  }finally{
   stopRuntime()

@@ -17,6 +17,9 @@ export async function matchBaleNotice(id: string) {
     const row = await tx.payBaleCollection.findUniqueOrThrow({ where: { id: initial.id } })
     if (row.status === 'PAID') return { financialApproval: true, alreadyPaid: true, collectionId: row.id, collectionStatus: row.status }
     if (row.status === 'REVIEW') return { financialApproval: false, reviewRequired: true, code: row.reviewReason || 'REVIEW_REQUIRED', collectionId: row.id, collectionStatus: row.status }
+    if (row.receiptAmountRial !== null && row.receiptAmountRial !== row.collectedRial && row.receiptId &&
+      await tx.paymentReceipt.count({ where: { id: row.receiptId, reportedAmountMinor: { not: null } } }))
+      return { financialApproval: false, reviewRequired: true, code: 'REPORTED_AMOUNT_REVIEW', collectionId: row.id, collectionStatus: row.status }
     const { actor, invoice } = await collectionSourceActor(tx, row, notice)
     const review = async (reason: string) => {
       const claim = await tx.payBaleCollection.updateMany({ where: { id: row.id, status: row.status, principalPaymentId: null }, data: { status: 'REVIEW', activeInvoiceId: null, noticeId: notice.id, reviewReason: reason } })

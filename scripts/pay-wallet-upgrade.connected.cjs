@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), cp = require('node:child_process')
 const { PrismaClient } = require('@prisma/client')
 assert.match(new URL(process.env.DATABASE_URL || 'postgresql://invalid/invalid').pathname, /^\/mobocom_pay_test_[a-z0-9_]+$/)
-const db = new PrismaClient(), target = '20270420120000_pay_overpayment_resolution', dir = path.resolve('var/pay-wallet-upgrade-' + process.pid)
+const db = new PrismaClient(), target = '20270421120000_pay_reported_receipt_amount', dir = path.resolve('var/pay-wallet-upgrade-' + process.pid)
 function deploy(schema) {
   const r = cp.spawnSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy', '--schema', schema], { encoding: 'utf8', timeout: 120000 })
   assert.equal(r.status, 0, (r.stdout || '') + (r.stderr || ''))
@@ -69,6 +69,7 @@ function deploy(schema) {
   assert.equal(await snapshot(), before, 'All original financial, identity and destination fields retained exactly')
   assert.deepEqual(await db.$queryRawUnsafe('SELECT "resolutionMode","serviceAmountRial","collectionAdjustmentRial" FROM "PayWalletResolution"'), [{resolutionMode:'UNDERPAID_WALLET',serviceAmountRial:0n,collectionAdjustmentRial:0n}])
   assert.equal(await db.payWalletResolution.count(), 1, 'No invented or removed historical wallet disposition')
+  assert.equal(await db.paymentReceipt.count({where:{reportedAmountMinor:{not:null}}}),0,'No invented historical reported amount')
   // Deferred replacement proof still accepts the old event after a new-version worker write.
   assert.equal((await db.payBotDelivery.updateMany({where:{id:childBotId,status:'WAITING'},data:{lastCode:'UPGRADE_PROOF_CHECK'}})).count,1)
   const applied = await db.$queryRawUnsafe('SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')

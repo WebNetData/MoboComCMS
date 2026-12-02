@@ -217,6 +217,7 @@ const PAY_CHECKS = [
   'pay-routing-operations',
   'pay-bale-collection',
   'pay-usdt-equivalent',
+  'pay-fx-automation',
   'pay-private-merchants',
   'pay-assets',
   'pay-webhooks',

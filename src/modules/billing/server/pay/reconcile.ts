@@ -62,6 +62,7 @@ export async function reconcileReference(
   const invoice = row.invoiceId ? await tx.invoice.findUniqueOrThrow({ where: { id: row.invoiceId } }) : null
   if (invoice?.gatewayId && await tx.payBaleCollection.count({ where: { invoiceId: invoice.id, gatewayId: invoice.gatewayId } })) return
   if (row.invoiceId && !await tx.paymentReceipt.count({ where: { invoiceId: row.invoiceId, status: { in: ['PENDING', 'APPROVED'] } } })) return
+  if (row.invoiceId && await tx.paymentReceipt.count({ where: { invoiceId: row.invoiceId, status: 'PENDING', reportedAmountMinor: { not: null }, NOT: { reportedAmountMinor: row.totalMinor } } })) return
   // Existing invoices keep their original verification path. An unstarted legacy
   // bank hint must respect the current terminal and merchant grant.
   if (!row.invoiceId && (row.requestedGatewayRef || row.terminal.gatewayPolicy || row.merchant.gatewayPolicy) &&

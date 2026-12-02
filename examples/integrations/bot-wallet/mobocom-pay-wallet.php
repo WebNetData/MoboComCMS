@@ -93,7 +93,7 @@ try {
     $maximumCredit = $disposition === 'SURPLUS' ? $received - $requested : $received;
     if ($credit > $maximumCredit || $credit % 10
         || ($version === 1 && ($received >= $requested || $received % 10))
-        || ($version === 2 && $received <= $requested)) mw_fail(422, 'AMOUNT_INVALID');
+        || ($disposition === 'SURPLUS' && $received <= $requested)) mw_fail(422, 'AMOUNT_INVALID');
     $identity = $body; unset($identity['actions']); ksort($identity);
     $fingerprint = hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR));
     $pdo->beginTransaction();
