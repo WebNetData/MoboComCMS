@@ -5,7 +5,10 @@ Continued existing SMS/Forms/Automation/Notifications owners on dev in
 mobocom-app:3000 and mobocom-postgres only. No schema/default activation, real
 SMS, production provider request, deployment, build, release or hosted workflow.
 Unrelated PayLanding.module.css stays outside this slice. Local preview shown
-before PR at /admin/sms. Implementation/PR status is recorded in workstate.
+before PR at /admin/sms. Implementation5f7732f9 is pushed in
+[PR #557](https://github.com/WebNetData/MoboComCMS/pull/557), dev -> main,
+for owner review/merge. Owned fixture users/logs/audits, UI settings by exact CAS,
+and the disposable PostgreSQL database/role were cleaned after final validation.
 
 Verified source distinctions explain why working OTP cannot establish ordinary
 delivery: OTP has independent templates; FORM_STAGE/CRM_BIRTHDAY default off;

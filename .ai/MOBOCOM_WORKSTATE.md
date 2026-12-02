@@ -7,8 +7,10 @@ settings/OTP/consent/uncertain-delivery protections retained; no migration or
 campaign activation.10 PG suites,20 units,2 committed Edge E2E,12 desktop/mobile
 light/dark captures/axe0, types/source/architecture/security/audit passed.
 Independent malformed-response attempt identity finding fixed. Local preview
-shown before PR. Current slice not yet committed/PR; live IPPanel acceptance
-unverified; no real SMS, build/release/deploy. Unrelated PayLanding CSS excluded.
+shown before PR. Implementation5f7732f9 is pushed in
+[PR #557](https://github.com/WebNetData/MoboComCMS/pull/557), dev -> main, for
+owner merge. Live IPPanel acceptance unverified; no real SMS, build/release/deploy.
+Unrelated PayLanding CSS excluded. Owned fixtures cleaned; original settings restored.
 [Evidence/setup/rollback](../docs/agent/handoffs/SMS_SETTINGS_RETENTION.md#non-otp-ippanel-control-and-diagnosis--2026-12-02).
 
 # Automatic gateway and transaction-bound USDT — 2026-12-02
