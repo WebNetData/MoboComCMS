@@ -30,8 +30,8 @@ function send(url: string, file: File, onProgress: (share: number) => void) {
  * Files the specialist hands over with a virtual order (store/server/delivery-files): a text file, an archive, anything
  * within the media size limit. They are kept on the order right away; the buyer can download them once it is delivered.
  */
-export default function DeliveryFiles({ orderId }: { orderId: number }) {
-  const url = `/api/admin/store/orders/${orderId}/files`
+export default function DeliveryFiles({ orderId, lineId }: { orderId: number; lineId?: number }) {
+  const url = `/api/admin/store/orders/${orderId}/files${lineId ? `?lineId=${lineId}` : ''}`
   const [files, setFiles] = useState<FileRow[]>([])
   const [maxMB, setMaxMB] = useState<number | null>(null)
   const [uploads, setUploads] = useState<Upload[]>([])

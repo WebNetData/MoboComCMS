@@ -4,7 +4,7 @@ import { db } from '@/platform/database/prisma'
 import { parsePermissions } from '@/modules/identity/rbac'
 import { StoreError } from '@/modules/store/domain/store'
 import { handoffExpertOrderTicket } from '@/modules/support/server/expert-order-ticket'
-import { VIRTUAL_ORDER } from './staff-delivery'
+import { ACTIVE_MIXED_CONVERSATION_SCOPE, EXPERT_ASSIGNMENT_SCOPE, isMixedOrder } from './order-conversation/scope'
 
 export type OrderWorkScope = { actorId: number; manager: boolean }
 export const orderVisibility = (scope?: OrderWorkScope): Prisma.OrderWhereInput => !scope || scope.manager ? {} : { status: 'PAID', OR: [{ assigneeId: null }, { assigneeId: scope.actorId }] }
@@ -40,12 +40,14 @@ export async function assignOrder(id: number, target: unknown, scope: OrderWorkS
   const write = async (tx: Prisma.TransactionClient) => {
     await hooks?.beforeWrite(tx)
     const row = await tx.order.findFirst({
-      where: { id, productId: { not: null }, status: 'PAID', ...(hooks?.expert && { ...VIRTUAL_ORDER, userId: { not: null } }) },
-      select: { userId: true, assigneeId: true, updatedAt: true, productDelivery: { select: { status: true } } },
+      where: { id, productId: { not: null }, status: 'PAID', ...(hooks?.expert && { ...EXPERT_ASSIGNMENT_SCOPE, userId: { not: null } }) },
+      select: { userId: true, assigneeId: true, updatedAt: true, lines: { select: { kind: true } }, productDelivery: { select: { status: true } } },
     })
     if (!row) throw new StoreError('سفارش پرداخت‌شده پیدا نشد', 404)
     if (hooks?.expert && hooks.expert.expectedAssigneeId !== row.assigneeId) throw new StoreError('کارشناس سفارش تغییر کرده است؛ صف را تازه کنید', 409, 'CONFLICT')
-    if (!row.productDelivery || (hooks?.expert ? !['PENDING', 'PROCESSING'].includes(row.productDelivery.status) : ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(row.productDelivery.status))) throw new StoreError('این سفارش در صف انجام کار نیست', 409)
+    const mixed = isMixedOrder(row.lines)
+    const activeMixed = mixed && await tx.order.count({ where: { id, ...ACTIVE_MIXED_CONVERSATION_SCOPE } }) > 0
+    if (!row.productDelivery || (activeMixed ? false : hooks?.expert ? !['PENDING', 'PROCESSING'].includes(row.productDelivery.status) : ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(row.productDelivery.status))) throw new StoreError('این سفارش در صف انجام کار نیست', 409)
     if (!scope.manager && row.assigneeId && row.assigneeId !== scope.actorId) throw new StoreError('این سفارش در دست همکار دیگری است', 403)
     if (hooks?.handoff && (row.assigneeId !== scope.actorId || !assigneeId)) throw new StoreError('فقط کارشناس فعلی می‌تواند مرحله را تحویل دهد', 403)
     const locked = await tx.order.updateMany({ where: { id, status: 'PAID', assigneeId: row.assigneeId, updatedAt: row.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)) } })

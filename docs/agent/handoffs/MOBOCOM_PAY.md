@@ -1,3 +1,17 @@
+## Store line delivery compatibility — 2026-12-03
+
+Store purchase promises freeze on canonical OrderLine at Checkout/Counter; manual
+receipts are additive delivery data, never a new payment or money row. Existing
+invoice PAID and order/refund facts gate result access. Refund owner discards fully
+refunded line ciphertext without altering financial history. Existing stage/charge
+guards, Order locks, strict audit and canonical all-virtual transitions remain.
+Checkout/Counter native regressions verify frozen terms/invoice amounts on replay
+after catalog edits; line completion/refund/races/audit rollback and private access
+were exercised with synthetic PostgreSQL fixtures. No merchant Pay matching, bank
+receipt, provider fee or gateway behavior changed. [Evidence, independent review,
+limits and recovery](STORE_EXPERT_DELIVERY.md#purchase-promises-independent-lines-and-virtual-library--2026-12-03).
+No live money, provider, production migration or release proof is claimed.
+
 ## Store shipping quote compatibility — 2026-12-02
 
 Shipping areas/packages extend current Checkout/Billing/Wallet, not merchant Pay

@@ -4,7 +4,8 @@ import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { encryptDigitalDelivery, decryptDigitalDelivery } from '@/modules/catalog/server/digital-delivery'
-import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
+import { ORDER_CONVERSATION_SCOPE, isMixedOrder } from '@/modules/store/server/order-conversation/scope'
+import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 import { lockOrderWork, type OrderWorkScope } from '@/modules/store/server/order-work'
 import { StoreError } from '@/modules/store/domain/store'
 import { parseSecureAnswer, parseSecureRequest, secureRequestView, MAX_SECURE_REQUESTS, type SecureRequestView } from '@/modules/store/domain/secure-request'
@@ -28,16 +29,26 @@ async function expireOrder(tx: Client, orderId: number, assigneeId: number | nul
 
 async function ownedOrder(tx: Client, orderId: number, userId?: number) {
   const order = await tx.order.findFirst({
-    where: { id: orderId, status: 'PAID', ...VIRTUAL_ORDER, ...(userId === undefined ? {} : { userId }) },
-    select: { id: true, userId: true, assigneeId: true, updatedAt: true, productDelivery: { select: { status: true } } },
+    where: { id: orderId, status: 'PAID', invoice: { is: { status: 'PAID' } }, ...ORDER_CONVERSATION_SCOPE, ...(userId === undefined ? {} : { userId }) },
+    select: { id: true, userId: true, assigneeId: true, updatedAt: true, lines: { select: { kind: true } }, productDelivery: { select: { status: true } } },
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
   if (!order || order.userId === null || !order.productDelivery) throw fail('سفارش مجازی پرداخت‌شده پیدا نشد', 404, 'ORDER_NOT_FOUND')
   return order
 }
 
+/** Preserve the original window for all-virtual orders. Mixed orders remain
+ * open while an eligible manual or staff-fallback code line is incomplete. */
+async function requestWorkIsActive(tx: Client, order: Awaited<ReturnType<typeof ownedOrder>>) {
+  if (!isMixedOrder(order.lines)) return ['PENDING', 'PROCESSING'].includes(order.productDelivery?.status || '')
+  if (['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '')) return false
+  const lines = await customerOrderLineDeliveries(order.userId!, order.id, false, tx)
+  return lines.some(line => (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback)
+    && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status))
+}
+
 async function claimBuyerOrder(tx: Client, order: Awaited<ReturnType<typeof ownedOrder>>, request: Row, userId: number) {
   const deliveryStatus = order.productDelivery?.status
-  if (!['PENDING', 'PROCESSING'].includes(deliveryStatus || '')) throw fail('رسیدگی این سفارش پایان یافته است', 409, 'ORDER_CLOSED')
+  if (!await requestWorkIsActive(tx, order)) throw fail('رسیدگی این سفارش پایان یافته است', 409, 'ORDER_CLOSED')
   if (!order.assigneeId || request.requestedById !== order.assigneeId) throw fail('این درخواست دیگر فعال نیست', 409, 'REQUEST_STALE')
   const changed = await tx.order.updateMany({
     where: { id: order.id, userId, status: 'PAID', assigneeId: order.assigneeId, updatedAt: order.updatedAt, productDelivery: { is: { status: deliveryStatus! } } },
@@ -54,7 +65,7 @@ export async function adminSecureRequests(orderId: number, actorId: number, scop
   return db.$transaction(async tx => {
     await lockOrderWork(tx, orderId, scope)
     const order = await ownedOrder(tx, orderId)
-    if (order.assigneeId !== actorId || !['PENDING', 'PROCESSING'].includes(order.productDelivery?.status || '')) throw fail('ابتدا رسیدگی را بپذیرید؛ فقط کارشناس مسئول می‌تواند درخواست ثبت کند', 403, 'NOT_YOUR_WORK')
+    if (order.assigneeId !== actorId || !await requestWorkIsActive(tx, order)) throw fail('ابتدا رسیدگی را بپذیرید؛ فقط کارشناس مسئول می‌تواند درخواست ثبت کند', 403, 'NOT_YOUR_WORK')
     await expireOrder(tx, orderId, order.assigneeId, new Date())
     return (await rows(tx, orderId)).map(safeView)
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
@@ -76,8 +87,7 @@ export async function requestSecureInput(input: {
   return db.$transaction(async tx => {
     await lockOrderWork(tx, input.orderId, input.scope)
     const order = await ownedOrder(tx, input.orderId)
-    const state = order.productDelivery?.status || ''
-    if (order.assigneeId !== input.actor.id || !['PENDING', 'PROCESSING'].includes(state)) throw fail('فقط کارشناس مسئول در زمان رسیدگی می‌تواند درخواست کند', 403, 'NOT_YOUR_WORK')
+    if (order.assigneeId !== input.actor.id || !await requestWorkIsActive(tx, order)) throw fail('فقط کارشناس مسئول در زمان رسیدگی می‌تواند درخواست کند', 403, 'NOT_YOUR_WORK')
     await expireOrder(tx, input.orderId, order.assigneeId, new Date())
     const prior = await tx.orderSecureRequest.findUnique({ where: { requestKey: parsed.requestKey } }) as Row | null
     if (prior) {
@@ -131,7 +141,7 @@ export async function consumeSecureInput(input: { req: NextRequest; orderId: num
   return db.$transaction(async tx => {
     await lockOrderWork(tx, input.orderId, input.scope)
     const order = await ownedOrder(tx, input.orderId)
-    if (order.assigneeId !== input.actor.id || !['PENDING', 'PROCESSING'].includes(order.productDelivery?.status || '')) throw fail('فقط کارشناس مسئول هنگام رسیدگی می‌تواند پاسخ را دریافت کند', 403, 'NOT_YOUR_WORK')
+    if (order.assigneeId !== input.actor.id || !await requestWorkIsActive(tx, order)) throw fail('فقط کارشناس مسئول هنگام رسیدگی می‌تواند پاسخ را دریافت کند', 403, 'NOT_YOUR_WORK')
     await expireOrder(tx, input.orderId, order.assigneeId, new Date())
     const request = await tx.orderSecureRequest.findFirst({ where: { id: input.id, orderId: input.orderId, requestedById: input.actor.id, status: 'ANSWERED', expiresAt: { gt: new Date() } } }) as Row | null
     if (!request || !request.encryptedValue) throw fail('پاسخ معتبر یا قابل‌استفاده‌ای وجود ندارد', 409, 'ANSWER_NOT_READY')
@@ -149,7 +159,7 @@ export async function cancelSecureInput(input: { req: NextRequest; orderId: numb
   return db.$transaction(async tx => {
     await lockOrderWork(tx, input.orderId, input.scope)
     const order = await ownedOrder(tx, input.orderId)
-    if (order.assigneeId !== input.actor.id || !['PENDING', 'PROCESSING'].includes(order.productDelivery?.status || '')) throw fail('فقط کارشناس مسئول هنگام رسیدگی می‌تواند درخواست را لغو کند', 403, 'NOT_YOUR_WORK')
+    if (order.assigneeId !== input.actor.id || !await requestWorkIsActive(tx, order)) throw fail('فقط کارشناس مسئول هنگام رسیدگی می‌تواند درخواست را لغو کند', 403, 'NOT_YOUR_WORK')
     const changed = await tx.orderSecureRequest.updateMany({ where: { id: input.id, orderId: input.orderId, requestedById: input.actor.id, status: { in: ['OPEN', 'ANSWERED'] } }, data: { status: 'CANCELLED', encryptedValue: '' } })
     if (!changed.count) throw fail('درخواست فعال پیدا نشد', 404, 'REQUEST_NOT_FOUND')
     await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'SECURE_REQUEST_CANCELLED', note: 'درخواست امن مشتری لغو شد', visible: false, actorId: input.actor.id } })

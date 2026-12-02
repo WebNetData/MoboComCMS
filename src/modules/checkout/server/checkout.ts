@@ -15,6 +15,7 @@ import { legacyNumber, minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY 
 import { emitExtensionEvent } from '@/extensions/server/runtime'
 import { promotionCode, promotionDiscount, releasePromotionForOrder } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
+import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { isMember, opensMembersOnly } from '@/modules/membership/server/membership'
 import { memberPrice } from '@/modules/membership/domain/membership'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -189,7 +190,7 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
   let carrier: Awaited<ReturnType<typeof checkoutCarrier>> = null
   // Foreign currencies the price followed: a typed foreign amount, a product priced by the rate, a form's foreign amount.
   const fxCodes: string[] = []
-  const orderLines: { line: number; productId: number; variantId: number | null; name: string; variantName: string; sku: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; currency: string; sellerId: number | null; inputs: string; openAmountMinor: bigint; openCurrency: string; openRate: string; unitCostMinor?: bigint | null }[] = []
+  const orderLines: { line: number; productId: number; variantId: number | null; name: string; variantName: string; sku: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; currency: string; sellerId: number | null; inputs: string; openAmountMinor: bigint; openCurrency: string; openRate: string; unitCostMinor?: bigint | null; purchaseInfo: string; deliveryMode: string }[] = []
 
   if (formSubmissionId) {
     try {
@@ -314,6 +315,7 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
       orderLines.push({
         line: index, productId: product.id, variantId: variant?.id ?? null, name: product.name, variantName: variant?.name || '', sku: variant?.sku || product.sku,
         image: product.image, kind: product.kind, quantity, unitPriceMinor: price.unitMinor, listPriceMinor: price.listMinor, totalMinor: price.unitMinor * BigInt(quantity), currency: price.currency,
+        purchaseInfo: JSON.stringify(readPurchaseInfo(product.purchaseInfo)), deliveryMode: product.kind === 'PHYSICAL' ? 'PHYSICAL' : ['FILES', 'CODES'].includes(product.digitalMode) ? product.digitalMode : 'MANUAL',
         sellerId: product.sellerId ?? null, inputs: sealed, openAmountMinor, openCurrency, openRate, unitCostMinor: variant?.costMinor ?? product.costMinor,
       })
       if (index === 0) meta = { kind: 'product', productId: product.id, productName: product.name, variantId: variant?.id || null, variantName: variant?.name || '', variantSku: variant?.sku || '', variantAttributes: variant?.attributes || '{}' }

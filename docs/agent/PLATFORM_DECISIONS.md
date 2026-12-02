@@ -1,3 +1,12 @@
+Owner2026-12-02 requests Store proposals3/4/5: clear purchase output/preparation/
+requirements/support, independent line delivery, and the existing purchase library
+extended to virtual Store products. Terms freeze at sale; staff completes delivery
+without buyer acknowledgment. Mixed physical/manual lines share existing protected
+conversation/secure input; physical completion never marks virtual work done.
+No parallel grants, money, storage, identity or queue. Known expiry only; legacy
+shared credentials retain original order scope. No PR/deploy authorization added.
+[Local continuation and evidence](handoffs/STORE_EXPERT_DELIVERY.md#purchase-promises-independent-lines-and-virtual-library--2026-12-03).
+
 Owner-authorized shipping pack2026-12-02: configure exact shop pin, local radius
 (example5km) or polygons/places, per-method prices/exclusions/free threshold,
 prepaid/collect, buyer method choice and per-package tracking. Include scheduling/

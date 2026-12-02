@@ -62,8 +62,12 @@ async function main() {
   viewer = buyer
   assert.equal((await api.PUT_carriers(req('/api/admin/shipping/carriers', 'PUT', { settings: config, revision }))).status, 403)
   const location = await db.stockLocation.create({ data: { name: stamp, sellsOnline: true } }); locations.push(location.id)
+  const purchaseSnapshots = new Map()
   for (const [kind, price] of [['PHYSICAL', 1000], ['VIRTUAL', 9000]]) {
-    const product = await db.product.create({ data: { slug: stamp + kind, name: stamp + kind, kind, active: true, approval: 'APPROVED', price, priceMinor: BigInt(price), currency: 'IRT', stock: 20, weightGrams: 500 } }); products.push(product.id)
+    const purchaseInfo = kind === 'PHYSICAL'
+      ? { format: 'PHYSICAL', includes: ['Synthetic physical item'], preparationHours: 0, requirements: '', support: '', instructions: 'Synthetic care instructions', validityDays: 0 }
+      : { format: 'ACCOUNT', includes: ['Synthetic digital account'], preparationHours: 24, requirements: 'Synthetic requirement', support: 'Synthetic support', instructions: 'Synthetic account instructions', validityDays: 30 }
+    const product = await db.product.create({ data: { slug: stamp + kind, name: stamp + kind, kind, purchaseInfo: JSON.stringify(purchaseInfo), digitalMode: kind === 'PHYSICAL' ? 'MANUAL' : 'MANUAL', active: true, approval: 'APPROVED', price, priceMinor: BigInt(price), currency: 'IRT', stock: 20, weightGrams: 500 } }); products.push(product.id); purchaseSnapshots.set(product.id, purchaseInfo)
     await db.locationStock.create({ data: { locationId: location.id, productId: product.id, itemKey: product.id + ':0', quantity: 20 } })
   }
   const address = await db.userAddress.create({ data: { userId: buyer.id, title: 'ساختگی', recipient: 'گیرنده آزمایشی', mobile: '09120000001', province: 'مازندران', city: 'قائم‌شهر', address: 'نشانی ساختگی مخصوص آزمون', postalCode: '1456789345', lat: 36.461, lng: 52.861 } })
@@ -97,12 +101,19 @@ async function main() {
   await carriers.saveCarrierSettings(config)
   assert.equal((await checkout.executeCheckout({ ...command, expectedShipping: { ...command.expectedShipping, feeMinor: '0' } })).status, 409)
   const result = await checkout.executeCheckout(command); assert(result.ok, JSON.stringify(result)); assert(result.data.paid)
-  const order = await db.order.findUniqueOrThrow({ where: { id: result.data.orderId }, include: { invoice: true } })
+  const order = await db.order.findUniqueOrThrow({ where: { id: result.data.orderId }, include: { invoice: true, lines: { orderBy: { line: 'asc' } } } })
   assert.equal(order.totalMinor, 9500n); assert.equal(order.invoice.totalMinor, 9500n); assert.equal(order.invoice.discountMinor, 1000n)
+  assert.deepEqual(order.lines.map(line => JSON.parse(line.purchaseInfo)), products.map(id => purchaseSnapshots.get(id)), 'checkout freezes the purchase guide with each order line')
+  assert.deepEqual(order.lines.map(line => line.deliveryMode), ['PHYSICAL', 'MANUAL'], 'checkout freezes each line delivery mode')
   assert.equal(JSON.parse(order.meta).shipping.areaId, 'qa-radius'); assert.equal(JSON.parse(order.meta).shippingMinor, '500')
   assert.equal((await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: buyer.id, currency: 'IRR' } } })).balanceMinor, 105000n)
   await carriers.saveCarrierSettings({ ...config, enabled: false })
+  await db.product.updateMany({ where: { id: products[1] }, data: { purchaseInfo: JSON.stringify({ format: 'CODE', includes: ['Changed catalog promise'], preparationHours: 0, requirements: '', support: '', instructions: 'Changed later', validityDays: 0 }), priceMinor: 99000n, price: 99000 } })
   assert.equal((await checkout.executeCheckout(command)).data.orderId, order.id, 'retry preserves the original paid snapshot')
+  const replayed = await db.order.findUniqueOrThrow({ where: { id: order.id }, include: { invoice: true, lines: { orderBy: { line: 'asc' } } } })
+  assert.equal(replayed.invoice.id, order.invoice.id); assert.equal(replayed.invoice.totalMinor, 9500n)
+  assert.deepEqual(replayed.lines.map(line => JSON.parse(line.purchaseInfo)), products.map(id => purchaseSnapshots.get(id)), 'catalog edits and idempotent retry never rewrite frozen line promises')
+  assert.deepEqual(replayed.lines.map(line => line.deliveryMode), ['PHYSICAL', 'MANUAL'])
   assert.equal(await db.walletTx.count({ where: { orderId: order.id, type: 'PURCHASE' } }), 1)
   await carriers.saveCarrierSettings({ ...config, carriers: [{ ...carrier, maxOrderRial: 0 }] })
   const counter = load('src/modules/store/server/counter-sales/totals.ts')

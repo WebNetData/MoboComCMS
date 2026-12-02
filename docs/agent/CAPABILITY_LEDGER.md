@@ -1,3 +1,10 @@
+Store purchase promises/line delivery/library2026-12-03: local implementation and
+bounded PostgreSQL/browser evidence. Frozen terms, independent physical/file/code/
+manual states, immutable encrypted results, exact-buyer private access, refund/
+expiry/erasure, cursor history and mixed secure conversation extend current owners.
+No live-provider or production-readiness claim; Doctor maintainability incomplete.
+[Actual checks and recovery](handoffs/STORE_EXPERT_DELIVERY.md#purchase-promises-independent-lines-and-virtual-library--2026-12-03).
+
 Store shipping areas/packages2026-12-02: GOOD bounded local. Exact radius/polygon/
 place/exclusion rules, method-specific free/collect pricing, physical discounted
 threshold, product restrictions, locked capacity, independent parcel versions and

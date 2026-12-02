@@ -10,6 +10,7 @@ import { StoreIcon } from '@/components/store/StoreIcons'
 import { Money } from '@/components/store/Storefront'
 import ReturnPanel from '@/components/store/ReturnPanel'
 import RateSellers from '@/components/marketplace/RateSellers'
+import OrderLineDeliveries from '@/components/store/OrderLineDeliveries'
 import { orderShipment } from '@/modules/shipping/server/carriers'
 import { buyerCodes } from '@/modules/store/server/digital-codes'
 import { orderFileProducts } from '@/modules/store/server/product-files'
@@ -21,6 +22,7 @@ import type { ServiceOrderTracker as Tracker } from '@/modules/support/domain/se
 import { customerStoreServiceOrders } from '@/modules/store/server/customer-service-orders'
 import OrderConversation from '@/components/store/OrderConversation'
 import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
+import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 /** «۳ ساعت پیش» from a moment, at the largest unit that is at least one. */
@@ -131,9 +133,11 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const shipment = await orderShipment(order.id).catch(() => null)
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
-  const [codes, handoff, serviceOrders] = await Promise.all([
+  const mixedCart = order.lines.some(line => line.kind === 'PHYSICAL') && order.lines.some(line => line.kind === 'VIRTUAL')
+  const [codes, handoff, serviceOrders, lineDeliveries] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
+    mixedCart ? customerOrderLineDeliveries(user, order.id, false).catch(() => []) : Promise.resolve([]),
   ])
   const tracker = serviceOrders[0]?.tracker
   // Older deliveries of code orders repeat the codes as text: the codes card above already shows them.
@@ -141,11 +145,16 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const closed = order.fulfilment === 'CANCELLED' || order.fulfilment === 'RETURNED' || order.state.key === 'CANCELLED'
   const step = order.state.key === 'UNPAID' ? -1 : order.fulfilment === 'DELIVERED' ? TRACKING_STEPS.length : trackingIndex(order.fulfilment || 'PENDING')
   const pendingHandoff = handoff && !closed && handoff.status !== 'DELIVERED' && !codes.length ? handoff : null
+  const hasLineDelivery = order.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
+  const hasManualConversation = lineDeliveries.some(line => line.kind === 'VIRTUAL' && line.status !== 'RETURNED' && (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback))
+  const showConversation = !!handoff || hasManualConversation
+  const physicalDeliveredVirtualPending = mixedCart && order.fulfilment === 'DELIVERED' && lineDeliveries.some(line => line.kind === 'VIRTUAL' && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status))
   return <div className="sx-my sx-my-detail" dir="rtl">
     <header className="sx-my-head">
       <div><Link href={base} className="sx-link"><StoreIcon name="chevron" size={15} />سفارش‌ها</Link><h1>جزئیات سفارش <span className="num">{fa(order.id)}</span></h1></div>
-      <span className={`sx-state is-${order.state.tone}`}>{order.state.label}</span>
+      <span className={`sx-state is-${order.state.tone}`}>{physicalDeliveredVirtualPending ? 'تحویل بخشی از سفارش' : order.state.label}</span>
     </header>
+    {physicalDeliveredVirtualPending && <p className="sx-alert is-warn" role="status">مرسولهٔ کالای فیزیکی تحویل شده است؛ آماده‌سازی کالای مجازی این سفارش جداگانه ادامه دارد.</p>}
     <dl className="sx-my-facts">
       <div><dt>تاریخ ثبت</dt><dd>{persian(order.createdAt, true)}</dd></div>
       <div><dt>مبلغ کل</dt><dd><Money amount={order.total} currency={order.currency} /></dd></div>
@@ -162,8 +171,9 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     </li>)}</ol>}
     {pendingHandoff && <HandoffCard delivery={pendingHandoff} tracker={tracker} />}
     {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
-    {handoff && <OrderConversation orderId={order.id} presentation={{ notices: handoff.notices, card: handoff.card, note: handoff.note }} />}
-    {codes.length > 0 && <section className="sx-my-card sx-my-codes" aria-label="کدهای خریداری‌شده">
+    {showConversation && <OrderConversation orderId={order.id} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
+    {hasLineDelivery && <OrderLineDeliveries orderId={order.id} lines={order.lines.flatMap((line, index) => line.kind === 'VIRTUAL' && line.lineId > 0 ? [{ lineId: line.lineId, line: index + 1, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind }] : [])} />}
+    {codes.length > 0 && !hasLineDelivery && <section className="sx-my-card sx-my-codes" aria-label="کدهای خریداری‌شده">
       <h2><StoreIcon name="bolt" size={17} />کدهای شما</h2>
       <p className="sx-my-codes-note">این کدها فقط به شما نشان داده می‌شوند؛ آن‌ها را در اختیار دیگران نگذارید.</p>
       {codes.map((line, index) => <div key={index} className="sx-my-code-line">
@@ -171,7 +181,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
         <ul>{line.codes.map((code) => <li key={code}><CopyText value={code} label="کد" /></li>)}</ul>
       </div>)}
     </section>}
-    {fileProducts.map(({ product, access }) => access && <ProductDownloads key={product.id} access={access} slug={product.slug} title={product.name} anchor={`downloads-${product.id}`} />)}
+    {!hasLineDelivery && fileProducts.map(({ product, access }) => access && <ProductDownloads key={product.id} access={access} slug={product.slug} title={product.name} anchor={`downloads-${product.id}`} />)}
     <div className="sx-my-grid">
       <section className="sx-my-card">
         <h2>کالاها <small className="num">({fa(order.lines.reduce((sum, line) => sum + line.quantity, 0))})</small></h2>

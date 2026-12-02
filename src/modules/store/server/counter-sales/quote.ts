@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client'
+import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { db } from '@/platform/database/prisma'
 import { lockProduct, availableCodeStock } from '@/modules/catalog/server/code-stock'
 import { unitPrice } from '@/modules/store/server/pricing'
@@ -31,7 +32,7 @@ export async function priceCounterLines(tx: Prisma.TransactionClient, input: Cou
     const amount = price.unitMinor * BigInt(wanted.quantity)
     if (wanted.deviceIdentifiers?.length && product.kind !== 'PHYSICAL') throw new StoreError('سریال دستگاه فقط برای کالای فیزیکی ثبت می‌شود')
     totalMinor += amount
-    return { line, productId: product.id, variantId: variant?.id || null, name: product.name, variantName: variant?.name || '', sku: variant?.sku || product.sku, image: product.image, kind: product.kind, quantity: wanted.quantity, unitPriceMinor: price.unitMinor, listPriceMinor: price.listMinor, totalMinor: amount, currency, unitCostMinor: variant?.costMinor ?? product.costMinor, deviceIdentifiers: JSON.stringify(wanted.deviceIdentifiers || []), inputs: sealAnswers(validateAnswers(validateOrderFields(product.orderFields), variant?.name || '', wanted.inputs)) }
+    return { purchaseInfo: JSON.stringify(readPurchaseInfo(product.purchaseInfo)), deliveryMode: product.kind === 'PHYSICAL' ? 'PHYSICAL' : ['FILES', 'CODES'].includes(product.digitalMode) ? product.digitalMode : 'MANUAL', line, productId: product.id, variantId: variant?.id || null, name: product.name, variantName: variant?.name || '', sku: variant?.sku || product.sku, image: product.image, kind: product.kind, quantity: wanted.quantity, unitPriceMinor: price.unitMinor, listPriceMinor: price.listMinor, totalMinor: amount, currency, unitCostMinor: variant?.costMinor ?? product.costMinor, deviceIdentifiers: JSON.stringify(wanted.deviceIdentifiers || []), inputs: sealAnswers(validateAnswers(validateOrderFields(product.orderFields), variant?.name || '', wanted.inputs)) }
   })
   // A repair's work and the parts not kept in stock follow the goods: priced by staff, no stock, never returned to a shelf.
   const lines: (Omit<typeof stocked[number], 'productId' | 'unitCostMinor'> & { productId: number | null; unitCostMinor: bigint | null })[] = [...stocked]
@@ -41,7 +42,7 @@ export async function priceCounterLines(tx: Prisma.TransactionClient, input: Cou
     for (const work of input.repair.work) {
       const unit = BigInt(work.unitMinor), amount = unit * BigInt(work.quantity)
       totalMinor += amount
-      lines.push({ line: lines.length, productId: null, variantId: null, name: work.name, variantName: '', sku: '', image: '', kind: work.part ? 'PART' : 'SERVICE', quantity: work.quantity, unitPriceMinor: unit, listPriceMinor: unit, totalMinor: amount, currency, unitCostMinor: null, deviceIdentifiers: '[]', inputs: '' })
+      lines.push({ purchaseInfo: '{}', deliveryMode: '', line: lines.length, productId: null, variantId: null, name: work.name, variantName: '', sku: '', image: '', kind: work.part ? 'PART' : 'SERVICE', quantity: work.quantity, unitPriceMinor: unit, listPriceMinor: unit, totalMinor: amount, currency, unitCostMinor: null, deviceIdentifiers: '[]', inputs: '' })
     }
   }
   if (totalMinor > 9_000_000_000_000_000n) throw new StoreError('مبلغ فروش بیش از حد مجاز است')

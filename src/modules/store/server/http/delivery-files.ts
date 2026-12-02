@@ -9,6 +9,7 @@ import { mediaSettings } from '@/modules/media/server/library'
 import { discardPrivateFile, privateFilename, privateRequestSource, PrivateFileError, servePrivateFile, writePrivateFile } from '@/modules/media/server/private-files'
 import { addOrderDeliveryFile, buyerDeliveryFile, visibleOrderDeliveryFiles, removeOrderDeliveryFile } from '@/modules/store/server/delivery-files'
 import { db } from '@/platform/database/prisma'
+import { buyerStoreAccess } from './line-delivery'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
 const idOf = (raw: unknown) => { const id = Number(raw); if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) throw new StoreError('شناسه معتبر نیست', 404); return id }
@@ -18,7 +19,7 @@ const orderWorker = (req: NextRequest) => adminGuard(req, 'store', ['orders.mana
 /** GET /api/admin/store/orders/:id/files */
 export async function GET_admin(req: NextRequest, rawId: string) {
   const guard = await orderWorker(req); if ('response' in guard) return guard.response
-  try { return reply({ files: await visibleOrderDeliveryFiles(idOf(rawId), guard.admin.id, guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage')), maxFileMB: (await mediaSettings()).value.maxFileMB }) } catch (error) { return failure(error) }
+  try { return reply({ files: await visibleOrderDeliveryFiles(idOf(rawId), guard.admin.id, guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage'), req.nextUrl.searchParams.has('lineId') ? idOf(req.nextUrl.searchParams.get('lineId')) : undefined), maxFileMB: (await mediaSettings()).value.maxFileMB }) } catch (error) { return failure(error) }
 }
 
 /**
@@ -34,11 +35,12 @@ export async function POST_admin(req: NextRequest, rawId: string) {
   let allocated: string | null = null
   try {
     const id = idOf(rawId)
+    const lineId = req.nextUrl.searchParams.has('lineId') ? idOf(req.nextUrl.searchParams.get('lineId')) : undefined
     if (!(await rateLimitStrict(`store:order-files:${guard.admin.id}`, 30, 60000)).ok) return reply({ error: 'تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید' }, 429)
     if (req.headers.get('content-type')?.includes('application/json')) {
       const input = await readJsonObject(req, 4096)
       if (input.action !== 'remove') throw new StoreError('عملیات معتبر نیست')
-      const { files, storageKey } = await removeOrderDeliveryFile(audit, id, idOf(input.fileId), scope)
+      const { files, storageKey } = await removeOrderDeliveryFile(audit, id, idOf(input.fileId), scope, lineId)
       await discardPrivateFile(storageKey)
       return reply({ files })
     }
@@ -46,7 +48,7 @@ export async function POST_admin(req: NextRequest, rawId: string) {
     try { filename = privateFilename(decodeURIComponent(req.headers.get('x-file-name') || '')) } catch { throw new StoreError('نام فایل معتبر نیست') }
     const settings = (await mediaSettings()).value
     const blob = await writePrivateFile(privateRequestSource(req.body), { maxBytes: settings.maxFileMB * 1024 ** 2, signal: AbortSignal.any([req.signal, AbortSignal.timeout(settings.timeoutSeconds * 1000)]) }); allocated = blob.storageKey
-    const files = await addOrderDeliveryFile(audit, id, scope, { ...blob, filename }, req.nextUrl.searchParams.get('label')); allocated = null
+    const files = await addOrderDeliveryFile(audit, id, scope, { ...blob, filename }, req.nextUrl.searchParams.get('label'), lineId); allocated = null
     return reply({ files })
   } catch (error) { if (allocated) await discardPrivateFile(allocated); return failure(error) }
 }
@@ -56,6 +58,7 @@ export async function GET_buyer(req: NextRequest, rawOrderId: string, rawFileId:
   try {
     const actor = await requireUser(req)
     if (!actor) return reply({ error: 'برای دریافت فایل وارد حساب شوید' }, 401)
+    const denied = await buyerStoreAccess(actor.id); if (denied) return denied
     if (!(await rateLimitStrict(`store:order-file-download:${actor.id}`, 120, 60000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
     const file = await buyerDeliveryFile(actor.id, idOf(rawOrderId), idOf(rawFileId))
     if (!file) return reply({ error: 'فایل پیدا نشد' }, 404)

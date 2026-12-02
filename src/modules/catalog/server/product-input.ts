@@ -8,6 +8,7 @@ import { applyFxToBody } from '@/modules/fx/server/fx'
 import { CATEGORY_KIND_LABEL, productFitsCategory, type CategoryKind } from '@/modules/catalog/domain/category-kind'
 import { validateOrderFields } from '@/modules/store/domain/order-inputs'
 import { validateDeliveryTemplate } from '@/modules/store/domain/delivery-details'
+import { validatePurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { FX_CODES } from '@/modules/fx/domain/fx'
 
 /**
@@ -103,6 +104,7 @@ function productOrdering(b: any, existing: FxExisting | undefined, pricingMode: 
   if (b?.isService !== undefined) out.isService = b.isService === true || b.isService === 'true'
   if (b?.orderFields !== undefined) out.orderFields = JSON.stringify(validateOrderFields(b.orderFields))
   if (b?.deliveryTemplate !== undefined) out.deliveryTemplate = JSON.stringify(validateDeliveryTemplate(b.deliveryTemplate))
+  if (b?.purchaseInfo !== undefined) out.purchaseInfo = JSON.stringify(validatePurchaseInfo(b.purchaseInfo))
   const open = b?.openAmount !== undefined ? b.openAmount === true || b.openAmount === 'true' : existing?.openAmount ?? false
   if (b?.openAmount !== undefined) out.openAmount = open
   if (!open) return out

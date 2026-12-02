@@ -8,7 +8,7 @@ import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { StoreError } from '@/modules/store/domain/store'
 import { completeExpertOrder, customerOrderConversation, ensureOrderConversation, notifyOrderCustomerReply } from '@/modules/store/server/order-conversation'
-import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
+import { ORDER_CONVERSATION_SCOPE, isMixedOrder } from '@/modules/store/server/order-conversation/scope'
 import { sanitizeMessage, richTextToPlain } from '@/shared/content/sanitize'
 import { parseTicketSubmission, removeTicketFiles, saveTicketFiles, TicketUploadError, type TicketFile } from '@/modules/support/server/ticket-attachments'
 import { persistTicketReply } from '@/modules/support/server/ticket-reply'
@@ -54,8 +54,9 @@ export async function customerConversation(req: NextRequest, { params }: Context
     if (!plain || message.length > 12_000) throw new StoreError('متن پیام را تا ۱۲ هزار نویسه بنویسید')
     if (containsExpertSecret(plain)) throw new StoreError('رمز و کد ورود را فقط در بخش درخواست امن کارشناس وارد کنید', 422)
     const result = await db.$transaction(async tx => {
-      const order = await tx.order.findFirst({ where: { id, userId: actor.id, status: 'PAID', ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING', 'DELIVERED'] } } } }, select: { assigneeId: true, updatedAt: true } })
+      const order = await tx.order.findFirst({ where: { id, userId: actor.id, status: 'PAID', invoice: { is: { status: 'PAID' } }, ...ORDER_CONVERSATION_SCOPE, productDelivery: { is: { status: { notIn: ['CANCELLED', 'RETURNED'] } } } }, select: { assigneeId: true, updatedAt: true, lines: { select: { kind: true } }, productDelivery: { select: { status: true } } } })
       if (!order) throw new StoreError('سفارش در دسترس نیست', 404)
+      if (isMixedOrder(order.lines) ? ['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '') : !['PENDING', 'PROCESSING', 'DELIVERED'].includes(order.productDelivery?.status || '')) throw new StoreError('سفارش در دسترس نیست', 404)
       if (!(await tx.order.updateMany({ where: { id, userId: actor.id, status: 'PAID', assigneeId: order.assigneeId, updatedAt: order.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), order.updatedAt.getTime() + 1)) } })).count) throw new StoreError('سفارش هم‌زمان تغییر کرد؛ دوباره تلاش کنید', 409)
       const ticket = await ensureOrderConversation(tx, id, actor.id, order.assigneeId)
       if ((ticket.messages[0]?.id ?? null) !== input?.version) throw new StoreError('پیام تازه‌ای رسیده است؛ گفت‌وگو را تازه کنید', 409)

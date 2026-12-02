@@ -5,7 +5,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { composeDeliveryDetails, DeliveryDetailsError } from '@/modules/store/domain/delivery-details'
 import { StoreError } from '@/modules/store/domain/store'
 import { decryptDigitalDelivery, digitalFingerprint } from '@/modules/catalog/server/digital-delivery'
-import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
+import { ORDER_CONVERSATION_SCOPE, isMixedOrder } from './scope'
 import { lockOrderWork } from '@/modules/store/server/order-work'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { ticketWorkflowSelect } from '@/modules/support/server/ticket-workflow'
@@ -39,8 +39,9 @@ export async function completeExpertOrder(req: NextRequest, actor: Actor, orderI
   }
   return db.$transaction(async tx => {
     await lockOrderWork(tx, orderId, { actorId: actor.id, manager: false })
-    const order = await tx.order.findFirst({ where: { id: orderId, userId: { not: null }, status: 'PAID', ...VIRTUAL_ORDER }, select: { userId: true, productDelivery: true, deliveryFiles: { orderBy: { id: 'asc' }, select: { id: true, sha256: true } } } })
+    const order = await tx.order.findFirst({ where: { id: orderId, userId: { not: null }, status: 'PAID', ...ORDER_CONVERSATION_SCOPE }, select: { userId: true, lines: { select: { kind: true } }, productDelivery: true, deliveryFiles: { orderBy: { id: 'asc' }, select: { id: true, sha256: true } } } })
     if (!order?.productDelivery || order.userId === null) throw new StoreError('سفارش قابل تحویل پیدا نشد', 404)
+    if (isMixedOrder(order.lines)) throw new StoreError('برای تکمیل سفارش ترکیبی، هر محصول مجازی را از بخش تحویل همان ردیف تکمیل کنید', 409, 'LINE_DELIVERY_REQUIRED')
     if (!secret && !order.deliveryFiles.length) throw new StoreError('توضیح انجام خدمت، اطلاعات تحویل یا دست‌کم یک فایل را ثبت کنید')
     const hash = digitalFingerprint(JSON.stringify({ secret, files: order.deliveryFiles }))
     if (order.productDelivery.completionKey === input.requestKey) {

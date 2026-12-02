@@ -30,6 +30,7 @@ async function user(name, permissions) {
 }
 async function order(buyer, specialist) {
   const row = await db.order.create({ data: { userId: buyer.id, productId: ids.product, assigneeId: specialist?.id, status: 'PAID', totalAmount: 3000, totalMinor: 3000n, currency: 'IRT', productDelivery: { create: {} } } })
+  await db.invoice.create({ data: { number: `${stamp}-${row.id}`, orderId: row.id, userId: buyer.id, status: 'PAID', paidAt: new Date(), total: 3000, totalMinor: 3000n, currency: 'IRT' } })
   ids.orders.push(row.id); return row
 }
 async function main() {
@@ -153,6 +154,7 @@ async function cleanup() {
   await db.ticketMessage.deleteMany({ where: { ticketId: { in: tickets.map(row => row.id) } } })
   await db.ticket.deleteMany({ where: { orderId: { in: ids.orders } } })
   await db.orderEvent.deleteMany({ where: { orderId: { in: ids.orders } } })
+  await db.invoice.deleteMany({ where: { orderId: { in: ids.orders } } })
   await db.order.deleteMany({ where: { id: { in: ids.orders } } })
   if (ids.product) await db.product.delete({ where: { id: ids.product } })
   await db.auditLog.deleteMany({ where: { actorUserId: { in: ids.users } } })

@@ -452,6 +452,7 @@ export async function transitionOrder(input: {
     await input.beforeWrite?.(tx)
     await lockOrderWork(tx, input.orderId, input.scope)
     if (virtual && to === 'DELIVERED') {
+      await (await import('@/modules/store/server/line-delivery')).prepareSingleLineCompletion(tx, input.orderId, secret, input.actorId)
       // Automatic delivery and staff commands serialize with fee proposals on the same Order.
       if (!input.scope) {
         const row = await tx.order.findUniqueOrThrow({ where: { id: input.orderId }, select: { updatedAt: true } })

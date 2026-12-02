@@ -63,7 +63,7 @@ export async function productFileAccess(productId: number, userId: number | null
   if (product.access === 'MEMBERS' && !await opensMembersOnly(userId, member)) return null
   const deal = await groupDeal(userId, [productId])
   const price = unitPrice(product, null, member, undefined, deal)
-  const bought = !!userId && await hasVerifiedProductPurchase(userId, productId, true)
+  const bought = !!userId && await hasVerifiedProductPurchase(userId, productId, true, true)
   const free = !!userId && (product.variants.length ? product.variants.some(variant => unitPrice(product, variant, member, undefined, deal).unitMinor === 0n) : price.unitMinor === 0n)
   const files = await db.productFile.findMany({ where: { productId, active: true }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true, sha256: true, active: true } })
   return { open: bought || free, reason: bought ? 'purchased' as const : free ? 'free' as const : userId ? 'buy' as const : 'login' as const, files: files.map(productFileView) }
@@ -85,4 +85,5 @@ export async function deliverProductFiles(orderId: number) {
   if (!order || order.status !== 'PAID' || !order.productDelivery || !['PENDING', 'PROCESSING'].includes(order.productDelivery.status)) return
   const allFiles = order.lines.length ? order.lines.every(line => line.kind === 'VIRTUAL' && line.product?.digitalMode === 'FILES') : order.product?.digitalMode === 'FILES'
   if (allFiles) await transitionOrder({ orderId, to: 'DELIVERED', actorId: null, note: 'فایل‌های محصول از صفحهٔ محصول و جزئیات سفارش قابل دریافت‌اند' })
+  else await db.$transaction(async tx => { await (await import('@/modules/store/server/packing')).lockOrderDispatch(tx, orderId); await (await import('@/modules/store/server/line-delivery')).finishVirtualLines(tx, orderId, null) })
 }

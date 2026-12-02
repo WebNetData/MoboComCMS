@@ -3,7 +3,7 @@ import { parsePermissions } from '@/modules/identity/rbac'
 import { StoreError } from '@/modules/store/domain/store'
 import { normalizeExpertOperationsPolicy, parseExpertJson, parseExpertProductIds, type ExpertStep } from '@/modules/store/domain/expert-operations'
 import { readJsonSetting } from '@/modules/settings/server'
-import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
+import { EXPERT_ASSIGNMENT_SCOPE, expertProductId } from '@/modules/store/server/order-conversation/scope'
 import { auditAdminStrict } from '@/platform/audit/server'
 import type { NextRequest } from 'next/server'
 import { normalizeExpertProfile } from '@/modules/store/domain/expert-operations'
@@ -36,7 +36,7 @@ export async function listEligibleExperts(reader: Reader, options: { productId?:
     const capable = (!options.productId || products.length === 0 || products.includes(options.productId)) && (!options.skill || skills.includes(options.skill))
     if (!capable || (!options.includeUnavailable && !onLease)) continue
     const [activeOrders, activeCases] = await Promise.all([
-      reader.order.count({ where: { assigneeId: userId, status: 'PAID', ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ACTIVE_DELIVERY } } } } }),
+      reader.order.count({ where: { assigneeId: userId, status: 'PAID', ...EXPERT_ASSIGNMENT_SCOPE } }),
       reader.order.count({ where: { assigneeId: userId, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } }, serviceCases: { some: { status: { in: ['OPEN', 'IN_PROGRESS'] } } } } }),
     ])
     const workload = activeOrders + activeCases
@@ -52,7 +52,8 @@ export async function listEligibleExperts(reader: Reader, options: { productId?:
 }
 
 export async function assertExpertAssignment(tx: Prisma.TransactionClient, input: { orderId: number; targetId: number; actorId: number; manager: boolean; requiredSkill?: string; overrideReason?: string }) {
-  const order = await tx.order.findFirst({ where: { id: input.orderId, status: 'PAID', productId: { not: null }, ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ACTIVE_DELIVERY } } } }, select: { productId: true, assigneeId: true } })
+  const foundOrder = await tx.order.findFirst({ where: { id: input.orderId, status: 'PAID', productId: { not: null }, ...EXPERT_ASSIGNMENT_SCOPE }, select: { productId: true, assigneeId: true, lines: { select: { kind: true, productId: true, deliveryMode: true, product: { select: { digitalMode: true, codesWhenEmpty: true } } } } } })
+  const order = foundOrder ? { ...foundOrder, productId: expertProductId(foundOrder) } : null
   if (!order || order.productId === null) return { enforced: false as const }
   const user = await tx.user.findUnique({ where: { id: input.targetId }, select: { role: true, status: true, erasedAt: true, roleId: true, roleRef: { select: { permissions: true } } } })
   if (!user || !staffHasOrderAccess(user)) throw new StoreError('کارشناس فعال با دسترسی سفارش انتخاب کنید', 400, 'EXPERT_NOT_ELIGIBLE')
@@ -80,7 +81,7 @@ export async function assertExpertAssignment(tx: Prisma.TransactionClient, input
   const requiredSkill = input.requiredSkill ?? steps[frozen?.stepIndex || 0]?.skill
   if (requiredSkill && !skills.includes(requiredSkill)) throw new StoreError('مهارت این مرحله با کارشناس انتخاب‌شده سازگار نیست', 409, 'EXPERT_SKILL_MISMATCH')
   const [activeOrders, activeCases] = await Promise.all([
-    tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ACTIVE_DELIVERY } } } } }),
+    tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', ...EXPERT_ASSIGNMENT_SCOPE } }),
     tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } }, serviceCases: { some: { status: { in: ['OPEN', 'IN_PROGRESS'] } } } } }),
   ])
   const workload = activeOrders + activeCases
@@ -90,7 +91,8 @@ export async function assertExpertAssignment(tx: Prisma.TransactionClient, input
 }
 
 export async function suggestExpertForOrder(reader: Reader, input: { orderId: number; requiredSkill?: string }) {
-  const order = await reader.order.findFirst({ where: { id: input.orderId, status: 'PAID', productId: { not: null }, ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ACTIVE_DELIVERY } } } }, select: { productId: true, assigneeId: true } })
+  const foundOrder = await reader.order.findFirst({ where: { id: input.orderId, status: 'PAID', productId: { not: null }, ...EXPERT_ASSIGNMENT_SCOPE }, select: { productId: true, assigneeId: true, lines: { select: { kind: true, productId: true, deliveryMode: true, product: { select: { digitalMode: true, codesWhenEmpty: true } } } } } })
+  const order = foundOrder ? { ...foundOrder, productId: expertProductId(foundOrder) } : null
   if (!order || order.productId === null) throw new StoreError('سفارش مجازیِ در حال انجام پیدا نشد', 404, 'ORDER_NOT_FOUND')
   return listEligibleExperts(reader, { productId: order.productId, skill: input.requiredSkill }).then(experts => experts.filter(expert => expert.workload < expert.capacity))
 }
@@ -146,10 +148,11 @@ export async function saveExpertProfile(input: {
 
 export async function autoAssignExpertOrder(input: { orderId: number; scope: OrderWorkScope }) {
   if (!input.scope.manager) throw new StoreError('تخصیص خودکار سفارش فقط با مدیر سفارش‌ها است', 403, 'MANAGER_REQUIRED')
-  const order = await db.order.findFirst({
-    where: { id: input.orderId, status: 'PAID', assigneeId: null, productId: { not: null }, ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ACTIVE_DELIVERY } } } },
-    select: { id: true, productId: true, assigneeId: true },
+  const foundOrder = await db.order.findFirst({
+    where: { id: input.orderId, status: 'PAID', assigneeId: null, productId: { not: null }, ...EXPERT_ASSIGNMENT_SCOPE },
+    select: { id: true, productId: true, assigneeId: true, lines: { select: { kind: true, productId: true, deliveryMode: true, product: { select: { digitalMode: true, codesWhenEmpty: true } } } } },
   })
+  const order = foundOrder ? { ...foundOrder, productId: expertProductId(foundOrder) } : null
   if (!order || order.productId === null) throw new StoreError('سفارش مجازیِ بدون کارشناس پیدا نشد', 404, 'ORDER_NOT_FOUND')
   const policy = normalizeExpertOperationsPolicy(await readJsonSetting('store.expert-operations.v1'))
   if (!policy.autoAssign) throw new StoreError('تخصیص خودکار در تنظیمات خاموش است', 409, 'AUTO_ASSIGN_DISABLED')
