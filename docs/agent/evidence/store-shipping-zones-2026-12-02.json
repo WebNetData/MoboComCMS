@@ -2,7 +2,7 @@
   "date": "2026-12-02",
   "branch": "feat/store-shipping-zones-2026-12-02",
   "base": "c9cd546fdf4deb681bb472cbd4972b93e4035b39",
-  "status": "local implementation; no PR/deploy",
+  "status": "published PR560 to main; owner merges/deploys",
   "environment": {
     "database": "isolated PostgreSQL mobocom_pay_test_shipping_20261202",
     "preview": "localhost:3126",
@@ -299,5 +299,17 @@
     "testedSha256": "6394b97967df12f90ba60e98c5a549515c29f97f58d98141c9462a99d594d095",
     "finalSha256": "e6890147568d8b1320bddee485ca34915051ba54e23969a53d0095aeff25d5e4"
   },
-  "implementationCommit": "3a799596770ce7d70da0a19e1bdba6782bb8bdbc"
+  "implementationCommit": "3a799596770ce7d70da0a19e1bdba6782bb8bdbc",
+  "publication": {
+    "url": "https://github.com/WebNetData/MoboComCMS/pull/560",
+    "base": "main",
+    "reviewedHead": "86eb359f3ceff4c29ee72fea79eb7a32c20b8f1a",
+    "state": "OPEN",
+    "draft": false,
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "fullRangeGitleaksRedacted": 0,
+    "hostedWorkflowsDispatched": false,
+    "deployed": false
+  }
 }

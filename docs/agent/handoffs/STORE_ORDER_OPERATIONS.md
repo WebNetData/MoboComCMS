@@ -3,7 +3,13 @@
 Owner authorized the full shipping pack and complements. Authoritative checkout:
 `.mobocom/store-shipping-zones`, branch `feat/store-shipping-zones-2026-12-02`,
 base owner-merged PR559/main `c9cd546fdf4deb681bb472cbd4972b93e4035b39`.
-This is a local implementation; no shipping PR, merge or deployment has occurred.
+Published on owner request in [PR560](https://github.com/WebNetData/MoboComCMS/pull/560),
+`feat/store-shipping-zones-2026-12-02` → `main`; verified OPEN/non-draft,
+MERGEABLE/CLEAN at source head `86eb359f3ceff4c29ee72fea79eb7a32c20b8f1a`.
+Full two-commit range redacted Gitleaks found no leaks; diff check passed.
+Existing runtime checks were not repeated for publication; no hosted workflow,
+merge or deployment occurred. Owner merges/deploys. This status receipt follows
+the verified implementation and does not change product source.
 Implementation/evidence commit `3a799596` (61 files); worktree clean after that
 commit. This documentation-only commit records the source revision.
 [Spec](../../specs/store-shipping-zones/SPEC.md) ·
