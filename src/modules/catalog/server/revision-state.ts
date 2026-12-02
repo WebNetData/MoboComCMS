@@ -9,7 +9,7 @@ import { productInput } from '@/modules/catalog/server/product-input'
 import { replaceDeviceCompatibility } from './device-compatibility'
 
 // Catalogue content only. Restoring a description must never rewind stock, money, orders or seller ownership.
-const FIELDS = ['id', 'updatedAt', 'slug', 'name', 'nameEn', 'description', 'shortDescription', 'image', 'gallery', 'categoryId', 'brandId', 'warranty', 'faqs', 'specifications', 'seoTitle', 'seoDescription', 'weightGrams', 'shippingFragile', 'shippingBulky', 'featured', 'active'] as const
+const FIELDS = ['id', 'updatedAt', 'slug', 'name', 'nameEn', 'description', 'shortDescription', 'image', 'gallery', 'categoryId', 'brandId', 'warranty', 'faqs', 'specifications', 'purchaseInfo', 'seoTitle', 'seoDescription', 'weightGrams', 'shippingFragile', 'shippingBulky', 'featured', 'active'] as const
 const CONDITION_FIELDS = ['condition', 'conditionGrade', 'conditionNotes', 'healthReport'] as const
 export async function productRevisionState(id: number, tx: Prisma.TransactionClient = db): Promise<Record<string, unknown> | null> {
   const row = await tx.product.findUnique({ where: { id } })

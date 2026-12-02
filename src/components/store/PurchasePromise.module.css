@@ -1,0 +1,12 @@
+.card { display: grid; gap: 10px; padding: 14px; margin-block-end: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface, var(--card)); color: var(--text); }
+.card h2 { margin: 0; font-size: 1rem; line-height: 1.5; }
+.card ul { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; color: var(--muted); line-height: 1.7; }
+.format, .detail, .copy { display: grid; gap: 3px; margin: 0; line-height: 1.65; }
+.format { grid-template-columns: 1fr auto; align-items: center; }
+.format span, .detail span, .copy span { color: var(--muted); }
+.format b, .detail b, .copy b { font-size: .9rem; }
+.instructions { border-block-start: 1px solid var(--border); padding-block-start: 9px; }
+.instructions summary { cursor: pointer; font-weight: 650; }
+.instructions summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
+.instructions p { margin: 8px 0 0; white-space: pre-wrap; line-height: 1.8; }
+@media (prefers-reduced-motion: reduce) { .card * { scroll-behavior: auto; } }

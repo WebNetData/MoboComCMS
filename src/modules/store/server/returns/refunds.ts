@@ -11,6 +11,7 @@ import { StoreError, canMoveTo } from '@/modules/store/domain/store'
 import { RETURN_KIND_LABEL, clampRefund, type LineChoice, type ReturnKind, type ReturnStatus } from '@/modules/store/domain/returns'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { takeBackCodes } from '@/modules/store/server/digital-codes'
+import { returnedLineQuantity } from '@/modules/store/domain/line-delivery'
 import { loadOrder, lockOrder, notifyCustomer } from './shared'
 const OPEN: ReturnStatus[] = ['REQUESTED', 'APPROVED']
 const parseJson = <T>(raw: string, fallback: T): T => { try { return JSON.parse(raw) as T } catch { return fallback } }
@@ -96,6 +97,12 @@ export async function refundReturn(input: { id: number; actorId: number | null; 
   // The codes that were paid back are void from here on (never back on the shelf). Repeating it takes nothing twice.
   const choices = parseJson<LineChoice[]>(row.lines, [])
   const voided = await takeBackCodes(row.orderId, row.kind === 'CANCEL' ? null : choices, { returnId: row.id, note: row.number }, transaction).catch((error) => { if (transaction) throw error; logEvent('error', 'store.return_codes_failed', { returnId: row.id, error: String(error) }); return 0 })
+  // Keep the receipt and financial history, discard credentials once every unit of its line is refunded.
+  const refundedLines = await client.orderLine.findMany({ where: { orderId: row.orderId, delivery: { is: { erasedAt: null } } }, select: { id: true, line: true, quantity: true, delivery: { select: { version: true } } } })
+  const requests = await client.returnRequest.findMany({ where: { orderId: row.orderId, status: 'REFUNDED' }, select: { lines: true } })
+  for (const line of refundedLines) if (row.kind === 'CANCEL' || book.remaining - amount <= 0n || returnedLineQuantity(line.line, line.quantity, requests) >= line.quantity) {
+    await client.orderLineDelivery.updateMany({ where: { lineId: line.id, version: line.delivery!.version, erasedAt: null }, data: { digitalDelivery: '', completionHash: '', erasedAt: new Date(), version: { increment: 1 } } })
+  }
   if (resuming && credit.idempotent) {
     // The money had already been credited; only the record of it was missing. Whether the order-level
     // effects ran cannot be told from here, and repeating them could restock twice, so they are left.

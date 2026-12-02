@@ -1,3 +1,11 @@
+Store line delivery/library2026-12-03: Catalog's optional purchase terms and actual
+execution mode freeze on OrderLine. Store `server/line-delivery` projects existing
+Shipping/code/file owners plus encrypted OrderLineDelivery/manual private files;
+canonical Order locking, Billing states, stages, charges, Support and Inbox remain.
+Account's existing purchases address composes Store and Paywall without copied
+grants. Legacy shared results retain their original scope; refunds/expiry/erasure
+gate secrets and downloads. [Contracts, evidence and recovery](handoffs/STORE_EXPERT_DELIVERY.md#purchase-promises-independent-lines-and-virtual-library--2026-12-03).
+
 Store shipping areas/packages2026-12-02: existing Shipping Settings owns origin,
 geometry, eligibility and method pricing; Catalog owns fragile/bulky attributes.
 Checkout/Counter/amendments compose that owner and preserve canonical financial

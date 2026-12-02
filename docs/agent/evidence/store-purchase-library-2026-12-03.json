@@ -1,0 +1,298 @@
+{
+  "date": "2026-12-03",
+  "branch": "feat/store-purchase-library-2026-12-02",
+  "base": "b7e8ea69bfd0bdba1f23d8aa18ce4bc3ac818acc",
+  "status": "published for owner review in PR561; no merge/deployment",
+  "pullRequest": "https://github.com/WebNetData/MoboComCMS/pull/561",
+  "verifiedImplementationCommit": "183a59d62b67b7f0523d4f8a1e83008fca0ef6d9",
+  "migration": {
+    "name": "20270425120000_store_line_delivery",
+    "emptyPostgresqlApplied": true,
+    "appliedMigrationCount": 267,
+    "incrementalOnly": true
+  },
+  "environment": {
+    "database": "mobocom_pay_test_purchase_20261202",
+    "databaseRole": "mobocom_purchase_test_role",
+    "uid": 1000,
+    "dotenvLoaded": false,
+    "port": 3127,
+    "sourceMountReadOnly": true,
+    "privateDependencyCopy": true,
+    "externalProvidersContacted": false
+  },
+  "checks": {
+    "postgres": {
+      "exitCode": 0,
+      "suites": [
+        "store-line-delivery",
+        "store-mixed-secure",
+        "store-mixed-conversation-scope",
+        "store-expert-delivery",
+        "store-expert-operations",
+        "store-secure-requests",
+        "store-order-services",
+        "digital-codes",
+        "digital-content-pricing",
+        "return-refund-integrity",
+        "account-erasure-files",
+        "cart-checkout-snapshot",
+        "store-shipping-checkout",
+        "store-counter"
+      ]
+    },
+    "unit": {
+      "passed": 111,
+      "failed": 0,
+      "command": "node --test scripts/purchase-info.test.cjs scripts/line-delivery.test.cjs scripts/store.test.cjs scripts/store-v2.test.cjs scripts/returns-invoice.test.cjs scripts/payments-sms.test.cjs scripts/account-security.test.cjs"
+    },
+    "typescript7": 0,
+    "sourceSyntaxImports": 0,
+    "architectureBoundaries": 0,
+    "schemaParity": 0,
+    "moneySchema": 0,
+    "releaseManifest": 0,
+    "securityInvariants": 0,
+    "auditInvariants": 0,
+    "diffWhitespace": 0,
+    "semgrep": {
+      "scopedRules": 3,
+      "findings": 0
+    },
+    "gitleaks": {
+      "findings": 0,
+      "redacted": true
+    },
+    "reactDoctor": {
+      "exitCode": 0,
+      "affectedTsxFiles": 15,
+      "advisories": 52,
+      "maintainabilityIncomplete": true,
+      "notes": "Async reads are AbortController/sequence fenced; secret reveal state is intentional. Existing page complexity/index-key/performance advisories remain; no suppression added."
+    }
+  },
+  "browser": {
+    "engine": "Edge via Playwright",
+    "checks": [
+      "product purchase info draft row can be added, saved and reloaded through actual Admin API",
+      "actual per-line combined credentials/license/private file delivery, independent sibling, exact-buyer access and byte range",
+      "note-only foreign-site service completes without customer confirmation",
+      "searchable virtual library, explicit secret reveal and secret-free list responses",
+      "list/detail HTTP failures show retry; keyboard navigation and explicit secret reveal/copy work",
+      "empty, known-expired and refunded filters show no secret results"
+    ],
+    "views": [
+      {
+        "name": "purchase-promise-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "purchase-promise-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "purchase-promise-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "purchase-promise-390-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "mixed-pending-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "mixed-pending-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "mixed-pending-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "mixed-pending-390-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "line-editor-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "line-editor-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "line-editor-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "line-editor-390-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "virtual-library-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "virtual-library-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "virtual-library-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "virtual-library-390-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": false,
+        "violations": []
+      }
+    ],
+    "pageErrors": [],
+    "axeScope": "affected sections only",
+    "screenshots": "ignored var/purchase/browser/*.png (synthetic accounts only)",
+    "baseline": "Attempted base presentation screenshots; product fixture initially had an invalid slug and Admin capture was still loading. These are not credited as valid visual baselines. Existing source/tokens and stable after screenshots were reviewed.",
+    "figmaReference": "Checked-in MoboCom/SDS tokens and primitives; no live Figma frame accessed."
+  },
+  "faultDetection": {
+    "mutation": "remove exact buyer userId predicate only in isolated source copy",
+    "exitCode": 1,
+    "detected": true,
+    "canonicalSourceModified": false
+  },
+  "review": {
+    "independentAgent": "purchase_map",
+    "remainingConcreteMoneyOrSecretBlockers": 0,
+    "corrections": [
+      "mixed conversation/routing and secure input remain reachable after physical delivery",
+      "legacy shared result stays order-scoped",
+      "automatic file/code lines refuse staff attachments unless empty-code staff fallback",
+      "fully refunded line result is erased",
+      "final manual line cancels/wipes outstanding order-scoped secure requests; siblings preserve them",
+      "library uses real semantic tokens and fences stale retry/filter responses"
+    ]
+  },
+  "sourceRuntimeHashes": {
+    "package.json": "6c4f06e8083e5570e7cf0736d092d3fc7048a6c6cb28e634b90f2333108aeeda",
+    "prisma/migrations/20270425120000_store_line_delivery/migration.sql": "595143ceb73e9e7f3e11243af3928ab6f07b753e4585b4bbf0fdd0d5eadaeb32",
+    "prisma/release-manifest.json": "d2e09624b07bdbc056437fd3a504d59fc9a674c9c70676c771ffd200f3bf7b81",
+    "prisma/schema.postgresql.prisma": "b572c09d44b32b45de2090e776709faef179e0dd5be3373900c159baf4766b3b",
+    "prisma/schema.prisma": "b65c2588b84696b4f3791959aa8130df4844e57d5a7d89564a9453050d23c03f",
+    "scripts/line-delivery.test.cjs": "03880de70720a03fd146a9cbdaa02fc79f06aa4f17b3c35ef0d280a4f2f4e90a",
+    "scripts/purchase-info.test.cjs": "4efc6237b26b21982cfafe519963e1f7b49b204a1a6746129f6c0ae6c61bb12d",
+    "scripts/run-pg-checks.cjs": "6d1e85fc4198b3f954a215aa4290b8f43832ac25027bc4be82045c867a0da7d8",
+    "scripts/store-counter.connected.cjs": "fda48dfabaecd6cac17b26c80339e3a700f3f9c50874bc63caa3a0f0f65f6dde",
+    "scripts/store-expert-delivery.connected.cjs": "0ae2297835dc8fcb524356803f0e188720e8afd4109f5aa7b3a629c1c0306958",
+    "scripts/store-line-delivery.connected.cjs": "bd499b50d0bb4849d1de8d03c8a0c9bb7db57e6204353ecaeed7ca055a89bf5a",
+    "scripts/store-mixed-conversation-scope.connected.cjs": "16e4c4b9bac1adf37b51c93ccadbfded443dfb044f0f2a34673e59c388d52315",
+    "scripts/store-mixed-secure.connected.cjs": "6052861fa813c914788e6c82149b5f3b856bcd25e071f14ccb81b270cc1dcbda",
+    "scripts/store-purchase-library-states.browser.cjs": "b433033d52a975570b69b9c346d451e191ca7181968ad9098cc4885cead2f27b",
+    "scripts/store-purchase-library.browser.cjs": "06455f86bec1edda87feeca402daf5a20773e379452d1ce90d42d9875bfc7214",
+    "scripts/store-secure-requests.connected.cjs": "21dcd58ed9dfd263a8f32c5edbf9f939979f8b36687b05f2e36de4873c991eef",
+    "scripts/store-shipping-checkout.connected.cjs": "c296aea7f7a15ce301318892dba811ebbd6d23bbab6d15c9c5cfbbbd5fafd3a6",
+    "src/app/admin/store/orders/[id]/page.tsx": "f98e6129652f148a373faa13a13732ed0249b9dd50fefd95c5ccfc5c6a4be1aa",
+    "src/app/admin/store/products/PurchaseInfoEditor.tsx": "6518337a7e4b151ffe55e0862e3ebce93de9ca3434a9b007727eaad9a23828a2",
+    "src/app/admin/store/products/[id]/page.tsx": "55055357a33fe8f08ab5678b5f6537cb0c52a0f0f75855439f7bf4a23ec2a029",
+    "src/app/api/admin/store/orders/[id]/lines/[lineId]/route.ts": "b11e077459a616bc846e07f3fffedc5aacccfe7a0cadf9f1c166565b12f99743",
+    "src/app/api/admin/store/orders/[id]/lines/route.ts": "c4ff5ee4d0d8be7a37ba419fdb4dcd5d78d18b4f80c370be26cd69a39cd1a8ee",
+    "src/app/api/me/store-purchases/route.ts": "da524a5d42589839416d493116008fdf4ed2e36a5a49c71ccb6bf005c989fd5d",
+    "src/app/api/store/orders/[id]/lines/[lineId]/route.ts": "f5aee8c4f6cfc73e7b89cc63ff25b53947a364c626ce6650423532fdaaaf8dda",
+    "src/app/dashboard/AccountShell.tsx": "9a0c9c956b16ddd9a9ee35e9a9bcf888a2d59acd40861cb5cb3603346d9b73d9",
+    "src/app/dashboard/library/page.tsx": "49a14097ab95a857b0bc28626eddd5216cfb0977f56b545b2c6c002601fea952",
+    "src/app/dashboard/purchases/page.tsx": "4dd957c99748bc93b5be63b6543f207641df635f98a63a536d059b38aabce67e",
+    "src/components/admin/store/DeliveryDetailsEditor.module.css": "1eff4f9791a55fc551128035c259f4ee414e689a764b952c063488b8b40ef6d0",
+    "src/components/admin/store/DeliveryDetailsEditor.tsx": "0c04262d3e6126bb5c7de24c49a82a10476024e614fb755a0388ed8cc1196cc8",
+    "src/components/admin/store/DeliveryFiles.tsx": "d7b92be75ccc1eedf22e27ba91281c13cef1cc8cd1367e389d234f144477a470",
+    "src/components/admin/store/OrderLineDeliveryPanel.module.css": "1096da36c3a04d417358bbd678aa42e2011f67fc66eeecf3a8792c5abb1267ee",
+    "src/components/admin/store/OrderLineDeliveryPanel.tsx": "ef3bc9e8182f0bd033d598ae6fb153e5a342b16f4c7daa4354f133ee7a41f8c5",
+    "src/components/store/OrderLineDeliveries.module.css": "c52305bb9cd3c313383d8096ce047f773881d91a6cc8a3864bc2b7babccc0046",
+    "src/components/store/OrderLineDeliveries.tsx": "caa020f50befe3300cbfbd3b78150ccb4fed060d9c6e298d415417bc9e20078c",
+    "src/components/store/PurchasePromise.module.css": "cddebf35942946d03456cc31f9241fe1be34dfde99d1ceb67ec3d6848c3ac008",
+    "src/components/store/PurchasePromise.tsx": "a6dbf3a351a659800431bd1f6677df0380a6f8fdfd4bcff4e4ecf724d7b97480",
+    "src/components/store/VirtualPurchases.module.css": "9302ff146a2dc552895cc28d7f6647dc1e95d59d9944e74cf36e0290fb367ebb",
+    "src/components/store/VirtualPurchases.tsx": "4dbd99052ded7cd4d8fa089d93f56dbc7f4f00942fc1d1fac3bf706ca4593dc2",
+    "src/components/support/ExpertOrderTicket.tsx": "4ffd324c61b0117a1d7474320a214f9b1233470b472644f2718ec17135608975",
+    "src/modules/catalog/server/pages/products/[slug]/page.tsx": "5ab5691e75f621bd8e166adf0a825c0785519d428f7fa261f668ce968f64584b",
+    "src/modules/catalog/server/product-input.ts": "b5eb8678b5efb6897b99f633f85b40be3df24bc1c2fb071cf7a9225c62b754d6",
+    "src/modules/catalog/server/purchase-eligibility.ts": "3c2903217bc154df35bcbf91ffd2966c8b419e70e87deb9472df4c3d413d1818",
+    "src/modules/catalog/server/revision-state.ts": "fa9ff8cf4373db0b11efb40c0a2a1557f395d89fef4ed0887f1ffe13f1773e01",
+    "src/modules/checkout/server/checkout.ts": "d7b6cd876cb845c9c3a446714550607d638d08196fc1b62c74cde83222281d19",
+    "src/modules/identity/server/erasure/financial.ts": "dde47ab4dc2bfa7ccf75589f0cbf5cdeced581e36fd8b5414f7482df2caccee1",
+    "src/modules/store/domain/line-delivery.ts": "00b70839856294b338ec30c7e525ff91cf5112d03dc1e8160bd65045eaf0388f",
+    "src/modules/store/domain/purchase-info.ts": "f4a5599aab2317263f444fe279c1c62cdc424b277e04ecc7bcfa06e2f9b33269",
+    "src/modules/store/server/counter-sales/quote.ts": "e79c7557b8a00b90f72f257ba0d773fbcdfe30c475f0d72e4384c67a8dffc503",
+    "src/modules/store/server/delivery-files.ts": "58a0406d4ac1b020216627cf3403c7bbfc5640c0460295557aaffb3a60a16c1b",
+    "src/modules/store/server/digital-codes.ts": "2c7fefe7d9113d64d4e81e4e4d50ed375a38952196f4b833569ba0653beac0db",
+    "src/modules/store/server/expert-operations/read.ts": "e6268a4005af483d2d7662d4192157f6d29c9833e98abfa8890be289fe658394",
+    "src/modules/store/server/expert-operations/routing.ts": "51a0f329598545afe44682cf897233224a9c1c40059bb0cbdeb4280b5c7501df",
+    "src/modules/store/server/expert-operations/work.ts": "2824132befaa1e9cc6a36d42c905f7ee349382882863b9f8549a7774d6cf39d1",
+    "src/modules/store/server/http/delivery-files.ts": "01f7bc30cb6b0db8fb6fbd05f96ed95657691c3d6fa86b8822ec4bd2c2c5d782",
+    "src/modules/store/server/http/expert-order-ticket.ts": "a36fa8af0b6d4b63c350a6bd23576216a625db82acee4bd94be36b6f39fcfa25",
+    "src/modules/store/server/http/line-delivery.ts": "8e7afed2e1cf18c151de4a7b904a308a3f4f02d75ce6948d166a1c356f690e20",
+    "src/modules/store/server/http/order-conversation.ts": "7e5c844757b755eef3fbaafefdded6e3d0a6de3ddd885a43f597270537894bae",
+    "src/modules/store/server/http/virtual-purchases.ts": "af1ce64b0b8b9918affcfdec4b73c8e6695a6337772d3b398ff8871c1225015d",
+    "src/modules/store/server/line-delivery.ts": "54c6ecae76dca0dfb82a2f342a35312eadfb716a354c0feb347be9cf08d8bc36",
+    "src/modules/store/server/line-delivery/commands.ts": "758117228ea348a6ddc10b2238bd28b46fc74990ef69cb869cc702a4369aaf39",
+    "src/modules/store/server/line-delivery/read.ts": "15a27f386e0a634b860832924ca2e242af02bd3b3a2f60657c5bdaca592c1dd8",
+    "src/modules/store/server/order-conversation/commands.ts": "cd4055c06a7f7d3bdc94e4055800ba818af987ee3b09d41548b3f6d7937f3c04",
+    "src/modules/store/server/order-conversation/notifications.ts": "c0b7d4e1f723c5d892b6acaa0e2e57c61ee6d1e49624d2b7c9139341a2470912",
+    "src/modules/store/server/order-conversation/read.ts": "852d78bcf34d66dd6232cf32c67fcf8c55a8fce7ec31bdb95dbe023fa86cc4b8",
+    "src/modules/store/server/order-conversation/scope.ts": "5846d2e86756bb42b0a4eb766ea43b1f9fa75497fa6f8b7d2dedaa3f3c32329e",
+    "src/modules/store/server/order-work.ts": "cab20218a2ab153b25eff611589ec6d54697c6cc807c419277b33c7674b3c238",
+    "src/modules/store/server/orders.ts": "2570bb1e8187faa34dfdb8fd6a280ed6e85ac09614f923a4092578fd5891c4fb",
+    "src/modules/store/server/pages/my-orders.tsx": "5fe56d56ed01a49c755871f74641a2bc6f8062afc0beff0bf0bbee9b42cf4d1b",
+    "src/modules/store/server/product-files.ts": "1ef5d430ee5bec15054d2a9a5e07e1e6097c3c38e5bf46bd3636af39583492d2",
+    "src/modules/store/server/returns/refunds.ts": "75b10ec10d62311a12ea1b0f859e7d2ea84ff1363d3e4510c03a3cc0c9a10ea2",
+    "src/modules/store/server/secure-requests.ts": "c583ea3d50d1b588174b7002f70b849f9fb11cf4a7e6553121752ca719a7d51b",
+    "src/modules/store/server/staff-delivery.ts": "7c09024224ddc980f11570751c09c954c6c7dd8543522b6e23cca5f6786316a9",
+    "src/modules/store/server/virtual-purchases.ts": "f4869b125b88495992435f1925f0377f148ff547c24ed586750a33c76e8c8824"
+  },
+  "limitations": [
+    "No live gateway, SMS, carrier, real-money or production check",
+    "React Doctor maintainability subcheck incomplete; advisories recorded",
+    "No hosted workflow, merge or deployment; PR publication was separately owner-authorized",
+    "Scoped axe and local synthetic flows do not certify every existing site surface"
+  ],
+  "cleanup": {
+    "status": "complete",
+    "privateContainerRemoved": true,
+    "privateDatabaseAndRoleRemaining": 0,
+    "privateLocalFilesRemoved": [
+      "auth-fault.private.log",
+      "fixture.private.json"
+    ],
+    "originalAppBindUnchanged": true,
+    "originalAppHealth": {
+      "/api/health/ready": 200,
+      "/api/auth/session": 200
+    },
+    "dependencyVolumeModified": false
+  }
+}

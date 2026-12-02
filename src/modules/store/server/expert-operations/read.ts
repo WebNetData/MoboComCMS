@@ -4,7 +4,7 @@ import { normalizeExpertOperationsPolicy, parseExpertJson, parseExpertProductIds
 import { db } from '@/platform/database/prisma'
 import { readJsonSetting } from '@/modules/settings/server'
 import { lockOrderWork, type OrderWorkScope } from '@/modules/store/server/order-work'
-import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
+import { EXPERT_ASSIGNMENT_SCOPE, ORDER_CONVERSATION_SCOPE, expertProductId } from '@/modules/store/server/order-conversation/scope'
 import { staffHasOrderAccess, suggestExpertForOrder } from './routing'
 
 type Step = ExpertStep
@@ -31,7 +31,8 @@ export function expertWorkView(work: { orderId: number; version: number; templat
 }
 
 export async function adminExpertWork(orderId: number, actorId: number, scope: OrderWorkScope, reader: Reader = db) {
-  const order = await reader.order.findFirst({ where: { id: orderId, status: 'PAID', productId: { not: null }, ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING'] } } } }, select: { assigneeId: true, productId: true } })
+  const foundOrder = await reader.order.findFirst({ where: { id: orderId, status: 'PAID', productId: { not: null }, ...EXPERT_ASSIGNMENT_SCOPE }, select: { assigneeId: true, productId: true, lines: { select: { kind: true, productId: true, deliveryMode: true, product: { select: { digitalMode: true, codesWhenEmpty: true } } } } } })
+  const order = foundOrder ? { ...foundOrder, productId: expertProductId(foundOrder) } : null
   if (!order) throw new StoreError('سفارش مجازیِ در حال انجام پیدا نشد', 404, 'ORDER_NOT_FOUND')
   if (!scope.manager && order.assigneeId !== actorId) throw new StoreError('این سفارش به کارشناس دیگری سپرده شده است', 403, 'NOT_YOUR_WORK')
   const [work, profiles, policyRaw] = await Promise.all([
@@ -47,7 +48,7 @@ export async function adminExpertWork(orderId: number, actorId: number, scope: O
 }
 
 export async function customerExpertWork(orderId: number, userId: number) {
-  const order = await db.order.findFirst({ where: { id: orderId, userId, status: 'PAID', productId: { not: null }, ...VIRTUAL_ORDER }, select: { id: true } })
+  const order = await db.order.findFirst({ where: { id: orderId, userId, status: 'PAID', productId: { not: null }, ...ORDER_CONVERSATION_SCOPE }, select: { id: true } })
   if (!order) throw new StoreError('سفارش پیدا نشد', 404, 'ORDER_NOT_FOUND')
   const work = await db.storeExpertWork.findUnique({ where: { orderId }, select: { template: true, stepIndex: true, status: true, holdReason: true, holdUntil: true, warrantyDays: true, warrantyTerms: true } })
   if (!work) return null

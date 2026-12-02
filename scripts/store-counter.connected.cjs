@@ -41,7 +41,10 @@ async function user(label, permissions, role = 'ADMIN') {
   return row
 }
 async function product(label, kind, stockCount = 5) {
-  const row = await db.product.create({ data: { slug: `${stamp}-${label}`, sku: `${stamp}-${label}`, name: label, kind, active: true, price: 1000, priceMinor: 1000n, currency: 'IRT', stock: stockCount, digitalMode: kind === 'VIRTUAL' ? 'CODES' : 'MANUAL' } })
+  const purchaseInfo = kind === 'VIRTUAL'
+    ? { format: 'CODE', includes: ['Synthetic counter code'], preparationHours: 0, requirements: '', support: 'Synthetic support', instructions: 'Synthetic code instructions', validityDays: 180 }
+    : { format: 'PHYSICAL', includes: ['Synthetic counter item'], preparationHours: 0, requirements: '', support: '', instructions: 'Synthetic handling instructions', validityDays: 0 }
+  const row = await db.product.create({ data: { slug: `${stamp}-${label}`, sku: `${stamp}-${label}`, name: label, kind, purchaseInfo: JSON.stringify(purchaseInfo), active: true, price: 1000, priceMinor: 1000n, currency: 'IRT', stock: stockCount, digitalMode: kind === 'VIRTUAL' ? 'CODES' : 'MANUAL' } })
   products.push(row.id)
   return row
 }
@@ -73,7 +76,7 @@ async function main() {
   const created = await call('POST', '', sale)
   assert.equal(created.status, 200, JSON.stringify(created.body))
   const id = created.body.orderId
-  const order = await db.order.findUniqueOrThrow({ where: { id }, include: { invoice: true, payments: true, productDelivery: true } })
+  const order = await db.order.findUniqueOrThrow({ where: { id }, include: { invoice: true, payments: true, productDelivery: true, lines: { orderBy: { line: 'asc' } } } })
   assert.equal(order.userId, null)
   assert.equal(order.createdById, manager.id)
   assert.equal(order.saleSource, 'COUNTER')
@@ -85,6 +88,8 @@ async function main() {
   assert.equal(order.payments.length, 1)
   assert.equal(order.payments[0].amountMinor, 5000n)
   assert.equal(order.productDelivery.status, 'DELIVERED')
+  assert.deepEqual(order.lines.map(row => JSON.parse(row.purchaseInfo)), [gift, physical].map(row => JSON.parse(row.purchaseInfo)), 'counter sales freeze each product promise on its order line')
+  assert.deepEqual(order.lines.map(row => row.deliveryMode), ['CODES', 'PHYSICAL'])
   assert.equal(await db.productDigitalCode.count({ where: { orderId: id } }), 2)
   assert.equal((await db.product.findUniqueOrThrow({ where: { id: gift.id } })).stock, 6)
   assert.equal((await db.product.findUniqueOrThrow({ where: { id: physical.id } })).stock, 7)
@@ -94,6 +99,14 @@ async function main() {
   const replay = await call('POST', '', sale)
   assert.equal(replay.body.orderId, id)
   assert.equal(replay.body.replayed, true)
+  const changedPurchaseInfo = { format: 'CODE', includes: ['Changed catalog promise'], preparationHours: 0, requirements: '', support: '', instructions: 'Changed later', validityDays: 0 }
+  await db.product.update({ where: { id: gift.id }, data: { purchaseInfo: JSON.stringify(changedPurchaseInfo) } })
+  const afterCatalogEdit = await call('POST', '', sale)
+  assert.equal(afterCatalogEdit.body.orderId, id, 'counter idempotent retry preserves the original paid order')
+  const frozen = await db.order.findUniqueOrThrow({ where: { id }, include: { invoice: true, lines: { orderBy: { line: 'asc' } } } })
+  assert.equal(frozen.invoice.totalMinor, 5000n)
+  assert.deepEqual(frozen.lines.map(row => JSON.parse(row.purchaseInfo)), [gift, physical].map(row => JSON.parse(row.purchaseInfo)), 'catalog edits and replay do not rewrite counter line snapshots')
+  assert.deepEqual(frozen.lines.map(row => row.deliveryMode), ['CODES', 'PHYSICAL'])
   assert.equal((await call('POST', '', { ...sale, customerName: 'changed' })).status, 409)
   assert.equal((await call('GET', `?request=${sale.requestId}`)).body.orderId, id)
   for (let attempt = 0; attempt < 2; attempt++) {

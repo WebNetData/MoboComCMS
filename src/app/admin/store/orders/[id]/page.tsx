@@ -15,8 +15,9 @@ import OperationsPanel from '@/components/store/expert-operations/OperationsPane
 import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 import LineInputs, { type InputLine } from './LineInputs'
 import WarrantyPanel from './WarrantyPanel'
-import DeliveryDetailsEditor, { EMPTY_DELIVERY, draftFromTemplate, type DeliveryDraft } from '@/components/admin/store/DeliveryDetailsEditor'
+import OrderLineDeliveryPanel from '@/components/admin/store/OrderLineDeliveryPanel'
 import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-details'
+import DeliveryDetailsEditor, { EMPTY_DELIVERY, draftFromTemplate, type DeliveryDraft } from '@/components/admin/store/DeliveryDetailsEditor'
 import { composeDeliveryDetails } from '@/modules/store/domain/delivery-details'
 
 type Detail = Assignment & {
@@ -57,21 +58,22 @@ export default function StoreOrderPage() {
   if (error) return <StoreShell title="سفارش"><Notice tone="error">{error}</Notice></StoreShell>
   if (!data) return <StoreShell title="سفارش"><div className="sa-skeleton" aria-busy="true" /></StoreShell>
 
-  const options = data.orderStatus === 'PAID' && data.canWork ? nextStatuses(data.fulfilment || 'PENDING').filter(status => data.manager || !['CANCELLED', 'RETURNED'].includes(status)) : []
   const virtual = data.lines.every((line) => line.kind !== 'PHYSICAL')
+  const lineDeliveryManaged = data.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
+  const legacyVirtual = virtual && !lineDeliveryManaged
+  const options = data.orderStatus === 'PAID' && data.canWork ? nextStatuses(data.fulfilment || 'PENDING').filter(status => (data.manager || !['CANCELLED', 'RETURNED'].includes(status)) && !(lineDeliveryManaged && status === 'DELIVERED')) : []
   const step = data.fulfilment === 'DELIVERED' ? TRACKING_STEPS.length : trackingIndex(data.fulfilment || 'PENDING')
   const closed = data.fulfilment === 'CANCELLED' || data.fulfilment === 'RETURNED'
 
   async function move() {
     if (!to) return
     if ((to === 'CANCELLED' || to === 'RETURNED') && !window.confirm(`سفارش «${ACTION_LABEL[to]}» شود؟ این تغییر برگشت‌پذیر نیست.`)) return
-    // The specialist's delivery, checked here first so a missing value is said before anything is sent.
     let digitalDelivery: string | undefined
-    if (virtual && to === 'DELIVERED' && (details.items.length || details.note.trim())) {
+    if (legacyVirtual && to === 'DELIVERED' && (details.items.length || details.note.trim())) {
       try { digitalDelivery = composeDeliveryDetails(details) } catch (error) { setResult({ tone: 'error', text: error instanceof Error ? error.message : 'اطلاعات تحویل معتبر نیست' }); return }
     }
     setBusy(true); setResult(null)
-    const response = await send<Detail>(`/api/admin/store/orders/${id}`, 'POST', { action: 'status', to, trackingCode: tracking ?? undefined, note, digitalDelivery, notify, restock: data?.manager === true && restock })
+    const response = await send<Detail>(`/api/admin/store/orders/${id}`, 'POST', { action: 'status', to, trackingCode: tracking ?? undefined, note, ...(digitalDelivery ? { digitalDelivery } : {}), notify, restock: data?.manager === true && restock })
     setBusy(false)
     if (!response.ok) { setResult({ tone: 'error', text: response.error }); return }
     setData(response.data); setTo(''); setNote(''); setDetails(EMPTY_DELIVERY); setTracking(null)
@@ -101,13 +103,14 @@ export default function StoreOrderPage() {
 
     <div className="sa-cols">
       <div className="sa-stack">
+        {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} onChanged={() => void reload()} />}
         {!virtual && <PackingPanel orderId={data.id} onChanged={() => void reload()} />}
         {!virtual && data.manager && <DeliveryChangePanel orderId={data.id} />}
         {data.manager && !virtual && data.orderStatus === 'PAID' && <WarrantyPanel orderId={data.id} />}
         {data.orderStatus === 'PAID' && <OrderAssignment id={data.id} work={data} onChanged={() => void reload()} />}
         {data.orderStatus === 'PAID' && virtual && (data.ownsExpertWork || data.manager) && ['PENDING', 'PROCESSING'].includes(data.fulfilment) && <OperationsPanel orderId={data.id} onChanged={() => void reload()} />}
         {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ServicesPanel orderId={data.id} role="admin" />}
-        {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ExpertOrderTicket key={`${data.id}-${data.assigneeId}`} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'DELIVERED'].includes(data.fulfilment)} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
+        {data.orderStatus === 'PAID' && data.ownsExpertWork && (virtual || data.lines.some(line => line.kind === 'VIRTUAL')) && <ExpertOrderTicket key={`${data.id}-${data.assigneeId}`} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(data.fulfilment)} allowCompletion={legacyVirtual} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
         <section className="sa-card">
           <header className="sa-card-head"><h2>کالاها</h2><small className="num">{fa(data.lines.reduce((sum, line) => sum + line.quantity, 0))} عدد</small></header>
           <ul className="sa-lines">{data.lines.map((line, index) => <li key={index}>
@@ -127,10 +130,10 @@ export default function StoreOrderPage() {
 
         {options.length > 0 && <section className="sa-card sa-noprint">
           <header className="sa-card-head"><h2>تغییر وضعیت</h2><small>وضعیت فعلی: {isFulfilmentStatus(data.fulfilment) ? FULFILMENT_LABEL[data.fulfilment] : 'در انتظار ایجاد تحویل'}</small></header>
-          <div className="sa-actions" role="radiogroup" aria-label="وضعیت بعدی">{options.map((status) => <button key={status} type="button" role="radio" aria-checked={to === status} className={`sa-action${to === status ? ' is-selected' : ''}${status === 'CANCELLED' || status === 'RETURNED' ? ' is-danger' : ''}`} onClick={() => { setTo(status); if (status === 'DELIVERED' && data.deliveryTemplate && !details.items.length && !details.note) setDetails(draftFromTemplate(data.deliveryTemplate, data.lines.find((line) => line.kind !== 'PHYSICAL')?.variantName || '')) }}>{ACTION_LABEL[status]}</button>)}</div>
+          <div className="sa-actions" role="radiogroup" aria-label="وضعیت بعدی">{options.map((status) => <button key={status} type="button" role="radio" aria-checked={to === status} className={`sa-action${to === status ? ' is-selected' : ''}${status === 'CANCELLED' || status === 'RETURNED' ? ' is-danger' : ''}`} onClick={() => { setTo(status); if (legacyVirtual && status === 'DELIVERED' && data.deliveryTemplate && !details.items.length && !details.note) setDetails(draftFromTemplate(data.deliveryTemplate, data.lines.find((line) => line.kind !== 'PHYSICAL')?.variantName || '')) }}>{ACTION_LABEL[status]}</button>)}</div>
           {to && <div className="sa-form">
             {(to === 'SHIPPED' || to === 'DELIVERED') && !virtual && <label className="sa-field"><span>کد رهگیری مرسوله</span><input className="input" dir="ltr" value={tracking ?? data.trackingCode} onChange={(event) => setTracking(event.target.value)} maxLength={120} /></label>}
-            {virtual && to === 'DELIVERED' && <DeliveryDetailsEditor orderId={data.id} value={details} onChange={setDetails} hasPrevious={data.hasDigitalDelivery} />}
+            {legacyVirtual && to === 'DELIVERED' && <DeliveryDetailsEditor orderId={data.id} value={details} onChange={setDetails} hasPrevious={data.hasDigitalDelivery} />}
             <label className="sa-field"><span>توضیح برای مشتری (اختیاری)</span><textarea className="input" rows={2} value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} /></label>
             <label className="sa-check"><input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} />اطلاع‌رسانی به مشتری (اعلان، پیامک و پوش)</label>
             {(to === 'CANCELLED' || to === 'RETURNED') && <label className="sa-check"><input type="checkbox" checked={restock} onChange={(event) => setRestock(event.target.checked)} />بازگرداندن موجودی کالاها به انبار</label>}

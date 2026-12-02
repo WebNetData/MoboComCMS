@@ -7,7 +7,7 @@ import { parsePermissions } from '@/modules/identity/rbac'
 import { db } from '@/platform/database/prisma'
 import { readJsonSetting } from '@/modules/settings/server'
 import { assignOrder, lockOrderWork, type OrderWorkScope } from '@/modules/store/server/order-work'
-import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
+import { EXPERT_ASSIGNMENT_SCOPE, expertProductId, isMixedOrder } from '@/modules/store/server/order-conversation/scope'
 import { assertExpertAssignment, autoAssignExpertOrder, staffHasOrderAccess } from './routing'
 import type { NextRequest } from 'next/server'
 import { auditAdminStrict } from '@/platform/audit/server'
@@ -41,11 +41,11 @@ function parseWorkId(value: unknown) {
 
 async function activeOrder(tx: Prisma.TransactionClient, orderId: number) {
   const order = await tx.order.findFirst({
-    where: { id: orderId, status: 'PAID', productId: { not: null }, ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING'] } } } },
-    select: { id: true, productId: true, userId: true, assigneeId: true, productDelivery: { select: { status: true } } },
+    where: { id: orderId, status: 'PAID', productId: { not: null }, ...EXPERT_ASSIGNMENT_SCOPE },
+    select: { id: true, productId: true, userId: true, assigneeId: true, lines: { select: { kind: true, productId: true, deliveryMode: true, product: { select: { digitalMode: true, codesWhenEmpty: true } } } }, productDelivery: { select: { status: true } } },
   })
   if (!order || order.productId === null) throw new StoreError('سفارش مجازیِ در حال انجام پیدا نشد', 404, 'ORDER_NOT_FOUND')
-  return order
+  return { ...order, productId: expertProductId(order) }
 }
 
 function assertHolder(order: { assigneeId: number | null }, actorId: number, scope: OrderWorkScope) {
@@ -81,12 +81,14 @@ export async function initializeExpertWork(input: CommandAudit & { orderId: numb
     const existing = await tx.storeExpertWork.findUnique({ where: { orderId } })
     if (existing) return { work: existing }
     const policy = normalizeExpertOperationsPolicy(await readJsonSetting('store.expert-operations.v1', tx))
-    const template = policy.templates.find(row => row.productId === order.productId) || { steps: [{ key: 'service', label: 'انجام خدمت', skill: '' }], warrantyDays: 0, warrantyTerms: '' }
-    await assertExpertAssignment(tx, { orderId, targetId: order.assigneeId!, actorId: input.actorId, manager: input.scope.manager, requiredSkill: template.steps[0]?.skill })
+    const template = policy.templates.find(row => row.productId === order.productId)
+    if (isMixedOrder(order.lines) && !template) return { work: null }
+    const procedure = template || { steps: [{ key: 'service', label: 'انجام خدمت', skill: '' }], warrantyDays: 0, warrantyTerms: '' }
+    await assertExpertAssignment(tx, { orderId, targetId: order.assigneeId!, actorId: input.actorId, manager: input.scope.manager, requiredSkill: procedure.steps[0]?.skill })
     const work = await tx.storeExpertWork.create({ data: {
-      orderId, version: 1, template: JSON.stringify(template.steps), stepIndex: 0,
-      status: template.steps.length ? 'ACTIVE' : 'READY_TO_DELIVER', holdReason: '', holdUntil: null, heldAt: null, followupNotifiedAt: null,
-      warrantyDays: template.warrantyDays, warrantyTerms: template.warrantyTerms,
+      orderId, version: 1, template: JSON.stringify(procedure.steps), stepIndex: 0,
+      status: procedure.steps.length ? 'ACTIVE' : 'READY_TO_DELIVER', holdReason: '', holdUntil: null, heldAt: null, followupNotifiedAt: null,
+      warrantyDays: procedure.warrantyDays, warrantyTerms: procedure.warrantyTerms,
     } })
     await recordWork(tx, input, 'initialize')
     return { work }
@@ -239,7 +241,7 @@ export async function runExpertAutoAssignment(actorId: number, limit = 50) {
   if (!user || !staffHasOrderAccess(user) || (user.roleId !== null && !parsePermissions(user.roleRef?.permissions || '').includes('orders.manage'))) throw new StoreError('تخصیص خودکار به هویت فعال مدیر سفارش‌ها نیاز دارد', 403, 'MANAGER_REQUIRED')
   const policy = normalizeExpertOperationsPolicy(await readJsonSetting('store.expert-operations.v1'))
   if (!policy.autoAssign) return { assigned: 0, skipped: 0 }
-  const orders = await db.order.findMany({ where: { status: 'PAID', assigneeId: null, productId: { not: null }, ...VIRTUAL_ORDER, productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING'] } } } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: Math.max(1, Math.min(200, Math.trunc(limit))), select: { id: true } })
+  const orders = await db.order.findMany({ where: { status: 'PAID', assigneeId: null, productId: { not: null }, ...EXPERT_ASSIGNMENT_SCOPE }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: Math.max(1, Math.min(200, Math.trunc(limit))), select: { id: true } })
   let assigned = 0, skipped = 0
   for (const order of orders) {
     try { await autoAssignExpertOrder({ orderId: order.id, scope: { actorId, manager: true } }); assigned += 1 }

@@ -29,8 +29,8 @@ export default async function LibraryPage() {
   const viewer = await getViewer()
   if (!viewer.userId) redirect('/login?next=/dashboard/library')
   const userId = viewer.userId
-  const [locale, reviewsOn, gamesModuleOn, musicOn, cinemaOn, paywallOn] = await Promise.all([
-    getServerLocale(), isModuleEnabled('reviews'), isModuleEnabled('games'), isModuleEnabled('music'), isModuleEnabled('cinema'), isModuleEnabled('paywall'),
+  const [locale, reviewsOn, gamesModuleOn, musicOn, cinemaOn, paywallOn, storeOn] = await Promise.all([
+    getServerLocale(), isModuleEnabled('reviews'), isModuleEnabled('games'), isModuleEnabled('music'), isModuleEnabled('cinema'), isModuleEnabled('paywall'), isModuleEnabled('store'),
   ])
   const gamesOn = gamesModuleOn && (await getGamesSettings()).libraryEnabled
   const fa = locale === 'fa'
@@ -68,6 +68,7 @@ export default async function LibraryPage() {
     </header>
     {prompts && <MemberPromptShelf data={prompts} />}
     <div className="ulib-summary">
+      {(storeOn || paywallOn) && <Link href="/dashboard/purchases" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="bag" size={19} /></span><small>{fa ? 'محصولات مجازی من' : 'My virtual products'}</small><b>↗</b><span>{fa ? 'مشاهدهٔ خریدها و دریافت‌ها' : 'View purchases and delivery'}</span></Link>}
       {favorites && <Link href="/favorites" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="heart" size={19} /></span><small>{fa ? 'علاقه‌مندی‌ها' : 'Favorites'}</small><b>{number(favorites.total)}</b><span>{fa ? 'نمایش همهٔ موارد' : 'View all items'}</span></Link>}
       {games && <Link href="/dashboard/games" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="devices" size={19} /></span><small>{fa ? 'بازی‌های من' : 'My games'}</small><b>{number(Object.values(games.counts).reduce((sum, value) => sum + value, 0))}</b><span>{fa ? 'مشاهدهٔ قفسه‌های بازی' : 'View game shelves'}</span></Link>}
       {playlists && <Link href="/music/my-playlists" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="music" size={19} /></span><small>{fa ? 'پلی‌لیست‌های من' : 'My playlists'}</small><b>{number(playlists.length)}</b><span>{fa ? 'مدیریت پلی‌لیست‌ها' : 'Manage playlists'}</span></Link>}

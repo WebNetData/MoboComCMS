@@ -33,7 +33,7 @@
 .fileInput { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .fileList { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .fileRow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--sa-line, var(--border)); border-radius: 10px; background: var(--card); }
-.fileBadge { display: grid; place-items: center; height: 30px; border-radius: 7px; background: color-mix(in srgb, var(--primary) 9%, var(--card)); color: var(--primary); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; }
+.fileBadge { display: grid; place-items: center; height: 30px; border-radius: 7px; background: color-mix(in srgb, var(--primary) 9%, var(--card)); color: var(--sa-text, var(--fg)); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; }
 .fileName { display: grid; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .fileSize { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .fileError { margin: 0; color: var(--danger, #b91c1c); font-size: 12px; }

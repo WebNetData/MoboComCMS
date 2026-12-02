@@ -7,6 +7,7 @@ import { readDeliveryDetails, type DeliveryDetails } from '@/modules/store/domai
 import { getStoreSettings } from '@/modules/store/server/catalog'
 import { orderDeliveryTemplate } from '@/modules/store/server/delivery-template'
 import { getSiteConfig } from '@/modules/site/config/store'
+import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 import type { DeliveryNotice } from '@/modules/store/domain/delivery-details'
 import type { DeliveryCardData } from '@/modules/store/domain/card-designs'
 
@@ -36,15 +37,22 @@ export type BuyerDelivery = {
 /** The hand delivery of the buyer's own paid virtual order; null for any other order. */
 export async function buyerDelivery(userId: number, orderId: number): Promise<BuyerDelivery | null> {
   const order = await db.order.findFirst({
-    where: { id: orderId, userId, status: 'PAID', ...VIRTUAL_ORDER },
-    select: { assigneeId: true, createdAt: true, productId: true, product: { select: { name: true } }, lines: { select: { productId: true, name: true }, orderBy: { line: 'asc' } }, invoice: { select: { paidAt: true } }, productDelivery: { select: { status: true, digitalDelivery: true, deliveredAt: true } } },
+    where: { id: orderId, userId, status: 'PAID', invoice: { is: { status: 'PAID' } }, ...VIRTUAL_ORDER },
+    select: { assigneeId: true, createdAt: true, productId: true, product: { select: { name: true } }, lines: { select: { id: true, line: true, kind: true, deliveryMode: true, delivery: { select: { id: true } }, productId: true, name: true }, orderBy: { line: 'asc' } }, invoice: { select: { paidAt: true } }, productDelivery: { select: { status: true, digitalDelivery: true, deliveredAt: true } }, returns: { where: { status: 'REFUNDED' }, select: { id: true } } },
   })
   if (!order) return null
   const status = order.productDelivery?.status || 'PENDING'
   let details: BuyerDelivery['details'] = null
   // Readable only once delivered, and only by the buyer whose order it is (the query above).
-  if (status === 'DELIVERED' && order.productDelivery?.digitalDelivery) {
+  const legacySingle = order.lines.length === 1 && !order.lines[0].deliveryMode && !order.lines[0].delivery && status === 'DELIVERED'
+  const legacyShared = (order.lines.length === 0 || order.lines.length > 1 && order.lines.every(line => !line.deliveryMode && !line.delivery)) && order.returns.length === 0 && status === 'DELIVERED'
+  if (legacyShared && order.productDelivery?.digitalDelivery) {
     try { details = readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery)) } catch { details = null }
+  } else if (legacySingle && order.productDelivery?.digitalDelivery) {
+    const projection = await customerOrderLineDeliveries(userId, orderId, true)
+    if (projection[0]?.canAccess && !projection[0].legacyShared) {
+      try { details = readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery)) } catch { details = null }
+    }
   }
   const [{ staffDeliveryHours, deliveredNote }, template, site] = await Promise.all([getStoreSettings(), orderDeliveryTemplate(order), getSiteConfig()])
   const card = template?.card ? { product: order.lines[0]?.name || order.product?.name || '', brand: { title: site.brand || '', logo: site.logo || '' }, design: template.design } : null

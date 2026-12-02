@@ -1131,6 +1131,7 @@ model ProductAttributeGroup {
 }
 
 model Product {
+  purchaseInfo String @default("{}")
   contentDemands ContentDemand[]
 
   custodyResolutions ReturnCustodyResolution[]
@@ -3580,6 +3581,10 @@ model CartLine {
 
 /// Snapshot of each product line of a store order (price and name at purchase time).
 model OrderLine {
+  purchaseInfo String @default("{}")
+  deliveryMode String @default("")
+  delivery OrderLineDelivery?
+  deliveryFiles OrderDeliveryFile[]
   warrantyDevices StoreWarrantyDevice[]
 
   deviceIdentifiers String @default("[]") // sold-device snapshots, one entry per identified physical unit
@@ -3613,6 +3618,7 @@ model OrderLine {
   product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@unique([orderId, line])
+  @@unique([id, orderId])
   @@index([productId])
   @@index([sellerId, createdAt])
 }
@@ -5237,6 +5243,8 @@ model OrderSecureRequest {
 }
 
 model OrderDeliveryFile {
+  lineId Int?
+  line OrderLine? @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
   id Int @id @default(autoincrement())
   orderId Int
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -5246,6 +5254,25 @@ model OrderDeliveryFile {
   sizeBytes BigInt
   sha256 String
   createdAt DateTime @default(now())
+  @@index([orderId])
+}
+
+/// A staff-completed virtual line; aggregate ProductDelivery and money keep their existing owners.
+model OrderLineDelivery {
+  id Int @id @default(autoincrement())
+  orderId Int
+  lineId Int @unique
+  line OrderLine @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
+  version Int @default(1)
+  status String @default("DELIVERED")
+  digitalDelivery String @default("")
+  completionKey String @unique
+  completionHash String
+  deliveredBy Int?
+  deliveredAt DateTime @default(now())
+  expiresAt DateTime?
+  erasedAt DateTime?
+  @@unique([lineId, orderId])
   @@index([orderId])
 }
 

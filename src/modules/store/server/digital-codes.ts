@@ -200,7 +200,10 @@ export async function deliverDigitalCodes(orderId: number) {
     if (!noted) await db.orderEvent.create({ data: { orderId, status: 'CODES_SHORT', note: `کد کافی روی قفسه نبود (${short.toLocaleString('fa-IR')} واحد)؛ با افزودن کد به محصول، خودکار تحویل می‌شود`, visible: false } })
     return { codeLines: order.lines.length, short, delivered: false }
   }
-  if (order.other) return { codeLines: order.lines.length, short: 0, delivered: false }
+  if (order.other) {
+    await db.$transaction(async tx => { await (await import('@/modules/store/server/packing')).lockOrderDispatch(tx, orderId); await (await import('@/modules/store/server/line-delivery')).finishVirtualLines(tx, orderId, null) })
+    return { codeLines: order.lines.length, short: 0, delivered: false }
+  }
   const delivery = await db.productDelivery.findUnique({ where: { orderId }, select: { status: true } })
   if (!delivery || delivery.status === 'DELIVERED') return { codeLines: order.lines.length, short: 0, delivered: delivery?.status === 'DELIVERED' }
   if (delivery.status !== 'PENDING' && delivery.status !== 'PROCESSING') return { codeLines: order.lines.length, short: 0, delivered: false }

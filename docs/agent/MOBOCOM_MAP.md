@@ -1,3 +1,10 @@
+Store purchases2026-12-03: `store/domain/purchase-info` validates Catalog terms;
+Checkout/Counter freeze OrderLine facts. `store/server/line-delivery` owns safe
+line status/manual receipt commands, composing existing product files/code pool/
+logistics and Support. `server/virtual-purchases` lists secret-free summaries for
+the existing `/dashboard/purchases` page. No duplicated Paywall grants.
+[Continuation, checks and rollback](handoffs/STORE_EXPERT_DELIVERY.md#purchase-promises-independent-lines-and-virtual-library--2026-12-03).
+
 Store shipping areas2026-12-02: Shipping owns origin/geometry, method/free-rule
 applicability, parcel child states and safe tracking through its current public
 `server/carriers.ts` address. Catalog owns physical shipping flags; Checkout,

@@ -1,3 +1,89 @@
+## Purchase promises, independent lines and virtual library — 2026-12-03
+
+**Authoritative checkout:** `.mobocom/store-purchase-library`, branch
+`feat/store-purchase-library-2026-12-02`, from owner-merged PR560/main
+`b7e8ea69bfd0bdba1f23d8aa18ce4bc3ac818acc`. Owner requested proposals3/4/5.
+Published on explicit owner request in
+[PR561](https://github.com/WebNetData/MoboComCMS/pull/561) to `main`.
+Verified implementation commit: `183a59d62b67b7f0523d4f8a1e83008fca0ef6d9`.
+The publication receipt changes documentation only; no hosted workflow was
+dispatched. The owner merges and deploys. No production migration or deployment
+has run. [Accepted spec](../../specs/store-purchase-library/SPEC.md).
+
+- Catalog's optional `purchaseInfo` explains output, preparation estimate,
+  prerequisites, support, validity and guide near the existing purchase controls.
+  AUTO uses configuration labels, never stored template values or buyer secrets.
+  Admin can add/edit/remove rows, including a new empty editing row. Checkout and
+  Counter freeze validated terms and the execution mode on each OrderLine.
+- Store's canonical `server/line-delivery` projects physical logistics, existing
+  automatic files/codes and the new encrypted manual receipt independently.
+  Managers/current holders complete one virtual line with fields, a note, private
+  files or their combination. No customer receipt acknowledgment. Existing stage,
+  charge, paid invoice, holder, strict audit and Order lock guards still apply.
+  Unique completion keys and immutable receipts protect replay/concurrent writes.
+  All-virtual completion uses the existing parent transition; physical shipment
+  completion never finishes a virtual sibling. Counter's explicit handoff remains.
+- Existing `/dashboard/purchases` composes Store purchases and Paywall purchases,
+  with search, type/status, bounded cursor scans and safe legacy order links.
+  No arbitrary500-history cap, secret search fields, copied grants or new identity.
+  Details are fetched fresh; secret fields require reveal; files use private byte
+  serving and current exact-buyer checks. New filter/navigation context clears
+  old results before a delayed fetch, preventing a click on stale search results.
+- Partial quantity refunds preserve access for remaining units. Full line refund
+  wipes encrypted manual results, while receipts and finance history remain.
+  Known expiry and account erasure close access; malformed refund history fails
+  closed. Product-file direct downloads honor frozen known validity. No guessed
+  expiry/SLA, historical credential-to-line mapping or provider integration.
+- Mixed manual orders use the same protected Support conversation and secure
+  request owner, even after physical delivery. Expertise routing resolves the
+  eligible virtual product; global VIRTUAL_ORDER financial meaning stays intact.
+  An order-scoped secure request remains while sibling work is pending, then is
+  cancelled/wiped after the last eligible completion. Delayed notices recheck that
+  source. Legacy shared results remain only in the original guarded order view.
+
+### Data and recovery
+
+Additive `20270425120000_store_line_delivery` is registered in the release manifest:
+Product/OrderLine purchaseInfo, frozen OrderLine.deliveryMode, OrderLineDelivery,
+nullable OrderDeliveryFile.lineId and same-order composite foreign keys. Historical
+rows remain unfrozen; ambiguous shared results are not duplicated. Both schemas
+match. The migration applied to the isolated empty PostgreSQL database.
+
+Retain the additive columns/receipts on rollback. Hide the new UI and restore the
+prior application only after draining unfinished new multi-line work; the prior
+application cannot read new per-line receipts. Do not drop data or rewrite money.
+Core Billing/Wallet/Pay amounts and provider behavior are unchanged.
+
+### Verification and limits
+
+Executed evidence and source/runtime hashes are recorded in
+[`store-purchase-library-2026-12-03.json`](../evidence/store-purchase-library-2026-12-03.json).
+Fourteen native PostgreSQL suites and111 units passed; TS7, source/import,
+architecture, schema/money, release manifest, audit/security and diff gates passed.
+All267 migrations applied to the empty private database. Edge exercised four main
+flows and error/retry/filter/keyboard/copy states:18 scoped axe-clean views at1440,
+768 and390 in both themes, no overflow or page errors.73 changed runtime files
+matched their canonical source hashes. Semgrep's three scoped rules reported0;
+redacted Gitleaks reported0. Doctor scanned15 TSX files, exit0 with52 advisories.
+Native checks run as UID1000 with a disposable PostgreSQL role and no `.env`.
+They cover actual locks, Support, audit, invoice/refund, private file bytes,
+same-order constraints, races, replay, erasure, expiry and505-entry pagination.
+Checkout/Counter regressions preserve paid terms and amounts after catalog edits.
+The independent review found no remaining concrete secret/money blocker; its
+file-mode mismatch was resolved by refusing automatic-mode staff attachments.
+An isolated-copy buyer-guard mutation was detected by the foreign-buyer assertion;
+the canonical source was untouched. Browser checks use synthetic accounts and no
+external destinations. Scoped contrast defects found in the dark file badge and
+library token fallbacks were fixed with existing MoboCom/SDS semantic tokens.
+The private container/database/role and local private session files were removed;
+the original app's bind remained unchanged and its readiness/session endpoints
+on3000 returned200. No shared dependency volume was modified.
+
+React Doctor exits0 with advisories; its maintainability subcheck remains incomplete.
+Live gateways, carrier booking, SMS delivery, real money, production data and
+deployment are unverified. No hosted workflows were dispatched. This is bounded
+Store evidence, not a whole-site or production-readiness claim.
+
 ## Expert operations continuation — 2026-12-02
 
 Published on explicit owner request in

@@ -13,7 +13,7 @@ import s from './ExpertOrderTicket.module.css'
 
 type Message = { id: number; staff: boolean; text: string; createdAt?: string; attachments?: TicketAttachmentView[] }
 type ExpertTicket = Ticket & { messages: Message[] }
-type Snapshot = { ticket: ExpertTicket | null; delivery: OrderConversationDelivery | null }
+type Snapshot = { ticket: ExpertTicket | null; delivery: OrderConversationDelivery | null; secureInputActive?: boolean }
 const STATUS: Record<string, string> = { PENDING: 'منتظر پاسخ مشتری', OPEN: 'منتظر پاسخ کارشناس', CLOSED: 'گفت‌وگو بسته شد' }
 
 async function request(endpoint: string, signal?: AbortSignal, input?: unknown, files: File[] = []) {
@@ -23,7 +23,7 @@ async function request(endpoint: string, signal?: AbortSignal, input?: unknown, 
   return value as Snapshot
 }
 
-export default function ExpertOrderTicket({ endpoint, writable = true, onCompleted, deliveryTemplate, variantName = '' }: { endpoint: string; writable?: boolean; onCompleted?: () => void; deliveryTemplate?: ProductDeliveryTemplate | null; variantName?: string }) {
+export default function ExpertOrderTicket({ endpoint, writable = true, allowCompletion = true, onCompleted, deliveryTemplate, variantName = '' }: { endpoint: string; writable?: boolean; allowCompletion?: boolean; onCompleted?: () => void; deliveryTemplate?: ProductDeliveryTemplate | null; variantName?: string }) {
   const params = useParams<{ id?: string }>()
   const orderId = Number(params?.id)
   const panel = useRef<HTMLElement>(null)
@@ -89,12 +89,12 @@ export default function ExpertOrderTicket({ endpoint, writable = true, onComplet
     {!loaded && <p className={s.hint} role="status">در حال دریافت گفتگو…</p>}
     {ticket && <ol className={s.thread} aria-label="پیام‌های سفارش" tabIndex={0}>{ticket.messages.map(item => <li key={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? 'کارشناس' : 'مشتری'}</b>{item.createdAt && <time>{new Date(item.createdAt).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</time>}</div><p dir="auto">{item.text}</p><TicketAttachmentList files={item.attachments} /></li>)}</ol>}
     {snapshot.delivery && <section className={s.result} aria-label="نتیجهٔ ثبت‌شده برای مشتری"><h4>نتیجهٔ تحویل</h4>{snapshot.delivery.deliveredAt && <time>{new Date(snapshot.delivery.deliveredAt).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })}</time>}<DeliveredDetails orderId={snapshot.delivery.orderId} items={snapshot.delivery.items} note={snapshot.delivery.note} files={snapshot.delivery.files} downloadBase={`/api/admin/store/orders/${snapshot.delivery.orderId}`} /></section>}
-    {orderId > 0 && !isFormExpert && !snapshot.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="staff" disabled={!writable || busy} />}
+    {orderId > 0 && !isFormExpert && snapshot.secureInputActive !== false && !snapshot.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="staff" disabled={!writable || busy} />}
       {writable && (ticket?.status !== 'CLOSED' || Boolean(snapshot.delivery?.deliveredAt)) && <div className={s.actions}>
       <button type="button" className="btn btn-secondary" onClick={() => { setCompose('message'); setMessage(''); setFiles([]) }}>ارسال پیام</button>
         {ticket?.status !== 'CLOSED' && !snapshot.delivery?.deliveredAt && <button type="button" className="btn btn-secondary" onClick={() => { setCompose('detail'); setMessage('') }}>درخواست پاسخ مشتری</button>}
         {(isFormExpert || orderId > 0) && ticket?.status !== 'CLOSED' && !snapshot.delivery?.deliveredAt && <button type="button" className="btn btn-secondary" onClick={() => { setCompose('verification'); setMessage('') }}>درخواست تأیید ورود</button>}
-        {!isFormExpert && ticket?.status !== 'CLOSED' && snapshot.delivery?.deliveredAt == null && orderId > 0 && <button type="button" className="btn btn-primary" onClick={() => { setCompose('complete'); setDetails(deliveryTemplate ? draftFromTemplate(deliveryTemplate, variantName) : EMPTY_DELIVERY); setFiles([]) }}>ثبت نتیجه و تکمیل سفارش</button>}
+        {allowCompletion && !isFormExpert && ticket?.status !== 'CLOSED' && snapshot.delivery?.deliveredAt == null && orderId > 0 && <button type="button" className="btn btn-primary" onClick={() => { setCompose('complete'); setDetails(deliveryTemplate ? draftFromTemplate(deliveryTemplate, variantName) : EMPTY_DELIVERY); setFiles([]) }}>ثبت نتیجه و تکمیل سفارش</button>}
     </div>}
     {compose && <form className={s.composer} onSubmit={submit}>
       <h4>{compose === 'complete' ? 'نتیجهٔ انجام سفارش' : compose === 'detail' ? 'درخواست پاسخ مشتری' : compose === 'verification' ? 'تأیید در سرویس اصلی' : 'پیام به مشتری'}</h4>
