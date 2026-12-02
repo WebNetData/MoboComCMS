@@ -1,3 +1,5 @@
+2026-12-02 owner authorizes manual overpayment: service+surplus wallet or all-wallet, with actual gross fees, preserved original financial facts and explicit preview. Reuse the existing resolution and guarded versioned bot receiver; no automatic mismatch approval. [Contract](../specs/mobocom-pay/SPEC.md#overpaid-bot-receipt-choices--owner-2026-12-02).
+
 2026-12-02 owner clarifies underpaid merchant bot service orders: do not deliver
 service; authorized manual bank verification may resolve actual gross into the
 same customer's external bot wallet. Ordinary purchase PAID/verify/webhook must

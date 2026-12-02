@@ -56,7 +56,7 @@ export default function BotOperationDetail({ id, revision, busy, onBusy, onClose
     {saved && <p role="status">{saved === 'status' ? 'استعلام در صف است. نتیجه در سابقهٔ بررسی نمایش داده می‌شود.' : 'تصمیم ثبت شد و اطلاعات به‌روز می‌شود.'}</p>}
     {detail && operation && <>
       <p>سفارش <bdi>{operation.externalId}</bdi> · {operation.terminalName}</p>
-      {walletOnly && <p className={s.notice}>این عملیات فقط شارژ کیف پول مشتری در ربات است. سرویس سفارش اصلی تحویل داده نمی‌شود؛ «ارسال موفق» به معنی پاسخ قطعی ربات برای همین شارژ است.</p>}
+      {walletOnly && <p className={s.notice}>این عملیات فقط شارژ کیف پول مشتری در ربات است. وضعیت سرویس را در پرداخت اصلی پیگیری کنید؛ «ارسال موفق» این عملیات فقط پاسخ قطعی همان شارژ است.</p>}
       <p>پرداخت: {labels[operation.paymentStatus] || operation.paymentStatus} · مبلغ سفارش: {money(operation.amountRial)} · مبلغ نهایی: {money(operation.totalRial)}</p>
       {operation.paymentStatus === 'PAID' && <p className={s.notice}>{operation.creditMatches ? 'مبلغ خالص و ثبت درآمد کیف پول با این پرداخت مطابقت دارد.' : 'ثبت درآمد با این پرداخت مطابقت ندارد؛ پیش از تصمیم مالی، موضوع را با پشتیبانی بررسی کنید.'}</p>}
       <p>قانون مسیر: {detail.routing?.ruleName || 'بدون قانون ثبت‌شده'} · روش‌ها: {detail.routing?.gateways.map(item => item.name).join('، ') || 'ثبت نشده'}</p>

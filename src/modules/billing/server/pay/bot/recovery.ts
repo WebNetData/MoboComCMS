@@ -6,6 +6,7 @@ import { overdueDelivery } from './operations'
 import { canRequestBotStatus } from './delivery-access'
 import { botStatusCheckKey, enqueueBotStatusCheck } from './status-recovery'
 import { botWalletUrl } from '@/modules/billing/domain/pay-bot-wallet'
+import { queueWalletSurplus } from './surplus-delivery'
 
 export async function botDeliveries(actor: PayActor): Promise<PayBotDeliveryView[]> {
   return payTransaction(async tx => {
@@ -55,6 +56,7 @@ export async function recoverBotDelivery(actor: PayActor, input: Record<string, 
       ...(retry ? { configVersion: row.integration.version, callbackUrl: row.deliveryAction === 'WALLET_ONLY' ? botWalletUrl(row.integration.callbackUrl) : row.integration.callbackUrl, callbackTokenCiphertext: row.integration.callbackTokenCiphertext, ackPolicy: row.integration.ackPolicy, attemptToken: '', httpStatus: null } : { confirmedAt: new Date() }),
     } })
     if (!claim.count) throw new PayError('نتیجه هم‌زمان تغییر کرده است', 409)
+    if (!retry && row.deliveryAction === 'ORDER') await queueWalletSurplus(tx, row.paymentId)
     if (retry) await enqueue('pay.bot-delivery', { deliveryId: row.id }, { dedupeKey: 'pay-bot-explicit:' + row.id + ':' + (row.version + 1) }, tx)
     await payAudit(tx, actor, retry ? 'bot.explicit-retry' : 'bot.external-confirmation', row.id, { paymentId: row.paymentId, before: row.status, duplicateRiskAccepted: retry })
     return { saved: true }

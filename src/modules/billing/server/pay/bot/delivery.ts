@@ -11,11 +11,13 @@ import { botDeliveryRow, botDeliverySectionAllowed, canDeliverBot } from './deli
 import { enqueueBotStatusCheck, reconcileBotStatus } from './status-recovery'
 import { botWalletAcknowledged, parseBotWalletCredit } from '@/modules/billing/domain/pay-bot-wallet'
 import { sendBotWalletCredit } from './wallet-transport'
+import { queueWalletSurplus } from './surplus-delivery'
 
 /** Called only after the payment's status and Wallet link were claimed in the same transaction. */
 export async function queueBotDelivery(tx: Prisma.TransactionClient, paymentId: string) {
   const row = await tx.payBotDelivery.findUnique({ where: { paymentId } })
   if (!row || row.status !== 'WAITING') return
+  if (row.deliveryAction === 'WALLET_ONLY' && parseBotWalletCredit(row.walletPayload).disposition === 'SURPLUS') return
   const claimed = await tx.payBotDelivery.updateMany({ where: { id: row.id, status: 'WAITING', version: row.version }, data: { status: 'QUEUED', version: { increment: 1 } } })
   if (claimed.count !== 1) throw new Error('Bot delivery intent changed')
   await enqueue('pay.bot-delivery', { deliveryId: row.id }, { dedupeKey: 'pay-bot:' + row.id }, tx)
@@ -87,6 +89,7 @@ export async function deliverBotPayment(payload: Record<string, unknown>) {
   await payTransaction(async tx => {
     const claim = await tx.payBotDelivery.updateMany({ where: { id, status: 'SENDING', attemptToken: attempt.token }, data: { status, lastCode: code, httpStatus, confirmedAt: status === 'SENT' ? new Date() : null, version: { increment: 1 } } })
     if (!claim.count) return
+    if (status === 'SENT' && attempt.row.deliveryAction === 'ORDER') await queueWalletSurplus(tx, attempt.row.paymentId)
     if (status === 'UNKNOWN' && attempt.row.statusRecovery) await enqueueBotStatusCheck(tx, id, attempt.row.version + 2)
     if(status==='QUEUED')await enqueue('pay.bot-delivery',{deliveryId:id},{dedupeKey:'pay-bot-not-sent:'+id+':'+attempt.token,runAt:new Date(Date.now()+botRetryDelay(attempt.row.attempts+1))},tx)
     await payAudit(tx, { id: attempt.row.payment.merchant.userId, email: attempt.row.payment.merchant.user.email }, 'bot.result', id, { paymentId: attempt.row.paymentId, status, code, httpStatus })

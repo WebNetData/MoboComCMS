@@ -2,6 +2,7 @@ const { test } = require('node:test'), assert = require('node:assert/strict')
 const load = require('./connected-source-loader.cjs')()
 const { parseBotWalletCredit, botWalletAcknowledged, botWalletCapability, botWalletUrl } = load('src/modules/billing/domain/pay-bot-wallet.ts')
 const { walletResolutionAmounts } = load('src/modules/billing/domain/pay-wallet-resolution.ts')
+const { overpaymentAmounts } = load('src/modules/billing/domain/pay-wallet-resolution.ts')
 const request = { version: 1, actions: 'wallet_credit_v1', delivery_id: 'c0d04abb-18bb-4a14-938a-64be786a9e34', order_id: 'order-123', user_id: '123456789', requested_amount_rial: '750000', received_amount_rial: '740000', credit_amount_rial: '725200', currency: 'IRR' }
 const proof = { version: 1, delivery_id: request.delivery_id, order_id: request.order_id, user_id: request.user_id, credit_amount_rial: request.credit_amount_rial, currency: 'IRR', status: 'credited', service_delivered: false }
 
@@ -43,4 +44,42 @@ test('actual gross fees preserve chosen shares, cap and whole-toman customer cre
   assert.equal(walletResolutionAmounts('740000',JSON.stringify({...terms,feeBps:0,customerFeeShareBps:0})).feeRial,0n)
   for(const amount of ['0','740001','9223372036854775808'])assert.throws(()=>walletResolutionAmounts(amount,JSON.stringify(terms)))
   assert.throws(()=>walletResolutionAmounts('10',JSON.stringify({...terms,flatFeeRial:'10'})))
+})
+
+test('V2 overpayment proof binds mode and paid order without claiming service completion', () => {
+  for (const disposition of ['ALL_WALLET','SURPLUS']) {
+    const body = { ...request, version: 2, actions: 'wallet_credit_v2', received_amount_rial: '900000', credit_amount_rial: disposition === 'SURPLUS' ? '132000' : '882000', disposition }
+    assert.deepEqual(parseBotWalletCredit(JSON.stringify(body)), body)
+    const ack = { version: 2, delivery_id: body.delivery_id, order_id: body.order_id, user_id: body.user_id, credit_amount_rial: body.credit_amount_rial, currency: 'IRR', status: 'credited', disposition, order_paid: disposition === 'SURPLUS' }
+    assert.equal(botWalletAcknowledged(200, JSON.stringify(ack), body), true)
+    for (const patch of [{ order_paid: !ack.order_paid }, { disposition: disposition === 'SURPLUS' ? 'ALL_WALLET' : 'SURPLUS' }, { version: 1 }, { service_delivered: true }, { credit_amount_rial: '1' }]) assert.equal(botWalletAcknowledged(200, JSON.stringify({ ...ack, ...patch }), body), false)
+    for (const patch of [{ received_amount_rial: '740000' }, { version: 1 }, { disposition: 'PURCHASE' }, { credit_amount_rial: '900010' }]) assert.throws(() => parseBotWalletCredit(JSON.stringify({ ...body, ...patch })))
+  }
+  assert.throws(() => parseBotWalletCredit(JSON.stringify({ ...request, version: 2, actions: 'wallet_credit_v2', received_amount_rial: '900000', credit_amount_rial: '150010', disposition: 'SURPLUS' })))
+})
+
+test('V2 saved capability explicitly proves surplus-after-paid without accepting V1', () => {
+  const c = { version: 2, profile: 'CIRO_WALLET_V2', wallet_only: true, idempotency: true, status_query: true, currency: 'IRR', service_guard: true, surplus_after_paid: true }
+  assert.equal(botWalletCapability(200, JSON.stringify(c), 'CIRO_WALLET_V2'), true)
+  for (const patch of [{ version: 1 }, { surplus_after_paid: false }, { profile: 'CIRO_WALLET_V1' }, { service_guard: false }]) assert.equal(botWalletCapability(200, JSON.stringify({ ...c, ...patch }), 'CIRO_WALLET_V2'), false)
+})
+
+test('overpayment aggregate fees preserve cap/flat/split and allocate only incremental child fees', () => {
+  for (const share of [0,3333,5000,10000]) for (const cap of [0n,1000n]) for (const flat of [0n,800n]) {
+    const bps=200n,P=750000n,F0=cap>0n?cap:(P*bps+9999n)/10000n+flat,C0=F0*BigInt(share)/10000n
+    const original={amountMinor:P,totalMinor:P+C0,feeMinor:F0,netMinor:P+C0-F0}
+    const A=120n+(10n-original.totalMinor%10n)%10n
+    const terms=JSON.stringify({feeBearer:share===10000?'CUSTOMER':'MERCHANT',feeBps:200,flatFeeRial:String(flat),feeCapRial:String(cap),customerFeeShareBps:share})
+    for(const mode of ['OVERPAID_WALLET','SERVICE_SURPLUS']) {
+      const r=overpaymentAmounts('900000',terms,mode,original,A),service=mode==='SERVICE_SURPLUS'
+      assert.equal(r.receivedRial,r.merchantCreditRial+r.feeRial)
+      assert.equal(r.receivedRial,r.customerCreditRial+r.customerFeeRial+(service?P:0n))
+      assert.equal(r.childTotalRial+(service?original.totalMinor:0n),r.receivedRial)
+      assert.equal(r.childFeeRial+(service?F0:0n),r.feeRial)
+      assert.equal(r.childNetRial+(service?original.netMinor:0n),r.merchantCreditRial)
+      assert.equal(r.customerCreditRial%10n,0n);assert.equal(r.collectionAdjustmentRial,A)
+    }
+  }
+  const incompatible={amountMinor:750000n,totalMinor:750000n,feeMinor:90000n,netMinor:660000n}
+  assert.throws(()=>overpaymentAmounts('900000',JSON.stringify({feeBearer:'MERCHANT',feeBps:0,flatFeeRial:'0',feeCapRial:'0',customerFeeShareBps:0}),'SERVICE_SURPLUS',incompatible,0n))
 })

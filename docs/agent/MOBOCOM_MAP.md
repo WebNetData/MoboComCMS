@@ -1,3 +1,9 @@
+Pay overpayment2026-12-02: Billing's existing receipt resolution keeps original
+service PAID plus incremental child wallet, or cancelled original/full-gross
+wallet. One actual gross fee, retained quote adjustment, strict V2 receiver and
+separate service/wallet delivery; no new financial/identity owner. Additive262,
+native PG/PHP upgrade/races and browser evidence in [Pay handoff](handoffs/MOBOCOM_PAY.md#overpayment-service-and-wallet-choices--2026-12-02).
+
 Pay underpaid bot wallet2026-12-02: existing Billing receipt review, canonical
 child collection/Wallet, immutable actual-gross fee policy/disposition and bot
 Operations WALLET_ONLY. Guarded Mirza/Ciro receiver bundle, no original service

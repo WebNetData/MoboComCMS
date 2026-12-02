@@ -1,3 +1,62 @@
+## Overpaid bot receipt choices — owner 2026-12-02
+
+Owner authorized recommendation2: human verified overpayment may become either
+SERVICE_SURPLUS (original service payment plus remaining external bot wallet)
+or OVERPAID_WALLET (cancel original service, whole actual amount allocated to
+customer wallet after selected fees). No automatic discrepancy approval.
+Continue existing Billing PayWalletResolution/receipt/Wallet/Operations owners.
+
+Actual gross R must exceed original payable total and any frozen automatic
+quote collectedRial. Reuse frozen policy or explicit legacy current-policy
+acknowledgement. Compute F and customer share once on R, preserving flat/cap.
+Saved automatic collection adjustment A remains platform-owned, never wallet
+surplus. Dust D=(R-customerContractFee-A-servicePrincipal)%10; servicePrincipal
+is original requested amount for SERVICE_SURPLUS, otherwise0. Total fee=F+A+D;
+customer fee=customerContractFee+A+D; external wallet=R-customerFee-servicePrincipal;
+merchant credit aggregate=R-totalFee. Preview separately discloses service,
+actual gross, selected fee, retained adjustment, dust, wallet and merchant net.
+Original totals/fees remain immutable. SERVICE_SURPLUS original settles its exact
+invoice and usual PAID/verify/webhook; child total=R-originalTotal, child fee=
+totalFee-originalFee, child net=aggregateMerchant-originalNet. Refuse nonpositive
+wallet/net, negative or inconsistent incremental fee/customer allocation. Do not
+fabricate a legacy original policy. OVERPAID_WALLET retains cancelled/VOID original
+and settles full-gross child. Underpayment v1 remains byte-compatible.
+
+One invoice lock/Serializable transaction claims receipt, settles canonical
+journals/Wallet, records immutable mode/amounts, closes old quote without changing
+its amount tombstone and queues deliveries. Aggregate original+child journals
+and merchant credit must match the one verified gross exactly. One immutable
+resolution per original/receipt wins concurrent choices. Child never emits a
+purchase-success webhook or ordinary verification. Child refund remains blocked
+pending proved external reversal. Same human Pay permission, self-review and
+bank/reference fences; no merchant financial review or machine approval.
+
+New opt-in Mirza/Ciro V2 receiver capability/actions/status, leaving V1 intact.
+ALL_WALLET requires pending saved bot order without native service attempt and
+prevents service forever. SURPLUS requires saved order paid and durable native
+service claim; this proves payment/attempt, not successful remote provisioning.
+Surplus credit does not invoke service. Strict typed acknowledgement echoes
+mode/event/order/user/IRR/credit and order_paid. Unknown proof remains UNKNOWN,
+read-only status uses immutable event and bounded not-found retry. CMS surplus
+can remain waiting for paid-order evidence independently of ordinary service
+delivery. Manual override cannot mark external credit successful.
+
+Admin keeps established receipt layout and explicit three discrepancy choices,
+fresh server preview and outcome-specific acknowledgement. Verified payer sees
+service payment and separate wallet status; guest sees no private amounts.
+No new public purchase status or invented service-delivered proof. Ciro remains
+active IRT + IRT original order only; USDT unsupported.
+
+Acceptance: V1 regression, both V2 choices/bearers/legacy policy/cap/flat/dust,
+saved unique adjustment, exact aggregate journals/Wallet, concurrent decisions
+and ordinary approval, audit rollback, direct SQL incomplete/mismatched proof,
+bad remote proof/status/retry/service pending; populated261→262 upgrade retaining
+old wallet history, Admin/payer desktop/mobile/a11y. Existing app/PG only; no new
+test container. Native receiver fixture execution passed in the existing app via private MariaDB
+socket; actual installed bot commissioning remains separate. No live bot install/provider/production migration. Show local preview
+before PR under current AGENTS. Rollback retains additive schema and all posted
+money/receiver history and service guards.
+
 ## Underpaid bot purchase becomes customer wallet credit — owner 2026-12-02
 
 Implemented on dev after merged PR553/main ec032faa, for a manually verified

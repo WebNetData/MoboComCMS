@@ -1,4 +1,4 @@
-# Wallet-only underpayment receiver
+# Wallet credit receiver for Mirzabot and Ciro
 
 This separate bot-side extension supports Mirzabot/MirzaPro-compatible sources
 and Ciro. It does not activate a live integration or replace the bot's normal
@@ -19,8 +19,9 @@ php install.php --root=/path/to/bot --profile=MIRZA_WALLET_V1
 # or --profile=CIRO_WALLET_V1
 ```
 
-After reviewing the service entry points, add `--apply`, reload the PHP workers
-and run a synthetic no-service trial. The installer preflights destination conflicts,
+After reviewing the service entry points, stop the bot, cron and PHP workers.
+Add `--apply`, reload the workers and run a synthetic no-service trial. The
+installer preflights destination conflicts,
 stages dependencies with credits disabled and activates only after source writes.
 It creates
 two small tables, backs up source, guards original service attempts and installs
@@ -36,8 +37,8 @@ price/user, prevents competing service attempts, and commits the exact wallet
 increment, unique event and `wallet_credited` disposition together. Identical
 replay returns the original result. Changed event/order/money conflicts. Status
 lookup never posts credit. A lost response must be reconciled by event ID.
-The original requested price is retained, and the original order is never
-reported as a successful service purchase.
+The original requested price is retained. The underpayment response records
+wallet credit and a blocked service order.
 
 Ciro support in this version is explicitly IRR collection into an **active IRT
 wallet**, with the original order currency also explicitly IRT. Missing currency
@@ -50,9 +51,9 @@ Keep the ledger and service guards after any credited event. Removing them, or
 reverting to unguarded source, can let an old callback fulfill the original order.
 After source upgrades, the file fingerprint check disables new wallet credits
 until the changed service entry points have been reviewed in a controlled upgrade.
-The fresh installer refuses existing receivers/history; do not overwrite or delete
-the two tables to reset installation or retry money. File fingerprints and synthetic
-fixtures do not certify every path in an installed proprietary MirzaPro version.
+The fresh installer refuses existing receivers or history. Keep both tables
+through upgrades and retries. File fingerprints verify the installed guard
+files. Review any extra service entry points in a proprietary MirzaPro version.
 
 ## Version1 wire contract
 
@@ -99,10 +100,75 @@ verified payer can see the private wallet disposition on the original checkout.
 Ordinary MoboCom refund of this child collection is refused until an external
 wallet reversal protocol can prove that its customer credit was reversed.
 
+## Version 2 overpayment
+
+Select `MIRZA_WALLET_V2` or `CIRO_WALLET_V2` on a fresh install to support
+overpayments. Version 2 continues to accept the version 1 protocol for existing
+underpayments. For an installed V1 receiver, keep the bot and PHP workers stopped
+during the upgrade. Preview and review before adding `--apply`.
+
+```sh
+php install.php --root=/path/to/bot --profile=MIRZA_WALLET_V2 --upgrade
+# or --profile=CIRO_WALLET_V2 --upgrade
+```
+
+The upgrade checks the original saved source hashes and backs up the receiver and
+its configuration. It adds a disposition column, assigns historical entries
+`ALL_WALLET`, and installs the new SQL guards before retiring the V1 guards.
+Existing event fingerprints and exact V1 replies remain valid. A failed
+upgrade keeps the receiver disabled while retaining the guards and credit
+history. Keep the saved backups and inspect the reported error before retrying.
+After a V2 credit, preserve the V2 SQL and service guards for its history.
+
+Use the version 2 actions `wallet_credit_capabilities_v2`, `wallet_credit_v2`,
+and `wallet_credit_status_v2`. The capability reply adds
+`"surplus_after_paid":true`, returns `version:2` and uses the selected V2 profile.
+Credit and status requests have the V1 identity and money fields with
+`version:2` and an additional `disposition`.
+
+- `ALL_WALLET` requires a pending order with no durable service claim. It
+  credits at most the received amount and records `wallet_credited`.
+- `SURPLUS` requires the original order to be paid and to have a durable native
+  service claim. It credits at most the received amount minus the original
+  request and keeps the original paid state. A service claim records an attempt.
+  The receiver never uses it as proof that the service was delivered.
+
+MoboCom waits for the original bot delivery to be recorded as sent before
+sending the surplus credit. The panel's configured acknowledgement is the
+basis for that delivery status. A native request still running when the
+surplus commits can reach a later guarded function and be stopped there.
+Review an unresolved service in the bot before attempting recovery.
+
+The received amount must exceed the original requested amount. The credit must
+be a positive whole toman, while the actual received amount can include a
+remainder in rial. Ciro requires an explicitly priced IRT order and an active
+IRT wallet in either mode.
+
+```json
+{"version":2,"actions":"wallet_credit_v2","delivery_id":"12345678-1234-4123-8123-123456789abc","order_id":"saved-order-123","user_id":"123456789","requested_amount_rial":"750000","received_amount_rial":"760007","credit_amount_rial":"9800","currency":"IRR","disposition":"SURPLUS"}
+```
+
+Both credit and status return the bound disposition and paid state. An accepted
+`SURPLUS` proof looks like this.
+
+```json
+{"version":2,"delivery_id":"12345678-1234-4123-8123-123456789abc","order_id":"saved-order-123","user_id":"123456789","credit_amount_rial":"9800","currency":"IRR","status":"credited","disposition":"SURPLUS","order_paid":true}
+```
+
+`ALL_WALLET` uses `order_paid:false`. A status lookup with no matching event
+returns `not_found` only if the stated disposition is valid for the saved order.
+A changed request for an already recorded order conflicts. The service guard
+blocks later native attempts after either wallet disposition.
+
 ## Maintained local checks
 
-`node scripts/pay-bot-wallet-receiver.connected.cjs` runs isolated unprivileged
-PHP/MariaDB protocol/service-race fixtures and removes its containers/network.
+`node scripts/pay-bot-wallet-receiver.connected.cjs --existing-app` covers both
+protocol versions, populated V1 upgrades and service races in the existing
+`mobocom-app` development container. It requires PHP CLI with PDO MySQL and
+MariaDB CLI/server tools in that container. The test runs as UID 1000 and uses a
+private MariaDB socket, a loopback PHP port and a disposable directory under
+`/tmp`. The app and its PostgreSQL database remain available. Running without
+`--existing-app` is reserved for environments that permit separate test containers.
 `node scripts/run-pg-checks.cjs --pay` includes the CMS financial disposition.
 `node scripts/run-pg-checks.cjs pay-wallet-upgrade` requires a separate empty
 disposable `mobocom_pay_test_*` PostgreSQL database and a non-superuser role;

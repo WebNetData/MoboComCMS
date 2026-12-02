@@ -8,6 +8,7 @@ import { botDeliveryRow, botDeliverySectionAllowed, canDeliverBot, canRequestBot
 import { queryBotDeliveryStatus } from '@/modules/billing/server/pay/bot/transport'
 import { botWalletAcknowledged, botWalletNotFound, parseBotWalletCredit } from '@/modules/billing/domain/pay-bot-wallet'
 import { sendBotWalletCredit } from './wallet-transport'
+import { queueWalletSurplus } from './surplus-delivery'
 
 type StatusResult = 'STATUS_DELIVERY_CONFIRMED' | 'STATUS_UNCONFIRMED' | 'STATUS_RESPONSE_UNKNOWN' | 'STATUS_AUTHORITY_CHANGED' | 'STATUS_WALLET_NOT_FOUND'
 export const botStatusCheckKey = (id: string, version: number) => `pay-bot-status:${id}:${version}`
@@ -60,6 +61,7 @@ export async function reconcileBotStatus(id: string, version: number) {
       data: { status, lastCode: result, version: { increment: 1 }, ...(status === 'SENT' ? { confirmedAt: new Date() } : {}) },
     })
     if (claim.count !== 1) return { status: 'CLAIM_CHANGED' }
+    if (status === 'SENT' && current.deliveryAction === 'ORDER') await queueWalletSurplus(tx, current.paymentId)
     if (status === 'QUEUED') await enqueue('pay.bot-delivery', { deliveryId: id }, { dedupeKey: 'pay-wallet-status-retry:' + id + ':' + version, runAt: new Date(Date.now() + 15_000) }, tx)
     const actor = current.payment.merchant.user
     await payAudit(tx, actor, 'bot.status-check-result', id, { paymentId: current.paymentId, status, code: result, httpStatus })
