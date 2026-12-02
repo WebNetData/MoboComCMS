@@ -1,3 +1,16 @@
+## Store shipping quote compatibility — 2026-12-02
+
+Shipping areas/packages extend current Checkout/Billing/Wallet, not merchant Pay
+matching or bank receipt states. Accepted carrier/fee/revision is checked before
+money and locked/requoted in placement; discounted physical-only eligibility,
+collect extras, exact paid snapshots and replay retain canonical money owners.
+Counter and paid-address amendments use the same quote; paid customer amounts
+remain fixed after amendment. Native PG money/race/rollback/authorization and
+existing invoice/return/SMS suites ran; actual synthetic-wallet browser settlement
+matched one invoice/debit and immutable amounts. Independent review corrections,
+source hashes, limits and cleanup are recorded in [Store shipping continuation](STORE_ORDER_OPERATIONS.md#delivery-areas-and-independent-packages--2026-12-02).
+No real provider/money or production readiness is claimed.
+
 ## Store additional-scope compatibility — 2026-12-02
 
 Owner-authorized Store expert operations create a canonical separate child

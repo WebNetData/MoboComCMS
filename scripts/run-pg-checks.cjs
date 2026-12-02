@@ -21,6 +21,8 @@ const CHECKS = [
   'site-demand-sharing-health',
   'store-quotations',
   'store-delivery-changes',
+  'store-shipping-zones',
+  'store-shipping-checkout',
   'store-packing',
   'store-reorder',
   'store-return-inspection',

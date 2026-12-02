@@ -3,11 +3,13 @@
 import Link from '@/components/AppLink'
 import { useEffect, useState } from 'react'
 import { Notice, fa, faDate, send } from '../../shared'
+import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
 
 type Shipment = {
   id: number; waybill: string; carrier: string; carrierName: string; trackingCode: string; trackingUrl: string; status: string; statusLabel: string; next: string[]
   weightGrams: number; parcels: number; fee: number; cost: number; currency: string; note: string; createdAt: string
   events: { id: number; status: string; label: string; note: string; location: string; createdAt: string }[]
+  packages?: ShipmentPackageView[]
 }
 type CarrierRow = { id: string; name: string; enabled: boolean }
 
@@ -52,6 +54,15 @@ export default function ShipmentPanel({ orderId, method, canIssue, onChanged }: 
     setNotice({ tone: 'ok', text: done }); onChanged()
   }
 
+  async function updatePackage(parcelId: number, version: number, patch: { trackingCode?: string; status?: string }) {
+    if (!shipment) return
+    const result = await send<Shipment>(`/api/admin/shipping/shipments/${shipment.id}`, 'PATCH', { parcelId, version, ...patch })
+    if (!result.ok) throw new Error(result.error)
+    setShipment(result.data)
+    setNotice({ tone: 'ok', text: 'اطلاعات بسته ثبت شد.' })
+    onChanged()
+  }
+
   if (shipment === undefined) return <section className="sa-card sa-noprint"><div className="sa-skeleton" /></section>
 
   if (!shipment) {
@@ -86,17 +97,18 @@ export default function ShipmentPanel({ orderId, method, canIssue, onChanged }: 
     </div>
     {shipment.status !== 'CANCELLED' && <div className="sa-noprint sa-form">
       <div className="sa-row">
-        <label className="sa-field sa-grow"><span>کد رهگیری {shipment.carrierName}</span><input className="input" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+        <label className="sa-field sa-grow"><span>کد رهگیری همهٔ بسته‌ها ({shipment.carrierName})</span><input className="input" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} /></label>
         <button type="button" className="btn btn-ghost" disabled={busy || code.trim() === shipment.trackingCode} onClick={() => void update({ trackingCode: code }, 'کد رهگیری ثبت شد و برای مشتری ارسال شد.')}>ثبت کد</button>
       </div>
       {shipment.next.length > 0 && <>
         <div className="sa-grid">
-          <label className="sa-field"><span>توضیح مرحله (اختیاری)</span><input className="input" value={stepNote} maxLength={500} onChange={(e) => setStepNote(e.target.value)} /></label>
-          <label className="sa-field"><span>محل (اختیاری)</span><input className="input" value={location} maxLength={80} onChange={(e) => setLocation(e.target.value)} placeholder="مثلاً مرکز مبادلهٔ تهران" /></label>
+          <label className="sa-field"><span>توضیح مرحله برای همهٔ بسته‌ها (اختیاری)</span><input className="input" value={stepNote} maxLength={500} onChange={(e) => setStepNote(e.target.value)} /></label>
+          <label className="sa-field"><span>محل برای همهٔ بسته‌ها (اختیاری)</span><input className="input" value={location} maxLength={80} onChange={(e) => setLocation(e.target.value)} placeholder="مثلاً مرکز مبادلهٔ تهران" /></label>
         </div>
         <div className="sa-actions">{shipment.next.map((status) => <button key={status} type="button" className={`sa-action${status === 'CANCELLED' || status === 'RETURNED' ? ' is-danger' : ''}`} disabled={busy} onClick={() => { if ((status === 'CANCELLED' || status === 'RETURNED') && !window.confirm(`«${NEXT_LABEL[status]}» ثبت شود؟`)) return; void update({ status }, `وضعیت مرسوله: ${NEXT_LABEL[status]}`) }}>{NEXT_LABEL[status] || status}</button>)}</div>
       </>}
     </div>}
+    <ShipmentPackages packages={shipment.packages || []} onUpdate={updatePackage} />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     <ol className="sa-timeline">{[...shipment.events].reverse().map((event) => <li key={event.id}><b>{event.label}</b><small>{faDate(event.createdAt, true)}{event.location && ` · ${event.location}`}</small>{event.note && <p>{event.note}</p>}</li>)}</ol>
   </section>

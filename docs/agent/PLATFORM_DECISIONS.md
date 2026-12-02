@@ -1,3 +1,13 @@
+Owner-authorized shipping pack2026-12-02: configure exact shop pin, local radius
+(example5km) or polygons/places, per-method prices/exclusions/free threshold,
+prepaid/collect, buyer method choice and per-package tracking. Include scheduling/
+capacity, weight/fragile/bulky rules and eligible remaining-to-free progress.
+Free shipping is method/area scoped and based on discounted physical value;
+collect freight is paid to the carrier, with packing extras disclosed separately.
+No exact real coordinates/tariffs/threshold are supplied, so none are guessed or
+activated. No live Snapp/carrier booking or production authorization is implied.
+[Local implementation and verification](handoffs/STORE_ORDER_OPERATIONS.md#delivery-areas-and-independent-packages--2026-12-02).
+
 Owner-authorized Store expert continuation2026-12-02: implement expertise/presence/
 capacity assignment and the five proposed follow-ons (stages, supplemental cost,
 hold/follow-up, warranty, bulk messages) through existing Store/Billing/Support owners.

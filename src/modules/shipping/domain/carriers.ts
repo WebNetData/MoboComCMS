@@ -6,6 +6,7 @@
  */
 
 export type Zone = 'city' | 'province' | 'country'
+import { matchedDeliveryAreas, normalizeDeliveryAreas, normalizePlaceName, parseGeoPoint, type DeliveryArea, type GeoPoint } from '@/modules/shipping/domain/delivery-areas'
 export const ZONE_LABEL: Record<Zone, string> = { city: 'درون‌شهری', province: 'درون‌استانی', country: 'برون‌استانی' }
 
 export type ZoneRate = { baseRial: number; perKgRial: number; etaMin: number; etaMax: number }
@@ -53,6 +54,12 @@ export type Carrier = {
   /** Public tracking page; {code} is replaced by the tracking number. */
   trackingUrl: string
   note: string
+  /** Explicit geo area allow list; empty preserves legacy city/province zones. */
+  areaIds: string[]
+  /** Always excluded, even when also listed in areaIds. */
+  excludeAreaIds: string[]
+  allowFragile: boolean
+  allowBulky: boolean
 }
 
 /** Where a free-shipping rule applies: the store's own city, its province, the whole country, or listed cities. */
@@ -76,6 +83,8 @@ export type FreeShippingRule = {
   /** Optional window (ISO dates); empty = always. */
   startsAt: string
   endsAt: string
+  /** Optional configured delivery areas; empty preserves the legacy place rule. */
+  areaIds?: string[]
 }
 
 export type CarrierSettings = {
@@ -88,6 +97,12 @@ export type CarrierSettings = {
   defaultWeightGrams: number
   carriers: Carrier[]
   freeRules: FreeShippingRule[]
+  originPin: GeoPoint | null
+  areas: DeliveryArea[]
+}
+
+export class CarrierSettingsInputError extends Error {
+  constructor(message: string, readonly code = 'INVALID_CARRIER_SETTINGS') { super(message) }
 }
 
 const rate = (baseRial: number, perKgRial: number, etaMin: number, etaMax: number): ZoneRate => ({ baseRial, perKgRial, etaMin, etaMax })
@@ -95,7 +110,7 @@ const ALL_ZONES: Record<Zone, boolean> = { city: true, province: true, country: 
 const CITY_ONLY: Record<Zone, boolean> = { city: true, province: false, country: false }
 const OUT_OF_CITY: Record<Zone, boolean> = { city: false, province: true, country: true }
 /** The parts every carrier has with no limits and no extras; a carrier below names only what differs. */
-const plain = { zones: ALL_ZONES, placeMode: 'all' as PlaceMode, cities: [] as string[], provinces: [] as string[], pricing: 'zone' as Pricing, flatRial: 0, extraRial: 0, placeFees: [] as PlaceFee[], minOrderRial: 0, maxOrderRial: 0 }
+const plain = { zones: ALL_ZONES, placeMode: 'all' as PlaceMode, cities: [] as string[], provinces: [] as string[], pricing: 'zone' as Pricing, flatRial: 0, extraRial: 0, placeFees: [] as PlaceFee[], minOrderRial: 0, maxOrderRial: 0, areaIds: [] as string[], excludeAreaIds: [] as string[], allowFragile: true, allowBulky: true }
 
 export const DEFAULT_CARRIERS: Carrier[] = [
   { ...plain, id: 'post-pishtaz', name: 'پست پیشتاز', enabled: true, kind: 'post', rates: { city: rate(450_000, 100_000, 1, 2), province: rate(550_000, 130_000, 2, 3), country: rate(700_000, 180_000, 3, 5) }, cities: [], maxWeightGrams: 30_000, freeOverRial: 0, scheduled: false, trackingUrl: 'https://tracking.post.ir/?id={code}', note: 'تحویل به سراسر کشور با کد رهگیری پست' },
@@ -107,9 +122,12 @@ export const DEFAULT_CARRIERS: Carrier[] = [
   { ...plain, id: 'mahex', name: 'ماهکس', enabled: false, kind: 'express', rates: { city: rate(750_000, 150_000, 1, 1), province: rate(1_000_000, 190_000, 1, 2), country: rate(1_400_000, 280_000, 2, 3) }, cities: [], maxWeightGrams: 70_000, freeOverRial: 0, scheduled: false, trackingUrl: '', note: 'تحویل درب به درب' },
   { ...plain, zones: OUT_OF_CITY, pricing: 'collect', id: 'freight', name: 'باربری', enabled: false, kind: 'freight', rates: { city: rate(0, 0, 0, 0), province: rate(0, 0, 1, 3), country: rate(0, 0, 2, 6) }, cities: [], maxWeightGrams: 1_000_000, freeOverRial: 0, scheduled: false, trackingUrl: '', note: 'کرایه هنگام تحویل از گیرنده گرفته می‌شود' },
   { ...plain, zones: OUT_OF_CITY, pricing: 'collect', id: 'terminal', name: 'ترمینال مسافربری', enabled: false, kind: 'freight', rates: { city: rate(0, 0, 0, 0), province: rate(0, 0, 1, 2), country: rate(0, 0, 1, 3) }, cities: [], maxWeightGrams: 100_000, freeOverRial: 0, scheduled: false, trackingUrl: '', note: 'تحویل در ترمینال مقصد؛ کرایه با گیرنده' },
+  { ...plain, zones: CITY_ONLY, id: 'delivery-courier', name: 'پیک فروشگاه', enabled: false, kind: 'local', rates: { city: rate(0, 0, 0, 0), province: rate(0, 0, 0, 0), country: rate(0, 0, 0, 0) }, maxWeightGrams: 40_000, freeOverRial: 0, scheduled: true, trackingUrl: '', note: '' },
+  { ...plain, zones: CITY_ONLY, id: 'snapp', name: 'اسنپ', enabled: false, kind: 'local', rates: { city: rate(0, 0, 0, 0), province: rate(0, 0, 0, 0), country: rate(0, 0, 0, 0) }, maxWeightGrams: 40_000, freeOverRial: 0, scheduled: false, trackingUrl: '', note: '' },
+  { ...plain, zones: CITY_ONLY, id: 'darbast', name: 'دربست', enabled: false, kind: 'local', pricing: 'flat', flatRial: 0, rates: { city: rate(0, 0, 0, 0), province: rate(0, 0, 0, 0), country: rate(0, 0, 0, 0) }, maxWeightGrams: 100_000, freeOverRial: 0, scheduled: false, trackingUrl: '', note: '' },
 ]
 
-export const DEFAULT_CARRIER_SETTINGS: CarrierSettings = { enabled: false, originProvince: 'تهران', originCity: 'تهران', packagingGrams: 200, defaultWeightGrams: 500, freeRules: [], carriers: DEFAULT_CARRIERS }
+export const DEFAULT_CARRIER_SETTINGS: CarrierSettings = { enabled: false, originProvince: 'تهران', originCity: 'تهران', packagingGrams: 200, defaultWeightGrams: 500, freeRules: [], carriers: DEFAULT_CARRIERS, originPin: null, areas: [] }
 
 const int = (value: unknown, min: number, max: number, fallback: number) => {
   const n = Math.round(Number(value))
@@ -135,6 +153,12 @@ function safeTrackingUrl(value: unknown) {
   if (!raw) return ''
   try { const url = new URL(raw.replace('{code}', 'X')); return url.protocol === 'https:' && raw.includes('{code}') ? raw.slice(0, 300) : '' } catch { return '' }
 }
+
+/** Preserve unresolved references on tolerant reads so they cannot silently widen delivery. */
+const areaReferences = (input: unknown) => input === undefined || input === null
+  ? []
+  : !Array.isArray(input) ? ['__invalid-area-reference__']
+    : [...new Set([...input.slice(0, 30).map((value) => typeof value === 'string' && value.trim() ? value.trim().slice(0, 80).toLowerCase() : '__invalid-area-reference__'), ...(input.length > 30 ? ['__invalid-area-reference__'] : [])])].slice(0, 30)
 
 export function normalizeCarrierSettings(input: unknown): CarrierSettings {
   const raw = input && typeof input === 'object' ? input as Record<string, unknown> : {}
@@ -168,6 +192,10 @@ export function normalizeCarrierSettings(input: unknown): CarrierSettings {
       scheduled: typeof item.scheduled === 'boolean' ? item.scheduled : base.scheduled,
       trackingUrl: item.trackingUrl === undefined ? base.trackingUrl : safeTrackingUrl(item.trackingUrl),
       note: item.note === undefined ? base.note : text(item.note, 120),
+      areaIds: areaReferences(item.areaIds),
+      excludeAreaIds: areaReferences(item.excludeAreaIds),
+      allowFragile: typeof item.allowFragile === 'boolean' ? item.allowFragile : true,
+      allowBulky: typeof item.allowBulky === 'boolean' ? item.allowBulky : true,
     })
   }
   return {
@@ -178,7 +206,56 @@ export function normalizeCarrierSettings(input: unknown): CarrierSettings {
     defaultWeightGrams: int(raw.defaultWeightGrams ?? DEFAULT_CARRIER_SETTINGS.defaultWeightGrams, 1, 100_000, DEFAULT_CARRIER_SETTINGS.defaultWeightGrams),
     carriers,
     freeRules: normalizeFreeRules(raw.freeRules),
+    originPin: parseGeoPoint(raw.originPin),
+    areas: normalizeDeliveryAreas(raw.areas),
   }
+}
+
+/** Strict write validator. Reads still use the tolerant normalizer for old saved settings. */
+export function parseCarrierSettings(input: unknown): CarrierSettings {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new CarrierSettingsInputError('تنظیمات روش‌های ارسال معتبر نیست')
+  const raw = input as Record<string, unknown>
+  if (raw.originPin !== undefined && raw.originPin !== null && !parseGeoPoint(raw.originPin)) throw new CarrierSettingsInputError('مختصات مبدأ باید داخل محدودهٔ ایران باشد', 'INVALID_ORIGIN_PIN')
+  if (raw.areas !== undefined && !Array.isArray(raw.areas)) throw new CarrierSettingsInputError('فهرست محدوده‌های ارسال معتبر نیست')
+  const areaRows = Array.isArray(raw.areas) ? raw.areas : []
+  if (areaRows.length > 30) throw new CarrierSettingsInputError('حداکثر ۳۰ محدودهٔ ارسال مجاز است', 'AREA_LIMIT')
+  const areaIds: string[] = []
+  for (const row of areaRows) {
+    const area = normalizeDeliveryAreas([row])[0]
+    if (!area) throw new CarrierSettingsInputError('یکی از محدوده‌های ارسال معتبر نیست', 'INVALID_AREA')
+    const source = row as Record<string, unknown>
+    if (typeof source.id !== 'string' || source.id !== area.id || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(source.id)) throw new CarrierSettingsInputError('شناسهٔ محدوده باید لاتین و یکتا باشد', 'INVALID_AREA_ID')
+    if (areaIds.includes(area.id)) throw new CarrierSettingsInputError('شناسهٔ محدوده تکراری است', 'DUPLICATE_AREA_ID')
+    if (typeof source.enabled !== 'boolean') throw new CarrierSettingsInputError('وضعیت محدوده را مشخص کنید', 'INVALID_AREA_ENABLED')
+    if (typeof source.priority !== 'number' || !Number.isInteger(source.priority) || source.priority < -1000 || source.priority > 1000) throw new CarrierSettingsInputError('اولویت محدوده معتبر نیست', 'INVALID_AREA_PRIORITY')
+    if (area.shape === 'radius' && typeof source.radiusKm !== 'number') throw new CarrierSettingsInputError('شعاع محدوده معتبر نیست', 'INVALID_AREA_RADIUS')
+    if (area.shape === 'places') {
+      for (const key of ['cities', 'provinces', 'excludeCities'] as const) if (source[key] !== undefined && (!Array.isArray(source[key]) || source[key].some(value => typeof value !== 'string'))) throw new CarrierSettingsInputError('نام شهر یا استان در محدوده معتبر نیست', 'INVALID_AREA_PLACES')
+    }
+    areaIds.push(area.id)
+  }
+  if (raw.carriers !== undefined && !Array.isArray(raw.carriers)) throw new CarrierSettingsInputError('فهرست روش‌های ارسال معتبر نیست')
+  const carrierRows = Array.isArray(raw.carriers) ? raw.carriers : []
+  for (const row of carrierRows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new CarrierSettingsInputError('یکی از روش‌های ارسال معتبر نیست')
+    const carrier = row as Record<string, unknown>
+    for (const key of ['areaIds', 'excludeAreaIds'] as const) {
+      if (carrier[key] !== undefined && (!Array.isArray(carrier[key]) || carrier[key].some(value => typeof value !== 'string'))) throw new CarrierSettingsInputError('محدوده‌های روش ارسال معتبر نیستند', 'INVALID_CARRIER_AREAS')
+      for (const id of Array.isArray(carrier[key]) ? carrier[key] as string[] : []) if (!areaIds.includes(id)) throw new CarrierSettingsInputError('روش ارسال به محدودهٔ تعریف‌نشده اشاره می‌کند', 'UNKNOWN_AREA_REFERENCE')
+    }
+    if (carrier.allowFragile !== undefined && typeof carrier.allowFragile !== 'boolean') throw new CarrierSettingsInputError('پذیرش کالای شکستنی معتبر نیست')
+    if (carrier.allowBulky !== undefined && typeof carrier.allowBulky !== 'boolean') throw new CarrierSettingsInputError('پذیرش کالای حجیم معتبر نیست')
+  }
+  if (raw.freeRules !== undefined && !Array.isArray(raw.freeRules)) throw new CarrierSettingsInputError('قوانین ارسال رایگان معتبر نیست')
+  for (const rule of Array.isArray(raw.freeRules) ? raw.freeRules : []) {
+    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) throw new CarrierSettingsInputError('یکی از قوانین ارسال رایگان معتبر نیست')
+    const refs = (rule as Record<string, unknown>).areaIds
+    if (refs !== undefined && (!Array.isArray(refs) || refs.some(id => typeof id !== 'string'))) throw new CarrierSettingsInputError('محدوده‌های قانون ارسال رایگان معتبر نیستند')
+    for (const id of Array.isArray(refs) ? refs : []) if (!areaIds.includes(id as string)) throw new CarrierSettingsInputError('قانون ارسال رایگان به محدودهٔ تعریف‌نشده اشاره می‌کند', 'UNKNOWN_AREA_REFERENCE')
+  }
+  const normalized = normalizeCarrierSettings(input)
+  if (Array.isArray(raw.areas) && normalized.areas.length !== areaRows.length) throw new CarrierSettingsInputError('یکی از محدوده‌های ارسال معتبر نیست', 'INVALID_AREA')
+  return normalized
 }
 
 function names(list: unknown[]) { return [...new Set(list.map((name) => text(name, 40)).filter(Boolean))].slice(0, 100) }
@@ -212,6 +289,7 @@ export function normalizeFreeRules(input: unknown): FreeShippingRule[] {
       cities: (area === 'cities' || area === 'except') && Array.isArray(item.cities) ? names(item.cities) : [],
       carrierIds: Array.isArray(item.carrierIds) ? [...new Set(item.carrierIds.map((carrierId) => String(carrierId).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30)).filter(Boolean))] : [],
       startsAt: isoDate(item.startsAt), endsAt: isoDate(item.endsAt),
+      areaIds: areaReferences(item.areaIds),
     })
   }
   return rules
@@ -240,18 +318,19 @@ function ruleCovers(rule: FreeShippingRule, origin: { province: string; city: st
 }
 
 /** The rule that makes a carrier free for this address and amount, if any (the lowest minimum that is met). */
-export function freeRuleFor(rules: FreeShippingRule[], input: { carrierId: string; origin: { province: string; city: string }; dest: { province: string; city: string }; itemRial: number; now: Date }): FreeShippingRule | null {
+export function freeRuleFor(rules: FreeShippingRule[], input: { carrierId: string; origin: { province: string; city: string }; dest: { province: string; city: string }; itemRial: number; now: Date; areaIds?: string[] }): FreeShippingRule | null {
   return rules
-    .filter((rule) => ruleOpen(rule, input.now) && input.itemRial >= rule.minRial && (!rule.carrierIds.length || rule.carrierIds.includes(input.carrierId)) && ruleCovers(rule, input.origin, input.dest))
+    .filter((rule) => ruleOpen(rule, input.now) && input.itemRial >= rule.minRial && (!rule.carrierIds.length || rule.carrierIds.includes(input.carrierId)) && (!(rule.areaIds ?? []).length || (rule.areaIds ?? []).some((id) => input.areaIds?.includes(id))) && ruleCovers(rule, input.origin, input.dest))
     .sort((a, b) => a.minRial - b.minRial)[0] ?? null
 }
 
 /** The open rules a shopper can be told about, lowest minimum first, each with its place in words. */
-export function freeShippingOffers(settings: Pick<CarrierSettings, 'enabled' | 'freeRules' | 'originProvince' | 'originCity'>, now: Date) {
+export function freeShippingOffers(settings: Pick<CarrierSettings, 'enabled' | 'freeRules' | 'originProvince' | 'originCity'> & Partial<Pick<CarrierSettings, 'carriers'>>, now: Date) {
   if (!settings.enabled) return []
   const origin = { province: settings.originProvince, city: settings.originCity }
-  return settings.freeRules.filter((rule) => ruleOpen(rule, now)).sort((a, b) => a.minRial - b.minRial)
-    .map((rule) => ({ id: rule.id, label: rule.label, minRial: rule.minRial, place: freeAreaLabel(rule, origin), endsAt: rule.endsAt }))
+  // Geographic promises require a selected address; checkout shows only eligible progress.
+  return settings.freeRules.filter((rule) => ruleOpen(rule, now) && !(rule.areaIds ?? []).length).sort((a, b) => a.minRial - b.minRial)
+    .map((rule) => ({ id: rule.id, label: rule.label, minRial: rule.minRial, place: [freeAreaLabel(rule, origin), ...(rule.carrierIds.length && settings.carriers ? [`با ${settings.carriers.filter(carrier => rule.carrierIds.includes(carrier.id)).map(carrier => carrier.name).join(' یا ')}`] : [])].join('، '), endsAt: rule.endsAt }))
 }
 
 // ------------------------------------------------------------------ quotes
@@ -271,25 +350,45 @@ export function parcelWeight(items: { weightGrams: number; quantity: number }[],
 export const chargeableKg = (grams: number) => Math.max(1, Math.ceil(grams / 1000))
 
 export type Quote =
-  | { ok: true; carrierId: string; name: string; kind: Carrier['kind']; zone: Zone; feeRial: number; etaMin: number; etaMax: number; scheduled: boolean; free: boolean; note: string; freeBy?: string; collect?: boolean }
-  | { ok: false; carrierId: string; name: string; reason: string }
+  | { ok: true; carrierId: string; name: string; kind: Carrier['kind']; zone: Zone; feeRial: number; etaMin: number; etaMax: number; scheduled: boolean; free: boolean; note: string; freeBy?: string; collect?: boolean; areaId?: string; areaLabel?: string; remainingRial?: number }
+  | { ok: false; carrierId: string; name: string; reason: string; reasonCode?: QuoteReasonCode }
 
-export function quote(carrier: Carrier, input: { origin: { province: string; city: string }; dest: { province: string; city: string }; weightGrams: number; itemRial: number; rules?: FreeShippingRule[]; now?: Date }): Quote {
-  const fail = (reason: string): Quote => ({ ok: false, carrierId: carrier.id, name: carrier.name, reason })
-  if (!carrier.enabled) return fail('غیرفعال')
-  if (input.weightGrams > carrier.maxWeightGrams) return fail(`حداکثر وزن ${(carrier.maxWeightGrams / 1000).toLocaleString('fa-IR')} کیلوگرم`)
+export type QuoteReasonCode = 'CARRIER_DISABLED' | 'FRAGILE_UNSUPPORTED' | 'BULKY_UNSUPPORTED' | 'WEIGHT_LIMIT' | 'ZONE_NOT_SERVED' | 'PLACE_NOT_SERVED' | 'ORIGIN_PIN_REQUIRED' | 'DESTINATION_PIN_REQUIRED' | 'AREA_NOT_CONFIGURED' | 'AREA_EXCLUDED' | 'AREA_NOT_SERVED' | 'ORDER_BELOW_MINIMUM' | 'ORDER_ABOVE_MAXIMUM' | 'CURRENCY_UNSUPPORTED'
+
+export function quote(carrier: Carrier, input: { origin: { province: string; city: string }; originPin?: GeoPoint | null; dest: { province: string; city: string }; destGeo?: GeoPoint | null; weightGrams: number; itemRial: number; fragile?: boolean; bulky?: boolean; areas?: DeliveryArea[]; rules?: FreeShippingRule[]; now?: Date }): Quote {
+  const fail = (reason: string, reasonCode?: QuoteReasonCode): Quote => ({ ok: false, carrierId: carrier.id, name: carrier.name, reason, ...(reasonCode ? { reasonCode } : {}) })
+  if (!carrier.enabled) return fail('غیرفعال', 'CARRIER_DISABLED')
+  if (input.fragile && !carrier.allowFragile) return fail('این روش کالای شکستنی را نمی‌پذیرد', 'FRAGILE_UNSUPPORTED')
+  if (input.bulky && !carrier.allowBulky) return fail('این روش کالای حجیم را نمی‌پذیرد', 'BULKY_UNSUPPORTED')
+  if (input.weightGrams > carrier.maxWeightGrams) return fail(`حداکثر وزن ${(carrier.maxWeightGrams / 1000).toLocaleString('fa-IR')} کیلوگرم`, 'WEIGHT_LIMIT')
   const zone = zoneOf(input.origin, input.dest)
-  if (!carrier.zones[zone]) return fail(zone === 'city' ? 'داخل شهر ارسال ندارد' : zone === 'province' ? 'فقط داخل شهر ارسال دارد' : 'به استان‌های دیگر ارسال ندارد')
-  if (!placeAllowed(carrier, input.dest)) return fail('به این مقصد ارسال ندارد')
-  if (carrier.minOrderRial > 0 && input.itemRial < carrier.minOrderRial) return fail(`برای سفارش‌های از ${tomanLabel(carrier.minOrderRial)} تومان`)
-  if (carrier.maxOrderRial > 0 && input.itemRial > carrier.maxOrderRial) return fail(`برای سفارش‌های تا ${tomanLabel(carrier.maxOrderRial)} تومان`)
+  if (!carrier.zones[zone]) return fail(zone === 'city' ? 'داخل شهر ارسال ندارد' : zone === 'province' ? 'فقط داخل شهر ارسال دارد' : 'به استان‌های دیگر ارسال ندارد', 'ZONE_NOT_SERVED')
+  if (!placeAllowed(carrier, input.dest)) return fail('به این مقصد ارسال ندارد', 'PLACE_NOT_SERVED')
+  const areas = input.areas ?? []
+  const byId = new Map(areas.map((area) => [area.id, area]))
+  const configuredAreaIds = [...new Set([...carrier.areaIds, ...carrier.excludeAreaIds])]
+  if (configuredAreaIds.some((id) => !byId.get(id)?.enabled)) return fail('یک محدودهٔ انتخاب‌شده برای این روش غیرفعال یا موجود نیست', 'AREA_NOT_CONFIGURED')
+  const geoAreaIds = configuredAreaIds.filter((id) => ['radius', 'polygon'].includes(byId.get(id)?.shape || ''))
+  if (geoAreaIds.length && !input.originPin && geoAreaIds.some((id) => byId.get(id)?.shape === 'radius')) return fail('مبدأ جغرافیایی فروشگاه برای محدودهٔ پیک تنظیم نشده است', 'ORIGIN_PIN_REQUIRED')
+  if (geoAreaIds.length && !input.destGeo) return fail('موقعیت جغرافیایی مقصد برای بررسی محدوده لازم است', 'DESTINATION_PIN_REQUIRED')
+  const matchInput = { dest: input.destGeo, originPin: input.originPin, province: input.dest.province, city: input.dest.city }
+  const exclusions = matchedDeliveryAreas(carrier.excludeAreaIds.map((id) => byId.get(id)).filter((area): area is DeliveryArea => !!area), matchInput)
+  if (exclusions.length) return fail('این روش برای محدودهٔ مقصد در دسترس نیست', 'AREA_EXCLUDED')
+  const includes = carrier.areaIds.map((id) => byId.get(id)).filter((area): area is DeliveryArea => !!area && area.enabled)
+  const matched = matchedDeliveryAreas(includes, matchInput)[0]
+  if (carrier.areaIds.length && !matched) return fail(includes.length ? 'این روش به محدودهٔ مقصد ارسال ندارد' : 'محدودهٔ انتخاب‌شده برای این روش موجود نیست', includes.length ? 'AREA_NOT_SERVED' : 'AREA_NOT_CONFIGURED')
+  if (carrier.minOrderRial > 0 && input.itemRial < carrier.minOrderRial) return fail(`برای سفارش‌های از ${tomanLabel(carrier.minOrderRial)} تومان`, 'ORDER_BELOW_MINIMUM')
+  if (carrier.maxOrderRial > 0 && input.itemRial > carrier.maxOrderRial) return fail(`برای سفارش‌های تا ${tomanLabel(carrier.maxOrderRial)} تومان`, 'ORDER_ABOVE_MAXIMUM')
   const r = carrier.rates[zone]
   const collect = carrier.pricing === 'collect'
   // The receiver pays a collect carrier's freight, so free shipping does not apply to it; its extra fee is still charged.
-  const rule = !collect && input.rules?.length ? freeRuleFor(input.rules, { carrierId: carrier.id, origin: input.origin, dest: input.dest, itemRial: input.itemRial, now: input.now ?? new Date() }) : null
+  const matchedAreaIds = matchedDeliveryAreas(areas, matchInput).map((area) => area.id)
+  const rule = !collect && input.rules?.length ? freeRuleFor(input.rules, { carrierId: carrier.id, origin: input.origin, dest: input.dest, itemRial: input.itemRial, now: input.now ?? new Date(), areaIds: matchedAreaIds }) : null
   const free = !collect && (!!rule || (carrier.freeOverRial > 0 && input.itemRial >= carrier.freeOverRial))
   const feeRial = free ? 0 : carrierFee(carrier, zone, input.dest, input.weightGrams) + carrier.extraRial
-  return { ok: true, carrierId: carrier.id, name: carrier.name, kind: carrier.kind, zone, feeRial, etaMin: r.etaMin, etaMax: Math.max(r.etaMin, r.etaMax), scheduled: carrier.scheduled, free, note: carrier.note, ...(rule ? { freeBy: rule.label || `ارسال رایگان ${freeAreaLabel(rule, input.origin)}` } : {}), ...(collect ? { collect: true } : {}) }
+  const candidateThresholds = collect || free ? [] : [carrier.freeOverRial > 0 ? carrier.freeOverRial : 0, ...(input.rules ?? []).filter((candidate) => ruleOpen(candidate, input.now ?? new Date()) && (!candidate.carrierIds.length || candidate.carrierIds.includes(carrier.id)) && (!(candidate.areaIds ?? []).length || (candidate.areaIds ?? []).some((id) => matchedAreaIds.includes(id))) && ruleCovers(candidate, input.origin, input.dest)).map((candidate) => candidate.minRial)].filter((value) => value > input.itemRial && (!carrier.maxOrderRial || value <= carrier.maxOrderRial))
+  const remainingRial = candidateThresholds.length ? Math.min(...candidateThresholds) - input.itemRial : undefined
+  return { ok: true, carrierId: carrier.id, name: carrier.name, kind: carrier.kind, zone, feeRial, etaMin: r.etaMin, etaMax: Math.max(r.etaMin, r.etaMax), scheduled: carrier.scheduled, free, note: carrier.note, ...(matched ? { areaId: matched.id, areaLabel: matched.label } : {}), ...(remainingRial !== undefined ? { remainingRial } : {}), ...(rule ? { freeBy: rule.label || `ارسال رایگان ${freeAreaLabel(rule, input.origin)}` } : {}), ...(collect ? { collect: true } : {}) }
 }
 
 const tomanLabel = (rial: number) => Math.round(rial / 10).toLocaleString('fa-IR')
@@ -329,9 +428,9 @@ export function presetCarrier(key: string, taken: string[]): Carrier {
 }
 
 /** Every enabled carrier for an address: available ones first, cheapest first. */
-export function quotes(settings: CarrierSettings, input: { dest: { province: string; city: string }; weightGrams: number; itemRial: number; now?: Date }): Quote[] {
+export function quotes(settings: CarrierSettings, input: { dest: { province: string; city: string }; destGeo?: GeoPoint | null; weightGrams: number; itemRial: number; fragile?: boolean; bulky?: boolean; now?: Date }): Quote[] {
   const origin = { province: settings.originProvince, city: settings.originCity }
-  const list = settings.carriers.filter((carrier) => carrier.enabled).map((carrier) => quote(carrier, { ...input, origin, rules: settings.freeRules }))
+  const list = settings.carriers.filter((carrier) => carrier.enabled).map((carrier) => quote(carrier, { ...input, origin, originPin: settings.originPin, areas: settings.areas, rules: settings.freeRules }))
   return list.sort((a, b) => (a.ok === b.ok ? (a.ok && b.ok ? a.feeRial - b.feeRial : 0) : a.ok ? -1 : 1))
 }
 

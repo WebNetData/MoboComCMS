@@ -168,6 +168,10 @@ async function productMerchandising(b: any, priceMinor: bigint, currency: string
   if (b?.seoTitle !== undefined) out.seoTitle = plain(b.seoTitle, 120)
   if (b?.seoDescription !== undefined) out.seoDescription = plain(b.seoDescription, 320)
   if (b?.weightGrams !== undefined) out.weightGrams = count(b.weightGrams, 'weight', 1_000_000)
+  for (const key of ['shippingFragile', 'shippingBulky']) if (b?.[key] !== undefined) {
+    if (typeof b[key] !== 'boolean') throw Error('ویژگی حمل کالا معتبر نیست')
+    out[key] = b[key]
+  }
   if (b?.maxPerOrder !== undefined) out.maxPerOrder = count(b.maxPerOrder, 'order limit', 1000)
   if (b?.lowStockAt !== undefined) out.lowStockAt = count(b.lowStockAt, 'low-stock threshold', 100_000)
   return out

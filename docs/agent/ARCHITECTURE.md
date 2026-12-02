@@ -1,3 +1,13 @@
+Store shipping areas/packages2026-12-02: existing Shipping Settings owns origin,
+geometry, eligibility and method pricing; Catalog owns fragile/bulky attributes.
+Checkout/Counter/amendments compose that owner and preserve canonical financial
+snapshots. Shipment remains one parent per order with bounded ShipmentParcel
+children, claimed versions and existing event history under the dispatch lock.
+Settings tariff locks and DeliveryBooking slot locks serialize their own decisions;
+canonical Inbox/SMS remains the only notification outbox. Additive migration
+20270424120000; no parallel billing, identity, queue or carrier integration.
+[Contracts and executed evidence](handoffs/STORE_ORDER_OPERATIONS.md#delivery-areas-and-independent-packages--2026-12-02).
+
 Store expert operations2026-12-02: operational `StoreExpertProfile` references the
 same canonical UserId and never grants authority. `StoreExpertWork` freezes stages
 and warranty promises; Order.assigneeId remains the sole holder. Store-owned

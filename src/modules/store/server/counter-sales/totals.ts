@@ -22,12 +22,12 @@ export async function counterTotals(tx: Prisma.TransactionClient, input: Counter
     if (!await tx.stockLocation.count({ where: { id: input.shipment.locationId, kind: 'WAREHOUSE', active: true } })) throw new StoreError('انبار ارسال فعال را انتخاب کنید', 409)
     const address = input.shipment.address
     const settings = await getDeliverySettings(), memberFree = customerId ? (await tierStanding(customerId))?.freeShipping : false
-    const carrier = await checkoutCarrier({ carrierId: input.shipment.carrierId, lines, dest: { province: address.province, city: address.city }, itemMinor: afterDiscount, currency, memberFree })
+    const carrier = await checkoutCarrier({ carrierId: input.shipment.carrierId, lines, dest: { province: address.province, city: address.city, lat: address.lat, lng: address.lng }, itemMinor: afterDiscount, currency, memberFree }, tx)
     shippingMinor = carrier?.feeMinor ?? (memberFree ? 0n : shippingFeeMinor(settings, currency, afterDiscount))
     if (settings.enabled && (!carrier || carrier.scheduled)) delivery = await validateDelivery(input.shipment.date, input.shipment.slotId)
     shipping = { shippingMode: 'SHIP', sourceLocationId: input.shipment.locationId,
       shippingAddress: { recipient: address.recipient, phone: address.mobile, country: 'ایران', province: address.province, city: address.city, address: address.address, plaque: address.plaque, unit: address.unit, postalCode: address.postalCode, lat: address.lat, lng: address.lng },
-      ...(carrier ? { shipping: { carrierId: carrier.carrierId, carrierName: carrier.name, zone: carrier.zone, weightGrams: carrier.weightGrams, eta: carrier.eta, ...(carrier.collect ? { collect: true } : {}) } } : {}), delivery }
+      ...(carrier ? { shipping: { carrierId: carrier.carrierId, carrierName: carrier.name, zone: carrier.zone, weightGrams: carrier.weightGrams, eta: carrier.eta, quoteRevision: carrier.quoteRevision, areaId: carrier.areaId || '', areaLabel: carrier.areaLabel || '', free: carrier.free, freeBy: carrier.freeBy || '', paymentMode: carrier.collect ? 'COLLECT' : carrier.free ? 'FREE' : 'PREPAID', ...(carrier.collect ? { collect: true } : {}) } } : {}), delivery }
   }
   const totalMinor = afterDiscount + shippingMinor
   if (totalMinor <= 0n) throw new StoreError('مبلغ پرداختنی باید بیشتر از صفر باشد')

@@ -14,6 +14,7 @@ import { releaseInventoryReservation, reserveInventory } from '@/modules/catalog
 import { legacyNumber, minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY } from '@/shared/money'
 import { emitExtensionEvent } from '@/extensions/server/runtime'
 import { promotionCode, promotionDiscount, releasePromotionForOrder } from '@/modules/promotions/server/promotions'
+import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
 import { isMember, opensMembersOnly } from '@/modules/membership/server/membership'
 import { memberPrice } from '@/modules/membership/domain/membership'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -94,6 +95,7 @@ export interface CheckoutCommand {
   payWith?: 'wallet' | 'gateway'
   gatewayRef?: string
   discountCode?: string
+  expectedShipping?: { carrierId?: unknown; feeMinor?: unknown; currency?: unknown; revision?: unknown } | null
   idempotencyKey: string
   siteUrl: string
   channel?: 'web' | 'telegram'
@@ -340,7 +342,6 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
       meta={...meta,shippingMode:'PICKUP',pickupAddress:pickup.address,pickupInstructions:pickup.instructions}
     }
     if (physical && command.shippingMode !== 'PICKUP') {
-      const deliverySettings = await getDeliverySettings()
       try {
         if (command.addressId) shippingAddress = await addressSnapshot(command.userId, Number(command.addressId))
         else {
@@ -348,13 +349,6 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
           const required = ['recipient', 'phone', 'country', 'city', 'address'] as const
           shippingAddress = Object.fromEntries(([...required, 'postalCode'] as const).map(key => [key, String(input[key] || '').trim().slice(0, key === 'address' ? 500 : 120)]))
           if (required.some(key => !shippingAddress?.[key]) || !/^[+0-9 ()-]{7,24}$/.test(shippingAddress.phone)) return fail(400, 'SHIPPING_REQUIRED', 'یک آدرس ارسال از دفترچهٔ آدرس انتخاب کنید', { addressesUrl: '/dashboard/addresses' })
-        }
-        // With carriers on, the chosen carrier decides whether a delivery time is picked (the shop's own courier).
-        const dest = { province: String(shippingAddress?.province || ''), city: String(shippingAddress?.city || '') }
-        carrier = await checkoutCarrier({ carrierId: command.carrierId, lines: orderLines.filter((line) => line.kind === 'PHYSICAL'), dest, itemMinor: amountMinor, currency, memberFree: (await tierStanding(command.userId))?.freeShipping })
-        if (deliverySettings.enabled && (!carrier || carrier.scheduled)) {
-          if (!command.delivery?.date || !command.delivery.slotId) return fail(400, 'DELIVERY_REQUIRED', 'روز و بازهٔ زمانی ارسال را انتخاب کنید')
-          delivery = await validateDelivery(command.delivery.date, command.delivery.slotId)
         }
       } catch (error) {
         if (error instanceof ShippingError) return fail(error.status, error.code, error.message)
@@ -401,22 +395,26 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
     amount = legacyNumber(amountMinor, currency)
   }
   // Shipping is charged on what the customer pays for the item (after discounts) and is never discounted itself.
-  if (productId && meta.productKind === 'PHYSICAL' && carrier && command.shippingMode !== 'PICKUP') {
+  if (productId && meta.productKind === 'PHYSICAL' && command.shippingMode !== 'PICKUP') {
     // Re-priced on what the customer pays for the items (free-shipping thresholds count after discounts).
     const physicalLines = orderLines.filter((line) => line.kind === 'PHYSICAL')
     const dest = meta.shippingAddress as Record<string, string> | undefined
     try {
-      carrier = await checkoutCarrier({ carrierId: carrier.carrierId, lines: physicalLines, dest: { province: String(dest?.province || ''), city: String(dest?.city || '') }, itemMinor: amountMinor, currency, memberFree: (await tierStanding(command.userId))?.freeShipping }) || carrier
+      carrier = await checkoutCarrier({ carrierId: command.carrierId, lines: physicalLines, dest: { province: String(dest?.province || ''), city: String(dest?.city || ''), lat: dest?.lat, lng: dest?.lng }, itemMinor: physicalShippingSubtotal(orderLines, discountMinor), currency, memberFree: (await tierStanding(command.userId))?.freeShipping })
+      if (command.expectedShipping && (!carrier || command.expectedShipping.carrierId !== carrier.carrierId || command.expectedShipping.currency !== currency || command.expectedShipping.feeMinor !== carrier.feeMinor.toString() || command.expectedShipping.revision !== carrier.quoteRevision)) return fail(409, 'CARRIER_UNAVAILABLE', 'شرایط یا هزینه ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید')
+      const deliverySettings = await getDeliverySettings()
+      if (deliverySettings.enabled && (!carrier || carrier.scheduled)) {
+        if (!command.delivery?.date || !command.delivery.slotId) return fail(400, 'DELIVERY_REQUIRED', 'روز و بازهٔ زمانی ارسال را انتخاب کنید')
+        delivery = await validateDelivery(command.delivery.date, command.delivery.slotId)
+        meta = { ...meta, delivery }
+      }
     } catch (error) {
       if (error instanceof ShippingError) return fail(error.status, error.code, error.message)
       throw error
     }
-    shippingMinor = carrier.feeMinor
-    meta = { ...meta, shipping: { carrierId: carrier.carrierId, carrierName: carrier.name, zone: carrier.zone, weightGrams: carrier.weightGrams, eta: carrier.eta, ...(carrier.collect ? { collect: true } : {}) } }
-    amountMinor += shippingMinor
-    amount = legacyNumber(amountMinor, currency)
-  } else if (productId && meta.productKind === 'PHYSICAL' && command.shippingMode !== 'PICKUP') {
-    shippingMinor = (await tierStanding(command.userId))?.freeShipping ? 0n : shippingFeeMinor(await getDeliverySettings(), currency, amountMinor)
+    if (carrier) shippingMinor = carrier.feeMinor
+    else shippingMinor = (await tierStanding(command.userId))?.freeShipping ? 0n : shippingFeeMinor(await getDeliverySettings(), currency, amountMinor)
+    if (carrier) meta = { ...meta, shipping: { carrierId: carrier.carrierId, carrierName: carrier.name, zone: carrier.zone, weightGrams: carrier.weightGrams, eta: carrier.eta, quoteRevision: carrier.quoteRevision, free: carrier.free, freeBy: carrier.freeBy || '', areaId: carrier.areaId || '', areaLabel: carrier.areaLabel || '', paymentMode: carrier.collect ? 'COLLECT' : carrier.free ? 'FREE' : 'PREPAID', ...(carrier.collect ? { collect: true } : {}) } }
     amountMinor += shippingMinor
     amount = legacyNumber(amountMinor, currency)
   }
@@ -493,6 +491,12 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
   let placement
   try {
     placement = await db.$transaction(async tx => {
+      if (meta.productKind === 'PHYSICAL' && command.shippingMode !== 'PICKUP') {
+        const address = meta.shippingAddress as Record<string, string>
+        const freshInput = { lines: orderLines.filter(line => line.kind === 'PHYSICAL'), dest: { province: address.province || '', city: address.city || '', lat: address.lat, lng: address.lng }, itemMinor: physicalShippingSubtotal(orderLines, discountMinor), currency, memberFree: (await tierStanding(command.userId))?.freeShipping }
+        const fresh = carrier ? await checkoutCarrier({ carrierId: carrier.carrierId, ...freshInput }, tx) : await checkoutCarrier({ carrierId: command.carrierId, ...freshInput }, tx)
+        if (carrier ? !fresh || fresh.feeMinor !== shippingMinor || fresh.quoteRevision !== carrier.quoteRevision : fresh !== null) throw new ShippingError('تعرفه یا شرایط ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید', 409, 'CARRIER_UNAVAILABLE')
+      }
       if (hostingRenewServiceId) {
         const existingId = await claimRenewalCheckout(tx, command.userId, hostingRenewServiceId, meta.dueAt, amountMinor, currency)
         if (existingId !== null) return { existingId }

@@ -1,3 +1,11 @@
+Store shipping areas/packages2026-12-02: GOOD bounded local. Exact radius/polygon/
+place/exclusion rules, method-specific free/collect pricing, physical discounted
+threshold, product restrictions, locked capacity, independent parcel versions and
+buyer/public tracking.49 units,12 native PG suites, actual Edge wallet purchase/
+packing/parcel and product/schedule flows;29 scoped axe0 scans, no final overflow,
+TS7 and scoped gates. Doctor31 advisories/incomplete maintainability; real carriers,
+SMS/gateway/production unverified. [Evidence and rollback](handoffs/STORE_ORDER_OPERATIONS.md#delivery-areas-and-independent-packages--2026-12-02).
+
 Store expert operations2026-12-02: GOOD bounded local. Expertise/presence/capacity
 routing; atomic stages/handoff; separately paid additional scope; held-work follow-up
 in the existing queue; frozen digital warranty/cases/code replacement; signed-preview

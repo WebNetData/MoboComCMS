@@ -452,7 +452,7 @@ html[data-theme='light'] .sa { --sa-warn: #8a5300; }
 .cr-quotes li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
 .cr-quotes li span { grid-column: 1; font-size: 12px; color: var(--muted); }
 .cr-quotes li strong { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
-.cr-quotes li.is-off { opacity: .55; }
+.admin-shell .cr-quotes li.is-off { opacity: 1; background: var(--bg-soft); }
 .btn.is-disabled { pointer-events: none; opacity: .5; }
 .sh-shipment .sa-kv dd a { word-break: break-all; }
 

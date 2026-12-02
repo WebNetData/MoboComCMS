@@ -1,0 +1,302 @@
+{
+  "date": "2026-12-02",
+  "branch": "feat/store-shipping-zones-2026-12-02",
+  "base": "c9cd546fdf4deb681bb472cbd4972b93e4035b39",
+  "status": "local implementation; no PR/deploy",
+  "environment": {
+    "database": "isolated PostgreSQL mobocom_pay_test_shipping_20261202",
+    "preview": "localhost:3126",
+    "uid": 1000,
+    "dotenv": false,
+    "migrations": "empty database migration deployment and Prisma generation executed"
+  },
+  "unit": {
+    "passed": 49,
+    "failed": 0,
+    "scripts": [
+      "shipping.test.cjs",
+      "shipping-carriers.test.cjs",
+      "shipping-areas.test.cjs",
+      "cart-checkout-replay.test.cjs",
+      "cart-checkout-client.test.cjs"
+    ]
+  },
+  "postgresql": {
+    "passed": [
+      "store-shipping-checkout",
+      "store-shipping-zones",
+      "store-delivery-changes",
+      "store-omnichannel",
+      "store-packing",
+      "store-quotations",
+      "invoice-void-settle",
+      "invoice-viewer-access",
+      "return-refund-integrity",
+      "sms-delivery",
+      "sms-workflows",
+      "notification-policy"
+    ],
+    "note": "SMS fixtures rerun with Store enabled; no external provider. New scopes include actual quote/checkout, cart HTTP accepted-quote propagation, settings CAS/audit rollback/first-save lock, product restrictions, counter/amendment, parcel CAS/privacy/backfill and slot race."
+  },
+  "mutation": {
+    "fault": "removed slot advisory lock in private runtime",
+    "detected": "exactly one checkout claims the last slot assertion failed",
+    "restored": true
+  },
+  "browser": {
+    "engine": "Edge via Playwright",
+    "views": "1440/390 light/dark; cart, checkout, admin geometry, parcel editor, buyer/public tracking, product shipping flags and scheduled checkout",
+    "axe": [
+      {
+        "label": "admin settings light desktop",
+        "violations": 0
+      },
+      {
+        "label": "cart light desktop",
+        "violations": 0
+      },
+      {
+        "label": "cart dark mobile",
+        "violations": 0
+      },
+      {
+        "label": "buyer checkout light desktop",
+        "violations": 0
+      },
+      {
+        "label": "buyer checkout dark mobile",
+        "violations": 0
+      },
+      {
+        "label": "staff package editor light desktop",
+        "violations": 0
+      },
+      {
+        "label": "staff package editor light mobile",
+        "violations": 0
+      },
+      {
+        "label": "buyer packages light desktop",
+        "violations": 0
+      },
+      {
+        "label": "buyer packages dark mobile",
+        "violations": 0
+      },
+      {
+        "label": "admin light 1440",
+        "violations": 0
+      },
+      {
+        "label": "staff-packages light 1440",
+        "violations": 0
+      },
+      {
+        "label": "buyer-packages light 1440",
+        "violations": 0
+      },
+      {
+        "label": "public-tracking light 1440",
+        "violations": 0
+      },
+      {
+        "label": "admin dark 1440",
+        "violations": 0
+      },
+      {
+        "label": "staff-packages dark 1440",
+        "violations": 0
+      },
+      {
+        "label": "buyer-packages dark 1440",
+        "violations": 0
+      },
+      {
+        "label": "public-tracking dark 1440",
+        "violations": 0
+      },
+      {
+        "label": "admin light 390",
+        "violations": 0
+      },
+      {
+        "label": "staff-packages light 390",
+        "violations": 0
+      },
+      {
+        "label": "buyer-packages light 390",
+        "violations": 0
+      },
+      {
+        "label": "public-tracking light 390",
+        "violations": 0
+      },
+      {
+        "label": "admin dark 390",
+        "violations": 0
+      },
+      {
+        "label": "staff-packages dark 390",
+        "violations": 0
+      },
+      {
+        "label": "buyer-packages dark 390",
+        "violations": 0
+      },
+      {
+        "label": "public-tracking dark 390",
+        "violations": 0
+      },
+      {
+        "label": "product-constraints-light-1440",
+        "violations": 0
+      },
+      {
+        "label": "product-constraints-dark-390",
+        "violations": 0
+      },
+      {
+        "label": "checkout-scheduled-light-390",
+        "violations": 0
+      },
+      {
+        "label": "checkout-scheduled-dark-1440",
+        "violations": 0
+      }
+    ],
+    "walletPurchase": {
+      "totalMinor": "2725000",
+      "discountMinor": "300000",
+      "shippingMinor": "25000",
+      "currency": "IRT",
+      "walletAfterMinor": "7275000",
+      "debits": 1,
+      "packages": 2
+    },
+    "screenshotsSha256": {
+      "admin-dark-1440.png": "44adbcec21556f70874ad5caca65cd135688e94f795d44766d6574e67e384e6d",
+      "admin-dark-390.png": "33649fdcd2bd83a5bd7c32191c0e3010ebf06f1201aa32779e0c207045e21c13",
+      "admin-light-1440.png": "7cf902817daa96d8633f0a45e24794bfc26e9e24c64e002d8315144a370943ef",
+      "admin-light-390.png": "48a4e0e705077cc829bb262126b24dbe0d63119b3a487fd49b8c04b28f707819",
+      "admin-settings-light-1440.png": "c54436261cce3354e91f1e687ae66373de87c93096c01dcc8ba09edaa2f71d0b",
+      "buyer-checkout-dark-390.png": "61b6b48a0dde9f29e50ae6a02e3dbf27c11870e45e8aafbcda6d9b1e25aa0552",
+      "buyer-checkout-light-1440.png": "e3d89297a81b27a717f12d1a395edcfd2b840310c1f7d081332cfe2418b3061d",
+      "buyer-packages-dark-1440.png": "1240e70172c706d827079aa560b3b475c5474e2e57f19e62292a939edb833e4f",
+      "buyer-packages-dark-390.png": "ee595b685aad4da67987bbafe41ce0f4d9dec16e6c3602715e8e63d4684dcd6e",
+      "buyer-packages-light-1440.png": "d188aa99c608a68b994d19f48845e2cf23bb4d783bed927dd31c6233791c4c75",
+      "buyer-packages-light-390.png": "03e3e16981a5bdc0042a1073705f52b913d23fd248040cfd97cd74f685b35f28",
+      "cart-dark-390.png": "a5fe9d2d92827ac451c1314f2159090b7d69d0bfae9da06451e0a8c3e8498c91",
+      "cart-light-1440.png": "7ff660fb94a7200e97a20f83383adcaad708ccd1ba819557785a9786cdafba16",
+      "checkout-scheduled-dark-1440.png": "22ce59c578c2d49bcd5db69a2886df50a0c5910e1146141666be2ba265bb7471",
+      "checkout-scheduled-light-390.png": "f6dc9d2393f1f6b259d96b7727cf11a9612719036e1284068278b8ebe7c4767a",
+      "product-constraints-dark-390.png": "b608b96549e8da4d129d12187885186ed4c79d29c67fd40a4aee5ac52aa8305c",
+      "product-constraints-light-1440.png": "e02e44b33d9c6e8882d7dd6523c1ea89235031faa285ae11da5f0018c4ebb374",
+      "public-tracking-dark-1440.png": "84b08e452bb4266d415760fc77ac39fca51e46649fcbdb95870105dad668e351",
+      "public-tracking-dark-390.png": "91f64571cceba6f431682203f6a8c78f0ce3b5ae6c17f23db2bfcfe9580fcd42",
+      "public-tracking-light-1440.png": "6fb3fee287728666ea1f926dc93b93a687fc7087335cb9afc670a42d4e088733",
+      "public-tracking-light-390.png": "d9576c585aacce4d0f0602438ce38ba749a2cad805bc62fd47d6b65d1fee653c",
+      "staff-packages-dark-1440.png": "2ccd2e48402aa4ff3a7f72136e9e43dfc13e0372e3b29977ae7325a61b5f3fe7",
+      "staff-packages-dark-390.png": "f3e01286caac22691ef3f275ce95595ad8917b95519abe36f957bf90e0ffd821",
+      "staff-packages-light-1440.png": "381377cc9899b7e9692857928f9f19e366820345098ef9bb5215d2247f2f5e72",
+      "staff-packages-light-390.png": "b361dd2361eadc615f998ec6a655dabc6bbd19e93d19a2eccfa49693ce03c992"
+    },
+    "limits": "Product a11y scoped to inventory; unrelated TinyMCE initializing wordcount accessible-name finding observed. External providers blocked."
+  },
+  "checks": {
+    "typescript7": "passed",
+    "sourceImports": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "moneySchema": "passed",
+    "moneyUI": "passed",
+    "migrationManifest": "passed",
+    "security": "passed",
+    "audit": "passed",
+    "semgrep": {
+      "scanned": 36,
+      "findings": 0
+    },
+    "gitleaksRedacted": 0,
+    "reactDoctor": {
+      "errors": 0,
+      "advisories": 31,
+      "maintainability": "incomplete; no suppression"
+    }
+  },
+  "independentReview": "workflow_map reviewed checkout/quote/parcel/counter/amendment ownership; coordinate/stale quote/absent-setting findings corrected. Native regression covers first setup and pricing.",
+  "sourceRuntimeSha256": {
+    "package.json": "cdd28c24bfe8f1dd150f973e2ae3dead26cf7d748e6168f9ab2ef220b5de741d",
+    "prisma/migrations/20270424120000_shipping_areas_parcels/migration.sql": "7765d7e72bd1c59460787aab136ac386299c9b173d7c6d754bad510f8bd1c652",
+    "prisma/release-manifest.json": "3785eef335ce8adb3ddc28589775a52e980dfd94234670bd1575b8ce44c4ba88",
+    "prisma/schema.postgresql.prisma": "2b9d513719b8310aa788fe46fd7084105f20aede824a75cb005d1aaab0795971",
+    "prisma/schema.prisma": "31c9b2706c025157b23a7879d44945013e93e211acd1e8e49d3008ff288ddf2b",
+    "scripts/run-pg-checks.cjs": "defcf6a1b7a8e63c1698d12cdf7b35f388a7cff1247099add91ef6d9f6792039",
+    "scripts/shipping-areas.test.cjs": "d36876fa6573df7b17002a8f8e7d7760db1c766b7c03959e725d054010b604e0",
+    "scripts/shipping-carriers.test.cjs": "1453cef7052451a6a7015a91a65d371007ce91f7fa986da4d71a876032d3f13d",
+    "scripts/store-shipping-checkout.connected.cjs": "dd0262757213f3fbf9691807857a401952616c2cf60227df518f0cb5c414abdd",
+    "scripts/store-shipping-zones.connected.cjs": "1f667969e94545fb343d8465872feeaed134e4093a8f390066788a46b58f057d",
+    "src/app/admin/shipping-carriers/CarrierEditor.tsx": "72efbf88bf74751e1645cd53b528066ba8b4d6bfaf3e2e210fdd395c44111aff",
+    "src/app/admin/shipping-carriers/DeliveryAreaMap.module.css": "c226315c49a09db2d059be497bda874444525297bc50659f7fcccd27e7e4ddcf",
+    "src/app/admin/shipping-carriers/DeliveryAreaMap.tsx": "37f5cdeb513dcd178192bf4af3dc23e1cb5c4e2a8eee2cd1cfaabd36563d3019",
+    "src/app/admin/shipping-carriers/DeliveryAreas.module.css": "0b77771d482ca52674f82f70441ba3c4cbdbdf5b7a5b412641ef5b2773e6bf24",
+    "src/app/admin/shipping-carriers/DeliveryAreas.tsx": "747dce9413d17c16130c655fc7a6cc3c5b87e98d71bc9c4d0a36728a63b2fc6f",
+    "src/app/admin/shipping-carriers/FreeRules.tsx": "2a45720ae03234fa99c974f06ceb813f49ce0340dc02d26c0b105d03ee330cae",
+    "src/app/admin/shipping-carriers/page.tsx": "afac2dc963acf1a57206b723508b5353b6df2ada59d0e7d73c33b38bbe71120b",
+    "src/app/admin/store/orders/[id]/ShipmentPanel.tsx": "06b02a8e84abf491e0c64e43688e10a8c4d11ab087601d96a70b83710c43713b",
+    "src/app/admin/store/products/[id]/page.tsx": "58603036cda5078aedbba914342ab69f46c712a9ba6c8e87b3a977c213627bdc",
+    "src/app/shipping.css": "8e691d613d8e6177e76617b8da57e6ced231e68bd04f6eb64a129592c457559a",
+    "src/app/store-admin.css": "033369b187ede6813cae0368d319bebc7ec1d4b6560eff720935f90da2aaaf8d",
+    "src/components/store/CartCheckout.tsx": "8a8efbb8c6d2d0686476b63113f20bbe949890b8bc25923b0e2c596e6e835f54",
+    "src/components/store/CartPage.tsx": "fb423a373c99450f82d66cae1f11a1db6f42ec4afba199021396a1efbab535b7",
+    "src/components/store/ShipmentPackages.module.css": "090963ff2c472a36e24e7cfa63ebc8b0209bcdaa06f3bd58953f2b9989d9cca4",
+    "src/components/store/ShipmentPackages.tsx": "614c7f7b75169d12defa5da3ebd57c53597c6b25265c77da5b964adf10de5a9f",
+    "src/components/store/useCarrierQuotes.ts": "6c56bb47e8d0df985c984c8222137ebb39aace1739679cd529b8ed790a67bf56",
+    "src/modules/catalog/server/product-input.ts": "9aec766b7768db853edcbbef9033a0aa1f23f67ded98c176e176b60ccaaedd4b",
+    "src/modules/catalog/server/revision-state.ts": "76d6b627518c03634077629d01dcfefe2c1fb5f8633fb03d0202a11e9848c576",
+    "src/modules/checkout/server/checkout.ts": "dcaf2919932ae55802adfd6c95484ac9d25fc212d216967f81c1682359e4c1ee",
+    "src/modules/checkout/server/http/checkout/route.ts": "b4964468ca93580d5d567bdc51a572f74b8ee27905a31df201e0ac42b16e07d7",
+    "src/modules/notifications/domain/event-modules.ts": "cc811773f4b1d89511e70d355afb2a2364b9b60a4e3c07349999d29c94284f9e",
+    "src/modules/shipping/domain/carriers.ts": "48d5d6bd03f80bd7a651e6594c608e110c1a85740a1a9557b7af7566aa790172",
+    "src/modules/shipping/domain/delivery-areas.ts": "f9beae6d7a2e2665b561512e6083f261dce24b584dbd2133a8ddefdf56b03727",
+    "src/modules/shipping/domain/physical-subtotal.ts": "4bb47e3894cf52e38d65c8189a2aee85d1c7105bb3758bb66b5cff0c9f782711",
+    "src/modules/shipping/server/carrier-quotes.ts": "792b6121fe5ffa52e685818629e4d65cb10ba642c729bb827ac51d8ab8163c4a",
+    "src/modules/shipping/server/carriers.ts": "1eadc8568364a4d69c3763b47b8ab0681cd7064185cfe6914c7028d23773375b",
+    "src/modules/shipping/server/carriers/commands.ts": "6394b97967df12f90ba60e98c5a549515c29f97f58d98141c9462a99d594d095",
+    "src/modules/shipping/server/carriers/parcels.ts": "52e7053fd420b4227984d17cf2658d7cdf29ce3ad06df182b830eaa2b5aeb20e",
+    "src/modules/shipping/server/carriers/quotes.ts": "60dcac87164662ca65b18e57723adb363d0855307511368cd93e93afcabfca54",
+    "src/modules/shipping/server/carriers/read.ts": "83d40270a56d10a0c2c8942537e79897d541a8622dd0b4a0ea081e5df491e50f",
+    "src/modules/shipping/server/carriers/settings.ts": "ef63bf68fcf1e669b4359ab8f9e0a38b846e3eb28fffb54f122161e4a36ccee4",
+    "src/modules/shipping/server/http/carriers.ts": "608c384a0fea7f2c79a872c652cdf35702917bc1c19b463dd82914631b9bdf1f",
+    "src/modules/shipping/server/pages/track.tsx": "167f8e4f9d25c5b41583ced34995a343db4b11b0aa332f4dfc8baf38901bf16d",
+    "src/modules/shipping/server/shipping.ts": "c059e5f66bbbac24d69904f0ed7ce44935ab73b7269f1eb6d4ecfdb2b0d02198",
+    "src/modules/sms/domain/sms.ts": "32d050f2280bead78685d51b68efe9e53eec68ca7cc1a29c379f037f289d07f3",
+    "src/modules/store/server/counter-sales/totals.ts": "e5016f7d1452dc3fd6c7bc5e7464665dbb0019bc1f475ba58e8890a895865df3",
+    "src/modules/store/server/delivery-changes.ts": "af6527ff1a560474bcc63ce06c8edec297766dbea3214c18584a00fdea2b822a",
+    "src/modules/store/server/http/quotations.ts": "687746d2266d773457fe98d2336ad577d441a46e3c39bc395b42d4cc4527b135",
+    "src/modules/store/server/http/routes.ts": "6cd904aae5ace31601d6f87eb8b5980885698464173024364b518ac8c88494ef",
+    "src/modules/store/server/pages/my-orders.tsx": "7d0cb84867a1ffff52110bc074d3027afd97c80c1d306dac41e214f5239f0cfc",
+    "src/modules/store/ui/cart-client.ts": "056a273f49550e25e390fa0c0b02ce6cb4b80982238da4eaef6d98edfa9fe463"
+  },
+  "cleanup": {
+    "privateContainer": "removed after exact ID/read-only mount verification",
+    "databaseAndRole": "removed",
+    "privateSessionFixture": "removed",
+    "originalPreview": "same container/mounts; readiness and session200",
+    "health": {
+      "/api/health/ready": 200,
+      "/api/auth/session": 200
+    }
+  },
+  "limits": [
+    "No live carrier/Snapp booking",
+    "No real SMS/gateway/money",
+    "No production migration/deploy",
+    "Real shop coordinate/tariffs/free threshold require Admin configuration"
+  ],
+  "postValidationWhitespace": {
+    "file": "src/modules/shipping/server/carriers/commands.ts",
+    "change": "Removed blank line at EOF for git diff --check; non-whitespace bytes unchanged",
+    "testedSha256": "6394b97967df12f90ba60e98c5a549515c29f97f58d98141c9462a99d594d095",
+    "finalSha256": "e6890147568d8b1320bddee485ca34915051ba54e23969a53d0095aeff25d5e4"
+  }
+}
