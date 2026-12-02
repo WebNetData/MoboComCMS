@@ -8,7 +8,9 @@ and surplus waiting for original bot ACK. Additive migration262.21 Pay PG suites
 71 units, populated immutable V1 upgrade, same-container native PHP/MariaDB four
 profiles and real Edge both choices/1440/390/axe0 pass. Independent source review
 has no demonstrated blocker; actual bot commissioning remains separate. Local
-preview shown; commit/PR record follows. No production/build/release, unrelated
+preview shown; implementation3af4a263 in
+[PR #555](https://github.com/WebNetData/MoboComCMS/pull/555), dev -> main, for
+owner review. No production/build/release, unrelated
 PayLanding CSS excluded. [Evidence/limits](../docs/agent/handoffs/MOBOCOM_PAY.md#overpayment-service-and-wallet-choices--2026-12-02).
 
 # Underpaid bot purchase -> external customer wallet — 2026-12-02

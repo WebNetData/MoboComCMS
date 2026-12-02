@@ -4,7 +4,9 @@ Owner authorized recommendation2 after PR554: manual reviewed overpayment may
 pay the original service and credit the surplus, or cancel service and allocate
 all actual gross to the same external bot customer's wallet after fees. Source
 implemented locally on dev in .mobocom/pay-sms-fee-share from owner-merged
-PR554/main597a8798. Not released/deployed; commit/PR record follows. Existing
+PR554/main597a8798. Implementation3af4a263 is pushed in
+[PR #555](https://github.com/WebNetData/MoboComCMS/pull/555), dev -> main, ready
+for owner review. Not released/deployed. Existing
 mobocom-app:3000 and mobocom-postgres used; no new development/test container.
 Unrelated PayLanding.module.css is preserved and excluded.
 
@@ -87,7 +89,7 @@ overpayment-* and screenshots/JSON in .mobocom/pay-wallet-evidence/:
 - TypeScript and source/arch/schema/migration-manifest/money/money-UI/security/
   audit gates passed. React Doctor5 components0 errors/7 existing size/effect/
   label heuristic warnings; real labels/keyboard/axe independently checked.
-- Scoped redacted Gitleaks35 owned files0 findings. Four local Opengrep sink
+- Scoped redacted Gitleaks35 initial and42 final staged owned files0 findings. Four local Opengrep sink
   rules on19 changed TS/JS files:1 existing informational bounded upload.arrayBuffer
   match in receipts.ts (readReceiptMultipart +6MiB precheck),1 known baseline
   parser gap domain/pay.ts. No new confirmed finding or broad SAST-clean claim.

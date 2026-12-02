@@ -52,8 +52,8 @@ saved unique adjustment, exact aggregate journals/Wallet, concurrent decisions
 and ordinary approval, audit rollback, direct SQL incomplete/mismatched proof,
 bad remote proof/status/retry/service pending; populated261→262 upgrade retaining
 old wallet history, Admin/payer desktop/mobile/a11y. Existing app/PG only; no new
-test container. Receiver host execution unavailable must be explicit, not marked
-passed. No live bot install/provider/production migration. Show local preview
+test container. Native receiver fixture execution passed in the existing app via private MariaDB
+socket; actual installed bot commissioning remains separate. No live bot install/provider/production migration. Show local preview
 before PR under current AGENTS. Rollback retains additive schema and all posted
 money/receiver history and service guards.
 
