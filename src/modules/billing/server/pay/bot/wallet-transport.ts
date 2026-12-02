@@ -8,9 +8,9 @@ async function post(destination: string, token: string, body: Record<string, unk
 
 export function sendBotWalletCredit(destination: string, token: string, raw: string, status = false) {
   const body = parseBotWalletCredit(raw)
-  return post(destination, token, { ...body, actions: status ? 'wallet_credit_status_v1' : body.actions }, body.delivery_id)
+  return post(destination, token, { ...body, actions: status ? `wallet_credit_status_v${body.version}` : body.actions }, body.delivery_id)
 }
 
-export function queryBotWalletCapability(destination: string, token: string) {
-  return post(destination, token, { version: 1, actions: 'wallet_credit_capabilities_v1' })
+export function queryBotWalletCapability(destination: string, token: string, version: 1 | 2 = 1) {
+  return post(destination, token, { version, actions: `wallet_credit_capabilities_v${version}` })
 }

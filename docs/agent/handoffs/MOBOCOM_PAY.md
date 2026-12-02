@@ -1,3 +1,121 @@
+## Overpayment service and wallet choices — 2026-12-02
+
+Owner authorized recommendation2 after PR554: manual reviewed overpayment may
+pay the original service and credit the surplus, or cancel service and allocate
+all actual gross to the same external bot customer's wallet after fees. Source
+implemented locally on dev in .mobocom/pay-sms-fee-share from owner-merged
+PR554/main597a8798. Not released/deployed; commit/PR record follows. Existing
+mobocom-app:3000 and mobocom-postgres used; no new development/test container.
+Unrelated PayLanding.module.css is preserved and excluded.
+
+Billing extends existing PayWalletResolution with immutable resolutionMode,
+serviceAmountRial and collectionAdjustmentRial. UNDERPAID_WALLET retains V1.
+OVERPAID_WALLET cancels/voids original, settles full gross child. SERVICE_SURPLUS
+settles unchanged original total/fee/net through canonical markInvoicePaid and
+posts only R-originalTotal to a child collection. Aggregate journal/merchant
+Wallet credit/fees equal one actual gross, never original plus full gross.
+Canonical original PAID/bot verification/webhook contract remains normal;
+child never publishes purchase success. Receipt is claimed under its invoice
+lock and both documents/Wallet/Audit/resolution/queued delivery commit together.
+Old automatic quote moves to REVIEW/no active invoice and retains its tombstone.
+No financial evidence is rewritten to simulate a different original payment.
+
+Fee policy/spec: compute selected percentage/flat/cap F once on actual gross R,
+customer contractual share C once. Retain the accepted automatic quote's platform
+adjustment A; it never becomes customer surplus. For service principal P (0 in
+all-wallet), D=(R-C-A-P)%10; customer wallet=R-C-A-P-D; aggregate merchant=R-F-A-D.
+Total fee=F+A+D. Original amounts never change; child carries only incremental
+fee/net. Reject nonpositive wallet/net or incompatible legacy incremental fees.
+New policy is frozen; explicit current-policy acknowledgement remains required
+for legacy requests. Preview lists service/actual gross/total fees/adjustment/
+dust/customer wallet/merchant net. Same human Pay manage, own-review full-access,
+Origin/body/rate guards, bank/reference fences and exact customer/order binding.
+
+Versioned bot contracts: profiles MIRZA_WALLET_V2/CIRO_WALLET_V2 require strict
+capability with surplus_after_paid. Credit/status V2 bind ALL_WALLET or SURPLUS,
+event/order/user/Rial/amount and exact order_paid proof; no service-delivered
+claim. V1 payload/replay remains intact, including old confirm request hash.
+ALL_WALLET requires pending/unclaimed bot order and permanently blocks native
+service. SURPLUS delivery waits until the original bot operation is SENT, then
+the receiver additionally requires saved paid order + durable service attempt;
+it increments only wallet and never invokes service/shortfall. Unknown outcomes
+remain UNKNOWN/read-only recovery with bounded same-event not-found retry.
+Child ordinary refunds remain refused until external reversal proof exists.
+
+Receiver bundle upgrade is explicit --upgrade from the matching V1 profile;
+retains source fingerprints/ledger and adds disposition with ALL_WALLET default,
+new SQL guards before retiring old guards, staged disabled config and final
+activation. Failed DDL remains disabled. Reload workers and review actual bot
+entry points/callback completion before live enablement. A paid/native-attempt
+record or CMS SENT can precede remote provisioning; after SURPLUS, native guard
+blocks further entries. Commissioning must verify complete callback ordering and
+operator recovery for unfinished service. Neither local proof nor wallet ACK
+certifies actual proprietary MirzaPro/panel service delivery. Ciro still requires
+active IRT and original IRT order; USDT conversion unsupported. No live bot call.
+
+Executed evidence, reports in ignored parent .mobocom/security-release-evidence/
+overpayment-* and screenshots/JSON in .mobocom/pay-wallet-evidence/:
+
+- All21 Pay connected PostgreSQL suites passed on fresh262 migrations as
+  UID1000/NOSUPERUSER. Final focused pay-wallet-resolution rerun passed after
+  adding conflicting-disposition race, legacy explicit acceptance and raw SQL
+  financial-mutation refusal. V1 assertions retained; V2 covers both choices,
+  merchant/customer/split, saved quote adjustment, exact aggregate journals/
+  Wallet, same-event duplicate, independent approval claims, late Audit rollback,
+  strict bad proof/status, waiting child and wake after original bot SENT.
+- node --test scripts/pay-bot.test.cjs scripts/pay-routing.test.cjs
+  scripts/payments-sms.test.cjs:71/71 pass, no skips. Matrix checks cap/flat/shares/
+  rounding/incompatible legacy allocation and strict V2 request/capability/ACK.
+- Maintained pay-wallet-upgrade passed on empty NOSUPERUSER DB: genuine paid
+  financial history and immutable V1 wallet resolution/integration/payload are
+  populated before262, every existing column compared exactly after upgrade;
+  mode/zero defaults and a post-upgrade deferred-proof worker write verified.
+- node scripts/pay-bot-wallet-receiver.connected.cjs --existing-app: worker
+  bot_wallet_receiver ran and recorded exit0 for MIRZA/CIRO V1/V2, populated
+  upgrade, exact credit/replay/conflict/status/bounds, native race and currency/
+  capacity/SQL refusals. Same mobocom-app with UID1000 PHP8.2.36 + MariaDB10.11.19
+  private Unix socket (--skip-networking), loopback PHP, no new container/network.
+  Temporary verification packages were installed in this development container;
+  policy-rc.d blocked service autostart, no repository dependency/image changed.
+  Synthetic fixture service bodies prove protocol/locking, not live provisioning.
+- Actual Edge for BOTH choices: real automatic quote and receipt, fresh preview,
+  edited input invalidation, disabled/unconfirmed control, keyboard acknowledgement,
+  POST200, saved approved result, payer PAID versus CANCELLED and separate wallet
+  state, guest private amounts absent.1440 light/dark +390 dark, scoped axe0,
+  no page errors/overflow; screenshots visually inspected. Existing SDS tokens/
+  layout retained; no remote Figma tool. Local result shown before PR.
+- TypeScript and source/arch/schema/migration-manifest/money/money-UI/security/
+  audit gates passed. React Doctor5 components0 errors/7 existing size/effect/
+  label heuristic warnings; real labels/keyboard/axe independently checked.
+- Scoped redacted Gitleaks35 owned files0 findings. Four local Opengrep sink
+  rules on19 changed TS/JS files:1 existing informational bounded upload.arrayBuffer
+  match in receipts.ts (readReceiptMultipart +6MiB precheck),1 known baseline
+  parser gap domain/pay.ts. No new confirmed finding or broad SAST-clean claim.
+- Independent wallet_resolution_review: no demonstrated financial/security source
+  blocker; receiver execution gap subsequently closed above. Actual bot callback/
+  unfinished-service recovery remains a commissioning constraint. Architect
+  overpayment_design_review confirmed split accounting/quote adjustment need.
+
+Initial new SQL IF/CASE syntax failed on the disposable migration DB; fixed with
+parenthesized CASE, discarded/recreated owned DB, then fresh262/full suite passed.
+First browser helper lacked NODE_PATH from /tmp; corrected before fixture creation.
+No financial assertion was relaxed. No production migration, build, release or
+hosted workflow. New migration262 is additive and must ship with compatible app;
+old261 SQL untouched. Dev migration applied only after explicit local host/path
+guard. Full Pay run finished before app restart for browser source synchronization.
+
+Cleanup verified: all msec_* roles and mobocom_pay_test_security_* databases0/0;
+browser users/banks/merchants/terminals0/0/0/0, exact synthetic one-or-two credits
+checked then removed, original settings restored by CAS; local credential state
+absent. Receiver worker checked temp trees/backups/PHP/MariaDB processes absent,
+existing site still HTTP200. Financial guards disabled only for deleting the
+owned synthetic fixture inside a cleanup transaction and immediately restored.
+
+Rollback: disable V2 profile/intake; keep additive fields/defaults, all original
+financial states and receiver ledger/service guards. Never delete or reset
+credited history or downgrade to unguarded source. Follow explicit receiver
+maintenance/recovery notes. No destructive down migration or external reversal.
+
 ## Underpaid bot purchase wallet disposition — clarification 2026-12-02
 
 Implementation completed locally on dev in .mobocom/pay-sms-fee-share after

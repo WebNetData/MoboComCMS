@@ -6422,6 +6422,9 @@ model PaySettlement {
 /// Terminal-local bot create capability; it never grants account API permissions.
 /// Immutable manual disposition of an underpaid purchase, separate from purchase success.
 model PayWalletResolution {
+  resolutionMode String @default("UNDERPAID_WALLET")
+  serviceAmountRial BigInt @default(0)
+  collectionAdjustmentRial BigInt @default(0)
   originalPaymentId String @id
   settlementPaymentId String @unique
   receiptId Int @unique

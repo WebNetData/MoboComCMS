@@ -23,10 +23,14 @@ export async function canDeliverBot(tx: Prisma.TransactionClient, row: NonNullab
   const { merchant } = payment
   if (row.deliveryAction === 'WALLET_ONLY') {
     try {
-      if (parseBotWalletCredit(row.walletPayload).delivery_id !== row.id || !row.statusRecovery
+      const payload = parseBotWalletCredit(row.walletPayload)
+      const resolution = await tx.payWalletResolution.findUnique({ where: { settlementPaymentId: payment.id } })
+      if (payload.delivery_id !== row.id || !row.statusRecovery
+        || payload.version === 2 && !integration.walletProfile.endsWith('_V2')
         || integration.walletProfile === 'NONE' || integration.walletReadyVersion !== integration.version
         || botWalletUrl(integration.callbackUrl) !== row.callbackUrl || integration.callbackTokenCiphertext !== row.callbackTokenCiphertext
-        || !await tx.payWalletResolution.count({ where: { settlementPaymentId: payment.id } })) return false
+        || !resolution) return false
+      if (payload.disposition === 'SURPLUS' && !await tx.payBotDelivery.count({ where: { paymentId: resolution.originalPaymentId, status: 'SENT', deliveryAction: 'ORDER' } })) return false
     } catch { return false }
   }
   return payment.status === 'PAID' && !!payment.walletTxId && integration.active && integration.version === row.configVersion

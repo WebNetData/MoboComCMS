@@ -119,6 +119,61 @@ async function main(){
   assert.equal(finalQuote.status,'REVIEW');assert.equal(finalQuote.activeInvoiceId,null)
   for(const field of['dueMinor','principalRial','adjustmentRial','collectedRial','policyRevision'])assert.equal(finalQuote[field],auto.quote[field],'original automatic quote is retained')
   await assert.rejects(pay.reviewPayReceipt(admin,{id:auto.receipt.id,action:'approve',note:'Cannot settle original again',trackingCode:auto.input.trackingCode}),e=>e.status===409)
+  // V2 overpayment: original paid + surplus child OR cancelled + full-gross child.
+  f.setTransport(async(url,raw)=>{
+   const body=JSON.parse(raw)
+   if(body.actions==='wallet_credit_capabilities_v2')return{status:200,body:JSON.stringify({version:2,profile:'MIRZA_WALLET_V2',wallet_only:true,idempotency:true,status_query:true,currency:'IRR',service_guard:true,surplus_after_paid:true})}
+   if(body.actions==='custom_payment_verify'){serviceSends++;return{status:200,body:JSON.stringify({ok:true})}}
+   assert(['wallet_credit_v2','wallet_credit_status_v2'].includes(body.actions));walletSends++
+   return{status:200,body:JSON.stringify({version:2,delivery_id:body.delivery_id,order_id:body.order_id,user_id:body.user_id,credit_amount_rial:body.credit_amount_rial,currency:'IRR',status:mode==='not-found'?'not_found':'credited',disposition:body.disposition,order_paid:mode==='bad-proof'?! (body.disposition==='SURPLUS'):body.disposition==='SURPLUS'})}
+  })
+  const token=saved.token
+  const v2=await pay.saveBotIntegration(owner,{...config,version:saved.integration.version,walletProfile:'MIRZA_WALLET_V2',callbackToken:undefined})
+  saved={...v2,token}
+  for(const resolutionMode of ['OVERPAID_WALLET','SERVICE_SURPLUS'])for(const share of[0,5000,10000]){
+   const item=await pending({share,automatic:share===5000}),input={...item.input,receivedRial:'900000',resolutionMode}
+   const before=await db.payPayment.findUniqueOrThrow({where:{id:item.id}})
+   const preview=await pay.previewWalletResolution(admin,input)
+   const a=item.quote?.adjustmentRial??0n,F=18000n,C=F*BigInt(share)/10000n,service=resolutionMode==='SERVICE_SURPLUS'
+   const D=(900000n-C-a-(service?750000n:0n))%10n
+   assert.equal(preview.feeRial,(F+a+D).toString());assert.equal(preview.collectionAdjustmentRial,a.toString())
+   assert.equal(preview.customerCreditRial,(900000n-C-a-D-(service?750000n:0n)).toString())
+   const body={...input,previewHash:preview.previewHash,confirmed:true}
+   const [one,two]=await Promise.all([pay.confirmWalletResolution(admin,body),pay.confirmWalletResolution(admin,body)])
+   assert.equal(one.settlementPaymentId,two.settlementPaymentId)
+   await assert.rejects(pay.confirmWalletResolution(admin,{...body,resolutionMode:service?'OVERPAID_WALLET':'SERVICE_SURPLUS'}),e=>e.status===409)
+   const original=await db.payPayment.findUniqueOrThrow({where:{id:item.id}}),child=await db.payPayment.findUniqueOrThrow({where:{id:one.settlementPaymentId}})
+   for(const k of['amountMinor','totalMinor','feeMinor','netMinor','feePolicyJson'])assert.equal(original[k],before[k],'original monetary history retained')
+   assert.equal(original.status,service?'PAID':'CANCELLED');assert.equal(child.status,'PAID')
+   assert.equal((service?original.totalMinor:0n)+child.totalMinor,900000n)
+   assert.equal((service?original.netMinor:0n)+child.netMinor,900000n-F-a-D)
+   assert.equal(child.amountMinor,BigInt(preview.customerCreditRial))
+   const journals=await db.payment.aggregate({where:{invoiceId:{in:[...(service?[original.invoiceId]:[]),child.invoiceId]},status:'CONFIRMED'},_sum:{amountMinor:true}})
+   assert.equal(journals._sum.amountMinor,900000n,'one deposit gross across canonical documents')
+   assert.equal(await db.payWebhookDelivery.count({where:{paymentId:child.id}}),0)
+   const childDelivery=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:child.id}})
+   assert.equal(childDelivery.status,service?'WAITING':'QUEUED')
+   const beforeSends=walletSends
+   if(service){await pay.deliverBotPayment({deliveryId:childDelivery.id});assert.equal(walletSends,beforeSends,'surplus never sent before original acknowledgement');const order=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:item.id}});await pay.deliverBotPayment({deliveryId:order.id});assert.equal((await db.payBotDelivery.findUniqueOrThrow({where:{id:childDelivery.id}})).status,'QUEUED')}
+   mode='bad-proof';await pay.deliverBotPayment({deliveryId:childDelivery.id});let cd=await db.payBotDelivery.findUniqueOrThrow({where:{id:childDelivery.id}});assert.equal(cd.status,'UNKNOWN')
+   mode='credited';await pay.deliverBotPayment({deliveryId:cd.id,statusVersion:cd.version});cd=await db.payBotDelivery.findUniqueOrThrow({where:{id:cd.id}});assert.equal(cd.status,'SENT')
+   await assert.rejects(db.payWalletResolution.update({where:{originalPaymentId:item.id},data:{resolutionMode:'UNDERPAID_WALLET'}}))
+   await assert.rejects(db.payRefundRequest.create({data:{id:randomUUID(),paymentId:child.id,reason:'Cannot refund external wallet'}}))
+   if(item.quote){const q=await db.payBaleCollection.findUniqueOrThrow({where:{id:item.quote.id}});assert.equal(q.activeInvoiceId,null);assert.equal(q.collectedRial,item.quote.collectedRial);assert.equal(q.adjustmentRial,a)}
+  }
+  const rollbackOver=await pending(),ri={...rollbackOver.input,receivedRial:'900000',resolutionMode:'SERVICE_SURPLUS'},rp=await pay.previewWalletResolution(admin,ri)
+  f.setAuditFault(true);await assert.rejects(pay.confirmWalletResolution(admin,{...ri,previewHash:rp.previewHash,confirmed:true}));f.setAuditFault(false)
+  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:rollbackOver.id}})).status,'PENDING');assert.equal(await db.payWalletResolution.count({where:{originalPaymentId:rollbackOver.id}}),0)
+  const conflict=await pending(),ci={...conflict.input,receivedRial:'900000'},cp1=await pay.previewWalletResolution(admin,{...ci,resolutionMode:'SERVICE_SURPLUS'}),cp2=await pay.previewWalletResolution(admin,{...ci,resolutionMode:'OVERPAID_WALLET'})
+  const choices=await Promise.allSettled([pay.confirmWalletResolution(admin,{...ci,resolutionMode:'SERVICE_SURPLUS',previewHash:cp1.previewHash,confirmed:true}),pay.confirmWalletResolution(admin,{...ci,resolutionMode:'OVERPAID_WALLET',previewHash:cp2.previewHash,confirmed:true})])
+  assert.equal(choices.filter(x=>x.status==='fulfilled').length,1,'conflicting financial dispositions cannot both win')
+  const choice=await db.payWalletResolution.findUniqueOrThrow({where:{originalPaymentId:conflict.id}})
+  const cchild=await db.payPayment.findUniqueOrThrow({where:{id:choice.settlementPaymentId}})
+  await assert.rejects(db.$executeRawUnsafe('UPDATE "PayPayment" SET "feeMinor"="feeMinor"+1,"netMinor"="netMinor"-1,"creditMinor"="creditMinor"-1 WHERE id=$1',cchild.id),'SQL refuses altered financial proof')
+  const legacyOver=await pending({legacy:true}),li={...legacyOver.input,receivedRial:'900000',resolutionMode:'OVERPAID_WALLET'},lp=await pay.previewWalletResolution(admin,li)
+  await assert.rejects(pay.confirmWalletResolution(admin,{...li,previewHash:lp.previewHash,confirmed:true}),e=>e.status===422)
+  await pay.confirmWalletResolution(admin,{...li,previewHash:lp.previewHash,confirmed:true,acceptCurrentFeePolicy:true})
+  console.log('V2 overpayments: both dispositions, actual-gross aggregate fees, saved adjustment, exact canonical journals/Wallet, replay/conflicting choice, rollback, strict proof and ordered surplus passed')
   console.log('Wallet-only native PostgreSQL: frozen merchant/customer/split fees, preserved original, exact child ledger/Wallet, SQL proof, races/replays, strict bot acknowledgement and no service event passed')
  }finally{
   const ids=(await db.payPayment.findMany({where:{merchantId:merchant.id},select:{id:true}})).map(p=>p.id)

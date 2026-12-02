@@ -20,7 +20,7 @@ export async function prepareBotWalletCapability(actor: PayActor, input: Record<
   if (selected.profile === 'NONE') return { walletProfile: selected.profile, walletReadyVersion: null }
   let valid = false
   try {
-    const response = await queryBotWalletCapability(botWalletUrl(callbackUrl), selected.token)
+    const response = await queryBotWalletCapability(botWalletUrl(callbackUrl), selected.token, selected.profile.endsWith('_V2') ? 2 : 1)
     valid = botWalletCapability(response.status, response.body, selected.profile)
   } catch { /* No remote body, credentials or transport errors enter logs or the UI. */ }
   if (!valid) throw new PayError('پل کیف پول ربات آماده نیست؛ نصب نسخهٔ سازگار، جلوگیری از تحویل سرویس و شارژ یکتا باید تأیید شوند.', 409, 'BOT_WALLET_CAPABILITY_REQUIRED')

@@ -1,3 +1,16 @@
+# Overpayment service and wallet choices — 2026-12-02
+
+Implemented on dev after merged PR554/main597a8798: manual SERVICE_SURPLUS keeps
+original PAID and credits only surplus; OVERPAID_WALLET cancels original and
+allocates full actual gross after fees. Original history retained, actual-gross
+aggregate fee once, accepted bank adjustment retained, V2 strict receiver proof
+and surplus waiting for original bot ACK. Additive migration262.21 Pay PG suites,
+71 units, populated immutable V1 upgrade, same-container native PHP/MariaDB four
+profiles and real Edge both choices/1440/390/axe0 pass. Independent source review
+has no demonstrated blocker; actual bot commissioning remains separate. Local
+preview shown; commit/PR record follows. No production/build/release, unrelated
+PayLanding CSS excluded. [Evidence/limits](../docs/agent/handoffs/MOBOCOM_PAY.md#overpayment-service-and-wallet-choices--2026-12-02).
+
 # Underpaid bot purchase -> external customer wallet — 2026-12-02
 
 Implemented on dev after merged PR553/main ec032faa. Manual verified underpayment

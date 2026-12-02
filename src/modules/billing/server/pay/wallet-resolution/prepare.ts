@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { PayError } from '@/modules/billing/domain/pay'
 import { rial } from '@/modules/billing/domain/pay-policy'
-import { payFeeSnapshot, walletResolutionAmounts } from '@/modules/billing/domain/pay-wallet-resolution'
+import { payFeeSnapshot, overpaymentAmounts, walletResolutionModes, type WalletResolutionMode } from '@/modules/billing/domain/pay-wallet-resolution'
 import { botWalletUrl } from '@/modules/billing/domain/pay-bot-wallet'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { fingerprint } from '../payments'
@@ -14,7 +14,9 @@ export function resolutionInput(input: Record<string, unknown>) {
     || typeof input.note !== 'string' || typeof input.trackingCode !== 'string') throw new PayError('اطلاعات بررسی کم‌واریزی معتبر نیست', 422)
   const note = input.note.trim()
   if (note.length < 10 || note.length > 300 || /[\u0000-\u001f<>]/.test(note)) throw new PayError('توضیح بررسی باید بین ۱۰ تا ۳۰۰ نویسه باشد', 422)
-  return { receiptId: Number(input.receiptId), receivedRial: rial(input.receivedRial).toString(), trackingCode: input.trackingCode.trim(), note }
+  const resolutionMode = input.resolutionMode ?? 'UNDERPAID_WALLET'
+  if (!walletResolutionModes.includes(resolutionMode as WalletResolutionMode)) throw new PayError('نوع تصمیم معتبر نیست', 422)
+  return { resolutionMode: resolutionMode as WalletResolutionMode, receiptId: Number(input.receiptId), receivedRial: rial(input.receivedRial).toString(), trackingCode: input.trackingCode.trim(), note }
 }
 
 export async function prepareResolution(tx: Prisma.TransactionClient, actor: PayActor, input: ReturnType<typeof resolutionInput>) {
@@ -35,7 +37,8 @@ export async function prepareResolution(tx: Prisma.TransactionClient, actor: Pay
   if (!bankAccountId || receipt.autoCollection && receipt.autoCollection.bankAccountId !== bankAccountId || !receipt.autoCollection && row.bankAccountId !== bankAccountId)
     throw new PayError('حساب مقصد رسید با این درخواست مطابقت ندارد', 409)
   const actual = BigInt(input.receivedRial)
-  if (actual >= row.amountMinor) throw new PayError('این تصمیم فقط برای واریز کمتر از اصل مبلغ سفارش است.', 422)
+  if (input.resolutionMode === 'UNDERPAID_WALLET' && actual >= row.amountMinor) throw new PayError('این تصمیم فقط برای واریز کمتر از اصل مبلغ سفارش است.', 422)
+  if (input.resolutionMode !== 'UNDERPAID_WALLET' && !['MIRZA_WALLET_V2','CIRO_WALLET_V2'].includes(integration.walletProfile)) throw new PayError('رسیدگی به اضافه‌واریزی به پل کیف پول نسخهٔ ۲ نیاز دارد.', 409, 'BOT_WALLET_V2_REQUIRED')
   const trackingCode = await approvalReference(tx, receipt, input.trackingCode)
   let contact: { telegramId?: unknown }
   try { contact = JSON.parse(decryptPanelCredential(bot.customerContactCiphertext)) } catch { throw new PayError('شناسهٔ ذخیره‌شدهٔ مشتری ربات قابل بررسی نیست', 409) }
@@ -44,12 +47,17 @@ export async function prepareResolution(tx: Prisma.TransactionClient, actor: Pay
     || fingerprint({ userId, type: bot.orderType }) !== bot.customerRefHash) throw new PayError('اتصال مشتری ربات به سفارش معتبر نیست', 409)
   const feePolicyJson = row.feePolicyJson || payFeeSnapshot(settings, row.merchant)
   const feePolicyOrigin = row.feePolicyJson ? 'PAYMENT' : 'CURRENT_REVIEW'
-  const amounts = walletResolutionAmounts(input.receivedRial, feePolicyJson)
-  const previewHash = fingerprint({ actor: actor.id, ...input, trackingCode, paymentId: row.id, invoiceId: row.invoiceId,
+  const quotes = await tx.payBaleCollection.findMany({ where: { invoiceId: row.invoiceId! }, orderBy: { createdAt: 'desc' } })
+  const quote = receipt.autoCollection
+  if (input.resolutionMode !== 'UNDERPAID_WALLET' && quotes.length && (!quote || !quote.acceptedAt)) throw new PayError('درخواست بانکی و کارمزد پذیرفته‌شدهٔ آن باید مشخص باشد.', 409)
+  const adjustment = input.resolutionMode === 'UNDERPAID_WALLET' ? 0n : quote?.adjustmentRial ?? 0n
+  const amounts = overpaymentAmounts(input.receivedRial, feePolicyJson, input.resolutionMode, row, adjustment)
+  const { resolutionMode: _mode, ...legacyInput } = input
+  const previewHash = fingerprint({ actor: actor.id, ...(input.resolutionMode === 'UNDERPAID_WALLET' ? legacyInput : input), trackingCode, paymentId: row.id, invoiceId: row.invoiceId,
     amount: row.amountMinor.toString(), total: row.totalMinor.toString(), receiptAmount: receipt.amountMinor.toString(), bankAccountId,
     integrationId: integration.id, integrationVersion: integration.version, profile: integration.walletProfile,
-    callbackUrl: integration.callbackUrl, callbackToken: fingerprint(integration.callbackTokenCiphertext), botVersion: bot.version, feePolicyJson })
-  const preview = { previewHash, receivedRial: amounts.receivedRial.toString(), customerCreditRial: amounts.customerCreditRial.toString(), feeRial: amounts.feeRial.toString(),
+    callbackUrl: integration.callbackUrl, callbackToken: fingerprint(integration.callbackTokenCiphertext), botVersion: bot.version, feePolicyJson, adjustment: adjustment.toString(), quoteId: quote?.id })
+  const preview = { previewHash, resolutionMode: input.resolutionMode, serviceAmountRial: amounts.serviceAmountRial.toString(), collectionAdjustmentRial: amounts.collectionAdjustmentRial.toString(), receivedRial: amounts.receivedRial.toString(), customerCreditRial: amounts.customerCreditRial.toString(), feeRial: amounts.feeRial.toString(),
     merchantCreditRial: amounts.merchantCreditRial.toString(), roundingRial: amounts.roundingRial.toString(), feePolicyOrigin, originalAmountRial: row.amountMinor.toString(), walletProfile: integration.walletProfile }
   return { receipt, row, bot, integration, bankAccountId, userId, feePolicyJson, feePolicyOrigin, amounts, trackingCode, preview,
     callbackUrl: botWalletUrl(integration.callbackUrl) }

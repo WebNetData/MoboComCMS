@@ -26,3 +26,34 @@ export function walletResolutionAmounts(received: string, snapshot: string) {
   return { receivedRial: amount, feeRial, customerFeeRial, customerCreditRial, merchantCreditRial, roundingRial,
     feeBearer: customerFeeRial === 0n ? 'MERCHANT' : customerFeeRial === feeRial ? 'CUSTOMER' : 'SPLIT' }
 }
+
+export const walletResolutionModes = ['UNDERPAID_WALLET', 'OVERPAID_WALLET', 'SERVICE_SURPLUS'] as const
+export type WalletResolutionMode = typeof walletResolutionModes[number]
+
+/** Fee is computed once on gross; original service facts are never repriced. */
+export function overpaymentAmounts(received: string, snapshot: string, mode: WalletResolutionMode,
+  original: { amountMinor: bigint; totalMinor: bigint; feeMinor: bigint; netMinor: bigint }, adjustment: bigint) {
+  const base = walletResolutionAmounts(received, snapshot)
+  if (mode === 'UNDERPAID_WALLET') return { ...base, serviceAmountRial: 0n, collectionAdjustmentRial: 0n,
+    childTotalRial: base.receivedRial, childFeeRial: base.feeRial, childNetRial: base.merchantCreditRial }
+  if (base.receivedRial <= original.totalMinor + adjustment || adjustment < 0n) throw new PayError('مبلغ واقعی باید از جمع دقیق درخواست بیشتر باشد.', 422)
+  const serviceAmountRial = mode === 'SERVICE_SURPLUS' ? original.amountMinor : 0n
+  if (serviceAmountRial % 10n) throw new PayError('مبلغ سرویس ربات باید تومان کامل باشد.', 409)
+  const contractCustomerFee = base.customerFeeRial - base.roundingRial
+  const available = base.receivedRial - contractCustomerFee - adjustment - serviceAmountRial
+  if (available <= 0n) throw new PayError('پس از کارمزد، مازادی برای کیف پول باقی نمی‌ماند.', 422)
+  const roundingRial = available % 10n
+  const feeRial = base.feeRial - base.roundingRial + adjustment + roundingRial
+  const customerFeeRial = contractCustomerFee + adjustment + roundingRial
+  const customerCreditRial = available - roundingRial, merchantCreditRial = base.receivedRial - feeRial
+  const service = mode === 'SERVICE_SURPLUS'
+  const childTotalRial = base.receivedRial - (service ? original.totalMinor : 0n)
+  const childFeeRial = feeRial - (service ? original.feeMinor : 0n)
+  const childNetRial = merchantCreditRial - (service ? original.netMinor : 0n)
+  const childCustomerFee = childTotalRial - customerCreditRial
+  if (customerCreditRial <= 0n || childNetRial <= 0n || childFeeRial < 0n || childCustomerFee < 0n || childCustomerFee > childFeeRial)
+    throw new PayError('کارمزد ذخیره‌شدهٔ سفارش با تخصیص مازاد سازگار نیست؛ این تصمیم قابل ثبت نیست.', 409)
+  return { ...base, serviceAmountRial, collectionAdjustmentRial: adjustment, feeRial, customerFeeRial, roundingRial,
+    customerCreditRial, merchantCreditRial, childTotalRial, childFeeRial, childNetRial,
+    feeBearer: childCustomerFee === 0n ? 'MERCHANT' : childCustomerFee === childFeeRial ? 'CUSTOMER' : 'SPLIT' }
+}

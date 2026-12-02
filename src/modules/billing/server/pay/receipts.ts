@@ -128,7 +128,7 @@ export async function payReceipts(actor: PayActor, receiptIds?: number[], query?
       const view = paymentView({ ...row, invoice: r.invoice })
       const resolution = resolved.get(row.id)
       const walletFields = { canWalletResolve: row.status === 'PENDING' && row.creditCurrency === 'IRR' && botPayments.has(row.id),
-        ...(resolution ? { walletResolution: { settlementPaymentId: resolution.settlementPaymentId, receivedRial: resolution.receivedRial.toString(), customerCreditRial: resolution.customerCreditRial.toString(), merchantCreditRial: resolution.merchantCreditRial.toString(), deliveryStatus: resolution.delivery.status } } : {}) }
+        ...(resolution ? { walletResolution: { resolutionMode: resolution.resolutionMode, settlementPaymentId: resolution.settlementPaymentId, receivedRial: resolution.receivedRial.toString(), customerCreditRial: resolution.customerCreditRial.toString(), merchantCreditRial: resolution.merchantCreditRial.toString(), deliveryStatus: resolution.delivery.status } } : {}) }
       return [{ ...walletFields, id: r.id, hasImage: Boolean(r.image), paymentId: row.id, merchantName: row.merchant.name, externalId: row.externalId, totalRial: view.customerAmountRial || r.amountMinor.toString(), reportedRial: (r.autoCollection?.receiptAmountRial ?? r.amountMinor).toString(), status: r.status, trackingCode: r.trackingCode, payerName: r.payerName, phoneLast4: row.payerPhoneLast4, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), paymentStatus: view.status, confirmation: view.confirmation, feeRial: view.feeRial, netRial: view.creditRial, creditAmount: view.creditAmount, creditCurrency: view.creditCurrency, platformFeeRial: view.platformFeeRial }]
     }) }
   })
