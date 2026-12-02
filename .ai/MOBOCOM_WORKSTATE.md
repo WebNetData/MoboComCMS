@@ -10,7 +10,11 @@ recording-IPPanel expert SMS and Pay-named erasure checks passed,108 units and
 actual Edge6flows/8views axe0/overflow0/pageerrors0. Independent findings fixed;
 missing-buyer-guard fault detected/restored privately. Final checks/cleanup and
 rollback are tracked in [Store expert delivery](../docs/agent/handoffs/STORE_EXPERT_DELIVERY.md).
-No live provider/payment, push/merge/deployment. React Doctor exit0 with36
+Published on owner request in [PR558](https://github.com/WebNetData/MoboComCMS/pull/558),
+`feat/store-expert-delivery-2026-12-02` -> `main`, OPEN/non-draft and MERGEABLE
+at publication. Verified implementation head866661416e09cfd73009c7731096c827ca5d0832;
+this following receipt changes documentation only. Owner merges/deploys.
+No live provider/payment or hosted workflow dispatch. React Doctor exit0 with36
 advisories; maintainability subcheck remains incomplete, explicitly recorded.
 Task preview/databases/role/private sessions removed; original readiness/session200.
 Final Linux type/source gates and independent review completed.

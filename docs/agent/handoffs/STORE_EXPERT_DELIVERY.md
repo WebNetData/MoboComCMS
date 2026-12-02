@@ -185,3 +185,17 @@ final-source verification container was also removed. Screenshot, axe, source
 hash and redacted verification receipts remain in ignored task var. No original
 working-tree changes, provider configuration, production data or financial
 history were adopted or rewritten by this task.
+
+## PR publication — owner request, 2026-12-02
+
+Published [PR558](https://github.com/WebNetData/MoboComCMS/pull/558),
+`feat/store-expert-delivery-2026-12-02` -> `main`. GitHub verified OPEN/non-draft,
+MERGEABLE/CLEAN, implementation head `866661416e09cfd73009c7731096c827ca5d0832`,
+with no status-check jobs at publication. Fresh `origin/main` remained `de2fc68e`;
+the reviewed range is exactly the one implementation commit/64files. The body
+includes the recorded local PostgreSQL/unit/browser evidence, migration264,
+provider/Doctor limitations and rollback instructions. Existing executed checks
+were inspected, not represented as newly rerun for PR publication. No hosted
+workflow was dispatched and no merge/deployment was performed. This following
+receipt changes documentation only; earlier local-only/no-push notes describe
+the implementation stage. The owner merges and deploys.
