@@ -1,3 +1,102 @@
+# Non-OTP IPPanel control and diagnosis — 2026-12-02
+
+Continued existing SMS/Forms/Automation/Notifications owners on dev in
+`.mobocom/pay-sms-fee-share`, from owner-merged PR556/main630065fd. Same existing
+mobocom-app:3000 and mobocom-postgres only. No schema/default activation, real
+SMS, production provider request, deployment, build, release or hosted workflow.
+Unrelated PayLanding.module.css stays outside this slice. Local preview shown
+before PR at /admin/sms. Implementation/PR status is recorded in workstate.
+
+Verified source distinctions explain why working OTP cannot establish ordinary
+delivery: OTP has independent templates; FORM_STAGE/CRM_BIRTHDAY default off;
+Forms needs the work-step SMS switch/message and a current transactional phone;
+birthday needs the existing enabled journey, date/calendar, consent, verified
+phone, contact window and caps. Queued notifications need the canonical worker,
+unlike synchronous OTP. The owner's exact live provider rejection is not proven.
+
+Implemented:
+
+- Optional event.params maps each approved provider placeholder to an allowed
+  event variable. All three send owners (user, typed transactional phone, admin)
+  use one pure renderer. Absent retains legacy complete-variable payload; an
+  explicit empty map sends no variables; null resets legacy wiring; an omitted
+  map from an old client preserves the saved map. Invalid maps fail before CAS
+  settings/audit writes. Encrypted credentials/revision/OTP behavior are retained.
+- Fixed-host GET pattern inspection reads only saved credentials/code and returns
+  bounded variable names/status; no SMS, provider message, account data or key.
+  [Provider pattern contract](https://ippanelcom.github.io/Edge-Document/docs/send/pattern/)
+  requires matching placeholder keys; metadata is from the documented `variable`
+  array in [GET pattern](https://ippanelcom.github.io/Edge-Document/docs/pattern/pattern-by-code/).
+  Redirects cannot forward the credential to another destination.
+- IPPanel negative envelopes preserve only HTTP status and whitelisted numeric
+  message_code. Confidential body redaction stays; safe errors are visible even
+  for Forms/pickup/OTP. Historical untrusted errors are replaced with a generic
+  notice. Reports project public fields, not content hashes/delivery keys.
+- Disabled/unready/opted-out/invalid current recipient notifications receive a
+  durable SKIPPED receipt with a safe reason rather than disappearing before the
+  SMS log. Module/consent/rate limits still stop provider I/O; no replay of old
+  skipped or uncertain intents. Forms workflow assertion now proves the explicit
+  SKIPPED receipt and zero added provider calls, retaining all prior safety checks.
+- /admin/sms adds queue/runtime overview, per-event saved readiness, Forms/CRM
+  setup links, exact parameter editor/import, saved-configuration test controls,
+  and TEST_event report filters. Queue counts omit non-SMS notification jobs.
+  The existing lease timestamp is labelled a queue claim, never a heartbeat or
+  proof of processing/delivery. External-scheduler configuration is explicit.
+- Event tests require settings.manage, Origin, strict action limit, current
+  settings revision, enabled module/event/connection, a valid single number,
+  explicit confirmation and UUID attempt identity. Synthetic content goes through
+  the same renderer/provider with TEST_event/no customer binding. Strict audit
+  precedes I/O; durable admin/UUID key prevents concurrent/network replay.
+
+Independent review found an uncertain-response UI bug: malformed HTTP200 could
+lose the attempt UUID. Unreadable 2xx and gateway/transport errors now retain the
+same request for explicit follow-up; UNKNOWN is displayed without automatic
+resend. Committed e2e/tests/sms-panel.spec.ts covers malformed200 and503.
+
+Executed evidence (Linux UID1000/no.env unless browser/host noted):
+
+- Existing PostgreSQL service, disposable non-superuser database, all263 existing
+  migrations applied; `node scripts/run-pg-checks.cjs sms-panel sms-settings
+  sms-delivery sms-workflows identity-otp crm-engagement forms-counter
+  notification-policy repair-tracking repair-approval`:10/10 passed. New panel
+  check uses real settings AES/CAS, permissions/session/Origin, logs and provider
+  doubles for repair/birthday mapped delivery, legacy resave/reset/empty mapping,
+  invalid-write preservation, saved inspection, UNKNOWN keyed replay and redaction.
+- `node --test scripts/payments-sms.test.cjs`:20/20 passed, including exact
+  payloads, hostile provider prose/code handling, fixed inspection and prior OTP.
+- Actual Edge on localhost:3000: native PostgreSQL settings save verified while
+  SMS stayed off; duplicate mapping validation, pattern import/draft guard,
+  malformed200/503 same-UUID follow-up, UNKNOWN and report filter. Provider actions
+  were explicit browser fixtures, never live IPPanel.12 captures at1440/390,
+  light/dark, scoped axe0, no page errors/overflow; screenshots visually inspected.
+  Both committed Playwright tests also ran and passed (2/2); keyboard disclosure
+  used Enter. Evidence: ignored `.mobocom/sms-panel-evidence/` in parent workspace.
+- Full TypeScript; architecture/source syntax+imports/security/audit contracts
+  passed. React Doctor on three SMS components:0 errors,5 reviewed warnings
+  (two control-flow complexity, three small bounded-array lookups); no suppression.
+  Scoped Opengrep13 runtime files:0 findings/errors; redacted Gitleaks25 changed
+  files:0 findings. No dependency or production release audit.
+- Deliberately removing exact mapping failed its native payload regression;
+  removing unreadable-response identity handling failed its committed browser
+  regression. Both temporary /app mutations were restored byte-for-byte; mounted
+  dev source stayed intact. The browser fixture initially exposed a teardown
+  race in its own route.fetch; it now snapshots the authorized GET once and
+  responds locally, so closing the browser cannot dispose an in-flight fixture.
+
+Remaining commissioning: save/enable each intended event with its own approved
+IPPanel pattern, import exact variable names and choose their event sources;
+enable the existing repair work-step/birthday journey where intended. Verify
+external cron/queue if BACKGROUND_JOBS=false. A separately authorized one-number
+real test is necessary to prove live sender/pattern/credit/recipient acceptance;
+SENT still means provider acceptance, not handset delivery. No customer campaign
+was activated and no real message was sent during development.
+
+Rollback: revert this application slice without deleting settings/logs/jobs.
+Mappings are additive JSON and old code ignores them, so avoid rollback while
+relying on a custom mapping until compatibility is reviewed. Preserve uncertain
+receipts; do not reset/replay them. UI fixture settings restore by exact-value
+CAS; generated users/logs/audits and disposable DB/role are removed after checks.
+
 # SMS settings retention — 2026-11-05
 
 Owner: existing SMS server/domain and `/admin/sms`, Setting `sms.config.v1`.

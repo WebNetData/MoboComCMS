@@ -1,3 +1,16 @@
+## Shared outbound SMS compatibility — 2026-12-02
+
+After merged PR556, existing SMS owner adds exact non-OTP provider-variable
+mapping, safe rejection/skip diagnostics and guarded Admin synthetic tests.
+No inbound bank SMS, matching, money state, OTP template or payment contract is
+changed. Existing payment-related alert templates retain their legacy payload
+until explicitly mapped; opt-outs/modules/limits/durable UNKNOWN are preserved.
+Twenty payments/SMS units and ten scoped connected suites (including identity
+OTP, SMS settings/delivery/workflows, Forms and CRM) passed. This is a shared
+notification change, not a payment release/full Pay revalidation or live SMS
+proof. Independent uncertain-response finding fixed and browser tested.
+[Scope, evidence and commissioning](SMS_SETTINGS_RETENTION.md#non-otp-ippanel-control-and-diagnosis--2026-12-02).
+
 ## Automatic checkout, USDT source and actual receipt amounts — 2026-12-02
 
 Owner requires exact unique-amount SMS automatic approval; lesser/greater

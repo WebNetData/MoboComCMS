@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { err, ok } from '@/platform/http/response'
-import { auditAdmin } from '@/platform/audit/server'
+import { auditAdmin, auditAdminStrict } from '@/platform/audit/server'
 import { requirePerm } from '@/modules/identity/server/access'
 import { SMS_EVENTS, smsEventGroup, normalizeMobile } from '@/modules/sms/domain/sms'
 import { latinDigits } from '@/shared/text/digits'
@@ -10,7 +10,8 @@ import { getModuleStates } from '@/extensions/server/modules'
 import { mutationOrigin } from '@/platform/http/origin-policy'
 import { JsonBodyError, readJsonObject } from '@/platform/http/read-json'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
-import { SmsError, broadcast, getSmsConfig, publicSmsConfig, saveSmsConfig, sendSms, smsCredit } from '@/modules/sms/server/sms'
+import { SmsError, broadcast, getSmsConfig, publicSmsConfig, saveSmsConfig, sendSms, smsCredit, smsDiagnostics, inspectSmsEvent, testSmsEvent } from '@/modules/sms/server/sms'
+import { safeSmsError } from '@/modules/sms/domain/diagnostics'
 
 const guard = (req: NextRequest) => requirePerm(req, 'settings.manage')
 const response = (value: unknown) => { const out = ok(value); out.headers.set('Cache-Control', 'private, no-store'); return out }
@@ -29,18 +30,20 @@ export async function GET(req: NextRequest) {
     const statusFilter = status === 'UNKNOWN' ? { OR: [{ status: 'UNKNOWN' }, { status: 'SENDING', createdAt: { lt: stale } }] } : status === 'SENDING' ? { status, createdAt: { gte: stale } } : status ? { status } : {}
     const where = { AND: [{ createdAt: { gte: new Date(Date.now() - days * 86_400_000) } }, statusFilter], ...(event ? { event } : {}), ...(digits ? { phone: { contains: phone ? phone.slice(-10) : digits } } : {}) }
     const states = await getModuleStates()
-    const [config, log, total, stats, verified] = await Promise.all([
+    const [config, log, total, stats, verified, diagnostics] = await Promise.all([
       getSmsConfig(),
       db.smsLog.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
       db.smsLog.count({ where }),
       db.smsLog.groupBy({ by: ['status'], where: { createdAt: { gt: new Date(Date.now() - 30 * 86_400_000) } }, _count: { _all: true } }),
       db.user.count({ where: { phoneVerifiedAt: { not: null }, smsAlerts: true, status: 'ACTIVE' } }),
+      smsDiagnostics(),
     ])
     return response({
       config: publicSmsConfig(config), events: SMS_EVENTS.filter(event => notificationOffered(event.id, states)).map(event => ({ ...event, group: smsEventGroup(event.id) })),
-      log: log.map(row => ({ ...row, status: row.status === 'SENDING' && row.createdAt.getTime() < Date.now() - 30_000 ? 'UNKNOWN' : row.status, body: row.kind === 'OTP' || ['STORE_PICKUP_READY', 'FORM_STAGE'].includes(row.event) ? '(محتوای محرمانهٔ تراکنش)' : row.body, error: row.kind === 'OTP' || ['STORE_PICKUP_READY', 'FORM_STAGE'].includes(row.event) ? '' : row.error })),
+      log: log.map(row => ({ id: row.id, phone: row.phone, event: row.event, kind: row.kind, providerId: row.providerId, createdAt: row.createdAt, status: row.status === 'SENDING' && row.createdAt.getTime() < Date.now() - 30_000 ? 'UNKNOWN' : row.status, body: row.kind === 'OTP' || ['STORE_PICKUP_READY', 'FORM_STAGE'].includes(row.event) ? '(محتوای محرمانهٔ تراکنش)' : row.body, error: safeSmsError(row.error) })),
       pagination: { page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)) }, verifiedUsers: verified,
       stats: Object.fromEntries(stats.map(row => [row.status, row._count._all])),
+      diagnostics,
     })
   } catch (error) { return fail(error) }
 }
@@ -66,6 +69,12 @@ export async function POST(req: NextRequest) {
   if (!(await rateLimitStrict(`sms:actions:${admin.id}`, 10, 60_000)).ok) return err('تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید', 429)
   try {
     const body = await readJsonObject(req, 4000)
+    if (body.action === 'inspect-pattern') return response({ pattern: await inspectSmsEvent(body.event, body.revision) })
+    if (body.action === 'event-test') {
+      const result = await testSmsEvent({ event: body.event, phone: body.phone, revision: body.revision, confirm: body.confirm, attemptId: body.attemptId }, admin.id,
+        () => auditAdminStrict({ req, actor: admin, action: 'sms.event.test', targetType: 'sms', targetId: String(body.attemptId), metadata: { event: body.event } }))
+      return response(result)
+    }
     if (body.action === 'credit') return response({ credit: await smsCredit() })
     if (body.action === 'test') {
       const sent = await sendSms({ phone: String(body.phone || ''), event: 'TEST', text: String(body.text || 'پیامک آزمایشی از پنل مدیریت') })

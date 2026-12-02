@@ -43,3 +43,34 @@ scoped source/architecture/security/audit/schema gates. Real app3000 Playwright
 draft and synthetic template preview; requests repeat/receipt links retain their
 destinations. React Doctor and scoped axe/visual inspection complement tests.
 No real customer SMS, production release or hosted workflow during development.
+
+## IPPanel non-OTP diagnosis and control — 2026-12-02
+
+OTP has independent templates; its success does not establish ordinary event,
+Forms work-step, marketing consent/journey or background-worker readiness.
+FORM_STAGE/CRM_BIRTHDAY remain opt-in. Existing settings.manage /admin/sms gains
+an overview of the existing SMS queue/runtime configuration, setup guidance,
+per-event approved placeholder mapping, read-only provider pattern inspection
+and explicitly confirmed one-number synthetic event tests. No second queue or
+campaign system. Birthday scheduling and repair transitions retain their owners.
+
+An absent event.params retains legacy complete-variable payloads; a map sends
+only provider-name -> allowed event-variable pairs; {} sends no variables and
+explicit null resets legacy wiring. Old clients omitting the field preserve a
+saved map. Reject malformed mappings before any config write. Pattern inspection
+uses only saved credentials/code and fixed IPPanel endpoint; no raw provider
+body is exposed. HTTP errors expose only HTTP status and whitelisted message_code.
+Confidential bodies stay redacted while safe skip/rejection reasons are visible.
+Blocked notification intents acquire a durable SKIPPED receipt, not silent null.
+
+Event tests require Origin, strict rate limits, permission, current revision,
+explicit confirmation, valid single phone and UUID attempt identity. Synthetic
+content passes through the production renderer/provider; no customer event or
+money change. The durable key prevents replay of uncertain attempts. No automatic
+test, SMS, pattern import/save or job execution on page load. Queue claim evidence
+is labelled as a claim, never proof that the worker or delivery succeeded.
+No migration/default activation; rollback keeps settings, receipts and history.
+
+Acceptance extends sms-panel connected PostgreSQL, payments-sms units,
+sms-settings/sms-delivery/sms-workflows, CRM/form/notification and OTP regressions;
+real local desktop/mobile browser+axe, React Doctor and focused security checks.

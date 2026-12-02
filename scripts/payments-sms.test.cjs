@@ -17,6 +17,42 @@ const card = load('src/modules/billing/domain/card-transfer.ts')
 const sms = load('src/modules/sms/domain/sms.ts')
 const ippanel = load('src/modules/sms/server/ippanel.ts')
 
+test('ordinary IPPanel templates send exactly mapped provider variables and preserve legacy settings', () => {
+  const def = sms.smsEvent('FORM_STAGE'), vars = { name: 'نمونه', form: 'تعمیر', stage: 'پذیرش', message: 'پذیرش شد', link: 'https://example.com', brand: 'موبوکام' }
+  assert.deepEqual(sms.eventPatternParams(def, { params: { firstname: 'name', tracking: 'link' } }, vars), { firstname: 'نمونه', tracking: 'https://example.com' })
+  assert.deepEqual(sms.eventPatternParams(def, { params: {} }, vars), {})
+  assert.deepEqual(sms.eventPatternParams(def, {}, vars), vars)
+  const saved = sms.normalizeSmsConfig({ events: { FORM_STAGE: { ...sms.DEFAULT_SMS.events.FORM_STAGE, params: { text: 'message' } } } })
+  assert.deepEqual(sms.normalizeSmsConfig({ events: { FORM_STAGE: { enabled: true, text: '{message}', pattern: 'repair' } } }, saved).events.FORM_STAGE.params, { text: 'message' })
+  assert.equal(sms.normalizeSmsConfig({ events: { FORM_STAGE: { enabled: true, params: null } } }, saved).events.FORM_STAGE.params, undefined)
+})
+
+test('IPPanel rejection diagnostics retain safe provider codes without echoing private data', async () => {
+  const original = global.fetch
+  try {
+    global.fetch = async () => new Response(JSON.stringify({ meta: { status: false, message_code: '400-2', message: 'TOKEN PRIVATE 123456 +989121234567', errors: { token: 'SECRET' } } }))
+    const result = await ippanel.sendPattern('PRIVATE', '+983000505', '+989121234567', 'pattern', { code: '123456' })
+    assert.equal(result.error, 'IPPanel HTTP 200 · code 400-2'); assert.equal(result.unknown, false)
+    assert(!JSON.stringify(result).includes('123456')); assert(!JSON.stringify(result).includes('PRIVATE'))
+    global.fetch = async () => new Response(JSON.stringify({ meta: { status: false, message_code: 'PRIVATE 123456' } }), { status: 422 })
+    assert.equal((await ippanel.sendText('PRIVATE', '+983000505', ['+989121234567'], 'PRIVATE')).error, 'IPPanel HTTP 422')
+  } finally { global.fetch = original }
+})
+
+test('read-only IPPanel inspection returns only bounded approved variable metadata', async () => {
+  const original = global.fetch, calls = []
+  try {
+    global.fetch = async (url, init) => { calls.push({ url, init }); return new Response(JSON.stringify({ data: { pattern_status: 'active', variable: [{ name: 'firstname' }, { name: 'tracking' }], pattern_message: 'PRIVATE', username: 'PRIVATE' }, meta: { status: true } })) }
+    const result = await ippanel.inspectPattern('PRIVATE', 'repair-pattern')
+    assert.deepEqual(result, { ok: true, code: 'repair-pattern', status: 'active', parameters: ['firstname', 'tracking'], error: '' })
+    assert.equal(calls[0].url, 'https://edge.ippanel.com/v1/api/patterns/repair-pattern'); assert.equal(calls[0].init.method, 'GET'); assert.equal(calls[0].init.redirect, 'error')
+    assert(!JSON.stringify(result).includes('PRIVATE'))
+    assert.equal((await ippanel.inspectPattern('PRIVATE', '../send')).ok, false); assert.equal(calls.length, 1)
+    global.fetch = async () => new Response(JSON.stringify({ data: { variable: [{ name: 'bad private data' }] }, meta: { status: true } }))
+    assert.equal((await ippanel.inspectPattern('PRIVATE', 'repair')).ok, false)
+  } finally { global.fetch = original }
+})
+
 function luhnCard(prefix) {
   for (let d = 0; d < 10; d++) {
     const c = prefix.padEnd(15, '1') + d

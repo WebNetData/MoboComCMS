@@ -1,3 +1,9 @@
+Outbound SMS2026-12-02: SMS owner exact per-event IPPanel mapping/inspection,
+safe provider codes and durable skip receipts; /admin/sms queue/runtime overview,
+repair/birthday prerequisites and explicit keyed synthetic tests. Existing
+Forms/Automation/Notifications queue, consent and OTP retained. No inbound bank
+SMS change. [Evidence/setup](handoffs/SMS_SETTINGS_RETENTION.md#non-otp-ippanel-control-and-diagnosis--2026-12-02).
+
 Pay automated checkout2026-12-02: canonical FX config/scheduler + read-only Pay
 readiness and transaction-bound informational USDT; Billing's canonical receipt
 keeps reported actual money separate/immutable, holds differences for existing
