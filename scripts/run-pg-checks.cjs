@@ -96,6 +96,7 @@ const CHECKS = [
   'sms-settings',
   'sms-delivery',
   'sms-workflows',
+  'sms-panel',
   'repair-tracking',
   'repair-approval',
   'modular-capabilities',

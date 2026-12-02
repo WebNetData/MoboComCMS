@@ -8,25 +8,26 @@ import { serializable } from './transaction'
 import { SmsError } from './error'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { notificationModule } from '@/modules/notifications/domain/event-modules'
+import { SMS_SKIP_REASONS, type SmsSkipReason } from '@/modules/sms/domain/diagnostics'
 
 /** The most automatic alerts one number receives in a day. */
 export const SMS_DAILY_PER_PHONE = 12
 
-export interface SendInput { phone: string; event: string; text: string; pattern?: string; params?: Record<string, string>; userId?: number | null; kind?: 'TEXT' | 'PATTERN' | 'OTP'; deliveryKey?: string; legacyAttempt?: boolean }
+export interface SendInput { phone: string; event: string; text: string; pattern?: string; params?: Record<string, string>; userId?: number | null; kind?: 'TEXT' | 'PATTERN' | 'OTP'; deliveryKey?: string; legacyAttempt?: boolean; skipReason?: SmsSkipReason }
 export type SmsDeliveryStatus = 'SENT' | 'FAILED' | 'SKIPPED' | 'SENDING' | 'UNKNOWN'
 export type SmsDeliveryResult = { status: SmsDeliveryStatus; logId: number | null; sent: boolean }
 const deliveryResult = (status: SmsDeliveryStatus, logId: number | null): SmsDeliveryResult => ({ status, logId, sent: status === 'SENT' })
 
 /** Reserve before calling the provider; a keyed delivery is never attempted twice. */
 export async function sendSmsResult(input: SendInput, config?: SmsConfig): Promise<SmsDeliveryResult> {
-  const owner = input.event.startsWith('OTP_REPAIR') ? 'forms' : input.event.startsWith('OTP_COUNTER:') ? 'instore' : notificationModule(input.event)
+  const owner = input.event.startsWith('OTP_REPAIR') ? 'forms' : input.event.startsWith('OTP_COUNTER:') ? 'instore' : notificationModule(input.event.replace(/^TEST_/, ''))
   const settings = config || await getSmsConfig()
   const phone = normalizeMobile(input.phone) || String(input.phone).slice(0, 20)
   const validPhone = !!normalizeMobile(input.phone)
   const kind = input.kind || (input.pattern ? 'PATTERN' : 'TEXT')
   const params = Object.entries(input.params || {}).sort(([a], [b]) => a.localeCompare(b))
   const contentHash = createHmac('sha256', authSecret()).update(JSON.stringify([phone, input.event, kind, input.text, input.pattern || '', params])).digest('hex')
-  const body = kind === 'OTP' || ['FORM_STAGE', 'STORE_PICKUP_READY'].includes(input.event) ? '(محتوای محرمانه)' : input.text.slice(0, 1000)
+  const body = input.skipReason || kind === 'OTP' || ['FORM_STAGE', 'STORE_PICKUP_READY'].includes(input.event) ? '(محتوای محرمانه)' : input.text.slice(0, 1000)
   const key = input.deliveryKey || null
   const existing = async (row: { id: number; phone: string; event: string; kind: string; userId: number | null; contentHash: string; status: string; createdAt: Date }) => {
     if (row.phone !== phone || row.userId !== (input.userId ?? null) || row.event !== input.event || row.kind !== kind || row.contentHash !== contentHash) throw new SmsError('کلید ارسال با پیام دیگری استفاده شده است', 409)
@@ -44,7 +45,7 @@ export async function sendSmsResult(input: SendInput, config?: SmsConfig): Promi
         const prior = await tx.smsLog.findUnique({ where: { dedupeKey: key } })
         if (prior) return { id: prior.id, status: 'EXISTING' }
       }
-      let reason = owner && !await isModuleEnabled(owner, tx) ? 'ماژول غیرفعال است' : !validPhone ? 'شماره موبایل نامعتبر' : !isReady(settings) ? 'پنل پیامک تنظیم نشده است' : ''
+      let reason = input.skipReason ? SMS_SKIP_REASONS[input.skipReason] : owner && !await isModuleEnabled(owner, tx) ? 'ماژول غیرفعال است' : !validPhone ? 'شماره موبایل نامعتبر' : !isReady(settings) ? 'پنل پیامک تنظیم نشده است' : ''
       if (!reason && kind !== 'OTP' && !['MANUAL', 'TEST'].includes(input.event)) {
         const active = ['SENDING', 'SENT', 'UNKNOWN']
         const [same, today] = await Promise.all([

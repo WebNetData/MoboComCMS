@@ -1,3 +1,18 @@
+# Non-OTP IPPanel SMS control — 2026-12-02
+
+Dev from merged PR556/main630065fd, existing mobocom-app:3000 only. SMS event
+mapping/inspection, safe provider codes/durable skips, queue/runtime diagnostics,
+repair/birthday setup links and confirmed synthetic tests implemented. Legacy
+settings/OTP/consent/uncertain-delivery protections retained; no migration or
+campaign activation.10 PG suites,20 units,2 committed Edge E2E,12 desktop/mobile
+light/dark captures/axe0, types/source/architecture/security/audit passed.
+Independent malformed-response attempt identity finding fixed. Local preview
+shown before PR. Implementation5f7732f9 is pushed in
+[PR #557](https://github.com/WebNetData/MoboComCMS/pull/557), dev -> main, for
+owner merge. Live IPPanel acceptance unverified; no real SMS, build/release/deploy.
+Unrelated PayLanding CSS excluded. Owned fixtures cleaned; original settings restored.
+[Evidence/setup/rollback](../docs/agent/handoffs/SMS_SETTINGS_RETENTION.md#non-otp-ippanel-control-and-diagnosis--2026-12-02).
+
 # Automatic gateway and transaction-bound USDT — 2026-12-02
 
 Dev after merged PR555/main f7fb579e. Canonical FX setup/readiness linked from Pay;

@@ -46,6 +46,10 @@ export async function saveSmsConfig(input: Record<string, unknown>, context?: Pi
     if (next.enabled && !next.fromNumber) throw new SmsError('شمارهٔ خط ارسال را وارد کنید')
     if (next.enabled && !next.apiKey) throw new SmsError('کلید API را وارد کنید')
     for (const [id, event] of Object.entries(next.events)) {
+      if (event.params !== undefined) {
+        const allowed = new Set([...(smsEvent(id)?.vars || []), 'brand'])
+        if (!event.params || typeof event.params !== 'object' || Array.isArray(event.params) || Object.keys(event.params).length > 20 || Object.entries(event.params).some(([name, source]) => !/^[A-Za-z][A-Za-z0-9_]{0,49}$/.test(name) || typeof source !== 'string' || !allowed.has(source))) throw new SmsError(`نگاشت متغیرهای پترن ${id} معتبر نیست؛ نام متغیر پنل و منبع مقدار را مشخص کنید`)
+      }
       if (event.text === previous.events[id]?.text) continue
       const allowed = new Set([...(smsEvent(id)?.vars || []), 'brand'])
       for (const match of event.text.matchAll(/\{(\w+)\}/g)) if (!allowed.has(match[1])) throw new SmsError(`متغیر نامعتبر در الگوی ${id}: ${match[1]}`)

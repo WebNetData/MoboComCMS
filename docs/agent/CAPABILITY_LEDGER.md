@@ -1,3 +1,10 @@
+Outbound SMS2026-12-02: existing SMS owner extends approved pattern-variable
+mapping and metadata inspection, safe rejection/skip reporting, Admin queue and
+runtime diagnostics and replay-safe synthetic event tests. Forms repair and CRM
+birthday keep their existing queue/settings/consent; OTP unchanged.10 connected
+suites,20 units and2 Edge regressions passed; live IPPanel unverified.
+[Evidence/setup](handoffs/SMS_SETTINGS_RETENTION.md#non-otp-ippanel-control-and-diagnosis--2026-12-02).
+
 Pay automated checkout2026-12-02: canonical FX config/scheduler + read-only Pay
 readiness and transaction-bound informational USDT; Billing's canonical receipt
 keeps reported actual money separate/immutable, holds differences for existing

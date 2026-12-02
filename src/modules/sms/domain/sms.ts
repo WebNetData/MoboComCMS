@@ -91,7 +91,11 @@ export function smsEventGroup(id: string): typeof SMS_GROUPS[number]['id'] {
   return 'system'
 }
 
-export interface SmsEventSetting { enabled: boolean; text: string; pattern: string }
+export interface SmsEventSetting {
+  enabled: boolean; text: string; pattern: string
+  /** Approved provider placeholder -> event variable. Absent keeps legacy wiring. */
+  params?: Record<string, string>
+}
 
 export interface SmsConfig {
   enabled: boolean
@@ -141,7 +145,8 @@ export function normalizeSmsConfig(input: Record<string, any>, previous: SmsConf
   const events: Record<string, SmsEventSetting> = {}
   for (const event of SMS_EVENTS) {
     const raw = input.events?.[event.id] || previous.events[event.id] || DEFAULT_SMS.events[event.id]
-    events[event.id] = { enabled: raw?.enabled === true, text: clean(raw?.text, 500) || event.template, pattern: clean(raw?.pattern, 60).replace(/[^\w-]/g, '') }
+    const params = raw?.params === null ? undefined : raw?.params ?? previous.events[event.id]?.params
+    events[event.id] = { enabled: raw?.enabled === true, text: clean(raw?.text, 500) || event.template, pattern: clean(raw?.pattern, 60).replace(/[^\w-]/g, ''), ...(params !== undefined ? { params } : {}) }
   }
   const otpTemplates: OtpTemplates = {}
   for (const { id } of OTP_GROUPS) {
@@ -170,6 +175,12 @@ export function normalizeSmsConfig(input: Record<string, any>, previous: SmsConf
 /** Replaces {var} placeholders; unknown placeholders are removed. */
 export function renderTemplate(template: string, vars: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_match, name: string) => vars[name] ?? '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/** Send only the explicitly mapped approved placeholders; old configurations retain their exact payload. */
+export function eventPatternParams(def: SmsEventDef, setting: SmsEventSetting, vars: Record<string, string>): Record<string, string> {
+  const mapping = setting.params ?? Object.fromEntries([...new Set([...def.vars, 'brand'])].map(name => [name, name]))
+  return Object.fromEntries(Object.entries(mapping).map(([name, source]) => [name, vars[source] || '']))
 }
 
 // ------------------------------------------------------------------ OTP
