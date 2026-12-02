@@ -298,5 +298,6 @@
     "change": "Removed blank line at EOF for git diff --check; non-whitespace bytes unchanged",
     "testedSha256": "6394b97967df12f90ba60e98c5a549515c29f97f58d98141c9462a99d594d095",
     "finalSha256": "e6890147568d8b1320bddee485ca34915051ba54e23969a53d0095aeff25d5e4"
-  }
+  },
+  "implementationCommit": "3a799596770ce7d70da0a19e1bdba6782bb8bdbc"
 }
