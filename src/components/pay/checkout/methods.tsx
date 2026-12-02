@@ -61,7 +61,7 @@ export default function CheckoutMethods({ data, refresh, preferredGateway = '' }
       {receiptSubmitted ? <p className={s.notice} role="status">رسید دریافت شد. در حال بررسی و تأیید.</p> :
         data.receipt?.status !== "PENDING" && data.receipt?.status !== "APPROVED" && <>
           <button type="button" className={s.button} onClick={() => receiptDialog.current?.showModal()}>پرداخت کرده‌ام، ارسال رسید</button>
-          <ReceiptForm dialogRef={receiptDialog} endpoint={`/api/pay/checkout/${data.id}/receipt`} onSubmitted={() => { setReceiptSubmitted(true); refresh(); }} />
+          <ReceiptForm amountRial={data.totalRial} allowDifferentAmount={data.canReportDifferentAmount} dialogRef={receiptDialog} endpoint={`/api/pay/checkout/${data.id}/receipt`} onSubmitted={() => { setReceiptSubmitted(true); refresh(); }} />
         </>}
     </>}
   </section>;

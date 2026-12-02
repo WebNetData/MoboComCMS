@@ -3,8 +3,18 @@ const load = require('./connected-source-loader.cjs')()
 const { parseBotWalletCredit, botWalletAcknowledged, botWalletCapability, botWalletUrl } = load('src/modules/billing/domain/pay-bot-wallet.ts')
 const { walletResolutionAmounts } = load('src/modules/billing/domain/pay-wallet-resolution.ts')
 const { overpaymentAmounts } = load('src/modules/billing/domain/pay-wallet-resolution.ts')
+const { reportedReceiptAmount } = load('src/modules/billing/domain/pay-receipt-amount.ts')
 const request = { version: 1, actions: 'wallet_credit_v1', delivery_id: 'c0d04abb-18bb-4a14-938a-64be786a9e34', order_id: 'order-123', user_id: '123456789', requested_amount_rial: '750000', received_amount_rial: '740000', credit_amount_rial: '725200', currency: 'IRR' }
 const proof = { version: 1, delivery_id: request.delivery_id, order_id: request.order_id, user_id: request.user_id, credit_amount_rial: request.credit_amount_rial, currency: 'IRR', status: 'credited', service_delivered: false }
+
+test('reported deposit is bounded whole-toman bot evidence, not canonical invoice money', () => {
+  assert.equal(reportedReceiptAmount(undefined,751640n,true),null)
+  assert.equal(reportedReceiptAmount('۷۴۰۰۰۰',751640n,true),740000n)
+  assert.equal(reportedReceiptAmount('900000',751640n,true),900000n)
+  assert.equal(reportedReceiptAmount('751640',751640n,false),751640n)
+  for(const amount of ['0','740001','-1','1e6','0740000','740,000','9223372036854775810',740000])assert.throws(()=>reportedReceiptAmount(amount,751640n,true))
+  assert.throws(()=>reportedReceiptAmount('740000',751640n,false))
+})
 
 test('wallet disposition cannot become a purchase command or excess payment', () => {
   assert.deepEqual(parseBotWalletCredit(JSON.stringify(request)), request)
@@ -54,6 +64,7 @@ test('V2 overpayment proof binds mode and paid order without claiming service co
     assert.equal(botWalletAcknowledged(200, JSON.stringify(ack), body), true)
     for (const patch of [{ order_paid: !ack.order_paid }, { disposition: disposition === 'SURPLUS' ? 'ALL_WALLET' : 'SURPLUS' }, { version: 1 }, { service_delivered: true }, { credit_amount_rial: '1' }]) assert.equal(botWalletAcknowledged(200, JSON.stringify({ ...ack, ...patch }), body), false)
     for (const patch of [{ received_amount_rial: '740000' }, { version: 1 }, { disposition: 'PURCHASE' }, { credit_amount_rial: '900010' }]) assert.throws(() => parseBotWalletCredit(JSON.stringify({ ...body, ...patch })))
+    if(disposition==='ALL_WALLET')for(const received of ['740000','750000'])assert.equal(parseBotWalletCredit(JSON.stringify({...body,received_amount_rial:received,credit_amount_rial:'730000'})).received_amount_rial,received)
   }
   assert.throws(() => parseBotWalletCredit(JSON.stringify({ ...request, version: 2, actions: 'wallet_credit_v2', received_amount_rial: '900000', credit_amount_rial: '150010', disposition: 'SURPLUS' })))
 })

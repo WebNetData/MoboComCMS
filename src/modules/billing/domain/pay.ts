@@ -240,6 +240,8 @@ export interface PayOverview {
   readiness: { incomingEnabled: boolean; bankFeedReady: boolean }
 }
 export interface PayCheckout {
+  usdt?: import('./pay-usdt-equivalent').UsdtEquivalent
+  canReportDifferentAmount?: boolean
   brand?: PayCheckoutBrand
   order?: { summary: string; items: import('./pay-order').PayOrderLine[] }
   tracking?: { invoice: string | null; reference: string; paidAt: string | null }
@@ -269,6 +271,7 @@ export interface PayCheckout {
   bank: { title: string; bankName: string; holderName: string; cardNumber: string; iban: string } | null
 }
 export interface PayReceiptView {
+  originalAmountRial?: string
   canWalletResolve?: boolean
   walletResolution?: { resolutionMode?: string; settlementPaymentId: string; receivedRial: string; customerCreditRial: string; merchantCreditRial: string; deliveryStatus: string }
   hasImage: boolean

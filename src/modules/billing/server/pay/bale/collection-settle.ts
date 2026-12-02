@@ -16,6 +16,9 @@ export async function settleTransferCollection(tx: Prisma.TransactionClient, row
     !['CARD_TRANSFER','MOBOCOM_PAY'].includes(invoice.gateway.provider) || invoice.currency !== row.currency || invoiceDueMinor(invoice) !== row.dueMinor) throw new PayError('وضعیت فاکتور برای تأیید تغییر کرده است', 409)
   if (invoice.userId !== null && ((await tx.user.findUnique({ where: { id: invoice.userId }, select: { status: true } }))?.status !== 'ACTIVE' || await globalAuthenticationDenied(invoice.userId, new Date(), tx))) throw new PayError('حساب فاکتور فعال نیست', 403)
   const collected = proof.method === 'MANUAL' ? proof.actualRial : row.collectedRial
+  if (proof.method !== 'MANUAL' && row.receiptAmountRial !== null && row.receiptAmountRial !== row.collectedRial && row.receiptId &&
+    await tx.paymentReceipt.count({ where: { id: row.receiptId, reportedAmountMinor: { not: null } } }))
+    throw new PayError('مبلغ گزارش‌شدهٔ رسید متفاوت است؛ بررسی دستی مبلغ واقعی لازم است.', 409, 'REPORTED_AMOUNT_REVIEW')
   if (collected !== row.collectedRial && collected !== row.principalRial) throw new PayError('مبلغ رسید با اصل یا جمع دقیق درخواست مطابقت ندارد', 409)
   const paid = await markInvoicePaid({ invoiceId: row.invoiceId, gatewayId: row.gatewayId, provider: invoice.gateway.provider, providerTxnId: row.id, amount: row.dueMinor.toString(), feeBps: 0,
     raw: { source: 'auto-card-transfer', collectionId: row.id, method: proof.method, ...(proof.method === 'MANUAL' ? { receiptId: proof.receiptId } : { noticeId: proof.noticeId }) } }, tx)

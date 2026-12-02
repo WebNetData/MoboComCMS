@@ -5,18 +5,7 @@ import { money } from '../client'
 import s from '../Pay.module.css'
 import v from '../BankCheckout.module.css'
 import DestinationCard, { TransferAmount } from '../checkout/destination-card'
-
-function Equivalent({ data }: { data: BaleCheckout }) {
-  const rate = data.usdt, available = rate?.status === 'AVAILABLE' && rate.amount
-  const asOf = rate?.asOf ? new Date(rate.asOf).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
-  return <div className={v.equivalent} aria-label="معادل نمایشی تتر">
-    <span className={v.coin} aria-hidden="true">₮</span>
-    <div className={v.asset}><strong>معادل تتر</strong><span dir="ltr">USDT · BSC / BEP20</span></div>
-    <div className={v.conversion}>{available ? <strong dir="ltr">{rate.lessThan ? '< ' : '≈ '}{rate.amount} <small>USDT</small></strong> : <span>{rate?.status === 'STALE' ? 'نرخ نیازمند به‌روزرسانی است' : 'نرخ تتر در دسترس نیست'}</span>}
-      <details className={v.rateDetails}><summary>نرخ نمایشی</summary><div>{available && <p>هر تتر: <bdi>{rate.rateToman}</bdi> تومان</p>}{asOf && <p>{rate?.manual ? 'ثبت دستی' : 'آخرین نرخ ثبت‌شده'}: {asOf}</p>}<p>معادل نمایشی است؛ این درخواست با کارت به کارت پرداخت می‌شود.</p></div></details>
-    </div>
-  </div>
-}
+import Equivalent from '../checkout/usdt-equivalent'
 
 function Resolution({ data, expired, busy, uploading, back, onRenew, onReceipt }: {
   data: BaleCheckout; expired: boolean; busy: boolean; uploading: boolean; back: string | null; onRenew: () => void; onReceipt: () => void;
@@ -34,6 +23,7 @@ function Resolution({ data, expired, busy, uploading, back, onRenew, onReceipt }
       : <button type="button" className={s.button} disabled={busy || uploading} onClick={onRenew}>{busy ? 'در حال دریافت…' : 'صدور مجدد فاکتور'}</button>}
   </section>
   if (data.status === 'PAID') return <section className={`${v.resolution} ${v.success}`}><span className={v.stateIcon} aria-hidden="true">✓</span><h2>پرداخت تأیید شد</h2><p>واریز شما ثبت شده است.</p>{back && <a className={s.button} href={back}>بازگشت به سفارش</a>}</section>
+  if (['WALLET_ONLY_RESOLUTION','SERVICE_SURPLUS_RESOLUTION'].includes(data.reviewReason)) return <section className={v.resolution}><h2>نتیجهٔ بررسی واریز ثبت شد</h2><p>وضعیت سفارش و نتیجهٔ شارژ کیف پول را در پروندهٔ اصلی مشاهده کنید. دوباره واریز نکنید.</p>{back && <a className={s.button} href={back}>مشاهدهٔ نتیجهٔ سفارش و کیف پول</a>}</section>
   return <section className={v.resolution}><h2>{data.reviewReason === 'RECEIPT_REJECTED' ? 'رسید تأیید نشد' : 'پرداخت نیازمند بررسی است'}</h2><p>{data.reviewReason === 'RECEIPT_REJECTED' ? 'برای ادامه، درخواست تازه صادر کنید.' : 'برای پیگیری این واریز با پشتیبانی تماس بگیرید.'}</p>{data.reviewReason === 'RECEIPT_REJECTED' && <button type="button" className={s.button} disabled={busy} onClick={onRenew}>صدور درخواست تازه</button>}</section>
 }
 
@@ -52,13 +42,13 @@ export default function BankCheckoutView({ data, error, expired, countdown, rema
     {!data ? !error && <div className={v.panel} role="status">در حال دریافت اطلاعات پرداخت…</div> : <section className={v.panel} aria-labelledby="bank-payment-title">
       <div className={v.invoice}><h2 id="bank-payment-title">{pending ? 'مبلغ نهایی سفارش' : 'خلاصهٔ درخواست'}</h2><bdi title={data.invoiceNumber}>{data.invoiceNumber}</bdi></div>
       {!data.receiptOnly && <><TransferAmount value={data.collectedRial} onCopy={pending && data.bank && !error ? onCopy : undefined} />
-      <details className={v.breakdown}><summary>جزئیات مبلغ و معادل تتر</summary><dl>
+      <Equivalent rate={data.usdt} /><details className={v.breakdown}><summary>جزئیات مبلغ</summary><dl>
         <div><dt>مبلغ سفارش</dt><dd>{money(data.orderRial ?? data.principalRial)}</dd></div>
         {data.customerFeeRial && data.customerFeeRial !== '0' && <div><dt>سهم مشتری از کارمزد</dt><dd>{money(data.customerFeeRial)}</dd></div>}
         {data.merchantFeeRial && data.merchantFeeRial !== '0' && <div><dt>سهم پذیرنده از کارمزد</dt><dd>{money(data.merchantFeeRial)}</dd></div>}
         {extra && <div><dt>مبلغ یکتای تشخیص واریز</dt><dd>{money(extra.detectionRial)}</dd></div>}
         {extra && extra.roundingRial !== '0' && <div><dt>گردکردن مبلغ واریز</dt><dd>{money(extra.roundingRial)}</dd></div>}
-      </dl><Equivalent data={data} /></details></>}
+      </dl></details></>}
       {error ? <p className={v.muted}>برای ادامه، وضعیت درخواست را تازه کنید.</p> : pending && data.receiptOnly ?
         <div className={v.consent}><p role="status">مقصد واریز این درخواست در دسترس نیست. با این درخواست واریز تازه انجام ندهید.</p>
           {data.accepted ? <button type="button" className={s.button} disabled={uploading} onClick={onReceipt}>ارسال رسید واریز قبلی</button>
@@ -66,7 +56,7 @@ export default function BankCheckoutView({ data, error, expired, countdown, rema
         : pending ? <>
         <div className={v.timer}><div><span>زمان باقی‌مانده برای واریز</span><strong dir="ltr">{countdown}</strong></div><progress aria-label="مهلت باقی‌مانده پرداخت" max={Math.max(1, (Date.parse(data.expiresAt) - Date.parse(data.validFrom)) / 1000)} value={remaining ?? 0} /></div>
         {!data.accepted ? <div className={v.consent}><label className={s.check}><input type="checkbox" checked={accepted} onChange={event => onAcceptChoice(event.target.checked)} />مبلغ نهایی و هزینهٔ خدمت را می‌پذیرم</label><button type="button" className={s.button} disabled={!accepted || busy} onClick={onAccept}>{busy ? 'در حال ثبت…' : 'پذیرش و ادامه'}</button></div>
-          : data.bank ? <><DestinationCard bank={data.bank} onCopy={onCopy} /><p className={v.feedback} role="status">{copied || (data.payCheckoutUrl ? 'نتیجهٔ تأیید خودکار همین‌جا نمایش داده می‌شود. اگر پرداخت در انتظار ماند، رسید همان واریز را برای بررسی بفرستید.' : 'پس از واریز مبلغ دقیق، وضعیت تأیید پیامکی همین‌جا به‌روزرسانی می‌شود.')}</p><button type="button" className={s.button} disabled={uploading} onClick={onReceipt}>{uploading ? 'در حال ثبت رسید…' : 'پرداخت کرده‌ام، ارسال رسید'}</button></>
+          : data.bank ? <><DestinationCard bank={data.bank} onCopy={onCopy} /><p className={v.feedback} role="status">{copied || (data.payCheckoutUrl ? 'با پیامک معتبرِ همین مبلغ یکتا، پرداخت خودکار تأیید می‌شود. اگر کمتر یا بیشتر واریز کرده‌اید، رسید و مبلغ واقعی را برای بررسی دستی بفرستید؛ دوباره واریز نکنید.' : 'پس از واریز مبلغ دقیق، وضعیت تأیید پیامکی همین‌جا به‌روزرسانی می‌شود.')}</p><button type="button" className={s.button} disabled={uploading} onClick={onReceipt}>{uploading ? 'در حال ثبت رسید…' : 'پرداخت کرده‌ام، ارسال رسید'}</button></>
           : <p className={v.muted}>اطلاعات واریز هنوز آماده نیست؛ وضعیت را تازه کنید.</p>}
         </> : <Resolution data={data} expired={expired} busy={busy} uploading={uploading} back={back} onRenew={onRenew} onReceipt={onReceipt} />}
     </section>}

@@ -22,6 +22,7 @@ import { collectionProjection, paymentInvoiceFields, paymentView } from './payme
 import { paymentConfirmation, receiptReviewResult } from './confirmation'
 import { approvalReference } from './receipt-reference'
 import { assertOwnPayReceiptReview } from './receipt-review-access'
+import { reportedReceiptAmount } from '@/modules/billing/domain/pay-receipt-amount'
 
 export async function submitPayReceipt(req: NextRequest, id: string) {
   await requirePayPayer(req, id)
@@ -52,7 +53,9 @@ export async function submitPayReceipt(req: NextRequest, id: string) {
       if (input.bankAccountId && input.bankAccountId !== row.bankAccountId) throw new PayError('حساب مقصد با پرداخت مطابقت ندارد')
       if (invoice.gateway?.provider === 'CARD_TRANSFER' &&
         (!row.bankAccount || row.bankAccount.collectionUse !== 'GENERAL' || (!row.bankAccount.active && !row.bankAccount.archivedAt))) throw new PayError('حساب مقصد برای پرداخت دستی آماده نیست', 409)
-      const receipt = await tx.paymentReceipt.create({ data: { ...input, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: invoice.gateway?.provider === 'CARD_TRANSFER' ? row.bankAccountId : null, invoiceId: invoice.id, userId: null, amountMinor: row.totalMinor, currency: 'IRR', image: filename, imageType: type.mimeType, imageDigest: createHash('sha256').update(bytes).digest('hex') } })
+      const bot = row.creditCurrency === 'IRR' && row.terminal.channelType === 'BOT'
+      const reported = reportedReceiptAmount(fields.paidAmountRial, row.totalMinor, bot)
+      const receipt = await tx.paymentReceipt.create({ data: { ...input, reportedAmountMinor: bot ? reported : null, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: invoice.gateway?.provider === 'CARD_TRANSFER' ? row.bankAccountId : null, invoiceId: invoice.id, userId: null, amountMinor: row.totalMinor, currency: 'IRR', image: filename, imageType: type.mimeType, imageDigest: createHash('sha256').update(bytes).digest('hex') } })
       if (input.trackingCode && /^[A-Za-z0-9_-]{6,64}$/.test(input.trackingCode)) {
         const claim = await tx.payPayment.updateMany({ where: { id, status: 'PENDING', transferReference: row.transferReference }, data: { transferReference: input.trackingCode } })
         if (claim.count !== 1) throw new PayError('پرداخت هم‌زمان تغییر کرده است', 409)
@@ -82,6 +85,8 @@ export async function reviewPayReceiptByStaff(admin: { id: number; email: string
     const confirmation = paymentConfirmation(row, receipt.invoice.baleCollections[0], receipt.invoice.payments[0]?.raw)
     if (paid && receipt.status !== 'PENDING') return receiptReviewResult(receipt.status, true, confirmation)
     if (receipt.status !== 'PENDING') throw new PayError('رسید قبلاً بررسی شده است', 409)
+    if (!paid && action === 'approve' && receipt.reportedAmountMinor !== null && receipt.reportedAmountMinor !== row.totalMinor)
+      throw new PayError('رسید اختلاف مبلغ دارد؛ مبلغ واقعی را در تصمیم شارژ کیف پول بررسی کنید.', 409, 'REPORTED_AMOUNT_REVIEW')
     const clean = String(note || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 300)
     if (!paid && action === 'reject' && clean.length < 3) throw new PayError('دلیل رد رسید را بنویسید')
     const trackingCode = !paid && action === 'approve' ? await approvalReference(tx, receipt, verifiedReference) : receipt.trackingCode
@@ -127,9 +132,9 @@ export async function payReceipts(actor: PayActor, receiptIds?: number[], query?
       if (!row) return []
       const view = paymentView({ ...row, invoice: r.invoice })
       const resolution = resolved.get(row.id)
-      const walletFields = { canWalletResolve: row.status === 'PENDING' && row.creditCurrency === 'IRR' && botPayments.has(row.id),
+      const walletFields = { originalAmountRial: row.amountMinor.toString(), canWalletResolve: row.status === 'PENDING' && row.creditCurrency === 'IRR' && botPayments.has(row.id),
         ...(resolution ? { walletResolution: { resolutionMode: resolution.resolutionMode, settlementPaymentId: resolution.settlementPaymentId, receivedRial: resolution.receivedRial.toString(), customerCreditRial: resolution.customerCreditRial.toString(), merchantCreditRial: resolution.merchantCreditRial.toString(), deliveryStatus: resolution.delivery.status } } : {}) }
-      return [{ ...walletFields, id: r.id, hasImage: Boolean(r.image), paymentId: row.id, merchantName: row.merchant.name, externalId: row.externalId, totalRial: view.customerAmountRial || r.amountMinor.toString(), reportedRial: (r.autoCollection?.receiptAmountRial ?? r.amountMinor).toString(), status: r.status, trackingCode: r.trackingCode, payerName: r.payerName, phoneLast4: row.payerPhoneLast4, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), paymentStatus: view.status, confirmation: view.confirmation, feeRial: view.feeRial, netRial: view.creditRial, creditAmount: view.creditAmount, creditCurrency: view.creditCurrency, platformFeeRial: view.platformFeeRial }]
+      return [{ ...walletFields, id: r.id, hasImage: Boolean(r.image), paymentId: row.id, merchantName: row.merchant.name, externalId: row.externalId, totalRial: view.customerAmountRial || r.amountMinor.toString(), reportedRial: (r.autoCollection?.receiptAmountRial ?? r.reportedAmountMinor ?? r.amountMinor).toString(), status: r.status, trackingCode: r.trackingCode, payerName: r.payerName, phoneLast4: row.payerPhoneLast4, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), paymentStatus: view.status, confirmation: view.confirmation, feeRial: view.feeRial, netRial: view.creditRial, creditAmount: view.creditAmount, creditCurrency: view.creditCurrency, platformFeeRial: view.platformFeeRial }]
     }) }
   })
 }

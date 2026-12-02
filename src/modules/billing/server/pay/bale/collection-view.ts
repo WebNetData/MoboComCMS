@@ -15,6 +15,7 @@ import { globalAuthenticationDenied } from '@/modules/identity/server/authentica
 import { transferDisplayDefaults } from '@/modules/billing/domain/auto-transfer'
 import { usdtEquivalent } from '@/modules/billing/domain/pay-usdt-equivalent'
 import { currentCurrencyRate } from '@/modules/fx/server/fx'
+import { paySettings } from '../settings'
 
 export async function collectionFor(tx: Prisma.TransactionClient, id: string, req: NextRequest) {
   if (!/^[A-Za-z0-9_-]{32}$/.test(id) || !await isModuleEnabled('mobocom-pay', tx)) throw new PayError('درخواست پرداخت پیدا نشد', 404)
@@ -75,7 +76,8 @@ export function baleCheckout(id: string, req: NextRequest): Promise<BaleCheckout
     const bank = { bankName: display.bankName ? row.bankAccount.bankName : '', holderName: display.holderName ? row.bankAccount.holderName : '', cardNumber: display.cardNumber ? row.bankAccount.cardNumber : '', accountNumber: display.accountNumber ? row.bankAccount.accountNumber : '', iban: display.iban ? row.bankAccount.sheba : '' }
     return { id, status, invoiceNumber: row.invoice.number, principalRial: row.principalRial.toString(), adjustmentRial: row.adjustmentRial.toString(), collectedRial: row.collectedRial.toString(),
       ...(row.invoice.payCollection ? { orderRial: row.invoice.payCollection.amountMinor.toString(), ...paymentFeeShares(row.invoice.payCollection) } : {}),
-      usdt: usdtEquivalent(row.collectedRial, await currentCurrencyRate('USDT', tx), now),
+      usdt: usdtEquivalent(row.collectedRial, await currentCurrencyRate('USDT', tx), now, (await paySettings.read(tx)).usdtRateMaxAgeMinutes),
+      canReportDifferentAmount: row.invoice.payCollection?.creditCurrency === 'IRR' && row.invoice.payCollection.terminal.channelType === 'BOT',
       validFrom: start.toISOString(), expiresAt: row.expiresAt.toISOString(), accepted: Boolean(row.acceptedAt), serverTime: now.toISOString(),
       ...(status === 'PENDING' && !ready ? { receiptOnly: true } : {}),
       ...(lateReceiptAllowed ? { lateReceiptAllowed: true } : {}),

@@ -14,11 +14,11 @@ type Preview = {
 }
 
 /** An explicit alternative to full order approval; all money and eligibility come from the server. */
-export default function WalletResolution({ receiptId, resolutionMode, trackingCode, note, busy, onBusy, onSaved }: {
-  resolutionMode: string; receiptId: number; trackingCode: string; note: string; busy: boolean
+export default function WalletResolution({ receiptId, resolutionMode, reportedRial, trackingCode, note, busy, onBusy, onSaved }: {
+  reportedRial?: string; resolutionMode: string; receiptId: number; trackingCode: string; note: string; busy: boolean
   onBusy: (value: boolean) => void; onSaved: (message: string) => void
 }) {
-  const [amount, setAmount] = useState(''), [error, setError] = useState('')
+  const [amount, setAmount] = useState(reportedRial && BigInt(reportedRial) % 10n === 0n ? (BigInt(reportedRial) / 10n).toString() : ''), [error, setError] = useState('')
   const [preview, setPreview] = useState<{ value: Preview; inputKey: string } | null>(null)
   const [confirmed, setConfirmed] = useState(false), [acceptCurrent, setAcceptCurrent] = useState(false)
   const amountText = latinDigits(amount).trim()
@@ -50,6 +50,7 @@ export default function WalletResolution({ receiptId, resolutionMode, trackingCo
   }
 
   return <section className={`${s.stack} ${styles.walletResolution}`} aria-label={`رسیدگی به اختلاف مبلغ رسید ${receiptId}`} aria-busy={busy}>
+    <p className={s.muted}>مبلغ گزارش‌شدهٔ مشتری پیشنهاد اولیه است؛ مبلغ واقعی را فقط پس از تطبیق گردش حساب تأیید کنید.</p>
     <p className={s.notice}>{service ? 'پرداخت کامل سرویس و شارژ مازاد دو نتیجهٔ جدا دارند. شارژ مازاد پس از دریافت پاسخ تأیید سفارش از ربات ارسال می‌شود؛ پرداخت به‌تنهایی تحویل سرویس را ثابت نمی‌کند.' : 'این تصمیم خرید سرویس را لغو می‌کند و فقط اعتبار کیف پول می‌سازد. پس از تطبیق گردش حساب، مبلغ واقعی را ثبت کنید.'}</p>
     <Field label={`مبلغ واقعی واریز رسید ${receiptId} به تومان`}><input inputMode="numeric" value={amount} disabled={busy} onChange={event => { setAmount(event.target.value); setPreview(null); setConfirmed(false); setAcceptCurrent(false) }} /></Field>
     <ErrorNotice error={error} />

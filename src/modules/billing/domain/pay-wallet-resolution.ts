@@ -27,7 +27,7 @@ export function walletResolutionAmounts(received: string, snapshot: string) {
     feeBearer: customerFeeRial === 0n ? 'MERCHANT' : customerFeeRial === feeRial ? 'CUSTOMER' : 'SPLIT' }
 }
 
-export const walletResolutionModes = ['UNDERPAID_WALLET', 'OVERPAID_WALLET', 'SERVICE_SURPLUS'] as const
+export const walletResolutionModes = ['UNDERPAID_WALLET', 'SHORTFALL_WALLET', 'OVERPAID_WALLET', 'SERVICE_SURPLUS'] as const
 export type WalletResolutionMode = typeof walletResolutionModes[number]
 
 /** Fee is computed once on gross; original service facts are never repriced. */
@@ -36,7 +36,9 @@ export function overpaymentAmounts(received: string, snapshot: string, mode: Wal
   const base = walletResolutionAmounts(received, snapshot)
   if (mode === 'UNDERPAID_WALLET') return { ...base, serviceAmountRial: 0n, collectionAdjustmentRial: 0n,
     childTotalRial: base.receivedRial, childFeeRial: base.feeRial, childNetRial: base.merchantCreditRial }
-  if (base.receivedRial <= original.totalMinor + adjustment || adjustment < 0n) throw new PayError('مبلغ واقعی باید از جمع دقیق درخواست بیشتر باشد.', 422)
+  const shortfall = mode === 'SHORTFALL_WALLET'
+  if (adjustment < 0n || (shortfall ? base.receivedRial < original.amountMinor || base.receivedRial >= original.totalMinor + adjustment : base.receivedRial <= original.totalMinor + adjustment))
+    throw new PayError(shortfall ? 'مبلغ باید کمتر از جمع دقیق درخواست و دست‌کم برابر اصل سفارش باشد.' : 'مبلغ واقعی باید از جمع دقیق درخواست بیشتر باشد.', 422)
   const serviceAmountRial = mode === 'SERVICE_SURPLUS' ? original.amountMinor : 0n
   if (serviceAmountRial % 10n) throw new PayError('مبلغ سرویس ربات باید تومان کامل باشد.', 409)
   const contractCustomerFee = base.customerFeeRial - base.roundingRial

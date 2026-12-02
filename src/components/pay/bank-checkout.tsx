@@ -77,7 +77,7 @@ export default function BankCheckout({ id }: { id: string }) {
       countdown={countdown} remaining={remaining} accepted={accepted} busy={busy} copied={copied}
       uploading={uploading} back={back} onAcceptChoice={setAccepted} onAccept={accept} onRenew={renew}
       onCopy={copy} onReceipt={() => receiptDialog.current?.showModal()} onRefresh={refresh} />
-    <ReceiptForm<BaleCheckout> dialogRef={receiptDialog}
+    <ReceiptForm<BaleCheckout> key={data?.id} amountRial={data?.collectedRial} allowDifferentAmount={data?.canReportDifferentAmount} dialogRef={receiptDialog}
       endpoint={`/api/payment/mobocom-pay/collections/${encodeURIComponent(id)}/receipt`}
       onSending={setUploading} onSubmitted={receiptSubmitted} />
   </>

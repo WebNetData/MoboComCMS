@@ -30,6 +30,7 @@ import { PayError, type PayPaymentView } from '@/modules/billing/domain/pay'
 import { listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { requirePayPayer, payReceipts, reviewPayReceipt, previewPayStatement, statementAccounts } from '@/modules/billing/server/pay'
 import { previewWalletResolution, confirmWalletResolution } from '@/modules/billing/server/pay'
+import { payFxReadiness } from '@/modules/billing/server/pay'
 import { bankReplacementPreview, replacePayBankAccount, payActionAlerts, receivingReadiness, payFinancialPeriod, changePayFinancialPeriod, readDiscrepancyCases, saveDiscrepancyCase } from '@/modules/billing/server/pay'
 import { payCenterGet, payCenterWrite } from './pay-center'
 import {
@@ -336,6 +337,7 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       }
     }
     if (req.method === 'GET' && resource === 'action-alerts') return apiOk(await payActionAlerts(actor))
+    if (req.method === 'GET' && resource === 'fx-readiness') return apiOk(await payFxReadiness(actor))
     if (req.method === 'GET' && resource === 'receiving-readiness') {
       const params = req.nextUrl.searchParams
       return apiOk(await receivingReadiness(actor, { gatewayId: params.get('gatewayId'), terminalId: params.get('terminalId'), bankAccountId: params.get('bankAccountId') }))

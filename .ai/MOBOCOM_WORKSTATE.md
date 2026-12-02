@@ -1,3 +1,18 @@
+# Automatic gateway and transaction-bound USDT — 2026-12-02
+
+Dev after merged PR555/main f7fb579e. Canonical FX setup/readiness linked from Pay;
+visible approved-rate equivalent tracks exact payable total, configured age and
+derived/manual provenance. Real less/more receipt upload stores immutable
+reported amount separately; exact SMS cannot bypass a new discrepancy; human
+actual-amount wallet review defaults correctly, including fee-only shortfalls.
+Additive263, V1 preserved/V2 whole-wallet enhanced.22 Pay PG,72 units, populated
+upgrade, synthetic source/scheduler/race, native receiver and actual Edge1440/390/
+axe0 pass. Independent findings fixed, fixtures cleaned. Local preview shown;
+implementation6218780c in
+[PR #556](https://github.com/WebNetData/MoboComCMS/pull/556), dev -> main, for
+owner review. No production/build/release/provider action; unrelated
+PayLanding CSS excluded. [Evidence/setup/limits](../docs/agent/handoffs/MOBOCOM_PAY.md#automatic-checkout-usdt-source-and-actual-receipt-amounts--2026-12-02).
+
 # Overpayment service and wallet choices — 2026-12-02
 
 Implemented on dev after merged PR554/main597a8798: manual SERVICE_SURPLUS keeps

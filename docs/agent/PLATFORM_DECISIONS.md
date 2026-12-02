@@ -1,3 +1,5 @@
+2026-12-02 owner requires exact unique-amount SMS automatic approval, reported less/more deposits held for manual actual-amount same-bot-wallet resolution, and visible transaction-bound informational USDT with discoverable canonical FX API setup. Rate display never reprices existing money. [Contract](../specs/mobocom-pay/SPEC.md#automatic-gateway-live-equivalent-and-reported-differences--2026-12-02).
+
 2026-12-02 owner authorizes manual overpayment: service+surplus wallet or all-wallet, with actual gross fees, preserved original financial facts and explicit preview. Reuse the existing resolution and guarded versioned bot receiver; no automatic mismatch approval. [Contract](../specs/mobocom-pay/SPEC.md#overpaid-bot-receipt-choices--owner-2026-12-02).
 
 2026-12-02 owner clarifies underpaid merchant bot service orders: do not deliver

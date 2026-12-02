@@ -29,7 +29,7 @@ export function parseBotWalletCredit(raw: string): BotWalletCredit {
     || typeof data.order_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(data.order_id)
     || !positive(data.user_id) || BigInt(data.user_id) > BigInt(Number.MAX_SAFE_INTEGER)
     || !positive(data.requested_amount_rial) || !positive(data.received_amount_rial) || !positive(data.credit_amount_rial)
-    || (v2 ? BigInt(data.received_amount_rial) <= BigInt(data.requested_amount_rial) : BigInt(data.received_amount_rial) >= BigInt(data.requested_amount_rial))
+    || (v2 ? data.disposition === 'SURPLUS' && BigInt(data.received_amount_rial) <= BigInt(data.requested_amount_rial) : BigInt(data.received_amount_rial) >= BigInt(data.requested_amount_rial))
     || BigInt(data.credit_amount_rial) > BigInt(data.received_amount_rial) - (data.disposition === 'SURPLUS' ? BigInt(data.requested_amount_rial) : 0n)
     || BigInt(data.credit_amount_rial) % 10n !== 0n) throw new PayError('قرارداد شارژ کیف پول معتبر نیست', 409)
   return data as BotWalletCredit

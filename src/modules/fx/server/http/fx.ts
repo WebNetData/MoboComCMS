@@ -4,11 +4,8 @@ import { auditAdmin } from '@/platform/audit/server'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { FxError } from '@/modules/fx/domain/fx'
 import {
-  approvePending, convertForeignProducts, fxOverview, previewFx, publicFxConfig, refreshRates, rejectPending, repriceProducts, saveFxConfig, setManualRate, setRateLock, testFxSource,
+  approvePending, convertForeignProducts, FX_ADMIN_PERMS, fxOverview, previewFx, publicFxConfig, refreshRates, rejectPending, repriceProducts, saveFxConfig, setManualRate, setRateLock, testFxSource,
 } from '@/modules/fx/server/fx'
-
-/** Rates and foreign-currency pricing belong to the store managers. */
-const PERMS = ['cms.products', 'orders.manage', 'settings.manage']
 
 const failure = (error: unknown) => {
   if (error instanceof FxError) return err(error.message, 400)
@@ -19,7 +16,7 @@ const bigintSafe = (value: unknown) => JSON.parse(JSON.stringify(value, (_key, i
 
 /** GET /api/admin/fx — rates, sources, history and FX-priced products. */
 export async function GET(req: NextRequest) {
-  const guard = await adminGuard(req, 'store', PERMS)
+  const guard = await adminGuard(req, 'store', FX_ADMIN_PERMS)
   if ('response' in guard) return guard.response
   return ok(bigintSafe(await fxOverview()))
 }
@@ -32,7 +29,7 @@ export async function GET(req: NextRequest) {
  *  reprice → recompute every FX product  preview → price breakdown for the editor
  */
 export async function POST(req: NextRequest) {
-  const guard = await adminGuard(req, 'store', PERMS)
+  const guard = await adminGuard(req, 'store', FX_ADMIN_PERMS)
   if ('response' in guard) return guard.response
   const body = (await req.json().catch(() => null)) || {}
   const op = String(body.op || '')

@@ -2856,6 +2856,7 @@ model BankAccount {
 /// A customer's proof of a card-to-card / bank transfer. An admin approves it
 /// (which settles the invoice) or rejects it with a reason.
 model PaymentReceipt {
+  reportedAmountMinor BigInt?
   walletResolution PayWalletResolution?
   id            Int          @id @default(autoincrement())
   invoiceId     Int

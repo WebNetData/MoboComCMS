@@ -12,6 +12,8 @@ import { payPayerVerified } from './payer'
 import { payGatewayOptions } from './gateway-options'
 import { storedPayOrder } from '@/modules/billing/domain/pay-order'
 import { checkoutAccent } from '@/modules/billing/domain/pay-checkout-presentation'
+import { currentCurrencyRate } from '@/modules/fx/server/fx'
+import { usdtEquivalent } from '@/modules/billing/domain/pay-usdt-equivalent'
 
 /** The public capability reveals a price summary; payment instructions require the scoped OTP ticket. */
 export async function checkoutView(id: string, req?: NextRequest): Promise<PayCheckout> {
@@ -40,6 +42,8 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
       ['STARTING', 'UNKNOWN'].includes(row.gatewayAttemptStatus) && methods.some(method => method.ref === row.gatewayAttemptRef)
     const receipt = verified && invoice ? await tx.paymentReceipt.findFirst({ where: { invoiceId: invoice.id }, orderBy: { id: 'desc' }, select: { id: true, status: true, adminNote: true, createdAt: true, trackingCode: true } }) : null
     return {
+      ...(!row.purchaseTermsHash ? { usdt: usdtEquivalent(row.totalMinor, await currentCurrencyRate('USDT', tx), new Date(), settings.usdtRateMaxAgeMinutes) } : {}),
+      canReportDifferentAmount: row.creditCurrency === 'IRR' && row.terminal.channelType === 'BOT',
       ...paymentFeeShares(row),
       purchase: purchaseView(row, verified),
       ...(row.orderDetails && { order: storedPayOrder(row.orderDetails) }),

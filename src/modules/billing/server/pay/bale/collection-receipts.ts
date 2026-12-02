@@ -8,6 +8,7 @@ import { assertOwnPayReceiptReview } from '../receipt-review-access'
 import { requirePerm } from '@/modules/identity/server/access'
 import { sniffImage } from '@/shared/files/image-type'
 import { latinDigits, normalizeReceipt } from '@/modules/billing/domain/card-transfer'
+import { reportedReceiptAmount } from '@/modules/billing/domain/pay-receipt-amount'
 import { readReceiptMultipart, receiptDirectory } from '@/modules/billing/server/card-transfer'
 import { PayError } from '@/modules/billing/domain/pay'
 import { auditSystemStrict } from '@/platform/audit/server'
@@ -22,8 +23,7 @@ export async function submitCollectionReceipt(req: NextRequest, id: string) {
   if (await payTransaction(async tx => Boolean((await collectionFor(tx, id, req)).receiptId))) return baleCheckout(id, req)
   const form = await readReceiptMultipart(req)
   const fields = Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string'))
-  const input = normalizeReceipt(fields), rawAmount = latinDigits(fields.paidAmountRial).trim()
-  if (fields.paidAmountRial !== undefined && !/^[1-9]\d{0,18}$/.test(rawAmount)) throw new PayError('مبلغ رسید معتبر نیست', 422)
+  const input = normalizeReceipt(fields)
   const upload = form.get('image')
   if (!upload || typeof upload === 'string' || !upload.size || upload.size > 6 * 1024 * 1024) throw new PayError('تصویر رسید تا ۶ مگابایت لازم است', 422)
   const bytes = Buffer.from(await upload.arrayBuffer()), type = sniffImage(bytes)
@@ -38,14 +38,16 @@ export async function submitCollectionReceipt(req: NextRequest, id: string) {
       const row = await collectionFor(tx, id, req)
       if (row.receiptId) return null
       if (!collectionReceiptAvailability(row, new Date()).canSubmit) throw new PayError('این درخواست برای ثبت رسید قابل استفاده نیست', 409)
-      const amount = rawAmount ? BigInt(rawAmount) : row.collectedRial
-      if (amount !== row.principalRial && amount !== row.collectedRial) throw new PayError('مبلغ باید برابر اصل یا جمع درخواست باشد', 422)
-      const receipt = await tx.paymentReceipt.create({ data: { ...input, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: row.bankAccountId, invoiceId: row.invoiceId, userId: row.invoice.userId, amountMinor: row.dueMinor, currency: row.currency, image: filename, imageType: type.mimeType, imageDigest: createHash('sha256').update(bytes).digest('hex') } })
+      const bot = row.invoice.payCollection?.creditCurrency === 'IRR' && row.invoice.payCollection.terminal.channelType === 'BOT'
+      const legacyPrincipal = !bot && typeof fields.paidAmountRial === 'string' && latinDigits(fields.paidAmountRial).trim() === row.principalRial.toString()
+      const reported = reportedReceiptAmount(fields.paidAmountRial, legacyPrincipal ? row.principalRial : row.collectedRial, bot)
+      const amount = reported ?? row.collectedRial
+      const receipt = await tx.paymentReceipt.create({ data: { ...input, reportedAmountMinor: bot ? reported : null, paidAt: fields.paidAt ? input.paidAt : null, bankAccountId: row.bankAccountId, invoiceId: row.invoiceId, userId: row.invoice.userId, amountMinor: row.dueMinor, currency: row.currency, image: filename, imageType: type.mimeType, imageDigest: createHash('sha256').update(bytes).digest('hex') } })
       const claim = await tx.payBaleCollection.updateMany({ where: { id, status: 'PENDING', receiptId: null, activeInvoiceId: row.invoiceId }, data: { status: 'UNDER_REVIEW', receiptId: receipt.id, receiptAmountRial: amount } })
       if (claim.count !== 1) throw new PayError('درخواست هم‌زمان تغییر کرده است', 409)
       const owner = await tx.user.findUniqueOrThrow({ where: { id: row.ownerUserId }, select: { id: true, email: true } })
       await auditSystemStrict({ actor: owner, action: 'mobocom-pay.transfer.receipt', targetType: 'mobocom-pay', targetId: id, metadata: { receiptId: receipt.id } }, tx)
-      if (!row.invoice.payCollection) return []
+      if (!row.invoice.payCollection || amount !== row.collectedRial) return []
       const notices = await tx.payBaleNotice.findMany({
         where: { sourceType: 'SMS', status: 'ORIGINAL_TRANSFER', direction: 'CREDIT',
           bankAccountId: row.bankAccountId, amountMinor: row.collectedRial,
