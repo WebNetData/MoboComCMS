@@ -256,6 +256,8 @@ export interface PayCheckout {
   customerFeeRial?: string
   merchantFeeRial?: string
   verification: { verified: boolean; phoneLast4: string }
+  walletOnlyResolved?: boolean
+  walletResolution?: { receivedRial: string; customerCreditRial: string; status: string }
   gateways: { ref: string; id: number | null; name: string; provider: string; manual: boolean; isDefault: boolean; automatic?: boolean }[]
   bankRetired?: boolean
   selectedGateway: { gatewayRef: string; provider: string; manual: boolean; paymentUrl: string; status: string; instructions: string } | null
@@ -267,6 +269,8 @@ export interface PayCheckout {
   bank: { title: string; bankName: string; holderName: string; cardNumber: string; iban: string } | null
 }
 export interface PayReceiptView {
+  canWalletResolve?: boolean
+  walletResolution?: { settlementPaymentId: string; receivedRial: string; customerCreditRial: string; merchantCreditRial: string; deliveryStatus: string }
   hasImage: boolean
   reportedRial?: string
   paymentStatus?: PayPaymentStatus; confirmation?: PayConfirmation; feeRial?: string; netRial?: string;

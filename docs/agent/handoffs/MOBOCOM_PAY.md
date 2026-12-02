@@ -1,3 +1,118 @@
+## Underpaid bot purchase wallet disposition — clarification 2026-12-02
+
+Implementation completed locally on dev in .mobocom/pay-sms-fee-share after
+owner-merged PR553/main ec032faa and accepted spec2f1e1b14. Implementation ed0c0181 is pushed in
+[PR #554](https://github.com/WebNetData/MoboComCMS/pull/554), dev -> main, ready
+for owner review. This is not released or deployed. Unrelated PayLanding.module.css
+remains excluded. User supplies Mirzabot and Ciro public sources; reviewed pinned
+references and limitations are in examples/integrations/bot-wallet/README.md.
+
+Billing's existing receipt review now offers full-order approval or a distinct
+wallet-only underpayment disposition. Human Pay staff verify actual received
+toman, bank reference, reason and a fresh server preview. Original purchase stays
+CANCELLED/VOID, receipt evidence/unique amount history survives, ordinary service
+verification/webhook is suppressed. A linked exact child invoice/journal posts
+merchant PAY_CREDIT, and immutable PayWalletResolution records customer bot credit,
+fees, actors and all bindings. Existing bot Operations delivers WALLET_ONLY with
+strict exact acknowledgement/status and bounded same-event recovery. Verified
+payer sees wallet status; guest sees no private amounts. No Telegram bot token
+or bank secret was requested/read and no real-money operation was performed.
+
+Fee decision: F=ceil(actualRial*bps/10000)+flat, capped when cap>0;
+C=floor(F*customerShareBps/10000); D=(actualRial-C)%10 Rial. Customer credit is
+actualRial-C-D; merchant credit actualRial-F-D; total fee F+D. Dust is separate
+and visible. New requests freeze rules; legacy current policy requires explicit
+acceptance. Example actual740000,2%,50%: customer732600/merchant725200 Rial.
+Only IRR underpaid purchase/renewal is supported; excess/USDT stay in review.
+
+Ownership/files: domain/pay-wallet-resolution and pay-bot-wallet; server/pay/
+wallet-resolution/{prepare,commands}, canonical receipts/payments/refunds/payer/
+checkout-view, bot integration/delivery/recovery and HTTP dispatcher. Existing
+Admin receipts, dashboard bot connection/operation detail and Checkout compose
+the new views using scoped SDS/MoboCom tokens. No remote Figma tool was available.
+Additive migration261,20270419180000_pay_wallet_resolution, adds immutable
+resolution/fee snapshot/profile/action fields and strict SQL linkage/fee/refund
+proof; registered in unreleased manifest. Apply with the compatible app. Narrow
+walletOnlyResolved cancellation exception requires complete deferred proof and
+does not relax ordinary financial rows. New receiver lives under examples/
+integrations/bot-wallet, not a second CMS gateway or wallet.
+
+Executed evidence (existing mobocom-app:3000 + local mobocom-postgres; PostgreSQL
+tests use disposable DBs, UID1000/NOSUPERUSER; reports under ignored parent
+.mobocom/security-release-evidence/wallet-*):
+
+- node scripts/run-pg-checks.cjs --pay: all21 suites pass on a fresh261-migration
+  database. Covers gross fee/bearer/split/legacy previews, bank/reference/customer
+  bindings, ordinary approval races, duplicate confirms, rollback, automatic quote
+  hold/tombstone, strict remote proof/recovery, authorization and direct SQL fences.
+- node --test scripts/pay-bot.test.cjs scripts/pay-routing.test.cjs
+  scripts/payments-sms.test.cjs:68/68 pass, no skips.
+- node scripts/run-pg-checks.cjs pay-wallet-upgrade: pass on empty isolated DB,
+  seeds paid invoice/journal/approved receipt/withdrawable Wallet before261, then
+  applies current migrations and compares every old field exactly. Default
+  feePolicyJson empty/walletOnlyResolved false; no invented resolution. An earlier
+  private old-client260→261 harness also passed; maintained test supersedes it.
+- node scripts/pay-bot-wallet-receiver.connected.cjs: both profiles pass in
+  isolated unprivileged PHP8.3 + MariaDB11.4 containers, no public ports. Exact
+  credit/replay, changed replay refusal, readonly status, existing large wallet
+  without service, parallel duplicates/native service race, currency refusal,
+  capacity rollback and installer conflict/no-source-mutation pass. Tiny service
+  fixture bodies establish protocol/locking, not full installed bot compatibility.
+- TypeScript, source:check, arch:check, schema:check, money:check, security:check,
+  release:migrations, money-ui:check and audit:check pass. React Doctor on5 affected
+  components:0 errors/7 warnings (existing size/effect/label heuristics); no
+  suppression. Real keyboard/getByLabel/axe separately verifies the new form.
+- Actual Edge1440 light/dark and390 dark: auto quote→receipt→manual preview→
+  confirmation200, original CANCELLED, saved read-only amounts, verified-payer
+  pending wallet state, anonymous privacy, stale preview and keyboard acknowledgement;
+  scoped axe0, no overflow/page errors. Saved synthetic capability fixture is
+  distinct from live receiver proof; reserved example.invalid save correctly409.
+- Graphify incremental refresh passed:3511 source files; static relationship
+  evidence only. Independent reviewer wallet_resolution_review closed P1 refund
+  bypass and P2 installer ordering after fixes, with no remaining scoped blocker;
+  reviewer ran no tests. Final reviewer rechecked receipt-before-VOID ordering, maintained upgrade and
+manifest: no blockers; reviewer ran no tests. Source/SAST/secrets final results
+recorded below.
+
+Root causes/regressions: existing invoice receipt-hold initially blocked VOID in
+the new automatic path; executable failing PG case established it, then receipt
+claim was moved before VOID, without disabling the guard. Final fresh21+browser
+passed. Initial test client/fixture/cwd/opcache/readiness failures were corrected;
+an interrupted test DB was discarded and recreated rather than weakening checks.
+Final release manifest gate caught object-form unreleased entry; restored the
+existing string-list format and reran successfully. First local DB hostname guard
+expected mobocom-postgres but the app uses alias postgres; DNS/IP was checked
+against the existing container before further work. Both resolve the same local
+DB; no production DB was accessed. Docker Desktop was restarted, not replaced.
+
+Rollout limits: install/review the separate bot bridge on the actual MirzaPro/Ciro
+variant, reload PHP workers and run a synthetic no-service trial before enabling
+its profile. Capability refuses unsupported/unguarded receivers. Public sources
+do not prove proprietary custom_payment_verify support. Ciro only active IRT +
+IRT original order; no USD/inactive-wallet conversion or Telegram notification.
+No live bot/provider call, hosted workflow, build/release or production migration.
+Ordinary child refund is intentionally refused pending external reversal proof.
+
+Rollback: before use disable the wallet profile/intake and retain additive schema;
+after any accepted resolution keep original cancellation and receiver ledger/
+service guards. Never restore an unguarded bot source or delete credit history.
+No destructive down migration is provided. Restore source/config only under a
+reviewed recovery preserving all money facts. Browser fixtures/settings were
+cleaned/restored; ephemeral receiver containers/network removed in finally.
+Final SQL/DB-role/credential-file cleanup proof is recorded below.
+
+Final evidence: maintained populated upgrade passed; scoped redacted Gitleaks
+found0 secrets across55 owned files (including receiver/schema/docs). Opengrep
+4 local sink rules on29 changed TS/JS files found1 pre-existing receipts.ts
+arrayBuffer informational match: upload is already bounded by readReceiptMultipart
+and6MiB size check before the File read. One parse gap in domain/pay.ts also
+reproduces on unchanged main ec032faa; TypeScript independently passed. This is
+bounded SAST coverage, not a whole-site or PHP security certification.
+
+Cleanup verified by native SQL: owned test databases/roles0/0; browser user/bank/
+merchant/terminal0/0/0/0; original settings restored by compare-and-swap; local
+credential-state files absent. No receiver test container/network remains.
+
 ## Receiving readiness, staged diagnostics and actionable alerts — 2026-12-02
 
 Delivery: implementation commit `ef8f2c57` pushed on dev in

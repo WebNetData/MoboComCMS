@@ -8,6 +8,8 @@ import s from "../Pay.module.css";
 import styles from "./Receipts.module.css";
 import StatementImport from "./statement-preview";
 import type { StatementPreview } from "@/modules/billing/domain/pay-statement";
+import WalletResolution from './wallet-resolution'
+import Link from '@/components/AppLink'
 
 const methodLabels = { NONE: "تأیید نشده", AUTO: "خودکار", MANUAL: "دستی", BANK: "بانک", PROVIDER: "ارائه‌دهنده" } as const;
 const sourceLabels = { "": "ثبت نشده", SMS: "پیامک", BALE: "بله", BANK: "بانک", STAFF: "کارشناس", PROVIDER: "ارائه‌دهنده" } as const;
@@ -25,6 +27,7 @@ export default function Receipts() {
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [trackingCodes, setTrackingCodes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
+  const [reviewModes, setReviewModes] = useState<Record<number, string>>({});
   const [filter, setFilter] = useState("PENDING");
   const [statement, setStatement] = useState<StatementPreview | null>(null);
   const [matchedRows, setMatchedRows] = useState<PayReceiptView[] | null>(null);
@@ -109,10 +112,12 @@ export default function Receipts() {
       {visible?.length === 0 && <p className={styles.empty}>رسیدی با این وضعیت یافت نشد.</p>}
       {visible?.map(r => {
         const alreadyPaid = r.paymentStatus === "PAID";
+        const walletMode = r.canWalletResolve && reviewModes[r.id] === 'WALLET';
         const proposal = r.status === "PENDING" && !alreadyPaid ? proposals.get(r.id) : null;
         return <article className={`${s.card} ${styles.receipt}`} key={r.id}>
           <div className={`${s.sectionHead} ${styles.receiptHead}`}><div><h3>{r.merchantName}</h3><p className={s.muted}>سفارش <bdi>{r.externalId}</bdi> · {date(r.createdAt)}</p></div><Badge value={r.status} /></div>
           {alreadyPaid && <p className={styles.paidNotice}>این پرداخت قبلاً {r.confirmation?.method === "AUTO" ? "به‌صورت خودکار " : ""}تأیید شده است. تأیید رسید فقط بررسی آن را ثبت می‌کند و اعتبار دوباره‌ای ایجاد نمی‌کند.</p>}
+          {r.walletResolution && <div className={s.notice}><strong>خرید سرویس لغو شده؛ مقصد وجه کیف پول مشتری در ربات است</strong><p>واریز واقعی: {money(r.walletResolution.receivedRial)} · شارژ مشتری: {money(r.walletResolution.customerCreditRial)} · خالص پذیرنده: {money(r.walletResolution.merchantCreditRial)}</p><p role="status">{r.walletResolution.deliveryStatus === 'SENT' ? 'ربات شارژ همین کیف پول را تأیید کرده است.' : 'ثبت مالی انجام شده؛ شارژ کیف پول هنوز از ربات تأیید قطعی نگرفته است.'}</p><Link href={'/admin/mobocom-pay/payments?payment=' + r.walletResolution.settlementPaymentId}>پروندهٔ مالی و نتیجهٔ شارژ</Link></div>}
           {proposal && <div className={`${s.notice} ${styles.statementMatch}`}>
             <strong>پیشنهاد از گردش حساب</strong>
             <dl className={styles.facts}><div><dt>مبلغ واریز</dt><dd>{money(proposal.amountRial)}</dd></div><div><dt>زمان واریز</dt><dd>{date(proposal.at)}</dd></div><div><dt>شناسهٔ بانکی</dt><dd><bdi>{proposal.reference}</bdi></dd></div></dl>
@@ -127,7 +132,14 @@ export default function Receipts() {
               {r.adminNote && <p className={styles.caption}>توضیح بررسی: {r.adminNote}</p>}
             </div>
           </div>
-          {r.status === "PENDING" && <div className={styles.review}><h4>ثبت نتیجهٔ بررسی</h4>{!r.trackingCode && !alreadyPaid && <Field label={`شناسه پیگیری انتقال برای رسید ${r.id} (برای تأیید الزامی)`}><input value={trackingCodes[r.id] || ""} onChange={e => setTrackingCodes({ ...trackingCodes, [r.id]: e.target.value })} dir="auto" /></Field>}<Field label={`توضیح بررسی رسید ${r.id}`}><input value={notes[r.id] || ""} onChange={e => setNotes({ ...notes, [r.id]: e.target.value })} maxLength={300} /></Field><div className={s.actions}><button type="button" className={s.button} disabled={busy} onClick={() => void review(r.id, "approve")}>{alreadyPaid ? "ثبت بررسی رسید" : "تأیید وصول وجه"}</button><button type="button" className={s.secondary} disabled={busy || alreadyPaid || (notes[r.id] || "").trim().length < 3} onClick={() => void review(r.id, "reject")}>رد رسید با دلیل</button></div></div>}
+          {r.status === "PENDING" && <div className={styles.review}>
+            <h4>ثبت نتیجهٔ بررسی</h4>
+            {r.canWalletResolve && <Field label={`نوع تصمیم برای رسید ${r.id}`}><select disabled={busy} value={reviewModes[r.id] || 'PAYMENT'} onChange={event => setReviewModes(current => ({ ...current, [r.id]: event.target.value }))}><option value="PAYMENT">پرداخت کامل سفارش</option><option value="WALLET">کم‌واریزی؛ فقط شارژ کیف پول ربات</option></select></Field>}
+            {!r.trackingCode && !alreadyPaid && <Field label={`شناسه پیگیری انتقال برای رسید ${r.id} (برای تأیید الزامی)`}><input disabled={busy} value={trackingCodes[r.id] || ""} onChange={e => setTrackingCodes({ ...trackingCodes, [r.id]: e.target.value })} dir="auto" /></Field>}
+            <Field label={`توضیح بررسی رسید ${r.id}`}><input disabled={busy} value={notes[r.id] || ""} onChange={e => setNotes({ ...notes, [r.id]: e.target.value })} maxLength={300} /></Field>
+            {walletMode && <WalletResolution receiptId={r.id} trackingCode={r.trackingCode || trackingCodes[r.id] || ''} note={notes[r.id] || ''} busy={busy} onBusy={setBusy} onSaved={text => { setMessage(text); reload() }} />}
+            <div className={s.actions}>{!walletMode && <button type="button" className={s.button} disabled={busy} onClick={() => void review(r.id, "approve")}>{alreadyPaid ? "ثبت بررسی رسید" : "تأیید وصول وجه"}</button>}<button type="button" className={s.secondary} disabled={busy || alreadyPaid || (notes[r.id] || "").trim().length < 3} onClick={() => void review(r.id, "reject")}>رد رسید با دلیل</button></div>
+          </div>}
         </article>;
       })}
       {filter !== "STATEMENT" && <p className={s.muted}>حداکثر ۱۰۰ رسید اخیر در این نما نمایش داده می‌شود</p>}

@@ -46,3 +46,6 @@
 .statementMatch button { justify-self: start; }
 
 .pagination { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px; }
+.walletResolution { grid-column: 1 / -1; min-inline-size: 0; }
+.walletResolution .facts { background: var(--sds-color-background-default-default); }
+.walletResolution .facts dt { color: var(--sds-color-text-default-default); }

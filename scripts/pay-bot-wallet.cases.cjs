@@ -1,0 +1,46 @@
+const { test } = require('node:test'), assert = require('node:assert/strict')
+const load = require('./connected-source-loader.cjs')()
+const { parseBotWalletCredit, botWalletAcknowledged, botWalletCapability, botWalletUrl } = load('src/modules/billing/domain/pay-bot-wallet.ts')
+const { walletResolutionAmounts } = load('src/modules/billing/domain/pay-wallet-resolution.ts')
+const request = { version: 1, actions: 'wallet_credit_v1', delivery_id: 'c0d04abb-18bb-4a14-938a-64be786a9e34', order_id: 'order-123', user_id: '123456789', requested_amount_rial: '750000', received_amount_rial: '740000', credit_amount_rial: '725200', currency: 'IRR' }
+const proof = { version: 1, delivery_id: request.delivery_id, order_id: request.order_id, user_id: request.user_id, credit_amount_rial: request.credit_amount_rial, currency: 'IRR', status: 'credited', service_delivered: false }
+
+test('wallet disposition cannot become a purchase command or excess payment', () => {
+  assert.deepEqual(parseBotWalletCredit(JSON.stringify(request)), request)
+  for (const patch of [{ actions: 'custom_payment_verify' }, { received_amount_rial: '750000' }, { received_amount_rial: '760000' }, { credit_amount_rial: '740010' }, { credit_amount_rial: '725201' }, { user_id: '01' }, { currency: 'TMN' }, { version: '1' }, { requested_amount_rial: '9223372036854775808' }, { order_id: '../order' }, { extra: 'ignored' }]) assert.throws(() => parseBotWalletCredit(JSON.stringify({ ...request, ...patch })))
+  assert.throws(() => parseBotWalletCredit(JSON.stringify(request).replace('{', '{"actions":"custom_payment_verify",')))
+})
+
+test('wallet acknowledgement proves exact recipient, event, amount and no service', () => {
+  assert.equal(botWalletAcknowledged(200, JSON.stringify(proof), request), true)
+  for (const patch of [{ status: 'delivered' }, { service_delivered: true }, { service_delivered: 'false' }, { user_id: '987654321' }, { order_id: 'another-order' }, { credit_amount_rial: '750000' }, { delivery_id: '6bf5c5ce-080e-4df5-8a77-1df450ccd79e' }, { currency: 'TMN' }, { ok: true }]) assert.equal(botWalletAcknowledged(200, JSON.stringify({ ...proof, ...patch }), request), false)
+  for (const [status, body] of [[204, ''], [302, JSON.stringify(proof)], [500, JSON.stringify(proof)], [200, '{"status":true}'], [200, JSON.stringify(proof).replace('{', '{"service_delivered":true,')]]) assert.equal(botWalletAcknowledged(status, body, request), false)
+})
+
+test('wallet capability must explicitly prove the selected profile and service guard', () => {
+  const capability = { version: 1, profile: 'MIRZA_WALLET_V1', wallet_only: true, idempotency: true, status_query: true, currency: 'IRR', service_guard: true }
+  assert.equal(botWalletCapability(200, JSON.stringify(capability), 'MIRZA_WALLET_V1'), true)
+  assert.equal(botWalletCapability(200, JSON.stringify(capability), 'CIRO_WALLET_V1'), false)
+  for (const key of ['wallet_only','idempotency','status_query','service_guard']) assert.equal(botWalletCapability(200, JSON.stringify({ ...capability, [key]: false }), 'MIRZA_WALLET_V1'), false)
+  assert.equal(botWalletCapability(200, JSON.stringify({ ...capability, currency: 'USD' }), 'MIRZA_WALLET_V1'), false)
+  assert.equal(botWalletCapability(200, JSON.stringify(capability), 'NONE'), false)
+})
+
+test('wallet transport always has its own fixed receiver path without URL secrets', () => {
+  assert.equal(botWalletUrl('https://merchant.example/api/payment'), 'https://merchant.example/api/mobocom-pay-wallet.php')
+  for (const url of ['http://merchant.example/api/payment','https://user:secret@merchant.example/api/payment','https://merchant.example:8443/api/payment','https://merchant.example/api/payment?token=secret','https://merchant.example/api/payment#fragment']) assert.throws(() => botWalletUrl(url))
+})
+
+test('actual gross fees preserve chosen shares, cap and whole-toman customer credit', () => {
+  const terms={feeBearer:'MERCHANT',feeBps:200,flatFeeRial:'0',feeCapRial:'0',customerFeeShareBps:3333}
+  const result=walletResolutionAmounts('740000',JSON.stringify(terms))
+  assert.equal(result.feeRial,14808n);assert.equal(result.customerFeeRial,4940n)
+  assert.equal(result.customerCreditRial,735060n);assert.equal(result.merchantCreditRial,725192n);assert.equal(result.roundingRial,8n)
+  assert.equal(result.receivedRial,result.merchantCreditRial+result.feeRial)
+  assert.equal(result.receivedRial,result.customerCreditRial+result.customerFeeRial)
+  const capped=walletResolutionAmounts('745000',JSON.stringify({...terms,feeBps:3000,flatFeeRial:'800',feeCapRial:'1000',customerFeeShareBps:10000}))
+  assert.equal(capped.feeRial,1000n);assert.equal(capped.customerCreditRial,744000n)
+  assert.equal(walletResolutionAmounts('740000',JSON.stringify({...terms,feeBps:0,customerFeeShareBps:0})).feeRial,0n)
+  for(const amount of ['0','740001','9223372036854775808'])assert.throws(()=>walletResolutionAmounts(amount,JSON.stringify(terms)))
+  assert.throws(()=>walletResolutionAmounts('10',JSON.stringify({...terms,flatFeeRial:'10'})))
+})

@@ -1,3 +1,64 @@
+## Underpaid bot purchase becomes customer wallet credit — owner 2026-12-02
+
+Implemented on dev after merged PR553/main ec032faa, for a manually verified
+underpayment of an IRR bot purchase/renewal only. A75,000-toman service with
+74,000/74,500 received never becomes a smaller successful purchase: the original
+PayPayment is CANCELLED, original Invoice VOID, and ordinary bot verify and
+purchase-success webhook are blocked. A typed wallet-only delivery credits the
+same customer in the merchant's bot. Excess payments, USDT and automatic partial
+approval are outside this slice. Unsupported receivers keep the deposit in review.
+
+Billing owns preparation/confirmation through existing Admin receipt actions,
+human mobocom-pay.manage, bank/reference reuse guards, strict Audit, CAS and
+canonical invoice/journal/Wallet. Original amount, invoice, receipt amount and
+permanent unique quote survive. A linked child PayPayment has its own exact
+PAY_COLLECTION invoice and paid journal; only that child creates PAY_CREDIT for
+the merchant. Immutable PayWalletResolution binds original/child/receipt/bank/
+bot delivery/reviewer, policy and actual amounts. PostgreSQL deferred proof
+checks the complete disposition. No second local customer wallet or identity.
+Receipt approval is claimed before invoice VOID to respect the existing receipt
+hold. The original automatic quote remains REVIEW with no active invoice pointer.
+
+Fee policy is frozen on new payment requests: bps, flat Rial, cap, bearer and
+customer share. For actual gross R, F=ceil(R*bps/10000)+flat, capped if cap>0.
+Customer contractual fee C=floor(F*customerShareBps/10000); merchant/customer
+bearer means share0/10000. Dust D=(R-C)%10 Rial is disclosed and charged to the
+customer so the external credit is whole toman. Total fee=F+D; customer fee=C+D;
+customer bot credit=R-C-D; merchant withdrawable credit=R-F-D. Merchant-borne
+fee reduces merchant proceeds; customer-borne fee reduces customer credit.
+For R740000 Rial,2%,50% share: customer732600, merchant725200, fee14800.
+Preview rejects nonpositive credit. Legacy requests have no inferred policy:
+use explicit current-policy preview and acknowledgement; changing receipt,
+policy, integration, actor or financial state invalidates its confirmation hash.
+
+Opt-in MIRZA_WALLET_V1/CIRO_WALLET_V1 profiles require an authenticated saved
+capability with service_guard, durable idempotency and read-only status. Existing
+encrypted bot credentials, HTTPS egress, Operations jobs and delivery snapshots
+remain owners. Fixed /api/mobocom-pay-wallet.php uses wallet_credit_v1, separate
+from ordinary custom_payment_verify. HTTP200 alone cannot mark delivery SENT.
+Exact event/order/user/IRR/credit/credited/service_delivered:false proof is needed.
+UNKNOWN uses read-only status; exact not_found permits bounded same-event retry,
+at most5 attempts. No manual delivered override or destination rebinding after
+an attempt. Public polling/return keeps original CANCELLED; only the verified
+payer sees private wallet-disposition amounts and delivery state.
+
+The separate bot extension locks saved order+customer, guards native service
+entry points and atomically posts unique event+Balance+wallet_credited. Receiver
+installation is a separate deployment, not performed here. Ciro requires active
+IRT wallet and original IRT order; missing/USD/inactive currency refuses. Actual
+installed/proprietary MirzaPro entry points remain a compatibility commissioning
+gate. Ordinary refund of the child is blocked until external wallet reversal has
+a separately proved contract. Do not remove receiver history/guards to rollback.
+
+Acceptance executed: all21 connected Pay suites,68 units, exact fees and dust,
+legacy stale previews, duplicate/concurrent approval, ordinary-approval race,
+late failure rollback, native SQL proof/immutability/refund denials, strict remote
+proof/status/retry, isolated PHP/MariaDB replay and service race for both profiles,
+populated historical PostgreSQL upgrade and actual Admin/payer Edge desktop/mobile
+with axe. Synthetic service fixtures do not certify every upstream entry point.
+See the Pay handoff and examples/integrations/bot-wallet/README.md for exact
+commands, installation/rollback and unexecuted live-provider limits.
+
 ## Payment case, source liveness and delivery recovery — 2026-12-01
 
 Owner authorized recommendations 1/2/3 on `dev`, `.mobocom/pay-sms-fee-share`,

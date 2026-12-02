@@ -9,8 +9,8 @@ import { activePayRefundStatuses, payRefundStatuses, type PayRefundStatus, type 
 import { payAudit, payContext, payTransaction, type PayActor } from './context'
 
 export const refundSummaryFields = { status: true, decisionNote: true } as const
-export function eligibleForRefundRequest(payment: { status: string; paidAt: Date | null; walletTxId: number | null }) {
-  return payment.status === 'PAID' && payment.paidAt !== null && payment.walletTxId !== null
+export function eligibleForRefundRequest(payment: { status: string; paidAt: Date | null; walletTxId: number | null; gatewayAttemptRef?: string }) {
+  return payment.gatewayAttemptRef !== 'internal-wallet-resolution' && payment.status === 'PAID' && payment.paidAt !== null && payment.walletTxId !== null
 }
 
 function requiredNote(value: unknown) {
@@ -29,9 +29,10 @@ export function requestPayRefund(req: NextRequest, input: Record<string, unknown
     if (!await isModuleEnabled('mobocom-pay', tx)) throw new PayError('موبوکام پی غیرفعال است', 404)
     const payment = await tx.payPayment.findFirst({
       where: { id: paymentId, payerAccountId: user.id },
-      select: { status: true, paidAt: true, walletTxId: true, refundRequest: { select: { ...refundSummaryFields, releaseNote: true } } },
+      select: { status: true, paidAt: true, walletTxId: true, gatewayAttemptRef: true, refundRequest: { select: { ...refundSummaryFields, releaseNote: true } } },
     })
     if (!payment) throw new PayError('پرداخت پیدا نشد', 404)
+    if (await tx.payWalletResolution.count({ where: { settlementPaymentId: paymentId } })) throw new PayError('وجه به شارژ کیف پول ربات اختصاص یافته است؛ بازگشت وجه به رسیدگی و برگشت اعتبار در همان ربات نیاز دارد.', 409, 'BOT_WALLET_REVERSAL_REQUIRED')
     if (payment.refundRequest) return { status: payment.refundRequest.status,
       decisionNote: payment.refundRequest.releaseNote || payment.refundRequest.decisionNote }
     if (!eligibleForRefundRequest(payment)) throw new PayError('درخواست برای پرداخت تأییدشده قابل ثبت است', 409)

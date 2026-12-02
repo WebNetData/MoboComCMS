@@ -19,6 +19,8 @@ const systemActor = (row: Delivery) => ({ id: row.payment.merchant.userId, email
 
 /** Committed with the canonical paid claim and wallet credit; body contains only finalized Pay facts. */
 export async function queuePayWebhook(tx: Prisma.TransactionClient, paymentId: string) {
+  // A linked wallet settlement is never the original purchase's success event.
+  if (await tx.payWalletResolution.count({ where: { settlementPaymentId: paymentId } })) return
   if (await tx.payWebhookDelivery.findUnique({ where: { paymentId } })) return
   const payment = await tx.payPayment.findUnique({ where: { id: paymentId }, include: { terminal: { include: { webhookEndpoint: true } } } })
   if (!payment || payment.status !== 'PAID' || !payment.paidAt || !payment.walletTxId) throw new Error('WEBHOOK_PAID_PROOF_MISSING')

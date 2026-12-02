@@ -1,3 +1,9 @@
+Pay underpaid bot wallet2026-12-02: existing Billing receipt review, canonical
+child collection/Wallet, immutable actual-gross fee policy/disposition and bot
+Operations WALLET_ONLY. Guarded Mirza/Ciro receiver bundle, no original service
+success;21 PG suites,68 units, populated upgrade and desktop/mobile browser pass.
+Actual installed bot commissioning remains open. [Owners/evidence/limits](handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
+
 Pay operations2026-12-02: FUNCTIONAL within local evidence. Saved-config readiness,
 seven-step read-only diagnosis and exact operational action links extend current
 owners.20 PG suites,37 units and scoped real Edge/a11y checks passed; no production

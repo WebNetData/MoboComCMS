@@ -1,0 +1,136 @@
+const assert=require('node:assert/strict'),{randomUUID,randomBytes,createHash}=require('node:crypto'),{NextRequest}=require('next/server')
+async function main(){
+ const f=await require('./pay-center.fixture.cjs')('wallet-resolution'),{db,pay,load,actors:[admin,,owner],merchant,bank,gateway}=f
+ const made=[];let terminal
+ try{
+  terminal=await pay.createTerminal(owner,{name:'Wallet-only synthetic bot',channelType:'BOT',returnUrl:'https://merchant.invalid/return'})
+  const config={terminalId:terminal.id,version:0,callbackUrl:'https://merchant.invalid/api/payment',callbackToken:'synthetic-wallet-only-secret',ackPolicy:'JSON_OK',responseMode:'URL',active:true,walletProfile:'MIRZA_WALLET_V1'}
+  let mode='capability',walletSends=0,serviceSends=0
+  f.setTransport(async(url,raw)=>{
+   const body=JSON.parse(raw)
+   if(body.actions==='wallet_credit_capabilities_v1')return{status:200,body:JSON.stringify({version:1,profile:mode==='wrong-profile'?'CIRO_WALLET_V1':'MIRZA_WALLET_V1',wallet_only:true,idempotency:true,status_query:true,currency:'IRR',service_guard:true})}
+   if(body.actions==='custom_payment_verify'){serviceSends++;throw Error('Purchase command forbidden')}
+   if(body.actions==='wallet_credit_v1'||body.actions==='wallet_credit_status_v1'){
+    walletSends++;assert.equal(url,'https://merchant.invalid/api/mobocom-pay-wallet.php')
+    if(mode==='timeout')throw Error('Synthetic response lost')
+    return{status:200,body:JSON.stringify({version:1,delivery_id:body.delivery_id,order_id:body.order_id,user_id:body.user_id,credit_amount_rial:body.credit_amount_rial,currency:'IRR',status:mode==='not-found'?'not_found':'credited',service_delivered:mode==='bad-proof'})}
+   }
+   throw Error('Unexpected outbound action')
+  })
+  mode='wrong-profile';await assert.rejects(pay.saveBotIntegration(owner,config),e=>e.code==='BOT_WALLET_CAPABILITY_REQUIRED')
+  assert.equal(await db.payBotIntegration.count({where:{terminalId:terminal.id}}),0)
+  mode='capability';let saved=await pay.saveBotIntegration(owner,config)
+  assert.equal(saved.integration.walletReady,true)
+  const billing=load('src/modules/billing/server/billing.ts')
+  async function pending({legacy=false,share=0,automatic=false}={}){
+   await db.payMerchant.update({where:{id:merchant.id},data:{feeBps:200,flatFeeMinor:0n,feeCapMinor:0n,customerFeeShareBps:share}})
+   const order='wallet-'+randomUUID(),input={api_key:saved.token,amount:75000,order_id:order,user_id:'123456789',type:'purchase'}
+   const result=await pay.createBotPayment(new NextRequest('https://mobocom.invalid/api/v1/pay/bot/'+saved.integration.id),saved.integration.id,input)
+   let id=new URL(result.url).pathname.split('/').pop(),p=await db.payPayment.findUniqueOrThrow({where:{id}})
+   // Insert a legacy-shaped request; never remove a snapshot from a stored row.
+   if(legacy){const originalBot=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:id}});id=randomBytes(24).toString('base64url');p=await db.payPayment.create({data:{...p,id,externalId:'legacy.'+p.externalId,idempotencyKey:'legacy.'+p.idempotencyKey,fingerprint:createHash('sha256').update(id).digest('hex'),feePolicyJson:''}});await db.payBotDelivery.create({data:{...originalBot,id:randomUUID(),paymentId:id}})}
+   let quote
+   if(automatic){const secret=randomBytes(32).toString('base64url'),cipher=load('src/modules/providers/server/panel-credentials.ts').encryptPanelCredential;await db.payPayment.update({where:{id},data:{payerVerifiedAt:new Date(),payerSessionHash:createHash('sha256').update(secret).digest('hex'),payerSessionExpiresAt:new Date(Date.now()+3600000),payerPhoneCiphertext:cipher('+989120000000'),payerPhoneLast4:'0000'}});const payer=new NextRequest('https://mobocom.invalid/pay/'+id,{headers:{cookie:'pay_payer_'+id+'='+secret}});const started=await pay.startPayGateway(payer,id,{gatewayRef:'db:'+gateway.id});quote=await db.payBaleCollection.findUniqueOrThrow({where:{activeInvoiceId:started.invoiceId}});await pay.changeBaleCheckout(quote.id,payer,'accept')}
+   const {invoice,receipt}=await db.$transaction(async tx=>{
+    const invoice=quote?await tx.invoice.findUniqueOrThrow({where:{id:quote.invoiceId}}):await billing.createInvoiceForOrder({userId:null,kind:'PAY_COLLECTION',currency:'IRR',subtotal:p.totalMinor.toString(),gatewayId:gateway.id},tx)
+    if(!quote)await tx.payPayment.updateMany({where:{id,status:'PENDING',invoiceId:null},data:{invoiceId:invoice.id,payerVerifiedAt:new Date(),payerSessionHash:createHash('sha256').update(id).digest('hex'),gatewayAttemptStatus:'READY',gatewayAttemptRef:'db:'+gateway.id,gatewayAttemptProvider:'CARD_TRANSFER'}})
+    const receipt=await tx.paymentReceipt.create({data:{invoiceId:invoice.id,userId:null,bankAccountId:bank.id,amountMinor:p.totalMinor,currency:'IRR',image:randomUUID()+'.png',imageType:'image/png',payerName:'Synthetic payer'}})
+    if(quote)await tx.payBaleCollection.update({where:{id:quote.id},data:{status:'UNDER_REVIEW',receiptId:receipt.id,receiptAmountRial:quote.principalRial}})
+    return{invoice,receipt}
+   })
+   made.push({id,invoiceId:invoice.id,receiptId:receipt.id})
+   return {id,p,receipt,quote,invoiceId:invoice.id,input:{receiptId:receipt.id,receivedRial:'740000',trackingCode:'WR'+randomUUID().replaceAll('-','').slice(0,20),note:'Synthetic bank statement verified'}}
+  }
+  for(const share of[0,5000,10000]){
+   const fixture=await pending({share})
+   if(share===0)await db.payPayment.update({where:{id:fixture.id},data:{payerAccountId:f.actors[3].id}})
+   const before=await db.payPayment.findUniqueOrThrow({where:{id:fixture.id}})
+   await assert.rejects(pay.previewWalletResolution(owner,fixture.input),e=>e.status===403)
+   await assert.rejects(pay.previewWalletResolution({...admin,machine:true},fixture.input),e=>e.status===403)
+   for(const receivedRial of['0','740001','750000','760000'])await assert.rejects(async()=>pay.previewWalletResolution(admin,{...fixture.input,receivedRial}))
+   const preview=await pay.previewWalletResolution(admin,fixture.input)
+   assert.equal(preview.feeRial,'14800');assert.equal(preview.merchantCreditRial,'725200')
+   assert.equal(preview.customerCreditRial,share===0?'740000':share===5000?'732600':'725200')
+   assert.equal(preview.feePolicyOrigin,'PAYMENT')
+   await db.payMerchant.update({where:{id:merchant.id},data:{feeBps:1000,customerFeeShareBps:10000}})
+   assert.deepEqual(await pay.previewWalletResolution(admin,fixture.input),preview,'new policy cannot rewrite a saved request')
+   const body={...fixture.input,previewHash:preview.previewHash,confirmed:true}
+   const results=await Promise.all([pay.confirmWalletResolution(admin,body),pay.confirmWalletResolution(admin,body)])
+   assert.equal(results[0].settlementPaymentId,results[1].settlementPaymentId)
+   await assert.rejects(pay.confirmWalletResolution(admin,{...body,receivedRial:'730000'}),e=>e.status===409)
+   const original=await db.payPayment.findUniqueOrThrow({where:{id:fixture.id}}),child=await db.payPayment.findUniqueOrThrow({where:{id:results[0].settlementPaymentId}})
+   assert.equal(original.status,'CANCELLED');assert.equal(original.walletTxId,null);assert.equal(original.totalMinor,before.totalMinor);assert.equal(original.amountMinor,before.amountMinor)
+   assert.equal((await db.invoice.findUniqueOrThrow({where:{id:fixture.invoiceId}})).status,'VOID')
+   assert.equal((await db.paymentReceipt.findUniqueOrThrow({where:{id:fixture.receipt.id}})).amountMinor,before.totalMinor)
+   assert.equal(child.status,'PAID');assert.equal(child.totalMinor,740000n);assert.equal(child.netMinor,725200n)
+   assert.equal(await db.payment.count({where:{invoiceId:child.invoiceId,status:'CONFIRMED',amountMinor:740000n}}),1)
+   assert.equal(await db.payWebhookDelivery.count({where:{paymentId:child.id}}),0,'never publish purchase success for redirected money')
+   assert.equal(load('src/modules/billing/server/pay/refunds.ts').eligibleForRefundRequest(child),false)
+   await assert.rejects(db.payRefundRequest.create({data:{id:randomUUID(),paymentId:child.id,reason:'Synthetic forbidden wallet refund'}}))
+   if(share===0)await assert.rejects(load('src/modules/billing/server/pay/refunds.ts').requestPayRefund(f.actors[3].req,{paymentId:child.id,reason:'Synthetic external wallet refund'}),e=>e.code==='BOT_WALLET_REVERSAL_REQUIRED')
+   const delivery=await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:child.id}})
+   assert.equal(delivery.deliveryAction,'WALLET_ONLY');assert.equal(JSON.parse(delivery.walletPayload).order_id,fixture.p.externalId)
+   mode='bad-proof';await pay.deliverBotPayment({deliveryId:delivery.id})
+   let current=await db.payBotDelivery.findUniqueOrThrow({where:{id:delivery.id}});assert.equal(current.status,'UNKNOWN')
+   await assert.rejects(pay.recoverBotDelivery(owner,{id:delivery.id,version:current.version,action:'confirm',confirmed:true}),e=>e.status===409)
+   if(share===5000){mode='not-found';await pay.deliverBotPayment({deliveryId:delivery.id,statusVersion:current.version});current=await db.payBotDelivery.findUniqueOrThrow({where:{id:delivery.id}});assert.equal(current.status,'QUEUED');mode='credited';await pay.deliverBotPayment({deliveryId:delivery.id})}
+   else{mode='credited';await pay.deliverBotPayment({deliveryId:delivery.id,statusVersion:current.version})}
+   current=await db.payBotDelivery.findUniqueOrThrow({where:{id:delivery.id}});assert.equal(current.status,'SENT')
+   const sends=walletSends;await pay.deliverBotPayment({deliveryId:delivery.id});assert.equal(walletSends,sends)
+   assert.equal((await db.walletTx.findUniqueOrThrow({where:{id:child.walletTxId}})).amountMinor,725200n)
+   await assert.rejects(db.payWalletResolution.update({where:{originalPaymentId:original.id},data:{receivedRial:730000n}}))
+   await assert.rejects(db.payPayment.update({where:{id:original.id},data:{walletOnlyResolved:false}}))
+  }
+  assert.equal(serviceSends,0)
+  const legacy=await pending({legacy:true}),oldPreview=await pay.previewWalletResolution(admin,legacy.input)
+  assert.equal(oldPreview.feePolicyOrigin,'CURRENT_REVIEW')
+  await assert.rejects(async()=>pay.confirmWalletResolution(admin,{...legacy.input,previewHash:oldPreview.previewHash,confirmed:true}),e=>e.status===422)
+  await db.payMerchant.update({where:{id:merchant.id},data:{feeBps:1000}})
+  await assert.rejects(pay.confirmWalletResolution(admin,{...legacy.input,previewHash:oldPreview.previewHash,confirmed:true,acceptCurrentFeePolicy:true}),e=>e.status===409)
+  const freshPreview=await pay.previewWalletResolution(admin,legacy.input)
+  assert.equal(freshPreview.feeRial,'74000')
+  await pay.confirmWalletResolution(admin,{...legacy.input,previewHash:freshPreview.previewHash,confirmed:true,acceptCurrentFeePolicy:true})
+  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:legacy.id}})).feePolicyJson,'','legacy history remains unchanged')
+  const rollback=await pending(),rollbackPreview=await pay.previewWalletResolution(admin,rollback.input)
+  f.setAuditFault(true)
+  await assert.rejects(pay.confirmWalletResolution(admin,{...rollback.input,previewHash:rollbackPreview.previewHash,confirmed:true}))
+  f.setAuditFault(false)
+  assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:rollback.id}})).status,'PENDING')
+  assert.equal((await db.paymentReceipt.findUniqueOrThrow({where:{id:rollback.receipt.id}})).status,'PENDING')
+  assert.equal(await db.payWalletResolution.count({where:{originalPaymentId:rollback.id}}),0)
+  const raced=await pending(),racePreview=await pay.previewWalletResolution(admin,raced.input)
+  const race=await Promise.allSettled([pay.confirmWalletResolution(admin,{...raced.input,previewHash:racePreview.previewHash,confirmed:true}),pay.reviewPayReceipt(admin,{id:raced.receipt.id,action:'approve',note:'Synthetic full approval competing claim',trackingCode:raced.input.trackingCode})])
+  assert.equal(race.filter(x=>x.status==='fulfilled').length,1,'ordinary approval and wallet disposition cannot both settle')
+  const resolutions=await db.payWalletResolution.count({where:{originalPaymentId:raced.id}}),racedRow=await db.payPayment.findUniqueOrThrow({where:{id:raced.id}})
+  assert.equal(racedRow.status,resolutions?'CANCELLED':'PAID')
+  const invalid=await pending()
+  await assert.rejects(db.payPayment.update({where:{id:invalid.id},data:{status:'CANCELLED',walletOnlyResolved:true}}),'SQL rejects cancellation without settlement proof')
+  const {payAdminHttp}=load('src/modules/billing/server/http/pay.ts')
+  const foreign=await payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/wallet-resolution-preview',{method:'POST',headers:{...Object.fromEntries(admin.req.headers),origin:'https://foreign.invalid','content-type':'application/json'},body:JSON.stringify(invalid.input)}),{params:Promise.resolve({resource:'wallet-resolution-preview'})})
+  assert.equal(foreign.status,403)
+  await db.bankAccount.update({where:{id:bank.id},data:{accountNumber:'5900900000002',cardNumber:'7777777777777792'}})
+  await db.gateway.update({where:{id:gateway.id},data:{config:JSON.stringify({autoVerify:true,autoBankAccountId:bank.id})}})
+  await f.setPolicy({bale:{...f.policy.defaults().bale,enabled:true}})
+  await db.payMerchant.update({where:{id:merchant.id},data:{baleAllowed:true}});await db.payTerminal.update({where:{id:terminal.id},data:{baleEnabled:true}})
+  const source=(await pay.saveSmsSource(admin,{label:f.stamp,bankAccountId:bank.id,template:{bankCode:'bankmeli',sender:'bankmeli',creditTemplate:'CREDIT {amount} {account}',debitTemplate:'DEBIT {amount} {account}',unit:'IRR',calendar:'GREGORIAN'},format:'FORWARDER_V1',active:true,verified:true})).source
+  const auto=await pending({automatic:true}),autoPreview=await pay.previewWalletResolution(admin,auto.input)
+  await pay.confirmWalletResolution(admin,{...auto.input,previewHash:autoPreview.previewHash,confirmed:true})
+  const finalQuote=await db.payBaleCollection.findUniqueOrThrow({where:{id:auto.quote.id}})
+  assert.equal(finalQuote.status,'REVIEW');assert.equal(finalQuote.activeInvoiceId,null)
+  for(const field of['dueMinor','principalRial','adjustmentRial','collectedRial','policyRevision'])assert.equal(finalQuote[field],auto.quote[field],'original automatic quote is retained')
+  await assert.rejects(pay.reviewPayReceipt(admin,{id:auto.receipt.id,action:'approve',note:'Cannot settle original again',trackingCode:auto.input.trackingCode}),e=>e.status===409)
+  console.log('Wallet-only native PostgreSQL: frozen merchant/customer/split fees, preserved original, exact child ledger/Wallet, SQL proof, races/replays, strict bot acknowledgement and no service event passed')
+ }finally{
+  const ids=(await db.payPayment.findMany({where:{merchantId:merchant.id},select:{id:true}})).map(p=>p.id)
+  await db.$transaction(async tx=>{await tx.$executeRawUnsafe('ALTER TABLE "PayWalletResolution" DISABLE TRIGGER "PayWalletResolution_immutable"');await tx.payWalletResolution.deleteMany({where:{originalPaymentId:{in:ids}}});await tx.$executeRawUnsafe('ALTER TABLE "PayWalletResolution" ENABLE TRIGGER "PayWalletResolution_immutable"')})
+  const deliveries=await db.payBotDelivery.findMany({where:{paymentId:{in:ids}},select:{id:true}})
+  await db.backgroundJob.deleteMany({where:{kind:'pay.bot-delivery',OR:deliveries.map(d=>({payload:{contains:d.id}}))}})
+  await db.payBotDelivery.deleteMany({where:{paymentId:{in:ids}}});await db.payBotIntegration.deleteMany({where:{terminalId:terminal?.id||'none'}})
+  const quoteIds=(await db.payBaleCollection.findMany({where:{invoice:{payCollection:{merchantId:merchant.id}}},select:{id:true}})).map(q=>q.id)
+  if(quoteIds.length)await db.$transaction(async tx=>{await tx.$executeRawUnsafe('ALTER TABLE "PayBaleCollection" DISABLE TRIGGER "PayBaleCollection_no_delete"');await tx.payBaleCollection.deleteMany({where:{id:{in:quoteIds}}});await tx.$executeRawUnsafe('ALTER TABLE "PayBaleCollection" ENABLE TRIGGER "PayBaleCollection_no_delete"')})
+  await db.paymentReceipt.deleteMany({where:{id:{in:made.map(x=>x.receiptId)}}})
+  await db.paySmsSource.deleteMany({where:{bankAccountId:bank.id}})
+  await f.cleanup()
+ }
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

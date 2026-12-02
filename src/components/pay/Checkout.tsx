@@ -30,8 +30,9 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
           void fetch(`/api/pay/checkout/${encodeURIComponent(id)}/opened`, { method: "POST", keepalive: true }).catch(() => {});
         }
         const waitingForBot = row.status === "PAID" && row.botDelivery && ["QUEUED", "SENDING"].includes(row.botDelivery.status);
+        const waitingForWallet = row.walletResolution && row.walletResolution.status !== 'SENT';
         const waitingForPayment = (row.status === "PENDING" && row.selectedGateway) || row.status === "UNDER_REVIEW";
-        if (polls++ < 24 && row.verification.verified && (waitingForPayment || waitingForBot)) timer = setTimeout(load, 5000);
+        if (polls++ < 24 && row.verification.verified && (waitingForPayment || waitingForBot || waitingForWallet)) timer = setTimeout(load, 5000);
       } catch (e) { if (!controller.signal.aborted && e instanceof Error && e.name !== "AbortError") setError(e.message); }
     }
     void load(); return () => { controller.abort(); clearTimeout(timer); };
@@ -42,7 +43,7 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
     <ErrorNotice error={error} />
     {error && <button className={s.secondary} type="button" onClick={refresh}>تلاش دوباره برای دریافت وضعیت</button>}
     {!data ? !error && <p role="status">در حال دریافت اطلاعات…</p> : <>
-      {!hasTransfer && <CheckoutProgress data={data} />}
+      {!hasTransfer && !data.walletOnlyResolved && <CheckoutProgress data={data} />}
       {!data.purchase && <section className={styles.summary} data-checkout-accent={data.brand?.accent} aria-label="خلاصه سفارش">
         <div className={styles.summaryLine}>
           <div className={styles.merchantIdentity}>
@@ -65,7 +66,8 @@ export default function Checkout({ id, preferredGateway = '' }: { id: string; pr
       </section>}
       <Purchase data={data} />
       {data.order && <OrderSummary order={data.order} />}
- {data.status === 'UNDER_REVIEW' ? <section className={s.notice}><h2>در حال بررسی و تأیید</h2><p role="status">رسید ثبت شد. دوباره واریز نکنید.</p><button className={s.secondary} type="button" onClick={refresh}>بررسی وضعیت</button></section>
+ {data.walletOnlyResolved ? <section className={s.notice}><h2>خرید سرویس لغو شده است</h2><p>مبلغ واریز کمتر از سفارش بود؛ سرویس این سفارش تحویل داده نمی‌شود.</p>{data.walletResolution ? <><p>واریز بررسی‌شده: {money(data.walletResolution.receivedRial)} · مبلغ شارژ کیف پول ربات: {money(data.walletResolution.customerCreditRial)}</p><p role="status">{data.walletResolution.status === 'SENT' ? 'ربات شارژ کیف پول شما را تأیید کرده است.' : 'واریز ثبت شده است؛ تأیید شارژ کیف پول از ربات هنوز دریافت نشده. دوباره واریز نکنید.'}</p><button className={s.secondary} type="button" onClick={refresh}>بررسی نتیجهٔ شارژ</button></> : <p>برای مشاهدهٔ نتیجهٔ شارژ از همان مرورگر پرداخت استفاده کنید یا با پشتیبانی پذیرنده تماس بگیرید. دوباره واریز نکنید.</p>}</section>
+ : data.status === 'UNDER_REVIEW' ? <section className={s.notice}><h2>در حال بررسی و تأیید</h2><p role="status">رسید ثبت شد. دوباره واریز نکنید.</p><button className={s.secondary} type="button" onClick={refresh}>بررسی وضعیت</button></section>
  : data.status === "EXPIRED" ? <p className={s.notice}>مهلت این پرداخت پایان یافته است. لینک تازه را از فروشنده دریافت کنید.</p>
  : data.status === "CANCELLED" ? <p className={s.notice}>پذیرنده این پرداخت را لغو کرده است. برای سفارش جدید از پذیرنده لینک تازه بگیرید.</p>
         : data.status === "PAID" && !data.verification.verified ? <p className={s.notice}>این سفارش قبلاً پرداخت شده است. برای مشاهدهٔ نتیجهٔ کامل از همان مرورگر پرداخت استفاده کنید یا با فروشنده تماس بگیرید. دوباره پرداخت نکنید.</p>

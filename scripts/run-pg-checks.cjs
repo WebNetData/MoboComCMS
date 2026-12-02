@@ -209,6 +209,7 @@ const PAY_CHECKS = [
   'mobocom-pay',
   'pay-account-lifecycle',
   'pay-receiving-readiness',
+  'pay-wallet-resolution',
   'pay-action-alerts',
   'pay-bank-replacement',
   'pay-shared-checkout',
@@ -227,7 +228,7 @@ const PAY_CHECKS = [
   'pay-financial-period',
   'pay-public-account',
 ]
-OPTIONAL_CHECKS.push(...PAY_CHECKS, 'pay-center-upgrade', 'crm-scope-currency', 'playlist-audience', 'expert-order-ticket')
+OPTIONAL_CHECKS.push(...PAY_CHECKS, 'pay-center-upgrade', 'pay-wallet-upgrade', 'crm-scope-currency', 'playlist-audience', 'expert-order-ticket')
 OPTIONAL_CHECKS.push('section-hosts')
 OPTIONAL_CHECKS.push('account-control')
 OPTIONAL_CHECKS.push('account-erasure-files')

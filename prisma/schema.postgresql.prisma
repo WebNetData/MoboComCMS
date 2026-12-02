@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  payWalletResolutions PayWalletResolution[]
   crmFollowUps CrmFollowUp[] @relation("CrmFollowUpCustomer")
   assignedCrmFollowUps CrmFollowUp[] @relation("CrmFollowUpAssignee")
   createdCrmFollowUps CrmFollowUp[] @relation("CrmFollowUpCreator")
@@ -2828,6 +2829,7 @@ model MediaLinkSubtitle {
 }
 /// Bank accounts shown to customers for card-to-card and bank transfers.
 model BankAccount {
+  payWalletResolutions PayWalletResolution[]
   payPayments PayPayment[] @relation("PayManualBankAccount")
   assignedPayPayments PayPayment[] @relation("PayAssignedBankAccount")
   payTerminals PayTerminal[]
@@ -2854,6 +2856,7 @@ model BankAccount {
 /// A customer's proof of a card-to-card / bank transfer. An admin approves it
 /// (which settles the invoice) or rejects it with a reason.
 model PaymentReceipt {
+  walletResolution PayWalletResolution?
   id            Int          @id @default(autoincrement())
   invoiceId     Int
   userId        Int?
@@ -6153,6 +6156,10 @@ model PayTerminalApiKey {
 }
 
 model PayPayment {
+  feePolicyJson String @default("")
+  walletOnlyResolved Boolean @default(false)
+  walletResolution PayWalletResolution? @relation("WalletResolutionOriginal")
+  walletSettlement PayWalletResolution? @relation("WalletResolutionSettlement")
   assignedBankAccountId Int?
   assignedBankAccount BankAccount? @relation("PayAssignedBankAccount", fields: [assignedBankAccountId], references: [id], onDelete: Restrict)
   requestedGatewayRef String @default("")
@@ -6413,7 +6420,40 @@ model PaySettlement {
 }
 
 /// Terminal-local bot create capability; it never grants account API permissions.
+/// Immutable manual disposition of an underpaid purchase, separate from purchase success.
+model PayWalletResolution {
+  originalPaymentId String @id
+  settlementPaymentId String @unique
+  receiptId Int @unique
+  integrationId String
+  deliveryId String @unique
+  bankAccountId Int
+  receivedRial BigInt
+  feeRial BigInt
+  customerFeeRial BigInt
+  customerCreditRial BigInt
+  merchantCreditRial BigInt
+  roundingRial BigInt
+  feePolicyJson String
+  feePolicyOrigin String
+  requestHash String
+  trackingCode String
+  note String
+  reviewedBy Int
+  createdAt DateTime @default(now())
+  originalPayment PayPayment @relation("WalletResolutionOriginal", fields: [originalPaymentId], references: [id], onDelete: Restrict)
+  settlementPayment PayPayment @relation("WalletResolutionSettlement", fields: [settlementPaymentId], references: [id], onDelete: Restrict)
+  receipt PaymentReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  integration PayBotIntegration @relation(fields: [integrationId], references: [id], onDelete: Restrict)
+  delivery PayBotDelivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  bankAccount BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  reviewer User @relation(fields: [reviewedBy], references: [id], onDelete: Restrict)
+}
+
 model PayBotIntegration {
+  walletProfile String @default("NONE")
+  walletReadyVersion Int?
+  walletResolutions PayWalletResolution[]
   id String @id
   terminalId String @unique
   keyHash String @unique
@@ -6435,6 +6475,9 @@ model PayBotIntegration {
 
 /// Durable external-order delivery evidence, separate from immutable payment/Wallet state.
 model PayBotDelivery {
+  deliveryAction String @default("ORDER")
+  walletPayload String @default("")
+  walletResolution PayWalletResolution?
   id String @id
   integrationId String
   paymentId String @unique

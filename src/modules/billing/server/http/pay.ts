@@ -29,6 +29,7 @@ import { normalizePaySettings, text } from '@/modules/billing/domain/pay-policy'
 import { PayError, type PayPaymentView } from '@/modules/billing/domain/pay'
 import { listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { requirePayPayer, payReceipts, reviewPayReceipt, previewPayStatement, statementAccounts } from '@/modules/billing/server/pay'
+import { previewWalletResolution, confirmWalletResolution } from '@/modules/billing/server/pay'
 import { bankReplacementPreview, replacePayBankAccount, payActionAlerts, receivingReadiness, payFinancialPeriod, changePayFinancialPeriod, readDiscrepancyCases, saveDiscrepancyCase } from '@/modules/billing/server/pay'
 import { payCenterGet, payCenterWrite } from './pay-center'
 import {
@@ -400,6 +401,13 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
       if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(id) || typeof ticketId !== 'number' || !Number.isSafeInteger(ticketId) ||
         ticketId < 1 || ticketId > 2147483647) throw new PayError('شناسهٔ پرداخت یا تیکت معتبر نیست', 422)
       return apiOk(await linkPaySupportTicket(actor, id, ticketId))
+    }
+    if (req.method === 'POST' && (resource === 'wallet-resolution-preview' || resource === 'wallet-resolution')) {
+      const origin = req.headers.get('origin')
+      if (!origin || !originIsThisSite(origin, req.nextUrl.host)) throw new PayError('مبدأ درخواست معتبر نیست', 403)
+      await limited('pay-admin-wallet-resolution:' + actor.id, 20)
+      const input = await readJsonObject(req, 2048)
+      return apiOk(await (resource === 'wallet-resolution-preview' ? previewWalletResolution(actor, input) : confirmWalletResolution(actor, input)))
     }
     if (req.method === 'POST' && (resource === 'payment-customer-history' || resource === 'sms-forwarder-test')) {
       const origin = req.headers.get('origin')

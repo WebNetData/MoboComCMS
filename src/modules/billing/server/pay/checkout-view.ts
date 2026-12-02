@@ -27,7 +27,8 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
     const accepting = row.status === 'PENDING' && !expired
     if (accepting && (row.merchant.status !== 'ACTIVE' || !row.terminal.active || user?.status !== 'ACTIVE' || await globalAuthenticationDenied(row.merchant.userId, new Date(), tx))) throw new PayError('دریافت این پایانه متوقف شده است', 409)
     if (accepting && !settings.incomingEnabled) throw new PayError('دریافت موقتاً متوقف است', 503)
-    const verified = Boolean(req && !expired && row.status !== 'CANCELLED' && row.status !== 'EXPIRED' && await payPayerVerified(req, id, tx))
+    const verified = Boolean(req && !expired && (row.status !== 'CANCELLED' || row.walletOnlyResolved) && row.status !== 'EXPIRED' && await payPayerVerified(req, id, tx))
+    const walletResolution = verified && row.walletOnlyResolved ? await tx.payWalletResolution.findUnique({ where: { originalPaymentId: id }, select: { receivedRial: true, customerCreditRial: true, delivery: { select: { status: true } } } }) : null
     const delivery = verified && row.status === 'PAID' ? await tx.payBotDelivery.findUnique({ where: { paymentId: id }, select: { status: true } }) : null
     const botCheckout = row.terminal.channelType === 'BOT' || Boolean(delivery)
     const invoice = row.invoice, gateway = invoice?.gateway
@@ -50,6 +51,8 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
       amountRial: row.amountMinor.toString(), totalRial: row.totalMinor.toString(), feeRial: row.feeMinor.toString(), feeBearer: row.feeBearer === 'CUSTOMER' ? 'CUSTOMER' : 'MERCHANT',
  status: underReview ? 'UNDER_REVIEW' : expired ? 'EXPIRED' : row.status as PayCheckout['status'], expiresAt: expiresAt.toISOString(), transferReference: verified ? row.transferReference : '',
       verification: { verified, phoneLast4: verified ? row.payerPhoneLast4 : '' },
+      ...(row.walletOnlyResolved ? { walletOnlyResolved: true } : {}),
+      ...(walletResolution ? { walletResolution: { receivedRial: walletResolution.receivedRial.toString(), customerCreditRial: walletResolution.customerCreditRial.toString(), status: walletResolution.delivery.status } } : {}),
       ...(delivery ? { botDelivery: { status: delivery.status } } : {}),
       returnUrl: !botCheckout && verified && row.status === 'PAID' ? row.terminal.returnUrl : '',
       gateways: methods,
