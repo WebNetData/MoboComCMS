@@ -3,11 +3,11 @@ export type ExpertWorkSource = 'store' | 'form'
 export const EXPERT_WORK_LIMITS = { min: 1, max: 43_200 }
 export const EXPERT_WORK_POLICY = { claimMinutes: 60, replyMinutes: 120, deliveryMinutes: 1440 }
 export const EXPERT_WORK_POLICY_FIELDS = ['claimMinutes', 'replyMinutes', 'deliveryMinutes'] as const
-export const EXPERT_WORK_VIEWS = ['all', 'available', 'mine', 'waiting', 'overdue'] as const
+export const EXPERT_WORK_VIEWS = ['all', 'available', 'mine', 'waiting', 'overdue', 'followup'] as const
 
 export type ExpertWorkView = typeof EXPERT_WORK_VIEWS[number]
 export type ExpertWorkPolicy = typeof EXPERT_WORK_POLICY
-export type ExpertWorkDeadline = 'claim' | 'reply' | 'delivery'
+export type ExpertWorkDeadline = 'claim' | 'reply' | 'delivery' | 'followup'
 export type ExpertWorkStaff = { id: number; name: string }
 
 export type ExpertWorkQueue = {

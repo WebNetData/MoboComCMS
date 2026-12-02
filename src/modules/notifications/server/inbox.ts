@@ -58,6 +58,8 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
   const event = await db.userNotification.findUnique({ where: { id: notificationId } })
   if (!event) return { skipped: 'removed' }
   if (event.deliveryChannels && !event.deliveryChannels.split(',').includes(channel)) return { skipped: 'channel-not-selected' }
+  if ((event.kind === 'STORE_EXPERT_FOLLOWUP' || event.kind === 'ORDER_STATUS' && event.dedupeKey.startsWith('store-expert-hold:')) && !await (await import('@/modules/store/server/expert-operations')).expertOperationNoticeCurrent(event)) return { skipped: 'expert-work-changed' }
+  if (event.kind === 'STORE_SERVICE_UPDATE' && !await (await import('@/modules/store/server/order-services')).serviceChargeNoticeCurrent(event)) return { skipped: 'service-charge-changed' }
   if (['STORE_ACTION_REQUIRED', 'STORE_CUSTOMER_REPLY'].includes(event.kind) && !await (await import('@/modules/store/server/order-conversation')).orderConversationNoticeCurrent(event)) return { skipped: 'order-conversation-changed' }
   if (event.expiresAt && event.expiresAt <= new Date()) return { skipped: 'expired' }
   if (event.kind === 'PRODUCT_PRICE_DROP' && !await (await import('@/modules/catalog/server/storefront')).isStoreEnabled()) return { skipped: 'store-disabled' }

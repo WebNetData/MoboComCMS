@@ -7,6 +7,8 @@ import { useRouter, useSearchParams } from '@/platform/routing/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { Money, Notice, Pager, StoreShell, STATE_TONE, fa, faDate, useJson } from '../shared'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
+import ExpertRosterConsole from '@/components/store/expert-operations/ExpertRosterConsole'
+import BulkCommonMessage from '@/components/store/expert-operations/BulkCommonMessage'
 
 type Row = {
   id: number; createdAt: string; assigneeName: string; customer: { id: number | null; name: string; email: string; phone: string }; state: { label: string; tone: string }
@@ -26,6 +28,7 @@ function Orders() {
   const date = params.get('date') || ''
   const work = params.get('work') || ''
   const [search, setSearch] = useState(q)
+  const [selected, setSelected] = useState<Set<number>>(() => new Set())
   useEffect(() => setSearch(q), [q])
   const query = new URLSearchParams({ tab, page: String(page), ...(q ? { q } : {}), ...(date ? { date } : {}), ...(work ? { work } : {}) })
   const { data, error, loading, reload } = useJson<List>(`/api/admin/store/orders?${query}`)
@@ -40,7 +43,14 @@ function Orders() {
     const hours = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 3_600_000))
     return hours < 24 ? `${fa(hours)} ساعت پیش` : `${fa(Math.floor(hours / 24))} روز پیش`
   }
+  const toggleOrder = (orderId: number, checked: boolean) => setSelected(current => {
+    const next = new Set(current)
+    if (checked && next.size < 20) next.add(orderId)
+    else if (!checked) next.delete(orderId)
+    return next
+  })
   return <StoreShell title="سفارش‌های فروشگاه">
+    {data && <ExpertRosterConsole />}
     {data && <ExpertWorkQueue source="store" onChange={() => void reload()} />}
     <nav className="sa-subtabs" aria-label="فیلترهای کار سفارش" role="group">{workFilters.map(([key, label]) => <button key={key || 'all'} type="button" className={key === work ? 'is-active' : ''} aria-pressed={key === work} onClick={() => go({ work: key })}>{label}<span className="num">{fa(data?.workCounts?.[key || 'all'] ?? 0)}</span></button>)}</nav>
     <nav className="sa-subtabs" aria-label="وضعیت سفارش">{TABS.map(([key, label]) => <button key={key} type="button" className={key === tab ? 'is-active' : ''} aria-pressed={key === tab} onClick={() => go({ tab: key })}>{label}{data?.counts[key] ? <span className="num">{fa(data.counts[key])}</span> : null}</button>)}</nav>
@@ -52,9 +62,10 @@ function Orders() {
     {error && <Notice tone="error">{error}</Notice>}
     <div className="sa-card sa-table-wrap" aria-busy={loading}>
       <table className="data sa-table sa-cards">
-        <thead><tr><th>سفارش</th><th>مشتری</th><th>کالاها</th><th>وضعیت</th><th>ارسال</th><th>مبلغ</th></tr></thead>
+        <thead><tr><th scope="col">انتخاب</th><th>سفارش</th><th>مشتری</th><th>کالاها</th><th>وضعیت</th><th>ارسال</th><th>مبلغ</th></tr></thead>
         <tbody>
           {data?.orders.map((order) => <tr key={order.id} onClick={() => router.push(`/admin/store/orders/${order.id}`)} className="is-link">
+            <td data-label="انتخاب"><input type="checkbox" aria-label={`انتخاب سفارش ${fa(order.id)}`} checked={selected.has(order.id)} disabled={!selected.has(order.id) && selected.size >= 20} onClick={event => event.stopPropagation()} onChange={event => toggleOrder(order.id, event.target.checked)} /></td>
             <td><Link href={`/admin/store/orders/${order.id}`} className="sa-link num" onClick={(event) => event.stopPropagation()}>#{fa(order.id)}</Link><small className="sa-sub">{faDate(order.createdAt, true)}</small><small className="sa-sub">{age(order.createdAt)}</small></td>
             <td className="sa-card-main"><b>{order.customer.name || '—'}</b><small className="sa-sub" dir="ltr">{order.customer.phone || order.customer.email}</small></td>
             <td data-label="کالاها"><span className="sa-thumbs">{order.preview.map((item, index) => item.image ? <img key={index} src={item.image} alt={item.name} title={item.name} /> : <span key={index} className="sa-ph" title={item.name} />)}</span><small className="sa-sub num">{fa(order.items)} کالا</small></td>
@@ -66,6 +77,7 @@ function Orders() {
         </tbody>
       </table>
     </div>
+    {selected.size > 0 && <BulkCommonMessage orderIds={[...selected]} onClear={() => setSelected(new Set())} />}
     {data && <Pager page={data.page} pages={data.pages} onPage={(next) => go({ page: next })} />}
   </StoreShell>
 }

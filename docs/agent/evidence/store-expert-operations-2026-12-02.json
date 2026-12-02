@@ -1,0 +1,348 @@
+{
+  "date": "2026-12-02",
+  "branch": "feat/store-expert-operations-2026-12-02",
+  "base": "498847c4e9af3b4a5fab44da0edc136d4d59096d",
+  "runtime": "isolated Node22 Debian, PostgreSQL17, uid1000, no .env, synthetic fixtures, default Next dev; external browser origins blocked",
+  "migration": "20270423120000_store_expert_operations",
+  "migrationSha256": "e7f291d8c1e1e07ba90b7a903b58948ace19145962af59eb128e0d167eefd785",
+  "connectedSuites": [
+    "store-expert-operations",
+    "store-order-services",
+    "store-expert-delivery",
+    "store-secure-requests",
+    "store-expert-sms",
+    "expert-order-ticket",
+    "support-ticket-claim",
+    "digital-codes",
+    "store-quotations",
+    "account-erasure-files",
+    "sms-delivery",
+    "sms-workflows",
+    "notification-policy",
+    "invoice-void-settle",
+    "invoice-viewer-access",
+    "return-refund-integrity"
+  ],
+  "unitTests": 122,
+  "browser": {
+    "checks": [
+      "manager profile capacity with numeric product restriction saved through actual UI",
+      "hold visible to buyer, explicit resume, next specialist handoff with private summary and ready-to-deliver",
+      "expert additional fee, exact buyer acceptance, separate canonical invoice link",
+      "buyer warranty issue and current-holder atomic replacement via UI",
+      "due held work resurfaces in existing queue follow-up filter",
+      "two selected held orders, actual preview and individual send results"
+    ],
+    "views": [
+      {
+        "name": "staff-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "staff-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "staff-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "staff-390-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "buyer-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "buyer-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "buyer-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "buyer-390-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "roster-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "roster-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "roster-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "roster-390-dark",
+        "overflow": false,
+        "violations": []
+      }
+    ],
+    "errors": []
+  },
+  "reactDoctor": {
+    "exitCode": 0,
+    "warnings": 27,
+    "limitation": "maintainability subcheck incomplete; no suppressions or installation"
+  },
+  "sourceHashes": [
+    {
+      "path": "src/app/admin/store/orders/[id]/page.tsx",
+      "source": "474c824735e87f8417a474bb33506dec36e2b7266b990fc2950743c3f5d0e36d",
+      "runtime": "474c824735e87f8417a474bb33506dec36e2b7266b990fc2950743c3f5d0e36d"
+    },
+    {
+      "path": "src/app/admin/store/orders/page.tsx",
+      "source": "18d039657bbcadf37c2b15d57175c3667794f4ac35ab7c6526bce82982a97586",
+      "runtime": "18d039657bbcadf37c2b15d57175c3667794f4ac35ab7c6526bce82982a97586"
+    },
+    {
+      "path": "src/app/api/admin/store/expert-bulk/route.ts",
+      "source": "11409076508001f3c97eb6ec5869153415fd054a483e582f0ac9942352955189",
+      "runtime": "11409076508001f3c97eb6ec5869153415fd054a483e582f0ac9942352955189"
+    },
+    {
+      "path": "src/app/api/admin/store/expert-operations/route.ts",
+      "source": "808873db40ba6d82b4bf829a8b3f95e187c6be5ae8203e255838c2d5f89702aa",
+      "runtime": "808873db40ba6d82b4bf829a8b3f95e187c6be5ae8203e255838c2d5f89702aa"
+    },
+    {
+      "path": "src/app/api/admin/store/orders/[id]/operations/route.ts",
+      "source": "ffae1972206589b532889459384f9c5df534aafe07749d3e0c1bf070d020ac8f",
+      "runtime": "ffae1972206589b532889459384f9c5df534aafe07749d3e0c1bf070d020ac8f"
+    },
+    {
+      "path": "src/app/api/admin/store/orders/[id]/services/route.ts",
+      "source": "74aac9fb6718318f7331cee891cee799c2bbb5d2b072d2da671caba1edc4f175",
+      "runtime": "74aac9fb6718318f7331cee891cee799c2bbb5d2b072d2da671caba1edc4f175"
+    },
+    {
+      "path": "src/app/api/store/orders/[id]/operations/route.ts",
+      "source": "ee9e35b3817c2f450c405376d50afd0afe1d30d71060e96e4d1ef3fd6a1f7316",
+      "runtime": "ee9e35b3817c2f450c405376d50afd0afe1d30d71060e96e4d1ef3fd6a1f7316"
+    },
+    {
+      "path": "src/app/api/store/orders/[id]/services/route.ts",
+      "source": "c533ff356a491af247fac0ecf1bc96f9a185cd7ea1c8efb78158ad239830c011",
+      "runtime": "c533ff356a491af247fac0ecf1bc96f9a185cd7ea1c8efb78158ad239830c011"
+    },
+    {
+      "path": "src/components/store/OrderConversation.tsx",
+      "source": "79ed114fe18783df49a70c6f5e430bae9e5f6973174864b6fd36de0a8776544b",
+      "runtime": "79ed114fe18783df49a70c6f5e430bae9e5f6973174864b6fd36de0a8776544b"
+    },
+    {
+      "path": "src/components/store/expert-operations/BulkCommonMessage.tsx",
+      "source": "9cd7946c3f829761d2b2b9ad5e5bb1c0cdcae72b67f04fcc1546750b0a131fec",
+      "runtime": "9cd7946c3f829761d2b2b9ad5e5bb1c0cdcae72b67f04fcc1546750b0a131fec"
+    },
+    {
+      "path": "src/components/store/expert-operations/ExpertRosterConsole.tsx",
+      "source": "9374fe4c839d7327377e432cca9d6c49db01c5d0a227d49018a77b27e0f2a73e",
+      "runtime": "9374fe4c839d7327377e432cca9d6c49db01c5d0a227d49018a77b27e0f2a73e"
+    },
+    {
+      "path": "src/components/store/expert-operations/OperationsPanel.tsx",
+      "source": "68ca7a1d87b30d702baa7de953d406c22e93ad88eac3d8b981ebbee077f95e18",
+      "runtime": "68ca7a1d87b30d702baa7de953d406c22e93ad88eac3d8b981ebbee077f95e18"
+    },
+    {
+      "path": "src/components/store/expert-operations/ServicesPanel.tsx",
+      "source": "686865a92db9931df08c2fd419e6cae63b4eed33f6aad713e9a195547728e246",
+      "runtime": "686865a92db9931df08c2fd419e6cae63b4eed33f6aad713e9a195547728e246"
+    },
+    {
+      "path": "src/components/store/expert-operations/expert-operations.module.css",
+      "source": "b6ea8b0214f0ec09b18298789effabb53eff1b19dc4a6329b49bc16f1698d4f9",
+      "runtime": "b6ea8b0214f0ec09b18298789effabb53eff1b19dc4a6329b49bc16f1698d4f9"
+    },
+    {
+      "path": "src/components/support/ExpertWorkQueue.tsx",
+      "source": "d497f0be3e95f1b7ad7372b51ae694643ec6e653b238168be12352141aae2edc",
+      "runtime": "d497f0be3e95f1b7ad7372b51ae694643ec6e653b238168be12352141aae2edc"
+    },
+    {
+      "path": "src/modules/billing/domain/invoice-subject.ts",
+      "source": "48ba977b7b4835de28f82e376b46769e59c830f2370450cd2883a9778ac18ad2",
+      "runtime": "48ba977b7b4835de28f82e376b46769e59c830f2370450cd2883a9778ac18ad2"
+    },
+    {
+      "path": "src/modules/billing/server/billing.ts",
+      "source": "d594fe759ae91b34e727b488fd8817428c1ed40f0432d836bc345e9815ace311",
+      "runtime": "d594fe759ae91b34e727b488fd8817428c1ed40f0432d836bc345e9815ace311"
+    },
+    {
+      "path": "src/modules/fulfillment/server/worker.ts",
+      "source": "bc2157c0e0b0269103a09ac423972b473cdea6c0be69212b4c5790a190bca425",
+      "runtime": "bc2157c0e0b0269103a09ac423972b473cdea6c0be69212b4c5790a190bca425"
+    },
+    {
+      "path": "src/modules/notifications/domain/event-modules.ts",
+      "source": "3f8785d78b1ab2b689e7372d677b53aafcddd78daf227450d9b02beae38bf912",
+      "runtime": "3f8785d78b1ab2b689e7372d677b53aafcddd78daf227450d9b02beae38bf912"
+    },
+    {
+      "path": "src/modules/notifications/server/inbox.ts",
+      "source": "5a7f0e081aa96a5ae54de1c0896dab1497b960ce7f9c5a96454fe8fe64ef02af",
+      "runtime": "5a7f0e081aa96a5ae54de1c0896dab1497b960ce7f9c5a96454fe8fe64ef02af"
+    },
+    {
+      "path": "src/modules/sms/domain/sms.ts",
+      "source": "ba00fcb430bcbb8227c19e422bf87726be9a227af7639dc171aa4f21fdf57033",
+      "runtime": "ba00fcb430bcbb8227c19e422bf87726be9a227af7639dc171aa4f21fdf57033"
+    },
+    {
+      "path": "src/modules/sms/server/sms/notifications.ts",
+      "source": "5e819d81a6fb7a3b3df600b97158bea1578b51eb0e452a17519642da69b6e1a9",
+      "runtime": "5e819d81a6fb7a3b3df600b97158bea1578b51eb0e452a17519642da69b6e1a9"
+    },
+    {
+      "path": "src/modules/store/domain/expert-operations.ts",
+      "source": "facf0a9704cd84235aa0ec7d5f5cb38bf415581ce4a999cfc308ee52927c63b7",
+      "runtime": "facf0a9704cd84235aa0ec7d5f5cb38bf415581ce4a999cfc308ee52927c63b7"
+    },
+    {
+      "path": "src/modules/store/server/digital-codes.ts",
+      "source": "4c6109660bdb7c93d7f9dd45311db94ab63b88c2070111eb78e8d537b16fe688",
+      "runtime": "4c6109660bdb7c93d7f9dd45311db94ab63b88c2070111eb78e8d537b16fe688"
+    },
+    {
+      "path": "src/modules/store/server/expert-bulk.ts",
+      "source": "8c889e715d598d629118da5c71ed379c17c7f13186f49159a3e7426bd567fbd1",
+      "runtime": "8c889e715d598d629118da5c71ed379c17c7f13186f49159a3e7426bd567fbd1"
+    },
+    {
+      "path": "src/modules/store/server/expert-operations.ts",
+      "source": "bf474e0ed32186821b978069c5e785ec37f7e23fb22b7ddaedae75dcfe318e4b",
+      "runtime": "bf474e0ed32186821b978069c5e785ec37f7e23fb22b7ddaedae75dcfe318e4b"
+    },
+    {
+      "path": "src/modules/store/server/expert-operations/policy.ts",
+      "source": "7e03a71f3465108b715c566c5291492db5fa66c4dc89d92b445d3dd63e4fb6b7",
+      "runtime": "7e03a71f3465108b715c566c5291492db5fa66c4dc89d92b445d3dd63e4fb6b7"
+    },
+    {
+      "path": "src/modules/store/server/expert-operations/read.ts",
+      "source": "da533ae7ad018371328202574d8b34410476168727c2aa63b222b9f8a0cd050b",
+      "runtime": "da533ae7ad018371328202574d8b34410476168727c2aa63b222b9f8a0cd050b"
+    },
+    {
+      "path": "src/modules/store/server/expert-operations/routing.ts",
+      "source": "27d23a6f4b31111fdde15cf994afa5dbcdd93a66c2034f92fbfe4b74da693825",
+      "runtime": "27d23a6f4b31111fdde15cf994afa5dbcdd93a66c2034f92fbfe4b74da693825"
+    },
+    {
+      "path": "src/modules/store/server/expert-operations/work.ts",
+      "source": "2dcd016d61bb98b84f5e6de39ea0edce50e9b7e5e65b00f0fc5fc95c000505d3",
+      "runtime": "2dcd016d61bb98b84f5e6de39ea0edce50e9b7e5e65b00f0fc5fc95c000505d3"
+    },
+    {
+      "path": "src/modules/store/server/http/expert-bulk.ts",
+      "source": "b1e9adc45facb2aeb5274fdbe34c894e1c7c1bf6ab2084f4c52510e0d684e256",
+      "runtime": "b1e9adc45facb2aeb5274fdbe34c894e1c7c1bf6ab2084f4c52510e0d684e256"
+    },
+    {
+      "path": "src/modules/store/server/http/expert-operations.ts",
+      "source": "207c12aa293faee81a0e941d6a2dc6988d73187fcaa248e9272ac3176e62eb24",
+      "runtime": "207c12aa293faee81a0e941d6a2dc6988d73187fcaa248e9272ac3176e62eb24"
+    },
+    {
+      "path": "src/modules/store/server/http/order-services.ts",
+      "source": "04f79f7ea29544db2e1730fdb5baa1dd16be1e6969c07ae57c556e0f597c4a50",
+      "runtime": "04f79f7ea29544db2e1730fdb5baa1dd16be1e6969c07ae57c556e0f597c4a50"
+    },
+    {
+      "path": "src/modules/store/server/order-services.ts",
+      "source": "5c77d7bce27895e143a9360a36c575a0e1aa9b3389d495c00bdf802dacc81115",
+      "runtime": "5c77d7bce27895e143a9360a36c575a0e1aa9b3389d495c00bdf802dacc81115"
+    },
+    {
+      "path": "src/modules/store/server/order-services/cases.ts",
+      "source": "7176f2c551a6261671ff58c08be4ecb64b55202ed95c04f676539a5cef7540d5",
+      "runtime": "7176f2c551a6261671ff58c08be4ecb64b55202ed95c04f676539a5cef7540d5"
+    },
+    {
+      "path": "src/modules/store/server/order-services/charges.ts",
+      "source": "3a10efed1a7ee56310fb09888508e437181dc2215c1b7c9b53f82ad9fa97e768",
+      "runtime": "3a10efed1a7ee56310fb09888508e437181dc2215c1b7c9b53f82ad9fa97e768"
+    },
+    {
+      "path": "src/modules/store/server/order-services/read.ts",
+      "source": "a91a54aee1c6409989dc43e797ce05ccc7c0a07c526be00b231d50a51429c6cf",
+      "runtime": "a91a54aee1c6409989dc43e797ce05ccc7c0a07c526be00b231d50a51429c6cf"
+    },
+    {
+      "path": "src/modules/store/server/order-services/shared.ts",
+      "source": "1695cda39b843228a2df5045855ba393e278336b7d777c1f49154069148545fd",
+      "runtime": "1695cda39b843228a2df5045855ba393e278336b7d777c1f49154069148545fd"
+    },
+    {
+      "path": "src/modules/store/server/order-work.ts",
+      "source": "652f024e2f16f504dc886fd6f8fa86c235de210851762a62061bc24b8b231a82",
+      "runtime": "652f024e2f16f504dc886fd6f8fa86c235de210851762a62061bc24b8b231a82"
+    },
+    {
+      "path": "src/modules/store/server/orders.ts",
+      "source": "f3011187d1e89028b1208e0b3c2b18034b7ee3a6368f4fa1e63c8dc04bd4c569",
+      "runtime": "f3011187d1e89028b1208e0b3c2b18034b7ee3a6368f4fa1e63c8dc04bd4c569"
+    },
+    {
+      "path": "src/modules/support/domain/expert-work-sla.ts",
+      "source": "c3092a70b59e6206f1bf0fb854e4d0f7dd5a363a33600f7881e2911fb2a2e468",
+      "runtime": "c3092a70b59e6206f1bf0fb854e4d0f7dd5a363a33600f7881e2911fb2a2e468"
+    },
+    {
+      "path": "src/modules/support/server/expert-order-ticket.ts",
+      "source": "3da1e5c16fe53a34754e2d83507f45311aa8626dfd35260c4638f0a647d60c08",
+      "runtime": "3da1e5c16fe53a34754e2d83507f45311aa8626dfd35260c4638f0a647d60c08"
+    },
+    {
+      "path": "src/modules/support/server/expert-work-sla.ts",
+      "source": "3250cb44b379ae325bc98c42d232efb0c82191629a4b96d19c3f9837d4a32145",
+      "runtime": "3250cb44b379ae325bc98c42d232efb0c82191629a4b96d19c3f9837d4a32145"
+    }
+  ],
+  "limitations": [
+    "No full production build/release stack",
+    "No live SMS/payment/provider calls",
+    "No production migration/deploy/hosted workflows",
+    "Only unaccepted additional-cost proposals can be cancelled; accepted charges remain separately payable"
+  ],
+  "faultInjection": {
+    "missingBuyerReadPredicateDetected": true,
+    "restoredRegressionPassed": true
+  },
+  "cleanup": {
+    "privateContainerRemoved": true,
+    "privateDatabaseAndRoleRemoved": true,
+    "privateCookieFileRemoved": true,
+    "ownerSourceBindPreserved": true,
+    "ownerHealth": {
+      "health/ready": 200,
+      "auth/session": 200
+    }
+  },
+  "securityScans": {
+    "semgrepRules": 3,
+    "semgrepSourceFiles": 42,
+    "findings": 0,
+    "redactedGitleaksFindings": 0
+  }
+}

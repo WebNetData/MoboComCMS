@@ -28,32 +28,42 @@ type AssignHooks = {
   beforeWrite: (tx: Prisma.TransactionClient) => Promise<void>
   commit: (tx: Prisma.TransactionClient, result: { id: number }) => Promise<void>
   expert?: { expectedAssigneeId: number | null }
+  /** Trusted stage service only. HTTP assignment never accepts this flag. */
+  handoff?: boolean
+  assignmentSkill?: string
 }
 
-export async function assignOrder(id: number, target: unknown, scope: OrderWorkScope, hooks?: AssignHooks) {
+export async function assignOrder(id: number, target: unknown, scope: OrderWorkScope, hooks?: AssignHooks, transaction?: Prisma.TransactionClient) {
   const assigneeId = target === null ? null : Number(target)
   if (assigneeId !== null && (!Number.isSafeInteger(assigneeId) || assigneeId <= 0)) throw new StoreError('کارشناس نامعتبر است')
-  if (!scope.manager && assigneeId !== scope.actorId) throw new StoreError('واگذاری یا آزادکردن سفارش فقط با مدیر سفارش‌ها است', 403)
-  return db.$transaction(async tx => {
+  if (!scope.manager && assigneeId !== scope.actorId && !hooks?.handoff) throw new StoreError('واگذاری یا آزادکردن سفارش فقط با مدیر سفارش‌ها است', 403)
+  const write = async (tx: Prisma.TransactionClient) => {
     await hooks?.beforeWrite(tx)
     const row = await tx.order.findFirst({
       where: { id, productId: { not: null }, status: 'PAID', ...(hooks?.expert && { ...VIRTUAL_ORDER, userId: { not: null } }) },
-      select: { userId: true, assigneeId: true, productDelivery: { select: { status: true } } },
+      select: { userId: true, assigneeId: true, updatedAt: true, productDelivery: { select: { status: true } } },
     })
     if (!row) throw new StoreError('سفارش پرداخت‌شده پیدا نشد', 404)
     if (hooks?.expert && hooks.expert.expectedAssigneeId !== row.assigneeId) throw new StoreError('کارشناس سفارش تغییر کرده است؛ صف را تازه کنید', 409, 'CONFLICT')
     if (!row.productDelivery || (hooks?.expert ? !['PENDING', 'PROCESSING'].includes(row.productDelivery.status) : ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(row.productDelivery.status))) throw new StoreError('این سفارش در صف انجام کار نیست', 409)
     if (!scope.manager && row.assigneeId && row.assigneeId !== scope.actorId) throw new StoreError('این سفارش در دست همکار دیگری است', 403)
+    if (hooks?.handoff && (row.assigneeId !== scope.actorId || !assigneeId)) throw new StoreError('فقط کارشناس فعلی می‌تواند مرحله را تحویل دهد', 403)
+    const locked = await tx.order.updateMany({ where: { id, status: 'PAID', assigneeId: row.assigneeId, updatedAt: row.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)) } })
+    if (locked.count !== 1) throw new StoreError('سفارش هم‌زمان تغییر کرد', 409, 'CONFLICT')
     if (assigneeId) {
       const user = await tx.user.findUnique({ where: { id: assigneeId }, select: { role: true, status: true, erasedAt: true, roleId: true, roleRef: { select: { permissions: true } } } })
       if (!user || user.role !== 'ADMIN' || user.status !== 'ACTIVE' || user.erasedAt || (user.roleId != null && !parsePermissions(user.roleRef?.permissions || '').some(p => p === 'orders.manage' || p === 'store.orders.handle'))) throw new StoreError('کارشناس فعال با دسترسی سفارش انتخاب کنید', 400)
+      if (row.assigneeId !== assigneeId) await (await import('@/modules/store/server/expert-operations')).assertExpertAssignment(tx, { orderId: id, targetId: assigneeId, actorId: scope.actorId, manager: scope.manager, requiredSkill: hooks?.assignmentSkill })
     }
     const changed = await tx.order.updateMany({ where: { id, status: 'PAID', assigneeId: row.assigneeId }, data: { assigneeId } })
     if (changed.count !== 1) throw new StoreError('سفارش هم‌زمان به کارشناس دیگری سپرده شد', 409, 'CONFLICT')
+    if (assigneeId && row.assigneeId !== assigneeId) await tx.storeExpertProfile.updateMany({ where: { userId: assigneeId }, data: { lastAssignedAt: new Date() } })
+    if (row.assigneeId !== assigneeId) await tx.storeExpertWork.updateMany({ where: { orderId: id, status: 'HELD' }, data: { version: { increment: 1 }, followupNotifiedAt: null } })
     if (row.userId !== null) await handoffExpertOrderTicket(tx, { key: `store:${id}`, orderId: id, userId: row.userId }, row.assigneeId, assigneeId)
     if (row.assigneeId !== assigneeId) await tx.orderSecureRequest.updateMany({ where: { orderId: id, status: { in: ['OPEN', 'ANSWERED'] } }, data: { status: 'CANCELLED', encryptedValue: '' } })
     const event = await tx.orderEvent.create({ data: { orderId: id, status: 'ASSIGNED', note: assigneeId ? `${STORE_ASSIGNMENT_NOTE_PREFIX}${assigneeId}` : 'کارشناس سفارش برداشته شد', visible: false, actorId: scope.actorId } })
     await hooks?.commit(tx, event)
     return { assigneeId }
-  }, hooks ? { isolationLevel: 'Serializable' } : undefined)
+  }
+  return transaction ? write(transaction) : db.$transaction(write, hooks ? { isolationLevel: 'Serializable' } : undefined)
 }

@@ -31,6 +31,10 @@ async function announcePaidOrder(orderId: number) {
     if (!order) return
     let meta: Record<string, unknown> = {}
     try { meta = JSON.parse(order.meta || '{}') } catch { meta = {} }
+    if (meta.kind === 'store-supplement') {
+      await (await import('@/modules/store/server/order-services')).notifyServiceChargePaid(orderId)
+      return
+    }
     const kind = typeof meta.kind === 'string' && ['form', 'content', 'membership'].includes(meta.kind) ? meta.kind : order.planId ? 'plan' : 'product'
     const { emitAutomation } = await import('@/modules/automation/server/engine')
     await emitAutomation('order.paid', `order:${order.id}`, order.userId, { order_id: order.id, amount: minorToNumber(order.totalMinor, order.currency), currency: order.currency, kind, items: order.lines.map((line) => line.name).join('، ') })

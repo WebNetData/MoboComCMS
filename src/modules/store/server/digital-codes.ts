@@ -296,9 +296,9 @@ export async function takeBackCodes(orderId: number, choices: readonly { line: n
  * from the same shelf takes its place on the same order line, in one step. Refused when the shelf is empty
  * or the order is no longer a paid one. The buyer is told; the notice does not carry the code.
  */
-export async function replaceCode(input: { productId: number; codeId: number; actorId: number | null; note?: unknown }) {
+export async function replaceCode(input: { productId: number; codeId: number; actorId: number | null; note?: unknown }, transaction?: Prisma.TransactionClient) {
   const note = String(input.note ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200)
-  const result = await db.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     await lockProduct(tx, input.productId)
     const old = await tx.productDigitalCode.findFirst({ where: { id: input.codeId, productId: input.productId, orderId: { not: null }, returnedAt: null }, select: { id: true, variantId: true, orderId: true, orderLine: true } })
     if (!old || !old.orderId) throw new StoreError('این کد دستِ خریدار نیست (تحویل نشده یا قبلاً پس گرفته شده است)', 409, 'CONFLICT')
@@ -310,15 +310,16 @@ export async function replaceCode(input: { productId: number; codeId: number; ac
     if (!picked.length) throw new StoreError('کدی روی قفسه نیست؛ اول کد اضافه کنید', 409, 'NO_CODE')
     const given = await tx.productDigitalCode.updateMany({ where: { id: picked[0].id, orderId: null }, data: { orderId: old.orderId, orderLine: old.orderLine, deliveredAt: new Date() } })
     if (given.count !== 1) throw new StoreError('کدِ قفسه همین حالا تحویل شد؛ دوباره تلاش کنید', 409, 'CONFLICT')
-    await tx.productDigitalCode.update({ where: { id: old.id }, data: { returnedAt: new Date(), returnNote: note || 'جایگزین شد' } })
+    if ((await tx.productDigitalCode.updateMany({ where: { id: old.id, orderId: old.orderId, returnedAt: null }, data: { returnedAt: new Date(), returnNote: note || 'جایگزین شد' } })).count !== 1) throw new StoreError('کد هم‌زمان تغییر کرد', 409, 'CONFLICT')
     await tx.orderEvent.create({ data: { orderId: old.orderId, status: 'CODE_REPLACED', note: `یک کد با کد تازه جایگزین شد${note ? ` — ${note}` : ''}`, visible: true, actorId: input.actorId } })
     return { orderId: old.orderId, userId: order.userId, codeId: picked[0].id, stock: await syncCodeStock(tx, input.productId) }
-  })
-  await refreshDelivery(result.orderId)
+  }
+  const result = transaction ? await write(transaction) : await db.$transaction(write)
+  await refreshDelivery(result.orderId, transaction || db)
   if (result.userId !== null) await createInboxEvent({
     userId: result.userId, kind: 'PRODUCT_DELIVERED', dedupeKey: `code-replaced:${result.codeId}`,
     titleEn: 'A code of your order was replaced', titleFa: 'کد سفارش شما جایگزین شد',
     bodyEn: 'The new code is on the order page.', bodyFa: 'کد تازه در صفحهٔ سفارش شماست.', href: `/dashboard/orders/${result.orderId}`,
-  }).catch((error) => logEvent('error', 'store.code_replace_notice_failed', { orderId: result.orderId, error }))
-  return { orderId: result.orderId, stock: result.stock }
+  }, transaction).catch((error) => { if (transaction) throw error; logEvent('error', 'store.code_replace_notice_failed', { orderId: result.orderId, error }) })
+  return { orderId: result.orderId, stock: result.stock, codeId: result.codeId }
 }

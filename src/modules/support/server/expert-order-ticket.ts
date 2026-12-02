@@ -83,9 +83,9 @@ export async function writeExpertOrderTicket(tx: Prisma.TransactionClient, conte
   })
   if (existing) {
     // A repeated open after a lost response returns the original thread.
-    if (version === null) return { id: existing.id, created: false, sent: false }
+    if (version === null && existing.messages.length) return { id: existing.id, created: false, sent: false }
     if (existing.status === 'CLOSED' && (!store || responseRequired)) throw new ExpertOrderTicketError('این گفت‌وگو بسته شده است.', 409)
-    if (existing.messages[0]?.id !== version) throw new ExpertOrderTicketError('پیام تازه‌ای ثبت شده است. گفت‌وگو را دوباره بارگیری کنید.', 409)
+    if ((existing.messages[0]?.id ?? null) !== version) throw new ExpertOrderTicketError('پیام تازه‌ای ثبت شده است. گفت‌وگو را دوباره بارگیری کنید.', 409)
     const messageId = await persistTicketReply(tx, existing, actorId, { message, staffReply: true, internal: false, responseRequired, files: input.files })
     if (!messageId) throw new ExpertOrderTicketError('گفت‌وگو تغییر کرد. دوباره تلاش کنید.', 409)
     if (store && responseRequired) await notifyOrderActionRequired(tx, context.orderId, existing.userId, messageId, existing.id)

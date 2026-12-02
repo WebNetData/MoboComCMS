@@ -45,6 +45,7 @@ type QueueRow = {
   claimDue: Date | null
   replyDue: Date | null
   deliveryDue: Date | null
+  followupDue: Date | null
 }
 
 type Viewer = { id: number; manager: boolean; formIds: number[] }
@@ -62,10 +63,12 @@ export async function expertWorkQueue(source: ExpertWorkSource, after: number | 
     available: Prisma.sql`AND w."assigneeId" IS NULL`,
     mine: Prisma.sql`AND w."assigneeId" = ${viewer?.id ?? null}::int`,
     waiting: Prisma.sql`AND t.status = 'PENDING'`,
+    followup: Prisma.sql`AND fw.status = 'HELD' AND fw."holdUntil" <= ${now}`,
     overdue: Prisma.sql`AND (
       (deadlines.claim <= ${now} AND w."assigneeId" IS NULL)
       OR (deadlines.reply <= ${now} AND t.status = 'OPEN' AND (t."lastStaffAt" IS NULL OR t."lastCustomerAt" >= t."lastStaffAt"))
       OR deadlines.delivery <= COALESCE(paused.since, ${now})
+      OR (fw.status = 'HELD' AND fw."holdUntil" <= ${now})
     )`,
   }
   const rows = await db.$queryRaw<QueueRow[]>(Prisma.sql`
@@ -73,9 +76,10 @@ export async function expertWorkQueue(source: ExpertWorkSource, after: number | 
     SELECT w.id, w.title, w."formId", w."assigneeId", NULLIF(u.name, '') AS assignee, t.status AS ticket, paused.since AS "pausedSince",
       CASE WHEN w."assigneeId" IS NULL THEN deadlines.claim END AS "claimDue",
       CASE WHEN t.status = 'OPEN' AND (t."lastStaffAt" IS NULL OR t."lastCustomerAt" >= t."lastStaffAt") THEN deadlines.reply END AS "replyDue",
-      deadlines.delivery AS "deliveryDue"
+      deadlines.delivery AS "deliveryDue", CASE WHEN fw.status = 'HELD' THEN fw."holdUntil" END AS "followupDue"
     FROM work w
     LEFT JOIN "User" u ON u.id = w."assigneeId"
+    LEFT JOIN "StoreExpertWork" fw ON ${source} = 'store' AND fw."orderId" = w."orderId"
     LEFT JOIN "Ticket" t ON t."expertRequestKey" = ${source} || ':' || w.id::text
       AND t."orderId" = w."orderId" AND t."userId" = w."userId"
     LEFT JOIN LATERAL (
@@ -119,7 +123,7 @@ export async function expertWorkQueue(source: ExpertWorkSource, after: number | 
     assigneeId: row.assigneeId, mine: row.assigneeId !== null && row.assigneeId === viewer?.id, ticket: row.ticket,
     href: source === 'store' ? `/admin/store/orders/${row.id}` : `/admin/forms?form=${row.formId}&tab=inbox&entry=${row.id}`,
     deadlines: ([
-      ['claim', row.claimDue], ['reply', row.replyDue], ['delivery', row.deliveryDue],
+      ['claim', row.claimDue], ['reply', row.replyDue], ['delivery', row.deliveryDue], ['followup', row.followupDue],
     ] as const).flatMap(([kind, date]) => {
       if (!date) return []
       const paused = kind === 'delivery' && row.pausedSince !== null

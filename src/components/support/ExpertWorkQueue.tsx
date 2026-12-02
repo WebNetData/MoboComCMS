@@ -5,8 +5,8 @@ import { EXPERT_WORK_LIMITS, EXPERT_WORK_POLICY_FIELDS, EXPERT_WORK_VIEWS, type 
 import s from './ExpertWorkQueue.module.css'
 
 const fieldLabels = { claimMinutes: 'برداشتن سفارش', replyMinutes: 'پاسخ به مشتری', deliveryMinutes: 'تحویل سفارش' }
-const deadlineLabels = { claim: 'برداشتن', reply: 'پاسخ', delivery: 'تحویل' }
-const viewLabels = { all: 'همهٔ کارهای باز', available: 'بدون مسئول', mine: 'کارهای من', waiting: 'منتظر مشتری', overdue: 'دیرکرد' }
+const deadlineLabels = { claim: 'برداشتن', reply: 'پاسخ', delivery: 'تحویل', followup: 'بازبینی توقف' }
+const viewLabels = { all: 'همهٔ کارهای باز', available: 'بدون مسئول', mine: 'کارهای من', waiting: 'منتظر مشتری', overdue: 'دیرکرد', followup: 'موعد پیگیری' }
 const ticketLabels = { OPEN: 'منتظر پاسخ کارشناس', PENDING: 'منتظر اقدام مشتری', CLOSED: 'گفت‌وگو بسته شده' }
 const date = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' })
 const number = (value: number) => value.toLocaleString('fa-IR')
@@ -123,7 +123,7 @@ export default function ExpertWorkQueue({ source, onChange }: { source: ExpertWo
       {busy && !data && <p role="status">در حال دریافت کارتابل…</p>}
       {data && <>
         <div className={s.filters} role="group" aria-label="فیلتر کارتابل سفارش‌ها">
-          {EXPERT_WORK_VIEWS.map(key => <button key={key} type="button" className="btn btn-ghost btn-sm" aria-pressed={key === view} onClick={() => { setNotice(''); void load(key, [null]) }} disabled={busy}>{viewLabels[key]}</button>)}
+          {EXPERT_WORK_VIEWS.filter(key => source === 'store' || key !== 'followup').map(key => <button key={key} type="button" className="btn btn-ghost btn-sm" aria-pressed={key === view} onClick={() => { setNotice(''); void load(key, [null]) }} disabled={busy}>{viewLabels[key]}</button>)}
         </div>
         {data.items.length ? <ul className={s.items}>{data.items.map(item =>
           <WorkCard key={item.id + ':' + item.assigneeId} item={item} manager={data.manager} busy={busy} onAssign={(row, mode, target) => void assign(row, mode, target)} />

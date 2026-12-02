@@ -1,3 +1,18 @@
+# Store expert operations — 2026-12-02
+
+Owner-requested six-feature continuation is implemented locally in
+`.mobocom/store-expert-operations`, `feat/store-expert-operations-2026-12-02`, from
+owner-merged PR558/main `498847c4`. Canonical expertise/presence/capacity assignment,
+stages/handoff, supplemental child invoice, holds/due queue, warranty cases/code
+replacement and previewed bulk messages continue existing owners. No buyer receipt
+approval. Migration265 is additive; auto assignment/warranty default off.
+16 scoped PG suites,122 units, actual Edge6flows/12views with axe0/overflow0/errors0,
+official TypeScript7 and scoped architecture/schema/security/money checks passed.
+React Doctor27 advisories with incomplete maintainability subcheck is recorded.
+Local commit receipt follows; no publication/deployment claimed.
+[Authoritative handoff, actual evidence, limits and rollback](../docs/agent/handoffs/STORE_EXPERT_DELIVERY.md).
+
+
 # Store expert conversation and delivery — 2026-12-02
 
 Local branch `feat/store-expert-delivery-2026-12-02` in

@@ -11,6 +11,8 @@ import { Money, Notice, StoreShell, STATE_TONE, fa, faDate, faDay, send, useJson
 import ShipmentPanel from './ShipmentPanel'
 import OrderAssignment, { type Assignment } from './OrderAssignment'
 import ExpertOrderTicket from '@/components/support/ExpertOrderTicket'
+import OperationsPanel from '@/components/store/expert-operations/OperationsPanel'
+import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 import LineInputs, { type InputLine } from './LineInputs'
 import WarrantyPanel from './WarrantyPanel'
 import DeliveryDetailsEditor, { EMPTY_DELIVERY, draftFromTemplate, type DeliveryDraft } from '@/components/admin/store/DeliveryDetailsEditor'
@@ -33,7 +35,7 @@ type Detail = Assignment & {
   events: { id: number; status: string; note: string; createdAt: string; visible: boolean; actor: string }[]
 }
 
-const EVENT_LABEL: Record<string, string> = { ...ORDER_OPERATIONS_LABEL, PAID: 'پرداخت تأیید شد', NOTE: 'یادداشت', RESTOCK: 'بازگشت به انبار', INPUTS_ERASED: 'پاک‌شدن اطلاعات خریدار', ...FULFILMENT_LABEL, PENDING: 'ثبت سفارش' }
+const EVENT_LABEL: Record<string, string> = { ...ORDER_OPERATIONS_LABEL, EXPERT_WORK: 'روند رسیدگی کارشناس', BULK_MESSAGE_SENT: 'پیام مشترک ارسال شد', PAID: 'پرداخت تأیید شد', NOTE: 'یادداشت', RESTOCK: 'بازگشت به انبار', INPUTS_ERASED: 'پاک‌شدن اطلاعات خریدار', ...FULFILMENT_LABEL, PENDING: 'ثبت سفارش' }
 const ACTION_LABEL: Record<FulfilmentStatus, string> = {
   PENDING: 'بازگشت به انتظار', PROCESSING: 'شروع پردازش', PACKED: 'بسته‌بندی شد', SHIPPED: 'ارسال شد', DELIVERED: 'تحویل داده شد', CANCELLED: 'لغو سفارش', RETURNED: 'ثبت مرجوعی',
 }
@@ -103,7 +105,9 @@ export default function StoreOrderPage() {
         {!virtual && data.manager && <DeliveryChangePanel orderId={data.id} />}
         {data.manager && !virtual && data.orderStatus === 'PAID' && <WarrantyPanel orderId={data.id} />}
         {data.orderStatus === 'PAID' && <OrderAssignment id={data.id} work={data} onChanged={() => void reload()} />}
-        {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ExpertOrderTicket key={data.id} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'DELIVERED'].includes(data.fulfilment)} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
+        {data.orderStatus === 'PAID' && virtual && (data.ownsExpertWork || data.manager) && ['PENDING', 'PROCESSING'].includes(data.fulfilment) && <OperationsPanel orderId={data.id} onChanged={() => void reload()} />}
+        {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ServicesPanel orderId={data.id} role="admin" />}
+        {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ExpertOrderTicket key={`${data.id}-${data.assigneeId}`} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'DELIVERED'].includes(data.fulfilment)} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
         <section className="sa-card">
           <header className="sa-card-head"><h2>کالاها</h2><small className="num">{fa(data.lines.reduce((sum, line) => sum + line.quantity, 0))} عدد</small></header>
           <ul className="sa-lines">{data.lines.map((line, index) => <li key={index}>

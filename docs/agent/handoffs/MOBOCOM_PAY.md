@@ -1,3 +1,17 @@
+## Store additional-scope compatibility — 2026-12-02
+
+Owner-authorized Store expert operations create a canonical separate child
+Order/Invoice on exact-buyer acceptance of immutable new scope/amount. Original paid
+invoice/order amounts are preserved. Existing markInvoicePaid/Wallet/gateway/refund
+owners remain authoritative; supplemental orders never enqueue original product
+fulfilment or ordinary product-paid automation. No merchant Pay matching/state,
+provider receipt or bank fee rule changes. Real PG separate settlement/decision races,
+invoice void/settle, viewer access, return integrity, shared SMS and erasure checks
+passed; source/runtime hashes and independent financial/security review are recorded
+in [Store expert delivery continuation](STORE_EXPERT_DELIVERY.md). No live-money,
+provider, production migration or release proof is claimed.
+
+
 ## Store expert delivery shared-service compatibility — 2026-12-02
 
 Store expert conversations extend existing Inbox/SMS policy and canonical

@@ -37,6 +37,8 @@ export interface SmsEventDef {
 export const SMS_EVENTS: SmsEventDef[] = [
   { id: 'STORE_ACTION_REQUIRED', audience: 'user', label: 'سفارش منتظر پاسخ مشتری', vars: ['name', 'title', 'body', 'link'], template: '{name} عزیز، {title}\n{body}\n{link}\n{brand}' },
   { id: 'STORE_CUSTOMER_REPLY', audience: 'user', label: 'پاسخ مشتری به کارشناس سفارش', vars: ['name', 'title', 'body', 'link'], template: '{title}\n{body}\n{link}\n{brand}' },
+  { id: 'STORE_EXPERT_FOLLOWUP', audience: 'user', label: 'موعد پیگیری کارشناس سفارش', vars: ['name', 'title', 'body', 'link'], template: '{title}\n{body}\n{link}\n{brand}' },
+  { id: 'STORE_SERVICE_UPDATE', audience: 'user', label: 'پرداخت هزینه تکمیلی سفارش', vars: ['name', 'title', 'body', 'link'], template: '{title}\n{body}\n{link}\n{brand}' },
   { id: 'ORDER_STATUS', audience: 'user', label: 'تغییر وضعیت سفارش و محصول', vars: ['name', 'title', 'body', 'link'], template: '{name} عزیز، {title}\n{body}\n{link}\n{brand}' },
   { id: 'STORE_RECEIPT', audience: 'user', label: 'فاکتور فروش حضوری', vars: ['name','title','body','link'], template: '{name} عزیز، {title}\n{link}\n{brand}' },
   { id: 'STORE_PICKUP_READY', audience: 'user', label: 'سفارش آمادهٔ تحویل از فروشگاه', vars: ['name','title','body','link'], template: '{name} عزیز، {body}\n{link}\n{brand}' },
