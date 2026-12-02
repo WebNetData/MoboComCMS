@@ -1,3 +1,11 @@
+Owner-authorized Store expert continuation2026-12-02: implement expertise/presence/
+capacity assignment and the five proposed follow-ons (stages, supplemental cost,
+hold/follow-up, warranty, bulk messages) through existing Store/Billing/Support owners.
+Delivery never needs customer receipt acknowledgment. Only new additional cost
+requires exact-buyer approval and its own canonical invoice; the original paid amount
+stays intact. Auto assignment and guarantee default off. No merge/deploy or live-money
+authorization is added. [Actual implementation/evidence](handoffs/STORE_EXPERT_DELIVERY.md).
+
 2026-12-02 owner requires exact unique-amount SMS automatic approval, reported less/more deposits held for manual actual-amount same-bot-wallet resolution, and visible transaction-bound informational USDT with discoverable canonical FX API setup. Rate display never reprices existing money. [Contract](../specs/mobocom-pay/SPEC.md#automatic-gateway-live-equivalent-and-reported-differences--2026-12-02).
 
 2026-12-02 owner authorizes manual overpayment: service+surplus wallet or all-wallet, with actual gross fees, preserved original financial facts and explicit preview. Reuse the existing resolution and guarded versioned bot receiver; no automatic mismatch approval. [Contract](../specs/mobocom-pay/SPEC.md#overpaid-bot-receipt-choices--owner-2026-12-02).

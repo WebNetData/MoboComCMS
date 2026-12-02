@@ -1,3 +1,124 @@
+## Expert operations continuation — 2026-12-02
+
+Published on explicit owner request in
+[PR559](https://github.com/WebNetData/MoboComCMS/pull/559),
+`feat/store-expert-operations-2026-12-02` → `main`. Verified OPEN/non-draft and
+MERGEABLE/CLEAN with published head `85e1cfd15e134796157beb0df17278a62d8f457e`;
+this following receipt is documentation only. No hosted checks were dispatched;
+the owner merges and deploys.
+
+Verified implementation commit: `e530ba16` (`feat(store): add expert routing stages
+charges and digital aftercare`). The following receipt updates documentation only.
+Private test container, database, role and cookie file were removed. The original
+owner app's source bind is intact; `/api/health/ready` and `/api/auth/session` on3000
+both returned200 after cleanup. Exact sanitized cleanup results are in the evidence
+JSON. Root `main` and its unrelated untracked skill directory were left untouched.
+
+**Authoritative checkout:** `.mobocom/store-expert-operations`, branch
+`feat/store-expert-operations-2026-12-02`, base
+`498847c4e9af3b4a5fab44da0edc136d4d59096d`. Previous PR558 was owner-merged
+at2026-12-02T16:00:43Z. Continue this checkout, not the preceding delivery branch.
+This slice implements the owner's requested expertise/presence/capacity assignment
+and five follow-ons: stages/handoff, additional cost, holds/follow-up, digital
+warranty and bulk common messages. Implementation is published in PR559; no deployment claimed.
+[Acceptance contract](../specs/STORE_EXPERT_OPERATIONS.md) and
+[durable local evidence/source hashes](../evidence/store-expert-operations-2026-12-02.json).
+
+### Implemented owners and rules
+
+- `store/server/expert-operations` owns typed operational profile, frozen workflow
+  and safe buyer projection. `Order.assigneeId` and current canonical staff guards
+  remain authoritative. Profile presence expires within24h; capacity1–50, product
+  restrictions and stage skills filter candidates. Ranking is workload/capacity,
+  last assignment and UserId. Order→profile locking fences competing assignments;
+  physical assignment keeps its existing behavior. Current holders can work offline.
+- Auto assignment defaults off. Settings/history store the enabling manager's
+  canonical UserId server-side, revalidated every scheduled run. There is no
+  invented system/root principal. Stage handoff changes canonical assignee, linked
+  thread and frozen step in one transaction. Nonsecret handoff summaries are staff
+  timeline entries. Existing confidential request values are cancelled on transfer.
+- Work states are ACTIVE/HELD/READY_TO_DELIVER/COMPLETED. Canonical delivery checks
+  every required stage and pending additional cost, then claims fulfilment and Work
+  completion together. Buyer acknowledgment is never required. Legacy unconfigured
+  work can explicitly start a default single stage; warranty-only templates freeze
+  automatically during canonical auto delivery without interrupting code delivery.
+- Holds require a reason and follow-up date within30days. Due work appears in the
+  existing Support work queue's Store-only follow-up filter and overdue view. Shared
+  worker queues a deduplicated safe notice; it never resumes/completes work. Resume,
+  reassignment, completion and Store disable invalidate stale deliveries. Held
+  reassignment resets the notice claim and increments Work version for the new holder.
+- `store/server/order-services` owns immutable cost proposals and warranty cases.
+  Buyer acceptance creates a separately payable canonical child Order+Invoice,
+  never edits the original paid invoice/amount, and never queues product inventory
+  or duplicate product fulfilment. Settlement, gateway/wallet, invoice history and
+  refunds stay with Billing. Accepted unpaid scope blocks final delivery; rejection
+  or expiry of an untouched proposal leaves original scope. **Only unaccepted
+  proposals can be cancelled**; accepted invoices remain separately payable.
+- Warranty defaults0/off. Days/terms freeze in Work; database trigger prevents later
+  rewriting. Buyer opens a case within deliveredAt+days. Staff delay does not expire
+  a timely case. Invalid-code replacement composes existing same-variant code pool
+  allocation, old-code retirement, case CAS, safe message and strict audit in one
+  transaction. Original delivery/payment/history remain. FILE/ACTIVATION/OTHER
+  discussions and resolutions use the existing protected order conversation.
+- `expert-bulk` previews up to20 selected held paid active virtual orders. Signed
+  five-minute tokens bind actor/text/recipients/Order versions. Per-recipient source
+  claims, strict audit and durable idempotency allow partial results and retries.
+  Reassignment/stale versions refuse that recipient; unexpected failures return a
+  safe per-order failure. No bulk delivery/financial mutation/shared secret channel.
+- Existing orders list/detail and buyer conversation own the UI integrations;
+  `components/store/expert-operations` contains scoped SDS-token parts. No protected
+  storefront redesign, address change, parallel menu, identity, queue or billing.
+
+### Migration and executed evidence
+
+- Additive migration265 `20270423120000_store_expert_operations`, listed unreleased
+  in the existing manifest, applied successfully twice to an empty isolated
+  PostgreSQL17 database. SQLite/PostgreSQL parity passes. Original tables/data are
+  retained; new state/amount checks, FK relationships and frozen-term triggers apply.
+- Non-root uid1000 Node22 Linux runtime, no `.env`, private dependency copy and
+  synthetic fixtures. The existing owner's3000 app/source/database were preserved.
+  Source/runtime SHA256 comparison:43 affected source files, zero mismatches.
+- `node scripts/run-pg-checks.cjs` with the16 named suites in the evidence receipt:
+  all passed. New suites cover real PostgreSQL decision/capacity races, exact buyer
+  and holder/Origin/role denials, offline holder continuation, atomic handoff, holds,
+  existing queue follow-up, frozen/automatic warranty, code replacement/replay,
+  separate canonical settlement and bulk partial/stale/idempotent results. Additional
+  deterministic fee settlement and buyer GET authorization assertions pass.
+- A private runtime fault removed the exact-buyer read predicate: the new regression
+  failed200-vs404. The source was restored byte-for-byte; the regression passed.
+-122 scoped unit tests passed (Store, Store-v2, Payments/SMS, Forms, returns/invoice,
+  worker step isolation and invoice subject/rules). Official installed TypeScript7,
+  source imports, architecture, schema/money schema, release manifest, money UI,
+  security and audit checks passed. Initial legacy typescript-api5.9 diagnostics/OOM
+  were not credited; the repository's actual compiler passed with the proper heap.
+- Real Edge UI:6 flows passed (manager profile; hold/resume/stage transfer; extra fee
+  acceptance/invoice; warranty code replacement; due queue; bulk preview/send).
+ 12 views at1440/390 in light/dark: scoped WCAG2A/AA/2.1A/AA axe0, document overflow0,
+  page errors0. Expanded roster and mobile screenshots were inspected. Browser first
+  exposed the UTC/local default hold date bug; corrected and the complete flow reran.
+- Scoped Semgrep3 rules and repository security check: no findings. Redacted
+  Gitleaks:0. React Doctor ran8 affected components, exit0 with27 advisories; its
+  maintainability subcheck remains incomplete. No suppression/install was introduced.
+- Independent read-only financial/security review by `workflow_map` reported no
+  concrete P0/P1/P2 in the proposed source/charge/settlement/warranty composition.
+  Later core corrections were independently exercised by the actual PG/browser
+  checks; do not treat that review as live-provider or full-release proof.
+
+### Limits, rollout and continuation
+
+No live SMS/gateway/foreign-site provider, full production build, hosted workflow,
+production migration, merge or deployment ran. New SMS kinds remain configurable
+through existing settings/preferences/limits. Production rollout needs the normal
+owner-controlled release and migration path; auto assignment stays off until a
+manager configures profiles, presence and per-product stages. Keep guarantee terms
+explicit. Code rollback disables new UI/worker behavior while retaining additive
+tables and all money/delivery/case history; never rewind a production database.
+
+No required implementation item remains in this bounded slice. Future enhancements
+such as cancelling an already accepted supplemental invoice or case-specific new
+private delivery artifacts require their own explicit Billing/Media composition.
+
+
 # Store expert conversation and combined delivery — 2026-12-02
 
 ## Authoritative checkout and owner decisions

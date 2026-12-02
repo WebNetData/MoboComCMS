@@ -451,6 +451,15 @@ export async function transitionOrder(input: {
   const write = async (tx: Prisma.TransactionClient) => {
     await input.beforeWrite?.(tx)
     await lockOrderWork(tx, input.orderId, input.scope)
+    if (virtual && to === 'DELIVERED') {
+      // Automatic delivery and staff commands serialize with fee proposals on the same Order.
+      if (!input.scope) {
+        const row = await tx.order.findUniqueOrThrow({ where: { id: input.orderId }, select: { updatedAt: true } })
+        if ((await tx.order.updateMany({ where: { id: input.orderId, status: 'PAID', updatedAt: row.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)) } })).count !== 1) throw new StoreError('سفارش هم‌زمان تغییر کرد', 409, 'CONFLICT')
+      }
+      await (await import('@/modules/store/server/expert-operations')).assertExpertWorkCanComplete(tx, input.orderId)
+      await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, input.orderId)
+    }
     if (['PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) await assertOrderDispatchReady(tx, input.orderId)
     if((to==='DELIVERED'||to==='SHIPPED')&&await tx.storePickup.findFirst({where:{orderId:input.orderId,status:{not:'COLLECTED'}},select:{orderId:true}}))throw new StoreError('این سفارش فقط با کد تحویل مشتری از صف تحویل حضوری بسته می‌شود',409)
     const changed = await tx.productDelivery.updateMany({
@@ -458,6 +467,7 @@ export async function transitionOrder(input: {
       data: { status: to, trackingCode, ...(note ? { deliveryNote: note } : {}), ...(encrypted ? { digitalDelivery: encrypted } : {}), deliveredAt: to === 'DELIVERED' ? new Date() : to === 'RETURNED' ? delivery.deliveredAt : null },
     })
     if (changed.count !== 1) throw new StoreError('وضعیت سفارش هم‌زمان تغییر کرد؛ صفحه را تازه کنید', 409, 'CONFLICT')
+    if (virtual && to === 'DELIVERED') await (await import('@/modules/store/server/expert-operations')).markExpertWorkComplete(tx, input.orderId)
     if (virtual && ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(to)) await tx.orderSecureRequest.updateMany({ where: { orderId: input.orderId, status: { in: ['OPEN', 'ANSWERED'] } }, data: { status: 'CANCELLED', encryptedValue: '' } })
     await tx.orderEvent.create({ data: { orderId: input.orderId, status: to, note: note || (to === 'SHIPPED' && trackingCode ? `کد رهگیری مرسوله: ${trackingCode}` : ''), actorId: input.actorId } })
     await input.commit?.(tx, { status: to, trackingCode })

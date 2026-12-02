@@ -38,6 +38,7 @@ const WORKER = {
  '@/modules/store/server/staff-delivery': {alertLateDeliveries: {checked: 0, alerted: 0}},
  '@/modules/store/server/secure-requests': {cleanupExpiredOrderSecureRequests: {count: 0}},
  '@/modules/store/server/order-conversation': {remindWaitingOrderCustomers: {checked: 0, queued: 0}},
+ '@/modules/store/server/expert-operations': {runExpertOperationFollowups: {notified: 0}, runConfiguredExpertAutoAssignment: {assigned: 0, skipped: 0}},
 }
 test('a failing release step does not hold back the other engagement steps, and the run still fails', async () => {
  const jobs = load('src/modules/content/server/jobs.ts', ENGAGEMENT, ['processTrackReleaseNotifications'])

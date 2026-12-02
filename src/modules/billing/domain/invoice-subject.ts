@@ -37,6 +37,10 @@ export function invoiceSubject(input: InvoiceSubjectInput): { title: string; det
       detail: str(meta.invoiceText, 500) || (Number.isSafeInteger(id) && id > 0 ? `درخواست شمارهٔ ${id.toLocaleString('fa-IR')}` : ''),
     }
   }
+  if (meta.kind === 'store-supplement') {
+    const id = Number(meta.sourceOrderId)
+    return { title: `هزینه تکمیلی: ${str(meta.title, 100) || 'خدمت سفارش'}`, detail: Number.isSafeInteger(id) && id > 0 ? `مربوط به سفارش ${id.toLocaleString('fa-IR')}` : '' }
+  }
   if (meta.kind === 'membership') {
     const days = Number(meta.days)
     return { title: `اشتراک ویژهٔ ${str(meta.planName, 80) || site}`, detail: days > 0 ? `اعتبار ${days.toLocaleString('fa-IR')} روزه در ${site}` : '' }

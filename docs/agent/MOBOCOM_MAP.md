@@ -1,3 +1,9 @@
+Store expert operations2026-12-02: Store `server/expert-operations`,
+`server/order-services` and `server/expert-bulk` extend canonical Order assignment,
+Billing child invoice, Support conversation/work queue and Notifications/Jobs.
+Existing orders list/detail and buyer conversation compose the UI. Authoritative
+checkout `.mobocom/store-expert-operations`; [handoff](handoffs/STORE_EXPERT_DELIVERY.md).
+
 Store expert delivery2026-12-02: `store/server/order-conversation` composes the
 existing Support thread, encrypted ProductDelivery, private order files and code
 inventory. Explicit holder completion needs no customer acknowledgment; secure

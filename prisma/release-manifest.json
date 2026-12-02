@@ -1194,6 +1194,7 @@
     "20270419180000_pay_wallet_resolution",
     "20270420120000_pay_overpayment_resolution",
     "20270421120000_pay_reported_receipt_amount",
-    "20270422120000_store_expert_delivery"
+    "20270422120000_store_expert_delivery",
+    "20270423120000_store_expert_operations"
   ]
 }

@@ -1,3 +1,11 @@
+Store expert operations2026-12-02: operational `StoreExpertProfile` references the
+same canonical UserId and never grants authority. `StoreExpertWork` freezes stages
+and warranty promises; Order.assigneeId remains the sole holder. Store-owned
+OrderServiceCharge acceptance creates a separate canonical Billing child Order/Invoice,
+preserving the original paid financial record. OrderServiceCase composes the existing
+Support conversation and code pool. Due holds extend the existing work queue and
+Jobs/Inbox; bulk messages never own finance/fulfilment. [Contracts and evidence](handoffs/STORE_EXPERT_DELIVERY.md).
+
 Store expert delivery2026-12-02: Store's `server/order-conversation` composes
 Support's existing source-linked thread, encrypted ProductDelivery/private files,
 canonical code inventory and durable Inbox/SMS. No parallel conversation, identity,

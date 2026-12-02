@@ -23,6 +23,11 @@ export async function notifyUserEventResult(event: { id?: number; userId: number
   const skip = (skipReason: SmsSkipReason) => sendSmsResult({ deliveryKey: key, phone: user.phone || '', event: event.kind, userId: event.userId, text: '', skipReason }, config)
   if (moduleOff) return skip('MODULE_DISABLED')
   if (['STORE_ACTION_REQUIRED', 'STORE_CUSTOMER_REPLY'].includes(event.kind) && (!event.id || !await (await import('@/modules/store/server/order-conversation')).orderConversationNoticeCurrent(await db.userNotification.findUniqueOrThrow({ where: { id: event.id } })))) return skip('TRANSACTION_CHANGED')
+  if (['STORE_EXPERT_FOLLOWUP', 'STORE_SERVICE_UPDATE', 'ORDER_STATUS'].includes(event.kind) && event.id) {
+    const stored = await db.userNotification.findUniqueOrThrow({ where: { id: event.id } })
+    if (!await (await import('@/modules/store/server/expert-operations')).expertOperationNoticeCurrent(stored)) return skip('TRANSACTION_CHANGED')
+    if (event.kind === 'STORE_SERVICE_UPDATE' && !await (await import('@/modules/store/server/order-services')).serviceChargeNoticeCurrent(stored)) return skip('TRANSACTION_CHANGED')
+  }
   if (!setting?.enabled) return skip('EVENT_DISABLED')
   if (!isReady(config)) return skip('PANEL_NOT_READY')
   // Ordinary alerts require a verified phone; Store transaction messages additionally bind the saved order and phone.

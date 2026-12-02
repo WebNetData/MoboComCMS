@@ -1,3 +1,9 @@
+Store expert operations2026-12-02: GOOD bounded local. Expertise/presence/capacity
+routing; atomic stages/handoff; separately paid additional scope; held-work follow-up
+in the existing queue; frozen digital warranty/cases/code replacement; signed-preview
+bulk common messages.16 PG suites,122 units and Edge6flows/12views passed; no production
+or live-provider readiness claim. [Evidence and limits](handoffs/STORE_EXPERT_DELIVERY.md).
+
 Store expert conversation/delivery2026-12-02: GOOD bounded local. Existing
 Store/Support/Media/code-inventory owners compose two-way messages/images,
 holder-bound encrypted short-lived inputs, combined result/no buyer confirmation,
