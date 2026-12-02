@@ -1,8 +1,9 @@
 ## Underpaid bot purchase wallet disposition — clarification 2026-12-02
 
 Implementation completed locally on dev in .mobocom/pay-sms-fee-share after
-owner-merged PR553/main ec032faa and accepted spec2f1e1b14. Source is awaiting
-commit/PR; this is not released or deployed. Unrelated PayLanding.module.css
+owner-merged PR553/main ec032faa and accepted spec2f1e1b14. Implementation ed0c0181 is pushed in
+[PR #554](https://github.com/WebNetData/MoboComCMS/pull/554), dev -> main, ready
+for owner review. This is not released or deployed. Unrelated PayLanding.module.css
 remains excluded. User supplies Mirzabot and Ciro public sources; reviewed pinned
 references and limitations are in examples/integrations/bot-wallet/README.md.
 
@@ -69,7 +70,9 @@ tests use disposable DBs, UID1000/NOSUPERUSER; reports under ignored parent
 - Graphify incremental refresh passed:3511 source files; static relationship
   evidence only. Independent reviewer wallet_resolution_review closed P1 refund
   bypass and P2 installer ordering after fixes, with no remaining scoped blocker;
-  reviewer ran no tests. Source/SAST/secrets final results recorded below.
+  reviewer ran no tests. Final reviewer rechecked receipt-before-VOID ordering, maintained upgrade and
+manifest: no blockers; reviewer ran no tests. Source/SAST/secrets final results
+recorded below.
 
 Root causes/regressions: existing invoice receipt-hold initially blocked VOID in
 the new automatic path; executable failing PG case established it, then receipt
