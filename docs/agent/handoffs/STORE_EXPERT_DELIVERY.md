@@ -1,5 +1,12 @@
 ## Expert operations continuation — 2026-12-02
 
+Verified implementation commit: `e530ba16` (`feat(store): add expert routing stages
+charges and digital aftercare`). The following receipt updates documentation only.
+Private test container, database, role and cookie file were removed. The original
+owner app's source bind is intact; `/api/health/ready` and `/api/auth/session` on3000
+both returned200 after cleanup. Exact sanitized cleanup results are in the evidence
+JSON. Root `main` and its unrelated untracked skill directory were left untouched.
+
 **Authoritative checkout:** `.mobocom/store-expert-operations`, branch
 `feat/store-expert-operations-2026-12-02`, base
 `498847c4e9af3b4a5fab44da0edc136d4d59096d`. Previous PR558 was owner-merged
