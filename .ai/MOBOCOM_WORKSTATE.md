@@ -8,7 +8,9 @@ actual-amount wallet review defaults correctly, including fee-only shortfalls.
 Additive263, V1 preserved/V2 whole-wallet enhanced.22 Pay PG,72 units, populated
 upgrade, synthetic source/scheduler/race, native receiver and actual Edge1440/390/
 axe0 pass. Independent findings fixed, fixtures cleaned. Local preview shown;
-commit/PR record follows. No production/build/release/provider action; unrelated
+implementation6218780c in
+[PR #556](https://github.com/WebNetData/MoboComCMS/pull/556), dev -> main, for
+owner review. No production/build/release/provider action; unrelated
 PayLanding CSS excluded. [Evidence/setup/limits](../docs/agent/handoffs/MOBOCOM_PAY.md#automatic-checkout-usdt-source-and-actual-receipt-amounts--2026-12-02).
 
 # Overpayment service and wallet choices — 2026-12-02
