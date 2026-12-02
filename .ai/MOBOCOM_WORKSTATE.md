@@ -1,5 +1,16 @@
 # Store shipping areas and parcel tracking — 2026-12-02
 
+## Store professional backlog — 2026-12-03, in progress
+
+Owner authorized all38 selected Store features. Continue `.mobocom/store-professional`,
+`feat/store-professional-2026-12-03`, based on merged PR561/main66cc2f5f.
+First slice1/2/10/17/18 passed7 native PG suites,67 units, types/scoped gates,
+20 actual themed/responsive axe-clean views, real download/Admin save/checkout
+and a detected/restored stale-review fault. Separate delegated review was blocked
+by model quota. #8 prototype has4 units; integration/browser pending. Other32 remain
+pending; do not describe the whole request as done. [Current files, checks,
+private runtime, gaps and next action](../docs/agent/handoffs/STORE_PROFESSIONAL.md).
+
 ## Store purchase library continuation — 2026-12-03
 
 Authoritative `.mobocom/store-purchase-library`,

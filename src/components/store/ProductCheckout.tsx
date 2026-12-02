@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useRouter } from '@/platform/routing/navigation'
+import FinalOrderReview from './FinalOrderReview'
 import CheckoutError from '@/components/CheckoutError'
 import { AddressDialog, AddressSummary, useAddresses, type SavedAddress } from '@/components/store/AddressBook'
 import { fetchWalletBalance, money, startCheckout, type CheckoutGatewayChoice } from '@/modules/checkout/ui/client'
@@ -10,6 +11,7 @@ import { WEEKDAY_FA, type ScheduleDay } from '@/modules/shipping/domain/shipping
 
 type Item = {
   productId: number; slug: string; name: string; image: string; variantId: number | null; variantName: string; inStock: boolean
+  purchaseInfo?: import('@/modules/store/domain/purchase-info').PurchaseInfo
   currency: string; price: number; regularPrice: number; shipping: number
 }
 type Delivery = { enabled: boolean; days: ScheduleDay[]; pickup?: {enabled:boolean;address:string;instructions:string} }
@@ -18,7 +20,7 @@ const dayMonth = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric',
 const fullDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 const asDate = (day: string) => new Date(`${day}T12:00:00Z`)
 /** Codes whose server message is already written for the customer. */
-const SHIPPING_CODES = new Set(['SHIPPING_REQUIRED', 'ADDRESS_NOT_FOUND', 'DELIVERY_REQUIRED', 'DELIVERY_SLOT_INVALID', 'DELIVERY_SLOT_FULL', 'OUT_OF_STOCK', 'VARIANT_NOT_FOUND', 'MEMBERS_ONLY'])
+const SHIPPING_CODES = new Set(['REVIEW_CHANGED', 'PRICE_CHANGED', 'SHIPPING_REQUIRED', 'ADDRESS_NOT_FOUND', 'DELIVERY_REQUIRED', 'DELIVERY_SLOT_INVALID', 'DELIVERY_SLOT_FULL', 'OUT_OF_STOCK', 'VARIANT_NOT_FOUND', 'MEMBERS_ONLY'])
 
 export default function ProductCheckout({ item, delivery, gateways, orderPauseNotice = '' }: { orderPauseNotice?: string; item: Item; delivery: Delivery; gateways: CheckoutGatewayChoice[] }) {
   const router = useRouter()
@@ -69,14 +71,17 @@ export default function ProductCheckout({ item, delivery, gateways, orderPauseNo
     if (response?.ok && Array.isArray(body?.days)) setDays(body.days)
   }
 
-  async function pay() {
+  const checkoutInput: Parameters<typeof startCheckout>[0] = {
+
+        productId: item.productId, variantId: item.variantId || undefined, addressId: pickup ? undefined : address?.id, shippingMode:pickup ? 'PICKUP' : 'SHIP',
+        delivery: !pickup && slot && day ? { date: day.date, slotId: slot.id } : undefined, gatewayRef: gatewayRef || undefined,
+      }
+
+  async function pay(fingerprint: string) {
     if (missing || (!pickup && !address)) return
     setBusy(true); setError(null)
     try {
-      const result = await startCheckout({
-        productId: item.productId, variantId: item.variantId || undefined, addressId: pickup ? undefined : address?.id, shippingMode:pickup ? 'PICKUP' : 'SHIP',
-        delivery: !pickup && slot && day ? { date: day.date, slotId: slot.id } : undefined, gatewayRef: gatewayRef || undefined,
-      })
+      const result = await startCheckout({ ...checkoutInput, expectedReview: fingerprint })
       if (result.ok) {
         if (result.paid || result.invoiceUrl) router.push(`/payment/result?invoice=${result.invoiceNumber}`)
         else if (result.paymentUrl) window.location.href = result.paymentUrl
@@ -177,9 +182,7 @@ export default function ProductCheckout({ item, delivery, gateways, orderPauseNo
           {balance > 0 && <div><dt>از کیف پول</dt><dd>−{fmt(Math.min(balance, total))}</dd></div>}
           <div className="sh-total"><dt>مبلغ قابل پرداخت</dt><dd>{fmt(Math.max(0, total - balance))}</dd></div>
         </dl>
-        <button type="button" className="sh-btn sh-btn-primary sh-pay" disabled={busy || !!missing} onClick={() => void pay()}>
-          {busy ? 'در حال ثبت سفارش…' : covered ? 'ثبت سفارش و پرداخت از کیف پول' : 'ثبت سفارش و پرداخت'}
-        </button>
+        <FinalOrderReview key={JSON.stringify([checkoutInput, item, balance])} request={{ ...checkoutInput, kind: 'product' }} lines={[{ id: item.productId, name: item.name, variantName: item.variantName, quantity: 1, kind: 'PHYSICAL', purchaseInfo: item.purchaseInfo }]} destination={pickup ? `تحویل حضوری: ${delivery.pickup?.address || ''}` : address ? `${address.recipient}؛ ${address.city}؛ ${address.address}` : ''} schedule={!pickup && slot && day ? `${fullDate.format(asDate(day.date))}؛ ساعت ${slot.label}` : ''} disabled={!!missing} busy={busy} onConfirm={fingerprint => void pay(fingerprint)} />
         {missing && <p className="sh-muted sh-center">{missing}</p>}
         <p className="sh-fineprint">{pickup?'کالا پس از پرداخت و آماده‌سازی، با کد تحویل به شما داده می‌شود.':'با ثبت سفارش، زمان ارسال برای شما رزرو می‌شود. سفارش پرداخت‌نشده پس از دو ساعت آزاد می‌شود.'}</p>
         <div ref={errorRef} tabIndex={-1} className="sh-error-slot">

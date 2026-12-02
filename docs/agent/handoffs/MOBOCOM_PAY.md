@@ -1,3 +1,18 @@
+## Store checkout review compatibility — 2026-12-03
+
+Store professional slice1 extends canonical Checkout with an explicit read-only
+preview path and optional expectedReview comparison before placement. Existing
+commands and idempotent replay retain their semantics. Prices, promotions,
+shipping, Wallet and gateway choice are computed by the same owners; no preview
+order/invoice/reservation/debit is written. Native PostgreSQL proves real paid
+placement and one debit on replay, rejects stale terms/price/destination/current
+address, and detects deliberate removal of the review guard in an isolated copy.
+Shipping/quotation/regression suites and actual browser checkout passed. Detailed
+scope/evidence: [Store professional handoff](STORE_PROFESSIONAL.md).
+The delegated independent reviewer was unavailable due model quota; separate
+payment review is still unverified, so this is not merge/release readiness.
+No live provider, funds or production action ran.
+
 ## Store line delivery compatibility — 2026-12-03
 
 Store purchase promises freeze on canonical OrderLine at Checkout/Counter; manual

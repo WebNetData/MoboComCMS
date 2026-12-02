@@ -25,6 +25,7 @@ test('the actual cart checkout sends unpaid bank payments to the gateway before 
   {paid: true, paymentUrl: 'https://bank.example.invalid/old', invoiceUrl: '/invoice/MB-TEST', expected: surface === 'dashboard' ? '/dashboard/payment/result?invoice=MB-TEST' : '/payment/result?invoice=MB-TEST', full: surface === 'dashboard'},
  ]) {
   const navigations = [], mod = {exports: {}}
+  const ReviewMarker = () => null
   new Function('require', 'module', 'exports', 'window', source)(name => {
    if (name === 'react') return {useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useMemo: fn => fn(), useEffect: () => {}, useRef: () => ({current: null})}
    if (name === '@/platform/routing/navigation') return {useRouter: () => ({push: url => navigations.push({url, full: false})})}
@@ -32,14 +33,15 @@ test('the actual cart checkout sends unpaid bank payments to the gateway before 
    if (name === '@/modules/store/ui/cart-client') return {checkoutCart: async () => ({ok: true, invoiceNumber: 'MB-TEST', ...scenario})}
    if (name === '@/components/store/AddressBook') return {useAddresses: () => ({addresses: [], error: '', reload: async () => {}})}
    if (name === './useCarrierQuotes') return {useCarrierQuotes: () => ({carriers: null, error: '', retry: () => {}})}
+   if (name === './FinalOrderReview') return {default: ReviewMarker}
    if (name === './GiftOptions') return giftOptions
    if (name.startsWith('@/')) return {}
    return require(name)
   }, mod, mod.exports, {location: {assign: url => navigations.push({url, full: true})}})
   const tree = mod.exports.default({surface, cart: {lines: [], currency: 'IRT', count: 1, itemsTotal: 100, listTotal: 100, saving: 0, shipping: 0, hasPhysical: false, blocked: false}, delivery: {enabled: false, days: []}, gateways: []})
   let pay
-  function walk(node) { if (!node || typeof node !== 'object') return; if (Array.isArray(node)) return node.forEach(walk); if (node.type === 'button' && node.props.className?.includes('sh-pay')) pay = node; walk(node.props?.children) }
-  walk(tree); assert.ok(pay); pay.props.onClick(); await tick()
+  function walk(node) { if (!node || typeof node !== 'object') return; if (Array.isArray(node)) return node.forEach(walk); if (node.type === ReviewMarker) pay = node; walk(node.props?.children) }
+  walk(tree); assert.ok(pay); assert.deepEqual(navigations, [], 'rendering a final review never initiates payment'); pay.props.onConfirm('a'.repeat(64)); await tick()
   assert.deepEqual(navigations, [{url: scenario.expected, full: scenario.full}], `${surface}: ${JSON.stringify(scenario)}`)
  }
 })

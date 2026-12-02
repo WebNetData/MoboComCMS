@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useRouter } from '@/platform/routing/navigation'
 import s from './expert-operations.module.css'
 import { formatMoney, toMinor } from '@/shared/money'
 
@@ -22,6 +23,7 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 const localInput = (iso: string) => { const date = new Date(iso); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16) }
 
 export default function ServicesPanel({ orderId, role }: { orderId: number; role: Role }) {
+  const router = useRouter()
   const url = endpoint(role, orderId)
   const [data, setData] = useState<Snapshot | null>(null)
   const [loading, setLoading] = useState(true)
@@ -46,6 +48,7 @@ export default function ServicesPanel({ orderId, role }: { orderId: number; role
     try {
       const result = await post<Snapshot>(url, body)
       setData(result); setNotice(message); if (retryKey) setCaseKey(null)
+      if (role === 'customer') router.refresh()
       return true
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'ثبت درخواست انجام نشد.'); return false }
     finally { setBusy(false) }
@@ -65,7 +68,7 @@ export default function ServicesPanel({ orderId, role }: { orderId: number; role
     if (await mutate(body, 'درخواست بررسی ضمانت ثبت شد.', true)) element.reset()
   }
 
-  return <section className={`sa-card ${s.panel}`} aria-labelledby={`services-${role}-${orderId}`} aria-busy={loading || busy}>
+  return <section className={`sa-card ${s.panel}`} id={role === 'customer' ? 'order-additional-services' : undefined} aria-labelledby={`services-${role}-${orderId}`} aria-busy={loading || busy}>
     <header className="sa-card-head"><div><h2 id={`services-${role}-${orderId}`}>{role === 'admin' ? 'هزینه‌های تکمیلی و ضمانت' : 'هزینه‌های تکمیلی و ضمانت'}</h2><small>{role === 'admin' ? 'پیشنهاد هزینه و رسیدگی به درخواست‌های ضمانت' : 'پیشنهادهای هزینه و درخواست‌های پشتیبانی همین سفارش'}</small></div></header>
     {error && <p className="sa-notice is-error" role="alert">{error}</p>}{notice && <p className="sa-notice is-ok" role="status">{notice}</p>}
     {loading && !data && <p role="status">در حال دریافت خدمات سفارش…</p>}

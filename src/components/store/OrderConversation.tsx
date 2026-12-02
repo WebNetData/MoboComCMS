@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { EXPERT_TICKET_SECURITY, type ExpertOrderTicket as Ticket } from '@/modules/support/domain/expert-order-ticket'
 import type { OrderConversationDelivery } from '@/modules/store/domain/order-conversation'
 import type { DeliveryNotice } from '@/modules/store/domain/delivery-details'
@@ -17,6 +18,7 @@ type ConversationTicket = Ticket & { messages: Message[] }
 type Snapshot = { ticket: ConversationTicket | null; delivery: OrderConversationDelivery | null; assigneeName: string | null; status: string }
 
 export default function OrderConversation({ orderId, resultOnly = false, presentation }: { orderId: number; resultOnly?: boolean; presentation?: { notices?: DeliveryNotice[]; card?: DeliveryCardData | null; note?: string } }) {
+  const router = useRouter()
   const endpoint = `/api/store/orders/${orderId}/conversation`
   const [data, setData] = useState<Snapshot | null>(null)
   const [reply, setReply] = useState('')
@@ -60,15 +62,16 @@ export default function OrderConversation({ orderId, resultOnly = false, present
       if (!response.ok) throw new Error(result.error || 'ارسال پاسخ ممکن نشد.')
       if (!mounted.current || sequence !== requestSequence.current) return
       setData(result); setReply(''); setFiles([])
+      router.refresh()
     } catch (problem) { if (mounted.current && requestSequence.current === sequence) setError(problem instanceof Error ? problem.message : 'ارسال پاسخ ممکن نشد.') }
     finally { if (mounted.current) setBusy(false) }
   }
 
   if (resultOnly) return data?.delivery ? <section className={s.result} aria-label="نتیجهٔ سفارش"><h3>نتیجهٔ سفارش</h3><DeliveredDetails orderId={orderId} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></section> : null
 
-  if (!data && !error) return <section className="sx-my-card" aria-busy="true"><p role="status">در حال دریافت گفت‌وگوی سفارش…</p></section>
-  if (error && !data) return <section className="sx-my-card"><p role="alert">{error}</p><button className="sx-link" type="button" onClick={() => { setError(''); setRevision(value => value + 1) }}>تلاش دوباره</button></section>
-  return <section className="sx-my-card" aria-labelledby={`order-conversation-${orderId}`}>
+  if (!data && !error) return <section className="sx-my-card" id="order-conversation" aria-busy="true"><p id="order-secure-input" role="status">در حال دریافت گفت‌وگوی سفارش…</p></section>
+  if (error && !data) return <section className="sx-my-card" id="order-conversation"><p role="alert">{error}</p><button className="sx-link" type="button" onClick={() => { setError(''); setRevision(value => value + 1) }}>تلاش دوباره</button></section>
+  return <section className="sx-my-card" id="order-conversation" aria-labelledby={`order-conversation-${orderId}`}>
     <header><h2 id={`order-conversation-${orderId}`}>گفتگو دربارهٔ سفارش</h2><p>{data?.assigneeName ? `کارشناس: ${data.assigneeName}` : 'تیم فروشگاه پاسخ‌گوی شماست'}</p></header>
     <BuyerOperationsStatus orderId={orderId} />
     {data?.delivery && <div className={s.result}><h3>نتیجهٔ انجام سفارش</h3>{data.delivery.deliveredAt && <time>{new Date(data.delivery.deliveredAt).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })}</time>}{presentation?.note && <p>{presentation.note}</p>}<DeliveredDetails orderId={orderId} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></div>}

@@ -13,6 +13,7 @@ import { restockConsumedInventory } from '@/modules/catalog/server/inventory'
 import { FULFILMENT_LABEL, StoreError, canMoveTo, isFulfilmentStatus, type FulfilmentStatus } from '@/modules/store/domain/store'
 import { minorToNumber } from '@/shared/money'
 import { maskAnswers } from '@/modules/store/domain/order-inputs'
+import { customerOrderActions } from '@/modules/store/server/customer-actions'
 import { openAnswers } from '@/modules/store/server/order-inputs'
 import { jalaliDayLabel } from '@/shared/time/jalali'
 import { lockOrderWork, orderVisibility, type OrderWorkScope } from '@/modules/store/server/order-work'
@@ -118,6 +119,7 @@ export async function recoverStoreSaleRecords(limit = 20, days = 3, now = new Da
 
 export const CUSTOMER_TABS = [
   { key: 'current', label: 'جاری' },
+  { key: 'action', label: 'نیازمند اقدام' },
   { key: 'unpaid', label: 'در انتظار پرداخت' },
   { key: 'delivered', label: 'تحویل شده' },
   { key: 'returned', label: 'مرجوع شده' },
@@ -125,9 +127,10 @@ export const CUSTOMER_TABS = [
 ] as const
 export type CustomerTab = (typeof CUSTOMER_TABS)[number]['key']
 
-function customerWhere(userId: number, tab: CustomerTab): Prisma.OrderWhereInput {
+function customerWhere(userId: number, tab: CustomerTab, actionIds: number[]): Prisma.OrderWhereInput {
   const base = { ...STORE_ORDER, userId }
   switch (tab) {
+    case 'action': return { ...base, status: 'PAID', id: { in: actionIds } }
     case 'unpaid': return { ...base, status: 'PENDING' }
     case 'delivered': return { ...base, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } } }
     case 'returned': return { ...base, productDelivery: { is: { status: 'RETURNED' } } }
@@ -146,20 +149,22 @@ export function orderState(order: { status: string; productDelivery: { status: s
   return { key: status, label, tone: status === 'DELIVERED' ? 'ok' : status === 'CANCELLED' || status === 'RETURNED' ? 'bad' : 'info' }
 }
 
-export async function customerOrders(userId: number, tab: CustomerTab) {
+export async function customerOrders(userId: number, tab: CustomerTab, actionsEnabled = true) {
+  const actionOrders = actionsEnabled ? await customerOrderActions(userId) : new Map<number, never[]>()
+  const actionIds = [...actionOrders.keys()]
   const [orders, counts] = await Promise.all([
     db.order.findMany({
-      where: customerWhere(userId, tab), orderBy: { createdAt: 'desc' }, take: 50,
+      where: customerWhere(userId, tab, actionIds), orderBy: { createdAt: 'desc' }, take: 50,
       include: { ...LINE_INCLUDE, productDelivery: { select: { status: true } }, invoice: { select: { number: true } } },
     }),
-    Promise.all(CUSTOMER_TABS.map((item) => db.order.count({ where: customerWhere(userId, item.key) }))),
+    Promise.all(CUSTOMER_TABS.map((item) => item.key === 'action' ? actionOrders.size : db.order.count({ where: customerWhere(userId, item.key, actionIds) }))),
   ])
   return {
     counts: Object.fromEntries(CUSTOMER_TABS.map((item, index) => [item.key, counts[index]])) as Record<CustomerTab, number>,
     orders: orders.map((order) => ({
       id: order.id, createdAt: order.createdAt, total: minorToNumber(order.totalMinor, order.currency), currency: order.currency,
       state: orderState(order), invoiceNumber: order.invoice?.number || '', paymentUrl: order.status === 'PENDING' ? order.paymentUrl : '',
-      lines: orderLines(order),
+      lines: orderLines(order), needsAction: actionOrders.has(order.id),
     })),
   }
 }

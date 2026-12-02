@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
+import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { db } from '@/platform/database/prisma'
 import { isMember, opensMembersOnly } from '@/modules/membership/server/membership'
 import { MAX_CART_LINES, StoreError, lineLimit, normalizeQuantity } from '@/modules/store/domain/store'
@@ -119,6 +120,7 @@ async function lockCart(tx: Prisma.TransactionClient, cartId: number, owner: Car
 }
 
 export type CartLineView = {
+  purchaseInfo?: import('@/modules/store/domain/purchase-info').PurchaseInfo
   id: number
   productId: number
   variantId: number | null
@@ -237,6 +239,7 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[]): Promis
       id: row.id, productId: product.id, variantId: variant?.id ?? null, slug: product.slug, name: product.name,
       variantName: variant?.name || '', attributes, image: product.image, brand: product.brand?.name || '', kind: product.kind, instant: deliversInstantly(product),
       quantity, maxQuantity: limit,
+      purchaseInfo: readPurchaseInfo(product.purchaseInfo),
       unitPrice: minorToNumber(price.unitMinor, price.currency), listPrice: price.listMinor ? minorToNumber(price.listMinor, price.currency) : 0,
       lineTotal: minorToNumber(lineMinor, price.currency), currency: price.currency,
       inputs: maskAnswers(answers).map((answer) => ({ label: answer.label, value: answer.value })),

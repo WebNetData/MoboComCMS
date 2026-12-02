@@ -1,5 +1,6 @@
 'use client'
 
+import FinalOrderReview from './FinalOrderReview'
 import GiftOptions, { type GiftChoice } from './GiftOptions'
 import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'
 
@@ -23,7 +24,7 @@ const dayMonth = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric',
 const fullDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 const asDate = (day: string) => new Date(`${day}T12:00:00Z`)
 /** Codes whose server message is already written for the customer. */
-const PLAIN_CODES = new Set(['NETWORK_ERROR', 'CHECKOUT_RESPONSE_INVALID', 'NO_CARRIER', 'CARRIER_UNAVAILABLE', 'SHIPPING_REQUIRED', 'ADDRESS_NOT_FOUND', 'DELIVERY_REQUIRED', 'DELIVERY_SLOT_INVALID', 'DELIVERY_SLOT_FULL', 'OUT_OF_STOCK', 'VARIANT_NOT_FOUND', 'MEMBERS_ONLY', 'QUANTITY_LIMIT', 'CART_EMPTY', 'CART_BLOCKED', 'CART_FULL', 'MIXED_CURRENCY', 'PRODUCT_NOT_FOUND', 'VARIANT_REQUIRED', 'GIFT_INVALID', 'GIFT_UNAVAILABLE', 'GIFT_WRAP_UNAVAILABLE'])
+const PLAIN_CODES = new Set(['NETWORK_ERROR', 'CHECKOUT_RESPONSE_INVALID', 'REVIEW_CHANGED', 'PRICE_CHANGED', 'NO_CARRIER', 'CARRIER_UNAVAILABLE', 'SHIPPING_REQUIRED', 'ADDRESS_NOT_FOUND', 'DELIVERY_REQUIRED', 'DELIVERY_SLOT_INVALID', 'DELIVERY_SLOT_FULL', 'OUT_OF_STOCK', 'VARIANT_NOT_FOUND', 'MEMBERS_ONLY', 'QUANTITY_LIMIT', 'CART_EMPTY', 'CART_BLOCKED', 'CART_FULL', 'MIXED_CURRENCY', 'PRODUCT_NOT_FOUND', 'VARIANT_REQUIRED', 'GIFT_INVALID', 'GIFT_UNAVAILABLE', 'GIFT_WRAP_UNAVAILABLE'])
 const PROMO_MESSAGES: Record<string, string> = {
   PROMOTION_INVALID: 'کد تخفیف نامعتبر است', PROMOTION_NOT_FOUND: 'کد تخفیف پیدا نشد', PROMOTION_INACTIVE: 'این کد تخفیف فعال نیست یا منقضی شده',
   PROMOTION_SCOPE: 'این کد برای این سفارش قابل استفاده نیست', PROMOTION_MINIMUM: 'مبلغ سفارش به حداقل لازم برای این کد نرسیده', PROMOTION_EXHAUSTED: 'ظرفیت استفاده از این کد تمام شده',
@@ -108,11 +109,8 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
     if (response?.ok && Array.isArray(body?.days)) setDays(body.days)
   }
 
-  async function pay() {
-    if (missing) return
-    setBusy(true); setError(null)
-    try {
-      const result = await checkoutCart({
+  const checkoutInput: Parameters<typeof checkoutCart>[0] = {
+
         shippingMode: pickup ? 'PICKUP' : 'SHIP',
         gift: cart.hasPhysical && giftOptions?.enabled && gift.enabled ? { ...gift, wrap: giftOptions.wrapEnabled && gift.wrap } : undefined,
         surface: surface === 'dashboard' ? 'dashboard' : undefined,
@@ -122,7 +120,14 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
         expectedShipping: physical && byCarrier && carrier && carriers ? { carrierId: carrier.carrierId, feeMinor: carrier.feeMinor, currency: cart.currency, revision: carriers.revision } : undefined,
         gatewayRef: gatewayRef || undefined,
         discountCode: code.trim() || undefined,
-      }, quotation)
+      }
+  const reviewRequest = { ...checkoutInput, ...(quotation ? { quotationToken: quotation.token, quotationFingerprint: quotation.fingerprint } : {}) }
+
+  async function pay(fingerprint: string) {
+    if (missing) return
+    setBusy(true); setError(null)
+    try {
+      const result = await checkoutCart({ ...checkoutInput, expectedReview: fingerprint }, quotation)
       if (result.ok) {
         const destination = checkoutDestination(result, surface)
         if (destination) {
@@ -259,9 +264,7 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
           {!quotation && (!codeOpen ? <button type="button" className="sh-link" onClick={() => setCodeOpen(true)}><StoreIcon name="percent" size={15} />کد تخفیف دارید؟</button>
             : <label><span>کد تخفیف</span><input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} dir="ltr" maxLength={32} placeholder="CODE" /><small>تخفیف هنگام ثبت سفارش اعمال و در فاکتور نمایش داده می‌شود.</small></label>)}
         </div>
-        <button type="button" className="sh-btn sh-btn-primary sh-pay" disabled={busy || !!missing} onClick={() => void pay()}>
-          {busy ? 'در حال ثبت سفارش…' : covered ? 'ثبت سفارش و پرداخت از کیف پول' : 'ثبت سفارش و پرداخت'}
-        </button>
+        <FinalOrderReview key={JSON.stringify([reviewRequest, cart.lines, balance])} request={reviewRequest} lines={cart.lines} destination={pickup ? `تحویل حضوری: ${delivery.pickup?.address || ''}` : physical && address ? `${address.recipient}؛ ${address.city}؛ ${address.address}${carrier ? `؛ ${carrier.name}${carrier.collect ? '؛ پس‌کرایه' : ''}` : ''}` : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است'} schedule={physical && slot && day ? `${fullDate.format(asDate(day.date))}؛ ساعت ${slot.label}` : ''} disabled={!!missing} busy={busy} onConfirm={fingerprint => void pay(fingerprint)} />
         {missing && <p className="sh-muted sh-center">{missing}</p>}
         <p className="sh-fineprint">{physical ? 'با ثبت سفارش، کالاها و زمان ارسال برای شما رزرو می‌شوند. سفارش پرداخت‌نشده پس از مدتی آزاد می‌شود.' : 'با ثبت سفارش، کالاها برای شما رزرو می‌شوند.'}</p>
         <div ref={errorRef} tabIndex={-1} className="sh-error-slot">

@@ -31,7 +31,7 @@ export async function serviceMessage(tx: Prisma.TransactionClient, orderId: numb
   const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true, assigneeId: true } })
   if (order.userId === null) throw new StoreError('خریدار سفارش در دسترس نیست', 409)
   const ticket = await ensureOrderConversation(tx, orderId, order.userId, order.assigneeId)
-  const messageId = await persistTicketReply(tx, ticket, actor.id, { message: sanitizeMessage(message), staffReply: staff, internal: false })
+  const messageId = await persistTicketReply(tx, ticket, actor.id, { message: sanitizeMessage(message), staffReply: staff, internal: false, responseRequired: false })
   if (!messageId) throw new StoreError('گفت‌وگو هم‌زمان تغییر کرد', 409)
   if (staff) await notifyTicketReply(ticket.id, order.userId, messageId, tx)
   else await notifyOrderCustomerReply(tx, orderId, order.assigneeId, messageId)

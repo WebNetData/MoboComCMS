@@ -77,7 +77,7 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
     await tx.orderLineDelivery.create({ data: { orderId, lineId, digitalDelivery: secret ? encryptDigitalDelivery(secret) : '', completionKey: requestKey, completionHash: hash, deliveredBy: actor.id, deliveredAt: now, expiresAt } })
     const message = `نتیجهٔ «${line.name.slice(0, 100)}» ثبت شد؛ اطلاعات و فایل‌های این محصول در بخش تحویل آن در دسترس است. تأیید دریافت لازم نیست.`
     const ticket = await ensureOrderConversation(tx, orderId, line.order.userId, line.order.assigneeId)
-    if (!await persistTicketReply(tx, ticket, actor.id, { message, staffReply: true, internal: false })) throw new StoreError('گفت‌وگو هم‌زمان تغییر کرد', 409)
+    if (!await persistTicketReply(tx, ticket, actor.id, { message, staffReply: true, internal: false, responseRequired: false })) throw new StoreError('گفت‌وگو هم‌زمان تغییر کرد', 409)
     await tx.orderEvent.create({ data: { orderId, status: 'LINE_DELIVERED', actorId: actor.id, note: `محصول «${line.name.slice(0, 100)}» تحویل شد` } })
     await createInboxEvent({ userId: line.order.userId, kind: 'PRODUCT_DELIVERED', dedupeKey: `store-line:${lineId}:delivered`, titleEn: 'Product delivered', titleFa: 'یکی از محصولات سفارش شما آماده شد', bodyFa: 'اطلاعات تحویل در سفارش و کتابخانهٔ محصولات مجازی شما در دسترس است.', href: `/dashboard/orders/${orderId}` }, tx)
     await finishVirtualLines(tx, orderId, actor.id)

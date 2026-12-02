@@ -6,6 +6,7 @@ import { newIdempotencyKey } from '@/shared/security/idempotency'
 // count so the header cart button stays in sync without a page reload.
 
 export type CartLine = {
+  purchaseInfo?: import('@/modules/store/domain/purchase-info').PurchaseInfo
   id: number; productId: number; variantId: number | null; slug: string; name: string; variantName: string; attributes: Record<string, string>
   image: string; brand: string; kind: string; instant?: boolean; quantity: number; maxQuantity: number; unitPrice: number; listPrice: number; lineTotal: number; currency: string; issue: string
   inputs?: { label: string; value: string }[]; openAmount?: { amount: string; currency: string } | null
@@ -51,7 +52,7 @@ export const emptyCart = () => call('DELETE')
 const KEY = 'mc.cart.checkout.key'
 
 /** Places the order for the whole cart. The idempotency key survives a lost response. */
-export async function checkoutCart(payload: { gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; expectedShipping?: { carrierId: string; feeMinor: string; currency: string; revision: string }; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }) {
+export async function checkoutCart(payload: { expectedReview?: string; gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; expectedShipping?: { carrierId: string; feeMinor: string; currency: string; revision: string }; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }) {
   const storageKey = quotation ? `mc.quotation.${quotation.token}.checkout.key` : KEY
   let key = ''
   try { key = sessionStorage.getItem(storageKey) || '' } catch { key = '' }

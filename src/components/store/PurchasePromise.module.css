@@ -9,4 +9,13 @@
 .instructions summary { cursor: pointer; font-weight: 650; }
 .instructions summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
 .instructions p { margin: 8px 0 0; white-space: pre-wrap; line-height: 1.8; }
+.terms, .activation { display: grid; gap: 8px; border-block-start: 1px solid var(--border); padding-block-start: 10px; }
+:is(.terms, .activation) :is(h3, h4) { margin: 0; font-size: .9rem; line-height: 1.65; }
+.terms dl { display: grid; gap: 4px; margin: 0; }
+.terms dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.terms dt { color: var(--muted); }
+.terms dd { margin: 0; font-weight: 650; }
+.activation .instructions { padding-block-start: 8px; }
+.activation .instructions summary { min-block-size: 24px; overflow-wrap: anywhere; }
+.activation ol { display: grid; gap: 6px; margin: 8px 0 2px; padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .card * { scroll-behavior: auto; } }

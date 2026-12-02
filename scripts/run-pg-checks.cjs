@@ -4,6 +4,8 @@
 const { spawnSync } = require('node:child_process'), path = require('node:path')
 
 const CHECKS = [
+  'store-checkout-review',
+  'store-customer-workspace',
   'store-mixed-secure',
   'store-line-delivery',
   'store-mixed-conversation-scope',

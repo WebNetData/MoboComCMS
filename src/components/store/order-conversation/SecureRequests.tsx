@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRouter } from '@/platform/routing/navigation'
 import s from './SecureRequests.module.css'
 
 type SecureRequest = { id: number; label: string; kind: 'CODE' | 'TEXT'; status: 'OPEN' | 'ANSWERED' | 'CONSUMED' | 'CANCELLED'; expiresAt: string }
@@ -16,6 +17,7 @@ async function call(url: string, method?: 'POST', body?: unknown, signal?: Abort
 const STATUS: Record<SecureRequest['status'], string> = { OPEN: 'منتظر پاسخ مشتری', ANSWERED: 'پاسخ مشتری رسیده', CONSUMED: 'مصرف شد', CANCELLED: 'پایان‌یافته' }
 
 export default function SecureRequests({ orderId, role, disabled = false }: { orderId: number; role: Role; disabled?: boolean }) {
+  const router = useRouter()
   const [requests, setRequests] = useState<SecureRequest[]>([])
   const [loaded, setLoaded] = useState(false)
   const [label, setLabel] = useState('')
@@ -69,7 +71,15 @@ export default function SecureRequests({ orderId, role, disabled = false }: { or
     event.preventDefault(); const value = values[item.id] || ''
     if (!value.trim() || busy) return
     setBusy(true); setError('')
-    try { const result = await call(endpoint, 'POST', { id: item.id, value }); requestId.current += 1; if (mounted.current) { setRequests(result.requests); setValues(current => ({ ...current, [item.id]: '' })) } }
+    try {
+      const result = await call(endpoint, 'POST', { id: item.id, value })
+      requestId.current += 1
+      if (mounted.current) {
+        setRequests(result.requests)
+        setValues(current => ({ ...current, [item.id]: '' }))
+        router.refresh()
+      }
+    }
     catch (problem) { if (mounted.current) setError(problem instanceof Error ? problem.message : 'ارسال پاسخ ممکن نشد.') }
     finally { if (mounted.current) setBusy(false) }
   }
@@ -85,8 +95,8 @@ export default function SecureRequests({ orderId, role, disabled = false }: { or
     finally { if (mounted.current) setBusy(false) }
   }
 
-  if (!loaded && !error) return <p className={s.hint} role="status">در حال دریافت درخواست امن…</p>
-  return <section className={s.panel} aria-labelledby={`secure-title-${orderId}`}>
+  if (!loaded && !error) return <p id={role === 'customer' ? 'order-secure-input' : undefined} className={s.hint} role="status">در حال دریافت درخواست امن…</p>
+  return <section className={s.panel} id={role === 'customer' ? 'order-secure-input' : undefined} aria-labelledby={`secure-title-${orderId}`}>
     <header><h4 id={`secure-title-${orderId}`}>درخواست امن اطلاعات</h4><p>کدهای ورود و اطلاعات محرمانه داخل متن گفتگو ارسال نمی‌شوند.</p></header>
     {error && <p className={s.error} role="alert">{error}</p>}
     {requests.length > 0 && <ul className={s.list}>{requests.map(item => <li key={item.id}>

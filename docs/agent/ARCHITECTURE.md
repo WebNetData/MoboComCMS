@@ -1,3 +1,11 @@
+Store professional2026-12-03: Checkout's read-only Store review uses the same
+policy/pricing path as placement and compares current review fingerprints before
+financial writes. Store projects customer actions from existing Support, secure
+requests and supplemental Billing; safe completion reports query allowlisted facts.
+Optional ownership/use and scoped guide fields remain in frozen purchaseInfo,
+not a second identity, queue, fulfillment or price owner.
+[First slice, current evidence and unfinished scope](handoffs/STORE_PROFESSIONAL.md).
+
 Store line delivery/library2026-12-03: Catalog's optional purchase terms and actual
 execution mode freeze on OrderLine. Store `server/line-delivery` projects existing
 Shipping/code/file owners plus encrypted OrderLineDelivery/manual private files;

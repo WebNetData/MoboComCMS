@@ -1,0 +1,105 @@
+.actionPanel,
+.report {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin-block: 0 16px;
+  padding: clamp(14px, 2.7vw, 22px);
+  border: 1px solid var(--border);
+  border-radius: var(--o-radius, 16px);
+  background: var(--card);
+  color: var(--fg);
+}
+
+.actionPanel {
+  border-inline-start: 3px solid var(--o-warn, var(--primary));
+}
+
+.actionPanel h2,
+.report h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.actionPanel h2 svg,
+.report h2 svg,
+.actionList svg {
+  flex: none;
+}
+
+.actionList {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actionList a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border-block-end: 1px solid var(--border);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.actionList li:last-child a {
+  border-block-end: 0;
+}
+
+.actionList bdi {
+  overflow-wrap: anywhere;
+}
+
+.actionList a:hover {
+  background: var(--o-hover, var(--bg));
+}
+
+.actionList a:focus-visible,
+.report a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.listNotice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--o-warn, var(--text));
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.report {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+}
+
+.report p {
+  margin: 4px 0 0;
+  margin-inline-start: 27px;
+  color: var(--muted);
+}
+
+.report a {
+  min-block-size: 44px;
+}
+
+@media (max-width: 520px) {
+  .report {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .report a {
+    justify-self: start;
+  }
+}

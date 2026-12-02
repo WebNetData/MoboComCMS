@@ -1,3 +1,10 @@
+Store professional continuation2026-12-03: Checkout V1 review shares real pricing
+without placement writes; Store customer-actions derives next actions from current
+Support/secure-input/charge owners. Completion report excludes all secrets and free
+text. Account terms/scoped guides extend existing frozen purchaseInfo. Five of38
+selected features locally validated; full backlog and independent review remain.
+[Current implementation/evidence/next slice](handoffs/STORE_PROFESSIONAL.md).
+
 Store purchases2026-12-03: `store/domain/purchase-info` validates Catalog terms;
 Checkout/Counter freeze OrderLine facts. `store/server/line-delivery` owns safe
 line status/manual receipt commands, composing existing product files/code pool/
