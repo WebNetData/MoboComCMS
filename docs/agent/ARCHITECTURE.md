@@ -1,3 +1,10 @@
+Store expert delivery2026-12-02: Store's `server/order-conversation` composes
+Support's existing source-linked thread, encrypted ProductDelivery/private files,
+canonical code inventory and durable Inbox/SMS. No parallel conversation, identity,
+payment or storage registry. Short-lived OrderSecureRequest is external-service
+input only; canonical platform OTP is unchanged. [Ownership, additive migration,
+actual checks and recovery](handoffs/STORE_EXPERT_DELIVERY.md).
+
 Pay automated checkout2026-12-02: canonical FX config/scheduler + read-only Pay
 readiness and transaction-bound informational USDT; Billing's canonical receipt
 keeps reported actual money separate/immutable, holds differences for existing

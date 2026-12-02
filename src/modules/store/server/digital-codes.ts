@@ -239,12 +239,13 @@ export async function deliverWaitingOrders(productId: number, limit = 50) {
 }
 
 /** The codes of an order for the member who bought it: readable once the order is paid. */
-export async function buyerCodes(userId: number, orderId: number): Promise<DeliveredLine[]> {
-  const order = await db.order.findFirst({ where: { id: orderId, userId, status: 'PAID' }, select: { id: true } })
+export async function buyerCodes(userId: number, orderId: number, transaction?: Prisma.TransactionClient): Promise<DeliveredLine[]> {
+  const client = transaction || db
+  const order = await client.order.findFirst({ where: { id: orderId, userId, status: 'PAID' }, select: { id: true } })
   if (!order) return []
-  const lines = await codeLines(orderId)
+  const lines = await codeLines(orderId, client)
   if (!lines?.lines.length) return []
-  try { return (await deliveredLines(orderId, lines.lines)).filter((line) => line.codes.length) } catch { return [] }
+  try { return (await deliveredLines(orderId, lines.lines, client)).filter((line) => line.codes.length) } catch { return [] }
 }
 
 /** Codes of an order the buyer still holds, per line: what a code line can send back. */
@@ -258,8 +259,9 @@ export async function heldCodes(orderId: number, client: Prisma.TransactionClien
  * it is written again from the codes the buyer still holds. A delivery typed by staff is left alone.
  */
 async function refreshDelivery(orderId: number, client: Prisma.TransactionClient = db) {
-  const delivery = await client.productDelivery.findUnique({ where: { orderId }, select: { digitalDelivery: true } })
+  const delivery = await client.productDelivery.findUnique({ where: { orderId }, select: { digitalDelivery: true, completionKey: true } })
   if (!delivery?.digitalDelivery) return
+  if (delivery.completionKey) return // Staff's combined result stays intact; current inventory codes are projected separately.
   const order = await codeLines(orderId, client)
   if (!order || order.other || !order.lines.length) return
   const text = composeDelivery(await deliveredLines(orderId, order.lines, client))

@@ -1,3 +1,16 @@
+## Store expert delivery shared-service compatibility — 2026-12-02
+
+Store expert conversations extend existing Inbox/SMS policy and canonical
+Identity financial erasure. No Pay payment/matching/settlement amount or state
+is changed. External-service short-lived input is not platform OTP. Shared
+provider idempotency, opt-outs, verified phones and UNKNOWN protection remain.
+Store native finance-preservation/audit/race checks, existing digital-code,
+Support ownership, SMS delivery/workflow/policy and Pay-named account-erasure
+checks passed; recording-IPPanel expert notifications passed without live sends.
+Independent review findings were fixed. Exact checkout/migration264/evidence and
+rollback: [Store expert delivery](STORE_EXPERT_DELIVERY.md). Live provider,
+production release, merge and deployment are outside this local implementation.
+
 ## Shared outbound SMS compatibility — 2026-12-02
 
 After merged PR556, existing SMS owner adds exact non-OTP provider-variable

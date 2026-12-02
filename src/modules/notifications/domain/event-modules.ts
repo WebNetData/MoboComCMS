@@ -2,6 +2,7 @@
 // member's preference list leave them out while it is off; sending and stored mutes are unaffected.
 
 const OWNERS: Readonly<Record<string, string>> = {
+  STORE_ACTION_REQUIRED: 'store', STORE_CUSTOMER_REPLY: 'store',
   FORM: 'forms', FORM_STAGE: 'forms', AUTOMATION: 'automation', AUTOMATION_ADMIN: 'automation',
   CRM_BIRTHDAY: 'automation', CRM_OFFER: 'automation', CRM_WINBACK: 'automation',
   CRM_QUOTATION_REMINDER: 'livechat', STORE_QUOTATION: 'store',

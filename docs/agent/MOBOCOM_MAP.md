@@ -1,3 +1,9 @@
+Store expert delivery2026-12-02: `store/server/order-conversation` composes the
+existing Support thread, encrypted ProductDelivery, private order files and code
+inventory. Explicit holder completion needs no customer acknowledgment; secure
+one-time customer input and source-checked SMS extend existing owners.
+[Authoritative checkout, actual evidence and rollback](handoffs/STORE_EXPERT_DELIVERY.md).
+
 Outbound SMS2026-12-02: SMS owner exact per-event IPPanel mapping/inspection,
 safe provider codes and durable skip receipts; /admin/sms queue/runtime overview,
 repair/birthday prerequisites and explicit keyed synthetic tests. Existing

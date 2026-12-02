@@ -103,7 +103,7 @@ export default function StoreOrderPage() {
         {!virtual && data.manager && <DeliveryChangePanel orderId={data.id} />}
         {data.manager && !virtual && data.orderStatus === 'PAID' && <WarrantyPanel orderId={data.id} />}
         {data.orderStatus === 'PAID' && <OrderAssignment id={data.id} work={data} onChanged={() => void reload()} />}
-        {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ExpertOrderTicket key={data.id} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING'].includes(data.fulfilment)} />}
+        {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ExpertOrderTicket key={data.id} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'DELIVERED'].includes(data.fulfilment)} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
         <section className="sa-card">
           <header className="sa-card-head"><h2>کالاها</h2><small className="num">{fa(data.lines.reduce((sum, line) => sum + line.quantity, 0))} عدد</small></header>
           <ul className="sa-lines">{data.lines.map((line, index) => <li key={index}>

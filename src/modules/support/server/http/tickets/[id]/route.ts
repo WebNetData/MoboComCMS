@@ -11,6 +11,11 @@ import { pictureOf } from '@/modules/identity/domain/picture'
 import { TICKET_CHANGED, ticketWorkflowSelect } from '@/modules/support/server/ticket-workflow'
 import { readTicketService } from '@/modules/support/domain/ticket-service'
 import { notifyTicketReply, persistTicketReply } from '@/modules/support/server/ticket-reply'
+import { notifyOrderCustomerReply } from '@/modules/store/server/order-conversation'
+import { isModuleEnabled } from '@/extensions/server/modules'
+import { originIsThisSite } from '@/platform/http/origin-policy'
+import { rateLimitStrict } from '@/platform/http/rate-limit'
+import { containsExpertSecret } from '@/modules/support/domain/expert-order-ticket'
 
 export async function GET(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise
@@ -21,6 +26,11 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
   const ticket = await db.ticket.findUnique({ where: { id }, include: { user: { select: { name: true, email: true, telegramPhoto: true, userProfile: { select: { avatar: true } } } }, subscription: { select: { username: true, subToken: true } }, storeWarrantyDevice: { select: { id: true, serial: true, imei: true, warrantyStartsAt: true, warrantyEndsAt: true, provider: true, conditions: true, orderLine: { select: { orderId: true, name: true, variantName: true } } } }, order: { select: { id: true, status: true, createdAt: true, currency: true, totalAmount: true, lines: { orderBy: { line: 'asc' }, select: { line: true, name: true, variantName: true, quantity: true } } } }, messages: { orderBy: { createdAt: 'asc' }, include: { attachments: true } } } })
   if (!ticket) return err('not found', 404)
   const staffView = user.role === 'ADMIN' && req.nextUrl.searchParams.get('asCustomer') !== '1'
+  const storeContext = ticket.orderId !== null && ticket.expertRequestKey === `store:${ticket.orderId}`
+  if (storeContext) {
+    if (!await isModuleEnabled('store')) return err('not found', 404)
+    if (staffView && (!await requirePerm(req, 'orders.manage') && !await requirePerm(req, 'store.orders.handle') || !await db.order.count({ where: { id: ticket.orderId!, userId: ticket.userId, assigneeId: user.id, status: 'PAID' } }))) return err('forbidden', 403)
+  }
   if (staffView) {
     if (!await requirePerm(req, 'tickets.handle') || !await canHandleTicket(user, ticket.department)) return err('forbidden', 403)
   } else if (ticket.userId !== user.id) return err('forbidden', 403)
@@ -77,6 +87,7 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
 }
 
 export async function POST(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  if (!req.headers.get('origin') || !originIsThisSite(req.headers.get('origin'), req.headers.get('host') || req.nextUrl.host)) return err('درخواست باید از همین سایت ارسال شود', 403)
   const params = await paramsPromise
   const user = await requireUser(req)
   if (!user) return err('unauthorized', 401)
@@ -84,6 +95,9 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
   if (!Number.isSafeInteger(id) || id <= 0) return err('invalid ticket id', 400)
   const ticket = await db.ticket.findUnique({ where: { id }, select: { ...ticketWorkflowSelect, userId: true } })
   if (!ticket) return err('not found', 404)
+  const storeThread = ticket.orderId !== null && ticket.expertRequestKey === `store:${ticket.orderId}`
+  if (storeThread && !await isModuleEnabled('store')) return err('not found', 404)
+  if (storeThread && !(await rateLimitStrict(`store:ticket-reply:${user.id}`, 40, 60_000)).ok) return err('کمی بعد تلاش کنید', 429)
   let body: any, files: Awaited<ReturnType<typeof parseTicketSubmission>>['files']
   try { ({ body, files } = await parseTicketSubmission(req)) }
   catch (error) { return error instanceof TicketUploadError ? err(error.message, error.status) : err('Could not read reply / دریافت پاسخ ممکن نشد') }
@@ -96,7 +110,7 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
   const message = sanitizeMessage(String(body?.message || '').trim())
   const plain = richTextToPlain(message)
   if (!plain) return err('Message is required / متن پیام الزامی است')
-  if (!staffReply && ticket.expertRequestKey && (files.length || /^[\p{Nd}\s-]{4,16}$/u.test(plain))) {
+  if (!staffReply && ticket.expertRequestKey && ((!storeThread && files.length) || (storeThread ? containsExpertSecret(plain) : /^[\p{Nd}\s-]{4,16}$/u.test(plain)))) {
     return err('فقط نتیجهٔ اقدام یا توضیح سفارش را به‌صورت متنی بفرستید. کد ورود و پیوست پذیرفته نمی‌شود.', 422)
   }
   if (message.length > 12000) return err('Message is too long / متن پیام طولانی است')
@@ -108,7 +122,17 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
   try { await saveTicketFiles(files) }
   catch { return err('Could not save attachments / ذخیرهٔ پیوست‌ها ممکن نشد', 500) }
   let messageId: number | null
-  try { messageId = await db.$transaction(tx => persistTicketReply(tx, ticket, user.id, { message, staffReply, internal, close, files })) } catch {
+  try { messageId = await db.$transaction(async tx => {
+    let assigneeId: number | null = null
+    if (storeThread) {
+      const source = await tx.order.findFirst({ where: { id: ticket.orderId!, userId: ticket.userId, status: 'PAID', productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING', 'DELIVERED'] } } }, ...(staffReply ? { assigneeId: user.id } : {}) }, select: { assigneeId: true, updatedAt: true } })
+      if (!source || !(await tx.order.updateMany({ where: { id: ticket.orderId!, userId: ticket.userId, status: 'PAID', assigneeId: source.assigneeId, updatedAt: source.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), source.updatedAt.getTime() + 1)) } })).count) return null
+      assigneeId = source.assigneeId
+    }
+    const sent = await persistTicketReply(tx, ticket, user.id, { message, staffReply, internal, close, files })
+    if (sent && storeThread && !staffReply) await notifyOrderCustomerReply(tx, ticket.orderId!, assigneeId, sent)
+    return sent
+  }) } catch {
     await removeTicketFiles(files)
     return err('Could not send reply / ارسال پاسخ ممکن نشد', 500)
   }

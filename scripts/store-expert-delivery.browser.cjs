@@ -1,0 +1,135 @@
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const fixture = JSON.parse(fs.readFileSync(process.argv[2] || 'var/store-expert-delivery/fixture.private.json', 'utf8'))
+assert.equal(fixture.baseURL, 'http://localhost:3124')
+const output = path.resolve(process.argv[3] || 'var/store-expert-delivery/browser')
+fs.mkdirSync(output, { recursive: true })
+const result = { views: [], errors: [], checks: [] }
+let browser, staff, buyer, page
+async function views(target, label, selector) {
+  for (const [width, theme] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) {
+    await target.setViewportSize({ width, height: 980 })
+    await target.context().addCookies([{ name: 'theme', value: theme, url: fixture.baseURL }])
+    await target.reload({ waitUntil: 'domcontentloaded' })
+    await target.locator(selector).first().waitFor()
+    await target.evaluate(source => { const script = document.createElement('script'); script.nonce = document.querySelector('script[nonce]')?.nonce || ''; script.textContent = source; document.head.appendChild(script) }, fs.readFileSync(require.resolve('axe-core'), 'utf8'))
+    const violations = await target.locator(selector).first().evaluate(root => window.axe.run(root, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }).then(value => value.violations))
+    const name = `${label}-${width}-${theme}`
+    const overflow = await target.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    fs.writeFileSync(path.join(output, `${name}.axe.json`), JSON.stringify(violations, null, 2))
+    await target.screenshot({ path: path.join(output, `${name}.png`), fullPage: true, caret: 'initial', animations: 'disabled' })
+    result.views.push({ name, overflow, violations: violations.map(item => item.id) })
+    assert(!overflow, `${name}: horizontal overflow`)
+    assert.equal(violations.length, 0, `${name}: ${violations.map(item => item.id)}`)
+  }
+}
+async function openOrder(target, id, isStaff = false) {
+  await target.goto(`${fixture.baseURL}/${isStaff ? 'admin/store/orders' : 'dashboard/orders'}/${id}`, { waitUntil: 'domcontentloaded' })
+  await target.getByRole('heading', { name: isStaff ? 'کارشناس مسئول سفارش' : 'گفتگو دربارهٔ سفارش', exact: true }).waitFor()
+}
+async function complete(target, id, mode) {
+  await openOrder(target, id, true)
+  const panel = target.locator('#expert-order-ticket')
+  await panel.getByRole('button', { name: 'ثبت نتیجه و تکمیل سفارش', exact: true }).click()
+  const form = panel.locator('form').filter({ hasText: 'نتیجهٔ انجام سفارش' })
+  if (mode === 'note' || mode === 'combined') await form.getByLabel('توضیح برای خریدار', { exact: false }).fill('پرداخت سایت مقصد انجام شد و رسید آن پیوست است.')
+  if (mode === 'combined') {
+    await form.getByRole('button', { name: 'اکانت', exact: true }).click()
+    await form.getByRole('textbox', { name: 'مقدار ایمیل', exact: true }).fill('qa@example.invalid')
+    await form.getByLabel('مقدار رمز عبور', { exact: true }).fill('Synthetic-only-Password-2026')
+    await form.getByRole('button', { name: 'کد لایسنس', exact: true }).click()
+    await form.getByLabel('مقدار کد لایسنس', { exact: true }).fill('SYNTHETIC-LICENSE-2026')
+  }
+  if (mode === 'gift') {
+    await form.getByRole('button', { name: 'گیفت کارت', exact: true }).click()
+    await form.getByLabel('مقدار اعتبار', { exact: true }).fill('$50')
+    await form.getByLabel('مقدار کد', { exact: true }).fill('GIFT-SYNTHETIC-2026')
+    await form.getByLabel('مقدار ریجن', { exact: true }).fill('TR')
+  }
+  if (mode === 'combined' || mode === 'file') {
+    const uploaded = target.waitForResponse(response => response.url().endsWith(`/api/admin/store/orders/${id}/files`) && response.request().method() === 'POST')
+    await form.getByLabel('افزودن فایل برای خریدار').setInputFiles({ name: 'receipt.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic paid receipt, no real provider') })
+    assert.equal((await uploaded).status(), 200)
+    await form.getByText('receipt.txt', { exact: true }).waitFor()
+  }
+  const completed = target.waitForResponse(response => response.url().endsWith(`/api/admin/store/orders/${id}/complete`) && response.request().method() === 'POST')
+  await form.getByRole('button', { name: 'ثبت نتیجه و تکمیل سفارش', exact: true }).click()
+  const response = await completed
+  assert.equal(response.status(), 200, await response.text())
+  const body = await response.json()
+  assert.equal(body.status, 'DELIVERED')
+  await panel.getByRole('heading', { name: 'نتیجهٔ تحویل', exact: true }).waitFor()
+  result.checks.push(`${mode}: actual completion, no customer approval`)
+}
+;(async () => {
+  browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const context = async cookies => {
+    const ctx = await browser.newContext({ baseURL: fixture.baseURL, viewport: { width: 1440, height: 980 } })
+    ctx.setDefaultTimeout(60_000); ctx.setDefaultNavigationTimeout(180_000)
+    await ctx.addCookies(cookies)
+    await ctx.route('**/*', route => { const url = new URL(route.request().url()); return url.origin === fixture.baseURL || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort('blockedbyclient') })
+    const target = await ctx.newPage(); target.on('pageerror', error => result.errors.push(error.message)); return target
+  }
+  staff = await context(fixture.staffCookies); buyer = await context(fixture.buyerCookies); page = staff
+  const id = fixture.orders[0]
+  await openOrder(staff, id, true)
+  const take = staff.waitForResponse(response => response.url().endsWith(`/api/admin/store/orders/${id}`) && response.request().method() === 'POST')
+  await staff.getByRole('button', { name: 'برداشتن سفارش', exact: true }).click()
+  assert.equal((await take).status(), 200)
+  const panel = staff.locator('#expert-order-ticket')
+  await panel.getByRole('heading', { name: 'گفت‌وگو با مشتری', exact: true }).waitFor()
+  await panel.getByRole('button', { name: 'درخواست پاسخ مشتری', exact: true }).click()
+  await panel.getByRole('textbox', { name: 'متن پیام', exact: true }).fill('لطفاً کشور حساب را اعلام کنید')
+  await panel.getByRole('button', { name: 'ارسال درخواست پاسخ', exact: true }).click()
+  await panel.getByText('درخواست برای مشتری ارسال شد.', { exact: true }).waitFor()
+  await openOrder(buyer, id)
+  await buyer.getByText('لطفاً کشور حساب را اعلام کنید', { exact: false }).waitFor()
+  await buyer.getByRole('textbox', { name: 'پیام شما', exact: true }).fill('کشور حساب ترکیه است')
+  const replyPattern = `**/api/store/orders/${id}/conversation`
+  await buyer.route(replyPattern, route => route.request().method() === 'POST' ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'خطای آزمایشی ارتباط' }) }) : route.continue())
+  await buyer.getByRole('button', { name: 'ارسال پاسخ', exact: true }).click()
+  await buyer.getByRole('alert').filter({ hasText: 'خطای آزمایشی ارتباط' }).waitFor()
+  assert.equal(await buyer.getByRole('textbox', { name: 'پیام شما', exact: true }).inputValue(), 'کشور حساب ترکیه است')
+  await buyer.unroute(replyPattern)
+  result.checks.push('failed customer reply retains draft and allows retry')
+  const replied = buyer.waitForResponse(response => response.url().endsWith(`/api/store/orders/${id}/conversation`) && response.request().method() === 'POST')
+  await buyer.getByRole('button', { name: 'ارسال پاسخ', exact: true }).click()
+  assert.equal((await replied).status(), 200)
+  await panel.getByRole('button', { name: 'تازه‌سازی', exact: true }).click()
+  await panel.getByText('کشور حساب ترکیه است', { exact: true }).waitFor()
+  await panel.getByRole('textbox', { name: 'چه چیزی از مشتری لازم است؟', exact: true }).fill('کد تأیید ورود سرویس مقصد')
+  await panel.getByRole('button', { name: 'درخواست از مشتری', exact: true }).click()
+  await buyer.reload({ waitUntil: 'domcontentloaded' })
+  await buyer.getByLabel('کد یک‌بارمصرف', { exact: true }).fill('654321')
+  const secure = buyer.waitForResponse(response => response.url().endsWith(`/api/store/orders/${id}/secure-requests`) && response.request().method() === 'POST')
+  await buyer.getByRole('button', { name: 'ارسال امن', exact: true }).click()
+  assert.equal((await secure).status(), 200)
+  await staff.reload({ waitUntil: 'domcontentloaded' })
+  await staff.getByRole('button', { name: 'مشاهدهٔ یک‌بارهٔ پاسخ', exact: true }).click()
+  await staff.locator('code').filter({ hasText: '654321' }).waitFor()
+  await staff.getByRole('button', { name: 'پنهان و پاک‌کردن', exact: true }).click()
+  result.checks.push('take, question, customer reply, secure request/answer and one-time consumption')
+  await complete(staff, id, 'combined')
+  await openOrder(buyer, id)
+  await buyer.getByRole('heading', { name: 'نتیجهٔ انجام سفارش', exact: true }).waitFor()
+  await buyer.getByRole('button', { name: 'نمایش رمز عبور', exact: true }).click()
+  await buyer.getByText('Synthetic-only-Password-2026', { exact: true }).waitFor()
+  await buyer.getByRole('button', { name: 'نمایش کد لایسنس', exact: true }).click()
+  const downloaded = await buyer.context().request.get(await buyer.getByRole('link', { name: 'دریافت receipt.txt', exact: true }).getAttribute('href'))
+  assert.equal(downloaded.status(), 200)
+  assert.match(await downloaded.text(), /Synthetic paid receipt/)
+  await views(staff, 'staff-result', '#expert-order-ticket')
+  await views(buyer, 'buyer-result', 'section:has(> header > h2[id^="order-conversation-"])')
+  await buyer.getByRole('textbox', { name: 'پیام شما', exact: true }).fill('راهنمای استفاده را دریافت کردم')
+  await buyer.getByRole('button', { name: 'ارسال پاسخ', exact: true }).click()
+  await buyer.getByText('راهنمای استفاده را دریافت کردم', { exact: true }).waitFor()
+  await complete(staff, fixture.orders[1], 'note')
+  await complete(staff, fixture.orders[2], 'gift')
+  await complete(staff, fixture.orders[3], 'file')
+  const foreign = await browser.newContext({ baseURL: fixture.baseURL }); await foreign.addCookies(fixture.foreignCookies)
+  assert.equal((await foreign.request.get(`/api/store/orders/${id}/conversation`)).status(), 404)
+  await foreign.close()
+  assert.equal(result.errors.length, 0, JSON.stringify(result.errors))
+  result.ok = true
+  console.log(`Expert delivery browser passed: ${result.checks.length} flows, ${result.views.length} scoped themed/responsive views`)
+})().catch(async error => { result.failure = error.stack; console.error(error.stack); process.exitCode = 1; if (page) { await page.screenshot({ path: path.join(output, 'failure.png'), fullPage: true, caret: 'initial' }).catch(() => {}); fs.writeFileSync(path.join(output, 'failure-state.txt'), await page.locator('body').innerText().catch(() => '')) } }).finally(async () => { fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(result, null, 2)); await browser?.close() })

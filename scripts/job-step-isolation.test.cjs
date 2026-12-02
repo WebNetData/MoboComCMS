@@ -36,6 +36,8 @@ const WORKER = {
  '@/modules/catalog/server/inventory': {releaseExpiredReservations: 3},
  '@/modules/store/server/digital-codes': {syncAllCodeStock: {checked: 0, changed: 0, failed: 0}},
  '@/modules/store/server/staff-delivery': {alertLateDeliveries: {checked: 0, alerted: 0}},
+ '@/modules/store/server/secure-requests': {cleanupExpiredOrderSecureRequests: {count: 0}},
+ '@/modules/store/server/order-conversation': {remindWaitingOrderCustomers: {checked: 0, queued: 0}},
 }
 test('a failing release step does not hold back the other engagement steps, and the run still fails', async () => {
  const jobs = load('src/modules/content/server/jobs.ts', ENGAGEMENT, ['processTrackReleaseNotifications'])
@@ -72,4 +74,13 @@ test('a healthy worker run keeps its result and is reported as info', async () =
  const worker = load('src/modules/fulfillment/server/worker.ts', WORKER, [])
  const result = await worker.runFulfillmentWorker(20, 'test')
  assert.equal(result.payments.paid, 1); assert.equal(result.releasedReservations, 3); assert.deepEqual(worker.logs.map(row => row[0]), ['info'])
+})
+test('secure-answer cleanup and order reminders fail independently of paid delivery', async () => {
+ const worker = load('src/modules/fulfillment/server/worker.ts', WORKER, ['cleanupExpiredOrderSecureRequests', 'remindWaitingOrderCustomers'])
+ const result = await worker.runFulfillmentWorker(20, 'test')
+ assert.deepEqual(result.fulfillment, {checked: 2, done: 2, failed: 0})
+ assert.equal(result.secureInputsErased, -1)
+ assert.equal(result.customerReminders.checked, -1)
+ assert.ok(worker.calls.includes('syncAllCodeStock'))
+ assert.equal(worker.logs.at(-1)[0], 'warn')
 })

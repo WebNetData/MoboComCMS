@@ -1,3 +1,11 @@
+Store expert conversation/delivery2026-12-02: GOOD bounded local. Existing
+Store/Support/Media/code-inventory owners compose two-way messages/images,
+holder-bound encrypted short-lived inputs, combined result/no buyer confirmation,
+aftercare and action/reply/reminder SMS with stale-source checks. Additive264;
+native PG/recording-IPPanel/erasure,108units and Edge6flows/8scoped views passed.
+Live provider and deployment unverified; Doctor maintainability subcheck incomplete.
+[Evidence, limits and recovery](handoffs/STORE_EXPERT_DELIVERY.md).
+
 Outbound SMS2026-12-02: existing SMS owner extends approved pattern-variable
 mapping and metadata inspection, safe rejection/skip reporting, Admin queue and
 runtime diagnostics and replay-safe synthetic event tests. Forms repair and CRM
