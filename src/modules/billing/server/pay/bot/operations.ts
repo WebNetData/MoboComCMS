@@ -23,6 +23,7 @@ function operationView(row: Row): PayBotOperationView {
   const creditMatches = row.payment.status === 'PAID' && !!wallet && wallet.userId === row.payment.merchant.userId && wallet.currency === 'IRR' && wallet.type === 'PAY_CREDIT' && wallet.status === 'DONE' && wallet.amountMinor === row.payment.netMinor && wallet.withdrawableDeltaMinor === row.payment.netMinor
   return {
     id: row.id, paymentId: row.paymentId, externalId: row.payment.externalId, terminalName: row.payment.terminal.name,
+    deliveryAction: row.deliveryAction,
     status: row.status as PayBotOperationView['status'], paymentStatus: row.payment.status === 'PENDING' && row.payment.expiresAt.getTime() <= Date.now() ? 'EXPIRED' : row.payment.status as PayBotOperationView['paymentStatus'],
     amountRial: row.payment.amountMinor.toString(), totalRial: row.payment.totalMinor.toString(), attempts: row.attempts, version: row.version,
     lastCode: row.lastCode, httpStatus: row.httpStatus, updatedAt: row.updatedAt.toISOString(), createdAt: row.createdAt.toISOString(),

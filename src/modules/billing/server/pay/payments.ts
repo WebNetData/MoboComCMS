@@ -12,6 +12,7 @@ import { payCollectionBank } from './bank-destination'
 import { eligiblePayGateways, payGatewayOptions } from './gateway-options'
 import { payOrderDetails } from '@/modules/billing/domain/pay-order'
 import { assertReceivingCapacity } from './receiving-limit'
+import { payFeeSnapshot } from '@/modules/billing/domain/pay-wallet-resolution'
 
 export const fingerprint = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -81,6 +82,7 @@ export async function createPayPayment(actor: PayActor, input: Record<string, un
         idempotencyKey: idem,
         fingerprint: hash,
         ...amounts,
+        feePolicyJson: payFeeSnapshot(settings, merchant),
         createdAt: now,
         expiresAt,
       },

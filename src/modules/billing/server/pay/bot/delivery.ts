@@ -9,6 +9,8 @@ import { sendBotVerification } from '@/modules/billing/server/pay/bot/transport'
 import { PayCallbackNotSentError,botRetryDelay } from '@/modules/billing/domain/pay-outbound'
 import { botDeliveryRow, botDeliverySectionAllowed, canDeliverBot } from './delivery-access'
 import { enqueueBotStatusCheck, reconcileBotStatus } from './status-recovery'
+import { botWalletAcknowledged, parseBotWalletCredit } from '@/modules/billing/domain/pay-bot-wallet'
+import { sendBotWalletCredit } from './wallet-transport'
 
 /** Called only after the payment's status and Wallet link were claimed in the same transaction. */
 export async function queueBotDelivery(tx: Prisma.TransactionClient, paymentId: string) {
@@ -63,14 +65,19 @@ export async function deliverBotPayment(payload: Record<string, unknown>) {
   if (!attempt) return { status: 'BLOCKED_OR_CLAIMED' }
   let status = 'UNKNOWN', code = 'RESPONSE_UNKNOWN', httpStatus: number | null = null
   try {
-    const response = await sendBotVerification(
+    const response = attempt.row.deliveryAction === 'WALLET_ONLY'
+      ? await sendBotWalletCredit(attempt.row.callbackUrl, decryptPanelCredential(attempt.row.callbackTokenCiphertext), attempt.row.walletPayload)
+      : await sendBotVerification(
       attempt.row.callbackUrl,
       decryptPanelCredential(attempt.row.callbackTokenCiphertext),
       attempt.row.payment.externalId,
       attempt.row.statusRecovery ? attempt.row.id : undefined,
     )
     httpStatus = response.status
-    if (botAcknowledged(attempt.row.ackPolicy, response.status, response.body)) { status = 'SENT'; code = 'ACKNOWLEDGED' }
+    const acknowledged = attempt.row.deliveryAction === 'WALLET_ONLY'
+      ? botWalletAcknowledged(response.status, response.body, parseBotWalletCredit(attempt.row.walletPayload))
+      : botAcknowledged(attempt.row.ackPolicy, response.status, response.body)
+    if (acknowledged) { status = 'SENT'; code = 'ACKNOWLEDGED' }
     else code = 'ACK_NOT_MATCHED'
   } catch(error) {
     // A failed DNS/config/CONNECT/TLS preflight sent no payment command. Unknown

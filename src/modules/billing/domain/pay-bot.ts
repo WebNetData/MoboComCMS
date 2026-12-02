@@ -10,8 +10,10 @@ export interface PayBotIntegrationView {
   id: string; terminalId: string; active: boolean; version: number; callbackUrl: string
   ackPolicy: string; responseMode: string; keyPrefix: string; hasCallbackToken: boolean; routingRules: PayRoutingRule[]; routingVersion: number
   statusRecovery: boolean
+  walletProfile?: string; walletReady?: boolean
 }
 export interface PayBotDeliveryView {
+  deliveryAction?: string
   id: string; paymentId: string; externalId: string; terminalName: string; status: BotDeliveryStatus
   attempts: number; version: number; lastCode: string; httpStatus: number | null; updatedAt: string
   paymentStatus: PayPaymentStatus

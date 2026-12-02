@@ -1,11 +1,15 @@
 # Underpaid bot purchase -> external customer wallet — 2026-12-02
 
-Owner clarified75,000 service with74,000/74,500 actual deposit: no service;
-manually verified amount goes to same customer's external bot wallet with the
-chosen fee handling. Dev fast-forwarded merged PR553/main `ec032faa`. Read-only
-assessment only; current bot contract cannot issue wallet credit. Asked for bot
-source/repo/API docs (no secrets). No runtime change/migration/provider call/tests.
-[Scope, gaps and next action](../docs/agent/handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
+Implemented on dev after merged PR553/main ec032faa. Manual verified underpayment
+preserves cancelled original/no service, settles linked exact child and delivers
+same-customer wallet credit through opt-in guarded Mirza/Ciro bridge. Fees use
+actual gross and selected split, frozen future policy/explicit legacy preview.
+Additive migration261. All21 native Pay PG suites,68 units, maintained populated
+upgrade, isolated PHP/MariaDB receiver race/replay and actual Edge1440/390/a11y
+pass; independent refund/installer findings fixed. Awaiting commit/PR, no deploy.
+Bot-side actual variant commissioning remains separate; Ciro active IRT only,
+excess/USDT and external wallet reversal unsupported. Unrelated PayLanding CSS
+preserved. [Scope, checks and rollout](../docs/agent/handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
 
 # Pay receiving readiness, diagnostic steps and alerts — 2026-12-02
 

@@ -27,6 +27,7 @@ export function executePayRefund(actor: PayActor, input: Record<string, unknown>
     })
     if (!row) throw new PayError('درخواست پیدا نشد', 404)
     const payment = row.payment
+    if (await tx.payWalletResolution.count({ where: { settlementPaymentId: payment.id } })) throw new PayError('ابتدا باید برگشت اعتبار کیف پول در همان ربات رسیدگی شود؛ مسیر عادی بازگشت خرید برای این وجه فعال نیست.', 409, 'BOT_WALLET_REVERSAL_REQUIRED')
     if (payment.merchant.userId === actor.id && !fullAccess) throw new PayError('رسیدگی مالی این بازگشت وجه به مدیر کل یا مسئول تسویهٔ دیگری نیاز دارد', 403)
     if (action !== 'fund' && row.reviewerId !== actor.id && row.status === 'FUNDED' &&
         (!fullAccess || input.handover !== true))

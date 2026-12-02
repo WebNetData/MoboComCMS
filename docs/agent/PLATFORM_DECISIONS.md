@@ -1,3 +1,14 @@
+2026-12-02 owner clarifies underpaid merchant bot service orders: do not deliver
+service; authorized manual bank verification may resolve actual gross into the
+same customer's external bot wallet. Ordinary purchase PAID/verify/webhook must
+not signal success. Chosen fee split applies to actual received gross: percentage
+rounded up, cap/flat preserved, customer split rounded down, sub-toman remainder
+disclosed as customer fee; merchant-borne fee reduces merchant proceeds and
+customer-borne fee reduces external customer credit. Freeze future fee policy;
+legacy current-policy use needs explicit preview/acceptance. Reuse Billing/Wallet/
+Operations and a guarded idempotent receiver, never public add_balance or Ciro's
+shortfall service path. Live bot installation is separate. [Contract/evidence](handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
+
 2026-11-26 owner clarifies that cards/accounts and automatic SMS/Bale approval
 belong to MoboCom management; merchants only use the platform's collection service
 and pay its fee. Merchant-visible automatic status is read-only, including when

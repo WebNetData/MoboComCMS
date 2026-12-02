@@ -1,3 +1,9 @@
+Pay underpaid bot wallet2026-12-02: existing Billing receipt review, canonical
+child collection/Wallet, immutable actual-gross fee policy/disposition and bot
+Operations WALLET_ONLY. Guarded Mirza/Ciro receiver bundle, no original service
+success;21 PG suites,68 units, populated upgrade and desktop/mobile browser pass.
+Actual installed bot commissioning remains open. [Owners/evidence/limits](handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
+
 Pay operations2026-12-02: Billing's existing collection/gateway/source rules back
 the Admin receiving-readiness center. Forwarder dry run returns ordered facts;
 existing alerts link rejection patterns, unmatched SMS and overdue reviews to

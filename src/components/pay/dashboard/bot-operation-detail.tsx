@@ -13,6 +13,7 @@ const statusCheckLabels: Record<string, string> = {
   STATUS_UNCONFIRMED: 'پنل ربات تحویل سفارش را تأیید نکرد',
   STATUS_RESPONSE_UNKNOWN: 'پاسخ استعلام دریافت نشد',
   STATUS_AUTHORITY_CHANGED: 'دسترسی اتصال برای استعلام معتبر نیست',
+  STATUS_WALLET_NOT_FOUND: 'ربات هنوز رویداد این شارژ را ثبت نکرده؛ تلاش بعدی با همان شناسه انجام می‌شود',
 }
 
 export default function BotOperationDetail({ id, revision, busy, onBusy, onClose, onChanged }: {
@@ -42,6 +43,7 @@ export default function BotOperationDetail({ id, revision, busy, onBusy, onClose
     finally { onBusy(false) }
   }
   const operation = detail?.operation
+  const walletOnly = operation?.deliveryAction === 'WALLET_ONLY'
   const review = operation && ['UNKNOWN', 'BLOCKED'].includes(operation.status)
   const inspect = operation?.overdue && operation.status === 'SENDING'
   const queue = operation?.overdue && operation.status === 'QUEUED'
@@ -54,6 +56,7 @@ export default function BotOperationDetail({ id, revision, busy, onBusy, onClose
     {saved && <p role="status">{saved === 'status' ? 'استعلام در صف است. نتیجه در سابقهٔ بررسی نمایش داده می‌شود.' : 'تصمیم ثبت شد و اطلاعات به‌روز می‌شود.'}</p>}
     {detail && operation && <>
       <p>سفارش <bdi>{operation.externalId}</bdi> · {operation.terminalName}</p>
+      {walletOnly && <p className={s.notice}>این عملیات فقط شارژ کیف پول مشتری در ربات است. سرویس سفارش اصلی تحویل داده نمی‌شود؛ «ارسال موفق» به معنی پاسخ قطعی ربات برای همین شارژ است.</p>}
       <p>پرداخت: {labels[operation.paymentStatus] || operation.paymentStatus} · مبلغ سفارش: {money(operation.amountRial)} · مبلغ نهایی: {money(operation.totalRial)}</p>
       {operation.paymentStatus === 'PAID' && <p className={s.notice}>{operation.creditMatches ? 'مبلغ خالص و ثبت درآمد کیف پول با این پرداخت مطابقت دارد.' : 'ثبت درآمد با این پرداخت مطابقت ندارد؛ پیش از تصمیم مالی، موضوع را با پشتیبانی بررسی کنید.'}</p>}
       <p>قانون مسیر: {detail.routing?.ruleName || 'بدون قانون ثبت‌شده'} · روش‌ها: {detail.routing?.gateways.map(item => item.name).join('، ') || 'ثبت نشده'}</p>
@@ -63,14 +66,14 @@ export default function BotOperationDetail({ id, revision, busy, onBusy, onClose
       {detail.audit.length ? <ol>{detail.audit.map(event => <li key={event.id}>{date(event.at)} · {auditLabels[event.action.split('.').at(-1) || ''] || 'رویداد ارسال'}{event.status ? ` · ${labels[event.status] || event.status}` : ''}{event.code ? ` · ${statusCheckLabels[event.code] || event.code}` : ''}</li>)}</ol> : <p className={s.muted}>سابقه‌ای ثبت نشده است.</p>}
       {(review || inspect || queue) && <div className={s.stack}>
         {statusRecovery ? <>
-          <p className={s.notice}>پاسخ تحویل این سفارش نامشخص است. می‌توانید وضعیت همان سفارش را از پنل ربات استعلام کنید یا پس از بررسی پنل، تحویل را دستی ثبت کنید.</p>
+          <p className={s.notice}>{walletOnly ? 'نتیجهٔ شارژ کیف پول نامشخص است. وضعیت همین شارژ را از ربات استعلام کنید؛ ثبت دستیِ موفقیت جای پاسخ قطعی ربات را نمی‌گیرد.' : 'پاسخ تحویل این سفارش نامشخص است. می‌توانید وضعیت همان سفارش را از پنل ربات استعلام کنید یا پس از بررسی پنل، تحویل را دستی ثبت کنید.'}</p>
           {operation.canCheckStatus ? <div className={s.actions}><button type="button" className={s.secondary} disabled={busy} onClick={() => void act('status')}>استعلام وضعیت سفارش</button></div>
             : <p className={s.muted}>استعلام به تنظیمات فعال و نسخهٔ ثبت‌شدهٔ همین اتصال نیاز دارد.</p>}
         </> : <p className={s.notice}>ابتدا وضعیت سفارش را در ربات بررسی کنید. ارسال مجدد ممکن است سرویس ربات را تکرار کند.</p>}
         <label className={s.check}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />وضعیت را بررسی کرده‌ام و مسئولیت تصمیم را می‌پذیرم.</label>
         <ErrorNotice error={actionError} />
         <div className={s.actions}>
-          {review && <><button type="button" className={s.button} disabled={busy || !confirmed} onClick={() => void act('confirm')}>در ربات تأیید شده؛ ثبت نتیجه</button>{!statusRecovery && <button type="button" className={s.secondary} disabled={busy || !confirmed} onClick={() => void act('retry')}>ارسال مجدد</button>}</>}
+          {review && <>{!walletOnly && <button type="button" className={s.button} disabled={busy || !confirmed} onClick={() => void act('confirm')}>در ربات تأیید شده؛ ثبت نتیجه</button>}{!statusRecovery && <button type="button" className={s.secondary} disabled={busy || !confirmed} onClick={() => void act('retry')}>ارسال مجدد</button>}</>}
           {inspect && <button type="button" className={s.button} disabled={busy || !confirmed} onClick={() => void act('inspect')}>ثبت برای بررسی نتیجه</button>}
           {queue && <button type="button" className={s.button} disabled={busy || !confirmed} onClick={() => void act('queue')}>قرار دادن دوباره در صف</button>}
         </div>

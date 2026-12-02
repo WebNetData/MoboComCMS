@@ -1,59 +1,63 @@
 ## Underpaid bot purchase becomes customer wallet credit — owner 2026-12-02
 
-Status: accepted business outcome; receiver contract pending. No runtime change
-or support claim. Continue on dev in `.mobocom/pay-sms-fee-share` from merged
-PR553/main `ec032faa`.
+Implemented on dev after merged PR553/main ec032faa, for a manually verified
+underpayment of an IRR bot purchase/renewal only. A75,000-toman service with
+74,000/74,500 received never becomes a smaller successful purchase: the original
+PayPayment is CANCELLED, original Invoice VOID, and ordinary bot verify and
+purchase-success webhook are blocked. A typed wallet-only delivery credits the
+same customer in the merchant's bot. Excess payments, USDT and automatic partial
+approval are outside this slice. Unsupported receivers keep the deposit in review.
 
-For a bot service order of75,000 toman, an actual smaller receipt such as74,000
-or74,500 must NOT fulfill the service. After authorized manual verification,
-resolve the received money into the same external bot customer's wallet rather
-than confirming the original purchase. The earlier full-versus-partial-debt
-question is superseded by this specific wallet disposition; do not model an
-automatic remaining-debt collection or silently turn it into a smaller purchase.
-Fee handling must use the chosen merchant/customer split and actual confirmed
-receipt, with gross/fee/customer-credit/merchant-credit explicitly distinguished.
-The exact customer wallet amount under each fee split still needs a precise
-contract; do not assume customer credit and merchant proceeds are identical.
+Billing owns preparation/confirmation through existing Admin receipt actions,
+human mobocom-pay.manage, bank/reference reuse guards, strict Audit, CAS and
+canonical invoice/journal/Wallet. Original amount, invoice, receipt amount and
+permanent unique quote survive. A linked child PayPayment has its own exact
+PAY_COLLECTION invoice and paid journal; only that child creates PAY_CREDIT for
+the merchant. Immutable PayWalletResolution binds original/child/receipt/bank/
+bot delivery/reviewer, policy and actual amounts. PostgreSQL deferred proof
+checks the complete disposition. No second local customer wallet or identity.
+Receipt approval is claimed before invoice VOID to respect the existing receipt
+hold. The original automatic quote remains REVIEW with no active invoice pointer.
 
-Existing owner evidence:
+Fee policy is frozen on new payment requests: bps, flat Rial, cap, bearer and
+customer share. For actual gross R, F=ceil(R*bps/10000)+flat, capped if cap>0.
+Customer contractual fee C=floor(F*customerShareBps/10000); merchant/customer
+bearer means share0/10000. Dust D=(R-C)%10 Rial is disclosed and charged to the
+customer so the external credit is whole toman. Total fee=F+D; customer fee=C+D;
+customer bot credit=R-C-D; merchant withdrawable credit=R-F-D. Merchant-borne
+fee reduces merchant proceeds; customer-borne fee reduces customer credit.
+For R740000 Rial,2%,50% share: customer732600, merchant725200, fee14800.
+Preview rejects nonpositive credit. Legacy requests have no inferred policy:
+use explicit current-policy preview and acknowledgement; changing receipt,
+policy, integration, actor or financial state invalidates its confirmation hash.
 
-- `server/pay/bale/collection-receipts.ts` admits principal/unique total only;
-  `collection-settle.ts` and canonical Billing also refuse arbitrary differences.
-- `server/pay/bot/transport.ts` sends only order verification and optional status
-  lookup; `custom_payment_verify` cannot be used for underpaid purchases.
-- Bot create accepts `balance_increase`, but this is the ORIGINAL order type,
-  not permission to repurpose an existing purchase. The customer contact is
-  encrypted and terminal/integration/order-bound; a Telegram claim is not a new
-  MoboCom Identity.
-- Pay's PAID/API/webhook/return state currently means paid purchase. Underpaid
-  resolution must not emit that legacy purchase-success contract. Original
-  request/invoice/quote/evidence and permanent amount tombstones stay intact.
-- Pay stores computed fees but not complete original bps/flat/cap/split rules.
-  Freeze future fee policies; any legacy-policy choice must be explicit and
-  auditable, never inferred from current settings or old computed totals.
+Opt-in MIRZA_WALLET_V1/CIRO_WALLET_V1 profiles require an authenticated saved
+capability with service_guard, durable idempotency and read-only status. Existing
+encrypted bot credentials, HTTPS egress, Operations jobs and delivery snapshots
+remain owners. Fixed /api/mobocom-pay-wallet.php uses wallet_credit_v1, separate
+from ordinary custom_payment_verify. HTTP200 alone cannot mark delivery SENT.
+Exact event/order/user/IRR/credit/credited/service_delivered:false proof is needed.
+UNKNOWN uses read-only status; exact not_found permits bounded same-event retry,
+at most5 attempts. No manual delivered override or destination rebinding after
+an attempt. Public polling/return keeps original CANCELLED; only the verified
+payer sees private wallet-disposition amounts and delivery state.
 
-Before enabling, obtain the bot source/repository or customer-wallet API contract
-(no credentials). Define a versioned receiver capability for an atomic operation
-that prevents original service fulfillment and credits the exact customer/asset/
-amount once, plus idempotent retry/status proof. Reuse Billing, existing encrypted
-integration settings, Audit, Wallet and Operations/outbound owners. No arbitrary
-callback action, public-address bypass or second local customer wallet.
+The separate bot extension locks saved order+customer, guards native service
+entry points and atomically posts unique event+Balance+wallet_credited. Receiver
+installation is a separate deployment, not performed here. Ciro requires active
+IRT wallet and original IRT order; missing/USD/inactive currency refuses. Actual
+installed/proprietary MirzaPro entry points remain a compatibility commissioning
+gate. Ordinary refund of the child is blocked until external wallet reversal has
+a separately proved contract. Do not remove receiver history/guards to rollback.
 
-Money acceptance and remote delivery are separate states. A local financial
-commit, HTTP2xx alone, timeout or repeated callback never proves an external
-wallet credit. Unsupported receivers keep the discrepancy in authorized review;
-no fallback to ordinary purchase verification. Preserve destination isolation,
-reference/evidence reuse fences, exact money arithmetic and manual/automatic
-race claims. Scope for excess payments and USDT is not decided by this example.
-
-Acceptance when implemented:75,000 service with74,000/74,500 verified receipts;
-no purchase verification/webhook/legacy PAID outcome; exact customer wallet amount
-and correct fees for merchant/customer/split, rounding/flat/cap and legacy policy;
-same-customer/order/terminal binding; remote unsupported/negative/ambiguous replies;
-duplicate/retry/status recovery; concurrent ordinary payment approval and wallet
-disposition; no double journal/Wallet/customer credit; original history retained;
-refund/report/polling compatibility; populated PostgreSQL upgrade and actual Admin
-browser evidence. No live bot call or money test is authorized by this spec.
+Acceptance executed: all21 connected Pay suites,68 units, exact fees and dust,
+legacy stale previews, duplicate/concurrent approval, ordinary-approval race,
+late failure rollback, native SQL proof/immutability/refund denials, strict remote
+proof/status/retry, isolated PHP/MariaDB replay and service race for both profiles,
+populated historical PostgreSQL upgrade and actual Admin/payer Edge desktop/mobile
+with axe. Synthetic service fixtures do not certify every upstream entry point.
+See the Pay handoff and examples/integrations/bot-wallet/README.md for exact
+commands, installation/rollback and unexecuted live-provider limits.
 
 ## Payment case, source liveness and delivery recovery — 2026-12-01
 

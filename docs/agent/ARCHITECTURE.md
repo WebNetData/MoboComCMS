@@ -1,3 +1,10 @@
+Pay underpayment wallet disposition2026-12-02: Billing retains original cancelled
+purchase, VOID invoice, approved evidence and immutable quote. A linked child
+canonical collection invoice/journal/merchant Wallet and PayWalletResolution
+compose existing CAS/Audit/Operations owners; typed WALLET_ONLY action uses exact
+receiver proof, never legacy service verify/webhook. External bot customer wallet
+is not a second MoboCom Identity/Wallet. [Contract and migration261](handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
+
 Shared engineering skills2026-11-26: project Claude/Codex skill entrypoints route
 to the same bootstrap, architecture, owners, workstate and scoped evidence gates.
 Payment audits compose existing Billing/Wallet/Operations/Identity boundaries;

@@ -1,0 +1,71 @@
+'use client'
+
+import { useState } from 'react'
+import Link from '@/components/AppLink'
+import { latinDigits } from '@/shared/text/digits'
+import { api, json, money } from '../client'
+import { ErrorNotice, Field } from '../shared'
+import s from '../Pay.module.css'
+import styles from './Receipts.module.css'
+
+type Preview = {
+  previewHash: string; receivedRial: string; customerCreditRial: string; feeRial: string
+  merchantCreditRial: string; roundingRial: string; feePolicyOrigin: string; originalAmountRial: string; walletProfile: string
+}
+
+/** An explicit alternative to full order approval; all money and eligibility come from the server. */
+export default function WalletResolution({ receiptId, trackingCode, note, busy, onBusy, onSaved }: {
+  receiptId: number; trackingCode: string; note: string; busy: boolean
+  onBusy: (value: boolean) => void; onSaved: (message: string) => void
+}) {
+  const [amount, setAmount] = useState(''), [error, setError] = useState('')
+  const [preview, setPreview] = useState<{ value: Preview; inputKey: string } | null>(null)
+  const [confirmed, setConfirmed] = useState(false), [acceptCurrent, setAcceptCurrent] = useState(false)
+  const amountText = latinDigits(amount).trim()
+  const receivedRial = /^[1-9][0-9]{0,17}$/.test(amountText) ? (BigInt(amountText) * 10n).toString() : ''
+  const input = { receiptId, receivedRial, trackingCode: trackingCode.trim(), note: note.trim() }
+  const inputKey = JSON.stringify(input)
+  const current = preview?.inputKey === inputKey ? preview.value : null
+  const legacy = current?.feePolicyOrigin === 'CURRENT_REVIEW'
+
+  async function act(confirm: boolean) {
+    if (busy) return
+    setError('')
+    if (!receivedRial || !input.trackingCode || input.note.length < 10) { setError('مبلغ واقعی به تومان، شناسهٔ پیگیری و توضیح بررسی با دست‌کم ۱۰ نویسه لازم است.'); return }
+    if (confirm && (!current || !confirmed || legacy && !acceptCurrent)) return
+    onBusy(true)
+    try {
+      if (!confirm) {
+        setPreview(null); setConfirmed(false); setAcceptCurrent(false)
+        const result = await api<Preview>('/api/admin/mobocom-pay/wallet-resolution-preview', json('POST', input))
+        setPreview({ value: result, inputKey })
+      } else {
+        const result = await api<{ settlementPaymentId: string; message?: string }>('/api/admin/mobocom-pay/wallet-resolution', json('POST', { ...input, previewHash: current!.previewHash, confirmed: true, acceptCurrentFeePolicy: acceptCurrent }))
+        setPreview(null); setConfirmed(false)
+        onSaved(result.message || 'واریز واقعی ثبت شد. سفارش سرویس تأیید نشده است؛ نتیجهٔ شارژ کیف پول را در عملیات ربات پیگیری کنید.')
+      }
+    } catch (cause) { setPreview(null); setError(cause instanceof Error ? cause.message : 'بررسی کم‌واریزی انجام نشد.') }
+    finally { onBusy(false) }
+  }
+
+  return <section className={`${s.stack} ${styles.walletResolution}`} aria-label={`تبدیل کم‌واریزی رسید ${receiptId} به شارژ کیف پول`} aria-busy={busy}>
+    <p className={s.notice}>این تصمیم سرویس را تحویل نمی‌دهد. پس از تطبیق گردش حساب، مبلغ واقعی را ثبت کنید؛ شارژ کیف پول مشتری به پاسخ قطعی ربات وابسته است.</p>
+    <Field label={`مبلغ واقعی واریز رسید ${receiptId} به تومان`}><input inputMode="numeric" value={amount} disabled={busy} onChange={event => { setAmount(event.target.value); setPreview(null); setConfirmed(false); setAcceptCurrent(false) }} /></Field>
+    <ErrorNotice error={error} />
+    <button type="button" className={s.secondary} disabled={busy || !receivedRial} onClick={() => void act(false)}>بررسی مبلغ و کارمزد شارژ</button>
+    {current && <>
+      <dl className={styles.facts}>
+        <div><dt>مبلغ اولیهٔ سفارش</dt><dd>{money(current.originalAmountRial)}</dd></div>
+        <div><dt>واریز واقعی</dt><dd>{money(current.receivedRial)}</dd></div>
+        <div><dt>کارمزد از واریز واقعی</dt><dd>{money(current.feeRial)}</dd></div>
+        <div><dt>شارژ کیف پول مشتری در ربات</dt><dd>{money(current.customerCreditRial)}</dd></div>
+        <div><dt>خالص درآمد پذیرنده</dt><dd>{money(current.merchantCreditRial)}</dd></div>
+        {current.roundingRial !== '0' && <div><dt>اختلاف گرد کردن به تومان کامل</dt><dd>{money(current.roundingRial)}</dd></div>}
+      </dl>
+      {legacy && <label className={s.check}><input type="checkbox" checked={acceptCurrent} disabled={busy} onChange={event => setAcceptCurrent(event.target.checked)} />این درخواست قدیمی نرخ ذخیره‌شده ندارد؛ محاسبه با شرایط فعلیِ نمایش‌داده‌شده را می‌پذیرم.</label>}
+      <label className={s.check}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />وصول مبلغ واقعی را بررسی کرده‌ام؛ خرید سرویس لغو و فقط مبلغ نمایش‌داده‌شدهٔ شارژ به کیف پول مشتری منتقل شود.</label>
+      <button type="button" className={s.button} disabled={busy || !confirmed || legacy && !acceptCurrent} onClick={() => void act(true)}>ثبت واریز و ارسال شارژ کیف پول</button>
+    </>}
+    <p className={s.muted}>نبود پل سازگار، خطای اتصال یا تغییر تنظیمات، این تصمیم را متوقف می‌کند. <Link href="/admin/mobocom-pay/payments">پیگیری پروندهٔ مالی پرداخت‌ها</Link></p>
+  </section>
+}
