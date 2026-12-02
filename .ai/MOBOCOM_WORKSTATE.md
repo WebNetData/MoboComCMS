@@ -9,8 +9,11 @@ approval. Migration265 is additive; auto assignment/warranty default off.
 16 scoped PG suites,122 units, actual Edge6flows/12views with axe0/overflow0/errors0,
 official TypeScript7 and scoped architecture/schema/security/money checks passed.
 React Doctor27 advisories with incomplete maintainability subcheck is recorded.
-Implementation commit `e530ba16` is locally committed; no publication/deployment
-claimed. Private test container/database/role/cookie file were removed; the owner's
+Implementation commit `e530ba16` is published on owner request in
+[PR559](https://github.com/WebNetData/MoboComCMS/pull/559), targeting `main`.
+Verified OPEN/non-draft, MERGEABLE/CLEAN at publication; owner merges/deploys.
+This publication receipt changes documentation only; no hosted workflow or deploy.
+Private test container/database/role/cookie file were removed; the owner's
 original3000 readiness and session endpoints return200 with its source bind intact.
 [Authoritative handoff, actual evidence, limits and rollback](../docs/agent/handoffs/STORE_EXPERT_DELIVERY.md).
 

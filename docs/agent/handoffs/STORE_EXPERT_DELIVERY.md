@@ -1,5 +1,12 @@
 ## Expert operations continuation — 2026-12-02
 
+Published on explicit owner request in
+[PR559](https://github.com/WebNetData/MoboComCMS/pull/559),
+`feat/store-expert-operations-2026-12-02` → `main`. Verified OPEN/non-draft and
+MERGEABLE/CLEAN with published head `85e1cfd15e134796157beb0df17278a62d8f457e`;
+this following receipt is documentation only. No hosted checks were dispatched;
+the owner merges and deploys.
+
 Verified implementation commit: `e530ba16` (`feat(store): add expert routing stages
 charges and digital aftercare`). The following receipt updates documentation only.
 Private test container, database, role and cookie file were removed. The original
@@ -13,7 +20,7 @@ JSON. Root `main` and its unrelated untracked skill directory were left untouche
 at2026-12-02T16:00:43Z. Continue this checkout, not the preceding delivery branch.
 This slice implements the owner's requested expertise/presence/capacity assignment
 and five follow-ons: stages/handoff, additional cost, holds/follow-up, digital
-warranty and bulk common messages. Local implementation; no PR/deploy claimed.
+warranty and bulk common messages. Implementation is published in PR559; no deployment claimed.
 [Acceptance contract](../specs/STORE_EXPERT_OPERATIONS.md) and
 [durable local evidence/source hashes](../evidence/store-expert-operations-2026-12-02.json).
 
