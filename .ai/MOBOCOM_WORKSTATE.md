@@ -6,7 +6,10 @@ Authoritative `.mobocom/store-purchase-library`,
 `feat/store-purchase-library-2026-12-02`, based on owner-merged PR560/main b7e8ea69.
 Owner selected proposals3/4/5. Frozen purchase terms, independent delivery per
 OrderLine and Store virtual library extend the existing Store/Catalog/Account/
-Paywall/Support owners. No PR or deployment requested for this slice.
+Paywall/Support owners. Published on the owner's follow-up request in
+[PR561](https://github.com/WebNetData/MoboComCMS/pull/561), targeting `main`.
+Implementation `183a59d6`; publication receipt is documentation only. The owner
+merges and deploys; no hosted workflow or production action ran.
 [Implementation, actual evidence, limits and recovery](../docs/agent/handoffs/STORE_EXPERT_DELIVERY.md#purchase-promises-independent-lines-and-virtual-library--2026-12-03).
 
 Implemented locally in `.mobocom/store-shipping-zones`,

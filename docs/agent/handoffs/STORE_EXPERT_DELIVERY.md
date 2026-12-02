@@ -3,8 +3,12 @@
 **Authoritative checkout:** `.mobocom/store-purchase-library`, branch
 `feat/store-purchase-library-2026-12-02`, from owner-merged PR560/main
 `b7e8ea69bfd0bdba1f23d8aa18ce4bc3ac818acc`. Owner requested proposals3/4/5.
-This is a local implementation; no PR, merge, production migration or deployment
-is implied. [Accepted spec](../../specs/store-purchase-library/SPEC.md).
+Published on explicit owner request in
+[PR561](https://github.com/WebNetData/MoboComCMS/pull/561) to `main`.
+Verified implementation commit: `183a59d62b67b7f0523d4f8a1e83008fca0ef6d9`.
+The publication receipt changes documentation only; no hosted workflow was
+dispatched. The owner merges and deploys. No production migration or deployment
+has run. [Accepted spec](../../specs/store-purchase-library/SPEC.md).
 
 - Catalog's optional `purchaseInfo` explains output, preparation estimate,
   prerequisites, support, validity and guide near the existing purchase controls.

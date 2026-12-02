@@ -2,7 +2,9 @@
   "date": "2026-12-03",
   "branch": "feat/store-purchase-library-2026-12-02",
   "base": "b7e8ea69bfd0bdba1f23d8aa18ce4bc3ac818acc",
-  "status": "local verified; no PR/deployment",
+  "status": "published for owner review in PR561; no merge/deployment",
+  "pullRequest": "https://github.com/WebNetData/MoboComCMS/pull/561",
+  "verifiedImplementationCommit": "183a59d62b67b7f0523d4f8a1e83008fca0ef6d9",
   "migration": {
     "name": "20270425120000_store_line_delivery",
     "emptyPostgresqlApplied": true,
@@ -275,7 +277,7 @@
   "limitations": [
     "No live gateway, SMS, carrier, real-money or production check",
     "React Doctor maintainability subcheck incomplete; advisories recorded",
-    "No hosted workflow, PR, merge or deployment",
+    "No hosted workflow, merge or deployment; PR publication was separately owner-authorized",
     "Scoped axe and local synthetic flows do not certify every existing site surface"
   ],
   "cleanup": {
