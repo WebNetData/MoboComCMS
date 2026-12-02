@@ -1,0 +1,7 @@
+.wrap { display: grid; min-inline-size: 0; gap: 7px; }
+.map { min-block-size: 300px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-soft); z-index: 0; }
+.map:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.caption { color: var(--muted); line-height: 1.7; }
+.vertexMarker { display: grid; place-items: center; border: 0; background: transparent; }
+.vertexMarker span { width: 15px; height: 15px; border: 3px solid var(--bg); border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+@media (max-width: 600px) { .map { min-block-size: 240px; } }

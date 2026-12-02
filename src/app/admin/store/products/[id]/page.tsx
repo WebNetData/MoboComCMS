@@ -33,7 +33,7 @@ type Form = Record<string, any>
 
 const EMPTY: Form = {
   saleChannel: 'BOTH', name: '', nameEn: '', slug: '', kind: 'PHYSICAL', price: '', compareAtPrice: '', saleEndsAt: '', currency: 'IRT', stock: -1, sku: '', lowStockAt: 0, maxPerOrder: 0,
-  weightGrams: 0, warranty: '', condition: 'NEW', conditionGrade: '', conditionNotes: '', healthReport: '', deviceCompatibility: [], shortDescription: '', description: '', descriptionEn: '', image: '', gallery: [], categoryId: '', categoryIds: [], brandId: '', access: 'PUBLIC',
+  weightGrams: 0, shippingFragile: false, shippingBulky: false, warranty: '', condition: 'NEW', conditionGrade: '', conditionNotes: '', healthReport: '', deviceCompatibility: [], shortDescription: '', description: '', descriptionEn: '', image: '', gallery: [], categoryId: '', categoryIds: [], brandId: '', access: 'PUBLIC',
   memberPrice: '', vipGiftDays: 0, active: true, featured: false, sortOrder: 0, seoTitle: '', seoDescription: '', specifications: {}, variants: [], faqs: [],
   pricingMode: 'FIXED', fxCurrency: 'USD', fxAmount: '', fxCompareAt: '', fxMemberPrice: '', markupPercent: '', markupFixed: '',
   isService: false, orderFields: [], deliveryTemplate: { card: false, rows: [], note: '', notices: [] }, openAmount: false, openCurrencies: '', openMin: '', openMax: '',
@@ -251,7 +251,7 @@ export default function ProductEditorPage() {
               : <>{field('stock', 'موجودی قابل فروش در سایت (۱- = نامحدود)', { type: 'number', min: -1, 'aria-describedby': 'sa-stock-places' })}<small id="sa-stock-places" className="sa-sub">برای کالای تازه، این عدد در انبار پیش‌فرض ثبت می‌شود. تعداد کالای دارای انبار در <a className="sa-link" href="/admin/store/inventory/locations">انبارها و انتقال</a> به تفکیک محل تغییر می‌کند؛ ۱- آن را نامحدود می‌کند.</small></>}
             {field('lowStockAt', 'هشدار موجودی کم (۰ = پیش‌فرض فروشگاه)', { type: 'number', min: 0 })}
             {field('maxPerOrder', 'حداکثر تعداد در هر سفارش (۰ = بدون محدودیت)', { type: 'number', min: 0 })}
-            {form.kind === 'PHYSICAL' && field('weightGrams', 'وزن بسته (گرم)', { type: 'number', min: 0 })}
+            {form.kind === 'PHYSICAL' && <>{field('weightGrams', 'وزن بسته (گرم)', { type: 'number', min: 0 })}<label className="sa-check"><input type="checkbox" checked={!!form.shippingFragile} onChange={event => update('shippingFragile', event.target.checked)} />کالا شکستنی است</label><label className="sa-check"><input type="checkbox" checked={!!form.shippingBulky} onChange={event => update('shippingBulky', event.target.checked)} />کالا حجیم است و حمل مناسب می‌خواهد</label></>}
             {form.kind === 'PHYSICAL' && <label className="sa-field"><span>وضعیت کالا</span><select className="select" value={form.condition || 'NEW'} onChange={event => update('condition', event.target.value)}><option value="NEW">نو</option><option value="OPEN_BOX">جعبه‌باز</option><option value="USED">کارکرده</option><option value="REFURBISHED">بازسازی‌شده</option></select><small className="sa-sub">وضعیت واقعی کالا را برای خریدار و فید فروشگاه ثبت کنید.</small></label>}
             {form.kind === 'PHYSICAL' && form.condition !== 'NEW' && <>
               <label className="sa-field"><span>درجهٔ ظاهری (اختیاری)</span><select className="select" value={form.conditionGrade || ''} onChange={event => update('conditionGrade', event.target.value)}><option value="">ثبت نشده</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></label>

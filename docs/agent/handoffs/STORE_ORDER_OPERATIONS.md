@@ -1,3 +1,119 @@
+## Delivery areas and independent packages — 2026-12-02
+
+Owner authorized the full shipping pack and complements. Authoritative checkout:
+`.mobocom/store-shipping-zones`, branch `feat/store-shipping-zones-2026-12-02`,
+base owner-merged PR559/main `c9cd546fdf4deb681bb472cbd4972b93e4035b39`.
+Published on owner request in [PR560](https://github.com/WebNetData/MoboComCMS/pull/560),
+`feat/store-shipping-zones-2026-12-02` → `main`; verified OPEN/non-draft,
+MERGEABLE/CLEAN at source head `86eb359f3ceff4c29ee72fea79eb7a32c20b8f1a`.
+Full two-commit range redacted Gitleaks found no leaks; diff check passed.
+Existing runtime checks were not repeated for publication; no hosted workflow,
+merge or deployment occurred. Owner merges/deploys. This status receipt follows
+the verified implementation and does not change product source.
+Implementation/evidence commit `3a799596` (61 files); worktree clean after that
+commit. This documentation-only commit records the source revision.
+[Spec](../../specs/store-shipping-zones/SPEC.md) ·
+[Executed receipt](../evidence/store-shipping-zones-2026-12-02.json).
+Prior receipts below retain their original scope and dates.
+
+Shipping extends `shipping.carriers.v1` with an exact origin pin, named
+radius/polygon/place areas, exclusions and priority. The current carrier Admin
+offers map-click polygon vertices, drag/undo/clear and keyboard coordinates;
+existing method pricing/free rules gain area restrictions and physical-product
+fragile/bulky limits. Courier/Snapp/darbast templates are disabled with zero rates.
+No real shop coordinate, price or threshold is guessed or enabled. Radius means
+geographic distance, not a quoted driving route. Named carriers remain manually
+configured methods; this does not book a Snapp ride or contact carrier APIs.
+
+Checkout, counter-to-home and paid-address amendments share Shipping quotes.
+Only the proportionally discounted physical subtotal qualifies for free shipping;
+digital value cannot unlock it. Collect freight is paid to the carrier, with any
+packing/service extra explicitly charged now. Quotes carry a settings revision;
+checkout checks the accepted carrier/fee/revision before money, then locks and
+rechecks settings inside placement (including first-time absent settings).
+Saved decimal-coordinate snapshots remain supported. Coupon/address/cart changes
+invalidate browser quote identity and retain drafts on failure. Geographic cart
+offers wait for address eligibility; checkout progress names the eligible method.
+Order/Invoice/Wallet and historical paid snapshots retain their existing owners.
+Approved paid-address changes still keep the customer's original amount fixed.
+
+The public `shipping/server/carriers.ts` address now fronts focused settings,
+quote, command, parcel and read parts. One Shipment/waybill remains per order;
+`ShipmentParcel` holds one to fifty independent tracking/status/version rows.
+Product adds default-false `shippingFragile`/`shippingBulky`, and ShipmentEvent
+adds nullable parcel ownership. Both schemas and registered additive migration
+`20270424120000_shipping_areas_parcels` preserve/backfill legacy count, primary
+code, status and timestamps. Financial amounts/states are not migrated.
+
+Shipment creation, packing/order transitions, parcel CAS and strict Admin audit
+commit atomically under the existing Order dispatch lock. A parent completes
+only after all packages are delivered. Existing bulk actions explicitly affect
+all packages; different child states require individual actions. Duplicate codes
+inside a shipment are rejected; ambiguous public codes fail closed. Public
+tracking omits names, phone, street, postal code and event free text. Buyer/staff
+views retain their authorized details. `SHIPMENT_TRACKING` uses the canonical
+Inbox/outbox/SMS policy and safe order links. No customer receipt approval is added.
+Slot bookings serialize the date/window before the real capacity count.
+Writes enforce existing permissions/module guards, explicit Origin, bounded JSON,
+strict rate limits, revision/state claims and transactional audit.
+
+### Executed verification and limits
+
+Private source copy `/task`, UID1000, no `.env`, isolated PostgreSQL
+`mobocom_pay_test_shipping_20261202`, preview3126; existing owner preview3000 was
+not restarted or migrated. Empty-database migrations and Prisma generation ran.
+The maintained new checks are `store-shipping-{zones,checkout}.connected.cjs`
+(registered in `run-pg-checks.cjs`) and `shipping-areas.test.cjs` (`test:site`).
+
+- 49 scoped units passed: geometry, malformed/unknown references, compatibility,
+  pricing/free rules, progress, collect, address/schedule and checkout replay/client.
+- Native PostgreSQL proves owned geo quotes, exact wallet/invoice/coupon amounts,
+  mixed physical/digital allocation, stale/disabled quotes, first-setup locking,
+  settings CAS/audit rollback, Origin/role/module denials, product constraints,
+  counter/address-amendment compatibility, last-slot race, packed two-package
+  partial/all delivery, stale parcel versions, public privacy/ambiguity, canonical
+  SMS queue and legacy backfill/DB constraints. Removing the slot lock in the
+  private copy makes the capacity regression fail; source was restored.
+- Existing delivery changes, omnichannel, packing, quotations, invoice void/settle,
+  invoice viewer access, return integrity, SMS delivery/workflows and notification
+  policy checks ran. SMS fixtures require Store enabled: a first run with the
+  deliberately disabled Store correctly skipped delivery; enabling only the
+  isolated fixture made the unmodified SMS suites pass. No provider request ran.
+- Actual Edge: Admin polygon draw/undo/save, radius/polygon quotes, coupon/free
+  threshold, collect/prepaid choice, synthetic wallet purchase, packing, two parcel
+  codes, one-package handoff and buyer/public views. Product shipping flags were
+  saved/reloaded; scheduled checkout stayed disabled until a slot was selected.
+  Light/dark desktop1440/mobile390 evidence includes29 scoped axe0 scans, no
+  overflow on final views, and no page errors on the final themed package views.
+  Inspected screenshots preserve SDS/MoboCom layout, RTL, readable money and codes.
+  Fixed encountered disabled-method/selected-slot/date contrast and public RTL
+  step-connector overflow. Product inventory is the scoped axe surface; an
+  unrelated TinyMCE wordcount button can briefly lack its accessible name while
+  initializing, so whole-editor accessibility is not certified here.
+- Official TypeScript7, source/import, architecture, schema parity, money schema/UI,
+  registered migrations, security/audit checks; scoped Semgrep and redacted Gitleaks.
+  React Doctor:0 errors,31 reviewed advisories; its maintainability subcheck remains
+  incomplete. Advisories include existing large editors/fetch effects and new map
+  async/style diagnostics; rules were not suppressed and dependencies not upgraded.
+
+Independent read-only review found saved snapshot coordinates, disabled-quote
+bypass and absent-settings concurrency gaps; these were corrected and covered by
+native checks. No unresolved critical financial finding remained in that scoped
+review. Graphify was refreshed as static ownership evidence, never runtime proof.
+Real carrier/Snapp booking, live SMS/gateway, production migration and deployment
+remain untested. Configure the real origin, tariffs, free threshold, service
+restrictions and time windows before enabling methods. Owner merges/deploys.
+Rollback code keeps additive parcel/history rows and immutable money; do not drop
+the new data or reset historical amounts. See the receipt for source hashes and
+cleanup status; no session cookies or credentials belong in Git.
+
+Cleanup executed: exact private container ID/read-only source bind verified, then
+the private container, database, role and session fixture removed. Original3000
+container/mounts remained unchanged; readiness and session returned200. Runtime
+bytes matched51 changed source/schema/test/package files before removal.
+
+---
+
 Published on owner request2026-11-14: [PR469](https://github.com/WebNetData/MoboComCMS/pull/469), OPEN/non-draft, `feat/store-opening-controls-2026-11-14` → `main`; verified MERGEABLE at publication. Covers opening controls e7811335/faa556fb and order operations24c38b15/0ef60815,112 files. Reviewed source head0ef60815360f0d55a0c21e21dbc2ba4ab30f9996; complete-range redacted Gitleaks0 and Semgrep72 targets0. Existing local PostgreSQL/browser evidence is recorded below; no rerun of runtime tests or hosted workflow dispatch for publication. This documentation-only receipt follows the reviewed source. Owner merges/deploys; real opening data and live provider/printer/restore checks remain pending.
 
 # Store order operations — active continuation 2026-11-14

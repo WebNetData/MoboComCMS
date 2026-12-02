@@ -2,6 +2,7 @@
 
 import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { freeAreaLabel, type Carrier, type FreeArea, type FreeShippingRule } from '@/modules/shipping/domain/carriers'
+import type { DeliveryArea } from '@/modules/shipping/domain/delivery-areas'
 
 const AREAS: [FreeArea, string][] = [['city', 'شهر فروشگاه'], ['outside', 'خارج از شهر فروشگاه'], ['province', 'استان فروشگاه'], ['cities', 'شهرهای انتخابی'], ['except', 'همه‌جا به‌جز شهرهای انتخابی'], ['country', 'سراسر کشور']]
 const toman = (rial: number) => Math.round(rial / 10)
@@ -13,12 +14,12 @@ const dateOnly = (iso: string) => { const at = new Date(iso); return iso && Numb
  * Free shipping by order size and place: "orders over 5,000,000 Toman ship free inside our city". Each rule has a
  * minimum (Toman here, stored as Rial like every shipping amount), an area, optional carriers and an optional window.
  */
-export default function FreeRules({ rules, carriers, origin, onChange }: { rules: FreeShippingRule[]; carriers: Carrier[]; origin: { province: string; city: string }; onChange: (rules: FreeShippingRule[]) => void }) {
+export default function FreeRules({ rules, carriers, origin, areas = [], onChange }: { rules: FreeShippingRule[]; carriers: Carrier[]; origin: { province: string; city: string }; areas?: DeliveryArea[]; onChange: (rules: FreeShippingRule[]) => void }) {
   const set = (id: string, patch: Partial<FreeShippingRule>) => onChange(rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)))
   function add() {
     let n = rules.length + 1, id = `rule-${n}`
     while (rules.some((rule) => rule.id === id)) id = `rule-${++n}`
-    onChange([...rules, { id, enabled: true, label: '', minRial: 50_000_000, area: 'city', cities: [], carrierIds: [], startsAt: '', endsAt: '' }])
+    onChange([...rules, { id, enabled: true, label: '', minRial: 50_000_000, area: 'city', cities: [], carrierIds: [], areaIds: [], startsAt: '', endsAt: '' }])
   }
   return <section className="sa-card sa-form cr-free" aria-labelledby="cr-free-title">
     <header className="sa-card-head"><h2 id="cr-free-title">قواعد ارسال رایگان</h2></header>
@@ -38,6 +39,7 @@ export default function FreeRules({ rules, carriers, origin, onChange }: { rules
         <div className="sa-field"><span>تا تاریخ (اختیاری)</span><JalaliDateInput aria-label="تا تاریخ" value={dateOnly(rule.endsAt)} onChange={(day) => set(rule.id, { endsAt: day ? new Date(`${day}T23:59:59`).toISOString() : '' })} /></div>
       </div>
       <fieldset className="cr-free-carriers"><legend>روش‌های ارسال (هیچ‌کدام = همه)</legend>{carriers.map((carrier) => <label key={carrier.id} className="sa-check"><input type="checkbox" checked={rule.carrierIds.includes(carrier.id)} onChange={(e) => set(rule.id, { carrierIds: e.target.checked ? [...rule.carrierIds, carrier.id] : rule.carrierIds.filter((id) => id !== carrier.id) })} />{carrier.name}{carrier.enabled ? '' : ' (غیرفعال)'}</label>)}</fieldset>
+      {areas.length > 0 && <fieldset className="cr-free-carriers"><legend>محدوده‌های ارسال رایگان (خالی = شرط قدیمی منطقه)</legend>{areas.map(area => <label key={area.id} className="sa-check"><input type="checkbox" checked={rule.areaIds?.includes(area.id) || false} disabled={!area.enabled} onChange={event => set(rule.id, { areaIds: event.target.checked ? [...(rule.areaIds || []), area.id] : (rule.areaIds || []).filter(id => id !== area.id) })} />{area.label}{area.enabled ? '' : ' (غیرفعال)'}</label>)}</fieldset>}
     </li>)}</ol>
     <button type="button" className="btn btn-ghost" onClick={add}>+ قاعدهٔ ارسال رایگان</button>
   </section>

@@ -1185,6 +1185,8 @@ model Product {
   shortDescription String @default("")
   warranty      String @default("")
   weightGrams   Int @default(0)
+  shippingFragile Boolean @default(false)
+  shippingBulky Boolean @default(false)
   maxPerOrder   Int @default(0) // 0 = no per-order limit
   lowStockAt    Int @default(0) // 0 = store default threshold
   seoTitle      String @default("")
@@ -3935,6 +3937,7 @@ model ReturnRequest {
 
 /// A parcel handed to a carrier (waybill): our own waybill number, the carrier's tracking code and its journey.
 model Shipment {
+  packages ShipmentParcel[]
   id           Int       @id @default(autoincrement())
   orderId      Int       @unique
   waybill      String    @unique
@@ -3964,6 +3967,8 @@ model Shipment {
 
 /// One step of a shipment's journey, shown on the public tracking page.
 model ShipmentEvent {
+  parcelId Int?
+  parcel ShipmentParcel? @relation(fields: [parcelId], references: [id], onDelete: Restrict)
   id         Int      @id @default(autoincrement())
   shipmentId Int
   status     String
@@ -3974,6 +3979,26 @@ model ShipmentEvent {
   shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
 
   @@index([shipmentId, createdAt])
+}
+
+/// A package inside the canonical order shipment; it never owns order money.
+model ShipmentParcel {
+  id Int @id @default(autoincrement())
+  shipmentId Int
+  position Int
+  version Int @default(1)
+  carrier String
+  carrierName String
+  trackingCode String @default("")
+  status String @default("READY")
+  shippedAt DateTime?
+  deliveredAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  events ShipmentEvent[]
+  @@unique([shipmentId, position])
+  @@index([trackingCode])
 }
 
 /// Short link / forwarder: /forwarder/<slug> shows a countdown page (with ads) and then opens the target.

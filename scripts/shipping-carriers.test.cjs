@@ -125,7 +125,7 @@ test('free shipping by order size and place: the store city, its province, liste
   assert.equal(sari['post-pishtaz'] > 0, true, 'only the rule\'s carriers')
   assert.equal(price({ province: 'تهران', city: 'تهران' }, 900_000_000)['post-pishtaz'] > 0, true, 'an ended rule does nothing')
   const offers = c.freeShippingOffers(settings, now)
-  assert.deepEqual(offers.map((offer) => [offer.id, offer.place]), [['home', 'در قائم‌شهر'], ['region', 'در ساری، بابل']], 'open offers, lowest minimum first')
+  assert.deepEqual(offers.map((offer) => [offer.id, offer.place]), [['home', 'در قائم‌شهر'], ['region', 'در ساری، بابل، با تیپاکس']], 'open offers, lowest minimum first, with required carrier named')
   assert.deepEqual(c.freeShippingOffers({ ...settings, enabled: false }, now), [], 'nothing to tell while carriers are off')
 })
 

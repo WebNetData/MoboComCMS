@@ -20,6 +20,7 @@ import ServiceOrderTracker from '@/components/site/ServiceOrderTracker'
 import type { ServiceOrderTracker as Tracker } from '@/modules/support/domain/service-order-tracker'
 import { customerStoreServiceOrders } from '@/modules/store/server/customer-service-orders'
 import OrderConversation from '@/components/store/OrderConversation'
+import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 /** «۳ ساعت پیش» from a moment, at the largest unit that is at least one. */
@@ -208,6 +209,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
             <div><dt>شمارهٔ بارنامه</dt><dd><Link href={`/track/${shipment.waybill}`} className="sx-link num" dir="ltr">{shipment.waybill}</Link></dd></div>
             {shipment.trackingCode && <div><dt>کد رهگیری</dt><dd dir="ltr">{shipment.trackingUrl ? <a href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="sx-link">{shipment.trackingCode} ↗</a> : shipment.trackingCode}</dd></div>}
           </dl>
+          <ShipmentPackages packages={(shipment as typeof shipment & { packages?: ShipmentPackageView[] }).packages || []} />
         </section>}
         {order.schedule && <section className="sx-my-card"><h2><StoreIcon name="calendar" size={17} />زمان ارسال</h2><p>{persianDay(order.schedule.date)}{order.schedule.slot && ` · ساعت ${order.schedule.slot}`}</p></section>}
         <section className="sx-my-card">
@@ -216,7 +218,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
             <div><dt>قیمت کالاها</dt><dd><Money amount={order.listTotal} currency={order.currency} /></dd></div>
             {order.listTotal > order.itemsTotal && <div className="is-save"><dt>تخفیف کالاها</dt><dd>−<Money amount={order.listTotal - order.itemsTotal} currency={order.currency} /></dd></div>}
             {order.discount > 0 && <div className="is-save"><dt>کد تخفیف {order.discountCode && <span dir="ltr">({order.discountCode})</span>}</dt><dd>−<Money amount={order.discount} currency={order.currency} /></dd></div>}
-            <div><dt>هزینهٔ ارسال</dt><dd>{order.shipping > 0 ? <Money amount={order.shipping} currency={order.currency} /> : 'رایگان'}</dd></div>
+            <div><dt>هزینهٔ ارسال{order.shippingMethod?.carrierName ? ` (${order.shippingMethod.carrierName})` : ''}</dt><dd>{order.shippingMethod?.collect ? <>کرایهٔ حمل هنگام تحویل پرداخت می‌شود{order.shipping > 0 && <small className="sh-free-by">بسته‌بندی/خدمات پرداخت‌شده: <Money amount={order.shipping} currency={order.currency} /></small>}</> : order.shipping > 0 ? <Money amount={order.shipping} currency={order.currency} /> : 'رایگان'}</dd></div>
             {order.walletApplied > 0 && <div><dt>پرداخت از کیف پول</dt><dd><Money amount={order.walletApplied} currency={order.currency} /></dd></div>}
             <div className="is-total"><dt>مبلغ نهایی</dt><dd><Money amount={order.total} currency={order.currency} /></dd></div>
           </dl>

@@ -120,6 +120,7 @@ export async function validateDelivery(date: unknown, slotId: unknown) {
  * capacity there so two simultaneous buyers cannot both take the last place.
  */
 export async function bookDelivery(tx: Tx, orderId: number, date: string, slotId: string) {
+  if (/^postgres/.test(process.env.DATABASE_URL || '')) await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('store-delivery-slot'), hashtext(${date + ':' + slotId}))`
   const settings = await getDeliverySettings()
   const now = new Date()
   assertSlot(buildSchedule(settings, now, await bookedCounts(tx, tehranParts(now).day)), date, slotId)

@@ -60,8 +60,8 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
   const errorRef = useRef<HTMLDivElement>(null)
   const byCarrier = !!cart.shippingByAddress
   const address = addresses?.find((a) => a.id === addressId) || null
-  const quoteContext = JSON.stringify([address?.province || '', address?.city || ''])
-  const { carriers, error: carrierError, retry: retryCarriers } = useCarrierQuotes(addressId, physical && byCarrier && !addressRefreshing && !addressError, quoteContext, quotation?.token || '')
+  const quoteContext = JSON.stringify([address?.province || '', address?.city || '', address?.lat ?? null, address?.lng ?? null, cart.itemsTotal, cart.currency, code.trim(), cart.lines.map((line) => [line.id, line.quantity, line.kind, line.lineTotal])])
+  const { carriers, error: carrierError, retry: retryCarriers } = useCarrierQuotes(addressId, physical && byCarrier && !addressRefreshing && !addressError, quoteContext, quotation?.token || '', code.trim())
   const [carrierId, setCarrierId] = useState('')
 
   useEffect(() => { let alive = true; fetchWalletBalance(cart.currency).then((value) => alive && setBalance(value)); return () => { alive = false } }, [cart.currency])
@@ -81,7 +81,8 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
   const shippingFee = pickup ? 0 : byCarrier ? carrier?.fee || 0 : cart.shipping
   const day = days.find((d) => d.date === date) || null
   const slot = day?.slots.find((s) => s.id === slotId && s.available) || null
-  const total = cart.itemsTotal + shippingFee
+  const quotedItemsTotal = physical && byCarrier ? carriers?.itemsTotal ?? cart.itemsTotal : cart.itemsTotal
+  const total = quotedItemsTotal + shippingFee
   const covered = balance >= total
 
   const missing = useMemo(() => {
@@ -93,13 +94,13 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
     if (addressRefreshing) return 'در حال تازه‌سازی آدرس…'
     if (addressError) return 'برای ادامه، آدرس‌ها را دوباره دریافت کنید'
     if (!address) return 'یک آدرس تحویل انتخاب کنید'
-    if (byCarrier && carrierError) return 'برای ادامه، هزینهٔ ارسال را دوباره دریافت کنید'
+    if (byCarrier && carrierError) return code.trim() ? 'کد تخفیف را بررسی یا پاک کنید و هزینهٔ ارسال را دوباره دریافت کنید' : 'برای ادامه، هزینهٔ ارسال را دوباره دریافت کنید'
     if (byCarrier && !carriers) return 'در حال محاسبهٔ هزینهٔ ارسال…'
     if (byCarrier && !carrier) return 'روش ارسال را انتخاب کنید'
     if (needsSchedule && !days.length) return 'در حال حاضر زمان ارسالی برای انتخاب وجود ندارد'
     if (needsSchedule && !slot) return 'زمان ارسال را انتخاب کنید'
     return ''
-  }, [quotation, quotationReviewed, orderPauseNotice, cart.blocked, cart.hasPhysical, giftOptions?.enabled, gift.enabled, gift.recipient, physical, addressRefreshing, addressError, address, byCarrier, carrierError, carriers, carrier, needsSchedule, days.length, slot])
+  }, [quotation, quotationReviewed, orderPauseNotice, cart.blocked, cart.hasPhysical, giftOptions?.enabled, gift.enabled, gift.recipient, physical, addressRefreshing, addressError, address, byCarrier, carrierError, carriers, carrier, needsSchedule, days.length, slot, code])
 
   async function refreshSchedule() {
     const response = await fetch('/api/delivery/schedule', { cache: 'no-store' }).catch(() => null)
@@ -118,6 +119,7 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
         addressId: physical && address ? address.id : undefined,
         delivery: physical && needsSchedule && slot && day ? { date: day.date, slotId: slot.id } : undefined,
         carrierId: physical && byCarrier && carrier ? carrier.carrierId : undefined,
+        expectedShipping: physical && byCarrier && carrier && carriers ? { carrierId: carrier.carrierId, feeMinor: carrier.feeMinor, currency: cart.currency, revision: carriers.revision } : undefined,
         gatewayRef: gatewayRef || undefined,
         discountCode: code.trim() || undefined,
       }, quotation)
@@ -189,9 +191,9 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
                 <input type="radio" name="carrier" checked={o.carrierId === carrierId} onChange={() => { setCarrierId(o.carrierId); setSlotId('') }} />
                 <div className="sh-carrier-body">
                   <b>{o.name}</b>
-                  <small className="sh-muted">{o.scheduled ? 'تحویل در روز و ساعت انتخابی' : `تحویل ${o.eta}`} · {ZONE_FA[o.zone] || o.zone}{o.note ? ` · ${o.note}` : ''}</small>
+                <small className="sh-muted">{o.scheduled ? 'تحویل در روز و ساعت انتخابی' : `تحویل ${o.eta}`} · {ZONE_FA[o.zone] || o.zone}{o.areaLabel ? ` · ${o.areaLabel}` : ''}{o.note ? ` · ${o.note}` : ''}</small>
                 </div>
-                <span className="sh-carrier-fee">{o.collect ? <><span className="sh-collect">پس‌کرایه</span>{o.fee > 0 && <small className="sh-free-by">+ <Amount value={o.fee} currency={cart.currency} /> همین حالا</small>}</> : o.fee > 0 ? <Amount value={o.fee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}{o.freeBy && <small className="sh-free-by">{o.freeBy}</small>}</span>
+                <span className={`sh-carrier-fee${o.collect || o.remainingRial ? ' is-detail' : ''}`}>{o.collect ? <><span className="sh-collect">کرایهٔ حمل جداگانه هنگام تحویل</span>{o.fee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات هنگام ثبت: <Amount value={o.fee} currency={cart.currency} /></small>}</> : o.fee > 0 ? <Amount value={o.fee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}{o.freeBy && <small className="sh-free-by">{o.freeBy}</small>}{!o.collect && o.remainingRial && o.remainingRial > 0 && ['IRR', 'IRT', 'TMN'].includes(cart.currency) && <small className="sh-free-by">{`با خرید ${Math.ceil(o.remainingRial / (cart.currency === 'IRR' ? 1 : 10)).toLocaleString('fa-IR')} ${cart.currency === 'IRR' ? 'ریال' : 'تومان'} دیگر، ارسال رایگان می‌شود`}</small>}</span>
               </label> : <div key={o.carrierId} className="sh-option sh-carrier is-off" aria-disabled="true">
                 <div className="sh-carrier-body"><b>{o.name}</b><small className="sh-muted">{o.reason}</small></div>
               </div>)}
@@ -248,7 +250,8 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
         <dl className="sh-totals">
           <div><dt>قیمت کالاها</dt><dd><Amount value={cart.listTotal} currency={cart.currency} /></dd></div>
           {cart.saving > 0 && <div className="sx-save-row"><dt>{quotation ? 'تخفیف فروشنده' : 'سود شما'}</dt><dd>−<Amount value={cart.saving} currency={cart.currency} /></dd></div>}
-          {physical && <div><dt>هزینهٔ ارسال{carrier && <small className="sh-muted"> ({carrier.name})</small>}</dt><dd>{byCarrier && !carrier ? <span className="sh-muted">—</span> : carrier?.collect ? <span className="sh-collect">پس‌کرایه{shippingFee > 0 && <> + <Amount value={shippingFee} currency={cart.currency} /></>}</span> : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}</dd></div>}
+          {!quotation && physical && byCarrier && (carriers?.discount ?? 0) > 0 && <div className="sx-save-row"><dt>تخفیف کد خرید</dt><dd>−<Amount value={carriers?.discount || 0} currency={cart.currency} /></dd></div>}
+          {physical && <div><dt>هزینهٔ ارسال{carrier && <small className="sh-muted"> ({carrier.name})</small>}</dt><dd>{byCarrier && !carrier ? <span className="sh-muted">—</span> : carrier?.collect ? <span className="sh-collect">کرایهٔ حمل هنگام تحویل پرداخت می‌شود{shippingFee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات اکنون: <Amount value={shippingFee} currency={cart.currency} /></small>}</span> : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}</dd></div>}
           {balance > 0 && <div><dt>از کیف پول</dt><dd>−<Amount value={Math.min(balance, total)} currency={cart.currency} /></dd></div>}
           <div className="sh-total"><dt>مبلغ قابل پرداخت</dt><dd><Amount value={Math.max(0, total - balance)} currency={cart.currency} /></dd></div>
         </dl>

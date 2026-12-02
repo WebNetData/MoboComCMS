@@ -1,3 +1,9 @@
+Store shipping areas2026-12-02: Shipping owns origin/geometry, method/free-rule
+applicability, parcel child states and safe tracking through its current public
+`server/carriers.ts` address. Catalog owns physical shipping flags; Checkout,
+Counter and amendments share quotes; existing DeliveryBooking owns capacity;
+Inbox/SMS owns notifications. [Implementation/evidence/continuation](handoffs/STORE_ORDER_OPERATIONS.md#delivery-areas-and-independent-packages--2026-12-02).
+
 Store expert operations2026-12-02: Store `server/expert-operations`,
 `server/order-services` and `server/expert-bulk` extend canonical Order assignment,
 Billing child invoice, Support conversation/work queue and Notifications/Jobs.

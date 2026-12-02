@@ -37,6 +37,7 @@ export interface SmsEventDef {
 export const SMS_EVENTS: SmsEventDef[] = [
   { id: 'STORE_ACTION_REQUIRED', audience: 'user', label: 'سفارش منتظر پاسخ مشتری', vars: ['name', 'title', 'body', 'link'], template: '{name} عزیز، {title}\n{body}\n{link}\n{brand}' },
   { id: 'STORE_CUSTOMER_REPLY', audience: 'user', label: 'پاسخ مشتری به کارشناس سفارش', vars: ['name', 'title', 'body', 'link'], template: '{title}\n{body}\n{link}\n{brand}' },
+  { id: 'SHIPMENT_TRACKING', audience: 'user', label: 'ثبت رهگیری بسته سفارش', vars: ['name', 'title', 'body', 'link'], template: '{name} عزیز، {title}\n{body}\n{link}\n{brand}' },
   { id: 'STORE_EXPERT_FOLLOWUP', audience: 'user', label: 'موعد پیگیری کارشناس سفارش', vars: ['name', 'title', 'body', 'link'], template: '{title}\n{body}\n{link}\n{brand}' },
   { id: 'STORE_SERVICE_UPDATE', audience: 'user', label: 'پرداخت هزینه تکمیلی سفارش', vars: ['name', 'title', 'body', 'link'], template: '{title}\n{body}\n{link}\n{brand}' },
   { id: 'ORDER_STATUS', audience: 'user', label: 'تغییر وضعیت سفارش و محصول', vars: ['name', 'title', 'body', 'link'], template: '{name} عزیز، {title}\n{body}\n{link}\n{brand}' },
@@ -128,7 +129,7 @@ export const DEFAULT_SMS: SmsConfig = {
   otpText: 'کد ورود شما به {brand}: {code}\nاین کد را در اختیار دیگران قرار ندهید.',
   otpTemplates: {},
   adminPhones: [],
-  events: Object.fromEntries(SMS_EVENTS.map((event) => [event.id, { enabled: ['STORE_ACTION_REQUIRED','STORE_CUSTOMER_REPLY','STORE_RECEIPT','STORE_PICKUP_READY','PAYMENT_PAID', 'RECEIPT_REJECTED', 'PRODUCT_DELIVERED', 'TICKET_REPLY', 'ADMIN_RECEIPT'].includes(event.id), text: event.template, pattern: '' }])),
+  events: Object.fromEntries(SMS_EVENTS.map((event) => [event.id, { enabled: ['SHIPMENT_TRACKING','STORE_ACTION_REQUIRED','STORE_CUSTOMER_REPLY','STORE_RECEIPT','STORE_PICKUP_READY','PAYMENT_PAID', 'RECEIPT_REJECTED', 'PRODUCT_DELIVERED', 'TICKET_REPLY', 'ADMIN_RECEIPT'].includes(event.id), text: event.template, pattern: '' }])),
 }
 
 const clean = (value: unknown, max: number) => String(value ?? '').replace(/[\u0000-\u0009\u000b-\u001f<>]/g, '').trim().slice(0, max)

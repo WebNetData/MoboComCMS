@@ -51,7 +51,7 @@ export const emptyCart = () => call('DELETE')
 const KEY = 'mc.cart.checkout.key'
 
 /** Places the order for the whole cart. The idempotency key survives a lost response. */
-export async function checkoutCart(payload: { gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }) {
+export async function checkoutCart(payload: { gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; expectedShipping?: { carrierId: string; feeMinor: string; currency: string; revision: string }; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }) {
   const storageKey = quotation ? `mc.quotation.${quotation.token}.checkout.key` : KEY
   let key = ''
   try { key = sessionStorage.getItem(storageKey) || '' } catch { key = '' }

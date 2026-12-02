@@ -4,6 +4,7 @@ import SiteFooter from '@/components/SiteFooter'
 import { getServerTheme } from '@/i18n/server'
 import { publicTracking } from '@/modules/shipping/server/carriers'
 import { SHIPMENT_STATUSES } from '@/modules/shipping/domain/carriers'
+import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
 
 const when = (value: Date | string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }).format(new Date(value))
 const STEPS = [
@@ -23,7 +24,7 @@ export async function TrackView({ code }: { code?: string }) {
         <p>شمارهٔ بارنامه (مثل MC۱۴۰۵…) یا کد رهگیری شرکت حمل را وارد کنید.</p>
         <form action="/track" method="get" className="tk-form" role="search">
           <input name="code" defaultValue={code || ''} className="input" dir="ltr" aria-label="کد رهگیری" placeholder="MC…" required minLength={6} maxLength={40} />
-          <button className="btn btn-primary">رهگیری</button>
+          <button type="submit" className="btn btn-primary">رهگیری</button>
         </form>
       </header>
       {code && !found && <p className="tk-empty" role="status">مرسوله‌ای با این کد پیدا نشد. کد را دوباره بررسی کنید؛ کد رهگیری معمولاً چند ساعت پس از ارسال فعال می‌شود.</p>}
@@ -40,6 +41,7 @@ export async function TrackView({ code }: { code?: string }) {
           return <li key={step.status} className={state}><span>{(index + 1).toLocaleString('fa-IR')}</span>{step.label}</li>
         })}</ol>}
         {found.trackingCode && <p className="tk-carrier">کد رهگیری {found.carrierName}: <b dir="ltr">{found.trackingCode}</b>{found.trackingUrl && <> — <a href={found.trackingUrl} target="_blank" rel="noopener noreferrer">پیگیری در سایت {found.carrierName} ↗</a></>}</p>}
+        <ShipmentPackages packages={(found as typeof found & { packages?: ShipmentPackageView[] }).packages || []} />
         <ol className="tk-timeline">{[...found.events].reverse().map((event) => <li key={event.id}>
           <b>{event.label}</b><time>{when(event.createdAt)}</time>{event.location && <span>{event.location}</span>}{event.note && <p>{event.note}</p>}
         </li>)}</ol>

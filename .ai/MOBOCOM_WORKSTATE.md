@@ -1,3 +1,21 @@
+# Store shipping areas and parcel tracking — 2026-12-02
+
+Implemented locally in `.mobocom/store-shipping-zones`,
+`feat/store-shipping-zones-2026-12-02`, from merged PR559/main `c9cd546f`.
+Exact origin/radius/polygon/place areas, method exclusions/free rules, collect
+extras, physical discounted thresholds, fragile/bulky limits, scheduled capacity
+lock and independent parcel tracking extend existing owners. No live defaults
+are guessed.49 units,12 scoped native PG suites, actual Edge purchase/packing/
+two-package tracking and product/schedule flows,29 scoped axe0 scans, official
+TS7 and scoped architecture/schema/money/security checks passed. Doctor0 errors,
+31 advisories/incomplete maintainability subcheck; providers/production unverified.
+Published on owner request in [PR560](https://github.com/WebNetData/MoboComCMS/pull/560)
+to `main`; verified OPEN/non-draft, MERGEABLE/CLEAN. Owner merges/deploys;
+no deployment or hosted workflow dispatch occurred. [Authoritative continuation and evidence](../docs/agent/handoffs/STORE_ORDER_OPERATIONS.md#delivery-areas-and-independent-packages--2026-12-02).
+Implementation/evidence commit `3a799596`; this status-only receipt follows it.
+Private test container/database/role/session fixture removed after source/runtime
+hash comparison; original3000 container/mounts unchanged and readiness/session200.
+
 # Store expert operations — 2026-12-02
 
 Owner-requested six-feature continuation is implemented locally in
