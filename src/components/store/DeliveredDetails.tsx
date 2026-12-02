@@ -29,7 +29,7 @@ function Row({ item }: { item: DeliveryItem }) {
  * What the specialist delivered, on the buyer's order page (store/domain/delivery-details): the product's notices, then
  * the delivery as a card (when the product asks for one) or as rows, its files and the note.
  */
-export default function DeliveredDetails({ orderId, items, note, files = [], notices = [], card = null }: { orderId: number; items: DeliveryItem[]; note: string; files?: DeliveryFileView[]; notices?: DeliveryNotice[]; card?: DeliveryCardData | null }) {
+export default function DeliveredDetails({ orderId, items, note, files = [], notices = [], card = null, downloadBase = `/api/store/orders/${orderId}` }: { orderId: number; items: DeliveryItem[]; note: string; files?: DeliveryFileView[]; notices?: DeliveryNotice[]; card?: DeliveryCardData | null; downloadBase?: string }) {
   const [all, setAll] = useState(false)
   const lines = items.map((item) => `${item.label}: ${item.value}`).join('\n')
   async function copyAll() {
@@ -45,7 +45,7 @@ export default function DeliveredDetails({ orderId, items, note, files = [], not
     {files.length > 0 && <ul className="sx-dlv-files" aria-label="فایل‌های تحویل">{files.map((file) => <li key={file.id}>
       <span className="sx-dlv-ext" aria-hidden="true">{(file.filename.split('.').pop() || '').slice(0, 4).toUpperCase() || 'FILE'}</span>
       <span className="sx-dlv-file"><b><bdi>{file.label}</bdi></b><small dir="ltr">{formatBytes(Number(file.sizeBytes))}</small></span>
-      <a className="sx-dlv-get" href={`/api/store/orders/${orderId}/files/${file.id}`} download aria-label={`دریافت ${file.label}`}>دریافت</a>
+      <a className="sx-dlv-get" href={`${downloadBase}/files/${file.id}`} download aria-label={`دریافت ${file.label}`}>دریافت</a>
     </li>)}</ul>}
     {note && <p className="sx-dlv-note">{note}</p>}
     {!asCard && items.length > 1 && <button type="button" className={`sx-dlv-all${all ? ' is-done' : ''}`} onClick={() => void copyAll()}>{all ? 'همه کپی شد' : 'کپی همهٔ موارد'}</button>}

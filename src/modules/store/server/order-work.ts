@@ -51,6 +51,7 @@ export async function assignOrder(id: number, target: unknown, scope: OrderWorkS
     const changed = await tx.order.updateMany({ where: { id, status: 'PAID', assigneeId: row.assigneeId }, data: { assigneeId } })
     if (changed.count !== 1) throw new StoreError('سفارش هم‌زمان به کارشناس دیگری سپرده شد', 409, 'CONFLICT')
     if (row.userId !== null) await handoffExpertOrderTicket(tx, { key: `store:${id}`, orderId: id, userId: row.userId }, row.assigneeId, assigneeId)
+    if (row.assigneeId !== assigneeId) await tx.orderSecureRequest.updateMany({ where: { orderId: id, status: { in: ['OPEN', 'ANSWERED'] } }, data: { status: 'CANCELLED', encryptedValue: '' } })
     const event = await tx.orderEvent.create({ data: { orderId: id, status: 'ASSIGNED', note: assigneeId ? `${STORE_ASSIGNMENT_NOTE_PREFIX}${assigneeId}` : 'کارشناس سفارش برداشته شد', visible: false, actorId: scope.actorId } })
     await hooks?.commit(tx, event)
     return { assigneeId }

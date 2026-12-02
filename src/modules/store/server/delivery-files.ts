@@ -18,6 +18,10 @@ const view = (row: { id: number; label: string; filename: string; sizeBytes: big
 const listOf = async (orderId: number, reader: Prisma.TransactionClient = db) => (await reader.orderDeliveryFile.findMany({ where: { orderId }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true } })).map(view)
 
 export const orderDeliveryFiles = (orderId: number) => listOf(orderId)
+export async function visibleOrderDeliveryFiles(orderId: number, actorId: number, manager: boolean) {
+  if (!await db.order.count({ where: { id: orderId, ...(!manager ? { assigneeId: actorId, status: 'PAID' } : {}) } })) throw new StoreError('فایل‌های این سفارش در دسترس نیست', 403)
+  return listOf(orderId)
+}
 
 type Audit = { req: NextRequest; actor: AdminAuditInput['actor'] }
 
@@ -25,8 +29,9 @@ type Audit = { req: NextRequest; actor: AdminAuditInput['actor'] }
 export async function addOrderDeliveryFile(audit: Audit, orderId: number, scope: OrderWorkScope, upload: { storageKey: string; sizeBytes: bigint; sha256: string; filename: string }, label?: string | null) {
   return db.$transaction(async tx => {
     await lockOrderWork(tx, orderId, scope)
-    const order = await tx.order.findFirst({ where: { id: orderId, status: 'PAID', ...VIRTUAL_ORDER }, select: { productDelivery: { select: { status: true } }, _count: { select: { deliveryFiles: true } } } })
+    const order = await tx.order.findFirst({ where: { id: orderId, status: 'PAID', ...VIRTUAL_ORDER }, select: { productDelivery: { select: { status: true, completionKey: true } }, _count: { select: { deliveryFiles: true } } } })
     if (!order) throw new StoreError('فایل تحویل فقط برای سفارش مجازیِ پرداخت‌شده است', 404)
+    if (order.productDelivery?.completionKey) throw new StoreError('نتیجهٔ نهایی ثبت شده و فایل‌های آن قابل تغییر نیست', 409)
     if (['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '')) throw new StoreError('این سفارش بسته شده است', 409)
     if (order._count.deliveryFiles >= MAX_DELIVERY_FILES) throw new StoreError(`هر سفارش حداکثر ${MAX_DELIVERY_FILES.toLocaleString('fa-IR')} فایل تحویل دارد`)
     const row = await tx.orderDeliveryFile.create({ data: { orderId, ...upload, label: (label || '').trim().slice(0, 180) || upload.filename } })
@@ -39,6 +44,7 @@ export async function addOrderDeliveryFile(audit: Audit, orderId: number, scope:
 export async function removeOrderDeliveryFile(audit: Audit, orderId: number, fileId: number, scope: OrderWorkScope) {
   return db.$transaction(async tx => {
     await lockOrderWork(tx, orderId, scope)
+    if (await tx.productDelivery.count({ where: { orderId, completionKey: { not: null } } })) throw new StoreError('فایل نتیجهٔ نهایی قابل حذف نیست', 409)
     const row = await tx.orderDeliveryFile.findFirst({ where: { id: fileId, orderId }, select: { id: true, storageKey: true, filename: true } })
     if (!row) throw new StoreError('فایل پیدا نشد', 404)
     await tx.orderDeliveryFile.delete({ where: { id: row.id } })

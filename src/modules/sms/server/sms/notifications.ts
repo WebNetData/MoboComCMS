@@ -22,12 +22,14 @@ export async function notifyUserEventResult(event: { id?: number; userId: number
   if (!user) return null
   const skip = (skipReason: SmsSkipReason) => sendSmsResult({ deliveryKey: key, phone: user.phone || '', event: event.kind, userId: event.userId, text: '', skipReason }, config)
   if (moduleOff) return skip('MODULE_DISABLED')
+  if (['STORE_ACTION_REQUIRED', 'STORE_CUSTOMER_REPLY'].includes(event.kind) && (!event.id || !await (await import('@/modules/store/server/order-conversation')).orderConversationNoticeCurrent(await db.userNotification.findUniqueOrThrow({ where: { id: event.id } })))) return skip('TRANSACTION_CHANGED')
   if (!setting?.enabled) return skip('EVENT_DISABLED')
   if (!isReady(config)) return skip('PANEL_NOT_READY')
   // Ordinary alerts require a verified phone; Store transaction messages additionally bind the saved order and phone.
   const counterTarget = ['STORE_RECEIPT','STORE_PICKUP_READY'].includes(event.kind) ? await (await import('@/modules/store/server/sale-receipts')).storeMessageTarget(event) : null
   if(['STORE_RECEIPT','STORE_PICKUP_READY'].includes(event.kind)&&!counterTarget)return skip('TRANSACTION_CHANGED')
-  if (user.status !== 'ACTIVE' || (!user.phoneVerifiedAt && !counterTarget) || !normalizeMobile(user.phone)) return skip('RECIPIENT_INELIGIBLE')
+  if (user.status !== 'ACTIVE' || !normalizeMobile(user.phone)) return skip('RECIPIENT_INELIGIBLE')
+  if (!user.smsAlerts || (!user.phoneVerifiedAt && !counterTarget)) return skip(!user.smsAlerts ? 'RECIPIENT_OPTOUT' : 'RECIPIENT_INELIGIBLE')
   if(counterTarget && normalizeMobile(counterTarget.phone)!==normalizeMobile(user.phone))return skip('TRANSACTION_CHANGED')
   if (!user.smsAlerts || !await (await import('@/modules/notifications/server/preferences')).isNotificationChannelEnabled(event.userId, event.kind, 'sms')) return skip('RECIPIENT_OPTOUT')
   const { brand, site } = await brandVars()

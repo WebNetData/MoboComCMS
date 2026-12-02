@@ -5,6 +5,12 @@ const path = require('node:path')
 const ts = require('typescript-api')
 const { NextRequest } = require('next/server')
 
+test('expert conversation directs credentials to the secure channel while allowing ordinary service questions', () => {
+ const { containsExpertSecret } = load('src/modules/support/domain/expert-order-ticket.ts')
+ for (const text of ['۱۲۳۴۵۶', 'OTP is 123456', 'رمز ایمیل من: sample', 'password: sample', 'کد ورود 123456']) assert.equal(containsExpertSecret(text), true)
+ for (const text of ['کشور حساب ترکیه است', 'کد لایسنس را فعال کردم', 'رسید پرداخت پیوست است']) assert.equal(containsExpertSecret(text), false)
+})
+
 test('counter sale requires explicit received-money confirmation and bounded unambiguous lines', () => {
  const { readCounterSale } = load('src/modules/store/domain/counter-sales.ts')
  const valid = { requestId: '11111111-2222-4333-8444-555555555555', confirmed: true, method: 'CASH', lines: [{ productId: 1, quantity: 2, expectedUnitMinor: '9007199254740991' }] }

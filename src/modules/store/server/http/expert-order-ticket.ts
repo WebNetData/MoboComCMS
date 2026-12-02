@@ -5,6 +5,7 @@ import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
 import { err } from '@/platform/http/response'
 import { ExpertOrderTicketError } from '@/modules/support/server/expert-order-ticket'
 import { expertOrderTicketResponse } from '@/modules/support/server/expert-order-ticket-http'
+import { orderConversationDelivery } from '@/modules/store/server/order-conversation'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -23,7 +24,7 @@ async function expertOrderTicket(req: NextRequest, { params }: RouteContext) {
     if (!order || order.userId === null) throw new ExpertOrderTicketError('سفارش پرداخت‌شده پیدا نشد', 404)
     if (order.assigneeId !== actor.id) throw new ExpertOrderTicketError('ابتدا سفارش را بردارید', 403)
     if (write) {
-      if (!order.productDelivery || !['PENDING', 'PROCESSING'].includes(order.productDelivery.status)) throw new ExpertOrderTicketError('رسیدگی این سفارش پایان یافته است', 409)
+      if (!order.productDelivery || !['PENDING', 'PROCESSING', 'DELIVERED'].includes(order.productDelivery.status)) throw new ExpertOrderTicketError('رسیدگی این سفارش پایان یافته است', 409)
       const claim = await tx.order.updateMany({
         where: {
           id, assigneeId: actor.id, userId: order.userId, status: 'PAID', updatedAt: order.updatedAt,
@@ -34,7 +35,7 @@ async function expertOrderTicket(req: NextRequest, { params }: RouteContext) {
       if (!claim.count) throw new ExpertOrderTicketError('وضعیت سفارش تغییر کرد. صفحه را تازه کنید.', 409)
     }
     return { actor, context: { key: `store:${id}`, orderId: id, userId: order.userId } }
-  })
+  }, async (tx, context) => ({ delivery: await orderConversationDelivery(context.orderId, context.userId, tx) }))
 }
 
 export { expertOrderTicket as GET, expertOrderTicket as POST }

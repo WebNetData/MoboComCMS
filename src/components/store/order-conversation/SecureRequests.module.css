@@ -1,0 +1,15 @@
+.panel { display: grid; gap: 10px; padding-block-start: 12px; border-block-start: 1px solid var(--border); }
+.panel header h4, .panel header p { margin: 0; }
+.panel header p, .hint, .panel small { color: var(--muted); line-height: 1.65; }
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.list li { display: grid; gap: 10px; min-inline-size: 0; padding: 12px; border: 1px solid var(--border); border-radius: 9px; }
+.rowHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.rowHead span, .rowHead time { color: var(--muted); font-size: .88rem; }
+.form, .create { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.form label, .create label { display: grid; flex: 1 1 180px; gap: 5px; }
+.form input, .create input, .create select { min-block-size: 44px; inline-size: 100%; }
+.form button, .create button, .list button { min-block-size: 44px; }
+.secret { display: grid; gap: 8px; padding: 10px; border-inline-start: 3px solid var(--accent); background: var(--bg-soft); overflow-wrap: anywhere; }
+.secret code { font-size: 1rem; }
+.error { color: var(--danger, #b42318); }
+@media (max-width: 600px) { .form, .create { display: grid; grid-template-columns: 1fr; } }

@@ -15,12 +15,11 @@ import { buyerCodes } from '@/modules/store/server/digital-codes'
 import { orderFileProducts } from '@/modules/store/server/product-files'
 import ProductDownloads from '@/components/store/ProductDownloads'
 import CopyText from '@/components/software/CopyText'
-import DeliveredDetails from '@/components/store/DeliveredDetails'
 import { buyerDelivery, type BuyerDelivery } from '@/modules/store/server/staff-delivery'
-import { buyerDeliveryFiles } from '@/modules/store/server/delivery-files'
 import ServiceOrderTracker from '@/components/site/ServiceOrderTracker'
 import type { ServiceOrderTracker as Tracker } from '@/modules/support/domain/service-order-tracker'
 import { customerStoreServiceOrders } from '@/modules/store/server/customer-service-orders'
+import OrderConversation from '@/components/store/OrderConversation'
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 /** «۳ ساعت پیش» from a moment, at the largest unit that is at least one. */
@@ -131,13 +130,12 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const shipment = await orderShipment(order.id).catch(() => null)
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
-  const [codes, handoff, handedFiles, serviceOrders] = await Promise.all([
-    buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null), buyerDeliveryFiles(user, order.id).catch(() => []),
+  const [codes, handoff, serviceOrders] = await Promise.all([
+    buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
   ])
   const tracker = serviceOrders[0]?.tracker
   // Older deliveries of code orders repeat the codes as text: the codes card above already shows them.
-  const delivered = handoff?.details && (handoff.details.structured || !codes.length) && (handoff.details.items.length || handoff.details.note) ? handoff.details : handedFiles.length ? { items: [], note: '' } : null
   const fileProducts = await orderFileProducts(user, order.id)
   const closed = order.fulfilment === 'CANCELLED' || order.fulfilment === 'RETURNED' || order.state.key === 'CANCELLED'
   const step = order.state.key === 'UNPAID' ? -1 : order.fulfilment === 'DELIVERED' ? TRACKING_STEPS.length : trackingIndex(order.fulfilment || 'PENDING')
@@ -163,11 +161,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     </li>)}</ol>}
     {pendingHandoff && <HandoffCard delivery={pendingHandoff} tracker={tracker} />}
     {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
-    {delivered && <section className="sx-my-card sx-delivered" aria-label="اطلاعات تحویل">
-      <h2><StoreIcon name="shield" size={17} />اطلاعات تحویل{handoff?.deliveredAt && <small>تحویل {persian(handoff.deliveredAt, true)}</small>}</h2>
-      {handoff?.note && <p className="sx-dlv-hint">{handoff.note}</p>}
-      <DeliveredDetails orderId={order.id} items={delivered.items} note={delivered.note} files={handedFiles} notices={handoff?.notices} card={handoff?.card} />
-    </section>}
+    {handoff && <OrderConversation orderId={order.id} presentation={{ notices: handoff.notices, card: handoff.card, note: handoff.note }} />}
     {codes.length > 0 && <section className="sx-my-card sx-my-codes" aria-label="کدهای خریداری‌شده">
       <h2><StoreIcon name="bolt" size={17} />کدهای شما</h2>
       <p className="sx-my-codes-note">این کدها فقط به شما نشان داده می‌شوند؛ آن‌ها را در اختیار دیگران نگذارید.</p>

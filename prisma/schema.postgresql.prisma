@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  requestedOrderSecrets OrderSecureRequest[] @relation("OrderSecureRequester")
   payWalletResolutions PayWalletResolution[]
   crmFollowUps CrmFollowUp[] @relation("CrmFollowUpCustomer")
   assignedCrmFollowUps CrmFollowUp[] @relation("CrmFollowUpAssignee")
@@ -334,6 +335,7 @@ model Plan {
 }
 
 model Order {
+  secureRequests OrderSecureRequest[]
   quotation StoreQuotation?
 
   deliveryChanges OrderDeliveryChange[]
@@ -1303,6 +1305,8 @@ model ProductQuestion {
 }
 
 model ProductDelivery {
+  completionKey String? @unique
+  completionHash String @default("")
   id          Int @id @default(autoincrement())
   orderId     Int @unique
   status      String @default("PENDING") // PENDING | PROCESSING | DELIVERED
@@ -5106,6 +5110,25 @@ model ProductFile {
 }
 
 /// A file a specialist hands the buyer of a virtual order (a text file, an archive…); downloadable once delivered.
+model OrderSecureRequest {
+  id Int @id @default(autoincrement())
+  orderId Int
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  requestedById Int
+  requestedBy User @relation("OrderSecureRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  requestKey String @unique
+  label String
+  kind String
+  status String @default("OPEN")
+  encryptedValue String @default("")
+  expiresAt DateTime
+  answeredAt DateTime?
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([orderId, status])
+  @@index([status, expiresAt])
+}
+
 model OrderDeliveryFile {
   id Int @id @default(autoincrement())
   orderId Int

@@ -58,6 +58,8 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
   const event = await db.userNotification.findUnique({ where: { id: notificationId } })
   if (!event) return { skipped: 'removed' }
   if (event.deliveryChannels && !event.deliveryChannels.split(',').includes(channel)) return { skipped: 'channel-not-selected' }
+  if (['STORE_ACTION_REQUIRED', 'STORE_CUSTOMER_REPLY'].includes(event.kind) && !await (await import('@/modules/store/server/order-conversation')).orderConversationNoticeCurrent(event)) return { skipped: 'order-conversation-changed' }
+  if (event.expiresAt && event.expiresAt <= new Date()) return { skipped: 'expired' }
   if (event.kind === 'PRODUCT_PRICE_DROP' && !await (await import('@/modules/catalog/server/storefront')).isStoreEnabled()) return { skipped: 'store-disabled' }
   if (event.marketingSource || isMarketingKind(event.kind)) {
     const { engagementDeliveryPolicy } = await import('@/modules/automation/server/engagement-policy')

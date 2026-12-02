@@ -25,13 +25,13 @@ export async function persistTicketReply(
   tx: Prisma.TransactionClient,
   ticket: TicketWorkflow & Pick<Ticket, 'userId'>,
   actorId: number,
-  input: { message: string; staffReply: boolean; internal: boolean; close?: boolean; files?: TicketReplyFiles },
+  input: { message: string; staffReply: boolean; internal: boolean; close?: boolean; responseRequired?: boolean; files?: TicketReplyFiles },
   expectedUpdatedAt?: Date,
 ): Promise<number | null> {
   const now = new Date()
   // Expert replies compare the same workflow fields in each direction. This
   // keeps concurrent customer responses and staff wait changes ordered.
-  const status = input.staffReply ? input.close ? 'CLOSED' : 'PENDING' : 'OPEN'
+  const status = input.staffReply ? input.close ? 'CLOSED' : input.responseRequired === false ? ticket.status : 'PENDING' : 'OPEN'
   const claim = await tx.ticket.updateMany({
     where: {
       userId: ticket.userId,
@@ -41,8 +41,8 @@ export async function persistTicketReply(
     data: {
       updatedAt: now,
       ...(input.internal ? {} : input.staffReply ? {
-        status: input.close ? 'CLOSED' : 'PENDING',
-        closedAt: input.close ? ticket.closedAt ?? now : null,
+        status,
+        closedAt: status === 'CLOSED' ? ticket.closedAt ?? now : null,
         lastStaffAt: now,
         firstResponseAt: ticket.firstResponseAt ?? now,
         assignedToId: ticket.assignedToId ?? actorId,

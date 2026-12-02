@@ -7,7 +7,8 @@ import { originIsThisSite } from '@/platform/http/origin-policy'
 import { StoreError } from '@/modules/store/domain/store'
 import { mediaSettings } from '@/modules/media/server/library'
 import { discardPrivateFile, privateFilename, privateRequestSource, PrivateFileError, servePrivateFile, writePrivateFile } from '@/modules/media/server/private-files'
-import { addOrderDeliveryFile, buyerDeliveryFile, orderDeliveryFiles, removeOrderDeliveryFile } from '@/modules/store/server/delivery-files'
+import { addOrderDeliveryFile, buyerDeliveryFile, visibleOrderDeliveryFiles, removeOrderDeliveryFile } from '@/modules/store/server/delivery-files'
+import { db } from '@/platform/database/prisma'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
 const idOf = (raw: unknown) => { const id = Number(raw); if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) throw new StoreError('شناسه معتبر نیست', 404); return id }
@@ -17,7 +18,7 @@ const orderWorker = (req: NextRequest) => adminGuard(req, 'store', ['orders.mana
 /** GET /api/admin/store/orders/:id/files */
 export async function GET_admin(req: NextRequest, rawId: string) {
   const guard = await orderWorker(req); if ('response' in guard) return guard.response
-  try { return reply({ files: await orderDeliveryFiles(idOf(rawId)), maxFileMB: (await mediaSettings()).value.maxFileMB }) } catch (error) { return failure(error) }
+  try { return reply({ files: await visibleOrderDeliveryFiles(idOf(rawId), guard.admin.id, guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage')), maxFileMB: (await mediaSettings()).value.maxFileMB }) } catch (error) { return failure(error) }
 }
 
 /**
@@ -57,6 +58,18 @@ export async function GET_buyer(req: NextRequest, rawOrderId: string, rawFileId:
     if (!actor) return reply({ error: 'برای دریافت فایل وارد حساب شوید' }, 401)
     if (!(await rateLimitStrict(`store:order-file-download:${actor.id}`, 120, 60000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
     const file = await buyerDeliveryFile(actor.id, idOf(rawOrderId), idOf(rawFileId))
+    if (!file) return reply({ error: 'فایل پیدا نشد' }, 404)
+    return servePrivateFile(req, file)
+  } catch (error) { return failure(error) }
+}
+
+/** The current specialist can inspect their submitted file without impersonating the buyer. */
+export async function GET_staffFile(req: NextRequest, { params }: { params: Promise<{ id: string; fileId: string }> }) {
+  const guard = await orderWorker(req); if ('response' in guard) return guard.response
+  try {
+    const { id, fileId } = await params
+    if (!(await rateLimitStrict(`store:staff-file:${guard.admin.id}`, 120, 60000)).ok) return reply({ error: 'کمی بعد تلاش کنید' }, 429)
+    const file = await db.orderDeliveryFile.findFirst({ where: { id: idOf(fileId), orderId: idOf(id), order: { is: { assigneeId: guard.admin.id, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } } } } }, select: { storageKey: true, filename: true, sizeBytes: true } })
     if (!file) return reply({ error: 'فایل پیدا نشد' }, 404)
     return servePrivateFile(req, file)
   } catch (error) { return failure(error) }
