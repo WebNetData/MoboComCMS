@@ -39,6 +39,7 @@ const WORKER = {
  '@/modules/store/server/secure-requests': {cleanupExpiredOrderSecureRequests: {count: 0}},
  '@/modules/store/server/order-conversation': {remindWaitingOrderCustomers: {checked: 0, queued: 0}},
  '@/modules/store/server/expert-operations': {runExpertOperationFollowups: {notified: 0}, runConfiguredExpertAutoAssignment: {assigned: 0, skipped: 0}},
+ '@/modules/store/server/express-service': {runStoreExpressOperations: {assigned: 1, compensated: 0, failed: 0}},
 }
 test('a failing release step does not hold back the other engagement steps, and the run still fails', async () => {
  const jobs = load('src/modules/content/server/jobs.ts', ENGAGEMENT, ['processTrackReleaseNotifications'])
@@ -75,6 +76,7 @@ test('a healthy worker run keeps its result and is reported as info', async () =
  const worker = load('src/modules/fulfillment/server/worker.ts', WORKER, [])
  const result = await worker.runFulfillmentWorker(20, 'test')
  assert.equal(result.payments.paid, 1); assert.equal(result.releasedReservations, 3); assert.deepEqual(worker.logs.map(row => row[0]), ['info'])
+ assert.deepEqual(result.expressOperations, {assigned: 1, compensated: 0, failed: 0})
 })
 test('secure-answer cleanup and order reminders fail independently of paid delivery', async () => {
  const worker = load('src/modules/fulfillment/server/worker.ts', WORKER, ['cleanupExpiredOrderSecureRequests', 'remindWaitingOrderCustomers'])

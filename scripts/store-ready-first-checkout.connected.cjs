@@ -9,6 +9,7 @@ assert.notEqual(process.getuid?.(), 0)
 const db = new PrismaClient()
 let buyer, location, promotion
 const products = []
+const savedSettings = new Map()
 const load = source({
   '@/platform/database/prisma': { db }, react: { ...require('react'), cache: fn => fn },
   '@/platform/cache/kv': { cached: async (_key, _ttl, work) => work(), invalidate: async () => {} },
@@ -32,6 +33,7 @@ const request = (path, body, origin = true) => new NextRequest(base + path, {
 })
 
 async function set(key, raw) {
+  if (!savedSettings.has(key)) savedSettings.set(key, await db.setting.findUnique({ where: { key } }))
   const value = typeof raw === 'string' ? raw : JSON.stringify(raw)
   await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } })
 }
@@ -125,6 +127,10 @@ async function main() {
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
+  for (const [key, saved] of savedSettings) {
+    if (saved) await db.setting.upsert({ where: { key }, create: saved, update: { value: saved.value } })
+    else await db.setting.deleteMany({ where: { key } })
+  }
   if (buyer) {
     const orders = (await db.order.findMany({ where: { userId: buyer.id }, select: { id: true } })).map(row => row.id)
     for (const model of ['fulfillmentJob', 'walletTx', 'payment', 'invoice', 'inventoryReservation', 'deliveryBooking']) {

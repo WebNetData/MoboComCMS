@@ -1,5 +1,6 @@
 'use client'
 
+import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { MAX_EXPERT_CAPACITY, MAX_EXPERT_STEPS, MAX_EXPERT_TEMPLATES, type ExpertOperationsPolicy, type ExpertPresence, type ExpertStep, type ExpertTemplate } from '@/modules/store/domain/expert-operations'
 import s from './expert-operations.module.css'
@@ -34,7 +35,7 @@ function ProfileRow({ expert, products, manager, revision, busy, onSave }: { exp
       <input type="hidden" name="userId" value={expert.userId} /><input type="hidden" name="revision" value={revision} />
       <div className={s.profileGrid}>
         <label><span>وضعیت حضور</span><select className="input" name="presence" defaultValue={profile?.presence || 'OFFLINE'} disabled={busy}><option value="AVAILABLE">در دسترس</option><option value="BUSY">مشغول</option><option value="OFFLINE">آفلاین</option></select></label>
-        <label><span>تا چه زمانی در دسترس هستید؟</span><input className="input" type="datetime-local" name="availableUntil" defaultValue={localInput(profile?.availableUntil)} disabled={busy} /></label>
+        <label><span>تا چه زمانی در دسترس هستید؟</span><JalaliDateInput aria-label="تا چه زمانی در دسترس هستید؟" withTime name="availableUntil" defaultValue={localInput(profile?.availableUntil)} disabled={busy} /></label>
         {manager && <><label><span>ظرفیت کار باز (۱ تا {MAX_EXPERT_CAPACITY})</span><input className="input" type="number" name="capacity" min={1} max={MAX_EXPERT_CAPACITY} defaultValue={profile?.capacity || 3} required disabled={busy} /></label><label><span>مهارت‌ها (با ویرگول جدا کنید)</span><input className="input" name="skills" defaultValue={profile?.skills.join(', ')} maxLength={4000} placeholder="پرداخت، راه‌اندازی" disabled={busy} /></label></>}
       </div>
       {manager && <fieldset className={s.section}><legend>محصولاتی که کارشناس می‌تواند بپذیرد</legend><small>اگر هیچ محصولی انتخاب نشود، همهٔ محصولات مجاز است.</small><ul className={s.productList}>{products.map(product => <li key={product.id}><label><input type="checkbox" name="productIds" value={product.id} defaultChecked={!!profile?.productIds.includes(product.id)} disabled={busy} /><span>{productName(product)}</span></label></li>)}</ul></fieldset>}

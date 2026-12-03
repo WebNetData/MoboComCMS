@@ -1,14 +1,9 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
+const sourceLoader = require('./connected-source-loader.cjs')
 
-const file = path.resolve(__dirname, '../src/modules/store/domain/purchase-info.ts')
-const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-const loaded = { exports: {} }
-new Function('require', 'module', 'exports', source)(require, loaded, loaded.exports)
-const { validatePurchaseInfo, readPurchaseInfo, inferPurchaseIncludes, activationGuidesForPurchase } = loaded.exports
+const load = sourceLoader()
+const { validatePurchaseInfo, readPurchaseInfo, inferPurchaseIncludes, activationGuidesForPurchase } = load('src/modules/store/domain/purchase-info.ts')
 
 test('purchase info validates bounds, normalizes text, and serializes for storage', () => {
   const info = validatePurchaseInfo({ format: 'SERVICE', includes: ['  راه‌اندازی  '], preparationHours: 24, requirements: ' ورودی ', support: '', instructions: 'قدم‌ها', validityDays: 30 })

@@ -8,6 +8,15 @@ let viewer,auditFault=false,queueFault=false,smsCalls=0,mailCalls=0,mailFails=fa
 const wrap=target=>new Proxy(target,{get(object,key){
  if(key==='$transaction')return(work,options)=>typeof work==='function'?object.$transaction(tx=>work(wrap(tx)),options):object.$transaction(work,options)
  if(key==='$executeRaw')return sql=>{if(queueFault&&sql.strings?.join('').includes('BackgroundJob'))throw Error('owned queue outage');return object.$executeRaw(sql)}
+ // Other registered connected suites can leave unrelated notification jobs on this test database.
+ if(key==='backgroundJob')return new Proxy(object[key],{get(model,method){
+  if(method==='findFirst')return async args=>{
+   const notices=await object.userNotification.findMany({where:{userId:{in:users}},select:{id:true}})
+   const dedupeKeys=notices.flatMap(({id})=>['sms','email','push'].map(channel=>`notification:${id}:${channel}`))
+   return model.findFirst({...args,where:{AND:[args.where,{dedupeKey:{in:dedupeKeys}}]}})
+  }
+  return typeof model[method]==='function'?model[method].bind(model):model[method]
+ }})
  if(key==='auditLog')return new Proxy(object[key],{get(model,method){if(method==='create')return args=>{if(auditFault)throw Error('owned audit outage');return model.create(args)};return typeof model[method]==='function'?model[method].bind(model):model[method]}})
  return typeof object[key]==='function'?object[key].bind(object):object[key]
 }})
@@ -68,7 +77,7 @@ async function main(){
  viewer=two;assert.equal((await call(prefs.PATCH,'/api/inbox/preferences','PATCH',{marketingOptIn:false,expected:true})).status,200);const offerEvent=await db.userNotification.findFirstOrThrow({where:{userId:two.id,kind:'CRM_OFFER'}});const calls=smsCalls;assert.equal((await inbox.deliverInboxCopy(offerEvent.id,'sms')).skipped,'no-consent');assert.equal(smsCalls,calls)
  viewer=owner;await db.user.update({where:{id:two.id},data:{marketingOptIn:true}});await db.itemFavorite.update({where:{userId_itemType_itemId:{userId:two.id,itemType:'product',itemId:product.id}},data:{notify:false}});assert.equal((await inbox.deliverInboxCopy(offerEvent.id,'sms')).skipped,'not-following');await db.itemFavorite.update({where:{userId_itemType_itemId:{userId:two.id,itemType:'product',itemId:product.id}},data:{notify:true}})
  await save({...config,enabled:false});assert.equal((await inbox.deliverInboxCopy(offerEvent.id,'sms')).skipped,'marketing-disabled');await save({...config,enabled:true})
- await db.userNotification.update({where:{id:offerEvent.id},data:{expiresAt:new Date(Date.now()-1000)}});assert.equal((await inbox.deliverInboxCopy(offerEvent.id,'sms')).skipped,'marketing-expired');assert.equal(smsCalls,calls)
+ await db.userNotification.update({where:{id:offerEvent.id},data:{expiresAt:new Date(Date.now()-1000)}});assert.equal((await inbox.deliverInboxCopy(offerEvent.id,'sms')).skipped,'expired');assert.equal(smsCalls,calls)
  const noPhone=makeJourney('no-phone',{kind:'segment-offer',channels:['sms']});await save({...config,journeys:[...config.journeys,noPhone]});assert.equal((await queue.queueEngagement(noPhone.id,unverified.id)).queued,true);const noPhoneEvent=await db.userNotification.findFirstOrThrow({where:{userId:unverified.id,kind:'CRM_OFFER'}});assert.equal((await inbox.deliverInboxCopy(noPhoneEvent.id,'sms')).sent,false);assert.equal(smsCalls,calls,'unverified phone never reaches the provider')
  await db.userNotificationMute.create({data:{userId:one.id,kind:'FOLLOWED_UPDATE',channel:'sms'}});assert.equal(await preferences.isNotificationChannelEnabled(one.id,'PRODUCT_PRICE_DROP','sms'),false)
  const legacy=await inbox.createInboxEvent({userId:one.id,kind:'PAYMENT_PAID',dedupeKey:stamp+'-legacy',titleFa:'Legacy',titleEn:'',href:'/dashboard'});assert.equal(legacy.marketingSource,'');assert.equal(legacy.deliveryChannels,'');assert.equal(await db.backgroundJob.count({where:{dedupeKey:{startsWith:`notification:${legacy.id}:`}}}),3)

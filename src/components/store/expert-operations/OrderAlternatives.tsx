@@ -1,5 +1,6 @@
 'use client'
 
+import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { formatMoney, minorToDecimal, toMinor } from '@/shared/money'
 import s from './expert-operations.module.css'
@@ -162,7 +163,7 @@ function AlternativeOfferForm({ original, currency, busy, mutate }: { original: 
       </label>
       <label className={s.field}>
         <span>مهلت انتخاب مشتری</span>
-        <input className="input" type="datetime-local" value={expiresAt} onChange={event => setExpiresAt(event.target.value)} required disabled={busy} />
+        <JalaliDateInput aria-label="مهلت انتخاب مشتری" withTime value={expiresAt} onChange={setExpiresAt} required disabled={busy} />
       </label>
       <div className={s.actions}><button type="submit" className="btn btn-primary" disabled={busy}>ارسال گزینهٔ جایگزین</button></div>
     </form>

@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript-api'),{PrismaClient}=require('@prisma/client');const db=new PrismaClient(),seed=`bundle-${Date.now()}`,products=[];let user,cart,order,admin,settingsBefore,settingsRead=false,browser
+const assert=require('node:assert/strict'),{PrismaClient}=require('@prisma/client');const db=new PrismaClient(),seed=`bundle-${Date.now()}`,products=[];let user,cart,order,admin,settingsBefore,settingsRead=false,browser
 async function apiChecks(source,target,hidden,variant,definition,bundleId){
  const {encode}=require('next-auth/jwt'),base='http://localhost:3000',key='store.merchandising.v1'
  settingsBefore=await db.setting.findUnique({where:{key}});settingsRead=true
@@ -94,21 +94,20 @@ async function browserChecks(source,target,variant,bundleId,adminToken,userToken
  await browser.close();browser=undefined
  console.log('Actual Admin rollout save/reload and bundle create/search/variant/quantity/save/reload, RTL dark/light390/1440 product display/overflow, buy/cart totals, panel error/loading/retry/empty and persistent cart failure checks passed'+(process.env.BUNDLE_AXE?'; five scoped axe WCAG checks passed':''))
 }
-const loaded=new Map()
-function load(file){if(loaded.has(file))return loaded.get(file).exports;const mod={exports:{}};loaded.set(file,mod);new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(name=>{
- if(name==='@/platform/database/prisma')return{db}
- if(name==='@/modules/catalog/server/storefront')return{isStoreEnabled:async()=>true}
- if(name==='@/modules/store/server/catalog')return{getStoreSettings:async()=>({showProductBundles:true})}
- if(name==='@/modules/membership/server/membership')return{isMember:async()=>false,opensMembersOnly:async(_userId,member)=>!!member}
- if(name==='@/modules/membership/server/tiers')return{tierStanding:async()=>null}
- if(name==='@/modules/membership/server/rules')return{ruleRefusal:async()=>null}
- if(name==='@/modules/account/server/item-audience')return{userOpensAudience:async raw=>!raw}
- if(name==='@/modules/account/server/user-groups')return{groupDeal:async()=>({percent:0,prices:new Map()})}
- if(name==='@/modules/shipping/server/shipping'||name==='@/modules/shipping/server/carriers'||name==='@/modules/shipping/domain/shipping')return{}
- if(name.startsWith('@/')){const base=`src/${name.slice(2)}`;return load(fs.existsSync(base+'.ts')?base+'.ts':base+'/index.ts')}
- return require(name)
-},mod,mod.exports);return mod.exports}
-(async()=>{
+const load = require('./connected-source-loader.cjs')({
+  '@/platform/database/prisma': { db },
+  '@/modules/catalog/server/storefront': { isStoreEnabled: async () => true },
+  '@/modules/store/server/catalog': { getStoreSettings: async () => ({ showProductBundles: true }) },
+  '@/modules/membership/server/membership': { isMember: async () => false, opensMembersOnly: async (_userId, member) => !!member },
+  '@/modules/membership/server/tiers': { tierStanding: async () => null },
+  '@/modules/membership/server/rules': { ruleRefusal: async () => null },
+  '@/modules/account/server/item-audience': { userOpensAudience: async raw => !raw },
+  '@/modules/account/server/user-groups': { groupDeal: async () => ({ percent: 0, prices: new Map() }) },
+  '@/modules/shipping/server/shipping': {},
+  '@/modules/shipping/server/carriers': {},
+  '@/modules/shipping/domain/shipping': {},
+})
+;(async()=>{
  user=await db.user.create({data:{email:`${seed}@example.invalid`,passwordHash:'test-only'}})
  for(let i=0;i<3;i++)products.push(await db.product.create({data:{slug:`${seed}-${i}`,name:`${seed}-${i}`,price:i+1,priceMinor:BigInt((i+1)*100),currency:'USD',stock:30,approval:i===2?'PENDING':'APPROVED'}}))
  const [source,target,hidden]=products,variant=await db.productVariant.create({data:{productId:target.id,name:'Fixed variant',sku:seed,price:2,priceMinor:200n,stock:30}})

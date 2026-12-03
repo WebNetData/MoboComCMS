@@ -2,7 +2,7 @@
 // transitions, stock, seller shares, club points, SMS and the multipart reader are test doubles.
 // RETURN_REFUND_BASELINE=<git ref> runs the returns service of that revision to show the faults there;
 // RETURN_REFUND_SKIP=cancel,pair leaves out the earlier sections so a later fault can be seen there too.
-const assert = require('node:assert/strict'), fs = require('node:fs'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
 const prisma = new PrismaClient(), seed = `return-refund-${Date.now()}`, baseline = process.env.RETURN_REFUND_BASELINE
 const skip = name => (process.env.RETURN_REFUND_SKIP || '').split(',').includes(name)
 const state = {gate: null, failWalletFor: 0, effects: []}
@@ -13,7 +13,7 @@ const clients = [prisma]
 const gated = (model, method) => new Proxy(model, {get: (target, key) => key === method ? async args => { const result = await target[method](args); await held(); return result } : typeof target[key] === 'function' ? target[key].bind(target) : target[key]})
 // Held reads: the order (its refund ledger) and the count of open requests.
 const wrap = client => new Proxy(client, {get: (target, key) => key === 'order' ? gated(target.order, 'findFirst') : key === 'returnRequest' ? gated(target.returnRequest, 'count') : key === '$transaction' ? (work, ...rest) => typeof work === 'function' ? target.$transaction(tx => work(wrap(tx)), ...rest) : target.$transaction(work, ...rest) : typeof target[key] === 'function' ? target[key].bind(target) : target[key]})
-const source = file => baseline && file === 'src/modules/store/server/returns.ts' ? execFileSync('git', ['show', `${baseline}:${file}`], {encoding: 'utf8', maxBuffer: 1 << 26}) : fs.readFileSync(file, 'utf8')
+const source = file => baseline && file === path.resolve('src/modules/store/server/returns.ts') ? execFileSync('git', ['show', `${baseline}:src/modules/store/server/returns.ts`], {encoding: 'utf8', maxBuffer: 1 << 26}) : fs.readFileSync(file, 'utf8')
 const form = fields => { const data = new FormData(); for (const [key, value] of Object.entries(fields)) data.set(key, value); return data }
 const mocksFor = db => ({
  '@/platform/database/prisma': {db},
@@ -32,13 +32,19 @@ function instance(client = new PrismaClient()) {
  if (!clients.includes(client)) clients.push(client)
  const mocks = mocksFor(wrap(client)), cache = new Map()
  const load = file => {
+  file = path.resolve(file)
+  if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'))
   if (cache.has(file)) return cache.get(file).exports
   const mod = {exports: {}}; cache.set(file, mod)
-  new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
-   if (name === '@/modules/wallet/server/wallet') {const real = load('src/modules/wallet/server/wallet.ts'); return {...real, moveWallet: async input => input.userId === state.failWalletFor ? {ok: false, message: 'wallet unavailable'} : real.moveWallet(input)}}
+  new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true}}).outputText)(name => {
+   if (name === '@/modules/wallet/server/wallet') {const real = load('src/modules/wallet/server/wallet.ts'); return {...real, moveWallet: async (input, tx) => input.userId === state.failWalletFor ? {ok: false, message: 'wallet unavailable'} : real.moveWallet(input, tx)}}
    if (Object.hasOwn(mocks, name)) return mocks[name]
-   if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts')}
-   if (name.startsWith('.')) { const path = require('node:path'); const full = path.resolve(path.dirname(file), name); return load(fs.existsSync(full + '.ts') ? full + '.ts' : full + '/index.ts') }
+   if (name.startsWith('@/') || name.startsWith('.')) {
+    const base = name.startsWith('@/') ? path.resolve('src', name.slice(2)) : path.resolve(path.dirname(file), name)
+    const full = [base, base + '.ts', path.join(base, 'index.ts')].find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile())
+    if (!full) throw Error(`Missing source ${name} imported from ${file}`)
+    return load(full)
+   }
    return require(name)
   }, mod, mod.exports)
   return mod.exports
@@ -46,7 +52,7 @@ function instance(client = new PrismaClient()) {
  return Object.assign({}, load('src/modules/store/server/returns.ts'), {__wallet: load('src/modules/wallet/server/wallet.ts')})
 }
 let product, count = 0
-const settled = results => results.map(result => result.status === 'fulfilled' ? 'ok' : (result.reason.code || result.reason.message))
+const settled = results => results.map(result => result.status === 'fulfilled' ? 'ok' : (result.reason.code || result.reason.stack || result.reason.message))
 async function main() {
  const one = instance(prisma), two = instance()
  product = await prisma.product.create({data: {slug: seed, name: seed, price: 1000, priceMinor: 1000n, currency: 'IRT', stock: 30, approval: 'APPROVED'}})
@@ -73,9 +79,9 @@ async function main() {
   armGate()
   const results = settled(await Promise.allSettled([cancel(one, a, order), cancel(two, a, order)]))
   state.gate = null
+  assert.deepEqual(results.sort(), ['OPEN_REQUEST', 'ok'])
   assert.equal(await wallet(a), 100_000, 'the order is refunded once, not twice')
   assert.equal((await requests(order)).length, 1, 'one request is opened')
-  assert.deepEqual(results.sort(), ['OPEN_REQUEST', 'ok'])
   assert.equal((await prisma.order.findUniqueOrThrow({where: {id: order.id}})).status, 'REFUNDED')
   const info = await one.customerReturnInfo(a.id, order.id)
   assert.deepEqual([info.eligibility.cancel, info.eligibility.return], [false, false])

@@ -1,5 +1,5 @@
 // Real PostgreSQL sign-in merge at the cart size limit; membership/shipping providers are isolated.
-const assert = require('node:assert/strict'), fs = require('node:fs'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
 const db = new PrismaClient(), seed = `cart-merge-cap-${Date.now()}`, products = [], carts = []
 const baseline = process.env.CART_MERGE_BASELINE
 let user, legacyUser
@@ -8,7 +8,7 @@ const source = file => baseline && file === 'src/modules/store/server/cart.ts' ?
 function load(file, cache = new Map()) {
  if (cache.has(file)) return cache.get(file).exports
  const mod = {exports: {}}; cache.set(file, mod)
- new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
+ new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true}}).outputText)(name => {
   if (name === '@/platform/database/prisma') return {db}
   // Public fixture scope; current group decisions have their own registered PostgreSQL suite.
   if (name === '@/modules/account/server/item-audience') return {userOpensAudience: async raw => !raw}
@@ -19,6 +19,11 @@ function load(file, cache = new Map()) {
   if (name === '@/modules/shipping/server/shipping') return {getDeliverySettings: async () => ({})}
   if (name === '@/modules/shipping/server/carriers') return {getCarrierSettings: async () => ({enabled: false})}
   if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)}
+  if (name.startsWith('.')) {
+   const base = path.join(path.dirname(file), name).split(path.sep).join('/')
+   if (base.endsWith('.json')) return JSON.parse(fs.readFileSync(base, 'utf8'))
+   return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)
+  }
   return require(name)
  }, mod, mod.exports)
  return mod.exports

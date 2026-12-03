@@ -1,5 +1,6 @@
 'use client'
 
+import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import s from './expert-operations.module.css'
 import { minorToNumber } from '@/shared/money'
@@ -95,7 +96,7 @@ export default function OperationsPanel({ orderId, onChanged, revision = 0, writ
       </div>
       {writable && work.status === 'ACTIVE' && <div className={s.field}><label className={s.field}><span>یادداشت داخلی تحویل مرحله</span><textarea className="input" aria-describedby={`stage-summary-help-${orderId}`} maxLength={1500} value={summary} onChange={event => setSummary(event.target.value)} disabled={busy} rows={2} /></label><small id={`stage-summary-help-${orderId}`}>برای مدیر و کارشناس مرحله بعد؛ فقط توضیح غیرحساس بنویسید.</small></div>}
       {writable && work.status === 'ACTIVE' && needsHandoff && <label className={s.field}><span>کارشناس مرحلهٔ بعد · {work.steps[nextStepIndex]?.skill}</span><select className="input" value={targetExpertId} disabled={busy} onChange={event => setTargetExpertId(event.target.value)}><option value="">انتخاب کارشناس پیشنهادی</option>{data.candidates.map(item => <option key={item.userId} value={item.userId}>{item.name} · {item.workload.toLocaleString('fa-IR')} از {item.capacity.toLocaleString('fa-IR')} کار باز</option>)}</select></label>}
-      {holdOpen && writable && work.status === 'ACTIVE' && <form className={s.holdForm} onSubmit={hold}><label className={s.field}><span>علت توقف و زمان پیگیری</span><textarea className="input" rows={2} maxLength={400} value={reason} onChange={event => setReason(event.target.value)} required disabled={busy} /></label><label className={s.field}><span>زمان بازبینی</span><input className="input" type="datetime-local" value={holdUntil} onChange={event => setHoldUntil(event.target.value)} required disabled={busy} /></label><div className={s.actions}><button className="btn btn-primary" type="submit" disabled={busy || !reason.trim() || !holdUntil}>ثبت زمان پیگیری</button><button className="btn btn-ghost" type="button" disabled={busy} onClick={() => setHoldOpen(false)}>انصراف</button></div></form>}
+      {holdOpen && writable && work.status === 'ACTIVE' && <form className={s.holdForm} onSubmit={hold}><label className={s.field}><span>علت توقف و زمان پیگیری</span><textarea className="input" rows={2} maxLength={400} value={reason} onChange={event => setReason(event.target.value)} required disabled={busy} /></label><label className={s.field}><span>زمان بازبینی</span><JalaliDateInput aria-label="زمان بازبینی" withTime value={holdUntil} onChange={setHoldUntil} required disabled={busy} /></label><div className={s.actions}><button className="btn btn-primary" type="submit" disabled={busy || !reason.trim() || !holdUntil}>ثبت زمان پیگیری</button><button className="btn btn-ghost" type="button" disabled={busy} onClick={() => setHoldOpen(false)}>انصراف</button></div></form>}
     </>}
   </section>
 }

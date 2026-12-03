@@ -1,5 +1,6 @@
 'use client'
 
+import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { SalePause } from '@/modules/catalog/domain/sale-pauses'
 
@@ -102,7 +103,7 @@ export default function ProductSalePauses({ productId }: { productId: number }) 
         <textarea className="input" rows={2} maxLength={240} value={notice} onChange={event => setNotice(event.target.value)} disabled={busy} required />
       </label>
       <label className="sa-field"><span>پایان توقف (اختیاری)</span>
-        <input type="datetime-local" className="input" value={until} onChange={event => setUntil(event.target.value)} disabled={busy} />
+        <JalaliDateInput aria-label="پایان توقف" withTime value={until} onChange={setUntil} disabled={busy} />
         <small className="sa-sub">با خالی گذاشتن زمان، فروش تا برداشتن توقف بسته می‌ماند.</small>
       </label>
       <div className="sa-row">

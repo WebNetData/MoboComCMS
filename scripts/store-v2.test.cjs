@@ -314,8 +314,8 @@ test('buyer answers stay encrypted from cart to order, and only an audited staff
   assert.match(read('src/modules/fulfillment/server/worker.ts'), /await eraseFinishedOrderInputs\(\)\.catch\(failedStep\('orderInputs', -1\)\)/)
   // A seller cannot make a product that collects logins or a typed amount.
   assert.doesNotMatch(read('src/modules/marketplace/server/marketplace/products.ts').match(/const SELLER_FIELDS = \[[^\]]+\]/)[0], /orderFields|openAmount|openCurrencies|openMin|openMax/)
-  // The buy box sends no direct purchase for such a product.
-  assert.match(read('src/components/store/BuyBox.tsx'), /props\.kind !== 'PHYSICAL' && !open && !\(props\.orderFields \|\| \[\]\)\.length &&/)
+  // Direct purchase is unavailable for physical items, preorders, and products with a custom amount or required input.
+  assert.match(read('src/components/store/BuyBox.tsx'), /props\.kind !== 'PHYSICAL' && !props\.preorder && !open && !\(props\.orderFields \|\| \[\]\)\.length &&/)
   const sql = read('prisma/migrations/20261227120000_order_inputs_open_amount/migration.sql')
   assert.match(sql, /"orderFields"/)
   assert.match(sql, /"inputsErasedAt"/)
