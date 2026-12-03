@@ -4,6 +4,8 @@ export const SECURE_REQUEST_STATUSES = ['OPEN', 'ANSWERED', 'CONSUMED', 'CANCELL
 export type SecureRequestStatus = typeof SECURE_REQUEST_STATUSES[number]
 
 export type SecureRequestView = {
+  lineId?: number
+  lineLabel?: string
   id: number
   label: string
   kind: SecureRequestKind
@@ -42,7 +44,8 @@ export function parseSecureAnswer(input: unknown) {
   return value
 }
 
-export const secureRequestView = (row: { id: number; label: string; kind: string; status: string; expiresAt: Date }): SecureRequestView => ({
+export const secureRequestView = (row: { lineId?: number | null; lineLabel?: string; id: number; label: string; kind: string; status: string; expiresAt: Date }): SecureRequestView => ({
+  ...(row.lineId ? { lineId: row.lineId, ...(row.lineLabel ? { lineLabel: row.lineLabel } : {}) } : {}),
   id: row.id,
   label: row.label,
   kind: SECURE_REQUEST_KINDS.includes(row.kind as SecureRequestKind) ? row.kind as SecureRequestKind : 'TEXT',

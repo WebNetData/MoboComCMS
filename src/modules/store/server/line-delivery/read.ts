@@ -3,11 +3,13 @@ import { db } from '@/platform/database/prisma'
 import { decryptDigitalDelivery } from '@/modules/catalog/server/digital-delivery'
 import { readDeliveryDetails, type DeliveryDetails, type DeliveryFileView } from '@/modules/store/domain/delivery-details'
 import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { accountLineLabels } from '@/modules/store/domain/account-lines'
 import { LINE_DELIVERY_LABEL, lineDeliveryMode, returnedLineQuantity, type LineDeliveryMode } from '@/modules/store/domain/line-delivery'
 import { productFileAccess } from '@/modules/store/server/product-files'
 import { deliveryVersion, type DeliveryVersionSummary } from './version'
 
 export type CustomerLineDelivery = {
+  accountLabel: string
   lineId: number; line: number; productId: number | null; name: string; variantName: string; image: string; quantity: number; kind: string
   mode: LineDeliveryMode; staffFallback: boolean; status: string; statusLabel: string; version: number; deliveredAt: string | null; expiresAt: string | null
   currentVersion: number; versions: DeliveryVersionSummary[]; canRevise: boolean
@@ -40,6 +42,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
   const paid = order.status === 'PAID' && order.invoice?.status === 'PAID'
   const dead = ['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '')
   const legacyShared = order.lines.length > 1 && order.lines.every(line => !line.deliveryMode) && order.productDelivery?.status === 'DELIVERED'
+  const accountLabels = accountLineLabels(order.lines)
   return Promise.all(order.lines.map(async line => {
     const mode = lineDeliveryMode(line), purchaseInfo = readPurchaseInfo(line.purchaseInfo)
     const returned = returnedLineQuantity(line.line, line.quantity, order.returns)
@@ -76,7 +79,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
       try { values = held.map(row => decryptDigitalDelivery('secret' in row ? String(row.secret) : '')) } catch { values = []; canAccess = false; status = 'UNAVAILABLE' }
     }
     if (!canAccess) { details = null; files = []; values = [] }
-    return { lineId: line.id, line: line.line, productId: line.productId, name: line.name, variantName: line.variantName, image: line.image, quantity: line.quantity, kind: line.kind,
+    return { accountLabel: accountLabels.get(line) || '', lineId: line.id, line: line.line, productId: line.productId, name: line.name, variantName: line.variantName, image: line.image, quantity: line.quantity, kind: line.kind,
       mode, staffFallback: mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF', status, statusLabel: LINE_DELIVERY_LABEL[status] || status, version: receipt?.version || 0, currentVersion: receipt?.currentVersion || 0, versions: receipt?.versions || [], canRevise: canAccess && !!result && (mode === 'MANUAL' || mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF' && !held.length) && (receipt?.currentVersion || 0) < 50, deliveredAt: deliveredAt?.toISOString() || null, expiresAt: expiresAt?.toISOString() || null,
       canAccess, canComplete: paid && !dead && line.kind === 'VIRTUAL' && !result && line.sellerStatus !== 'CANCELLED' && returned < line.quantity && (mode === 'MANUAL' || mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF' && !held.length) && status !== 'DELIVERED',
       purchaseInfo, details, codes: values, files, orderHref: `/dashboard/orders/${order.id}`, supportHref: `/dashboard/orders/${order.id}#order-conversation`, legacyShared: shared && mode === 'MANUAL' }

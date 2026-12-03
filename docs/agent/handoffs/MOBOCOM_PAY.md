@@ -129,6 +129,18 @@ quotation recovery browser and actual delayed-invoice race remain unrun. See the
 second-slice Store receipt. The full requested backlog is still in progress.
 No live provider, funds or production action ran.
 
+## Store checkout with independent account lines — 2026-12-03
+
+The Store cart now binds repeated manual-product rows to separate account keys.
+Checkout revalidates the live cart before pricing and again under its lock
+before placement. Purchased account labels and encrypted inputs remain on their
+individual lines. Wallet/Invoice settlement uses its existing path. The native
+account test and Wallet browser purchase proved one 5000 IRT order and one
+debit for two lines with the original paid amount after partial delivery.
+Five connected suites on fresh migration 280 and independent source review
+passed. Release must coordinate Store writers with the new cart unique key.
+See [Store verification](../evidence/store-professional-account-lines-2026-12-03.json).
+
 ## Store line delivery compatibility — 2026-12-03
 
 Store purchase promises freeze on canonical OrderLine at Checkout/Counter; manual

@@ -3711,6 +3711,8 @@ model Cart {
 }
 
 model CartLine {
+  accountKey String @default("")
+  accountRequestHash String @default("")
   id         Int      @id @default(autoincrement())
   cartId     Int
   productId  Int
@@ -3724,7 +3726,7 @@ model CartLine {
   cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  @@unique([cartId, productId, variantKey])
+  @@unique([cartId, productId, variantKey, accountKey])
   @@index([productId])
 }
 
@@ -3753,6 +3755,9 @@ model OrderInputAmendment {
 }
 
 model OrderLine {
+  accountKey String @default("")
+  accountLabel String @default("")
+  accountSecureRequests OrderSecureRequest[] @relation("OrderLineSecureRequests")
   inputVersion Int @default(1)
   inputAmendments OrderInputAmendment[]
   purchaseInfo String @default("{}")
@@ -5398,6 +5403,8 @@ model ProductFile {
 
 /// A file a specialist hands the buyer of a virtual order (a text file, an archive…); downloadable once delivered.
 model OrderSecureRequest {
+  lineId Int?
+  line OrderLine? @relation("OrderLineSecureRequests", fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
   id Int @id @default(autoincrement())
   orderId Int
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -5414,6 +5421,7 @@ model OrderSecureRequest {
   createdAt DateTime @default(now())
   @@index([orderId, status])
   @@index([status, expiresAt])
+  @@index([orderId, lineId, status])
 }
 
 model OrderDeliveryFile {

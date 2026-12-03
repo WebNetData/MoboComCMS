@@ -48,7 +48,7 @@ export async function listVirtualPurchases(userId: number, filters: VirtualPurch
     if (!delivery || (type && delivery.mode !== type)) return []
     const state = stateOf(delivery)
     if (status && status !== state) return []
-    return [{ id: row.id, line: row.line, orderId: row.orderId, productId: row.productId, name: row.name, variantName: row.variantName, image: row.image,
+    return [{ id: row.id, line: row.line, orderId: row.orderId, productId: row.productId, name: row.name, accountLabel: delivery.accountLabel, variantName: row.variantName, image: row.image,
       quantity: row.quantity, kind: row.kind, mode: delivery.mode, status: state, statusLabel: delivery.statusLabel, canAccess: delivery.canAccess,
       deliveredAt: delivery.deliveredAt, expiresAt: delivery.expiresAt, purchaseInfo: delivery.purchaseInfo, createdAt: row.createdAt.toISOString(),
       orderHref: delivery.orderHref, supportHref: delivery.supportHref, legacyShared: delivery.legacyShared, legacy: false }]

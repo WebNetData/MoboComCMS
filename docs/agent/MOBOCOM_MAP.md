@@ -1,3 +1,7 @@
+Store professional #11 connects Cart/Checkout account identities to frozen order
+lines and existing Store delivery/SecureRequests/Library. See the Store
+professional handoff for verification, opt-in and coordinated writer cutover.
+
 Store professional continuation2026-12-03: owner-merged PR562/main babd17fc has the
 first eight features. Continuation4 appends encrypted pre-start proposals, claimed
 holder decisions and effective-input versions while keeping purchased originals.

@@ -6,6 +6,8 @@ import { newIdempotencyKey } from '@/shared/security/idempotency'
 // count so the header cart button stays in sync without a page reload.
 
 export type CartLine = {
+  accountKey?: string
+  accountLabel?: string
   purchaseInfo?: import('@/modules/store/domain/purchase-info').PurchaseInfo
   id: number; productId: number; variantId: number | null; slug: string; name: string; variantName: string; attributes: Record<string, string>
   image: string; brand: string; kind: string; instant?: boolean; quantity: number; maxQuantity: number; unitPrice: number; listPrice: number; lineTotal: number; currency: string; issue: string
@@ -43,7 +45,7 @@ async function call(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', body?: unknown)
 
 export const loadCart = () => call('GET')
 /** `extra`: what the product asks its buyer (answers by field key) and a typed foreign amount. */
-export type CartExtra = { inputs?: Record<string, string>; openAmount?: { amount: string; currency: string } }
+export type CartExtra = { inputs?: Record<string, string>; openAmount?: { amount: string; currency: string }; separateAccount?: boolean; requestKey?: string }
 export const addToCart = (productId: number, variantId: number | null, quantity = 1, extra?: CartExtra) => call('POST', { productId, variantId, quantity, ...extra })
 export const addBundleToCart = (bundleId: number) => call('POST', { bundleId })
 export const setLineQuantity = (lineId: number, quantity: number) => call('PATCH', { lineId, quantity })

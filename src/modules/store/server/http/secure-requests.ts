@@ -7,7 +7,7 @@ import { originIsThisSite } from '@/platform/http/origin-policy'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { StoreError } from '@/modules/store/domain/store'
 import { SecureRequestInputError } from '@/modules/store/domain/secure-request'
-import { adminSecureRequests, answerSecureInput, cancelSecureInput, consumeSecureInput, customerSecureRequests, requestSecureInput } from '@/modules/store/server/secure-requests'
+import { adminSecureRequestContext, answerSecureInput, cancelSecureInput, consumeSecureInput, customerSecureRequests, requestSecureInput } from '@/modules/store/server/secure-requests'
 
 type Context = { params: Promise<{ id: string }> }
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
@@ -25,7 +25,7 @@ export async function GET_admin(req: NextRequest, context: Context) {
   const orderId = idOf((await context.params).id)
   if (!orderId) return reply({ error: 'شناسه سفارش معتبر نیست' }, 400)
   if (!(await rateLimitStrict(`store:secure-requests:read:${guard.admin.id}`, 60, 60_000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
-  try { return reply({ requests: await adminSecureRequests(orderId, guard.admin.id, { actorId: guard.admin.id, manager: guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage') }) }) }
+  try { return reply(await adminSecureRequestContext(orderId, guard.admin.id, { actorId: guard.admin.id, manager: guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage') })) }
   catch (error) { return failure(error) }
 }
 
@@ -41,7 +41,7 @@ export async function POST_admin(req: NextRequest, context: Context) {
     const actor = { id: guard.admin.id, email: guard.admin.email }
     const scope = { actorId: guard.admin.id, manager: guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage') }
     if (body.action === 'request') {
-      const result = await requestSecureInput({ req, orderId, actor, scope, requestKey: body.requestKey, label: body.label, kind: body.kind, minutes: body.minutes })
+      const result = await requestSecureInput({ req, orderId, actor, scope, lineId: body.lineId, requestKey: body.requestKey, label: body.label, kind: body.kind, minutes: body.minutes })
       return reply(result, result.replayed ? 200 : 201)
     }
     if (body.action === 'consume') return reply(await consumeSecureInput({ req, orderId, id: idOf(body.id), actor, scope }))

@@ -5,13 +5,13 @@ import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modul
 
 import Link from '@/components/AppLink'
 import { colorSwatch } from '@/modules/store/domain/colors'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from '@/platform/routing/navigation'
 import { useSession } from 'next-auth/react'
 import CheckoutError from '@/components/CheckoutError'
 import Countdown from '@/components/store/Countdown'
 import { StoreIcon } from '@/components/store/StoreIcons'
-import { addToCart } from '@/modules/store/ui/cart-client'
+import { addToCart, type CartExtra, type CartResult } from '@/modules/store/ui/cart-client'
 import { fetchCheckoutGateways, startCheckout } from '@/modules/checkout/ui/client'
 import { iranianUnit } from '@/shared/money/format'
 import { toMinor } from '@/shared/money'
@@ -59,12 +59,22 @@ export type BuyBoxProps = {
   club?: { earnPoints: number; earnStepToman: number } | null
   /** What this product asks its buyer (a login, a note…), per option. */
   orderFields?: OrderField[]
+  independentAccounts?: boolean
   /** The buyer types the foreign amount themselves ("pay a foreign site"): allowed currencies and limits. */
   open?: { currencies: string[]; min: string; max: string } | null
 }
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 const swatch = colorSwatch
+
+type AccountAttempt = { productId: number; variantId: number | null; quantity: number; extra: CartExtra & { separateAccount: true; requestKey: string } }
+const unknownAccountResult = 'نتیجهٔ ثبت حساب جداگانه مشخص نیست. برای بررسی نتیجه، همان درخواست را دوباره بفرستید.'
+
+function accountResultUnknown(result: CartResult, attempt: AccountAttempt) {
+  if (result.ok) return !Array.isArray(result.cart.lines) || !result.cart.lines.some(line => line
+    && line.productId === attempt.productId && line.variantId === attempt.variantId && line.accountKey === attempt.extra.requestKey.toLowerCase())
+  return result.status === 0 || result.status >= 500 || (result.status >= 200 && result.status < 300) || [408, 425, 429].includes(result.status)
+}
 
 function Amount({ value, currency, className }: { value: number; currency: string; className?: string }) {
   const unit = iranianUnit(currency, 'fa-IR')
@@ -109,6 +119,10 @@ function StockAlert({ productId, variantId, slug }: { productId: number; variant
  * and — for digital products — instant purchase.
  */
 export default function BuyBox(props: BuyBoxProps) {
+  return <ProductBuyBox key={props.productId} {...props} />
+}
+
+function ProductBuyBox(props: BuyBoxProps) {
   const site = useSite()
   const router = useRouter()
   const { status } = useSession()
@@ -125,6 +139,19 @@ export default function BuyBox(props: BuyBoxProps) {
   const [openCurrency, setOpenCurrency] = useState(props.open?.currencies[0] || '')
   const [quote, setQuote] = useState<{ price: number; conversion: number; fee: number; rate: number } | null>(null)
   const [quoteNote, setQuoteNote] = useState('')
+  const [separateAccount, setSeparateAccount] = useState(false)
+  const [accountAttempt, setAccountAttempt] = useState<AccountAttempt | null>(null)
+  const [accountRevision, setAccountRevision] = useState(0)
+  const [accountAdded, setAccountAdded] = useState(false)
+  const accountWriting = useRef(false)
+  const accountRetryButton = useRef<HTMLButtonElement>(null)
+  const accountResult = useRef<HTMLDivElement>(null)
+  const accountHint = useId()
+
+  useEffect(() => {
+    if (accountAttempt && !busy) accountRetryButton.current?.focus()
+    else if (accountAdded && added) accountResult.current?.focus()
+  }, [accountAttempt, accountAdded, added, busy])
 
   const variant = props.variants.find((row) => row.id === variantId) || null
   const variantImage = variant?.image || ''
@@ -147,6 +174,9 @@ export default function BuyBox(props: BuyBoxProps) {
   const surface = props.surface || 'public'
   const open = props.open || null
   const fields = useMemo(() => fieldsFor(props.orderFields || [], variant?.name || ''), [props.orderFields, variant?.name])
+  const canSeparateAccount = !!props.independentAccounts && fields.length > 0
+  const accountMode = canSeparateAccount && separateAccount
+  const accountLocked = !!accountAttempt || accountMode && busy === 'cart'
   // A typed amount is priced by the server a moment after the buyer stops typing.
   useEffect(() => {
     if (!open) return
@@ -164,25 +194,70 @@ export default function BuyBox(props: BuyBoxProps) {
 
   // Values per axis, so each attribute becomes its own row of options.
   const axes = useMemo(() => props.axes.map((axis) => ({ ...axis, values: [...new Set(props.variants.map((row) => row.attributes[axis.key]).filter(Boolean))] })).filter((axis) => axis.values.length), [props.axes, props.variants])
+  function clearAccountInputs() {
+    setAnswers({})
+    setShown({})
+    setOpenAmount('')
+    setOpenCurrency(props.open?.currencies[0] || '')
+    setQuote(null)
+    setQuoteNote('')
+    setAccountRevision(revision => revision + 1)
+  }
+
   const pick = (key: string, value: string) => {
+    if (accountLocked) return
     const next = variantOption(props.variants, variant, key, value).selected
     if (next) { setVariantId(next.id); setQuantity(1); setAdded(false) }
   }
 
+  async function sendAccount(attempt: AccountAttempt) {
+    if (accountWriting.current) return
+    accountWriting.current = true
+    setBusy('cart')
+    setMessage('')
+    setError(null)
+    try {
+      const result = await addToCart(attempt.productId, attempt.variantId, attempt.quantity, attempt.extra)
+      if (accountResultUnknown(result, attempt)) { setAccountAttempt(attempt); return }
+      setAccountAttempt(null)
+      if (!result.ok) { setMessage(result.error); return }
+      setQuantity(1)
+      clearAccountInputs()
+      setAccountAdded(true)
+      setAdded(true)
+      setMessage(result.limited ? 'به اندازهٔ موجودی به سبد اضافه شد' : '')
+    } catch {
+      setAccountAttempt(attempt)
+    } finally {
+      accountWriting.current = false
+      setBusy('')
+    }
+  }
+
   async function addCart() {
-    setBusy('cart'); setMessage(''); setError(null)
+    if (busy || accountAttempt || accountWriting.current) return
+    setMessage(''); setError(null)
     const missing = fields.find((field) => field.required && !(answers[field.key] || '').trim())
-    if (missing) { setBusy(''); setMessage(`«${missing.label}» را وارد کنید`); return }
-    if (open && !quote) { setBusy(''); setMessage(quoteNote || 'مبلغ را وارد کنید'); return }
+    if (missing) { setMessage(`«${missing.label}» را وارد کنید`); return }
+    if (open && !quote) { setMessage(quoteNote || 'مبلغ را وارد کنید'); return }
     const extra = fields.length || open ? { inputs: Object.fromEntries(fields.map((field) => [field.key, answers[field.key] || ''])), ...(open ? { openAmount: { amount: openAmount, currency: openCurrency } } : {}) } : undefined
+    if (accountMode) {
+      if (!globalThis.crypto?.randomUUID) { setMessage('ثبت امن حساب جداگانه در این مرورگر در دسترس نیست'); return }
+      await sendAccount({ productId: props.productId, variantId: variant?.id ?? null, quantity: open ? 1 : quantity,
+        extra: { ...extra, separateAccount: true, requestKey: crypto.randomUUID() } })
+      return
+    }
+    setBusy('cart')
     const result = await addToCart(props.productId, variant?.id ?? null, open ? 1 : quantity, extra)
     setBusy('')
     if (!result.ok) { setMessage(result.error); return }
+    setAccountAdded(false)
     setAdded(true)
     setMessage(result.limited ? 'به اندازهٔ موجودی به سبد اضافه شد' : '')
   }
 
   async function buyNow() {
+    if (accountLocked || accountWriting.current) return
     if (status !== 'authenticated') { router.push(`/login?next=${encodeURIComponent(`/products/${props.slug}`)}`); return }
     setBusy('buy'); setError(null)
     try {
@@ -201,10 +276,16 @@ export default function BuyBox(props: BuyBoxProps) {
     } finally { setBusy('') }
   }
 
+  const quantityPicker = limit > 1 && !open && <div className="sx-qty" role="group" aria-label="تعداد">
+    <button type="button" onClick={() => setQuantity((q) => Math.min(limit, q + 1))} disabled={accountLocked || quantity >= limit} aria-label="افزایش تعداد"><StoreIcon name="plus" size={16} /></button>
+    <output className="num" aria-live="polite">{fa(quantity)}</output>
+    <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={accountLocked || quantity <= 1} aria-label="کاهش تعداد"><StoreIcon name="minus" size={16} /></button>
+  </div>
+
   return <div className="sx-buy">
     {axes.map((axis) => {
       const current = variant?.attributes[axis.key] || ''
-      return <fieldset key={axis.key} className="sx-axis">
+      return <fieldset key={axis.key} className="sx-axis" disabled={accountLocked}>
         <legend>{axis.label}: <b>{current || 'انتخاب کنید'}</b></legend>
         <div className={axis.color ? 'sx-swatches' : 'sx-options'}>
           {axis.values.map((value) => {
@@ -218,7 +299,7 @@ export default function BuyBox(props: BuyBoxProps) {
         </div>
       </fieldset>
     })}
-    {!axes.length && props.variants.length > 0 && <fieldset className="sx-axis">
+    {!axes.length && props.variants.length > 0 && <fieldset className="sx-axis" disabled={accountLocked}>
       <legend>نوع کالا: <b>{variant?.name || 'انتخاب کنید'}</b></legend>
       <div className="sx-options">{props.variants.map((row) => <button key={row.id} type="button" aria-pressed={row.id === variantId} className={`sx-option${row.id === variantId ? ' is-selected' : ''}${row.limit > 0 ? '' : ' is-out'}`} onClick={() => { setVariantId(row.id); setQuantity(1); setAdded(false) }}>{row.name}</button>)}</div>
     </fieldset>}
@@ -234,9 +315,9 @@ export default function BuyBox(props: BuyBoxProps) {
       {available && open && <div className="sx-open">
         <label className="sx-open-amount"><span>مبلغی که باید پرداخت شود</span>
           <span className="sx-open-row">
-            <input className="num" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="49.99" value={openAmount} onChange={(event) => { setOpenAmount(event.target.value); setAdded(false) }} aria-describedby="sx-open-hint" />
+            <input className="num" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="49.99" value={openAmount} disabled={accountLocked} onChange={(event) => { setOpenAmount(event.target.value); setAdded(false) }} aria-describedby="sx-open-hint" />
             {open.currencies.length > 1
-              ? <select value={openCurrency} onChange={(event) => { setOpenCurrency(event.target.value); setAdded(false) }} aria-label="واحد پول">{open.currencies.map((code) => <option key={code} value={code}>{code}</option>)}</select>
+              ? <select value={openCurrency} disabled={accountLocked} onChange={(event) => { setOpenCurrency(event.target.value); setAdded(false) }} aria-label="واحد پول">{open.currencies.map((code) => <option key={code} value={code}>{code}</option>)}</select>
               : <b>{openCurrency}</b>}
           </span>
         </label>
@@ -266,9 +347,16 @@ export default function BuyBox(props: BuyBoxProps) {
       {!available && <p className="sx-unavailable is-box">{props.variants.length && !variant ? 'یکی از گزینه‌ها را انتخاب کنید' : 'این کالا فعلاً موجود نیست'}</p>}
       {!available && !membersOnly && !(props.variants.length && !variant) && <StockAlert productId={props.productId} variantId={variant?.id ?? null} slug={props.slug} />}
 
-      {available && !membersOnly && !props.fileAccess?.open && fields.length > 0 && <fieldset className="sx-ask">
+      {available && !membersOnly && !props.fileAccess?.open && canSeparateAccount && <div className="sx-ask-field">
+        <label className="sh-check"><input type="checkbox" checked={separateAccount} disabled={accountLocked || !!busy} aria-describedby={accountHint} onChange={(event) => {
+          if (event.target.checked) clearAccountInputs()
+          setSeparateAccount(event.target.checked); setAdded(false); setMessage('')
+        }} />ثبت اطلاعات برای حساب جداگانه</label>
+        <small id={accountHint}>با فعال‌کردن این گزینه، فرم برای ورود اطلاعات تازه پاک می‌شود. تعداد برای همان حساب است و نتیجهٔ آن جداگانه تحویل می‌شود.</small>
+      </div>}
+      {available && !membersOnly && !props.fileAccess?.open && fields.length > 0 && <fieldset className="sx-ask" disabled={accountLocked}>
         <legend>اطلاعات لازم برای انجام سفارش</legend>
-        {status === 'authenticated' && <ServiceDestinationPicker fields={fields} onApply={(destination) => { setAnswers((current) => destination(current)); setAdded(false) }} />}
+        {status === 'authenticated' && <ServiceDestinationPicker key={accountRevision} fields={fields} onApply={(destination) => { if (!accountLocked) { setAnswers((current) => destination(current)); setAdded(false) } }} />}
         {fields.map((field) => <label key={field.key} className="sx-ask-field">
           <span>{field.label}{field.required && <i aria-hidden="true"> *</i>}</span>
           {field.kind === 'textarea'
@@ -282,20 +370,21 @@ export default function BuyBox(props: BuyBoxProps) {
         <p className="sx-ask-note"><StoreIcon name="shield" size={15} />این اطلاعات رمزنگاری‌شده نگه داشته می‌شود، فقط کارشناسِ همین سفارش آن را می‌بیند و پس از انجام سفارش پاک می‌شود.</p>
       </fieldset>}
 
-      {props.fileAccess?.open ? <div className="sx-buy-added"><span><StoreIcon name="check" size={18} />{props.fileAccess.reason === 'purchased' ? 'این محصول را خریده‌اید' : 'دریافت برای حساب شما رایگان است'}</span><a href="#downloads" className="sx-btn is-primary is-block">مشاهده و دریافت فایل‌ها</a></div>
+      {accountAttempt ? <div className="sx-buy-actions">
+          {quantityPicker}
+          <p className="sx-buy-msg" role={busy === 'cart' ? 'status' : 'alert'}>{busy === 'cart' ? 'در حال بررسی ثبت حساب جداگانه…' : unknownAccountResult}</p>
+          <button type="button" className="sx-btn is-primary is-block" ref={accountRetryButton} disabled={!!busy || status === 'loading'} onClick={() => void sendAccount(accountAttempt)}>ارسال دوبارهٔ همان درخواست</button>
+        </div>
+        : props.fileAccess?.open ? <div className="sx-buy-added"><span><StoreIcon name="check" size={18} />{props.fileAccess.reason === 'purchased' ? 'این محصول را خریده‌اید' : 'دریافت برای حساب شما رایگان است'}</span><a href="#downloads" className="sx-btn is-primary is-block">مشاهده و دریافت فایل‌ها</a></div>
         : membersOnly ? <div className="sx-buy-members"><b>این کالا مخصوص اعضای ویژه است</b><Link href="/vip" className="sx-btn is-primary is-block">عضویت VIP</Link></div>
         : available && (added
-          ? <div className="sx-buy-added" role="status">
-              <span><StoreIcon name="check" size={18} />به سبد خرید اضافه شد</span>
+          ? <div className="sx-buy-added" role="status" ref={accountResult} tabIndex={accountAdded ? -1 : undefined}>
+              <span><StoreIcon name="check" size={18} />{accountAdded ? 'حساب جداگانه به سبد خرید اضافه شد' : 'به سبد خرید اضافه شد'}</span>
               <Link href={checkoutPath('/cart', surface)} className="sx-btn is-primary is-block">مشاهدهٔ سبد خرید و ادامه</Link>
               <button type="button" className="sx-link" onClick={() => setAdded(false)}>افزودن دوباره</button>
             </div>
           : <div className="sx-buy-actions">
-              {limit > 1 && !open && <div className="sx-qty" role="group" aria-label="تعداد">
-                <button type="button" onClick={() => setQuantity((q) => Math.min(limit, q + 1))} disabled={quantity >= limit} aria-label="افزایش تعداد"><StoreIcon name="plus" size={16} /></button>
-                <output className="num" aria-live="polite">{fa(quantity)}</output>
-                <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1} aria-label="کاهش تعداد"><StoreIcon name="minus" size={16} /></button>
-              </div>}
+              {quantityPicker}
               <button type="button" className="sx-btn is-primary is-block is-large" disabled={!!busy || status === 'loading'} onClick={() => void addCart()}>{busy === 'cart' ? 'در حال افزودن…' : 'افزودن به سبد خرید'}</button>
               {props.kind !== 'PHYSICAL' && !open && !(props.orderFields || []).length && <button type="button" className="sx-btn is-block" disabled={!!busy || status === 'loading' || !!props.orderPauseNotice} onClick={() => void buyNow()}>{busy === 'buy' ? 'در حال انتقال…' : 'خرید فوری'}</button>}
             </div>)}

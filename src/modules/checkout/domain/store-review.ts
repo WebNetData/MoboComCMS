@@ -6,7 +6,7 @@ export type StoreCheckoutReview = {
   fingerprint: string
   destination: string
   delivery: { date: string; slotLabel: string } | null
-  lines: { id: number; name: string; variantName: string; quantity: number; kind: string; inputs: { label: string; value: string }[]; purchaseInfo: PurchaseInfo }[]
+  lines: { accountLabel?: string; id: number; name: string; variantName: string; quantity: number; kind: string; inputs: { label: string; value: string }[]; purchaseInfo: PurchaseInfo }[]
   currency: string
   subtotal: number
   discount: number

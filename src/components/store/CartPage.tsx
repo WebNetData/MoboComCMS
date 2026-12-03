@@ -69,6 +69,7 @@ export default function CartPage({ initial, note, surface = 'public' }: { surfac
           <Link href={surface === 'dashboard' && line.kind === 'VIRTUAL' ? `/dashboard/order/products/${encodeURIComponent(line.slug)}` : `/products/${line.slug}`} className="sx-cart-art" aria-label={line.name} tabIndex={-1}>{line.image ? <img src={line.image} alt="" loading="lazy" /> : <StoreIcon name="box" size={34} />}</Link>
           <div className="sx-cart-info">
             <Link href={surface === 'dashboard' && line.kind === 'VIRTUAL' ? `/dashboard/order/products/${encodeURIComponent(line.slug)}` : `/products/${line.slug}`} className="sx-cart-name">{line.name}</Link>
+            {line.accountLabel && <p className="sx-cart-given"><strong>{line.accountLabel}</strong></p>}
             <ul className="sx-cart-attrs">
               {Object.entries(line.attributes).map(([key, value]) => <li key={key}>{value}</li>)}
               {!Object.keys(line.attributes).length && line.variantName && <li>{line.variantName}</li>}
@@ -80,7 +81,7 @@ export default function CartPage({ initial, note, surface = 'public' }: { surfac
             {line.issue && <p className="sx-cart-issue" role="status">{line.issue}</p>}
           </div>
           <div className="sx-cart-side">
-            <div className="sx-qty" role="group" aria-label={`تعداد ${line.name}`}>
+            <div className="sx-qty" role="group" aria-label={`تعداد ${line.name}${line.accountLabel ? ` · ${line.accountLabel}` : ''}`}>
               <button type="button" onClick={() => void change(line.id, line.quantity + 1)} disabled={busy !== null || line.quantity >= line.maxQuantity} aria-label="افزایش تعداد"><StoreIcon name="plus" size={16} /></button>
               <output className="num" aria-live="polite">{fa(line.quantity)}</output>
               <button type="button" onClick={() => void change(line.id, line.quantity - 1)} disabled={busy !== null} aria-label={line.quantity > 1 ? 'کاهش تعداد' : 'حذف از سبد'}><StoreIcon name={line.quantity > 1 ? 'minus' : 'trash'} size={16} /></button>

@@ -52,6 +52,7 @@ import { publishedPageLinks } from '@/modules/site/server/public-pages'
 import { resolveCanonicalAliasSlug } from '@/modules/content/server/canonical-alias'
 import PurchasePromise from '@/components/store/PurchasePromise'
 import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { independentAccountsAllowed } from '@/modules/store/domain/account-lines'
 
 
 async function loadProduct(slug: string, preview = false) {
@@ -206,7 +207,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         orderFields: readOrderFields(product.orderFields),
         deliveryTemplate: parseJson(product.deliveryTemplate, { rows: [], notices: [] }),
       }} isFa={isFa} />
-      <BuyBox surface={surface}
+      <BuyBox surface={surface} independentAccounts={storeSettings.independentAccountsEnabled && independentAccountsAllowed(product)}
         seller={seller ? { name: seller.shopName, label: seller.performance.label, href: `/shop/${seller.slug}` } : null}
         productId={product.id} slug={product.slug} kind={product.kind} instant={deliversInstantly(product)} currency={regular.currency}
         price={minorToNumber(regular.unitMinor, regular.currency)} listPrice={regular.listMinor ? minorToNumber(regular.listMinor, regular.currency) : 0}

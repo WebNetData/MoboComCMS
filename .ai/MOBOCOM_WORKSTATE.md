@@ -2,6 +2,16 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Local slice11 adds independent accounts, owned-cart validation, frozen purchase
+labels and line-bound secure replies with transactional erasure on delivery.
+Verified on upgraded and fresh280-migration PostgreSQL, five connected suites,
+59 units, types/gates and eight actual scoped browser views with post-write DB
+evidence. The erasure mutation failed and restored checks passed. Independent
+source review ran. New creation defaults off and release needs a coordinated
+cart writer cutover. Nineteen of38 locally implemented,19pending. Next12 extends
+the current global order acceptance owner for a selected service/variant.
+See docs/agent/handoffs/STORE_PROFESSIONAL.md and the account-lines evidence.
+
 Owner authorized all38 selected Store features. Continue `.mobocom/store-professional`,
 `feat/store-professional-continuation-2026-12-03`, based on published PR562 checkpoint
 15ca5121 and owner-merged PR562/main babd17fc. [PR562](https://github.com/WebNetData/MoboComCMS/pull/562)

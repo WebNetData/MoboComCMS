@@ -7,7 +7,7 @@ import { money } from '@/modules/checkout/ui/client'
 import styles from './FinalOrderReview.module.css'
 import { PurchaseTermsAndGuides } from './PurchasePromise'
 
-export type ReviewLine = { id: number; name: string; variantName?: string; quantity: number; kind: string; inputs?: { label: string; value: string }[]; purchaseInfo?: PurchaseInfo }
+export type ReviewLine = { id: number; name: string; accountLabel?: string; variantName?: string; quantity: number; kind: string; inputs?: { label: string; value: string }[]; purchaseInfo?: PurchaseInfo }
 type Quote = StoreCheckoutReview
 type Props = { request: Record<string, unknown>; lines: ReviewLine[]; destination: string; schedule: string; disabled: boolean; busy: boolean; onConfirm: (fingerprint: string) => void }
 
@@ -49,7 +49,7 @@ export default function FinalOrderReview({ request, lines, destination, schedule
       <header className={styles.header}><div><h2 id="final-review-title">آخرین نگاه به سفارش</h2><p id="final-review-note">اطلاعات و شرایط را بررسی کنید؛ هنوز سفارشی ثبت نشده است</p></div><button type="button" className={styles.close} aria-label="بستن بازبینی سفارش" onClick={close}>×</button></header>
       <div className={styles.body}>
         <ol className={styles.lines}>{(quote?.lines || lines).map(line => <li key={line.id}>
-          <div className={styles.lineHead}><h3>{line.name}</h3><span>{line.quantity.toLocaleString('fa-IR')} عدد</span></div>
+          <div className={styles.lineHead}><h3>{line.name}{line.accountLabel ? ` · ${line.accountLabel}` : ''}</h3><span>{line.quantity.toLocaleString('fa-IR')} عدد</span></div>
           {line.variantName && <p>{line.variantName}</p>}
           {!!line.inputs?.length && <dl className={styles.inputs}>{line.inputs.map((input, index) => <div key={`${index}:${input.label}`}><dt>{input.label}</dt><dd dir="auto">{input.value}</dd></div>)}</dl>}
           {line.purchaseInfo && <details><summary>خروجی و شرایط این محصول</summary><ul>{line.purchaseInfo.includes.map((item, index) => <li key={`${index}:${item}`}>{item}</li>)}</ul>{line.purchaseInfo.preparationHours > 0 && <p>زمان آماده‌سازی اعلام‌شده: {line.purchaseInfo.preparationHours.toLocaleString('fa-IR')} ساعت</p>}{line.purchaseInfo.requirements && <p>پیش‌نیازها: {line.purchaseInfo.requirements}</p>}{line.purchaseInfo.support && <p>پشتیبانی: {line.purchaseInfo.support}</p>}<PurchaseTermsAndGuides info={line.purchaseInfo} purchasedPlan={line.variantName || ''} /></details>}

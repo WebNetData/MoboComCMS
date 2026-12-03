@@ -9,7 +9,8 @@
 .lineHead > div { display: grid; gap: 4px; }
 .lineHead small, .immutable { color: var(--sa-muted, var(--muted)); }
 .state { white-space: nowrap; padding: 4px 8px; border-radius: 8px; background: var(--sa-subtle, var(--background)); font-size: .82rem; }
-.done, .success { color: var(--success, #16794a); }
+.done { background: var(--sds-color-background-positive-tertiary); }
+.done, .success { color: var(--sds-color-text-positive-default, #16794a); }
 .immutable, .feedback { margin: 0; line-height: 1.7; }
 .error { color: var(--danger, #b42318); }
 .form { display: grid; gap: 10px; }

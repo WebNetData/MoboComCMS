@@ -23,8 +23,8 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |8|Search phrases converted to visible editable filters|Search, Catalog|Implemented; units/native Catalog and4 actual browser views passed|
 |9|Service acceptance capacity before purchase|Store expert operations, Catalog|Audit pending|
 |10|Downloadable service completion report|Store line delivery|Implemented; native PG and actual download/access passed|
-|11|Multiple account destinations with independent inputs/results|Store lines, Checkout|Audit pending|
-|12|Destination outage sales pause|Catalog, Store|Audit pending|
+|11|Multiple account destinations with independent inputs/results|Store lines, Checkout|Implemented and verified locally; coordinated cutover required|
+|12|Destination outage sales pause|Catalog, Store|Existing global gate mapped; target-specific slice pending|
 |13|Buyer-selected fulfillment alternatives and financial differences|Store, Billing|Audit pending|
 |14|Protected requested documents and correction states|Store, Support, Media|Audit pending|
 |15|Consolidate physical shipments across own orders|Store, Shipping|Audit pending|
@@ -449,3 +449,60 @@ paths and original money/work. Browser: actual grouped queued labels, immediate
 urgent labels, setting save/stale/reload and themes/mobile/a11y. Deliberate frozen
 membership claim removal must fail regression; fresh migration/parity/types/gates,
 independent shared-payment compatibility review and sanitized evidence required.
+
+## Independent same-product account destinations (#11)
+
+Activation is opt-in (`independentAccountsEnabled=false` by default). This migration
+widens CartLine uniqueness from SKU to SKU/account key; the old generated Prisma
+three-column upsert is incompatible once that old unique is removed. Release must
+drain/stop old Store cart/checkout writers and workers, apply migration and deploy
+the new client/app together, then explicitly enable new-account creation. No rolling
+old-writer coexistence or old-binary rollback after account rows exist. Compatible
+rollback disables new creation but retains key-aware merge/checkout/reads and bound
+secure-input handling for existing cart/paid lines. No production action authorized.
+
+Existing cart merges product/variant answers; Checkout rejects duplicate SKU lines.
+Extend the same CartLine/OrderLine owners with optional accountKey (empty legacy)
+and CartLine immutable accountRequestHash. Cart unique identity includes accountKey.
+Only explicitly selected first-party VIRTUAL/MANUAL products with order fields use
+new-account mode; no implicit split or credential copy. Quantity within an account
+row still means the units for that account. Existing ordinary/bundle cart semantics
+remain; independent account adds carry UUID/request-body HMAC and exact replay
+returns the original row after later quantity edits, without replacing values.
+
+Every account requires fresh validated product/variant-scoped answers and foreign
+amount where applicable. Saved nonsecret destination application stays explicit.
+Guest sign-in merge preserves account keys/inputs/receipts, never settles a different
+account as a duplicate SKU. Aggregate product/variant stock and maxPerOrder across
+all account rows must hold in cart and actual checkout/reservation. Canonical paid
+line IDs keep independent input/history/result access; safe ordinal account labels
+are derived from frozen line positions, never usernames/passwords. Frozen accountKey
+joins review/fingerprint/cart snapshots so edits/association changes reject409.
+
+Checkout only admits repeated SKU rows with distinct validated owned live cart-line
+identities and matching account keys. Never accept caller-made foreign cart IDs or
+an arbitrary split flag as authority. Preserve original idempotent order replay
+before fresh cart validation. Old paid orders and old empty keys are not rewritten.
+Independent manual line delivery retains its own original/correction/file history;
+one account may be delivered while another remains pending after existing whole-
+order procedure readiness. This slice does not introduce per-account staff queues
+or a second workflow engine. #48 step-to-line release semantics remain separate.
+
+Secure requests gain optional line binding with canonical same-order FK. When an
+order has independent account rows, opening a request requires selecting an active
+manual line. Safe product/account ordinal is shown to buyer/staff; no credentials
+in ordinary text. Answer/consume recheck bound unfulfilled/unrefunded line; completion
+cancels only that line's outstanding protected values while other lines remain.
+Handoff/erasure/expiry continue through existing protected request owner. Legacy
+unbound requests retain their current contract, never auto-attributed to an account.
+
+UI product form offers explicit independent-account mode with no prefilled secrets,
+captured exact UUID/body unknown-write retry and locked conflicting controls. Cart,
+checkout review, own order/library and staff inputs/results show safe account labels.
+Native acceptance includes same-SKU distinct encrypted answers/results, guest merge,
+quota/aggregate stock/max/currency, replay/races/stale/foreign scopes, paid Wallet/
+invoice snapshots, actual independent completion/correction/file and bound secure
+answer/completion/handoff races. Browser covers two account purchases with distinct
+inputs, actual review/payment/partial delivery, secure account selection, lost-response
+replay, themes/mobile/axe. New schemas/migration/manifest, deliberate identity gate
+mutation, independent payment/security review and sanitized evidence before credit.

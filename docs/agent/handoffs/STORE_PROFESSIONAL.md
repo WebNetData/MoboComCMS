@@ -9,6 +9,51 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Fourteenth slice — independent account destinations (#11)
+
+Local on the same continuation branch, based on 15fc943b and merged PR562/main.
+Nineteen of 38 locally implemented. A first-party manual product with declared
+order fields can be added twice with different encrypted answers. The explicit
+account option uses a request UUID and keyed fingerprint, so exact replay cannot
+replace answers or undo a quantity edit. The sign-in merge preserves both
+accounts. Checkout compares the selected cart rows and their current contents
+again under the cart lock, applies aggregate stock and per-order limits, and
+freezes account labels on the purchased lines. Original Billing/Wallet and
+inventory owners remain authoritative. The buyer and staff distinguish the
+accounts during review, conversation, delivery and library use. Secure requests
+on these orders bind to an eligible line through the same-order foreign key.
+Completing an account erases its unconsumed secure responses in the same
+transaction. The buyer can access that account's result immediately.
+
+Executed private database upgrade to migration 280 and the five registered
+PostgreSQL suites on a freshly migrated database as UID1000. The scoped unit run
+passed 59 tests. TypeScript, repository gates, source checks and independent
+source review ran. Browser evidence covers the same-request recovery after a
+committed cart write, two account additions, review in desktop light/dark and
+mobile light, Wallet payment, both staff requests, both buyer secure replies,
+and independent delivery. Eight scoped views passed axe without document
+overflow after correcting the delivered badge with paired SDS tokens. Browser
+database inspection verified a single original debit, an emptied cart and
+different secure-response states on the two lines. Removal of the line erase
+was detected by the new suite, restored and rerun. The retained local browser
+fixtures use synthetic users only, and the previous Store setting was restored.
+See [executed evidence](../evidence/store-professional-account-lines-2026-12-03.json).
+
+Creation is off by default. Migration 280 replaces the legacy triple unique key
+on CartLine. Coordinate release by stopping old cart/checkout writers and
+workers before migration, then starting the app with its matching generated
+Prisma client. Enable accounts after the upgraded checkout has been checked.
+Rollback within compatible code sets independentAccountsEnabled=false. It
+continues to read and complete existing carts and paid orders. An old binary
+cannot safely write against the expanded cart. No production cutover rehearsed.
+
+#12 audit starts from the existing global online gate, already reused by
+direct and cart checkout including a fresh placement check. Keep its global
+semantics. Add targeted availability for the affected manual service/variant,
+preserve the product page and paid work, and use the same gate in review and
+placement. Resume this before prerequisite dependencies (#48). Pending IDs
+5,6,9,12,13,14,15,19,20,21,29,31,33,35,36,37,38,48,52.
+
 ## Publication checkpoint — 2026-12-03
 
 Owner requested a PR for the completed eight-feature batch and continuation of

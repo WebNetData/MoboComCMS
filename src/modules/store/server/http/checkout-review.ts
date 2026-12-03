@@ -30,6 +30,7 @@ export async function POST_review(req: NextRequest) {
       discountCode: typeof body.discountCode === 'string' ? body.discountCode.slice(0, 32) : undefined,
       shippingMode: body.shippingMode === 'PICKUP' ? 'PICKUP' : 'SHIP', gift: body.gift,
       payWith: body.payWith === 'wallet' ? 'wallet' : body.payWith === 'gateway' ? 'gateway' : undefined }
+    let previewGuestToken: string | undefined
     if (typeof body.quotationToken === 'string') {
       const row = await quotationByToken(body.quotationToken)
       if (!row || row.userId !== user.id || typeof body.quotationFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(body.quotationFingerprint)) return reply({ error: 'پیش‌فاکتور برای این حساب در دسترس نیست' }, 404)
@@ -39,9 +40,10 @@ export async function POST_review(req: NextRequest) {
       command.productId = idOf(body.productId); command.variantId = idOf(body.variantId)
       if (!command.productId) return reply({ error: 'محصول معتبر نیست' }, 400)
     } else {
-      command.lines = (await cartCheckoutLines({ userId: user.id, token: req.cookies.get(CART_COOKIE)?.value || null }, true)).lines
+      previewGuestToken = req.cookies.get(CART_COOKIE)?.value
+      command.lines = (await cartCheckoutLines({ userId: user.id, token: previewGuestToken || null }, true)).lines
     }
-    const result = await previewStoreCheckout(command)
+    const result = await previewStoreCheckout(command, previewGuestToken)
     return result.ok ? reply({ review: result.data }) : reply({ error: result.message, code: result.code }, result.status)
   } catch (error) {
     if (req.signal.aborted) return reply({ error: 'بازبینی بسته شد' }, 499)
