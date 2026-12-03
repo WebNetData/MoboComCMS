@@ -43,10 +43,10 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |39|Customer pause request with expert decision|Store expert work, Support|Locally validated: exact-holder proposal/hold/resume, native275-migration DB and actual buyer/staff/mixed browser passed|
 |40|Escalation/manager review/expert change request|Store, Support|Locally validated: private manager review/canonical guarded reassignment and existing manager queue;277 migrations/5 native suites and25 actual browser views passed|
 |41|Sent/failed/actually-viewed message state|Support, Inbox|Locally validated: canonical SMS-copy metadata and opposite-party viewport receipts; follow-up independent source review found no blocker|
-|43|Scoped internal specialist consultation|Store, Support, Identity|Audit pending|
+|43|Scoped internal specialist consultation|Store, Support, Identity|Locally validated: exact recipient/assignment/expiry grants,278 migrations/5 native suites and19 actual browser views passed|
 |44|Approximate queue position/start window|Store expert operations|Locally validated: exact-buyer read-only queue bands, observed-start windows and honest unknown states|
 |45|Personalized previewed canned replies|Store, Support|Implemented; native safe context/manual-send guards and4 actual browser views passed|
-|46|Coalesced ordinary notices, immediate urgent notices|Inbox, SMS, Store|Audit pending|
+|46|Coalesced ordinary notices, immediate urgent notices|Inbox, SMS, Store|Locally validated: canonical shared SMS jobs/reservations,279 migrations/7 suites plus expert-ticket and10 actual browser views passed|
 |47|Link duplicate followups to a primary own-order thread|Store, Support|Locally validated: dual owner/held authority, original history/image preservation and shared write freeze;276 migrations and12 actual browser views passed|
 |48|Actual prerequisite gates between lines/steps|Store lines, expert stages|Audit pending|
 |52|Retention cleanup of sensitive customer inputs/docs|Store secure inputs, Media, Operations|Audit pending|
