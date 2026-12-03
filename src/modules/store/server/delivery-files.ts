@@ -15,17 +15,20 @@ import { lineDeliveryMode } from '@/modules/store/domain/line-delivery'
  */
 
 export const MAX_DELIVERY_FILES = 20
-const view = (row: { id: number; label: string; filename: string; sizeBytes: bigint }): DeliveryFileView => ({ id: row.id, label: row.label, filename: row.filename, sizeBytes: row.sizeBytes.toString() })
+const view = (row: { id: number; label: string; filename: string; sizeBytes: bigint | string }): DeliveryFileView => ({ id: row.id, label: row.label, filename: row.filename, sizeBytes: row.sizeBytes.toString() })
 const listOf = async (orderId: number, reader: Prisma.TransactionClient = db, lineId?: number, deliveryVersion?: number) => {
   const rows = await reader.orderDeliveryFile.findMany({
     where: { orderId, ...(lineId ? { lineId } : {}), ...(deliveryVersion ? { deliveryVersion } : {}) },
     orderBy: { id: 'asc' },
-    select: { id: true, label: true, filename: true, sizeBytes: true, integrityStatus: true, integrityCheckedAt: true },
+    select: { id: true, label: true, filename: true, sizeBytes: true, integrityStatus: true, integrityCheckedAt: true, recalledAt: true, recallReason: true },
   })
-  return rows.map(row => ({ ...view(row), integrityStatus: row.integrityStatus, integrityCheckedAt: row.integrityCheckedAt }))
+  return rows.map(row => ({
+    ...view(row), integrityStatus: row.integrityStatus, integrityCheckedAt: row.integrityCheckedAt,
+    recalledAt: row.recalledAt, recallReason: row.recallReason,
+  }))
 }
 
-export const orderDeliveryFiles = async (orderId: number) => (await listOf(orderId)).map(({ integrityStatus: _status, integrityCheckedAt: _checked, ...file }) => file)
+export const orderDeliveryFiles = async (orderId: number) => (await listOf(orderId)).filter(file => !file.recalledAt).map(view)
 export async function visibleOrderDeliveryFiles(orderId: number, actorId: number, manager: boolean, lineId?: number, deliveryVersion?: number) {
   if (!await db.order.count({ where: { id: orderId, ...(!manager ? { assigneeId: actorId, status: 'PAID' } : {}) } })) throw new StoreError('فایل‌های این سفارش در دسترس نیست', 403)
   if (lineId && !await db.orderLine.count({ where: { id: lineId, orderId, kind: 'VIRTUAL' } })) throw new StoreError('ردیف سفارش پیدا نشد', 404)
@@ -75,10 +78,10 @@ export async function removeOrderDeliveryFile(audit: Audit, orderId: number, fil
 }
 
 /** The buyer's own delivered virtual order only; a cancelled or returned order closes its files again. */
-const buyerScope = (userId: number, orderId: number): Prisma.OrderDeliveryFileWhereInput => ({ orderId, deliveryVersion: null, order: { is: { userId, status: 'PAID', invoice: { is: { status: 'PAID' } }, returns: { none: { status: 'REFUNDED' } }, productDelivery: { is: { status: 'DELIVERED' } }, ...VIRTUAL_ORDER } } })
+const buyerScope = (userId: number, orderId: number): Prisma.OrderDeliveryFileWhereInput => ({ orderId, deliveryVersion: null, recalledAt: null, order: { is: { userId, status: 'PAID', invoice: { is: { status: 'PAID' } }, returns: { none: { status: 'REFUNDED' } }, productDelivery: { is: { status: 'DELIVERED' } }, ...VIRTUAL_ORDER } } })
 export const buyerDeliveryFiles = async (userId: number, orderId: number) => (await db.orderDeliveryFile.findMany({ where: { ...buyerScope(userId, orderId), lineId: null }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true } })).map(view)
 export async function buyerDeliveryFile(userId: number, orderId: number, fileId: number, version?: number) {
-  const file = await db.orderDeliveryFile.findFirst({ where: { id: fileId, orderId, order: { is: { userId, status: 'PAID', invoice: { is: { status: 'PAID' } } } } }, select: { lineId: true, storageKey: true, filename: true, sizeBytes: true, order: { select: { lines: { select: { id: true, delivery: { select: { id: true } } } } } } } })
+  const file = await db.orderDeliveryFile.findFirst({ where: { id: fileId, orderId, recalledAt: null, order: { is: { userId, status: 'PAID', invoice: { is: { status: 'PAID' } } } } }, select: { lineId: true, storageKey: true, filename: true, sizeBytes: true, order: { select: { lines: { select: { id: true, delivery: { select: { id: true } } } } } } } })
   if (!file) return null
   const lineId = file.lineId || (file.order.lines.length === 1 && file.order.lines[0].delivery ? file.order.lines[0].id : null)
   if (lineId) {

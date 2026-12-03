@@ -213,7 +213,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
         <ul>{line.codes.map((code) => <li key={code}><CopyText value={code} label="کد" /></li>)}</ul>
       </div>)}
     </section>}
-    {!hasLineDelivery && fileProducts.map(({ product, access }) => access && <ProductDownloads key={product.id} access={access} slug={product.slug} title={product.name} anchor={`downloads-${product.id}`} />)}
+    {!hasLineDelivery && fileProducts.map(({ product, access }) => access && <ProductDownloads key={product.id} access={access} slug={product.slug} title={product.name} anchor={`downloads-${product.id}`} orderId={order.id} />)}
     <FulfillmentQuality orderId={order.id} lines={qualityLines} />
     <div className="sx-my-grid">
       <section className="sx-my-card">

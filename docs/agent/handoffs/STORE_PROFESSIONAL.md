@@ -9,6 +9,28 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-sixth slice — order and catalog file recalls (#38 complete)
+
+Managers can recall the exact private attachment in the product or order
+panel. The original delivery version stays recorded, and its file no longer
+appears as a downloadable result. For catalog downloads, the paid order
+relationship is recorded after an authorized file open only when an explicit
+order matches or the active purchase is unambiguous. The existing worker
+posts catalog notices in small claimed batches. It does not infer a list of
+older downloads. Buyers keep their original paid order.
+
+The original main container applied migration 290. Fresh PostgreSQL passed
+four targeted suites as UID1000 with no .env. The recall projection fault was
+detected and restored. Three Edge views verified catalog and manual recall
+and buyer order history. Both previously working file URLs returned 404.
+Scoped contrast, runtime source parity, typecheck and security gates passed.
+The synthetic rows and private blobs were removed. The main scheduler
+remains disabled for local development. The dispatcher ran explicitly.
+[Executed evidence](../evidence/store-professional-file-recall-2026-12-03.json).
+
+Thirty-two of 38 features are locally verified. Remaining IDs are
+13, 15, 19, 29, 33 and 36.
+
 ## Twenty-fifth slice — code batch recall (part of #38)
 
 New inventory codes retain their actual import and variant context. Recall

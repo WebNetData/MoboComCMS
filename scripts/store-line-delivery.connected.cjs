@@ -29,6 +29,8 @@ const { refundReturn } = load('src/modules/store/server/returns.ts')
 const lineRoute = load('src/modules/store/server/http/line-delivery.ts')
 const deliveryFilesRoute = load('src/modules/store/server/http/delivery-files.ts')
 const productFileRoute = load('src/app/api/store/files/[id]/route.ts')
+const productFileAdminRoute = load('src/modules/store/server/http/product-files.ts')
+const { notifyCatalogFileRecalls } = load('src/modules/store/server/file-recall.ts')
 const { encryptDigitalDelivery } = load('src/modules/catalog/server/digital-delivery.ts')
 const privateFiles = load('src/modules/media/server/private-files.ts')
 const base = 'http://localhost'
@@ -169,6 +171,18 @@ async function main() {
   const orderFileResponse = await orderFileRequest(buyer)
   assert.equal(orderFileResponse.status, 200); assert.equal(Buffer.from(await orderFileResponse.arrayBuffer()).toString(), 'synthetic private order guide')
   assert.equal((await orderFileRequest(foreign)).status, 404, 'foreign user cannot download an order delivery file')
+  if (!keep) {
+    const requestRecall = actor => deliveryFilesRoute.POST_admin(new NextRequest(base + '/api/admin/store/orders/files', {
+      method: 'POST', headers: { origin: base, 'content-type': 'application/json', 'x-fixture-user': String(actor.id) },
+      body: JSON.stringify({ action: 'recall', fileId: privateFile.id, reason: 'CORRUPT' }),
+    }), String(paired.id))
+    assert.equal((await requestRecall(worker)).status, 403)
+    assert.equal((await requestRecall(browserAdmin)).status, 200)
+    assert.equal((await requestRecall(browserAdmin)).status, 200)
+    assert.equal((await orderFileRequest(buyer)).status, 404, 'an order attachment stops serving immediately after recall')
+    assert((await customerOrderLineDeliveries(buyer.id, paired.id, true)).every(line => line.files.every(file => file.id !== privateFile.id)), 'recalled attachments disappear from buyer file projection')
+    assert.equal(await db.orderEvent.count({ where: { orderId: paired.id, status: 'DELIVERY_FILE_RECALLED' } }), 1)
+  }
   // An unassigned order cannot be completed by an otherwise authorized specialist.
   const unassigned = await order(buyer, null, manual, [{ name: 'Unassigned manual account' }])
   await assert.rejects(() => finish(worker, unassigned, unassigned.lines[0]), error => error.status === 403 || error.code === 'NOT_YOUR_WORK')
@@ -209,11 +223,36 @@ async function main() {
   assert.equal(fileView[0].mode, 'FILES'); assert.equal(fileView[0].status, 'DELIVERED'); assert.deepEqual(fileView[0].files, [])
   const fileFull = await customerOrderLineDeliveries(buyer.id, fileOrder.id, true)
   assert.equal(fileFull[0].files[0].id, productFile.id)
-  assert.equal(fileFull[0].files[0].href, `/api/store/files/${productFile.id}`)
-  const productDownload = actor => productFileRoute.GET(new NextRequest(`${base}/api/store/files/${productFile.id}`, { headers: { 'x-fixture-user': String(actor.id) } }), { params: Promise.resolve({ id: String(productFile.id) }) })
+  assert.equal(fileFull[0].files[0].href, `/api/store/files/${productFile.id}?order=${fileOrder.id}`)
+  const productDownload = (actor, scopedOrder) => productFileRoute.GET(new NextRequest(`${base}/api/store/files/${productFile.id}${scopedOrder ? '?order=' + scopedOrder : ''}`, { headers: { 'x-fixture-user': String(actor.id) } }), { params: Promise.resolve({ id: String(productFile.id) }) })
   const downloadResponse = await productDownload(buyer)
   assert.equal(downloadResponse.status, 200); assert.equal(Buffer.from(await downloadResponse.arrayBuffer()).toString(), 'synthetic private product archive')
   assert.notEqual((await productDownload(foreign)).status, 200, 'foreign user cannot download a paid product file')
+  if (!keep) {
+    const secondFileOrder = await order(buyer, null, files, [{ mode: 'FILES', name: 'Another eligible order' }])
+    assert.equal((await productDownload(buyer, paired.id)).status, 404, 'an unrelated paid order cannot claim attribution')
+    const ambiguous = await productDownload(buyer)
+    assert.equal(ambiguous.status, 200)
+    await ambiguous.arrayBuffer()
+    assert.equal(await db.orderProductFileAccess.count({ where: { fileId: productFile.id } }), 1, 'ambiguous product-page download records no new order')
+    const explicit = await productDownload(buyer, secondFileOrder.id)
+    assert.equal(explicit.status, 200)
+    await explicit.arrayBuffer()
+    assert.equal(await db.orderProductFileAccess.count({ where: { fileId: productFile.id } }), 2)
+    const staffHeaders = { origin: base, 'content-type': 'application/json', 'x-fixture-user': String(browserAdmin.id) }
+    const before = await productFileAdminRoute.GET_files(new NextRequest(base, { headers: staffHeaders }), String(files.id))
+    const { revision } = await before.json()
+    const recall = await productFileAdminRoute.POST_files(new NextRequest(base, { method: 'POST', headers: staffHeaders,
+      body: JSON.stringify({ action: 'recall', fileId: productFile.id, reason: 'WRONG_FILE', revision }),
+    }), String(files.id))
+    assert.equal(recall.status, 200)
+    assert.equal((await productDownload(buyer, fileOrder.id)).status, 404, 'a catalog file stops serving after recall')
+    await notifyCatalogFileRecalls(async () => {})
+    await notifyCatalogFileRecalls(async () => {})
+    assert.equal(await db.userNotification.count({ where: { userId: buyer.id, dedupeKey: { startsWith: `store-file-recall:catalog:${productFile.id}:` } } }), 2)
+    assert.equal(await db.orderEvent.count({ where: { orderId: { in: [fileOrder.id, secondFileOrder.id] }, status: 'DELIVERY_FILE_RECALLED' } }), 2)
+    assert.equal((await db.invoice.findUniqueOrThrow({ where: { orderId: fileOrder.id } })).status, 'PAID')
+  }
   const codeOrder = await order(buyer, null, codes, [{ mode: 'CODES', name: 'Independent code line' }])
   await db.productDigitalCode.create({ data: { productId: codes.id, orderId: codeOrder.id, orderLine: 0, secret: encryptDigitalDelivery('synthetic-gift-license-code'), fingerprint: `${stamp}-code`, deliveredAt: new Date() } })
   const codeSafe = await customerOrderLineDeliveries(buyer.id, codeOrder.id, false)

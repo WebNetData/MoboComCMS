@@ -1,3 +1,6 @@
+Store professional #38 connects Store code batches and private attachments to
+the existing stock, paid order, delivery correction and notification owners.
+
 Store professional #48 connects frozen expert stages and same-order
 prerequisites to the existing Admin line panel and Store delivery transaction.
 

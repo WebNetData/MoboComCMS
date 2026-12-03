@@ -2,6 +2,11 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #38 completed catalog and order attachment recalls, with exact paid
+access attribution and deduplicated order notices. Fresh PostgreSQL at 290
+migrations, the worker and three Edge views on port 3000 passed. Thirty-two of
+38 features verified locally. Remaining: 13, 15, 19, 29, 33 and 36.
+
 Store #38 verified imported code batches, exact quarantine and per-order
 replacement on the existing Docker Desktop main at port 3000. Fresh PostgreSQL
 at 289 migrations and three scope-limited Edge views passed. File recall remains

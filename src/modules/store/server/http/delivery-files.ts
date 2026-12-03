@@ -10,6 +10,7 @@ import { discardPrivateFile, privateFilename, privateRequestSource, PrivateFileE
 import { addOrderDeliveryFile, buyerDeliveryFile, visibleOrderDeliveryFiles, removeOrderDeliveryFile } from '@/modules/store/server/delivery-files'
 import { db } from '@/platform/database/prisma'
 import { buyerStoreAccess } from './line-delivery'
+import { recallOrderFile } from '@/modules/store/server/file-recall'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
 const idOf = (raw: unknown) => { const id = Number(raw); if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) throw new StoreError('شناسه معتبر نیست', 404); return id }
@@ -40,6 +41,10 @@ export async function POST_admin(req: NextRequest, rawId: string) {
     if (!(await rateLimitStrict(`store:order-files:${guard.admin.id}`, 30, 60000)).ok) return reply({ error: 'تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید' }, 429)
     if (req.headers.get('content-type')?.includes('application/json')) {
       const input = await readJsonObject(req, 4096)
+      if (input.action === 'recall') {
+        await recallOrderFile(req, id, idOf(input.fileId), input.reason)
+        return reply({ files: await visibleOrderDeliveryFiles(id, guard.admin.id, scope.manager, lineId, deliveryVersion) })
+      }
       if (input.action !== 'remove') throw new StoreError('عملیات معتبر نیست')
       const { files, storageKey } = await removeOrderDeliveryFile(audit, id, idOf(input.fileId), scope, lineId, deliveryVersion)
       await discardPrivateFile(storageKey)
@@ -73,7 +78,7 @@ export async function GET_staffFile(req: NextRequest, { params }: { params: Prom
   try {
     const { id, fileId } = await params
     if (!(await rateLimitStrict(`store:staff-file:${guard.admin.id}`, 120, 60000)).ok) return reply({ error: 'کمی بعد تلاش کنید' }, 429)
-    const file = await db.orderDeliveryFile.findFirst({ where: { id: idOf(fileId), orderId: idOf(id), order: { is: { assigneeId: guard.admin.id, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } } } } }, select: { storageKey: true, filename: true, sizeBytes: true } })
+    const file = await db.orderDeliveryFile.findFirst({ where: { id: idOf(fileId), orderId: idOf(id), recalledAt: null, order: { is: { assigneeId: guard.admin.id, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } } } } }, select: { storageKey: true, filename: true, sizeBytes: true } })
     if (!file) return reply({ error: 'فایل پیدا نشد' }, 404)
     return servePrivateFile(req, file)
   } catch (error) { return failure(error) }

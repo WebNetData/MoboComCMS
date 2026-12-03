@@ -39,7 +39,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
   const secretByVersion = new Map(revisionSecrets.map(row => [`${row.lineId}:${row.version}`, row]))
   const codes = await reader.productDigitalCode.findMany({ where: { orderId, returnedAt: null }, orderBy: { id: 'asc' }, select: { orderLine: true, productId: true, ...(includeDetails ? { secret: true } : {}), recalledAt: true, deliveredAt: true } })
   const hideAggregateCodes = codes.some(code => code.recalledAt) && !order.productDelivery?.completionKey
-  const uploads = await reader.orderDeliveryFile.findMany({ where: { orderId }, orderBy: { id: 'asc' }, select: { id: true, lineId: true, deliveryVersion: true, label: true, filename: true, sizeBytes: true } })
+  const uploads = await reader.orderDeliveryFile.findMany({ where: { orderId, recalledAt: null }, orderBy: { id: 'asc' }, select: { id: true, lineId: true, deliveryVersion: true, label: true, filename: true, sizeBytes: true } })
   const paid = order.status === 'PAID' && order.invoice?.status === 'PAID'
   const dead = ['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '')
   const legacyShared = order.lines.length > 1 && order.lines.every(line => !line.deliveryMode) && order.productDelivery?.status === 'DELIVERED'
@@ -60,9 +60,11 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
     else if (dead || line.sellerStatus === 'CANCELLED' || returned >= line.quantity) status = 'RETURNED'
     else if (mode === 'PHYSICAL') status = order.productDelivery?.status || 'PENDING'
     else if (mode === 'FILES' && line.productId) {
-      const access = await productFileAccess(line.productId, userId)
+      const access = await productFileAccess(line.productId, userId, orderId)
       status = access?.open ? 'DELIVERED' : 'UNAVAILABLE'; canAccess &&= !!access?.open
-      if (canAccess && includeDetails && access) files = access.files.map(file => ({ ...file, href: `/api/store/files/${file.id}` }))
+      if (canAccess && includeDetails && access) files = access.files.map(file => ({
+        ...file, href: `/api/store/files/${file.id}${access.reason === 'purchased' ? `?order=${orderId}` : ''}`,
+      }))
       deliveredAt ||= status === 'DELIVERED' ? order.invoice?.paidAt || null : null
     } else if (result || legacySingle || shared || order.saleSource === 'COUNTER' && order.productDelivery?.status === 'DELIVERED') {
       status = 'DELIVERED'; deliveredAt ||= order.productDelivery?.deliveredAt || null

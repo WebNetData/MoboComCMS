@@ -360,6 +360,7 @@ model Order {
   serviceCharge OrderServiceCharge? @relation("ServiceChargeChild")
   serviceCases OrderServiceCase[]
   secureRequests OrderSecureRequest[]
+  productFileAccesses OrderProductFileAccess[]
   quotation StoreQuotation?
 
   deliveryChanges OrderDeliveryChange[]
@@ -5441,6 +5442,9 @@ model ProductGroupPrice {
 
 /// Private file delivery for a virtual Store product; no public URL.
 model ProductFile {
+  recalledAt DateTime?
+  recallReason String?
+  orderAccesses OrderProductFileAccess[]
   integrityStatus String @default("UNCHECKED")
   integrityCheckedAt DateTime?
   integrityDueAt DateTime @default(now())
@@ -5459,6 +5463,18 @@ model ProductFile {
 }
 
 /// A file a specialist hands the buyer of a virtual order (a text file, an archive…); downloadable once delivered.
+model OrderProductFileAccess {
+  fileId Int
+  orderId Int
+  file ProductFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  authorizedAt DateTime @default(now())
+  recallProcessedAt DateTime?
+  @@id([fileId, orderId])
+  @@index([recallProcessedAt, fileId])
+  @@index([orderId])
+}
+
 model OrderSecureRequest {
   lineId Int?
   line OrderLine? @relation("OrderLineSecureRequests", fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
@@ -5501,6 +5517,8 @@ model OrderSecureDocument {
 }
 
 model OrderDeliveryFile {
+  recalledAt DateTime?
+  recallReason String?
   integrityStatus String @default("UNCHECKED")
   integrityCheckedAt DateTime?
   integrityDueAt DateTime @default(now())

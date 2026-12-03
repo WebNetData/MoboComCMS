@@ -6,7 +6,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { sectionSettingsRevision } from '@/modules/settings/server'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isPublishedProduct } from '@/modules/catalog/domain/product-publication'
-import { hasVerifiedProductPurchase } from '@/modules/catalog/server/purchase-eligibility'
+import { eligibleProductOrderIds, hasVerifiedProductPurchase } from '@/modules/catalog/server/purchase-eligibility'
 import { userOpensAudience } from '@/modules/account/server/item-audience'
 import { userOpensSection } from '@/modules/account/server/section-access'
 import { sectionClosedFor } from '@/modules/account/server/maintenance-access'
@@ -16,13 +16,17 @@ import { unitPrice } from '@/modules/store/server/pricing'
 import { setDigitalMode } from '@/modules/store/server/digital-codes'
 import { StoreError } from '@/modules/store/domain/store'
 import { transitionOrder } from '@/modules/store/server/orders'
+import { fileRecallReason } from '@/modules/store/server/file-recall'
 
 export const productFileView = (row: { id: number; label: string; filename: string; sizeBytes: bigint; sha256: string; active: boolean }) => ({ id: row.id, label: row.label, filename: row.filename, sizeBytes: row.sizeBytes.toString(), sha256: row.sha256, active: row.active })
 export async function productFilesSnapshot(productId: number, reader: Prisma.TransactionClient = db) {
   const product = await reader.product.findUnique({ where: { id: productId }, select: { id: true, kind: true, digitalMode: true, openAmount: true, isService: true } })
   if (!product) throw new StoreError('محصول پیدا نشد', 404)
   const rows = await reader.productFile.findMany({ where: { productId }, orderBy: { id: 'asc' }, take: 100 })
-  return { product, files: rows.map(row => ({ ...productFileView(row), integrityStatus: row.integrityStatus, integrityCheckedAt: row.integrityCheckedAt })), revision: sectionSettingsRevision({ mode: product.digitalMode, files: rows.map(row => [row.id, row.label, row.filename, row.sha256, row.active]) }) }
+  return { product, files: rows.map(row => ({
+    ...productFileView(row), integrityStatus: row.integrityStatus, integrityCheckedAt: row.integrityCheckedAt,
+    recalledAt: row.recalledAt, recallReason: row.recallReason,
+  })), revision: sectionSettingsRevision({ mode: product.digitalMode, files: rows.map(row => [row.id, row.label, row.filename, row.sha256, row.active, row.recalledAt]) }) }
 }
 
 /** Metadata and strict audit are atomic; blob allocation/cleanup belongs to Media and its HTTP adapter. */
@@ -43,19 +47,33 @@ export async function writeProductFiles(req: NextRequest, productId: number, inp
       if (input.mode !== 'FILES' && input.mode !== 'MANUAL') throw new StoreError('روش تحویل معتبر نیست')
       if (input.mode === 'FILES' && !before.files.some(row => row.active)) throw new StoreError('ابتدا دست‌کم یک فایل فعال اضافه کنید')
       await setDigitalMode(productId, input.mode, tx)
+    } else if (input.action === 'recall') {
+      fileId = Number(input.fileId)
+      const current = before.files.find(row => row.id === fileId)
+      if (!current) throw new StoreError('فایل پیدا نشد', 404)
+      const reason = fileRecallReason(input.reason)
+      if (current.recalledAt) {
+        if (current.recallReason !== reason) throw new StoreError('دلیل فراخوان پیش‌تر ثبت شده است', 409)
+        return before
+      }
+      const claim = await tx.productFile.updateMany({ where: { id: fileId, productId, recalledAt: null },
+        data: { active: false, recalledAt: new Date(), recallReason: reason } })
+      if (!claim.count) throw new StoreError('فایل هم‌زمان تغییر کرد', 409)
+      await auditAdminStrict({ req, actor, action: 'store.file.recall', targetType: 'product', targetId: productId, metadata: { fileId, reason } }, tx)
+      return productFilesSnapshot(productId, tx)
     } else if (input.action === 'save') {
       fileId = Number(input.fileId)
       if (!Number.isSafeInteger(fileId) || fileId <= 0 || typeof input.active !== 'boolean') throw new StoreError('فایل معتبر نیست')
       const label = String(input.label || '').trim().slice(0, 180)
       if (!label) throw new StoreError('عنوان فایل را بنویسید')
-      if ((await tx.productFile.updateMany({ where: { id: fileId, productId }, data: { label, active: input.active } })).count !== 1) throw new StoreError('فایل پیدا نشد', 404)
+      if ((await tx.productFile.updateMany({ where: { id: fileId, productId, recalledAt: null }, data: { label, active: input.active } })).count !== 1) throw new StoreError('فایل در دسترس نیست یا فراخوان شده است', 404)
     } else throw new StoreError('عملیات معتبر نیست')
     await auditAdminStrict({ req, actor, action: upload ? 'store.file.add' : `store.file.${input.action}`, targetType: 'product', targetId: productId, metadata: { fileId, ...(upload ? { filename: upload.filename, sizeBytes: upload.sizeBytes.toString(), sha256: upload.sha256 } : { label: input.label, active: input.active, mode: input.mode }) } }, tx)
     return productFilesSnapshot(productId, tx)
   })
 }
 
-export async function productFileAccess(productId: number, userId: number | null) {
+export async function productFileAccess(productId: number, userId: number | null, orderId?: number) {
   if (!await isModuleEnabled('store') || !await userOpensSection('store', userId) || await sectionClosedFor('store', userId)) return null
   const product = await db.product.findUnique({ where: { id: productId }, include: { variants: { where: { active: true } } } })
   if (!product || !isPublishedProduct(product) || product.kind !== 'VIRTUAL' || product.digitalMode !== 'FILES' || !await userOpensAudience(product.audienceGroups, 'product', userId)) return null
@@ -63,7 +81,9 @@ export async function productFileAccess(productId: number, userId: number | null
   if (product.access === 'MEMBERS' && !await opensMembersOnly(userId, member)) return null
   const deal = await groupDeal(userId, [productId])
   const price = unitPrice(product, null, member, undefined, deal)
-  const bought = !!userId && await hasVerifiedProductPurchase(userId, productId, true, true)
+  const bought = !!userId && (orderId === undefined
+    ? await hasVerifiedProductPurchase(userId, productId, true, true)
+    : (await eligibleProductOrderIds(userId, productId, true, orderId)).length > 0)
   const free = !!userId && (product.variants.length ? product.variants.some(variant => unitPrice(product, variant, member, undefined, deal).unitMinor === 0n) : price.unitMinor === 0n)
   const files = await db.productFile.findMany({ where: { productId, active: true }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true, sha256: true, active: true } })
   return { open: bought || free, reason: bought ? 'purchased' as const : free ? 'free' as const : userId ? 'buy' as const : 'login' as const, files: files.map(productFileView) }
@@ -75,7 +95,7 @@ export async function orderFileProducts(userId: number, orderId: number) {
   if (!order) return []
   const ids = [...new Set([order.productId, ...order.lines.map(line => line.productId)].filter((id): id is number => id !== null))]
   const products = await db.product.findMany({ where: { id: { in: ids }, digitalMode: 'FILES' }, select: { id: true, name: true, slug: true } })
-  const views = await Promise.all(products.map(async product => ({ product, access: await productFileAccess(product.id, userId) })))
+  const views = await Promise.all(products.map(async product => ({ product, access: await productFileAccess(product.id, userId, orderId) })))
   return views.filter(view => view.access?.open)
 }
 
