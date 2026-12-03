@@ -4,8 +4,17 @@ Owner authorized all38 selected features with polished MoboCom styling. Exact
 original IDs and acceptance are in [the spec](../../specs/store-professional/SPEC.md).
 Authoritative checkout `.mobocom/store-professional`, branch
 `feat/store-professional-2026-12-03`, based on owner-merged PR561/main `66cc2f5f`.
-No PR, merge, production migration or deployment is part of this continuation.
+Owner follow-up authorizes publishing the completed eight-feature batch as a PR
+against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
+
+## Publication checkpoint — 2026-12-03
+
+Owner requested a PR for the completed eight-feature batch and continuation of
+the remaining30. Implementation commits: a3a6918b, bdcc7e66, 6f359261. Publication
+is separate from completion of the full backlog. No hosted workflow, merge,
+production migration or deployment is performed. New work continues on a separate
+continuation branch based on this checkpoint so the PR remains reviewable.
 
 ## Third slice — versioned delivery corrections (#3)
 
