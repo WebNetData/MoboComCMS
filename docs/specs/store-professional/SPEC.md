@@ -48,7 +48,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |45|Personalized previewed canned replies|Store, Support|Implemented; native safe context/manual-send guards and4 actual browser views passed|
 |46|Coalesced ordinary notices, immediate urgent notices|Inbox, SMS, Store|Locally validated: canonical shared SMS jobs/reservations,279 migrations/7 suites plus expert-ticket and10 actual browser views passed|
 |47|Link duplicate followups to a primary own-order thread|Store, Support|Locally validated: dual owner/held authority, original history/image preservation and shared write freeze;276 migrations and12 actual browser views passed|
-|48|Actual prerequisite gates between lines/steps|Store lines, expert stages|Audit pending|
+|48|Actual prerequisite gates between lines/steps|Store lines, expert stages|Verified locally with manager configuration, gated release and intact aggregate completion ([spec](LINE_PREREQUISITES.md))|
 |52|Retention cleanup of sensitive customer inputs/docs|Store secure inputs, Operations|Mixed-order input retention and encrypted document cleanup verified on connected PostgreSQL|
 |53|Scheduled future price/plan publication|Catalog, Operations|Locally validated fixed-price product/variant publication; native/real dispatcher/browser and independent source review passed|
 

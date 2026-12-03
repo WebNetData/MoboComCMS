@@ -1,3 +1,6 @@
+Store professional #48 verifies constraints between a frozen expert stage and
+specific same-order manual delivery lines, with the original final procedure.
+
 Store professional #14 and #52 add protected document requests with buyer upload,
 exact revision review, correction history and closed-document cleanup. Store #35
 adds parcel failure history and an estimated retry day visible to the buyer.

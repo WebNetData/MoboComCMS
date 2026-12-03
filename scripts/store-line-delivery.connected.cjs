@@ -83,6 +83,41 @@ async function finish(actor, row, line, requestKey = randomUUID(), secret = 'syn
   return completeOrderLine(staffReq(actor), actor, row.id, line.id, { requestKey, version: 0, details: { items: [{ label: 'Account', value: 'fixture@example.invalid', secret: false }, { label: 'Password', value: secret, secret: true }], note: 'Fixture only' } })
 }
 
+async function checkPrerequisites(buyer, worker, manager, product, foreignLine) {
+  const row = await order(buyer, worker, product, [{ name: 'Prerequisite first' }, { name: 'Prerequisite second' }, { name: 'Prerequisite last' }])
+  const [first, second, last] = row.lines
+  await db.storeExpertWork.create({ data: {
+    orderId: row.id, template: JSON.stringify([{ key: 'verification', label: 'Fixture verification', skill: 'review' }, { key: 'activation', label: 'Fixture activation', skill: 'review' }]),
+  } })
+  async function patch(line, payload, actor = manager) {
+    const request = new NextRequest(base + '/api/admin/store/orders', { method: 'PATCH',
+      headers: { origin: base, 'content-type': 'application/json', 'x-fixture-user': String(actor.id) },
+      body: JSON.stringify({ action: 'save-prerequisite', version: 0, dependsOn: null, stepKey: null, ...payload }),
+    })
+    return lineRoute.PATCH_admin(request, { params: Promise.resolve({ id: String(row.id), lineId: String(line.id) }) })
+  }
+  assert.equal((await patch(first, { stepKey: 'verification' }, worker)).status, 403)
+  assert.equal((await patch(first, { stepKey: 'foreign-step' })).status, 400)
+  assert.equal((await patch(first, { dependsOn: second.id })).status, 400)
+  assert.equal((await patch(second, { dependsOn: foreignLine.id })).status, 400)
+  await assert.rejects(() => db.orderLine.update({ where: { id: second.id }, data: { prerequisiteLineId: foreignLine.id } }), 'same-order dependency constraint')
+  assert.equal((await patch(first, { stepKey: 'verification' })).status, 200)
+  assert.equal((await patch(first, { stepKey: 'activation' })).status, 409)
+  assert.equal((await patch(second, { stepKey: 'verification', dependsOn: first.id })).status, 200)
+  assert.equal((await patch(last, { dependsOn: second.id })).status, 200)
+  await assert.rejects(() => finish(worker, row, first), error => error.code === 'LINE_PREREQUISITE', 'unfinished stage blocks delivery')
+  await db.storeExpertWork.update({ where: { orderId: row.id }, data: { stepIndex: 1 } })
+  await assert.rejects(() => finish(worker, row, second), error => error.code === 'LINE_PREREQUISITE', 'undelivered earlier line blocks exact release')
+  assert.equal((await finish(worker, row, first)).status, 'DELIVERED', 'finished prerequisite permits partial line delivery')
+  assert.equal((await finish(worker, row, second)).status, 'DELIVERED')
+  assert.equal((await patch(second, { version: 1, stepKey: 'activation' })).status, 409)
+  await assert.rejects(() => finish(worker, row, last), error => error.code === 'EXPERT_WORK_INCOMPLETE', 'last line retains full-procedure gate')
+  await db.storeExpertWork.update({ where: { orderId: row.id }, data: { stepIndex: 2, status: 'READY_TO_DELIVER' } })
+  assert.equal((await finish(worker, row, last)).status, 'DELIVERED')
+  assert.equal((await db.productDelivery.findUniqueOrThrow({ where: { orderId: row.id } })).status, 'DELIVERED')
+  assert.equal((await db.storeExpertWork.findUniqueOrThrow({ where: { orderId: row.id } })).status, 'COMPLETED')
+}
+
 async function main() {
   const buyer = await user('buyer', '')
   const foreign = await user('foreign', '')
@@ -96,6 +131,7 @@ async function main() {
 
   // Two manual lines are independent; the aggregate order closes only after both lines complete.
   const paired = await order(buyer, worker, manual, [{ name: 'Manual account A' }, { name: 'Manual gift license B' }])
+  await checkPrerequisites(buyer, worker, browserAdmin, manual, paired.lines[0])
   await finish(worker, paired, paired.lines[0], randomUUID(), 'synthetic-first-secret')
   assert.equal((await db.productDelivery.findUniqueOrThrow({ where: { orderId: paired.id } })).status, 'PENDING', 'parent stays open while a sibling virtual line is pending')
   const key = randomUUID()

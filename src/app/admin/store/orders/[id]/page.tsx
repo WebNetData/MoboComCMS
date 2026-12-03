@@ -120,7 +120,7 @@ export default function StoreOrderPage() {
         {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderPauseRequests orderId={data.id} role="staff" revision={workRevision} onChanged={refreshWork} />}
         {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderFollowupLinks orderId={data.id} onChanged={() => void reload()} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderInputAmendments orderId={data.id} staff onChanged={() => void reload()} />}
-        {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} onChanged={() => void reload()} />}
+        {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} workRevision={workRevision} onChanged={() => void reload()} />}
         {data.manager && data.saleSource === 'ONLINE' && <FulfillmentQualityPanel key={`quality-${data.id}`} orderId={data.id} />}
         {data.canWork && (virtual || data.lines.some(line => line.kind === 'VIRTUAL')) && <OrderFileIntegrity key={`files-${data.id}`} orderId={data.id} />}
         {!virtual && <PackingPanel orderId={data.id} onChanged={() => void reload()} />}

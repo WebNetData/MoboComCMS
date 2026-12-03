@@ -3772,6 +3772,11 @@ model OrderInputAmendment {
 
 model OrderLine {
   qualityEvaluation OrderLineQualityEvaluation?
+  prerequisiteVersion Int @default(0)
+  prerequisiteStepKey String?
+  prerequisiteLineId Int?
+  prerequisiteLine OrderLine? @relation("OrderLinePrerequisites", fields: [prerequisiteLineId, orderId], references: [id, orderId], onDelete: NoAction, onUpdate: NoAction)
+  dependentLines OrderLine[] @relation("OrderLinePrerequisites")
   accountKey String @default("")
   accountLabel String @default("")
   accountSecureRequests OrderSecureRequest[] @relation("OrderLineSecureRequests")
@@ -3815,6 +3820,7 @@ model OrderLine {
 
   @@unique([orderId, line])
   @@unique([id, orderId])
+  @@index([prerequisiteLineId, orderId])
   @@index([productId])
   @@index([sellerId, createdAt])
 }

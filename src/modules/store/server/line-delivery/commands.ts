@@ -14,6 +14,7 @@ import { ensureOrderConversation } from '@/modules/store/server/order-conversati
 import { persistTicketReply } from '@/modules/support/server/ticket-reply'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { customerOrderLineDeliveries } from './read'
+import { canDeliverAfterPrerequisites } from './prerequisites'
 
 type Actor = { id: number; email: string }
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)
@@ -70,7 +71,9 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
     }
     if (input.version !== 0) throw new StoreError('این ردیف هم‌زمان تغییر کرد؛ تازه کنید', 409)
     await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, orderId)
-    await (await import('@/modules/store/server/expert-operations')).assertExpertWorkCanComplete(tx, orderId)
+    if (!await canDeliverAfterPrerequisites(tx, orderId, lineId, line, line.order.userId)) {
+      await (await import('@/modules/store/server/expert-operations')).assertExpertWorkCanComplete(tx, orderId)
+    }
     await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, orderId)
     const now = new Date(), days = readPurchaseInfo(line.purchaseInfo).validityDays
     const expiresAt = explicitExpiry || (days ? new Date(now.getTime() + days * 86400000) : null)

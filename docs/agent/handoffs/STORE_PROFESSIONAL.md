@@ -9,6 +9,26 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-fourth slice — prerequisites for line delivery (#48)
+
+Managers configure a particular frozen step, an earlier same-order manual line,
+or both from the existing line delivery panel. The current holder sees blockers.
+The transaction rechecks the exact earlier line, return eligibility and frozen
+step before releasing the dependent line. The final virtual delivery still
+requires the complete procedure. Legacy lines keep the existing completion
+rules. No financial or invoice state migration was required.
+
+Migration 288 passed when applied to the existing main PostgreSQL and to a
+fresh local database. Four scoped native suites passed. Removing the earlier
+line check triggered its connected assertion and the original source passed
+again. Edge verified manager save, blocked delivery, and the same panel after
+the prerequisite was fulfilled. Both scoped views passed axe without overflow.
+Two synthetic accounts and the order were removed after verification.
+[Executed evidence](../evidence/store-professional-line-prerequisites-2026-12-03.json).
+
+Thirty-one of 38 features are locally verified. Remaining IDs are
+13, 15, 19, 29, 33, 36 and 38.
+
 ## Twenty-third slice — protected requested documents and retention (#14 and #52)
 
 The secure-request owner supports PDF, PNG and JPEG submitted by the exact

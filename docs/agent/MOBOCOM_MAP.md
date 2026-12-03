@@ -1,3 +1,6 @@
+Store professional #48 connects frozen expert stages and same-order
+prerequisites to the existing Admin line panel and Store delivery transaction.
+
 Store professional #14 and #52 extend the Store secure-request owner, buyer
 and expert panels, Inbox sender checks and the existing fulfillment cleanup to
 cover protected requested documents. Store #35 extends Shipping parcel events

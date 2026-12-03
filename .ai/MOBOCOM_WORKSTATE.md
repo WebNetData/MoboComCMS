@@ -2,6 +2,10 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #48 verifies actual prerequisites between a frozen expert step and a
+specific manual line. Migration 288, fresh PostgreSQL and two Edge views on
+port 3000 passed. Thirty-one of 38 locally implemented, seven pending.
+
 Store #14 and #52 implement protected requested documents within the secure
 conversation panel. The current holder reviews the exact submitted revision.
 Correction, acceptance and expiry erase private bytes while preserving status
