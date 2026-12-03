@@ -358,6 +358,7 @@ model Order {
   escalations OrderEscalation[]
   storeWorkStartedAt DateTime?
   expertWork StoreExpertWork?
+  expressSlot StoreExpressSlot?
   serviceCharges OrderServiceCharge[] @relation("ServiceChargeSource")
   serviceCharge OrderServiceCharge? @relation("ServiceChargeChild")
   serviceCases OrderServiceCase[]
@@ -427,6 +428,7 @@ model Order {
 /// Operational metadata only; canonical staff permissions and Order.assigneeId remain authoritative.
 model StoreExpertProfile {
   userId Int @id
+  expressSlots StoreExpressSlot[]
   presence String @default("OFFLINE")
   capacity Int @default(3)
   skills String @default("[]")
@@ -435,6 +437,20 @@ model StoreExpertProfile {
   lastAssignedAt DateTime?
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Finite express capacity held against the existing qualified expert profile.
+model StoreExpressSlot {
+  orderId Int @id
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  expertId Int
+  expert StoreExpertProfile @relation(fields: [expertId], references: [userId], onDelete: Restrict)
+  terms String
+  surchargeMinor BigInt
+  currency String
+  createdAt DateTime @default(now())
+  holdUntil DateTime
+  @@index([expertId, holdUntil])
 }
 
 /// Short-lived availability signal tied to one expert assignment.

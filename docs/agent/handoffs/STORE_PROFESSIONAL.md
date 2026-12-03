@@ -33,6 +33,13 @@ refund. The independent re-review and seven fresh PostgreSQL suites passed.
 Thirty-five of 38 features are locally verified. Remaining IDs are
 13, 29 and 36.
 
+Express service (#36) has an isolated candidate for capacity. Migration 293
+and four native suites passed along with terms units and typecheck. The
+same expert lock fences competing holds and standard assignments. The buyer's
+checkout option, settlement claim, manager terms and deadline flow are still
+in progress. The main local database remains at migration 292.
+[Express service specification](../../specs/store-professional/EXPRESS_SERVICE.md).
+
 ## Twenty-eighth slice — one waybill for compatible paid orders (#15)
 
 The buyer can select two to five of their unshipped first-party physical

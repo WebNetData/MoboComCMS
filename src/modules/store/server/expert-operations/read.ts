@@ -8,7 +8,7 @@ import { EXPERT_ASSIGNMENT_SCOPE, ORDER_CONVERSATION_SCOPE, expertProductId } fr
 import { staffHasOrderAccess, suggestExpertForOrder } from './routing'
 
 type Step = ExpertStep
-type Reader = Pick<Prisma.TransactionClient, 'order' | 'storeExpertWork' | 'storeExpertProfile' | 'user' | 'setting'>
+type Reader = Pick<Prisma.TransactionClient, 'order' | 'storeExpertWork' | 'storeExpertProfile' | 'storeExpressSlot' | 'user' | 'setting'>
 
 const stepsOf = (raw: string): Step[] => {
   try {
@@ -43,7 +43,7 @@ export async function adminExpertWork(orderId: number, actorId: number, scope: O
   const template = normalizeExpertOperationsPolicy(policyRaw).templates.find(item => item.productId === order.productId)
   const steps = work ? stepsOf(work.template) : template?.steps ?? []
   const next = steps[(work?.stepIndex ?? 0) + 1]
-  const candidates = next ? await suggestExpertForOrder(reader as Reader, { orderId, requiredSkill: next.skill }) : []
+  const candidates = next ? await suggestExpertForOrder(reader, { orderId, requiredSkill: next.skill }) : []
   return { assigneeId: order.assigneeId, work: work ? expertWorkView(work) : null, candidates, manager: scope.manager }
 }
 

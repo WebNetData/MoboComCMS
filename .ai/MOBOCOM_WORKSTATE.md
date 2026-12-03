@@ -8,6 +8,13 @@ cancellation fence. Six fresh PostgreSQL suites, 16 unit cases and three
 Edge views passed at port 3000. Thirty-five of 38 features verified locally.
 Remaining: 13, 29 and 36.
 
+Store #36 capacity groundwork is in progress. Fresh migration 293 and four
+PostgreSQL suites verified racing holds and ordinary assignments against the
+same expert slot, expiry and paid/assigned occupancy. Three terms units
+passed. This candidate used the existing Docker app container and a disposable
+database. The active localhost app is still on migration 292. Express Checkout,
+settlement fences and SLA surfaces still need implementation.
+
 Store #15 verified buyer-selected physical shipment consolidation when the
 prepaid/free carrier and delivery terms match. Migration 292, five fresh
 PostgreSQL suites and four Edge views on port 3000 passed. Thirty-four of 38

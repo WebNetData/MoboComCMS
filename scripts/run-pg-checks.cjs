@@ -32,6 +32,7 @@ const CHECKS = [
   'store-digital-gifts',
   'store-mixed-conversation-scope',
   'store-expert-operations',
+  'store-express-capacity',
   'store-order-services',
   'store-expert-delivery',
   'store-secure-requests',

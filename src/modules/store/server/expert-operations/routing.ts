@@ -1,5 +1,4 @@
 import type { Prisma } from '@prisma/client'
-import { parsePermissions } from '@/modules/identity/rbac'
 import { StoreError } from '@/modules/store/domain/store'
 import { normalizeExpertOperationsPolicy, parseExpertJson, parseExpertProductIds, type ExpertStep, type ServiceCapacity } from '@/modules/store/domain/expert-operations'
 import { readJsonSetting } from '@/modules/settings/server'
@@ -9,15 +8,11 @@ import type { NextRequest } from 'next/server'
 import { normalizeExpertProfile } from '@/modules/store/domain/expert-operations'
 import { assignOrder, type OrderWorkScope } from '@/modules/store/server/order-work'
 import { db } from '@/platform/database/prisma'
+import { ACTIVE_CASES, activeExpressSlots, expertWorkload, staffHasOrderAccess } from './capacity'
 
-const ACTIVE_DELIVERY = ['PENDING', 'PROCESSING']
-const STAFF_ACCESS = ['orders.manage', 'store.orders.handle']
-const ACTIVE_CASES = { productDelivery: { is: { status: 'DELIVERED' } }, serviceCases: { some: { status: { in: ['OPEN', 'IN_PROGRESS'] } } } }
-type Reader = Pick<Prisma.TransactionClient, 'user' | 'storeExpertProfile' | 'order' | 'setting'>
+export { staffHasOrderAccess } from './capacity'
 
-export function staffHasOrderAccess(user: { role: string; status: string; erasedAt: Date | null; roleId: number | null; roleRef?: { permissions: string } | null }) {
-  return user.role === 'ADMIN' && user.status === 'ACTIVE' && user.erasedAt === null && (user.roleId === null || parsePermissions(user.roleRef?.permissions || '').some(permission => STAFF_ACCESS.includes(permission)))
-}
+type Reader = Pick<Prisma.TransactionClient, 'user' | 'storeExpertProfile' | 'storeExpressSlot' | 'order' | 'setting'>
 
 export async function listEligibleExperts(reader: Reader, options: { productId?: number; skill?: string; includeUnavailable?: boolean } = {}) {
   const [users, profiles] = await Promise.all([
@@ -36,11 +31,7 @@ export async function listEligibleExperts(reader: Reader, options: { productId?:
     const onLease = profile.presence === 'AVAILABLE' && !!profile.availableUntil && profile.availableUntil > now
     const capable = (!options.productId || products.length === 0 || products.includes(options.productId)) && (!options.skill || skills.includes(options.skill))
     if (!capable || (!options.includeUnavailable && !onLease)) continue
-    const [activeOrders, activeCases] = await Promise.all([
-      reader.order.count({ where: { assigneeId: userId, status: 'PAID', ...EXPERT_ASSIGNMENT_SCOPE } }),
-      reader.order.count({ where: { assigneeId: userId, status: 'PAID', ...ACTIVE_CASES } }),
-    ])
-    const workload = activeOrders + activeCases
+    const workload = await expertWorkload(reader, userId, now)
     eligible.push({
       userId, name: user.name || user.email || `کارشناس ${userId}`,
       role: user.roleId === null ? 'مدیر کل سایت' : user.roleRef?.nameFa || 'کارشناس سفارش',
@@ -74,11 +65,13 @@ export async function serviceCapacity(productId: number, reader: Reader = db, no
   })
   if (!eligible.length) return 'UNKNOWN'
   const base = { assigneeId: { in: eligible.map(profile => profile.userId) }, status: 'PAID' }
-  const totals = await Promise.all([
+  const [totals, held] = await Promise.all([Promise.all([
     reader.order.groupBy({ by: ['assigneeId'], where: { ...base, ...EXPERT_ASSIGNMENT_SCOPE }, _count: { _all: true } }),
     reader.order.groupBy({ by: ['assigneeId'], where: { ...base, ...ACTIVE_CASES }, _count: { _all: true } }),
-  ])
-  const workload = new Map<number, number>()
+  ]), reader.storeExpressSlot.groupBy({
+    by: ['expertId'], where: { OR: eligible.map(profile => activeExpressSlots(now, profile.userId)) }, _count: { _all: true },
+  })])
+  const workload = new Map<number, number>(held.map(row => [row.expertId, row._count._all]))
   for (const row of totals.flat()) {
     if (row.assigneeId !== null) workload.set(row.assigneeId, (workload.get(row.assigneeId) ?? 0) + row._count._all)
   }
@@ -114,11 +107,7 @@ export async function assertExpertAssignment(tx: Prisma.TransactionClient, input
   const steps = frozen ? JSON.parse(frozen.template) as ExpertStep[] : template?.steps || []
   const requiredSkill = input.requiredSkill ?? steps[frozen?.stepIndex || 0]?.skill
   if (requiredSkill && !skills.includes(requiredSkill)) throw new StoreError('مهارت این مرحله با کارشناس انتخاب‌شده سازگار نیست', 409, 'EXPERT_SKILL_MISMATCH')
-  const [activeOrders, activeCases] = await Promise.all([
-    tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', ...EXPERT_ASSIGNMENT_SCOPE } }),
-    tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', ...ACTIVE_CASES } }),
-  ])
-  const workload = activeOrders + activeCases
+  const workload = await expertWorkload(tx, input.targetId, now, input.orderId)
   if (order.assigneeId !== input.targetId && workload >= profile.capacity) throw new StoreError('ظرفیت این کارشناس تکمیل است', 409, 'EXPERT_CAPACITY')
   if (input.overrideReason && !input.manager) throw new StoreError('ثبت استثنا فقط با مدیر سفارش‌ها است', 403, 'MANAGER_REQUIRED')
   return { order, targetId: input.targetId, enforced: true as const, profile, workload, template }
