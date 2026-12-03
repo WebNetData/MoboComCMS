@@ -47,8 +47,17 @@ export async function adminShipment(id: number) {
   return row ? shipmentView(row, settings) : null
 }
 
-export async function orderShipment(orderId: number) {
-  const [row, settings] = await Promise.all([db.shipment.findUnique({ where: { orderId }, include: { events: { orderBy: { createdAt: 'asc' } }, packages: { orderBy: { position: 'asc' } } } }), getCarrierSettings()])
+export async function orderShipment(orderId: number, buyerId?: number) {
+  const [row, settings] = await Promise.all([db.shipment.findFirst({
+    where: { OR: [
+      { orderId, ...(buyerId !== undefined && { order: { userId: buyerId } }) },
+      { consolidation: {
+        state: 'ISSUED', ...(buyerId !== undefined && { buyerId }),
+        members: { some: { orderId, ...(buyerId !== undefined && { order: { userId: buyerId } }) } },
+      } },
+    ] },
+    include: { events: { orderBy: { createdAt: 'asc' } }, packages: { orderBy: { position: 'asc' } } },
+  }), getCarrierSettings()])
   return row ? shipmentView(row, settings) : null
 }
 

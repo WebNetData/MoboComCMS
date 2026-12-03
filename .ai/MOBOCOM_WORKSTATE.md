@@ -2,6 +2,11 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #15 verified buyer-selected physical shipment consolidation when the
+prepaid/free carrier and delivery terms match. Migration 292, five fresh
+PostgreSQL suites and four Edge views on port 3000 passed. Thirty-four of 38
+features verified locally. Remaining: 13, 29, 33 and 36.
+
 Store #19 verified Tehran-time scheduled digital gifts for first-party
 automatic codes and purchased files. Fresh PostgreSQL at 291 migrations,
 five native suites and three Edge views on port 3000 passed. Thirty-three of

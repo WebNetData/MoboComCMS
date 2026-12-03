@@ -1,17 +1,17 @@
 import { db } from '@/platform/database/prisma'
 import { requirePerm } from '@/modules/identity/server/access'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
-import { lockOrderDispatch } from '@/modules/store/server/packing'
 import { FAILED_ATTEMPT, parseRedelivery, REDELIVERY_EVENTS, RETRY_PLANNED, validRetryDay } from '@/modules/shipping/domain/redelivery'
 import { ShippingError } from '@/modules/shipping/domain/shipping'
 import { tehranDay } from '@/shared/time/day'
 import { auditShipment, type ShipmentAudit } from './parcels'
+import { lockShipmentOrders } from './consolidation'
 
 export async function recordRedelivery(shipmentId: number, parcelId: number, input: Record<string, unknown>, audit: ShipmentAudit) {
   return db.$transaction(async tx => {
-    const parent = await tx.shipment.findUnique({ where: { id: shipmentId }, select: { orderId: true } })
+    const parent = await tx.shipment.findUnique({ where: { id: shipmentId }, select: { id: true, orderId: true } })
     if (!parent) throw new ShippingError('بارنامه پیدا نشد', 404)
-    await lockOrderDispatch(tx, parent.orderId)
+    await lockShipmentOrders(tx, parent)
     if ((await requirePerm(audit.req, 'orders.manage', tx))?.id !== audit.actor.id) throw new ShippingError('دسترسی فعلی کافی نیست', 403)
     const now = new Date()
     const command = parseRedelivery(input)

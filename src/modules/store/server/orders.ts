@@ -465,6 +465,7 @@ const plain = (value: unknown, max: number) => String(value ?? '').replace(/[<>]
 export async function transitionOrder(input: {
   orderId: number; to: string; actorId: number | null
   trackingCode?: unknown; note?: unknown; digitalDelivery?: unknown; notify?: boolean; restock?: boolean
+  sourceShipmentId?: number
   scope?: OrderWorkScope
   beforeWrite?: (tx: Prisma.TransactionClient) => Promise<void>
   commit?: (tx: Prisma.TransactionClient, result: { status: string; trackingCode: string }) => Promise<void>
@@ -500,6 +501,15 @@ export async function transitionOrder(input: {
       await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, input.orderId)
     }
     if (['PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) await assertOrderDispatchReady(tx, input.orderId)
+    if (!virtual && (to === 'SHIPPED' || to === 'DELIVERED')) {
+      const membership = await tx.shipmentConsolidationMember.findFirst({
+        where: { orderId: input.orderId, closedAt: null },
+        select: { consolidation: { select: { shipmentId: true } } },
+      })
+      if (membership && membership.consolidation.shipmentId !== input.sourceShipmentId) {
+        throw new StoreError('وضعیت ارسال مشترک را از بارنامهٔ آن تغییر دهید', 409, 'CONSOLIDATION_PENDING')
+      }
+    }
     if((to==='DELIVERED'||to==='SHIPPED')&&await tx.storePickup.findFirst({where:{orderId:input.orderId,status:{not:'COLLECTED'}},select:{orderId:true}}))throw new StoreError('این سفارش فقط با کد تحویل مشتری از صف تحویل حضوری بسته می‌شود',409)
     const changed = await tx.productDelivery.updateMany({
       where: { id: delivery.id, status: delivery.status },

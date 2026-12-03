@@ -27,16 +27,16 @@ async function quote(order: { lines: { productId: number | null; quantity: numbe
 }
 
 async function current(tx: Tx, id: number, userId: number, scope?: OrderWorkScope) {
-  const order = await tx.order.findFirst({ where: { id, userId, status: 'PAID', ...orderVisibility(scope), productDelivery: { is: { status: { in: OPEN_STATES } } }, pickup: { is: null }, shipment: { is: null }, lines: { some: { kind: 'PHYSICAL' } } }, select: { id: true, userId: true, status: true, totalMinor: true, currency: true, meta: true, lines: { select: { productId: true, quantity: true, kind: true, totalMinor: true } }, productDelivery: { select: { address: true, updatedAt: true } }, deliveryChanges: { where: { status: 'REQUESTED' }, select: { id: true }, take: 1 } } })
+  const order = await tx.order.findFirst({ where: { id, userId, status: 'PAID', ...orderVisibility(scope), productDelivery: { is: { status: { in: OPEN_STATES } } }, pickup: { is: null }, shipment: { is: null }, shipmentMemberships: { none: { closedAt: null } }, lines: { some: { kind: 'PHYSICAL' } } }, select: { id: true, userId: true, status: true, totalMinor: true, currency: true, meta: true, lines: { select: { productId: true, quantity: true, kind: true, totalMinor: true } }, productDelivery: { select: { address: true, updatedAt: true } }, deliveryChanges: { where: { status: 'REQUESTED' }, select: { id: true }, take: 1 } } })
   if (!order) throw new StoreError('این سفارش برای تغییر آدرس ارسال در دسترس نیست', 409, 'ORDER_NOT_ELIGIBLE')
   if (order.deliveryChanges.length) throw new StoreError('یک درخواست تغییر آدرس هنوز تعیین تکلیف نشده است', 409, 'DELIVERY_CHANGE_PENDING')
   return order
 }
 
 export async function customerDeliveryChanges(orderId: number, userId: number) {
-  const order = await db.order.findFirst({ where: { id: orderId, userId }, select: { id: true, status: true, saleSource: true, lines: { select: { kind: true } }, productDelivery: { select: { status: true } }, pickup: { select: { orderId: true } }, shipment: { select: { id: true } }, deliveryChanges: { orderBy: { requestedAt: 'desc' }, take: 20 } } })
+  const order = await db.order.findFirst({ where: { id: orderId, userId }, select: { id: true, status: true, saleSource: true, lines: { select: { kind: true } }, productDelivery: { select: { status: true } }, pickup: { select: { orderId: true } }, shipment: { select: { id: true } }, shipmentMemberships: { where: { closedAt: null }, select: { consolidationId: true } }, deliveryChanges: { orderBy: { requestedAt: 'desc' }, take: 20 } } })
   if (!order) return null
-  return { eligible: order.status === 'PAID' && order.lines.some(line => line.kind === 'PHYSICAL') && OPEN_STATES.includes(order.productDelivery?.status || '') && !order.pickup && !order.shipment, changes: order.deliveryChanges.map(row => view(row)) }
+  return { eligible: order.status === 'PAID' && order.lines.some(line => line.kind === 'PHYSICAL') && OPEN_STATES.includes(order.productDelivery?.status || '') && !order.pickup && !order.shipment && !order.shipmentMemberships.length, changes: order.deliveryChanges.map(row => view(row)) }
 }
 
 export async function requestDeliveryChange(input: { orderId: number; userId: number; addressId: number; reason?: unknown }) {

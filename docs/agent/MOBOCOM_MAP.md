@@ -1,3 +1,6 @@
+Store professional #15 extends Shipping waybills with buyer-approved
+same-destination order membership and shared packing and tracking claims.
+
 Store professional #19 joins exact paid digital line delivery, canonical
 recipient identity, the existing Operations queue, Inbox and buyer Purchases.
 

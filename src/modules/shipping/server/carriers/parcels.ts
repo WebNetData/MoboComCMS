@@ -2,11 +2,12 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict, type AdminAuditInput } from '@/platform/audit/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
-import { lockOrderDispatch, assertOrderDispatchReady } from '@/modules/store/server/packing'
+import { assertOrderDispatchReady } from '@/modules/store/server/packing'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { canMoveTo } from '@/modules/store/domain/store'
 import { ShippingError } from '@/modules/shipping/domain/shipping'
 import { cleanTrackingCode, isShipmentStatus, nextShipmentStatuses, type CarrierSettings } from '@/modules/shipping/domain/carriers'
+import { lockShipmentOrders } from './consolidation'
 
 export type ShipmentAudit = Pick<AdminAuditInput, 'req' | 'actor'>
 export const auditShipment = (tx: Prisma.TransactionClient, audit: ShipmentAudit | undefined, action: string, id: number, metadata: Record<string, unknown> = {}) => audit ? auditAdminStrict({ ...audit, action: `shipping.${action}`, targetType: 'shipment', targetId: id, metadata }, tx) : Promise.resolve()
@@ -41,27 +42,44 @@ export function aggregateParcelStatus(statuses: string[], previous: string) {
   return progress[index]
 }
 
-export async function syncShipmentFulfilment(tx: Prisma.TransactionClient, shipment: { id: number; orderId: number; status: string; updatedAt: Date; waybill: string }, actorId: number) {
+export async function syncShipmentOrders(tx: Prisma.TransactionClient, shipment: { id: number; waybill: string }, ids: number[], target: 'SHIPPED' | 'DELIVERED', code: string, actorId: number, note = '') {
+  let moved = false
+  for (const id of ids) {
+    await assertOrderDispatchReady(tx, id)
+    const delivery = await tx.productDelivery.findFirst({
+      where: { orderId: id, order: { status: 'PAID', ...(ids.length > 1 && {
+        invoice: { status: 'PAID' }, returns: { none: { status: { in: ['REQUESTED', 'APPROVED', 'REFUNDED'] } } },
+      }) } },
+    })
+    if (!delivery || (delivery.status !== target && !canMoveTo(delivery.status, target))) {
+      throw new ShippingError('همهٔ سفارش‌های بارنامه باید در وضعیت قابل ارسال یا تحویل باشند', 409, 'CONFLICT')
+    }
+    if (delivery.status !== target) {
+      await transitionOrder({
+        orderId: id, to: target, actorId, trackingCode: code || shipment.waybill, sourceShipmentId: shipment.id, notify: ids.length === 1, note,
+      }, tx)
+      moved = true
+    }
+  }
+  return moved
+}
+
+export async function syncShipmentFulfilment(tx: Prisma.TransactionClient, shipment: { id: number; orderId: number; status: string; updatedAt: Date; waybill: string }, actorId: number, ids: number[]) {
   const rows = await tx.shipmentParcel.findMany({ where: { shipmentId: shipment.id }, orderBy: { position: 'asc' } })
   const status = aggregateParcelStatus(rows.map(row => row.status), shipment.status)
   const primary = rows[0]
   if ((await tx.shipment.updateMany({ where: { id: shipment.id, status: shipment.status, updatedAt: shipment.updatedAt }, data: { status, parcels: rows.length, trackingCode: primary?.trackingCode || '', ...(rows.some(row => row.shippedAt) ? { shippedAt: rows.find(row => row.shippedAt)?.shippedAt } : {}), ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}) } })).count !== 1) throw new ShippingError('بارنامه هم‌زمان تغییر کرد', 409, 'CONFLICT')
   const target = status === 'DELIVERED' ? 'DELIVERED' : ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(status) ? 'SHIPPED' : ''
-  if (target) {
-    await assertOrderDispatchReady(tx, shipment.orderId)
-    const delivery = await tx.productDelivery.findUnique({ where: { orderId: shipment.orderId } })
-    if (!delivery || (delivery.status !== target && !canMoveTo(delivery.status, target))) throw new ShippingError('سفارش در وضعیت قابل ارسال یا تحویل نیست', 409, 'CONFLICT')
-    if (delivery.status !== target) await transitionOrder({ orderId: shipment.orderId, to: target, actorId, trackingCode: primary?.trackingCode || shipment.waybill }, tx)
-  }
+  if (target) await syncShipmentOrders(tx, shipment, ids, target, primary?.trackingCode || '', actorId)
 }
 
 export async function updateShipmentParcel(input: { shipmentId: number; parcelId: number; version: unknown; trackingCode?: unknown; status?: unknown; note?: unknown; location?: unknown; actorId: number; audit?: ShipmentAudit }) {
   const version = Number(input.version)
   if (!Number.isSafeInteger(version) || version < 1) throw new ShippingError('نسخه بسته معتبر نیست')
   return db.$transaction(async tx => {
-    const parent = await tx.shipment.findUnique({ where: { id: input.shipmentId }, select: { orderId: true } })
+    const parent = await tx.shipment.findUnique({ where: { id: input.shipmentId }, select: { id: true, orderId: true } })
     if (!parent) throw new ShippingError('بارنامه پیدا نشد', 404)
-    await lockOrderDispatch(tx, parent.orderId)
+    const ids = await lockShipmentOrders(tx, parent)
     const shipment = await tx.shipment.findUniqueOrThrow({ where: { id: input.shipmentId } })
     const row = await tx.shipmentParcel.findFirst({ where: { id: input.parcelId, shipmentId: shipment.id } })
     if (!row) throw new ShippingError('بسته به این بارنامه تعلق ندارد', 404)
@@ -73,7 +91,7 @@ export async function updateShipmentParcel(input: { shipmentId: number; parcelId
     const now = new Date()
     if ((await tx.shipmentParcel.updateMany({ where: { id: row.id, shipmentId: shipment.id, version, status: row.status }, data: { status, trackingCode, version: { increment: 1 }, ...(status === 'PICKED_UP' && !row.shippedAt ? { shippedAt: now } : {}), ...(status === 'DELIVERED' ? { deliveredAt: now } : {}) } })).count !== 1) throw new ShippingError('بسته هم‌زمان تغییر کرد', 409, 'CONFLICT')
     await tx.shipmentEvent.create({ data: { shipmentId: shipment.id, parcelId: row.id, status: status === row.status ? 'CODE' : status, note: `بسته ${row.position}${trackingCode ? ` — ${row.carrierName}: ${trackingCode}` : ''}`, location: String(input.location || '').replace(/[<>]/g, '').slice(0, 80), actorId: input.actorId } })
-    await syncShipmentFulfilment(tx, shipment, input.actorId)
+    await syncShipmentFulfilment(tx, shipment, input.actorId, ids)
     const user = await tx.order.findUniqueOrThrow({ where: { id: shipment.orderId }, select: { userId: true } })
     if (trackingCode && trackingCode !== row.trackingCode && user.userId !== null) await createInboxEvent({ userId: user.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment-parcel:${row.id}:${version + 1}`, titleEn: 'Package tracking updated', titleFa: 'رهگیری یکی از بسته‌های سفارش ثبت شد', bodyFa: 'وضعیت و کد رهگیری بسته‌ها در صفحه سفارش شما در دسترس است.', href: `/dashboard/orders/${shipment.orderId}` }, tx)
     await auditShipment(tx, input.audit, 'parcel.update', shipment.id, { parcelId: row.id, version, status })

@@ -27,7 +27,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |12|Destination outage sales pause|Catalog, Store|Locally verified on fresh PostgreSQL and five actual browser views, including pause, variant choice, retained cart and resumption|
 |13|Buyer-selected fulfillment alternatives and financial differences|Store, Billing|Audit pending|
 |14|Protected requested documents and correction states|Store secure requests, Support|Implemented locally with encrypted PDF/image submissions and versioned correction history ([spec](REQUESTED_DOCUMENTS.md))|
-|15|Consolidate physical shipments across own orders|Store, Shipping|Audit pending|
+|15|Consolidate physical shipments across own orders|Store, Shipping|Verified locally with buyer consent, one carrier waybill and tracking on both orders ([spec](SHIPMENT_CONSOLIDATION.md))|
 |17|Account ownership and use restrictions|Catalog purchase terms|Implemented; actual Admin save/public and frozen terms passed|
 |18|Product/region/plan activation guide|Catalog purchase terms, Store|Implemented; units and actual scoped guides passed|
 |19|Scheduled digital gifts with secure recipient access|Store gifts, Identity, Notifications|Verified on local PostgreSQL and in buyer and recipient browser flows ([spec](DIGITAL_GIFTS.md))|

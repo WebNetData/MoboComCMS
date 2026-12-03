@@ -10,6 +10,7 @@ datasource db {
 
 model User {
   receivedStoreGifts StoreDigitalGift[] @relation("StoreGiftRecipient")
+  shipmentConsolidations ShipmentConsolidation[]
   fulfillmentQualityEvaluations OrderLineQualityEvaluation[]
   requestedConsultations StoreConsultation[] @relation("StoreConsultationRequester")
   invitedConsultations StoreConsultation[] @relation("StoreConsultationRecipient")
@@ -416,6 +417,7 @@ model Order {
   returns       ReturnRequest[]
   deliveryFiles OrderDeliveryFile[]
   shipment      Shipment?
+  shipmentMemberships ShipmentConsolidationMember[]
   @@index([assigneeId, status])
   @@index([saleSource, createdAt])
   cloudOperations HostingOperation[]
@@ -4196,6 +4198,7 @@ model ReturnRequest {
 /// A parcel handed to a carrier (waybill): our own waybill number, the carrier's tracking code and its journey.
 model Shipment {
   packages ShipmentParcel[]
+  consolidation ShipmentConsolidation?
   id           Int       @id @default(autoincrement())
   orderId      Int       @unique
   waybill      String    @unique
@@ -4221,6 +4224,33 @@ model Shipment {
 
   @@index([status, createdAt])
   @@index([trackingCode])
+}
+
+/// Consent and attribution for one waybill that serves several paid orders.
+model ShipmentConsolidation {
+  id Int @id @default(autoincrement())
+  buyerId Int?
+  buyer User? @relation(fields: [buyerId], references: [id], onDelete: SetNull)
+  shipmentId Int? @unique
+  shipment Shipment? @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+  requestKey String @unique
+  destinationDigest String
+  state String @default("REQUESTED")
+  version Int @default(1)
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  members ShipmentConsolidationMember[]
+  @@index([buyerId, id])
+}
+
+model ShipmentConsolidationMember {
+  consolidationId Int
+  orderId Int
+  closedAt DateTime?
+  consolidation ShipmentConsolidation @relation(fields: [consolidationId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  @@id([consolidationId, orderId])
+  @@index([orderId, closedAt])
 }
 
 /// One step of a shipment's journey, shown on the public tracking page.

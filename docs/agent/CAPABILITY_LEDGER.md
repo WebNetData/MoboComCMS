@@ -1,3 +1,6 @@
+Store professional #15 verifies optional consolidation of paid, eligible
+physical orders with one tracking record and separately preserved invoices.
+
 Store professional #19 verifies scheduled digital gift access for the exact
 recipient account, with Tehran timing, cancellation and existing Inbox delivery.
 

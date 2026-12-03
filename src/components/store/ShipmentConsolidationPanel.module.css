@@ -1,0 +1,47 @@
+.card {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+  padding: clamp(12px, 2vw, 18px);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 12px;
+  background: var(--card);
+}
+.card h2 { font-size: 1.05rem; margin: 0; }
+.card p { margin: 0; line-height: 1.8; }
+.history, .form {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  list-style: none;
+}
+.history li, .choice {
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.history li { display: grid; gap: 8px; }
+.orders { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.orders a { color: var(--fg); text-decoration: underline; text-underline-offset: .15em; }
+.choice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; min-block-size: 44px; }
+.choice input { inline-size: 18px; block-size: 18px; flex: none; accent-color: var(--primary); }
+.choice small { display: block; color: var(--muted); line-height: 1.75; overflow-wrap: anywhere; }
+.form legend { padding: 0; margin: 0 0 8px; }
+.action, .primary {
+  justify-self: start;
+  min-block-size: 42px;
+  border-radius: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.primary { background: var(--sds-color-background-brand-default); color: var(--sds-color-text-brand-on-brand); }
+.card :is(button, input, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.primary:disabled, .action:disabled { opacity: .7; cursor: default; }

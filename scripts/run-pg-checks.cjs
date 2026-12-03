@@ -50,6 +50,7 @@ const CHECKS = [
   'store-delivery-changes',
   'store-shipping-zones',
   'store-shipping-checkout',
+  'store-shipment-consolidation',
   'store-packing',
   'store-reorder',
   'store-return-inspection',

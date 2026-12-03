@@ -119,7 +119,9 @@ export async function POST_shipments(req: NextRequest) {
   try {
     if (!(await rateLimitStrict(`shipping:write:${g.admin.id}`, 40, 60000)).ok) return err('کمی بعد تلاش کنید', 429)
     const b = await readJsonObject(req, 32768)
-    const shipment = await createShipment({ orderId: positiveId(b.orderId), carrier: b.carrier, trackingCode: b.trackingCode, weightGrams: b.weightGrams, parcels: b.parcels, packages: b.packages, costRial: b.costRial, note: b.note, actorId: g.admin.id, audit: { req, actor: g.admin } })
+    const consolidation = b.consolidationId === undefined ? undefined : { id: positiveId(b.consolidationId), version: positiveId(b.consolidationVersion) }
+    if (consolidation && (!consolidation.id || !consolidation.version)) return err('نسخهٔ درخواست ارسال مشترک معتبر نیست', 400)
+    const shipment = await createShipment({ orderId: positiveId(b.orderId), carrier: b.carrier, trackingCode: b.trackingCode, weightGrams: b.weightGrams, parcels: b.parcels, packages: b.packages, costRial: b.costRial, note: b.note, actorId: g.admin.id, audit: { req, actor: g.admin }, consolidation })
     return privateOk(await adminShipment(shipment.id), 201)
   } catch (error) { return failure(error) }
 }

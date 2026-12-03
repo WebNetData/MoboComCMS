@@ -2,6 +2,7 @@ import Link from '@/components/AppLink'
 import { ReorderPanel } from '@/components/store/ReorderPanel'
 import { ORDER_OPERATIONS_LABEL } from '@/modules/store/domain/order-events'
 import DeliveryChangePanel from '@/components/store/DeliveryChangePanel'
+import ShipmentConsolidationPanel from '@/components/store/ShipmentConsolidationPanel'
 import { notFound, redirect } from 'next/navigation'
 import { getViewer } from '@/modules/membership/server/membership'
 import { CUSTOMER_TABS, customerOrder, customerOrders, customerServiceOrders, type CustomerTab } from '@/modules/store/server/orders'
@@ -144,7 +145,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const user = await userId(`${base}/${idParam}`)
   const order = Number.isSafeInteger(id) && id > 0 ? await customerOrder(user, id) : null
   if (!order) notFound()
-  const shipment = await orderShipment(order.id).catch(() => null)
+  const shipment = await orderShipment(order.id, user).catch(() => null)
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
   const mixedCart = order.lines.some(line => line.kind === 'PHYSICAL') && order.lines.some(line => line.kind === 'VIRTUAL')
@@ -193,6 +194,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {order.paymentUrl && <div className="sx-alert is-warn"><span>این سفارش هنوز پرداخت نشده است.</span><a href={order.paymentUrl} className="sx-btn is-primary">پرداخت سفارش</a></div>}
     <ReorderPanel orderId={order.id} />
     <DeliveryChangePanel orderId={order.id} />
+    {showStoreActions && order.lines.some(line => line.kind === 'PHYSICAL') && <ShipmentConsolidationPanel orderId={order.id} base={base} />}
     {!closed && step >= 0 && <ol className="sx-track" aria-label="مراحل سفارش">{TRACKING_STEPS.map((item, index) => <li key={item.status} className={index < step ? 'is-done' : index === step ? 'is-current' : ''} aria-current={index === step ? 'step' : undefined}>
       <span className="sx-track-dot">{index < step ? <StoreIcon name="check" size={14} /> : fa(index + 1)}</span><b>{item.label}</b>
     </li>)}</ol>}

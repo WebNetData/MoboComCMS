@@ -9,6 +9,26 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-eighth slice — one waybill for compatible paid orders (#15)
+
+The buyer can select two to five of their unshipped first-party physical
+orders for one prepaid or free shipment when the destination, recipient,
+carrier, currency and delivery window match. A manager can reject the
+request or issue one waybill after all selected orders pass packing and
+shipping checks. Each paid invoice and order retains its original amount.
+All grouped orders show the shared waybill, tracking code and parcel status.
+
+The existing Docker Desktop app at port 3000 applied migration 292, and a
+fresh database passed five checks as UID1000 without .env. Four Edge views
+verified buyer request and withdrawal, manager issuance and handoff, and
+the same tracking on both buyer pages. The link contrast issue was fixed
+and rechecked. Synthetic orders, shared shipment and temporary local
+carrier settings were removed. The original image remains in use.
+[Executed evidence](../evidence/store-professional-shipment-consolidation-2026-12-04.json).
+
+Thirty-four of 38 features are locally verified. Remaining IDs are
+13, 29, 33 and 36.
+
 ## Twenty-seventh slice — scheduled digital gifts (#19)
 
 The buyer schedules a delivered first-party automatic code or purchased file
