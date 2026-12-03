@@ -6,6 +6,7 @@ import { DEFAULT_CARD_DESIGN } from '@/modules/store/domain/card-designs'
 import { orderVisibility, type OrderWorkScope } from '@/modules/store/server/order-work'
 import { orderDeliveryTemplate } from '@/modules/store/server/delivery-template'
 import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
+import { orderHasPendingCodeRecall } from '@/modules/store/server/code-batches'
 
 /**
  * The Admin «print a card» page (owner 2026-11-12: a customer in the shop gets the same card on paper): the site's
@@ -32,7 +33,7 @@ export async function orderPrint(orderId: number, scope: OrderWorkScope): Promis
     where: { id: orderId, status: 'PAID', ...VIRTUAL_ORDER, ...orderVisibility(scope), productDelivery: { is: { status: 'DELIVERED' } } },
     select: { id: true, productId: true, product: { select: { name: true } }, user: { select: { name: true } }, lines: { select: { productId: true, name: true }, orderBy: { line: 'asc' } }, productDelivery: { select: { digitalDelivery: true } } },
   })
-  if (!order?.productDelivery?.digitalDelivery) return null
+  if (!order?.productDelivery?.digitalDelivery || await orderHasPendingCodeRecall(orderId)) return null
   const details = readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery))
   const template = await orderDeliveryTemplate(order) || { card: true, rows: [], note: '', notices: [], design: DEFAULT_CARD_DESIGN }
   return { orderId: order.id, customer: order.user?.name || '', product: order.lines[0]?.name || order.product?.name || '', items: details.items, note: details.note, template }

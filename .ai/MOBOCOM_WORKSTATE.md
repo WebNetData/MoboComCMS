@@ -2,6 +2,11 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #38 verified imported code batches, exact quarantine and per-order
+replacement on the existing Docker Desktop main at port 3000. Fresh PostgreSQL
+at 289 migrations and three scope-limited Edge views passed. File recall remains
+in progress, so the complete count stays at 31 of 38.
+
 Store #48 verifies actual prerequisites between a frozen expert step and a
 specific manual line. Migration 288, fresh PostgreSQL and two Edge views on
 port 3000 passed. Thirty-one of 38 locally implemented, seven pending.

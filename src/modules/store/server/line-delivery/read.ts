@@ -37,7 +37,8 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
   }) : []
   const revisionSecrets = targets.length ? await reader.orderLineDeliveryRevision.findMany({ where: { OR: targets, erasedAt: null }, select: { lineId: true, version: true, digitalDelivery: true, fileIds: true } }) : []
   const secretByVersion = new Map(revisionSecrets.map(row => [`${row.lineId}:${row.version}`, row]))
-  const codes = await reader.productDigitalCode.findMany({ where: { orderId, returnedAt: null }, orderBy: { id: 'asc' }, select: { orderLine: true, productId: true, ...(includeDetails ? { secret: true } : {}), deliveredAt: true } })
+  const codes = await reader.productDigitalCode.findMany({ where: { orderId, returnedAt: null }, orderBy: { id: 'asc' }, select: { orderLine: true, productId: true, ...(includeDetails ? { secret: true } : {}), recalledAt: true, deliveredAt: true } })
+  const hideAggregateCodes = codes.some(code => code.recalledAt) && !order.productDelivery?.completionKey
   const uploads = await reader.orderDeliveryFile.findMany({ where: { orderId }, orderBy: { id: 'asc' }, select: { id: true, lineId: true, deliveryVersion: true, label: true, filename: true, sizeBytes: true } })
   const paid = order.status === 'PAID' && order.invoice?.status === 'PAID'
   const dead = ['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '')
@@ -66,7 +67,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
     } else if (result || legacySingle || shared || order.saleSource === 'COUNTER' && order.productDelivery?.status === 'DELIVERED') {
       status = 'DELIVERED'; deliveredAt ||= order.productDelivery?.deliveredAt || null
       if (canAccess && includeDetails && !shared) {
-        const sealed = result ? receipt?.digitalDelivery : legacySingle ? order.productDelivery?.digitalDelivery : ''
+        const sealed = result ? receipt?.digitalDelivery : legacySingle && !hideAggregateCodes ? order.productDelivery?.digitalDelivery : ''
         if (sealed) { try { details = readDeliveryDetails(decryptDigitalDelivery(sealed)) } catch { canAccess = false; status = 'UNAVAILABLE' } }
         files = uploads.filter(file => (file.lineId === line.id || legacySingle && file.lineId === null) && (receipt?.fileIds ? receipt.fileIds.includes(file.id) : file.deliveryVersion === null)).map(({ deliveryVersion: _version, ...file }) => ({ ...file, sizeBytes: file.sizeBytes.toString(), href: `/api/store/orders/${order.id}/files/${file.id}${receipt && (receipt.version > 1 || selected) ? `?version=${receipt.version}` : ''}` }))
       }
@@ -80,7 +81,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
     if (expiresAt && expiresAt <= new Date() && ['DELIVERED', 'PARTIAL'].includes(status)) { status = 'EXPIRED'; canAccess = false }
     if (!['DELIVERED', 'PARTIAL'].includes(status)) canAccess = false
     if (canAccess && includeDetails && held.length) {
-      try { values = held.map(row => decryptDigitalDelivery('secret' in row ? String(row.secret) : '')) } catch { values = []; canAccess = false; status = 'UNAVAILABLE' }
+      try { values = held.filter(row => !row.recalledAt).map(row => decryptDigitalDelivery('secret' in row ? String(row.secret) : '')) } catch { values = []; canAccess = false; status = 'UNAVAILABLE' }
     }
     if (!canAccess) { details = null; files = []; values = [] }
     return { accountLabel: accountLabels.get(line) || '', lineId: line.id, line: line.line, productId: line.productId, name: line.name, variantName: line.variantName, image: line.image, quantity: line.quantity, kind: line.kind,

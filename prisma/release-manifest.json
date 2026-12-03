@@ -1218,6 +1218,7 @@
     "20270513120000_store_input_readiness",
     "20270514120000_shipping_redelivery_events",
     "20270515120000_store_requested_documents",
-    "20270516120000_store_line_prerequisites"
+    "20270516120000_store_line_prerequisites",
+    "20270517120000_store_code_batches"
   ]
 }

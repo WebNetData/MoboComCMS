@@ -1,0 +1,74 @@
+{
+  "feature": 38,
+  "scope": "Imported code batches, scoped recall and same-product replacement. File recall remains a separate slice.",
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 289,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-code-batches",
+      "digital-codes",
+      "store-line-delivery",
+      "store-order-services"
+    ],
+    "mutation": "Removing the replacement selection fence made the fixture pick a quarantined shelf code and fail. Restored source passed."
+  },
+  "browser": {
+    "views": [
+      {
+        "stage": "recall",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "replace",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "buyer",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      }
+    ],
+    "scope": "Actual Admin recall/replacement and paid buyer order on port 3000. Unrelated requests were blocked to bound development compilation."
+  },
+  "fixture": "Both synthetic cases and their accounts removed after confirming matching buyer Inbox, replacement and the paid invoice.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": {
+      "errors": 0,
+      "warnings": 1
+    }
+  },
+  "runtimeSha256": {
+    "prisma/migrations/20270517120000_store_code_batches/migration.sql": "e0a07d61b298e1e5c3767b9a8024420f90eb8f11b9c50ab6ce4df9a57eeee610",
+    "prisma/release-manifest.json": "66eb78b80b6bc97065d8898254b5b9a27d1b267866b2e33f0054701ebd1ca2e9",
+    "prisma/schema.postgresql.prisma": "87f68fbfd04661be6569a89a78e08ef5b468ab6f85de2dc69f90d7f7571eb489",
+    "prisma/schema.prisma": "fe3dee602b4baabee0a838e82415e127505ee38600ed25d6874fecb943991584",
+    "scripts/run-pg-checks.cjs": "1d0f1f6a6cc3ec9c9e29da32016f02907b36fe342ff30b490508a9959f20e396",
+    "scripts/store-code-batches.connected.cjs": "57ad2e6ae7b2831d9c118462fd3c1dae38eff53b104d011755e29df209930470",
+    "scripts/store-code-batches.fixture.cjs": "fde61609de12de2a88ce9fcbceca48a1d4cbe4a9779d83996e90d17b99affd8f",
+    "src/app/admin/store/products/[id]/CodeBatchList.tsx": "b3a2984e8dd3a19dbece4e392a2ffe34da36a81e59c565a9fdedd5753ee1e9c9",
+    "src/app/admin/store/products/[id]/Codes.tsx": "57db237966da2ee8fedcc21f32786844c089fd6a9efd5a10bbeb12ab99df6fb4",
+    "src/modules/catalog/server/code-stock.ts": "6df362e95af446433fcce14273e3c82fec8c6015fa171dffbb05024f5d5f05f5",
+    "src/modules/notifications/domain/event-modules.ts": "af99f622eb02876d3324a08f35356aa452e373a15f437df9393cd4e33cac76e9",
+    "src/modules/store/domain/code-batches.ts": "82423dc1bdf441cecff683c806e28cd270eef95575172580e95728a2e316a180",
+    "src/modules/store/domain/order-events.ts": "9aea6e0a81e0e9b9b0ec05ff9036d4952dcf3822cd5f8b1a6bf4256b5168e12d",
+    "src/modules/store/server/card-print.ts": "35d84d9546e27b0a6c1fbcac19fa33500901d50d9dafc40245ea72d43a1a2c10",
+    "src/modules/store/server/code-batches.ts": "867b501ab2e80645739910bdd77ead25c15b7b9a3c0b9b7071f09985d6a8958c",
+    "src/modules/store/server/counter-sales/read.ts": "4066030688f057e4b479b115d9b6b1dd1dbbfc3acc6851b3cbae5d5993cb9440",
+    "src/modules/store/server/digital-codes.ts": "0d1841c11dcbf614b0394f7653ba75e5a689f50e78b9463c76246f29dc60d8e1",
+    "src/modules/store/server/http/routes.ts": "5fd4d4ca059d5eeac150a21103384a84acb5371ed2124dac3046d26aff906013",
+    "src/modules/store/server/line-delivery/read.ts": "c802d9723a6123176b428eb768121a0e3cd399fc069c393c1a99b1a3cb0eec2f",
+    "src/modules/store/server/order-conversation/read.ts": "57b1dd98ed6b140a93228fc4906b9ba4f0254ffacb0f131bad4d649fa252ac70",
+    "src/modules/store/server/staff-delivery.ts": "b6e854a2bd0d055c6c345904dfde7cfbed45fbb4a2b2f748a081a5027289ef78"
+  }
+}

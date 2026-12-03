@@ -9,6 +9,24 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-fifth slice — code batch recall (part of #38)
+
+New inventory codes retain their actual import and variant context. Recall
+claims a product's exact batch under its stock lock. Quarantined codes leave
+available stock and buyer projections, while exact paid order references and
+the replacement action remain. The Admin lists older batches in pages and can
+replace a key using the existing product and variant inventory. Each affected
+buyer receives one Inbox event. Paid facts remain intact.
+
+The existing Docker Desktop image at port 3000 applied migration 289. The
+same container ran four scoped suites after all 289 migrations on an empty
+local database. The intentionally missing replacement selection fence failed
+its assertion. Restored source passed. Edge covered recall, replacement and the
+buyer order with a new code. Scoped axe checks found no violations. Synthetic
+fixtures and accounts were removed. The covered scope is inventory codes.
+Exact private-file attribution and recall are still pending in #38.
+[Executed evidence](../evidence/store-professional-code-batches-2026-12-03.json).
+
 ## Twenty-fourth slice — prerequisites for line delivery (#48)
 
 Managers configure a particular frozen step, an earlier same-order manual line,

@@ -1205,6 +1205,7 @@ model ProductAttributeGroup {
 }
 
 model Product {
+  stockCodeBatches StoreCodeBatch[]
   onlineSalePauses String @default("[]")
   priceSchedules ProductPriceSchedule[]
   purchaseInfo String @default("{}")
@@ -1381,6 +1382,9 @@ model ProductPricePoint {
 // The pool of codes (gift cards, licence keys) a product delivers by itself. A row without an order is on the
 // shelf; Product.stock of a CODES product always equals the rows on the shelf minus the units held by open orders.
 model ProductDigitalCode {
+  batchId Int?
+  batch StoreCodeBatch? @relation(fields: [batchId, productId], references: [id, productId], onDelete: Restrict)
+  recalledAt DateTime?
   reportedCases OrderServiceCase[] @relation("CaseOriginalCode")
   replacementCase OrderServiceCase? @relation("CaseReplacementCode")
   id          Int       @id @default(autoincrement())
@@ -1400,7 +1404,21 @@ model ProductDigitalCode {
 
   @@unique([productId, fingerprint])
   @@index([productId, variantId, orderId])
+  @@index([batchId, productId])
   @@index([orderId])
+}
+
+model StoreCodeBatch {
+  id Int @id @default(autoincrement())
+  productId Int
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId Int?
+  codes ProductDigitalCode[]
+  createdAt DateTime @default(now())
+  recalledAt DateTime?
+  recallReason String?
+  @@unique([id, productId])
+  @@index([productId, id])
 }
 
 model OrderEscalation {

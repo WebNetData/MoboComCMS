@@ -5,6 +5,7 @@ export const ORDER_OPERATIONS_LABEL: Record<string, string> = {
   CUSTOMER_SECURE_REPLY: 'دریافت پاسخ امن مشتری',
   SECURE_REPLY_CONSUMED: 'دریافت یک‌بارهٔ پاسخ توسط کارشناس',
   SECURE_REQUEST_CANCELLED: 'لغو درخواست امن',
+  CODE_BATCH_RECALLED: 'فراخوان کد سفارش',
   DELIVERY_CHANGE_REQUESTED: 'درخواست تغییر نشانی',
   DELIVERY_CHANGE_APPROVED: 'تأیید و اعمال نشانی تازه',
   DELIVERY_CHANGE_REJECTED: 'رد درخواست تغییر نشانی',

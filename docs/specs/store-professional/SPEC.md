@@ -39,7 +39,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |35|Failed-delivery attempts and rescheduling|Shipping, Billing|Implemented and verified on main port 3000 ([spec](REDELIVERY.md))|
 |36|Express service with real bounded capacity and terms|Store expertise, Catalog, Billing|Audit pending|
 |37|Periodic availability/integrity checks of sold files|Store files, Media, Operations|Verified locally through the queue, private blob checks and staff browser views|
-|38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Audit pending|
+|38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Imported code batches, recall and replacement verified locally ([spec](STOCK_RECALL.md)). File attribution and recall remain in progress.|
 |39|Customer pause request with expert decision|Store expert work, Support|Locally validated: exact-holder proposal/hold/resume, native275-migration DB and actual buyer/staff/mixed browser passed|
 |40|Escalation/manager review/expert change request|Store, Support|Locally validated: private manager review/canonical guarded reassignment and existing manager queue;277 migrations/5 native suites and25 actual browser views passed|
 |41|Sent/failed/actually-viewed message state|Support, Inbox|Locally validated: canonical SMS-copy metadata and opposite-party viewport receipts; follow-up independent source review found no blocker|

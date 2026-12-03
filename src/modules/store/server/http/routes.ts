@@ -2,6 +2,9 @@ import type { NextRequest } from 'next/server'
 import { recordStoreFunnelEvent } from '@/modules/analytics/server/collect'
 import { recordStoreProductStages, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
 import { addCodes, listCodes, removeCode, replaceCode, setCodesWhenEmpty, setDigitalMode } from '@/modules/store/server/digital-codes'
+import { codeBatchOrders, listCodeBatches, recallCodeBatch } from '@/modules/store/server/code-batches'
+import { originIsThisSite } from '@/platform/http/origin-policy'
+import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { err, ok } from '@/platform/http/response'
 import { auditAdmin } from '@/platform/audit/server'
 import { moduleGuard } from '@/extensions/server/modules'
@@ -285,7 +288,21 @@ export async function GET_productCodes(req: NextRequest, { params }: IdContext) 
   if ('response' in g) return g.response
   const id = positiveId((await params).id)
   if (!id) return err('شناسهٔ محصول معتبر نیست', 400)
-  try { return ok(await listCodes(id)) } catch (error) { return failure(error) }
+  try {
+    if (req.nextUrl.searchParams.has('batch')) {
+      const batchId = positiveId(req.nextUrl.searchParams.get('batch'))
+      if (!batchId) return err('شناسهٔ سری کد معتبر نیست', 400)
+      if (!(await rateLimitStrict(`store:code-batch-read:${g.admin.id}`, 30, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
+      return Response.json(await codeBatchOrders(id, batchId), { headers: { 'Cache-Control': 'private, no-store' } })
+    }
+    if (req.nextUrl.searchParams.has('beforeBatch')) {
+      const before = positiveId(req.nextUrl.searchParams.get('beforeBatch'))
+      if (!before) return err('شناسهٔ صفحهٔ سری‌ها معتبر نیست', 400)
+      if (!(await rateLimitStrict(`store:code-batch-read:${g.admin.id}`, 30, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
+      return Response.json(await listCodeBatches(id, before), { headers: { 'Cache-Control': 'private, no-store' } })
+    }
+    return ok({ ...await listCodes(id), ...await listCodeBatches(id) })
+  } catch (error) { return failure(error) }
 }
 
 /**
@@ -301,6 +318,13 @@ export async function POST_productCodes(req: NextRequest, { params }: IdContext)
   const body = (await req.json().catch(() => null)) || {}
   try {
     const action = String(body.action || '')
+    if (action === 'recall-batch') {
+      if (!req.headers.has('origin') || !originIsThisSite(req.headers.get('origin'), req.headers.get('host') || req.nextUrl.host)) return err('درخواست باید از همین سایت ارسال شود', 403)
+      if (!(await rateLimitStrict(`store:code-batch-recall:${g.admin.id}`, 10, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
+      const batchId = positiveId(body.batchId)
+      if (!batchId) return err('شناسهٔ سری کد معتبر نیست', 400)
+      return ok(await recallCodeBatch(req, id, batchId, body.reason))
+    }
     let result: Record<string, unknown>
     if (action === 'mode') result = await setDigitalMode(id, body.mode)
     else if (action === 'empty') result = await setCodesWhenEmpty(id, body.value)
@@ -309,7 +333,7 @@ export async function POST_productCodes(req: NextRequest, { params }: IdContext)
     else if (action === 'replace') result = await replaceCode({ productId: id, codeId: positiveId(body.codeId), actorId: g.admin.id, note: body.note })
     else return err('عملیات ناشناخته است', 400)
     // The codes themselves are never written to the audit log.
-    await auditAdmin({ req, actor: g.admin, action: `store.product.codes.${action}`, targetType: 'product', targetId: id, metadata: action === 'add' ? { added: Number(result.added) || 0 } : action === 'mode' ? { mode: String(result.mode) } : action === 'empty' ? { codesWhenEmpty: String(result.codesWhenEmpty) } : { codeId: positiveId(body.codeId) } })
+    await auditAdmin({ req, actor: g.admin, action: `store.product.codes.${action}`, targetType: 'product', targetId: id, metadata: action === 'add' ? { added: Number(result.added) || 0, batchId: result.batchId } : action === 'mode' ? { mode: String(result.mode) } : action === 'empty' ? { codesWhenEmpty: String(result.codesWhenEmpty) } : { codeId: positiveId(body.codeId) } })
     return ok(result)
   } catch (error) {
     // No encryption key configured: say so instead of a bare server error.
