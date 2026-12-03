@@ -9,6 +9,7 @@ import { normalizeCurrency } from '@/shared/money'
 import { canMoveTo } from '@/modules/store/domain/store'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { ShippingError } from '@/modules/shipping/domain/shipping'
+import { readReadyFirstDispatch } from '@/modules/shipping/domain/physical-dispatch-plan'
 import {
   cleanTrackingCode, isShipmentStatus, nextShipmentStatuses,
   rialToMinor, waybillNumber, type CarrierSettings, type ShipmentStatus,
@@ -20,6 +21,7 @@ import { getCarrierSettings } from './settings'
 import { linesWeight } from './quotes'
 import { parcelDrafts, auditShipment, syncShipmentOrders, type ShipmentAudit } from './parcels'
 import { claimConsolidation, lockShipmentOrders, publishConsolidation } from './consolidation'
+import { orderDispatchPlan } from './dispatch-plan'
 const parse = (raw: string | null | undefined): Record<string, unknown> => { try { return JSON.parse(raw || '{}') } catch { return {} } }
 const str = (raw: unknown) => typeof raw === 'string' ? raw : ''
 async function senderProfile(settings: CarrierSettings) {
@@ -88,7 +90,7 @@ export async function createShipment(input: ShipmentInput) {
   if (input.consolidation) return createConsolidatedShipment(input, input.consolidation)
   const order = await db.order.findFirst({
     where: { id: input.orderId, productId: { not: null } },
-    include: { lines: { select: { productId: true, quantity: true, kind: true } }, productDelivery: { select: { status: true, address: true } }, shipment: { select: { id: true } } },
+    include: { lines: { orderBy: { line: 'asc' }, select: { productId: true, quantity: true, kind: true, line: true, sellerId: true, purchaseInfo: true } }, productDelivery: { select: { status: true, address: true } }, shipment: { select: { id: true } } },
   })
   if (!order || order.status !== 'PAID') throw new ShippingError('سفارش پرداخت‌شده پیدا نشد', 404, 'ORDER_NOT_FOUND')
   if (order.shipment) throw new ShippingError('برای این سفارش قبلاً بارنامه صادر شده است', 409, 'SHIPMENT_EXISTS')
@@ -98,9 +100,13 @@ export async function createShipment(input: ShipmentInput) {
   const settings = await getCarrierSettings()
   const meta = parse(order.meta)
   const shipping = (meta.shipping && typeof meta.shipping === 'object' ? meta.shipping : {}) as Record<string, unknown>
+  const dispatch = readReadyFirstDispatch(order.meta, order.lines)
   const carrierId = String(input.carrier || shipping.carrierId || settings.carriers.find((item) => item.enabled)?.id || '')
   const carrier = settings.carriers.find((item) => item.id === carrierId)
   if (!carrier) throw new ShippingError('شرکت حمل را انتخاب کنید')
+  if (dispatch && (!carrier.enabled || carrier.id !== shipping.carrierId || carrier.pricing === 'collect' || carrier.scheduled)) {
+    throw new ShippingError('روش ارسال ثبت‌شده برای دو بستهٔ سفارش در دسترس نیست', 409, 'DISPATCH_CARRIER_CHANGED')
+  }
   const address = order.productDelivery?.address ? parse(order.productDelivery.address) : parse(JSON.stringify(meta.shippingAddress || {}))
   const receiver = { name: str(address.recipient), phone: str(address.phone), province: str(address.province), city: str(address.city), address: str(address.address), postalCode: str(address.postalCode) }
   const weight = Math.round(Number(input.weightGrams)) > 0 ? Math.min(1_000_000, Math.round(Number(input.weightGrams))) : Number(shipping.weightGrams) || await linesWeight(order.lines, settings)
@@ -112,21 +118,32 @@ export async function createShipment(input: ShipmentInput) {
   const trackingCode = cleanTrackingCode(input.trackingCode)
   const note = String(input.note ?? '').replace(/[<>]/g, '').trim().slice(0, 500)
   const sender = await senderProfile(settings)
-  const packages = parcelDrafts(input.packages, parcels, carrier, trackingCode, settings)
+  const packages = parcelDrafts(input.packages, dispatch?.groups.length ?? parcels, carrier, trackingCode, settings)
+  if (dispatch && (packages.length !== dispatch.groups.length || packages.some(row => row.carrier !== carrier.id))) {
+    throw new ShippingError('برای هر گروه خرید یک بسته با روش ارسال ثبت‌شده لازم است')
+  }
 
   const shipment = await db.$transaction(async (tx) => {
     await lockOrderDispatch(tx, order.id)
     if (await tx.shipmentConsolidationMember.findFirst({ where: { orderId: order.id, closedAt: null }, select: { consolidationId: true } })) {
       throw new ShippingError('درخواست ارسال مشترک را تعیین تکلیف کنید', 409, 'CONSOLIDATION_PENDING')
     }
-    await assertOrderDispatchReady(tx, order.id)
-    const current = await tx.order.findUnique({ where: { id: order.id }, select: { status: true, productDelivery: { select: { status: true, address: true } } } })
+    const currentDispatch = await orderDispatchPlan(tx, order.id)
+    if (JSON.stringify(currentDispatch) !== JSON.stringify(dispatch)) throw new ShippingError('ترکیب بسته‌های سفارش تغییر کرده است', 409)
+    await assertOrderDispatchReady(tx, order.id, dispatch ? 0 : undefined)
+    const current = await tx.order.findFirst({
+      where: { id: order.id, ...(dispatch && { invoice: { status: 'PAID' }, returns: { none: { status: { in: ['REQUESTED', 'APPROVED', 'REFUNDED'] } } } }) },
+      select: { status: true, productDelivery: { select: { status: true, address: true } } },
+    })
     if (current?.status !== 'PAID' || !['PENDING', 'PROCESSING', 'PACKED'].includes(current.productDelivery?.status || '') || current.productDelivery?.address !== order.productDelivery?.address) throw new ShippingError('اطلاعات تحویل هم‌زمان تغییر کرده است؛ سفارش را تازه کنید', 409, 'CONFLICT')
     const created = await writeWaybill(tx, {
       orderId: order.id, carrier: carrier.id, carrierName: carrier.name, trackingCode: packages[0].trackingCode, weightGrams: weight, parcels: packages.length, packages: { create: packages },
       feeMinor, costMinor: cost, currency, sender: JSON.stringify(sender), receiver: JSON.stringify(receiver), note, createdBy: input.actorId,
     }, input.actorId)
-    if (canMoveTo(current.productDelivery!.status, 'PACKED')) await transitionOrder({ orderId: order.id, to: 'PACKED', actorId: input.actorId, trackingCode: packages[0].trackingCode || created.waybill, note: `بارنامه ${created.waybill} — ${carrier.name}`, notify: false }, tx)
+    if (!dispatch && canMoveTo(current.productDelivery!.status, 'PACKED')) await transitionOrder({ orderId: order.id, to: 'PACKED', actorId: input.actorId, trackingCode: packages[0].trackingCode || created.waybill, note: `بارنامه ${created.waybill} — ${carrier.name}`, notify: false }, tx)
+    if (dispatch && current.productDelivery?.status === 'PENDING') {
+      await transitionOrder({ orderId: order.id, to: 'PROCESSING', actorId: input.actorId, notify: false }, tx)
+    }
     await auditShipment(tx, input.audit, 'waybill.create', created.id, { orderId: order.id, packages: packages.length, carrier: carrier.id })
     if (order.userId !== null && packages.some(item => item.trackingCode)) await createInboxEvent({ userId: order.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment:${created.id}:created`, titleEn: 'Package tracking ready', titleFa: 'اطلاعات رهگیری سفارش شما ثبت شد', bodyFa: 'شرکت حمل و کد رهگیری هر بسته در صفحه سفارش شما در دسترس است.', href: `/dashboard/orders/${order.id}` }, tx)
     return created
@@ -159,6 +176,9 @@ export async function updateShipment(input: { id: number; status?: unknown; trac
   const orderTarget = status === 'PICKED_UP' || status === 'IN_TRANSIT' || status === 'OUT_FOR_DELIVERY' ? 'SHIPPED' : status === 'DELIVERED' ? 'DELIVERED' : ''
   await db.$transaction(async tx => {
     const ids = await lockShipmentOrders(tx, shipment)
+    if (status && status !== 'CANCELLED' && await orderDispatchPlan(tx, shipment.orderId)) {
+      throw new ShippingError('وضعیت هر بسته را جداگانه ثبت کنید', 409, 'DISPATCH_PARCEL_REQUIRED')
+    }
     const children = await tx.shipmentParcel.findMany({ where: { shipmentId: shipment.id }, orderBy: { position: 'asc' } })
     if (codeChanged && code && children.some(child => child.position !== 1 && child.carrier === children[0]?.carrier && child.trackingCode === code)) throw new ShippingError('این کد برای بسته دیگری ثبت شده است', 409, 'CONFLICT')
     for (const child of children) {

@@ -126,9 +126,9 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
       }
   const reviewRequest = { ...checkoutInput, ...(quotation ? { quotationToken: quotation.token, quotationFingerprint: quotation.fingerprint } : {}) }
 
-  async function pay(fingerprint: string) {
+  async function pay(fingerprint: string, dispatchChoice?: Parameters<typeof checkoutCart>[0]['dispatchChoice']) {
     if (missing || inFlight.current || pending) return
-    attempt.current = { payload: { ...checkoutInput, expectedReview: fingerprint }, quotation: quotation ? { ...quotation } : undefined }
+    attempt.current = { payload: { ...checkoutInput, expectedReview: fingerprint, dispatchChoice }, quotation: quotation ? { ...quotation } : undefined }
     await submitAttempt()
   }
 
@@ -277,7 +277,7 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
           {!quotation && (!codeOpen ? <button type="button" className="sh-link" onClick={() => setCodeOpen(true)}><StoreIcon name="percent" size={15} />کد تخفیف دارید؟</button>
             : <label><span>کد تخفیف</span><input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} dir="ltr" maxLength={32} placeholder="CODE" /><small>تخفیف هنگام ثبت سفارش اعمال و در فاکتور نمایش داده می‌شود.</small></label>)}
         </div>
-        {pending ? <div className="sh-notice" role="status"><p>نتیجهٔ درخواست قبلی مشخص نیست. بررسی ادامه با همان اطلاعاتی انجام می‌شود که تأیید کردید.</p><button type="button" className="sh-btn sh-btn-primary" disabled={busy} onClick={() => void submitAttempt()}>بررسی و ادامهٔ سفارش قبلی</button> <Link href="/dashboard/orders">سفارش‌های من</Link></div> : <><FinalOrderReview key={JSON.stringify([reviewRequest, cart.lines, balance])} request={reviewRequest} lines={cart.lines} destination={pickup ? `تحویل حضوری: ${delivery.pickup?.address || ''}` : physical && address ? `${address.recipient}؛ ${address.city}؛ ${address.address}${carrier ? `؛ ${carrier.name}${carrier.collect ? '؛ پس‌کرایه' : ''}` : ''}` : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است'} schedule={physical && slot && day ? `${fullDate.format(asDate(day.date))}؛ ساعت ${slot.label}` : ''} disabled={!!missing} busy={busy} onConfirm={fingerprint => void pay(fingerprint)} />
+        {pending ? <div className="sh-notice" role="status"><p>نتیجهٔ درخواست قبلی مشخص نیست. بررسی ادامه با همان اطلاعاتی انجام می‌شود که تأیید کردید.</p><button type="button" className="sh-btn sh-btn-primary" disabled={busy} onClick={() => void submitAttempt()}>بررسی و ادامهٔ سفارش قبلی</button> <Link href="/dashboard/orders">سفارش‌های من</Link></div> : <><FinalOrderReview key={JSON.stringify([reviewRequest, cart.lines, balance])} request={reviewRequest} lines={cart.lines} destination={pickup ? `تحویل حضوری: ${delivery.pickup?.address || ''}` : physical && address ? `${address.recipient}؛ ${address.city}؛ ${address.address}${carrier ? `؛ ${carrier.name}${carrier.collect ? '؛ پس‌کرایه' : ''}` : ''}` : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است'} schedule={physical && slot && day ? `${fullDate.format(asDate(day.date))}؛ ساعت ${slot.label}` : ''} disabled={!!missing} busy={busy} onConfirm={(fingerprint, choice) => void pay(fingerprint, choice)} />
         {missing && <p className="sh-muted sh-center">{missing}</p>}</>}
         <p className="sh-fineprint">{physical ? 'با ثبت سفارش، کالاها و زمان ارسال برای شما رزرو می‌شوند. سفارش پرداخت‌نشده پس از مدتی آزاد می‌شود.' : 'با ثبت سفارش، کالاها برای شما رزرو می‌شوند.'}</p>
         <div ref={errorRef} tabIndex={-1} className="sh-error-slot">

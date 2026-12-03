@@ -6,6 +6,7 @@ import { ShippingError } from '@/modules/shipping/domain/shipping'
 import { tehranDay } from '@/shared/time/day'
 import { auditShipment, type ShipmentAudit } from './parcels'
 import { lockShipmentOrders } from './consolidation'
+import { orderDispatchPlan } from './dispatch-plan'
 
 export async function recordRedelivery(shipmentId: number, parcelId: number, input: Record<string, unknown>, audit: ShipmentAudit) {
   return db.$transaction(async tx => {
@@ -26,8 +27,10 @@ export async function recordRedelivery(shipmentId: number, parcelId: number, inp
     if (command.retryDay && !validRetryDay(command.retryDay, now)) throw new ShippingError('تاریخ برآورد مراجعه باید در ۳۰ روز آینده باشد', 400)
     const parcel = await tx.shipmentParcel.findFirst({ where: { id: parcelId, shipmentId } })
     if (!parcel) throw new ShippingError('بسته به این بارنامه تعلق ندارد', 404)
+    const split = await orderDispatchPlan(tx, parent.orderId)
     const order = await tx.order.findFirst({
-      where: { id: parent.orderId, status: 'PAID', invoice: { is: { status: 'PAID' } }, productDelivery: { is: { status: 'SHIPPED' } } },
+      where: { id: parent.orderId, status: 'PAID', invoice: { is: { status: 'PAID' } },
+        productDelivery: { is: { status: { in: split ? ['PROCESSING', 'PACKED', 'SHIPPED'] : ['SHIPPED'] } } } },
       select: { userId: true },
     })
     if (!order || parcel.status !== 'OUT_FOR_DELIVERY') throw new ShippingError('ثبت تلاش فقط برای بستهٔ در حال توزیع در دسترس است', 409)

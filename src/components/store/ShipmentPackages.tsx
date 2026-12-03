@@ -20,6 +20,7 @@ export type ShipmentPackageView = {
   shippedAt: Date | string | null
   deliveredAt: Date | string | null
   attempt?: { reason: string | null; retryDay: string | null; canFail: boolean }
+  dispatch?: { estimatedReadyOn: string | null; items: { name: string; quantity: number }[] }
 }
 export type ShipmentPackagePatch = { trackingCode?: string; status?: string } | RedeliveryPatch
 
@@ -52,8 +53,10 @@ export default function ShipmentPackages({ packages, onUpdate }: {
     <h3>پیگیری بسته‌ها</h3>
     <ol className={styles.list}>
       {packages.slice().sort((a, b) => a.position - b.position).map((item) => <li className={styles.item} key={item.id}>
-        <div className={styles.heading}><b>بستهٔ {fa(item.position)}</b><span className={styles.status}>{item.statusLabel || STATUS_LABEL[item.status] || item.status}</span></div>
+        <div className={styles.heading}><b>{item.dispatch ? item.dispatch.estimatedReadyOn ? 'بستهٔ پیش‌سفارش' : 'بستهٔ کالاهای آماده' : `بستهٔ ${fa(item.position)}`}</b><span className={styles.status}>{item.statusLabel || STATUS_LABEL[item.status] || item.status}</span></div>
         <dl className={styles.facts}>
+          {!!item.dispatch?.items.length && <div><dt>کالاهای این بسته</dt><dd>{item.dispatch.items.map(line => `${line.name} × ${fa(line.quantity)}`).join('، ')}</dd></div>}
+          {item.dispatch?.estimatedReadyOn && !item.shippedAt && <div><dt>برآورد آماده‌شدن</dt><dd>{jalaliDayLabel(item.dispatch.estimatedReadyOn)}</dd></div>}
           <div><dt>شرکت حمل</dt><dd>{item.carrierName}</dd></div>
           <div><dt>کد رهگیری</dt><dd dir="ltr">{item.trackingCode ? <><CopyText value={item.trackingCode} label="کد رهگیری" />{item.trackingUrl && <a href={item.trackingUrl} target="_blank" rel="noopener noreferrer">پیگیری در سایت حمل‌کننده ↗</a>}</> : 'هنوز ثبت نشده'}</dd></div>
           {item.attempt?.reason && <div><dt>آخرین تلاش ناموفق</dt><dd>{item.attempt.reason}</dd></div>}

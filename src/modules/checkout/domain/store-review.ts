@@ -1,4 +1,5 @@
 import type { PurchaseInfo } from '@/modules/store/domain/purchase-info'
+import type { PhysicalDispatchChoice } from '@/modules/shipping/domain/physical-dispatch-plan'
 
 /** Same-process V1 presentation contract; secrets and persistence rows never cross it. */
 export type StoreCheckoutReview = {
@@ -17,4 +18,7 @@ export type StoreCheckoutReview = {
   gatewayLabel: string
   gatewayFeePercent: number
   collect: boolean
+  dispatch?: { choice: PhysicalDispatchChoice; combinedFee: number; readyFirstFee: number; groups: {
+    lines: number[]; estimatedReadyOn: string | null; fee: number; eta: string
+  }[] }
 }

@@ -109,6 +109,16 @@ no blocking issue but ran no tests; full eraseAccount/provider/production unrun.
 
 ## Store checkout review compatibility — 2026-12-03
 
+Store #33 binds ready-first shipment groups and integer carrier fees to the
+review and recomputes them in Checkout before creating the original invoice.
+Fresh PostgreSQL verified discount and free-shipping thresholds, stale
+review rejection, one wallet debit, replay and the paid invoice. The
+independent reviewer confirmed the added parcel-handoff fence for buyer
+and staff cancellation, including stale cancellation refund requests.
+The existing returns window starts after the aggregate physical delivery.
+Local browser verification used a synthetic wallet.
+[Executed evidence](../evidence/store-professional-ready-first-2026-12-04.json).
+
 Store professional slice1 extends canonical Checkout with an explicit read-only
 preview path and optional expectedReview comparison before placement. Existing
 commands and idempotent replay retain their semantics. Prices, promotions,

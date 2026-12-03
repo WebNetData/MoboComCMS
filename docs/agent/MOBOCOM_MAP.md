@@ -1,3 +1,6 @@
+Store professional #33 binds the selected physical dispatch plan to Checkout
+and Billing, then uses Store packing checks and Shipping parcel journeys.
+
 Store professional #15 extends Shipping waybills with buyer-approved
 same-destination order membership and shared packing and tracking claims.
 

@@ -58,7 +58,7 @@ const KEY = 'mc.cart.checkout.key'
 const pendingCheckoutKeys = new Map<string, string>()
 const unresolvedCheckoutKeys = new Set<string>()
 
-export async function checkoutCart(payload: { expectedReview?: string; gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; expectedShipping?: { carrierId: string; feeMinor: string; currency: string; revision: string }; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }) {
+export async function checkoutCart(payload: { expectedReview?: string; dispatchChoice?: 'COMBINED' | 'READY_FIRST'; gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; expectedShipping?: { carrierId: string; feeMinor: string; currency: string; revision: string }; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }) {
   const storageKey = quotation ? `mc.quotation.${quotation.token}.checkout.key` : KEY
   let key = pendingCheckoutKeys.get(storageKey) || ''
   if (!key) try {

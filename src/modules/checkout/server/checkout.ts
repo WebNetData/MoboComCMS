@@ -25,7 +25,8 @@ import { isMember, opensMembersOnly } from '@/modules/membership/server/membersh
 import { memberPrice } from '@/modules/membership/domain/membership'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { addressSnapshot, bookDelivery, getDeliverySettings, validateDelivery } from '@/modules/shipping/server/shipping'
-import { checkoutCarrier } from '@/modules/shipping/server/carriers'
+import { checkoutCarrier, quoteReadyFirstDispatch } from '@/modules/shipping/server/carriers'
+import { physicalDispatchPlan } from '@/modules/shipping/domain/physical-dispatch-plan'
 import { ShippingError, shippingFeeMinor } from '@/modules/shipping/domain/shipping'
 import { MAX_CART_LINES, MAX_LINE_QUANTITY, lineLimit } from '@/modules/store/domain/store'
 import { unitPrice } from '@/modules/store/server/pricing'
@@ -97,6 +98,7 @@ export interface CheckoutCommand {
   carrierId?: string | null
   gift?: unknown
   shippingMode?: 'SHIP' | 'PICKUP'
+  dispatchChoice?: unknown
   /** Legacy inline address; still accepted from API clients. */
   shippingAddress?: { recipient?: string; phone?: string; country?: string; city?: string; postalCode?: string; address?: string }
   username?: string
@@ -208,6 +210,9 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   let shippingMinor = 0n
   let delivery: { date: string; slot: { id: string; label: string } } | null = null
   let carrier: Awaited<ReturnType<typeof checkoutCarrier>> = null
+  let readyFirst: Awaited<ReturnType<typeof quoteReadyFirstDispatch>> | null = null
+  const dispatchChoice = command.dispatchChoice === undefined ? 'COMBINED' : command.dispatchChoice
+  if (dispatchChoice !== 'COMBINED' && dispatchChoice !== 'READY_FIRST') return fail(400, 'DISPATCH_CHOICE_INVALID', 'روش زمان‌بندی ارسال معتبر نیست')
   // Foreign currencies the price followed: a typed foreign amount, a product priced by the rate, a form's foreign amount.
   const fxCodes: string[] = []
   const orderLines: { accountLabel: string; accountKey: string; line: number; productId: number; variantId: number | null; name: string; variantName: string; sku: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; currency: string; sellerId: number | null; inputs: string; openAmountMinor: bigint; openCurrency: string; openRate: string; unitCostMinor?: bigint | null; purchaseInfo: string; deliveryMode: string }[] = []
@@ -433,8 +438,17 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
     const physicalLines = orderLines.filter((line) => line.kind === 'PHYSICAL')
     const dest = meta.shippingAddress as Record<string, string> | undefined
     try {
-      carrier = await checkoutCarrier({ carrierId: command.carrierId, lines: physicalLines, dest: { province: String(dest?.province || ''), city: String(dest?.city || ''), lat: dest?.lat, lng: dest?.lng }, itemMinor: physicalShippingSubtotal(orderLines, discountMinor), currency, memberFree: (await tierStanding(command.userId))?.freeShipping })
+      const quoteContext = { dest: { province: String(dest?.province || ''), city: String(dest?.city || ''), lat: dest?.lat, lng: dest?.lng },
+        currency, memberFree: (await tierStanding(command.userId))?.freeShipping }
+      carrier = await checkoutCarrier({ carrierId: command.carrierId, lines: physicalLines, ...quoteContext, itemMinor: physicalShippingSubtotal(orderLines, discountMinor) })
       if (command.expectedShipping && (!carrier || command.expectedShipping.carrierId !== carrier.carrierId || command.expectedShipping.currency !== currency || command.expectedShipping.feeMinor !== carrier.feeMinor.toString() || command.expectedShipping.revision !== carrier.quoteRevision)) return fail(409, 'CARRIER_UNAVAILABLE', 'شرایط یا هزینه ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید')
+      if ((preview || dispatchChoice === 'READY_FIRST') && !command.storeQuotation && carrier && !carrier.scheduled && !carrier.collect && physicalDispatchPlan(orderLines).canSendReadyFirst) {
+        try {
+          readyFirst = await quoteReadyFirstDispatch({ ...quoteContext, lines: orderLines, discountMinor, carrierId: carrier.carrierId, expectedRevision: carrier.quoteRevision })
+        } catch (error) {
+          if (!preview || dispatchChoice === 'READY_FIRST' || !(error instanceof ShippingError)) throw error
+        }
+      }
       const deliverySettings = await getDeliverySettings()
       if (deliverySettings.enabled && (!carrier || carrier.scheduled)) {
         if (!command.delivery?.date || !command.delivery.slotId) return fail(400, 'DELIVERY_REQUIRED', 'روز و بازهٔ زمانی ارسال را انتخاب کنید')
@@ -448,8 +462,19 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
     if (carrier) shippingMinor = carrier.feeMinor
     else shippingMinor = (await tierStanding(command.userId))?.freeShipping ? 0n : shippingFeeMinor(await getDeliverySettings(), currency, amountMinor)
     if (carrier) meta = { ...meta, shipping: { carrierId: carrier.carrierId, carrierName: carrier.name, zone: carrier.zone, weightGrams: carrier.weightGrams, eta: carrier.eta, quoteRevision: carrier.quoteRevision, free: carrier.free, freeBy: carrier.freeBy || '', areaId: carrier.areaId || '', areaLabel: carrier.areaLabel || '', paymentMode: carrier.collect ? 'COLLECT' : carrier.free ? 'FREE' : 'PREPAID', ...(carrier.collect ? { collect: true } : {}) } }
+    if (dispatchChoice === 'READY_FIRST' && readyFirst) {
+      shippingMinor = readyFirst.feeMinor
+      meta = {
+        ...meta, physicalDispatch: readyFirst.plan, physicalDispatchPricing: readyFirst.groups,
+        shipping: { ...meta.shipping as Record<string, unknown>, weightGrams: readyFirst.groups.reduce((sum, group) => sum + group.weightGrams, 0),
+          free: shippingMinor === 0n, freeBy: '', paymentMode: shippingMinor === 0n ? 'FREE' : 'PREPAID' },
+      }
+    }
     amountMinor += shippingMinor
     amount = legacyNumber(amountMinor, currency)
+  }
+  if (dispatchChoice === 'READY_FIRST' && !readyFirst) {
+    return fail(409, 'DISPATCH_CHOICE_UNAVAILABLE', 'ارسال کالاهای آماده زودتر برای این سفارش در دسترس نیست')
   }
 
   let desiredUsername: string | undefined
@@ -498,7 +523,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
 
   const preparedAccountLabels = accountLineLabels(orderLines)
   for (const line of orderLines) line.accountLabel = preparedAccountLabels.get(line) || ''
-  const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP' }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
+  const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP', physicalDispatch: meta.physicalDispatch, physicalDispatchPricing: meta.physicalDispatchPricing }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
   if (!preview && command.expectedReview === undefined && orderLines.some(line => readPurchaseInfo(line.purchaseInfo).preorder)) {
     return fail(409, 'REVIEW_REQUIRED', 'شرایط پیش‌سفارش را در بازبینی نهایی بررسی کنید')
   }
@@ -506,6 +531,10 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   if (preview) {
     const accountLabels = accountLineLabels(orderLines)
     const review: StoreCheckoutReview = { destination: meta.shippingMode === 'PICKUP' ? `تحویل حضوری: ${String(meta.pickupAddress || '')}` : meta.shippingAddress ? ['recipient', 'province', 'city', 'address', 'postalCode'].map(key => (meta.shippingAddress as Record<string, unknown>)[key]).filter(value => typeof value === 'string' && value).join('؛ ') : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است', delivery: delivery ? { date: delivery.date, slotLabel: delivery.slot.label } : null, lines: orderLines.map(line => ({ accountLabel: accountLabels.get(line) || '', id: line.line, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind, purchaseInfo: readPurchaseInfo(line.purchaseInfo), inputs: maskAnswers(openAnswers(line.inputs)).map(input => ({ label: input.label, value: input.value })) })), version: 1, fingerprint: reviewFingerprint, currency, subtotal: legacyNumber(subtotalMinor, currency), discount: legacyNumber(discountMinor, currency), shipping: legacyNumber(shippingMinor, currency), total: legacyNumber(amountMinor, currency), walletApplied: legacyNumber(creditMinor, currency), amountDue: legacyNumber(dueMinor, currency), gatewayLabel: gateway ? customerGatewayLabel(gateway) : 'کیف پول', gatewayFeePercent: gateway?.feePercent || 0, collect: carrier?.collect || false }
+    if (readyFirst && carrier) review.dispatch = {
+      choice: dispatchChoice, combinedFee: legacyNumber(carrier.feeMinor, currency), readyFirstFee: legacyNumber(readyFirst.feeMinor, currency),
+      groups: readyFirst.groups.map(group => ({ lines: group.lines, estimatedReadyOn: group.estimatedReadyOn, fee: legacyNumber(BigInt(group.feeMinor), currency), eta: group.eta })),
+    }
     return { ok: true, data: review }
   }
 
@@ -541,7 +570,13 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
         const address = meta.shippingAddress as Record<string, string>
         const freshInput = { lines: orderLines.filter(line => line.kind === 'PHYSICAL'), dest: { province: address.province || '', city: address.city || '', lat: address.lat, lng: address.lng }, itemMinor: physicalShippingSubtotal(orderLines, discountMinor), currency, memberFree: (await tierStanding(command.userId))?.freeShipping }
         const fresh = carrier ? await checkoutCarrier({ carrierId: carrier.carrierId, ...freshInput }, tx) : await checkoutCarrier({ carrierId: command.carrierId, ...freshInput }, tx)
-        if (carrier ? !fresh || fresh.feeMinor !== shippingMinor || fresh.quoteRevision !== carrier.quoteRevision : fresh !== null) throw new ShippingError('تعرفه یا شرایط ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید', 409, 'CARRIER_UNAVAILABLE')
+        if (carrier ? !fresh || fresh.feeMinor !== carrier.feeMinor || fresh.quoteRevision !== carrier.quoteRevision : fresh !== null) throw new ShippingError('تعرفه یا شرایط ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید', 409, 'CARRIER_UNAVAILABLE')
+        if (dispatchChoice === 'READY_FIRST' && fresh && readyFirst) {
+          const current = await quoteReadyFirstDispatch({ ...freshInput, lines: orderLines, discountMinor, carrierId: fresh.carrierId, expectedRevision: fresh.quoteRevision }, tx)
+          if (current.feeMinor !== shippingMinor || JSON.stringify(current.groups) !== JSON.stringify(readyFirst.groups)) {
+            throw new ShippingError('هزینه یا شرایط بسته‌ها تغییر کرده است؛ بازبینی نهایی را دوباره انجام دهید', 409, 'REVIEW_CHANGED')
+          }
+        }
       }
       if (hostingRenewServiceId) {
         const existingId = await claimRenewalCheckout(tx, command.userId, hostingRenewServiceId, meta.dueAt, amountMinor, currency)

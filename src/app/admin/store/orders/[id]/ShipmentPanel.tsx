@@ -125,7 +125,7 @@ export default function ShipmentPanel({ orderId, method, canIssue, onChanged }: 
       <a href={`/admin/store/shipments/labels?ids=${shipment.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost">چاپ برچسب پستی</a>
       <Link href="/admin/store/shipments" className="btn btn-ghost">همهٔ مرسوله‌ها</Link>
     </div>
-    {shipment.status !== 'CANCELLED' && <div className="sa-noprint sa-form">
+    {shipment.status !== 'CANCELLED' && !shipment.packages?.some(item => item.dispatch) && <div className="sa-noprint sa-form">
       <div className="sa-row">
         <label className="sa-field sa-grow"><span>کد رهگیری همهٔ بسته‌ها ({shipment.carrierName})</span><input className="input" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} /></label>
         <button type="button" className="btn btn-ghost" disabled={busy || code.trim() === shipment.trackingCode} onClick={() => void update({ trackingCode: code }, 'کد رهگیری ثبت شد و برای مشتری ارسال شد.')}>ثبت کد</button>

@@ -501,6 +501,13 @@ export async function transitionOrder(input: {
       await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, input.orderId)
     }
     if (['PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) await assertOrderDispatchReady(tx, input.orderId)
+    if (!virtual && to === 'CANCELLED') {
+      await lockOrderDispatch(tx, input.orderId)
+      const { splitHandoffExists } = await import('@/modules/shipping/server/carriers')
+      if (await splitHandoffExists(tx, input.orderId)) {
+        throw new StoreError('بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست', 409, 'PARTIAL_DISPATCH')
+      }
+    }
     if (!virtual && (to === 'SHIPPED' || to === 'DELIVERED')) {
       const membership = await tx.shipmentConsolidationMember.findFirst({
         where: { orderId: input.orderId, closedAt: null },
@@ -508,6 +515,12 @@ export async function transitionOrder(input: {
       })
       if (membership && membership.consolidation.shipmentId !== input.sourceShipmentId) {
         throw new StoreError('وضعیت ارسال مشترک را از بارنامهٔ آن تغییر دهید', 409, 'CONSOLIDATION_PENDING')
+      }
+      const { orderDispatchPlan } = await import('@/modules/shipping/server/carriers')
+      if (await orderDispatchPlan(tx, input.orderId) && !await tx.shipment.findFirst({
+        where: { id: input.sourceShipmentId ?? 0, orderId: input.orderId }, select: { id: true },
+      })) {
+        throw new StoreError('وضعیت ارسال این سفارش را برای هر بسته در بارنامه ثبت کنید', 409, 'DISPATCH_PARCEL_REQUIRED')
       }
     }
     if((to==='DELIVERED'||to==='SHIPPED')&&await tx.storePickup.findFirst({where:{orderId:input.orderId,status:{not:'COLLECTED'}},select:{orderId:true}}))throw new StoreError('این سفارش فقط با کد تحویل مشتری از صف تحویل حضوری بسته می‌شود',409)

@@ -9,6 +9,27 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-ninth slice — ready-first physical shipment (#33)
+
+The final cart review compares one shipment with two groups for a
+first-party ready item and a physical preorder. The carrier prices each
+group with its own weight and eligible subtotal. Checkout binds that
+selection and both charges into the reviewed fingerprint and the original
+paid order. Packing, tracking and handoff identify the exact goods in
+each parcel. The first handoff fences cancellation of the whole order.
+The existing return window starts when the entire order is delivered.
+
+The existing Docker Desktop app at port 3000 ran the split flow with one
+synthetic wallet debit and one paid invoice. Six fresh PostgreSQL suites,
+16 unit cases and three Edge views passed. An independent reviewer found
+the whole-order cancellation gap after partial handoff. The source fence
+and stale-approval and refund regressions passed, and the reviewer
+confirmed the correction. Synthetic records and tariff settings were removed.
+[Executed evidence](../evidence/store-professional-ready-first-2026-12-04.json).
+
+Thirty-five of 38 features are locally verified. Remaining IDs are
+13, 29 and 36.
+
 ## Twenty-eighth slice — one waybill for compatible paid orders (#15)
 
 The buyer can select two to five of their unshipped first-party physical

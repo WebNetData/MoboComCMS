@@ -2,6 +2,12 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #33 verified separate quote, packing and tracking groups for the
+ready-first checkout choice, with one paid invoice and a first-handoff
+cancellation fence. Six fresh PostgreSQL suites, 16 unit cases and three
+Edge views passed at port 3000. Thirty-five of 38 features verified locally.
+Remaining: 13, 29 and 36.
+
 Store #15 verified buyer-selected physical shipment consolidation when the
 prepaid/free carrier and delivery terms match. Migration 292, five fresh
 PostgreSQL suites and four Edge views on port 3000 passed. Thirty-four of 38

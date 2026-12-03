@@ -1,3 +1,6 @@
+Store professional #33 verifies choosing combined physical delivery or
+sending ready goods early, with exact paid freight and parcel tracking.
+
 Store professional #15 verifies optional consolidation of paid, eligible
 physical orders with one tracking record and separately preserved invoices.
 

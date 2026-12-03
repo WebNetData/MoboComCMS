@@ -4,6 +4,9 @@ import { parcelWeight, type CarrierSettings } from '@/modules/shipping/domain/ca
 import { parseGeoPoint } from '@/modules/shipping/domain/delivery-areas'
 import { chooseCarrierQuote, quoteCarrierOptions, type PricedQuote } from '@/modules/shipping/server/carrier-quotes'
 import { getCarrierSettings, carrierSettingsRevision } from './settings'
+import { freezeReadyFirstDispatch, type PhysicalDispatchLine } from '@/modules/shipping/domain/physical-dispatch-plan'
+import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
+import { ShippingError } from '@/modules/shipping/domain/shipping'
 
 export type LineWeight = { productId: number | null; quantity: number }
 export type PriceQuote = PricedQuote
@@ -33,4 +36,28 @@ export async function checkoutCarrier(input: Input & { carrierId?: unknown }, tx
   const priced = await quoteOptions(input, tx)
   if (!priced.enabled) return null
   return { ...chooseCarrierQuote(priced.options, input.carrierId), weightGrams: priced.weightGrams, quoteRevision: priced.revision }
+}
+
+type ReadyFirstQuoteInput = Omit<Input, 'lines' | 'itemMinor'> & {
+  lines: readonly (PhysicalDispatchLine & LineWeight & { totalMinor: bigint })[]
+  discountMinor: bigint
+  carrierId: string
+  expectedRevision: string
+}
+
+export async function quoteReadyFirstDispatch(input: ReadyFirstQuoteInput, tx?: Prisma.TransactionClient) {
+  const plan = freezeReadyFirstDispatch(input.lines)
+  const groups = []
+  for (const group of plan.groups) {
+    const included = (line: PhysicalDispatchLine) => group.lines.includes(line.line)
+    const quote = await checkoutCarrier({
+      carrierId: input.carrierId, dest: input.dest, currency: input.currency, memberFree: input.memberFree,
+      lines: input.lines.filter(included), itemMinor: physicalShippingSubtotal(input.lines, input.discountMinor, included),
+    }, tx)
+    if (!quote || quote.scheduled || quote.collect || quote.quoteRevision !== input.expectedRevision) {
+      throw new ShippingError('تعرفه یا روش ارسال برای دو بسته در دسترس نیست', 409, 'DISPATCH_CHOICE_UNAVAILABLE')
+    }
+    groups.push({ ...group, feeMinor: quote.feeMinor.toString(), eta: quote.eta, weightGrams: quote.weightGrams })
+  }
+  return { plan, groups, feeMinor: groups.reduce((sum, group) => sum + BigInt(group.feeMinor), 0n) }
 }

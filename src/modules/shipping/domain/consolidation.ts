@@ -38,6 +38,7 @@ export function consolidationDestination(order: {
   if (!order.productDelivery) return null
   const { address: snapshot, scheduledDate, scheduledSlot } = order.productDelivery
   const meta = parse(order.meta)
+  if (meta.physicalDispatch !== undefined) return null
   const shipping = object(meta.shipping)
   if (typeof shipping.carrierId !== 'string' || !shipping.carrierId ||
     !['PREPAID', 'FREE'].includes(String(shipping.paymentMode)) || shipping.collect === true) return null
