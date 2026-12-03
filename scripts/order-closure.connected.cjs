@@ -16,6 +16,7 @@ function instance(db) {
     '@/modules/wallet/server/wallet': { moveWallet: async (input) => { effects.push(`wallet:${input.idempotencyKey}`); return { ok: true } } },
     '@/modules/billing/server/billing': { voidOpenInvoice: async (invoiceId) => ({ voided: (await db.invoice.updateMany({ where: { id: invoiceId, status: { in: ['UNPAID', 'DRAFT'] } }, data: { status: 'VOID', paymentUrl: '' } })).count === 1 }) },
     '@/modules/store/server/orders': { transitionOrder: async (input) => { effects.push(`transition:${input.orderId}:${input.to}:${input.restock}`); await db.productDelivery.updateMany({ where: { orderId: input.orderId }, data: { status: input.to } }) } },
+    '@/modules/store/server/order-services': { alternativeChargeBlocksClosing: async () => false },
     '@/modules/marketplace/server/marketplace': { reverseSellerShare: async (orderId) => { effects.push(`seller:${orderId}`) } },
     '@/modules/store/server/marketing': { reverseOrderPoints: async (orderId) => { effects.push(`points:${orderId}`) } },
     '@/modules/catalog/server/code-stock': { syncCodeStock: async () => {} },

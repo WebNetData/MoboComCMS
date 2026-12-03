@@ -101,6 +101,9 @@ async function orderEligibility(order: LoadedOrder, settings: ReturnSettings, he
     physical: order.lines.some((line) => line.kind === 'PHYSICAL'),
     codes: held.size > 0,
   }, settings)
+  if ((view.cancel || view.return) && await (await import('@/modules/store/server/order-services')).alternativeChargeBlocksClosing(client, order.id)) {
+    return { ...view, cancel: false, return: false, reason: 'ابتدا وضعیت فاکتور اختلاف مبلغ جایگزین را از پشتیبانی پیگیری کنید.' }
+  }
   if (view.cancel) {
     const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
     if (await splitHandoffExists(client, order.id)) return { ...view, cancel: false, reason: 'بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست.' }

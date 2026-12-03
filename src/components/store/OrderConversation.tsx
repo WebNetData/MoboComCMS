@@ -10,7 +10,6 @@ import { TicketAttachmentList, TicketAttachmentPicker, ticketFormBody, type Tick
 import DeliveredDetails from '@/components/store/DeliveredDetails'
 import SecureRequests from '@/components/store/order-conversation/SecureRequests'
 import s from '@/components/support/ExpertOrderTicket.module.css'
-import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 import MessageReceipt from '@/components/support/MessageReceipt'
 import { useMessageViews } from '@/components/support/useMessageViews'
 import { BuyerOperationsStatus } from '@/components/store/expert-operations/OperationsPanel'
@@ -83,6 +82,5 @@ export default function OrderConversation({ orderId, resultOnly = false, present
     {error && <p role="alert">{error}</p>}
     {data?.ticket ? <ol className={s.thread} aria-label="پیام‌های گفتگو" tabIndex={0}>{data.ticket.messages.map(item => <li key={item.id} data-message-id={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? 'کارشناس' : 'شما'}</b>{item.createdAt && <time>{new Date(item.createdAt).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</time>}</div><p dir="auto">{item.text}</p><TicketAttachmentList files={item.attachments} />{!item.staff && <MessageReceipt value={item.receipt} />}</li>)}</ol> : <p className={s.hint}>برای این سفارش هنوز گفتگویی ثبت نشده است. در صورت نیاز پیام خود را ارسال کنید.</p>}
     {data?.status !== 'CANCELLED' && <>{!data?.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="customer" />}{!resultOnly && <form className={s.composer} onSubmit={send}><label><span>پیام شما</span><textarea className="input" rows={3} value={reply} onChange={event => setReply(event.target.value)} maxLength={4000} disabled={busy} aria-describedby={`order-conversation-security-${orderId}`} /></label><TicketAttachmentPicker files={files} onChange={setFiles} disabled={busy} /><small id={`order-conversation-security-${orderId}`} className={s.hint}>{EXPERT_TICKET_SECURITY}</small><div className={s.actions}><button type="submit" className="btn btn-primary" disabled={busy || !reply.trim() && !files.length}>{busy ? 'در حال ارسال…' : 'ارسال پاسخ'}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); setRevision(value => value + 1) }}>تازه‌سازی</button></div></form>}</>}
-    <ServicesPanel orderId={orderId} role="customer" />
   </section>
 }

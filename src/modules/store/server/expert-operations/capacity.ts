@@ -19,9 +19,9 @@ export function activeExpressSlots(now: Date, expertId: number, ignoreOrderId?: 
     ...(ignoreOrderId !== undefined && { orderId: { not: ignoreOrderId } }),
     OR: [
       { holdUntil: { gt: now }, order: { status: 'PENDING', OR: [{ invoice: null }, { invoice: { status: { in: ['DRAFT', 'UNPAID'] } } }] } },
-      { order: { AND: [
+      { compensatedAt: null, order: { AND: [
         { status: 'PAID', invoice: { status: 'PAID' } },
-        { OR: [{ assigneeId: null }, { assigneeId: { not: expertId } }] },
+        { OR: [{ assigneeId: null }, { assigneeId: { not: expertId }, storeWorkStartedAt: null }] },
         { OR: [{ productDelivery: null }, EXPERT_ASSIGNMENT_SCOPE] },
       ] } },
     ],

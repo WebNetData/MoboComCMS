@@ -20,6 +20,7 @@ import { openAnswers } from '@/modules/store/server/order-inputs'
 import { jalaliDayLabel } from '@/shared/time/jalali'
 import { lockOrderDispatch } from '@/modules/store/server/packing'
 import { lockOrderWork, orderVisibility, type OrderWorkScope } from '@/modules/store/server/order-work'
+import { storeDepositSummary } from '@/modules/store/server/deposit-plan'
 
 // Store orders are orders with a product (Order.productId is the first line).
 // Payment state lives on Order/Invoice; the physical/digital fulfilment state
@@ -374,14 +375,16 @@ function loadAdminOrder(orderId: number, scope?: OrderWorkScope) {
 export async function adminOrder(orderId: number, scope?: OrderWorkScope) {
   const order = await loadAdminOrder(orderId, scope)
   if (!order) return null
-  const [history, actors] = await Promise.all([
+  const [history, actors, deposit] = await Promise.all([
     db.order.aggregate({ where: { ...STORE_ORDER, ...(order.userId === null ? { id: order.id } : { userId: order.userId }), status: 'PAID' }, _count: { _all: true }, _sum: { totalMinor: true } }),
     db.user.findMany({ where: { id: { in: order.events.map((event) => event.actorId).filter((id): id is number => !!id) } }, select: { id: true, name: true, email: true } }),
+    storeDepositSummary(orderId),
   ])
   const view = orderDetailView(order)
   const deliveryTemplate = await orderDeliveryTemplate(order)
   return {
     deliveryTemplate,
+    deposit,
     ...view,
     assigneeId: order.assigneeId,
     canWork: !scope || scope.manager || order.assigneeId === scope.actorId,
@@ -501,11 +504,18 @@ export async function transitionOrder(input: {
       await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, input.orderId)
     }
     if (['PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) await assertOrderDispatchReady(tx, input.orderId)
-    if (!virtual && to === 'CANCELLED') {
+    if (to === 'CANCELLED') {
       await lockOrderDispatch(tx, input.orderId)
-      const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
-      if (await splitHandoffExists(tx, input.orderId)) {
-        throw new StoreError('بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست', 409, 'PARTIAL_DISPATCH')
+      if (virtual) {
+        const { alternativeChargeBlocksClosing } = await import('@/modules/store/server/order-services')
+        if (await alternativeChargeBlocksClosing(tx, input.orderId)) {
+          throw new StoreError('ابتدا فاکتور مابه‌التفاوت گزینهٔ جایگزین را تعیین تکلیف کنید', 409, 'SERVICE_ALTERNATIVE_BALANCE')
+        }
+      } else {
+        const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
+        if (await splitHandoffExists(tx, input.orderId)) {
+          throw new StoreError('بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست', 409, 'PARTIAL_DISPATCH')
+        }
       }
     }
     if (!virtual && (to === 'SHIPPED' || to === 'DELIVERED')) {

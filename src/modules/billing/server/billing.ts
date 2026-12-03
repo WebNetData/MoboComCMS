@@ -175,6 +175,20 @@ export async function markInvoicePaid(input: MarkPaidInput, client?: Prisma.Tran
     const totalPaidMinor = creditMinor + amountMinor
     const totalMinor = invoice.totalMinor || toMinor(invoice.total, currency)
     if (totalPaidMinor < totalMinor) return { ok: false as const, message: 'invoice is not fully paid' }
+    if (invoice.orderId !== null) {
+      const deposit = await tx.storeOrderDeposit.findUnique({
+        where: { invoiceId: invoice.id }, select: { orderId: true, depositMinor: true, totalMinor: true, currency: true },
+      })
+      if (deposit && (deposit.orderId !== invoice.orderId || deposit.currency !== currency ||
+        deposit.depositMinor !== creditMinor || deposit.totalMinor !== totalMinor || amountMinor !== deposit.totalMinor - deposit.depositMinor)) {
+        return { ok: false as const, message: 'مبلغ پرداخت باید دقیقاً با ماندهٔ فاکتور بیعانه برابر باشد' }
+      }
+      if (totalPaidMinor > totalMinor && await tx.orderServiceCharge.count({
+        where: { childOrderId: invoice.orderId, alternative: { isNot: null } },
+      })) {
+        return { ok: false as const, message: 'پرداخت باید دقیقاً برابر مبلغ فاکتور اختلاف قیمت باشد' }
+      }
+    }
     if (invoice.kind === 'PAY_COLLECTION' && (amountMinor !== totalMinor || creditMinor !== 0n)) return { ok: false as const, message: 'merchant payment requires the exact total' }
     const feeBps = Number.isInteger(input.feeBps) ? Number(input.feeBps) : Math.round((Number(input.feePercent) || 0) * 100)
     const feeMinor = bpsAmount(amountMinor, feeBps)
@@ -336,7 +350,7 @@ export async function releaseInvoiceCredit(invoiceId: number, description?: stri
       invoiceId: invoice.id, userId: invoice.userId, type: 'PURCHASE', status: 'DONE',
       OR: [{ currency, amountMinor: -creditMinor }, { currency: walletCurrency(currency), amountMinor: walletAmount(-creditMinor, currency) }],
     }, orderBy: { id: 'asc' } })
-    const move = await moveWallet({ userId: invoice.userId, amount: creditMinor.toString(), currency, type: 'REFUND', description: description || 'credit released for ' + invoice.number, orderId: invoice.orderId, invoiceId: invoice.id, idempotencyKey: 'invoice-credit-release:' + invoice.id, reversalOfId: original?.id }, tx)
+    const move = await moveWallet({ userId: invoice.userId, amount: minorToDecimal(creditMinor, currency), currency, type: 'REFUND', description: description || 'credit released for ' + invoice.number, orderId: invoice.orderId, invoiceId: invoice.id, idempotencyKey: 'invoice-credit-release:' + invoice.id, reversalOfId: original?.id }, tx)
     if (!move.ok) throw new Error(move.message || 'wallet credit release failed')
     return { ok: true as const, released: minorToNumber(creditMinor, currency), balance: move.balance, currency }
   })

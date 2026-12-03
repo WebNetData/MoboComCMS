@@ -159,6 +159,16 @@ async function handlePATCH(req: NextRequest) {
   }
 
   const gw = await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Gateway" WHERE id = ${id} FOR UPDATE`
+    const stored = await tx.gateway.findUnique({ where: { id } })
+    if (!stored) throw new PayError('درگاه یافت نشد', 404)
+    if ((['provider', 'fiat', 'feeBps', 'feePercent', 'minAmountMinor'] as const).some(key => data[key] !== undefined && data[key] !== stored[key]) ||
+      typeof data.instructions === 'string' && !data.instructions.trim() ||
+      typeof data.config === 'string' && targetProvider === 'CARD_TRANSFER' && autoTransferConfig(data.config).autoVerify) {
+      if (await tx.invoice.count({ where: { gatewayId: id, status: { in: ['UNPAID', 'DRAFT'] }, storeDeposit: { isNot: null } } })) {
+        throw new PayError('این درگاه ماندهٔ پرداخت‌نشدهٔ بیعانه دارد. پس از تسویه یا ابطال فاکتورها آن را تغییر دهید.', 409)
+      }
+    }
     if (b?.isDefault === true) {
       await tx.gateway.updateMany({ data: { isDefault: false } })
       data.isDefault = true
@@ -173,18 +183,20 @@ export async function DELETE(req: NextRequest) {
   if (!admin) return err('forbidden', 403)
   const id = Number(req.nextUrl.searchParams.get('id'))
   if (!id) return err('invalid id')
-  const gw = await db.gateway.findUnique({ where: { id } })
-  if (!gw) return err('not found', 404)
-
-  const used = await db.payment.count({ where: { gatewayId: id } }) + await db.payBaleCollection.count({ where: { gatewayId: id } })
-  if (used > 0) {
-    await db.gateway.update({ where: { id }, data: { active: false } })
-    return ok({ deactivated: true, reason: 'gateway has payments — deactivated instead of deleted' })
-  }
-  await db.invoice.updateMany({ where: { gatewayId: id }, data: { gatewayId: null } })
-  await db.order.updateMany({ where: { gatewayId: id }, data: { gatewayId: null } })
-  await db.gateway.delete({ where: { id } })
-  return ok({ deleted: true })
+  return db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Gateway" WHERE id = ${id} FOR UPDATE`
+    if (!await tx.gateway.findUnique({ where: { id }, select: { id: true } })) return err('not found', 404)
+    const used = await tx.payment.count({ where: { gatewayId: id } }) + await tx.payBaleCollection.count({ where: { gatewayId: id } }) +
+      await tx.storeOrderDeposit.count({ where: { invoice: { gatewayId: id } } })
+    if (used > 0) {
+      await tx.gateway.update({ where: { id }, data: { active: false } })
+      return ok({ deactivated: true, reason: 'gateway has payments or deposits — deactivated instead of deleted' })
+    }
+    await tx.invoice.updateMany({ where: { gatewayId: id }, data: { gatewayId: null } })
+    await tx.order.updateMany({ where: { gatewayId: id }, data: { gatewayId: null } })
+    await tx.gateway.delete({ where: { id } })
+    return ok({ deleted: true })
+  })
 }
 
 async function handlePUT(req: NextRequest) {

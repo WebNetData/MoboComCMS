@@ -28,6 +28,8 @@ import type { PreorderTerms } from '@/modules/store/domain/purchase-info'
 import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-details'
 import DeliveryDetailsEditor, { EMPTY_DELIVERY, draftFromTemplate, type DeliveryDraft } from '@/components/admin/store/DeliveryDetailsEditor'
 import { composeDeliveryDetails } from '@/modules/store/domain/delivery-details'
+import { DepositStatus } from '@/components/store/DepositStatus'
+import type { StoreDepositView } from '@/modules/store/domain/deposit-plan'
 
 type Detail = Assignment & {
   gift: { recipient: string; message: string; wrap: boolean } | null
@@ -41,6 +43,7 @@ type Detail = Assignment & {
   saleSource: string
   ownsExpertWork: boolean
   hasExpertWork: boolean
+  deposit: StoreDepositView | null
   customer: { id: number | null; name: string; email: string; phone: string; createdAt: string; paidOrders: number; spent: number }
   payments: { id: number; provider: string; status: string; amount: number; createdAt: string }[]
   events: { id: number; status: string; note: string; createdAt: string; visible: boolean; actor: string }[]
@@ -115,6 +118,7 @@ export default function StoreOrderPage() {
 
     <div className="sa-cols">
       <div className="sa-stack">
+        {data.deposit && <DepositStatus deposit={data.deposit} staff />}
         {data.orderStatus === 'PAID' && (data.manager || data.ownsExpertWork) && data.lines.some(line => line.kind === 'VIRTUAL') && <OrderConsultations orderId={data.id} />}
         {data.orderStatus === 'PAID' && data.manager && data.lines.some(line => line.kind === 'VIRTUAL') && <OrderEscalations orderId={data.id} role="manager" onChanged={refreshWork} />}
         {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderPauseRequests orderId={data.id} role="staff" revision={workRevision} onChanged={refreshWork} />}

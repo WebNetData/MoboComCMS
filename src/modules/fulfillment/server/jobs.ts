@@ -152,6 +152,7 @@ async function handle(job: { id: number; kind: string; orderId: number | null; s
       scheduledDate: typeof delivery.date === 'string' ? delivery.date : '',
       scheduledSlot: typeof delivery.slot?.label === 'string' ? delivery.slot.label : '',
     }, update: {} })
+    await import('@/modules/store/server/express-service').then(m => m.assignReservedExpressOrder(job.orderId!))
     await recordStoreSale(job.orderId).catch((error) => logEvent('error', 'store.sale_record_failed', { orderId: job.orderId, error }))
     // Marketplace: seller share and commission of each seller line.
     await import('@/modules/marketplace/server/marketplace').then((m) => m.recordMarketplaceSale(job.orderId!)).catch((error) => logEvent('error', 'marketplace.sale_record_failed', { orderId: job.orderId, error }))

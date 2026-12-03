@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
+import type { StoreCheckoutOption, StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
 import type { PurchaseInfo } from '@/modules/store/domain/purchase-info'
 import PreorderNotice from './PreorderNotice'
 import { money } from '@/modules/checkout/ui/client'
@@ -9,10 +9,12 @@ import styles from './FinalOrderReview.module.css'
 import { PurchaseTermsAndGuides } from './PurchasePromise'
 import type { PhysicalDispatchChoice } from '@/modules/shipping/domain/physical-dispatch-plan'
 import { jalaliDayLabel } from '@/shared/time/jalali'
+import { minorToNumber } from '@/shared/money'
 
 export type ReviewLine = { id: number; name: string; accountLabel?: string; variantName?: string; quantity: number; kind: string; inputs?: { label: string; value: string }[]; purchaseInfo?: PurchaseInfo }
 type Quote = StoreCheckoutReview
-type Props = { request: Record<string, unknown>; lines: ReviewLine[]; destination: string; schedule: string; disabled: boolean; busy: boolean; onConfirm: (fingerprint: string, dispatchChoice?: PhysicalDispatchChoice) => void }
+type Props = { request: Record<string, unknown>; lines: ReviewLine[]; destination: string; schedule: string; disabled: boolean; busy: boolean; onConfirm: (fingerprint: string, dispatchChoice?: PhysicalDispatchChoice, storeOption?: StoreCheckoutOption) => void }
+const formatMinor = (amount: string, currency: string) => money(minorToNumber(BigInt(amount), currency), currency, 'fa-IR')
 
 /** Mounted with the current checkout context as key, so edits discard old consent. */
 export default function FinalOrderReview({ request, lines, destination, schedule, disabled, busy, onConfirm }: Props) {
@@ -24,7 +26,9 @@ export default function FinalOrderReview({ request, lines, destination, schedule
   const [attempt, setAttempt] = useState(0)
   const [dispatchChoice, setDispatchChoice] = useState<PhysicalDispatchChoice>('COMBINED')
   const [dispatchOptions, setDispatchOptions] = useState<{ currency: string; combinedFee: number; readyFirstFee: number } | null>(null)
-  const payload = JSON.stringify({ ...request, ...(dispatchChoice === 'READY_FIRST' && { dispatchChoice }) })
+  const [storeOption, setStoreOption] = useState<StoreCheckoutOption>()
+  const [storeOptions, setStoreOptions] = useState<Pick<Quote, 'express' | 'deposit' | 'currency'> | null>(null)
+  const payload = JSON.stringify({ ...request, ...(dispatchChoice === 'READY_FIRST' && { dispatchChoice }), storeOption })
   useEffect(() => {
     if (!open) return
     const node = dialog.current
@@ -46,6 +50,8 @@ export default function FinalOrderReview({ request, lines, destination, schedule
       setQuote(body.review)
       const dispatch: Quote['dispatch'] = body.review.dispatch
       setDispatchOptions(dispatch ? { currency: body.review.currency, combinedFee: dispatch.combinedFee, readyFirstFee: dispatch.readyFirstFee } : null)
+      const current: Quote = body.review
+      setStoreOptions(current.express || current.deposit ? { express: current.express, deposit: current.deposit, currency: current.currency } : null)
     }).catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'ارتباط برقرار نشد') })
     return () => controller.abort()
   }, [open, payload, attempt])
@@ -54,6 +60,11 @@ export default function FinalOrderReview({ request, lines, destination, schedule
     if (choice === dispatchChoice) return
     setQuote(null)
     setDispatchChoice(choice)
+  }
+  const chooseStoreOption = (choice?: StoreCheckoutOption) => {
+    if (choice === storeOption) return
+    setQuote(null)
+    setStoreOption(choice)
   }
   return <>
     <button ref={trigger} type="button" className="sh-btn sh-btn-primary sh-pay" disabled={disabled || busy} onClick={() => setOpen(true)}>{busy ? 'در حال ثبت سفارش…' : 'بازبینی نهایی و ادامه'}</button>
@@ -85,6 +96,25 @@ export default function FinalOrderReview({ request, lines, destination, schedule
             </li>)}
           </ul>}
         </fieldset>}
+        {storeOptions && <fieldset className={styles.dispatch}>
+          <legend>شیوهٔ ثبت سفارش</legend>
+          <label><input type="radio" name="store-purchase-option" checked={!storeOption} onChange={() => chooseStoreOption()} />
+            <span>خرید عادی <small>پرداخت کامل با روش انتخاب‌شده</small></span>
+          </label>
+          {storeOptions.express && <label><input type="radio" name="store-purchase-option" checked={storeOption === 'EXPRESS'} disabled={!storeOptions.express.canPay} onChange={() => chooseStoreOption('EXPRESS')} />
+            <span>سرویس فوری <small>شروع کار تا {storeOptions.express.startWithinMinutes.toLocaleString('fa-IR')} دقیقه پس از پرداخت کامل از کیف پول · {formatMinor(storeOptions.express.surchargeMinor, storeOptions.currency)} هزینهٔ اضافه</small>
+              <small>پیش‌نیاز شروع: {storeOptions.express.requirements}</small>
+              <small>اگر کار در مهلت شروع نشود، هزینهٔ سرویس فوری به کیف پول برمی‌گردد.</small>
+              {!storeOptions.express.canPay && <small>موجودی کیف پول برای سرویس فوری کافی نیست.</small>}
+            </span>
+          </label>}
+          {storeOptions.deposit && <label><input type="radio" name="store-purchase-option" checked={storeOption === 'DEPOSIT'} disabled={!storeOptions.deposit.canPay} onChange={() => chooseStoreOption('DEPOSIT')} />
+            <span>پرداخت بیعانه <small>{formatMinor(storeOptions.deposit.depositMinor, storeOptions.currency)} اکنون از کیف پول</small>
+              <small>{formatMinor(storeOptions.deposit.balanceMinor, storeOptions.currency)} پیش از تحویل از طریق {storeOptions.deposit.gatewayLabel}</small>
+              {!storeOptions.deposit.canPay && <small>موجودی کیف پول برای بیعانه کافی نیست.</small>}
+            </span>
+          </label>}
+        </fieldset>}
         {!quote && !error && <p role="status" className={styles.notice}>در حال بررسی قیمت، تخفیف و شرایط فعلی…</p>}
         {error && <div role="alert" className={styles.notice}><p>{error}</p><button type="button" className="sh-btn" onClick={() => setAttempt(value => value + 1)}>تلاش دوباره</button></div>}
         {quote && <section aria-label="مبالغ نهایی سفارش"><dl className={styles.totals}>
@@ -92,11 +122,13 @@ export default function FinalOrderReview({ request, lines, destination, schedule
           {quote.discount > 0 && <div><dt>تخفیف</dt><dd>−{money(quote.discount, quote.currency, 'fa-IR')}</dd></div>}
           <div><dt>ارسال و خدمات حمل در این پرداخت</dt><dd>{money(quote.shipping, quote.currency, 'fa-IR')}</dd></div>
           {quote.collect && <div><dt>کرایهٔ حمل</dt><dd>جداگانه، هنگام تحویل</dd></div>}
-          {quote.walletApplied > 0 && <div><dt>از کیف پول</dt><dd>{money(quote.walletApplied, quote.currency, 'fa-IR')}</dd></div>}
-          <div className={styles.due}><dt>قابل پرداخت</dt><dd>{money(quote.amountDue, quote.currency, 'fa-IR')}</dd></div>
+          {quote.storeOption === 'EXPRESS' && quote.express && <div><dt>هزینهٔ سرویس فوری</dt><dd>{formatMinor(quote.express.surchargeMinor, quote.currency)}</dd></div>}
+          {quote.walletApplied > 0 && <div><dt>{quote.storeOption === 'DEPOSIT' ? 'بیعانه از کیف پول' : 'از کیف پول'}</dt><dd>{money(quote.walletApplied, quote.currency, 'fa-IR')}</dd></div>}
+          {quote.storeOption && <div><dt>جمع سفارش</dt><dd>{money(quote.total, quote.currency, 'fa-IR')}</dd></div>}
+          <div className={styles.due}><dt>{quote.storeOption === 'DEPOSIT' ? 'مانده برای پرداخت بعدی' : 'قابل پرداخت'}</dt><dd>{money(quote.amountDue, quote.currency, 'fa-IR')}</dd></div>
         </dl><p className={styles.payment}>روش پرداخت: {quote.gatewayLabel}{quote.gatewayFeePercent > 0 ? `؛ کارمزد اعلام‌شدهٔ درگاه ${quote.gatewayFeePercent.toLocaleString('fa-IR')}٪ است و پیش از پرداخت در فاکتور نمایش داده می‌شود` : ''}</p><p className={styles.payment}>موجودی و ظرفیت پس از ثبت سفارش رزرو می‌شود. تغییر اطلاعات یا قیمت، به بازبینی دوباره نیاز دارد.</p></section>}
       </div>
-      <footer className={styles.footer}><button type="button" className="sh-btn" onClick={close}>برگشت و ویرایش</button><button type="button" className="sh-btn sh-btn-primary" disabled={!quote || disabled || busy} onClick={() => { if (quote) { const { fingerprint, dispatch } = quote; close(); onConfirm(fingerprint, dispatch?.choice === 'READY_FIRST' ? dispatch.choice : undefined) } }}>تأیید و ثبت سفارش</button></footer>
+      <footer className={styles.footer}><button type="button" className="sh-btn" onClick={close}>برگشت و ویرایش</button><button type="button" className="sh-btn sh-btn-primary" disabled={!quote || quote.storeOption !== storeOption || disabled || busy} onClick={() => { if (quote) { const { fingerprint, dispatch, storeOption } = quote; close(); onConfirm(fingerprint, dispatch?.choice === 'READY_FIRST' ? dispatch.choice : undefined, storeOption) } }}>{quote?.storeOption === 'DEPOSIT' ? 'پرداخت بیعانه و ثبت سفارش' : quote?.storeOption === 'EXPRESS' ? 'پرداخت و ثبت سرویس فوری' : 'تأیید و ثبت سفارش'}</button></footer>
     </dialog>}
   </>
 }

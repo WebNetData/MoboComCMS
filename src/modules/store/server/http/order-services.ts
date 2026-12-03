@@ -6,7 +6,8 @@ import { originIsThisSite } from '@/platform/http/origin-policy'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { StoreError } from '@/modules/store/domain/store'
-import { changeOrderCharge, changeOrderCase, readOrderServices } from '@/modules/store/server/order-services'
+import { changeOrderAlternative, changeOrderCharge, changeOrderCase, payAlternativeDifference, readOrderServices } from '@/modules/store/server/order-services'
+import { buyerStoreAccess } from './line-delivery'
 
 type Context = { params: Promise<{ id: string }> }
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
@@ -19,12 +20,25 @@ async function handle(req: NextRequest, { params }: Context, staff: boolean) {
   else actor = await requireUser(req)
   if (!actor) return reply({ error: 'ابتدا وارد حساب شوید' }, 401)
   try {
+    if (!staff) {
+      const denied = await buyerStoreAccess(actor.id)
+      if (denied) return denied
+    }
     if (!(await rateLimitStrict(`store:services:${actor.id}`, write ? 40 : 180, 60000)).ok) return reply({ error: 'کمی بعد تلاش کنید' }, 429)
     const id = Number((await params).id)
     if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw new StoreError('شناسه سفارش معتبر نیست')
     if (!write) return reply(await readOrderServices(id, actor, staff))
     const input = await readJsonObject(req, 16_384)
-    return reply(await (['open-case', 'case', 'replace-code'].includes(String(input.action)) ? changeOrderCase : changeOrderCharge)(req, actor, id, staff, input))
+    const action = String(input.action)
+    if (action === 'pay-alternative') {
+      if (staff) throw new StoreError('این پرداخت با تأیید خریدار انجام می‌شود', 403)
+      return reply(await payAlternativeDifference(req, actor, id, input))
+    }
+    if (['open-case', 'case', 'replace-code'].includes(action)) return reply(await changeOrderCase(req, actor, id, staff, input))
+    if (['offer-alternative', 'accept-alternative', 'reject-alternative', 'cancel-alternative'].includes(action)) {
+      return reply(await changeOrderAlternative(req, actor, id, staff, input))
+    }
+    return reply(await changeOrderCharge(req, actor, id, staff, input))
   } catch (error) {
     if (error instanceof StoreError || error instanceof JsonBodyError) return reply({ error: error.message }, error.status)
     if (error && typeof error === 'object' && 'code' in error && ['P2002', 'P2034'].includes(String(error.code))) return reply({ error: 'سفارش هم‌زمان تغییر کرد؛ تازه کنید' }, 409)

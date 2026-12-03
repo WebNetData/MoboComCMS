@@ -2,6 +2,8 @@ import { parseExpertOperationsPolicy, normalizeExpertOperationsPolicy } from '@/
 import { StoreError } from '@/modules/store/domain/store'
 import { createSectionSettingsHistory, sectionSettingsRevision } from '@/modules/settings/server/section-history'
 import type { SectionSettingsContext } from '@/modules/settings/server/section-history'
+import { db } from '@/platform/database/prisma'
+import { normalizeCurrency } from '@/shared/money'
 
 const SETTING_KEY = 'store.expert-operations.v1'
 const policyHistory = () => createSectionSettingsHistory(
@@ -25,6 +27,16 @@ export async function saveExpertOperationsPolicy(input: unknown, context: Sectio
   let normalized
   try { normalized = parseExpertOperationsPolicy(input) }
   catch (error) { throw new StoreError(error instanceof Error ? error.message : 'تنظیمات روند کارشناس معتبر نیست', 422) }
+  const express = normalized.templates.filter(template => template.express)
+  if (express.length) {
+    const products = await db.product.findMany({
+      where: { id: { in: express.map(template => template.productId) }, kind: 'VIRTUAL', digitalMode: 'MANUAL', sellerId: null },
+      select: { id: true, currency: true },
+    })
+    if (express.some(template => !products.some(product => product.id === template.productId && normalizeCurrency(product.currency) === template.express!.currency))) {
+      throw new StoreError('سرویس فوری برای محصول مجازی فروشگاه با تحویل کارشناسی و ارز منطبق قابل تنظیم است', 422)
+    }
+  }
   normalized.autoAssignActorId = normalized.autoAssign ? context.actor.id : null
   const history = policyHistory()
   const before = await history.read()

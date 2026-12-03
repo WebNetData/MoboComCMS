@@ -25,7 +25,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |10|Downloadable service completion report|Store line delivery|Implemented; native PG and actual download/access passed|
 |11|Multiple account destinations with independent inputs/results|Store lines, Checkout|Implemented and verified locally; coordinated cutover required|
 |12|Destination outage sales pause|Catalog, Store|Locally verified on fresh PostgreSQL and five actual browser views, including pause, variant choice, retained cart and resumption|
-|13|Buyer-selected fulfillment alternatives and financial differences|Store, Billing|Audit pending|
+|13|Buyer-selected fulfillment alternatives and financial differences|Store, Billing|Verified locally with consent, exact difference, original history and delivery fence ([spec](ORDER_ALTERNATIVES.md))|
 |14|Protected requested documents and correction states|Store secure requests, Support|Implemented locally with encrypted PDF/image submissions and versioned correction history ([spec](REQUESTED_DOCUMENTS.md))|
 |15|Consolidate physical shipments across own orders|Store, Shipping|Verified locally with buyer consent, one carrier waybill and tracking on both orders ([spec](SHIPMENT_CONSOLIDATION.md))|
 |17|Account ownership and use restrictions|Catalog purchase terms|Implemented; actual Admin save/public and frozen terms passed|
@@ -33,11 +33,11 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |19|Scheduled digital gifts with secure recipient access|Store gifts, Identity, Notifications|Verified on local PostgreSQL and in buyer and recipient browser flows ([spec](DIGITAL_GIFTS.md))|
 |20|Checkout funnel reporting by product/device/stage|Analytics, Store reports|Verified locally on PostgreSQL and in the purchase and report browser flows|
 |21|Admin purchase/shipping simulator without a real sale|Checkout policy, Shipping|Verified locally with shared buyer carrier quotes and two browser layouts|
-|29|Deposit and remaining balance before delivery|Billing, Wallet, Store|Audit pending|
+|29|Deposit and remaining balance before delivery|Billing, Wallet, Store|Verified locally with wallet deposit, exact balance settlement, and delivery after settlement ([spec](DEPOSIT_PLAN.md))|
 |31|Short-lived buyer readiness for live secure input|Store secure requests, Inbox|Verified locally on PostgreSQL and in the buyer and assigned expert browser flows|
 |33|Combined vs ready-first physical delivery choice|Shipping, Checkout|Verified locally with reviewed parcel prices, exact packing and buyer tracking ([spec](PHYSICAL_DISPATCH_CHOICE.md))|
 |35|Failed-delivery attempts and rescheduling|Shipping, Billing|Implemented and verified on main port 3000 ([spec](REDELIVERY.md))|
-|36|Express service with real bounded capacity and terms|Store expertise, Catalog, Billing|Audit pending|
+|36|Express service with real bounded capacity and terms|Store expertise, Catalog, Billing|Verified locally with wallet purchase, reserved expert capacity, start deadline and late-start credit ([spec](EXPRESS_SERVICE.md))|
 |37|Periodic availability/integrity checks of sold files|Store files, Media, Operations|Verified locally through the queue, private blob checks and staff browser views|
 |38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Verified on local PostgreSQL and in Admin and buyer views. [Code recall](STOCK_RECALL.md), [file recall](FILE_RECALL.md).|
 |39|Customer pause request with expert decision|Store expert work, Support|Locally validated: exact-holder proposal/hold/resume, native275-migration DB and actual buyer/staff/mixed browser passed|

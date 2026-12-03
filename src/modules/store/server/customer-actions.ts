@@ -8,6 +8,8 @@ export type CustomerOrderAction =
   | { kind: 'secure'; count: number }
   | { kind: 'conversation'; ticketId: number }
   | { kind: 'charge'; count: number }
+  | { kind: 'alternative'; count: number }
+  | { kind: 'alternative-payment' }
   | { kind: 'payment'; invoiceNumber: string }
 
 const waitingTicket = (userId: number) => ({
@@ -29,7 +31,7 @@ export async function customerOrderActions(userId: number, orderId?: number, rea
       user: { is: { status: 'ACTIVE', erasedAt: null } },
       OR: [
         { AND: [EXPERT_ASSIGNMENT_SCOPE, openWork] },
-        { AND: [VIRTUAL_ORDER, { productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING'] } } }, serviceCharges: { some: charges } }] },
+        { AND: [VIRTUAL_ORDER, { productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING'] } } }, OR: [{ serviceCharges: { some: charges } }, { alternatives: { some: offered } }] }] },
       ],
     },
     select: {
@@ -41,9 +43,10 @@ export async function customerOrderActions(userId: number, orderId?: number, rea
       },
       serviceCharges: {
         where: charges,
-        select: { status: true, childOrder: { select: { invoice: { select: { number: true } } } } },
+        select: { status: true, alternative: { select: { status: true } }, childOrder: { select: { invoice: { select: { number: true } } } } },
         orderBy: { id: 'asc' },
       },
+      _count: { select: { alternatives: { where: offered } } },
     },
   })
   const results = new Map<number, CustomerOrderAction[]>()
@@ -64,9 +67,13 @@ export async function customerOrderActions(userId: number, orderId?: number, rea
     const offeredCount = order.serviceCharges.filter(charge => charge.status === 'OFFERED').length
     if (!mixed && ['PENDING', 'PROCESSING'].includes(order.productDelivery?.status || '')) {
       if (offeredCount) actions.push({ kind: 'charge', count: offeredCount })
+      if (order._count.alternatives) actions.push({ kind: 'alternative', count: order._count.alternatives })
       for (const charge of order.serviceCharges) {
         const invoice = charge.childOrder?.invoice
-        if (charge.status === 'ACCEPTED' && invoice) actions.push({ kind: 'payment', invoiceNumber: invoice.number })
+        if (charge.status === 'ACCEPTED' && invoice) {
+          if (charge.alternative?.status === 'ACCEPTED') actions.push({ kind: 'alternative-payment' })
+          else if (!charge.alternative) actions.push({ kind: 'payment', invoiceNumber: invoice.number })
+        }
       }
     }
     if (actions.length) results.set(order.id, actions)

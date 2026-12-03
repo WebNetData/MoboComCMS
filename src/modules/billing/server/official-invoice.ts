@@ -44,7 +44,7 @@ export async function officialInvoice(number: string, viewer: { id: number; admi
       plan: { select: { name: true } },
       product: { select: { name: true, sku: true } },
       gateway: { select: { name: true, provider: true } },
-      order: { select: { id: true, meta: true, customerName: true, customerPhone: true, lines: { orderBy: { line: 'asc' }, select: { name: true, variantName: true, sku: true, quantity: true, unitPriceMinor: true, listPriceMinor: true, totalMinor: true } }, productDelivery: { select: { address: true } } } },
+      order: { select: { id: true, meta: true, customerName: true, customerPhone: true, expressSlot: { select: { surchargeMinor: true, currency: true } }, lines: { orderBy: { line: 'asc' }, select: { name: true, variantName: true, sku: true, quantity: true, unitPriceMinor: true, listPriceMinor: true, totalMinor: true } }, productDelivery: { select: { address: true } } } },
     },
   })
   if (!invoice || (!viewer.admin && invoice.userId !== viewer.id)) return null
@@ -62,6 +62,11 @@ export async function officialInvoice(number: string, viewer: { id: number; admi
   let shippingMinor = 0n
   if (invoice.order?.lines.length) {
     lines = invoice.order.lines
+    const express = invoice.order.expressSlot
+    if (express?.currency === currency) lines = [...lines, {
+      name: 'هزینهٔ سرویس فوری', sku: '', quantity: 1,
+      unitPriceMinor: express.surchargeMinor, listPriceMinor: express.surchargeMinor, totalMinor: express.surchargeMinor,
+    }]
     couponMinor = minorOf(meta.discountMinor)
     shippingMinor = minorOf(meta.shippingMinor)
   } else {

@@ -9,6 +9,7 @@ import { cleanText } from '@/modules/store/server/marketing/gift-cards'
 import { runStockAlerts } from '@/modules/store/server/marketing/back-in-stock'
 import { runCartRecovery } from '@/modules/store/server/marketing/abandoned-carts'
 import { minorToDecimal } from '@/shared/money'
+import { storeAdjustmentPayment } from '@/modules/billing/server/store-adjustments'
 
 /** Counter composes the same points ledger/rules inside its financial transaction. */
 export async function counterClub(tx: Prisma.TransactionClient, input: { userId: number; orderId: number; totalMinor: bigint; currency: string; redeem: number; key: string }, phase: 'REDEEM' | 'EARN') {
@@ -94,21 +95,56 @@ async function awardOrder(settings: LoyaltySettings, order: { id: number; userId
   try { shipping = BigInt(JSON.parse(order.meta || '{}').shippingMinor || 0) } catch { shipping = 0n }
   const before = await tierOf(settings, order.userId)
   const points = pointsFor(settings, tomanOf(order.totalMinor - shipping, order.currency), before.tier.multiplier)
-  // Zero-point orders still get a row, so they are not looked at again.
-  const entry = points > 0
-    ? await addPoints(order.userId, points, 'EARN_ORDER', `order:${order.id}`, `خرید سفارش #${order.id}`, order.id)
-    : await db.loyaltyEntry.create({ data: { userId: order.userId, points: 0, kind: 'EARN_ORDER', note: `سفارش #${order.id}`, orderId: order.id, idempotencyKey: `order:${order.id}` } }).catch(() => null)
-  if (!entry || points <= 0) return false
+  const awarded = await db.$transaction(async tx => {
+    if (/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL || '')) await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`
+    if (!await tx.order.count({ where: { id: order.id, status: { in: ['PAID', 'COMPLETED'] } } })) return 0
+    const key = `order:${order.id}`
+    if (await tx.loyaltyEntry.findUnique({ where: { idempotencyKey: key } })) return 0
+    // Zero-point orders receive a ledger row so later batches skip them.
+    await tx.loyaltyEntry.create({ data: { userId: order.userId, points, kind: 'EARN_ORDER', note: `خرید سفارش #${order.id}`, orderId: order.id, idempotencyKey: key } })
+    if (!points) return 0
+    await tx.loyaltyAccount.upsert({
+      where: { userId: order.userId }, create: { userId: order.userId, balance: points, lifetime: points },
+      update: { balance: { increment: points }, lifetime: { increment: points } },
+    })
+    const adjustments = await tx.payment.findMany({
+      where: { ...storeAdjustmentPayment, orderId: order.id }, select: { amountMinor: true, eventKey: true }, orderBy: { id: 'asc' },
+    })
+    let remaining = points
+    for (const payment of adjustments) {
+      remaining -= await reverseStoreAdjustmentPoints(tx, order, -payment.amountMinor, payment.eventKey!, points)
+    }
+    return remaining
+  })
+  if (!awarded) return false
   await signupBonus(settings, order.userId)
   const after = await tierOf(settings, order.userId)
   const upgraded = after.tier.id !== before.tier.id
   await notify({
     userId: order.userId, kind: 'LOYALTY', dedupeKey: `loyalty:order:${order.id}`,
-    titleFa: upgraded ? `تبریک! به سطح ${after.tier.name} باشگاه مشتریان رسیدید` : `${points.toLocaleString('fa-IR')} امتیاز باشگاه مشتریان گرفتید`,
-    titleEn: upgraded ? `You reached ${after.tier.name}` : `You earned ${points} points`,
+    titleFa: upgraded ? `تبریک! به سطح ${after.tier.name} باشگاه مشتریان رسیدید` : `${awarded.toLocaleString('fa-IR')} امتیاز باشگاه مشتریان گرفتید`,
+    titleEn: upgraded ? `You reached ${after.tier.name}` : `You earned ${awarded} points`,
     bodyFa: `بابت سفارش #${order.id}. موجودی امتیاز: ${(after.account?.balance || 0).toLocaleString('fa-IR')}`, bodyEn: '', href: '/dashboard/club',
   })
   return true
+}
+
+/** Composed with the partial wallet refund under the canonical Order lock. */
+export async function reverseStoreAdjustmentPoints(tx: Prisma.TransactionClient, order: { id: number; userId: number; totalMinor: bigint }, refundedMinor: bigint, key: string, knownEarned?: number) {
+  const { id: orderId, userId, totalMinor } = order
+  if (knownEarned === undefined) {
+    await tx.loyaltyAccount.updateMany({ where: { userId }, data: { balance: { increment: 0 } } })
+  }
+  const idempotencyKey = `order:${orderId}:reverse:${key}`
+  if (await tx.loyaltyEntry.findUnique({ where: { idempotencyKey } })) return 0
+  const entries = await tx.loyaltyEntry.findMany({ where: { orderId }, select: { points: true, kind: true } })
+  const earned = knownEarned ?? entries.filter(row => row.kind === 'EARN_ORDER').reduce((sum, row) => sum + row.points, 0)
+  const reversed = -entries.filter(row => row.kind === 'REVERSE_ORDER').reduce((sum, row) => sum + row.points, 0)
+  const points = Math.min(earned - reversed, reversalPoints(earned, refundedMinor, totalMinor))
+  if (points <= 0) return 0
+  await tx.loyaltyEntry.create({ data: { userId, points: -points, kind: 'REVERSE_ORDER', note: `اصلاح امتیاز سفارش #${orderId}`, orderId, idempotencyKey } })
+  await tx.loyaltyAccount.update({ where: { userId }, data: { balance: { decrement: points }, lifetime: { decrement: points } } })
+  return points
 }
 
 /** Takes back the points of a refunded part of an order (cancellation or return). */
@@ -116,20 +152,8 @@ export async function reverseOrderPoints(orderId: number, refundedMinor: bigint,
   const order = await db.order.findUnique({ where: { id: orderId }, select: { userId: true, totalMinor: true } })
   if (!order || order.userId === null) return
   const buyerId = order.userId
-  const idempotencyKey = `order:${orderId}:reverse:${key}`
   try {
-    await db.$transaction(async (tx) => {
-      // Take the member's account row first: a second refund of the same order waits here and then
-      // reads the first one's reversal, so two refunds together never take back more than was earned.
-      await tx.loyaltyAccount.updateMany({ where: { userId: buyerId }, data: { balance: { increment: 0 } } })
-      const entries = await tx.loyaltyEntry.findMany({ where: { orderId }, select: { points: true, kind: true } })
-      const earned = entries.filter((row) => row.kind === 'EARN_ORDER').reduce((sum, row) => sum + row.points, 0)
-      const reversed = -entries.filter((row) => row.kind === 'REVERSE_ORDER').reduce((sum, row) => sum + row.points, 0)
-      const points = Math.min(earned - reversed, reversalPoints(earned, refundedMinor, order.totalMinor))
-      if (points <= 0) return
-      await tx.loyaltyEntry.create({ data: { userId: buyerId, points: -points, kind: 'REVERSE_ORDER', note: `برگشت امتیاز سفارش #${orderId}`, orderId, idempotencyKey } })
-      await tx.loyaltyAccount.update({ where: { userId: buyerId }, data: { balance: { decrement: points }, lifetime: { decrement: points } } })
-    })
+    await db.$transaction(tx => reverseStoreAdjustmentPoints(tx, { id: orderId, userId: buyerId, totalMinor: order.totalMinor }, refundedMinor, key))
   } catch (error) {
     if ((error as { code?: string }).code !== 'P2002') throw error // this refund's reversal is already recorded
   }

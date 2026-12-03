@@ -35,6 +35,9 @@ import { buyerStoreAccess } from '@/modules/store/server/http/line-delivery'
 import { customerOrderActions } from '@/modules/store/server/customer-actions'
 import { serviceCompletionReport } from '@/modules/store/server/completion-report'
 import { BuyerActionPanel, BuyerActionSummary, DownloadCompletionReport } from '@/components/store/CustomerOrderControls'
+import { DepositStatus } from '@/components/store/DepositStatus'
+import { storeDepositSummary } from '@/modules/store/server/deposit-plan'
+import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 /** «۳ ساعت پیش» from a moment, at the largest unit that is at least one. */
@@ -155,13 +158,14 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const deliveries = mixedCart || showStoreActions && hasVirtualLine
     ? customerOrderLineDeliveries(user, order.id, false).catch(() => undefined)
     : Promise.resolve(undefined)
-  const [codes, handoff, serviceOrders, ownedLineDeliveries, actionOrders, report, qualityLines] = await Promise.all([
+  const [codes, handoff, serviceOrders, ownedLineDeliveries, actionOrders, report, qualityLines, deposit] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
     deliveries,
     showStoreActions ? customerOrderActions(user, order.id) : null,
     showStoreActions ? serviceCompletionReport(user, order.id) : null,
     canAccessStore && order.lines.some(line => line.lineId > 0) ? deliveries.then(rows => buyerFulfillmentQuality(user, order.id, rows)) : [],
+    storeDepositSummary(order.id, user),
   ])
   const lineDeliveries = ownedLineDeliveries ?? []
   const actions = actionOrders?.get(order.id) || []
@@ -191,7 +195,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     </dl>
     {order.gift && <section className="sx-my-card"><h2>سفارش هدیه</h2><p>برای {order.gift.recipient}{order.gift.wrap ? ' · با بسته‌بندی هدیه' : ''}</p>{order.gift.message && <p dir="auto">{order.gift.message}</p>}{order.invoiceStatus === 'PAID' && <Link className="sx-link" href={`/dashboard/orders/${order.id}/gift`}>مشاهده و چاپ رسید هدیه بدون قیمت</Link>}</section>}
     {order.pickup&&<section className="sx-my-card"><h2>تحویل از فروشگاه</h2><p>{order.pickup.status==='READY'?'سفارش آمادهٔ مراجعه است':order.pickup.status==='COLLECTED'?'سفارش از فروشگاه تحویل گرفته شد':'پس از آماده‌شدن سفارش پیامک ارسال می‌شود'}</p>{order.pickup.code&&<p>کد تحویل: <strong dir="ltr">{order.pickup.code}</strong></p>}</section>}
-    {order.paymentUrl && <div className="sx-alert is-warn"><span>این سفارش هنوز پرداخت نشده است.</span><a href={order.paymentUrl} className="sx-btn is-primary">پرداخت سفارش</a></div>}
+    {deposit ? <DepositStatus deposit={deposit} /> : order.paymentUrl && <div className="sx-alert is-warn"><span>این سفارش هنوز پرداخت نشده است.</span><a href={order.paymentUrl} className="sx-btn is-primary">پرداخت سفارش</a></div>}
     <ReorderPanel orderId={order.id} />
     <DeliveryChangePanel orderId={order.id} />
     {showStoreActions && order.lines.some(line => line.kind === 'PHYSICAL') && <ShipmentConsolidationPanel orderId={order.id} base={base} />}
@@ -201,6 +205,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {pendingHandoff && <HandoffCard delivery={pendingHandoff} tracker={tracker} />}
     {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
     {showConversation && <OrderConversation orderId={order.id} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
+    {showConversation && <ServicesPanel orderId={order.id} role="customer" />}
     {report && <DownloadCompletionReport orderId={order.id} />}
     {hasLineDelivery && <CustomerQueueStatus orderId={order.id} />}
     {showStoreActions && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderEscalations orderId={order.id} role="customer" />}

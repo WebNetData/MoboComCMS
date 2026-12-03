@@ -1,6 +1,14 @@
 # Store shipping areas and parcel tracking — 2026-12-02
 
-## Store professional backlog — 2026-12-03, in progress
+## Store professional backlog — 2026-12-04
+
+Store #13, #29 and #36 are locally verified. Alternatives preserve the original
+invoice and order line while settling any difference. Deposits keep the
+canonical order unpaid until exact settlement. Express uses existing staffing
+capacity and wallet payment, with a timed surcharge credit when work starts
+late. Migration 294, nine fresh PostgreSQL suites and seven Edge views on the
+original port 3000 image passed. All 38 selected features have scoped local
+verification. [Handoff](../docs/agent/handoffs/STORE_PROFESSIONAL.md#final-financial-options--2026-12-04).
 
 Store #33 verified separate quote, packing and tracking groups for the
 ready-first checkout choice, with one paid invoice and a first-handoff

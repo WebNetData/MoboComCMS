@@ -1,3 +1,6 @@
 export { readOrderServices } from './order-services/read'
 export { changeOrderCharge, assertOrderChargesSettled, notifyServiceChargePaid, serviceChargeNoticeCurrent } from './order-services/charges'
 export { changeOrderCase } from './order-services/cases'
+export { changeOrderAlternative } from './order-services/alternatives'
+export { alternativeChargeBlocksClosing, availableAlternative, selectedOrderAlternative } from './order-services/alternative-state'
+export { payAlternativeDifference } from './order-services/alternative-payment'

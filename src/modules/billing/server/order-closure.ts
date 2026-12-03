@@ -6,7 +6,9 @@ import { releaseInventoryReservation } from '@/modules/catalog/server/inventory'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { canMoveTo } from '@/modules/store/domain/store'
 import { moveWallet } from '@/modules/wallet/server/wallet'
-import { legacyNumber, minorToNumber, normalizeCurrency } from '@/shared/money'
+import { legacyNumber, minorToDecimal, minorToNumber, normalizeCurrency } from '@/shared/money'
+import { PayError } from '@/modules/billing/domain/pay'
+import { creditedStoreAdjustments } from '@/modules/billing/server/store-adjustments'
 
 // An order and its invoice close together: an unpaid order that is cancelled cannot be paid afterwards, and a refunded
 // invoice does not leave its order open to be shipped. A refund with a return request goes through that request instead
@@ -49,32 +51,60 @@ export async function refundPaidInvoice(invoice: Invoice & { gateway?: { provide
   const { orderId } = invoice
   const currency = normalizeCurrency(invoice.currency)
   const claim = await db.$transaction(async (tx) => {
+    let alternativeWallet = false
     if (orderId) {
+      const alternativeParent = await tx.orderServiceCharge.findFirst({
+        where: { childOrderId: orderId, alternative: { isNot: null } }, select: { orderId: true },
+      })
+      if (alternativeParent) await lockOrder(tx, alternativeParent.orderId)
       await lockOrder(tx, orderId)
+      if (alternativeParent) {
+        const fresh = await tx.invoice.findUnique({ where: { id: invoice.id }, select: { walletAppliedMinor: true, totalMinor: true, userId: true, currency: true } })
+        if (!fresh || fresh.totalMinor !== input.totalMinor || fresh.walletAppliedMinor !== input.walletMinor ||
+          fresh.userId !== invoice.userId || normalizeCurrency(fresh.currency) !== currency) return 'GONE'
+        alternativeWallet = input.walletMinor > 0n && invoice.userId !== null
+      }
+      const { alternativeChargeBlocksClosing } = await import('@/modules/store/server/order-services')
+      if (await alternativeChargeBlocksClosing(tx, orderId)) return 'ALTERNATIVE_BALANCE'
       const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
       if (await splitHandoffExists(tx, orderId)) {
         const delivery = await tx.productDelivery.findUnique({ where: { orderId }, select: { status: true } })
         if (delivery?.status !== 'DELIVERED') return 'PARTIAL_DISPATCH'
       }
       if(await tx.hostingOperation.count({where:{orderId,status:{in:['QUEUED','RUNNING','PENDING','UNKNOWN','BLOCKED']}}}))return 'HOSTING'
+      if (await creditedStoreAdjustments(tx, orderId)) return 'ADJUSTED'
       if (await tx.returnRequest.count({ where: { orderId, status: { in: ['REQUESTED', 'APPROVED', 'REFUNDED'] } } })) return 'RETURNS'
     }
     const changed = await tx.invoice.updateMany({ where: { id: invoice.id, status: 'PAID' }, data: { status: 'REFUNDED' } })
     if (changed.count !== 1) return 'GONE'
+    if (alternativeWallet && invoice.userId !== null) {
+      const credit = await moveWallet({
+        userId: invoice.userId, orderId, invoiceId: invoice.id, amount: minorToDecimal(input.walletMinor, currency),
+        currency, type: 'REFUND', description: `بازپرداخت اختلاف قیمت ${invoice.number}`,
+        idempotencyKey: `invoice-refund-wallet:${invoice.id}`,
+      }, tx)
+      if (!credit.ok) throw new PayError('بازپرداخت اختلاف قیمت به کیف پول انجام نشد', 409)
+    }
     await tx.payment.create({ data: {
       userId: invoice.userId, orderId, invoiceId: invoice.id, gatewayId: invoice.gatewayId,
       provider: invoice.gateway?.provider || 'MANUAL', providerTxnId: invoice.providerTxnId,
       eventKey: `invoice:${invoice.id}:refund`, amount: -legacyNumber(input.totalMinor, currency), amountMinor: -input.totalMinor,
       currency, status: 'REFUNDED', raw: JSON.stringify({ source: 'admin', by: input.by }), confirmedAt: new Date(),
     } })
-    return 'CLAIMED'
+    return alternativeWallet ? 'CLAIMED_WITH_WALLET' : 'CLAIMED'
+  }).catch(error => {
+    if (error instanceof PayError) return 'WALLET_REFUSED' as const
+    throw error
   })
   if (claim === 'HOSTING') return { ok: false, status: 409, message: 'نتیجهٔ عملیات سرویس یا دامنه هنوز قطعی نیست؛ ابتدا از مرکز عملیات کلاد بررسی کنید' }
   if (claim === 'PARTIAL_DISPATCH') return { ok: false, status: 409, message: 'بخشی از سفارش ارسال شده و بازپرداخت کل فاکتور پیش از تعیین وضعیت همهٔ بسته‌ها در دسترس نیست' }
   if (claim === 'RETURNS') return { ok: false, status: 409, message: 'این سفارش درخواست لغو یا مرجوعی دارد؛ بازپرداخت را از صفحهٔ همان درخواست انجام دهید' }
+  if (claim === 'ADJUSTED') return { ok: false, status: 409, message: 'بخشی از مبلغ قبلاً بازگشته است؛ مانده را از مسیر لغو یا مرجوعی سفارش بازپرداخت کنید' }
+  if (claim === 'ALTERNATIVE_BALANCE') return { ok: false, status: 409, message: 'ابتدا فاکتور مابه‌التفاوت گزینهٔ جایگزین را تعیین تکلیف کنید' }
   if (claim === 'GONE') return { ok: false, status: 409, message: 'وضعیت فاکتور تغییر کرده است؛ صفحه را تازه کنید' }
+  if (claim === 'WALLET_REFUSED') return { ok: false, status: 409, message: 'بازپرداخت اختلاف قیمت به کیف پول انجام نشد' }
 
-  if (input.walletMinor > 0n && invoice.userId !== null) await moveWallet({ userId: invoice.userId, amount: legacyNumber(input.walletMinor, currency), currency, type: 'REFUND', description: `refund wallet portion of ${invoice.number}`, invoiceId: invoice.id, orderId, idempotencyKey: `invoice-refund-wallet:${invoice.id}` })
+  if (claim !== 'CLAIMED_WITH_WALLET' && input.walletMinor > 0n && invoice.userId !== null) await moveWallet({ userId: invoice.userId, amount: legacyNumber(input.walletMinor, currency), currency, type: 'REFUND', description: `refund wallet portion of ${invoice.number}`, invoiceId: invoice.id, orderId, idempotencyKey: `invoice-refund-wallet:${invoice.id}` })
   if (!orderId) return { ok: true }
 
   // The invoice is refunded from here on: what follows closes its order, and a failure is logged rather than undoing that.

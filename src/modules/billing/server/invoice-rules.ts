@@ -72,7 +72,8 @@ export async function closeInvoice(invoice: Closable, reason: 'FX_RATE' | 'EXPIR
     await db.order.updateMany({ where: { id: invoice.orderId, status: { notIn: ['PAID', 'REFUNDED'] } }, data: { status: 'CANCELLED' } }).catch(() => undefined)
   }
   const href = await againHref(invoice.orderId)
-  if (action === 'delete' && closed.creditOk) {
+  const deposit = action === 'delete' && await db.storeOrderDeposit.findUnique({ where: { invoiceId: invoice.id }, select: { orderId: true } })
+  if (action === 'delete' && closed.creditOk && !deposit) {
     // The record goes; the customer's message stays. Only a void invoice whose credit went back is removed.
     const credit = await releaseInvoiceCredit(invoice.id, `credit released ${invoice.number} (deleted: ${reason})`)
     if (credit.ok) {

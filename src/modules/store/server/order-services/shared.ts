@@ -25,7 +25,7 @@ export async function source(tx: Prisma.TransactionClient, orderId: number, acto
   const order = await tx.order.findFirst({ where: { id: orderId, status: 'PAID', ...VIRTUAL_ORDER, ...(staff ? { assigneeId: actor.id } : { userId: actor.id }), productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING', 'DELIVERED'] } } } }, include: { productDelivery: true, expertWork: true } })
   if (!order || order.userId === null) throw new StoreError('سفارش در دسترس نیست', 404)
   if (!staff && lock && (await tx.order.updateMany({ where: { id: orderId, userId: actor.id, status: 'PAID', updatedAt: order.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), order.updatedAt.getTime() + 1)) } })).count !== 1) throw new StoreError('سفارش هم‌زمان تغییر کرد', 409)
-  return order
+  return { ...order, userId: order.userId }
 }
 export async function serviceMessage(tx: Prisma.TransactionClient, orderId: number, actor: ServiceActor, staff: boolean, message: string) {
   const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true, assigneeId: true } })

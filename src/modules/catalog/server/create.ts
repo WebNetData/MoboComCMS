@@ -11,6 +11,7 @@ import { adoptEditorStock } from './locations'
 import { replaceDeviceCompatibility } from './device-compatibility'
 import { assertCanonicalSourceSlugAvailable } from '@/modules/content/server/canonical-alias'
 import { catalogPublicationIssuesById } from './quality'
+import { saveStoreDepositBps } from './store-deposit-settings'
 
 /** Validate an inactive draft before a browser-driven producer spends account usage. */
 export async function validateCatalogDraft(body: Record<string, unknown>) { await productInput(body) }
@@ -21,11 +22,14 @@ export async function createCatalogProduct(body: Record<string, unknown>, actor:
   if (body.bundles !== undefined && (!Array.isArray(body.bundles) || body.bundles.length)) throw Error('Save the product before composing bundles')
   const row = await db.$transaction(async tx => {
     if (typeof body.slug === 'string') await assertCanonicalSourceSlugAvailable('product', body.slug, 0, tx)
-    const created = await tx.product.create({ data: input.data as any })
+    let created = await tx.product.create({ data: input.data as any })
     assertPreorderDelivery(created)
     if (body.categoryIds !== undefined) await replaceExtraCategories(tx, created.id, await validateExtraCategories(tx, body.categoryIds, created.categoryId, created.kind))
     if (input.variants) await saveVariants(tx, created.id, input.variants)
     await adoptEditorStock(tx, created.id, actor.id)
+    if (body.storeDepositBps !== undefined) {
+      created = await saveStoreDepositBps(tx, await tx.product.findUniqueOrThrow({ where: { id: created.id } }), body.storeDepositBps)
+    }
     if (relationships) await replaceProductRelationships(tx, created.id, relationships)
     if (body.deviceCompatibility !== undefined) await replaceDeviceCompatibility(tx, created.id, body.deviceCompatibility)
     if (created.active) {

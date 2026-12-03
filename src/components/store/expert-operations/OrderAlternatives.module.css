@@ -1,0 +1,130 @@
+.section {
+  scroll-margin-block-start: var(--sds-size-space-600);
+}
+
+.original,
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--sds-size-space-300);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.original {
+  padding: var(--sds-size-space-300);
+  border: var(--sds-size-stroke-border) solid var(--border);
+  border-radius: var(--sds-size-radius-200);
+}
+
+.original > div,
+.amounts > div {
+  display: grid;
+  gap: var(--sds-size-space-100);
+  min-inline-size: 0;
+}
+
+.original span,
+.amounts dt,
+.meta {
+  color: var(--muted);
+  font-size: .85rem;
+  line-height: 1.65;
+}
+
+.original strong,
+.amounts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.amounts dd {
+  font-weight: 650;
+}
+
+.offer,
+.options,
+.option,
+.confirm {
+  display: grid;
+  gap: var(--sds-size-space-300);
+  min-inline-size: 0;
+}
+
+.section :is(div, button)[hidden] {
+  display: none;
+}
+
+.options {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.option,
+.confirm {
+  padding: var(--sds-size-space-300);
+  border: var(--sds-size-stroke-border) solid var(--border);
+  border-radius: var(--sds-size-radius-200);
+  background: var(--bg-soft);
+}
+
+.option[data-selected='true'] {
+  border-inline-start: var(--sds-size-space-100) solid var(--primary);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.optionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sds-size-space-200);
+}
+
+.section :is(h4, h5, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+.offer {
+  padding-block-start: var(--sds-size-space-100);
+}
+
+.offer :global(.input) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+}
+
+.confirm {
+  background: var(--card);
+}
+
+.settlement,
+.error {
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.settlement[data-settlement='PAYMENT_REQUIRED'] {
+  color: var(--sds-color-text-warning-default);
+}
+
+.settlement:is([data-settlement='PAID'], [data-settlement='WALLET_CREDIT']) {
+  color: var(--sds-color-text-positive-default);
+}
+
+.error {
+  color: var(--sds-color-text-danger-default);
+}

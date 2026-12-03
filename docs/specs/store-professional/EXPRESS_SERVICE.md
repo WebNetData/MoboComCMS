@@ -15,19 +15,26 @@ assignments and active express reservations. Slot claims use the existing
 expert profile lock. Count an assigned express order once when it converts
 from an unpaid reservation into live work.
 
-The system keeps the paid terms and deadline in the purchased order. Unpaid
-reservations expire and stop taking capacity. Paid reservations move to the
-existing specialist queue and assignment commands. Staff see their deadline
-and buyer-action pauses. The order records SLA start, first actual work,
-pause durations and missed deadline states. A missed deadline needs an
-observable remedy through the existing service and Billing owners.
+The initial purchase lane uses full wallet payment. Stock reservation, wallet
+debit, paid invoice, deadline and durable fulfillment job commit together.
+The start commitment is available when a qualified specialist has a live
+presence lease and sufficient capacity. Paid reservations feed the canonical
+assignment command. The specialist and buyer see the start deadline in the
+existing order. The clock continues to run until actual work starts, including
+if a buyer response or a staff handoff is pending.
 
-Acceptance covers concurrent purchase and assignment, capacity reduction and
-expired expert presence, abandoned or late payments, independent pending and
-paid states, stale reviews, and cancellation or refund. No external gateway
-or customer communication is required for local synthetic verification.
+The existing fulfillment worker compensates a missed start deadline, once,
+with an exact refund of the surcharge to the buyer's wallet. The order remains
+available for normal work. This credit reduces the amount eligible for a later
+return. The deadline and result stay in the order even if the manager changes
+the current product terms.
 
-## Capacity implementation checkpoint
+Acceptance covers concurrent purchase and assignment, expired expert presence,
+stale reviews, atomic wallet settlement, assignment, a timely start and
+idempotent late-start compensation. Synthetic local verification exercises
+Billing, Wallet, notifications and PostgreSQL.
+
+## Capacity and local operation
 
 The starter scope supports a single first-party manual service line. A hold
 expires after 20 minutes or at the end of the expert's presence lease,
@@ -37,6 +44,7 @@ fulfillment initializes. Converting its reservation into assignment consumes
 one slot. Migration 293 and allocation tests ran in fresh isolated
 PostgreSQL inside the existing local stack.
 
-The customer checkout option, manager terms form, payment-before-expiry
-claim, deadline projection and missed-deadline remedy remain in progress.
-The existing localhost:3000 runtime still has migration 292.
+Migration 294 adds the deadline outcome and its searchable worker state.
+The local main runtime keeps its original image at port 3000. That preview's
+global background scheduler is disabled in its existing Compose override.
+The connected tests invoke the actual deadline processor with synthetic orders.

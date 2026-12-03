@@ -1,3 +1,21 @@
+## Store financial purchase options — 2026-12-04
+
+An accepted alternative uses a supplemental invoice for a positive difference
+or an exact partial Wallet refund for a negative difference. The parent
+Order lock serializes selection, delivery and closure. An active supplemental
+invoice must be resolved before closing the original paid order.
+
+The full-price deposit invoice remains open after the linked wallet debit.
+Billing accepts the exact remainder and releases the deposit once on void.
+Express places the paid invoice and deadline in the same wallet transaction.
+Its exact late-start credit reduces later refund capacity with club points
+reversed once. Migration 294 preserves all three histories.
+
+Independent source reviews covered settlement, refund and cancellation. The
+direct staff-cancellation gap was corrected and the connected regression
+passed. Nine fresh PostgreSQL suites and seven Edge views passed on the
+existing local Docker image. See [local verification](../evidence/store-professional-financial-options-2026-12-04.json).
+
 ## Store ordinary-SMS coalescing compatibility — 2026-12-03
 
 Store46 groups only explicitly verified ordinary primary-thread TICKET_REPLY SMS

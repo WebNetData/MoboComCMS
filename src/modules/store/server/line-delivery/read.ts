@@ -10,6 +10,7 @@ import { deliveryVersion, type DeliveryVersionSummary } from './version'
 
 export type CustomerLineDelivery = {
   accountLabel: string
+  alternative: { id: number; title: string } | null
   lineId: number; line: number; productId: number | null; name: string; variantName: string; image: string; quantity: number; kind: string
   mode: LineDeliveryMode; staffFallback: boolean; status: string; statusLabel: string; version: number; deliveredAt: string | null; expiresAt: string | null
   currentVersion: number; versions: DeliveryVersionSummary[]; canRevise: boolean
@@ -23,6 +24,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
     invoice: { select: { status: true, paidAt: true } }, productDelivery: true,
     lines: { orderBy: { line: 'asc' }, include: { delivery: { select: { version: true, digitalDelivery: includeDetails, deliveredAt: true, expiresAt: true, erasedAt: true, revisions: { orderBy: { version: 'desc' }, take: 49, select: { version: true, reason: true, createdAt: true, erasedAt: true } } } }, product: { select: { digitalMode: true, codesWhenEmpty: true } } } },
     returns: { where: { status: 'REFUNDED' }, select: { lines: true } },
+    alternatives: { where: { status: 'ACCEPTED' }, take: 1, select: { id: true, lineId: true, title: true } },
   } })
   if (!order) return []
   if (selected?.version !== undefined) {
@@ -92,7 +94,9 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
       (includeDetails ? values.length === 1 : held.filter(code => !code.recalledAt).length === 1)
     const canGift = canAccess && status === 'DELIVERED' && (giftableFiles || giftableCodes) &&
       line.kind === 'VIRTUAL' && line.sellerId === null && line.quantity === 1 && returned === 0 && order.saleSource === 'ONLINE'
-    return { accountLabel: accountLabels.get(line) || '', lineId: line.id, line: line.line, productId: line.productId, name: line.name, variantName: line.variantName, image: line.image, quantity: line.quantity, kind: line.kind,
+    const choice = order.alternatives[0]
+    return { accountLabel: accountLabels.get(line) || '', alternative: choice?.lineId === line.id ? { id: choice.id, title: choice.title } : null,
+      lineId: line.id, line: line.line, productId: line.productId, name: line.name, variantName: line.variantName, image: line.image, quantity: line.quantity, kind: line.kind,
       mode, staffFallback: mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF', status, statusLabel: LINE_DELIVERY_LABEL[status] || status, version: receipt?.version || 0, currentVersion: receipt?.currentVersion || 0, versions: receipt?.versions || [], canRevise: canAccess && !!result && (mode === 'MANUAL' || mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF' && !held.length) && (receipt?.currentVersion || 0) < 50, deliveredAt: deliveredAt?.toISOString() || null, expiresAt: expiresAt?.toISOString() || null,
       canAccess, canEvaluate, canGift, canComplete: paid && !dead && line.kind === 'VIRTUAL' && !result && line.sellerStatus !== 'CANCELLED' && returned < line.quantity && (mode === 'MANUAL' || mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF' && !held.length) && status !== 'DELIVERED',
       purchaseInfo, details, codes: values, files, orderHref: `/dashboard/orders/${order.id}`, supportHref: `/dashboard/orders/${order.id}#order-conversation`, legacyShared: shared && mode === 'MANUAL' }
