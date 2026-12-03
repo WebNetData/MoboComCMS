@@ -4,11 +4,13 @@
 
 Owner authorized all38 selected Store features. Continue `.mobocom/store-professional`,
 `feat/store-professional-2026-12-03`, based on merged PR561/main66cc2f5f.
-First slice1/2/10/17/18 passed7 native PG suites,67 units, types/scoped gates,
-20 actual themed/responsive axe-clean views, real download/Admin save/checkout
-and a detected/restored stale-review fault. Separate delegated review was blocked
-by model quota. #8 prototype has4 units; integration/browser pending. Other32 remain
-pending; do not describe the whole request as done. [Current files, checks,
+First slice1/2/10/17/18 is local commit a3a6918b. Second slice implements7/8 and
+review fixes: native exact-owner/CAS/quota/erasure/search/read-only cart,47 scoped
+units, types/gates,16 further themed/responsive axe-clean views and actual lost
+committed-response recovery with storage denied. One order/invoice/debit per case;
+partial replay navigates to the existing order. Independent source rereview found
+no blocking issue after fixes. Seven of38 selected features locally validated;
+other31 remain pending. Do not describe the whole request as done. [Current files, checks,
 private runtime, gaps and next action](../docs/agent/handoffs/STORE_PROFESSIONAL.md).
 
 ## Store purchase library continuation — 2026-12-03

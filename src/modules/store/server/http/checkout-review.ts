@@ -39,7 +39,7 @@ export async function POST_review(req: NextRequest) {
       command.productId = idOf(body.productId); command.variantId = idOf(body.variantId)
       if (!command.productId) return reply({ error: 'محصول معتبر نیست' }, 400)
     } else {
-      command.lines = (await cartCheckoutLines({ userId: user.id, token: req.cookies.get(CART_COOKIE)?.value || null })).lines
+      command.lines = (await cartCheckoutLines({ userId: user.id, token: req.cookies.get(CART_COOKIE)?.value || null }, true)).lines
     }
     const result = await previewStoreCheckout(command)
     return result.ok ? reply({ review: result.data }) : reply({ error: result.message, code: result.code }, result.status)

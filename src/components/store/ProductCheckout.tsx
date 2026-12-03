@@ -35,6 +35,9 @@ export default function ProductCheckout({ item, delivery, gateways, orderPauseNo
   const [gatewayRef, setGatewayRef] = useState(() => gateways.find((g) => g.isDefault)?.ref || gateways[0]?.ref || '')
   const [balance, setBalance] = useState(0)
   const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
+  const attempt = useRef<Parameters<typeof startCheckout>[0] | null>(null)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState<{ code: string; message: string; needed: number; currency?: string } | null>(null)
   const errorRef = useRef<HTMLDivElement>(null)
 
@@ -78,21 +81,33 @@ export default function ProductCheckout({ item, delivery, gateways, orderPauseNo
       }
 
   async function pay(fingerprint: string) {
-    if (missing || (!pickup && !address)) return
+    if (missing || (!pickup && !address) || inFlight.current || pending) return
+    attempt.current = { ...checkoutInput, expectedReview: fingerprint }
+    await submitAttempt()
+  }
+
+  async function submitAttempt() {
+    if (inFlight.current || !attempt.current) return
+    inFlight.current = true
     setBusy(true); setError(null)
     try {
-      const result = await startCheckout({ ...checkoutInput, expectedReview: fingerprint })
+      const result = await startCheckout(attempt.current)
       if (result.ok) {
-        if (result.paid || result.invoiceUrl) router.push(`/payment/result?invoice=${result.invoiceNumber}`)
-        else if (result.paymentUrl) window.location.href = result.paymentUrl
+        setPending(false); attempt.current = null
+        if (!result.paid && result.paymentUrl) window.location.href = result.paymentUrl
+        else if (result.invoiceNumber) router.push(`/payment/result?invoice=${encodeURIComponent(result.invoiceNumber)}`)
+        else if (result.invoiceUrl) router.push(result.invoiceUrl)
+        else router.push(`/dashboard/orders/${result.orderId}`)
         return
       }
+      if (result.unresolved) { setPending(true); return }
+      setPending(false); attempt.current = null
       if (result.code === 'DELIVERY_SLOT_FULL' || result.code === 'DELIVERY_SLOT_INVALID') { setSlotId(''); await refreshSchedule() }
       if (result.code === 'ADDRESS_NOT_FOUND') await reload()
       setError({ code: result.code, message: result.message, needed: result.needed, currency: result.currency })
     } catch {
-      setError({ code: 'NETWORK_ERROR', message: 'ارتباط برقرار نشد. وضعیت سفارش‌ها را بررسی و دوباره تلاش کنید.', needed: 0 })
-    } finally { setBusy(false) }
+      setPending(true)
+    } finally { inFlight.current = false; setBusy(false) }
   }
 
   return <div className="sh-checkout" dir="rtl">
@@ -182,8 +197,8 @@ export default function ProductCheckout({ item, delivery, gateways, orderPauseNo
           {balance > 0 && <div><dt>از کیف پول</dt><dd>−{fmt(Math.min(balance, total))}</dd></div>}
           <div className="sh-total"><dt>مبلغ قابل پرداخت</dt><dd>{fmt(Math.max(0, total - balance))}</dd></div>
         </dl>
-        <FinalOrderReview key={JSON.stringify([checkoutInput, item, balance])} request={{ ...checkoutInput, kind: 'product' }} lines={[{ id: item.productId, name: item.name, variantName: item.variantName, quantity: 1, kind: 'PHYSICAL', purchaseInfo: item.purchaseInfo }]} destination={pickup ? `تحویل حضوری: ${delivery.pickup?.address || ''}` : address ? `${address.recipient}؛ ${address.city}؛ ${address.address}` : ''} schedule={!pickup && slot && day ? `${fullDate.format(asDate(day.date))}؛ ساعت ${slot.label}` : ''} disabled={!!missing} busy={busy} onConfirm={fingerprint => void pay(fingerprint)} />
-        {missing && <p className="sh-muted sh-center">{missing}</p>}
+        {pending ? <div className="sh-notice" role="status"><p>نتیجهٔ درخواست قبلی مشخص نیست. بررسی ادامه با همان اطلاعاتی انجام می‌شود که تأیید کردید.</p><button type="button" className="sh-btn sh-btn-primary" disabled={busy} onClick={() => void submitAttempt()}>بررسی و ادامهٔ سفارش قبلی</button> <Link href="/dashboard/orders">سفارش‌های من</Link></div> : <><FinalOrderReview key={JSON.stringify([checkoutInput, item, balance])} request={{ ...checkoutInput, kind: 'product' }} lines={[{ id: item.productId, name: item.name, variantName: item.variantName, quantity: 1, kind: 'PHYSICAL', purchaseInfo: item.purchaseInfo }]} destination={pickup ? `تحویل حضوری: ${delivery.pickup?.address || ''}` : address ? `${address.recipient}؛ ${address.city}؛ ${address.address}` : ''} schedule={!pickup && slot && day ? `${fullDate.format(asDate(day.date))}؛ ساعت ${slot.label}` : ''} disabled={!!missing} busy={busy} onConfirm={fingerprint => void pay(fingerprint)} />
+        {missing && <p className="sh-muted sh-center">{missing}</p>}</>}
         <p className="sh-fineprint">{pickup?'کالا پس از پرداخت و آماده‌سازی، با کد تحویل به شما داده می‌شود.':'با ثبت سفارش، زمان ارسال برای شما رزرو می‌شود. سفارش پرداخت‌نشده پس از دو ساعت آزاد می‌شود.'}</p>
         <div ref={errorRef} tabIndex={-1} className="sh-error-slot">
           {error && (SHIPPING_CODES.has(error.code) ? <p className="sh-notice is-error" role="alert">{error.message}</p> : <CheckoutError code={error.code} message={error.message} needed={error.needed} currency={error.currency || item.currency} />)}

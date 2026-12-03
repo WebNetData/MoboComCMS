@@ -1,0 +1,25 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright')
+const f=JSON.parse(fs.readFileSync(process.argv[2]||'var/professional/fixture.private.json','utf8')),out=path.resolve('var/professional/search-browser')
+assert.equal(f.baseURL,'http://localhost:3128');fs.mkdirSync(out,{recursive:true})
+const results={checks:[],views:[],errors:[]}
+;(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
+ const ctx=await browser.newContext({locale:'fa-IR',baseURL:f.baseURL}),page=await ctx.newPage();ctx.setDefaultTimeout(45000);ctx.setDefaultNavigationTimeout(120000)
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===f.baseURL?r.continue():r.abort());page.on('pageerror',e=>results.errors.push(e.message))
+ for(const [width,theme]of[[1440,'light'],[1440,'dark'],[390,'light'],[390,'dark']]){
+  await page.setViewportSize({width,height:980});await ctx.addCookies([{name:'theme',value:theme,url:f.baseURL}]);await page.goto('/products?kind=VIRTUAL&available=1',{waitUntil:'domcontentloaded'})
+  const helper=page.locator('details').filter({has:page.getByText('محصول مورد نظرتان را توصیف کنید',{exact:true})});await helper.locator('summary').click()
+  const input=helper.getByRole('searchbox',{name:'توضیح کوتاه برای جست‌وجو'});await input.fill('حساب دیجیتال زیر ۵ هزار تومان')
+  await helper.getByRole('checkbox',{name:'محصول دیجیتال',exact:true}).waitFor();await helper.getByRole('checkbox',{name:'زیر 5 هزار تومان',exact:true}).waitFor()
+  assert((await helper.innerText()).includes('متن جست‌وجو: حساب'))
+  const prompt = page.getByRole('dialog',{name:'اعلان‌ها',exact:true}); await prompt.waitFor({state:'visible',timeout:1500}).catch(()=>{}); if(await prompt.isVisible()) await prompt.getByRole('button',{name:'بعداً',exact:true}).click()
+  await page.evaluate(source=>{const script=document.createElement('script');script.nonce=document.querySelector('script[nonce]')?.nonce||'';script.textContent=source;document.head.appendChild(script)},fs.readFileSync(require.resolve('axe-core'),'utf8'))
+  const violations=await helper.evaluate(root=>window.axe.run(root,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}).then(value=>value.violations)),overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)
+  const name=`intent-${width}-${theme}`;await helper.screenshot({path:path.join(out,name+'.png'),caret:'initial'});await page.screenshot({path:path.join(out,name+'-page.png'),fullPage:true,caret:'initial'});results.views.push({name,overflow,violations:violations.map(v=>v.id)});assert.equal(violations.length,0);assert(!overflow)
+  await helper.getByRole('checkbox',{name:'زیر 5 هزار تومان',exact:true}).uncheck();assert((await helper.innerText()).includes('حساب زیر 5 هزار تومان'));await helper.getByRole('checkbox',{name:'زیر 5 هزار تومان',exact:true}).check()
+  await helper.getByRole('button',{name:'جست‌وجو با این انتخاب‌ها'}).click();await page.waitForURL(url=>url.searchParams.get('max')==='5000'&&url.searchParams.get('q')==='حساب')
+  await page.getByRole('link',{name:/حذف فیلتر تا/}).waitFor();assert.equal(new URL(page.url()).searchParams.get('kind'),'VIRTUAL');assert.equal(new URL(page.url()).searchParams.get('available'),'1')
+  await page.getByRole('link',{name:/حذف فیلتر تا/}).click();await page.waitForURL(url=>!url.searchParams.has('max'));assert.equal(new URL(page.url()).searchParams.get('q'),'حساب')
+ }
+ results.checks.push('Actual public phrase input, visible opt-out and preserved text, real URL/current filters and removable price chip in desktop/mobile both themes')
+ assert.deepEqual(results.errors,[])
+}finally{fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));await browser.close()};console.log(JSON.stringify(results))})().catch(error=>{console.error(error);process.exitCode=1})

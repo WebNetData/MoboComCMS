@@ -9,8 +9,15 @@ placement and one debit on replay, rejects stale terms/price/destination/current
 address, and detects deliberate removal of the review guard in an isolated copy.
 Shipping/quotation/regression suites and actual browser checkout passed. Detailed
 scope/evidence: [Store professional handoff](STORE_PROFESSIONAL.md).
-The delegated independent reviewer was unavailable due model quota; separate
-payment review is still unverified, so this is not merge/release readiness.
+Followup independent source review found preview guest-cart writes and retry UI
+blocking, followed by key continuity/partial replay/guard retry issues. All were
+fixed and bounded rereview found no blocking issue. Private Edge lost-response
+tests with storage denied passed cart/direct: same key/body/order/invoice without
+fresh review; PostgreSQL verified one order/invoice/Wallet debit each. Partial
+order-ID envelopes navigate to the existing order. Native read-only guest/owned
+preview and24 client/replay tests passed. Reviewer executed no independent tests;
+quotation recovery browser and actual delayed-invoice race remain unrun. See the
+second-slice Store receipt. The full requested backlog is still in progress.
 No live provider, funds or production action ran.
 
 ## Store line delivery compatibility — 2026-12-03

@@ -7,6 +7,81 @@ Authoritative checkout `.mobocom/store-professional`, branch
 No PR, merge, production migration or deployment is part of this continuation.
 This is work in progress, not completion of the38-feature request.
 
+## Second slice — destinations, guided search and checkout recovery
+
+First slice is committed locally as `a3a6918b`. The second slice is local work
+on the same branch/base; no PR or production action. Seven selected features
+now have bounded implementation/evidence:1,2,7,8,10,17,18. Other31 remain pending.
+
+- #7: Store-owned `StoreServiceDestination` stores only label/email/account/region,
+  linked to canonical User. The private API has current-identity, module/section/
+  maintenance, Origin, strict-rate and bounded-body guards. DTOs omit owner and
+  timestamps. All writes serialize on the same User row lock as erasure, recheck
+  active standing and use owner/version claims. Concurrent creates cannot exceed25.
+  Both schemas and additive migration `20270426120000_store_service_destinations`
+  are registered; migration applied to the existing isolated synthetic database.
+  Canonical personal erasure deletes these rows. Admin explicitly maps compatible
+  nonsecret OrderFields; no label inference or secret mapping. Account management
+  and BuyBox preview/explicit Apply use current MoboCom tokens. Existing variant
+  applicability remains `fieldsFor`; options are variant names. Profile changes
+  never rewrite cart/order inputs. No automatic saving of purchase credentials.
+- #8: Deterministic Persian phrases suggest visible, optional real Catalog filters
+  for kind/availability/instant delivery/discount/price/actual public brands/facets.
+  Unknown or ambiguous text stays in search; declined suggestions restore words.
+  Currency conversion uses the current listing's single known currency, refusing
+  mixed/unknown currency assumptions. Existing URLs, editable chips and unrelated
+  filters are retained. The disclosure/input is disabled until hydration is ready.
+- #1 corrections from independent review: preview resolves owned/unclaimed guest
+  carts without claim/merge/reminder writes. Unknown checkout outcomes preserve the
+  original confirmed payload, quotation identity, review fingerprint and actual
+  idempotency key even with browser storage denied. Recovery bypasses fresh review
+  and changed-form validation. Later guard4xx cannot discard an unknown attempt.
+  A valid replay with only an order ID navigates to that existing order. No second
+  financial owner or buyer delivery acknowledgment is introduced.
+
+Executed after these changes:3 native PostgreSQL suites (checkout-review,
+search-intent, service-destinations),24 cart-client/replay tests,23 Store hub tests,
+TypeScript7, architecture, source syntax/import, schema parity, release manifest
+and diff checks passed. Destination native scenarios cover owner/Origin/secret-key
+refusals, CAS and quota races, canonical cleanup under the same User lock/status
+transition and a concurrent late write. This is not a full `eraseAccount` command
+test. Deliberately removing the destination version claim caused the expected race
+assertion failure; exact runtime bytes were restored and native checks passed.
+Search's removed price-recognition branch was also detected/restored.
+
+Actual Edge: #8's4 themed1440/390 views passed axe/overflow/page-error checks and
+real filter/opt-out/URL/chip behavior. #7's12 views passed the same scoped checks:
+actual Admin mapping save/reload and incompatible secret exclusion, buyer create/
+reload/edit, explicit Apply preserving a typed secret, real cart addition and
+unchanged cart inputs after a later profile edit. Desktop/light and mobile/dark
+screenshots were inspected for hierarchy, spacing and theme contrast. Native
+DELETE owner/version passed; deletion and transport-error UI were not exercised.
+
+Actual Cart and direct-physical checkout committed through `route.fetch`, then lost
+the response through `route.abort`, with browser storage denied. Retry retained
+the exact key/body, made no new review, returned the same order/invoice, and native
+verification found one order/invoice/Wallet debit each. A separate run supplied
+only the real replay's order ID to the browser: both paths navigated to that order,
+again with one financial set. That envelope test does not delay invoice creation
+inside PostgreSQL. Quotation recovery browser coverage remains unrun.
+
+Independent `store_review_compat` source review found the original two P2 issues
+and key/partial-replay/guard-retry followups; final bounded rereview found no
+remaining blocking issue in those fixes. Its separate #7 privacy/auth/erasure/
+concurrency review found no blocking issue. The reviewer ran no tests. React Doctor
+six affected files exited0 with18 warnings, no errors; bounded private fetches and
+picker unmount fencing were reviewed, inherited complexity/index-key/formatter
+advisories remain. Maintainability evidence and live Figma connection are incomplete.
+Scoped Semgrep/Gitleaks found no issues;25 changed source/runtime hashes matched.
+[Sanitized second-slice receipt](../evidence/store-professional-phase2-2026-12-03.json).
+
+Next: audit and extend the current line-delivery owner for #3 versioned delivery
+corrections, preserving original ciphertext/facts, current holder and paid/refund/
+expiry access, existing file authorization and notification owners. Then continue
+the remaining accepted scope. Rollback disables the new profile UI/API and search
+helper; keep the additive table and personal-erasure cleanup for already-saved
+data. Never rewrite paid inputs or remove financial history.
+
 ## First slice, locally validated implementation
 
 - #1: Checkout exposes `previewStoreCheckout`, sharing the actual placement policy
@@ -76,17 +151,14 @@ applied from empty. Owner app3000 and its bind were not changed/restarted.
   returned0. All37 first-slice runtime source files matched canonical hashes.
   [Sanitized receipt](../evidence/store-professional-2026-12-03.json).
 
-The delegated independent reviewer could not run because its model usage quota
-was exhausted. Implementation continues in the lead; do not claim independent
-payment review or merge readiness until a real separate review completes.
+At the first-slice recording, the delegated reviewer could not run because its
+model quota was exhausted. The second-slice section above supersedes this gap
+with the actual bounded independent source review and subsequent fixes/evidence.
 
 ## Continuation and remaining scope
 
-Commit this coherent slice, then finish #8's already-started deterministic
-search-intent prototype (`domain/search-intent`, `components/store/SearchIntent`,
-four unit scenarios passed). It is not yet wired to Catalog or browser-validated;
-capture the listing baseline before integration. Other32 selected IDs remain
-pending; #8 is in progress. Inventory found canonical existing owners:
+First slice is committed; #7/#8 and checkout recovery are described above.
+Other31 selected IDs remain pending. Inventory found canonical existing owners:
 
 - Support thread/secure requests/Store expert work own collaboration; no second
   conversation. Revision history, spec changes, secure docs, readiness, customer

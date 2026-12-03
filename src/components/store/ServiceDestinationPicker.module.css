@@ -1,0 +1,11 @@
+.picker { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--sx-border, var(--border)); border-radius: 8px; color: var(--sx-text, var(--fg)); }
+.picker select, .picker button { min-height: 44px; padding: 8px; border: 1px solid var(--sx-border, var(--border)); border-radius: 8px; background: var(--sx-bg, var(--card)); color: inherit; font: inherit; }
+.picker button { cursor: pointer; }
+.picker :is(button,select,a):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.picker select { max-inline-size: 100%; min-inline-size: 0; }
+.picker a { color: var(--primary); }
+.picker p { margin: 0; }
+.preview { display: grid; gap: 4px; margin: 0; overflow-wrap: anywhere; }
+.preview div { display: flex; gap: 8px; }
+.preview dt { color: var(--sx-muted, var(--muted)); }
+.preview dd { margin: 0; }

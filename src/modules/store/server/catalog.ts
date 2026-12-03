@@ -321,6 +321,7 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
     priceBounds,
     priceSteps,
     priceRange,
+    priceCurrency: oneCurrency ? priced[0]?.currency || null : null,
     specFacets,
     toggles,
     brands: brandRows.map((brand) => ({ ...brand, count: countOf.get(brand.id) || 0 })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'fa')),

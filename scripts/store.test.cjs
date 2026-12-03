@@ -1,4 +1,6 @@
 const { test } = require('node:test')
+require('./store-search-intent.test.cjs')
+require('./store-service-destinations.test.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')

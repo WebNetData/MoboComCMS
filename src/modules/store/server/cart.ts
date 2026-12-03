@@ -62,8 +62,12 @@ async function mergeInto(tx: Prisma.TransactionClient, targetId: number, sourceI
 }
 
 /** The owner's cart, or null. Claims/merges a guest cart after sign-in. */
-export async function findCart(owner: CartOwner) {
+export async function findCart(owner: CartOwner, readOnly = false) {
   const token = validToken(owner.token)
+  if (readOnly) {
+    const mine = owner.userId ? await db.cart.findUnique({ where: { userId: owner.userId } }) : null
+    return mine || (token ? await db.cart.findFirst({ where: { token, userId: null } }) : null)
+  }
   for (let attempt = 0; ; attempt++) {
     const guest = token ? await db.cart.findFirst({ where: { token, userId: null } }) : null
     if (!owner.userId) return guest
@@ -175,8 +179,8 @@ const EMPTY = (token: string): CartView => ({ token, lines: [], count: 0, curren
 /** Prices and availability of every line, recomputed from the catalogue. */
 export type CartLineSnapshot = { lineId: number; quantity: number; updatedAt: Date; inputs: string; openAmountMinor: bigint; openCurrency: string }
 
-async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[]): Promise<CartView> {
-  const cart = await findCart(owner)
+async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnly = false): Promise<CartView> {
+  const cart = await findCart(owner, readOnly)
   if (!cart) return EMPTY(validToken(owner.token) || '')
   const rows = await db.cartLine.findMany({
     where: { cartId: cart.id },
@@ -437,9 +441,9 @@ export async function removePurchasedLines(owner: CartOwner, lineIds: number[], 
 }
 
 /** The lines checkout will buy (only lines without issues). */
-export async function cartCheckoutLines(owner: CartOwner) {
+export async function cartCheckoutLines(owner: CartOwner, readOnly = false) {
   const snapshot: CartLineSnapshot[] = []
-  const view = await readCart(owner, snapshot)
+  const view = await readCart(owner, snapshot, readOnly)
   if (!view.lines.length) throw new StoreError('سبد خرید شما خالی است', 409, 'CART_EMPTY')
   if (view.overLimit) throw new StoreError(`سبد خرید بیش از ${MAX_CART_LINES.toLocaleString('fa-IR')} ردیف دارد؛ ${view.overLimit.toLocaleString('fa-IR')} ردیف را حذف کنید`, 409, 'CART_FULL')
   if (view.blocked) throw new StoreError('بعضی کالاهای سبد قابل خرید نیستند؛ سبد را بررسی کنید', 409, 'CART_BLOCKED')

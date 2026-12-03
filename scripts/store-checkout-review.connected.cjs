@@ -1,11 +1,11 @@
 const assert = require('node:assert/strict')
-const { randomUUID } = require('node:crypto')
+const { randomUUID, randomBytes } = require('node:crypto')
 const { PrismaClient } = require('@prisma/client')
 const { NextRequest } = require('next/server')
 assert.match(new URL(process.env.DATABASE_URL).pathname, /mobocom_pay_test_/)
 assert.notEqual(process.getuid?.(), 0)
 process.env.STORE_DELIVERY_KEY ||= 'a'.repeat(64)
-const db = new PrismaClient(), stamp = `review-${randomUUID()}`, users = [], products = [], settings = new Map()
+const db = new PrismaClient(), stamp = `review-${randomUUID()}`, users = [], products = [], guestCarts = [], settings = new Map()
 let viewer, enabled = true
 const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db }, react: { ...require('react'), cache: fn => fn },
@@ -18,11 +18,11 @@ const load = require('./connected-source-loader.cjs')({
 const checkout = load('src/modules/checkout/server/checkout.ts')
 const api = load('src/modules/store/server/http/checkout-review.ts')
 const { sealAnswers } = load('src/modules/store/server/order-inputs.ts')
-const req = (body, origin = true) => new NextRequest('http://localhost/api/store/checkout-review', { method: 'POST', headers: { ...(origin ? { Origin: 'http://localhost' } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const req = (body, origin = true, guestToken = '') => new NextRequest('http://localhost/api/store/checkout-review', { method: 'POST', headers: { ...(origin ? { Origin: 'http://localhost' } : {}), ...(guestToken ? { Cookie: `mc_cart=${guestToken}` } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 async function set(key, value) { if (!settings.has(key)) settings.set(key, await db.setting.findUnique({ where: { key } })); await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } }) }
 async function snapshot() {
   const where = { userId: { in: users } }
-  return { orders: await db.order.findMany({ where }), invoices: await db.invoice.findMany({ where }), tx: await db.walletTx.findMany({ where }), wallets: await db.walletAccount.findMany({ where }), products: await db.product.findMany({ where: { id: { in: products } }, select: { id: true, stock: true, priceMinor: true, purchaseInfo: true } }), carts: await db.cartLine.findMany({ where: { cart: where } }), reservations: await db.inventoryReservation.count(), bookings: await db.deliveryBooking.count(), redemptions: await db.promotionRedemption.count() }
+  return { orders: await db.order.findMany({ where }), invoices: await db.invoice.findMany({ where }), tx: await db.walletTx.findMany({ where }), wallets: await db.walletAccount.findMany({ where }), products: await db.product.findMany({ where: { id: { in: products } }, select: { id: true, stock: true, priceMinor: true, purchaseInfo: true } }), cartState: await db.cart.findMany({ where: { OR: [where, { id: { in: guestCarts } }] }, orderBy: { id: 'asc' } }), carts: await db.cartLine.findMany({ where: { cart: { OR: [where, { id: { in: guestCarts } }] } }, orderBy: { id: 'asc' } }), reservations: await db.inventoryReservation.count(), bookings: await db.deliveryBooking.count(), redemptions: await db.promotionRedemption.count() }
 }
 async function main() {
   for (const suffix of ['buyer', 'foreign']) { const user = await db.user.create({ data: { email: `${stamp}-${suffix}@example.invalid`, passwordHash: '!', role: 'CUSTOMER', smsAlerts: false, emailAlerts: false, pushAlerts: false } }); users.push(user.id) }
@@ -79,12 +79,28 @@ async function main() {
   assert(currentDestination.data.destination.includes('نشانی تازهٔ ساختگی'), 'review renders the authoritative current address, not an older browser prop')
   assert.equal((await checkout.executeCheckout({ ...physicalCommand, expectedReview: physicalReview.data.fingerprint })).code, 'REVIEW_CHANGED')
   assert.deepEqual(await snapshot(), physicalBefore, 'physical review and stale-address rejection do not reserve or debit')
+  await db.product.updateMany({ where: { id: product.id }, data: { price: 2500, priceMinor: 2500n } })
+  const guestToken = randomBytes(24).toString('hex')
+  const guestCart = await db.cart.create({ data: { token: guestToken, reminderCount: 2, lines: { create: { productId: product.id, quantity: 2 } } } }); guestCarts.push(guestCart.id)
+  const beforeGuestReview = await snapshot()
+  response = await api.POST_review(req({}, true, guestToken)); assert.equal(response.status, 200, await response.clone().text())
+  assert.equal((await response.json()).review.lines[0].quantity, 1, 'owned preview does not silently merge the guest cart')
+  assert.deepEqual(await snapshot(), beforeGuestReview, 'guest-cookie review cannot claim, merge, delete or reset either cart')
+  viewer = await db.user.findUniqueOrThrow({ where: { id: users[1] } })
+  await db.walletAccount.create({ data: { userId: viewer.id, currency: 'IRR', balanceMinor: 100000n } })
+  const beforeUnclaimedReview = await snapshot()
+  response = await api.POST_review(req({}, true, guestToken)); assert.equal(response.status, 200, await response.clone().text())
+  assert.equal((await response.json()).review.lines[0].quantity, 2)
+  assert.deepEqual(await snapshot(), beforeUnclaimedReview, 'a guest-only preview also remains read-only')
+  const cartOwner = load('src/modules/store/server/cart.ts')
+  await cartOwner.cartCheckoutLines({ userId: viewer.id, token: guestToken })
+  assert.equal((await db.cart.findUniqueOrThrow({ where: { id: guestCart.id } })).userId, viewer.id, 'normal checkout retains its original explicit merge/claim behavior')
   console.log('PASS Store checkout review: real read-only quote, exact financial placement/replay, masked inputs, fresh terms/price/destination approval, module/Origin/owner denials')
 }
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   const orders = await db.order.findMany({ where: { userId: { in: users } } }), orderIds = orders.map(row => row.id)
   for (const model of ['fulfillmentJob', 'promotionRedemption', 'walletTx', 'payment', 'invoice', 'inventoryReservation', 'deliveryBooking', 'orderEvent', 'productDelivery', 'orderLine']) await db[model].deleteMany({ where: { orderId: { in: orderIds } } })
-  await db.order.deleteMany({ where: { id: { in: orderIds } } }); await db.cart.deleteMany({ where: { userId: { in: users } } }); await db.product.deleteMany({ where: { id: { in: products } } }); await db.userAddress.deleteMany({ where: { userId: { in: users } } })
+  await db.order.deleteMany({ where: { id: { in: orderIds } } }); await db.cart.deleteMany({ where: { OR: [{ userId: { in: users } }, { id: { in: guestCarts } }] } }); await db.product.deleteMany({ where: { id: { in: products } } }); await db.userAddress.deleteMany({ where: { userId: { in: users } } })
   await db.walletAccount.deleteMany({ where: { userId: { in: users } } }); await db.user.deleteMany({ where: { id: { in: users } } })
   for (const [key, row] of settings) { if (row) await db.setting.updateMany({ where: { key }, data: { value: row.value } }); else await db.setting.deleteMany({ where: { key } }) }
   await db.$disconnect()

@@ -17,8 +17,8 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |4|Request amended specifications before work begins|Store work, Support|Audit pending|
 |5|Clear preorder terms|Catalog, Checkout, Store|Audit pending|
 |6|Fulfillment quality evaluation|Store, Reviews|Audit pending|
-|7|Saved nonsecret service destinations|Store, Identity|Audit pending|
-|8|Search phrases converted to visible editable filters|Search, Catalog|Prototype and4 units passed; Catalog wiring/browser pending|
+|7|Saved nonsecret service destinations|Store, Identity|Implemented; native owner/CAS/quota/erasure and12 actual browser views passed|
+|8|Search phrases converted to visible editable filters|Search, Catalog|Implemented; units/native Catalog and4 actual browser views passed|
 |9|Service acceptance capacity before purchase|Store expert operations, Catalog|Audit pending|
 |10|Downloadable service completion report|Store line delivery|Implemented; native PG and actual download/access passed|
 |11|Multiple account destinations with independent inputs/results|Store lines, Checkout|Audit pending|
@@ -87,3 +87,32 @@ rollback; disable newly configured capabilities before reverting their UI/comman
 
 Dependencies can change the order; owner scope remains all38. Reuse an existing
 working capability where the focused inventory proves it meets the acceptance.
+
+## Saved service destinations (#7) — implemented slice
+
+Store owns `StoreServiceDestination`, referencing canonical UserId, with only
+label/email/account identifier/region and a claimed version. No passwords, OTP,
+arbitrary extra JSON, secret field mapping or automatically saved order input.
+Customer-only `/api/me/store-destinations` uses current active identity, Store
+module/section/maintenance gates, explicit Origin on writes, bounded JSON and
+strict limits. GET returns up to the hard25 per-user cap. POST creates; PATCH and
+DELETE claim `{id,userId,version}`. Serialize the create quota with the same User
+row lock used by account erasure. Erasure deletes these personal rows; paid order
+facts and encrypted cart/order answers remain on their existing independent owners.
+
+Existing OrderField JSON gains optional `profileField: email|account|region` only
+for compatible nonsecret kinds. Admin explicitly configures it; never infer from
+arbitrary labels. BuyBox offers preview and explicit application to those mapped
+fields; secret inputs stay blank/unchanged. Existing `fieldsFor` decides variant
+applicability; OrderField.options are variant scopes, not destination choices. Customer may edit the draft before adding to cart. Saving or
+changing a profile never changes an existing cart/order snapshot. Existing
+AccountShell receives a Store-gated destination page, with loading/error/empty,
+save/edit/delete/CAS feedback and both themes/RTL/mobile.
+
+Acceptance: native `store-service-destinations.connected.cjs` verifies exact owner,
+Origin/current identity/module closure, version races,25-row concurrent quota,
+secret/unknown field refusal, mapping and erasure. Actual browser creates/edits a
+destination, applies it to declared nonsecret purchase fields, checks a secret
+field remains untouched, and confirms changing a saved profile leaves existing
+cart input unchanged. Migration is additive and registered; rollback preserves
+paid facts and only disables the profile UI/commands.
