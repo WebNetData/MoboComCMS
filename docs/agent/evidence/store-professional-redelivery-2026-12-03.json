@@ -1,0 +1,61 @@
+{
+  "feature": 35,
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 286,
+    "uid": 1000,
+    "passed": [
+      "store-redelivery",
+      "store-shipping-zones",
+      "store-shipping-checkout"
+    ],
+    "mutation": "Removing the expected parcel version check failed the stale-version assertion. Restored source passed."
+  },
+  "browser": [
+    {
+      "stage": "staff",
+      "violations": [],
+      "overflow": false,
+      "errors": []
+    },
+    {
+      "stage": "buyer",
+      "violations": [],
+      "overflow": false,
+      "errors": []
+    },
+    {
+      "stage": "public",
+      "violations": [],
+      "overflow": false,
+      "errors": []
+    }
+  ],
+  "fixture": "Synthetic parcel attempt, retry day, scoped notifications and original paid values verified. Fixture removed.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": "Zero errors and advisory warnings"
+  },
+  "runtimeSha256": {
+    "prisma/migrations/20270514120000_shipping_redelivery_events/migration.sql": "ad7f56c6d714a4ab1454b94f25ccb876ab46bb110962874939e88fe401499e7a",
+    "prisma/release-manifest.json": "ff69844c1583cca0ca8ebbab82b9e85abfb56508009adea2317d5599883ffb19",
+    "prisma/schema.postgresql.prisma": "2ac75e99f425518cfac177ff9ff7778683abad1ae7e68e67a734888d89c96a4b",
+    "prisma/schema.prisma": "d98541787d85c1e0b9fba92cb9b0a7a736e7cd976bcdbe29ed09223d0f4bffac",
+    "scripts/run-pg-checks.cjs": "e1ac1edf1f5a02a242724d1fc546aad0c71cecb85bf6d7b8de94ee8b2f12e7db",
+    "scripts/store-redelivery.browser.cjs": "b7a4f1a7f12dbac037b30edaa4668071e4f4a698634a9bd87564464845949ee2",
+    "scripts/store-redelivery.connected.cjs": "c1efd6c5b98671f0503600d8282e07a539fe9e05979ebe69ca32e14c3c26a338",
+    "scripts/store-redelivery.fixture.cjs": "0e8bf2615c01ece3a5ce9bf7db56bf904341aca381bae5385c7f3763ed61e4e5",
+    "src/app/admin/store/orders/[id]/ShipmentPanel.tsx": "ef7bbf3ad6d3a233699b6c9d9f676b6eee2eea46778196bffcf45ed94299bfea",
+    "src/components/store/ParcelRedelivery.tsx": "c39113b6880d489536c3b8b7d7f5b79acf27addd209453b4e3620296a3d54007",
+    "src/components/store/ShipmentPackages.module.css": "34574986bba923352f3bc384dbaaaf9cb5b13f1f22ad1d2acac2a2c44daca49e",
+    "src/components/store/ShipmentPackages.tsx": "9d402af3e04db2da510bcd9dd50276c08e2cc6ebf0e202927ff4eec8d38396ba",
+    "src/modules/shipping/domain/redelivery.ts": "a8aafa99b8ca8bc25d4a62ed3454adedaf5b902a2b4c487193cae96fdda73ae9",
+    "src/modules/shipping/server/carriers.ts": "2598bdf2165ad682d32d59b0dc1f85c085fe432ee8d0e98d146c5c4cf7307919",
+    "src/modules/shipping/server/carriers/read.ts": "a29305d86602c7cda8e673a34c3c6ab28cdc6a8fe98c01ce20350f2557d1ea69",
+    "src/modules/shipping/server/carriers/redelivery.ts": "7e809db2a69afb19450fda8cc45e36bf917fa468ce494bbe9835034c6367278b",
+    "src/modules/shipping/server/http/carriers.ts": "8879437bf05c733132d1172e74def2e097c49d1cb5cf43310341ca49b23209ad"
+  }
+}

@@ -9,6 +9,24 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-second slice — failed parcel delivery and another attempt (#35)
+
+The scoped Shipping command records a failed attempt against the exact
+out-for-delivery parcel and lets the manager enter an estimated retry day.
+Independent parcel versions, idempotency, events and existing buyer
+notifications preserve the original carrier and amounts. Buyers see their
+reason and date. Public tracking shows the event without those details.
+
+The existing Docker Desktop app at port 3000 applied migration 286 with its
+original image. The continuation source is mounted through the local preview
+overlay. Connected tests ran as UID1000 in the isolated local database.
+The staff, buyer and public Edge flows passed scoped axe and overflow checks.
+The browser fixture and its order and users were removed after verification.
+[Executed evidence](../evidence/store-professional-redelivery-2026-12-03.json).
+
+Twenty-eight of 38 features are locally verified. Remaining IDs are
+13, 14, 15, 19, 29, 33, 36, 38, 48 and 52.
+
 ## Twenty-first slice — capacity on the main local runtime (#9 and part of #52)
 
 Store has an opt-in product capacity indicator in the existing

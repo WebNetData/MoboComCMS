@@ -3,12 +3,13 @@
 import Link from '@/components/AppLink'
 import { useEffect, useState } from 'react'
 import { Notice, fa, faDate, send } from '../../shared'
-import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
+import ShipmentPackages, { type ShipmentPackagePatch, type ShipmentPackageView } from '@/components/store/ShipmentPackages'
+import { jalaliDayLabel } from '@/shared/time/jalali'
 
 type Shipment = {
   id: number; waybill: string; carrier: string; carrierName: string; trackingCode: string; trackingUrl: string; status: string; statusLabel: string; next: string[]
   weightGrams: number; parcels: number; fee: number; cost: number; currency: string; note: string; createdAt: string
-  events: { id: number; status: string; label: string; note: string; location: string; createdAt: string }[]
+  events: { id: number; status: string; label: string; note: string; location: string; createdAt: string; retryDay?: string | null }[]
   packages?: ShipmentPackageView[]
 }
 type CarrierRow = { id: string; name: string; enabled: boolean }
@@ -54,7 +55,7 @@ export default function ShipmentPanel({ orderId, method, canIssue, onChanged }: 
     setNotice({ tone: 'ok', text: done }); onChanged()
   }
 
-  async function updatePackage(parcelId: number, version: number, patch: { trackingCode?: string; status?: string }) {
+  async function updatePackage(parcelId: number, version: number, patch: ShipmentPackagePatch) {
     if (!shipment) return
     const result = await send<Shipment>(`/api/admin/shipping/shipments/${shipment.id}`, 'PATCH', { parcelId, version, ...patch })
     if (!result.ok) throw new Error(result.error)
@@ -110,6 +111,6 @@ export default function ShipmentPanel({ orderId, method, canIssue, onChanged }: 
     </div>}
     <ShipmentPackages packages={shipment.packages || []} onUpdate={updatePackage} />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-    <ol className="sa-timeline">{[...shipment.events].reverse().map((event) => <li key={event.id}><b>{event.label}</b><small>{faDate(event.createdAt, true)}{event.location && ` · ${event.location}`}</small>{event.note && <p>{event.note}</p>}</li>)}</ol>
+    <ol className="sa-timeline">{[...shipment.events].reverse().map((event) => <li key={event.id}><b>{event.label}</b><small>{faDate(event.createdAt, true)}{event.location && ` · ${event.location}`}</small>{event.note && <p>{event.note}</p>}{event.retryDay && <p>{jalaliDayLabel(event.retryDay)}</p>}</li>)}</ol>
   </section>
 }

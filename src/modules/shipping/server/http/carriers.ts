@@ -20,6 +20,7 @@ import { RevisionError } from '@/modules/content/server/revisions'
 import { promotionCode, promotionDiscount } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
 import { simulateShippingPurchase, simulatorProducts } from '@/modules/shipping/server/purchase-simulator'
+import { recordRedelivery } from '@/modules/shipping/server/carriers'
 
 const privateOk = (value: unknown, status = 200) => { const response = ok(value, status); response.headers.set('Cache-Control', 'private, no-store'); return response }
 function failure(error: unknown) {
@@ -133,7 +134,8 @@ export async function PATCH_shipment(req: NextRequest, { params }: IdContext) {
   try {
     if (!(await rateLimitStrict(`shipping:write:${g.admin.id}`, 40, 60000)).ok) return err('کمی بعد تلاش کنید', 429)
     const id = positiveId((await params).id), b = await readJsonObject(req, 16384)
-    if (b.parcelId !== undefined) await updateShipmentParcel({ shipmentId: id, parcelId: positiveId(b.parcelId), version: b.version, status: b.status, trackingCode: b.trackingCode, note: b.note, location: b.location, actorId: g.admin.id, audit: { req, actor: g.admin } })
+    if (b.action === 'failure' || b.action === 'reschedule') await recordRedelivery(id, positiveId(b.parcelId), b, { req, actor: g.admin })
+    else if (b.parcelId !== undefined) await updateShipmentParcel({ shipmentId: id, parcelId: positiveId(b.parcelId), version: b.version, status: b.status, trackingCode: b.trackingCode, note: b.note, location: b.location, actorId: g.admin.id, audit: { req, actor: g.admin } })
     else await updateShipment({ id, status: b.status, trackingCode: b.trackingCode, note: b.note, location: b.location, costRial: b.costRial, actorId: g.admin.id, audit: { req, actor: g.admin } })
     return privateOk(await adminShipment(id))
   } catch (error) { return failure(error) }

@@ -24,6 +24,7 @@ const CHECKS = [
   'store-fulfillment-quality',
   'store-file-integrity',
   'store-input-readiness',
+  'store-redelivery',
   'store-customer-workspace',
   'store-mixed-secure',
   'store-line-delivery',

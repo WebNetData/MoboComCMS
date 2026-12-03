@@ -8,7 +8,7 @@
 .facts > div { display: grid; grid-template-columns: minmax(85px, .35fr) minmax(0, 1fr); gap: 10px; }
 .facts dt { color: var(--muted-foreground); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.facts a { color: var(--primary); }
+.facts a { color: var(--sds-color-text-brand-default, var(--foreground)); text-decoration: underline; text-underline-offset: .15em; }
 .editor { display: grid; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
 .editor label { display: grid; gap: 6px; }
 .editor input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); }

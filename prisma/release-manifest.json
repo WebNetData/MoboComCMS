@@ -1215,6 +1215,7 @@
     "20270510120000_store_fulfillment_quality",
     "20270511120000_store_checkout_device",
     "20270512120000_store_file_integrity",
-    "20270513120000_store_input_readiness"
+    "20270513120000_store_input_readiness",
+    "20270514120000_shipping_redelivery_events"
   ]
 }

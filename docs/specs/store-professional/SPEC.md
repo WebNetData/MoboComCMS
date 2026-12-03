@@ -36,7 +36,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |29|Deposit and remaining balance before delivery|Billing, Wallet, Store|Audit pending|
 |31|Short-lived buyer readiness for live secure input|Store secure requests, Inbox|Verified locally on PostgreSQL and in the buyer and assigned expert browser flows|
 |33|Combined vs ready-first physical delivery choice|Shipping, Checkout|Audit pending|
-|35|Failed-delivery attempts and rescheduling|Shipping, Billing|Audit pending|
+|35|Failed-delivery attempts and rescheduling|Shipping, Billing|Implemented and verified on main port 3000 ([spec](REDELIVERY.md))|
 |36|Express service with real bounded capacity and terms|Store expertise, Catalog, Billing|Audit pending|
 |37|Periodic availability/integrity checks of sold files|Store files, Media, Operations|Verified locally through the queue, private blob checks and staff browser views|
 |38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Audit pending|

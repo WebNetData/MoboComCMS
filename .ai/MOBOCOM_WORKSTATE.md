@@ -2,6 +2,10 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #35 adds parcel-specific failed attempts and estimated retry days. Existing
+Docker Desktop main on port 3000 applied migration 286 and passed three Edge
+views. Twenty-eight of 38 locally implemented, 10 pending.
+
 Owner requested Docker Desktop main on port 3000 using the existing image.
 Continue through `mobocom-app` with the local port 3000 overlay. Store #9
 passed fresh PostgreSQL and three browser views. The line-retention fix in

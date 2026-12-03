@@ -4179,6 +4179,8 @@ model Shipment {
 
 /// One step of a shipment's journey, shown on the public tracking page.
 model ShipmentEvent {
+  requestKey String? @unique
+  retryDay String?
   parcelId Int?
   parcel ShipmentParcel? @relation(fields: [parcelId], references: [id], onDelete: Restrict)
   id         Int      @id @default(autoincrement())

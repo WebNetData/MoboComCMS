@@ -8,21 +8,36 @@ import {
 
 
 import { getCarrierSettings } from './settings'
+import { FAILED_ATTEMPT, RETRY_PLANNED } from '@/modules/shipping/domain/redelivery'
+import { tehranDay } from '@/shared/time/day'
 
 const parse = (raw: string) => { try { return JSON.parse(raw || '{}') as Record<string, unknown> } catch { return {} } }
 const str = (raw: unknown) => typeof raw === 'string' ? raw : ''
-const EVENT_LABEL: Record<string,string> = { CODE: 'ثبت کد رهگیری شرکت حمل', NOTE: 'به‌روزرسانی' }
-export function shipmentView(row: { id: number; orderId: number; waybill: string; carrier: string; carrierName: string; trackingCode: string; status: string; weightGrams: number; parcels: number; feeMinor: bigint; costMinor: bigint; currency: string; sender: string; receiver: string; note: string; shippedAt: Date | null; deliveredAt: Date | null; createdAt: Date; packages?: ShipmentParcel[]; events?: { id: number; status: string; note: string; location: string; createdAt: Date }[] }, settings: CarrierSettings) {
+const EVENT_LABEL: Record<string,string> = { CODE: 'ثبت کد رهگیری شرکت حمل', NOTE: 'به‌روزرسانی', [FAILED_ATTEMPT]: 'تلاش تحویل ناموفق', [RETRY_PLANNED]: 'مراجعهٔ دوباره برنامه‌ریزی شد' }
+type JourneyEvent = { id: number; status: string; note: string; location: string; createdAt: Date; parcelId?: number | null; retryDay?: string | null }
+
+function packageAttempt(parcelId: number, events: JourneyEvent[]) {
+  let latestFailure: JourneyEvent | undefined, latestRetry: JourneyEvent | undefined
+  for (const event of events) {
+    if (event.parcelId !== parcelId) continue
+    if (event.status === FAILED_ATTEMPT && (!latestFailure || latestFailure.id < event.id)) latestFailure = event
+    if (event.status === RETRY_PLANNED && (!latestRetry || latestRetry.id < event.id)) latestRetry = event
+  }
+  const retryDay = latestFailure && latestRetry && latestRetry.id > latestFailure.id ? latestRetry.retryDay ?? null : null
+  return { reason: latestFailure?.note ?? null, retryDay, canFail: !latestFailure || !!retryDay && retryDay <= tehranDay() }
+}
+
+export function shipmentView(row: { id: number; orderId: number; waybill: string; carrier: string; carrierName: string; trackingCode: string; status: string; weightGrams: number; parcels: number; feeMinor: bigint; costMinor: bigint; currency: string; sender: string; receiver: string; note: string; shippedAt: Date | null; deliveredAt: Date | null; createdAt: Date; packages?: ShipmentParcel[]; events?: JourneyEvent[] }, settings: CarrierSettings) {
   const carrier = settings.carriers.find((item) => item.id === row.carrier)
   const currency = normalizeCurrency(row.currency, 'IRT')
   return {
-    packages: (row.packages || []).map(parcel => ({ id: parcel.id, position: parcel.position, version: parcel.version, carrier: parcel.carrier, carrierName: parcel.carrierName, trackingCode: parcel.trackingCode, trackingUrl: trackingLink(settings.carriers.find(c => c.id === parcel.carrier)?.trackingUrl || '', parcel.trackingCode), status: parcel.status, statusLabel: SHIPMENT_LABEL[parcel.status as ShipmentStatus] || parcel.status, next: nextShipmentStatuses(parcel.status), shippedAt: parcel.shippedAt, deliveredAt: parcel.deliveredAt })),
+    packages: (row.packages || []).map(parcel => ({ id: parcel.id, position: parcel.position, version: parcel.version, carrier: parcel.carrier, carrierName: parcel.carrierName, trackingCode: parcel.trackingCode, trackingUrl: trackingLink(settings.carriers.find(c => c.id === parcel.carrier)?.trackingUrl || '', parcel.trackingCode), status: parcel.status, statusLabel: SHIPMENT_LABEL[parcel.status as ShipmentStatus] || parcel.status, next: nextShipmentStatuses(parcel.status), shippedAt: parcel.shippedAt, deliveredAt: parcel.deliveredAt, ...(row.events && { attempt: packageAttempt(parcel.id, row.events) }) })),
     id: row.id, orderId: row.orderId, waybill: row.waybill, carrier: row.carrier, carrierName: row.carrierName || carrier?.name || row.carrier,
     trackingCode: row.trackingCode, trackingUrl: trackingLink(carrier?.trackingUrl || '', row.trackingCode),
     status: row.status, statusLabel: SHIPMENT_LABEL[row.status as ShipmentStatus] || row.status, next: nextShipmentStatuses(row.status),
     weightGrams: row.weightGrams, parcels: row.parcels, fee: minorToNumber(row.feeMinor, currency), cost: minorToNumber(row.costMinor, currency), currency,
     sender: parse(row.sender), receiver: parse(row.receiver), note: row.note, shippedAt: row.shippedAt, deliveredAt: row.deliveredAt, createdAt: row.createdAt,
-    events: (row.events || []).map((event) => ({ id: event.id, status: event.status, label: EVENT_LABEL[event.status] || SHIPMENT_LABEL[event.status as ShipmentStatus] || event.status, note: event.note, location: event.location, createdAt: event.createdAt })),
+    events: (row.events || []).map((event) => ({ id: event.id, status: event.status, label: EVENT_LABEL[event.status] || SHIPMENT_LABEL[event.status as ShipmentStatus] || event.status, note: event.note, location: event.location, createdAt: event.createdAt, retryDay: event.retryDay ?? null })),
   }
 }
 export type ShipmentView = ReturnType<typeof shipmentView>
@@ -78,7 +93,7 @@ export async function publicTracking(raw: unknown) {
   if (!row) return null
   const view = shipmentView(row, await getCarrierSettings())
   return {
-    packages: view.packages, waybill: view.waybill, carrierName: view.carrierName, trackingCode: view.trackingCode, trackingUrl: view.trackingUrl, status: view.status, statusLabel: view.statusLabel,
+    packages: view.packages.map(({ attempt: _attempt, ...parcel }) => parcel), waybill: view.waybill, carrierName: view.carrierName, trackingCode: view.trackingCode, trackingUrl: view.trackingUrl, status: view.status, statusLabel: view.statusLabel,
     to: str(view.receiver.city), from: str(view.sender.city), createdAt: view.createdAt, shippedAt: view.shippedAt, deliveredAt: view.deliveredAt,
     events: view.events.map(({ id, status, label, createdAt }) => ({ id, status, label, note: '', location: '', createdAt })),
   }
