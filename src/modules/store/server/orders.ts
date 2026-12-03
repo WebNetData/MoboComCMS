@@ -1,5 +1,7 @@
 import { EXPERT_FORM_ACCEPTED } from '@/modules/support/domain/service-order-tracker'
+import { readPurchaseInfo, type PreorderTerms } from '@/modules/store/domain/purchase-info'
 import { readGiftOrder } from '@/modules/store/domain/gift-order'
+import { accountLineLabels } from '@/modules/store/domain/account-lines'
 import { assertOrderDispatchReady } from '@/modules/store/server/packing'
 import { deviceIdentifiers, type DeviceIdentifier } from '@/modules/store/domain/device-identifiers'
 import { getStoreSettings } from '@/modules/store/server/catalog'
@@ -16,6 +18,7 @@ import { maskAnswers } from '@/modules/store/domain/order-inputs'
 import { customerOrderActions } from '@/modules/store/server/customer-actions'
 import { openAnswers } from '@/modules/store/server/order-inputs'
 import { jalaliDayLabel } from '@/shared/time/jalali'
+import { lockOrderDispatch } from '@/modules/store/server/packing'
 import { lockOrderWork, orderVisibility, type OrderWorkScope } from '@/modules/store/server/order-work'
 
 // Store orders are orders with a product (Order.productId is the first line).
@@ -34,6 +37,8 @@ const minorOf = (value: unknown) => {
 
 export type OrderLineInput = { key: string; label: string; value: string; secret: boolean }
 export type OrderLineView = {
+  accountLabel?: string
+  preorder?: PreorderTerms
   productId: number | null; slug: string; name: string; variantName: string; image: string; kind: string; quantity: number; unitPrice: number; listPrice: number; total: number
   /** The order line itself (0 for an order from before carts). */
   lineId: number
@@ -47,14 +52,16 @@ export type OrderLineView = {
 
 type OrderWithLines = {
   id: number; totalMinor: bigint; currency: string; meta: string
-  lines: { id?: number; deviceIdentifiers?: string; inputs?: string; inputsErasedAt?: Date | null; openAmountMinor?: bigint; openCurrency?: string; openRate?: string; productId: number | null; name: string; variantName: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; product: { slug: string } | null }[]
+  lines: { accountLabel?: string; accountKey?: string; variantId?: number | null; id?: number; deviceIdentifiers?: string; inputs?: string; inputsErasedAt?: Date | null; openAmountMinor?: bigint; openCurrency?: string; openRate?: string; productId: number | null; name: string; variantName: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; purchaseInfo?: string; product: { slug: string } | null }[]
   product: { slug: string; name: string; image: string; kind: string } | null
 }
 
 /** Order lines, or one synthetic line for orders placed before carts existed. */
 export function orderLines(order: OrderWithLines): OrderLineView[] {
-  const cur = order.currency
+  const cur = order.currency, labels = accountLineLabels(order.lines)
   if (order.lines.length) return order.lines.map((line) => ({
+    accountLabel: labels.get(line) || '',
+    preorder: line.purchaseInfo ? readPurchaseInfo(line.purchaseInfo).preorder : undefined,
     productId: line.productId, slug: line.product?.slug || '', name: line.name, variantName: line.variantName, image: line.image, kind: line.kind,
     quantity: line.quantity, unitPrice: minorToNumber(line.unitPriceMinor, cur), listPrice: line.listPriceMinor ? minorToNumber(line.listPriceMinor, cur) : 0, total: minorToNumber(line.totalMinor, cur),
     lineId: line.id || 0,
@@ -279,6 +286,7 @@ function adminWhere(tab: AdminTab): Prisma.OrderWhereInput {
 const WORK_ACTIVE: Prisma.OrderWhereInput = { status: 'PAID', OR: [{ productDelivery: { is: null } }, { productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED'] } } } }] }
 
 function workWhere(view: string, scope: OrderWorkScope | undefined, overdueCutoff: Date | null): Prisma.OrderWhereInput | null {
+  if (view === 'escalations') return scope && !scope.manager ? { id: -1 } : { status: 'PAID', user: { is: { status: 'ACTIVE', erasedAt: null } }, invoice: { is: { status: 'PAID' } }, escalations: { some: { status: 'REQUESTED', expiresAt: { gt: new Date() } } } }
   if (!['all', 'pending', 'mine', 'unassigned', 'overdue'].includes(view)) return null
   const conditions: Prisma.OrderWhereInput[] = [WORK_ACTIVE]
   if (view === 'mine') {
@@ -323,7 +331,7 @@ export async function adminOrders(input: { tab?: string; q?: string; page?: numb
     }),
     db.order.count({ where }),
     Promise.all(ADMIN_TABS.map((item) => db.order.count({ where: { AND: [adminWhere(item.key), orderVisibility(scope)] } }))),
-    Promise.all(['all', 'pending', 'mine', 'unassigned', 'overdue'].map(view => {
+    Promise.all(['all', 'pending', 'mine', 'unassigned', 'overdue', 'escalations'].map(view => {
       const where = workWhere(view, scope, overdueCutoff)
       return where ? db.order.count({ where: { AND: [STORE_ORDER, orderVisibility(scope), where] } }) : Promise.resolve(0)
     })),
@@ -331,7 +339,7 @@ export async function adminOrders(input: { tab?: string; q?: string; page?: numb
   return {
     tab, q, page, pages: Math.max(1, Math.ceil(total / size)), total, work: String(input.work || ''), overdueHours,
     counts: Object.fromEntries(ADMIN_TABS.map((item, index) => [item.key, counts[index]])) as Record<AdminTab, number>,
-    workCounts: Object.fromEntries(['all', 'pending', 'mine', 'unassigned', 'overdue'].map((key, index) => [key, workCounts[index]])),
+    workCounts: Object.fromEntries(['all', 'pending', 'mine', 'unassigned', 'overdue', 'escalations'].map((key, index) => [key, workCounts[index]])),
     canManageExpertSla: Boolean(scope?.manager),
     orders: rows.map((order) => {
       const lines = orderLines(order)
@@ -352,6 +360,7 @@ function loadAdminOrder(orderId: number, scope?: OrderWorkScope) {
     where: { ...STORE_ORDER, id: orderId, ...orderVisibility(scope) },
     include: {
       ...LINE_INCLUDE,
+      expertWork: { select: { status: true } },
       user: { select: { id: true, name: true, email: true, phone: true, createdAt: true } },
       productDelivery: { select: { id: true, status: true, trackingCode: true, deliveryNote: true, deliveredAt: true, address: true, scheduledDate: true, scheduledSlot: true, digitalDelivery: true } },
       invoice: { select: { id: true, number: true, status: true, discountMinor: true, walletAppliedMinor: true } },
@@ -377,6 +386,7 @@ export async function adminOrder(orderId: number, scope?: OrderWorkScope) {
     assigneeId: order.assigneeId,
     canWork: !scope || scope.manager || order.assigneeId === scope.actorId,
     ownsExpertWork: Boolean(scope && order.assigneeId === scope.actorId && order.userId),
+    hasExpertWork: Boolean(order.expertWork),
     manager: !scope || scope.manager,
     orderStatus: order.status,
     gateway: order.gateway?.name || order.provider,
@@ -403,9 +413,12 @@ export async function revealOrderInputs(orderId: number, lineId: number, scope?:
 /** Wipes the buyer's answers from an order (one line, or all of them) once the work is done. */
 export async function eraseOrderInputs(input: { orderId: number; lineId?: number | null; actorId: number | null }) {
   const erased = await db.$transaction(async (tx) => {
+    await lockOrderDispatch(tx, input.orderId)
     const done = await tx.orderLine.updateMany({ where: { orderId: input.orderId, order: STORE_ORDER, inputs: { not: '' }, ...(input.lineId ? { id: input.lineId } : {}) }, data: { inputs: '', inputsErasedAt: new Date() } })
-    if (done.count) await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'INPUTS_ERASED', note: 'اطلاعاتی که خریدار برای انجام سفارش داده بود پاک شد', visible: false, actorId: input.actorId } })
-    return done.count
+    const history = await tx.orderInputAmendment.updateMany({ where: { orderId: input.orderId, erasedAt: null, ...(input.lineId ? { lineId: input.lineId } : {}) }, data: { originalInputs: '', proposedInputs: '', requestHash: '', erasedAt: new Date(), version: { increment: 1 } } })
+    await tx.orderInputAmendment.updateMany({ where: { orderId: input.orderId, status: 'REQUESTED', ...(input.lineId ? { lineId: input.lineId } : {}) }, data: { status: 'CANCELLED', decidedAt: new Date() } })
+    if (done.count || history.count) await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'INPUTS_ERASED', note: 'اطلاعاتی که خریدار برای انجام سفارش داده بود پاک شد', visible: false, actorId: input.actorId } })
+    return done.count || history.count
   })
   if (!erased) throw new StoreError('اطلاعاتی برای پاک‌کردن نمانده است', 409, 'NOTHING_TO_ERASE')
   return erased
@@ -413,21 +426,36 @@ export async function eraseOrderInputs(input: { orderId: number; lineId?: number
 
 export const ORDER_INPUT_KEEP_DAYS = 7
 
+function finishedLineInputScope(before: Date): Prisma.OrderLineWhereInput {
+  const oldDelivery = { updatedAt: { lt: before } }
+  return { OR: [
+    { delivery: { is: { status: 'DELIVERED', deliveredAt: { lt: before } } } },
+    { order: { status: { notIn: ['PAID', 'PENDING'] }, createdAt: { lt: before } } },
+    { order: { productDelivery: { is: { ...oldDelivery, status: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] } } } }, OR: [
+      { kind: 'PHYSICAL' },
+      { delivery: { is: null }, order: { lines: { none: { kind: 'PHYSICAL' } } } },
+    ] },
+  ] }
+}
+
 /**
  * A login a customer handed over is not kept longer than the work needs: this many days after the order was
  * delivered, cancelled or returned — or after an order that was never paid — the answers are wiped by themselves.
  */
 export async function eraseFinishedOrderInputs(limit = 200, now = new Date()) {
   const before = new Date(now.getTime() - ORDER_INPUT_KEEP_DAYS * 86_400_000)
+  const finished = finishedLineInputScope(before)
+  await (await import('@/modules/store/server/input-amendments')).expireInputAmendments(now)
+  const historyWhere = { erasedAt: null, line: finished }
+  const oldHistory = await db.orderInputAmendment.findMany({ where: historyWhere, select: { id: true }, take: limit, orderBy: { id: 'asc' } })
+  if (oldHistory.length) await db.orderInputAmendment.updateMany({ where: { ...historyWhere, id: { in: oldHistory.map(row => row.id) } }, data: { originalInputs: '', proposedInputs: '', requestHash: '', erasedAt: now, version: { increment: 1 } } })
+  const lineWhere = { ...finished, inputs: { not: '' } }
   const lines = await db.orderLine.findMany({
-    where: { inputs: { not: '' }, order: { OR: [
-      { productDelivery: { is: { status: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] }, updatedAt: { lt: before } } } },
-      { status: { notIn: ['PAID', 'PENDING'] }, createdAt: { lt: before } },
-    ] } },
+    where: lineWhere,
     select: { id: true }, take: limit, orderBy: { id: 'asc' },
   })
   if (!lines.length) return 0
-  const done = await db.orderLine.updateMany({ where: { id: { in: lines.map((line) => line.id) }, inputs: { not: '' } }, data: { inputs: '', inputsErasedAt: now } })
+  const done = await db.orderLine.updateMany({ where: { ...lineWhere, id: { in: lines.map((line) => line.id) } }, data: { inputs: '', inputsErasedAt: now } })
   return done.count
 }
 
@@ -437,6 +465,7 @@ const plain = (value: unknown, max: number) => String(value ?? '').replace(/[<>]
 export async function transitionOrder(input: {
   orderId: number; to: string; actorId: number | null
   trackingCode?: unknown; note?: unknown; digitalDelivery?: unknown; notify?: boolean; restock?: boolean
+  sourceShipmentId?: number
   scope?: OrderWorkScope
   beforeWrite?: (tx: Prisma.TransactionClient) => Promise<void>
   commit?: (tx: Prisma.TransactionClient, result: { status: string; trackingCode: string }) => Promise<void>
@@ -456,6 +485,11 @@ export async function transitionOrder(input: {
   const write = async (tx: Prisma.TransactionClient) => {
     await input.beforeWrite?.(tx)
     await lockOrderWork(tx, input.orderId, input.scope)
+    if (['PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) {
+      await lockOrderDispatch(tx, input.orderId)
+      await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, input.orderId)
+      await tx.order.updateMany({ where: { id: input.orderId, storeWorkStartedAt: null }, data: { storeWorkStartedAt: new Date() } })
+    }
     if (virtual && to === 'DELIVERED') {
       await (await import('@/modules/store/server/line-delivery')).prepareSingleLineCompletion(tx, input.orderId, secret, input.actorId)
       // Automatic delivery and staff commands serialize with fee proposals on the same Order.
@@ -467,6 +501,28 @@ export async function transitionOrder(input: {
       await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, input.orderId)
     }
     if (['PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) await assertOrderDispatchReady(tx, input.orderId)
+    if (!virtual && to === 'CANCELLED') {
+      await lockOrderDispatch(tx, input.orderId)
+      const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
+      if (await splitHandoffExists(tx, input.orderId)) {
+        throw new StoreError('بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست', 409, 'PARTIAL_DISPATCH')
+      }
+    }
+    if (!virtual && (to === 'SHIPPED' || to === 'DELIVERED')) {
+      const membership = await tx.shipmentConsolidationMember.findFirst({
+        where: { orderId: input.orderId, closedAt: null },
+        select: { consolidation: { select: { shipmentId: true } } },
+      })
+      if (membership && membership.consolidation.shipmentId !== input.sourceShipmentId) {
+        throw new StoreError('وضعیت ارسال مشترک را از بارنامهٔ آن تغییر دهید', 409, 'CONSOLIDATION_PENDING')
+      }
+      const { orderDispatchPlan } = await import('@/modules/shipping/server/dispatch-plan')
+      if (await orderDispatchPlan(tx, input.orderId) && !await tx.shipment.findFirst({
+        where: { id: input.sourceShipmentId ?? 0, orderId: input.orderId }, select: { id: true },
+      })) {
+        throw new StoreError('وضعیت ارسال این سفارش را برای هر بسته در بارنامه ثبت کنید', 409, 'DISPATCH_PARCEL_REQUIRED')
+      }
+    }
     if((to==='DELIVERED'||to==='SHIPPED')&&await tx.storePickup.findFirst({where:{orderId:input.orderId,status:{not:'COLLECTED'}},select:{orderId:true}}))throw new StoreError('این سفارش فقط با کد تحویل مشتری از صف تحویل حضوری بسته می‌شود',409)
     const changed = await tx.productDelivery.updateMany({
       where: { id: delivery.id, status: delivery.status },

@@ -38,7 +38,7 @@ function Orders() {
     if (!('page' in patch)) next.delete('page')
     router.push(`/admin/store/orders?${next}`)
   }
-  const workFilters = [['', 'همهٔ کارها'], ['pending', 'نیازمند اقدام'], ['mine', 'کارهای من'], ['unassigned', 'بدون مسئول'], ['overdue', data?.overdueHours ? `بیش از ${data.overdueHours.toLocaleString('fa-IR')} ساعت از پرداخت` : 'دیرکرد (مهلت تنظیم نشده)']] as const
+  const workFilters = [['', 'همهٔ کارها'], ['pending', 'نیازمند اقدام'], ['mine', 'کارهای من'], ['unassigned', 'بدون مسئول'], ...(data?.canManageExpertSla ? [['escalations', 'درخواست بررسی مدیر']] as const : []), ['overdue', data?.overdueHours ? `بیش از ${data.overdueHours.toLocaleString('fa-IR')} ساعت از پرداخت` : 'دیرکرد (مهلت تنظیم نشده)']] as const
   const age = (createdAt: string) => {
     const hours = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 3_600_000))
     return hours < 24 ? `${fa(hours)} ساعت پیش` : `${fa(Math.floor(hours / 24))} روز پیش`
@@ -52,7 +52,7 @@ function Orders() {
   return <StoreShell title="سفارش‌های فروشگاه">
     {data && <ExpertRosterConsole />}
     {data && <ExpertWorkQueue source="store" onChange={() => void reload()} />}
-    <nav className="sa-subtabs" aria-label="فیلترهای کار سفارش" role="group">{workFilters.map(([key, label]) => <button key={key || 'all'} type="button" className={key === work ? 'is-active' : ''} aria-pressed={key === work} onClick={() => go({ work: key })}>{label}<span className="num">{fa(data?.workCounts?.[key || 'all'] ?? 0)}</span></button>)}</nav>
+    <nav className="sa-subtabs" aria-label="فیلترهای کار سفارش" role="group">{workFilters.map(([key, label]) => <button key={key || 'all'} type="button" className={key === work ? 'is-active' : ''} aria-pressed={key === work} onClick={() => go({ work: key, ...(key === 'escalations' ? { tab: 'all' } : {}) })}>{label}<span className="num">{fa(data?.workCounts?.[key || 'all'] ?? 0)}</span></button>)}</nav>
     <nav className="sa-subtabs" aria-label="وضعیت سفارش">{TABS.map(([key, label]) => <button key={key} type="button" className={key === tab ? 'is-active' : ''} aria-pressed={key === tab} onClick={() => go({ tab: key })}>{label}{data?.counts[key] ? <span className="num">{fa(data.counts[key])}</span> : null}</button>)}</nav>
     <form className="sa-toolbar" role="search" onSubmit={(event) => { event.preventDefault(); go({ q: search.trim() }) }}>
       <input className="input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="شمارهٔ سفارش، نام، ایمیل، موبایل، کالا یا کد رهگیری" aria-label="جست‌وجوی سفارش" />

@@ -14,6 +14,7 @@ import { ensureOrderConversation } from '@/modules/store/server/order-conversati
 import { persistTicketReply } from '@/modules/support/server/ticket-reply'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { customerOrderLineDeliveries } from './read'
+import { canDeliverAfterPrerequisites } from './prerequisites'
 
 type Actor = { id: number; email: string }
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)
@@ -69,16 +70,21 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
       return (await customerOrderLineDeliveries(line.order.userId, orderId, true, tx)).find(row => row.lineId === lineId)!
     }
     if (input.version !== 0) throw new StoreError('این ردیف هم‌زمان تغییر کرد؛ تازه کنید', 409)
-    await (await import('@/modules/store/server/expert-operations')).assertExpertWorkCanComplete(tx, orderId)
+    await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, orderId)
+    if (!await canDeliverAfterPrerequisites(tx, orderId, lineId, line, line.order.userId)) {
+      await (await import('@/modules/store/server/expert-operations')).assertExpertWorkCanComplete(tx, orderId)
+    }
     await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, orderId)
     const now = new Date(), days = readPurchaseInfo(line.purchaseInfo).validityDays
     const expiresAt = explicitExpiry || (days ? new Date(now.getTime() + days * 86400000) : null)
     if (expiresAt && (expiresAt <= now || expiresAt.getTime() > now.getTime() + 3650 * 86400000)) throw new StoreError('پایان اعتبار باید از اکنون تا ده سال آینده باشد')
     await tx.orderLineDelivery.create({ data: { orderId, lineId, digitalDelivery: secret ? encryptDigitalDelivery(secret) : '', completionKey: requestKey, completionHash: hash, deliveredBy: actor.id, deliveredAt: now, expiresAt } })
-    const message = `نتیجهٔ «${line.name.slice(0, 100)}» ثبت شد؛ اطلاعات و فایل‌های این محصول در بخش تحویل آن در دسترس است. تأیید دریافت لازم نیست.`
+    await (await import('@/modules/store/server/secure-requests')).cancelLineSecureInputs(tx, orderId, lineId)
+    const lineLabel = `${line.name.slice(0, 100)}${line.accountLabel ? ` · ${line.accountLabel}` : ''}`
+    const message = `نتیجهٔ «${lineLabel}» ثبت شد؛ اطلاعات و فایل‌های این محصول در بخش تحویل آن در دسترس است. تأیید دریافت لازم نیست.`
     const ticket = await ensureOrderConversation(tx, orderId, line.order.userId, line.order.assigneeId)
     if (!await persistTicketReply(tx, ticket, actor.id, { message, staffReply: true, internal: false, responseRequired: false })) throw new StoreError('گفت‌وگو هم‌زمان تغییر کرد', 409)
-    await tx.orderEvent.create({ data: { orderId, status: 'LINE_DELIVERED', actorId: actor.id, note: `محصول «${line.name.slice(0, 100)}» تحویل شد` } })
+    await tx.orderEvent.create({ data: { orderId, status: 'LINE_DELIVERED', actorId: actor.id, note: `محصول «${lineLabel}» تحویل شد` } })
     await createInboxEvent({ userId: line.order.userId, kind: 'PRODUCT_DELIVERED', dedupeKey: `store-line:${lineId}:delivered`, titleEn: 'Product delivered', titleFa: 'یکی از محصولات سفارش شما آماده شد', bodyFa: 'اطلاعات تحویل در سفارش و کتابخانهٔ محصولات مجازی شما در دسترس است.', href: `/dashboard/orders/${orderId}` }, tx)
     await finishVirtualLines(tx, orderId, actor.id)
     const remaining = await customerOrderLineDeliveries(line.order.userId, orderId, false, tx)

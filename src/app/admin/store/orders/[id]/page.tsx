@@ -15,7 +15,16 @@ import OperationsPanel from '@/components/store/expert-operations/OperationsPane
 import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 import LineInputs, { type InputLine } from './LineInputs'
 import WarrantyPanel from './WarrantyPanel'
+import OrderFollowupLinks from '@/components/store/expert-operations/OrderFollowupLinks'
+import OrderEscalations from '@/components/store/expert-operations/OrderEscalations'
+import OrderConsultations from '@/components/store/OrderConsultations'
+import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
+import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveryPanel from '@/components/admin/store/OrderLineDeliveryPanel'
+import FulfillmentQualityPanel from '@/components/admin/store/FulfillmentQualityPanel'
+import OrderFileIntegrity from '@/components/admin/store/OrderFileIntegrity'
+import PreorderNotice from '@/components/store/PreorderNotice'
+import type { PreorderTerms } from '@/modules/store/domain/purchase-info'
 import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-details'
 import DeliveryDetailsEditor, { EMPTY_DELIVERY, draftFromTemplate, type DeliveryDraft } from '@/components/admin/store/DeliveryDetailsEditor'
 import { composeDeliveryDetails } from '@/modules/store/domain/delivery-details'
@@ -25,12 +34,13 @@ type Detail = Assignment & {
   id: number; createdAt: string; state: { key: string; label: string; tone: string }; fulfilment: string; trackingCode: string; deliveryNote: string
   address: { title: string; recipient: string; phone: string; postalCode: string; address: string; lat: number | null; lng: number | null } | null
   schedule: { date: string; slot: string } | null
-  lines: (InputLine & { productId: number | null; slug: string; name: string; variantName: string; image: string; kind: string; quantity: number; unitPrice: number; listPrice: number; total: number })[]
+  lines: (InputLine & { productId: number | null; slug: string; name: string; variantName: string; image: string; kind: string; quantity: number; unitPrice: number; listPrice: number; total: number; preorder?: PreorderTerms })[]
   currency: string; itemsTotal: number; listTotal: number; discount: number; discountCode: string; shipping: number; total: number; walletApplied: number
   shippingMethod: { carrierId: string; carrierName: string; eta: string; weightGrams: number; collect?: boolean } | null
   invoiceNumber: string; invoiceStatus: string; orderStatus: string; gateway: string; hasDigitalDelivery: boolean; deliveryTemplate: ProductDeliveryTemplate | null
   saleSource: string
   ownsExpertWork: boolean
+  hasExpertWork: boolean
   customer: { id: number | null; name: string; email: string; phone: string; createdAt: string; paidOrders: number; spent: number }
   payments: { id: number; provider: string; status: string; amount: number; createdAt: string }[]
   events: { id: number; status: string; note: string; createdAt: string; visible: boolean; actor: string }[]
@@ -44,6 +54,8 @@ const ACTION_LABEL: Record<FulfilmentStatus, string> = {
 export default function StoreOrderPage() {
   const { id } = useParams<{ id: string }>()
   const { data, error, setData, reload } = useJson<Detail>(`/api/admin/store/orders/${id}`)
+  const [workRevision, setWorkRevision] = useState(0)
+  const refreshWork = () => { setWorkRevision(value => value + 1); void reload() }
   const [to, setTo] = useState<FulfilmentStatus | ''>('')
   const [tracking, setTracking] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -103,19 +115,26 @@ export default function StoreOrderPage() {
 
     <div className="sa-cols">
       <div className="sa-stack">
-        {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} onChanged={() => void reload()} />}
+        {data.orderStatus === 'PAID' && (data.manager || data.ownsExpertWork) && data.lines.some(line => line.kind === 'VIRTUAL') && <OrderConsultations orderId={data.id} />}
+        {data.orderStatus === 'PAID' && data.manager && data.lines.some(line => line.kind === 'VIRTUAL') && <OrderEscalations orderId={data.id} role="manager" onChanged={refreshWork} />}
+        {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderPauseRequests orderId={data.id} role="staff" revision={workRevision} onChanged={refreshWork} />}
+        {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderFollowupLinks orderId={data.id} onChanged={() => void reload()} />}
+        {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderInputAmendments orderId={data.id} staff onChanged={() => void reload()} />}
+        {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} workRevision={workRevision} onChanged={() => void reload()} />}
+        {data.manager && data.saleSource === 'ONLINE' && <FulfillmentQualityPanel key={`quality-${data.id}`} orderId={data.id} />}
+        {data.canWork && (virtual || data.lines.some(line => line.kind === 'VIRTUAL')) && <OrderFileIntegrity key={`files-${data.id}`} orderId={data.id} manager={data.manager} />}
         {!virtual && <PackingPanel orderId={data.id} onChanged={() => void reload()} />}
         {!virtual && data.manager && <DeliveryChangePanel orderId={data.id} />}
         {data.manager && !virtual && data.orderStatus === 'PAID' && <WarrantyPanel orderId={data.id} />}
         {data.orderStatus === 'PAID' && <OrderAssignment id={data.id} work={data} onChanged={() => void reload()} />}
-        {data.orderStatus === 'PAID' && virtual && (data.ownsExpertWork || data.manager) && ['PENDING', 'PROCESSING'].includes(data.fulfilment) && <OperationsPanel orderId={data.id} onChanged={() => void reload()} />}
+        {data.orderStatus === 'PAID' && (virtual || data.hasExpertWork && data.lines.some(line => line.kind === 'VIRTUAL')) && (data.ownsExpertWork || data.manager) && (virtual ? ['PENDING', 'PROCESSING'] : ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED']).includes(data.fulfilment) && <OperationsPanel orderId={data.id} revision={workRevision} writable={data.ownsExpertWork} onChanged={refreshWork} />}
         {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ServicesPanel orderId={data.id} role="admin" />}
         {data.orderStatus === 'PAID' && data.ownsExpertWork && (virtual || data.lines.some(line => line.kind === 'VIRTUAL')) && <ExpertOrderTicket key={`${data.id}-${data.assigneeId}`} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(data.fulfilment)} allowCompletion={legacyVirtual} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
         <section className="sa-card">
           <header className="sa-card-head"><h2>کالاها</h2><small className="num">{fa(data.lines.reduce((sum, line) => sum + line.quantity, 0))} عدد</small></header>
           <ul className="sa-lines">{data.lines.map((line, index) => <li key={index}>
             {line.image ? <img src={line.image} alt="" /> : <span className="sa-ph" />}
-            <span className="sa-grow">{line.productId ? <Link href={`/admin/store/products/${line.productId}`}><b>{line.name}</b></Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} × <Money value={line.unitPrice} currency={data.currency} /></small></span>
+            <div className="sa-grow">{line.productId ? <Link href={`/admin/store/products/${line.productId}`}><b>{line.name}</b></Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} × <Money value={line.unitPrice} currency={data.currency} /></small>{line.preorder && <PreorderNotice terms={line.preorder} />}</div>
             <Money value={line.total} currency={data.currency} />
             {data.canWork && <LineInputs orderId={data.id} line={line} canErase={data.manager} onErased={(detail) => setData(detail as Detail)} />}
           </li>)}</ul>

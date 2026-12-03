@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "baseImplementation": "f9cdd670",
+  "scope": "#41 message registration, canonical SMS copy status and actual opposite-party viewport receipts",
+  "status": "bounded local implementation;12of38 implemented,26pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "emptyDatabase": "mobocom_pay_test_receipts_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "20270501120000_ticket_message_views;273 total applied from empty and incremental upgrade"
+  },
+  "checks": {
+    "postgres": [
+      "store-message-receipts",
+      "expert-order-ticket (empty database)",
+      "store-expert-delivery",
+      "store-customer-workspace"
+    ],
+    "unit": {
+      "storeHub": 32,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7.0.2",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3643 TS/TSX)",
+      "SQLite/PostgreSQL parity",
+      "release manifest (40 releases,13 unreleased migrations)",
+      "git diff --check"
+    ],
+    "browser": {
+      "views": [
+        {
+          "name": "staff-1440-light",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "staff-1440-dark",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "staff-390-light",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "staff-390-dark",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "buyer-390-light",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "ticket-390-light",
+          "overflow": false,
+          "violations": []
+        }
+      ],
+      "checks": [
+        "Actual offscreen, unfocused and occluded staff bubble did not write; focused visible customer bubble produced exact-ID receipt",
+        "Opposite-party timestamps persisted both ways; worker SMS acceptance, buyer order and SMS-linked TicketCenter show separate statuses; no fulfillment acknowledgment"
+      ],
+      "errors": []
+    },
+    "separateColdTicketView": {
+      "views": [
+        {
+          "name": "ticket-390-light",
+          "overflow": false,
+          "violations": []
+        }
+      ],
+      "checks": [
+        "Actual SMS-linked TicketCenter viewing generated exact public-message receipt without opening order conversation",
+        "Opposite-party timestamps persisted both ways; worker SMS acceptance, buyer order and SMS-linked TicketCenter show separate statuses; no fulfillment acknowledgment"
+      ],
+      "errors": []
+    },
+    "postBrowserPostgreSQL": "Both exact opposite public messages viewed, private note null, original paid2500 invoice/Order/PENDING ticket/delivery unchanged, no Wallet row",
+    "mutation": {
+      "mutation": "remove opposite-party predicate from view receipt batch",
+      "detected": true,
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 16,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 6,
+      "exitCode": 0,
+      "warnings": 14,
+      "errors": 0,
+      "review": "New receipt component and view hook have no diagnostics. Existing shared components retain complexity/loading/locale-format/effect/status/button advisories; maintainability evidence incomplete."
+    },
+    "independentReview": {
+      "execution": "not run",
+      "reason": "Existing source reviewer exhausted model usage quota after prior44 review/next-slice audit; no independent approval or full release-readiness claim"
+    },
+    "executionCorrections": [
+      "Native fixture attempted forbidden PAID-to-VOID and erased-identity resurrection; changed to separate synthetic unpaid and terminally erased paid sources, preserving real constraints",
+      "Existing expert-order-ticket queue assertion was starved by retained older synthetic work in populated task DB; unchanged suite passed on a new empty273-migration database",
+      "Playwright forces focus by default; native CDP focus emulation was disabled for the unfocused assertion, no product focus check bypassed",
+      "A combined development run hit the Next compiler memory threshold; separate cold TicketCenter run and final complete scoped run passed",
+      "An inherited PWA prompt obscured the first ticket screenshot; final screenshots dismiss it via actual Later control",
+      "Actual-view hook also checks center-point occlusion and rechecks after overlays close; final browser proves no receipt while covered"
+    ]
+  },
+  "sourceRuntimeSha256": {
+    "src/app/api/admin/store/orders/[id]/expert-ticket/seen/route.ts": "e243062729643bd47fdbb46fa83f13d7405015cf110493db09390640843d940f",
+    "src/app/api/store/orders/[id]/conversation/seen/route.ts": "35cee96925e4edbe5d4f324eac697f11ad6b4c94ae87a7f306c13736454f7bdf",
+    "src/components/TicketCenter.tsx": "a0f854eb4bfce307a6c73b05a974409828cf14123c2715d99dc46eba765827d4",
+    "src/components/TicketConversation.tsx": "585df5318937758c879a3ecf7b1d623f665f18bf9a683475034ec4866c936fa8",
+    "src/components/store/OrderConversation.tsx": "f9ffdf6ca1065ba99293360e1e3608e71ff1d803f38a2bc9d7917e78b6ad90f7",
+    "src/components/support/ExpertOrderTicket.tsx": "5b7a65ee72b9dc296b472a6e39e2a07384c238131d6ea3ace119833316c76070",
+    "src/components/support/MessageReceipt.module.css": "da2c38d84830d5c2367d195f49ccb51334720147f46bbce77fc399a31059508e",
+    "src/components/support/MessageReceipt.tsx": "cdc0adae7cc00840e8441f7f3beff71ba5b42d546f02c4c3896c4549367451ce",
+    "src/components/support/useMessageViews.ts": "b500076ed1d4a7439c8d743749d9fa16a5efe381156c96c66f02274535cc738b",
+    "src/modules/notifications/domain/copy-status.ts": "82adae1727a5e56a63d7d433ef46a0da4d9bb4ad236ba1095f9519bbe2a137f7",
+    "src/modules/notifications/server/copy-status.ts": "e1216416c3bde29b841bb992b089d0786cd374f44c8653398353827ab2bc3166",
+    "src/modules/notifications/server/inbox.ts": "5ea9c4410209d1bb66c570860fa3fb93bdaf9fe8a1e4b6b63f8b2ca717520e6b",
+    "src/modules/store/server/http/message-receipts.ts": "815c3f7eb8e457f9feeaf48b5aed128d6fec53ca3397789c54b106efda65fc93",
+    "src/modules/support/domain/expert-order-ticket.ts": "7d4343746e841eaa645d578f40f90facd4fd249282824052b0149902ed1c8bac",
+    "src/modules/support/server/expert-order-ticket.ts": "bed8c05378f6f606ef6b63a00551e4212a63f9ea20231097b25037321f2dd803",
+    "src/modules/support/server/http/tickets/[id]/route.ts": "c8b5dcb76f2917173c9e01b69e722dcd20a9fb3bdd89cb774ca0942839f12899",
+    "src/modules/support/server/message-receipts.ts": "95e65e518b6c19551a2c8d886394b3e61b151a45161910952227bebbe8faa44a"
+  },
+  "limits": [
+    "No production/provider/hosted workflow/new continuation PR",
+    "Provider acceptance is not handset delivery; no live SMS/provider receipt test",
+    "Client viewport receipt cannot prove human comprehension or prevent a recipient fabricating their own client report",
+    "No new receipt on GET, background fetch or Inbox readAt; legacy messages retain unknown",
+    "No live Figma connection; checked-in MoboCom/SDS tokens retained",
+    "Scoped screenshots/axe do not certify unrelated protected whole-page layouts",
+    "No independent source review for this slice due usage quota; retained as explicit review gap",
+    "Canonical erased-source guard tested; full eraseAccount command not rerun"
+  ]
+}

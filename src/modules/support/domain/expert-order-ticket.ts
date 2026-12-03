@@ -1,8 +1,11 @@
+import type { NotificationCopyStatus } from '@/modules/notifications/domain/copy-status'
+export type MessageReceipt = { viewedAt: string | null; sms?: NotificationCopyStatus; smsGrouped?: boolean }
+
 export type ExpertOrderTicket = {
   id: number
   status: string
   version: number | null
-  messages: { id: number; staff: boolean; text: string; createdAt?: string; attachments?: { id: number; name: string; mimeType: string; size: number; url: string }[] }[]
+  messages: { id: number; staff: boolean; text: string; receipt?: MessageReceipt; createdAt?: string; attachments?: { id: number; name: string; mimeType: string; size: number; url: string }[] }[]
 }
 
 export const EXPERT_TICKET_SECURITY = 'رمز عبور، کد ورود و کد تأیید دومرحله‌ای را در تیکت ارسال نکنید.'

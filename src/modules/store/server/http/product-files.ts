@@ -10,6 +10,7 @@ import { LibraryError } from '@/modules/media/domain/library'
 import { libraryActor, currentLibraryUser, publicAssetFile, mediaSettings } from '@/modules/media/server/library'
 import { discardPrivateFile, privateFilename, privateLocalSource, privateRequestSource, PrivateFileError, servePrivateFile, writePrivateFile } from '@/modules/media/server/private-files'
 import { productFileAccess, productFilesSnapshot, writeProductFiles } from '@/modules/store/server/product-files'
+import { eligibleProductOrderIds } from '@/modules/catalog/server/purchase-eligibility'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
 const idOf = (raw: string) => { const id = Number(raw); if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) throw new StoreError('شناسه معتبر نیست', 404); return id }
@@ -56,6 +57,30 @@ export async function GET_download(req: NextRequest, rawId: string) {
     if (!access) return reply({ error: 'فایل پیدا نشد' }, 404)
     if (!access.open) return reply({ error: 'خرید این محصول یا عضویت مجاز لازم است' }, 403)
     if (!(await rateLimitStrict(`store:file-download:${actor.id}`, 120, 60000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
-    return servePrivateFile(req, file)
+    const rawOrder = req.nextUrl.searchParams.get('order')
+    const orderId = rawOrder === null ? undefined : idOf(rawOrder)
+    let response: Response | undefined
+    try {
+      return await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "ProductFile" WHERE id = ${file.id} FOR UPDATE`
+        const current = await tx.productFile.findFirst({ where: { id: file.id, active: true, recalledAt: null } })
+        if (!current) return reply({ error: 'فایل دیگر در دسترس نیست' }, 404)
+        const purchases = access.reason === 'purchased' || orderId !== undefined
+          ? await eligibleProductOrderIds(actor.id, file.productId, true, orderId, tx) : []
+        if (orderId !== undefined && purchases.length !== 1) return reply({ error: 'دسترسی این سفارش به فایل تأیید نشد' }, 404)
+        if (access.reason === 'purchased' && purchases.length === 0) return reply({ error: 'دسترسی خرید به فایل در دسترس نیست' }, 403)
+        response = await servePrivateFile(req, current)
+        if (response.ok && req.method === 'GET' && purchases.length === 1) {
+          await tx.orderProductFileAccess.upsert({
+            where: { fileId_orderId: { fileId: file.id, orderId: purchases[0] } },
+            create: { fileId: file.id, orderId: purchases[0] }, update: {},
+          })
+        }
+        return response
+      })
+    } catch (problem) {
+      await response?.body?.cancel().catch(() => undefined)
+      throw problem
+    }
   } catch (error) { return failure(error) }
 }

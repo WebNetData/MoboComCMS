@@ -1,0 +1,109 @@
+'use client'
+
+import { useEffect, useState, type FormEvent } from 'react'
+import { STORE_FUNNEL_DEVICES, type StoreFunnelDevice, type StoreFunnelReport as Report } from '@/modules/analytics/domain/store-funnel'
+import styles from './StoreFunnelReport.module.css'
+
+const DEVICE_LABELS: Record<StoreFunnelDevice, string> = {
+  all: 'همهٔ دستگاه‌ها',
+  desktop: 'رایانه',
+  mobile: 'موبایل',
+  tablet: 'تبلت',
+  unknown: 'نامشخص',
+}
+const STAGES = [
+  ['views', 'بازدید محصول'],
+  ['cartAdds', 'افزودن به سبد'],
+  ['reviews', 'بازبینی نهایی'],
+  ['paidInvoices', 'فاکتور پرداخت‌شده'],
+] as const
+const formatNumber = new Intl.NumberFormat('fa-IR')
+
+export default function StoreFunnelReport({ days }: { days: number }) {
+  const [device, setDevice] = useState<StoreFunnelDevice>('all')
+  const [draft, setDraft] = useState('')
+  const [query, setQuery] = useState('')
+  const [cursor, setCursor] = useState({ days, page: 1 })
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState<{ url: string; retry: number; data: Report | null }>()
+  const page = cursor.days === days ? cursor.page : 1
+  const url = `/api/admin/analytics?${new URLSearchParams({ funnel: '1', days: String(days), device, q: query, page: String(page) })}`
+  const current = result?.url === url && result.retry === retry ? result : null
+  const data = current?.data
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal, cache: 'no-store' })
+        if (!response.ok) throw new Error('گزارش در دسترس نیست')
+        const data = await response.json() as Report
+        if (!controller.signal.aborted) setResult({ url, retry, data })
+      } catch {
+        if (!controller.signal.aborted) setResult({ url, retry, data: null })
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [url, retry])
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = event.currentTarget.elements.namedItem('product-query') as HTMLInputElement
+    const value = draft.trim()
+    input.setCustomValidity(value.length === 1 ? 'حداقل دو نویسه از نام محصول را وارد کنید.' : '')
+    if (!input.reportValidity()) return
+    setQuery(value)
+    setCursor({ days, page: 1 })
+  }
+
+  return <section className={`card ${styles.report}`} id="store-funnel-detail" aria-labelledby="store-funnel-detail-title">
+    <header className={styles.heading}>
+      <h2 id="store-funnel-detail-title">مراحل خرید به تفکیک محصول</h2>
+      <span>{formatNumber.format(days)} روز اخیر</span>
+    </header>
+    <p className={styles.details}>بازدید، افزودن و بازبینی شمار رویدادهای ثبت‌شده‌اند. فاکتور آنلاین برای هر محصول داخل آن یک‌بار شمرده می‌شود. برای خریدهای قدیمی یا بدون دستگاه ثبت‌شده، گزینهٔ «نامشخص» را انتخاب کنید.</p>
+    <div className={styles.filters}>
+      <form className={styles.search} onSubmit={search}>
+        <label>
+          <span>نام محصول</span>
+          <input className="input" type="search" name="product-query" value={draft} maxLength={80}
+            onChange={(event) => { event.currentTarget.setCustomValidity(''); setDraft(event.currentTarget.value) }} />
+        </label>
+        <button type="submit" className="btn btn-primary">جست‌وجو</button>
+        {query && <button className="btn btn-secondary" type="button" onClick={() => { setDraft(''); setQuery(''); setCursor({ days, page: 1 }) }}>پاک کردن</button>}
+      </form>
+      <label>
+        <span>دستگاه</span>
+        <select className="select" value={device} onChange={(event) => { setDevice(event.target.value as StoreFunnelDevice); setCursor({ days, page: 1 }) }}>
+          {STORE_FUNNEL_DEVICES.map(value => <option key={value} value={value}>{DEVICE_LABELS[value]}</option>)}
+        </select>
+      </label>
+    </div>
+    <div aria-busy={!current}>
+      {!current && <p className={styles.details} role="status">در حال دریافت گزارش…</p>}
+      {current && !data && <div className={styles.state}>
+        <p role="alert">گزارش دریافت نشد.</p>
+        <button className="btn btn-secondary" type="button" onClick={() => setRetry(value => value + 1)}>تلاش دوباره</button>
+      </div>}
+      {data && (data.products.length === 0
+        ? <p className={styles.details} role="status">برای این فیلترها داده‌ای ثبت نشده است.</p>
+        : <ul className={styles.products} aria-label="محصولات و مراحل خرید">
+          {data.products.map(product => <li className={styles.product} key={product.productId}>
+            <h3 dir="auto">{product.name}</h3>
+            <dl className={styles.stages}>
+              {STAGES.map(([key, label]) => <div key={key} className={key === 'paidInvoices' ? styles.paid : ''}>
+                <dt>{label}</dt>
+                <dd>{formatNumber.format(product[key])}</dd>
+              </div>)}
+            </dl>
+          </li>)}
+        </ul>)}
+    </div>
+    {(page > 1 || data?.hasMore) && <nav className={styles.pager} aria-label="صفحه‌بندی گزارش">
+      <button className="btn btn-secondary" type="button" disabled={page === 1} onClick={() => setCursor({ days, page: page - 1 })}>قبلی</button>
+      <span aria-live="polite">صفحهٔ {formatNumber.format(page)}</span>
+      <button className="btn btn-secondary" type="button" disabled={!data?.hasMore} onClick={() => setCursor({ days, page: page + 1 })}>بعدی</button>
+    </nav>}
+  </section>
+}

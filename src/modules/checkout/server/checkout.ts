@@ -1,9 +1,10 @@
 import type { Prisma } from '@prisma/client'
 import { createHash } from 'node:crypto'
 import type { StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
+import type { StoreCheckoutDevice } from '@/modules/analytics/domain/store-funnel'
 import { validateGiftOrder } from '@/modules/store/domain/gift-order'
 import { getStoreSettings } from '@/modules/store/server/catalog'
-import { assertStoreAcceptsOrders } from '@/modules/store/server/order-acceptance'
+import { assertDestinationSalesOpen, assertStoreAcceptsOrders, destinationPauseNotice } from '@/modules/store/server/order-acceptance'
 import { db } from '@/platform/database/prisma'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { isPublishedProduct } from '@/modules/catalog/domain/product-publication'
@@ -17,12 +18,15 @@ import { legacyNumber, minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY 
 import { emitExtensionEvent } from '@/extensions/server/runtime'
 import { promotionCode, promotionDiscount, releasePromotionForOrder } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
-import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { preorderIssue, readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { accountLineLabels, accountRequestKey, independentAccountsAllowed } from '@/modules/store/domain/account-lines'
+import { assertAccountCheckoutLines } from '@/modules/store/server/cart'
 import { isMember, opensMembersOnly } from '@/modules/membership/server/membership'
 import { memberPrice } from '@/modules/membership/domain/membership'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { addressSnapshot, bookDelivery, getDeliverySettings, validateDelivery } from '@/modules/shipping/server/shipping'
-import { checkoutCarrier } from '@/modules/shipping/server/carriers'
+import { checkoutCarrier, quoteReadyFirstDispatch } from '@/modules/shipping/server/carriers'
+import { physicalDispatchPlan } from '@/modules/shipping/domain/physical-dispatch-plan'
 import { ShippingError, shippingFeeMinor } from '@/modules/shipping/domain/shipping'
 import { MAX_CART_LINES, MAX_LINE_QUANTITY, lineLimit } from '@/modules/store/domain/store'
 import { unitPrice } from '@/modules/store/server/pricing'
@@ -59,7 +63,7 @@ export interface CheckoutCommand {
   variantId?: number | null
   /** Several store products at once (the shopping cart); replaces productId/variantId. */
   /** A cart line also carries what its buyer gave: the sealed answers and a typed foreign amount. */
-  lines?: { productId: number; variantId?: number | null; quantity?: number; inputs?: string | null; openAmountMinor?: bigint | null; openCurrency?: string | null }[] | null
+  lines?: { lineId?: number; accountKey?: string; productId: number; variantId?: number | null; quantity?: number; inputs?: string | null; openAmountMinor?: bigint | null; openCurrency?: string | null }[] | null
   /** VIP membership plan purchase, as its trial, or at a price the buyer offers on a pay-what-you-want plan. */
   membershipPlanId?: number | null
   membershipTrial?: boolean
@@ -94,6 +98,7 @@ export interface CheckoutCommand {
   carrierId?: string | null
   gift?: unknown
   shippingMode?: 'SHIP' | 'PICKUP'
+  dispatchChoice?: unknown
   /** Legacy inline address; still accepted from API clients. */
   shippingAddress?: { recipient?: string; phone?: string; country?: string; city?: string; postalCode?: string; address?: string }
   username?: string
@@ -104,6 +109,7 @@ export interface CheckoutCommand {
   idempotencyKey: string
   siteUrl: string
   channel?: 'web' | 'telegram'
+  checkoutDevice?: StoreCheckoutDevice | null
   surface?: 'dashboard' | 'cloud'
 }
 
@@ -150,12 +156,12 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
 }
 
 /** Uses the same policy/pricing path, stopping before any order, reservation or payment write. */
-export async function previewStoreCheckout(command: CheckoutCommand): Promise<CheckoutOutcome> {
+export async function previewStoreCheckout(command: CheckoutCommand, previewGuestToken?: string): Promise<CheckoutOutcome> {
   if (!(command.productId || command.lines?.length) || command.planId || command.offerId || command.membershipPlanId || command.formSubmissionId || command.contentKey || command.hostingProductId || command.hostingRenewServiceId || command.hostingAddon || command.domainOrder || command.domainRenew) return fail(400, 'BAD_ITEM', 'فقط سفارش فروشگاه قابل بازبینی است')
-  return runCheckout(command, true)
+  return runCheckout(command, true, previewGuestToken)
 }
 
-async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<CheckoutOutcome> {
+async function runCheckout(command: CheckoutCommand, preview: boolean, previewGuestToken?: string): Promise<CheckoutOutcome> {
   if (!validKey(command.idempotencyKey)) return fail(400, 'IDEMPOTENCY_REQUIRED', 'a valid Idempotency-Key is required')
   if (!preview) {
     const replay = await replayOrder(command.userId, { idempotencyKey: command.idempotencyKey })
@@ -204,9 +210,12 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
   let shippingMinor = 0n
   let delivery: { date: string; slot: { id: string; label: string } } | null = null
   let carrier: Awaited<ReturnType<typeof checkoutCarrier>> = null
+  let readyFirst: Awaited<ReturnType<typeof quoteReadyFirstDispatch>> | null = null
+  const dispatchChoice = command.dispatchChoice === undefined ? 'COMBINED' : command.dispatchChoice
+  if (dispatchChoice !== 'COMBINED' && dispatchChoice !== 'READY_FIRST') return fail(400, 'DISPATCH_CHOICE_INVALID', 'روش زمان‌بندی ارسال معتبر نیست')
   // Foreign currencies the price followed: a typed foreign amount, a product priced by the rate, a form's foreign amount.
   const fxCodes: string[] = []
-  const orderLines: { line: number; productId: number; variantId: number | null; name: string; variantName: string; sku: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; currency: string; sellerId: number | null; inputs: string; openAmountMinor: bigint; openCurrency: string; openRate: string; unitCostMinor?: bigint | null; purchaseInfo: string; deliveryMode: string }[] = []
+  const orderLines: { accountLabel: string; accountKey: string; line: number; productId: number; variantId: number | null; name: string; variantName: string; sku: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; currency: string; sellerId: number | null; inputs: string; openAmountMinor: bigint; openCurrency: string; openRate: string; unitCostMinor?: bigint | null; purchaseInfo: string; deliveryMode: string }[] = []
 
   if (formSubmissionId) {
     try {
@@ -282,13 +291,19 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
   } else {
     const requested: NonNullable<CheckoutCommand['lines']> = cartLines || [{ productId: productId!, variantId: Number(command.variantId) || null, quantity: 1 }]
     const many = requested.length > 1
-    const seen = new Set<string>()
+    try { await assertAccountCheckoutLines(db, command.userId, requested, { previewGuestToken }) } catch (error) { if (error instanceof StoreError) return fail(error.status, error.code, error.message); throw error }
+    const seen = new Set<string>(), productQuantities = new Map<number, number>(), skuQuantities = new Map<string, number>()
     for (const [index, want] of requested.entries()) {
       const quantity = Math.floor(Number(want.quantity ?? 1))
       const product = await db.product.findUnique({ where: { id: Number(want.productId) || 0 }, include: { variants: { where: { active: true } } } })
       if (!product || !isPublishedProduct(product) || !await userOpensAudience(product.audienceGroups, 'product', command.userId) || !await userOpensSection('store', command.userId)) return fail(404, 'PRODUCT_NOT_FOUND', 'محصول یافت نشد')
       if (await ruleRefusal(command.userId, [{ ownerType: 'product', ownerId: product.id }])) return fail(403, 'MEMBERS_ONLY', 'این محصول برای سطح اشتراک شما باز نیست', { upgradeUrl: '/vip' })
       const named = (message: string) => (many && product ? `${product.name}: ${message}` : message)
+      const purchaseInfo = readPurchaseInfo(product.purchaseInfo)
+      const expiredPreorder = preorderIssue(purchaseInfo.preorder)
+      if (expiredPreorder) return fail(409, 'STORE_PREORDER_ENDED', named(expiredPreorder))
+      const paused = destinationPauseNotice(product, want.variantId || null, Date.now())
+      if (paused) return fail(409, 'STORE_DESTINATION_PAUSED', named(paused))
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) return fail(400, 'BAD_QUANTITY', named('تعداد معتبر نیست'))
       if (product.access === 'MEMBERS' && !opens) return fail(403, 'MEMBERS_ONLY', named('این محصول مخصوص اعضای ویژه است'), { upgradeUrl: '/vip' })
       if (product.digitalMode === 'FILES' && !await db.productFile.count({ where: { productId: product.id, active: true } })) return fail(409, 'FILES_UNAVAILABLE', named('فایل فعالی برای این محصول ثبت نشده است'))
@@ -298,10 +313,15 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
       const variant = variantId ? product.variants.find((row) => row.id === variantId) || null : null
       if (variantId && !variant) return fail(404, 'VARIANT_NOT_FOUND', named('نوع انتخاب‌شده موجود نیست'))
       if (variant?.stock === 0) return fail(409, 'OUT_OF_STOCK', named('نوع انتخاب‌شده ناموجود است'))
-      const key = `${product.id}:${variant?.id || 0}`
+      const accountKey = want.accountKey ? accountRequestKey(want.accountKey) : ''
+      if (accountKey === null || accountKey && !independentAccountsAllowed(product, variant?.name || '')) return fail(400, 'ACCOUNT_LINE_INVALID', named('مشخصات حساب مستقل برای این محصول معتبر نیست'))
+      const skuKey = `${product.id}:${variant?.id || 0}`, key = `${skuKey}:${accountKey}`
       if (seen.has(key)) return fail(400, 'BAD_ITEM', 'duplicate cart line')
       seen.add(key)
+      const totalProduct = (productQuantities.get(product.id) || 0) + quantity, totalSku = (skuQuantities.get(skuKey) || 0) + quantity
+      productQuantities.set(product.id, totalProduct); skuQuantities.set(skuKey, totalSku)
       const limit = lineLimit(product.stock, variant ? variant.stock : null, product.maxPerOrder)
+      if (totalProduct > lineLimit(product.stock, null, product.maxPerOrder) || totalSku > limit) return fail(409, 'QUANTITY_LIMIT', named('تعداد مجموع ردیف‌های این محصول از موجودی یا سقف خرید بیشتر است'), { productId: product.id, limit })
       if (quantity > limit) return fail(409, 'QUANTITY_LIMIT', named(`حداکثر ${limit.toLocaleString('fa-IR')} عدد از این کالا قابل سفارش است`), { productId: product.id, limit })
       // What the order needs from its buyer travels on the cart line; a purchase that skips the cart has none.
       const sealed = String(want.inputs || '')
@@ -329,9 +349,9 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
       memberDiscount ||= price.memberDiscount
       amountMinor += price.unitMinor * BigInt(quantity)
       orderLines.push({
-        line: index, productId: product.id, variantId: variant?.id ?? null, name: product.name, variantName: variant?.name || '', sku: variant?.sku || product.sku,
+        accountLabel: '', accountKey, line: index, productId: product.id, variantId: variant?.id ?? null, name: product.name, variantName: variant?.name || '', sku: variant?.sku || product.sku,
         image: product.image, kind: product.kind, quantity, unitPriceMinor: price.unitMinor, listPriceMinor: price.listMinor, totalMinor: price.unitMinor * BigInt(quantity), currency: price.currency,
-        purchaseInfo: JSON.stringify(readPurchaseInfo(product.purchaseInfo)), deliveryMode: product.kind === 'PHYSICAL' ? 'PHYSICAL' : ['FILES', 'CODES'].includes(product.digitalMode) ? product.digitalMode : 'MANUAL',
+        purchaseInfo: JSON.stringify(purchaseInfo), deliveryMode: product.kind === 'PHYSICAL' ? 'PHYSICAL' : ['FILES', 'CODES'].includes(product.digitalMode) ? product.digitalMode : 'MANUAL',
         sellerId: product.sellerId ?? null, inputs: sealed, openAmountMinor, openCurrency, openRate, unitCostMinor: variant?.costMinor ?? product.costMinor,
       })
       if (index === 0) meta = { kind: 'product', productId: product.id, productName: product.name, variantId: variant?.id || null, variantName: variant?.name || '', variantSku: variant?.sku || '', variantAttributes: variant?.attributes || '{}' }
@@ -418,8 +438,17 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
     const physicalLines = orderLines.filter((line) => line.kind === 'PHYSICAL')
     const dest = meta.shippingAddress as Record<string, string> | undefined
     try {
-      carrier = await checkoutCarrier({ carrierId: command.carrierId, lines: physicalLines, dest: { province: String(dest?.province || ''), city: String(dest?.city || ''), lat: dest?.lat, lng: dest?.lng }, itemMinor: physicalShippingSubtotal(orderLines, discountMinor), currency, memberFree: (await tierStanding(command.userId))?.freeShipping })
+      const quoteContext = { dest: { province: String(dest?.province || ''), city: String(dest?.city || ''), lat: dest?.lat, lng: dest?.lng },
+        currency, memberFree: (await tierStanding(command.userId))?.freeShipping }
+      carrier = await checkoutCarrier({ carrierId: command.carrierId, lines: physicalLines, ...quoteContext, itemMinor: physicalShippingSubtotal(orderLines, discountMinor) })
       if (command.expectedShipping && (!carrier || command.expectedShipping.carrierId !== carrier.carrierId || command.expectedShipping.currency !== currency || command.expectedShipping.feeMinor !== carrier.feeMinor.toString() || command.expectedShipping.revision !== carrier.quoteRevision)) return fail(409, 'CARRIER_UNAVAILABLE', 'شرایط یا هزینه ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید')
+      if ((preview || dispatchChoice === 'READY_FIRST') && !command.storeQuotation && carrier && !carrier.scheduled && !carrier.collect && physicalDispatchPlan(orderLines).canSendReadyFirst) {
+        try {
+          readyFirst = await quoteReadyFirstDispatch({ ...quoteContext, lines: orderLines, discountMinor, carrierId: carrier.carrierId, expectedRevision: carrier.quoteRevision })
+        } catch (error) {
+          if (!preview || dispatchChoice === 'READY_FIRST' || !(error instanceof ShippingError)) throw error
+        }
+      }
       const deliverySettings = await getDeliverySettings()
       if (deliverySettings.enabled && (!carrier || carrier.scheduled)) {
         if (!command.delivery?.date || !command.delivery.slotId) return fail(400, 'DELIVERY_REQUIRED', 'روز و بازهٔ زمانی ارسال را انتخاب کنید')
@@ -433,8 +462,19 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
     if (carrier) shippingMinor = carrier.feeMinor
     else shippingMinor = (await tierStanding(command.userId))?.freeShipping ? 0n : shippingFeeMinor(await getDeliverySettings(), currency, amountMinor)
     if (carrier) meta = { ...meta, shipping: { carrierId: carrier.carrierId, carrierName: carrier.name, zone: carrier.zone, weightGrams: carrier.weightGrams, eta: carrier.eta, quoteRevision: carrier.quoteRevision, free: carrier.free, freeBy: carrier.freeBy || '', areaId: carrier.areaId || '', areaLabel: carrier.areaLabel || '', paymentMode: carrier.collect ? 'COLLECT' : carrier.free ? 'FREE' : 'PREPAID', ...(carrier.collect ? { collect: true } : {}) } }
+    if (dispatchChoice === 'READY_FIRST' && readyFirst) {
+      shippingMinor = readyFirst.feeMinor
+      meta = {
+        ...meta, physicalDispatch: readyFirst.plan, physicalDispatchPricing: readyFirst.groups,
+        shipping: { ...meta.shipping as Record<string, unknown>, weightGrams: readyFirst.groups.reduce((sum, group) => sum + group.weightGrams, 0),
+          free: shippingMinor === 0n, freeBy: '', paymentMode: shippingMinor === 0n ? 'FREE' : 'PREPAID' },
+      }
+    }
     amountMinor += shippingMinor
     amount = legacyNumber(amountMinor, currency)
+  }
+  if (dispatchChoice === 'READY_FIRST' && !readyFirst) {
+    return fail(409, 'DISPATCH_CHOICE_UNAVAILABLE', 'ارسال کالاهای آماده زودتر برای این سفارش در دسترس نیست')
   }
 
   let desiredUsername: string | undefined
@@ -481,10 +521,20 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
     installmentMobile = customer.phone
   }
 
-  const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP' }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
+  const preparedAccountLabels = accountLineLabels(orderLines)
+  for (const line of orderLines) line.accountLabel = preparedAccountLabels.get(line) || ''
+  const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP', physicalDispatch: meta.physicalDispatch, physicalDispatchPricing: meta.physicalDispatchPricing }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
+  if (!preview && command.expectedReview === undefined && orderLines.some(line => readPurchaseInfo(line.purchaseInfo).preorder)) {
+    return fail(409, 'REVIEW_REQUIRED', 'شرایط پیش‌سفارش را در بازبینی نهایی بررسی کنید')
+  }
   if (command.expectedReview !== undefined && (!/^[a-f0-9]{64}$/.test(command.expectedReview) || command.expectedReview !== reviewFingerprint)) return fail(409, 'REVIEW_CHANGED', 'قیمت، اطلاعات یا شرایط سفارش تغییر کرده است؛ بازبینی نهایی را دوباره انجام دهید')
   if (preview) {
-    const review: StoreCheckoutReview = { destination: meta.shippingMode === 'PICKUP' ? `تحویل حضوری: ${String(meta.pickupAddress || '')}` : meta.shippingAddress ? ['recipient', 'province', 'city', 'address', 'postalCode'].map(key => (meta.shippingAddress as Record<string, unknown>)[key]).filter(value => typeof value === 'string' && value).join('؛ ') : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است', delivery: delivery ? { date: delivery.date, slotLabel: delivery.slot.label } : null, lines: orderLines.map(line => ({ id: line.line, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind, purchaseInfo: readPurchaseInfo(line.purchaseInfo), inputs: maskAnswers(openAnswers(line.inputs)).map(input => ({ label: input.label, value: input.value })) })), version: 1, fingerprint: reviewFingerprint, currency, subtotal: legacyNumber(subtotalMinor, currency), discount: legacyNumber(discountMinor, currency), shipping: legacyNumber(shippingMinor, currency), total: legacyNumber(amountMinor, currency), walletApplied: legacyNumber(creditMinor, currency), amountDue: legacyNumber(dueMinor, currency), gatewayLabel: gateway ? customerGatewayLabel(gateway) : 'کیف پول', gatewayFeePercent: gateway?.feePercent || 0, collect: carrier?.collect || false }
+    const accountLabels = accountLineLabels(orderLines)
+    const review: StoreCheckoutReview = { destination: meta.shippingMode === 'PICKUP' ? `تحویل حضوری: ${String(meta.pickupAddress || '')}` : meta.shippingAddress ? ['recipient', 'province', 'city', 'address', 'postalCode'].map(key => (meta.shippingAddress as Record<string, unknown>)[key]).filter(value => typeof value === 'string' && value).join('؛ ') : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است', delivery: delivery ? { date: delivery.date, slotLabel: delivery.slot.label } : null, lines: orderLines.map(line => ({ accountLabel: accountLabels.get(line) || '', id: line.line, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind, purchaseInfo: readPurchaseInfo(line.purchaseInfo), inputs: maskAnswers(openAnswers(line.inputs)).map(input => ({ label: input.label, value: input.value })) })), version: 1, fingerprint: reviewFingerprint, currency, subtotal: legacyNumber(subtotalMinor, currency), discount: legacyNumber(discountMinor, currency), shipping: legacyNumber(shippingMinor, currency), total: legacyNumber(amountMinor, currency), walletApplied: legacyNumber(creditMinor, currency), amountDue: legacyNumber(dueMinor, currency), gatewayLabel: gateway ? customerGatewayLabel(gateway) : 'کیف پول', gatewayFeePercent: gateway?.feePercent || 0, collect: carrier?.collect || false }
+    if (readyFirst && carrier) review.dispatch = {
+      choice: dispatchChoice, combinedFee: legacyNumber(carrier.feeMinor, currency), readyFirstFee: legacyNumber(readyFirst.feeMinor, currency),
+      groups: readyFirst.groups.map(group => ({ lines: group.lines, estimatedReadyOn: group.estimatedReadyOn, fee: legacyNumber(BigInt(group.feeMinor), currency), eta: group.eta })),
+    }
     return { ok: true, data: review }
   }
 
@@ -520,7 +570,13 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
         const address = meta.shippingAddress as Record<string, string>
         const freshInput = { lines: orderLines.filter(line => line.kind === 'PHYSICAL'), dest: { province: address.province || '', city: address.city || '', lat: address.lat, lng: address.lng }, itemMinor: physicalShippingSubtotal(orderLines, discountMinor), currency, memberFree: (await tierStanding(command.userId))?.freeShipping }
         const fresh = carrier ? await checkoutCarrier({ carrierId: carrier.carrierId, ...freshInput }, tx) : await checkoutCarrier({ carrierId: command.carrierId, ...freshInput }, tx)
-        if (carrier ? !fresh || fresh.feeMinor !== shippingMinor || fresh.quoteRevision !== carrier.quoteRevision : fresh !== null) throw new ShippingError('تعرفه یا شرایط ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید', 409, 'CARRIER_UNAVAILABLE')
+        if (carrier ? !fresh || fresh.feeMinor !== carrier.feeMinor || fresh.quoteRevision !== carrier.quoteRevision : fresh !== null) throw new ShippingError('تعرفه یا شرایط ارسال تغییر کرده است؛ روش ارسال را دوباره بررسی کنید', 409, 'CARRIER_UNAVAILABLE')
+        if (dispatchChoice === 'READY_FIRST' && fresh && readyFirst) {
+          const current = await quoteReadyFirstDispatch({ ...freshInput, lines: orderLines, discountMinor, carrierId: fresh.carrierId, expectedRevision: fresh.quoteRevision }, tx)
+          if (current.feeMinor !== shippingMinor || JSON.stringify(current.groups) !== JSON.stringify(readyFirst.groups)) {
+            throw new ShippingError('هزینه یا شرایط بسته‌ها تغییر کرده است؛ بازبینی نهایی را دوباره انجام دهید', 409, 'REVIEW_CHANGED')
+          }
+        }
       }
       if (hostingRenewServiceId) {
         const existingId = await claimRenewalCheckout(tx, command.userId, hostingRenewServiceId, meta.dueAt, amountMinor, currency)
@@ -528,6 +584,8 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
       }
       if (formSubmissionId) await assertFormsAvailable(tx)
       if (productId) await assertStoreAcceptsOrders(tx)
+      if (command.lines) await assertAccountCheckoutLines(tx, command.userId, command.lines, { claim: true })
+      await assertDestinationSalesOpen(tx, orderLines)
       const lockedQuotation = command.storeQuotation ? await (await import('@/modules/store/server/quotations')).checkQuotation(tx, { ...command.storeQuotation, userId: command.userId, lines: orderLines, currency, subtotalMinor, channel: 'ONLINE' }) : null
       if (promotion) {
         const claimed = await tx.promotion.updateMany({ where: { id: promotion.id, active: true, reservedCount: promotion.reservedCount }, data: { reservedCount: { increment: 1 } } })
@@ -540,6 +598,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<
         userId: command.userId,
         planId,
         productId,
+        checkoutDevice: orderLines.length && command.channel === 'web' ? command.checkoutDevice ?? null : null,
         totalAmount: amount,
         totalMinor: amountMinor,
         currency,

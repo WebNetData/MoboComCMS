@@ -1,6 +1,7 @@
 export { getCarrierSettings, saveCarrierSettings } from './carriers/settings'
 export { carrierSettingsRevision } from './carriers/settings'
-export { linesWeight, quoteOptions, checkoutCarrier, type LineWeight, type PriceQuote } from './carriers/quotes'
+export { linesWeight, quoteOptions, checkoutCarrier, quoteReadyFirstDispatch, type LineWeight, type PriceQuote } from './carriers/quotes'
 export { createShipment, updateShipment } from './carriers/commands'
 export { updateShipmentParcel } from './carriers/parcels'
+export { recordRedelivery } from './carriers/redelivery'
 export { adminShipment, adminShipments, orderShipment, publicTracking, shipmentsForLabels, type ShipmentView } from './carriers/read'

@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
-import { productInput, saveVariants } from '@/modules/catalog/server/product-input'
+import { assertPreorderDelivery, productInput, saveVariants } from '@/modules/catalog/server/product-input'
 import { capturePublicProductPrices, prepareProductPriceCapture } from '@/modules/catalog/server/price-history'
 import { attributeGroupForCategory } from '@/modules/catalog/server/product-config'
 import { contentChanged } from '@/modules/content/server/events'
@@ -81,6 +81,7 @@ export async function saveSellerProduct(seller: SellerRow, input: Record<string,
     const saved = await db.$transaction(async (tx) => {
       const pricesBefore = await prepareProductPriceCapture(tx, id)
       const row = await tx.product.update({ where: { id }, data: { ...(parsed.data as Prisma.ProductUpdateInput), approval, ...(approval !== 'APPROVED' ? { active: false } : {}) } })
+      assertPreorderDelivery(row)
       if (parsed.variants) await saveVariants(tx, id, parsed.variants)
       await capturePublicProductPrices(tx, id, pricesBefore)
       return row
@@ -93,6 +94,7 @@ export async function saveSellerProduct(seller: SellerRow, input: Record<string,
   const approval = settings.autoApproveProducts ? 'APPROVED' : 'PENDING'
   const created = await db.$transaction(async (tx) => {
     const row = await tx.product.create({ data: { ...(parsed.data as Prisma.ProductUncheckedCreateInput), sellerId: seller.id, approval, active: approval === 'APPROVED', featured: false } })
+    assertPreorderDelivery(row)
     if (parsed.variants) await saveVariants(tx, row.id, parsed.variants)
     await capturePublicProductPrices(tx, row.id, new Map())
     return row

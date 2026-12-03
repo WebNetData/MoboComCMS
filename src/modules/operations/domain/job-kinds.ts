@@ -1,5 +1,7 @@
 /** One canonical set of queue kinds and labels; enqueueing never imports execution handlers. */
 export const JOB_LABEL: Record<string, string> = {
+  'store.file-integrity': 'بررسی سلامت فایل‌های فروشی و تحویلی',
+  'store.digital-gift': 'اعلان هدیهٔ دیجیتال زمان‌دار',
   'hosting.operation': 'اجرای امن عملیات کلاد و بررسی نتیجهٔ سامانه',
   'identity.erase-files': 'پاک‌سازی فایل‌های حساب حذف‌شده',
   'pay.webhook-delivery': 'ارسال رویداد پرداخت به پذیرنده',
@@ -22,6 +24,7 @@ export const JOB_LABEL: Record<string, string> = {
   'media.subtitle-backfill': 'بررسی زیرنویس همهٔ فایل‌های فیلم و سریال',
   'cinema.person-publication': 'اعلان اثر تازهٔ عوامل سینما',
   'cinema.people-names': 'نام فارسی و انگلیسی عوامل فیلم‌های قبلی',
+  'store.price-publication': 'انتشار زمان‌بندی‌شدهٔ قیمت و طرح محصول',
   'store.price-drop': 'اعلان کاهش قیمت محصول',
   'store.price-history-baseline': 'ثبت نقطهٔ شروع تاریخچهٔ قیمت محصولات',
   'notification.deliver': 'تحویل اعلان کاربر',

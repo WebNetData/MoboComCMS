@@ -1,0 +1,94 @@
+{
+  "features": [
+    14,
+    52
+  ],
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 287,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-secure-requests",
+      "store-input-readiness",
+      "store-line-delivery",
+      "store-input-amendments"
+    ],
+    "mutation": "Removing the upload revision guard failed the stale form assertion. Restored source passed."
+  },
+  "browser": {
+    "views": [
+      {
+        "stage": "request",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "submitted",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "corrected",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "resubmitted",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "accept",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "history",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      }
+    ],
+    "scope": "Actual role-specific pages, document writes and downloads on port 3000. Unrelated requests were blocked during bounded check. Fresh views checked submission and correction state after dev-server recompile."
+  },
+  "fixture": "Synthetic case and users removed after confirming the two revision outcomes, no retained document ciphertext, and intact paid order.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": {
+      "errors": 0,
+      "warnings": 9
+    }
+  },
+  "limits": [
+    "PDF, PNG and JPEG, 2 MiB maximum, within a 24-hour request and up to three revisions.",
+    "Notification intent and send-time authority tested without sending to a live provider."
+  ],
+  "runtimeSha256": {
+    "prisma/migrations/20270515120000_store_requested_documents/migration.sql": "308cbb8b5ebdbe95f1a101db21b9c1b57431f28929759dd4e3a2a9966b65ef4a",
+    "prisma/release-manifest.json": "5892be8a018d9ccaa0f7733795b7029f538c0426afddd1e44af1b366428712d7",
+    "prisma/schema.postgresql.prisma": "2ad2db564212c2a147620f92a4602f8466087950698cfa72b0f6eb9cb3d94a66",
+    "prisma/schema.prisma": "ead1663ea13791dfb1e89829b66f315150184930404a0050870f3a3628ceb2f4",
+    "scripts/store-requested-document.fixture.cjs": "a6f52598c1922e1cbba9e90f026ce77cb8301562aae157794a06531997c2740a",
+    "scripts/store-secure-requests.connected.cjs": "225f03546f9a9f8c1d4207e26f42baaa8c26ff3b8d5e016f157be5e8305fd8d6",
+    "src/components/store/order-conversation/SecureDocumentRequest.tsx": "057a05c46b335bedc4411c2ff4bab9603d9d3959bd5e45bfff71cd8382a29ac2",
+    "src/components/store/order-conversation/SecureRequests.module.css": "dcfb883525f7729836566e560469c244d21ebb530b7f250dbfa5b7fbe82d9ea2",
+    "src/components/store/order-conversation/SecureRequests.tsx": "3a3494ebde7c3798b98ab847971c2eace1661b608fc717fc3da33810af648657",
+    "src/modules/store/domain/secure-request.ts": "936a74003dbfc326be551d2751d4e5acaf882748eca0427352347a454c54eb1d",
+    "src/modules/store/server/http/secure-requests.ts": "6fef0e13f0b3b5b01237006eafc191778fc27ee1163523cb0d390069f426afe9",
+    "src/modules/store/server/order-conversation/notifications.ts": "4776bd0eab5d8e8c4932bb6c9eb9303a5fcbd731dc55cd455839b0f4216c25a1",
+    "src/modules/store/server/secure-requests.ts": "c77ed732667c6d7f83752549bff947ce523a4594604cc680f73ecc7be6400146",
+    "src/modules/store/server/secure-requests/context.ts": "aedfa5f8ef6815e96095e80bcd97b2de6771e5b4a110aa9800c367c55d599c21",
+    "src/modules/store/server/secure-requests/documents.ts": "4aa817ee5f8d162805793ff2bd4ed8db74a4d36d202d037d5e5801749217292d",
+    "src/platform/http/read-json.ts": "afa4e560f50fa63b28db298dea43aa6e39d137635e6e3f6b1df73463690753fd"
+  },
+  "browserHarnessSha256": "fcb194798abc1eed90097ffa7986db13be4686021cbeb497abe6f3a4f8ae89d4"
+}

@@ -45,7 +45,7 @@ export async function syncCodeStock(tx: Tx, productId: number) {
 /** Actual free codes after outstanding online holds, including products with staff fallback. Caller holds Product. */
 export async function availableCodeStock(tx: Tx, productId: number) {
   const [shelf, held, given] = await Promise.all([
-    tx.productDigitalCode.groupBy({ by: ['variantId'], where: { productId, orderId: null }, _count: { _all: true } }),
+    tx.productDigitalCode.groupBy({ by: ['variantId'], where: { productId, orderId: null, recalledAt: null }, _count: { _all: true } }),
     tx.inventoryReservation.findMany({ where: { productId, status: { in: ['HELD', 'CONSUMED'] } }, select: { orderId: true, line: true, variantId: true, quantity: true, status: true } }),
     tx.productDigitalCode.groupBy({ by: ['orderId', 'orderLine'], where: { productId, orderId: { not: null }, returnedAt: null }, _count: { _all: true } }),
   ])

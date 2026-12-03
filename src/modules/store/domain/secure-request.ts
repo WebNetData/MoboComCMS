@@ -1,18 +1,37 @@
-export const SECURE_REQUEST_KINDS = ['CODE', 'TEXT'] as const
+export const SECURE_REQUEST_KINDS = ['CODE', 'TEXT', 'DOCUMENT'] as const
 export type SecureRequestKind = typeof SECURE_REQUEST_KINDS[number]
 export const SECURE_REQUEST_STATUSES = ['OPEN', 'ANSWERED', 'CONSUMED', 'CANCELLED'] as const
 export type SecureRequestStatus = typeof SECURE_REQUEST_STATUSES[number]
 
+export const SECURE_DOCUMENT_MAX_BYTES = 2 * 1024 * 1024
+export const SECURE_DOCUMENT_MAX_VERSIONS = 3
+export const SECURE_DOCUMENT_REASONS = {
+  ILLEGIBLE: 'مدرک خوانا نیست',
+  INCOMPLETE: 'بخشی از مدرک ناقص است',
+  WRONG_DOCUMENT: 'مدرک موردنیاز ارسال نشده است',
+} as const
+export type SecureDocumentReason = keyof typeof SECURE_DOCUMENT_REASONS
+export type SecureDocumentView = {
+  id: number
+  version: number
+  format: string
+  status: string
+  correction: SecureDocumentReason | null
+}
+
 export type SecureRequestView = {
+  lineId?: number
+  lineLabel?: string
   id: number
   label: string
   kind: SecureRequestKind
   status: SecureRequestStatus
   expiresAt: string
+  documents?: SecureDocumentView[]
 }
 
 export const MAX_SECURE_REQUESTS = 3
-export const SECURE_REQUEST_TTL: Record<SecureRequestKind, number> = { CODE: 5, TEXT: 30 }
+export const SECURE_REQUEST_TTL: Record<SecureRequestKind, number> = { CODE: 5, TEXT: 30, DOCUMENT: 24 * 60 }
 export const MAX_SECURE_REQUEST_LABEL = 100
 export const MAX_SECURE_REQUEST_VALUE = 1000
 
@@ -42,7 +61,8 @@ export function parseSecureAnswer(input: unknown) {
   return value
 }
 
-export const secureRequestView = (row: { id: number; label: string; kind: string; status: string; expiresAt: Date }): SecureRequestView => ({
+export const secureRequestView = (row: { lineId?: number | null; lineLabel?: string; id: number; label: string; kind: string; status: string; expiresAt: Date }): SecureRequestView => ({
+  ...(row.lineId ? { lineId: row.lineId, ...(row.lineLabel ? { lineLabel: row.lineLabel } : {}) } : {}),
   id: row.id,
   label: row.label,
   kind: SECURE_REQUEST_KINDS.includes(row.kind as SecureRequestKind) ? row.kind as SecureRequestKind : 'TEXT',

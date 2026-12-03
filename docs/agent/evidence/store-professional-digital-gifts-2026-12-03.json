@@ -1,0 +1,79 @@
+{
+  "feature": 19,
+  "scope": "Tehran-time scheduling and recipient-account entitlement for eligible delivered automatic first-party digital codes and purchased files.",
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 291,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-digital-gifts",
+      "store-line-delivery",
+      "store-file-integrity",
+      "store-code-batches",
+      "store-gift"
+    ]
+  },
+  "browser": {
+    "views": [
+      {
+        "stage": "buyer",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "pending",
+        "gifts": 0,
+        "errors": []
+      },
+      {
+        "stage": "recipient",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      }
+    ],
+    "scope": "Buyer selected tomorrow at 12:00 Tehran in the Jalali picker and scheduled a gift. The recipient dashboard hid it before release. After a controlled fixture clock adjustment and native Inbox delivery, the recipient opened and closed the code. A cold browser navigation timed out during initial dev compilation and passed on retry."
+  },
+  "fixture": "Synthetic gift, source order, product, accounts and notifications were removed.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "syntax": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": {
+      "errors": 0,
+      "warnings": 7
+    }
+  },
+  "limits": [
+    "Access is shared with the verified recipient account, while the buyer retains their purchase. Manual delivery, subscriptions, mixed credentials and seller orders are excluded.",
+    "The local scheduler is disabled for this development session. The queue dispatcher passed in PostgreSQL, and an exact local event was run on the synthetic buyer/recipient fixture."
+  ],
+  "runtimeSha256": {
+    "prisma/migrations/20270519120000_store_digital_gifts/migration.sql": "710722d672b5f9d8c188514842305100e2b3ede8c8bc538b7f2b211737dfc97e",
+    "prisma/release-manifest.json": "bd54a3949613b3d1b94d97484d6e057bf73b176086334de07d19a44b4cc66ece",
+    "prisma/schema.postgresql.prisma": "7309e2c99f677ef21a3c4600ea52dd5dcb15527d056125f2db1537a2904e61a3",
+    "prisma/schema.prisma": "229d8bbba69f6d3275692f6e223025d8250f4150546469969f59f5dbbe048e82",
+    "scripts/run-pg-checks.cjs": "a7173e38b2f733e123b360e47c1bb079a62ad710ef3073a04f1428a5d7e6a867",
+    "scripts/store-digital-gifts.connected.cjs": "9041c072ffa4109a676c292b9a8584a0c97c00969647f3f1b0b813fdea3b8280",
+    "scripts/store-digital-gifts.fixture.cjs": "628c62c2e97e970e3c5d6886732c043ccc2865a08216291dfa6b2b25921b5b75",
+    "src/app/api/me/store-gifts/[id]/route.ts": "c4b023454e8e42ec604479c43258d6135a8290e3033353c40c09eff67865ae64",
+    "src/app/api/me/store-gifts/route.ts": "21f0347cadae0332b83ddaa9db5c4a5b2472740c4e541c52e22ac933d279bb6a",
+    "src/app/api/store/orders/[id]/digital-gifts/route.ts": "72ffe831d4b0dd62f18c6c5e256af6f7dfbef569ff03dd7386f5643d97255502",
+    "src/app/dashboard/purchases/page.tsx": "9f98e77dc119fe2522fd8ae5242004d44867af994fc2801ffb18b48440fd59f7",
+    "src/components/store/DigitalGiftSchedule.tsx": "564aaf651cc2d85ea6e48296c5c1f760b19ddf3091c93d387367bffb1c9a089f",
+    "src/components/store/DigitalGifts.module.css": "30bdf5dc95dbf7d1ec3e18542beb6e51fa8532267db2a7995bc0a95a45760909",
+    "src/components/store/OrderLineDeliveries.tsx": "ab5d6a28f40f0e50279c472d1ba9e4dd8faa9e73081cd79b375cb7fb44523feb",
+    "src/components/store/ReceivedDigitalGifts.tsx": "34d16ef9072a731819c8e9201a76078b03d54f06b3d75fa1af2afb5720e55ab8",
+    "src/modules/notifications/domain/event-modules.ts": "2df572cd814af0d6c6de54886666d2ce16bc2b4ef426da33e529eda0e9cfd725",
+    "src/modules/operations/domain/job-kinds.ts": "d8f2ba55f16310e5928d14b770390f3d99fb46e535f29385efffe37b9832ba14",
+    "src/modules/operations/server/queue.ts": "3962b89654a532d13100d2c4ca3607ab49a32454ba09a3f9bba1671639784ef0",
+    "src/modules/store/domain/digital-gift.ts": "0753ba9121e366865410cb1a8198a1c0838c3f129239cf74f9b53e2117d28786",
+    "src/modules/store/server/digital-gifts.ts": "32b7aa171aad19f5e99322659e3df27c809b81dd0675546695703b7b2b23cc15",
+    "src/modules/store/server/http/digital-gifts.ts": "39b03844fc75836550da44bb1a9c85937bc31b2cb0d9913ce43141c6d9796ff1",
+    "src/modules/store/server/line-delivery/read.ts": "1fa7e61f8ca1eb9c47d144a21e6a70ef206b6149261f4bf1ee465da2eaa3e78f"
+  }
+}

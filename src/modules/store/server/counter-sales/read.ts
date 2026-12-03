@@ -40,7 +40,7 @@ export async function counterReceipt(orderId: number) {
     include: { invoice: true, tenders:true,lines: { orderBy: { line: 'asc' }, include: { product: { select: { deliveryTemplate: true } } } }, user: { select: { name: true, phone: true } }, createdBy: { select: { name: true } }, registerSession: { select: { register: true } } },
   })
   if (!order?.invoice || order.invoice.status !== 'PAID') throw new StoreError('فروش حضوری پیدا نشد', 404)
-  const codes = await db.productDigitalCode.findMany({ where: { orderId, returnedAt: null }, orderBy: { id: 'asc' }, select: { id: true, productId: true, orderLine: true, secret: true } })
+  const codes = await db.productDigitalCode.findMany({ where: { orderId, returnedAt: null, recalledAt: null }, orderBy: { id: 'asc' }, select: { id: true, productId: true, orderLine: true, secret: true } })
   const cards = codes.map((code) => {
     const line = order.lines.find((item) => item.line === code.orderLine && item.productId === code.productId)
     if (!line) throw new StoreError('کد با ردیف فروش تطبیق ندارد', 409)

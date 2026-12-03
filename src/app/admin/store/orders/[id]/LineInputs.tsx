@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { faDate, send } from '../../shared'
 
 export type LineInput = { key: string; label: string; value: string; secret: boolean }
-export type InputLine = { lineId: number; name: string; inputs: LineInput[]; inputsErasedAt: string | null; openAmount: { amount: string; currency: string; rate: string } | null }
+export type InputLine = { accountLabel?: string; lineId: number; name: string; inputs: LineInput[]; inputsErasedAt: string | null; openAmount: { amount: string; currency: string; rate: string } | null }
 
 /**
  * What the buyer gave for one line of the order. A password arrives masked; "show" asks the server for it
@@ -40,6 +40,7 @@ export default function LineInputs({ orderId, line, canErase = true, onErased }:
 
   if (!line.openAmount && !line.inputs.length && !line.inputsErasedAt) return null
   return <div className="oi">
+    {line.accountLabel && <p className="oi-open"><strong>{line.accountLabel}</strong></p>}
     {line.openAmount && <p className="oi-open">مبلغی که باید پرداخت شود: <b className="num" dir="ltr">{line.openAmount.amount} {line.openAmount.currency}</b>{line.openAmount.rate && <small> · نرخ محاسبه: <span className="num">{Math.round(Number(line.openAmount.rate)).toLocaleString('fa-IR')}</span> تومان</small>}</p>}
     {rows.length > 0 && <>
       <dl className="oi-list">{rows.map((answer) => <div key={answer.key}>

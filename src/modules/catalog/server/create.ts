@@ -1,7 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { recordRevision, type RestoreCommit } from '@/modules/content/server/revisions'
 import { contentChanged } from '@/modules/content/server/events'
-import { productInput, saveVariants } from './product-input'
+import { assertPreorderDelivery, productInput, saveVariants } from './product-input'
 import { parseProductRelationships } from '../domain/product-relationships'
 import { replaceProductRelationships } from './product-relationships'
 import { replaceExtraCategories, validateExtraCategories } from './product-categories'
@@ -22,6 +22,7 @@ export async function createCatalogProduct(body: Record<string, unknown>, actor:
   const row = await db.$transaction(async tx => {
     if (typeof body.slug === 'string') await assertCanonicalSourceSlugAvailable('product', body.slug, 0, tx)
     const created = await tx.product.create({ data: input.data as any })
+    assertPreorderDelivery(created)
     if (body.categoryIds !== undefined) await replaceExtraCategories(tx, created.id, await validateExtraCategories(tx, body.categoryIds, created.categoryId, created.kind))
     if (input.variants) await saveVariants(tx, created.id, input.variants)
     await adoptEditorStock(tx, created.id, actor.id)

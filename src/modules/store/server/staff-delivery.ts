@@ -9,6 +9,7 @@ import { orderDeliveryTemplate } from '@/modules/store/server/delivery-template'
 import { getSiteConfig } from '@/modules/site/config/store'
 import type { DeliveryNotice } from '@/modules/store/domain/delivery-details'
 import type { DeliveryCardData } from '@/modules/store/domain/card-designs'
+import { orderHasPendingCodeRecall } from '@/modules/store/server/code-batches'
 
 /**
  * Virtual orders a specialist delivers by hand (owner 2026-11-12): what the buyer sees while it is made and once it is
@@ -45,9 +46,10 @@ export async function buyerDelivery(userId: number, orderId: number): Promise<Bu
   // Readable only once delivered, and only by the buyer whose order it is (the query above).
   const legacySingle = order.lines.length === 1 && !order.lines[0].deliveryMode && !order.lines[0].delivery && status === 'DELIVERED'
   const legacyShared = (order.lines.length === 0 || order.lines.length > 1 && order.lines.every(line => !line.deliveryMode && !line.delivery)) && order.returns.length === 0 && status === 'DELIVERED'
-  if (legacyShared && order.productDelivery?.digitalDelivery) {
+  const canReveal = (legacySingle || legacyShared) && !!order.productDelivery?.digitalDelivery && !await orderHasPendingCodeRecall(orderId)
+  if (legacyShared && canReveal && order.productDelivery?.digitalDelivery) {
     try { details = readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery)) } catch { details = null }
-  } else if (legacySingle && order.productDelivery?.digitalDelivery) {
+  } else if (legacySingle && canReveal && order.productDelivery?.digitalDelivery) {
     // Keep the query scope usable during cold module initialization: the line
     // command barrel depends on the conversation scope, which imports VIRTUAL_ORDER.
     const projection = await (await import('@/modules/store/server/line-delivery')).customerOrderLineDeliveries(userId, orderId, true)

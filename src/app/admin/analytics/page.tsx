@@ -1,11 +1,13 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
+import StoreFunnelReport from '@/components/admin/analytics/StoreFunnelReport'
 
 type Top = { value: string; count: number }
 type Point = { day: string; visitors: number; views: number; signups: number; sales: number; downloads: number }
 type Data = {
   days: number
+  canViewStoreFunnel?: boolean
   storeFunnel: { productPageViews: number; cartEvents: number; checkoutEvents: number; paidInvoices: number }
   summary: { visitors: number; views: number; pagesPerVisit: number; visitorsChange: number | null; viewsChange: number | null; sales: number; salesChange: number | null; revenue: string[]; signups: number; signupsChange: number | null; downloads: number; downloadsChange: number | null; reviews: number; favorites: number; pushSubscribers: number }
   series: Point[]; pages: { path: string; title: string; views: number }[]
@@ -68,6 +70,7 @@ export default function AdminAnalyticsPage() {
           <div className="card"><span>فاکتورهای پرداخت‌شدهٔ فروشگاه</span><strong>{fa(data.storeFunnel.paidInvoices)}</strong></div>
         </div>
       </section>
+      {data.canViewStoreFunnel && <StoreFunnelReport days={days} />}
       <div className="an-kpis">
         <div className="card"><span>بازدیدکنندهٔ یکتا</span><strong>{fa(s.visitors)}</strong><Change value={s.visitorsChange} /></div>
         <div className="card"><span>بازدید صفحه</span><strong>{fa(s.views)}</strong><Change value={s.viewsChange} /><small className="muted">{s.pagesPerVisit.toLocaleString('fa-IR')} صفحه در هر بازدید</small></div>

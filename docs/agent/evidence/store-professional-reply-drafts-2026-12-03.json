@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "baseImplementation": "a122d568",
+  "scope": "#45 personalized previewed ordinary reply drafts",
+  "status": "bounded local implementation;10of38 implemented,28pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "none"
+  },
+  "checks": {
+    "postgres": [
+      "store-reply-drafts",
+      "expert-order-ticket",
+      "store-expert-delivery"
+    ],
+    "unit": {
+      "storeHub": 29,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import",
+      "git diff --check"
+    ],
+    "browser": {
+      "views": [
+        {
+          "name": "1440-light",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "1440-dark",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "390-light",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "390-dark",
+          "overflow": false,
+          "violations": []
+        }
+      ],
+      "checks": [
+        "Actual personalized preview/apply makes zero POST/message writes, restores textarea focus, preserves editing and sends exactly once only after the original manual action"
+      ],
+      "errors": []
+    },
+    "postBrowserPostgreSQL": "Exactly one manually sent message, no preview messages and unchanged paid invoice/Wallet/delivery",
+    "mutation": {
+      "mutation": "bypass current holder guard before safe reply context projection",
+      "detected": true,
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 4,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 2,
+      "exitCode": 0,
+      "warnings": 4,
+      "errors": 0,
+      "review": "New picker has no diagnostics; inherited shared composer complexity/loading/locale-format warnings remain. Maintainability evidence incomplete."
+    },
+    "independentReview": {
+      "reviewer": "store_review_compat",
+      "execution": "read-only source review; no independent tests",
+      "outcome": "No blocking privacy/injection/auto-send/Forms-compatibility finding"
+    },
+    "executionCorrections": [
+      "Native expected exact ordinary text initially missed existing automatic security suffix; final assertion preserves that canonical suffix",
+      "Initial-open null-version replay is an existing deliberate sent:false200; final test separately checks exact duplicate preserves one message and a stale positive latest-message version rejects409",
+      "Browser selectors narrowed to the actual reply form (secure-request form also exists), and to role name partial matching after text was applied; original no-send/manual-send assertions retained"
+    ]
+  },
+  "sourceRuntimeSha256": {
+    "src/components/support/ExpertOrderTicket.tsx": "3897049ed3e84de167c233efd1c817fe28a1e87db70fb06332cd5ad8a9e7a339",
+    "src/components/support/OrderReplyDraftPicker.module.css": "cdffdbf40352ff108146747dc0c7974b5a5f53d853ce743356c992bce3221b5a",
+    "src/components/support/OrderReplyDraftPicker.tsx": "92320662a9a50d378b4846510c3a03e26443920bdf02237ff47323250a7b858e",
+    "src/modules/store/server/http/expert-order-ticket.ts": "4b3f5a508089c7e03dc16fa3220922e9222c0700a53082c24ebee652512cded5",
+    "src/modules/support/domain/reply-drafts.ts": "66d9e48d108c05052c6b325e1cb83817d0a290d73ff92cb42807be1533e44ff3"
+  },
+  "limits": [
+    "No production/provider/hosted workflow/new continuation PR",
+    "No actual Forms browser smoke; unchanged Forms branch inspected and existing expert-ticket native regression passed",
+    "No live Figma connection; checked-in MoboCom/SDS tokens retained",
+    "Closed built-in template catalog with editable per-send draft, no persistent Admin template authoring requested or added",
+    "Protected whole-page visual equivalence not claimed; scoped desktop/light and mobile/dark screenshots inspected"
+  ]
+}

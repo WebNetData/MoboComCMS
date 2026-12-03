@@ -1,0 +1,133 @@
+.panel {
+  display: grid;
+  gap: var(--sds-size-space-300);
+  min-inline-size: 0;
+  padding: var(--sds-size-space-400);
+  margin-block: var(--sds-size-space-400);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.header,
+.rowTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sds-size-space-200);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sds-size-space-200);
+  min-inline-size: 0;
+}
+
+.panel :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel h2 {
+  font-size: 1rem;
+}
+
+.panel p {
+  line-height: 1.8;
+}
+
+.panel :is(a, button, select) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.panel [aria-disabled='true'] {
+  opacity: .6;
+  cursor: default;
+}
+
+.panel :is(a, button, select, summary, h2, .historyRows):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.form,
+.fields,
+.fields label,
+.active,
+.review,
+.historyRows li {
+  display: grid;
+  gap: var(--sds-size-space-200);
+  min-inline-size: 0;
+}
+
+.fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  max-inline-size: 36rem;
+}
+
+.fields select {
+  inline-size: 100%;
+}
+
+.active,
+.review {
+  padding: var(--sds-size-space-300);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.form button,
+.active > button,
+.review button {
+  justify-self: start;
+}
+
+.meta,
+.rowTitle span {
+  color: var(--muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  padding-inline-start: var(--sds-size-space-200);
+  border-inline-start: 3px solid var(--danger);
+}
+
+.history {
+  border-block-start: 1px solid var(--border);
+}
+
+.history summary {
+  padding-block: var(--sds-size-space-200);
+  cursor: pointer;
+}
+
+.historyRows {
+  margin: 0;
+  padding: 0 var(--sds-size-space-100);
+  list-style: none;
+  max-block-size: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.historyRows li {
+  padding-block: var(--sds-size-space-200);
+}
+
+.historyRows li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.newRequest { border-block-start: 1px solid var(--border); padding-block-start: var(--sds-size-space-200); }
+.newRequest summary { cursor: pointer; min-block-size: 44px; list-style-position: inside; line-height: 1.8; padding-block: var(--sds-size-space-200); }
+.newRequest summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }

@@ -275,6 +275,8 @@ export type StoreSettings = {
    */
   staffDeliveryHours: number
   expertReminderMinutes: number
+  ordinarySmsWindowSeconds: number
+  independentAccountsEnabled: boolean
   /** The line above what a specialist delivered, on the buyer's order page. Empty = no line. */
   deliveredNote: string
 }
@@ -309,6 +311,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   cartNote: '',
   staffDeliveryHours: 24,
   expertReminderMinutes: 10,
+  ordinarySmsWindowSeconds: 60,
+  independentAccountsEnabled: false,
   deliveredNote: 'این اطلاعات فقط به شما نشان داده می‌شود. اگر اکانت است، پس از ورود رمز را عوض کنید و آن را با کسی در میان نگذارید.'
 }
 
@@ -385,6 +389,8 @@ export function normalizeStoreSettings(input: unknown, base: StoreSettings = DEF
     purchaseGuidePageIds: raw.purchaseGuidePageIds === undefined ? base.purchaseGuidePageIds ?? [] : [...new Set(list(raw.purchaseGuidePageIds).filter((id): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0))].slice(0, 6),
     cartNote: raw.cartNote === undefined ? base.cartNote : cleanText(raw.cartNote, 300),
     deliveredNote: raw.deliveredNote === undefined ? base.deliveredNote ?? DEFAULT_STORE_SETTINGS.deliveredNote : cleanText(raw.deliveredNote, 300),
+    independentAccountsEnabled: raw.independentAccountsEnabled === undefined ? base.independentAccountsEnabled ?? false : raw.independentAccountsEnabled === true,
+    ordinarySmsWindowSeconds: (() => { const seconds = raw.ordinarySmsWindowSeconds === undefined ? base.ordinarySmsWindowSeconds ?? 60 : Number(raw.ordinarySmsWindowSeconds); return Number.isSafeInteger(seconds) && (seconds === 0 || seconds >= 15 && seconds <= 120) ? seconds : base.ordinarySmsWindowSeconds ?? 60 })(),
     expertReminderMinutes: (() => { const minutes = raw.expertReminderMinutes === undefined ? base.expertReminderMinutes ?? DEFAULT_STORE_SETTINGS.expertReminderMinutes : Math.floor(Number(raw.expertReminderMinutes)); return Number.isSafeInteger(minutes) && minutes >= 0 && minutes <= 1440 ? minutes : base.expertReminderMinutes ?? DEFAULT_STORE_SETTINGS.expertReminderMinutes })(),
     staffDeliveryHours: (() => { const hours = raw.staffDeliveryHours === undefined ? base.staffDeliveryHours ?? DEFAULT_STORE_SETTINGS.staffDeliveryHours : Math.floor(Number(raw.staffDeliveryHours)); return Number.isSafeInteger(hours) && hours >= 0 && hours <= 720 ? hours : base.staffDeliveryHours ?? DEFAULT_STORE_SETTINGS.staffDeliveryHours })(),
   }

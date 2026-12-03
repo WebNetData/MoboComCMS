@@ -1,0 +1,280 @@
+{
+  "date": "2026-12-03",
+  "featureIds": [
+    43
+  ],
+  "status": "bounded locally validated implementation; full38-feature request remains in progress",
+  "baseCommit": "7a39fe5187bca77bba99a12a1222222a56f34770",
+  "completedSelectedCount": 17,
+  "remainingSelectedCount": 21,
+  "remainingSelectedIds": [
+    5,
+    6,
+    9,
+    11,
+    12,
+    13,
+    14,
+    15,
+    19,
+    20,
+    21,
+    29,
+    31,
+    33,
+    35,
+    36,
+    37,
+    38,
+    46,
+    48,
+    52
+  ],
+  "environment": {
+    "app": "mobocom-professional-test",
+    "port": 3128,
+    "uid": 1000,
+    "dotenv": false,
+    "privatePostgreSQL": "mobocom_pay_test_professional_20261203",
+    "freshPostgreSQL": "mobocom_pay_test_consultations_20261203",
+    "freshMigrationsApplied": 278,
+    "prisma": "5.22.0",
+    "typescript": "7.0.2",
+    "ownerApp3000Untouched": true
+  },
+  "executed": {
+    "native": "scripts/store-consultations.connected.cjs passed; full final restored suite passed",
+    "freshDatabaseSuites": [
+      "store-consultations",
+      "store-escalations",
+      "store-expert-operations",
+      "store-followup-links",
+      "expert-order-ticket"
+    ],
+    "unitStoreHub": {
+      "passed": 33,
+      "failed": 0
+    },
+    "gates": [
+      "TypeScript7 --noEmit",
+      "architecture",
+      "source syntax/import3684",
+      "schema parity",
+      "money UI3686",
+      "release manifest40releases18unreleased",
+      "git diff --check"
+    ],
+    "browser": [
+      {
+        "scope": "answer",
+        "views": [
+          {
+            "name": "answer-preview-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "answer-unknown-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "answer-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "answer-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "answer-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "answer-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual recipient sees only invitation question; whole-order and consultation-history APIs refuse; manual answer exact replay after response loss creates one reply"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "buyer",
+        "views": [
+          {
+            "name": "buyer-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual buyer surface and Admin API show no internal consultation, no customer delivery acknowledgment"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "cancel",
+        "views": [
+          {
+            "name": "cancel-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "cancel-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "cancel-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "cancel-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual holder cancels remaining question; answered/declined/cancelled internal history retained"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "decline",
+        "views": [
+          {
+            "name": "decline-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Invited consultant explicitly declines a separate invitation without changing fulfillment"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "followups",
+        "views": [
+          {
+            "name": "followups-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Current holder reads answer in retained internal history and explicitly creates two further scoped invitations"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "request",
+        "views": [
+          {
+            "name": "request-preview-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-unknown-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual order holder previews and manually sends; committed-response-loss survives GET refresh and exact UUID/body retry"
+        ],
+        "errors": []
+      }
+    ],
+    "postBrowser": "scripts/store-consultations.fixture.cjs passed: exact topics/outcomes PROCEDURE/ANSWERED, TROUBLESHOOTING/CANCELLED, DELIVERY_REVIEW/DECLINED, allversion2; three questions/one internal answer/audits despite commit-response-loss; primary OPEN/no response timers/holder unchanged; ACTIVE frozen step0/workversion1/warranty7; original paid2500/input/invoice/physicalPENDING; no ASSIGNED event, Wallet or delivery",
+    "mutation": {
+      "mutation": "remove latest canonical assignment-event invitation binding",
+      "detected": true,
+      "failure": "AssertionError [ERR_ASSERTION]: away-and-back never restores invitation\n\n200 !== 404\n\n    at main (/task/scripts/store-consultations.connected.cjs:41:168) {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 200,\n  expected: 404,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n",
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepRules": 3,
+      "semgrepTSFiles": 13,
+      "findings": 0,
+      "errors": 0,
+      "redactedGitleaksFindings": 0
+    },
+    "reactDoctor": {
+      "files": 5,
+      "errors": 0,
+      "warnings": 14,
+      "newWarnings": 2,
+      "inheritedWarnings": 12,
+      "notes": "New shared hook utility export and status-use heuristic; no suppressions. Not a whole-page maintainability certification."
+    },
+    "independentReview": "source-only pause_review plus narrowed final parent/navigation/postcommit-projection/firstskill followup: no blocker; reviewer ran no tests",
+    "screenshotsInspected": [
+      "request-preview-1440-light-surface.png",
+      "answer-390-dark-surface.png"
+    ]
+  },
+  "privacyAndLifecycle": {
+    "owner": "Support canonical primary Store Ticket/internal TicketMessage; Store orchestration",
+    "recipientProjection": "exact invitation topic/question/own reply/name/timestamps/controls only; no order/customer/product/amount/input/file or unrelated note",
+    "limits": "30minute TTL, max3 unexpired pending/consultant with profile lock, max8/order; invalidated pending may occupy slot until TTL",
+    "binding": "current holder plus latest canonical ASSIGNED event (away-and-back invalidates); active unerased buyer, owned paid invoice, open firstparty frozen MANUAL service",
+    "noCustomerAcknowledgment": true,
+    "noAutomaticAssignmentOrFulfillment": true
+  },
+  "sourceRuntimeSha256": {
+    "src/app/admin/store/consultations/page.tsx": "19f891559f0a4fc484411d991536ce93dfd43c8728ae8dc29bc46957b5fcb1bf",
+    "src/app/admin/store/orders/[id]/page.tsx": "06fbe1e56c2cc2bcd8551ef313f9dd02bcfe8e8faac45422584f674c34cb56a9",
+    "src/app/admin/store/shared.tsx": "da8dc9d6e23aef7746a9d751fa7ef7fafd381e1fb1cec20241037abc74f788bf",
+    "src/app/api/admin/store/consultations/route.ts": "d31e7a93c96c3764d544a9893d40311884456eaff3f996bc6f1c258d09223e24",
+    "src/app/api/admin/store/orders/[id]/consultations/route.ts": "836025210e5d0fbee924e230f64ae64fe8d8ae1996dd3b3135364eb0bfc5dabd",
+    "src/components/store/ConsultationInbox.tsx": "4995bd126ff077160afb54cf53bcf9494793c467a4c4c43ec4d865f794b3dac8",
+    "src/components/store/OrderConsultations.module.css": "f3880ff4c7afbc392ddaf058e306f4b3920c073698561da589fbeed04774ff7d",
+    "src/components/store/OrderConsultations.tsx": "2a3158f79375aecf26aef46654bdf2d4c17bd8aafd246cf6c388a966030c600e",
+    "src/modules/store/domain/consultations.ts": "3a918e5c7743415030483d4fbc58287b7172de9b3a3949a921e6368ba06a21f6",
+    "src/modules/store/server/consultations.ts": "c0a2dd7227ac631c1f0ddbb1751caa84ff8ad0d4f1cf8b6f093ab0f3b5dab49b",
+    "src/modules/store/server/consultations/commands.ts": "9af9d142f4ac2edc5db162ad087739447c47acf490be44e7cdb8a873575c5b7f",
+    "src/modules/store/server/consultations/read.ts": "faae336130f5ba5a4d4439280926994dbe8e4d53928989b3b5314b2783d4aac9",
+    "src/modules/store/server/escalations.ts": "6199a0c6df1511d61bd77529cc7bca19b5faeb2a1aa515e35665efdb55b06030",
+    "src/modules/store/server/http/consultations.ts": "4d1f42a4a9bafb5f711e1db3c9ee12b593276e7cc35d47c50e04bc675d333342",
+    "src/plugins/store/manifest.json": "38c60cff6146b17cad30bab34970a5c714764fb38efc0698fc194d2b5d32480f"
+  },
+  "limitations": [
+    "No full Pay release/upgrade/provider/production or real-money action",
+    "No full eraseAccount or concurrent refund/erasure suite; native explicit erased-buyer refusal and canonical message redaction tested",
+    "No randomized full financial/assignment race campaign; scoped actual answer/cancel, invitation-capacity and two-order answer concurrency tested",
+    "No live Figma connection or unrelated protected-surface equivalence claim",
+    "No hosted workflow, push, continuation PR, merge or deployment"
+  ],
+  "rollback": "Hide new consultation UI/API/navigation with compatible code; retain additive table and canonical internal messages/history. Never broaden ordinary ticket/order permissions or remove paid/assignment/expiry guards."
+}

@@ -1,3 +1,6 @@
+export { smsCopyStatuses, smsCopyDetails } from '@/modules/notifications/server/copy-status'
+import { validSmsCoalesce, queueCoalescedSms, deliverCoalescedSms, type SmsCoalesce } from '@/modules/notifications/server/sms-coalescing'
+
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'
 import { isMarketingKind } from '@/modules/automation/domain/engagement'
@@ -14,6 +17,7 @@ export type InboxEvent = {
   channels?: ('sms' | 'email' | 'push')[]
   marketingSource?: string
   expiresAt?: Date | null
+  smsCoalesce?: SmsCoalesce
 }
 
 const notificationInsert = (event: InboxEvent, now: Date) => Prisma.sql`INSERT INTO "UserNotification" ("userId", "kind", "dedupeKey", "titleEn", "titleFa", "bodyEn", "bodyFa", "href", "createdAt", "deliveryChannels", "marketingSource", "expiresAt") VALUES (${event.userId}, ${event.kind}, ${event.dedupeKey}, ${event.titleEn}, ${event.titleFa}, ${event.bodyEn === undefined ? '' : event.bodyEn}, ${event.bodyFa === undefined ? '' : event.bodyFa}, ${event.href}, ${now}, ${event.channels === undefined ? '' : event.channels.join(',') || '-'}, ${event.marketingSource || ''}, ${event.expiresAt || null}) ON CONFLICT ("dedupeKey") DO NOTHING`
@@ -23,6 +27,7 @@ const channelInsert = (event: InboxEvent, channel: string, now: Date) => Prisma.
 export async function createInboxEvent(event: InboxEvent, client?: Prisma.TransactionClient) {
   if (!Number.isInteger(event.userId) || event.userId <= 0 || !/^\/[A-Za-z0-9/_?=&.%-]*$/.test(event.href) || event.href.startsWith('//')) throw new Error('invalid inbox event')
   if (event.channels && event.channels.some(channel => !['sms', 'email', 'push'].includes(channel))) throw new Error('invalid notification channel')
+  if (event.smsCoalesce && !validSmsCoalesce(event.smsCoalesce, event.kind)) throw new Error('invalid SMS coalescing scope')
   const reader = client || db
   const existing = await reader.userNotification.findUnique({ where: { dedupeKey: event.dedupeKey } })
   if (existing) {
@@ -31,6 +36,20 @@ export async function createInboxEvent(event: InboxEvent, client?: Prisma.Transa
   }
   const now = new Date()
   const channels = [...new Set(event.channels || ['sms', 'email', 'push'])]
+  if (event.smsCoalesce && channels.includes('sms')) {
+    const options = event.smsCoalesce
+    const write = async (tx: Prisma.TransactionClient) => {
+      const inserted = await tx.$executeRaw(notificationInsert(event, now))
+      const row = await tx.userNotification.findUniqueOrThrow({ where: { dedupeKey: event.dedupeKey } })
+      if (row.userId !== event.userId) throw new Error('inbox dedupe key collision')
+      // The concurrent winner already committed the original membership/channels.
+      if (!inserted) return row
+      const grouped = await queueCoalescedSms(tx, row, options)
+      for (const channel of channels.filter(value => value !== 'sms')) await tx.$executeRaw(channelInsert(event, channel, now))
+      return grouped
+    }
+    return client ? write(client) : db.$transaction(write)
+  }
   if (client) {
     await client.$executeRaw(notificationInsert(event, now))
     const row = await client.userNotification.findUniqueOrThrow({ where: { dedupeKey: event.dedupeKey } })
@@ -58,6 +77,7 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
   const event = await db.userNotification.findUnique({ where: { id: notificationId } })
   if (!event) return { skipped: 'removed' }
   if (event.deliveryChannels && !event.deliveryChannels.split(',').includes(channel)) return { skipped: 'channel-not-selected' }
+  if (channel === 'sms' && event.smsJobKey) return deliverCoalescedSms(event, Number(delivery.attempts || 0))
   if ((event.kind === 'STORE_EXPERT_FOLLOWUP' || event.kind === 'ORDER_STATUS' && event.dedupeKey.startsWith('store-expert-hold:')) && !await (await import('@/modules/store/server/expert-operations')).expertOperationNoticeCurrent(event)) return { skipped: 'expert-work-changed' }
   if (event.kind === 'STORE_SERVICE_UPDATE' && !await (await import('@/modules/store/server/order-services')).serviceChargeNoticeCurrent(event)) return { skipped: 'service-charge-changed' }
   if (['STORE_ACTION_REQUIRED', 'STORE_CUSTOMER_REPLY'].includes(event.kind) && !await (await import('@/modules/store/server/order-conversation')).orderConversationNoticeCurrent(event)) return { skipped: 'order-conversation-changed' }

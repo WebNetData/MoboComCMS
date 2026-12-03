@@ -11,5 +11,6 @@ export type PackingLine = { line: number; name: string; variant: string; quantit
 export type PackingView = {
   required: boolean; editable: boolean; snapshot: string; revision: string | null
   lines: PackingLine[]; checks: PackingChecks[]; note: string
+  dispatchGroups?: { index: number; lines: number[]; estimatedReadyOn: string | null; verified: boolean }[]
   completed: { name: string; at: string; current: boolean } | null
 }

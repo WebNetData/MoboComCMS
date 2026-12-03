@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { parsePermissions } from '@/modules/identity/rbac'
 import { StoreError } from '@/modules/store/domain/store'
-import { normalizeExpertOperationsPolicy, parseExpertJson, parseExpertProductIds, type ExpertStep } from '@/modules/store/domain/expert-operations'
+import { normalizeExpertOperationsPolicy, parseExpertJson, parseExpertProductIds, type ExpertStep, type ServiceCapacity } from '@/modules/store/domain/expert-operations'
 import { readJsonSetting } from '@/modules/settings/server'
 import { EXPERT_ASSIGNMENT_SCOPE, expertProductId } from '@/modules/store/server/order-conversation/scope'
 import { auditAdminStrict } from '@/platform/audit/server'
@@ -12,6 +12,7 @@ import { db } from '@/platform/database/prisma'
 
 const ACTIVE_DELIVERY = ['PENDING', 'PROCESSING']
 const STAFF_ACCESS = ['orders.manage', 'store.orders.handle']
+const ACTIVE_CASES = { productDelivery: { is: { status: 'DELIVERED' } }, serviceCases: { some: { status: { in: ['OPEN', 'IN_PROGRESS'] } } } }
 type Reader = Pick<Prisma.TransactionClient, 'user' | 'storeExpertProfile' | 'order' | 'setting'>
 
 export function staffHasOrderAccess(user: { role: string; status: string; erasedAt: Date | null; roleId: number | null; roleRef?: { permissions: string } | null }) {
@@ -37,7 +38,7 @@ export async function listEligibleExperts(reader: Reader, options: { productId?:
     if (!capable || (!options.includeUnavailable && !onLease)) continue
     const [activeOrders, activeCases] = await Promise.all([
       reader.order.count({ where: { assigneeId: userId, status: 'PAID', ...EXPERT_ASSIGNMENT_SCOPE } }),
-      reader.order.count({ where: { assigneeId: userId, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } }, serviceCases: { some: { status: { in: ['OPEN', 'IN_PROGRESS'] } } } } }),
+      reader.order.count({ where: { assigneeId: userId, status: 'PAID', ...ACTIVE_CASES } }),
     ])
     const workload = activeOrders + activeCases
     eligible.push({
@@ -49,6 +50,39 @@ export async function listEligibleExperts(reader: Reader, options: { productId?:
     })
   }
   return eligible.sort((a, b) => (a.workload / a.capacity) - (b.workload / b.capacity) || (a.lastAssignedAt ?? '').localeCompare(b.lastAssignedAt ?? '') || a.userId - b.userId)
+}
+
+/** Project only a coarse public state from the same workload and eligibility used for routing. */
+export async function serviceCapacity(productId: number, reader: Reader = db, now = new Date()): Promise<ServiceCapacity | null> {
+  const policy = normalizeExpertOperationsPolicy(await readJsonSetting('store.expert-operations.v1', reader))
+  const template = policy.templates.find(row => row.productId === productId)
+  if (!template?.showCapacity) return null
+  const skill = template.steps[0]?.skill
+  if (!skill) return 'UNKNOWN'
+  const profiles = await reader.storeExpertProfile.findMany({
+    where: { presence: 'AVAILABLE', availableUntil: { gt: now }, user: { role: 'ADMIN', status: 'ACTIVE', erasedAt: null } },
+    select: {
+      userId: true, productIds: true, skills: true, capacity: true,
+      user: { select: { role: true, status: true, erasedAt: true, roleId: true, roleRef: { select: { permissions: true } } } },
+    },
+    orderBy: { userId: 'asc' }, take: 201,
+  })
+  if (profiles.length > 200) return 'UNKNOWN'
+  const eligible = profiles.filter(profile => {
+    const products = parseExpertProductIds(profile.productIds)
+    return staffHasOrderAccess(profile.user) && (!products.length || products.includes(productId)) && parseExpertJson(profile.skills).includes(skill)
+  })
+  if (!eligible.length) return 'UNKNOWN'
+  const base = { assigneeId: { in: eligible.map(profile => profile.userId) }, status: 'PAID' }
+  const totals = await Promise.all([
+    reader.order.groupBy({ by: ['assigneeId'], where: { ...base, ...EXPERT_ASSIGNMENT_SCOPE }, _count: { _all: true } }),
+    reader.order.groupBy({ by: ['assigneeId'], where: { ...base, ...ACTIVE_CASES }, _count: { _all: true } }),
+  ])
+  const workload = new Map<number, number>()
+  for (const row of totals.flat()) {
+    if (row.assigneeId !== null) workload.set(row.assigneeId, (workload.get(row.assigneeId) ?? 0) + row._count._all)
+  }
+  return eligible.some(profile => (workload.get(profile.userId) ?? 0) < profile.capacity) ? 'AVAILABLE' : 'QUEUED'
 }
 
 export async function assertExpertAssignment(tx: Prisma.TransactionClient, input: { orderId: number; targetId: number; actorId: number; manager: boolean; requiredSkill?: string; overrideReason?: string }) {
@@ -82,7 +116,7 @@ export async function assertExpertAssignment(tx: Prisma.TransactionClient, input
   if (requiredSkill && !skills.includes(requiredSkill)) throw new StoreError('مهارت این مرحله با کارشناس انتخاب‌شده سازگار نیست', 409, 'EXPERT_SKILL_MISMATCH')
   const [activeOrders, activeCases] = await Promise.all([
     tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', ...EXPERT_ASSIGNMENT_SCOPE } }),
-    tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', productDelivery: { is: { status: 'DELIVERED' } }, serviceCases: { some: { status: { in: ['OPEN', 'IN_PROGRESS'] } } } } }),
+    tx.order.count({ where: { assigneeId: input.targetId, status: 'PAID', ...ACTIVE_CASES } }),
   ])
   const workload = activeOrders + activeCases
   if (order.assigneeId !== input.targetId && workload >= profile.capacity) throw new StoreError('ظرفیت این کارشناس تکمیل است', 409, 'EXPERT_CAPACITY')

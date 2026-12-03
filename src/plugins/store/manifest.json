@@ -70,6 +70,13 @@
         ]
       },
       {
+        "href": "/admin/store/consultations",
+        "label": "مشاوره‌های من",
+        "labelEn": "My consultations",
+        "icon": "chat",
+        "permissions": ["orders.manage", "store.orders.handle"]
+      },
+      {
         "href": "/admin/store/quotations",
         "label": "پیش‌فاکتورهای فروش",
         "labelEn": "Sales quotations",

@@ -29,6 +29,31 @@ export async function discardPrivateFile(key: string) { await fs.unlink(path.joi
 export const privateRequestSource = (body: ReadableStream<Uint8Array> | null) => { if (!body) throw new PrivateFileError('فایلی ارسال نشد'); return Readable.fromWeb(body as import('node:stream/web').ReadableStream) }
 export const privateLocalSource = async (file: string) => (await fs.open(file, constants.O_RDONLY | (constants.O_NOFOLLOW || 0))).createReadStream()
 
+/** Recheck upload evidence through a file descriptor without exposing the private address. */
+export async function inspectPrivateFile(file: { storageKey: string; sizeBytes: bigint; sha256: string }, signal: AbortSignal) {
+  try {
+    const target = path.join(root(), validKey(file.storageKey))
+    const handle = await fs.open(target, constants.O_RDONLY | constants.O_NONBLOCK | (constants.O_NOFOLLOW || 0))
+    try {
+      const before = await handle.stat({ bigint: true })
+      if (!before.isFile()) return 'UNREADABLE' as const
+      if (before.size !== file.sizeBytes) return 'CHANGED' as const
+      const hash = createHash('sha256')
+      let total = 0n
+      for await (const chunk of handle.createReadStream({ signal })) {
+        total += BigInt(chunk.length)
+        if (total > file.sizeBytes) return 'CHANGED' as const
+        hash.update(chunk)
+      }
+      return total === file.sizeBytes && hash.digest('hex') === file.sha256 ? 'OK' as const : 'CHANGED' as const
+    } finally {
+      await handle.close()
+    }
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'MISSING' as const : 'UNREADABLE' as const
+  }
+}
+
 /** Caller must first recheck its domain entitlement; a storage key is never a public capability. */
 export async function servePrivateFile(req: Request, file: { storageKey: string; filename: string; sizeBytes: bigint }) {
   const key = validKey(file.storageKey), target = path.join(root(), key), realRoot = await fs.realpath(root()).catch(() => null)

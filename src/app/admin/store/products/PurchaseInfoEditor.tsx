@@ -103,6 +103,19 @@ export default function PurchaseInfoEditor({ form, update }: { form: Form; updat
     <label className="sa-field"><span>پیش‌نیازها و اطلاعات لازم</span><textarea className="input" rows={3} maxLength={1200} value={info.requirements} onChange={event => patch({ requirements: event.target.value })} /><small className="sa-sub">از جمله اطلاعاتی که برای انجام سفارش نیاز است؛ فیلدهای فرم سفارش نیز جداگانه نمایش داده می‌شوند.</small></label>
     <label className="sa-field"><span>پشتیبانی</span><textarea className="input" rows={3} maxLength={1200} value={info.support} onChange={event => patch({ support: event.target.value })} /></label>
     <label className="sa-field"><span>راهنمای استفاده (اختیاری)</span><textarea className="input" rows={4} maxLength={2000} value={info.instructions} onChange={event => patch({ instructions: event.target.value })} /></label>
+    <fieldset className="sa-form">
+      <legend>پیش‌سفارش</legend>
+      <label className="sa-row"><input type="checkbox" checked={!!info.preorder} onChange={event => patch({
+        preorder: event.target.checked ? { expectedOn: '', delayPolicy: '' } : undefined,
+      })} />دریافت پیش‌سفارش</label>
+      {info.preorder && <>
+        <label className="sa-field"><span>تاریخ برآورد آماده‌سازی</span><input className="input" type="date" value={info.preorder.expectedOn} required
+          onChange={event => patch({ preorder: { ...info.preorder!, expectedOn: event.target.value } })} /></label>
+        <label className="sa-field"><span>شرایط تأخیر و انصراف</span><textarea className="input" rows={3} maxLength={800} required value={info.preorder.delayPolicy}
+          onChange={event => patch({ preorder: { ...info.preorder!, delayPolicy: event.target.value } })} /></label>
+        <p className="sa-hint">موجودی قابل فروش را برابر تعداد قابل پذیرش تنظیم کنید. مبلغ سفارش طبق روش پرداخت انتخابی در تکمیل خرید محاسبه می‌شود.</p>
+      </>}
+    </fieldset>
     <AccountTermsEditor terms={info.accountTerms ?? {}} onChange={accountTerms => patch({ accountTerms })} />
     <ActivationGuidesEditor guides={info.activationGuides ?? []} plans={plans} onChange={activationGuides => patch({ activationGuides })} />
   </section>

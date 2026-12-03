@@ -2,7 +2,8 @@ export const EXPERT_PRESENCES = ['OFFLINE', 'AVAILABLE', 'BUSY'] as const
 export type ExpertPresence = typeof EXPERT_PRESENCES[number]
 
 export type ExpertStep = { key: string; label: string; skill: string }
-export type ExpertTemplate = { productId: number; steps: ExpertStep[]; warrantyDays: number; warrantyTerms: string }
+export type ExpertTemplate = { productId: number; steps: ExpertStep[]; warrantyDays: number; warrantyTerms: string; showCapacity?: true }
+export type ServiceCapacity = 'AVAILABLE' | 'QUEUED' | 'UNKNOWN'
 export type ExpertOperationsPolicy = { autoAssign: boolean; autoAssignActorId: number | null; templates: ExpertTemplate[] }
 
 export const DEFAULT_EXPERT_OPERATIONS_POLICY: ExpertOperationsPolicy = { autoAssign: false, autoAssignActorId: null, templates: [] }
@@ -38,7 +39,8 @@ export function normalizeExpertTemplate(input: unknown): ExpertTemplate | null {
   if (row.steps.length < 1 && warrantyDays === 0 && !warrantyTerms) return null
   const steps = row.steps.map(normalizeExpertStep)
   if (steps.some(step => !step) || new Set(steps.map(step => step!.key)).size !== steps.length) return null
-  return { productId, steps: steps as ExpertStep[], warrantyDays, warrantyTerms }
+  if (row.showCapacity !== undefined && typeof row.showCapacity !== 'boolean') return null
+  return { productId, steps: steps as ExpertStep[], warrantyDays, warrantyTerms, ...(row.showCapacity === true && { showCapacity: true as const }) }
 }
 
 export function normalizeExpertOperationsPolicy(input: unknown): ExpertOperationsPolicy {

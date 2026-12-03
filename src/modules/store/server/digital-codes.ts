@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client'
 import { logEvent } from '@/platform/observability/logger'
 import { decryptDigitalDelivery, digitalFingerprint, encryptDigitalDelivery } from '@/modules/catalog/server/digital-delivery'
 import { StoreError } from '@/modules/store/domain/store'
+import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { composeDelivery, maskCode, missingCodes, normalizeCodesWhenEmpty, normalizeDigitalMode, parseCodes, type DeliveredLine, type DigitalMode } from '@/modules/store/domain/digital-codes'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { lockProduct, openOrders, syncCodeStock } from '@/modules/catalog/server/code-stock'
@@ -33,7 +34,7 @@ export async function syncAllCodeStock(limit = 200) {
 }
 
 async function codeProduct(productId: number, client: Prisma.TransactionClient = db) {
-  const product = await client.product.findUnique({ where: { id: productId }, select: { id: true, kind: true, digitalMode: true, openAmount: true, isService: true, variants: { where: { active: true }, select: { id: true, name: true } } } })
+  const product = await client.product.findUnique({ where: { id: productId }, select: { id: true, kind: true, digitalMode: true, openAmount: true, isService: true, purchaseInfo: true, variants: { where: { active: true }, select: { id: true, name: true } } } })
   if (!product) throw new StoreError('محصول پیدا نشد', 404, 'PRODUCT_NOT_FOUND')
   return product
 }
@@ -45,6 +46,7 @@ export async function setDigitalMode(productId: number, value: unknown, client: 
   await lockProduct(client, productId)
   const product = await codeProduct(productId, client), tx = client
   if (mode !== 'MANUAL' && product.kind !== 'VIRTUAL') throw new StoreError('تحویل دیجیتال فقط برای محصول مجازی است')
+  if (mode !== 'MANUAL' && readPurchaseInfo(product.purchaseInfo).preorder) throw new StoreError('پیش از فعال‌کردن تحویل خودکار، پیش‌سفارش را خاموش کنید')
   if (mode === 'FILES' && (product.openAmount || product.isService)) throw new StoreError('تحویل فایل برای خدمت یا سفارش با مبلغ دلخواه فعال نمی‌شود')
   await tx.product.update({ where: { id: productId }, data: { digitalMode: mode } })
   if (mode === 'CODES') return { mode, stock: (await syncCodeStock(tx, productId)) ?? 0 }
@@ -80,19 +82,25 @@ export async function addCodes(input: { productId: number; variantId?: unknown; 
   if (!parsed.codes.length) throw new StoreError('کدی وارد نشده است')
   const rows = parsed.codes.map((code) => ({ productId: product.id, variantId, secret: encryptDigitalDelivery(code), fingerprint: digitalFingerprint(code) }))
   const result = await db.$transaction(async (tx) => {
+    await lockProduct(tx, input.productId)
+    const current = await codeProduct(input.productId, tx)
+    if (current.kind !== 'VIRTUAL' || (variantId === null ? current.variants.length > 0 : !current.variants.some(variant => variant.id === variantId))) {
+      throw new StoreError('محصول یا تنوع پس از بارگذاری صفحه تغییر کرده است', 409)
+    }
     // SQLite's Prisma client has no skipDuplicates; claim only the fingerprint conflict on both databases.
     let added = 0
-    const now = new Date()
+    const batch = await tx.storeCodeBatch.create({ data: { productId: input.productId, variantId }, select: { id: true, createdAt: true } })
     for (let offset = 0; offset < rows.length; offset += 150) {
-      const values = rows.slice(offset, offset + 150).map(row => Prisma.sql`(${row.productId}, ${row.variantId}, ${row.secret}, ${row.fingerprint}, ${now})`)
-      added += await tx.$executeRaw(Prisma.sql`INSERT INTO "ProductDigitalCode" ("productId", "variantId", "secret", "fingerprint", "createdAt") VALUES ${Prisma.join(values)} ON CONFLICT ("productId", "fingerprint") DO NOTHING`)
+      const values = rows.slice(offset, offset + 150).map(row => Prisma.sql`(${row.productId}, ${row.variantId}, ${row.secret}, ${row.fingerprint}, ${batch.id}, ${batch.createdAt})`)
+      added += await tx.$executeRaw(Prisma.sql`INSERT INTO "ProductDigitalCode" ("productId", "variantId", "secret", "fingerprint", "batchId", "createdAt") VALUES ${Prisma.join(values)} ON CONFLICT ("productId", "fingerprint") DO NOTHING`)
     }
+    if (!added) await tx.storeCodeBatch.delete({ where: { id: batch.id } })
     const stock = await syncCodeStock(tx, product.id)
-    return { added, stock }
+    return { added, stock, batchId: added ? batch.id : null }
   })
   // Orders that were paid while the shelf was empty get theirs now.
   const waiting = result.added ? await deliverWaitingOrders(product.id).catch((error) => { logEvent('error', 'store.codes_waiting_failed', { productId: product.id, error }); return { delivered: 0 } }) : { delivered: 0 }
-  return { added: result.added, repeated: parsed.repeated, existing: parsed.codes.length - result.added, stock: result.stock, deliveredWaiting: waiting.delivered }
+  return { ...result, repeated: parsed.repeated, existing: parsed.codes.length - result.added, deliveredWaiting: waiting.delivered }
 }
 
 /** The pool of one product for staff: counts, the shelf (masked) and the latest deliveries. */
@@ -100,9 +108,9 @@ export async function listCodes(productId: number) {
   const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, kind: true, digitalMode: true, codesWhenEmpty: true, stock: true, variants: { where: { active: true }, orderBy: { id: 'asc' }, select: { id: true, name: true, stock: true } } } })
   if (!product) throw new StoreError('محصول پیدا نشد', 404, 'PRODUCT_NOT_FOUND')
   const [available, delivered, shelf, recent] = await Promise.all([
-    db.productDigitalCode.count({ where: { productId, orderId: null } }),
+    db.productDigitalCode.count({ where: { productId, orderId: null, recalledAt: null } }),
     db.productDigitalCode.count({ where: { productId, orderId: { not: null }, returnedAt: null } }),
-    db.productDigitalCode.findMany({ where: { productId, orderId: null }, orderBy: { id: 'asc' }, take: 100, select: { id: true, variantId: true, secret: true, createdAt: true } }),
+    db.productDigitalCode.findMany({ where: { productId, orderId: null, recalledAt: null }, orderBy: { id: 'asc' }, take: 100, select: { id: true, variantId: true, secret: true, createdAt: true } }),
     db.productDigitalCode.findMany({ where: { productId, orderId: { not: null } }, orderBy: [{ deliveredAt: 'desc' }, { id: 'desc' }], take: 20, select: { id: true, variantId: true, secret: true, orderId: true, deliveredAt: true, returnedAt: true, returnNote: true } }),
   ])
   const returned = await db.productDigitalCode.count({ where: { productId, returnedAt: { not: null } } })
@@ -120,7 +128,7 @@ export async function listCodes(productId: number) {
 export async function removeCode(productId: number, codeId: number) {
   return db.$transaction(async (tx) => {
     await lockProduct(tx, productId)
-    const removed = await tx.productDigitalCode.deleteMany({ where: { id: codeId, productId, orderId: null } })
+    const removed = await tx.productDigitalCode.deleteMany({ where: { id: codeId, productId, orderId: null, recalledAt: null } })
     if (removed.count !== 1) throw new StoreError('این کد روی قفسه نیست (شاید همین حالا تحویل شده باشد)', 409, 'CONFLICT')
     return { stock: await syncCodeStock(tx, productId) }
   })
@@ -160,10 +168,10 @@ export async function assignLine(orderId: number, item: CodeLine, client?: impor
     if (!need) return 0
     // Rows another delivery is taking at this moment are skipped, not waited for.
     const picked: { id: number }[] = postgres()
-      ? await tx.$queryRaw`SELECT id FROM "ProductDigitalCode" WHERE "productId" = ${item.productId} AND "variantId" IS NOT DISTINCT FROM ${item.variantId} AND "orderId" IS NULL ORDER BY id LIMIT ${need} FOR UPDATE SKIP LOCKED`
-      : await tx.productDigitalCode.findMany({ where: { productId: item.productId, ...sameVariant(item.variantId), orderId: null }, orderBy: { id: 'asc' }, take: need, select: { id: true } })
+      ? await tx.$queryRaw`SELECT id FROM "ProductDigitalCode" WHERE "productId" = ${item.productId} AND "variantId" IS NOT DISTINCT FROM ${item.variantId} AND "orderId" IS NULL AND "recalledAt" IS NULL ORDER BY id LIMIT ${need} FOR UPDATE SKIP LOCKED`
+      : await tx.productDigitalCode.findMany({ where: { productId: item.productId, ...sameVariant(item.variantId), orderId: null, recalledAt: null }, orderBy: { id: 'asc' }, take: need, select: { id: true } })
     if (!picked.length) return need
-    const taken = await tx.productDigitalCode.updateMany({ where: { id: { in: picked.map((row) => row.id) }, orderId: null }, data: { orderId, orderLine: item.line, deliveredAt: new Date() } })
+    const taken = await tx.productDigitalCode.updateMany({ where: { id: { in: picked.map((row) => row.id) }, orderId: null, recalledAt: null }, data: { orderId, orderLine: item.line, deliveredAt: new Date() } })
     return need - taken.count
   }
   return client ? assign(client) : db.$transaction(assign)
@@ -218,7 +226,7 @@ export async function deliverDigitalCodes(orderId: number) {
 }
 
 async function deliveredLines(orderId: number, lines: readonly CodeLine[], client: Prisma.TransactionClient = db): Promise<DeliveredLine[]> {
-  const rows = await client.productDigitalCode.findMany({ where: { orderId, returnedAt: null }, orderBy: { id: 'asc' }, select: { orderLine: true, secret: true } })
+  const rows = await client.productDigitalCode.findMany({ where: { orderId, returnedAt: null, recalledAt: null }, orderBy: { id: 'asc' }, select: { orderLine: true, secret: true } })
   return lines.map((line) => ({ name: line.name, variantName: line.variantName, codes: rows.filter((row) => row.orderLine === line.line).map((row) => decryptDigitalDelivery(row.secret)) }))
 }
 
@@ -261,7 +269,7 @@ export async function heldCodes(orderId: number, client: Prisma.TransactionClien
  * The delivery text of an order made of code lines only is its codes: after one is taken back or replaced
  * it is written again from the codes the buyer still holds. A delivery typed by staff is left alone.
  */
-async function refreshDelivery(orderId: number, client: Prisma.TransactionClient = db) {
+export async function refreshCodeDelivery(orderId: number, client: Prisma.TransactionClient = db) {
   const delivery = await client.productDelivery.findUnique({ where: { orderId }, select: { digitalDelivery: true, completionKey: true } })
   if (!delivery?.digitalDelivery) return
   if (delivery.completionKey) return // Staff's combined result stays intact; current inventory codes are projected separately.
@@ -290,7 +298,7 @@ export async function takeBackCodes(orderId: number, choices: readonly { line: n
     return (await tx.productDigitalCode.updateMany({ where: { id: { in: ids }, returnedAt: null }, data: { returnedAt: new Date(), returnId: input.returnId, returnNote: input.note.slice(0, 200) } })).count
   }
   const taken = transaction ? await work(transaction) : await db.$transaction(work)
-  if (taken) await refreshDelivery(orderId, transaction)
+  if (taken) await refreshCodeDelivery(orderId, transaction)
   return taken
 }
 
@@ -308,17 +316,17 @@ export async function replaceCode(input: { productId: number; codeId: number; ac
     const order = await tx.order.findUnique({ where: { id: old.orderId }, select: { status: true, userId: true } })
     if (!order || order.status !== 'PAID') throw new StoreError('این سفارش دیگر پرداخت‌شده نیست؛ کدی برایش جایگزین نمی‌شود', 409, 'CONFLICT')
     const picked: { id: number }[] = postgres()
-      ? await tx.$queryRaw`SELECT id FROM "ProductDigitalCode" WHERE "productId" = ${input.productId} AND "variantId" IS NOT DISTINCT FROM ${old.variantId} AND "orderId" IS NULL ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`
-      : await tx.productDigitalCode.findMany({ where: { productId: input.productId, ...sameVariant(old.variantId), orderId: null }, orderBy: { id: 'asc' }, take: 1, select: { id: true } })
+      ? await tx.$queryRaw`SELECT id FROM "ProductDigitalCode" WHERE "productId" = ${input.productId} AND "variantId" IS NOT DISTINCT FROM ${old.variantId} AND "orderId" IS NULL AND "recalledAt" IS NULL ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`
+      : await tx.productDigitalCode.findMany({ where: { productId: input.productId, ...sameVariant(old.variantId), orderId: null, recalledAt: null }, orderBy: { id: 'asc' }, take: 1, select: { id: true } })
     if (!picked.length) throw new StoreError('کدی روی قفسه نیست؛ اول کد اضافه کنید', 409, 'NO_CODE')
-    const given = await tx.productDigitalCode.updateMany({ where: { id: picked[0].id, orderId: null }, data: { orderId: old.orderId, orderLine: old.orderLine, deliveredAt: new Date() } })
+    const given = await tx.productDigitalCode.updateMany({ where: { id: picked[0].id, orderId: null, recalledAt: null }, data: { orderId: old.orderId, orderLine: old.orderLine, deliveredAt: new Date() } })
     if (given.count !== 1) throw new StoreError('کدِ قفسه همین حالا تحویل شد؛ دوباره تلاش کنید', 409, 'CONFLICT')
     if ((await tx.productDigitalCode.updateMany({ where: { id: old.id, orderId: old.orderId, returnedAt: null }, data: { returnedAt: new Date(), returnNote: note || 'جایگزین شد' } })).count !== 1) throw new StoreError('کد هم‌زمان تغییر کرد', 409, 'CONFLICT')
     await tx.orderEvent.create({ data: { orderId: old.orderId, status: 'CODE_REPLACED', note: `یک کد با کد تازه جایگزین شد${note ? ` — ${note}` : ''}`, visible: true, actorId: input.actorId } })
     return { orderId: old.orderId, userId: order.userId, codeId: picked[0].id, stock: await syncCodeStock(tx, input.productId) }
   }
   const result = transaction ? await write(transaction) : await db.$transaction(write)
-  await refreshDelivery(result.orderId, transaction || db)
+  await refreshCodeDelivery(result.orderId, transaction || db)
   if (result.userId !== null) await createInboxEvent({
     userId: result.userId, kind: 'PRODUCT_DELIVERED', dedupeKey: `code-replaced:${result.codeId}`,
     titleEn: 'A code of your order was replaced', titleFa: 'کد سفارش شما جایگزین شد',

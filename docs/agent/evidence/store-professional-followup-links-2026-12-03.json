@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "baseImplementation": "6d045b1a",
+  "scope": "#47 explicit same-buyer/order followup links with preserved original Support history and shared linked-source write freeze",
+  "status": "bounded local implementation;15of38 implemented,23pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "emptyDatabase": "mobocom_pay_test_followup_links_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "20270504120000_store_followup_links;276 total applied from empty and incremental upgrade"
+  },
+  "checks": {
+    "postgres": [
+      "store-followup-links",
+      "support-ticket-claim",
+      "ticket-workspaces",
+      "store-pause-requests"
+    ],
+    "emptyPostgres": [
+      "store-followup-links",
+      "support-ticket-claim",
+      "expert-order-ticket",
+      "ticket-workspaces",
+      "store-pause-requests"
+    ],
+    "unit": {
+      "storeHub": 33,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7.0.2",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3666 TS/TSX)",
+      "money UI (3668 TS/TSX)",
+      "SQLite/PostgreSQL parity",
+      "release manifest (40 releases,16 unreleased migrations)",
+      "git diff --check"
+    ],
+    "browser": {
+      "staff": {
+        "scope": "staff",
+        "views": [
+          {
+            "name": "review-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "unknown-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual staff selected/reviewed source without write; commit-response-loss and exact UUID/body replay linked once"
+        ],
+        "errors": []
+      },
+      "buyer": {
+        "scope": "buyer",
+        "views": [
+          {
+            "name": "buyer-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Buyer retained original source question and authenticated original image download; internal note absent; composer removed",
+          "Actual primary link opened existing order conversation; old public/private source bodies were not copied"
+        ],
+        "errors": []
+      },
+      "support": {
+        "scope": "support",
+        "views": [
+          {
+            "name": "support-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Support manager retained original public/private history; composer/reopen/assignment frozen"
+        ],
+        "errors": []
+      },
+      "legacy": {
+        "scope": "legacy",
+        "views": [
+          {
+            "name": "legacy-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Buyer retained original source question and authenticated original image download; internal note absent; composer removed"
+        ],
+        "errors": []
+      }
+    },
+    "distinctViews": 12,
+    "postBrowserPostgreSQL": "One exact link and notice; original public/private messages and original protected PNG bytes preserved; unchanged paid2500/order-line/Invoice/password/assignment/physical state; no Wallet/expert work/delivery completion",
+    "mutation": {
+      "mutation": "remove shared linked-source reply claim guard",
+      "detected": true,
+      "failure": "AssertionError [ERR_ASSERTION]: shared guard refuses stale pre-link snapshots even for internal notes\n\n936 !== null\n\n    at main (/task/scripts/store-followup-links.connected.cjs:34:9) {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 936,\n  expected: null,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n",
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 13,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 5,
+      "errors": 0,
+      "warnings": 14,
+      "review": "New banner clean; new panel has reviewed complexity and response-body/status heuristic (status checked before accepting DTO). Twelve inherited Admin/TicketCenter complexity/index/locale/effect/unchecked-fetch advisories retained; no suppressions. Maintainability incomplete."
+    },
+    "independentReview": {
+      "reviewer": "pause_review",
+      "execution": "read-only source review and two final narrowed-context followups, no independently executed tests",
+      "outcome": "No concrete blocker in dual owner/department/held authority, claims/replay/readonly projection/history preservation/shared guards. Detached subscription metadata excluded; destination only current Store assignee or exact buyer."
+    },
+    "executionCorrections": [
+      "Initial native failed because canonical Inbox forbids URL fragments; notice uses existing order URL and UI destination separately owns its anchor",
+      "Initial private expert-order-ticket available-queue assertion failed in fixture-crowded DB; unchanged suite passed on freshly migrated empty276 DB alongside four other native suites",
+      "An attempted nonexistent store-expert-ticket filename did not run; correct expert-order-ticket suite was used",
+      "Support browser initially used a global repeated public-message selector across many fixture inbox rows; scoped selected detail and actual Support test passed",
+      "Mutation helper first needle did not match CRLF and made no change; newline-independent fragment then detected the stale internal-reply bypass, exact bytes restored and native passed",
+      "Serena normalized an existing mixed-newline Admin file; unchanged line endings restored by exact equal-line mapping without changing text, runtime bytes synchronized and diff check passed",
+      "Unreferenced TicketConversation was left unchanged; legacy detail URL actually redirects to TicketCenter and was browser tested"
+    ],
+    "sourceRuntimeSha256": {
+      "src/app/admin/store/orders/[id]/page.tsx": "0dbca11d1cca046465c0b4d565dc85ae46700ef2776dc9897d8333485d73eaab",
+      "src/app/admin/tickets/page.tsx": "ccba99931a8d2a535b8fdae43f05f94c674c1fa49f57af0c862e02c3739d4e6f",
+      "src/app/api/admin/store/orders/[id]/followup-links/route.ts": "89c2fcbdd78ebcc1058a9b086f741a4ff75ad4ae1a701a6c5174aeeefb5c6dd5",
+      "src/components/TicketCenter.tsx": "9294a4a338b753ac4b502a9cc9c0dc8bf1e09243f89498b945ee5c1ebee25742",
+      "src/components/store/expert-operations/OrderFollowupLinks.module.css": "1209ccd41cc3a09cba8c5a2a5c7c869e418bfe43d167c9a52070a2d0b425be4f",
+      "src/components/store/expert-operations/OrderFollowupLinks.tsx": "e5f8313fcc43866a8b8f0d52804c923a5e22976ea651459a5871e503c10b777f",
+      "src/components/support/LinkedStoreFollowup.module.css": "e88268c475ed3af924f6f72d7cd062fcad089b4736676cde3dc8b22bc35215e7",
+      "src/components/support/LinkedStoreFollowup.tsx": "990b89806d7968a287f87b9eb78772638410f56253869aa6ac8fdc9bc808d6c6",
+      "src/modules/store/domain/followup-links.ts": "c7002c296e5f595c303b907b92329d8df35c12729d555e4e3e9c3a7920c3eb53",
+      "src/modules/store/server/followup-links.ts": "3d0e1c595a0850832071ce0de56f06b18cbe4ddf7fc560b1a892806fdaa91028",
+      "src/modules/store/server/http/followup-links.ts": "172243b2ffcf2cfb9e1db5bbc8744dea9c1028cec82ec14fce8d9e8ae011f769",
+      "src/modules/support/server/http/admin/tickets/route.ts": "6d612ababf4d04b455dc96c746e1fd51e0f314c5b28cb6833adb8b6918df9494",
+      "src/modules/support/server/http/tickets/[id]/route.ts": "f8a99df60211aa1be387c66cb96dac4e7e9a35abbb8b7bb26083e70778b8db8d",
+      "src/modules/support/server/store-followups.ts": "f1fd6b61dd9c32c014fe4398821e656454bc6c89895f8a1835eac6f2144bab6e",
+      "src/modules/support/server/ticket-reply.ts": "9ecae91952b54967aa6616240a6eb751e82c448bcc2d8248c85a2ec5aff9da28"
+    },
+    "limitations": [
+      "No full Pay release/upgrade stack, live SMS/provider, production migration/deployment, owner app3000 mutation, hosted workflow or new continuation PR",
+      "No full eraseAccount/module-off browser or randomized complete financial/refund/assignment races; explicit authority/context and actual link/reply race, audit rollback, original money/work/physical and image-download proof were executed",
+      "Scoped browser axe only; no live Figma connection or whole-page visual equivalence claim",
+      "Rollback must retain linked-source write guards/database closed constraint for persisted links; do not restore older unrestricted writers or erase history"
+    ]
+  }
+}

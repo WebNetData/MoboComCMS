@@ -21,7 +21,7 @@ import { postCategories } from '@/modules/site/domain/categories'
 import { parseJson, validateFields } from '@/modules/catalog/server/product-config'
 import { assertKindFits, cascadeCategoryKind, kindForCategory } from '@/modules/catalog/server/category-kind'
 import { CategoryKindError } from '@/modules/catalog/domain/category-kind'
-import { productInput, saveVariants } from '@/modules/catalog/server/product-input'
+import { assertPreorderDelivery, productInput, saveVariants } from '@/modules/catalog/server/product-input'
 import { assertCanonicalSourceSlugAvailable } from '@/modules/content/server/canonical-alias'
 import { catalogPublicationIssuesById } from '@/modules/catalog/server/quality'
 import { adoptEditorStock } from '@/modules/catalog/server/locations'
@@ -386,6 +386,7 @@ export async function PATCH(req: NextRequest) {
         if (typeof b?.slug === 'string' && b.slug !== current.slug) await assertCanonicalSourceSlugAvailable('product', b.slug, id, tx)
         const pricesBefore = await prepareProductPriceCapture(tx, id)
         const row = await tx.product.update({ where: { id }, data: input.data as any })
+        assertPreorderDelivery(row)
         // The ticks beside the main category; a main category that was also ticked is not kept twice.
         if (b?.categoryIds !== undefined) await replaceExtraCategories(tx, id, await validateExtraCategories(tx, b.categoryIds, row.categoryId, row.kind))
         else if (row.categoryId) await tx.productCategoryAssignment.deleteMany({ where: { productId: id, categoryId: row.categoryId } })
@@ -480,6 +481,7 @@ export async function DELETE(req: NextRequest) {
       })
       return ok({ deleted: true })
     }
+    if (type === 'products' && await db.productPriceSchedule.count({ where: { productId: id } })) return err('این محصول سابقهٔ برنامهٔ قیمت دارد؛ به‌جای حذف آن را غیرفعال کنید', 409)
     if (type === 'productgroups' && await db.productCategory.count({ where: { attributeGroupId: id } })) return err('Group is assigned to a category', 409)
     const gone = type === 'posts' ? await db.$transaction(async tx => {
       const deleted = await tx.post.delete({ where: { id } })

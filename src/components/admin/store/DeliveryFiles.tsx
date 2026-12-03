@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { formatBytes } from '@/components/media/api'
 import styles from './DeliveryDetailsEditor.module.css'
 
-type FileRow = { id: number; label: string; filename: string; sizeBytes: string }
+import FileIntegrity, { type IntegrityFields } from './FileIntegrity'
+
+type FileRow = IntegrityFields & { id: number; label: string; filename: string; sizeBytes: string }
 type Upload = { key: string; name: string; size: number; progress: number; error?: string }
 
 /** One file sent to the order's private store; resolves with the order's files, reports progress as it goes. */
@@ -88,7 +90,7 @@ export default function DeliveryFiles({ orderId, lineId, deliveryVersion, onBusy
     {(files.length > 0 || uploads.length > 0) && <ul className={styles.fileList}>
       {files.map((file) => <li key={file.id} className={styles.fileRow}>
         <span className={styles.fileBadge} aria-hidden="true">{(file.filename.split('.').pop() || '').slice(0, 4).toUpperCase() || 'FILE'}</span>
-        <span className={styles.fileName}><bdi>{file.filename}</bdi></span>
+        <span className={styles.fileName}><bdi>{file.filename}</bdi><FileIntegrity {...file} /></span>
         <small className={styles.fileSize} dir="ltr">{formatBytes(Number(file.sizeBytes))}</small>
         <button type="button" className={styles.remove} aria-label={`حذف ${file.filename}`} onClick={() => void remove(file)}>×</button>
       </li>)}

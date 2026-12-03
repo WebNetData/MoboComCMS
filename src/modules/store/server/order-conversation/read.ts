@@ -8,12 +8,13 @@ import { StoreError } from '@/modules/store/domain/store'
 import { readExpertOrderTicket } from '@/modules/support/server/expert-order-ticket'
 import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 import { buyerCodes } from '@/modules/store/server/digital-codes'
+import { orderHasPendingCodeRecall } from '@/modules/store/server/code-batches'
 
 /** Caller authenticates the exact buyer or current holder before reading this projection. */
 export async function orderConversationDelivery(orderId: number, userId: number, reader: Prisma.TransactionClient = db): Promise<OrderConversationDelivery | null> {
   const order = await reader.order.findFirst({
     where: { id: orderId, userId, status: 'PAID', invoice: { is: { status: 'PAID' } }, ...ORDER_CONVERSATION_SCOPE, productDelivery: { is: { status: 'DELIVERED' } } },
-    select: { lines: { select: { kind: true, deliveryMode: true, delivery: { select: { id: true } } } }, productDelivery: { select: { deliveredAt: true, digitalDelivery: true, deliveryNote: true } }, deliveryFiles: { where: { deliveryVersion: null }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true } }, returns: { where: { status: 'REFUNDED' }, select: { id: true } } },
+    select: { lines: { select: { kind: true, deliveryMode: true, delivery: { select: { id: true } } } }, productDelivery: { select: { deliveredAt: true, digitalDelivery: true, deliveryNote: true } }, deliveryFiles: { where: { deliveryVersion: null, recalledAt: null }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true } }, returns: { where: { status: 'REFUNDED' }, select: { id: true } } },
   })
   // The aggregate delivery on a mixed order belongs to its physical workflow;
   // per-line virtual results are exposed by the purchase library instead.
@@ -23,7 +24,8 @@ export async function orderConversationDelivery(orderId: number, userId: number,
   // fan it out to the per-line library; refunds close the old shared view.
   const legacyShared = (order.lines.length === 0 || order.lines.length > 1 && order.lines.every(line => !line.deliveryMode && !line.delivery)) && order.returns.length === 0
   if (legacyShared) {
-    const details = order.productDelivery.digitalDelivery ? readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery)) : null
+    const hideAggregate = await orderHasPendingCodeRecall(orderId, reader)
+    const details = !hideAggregate && order.productDelivery.digitalDelivery ? readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery)) : null
     const codes = await buyerCodes(userId, orderId, reader)
     const items = [...(details?.items || []), ...codes.flatMap(line => line.codes.map((value, index) => ({ label: `${line.name}${line.variantName ? ` · ${line.variantName}` : ''} · کد ${(index + 1).toLocaleString('fa-IR')}`, value, secret: true }))).filter(item => !details?.items.some(existing => existing.value === item.value))]
     return { orderId, deliveredAt: order.productDelivery.deliveredAt?.toISOString() || null, items,

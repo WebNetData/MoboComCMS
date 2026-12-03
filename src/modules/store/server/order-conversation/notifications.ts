@@ -14,6 +14,9 @@ export async function notifyOrderActionRequired(tx: Prisma.TransactionClient, or
 export async function orderConversationNoticeCurrent(event: { userId: number; kind: string; dedupeKey: string }, now = new Date()) {
   if (!['STORE_ACTION_REQUIRED', 'STORE_CUSTOMER_REPLY'].includes(event.kind)) return true
   if (!await isModuleEnabled('store')) return false
+  if (event.dedupeKey.startsWith('store-secure-document:')) {
+    return (await import('@/modules/store/server/secure-requests')).secureDocumentNoticeCurrent(event, now)
+  }
   const secure = /^store-secure:(\d+):(request|answer)$/.exec(event.dedupeKey)
   if (secure) {
     const request = await db.orderSecureRequest.findUnique({ where: { id: Number(secure[1]) }, include: { order: { select: { id: true, userId: true, assigneeId: true, status: true, invoice: { select: { status: true } }, lines: { select: { kind: true } }, productDelivery: { select: { status: true } } } } } })

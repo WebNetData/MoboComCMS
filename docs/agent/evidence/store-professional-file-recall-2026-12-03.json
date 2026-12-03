@@ -1,0 +1,80 @@
+{
+  "feature": 38,
+  "scope": "Exact catalog and order attachment recalls, order attribution and existing notice dispatch. This completes the file scope of the previous code recall slice.",
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 290,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-line-delivery",
+      "store-file-integrity",
+      "store-code-batches",
+      "store-delivery-revisions"
+    ],
+    "mutation": "Removing the recalled-file projection filter failed its native check. Restored source passed."
+  },
+  "browser": {
+    "views": [
+      {
+        "stage": "catalog-recalled",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "manual",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "buyer",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      }
+    ],
+    "scope": "Catalog and order file recalls were submitted in actual Admin pages. The buyer saw two timeline entries; both previously working download URLs returned 404. First catalog run found muted-text contrast. Recalled row contrast was fixed, and the persisted catalog state verified in a fresh view."
+  },
+  "fixture": "Synthetic catalog and order records and both synthetic blobs were removed.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": {
+      "errors": 0,
+      "warnings": 1
+    }
+  },
+  "limits": [
+    "Ambiguous or unrecorded past catalog downloads have no inferred order attribution.",
+    "Main background scheduler remains disabled for this local development session; the existing queue dispatcher and the exact local notice were tested explicitly."
+  ],
+  "runtimeSha256": {
+    "prisma/migrations/20270518120000_store_file_recall/migration.sql": "0cce7c7fe0fbee904346a6773aca80b2a2040fbc8da4923bccc06b50ea936d51",
+    "prisma/release-manifest.json": "ec317a908bba3ce1c07e623a2877897a51a156d6aa26823027bb230669da7aca",
+    "prisma/schema.postgresql.prisma": "56eb01ddcbd19c2142f6cf0bbb8ec53f9019f385051bd75fc673122d29779367",
+    "prisma/schema.prisma": "a255f7168a7fd9ee79a61e51a59201d367b890d895fa002c313e587dabbaa6df",
+    "scripts/store-file-recall.fixture.cjs": "04e0a6f0ca119f7541f842a1f03abcb481577fa5765ebf6eff4d8f4d02e1364a",
+    "scripts/store-line-delivery.connected.cjs": "926386fd42f2dbb40f7d26e5edbdc558233c7d0905e50329559fac35896a3752",
+    "src/app/admin/store/orders/[id]/page.tsx": "e861866a89b41f9b12cf846e16afbd0bd2849dd1205e6556a1720baa53d44a47",
+    "src/components/admin/store/FileRecallAction.tsx": "03adeaccddbf562c2becba4bd8a82554fa82f84a55fb07a5fead6386640b3a78",
+    "src/components/admin/store/OrderFileIntegrity.tsx": "bd403fc9d4e9e0172f059fdf38313f80f85dbde6a9ccb6d2e709c4e15ee0a605",
+    "src/components/admin/store/ProductFilesEditor.tsx": "d99386cb3544de8f491ebf009b954eaf28e771ec7385cd0a264939c6dd742ab0",
+    "src/components/store/ProductDownloads.tsx": "ac5eadb432c4ae8bd599745ee7793cee64906eb080d533818808d18048002c20",
+    "src/modules/catalog/server/purchase-eligibility.ts": "97bbc75530d2acf49dee6e1924aadf92fc19037bf38019869ffb239f1ad9a784",
+    "src/modules/store/domain/file-recall.ts": "6c1071f1098ebe8cefbdc3deaeeb78248dabd0b6f19b20387546d2f5ddd94d4b",
+    "src/modules/store/domain/order-events.ts": "8b9432d1a0f2a6984fb36fd351f8f42aa2678b9d082b6688d3b18947bd4704b5",
+    "src/modules/store/server/delivery-files.ts": "b5bb27a4fe3b6cb570f9c81192d942276f75b2c71301af238d7f99977c6352a2",
+    "src/modules/store/server/file-integrity.ts": "edb3c5ebdf8b697987c49dc5d77961b9944bce92e54367fe6bc57ebee4f6091e",
+    "src/modules/store/server/file-recall.ts": "196e433685c1c5624fc185a425361b9ecbcb24285616dfeabe4b80a28815bf1c",
+    "src/modules/store/server/http/delivery-files.ts": "8d30e39d6336dad7c2bdcc199e1936353551c0feec6488c24e26783c6c3f63ab",
+    "src/modules/store/server/http/product-files.ts": "3ddbc8fcd62803544c52a19894be077bc8dde454371306865e3706dbb6a7d3de",
+    "src/modules/store/server/line-delivery/read.ts": "a3321a5f440fb25297bd5512315052af5c4f0c42ffda0524514f9efdcdc19c59",
+    "src/modules/store/server/order-conversation/read.ts": "ee24e40fd00d2c8f3328fa996b32141c938621eed88acec4fdf586d00a00c15b",
+    "src/modules/store/server/pages/my-orders.tsx": "1745cbc441346f038209a6afaec945c8088a14cf5f136023b6a14b0bfcdda6f6",
+    "src/modules/store/server/product-files.ts": "e5ee81542a08722b4b36e3d3056ba6140f11f423c2704f13ed27581354548c84"
+  }
+}

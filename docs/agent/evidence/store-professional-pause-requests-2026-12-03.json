@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "baseImplementation": "c6bacfbb",
+  "scope": "#39 bounded buyer pause proposals and exact current-holder decisions through existing expert hold/resume",
+  "status": "bounded local implementation;14of38 implemented,24pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "emptyDatabase": "mobocom_pay_test_pause_requests_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "20270503120000_store_pause_requests;275 total applied from empty and incremental upgrade"
+  },
+  "checks": {
+    "postgres": [
+      "store-pause-requests",
+      "store-expert-operations"
+    ],
+    "emptyPostgres": [
+      "store-pause-requests",
+      "store-expert-operations",
+      "store-input-amendments"
+    ],
+    "unit": {
+      "storeHub": 33,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7.0.2",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3659 TS/TSX)",
+      "money UI (3661 TS/TSX)",
+      "SQLite/PostgreSQL parity",
+      "release manifest (40 releases,15 unreleased migrations)",
+      "git diff --check"
+    ],
+    "browser": {
+      "request": {
+        "scope": "request",
+        "views": [
+          {
+            "name": "request-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "unknown-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-1440-light",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual customer propose/cancel, committed-response-loss exact-key/body retry without duplicate proposal"
+        ],
+        "errors": []
+      },
+      "staff": {
+        "scope": "staff",
+        "views": [
+          {
+            "name": "accepted-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual current holder accept composes existing hold; sibling OperationsPanel immediately shows resume; actual resume updates pause panel without navigation"
+        ],
+        "errors": []
+      },
+      "result": {
+        "scope": "result",
+        "views": [
+          {
+            "name": "result-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "result-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "result-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Buyer history distinguishes accepted past pause from active work, new request needs expert decision and no delivery acknowledgment"
+        ],
+        "errors": []
+      },
+      "reject": {
+        "scope": "reject",
+        "views": [
+          {
+            "name": "reject-1440-light",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual holder rejected with closed reason and immutable earlier acceptance/cancellation history"
+        ],
+        "errors": []
+      },
+      "mixed-request": {
+        "scope": "mixed-request",
+        "views": [
+          {
+            "name": "mixed-request-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "mixed-request-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual mixed cart customer requests service pause after physical sibling delivery"
+        ],
+        "errors": []
+      },
+      "mixed-staff": {
+        "scope": "mixed-staff",
+        "views": [
+          {
+            "name": "accepted-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "mixed-staff-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "mixed-staff-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual current holder accept composes existing hold; sibling OperationsPanel immediately shows resume; actual resume updates pause panel without navigation"
+        ],
+        "errors": []
+      },
+      "history": {
+        "scope": "history",
+        "views": [
+          {
+            "name": "history-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "history-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "history-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "history-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Final bounded history is focusable and scrollable with exact prior decisions and current work state"
+        ],
+        "errors": []
+      }
+    },
+    "renderedViewRecords": 20,
+    "retainedNamedScreenshots": 18,
+    "browserCounting": "Two earlier names were reused; retained screenshot count is distinct filenames, not a claim that every earlier image remains stored.",
+    "postBrowserPostgreSQL": "Original paid2500 order/line/Invoice/encrypted password preserved; no Wallet row/delivery receipt; four exact proposals (cancelled/accepted/rejected/accepted), ACTIVE resumed work; mixed physical DELIVERED/tracking unchanged",
+    "mutation": {
+      "mutation": "remove exact-current-holder decision boundary",
+      "detected": true,
+      "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n200 !== 403\n\n    at main (/task/scripts/store-pause-requests.connected.cjs:27:120) {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 200,\n  expected: 403,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n",
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 13,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 3,
+      "errors": 0,
+      "warnings": 12,
+      "review": "Existing Admin/operations complexity/index/locale/async warnings retained; new component complexity/async/status/loading/time heuristics reviewed against abort/mounted/status/finally/client-only data guards. No suppressions; maintainability incomplete."
+    },
+    "independentReview": {
+      "reviewer": "pause_review",
+      "execution": "read-only bounded source review; no independently executed tests",
+      "outcome": "No concrete blocking pause authority/CAS/transaction/replay/payment/completion/UI integration finding. Earlier two model-specific review/UI follow-ups failed at quota; successful new independent reviewer closed source review gap."
+    },
+    "executionCorrections": [
+      "Read-only scope now hides ineligible404 surfaces; mixed service with existing initialized work exposes canonical OperationsPanel resume without an unrelated auto-delivery panel",
+      "Successful decisions refresh both sibling panels; read errors disable stale controls; history bounded/focusable",
+      "Two reject-browser attempts used an exact getByLabel selector that did not match actual DOM; accessible role/name selector matched and actual rejection passed",
+      "Mixed staff browser hit Next development memory threshold and timed out before decision; task-only cold restart followed by actual accept/resume passed. An early post-browser fixture assertion saw still-pending work because browser had not completed; verification after completed browser passed",
+      "Host source gate lacked typescript-api; unchanged source gate passed in task Linux dependencies. Wrong .cjs money gate path corrected to existing .mjs and passed"
+    ],
+    "sourceRuntimeSha256": {
+      "src/app/admin/store/orders/[id]/page.tsx": "0ba71b8ae072641c0d4a256777e8a54d7fe9c42748ec6a9c22c5c658f43d74e0",
+      "src/app/api/admin/store/orders/[id]/pause-requests/route.ts": "ae91a869b0bd0ed864e5a4135fed61e00cf427a86bf0f43ceca660582dd3504e",
+      "src/app/api/store/orders/[id]/pause-requests/route.ts": "1567dc62e8413e231f20b8882c0613fbbde3cd5e9bd6269c99341d7d77b46876",
+      "src/components/store/expert-operations/OperationsPanel.tsx": "b497c2db02bacf5655aeafbff8c455834b4627ed503cc2ca30747b18406b93de",
+      "src/components/store/expert-operations/OrderPauseRequests.module.css": "af33833daf4ab861e1faf0c214178b8dd007e078b70b9eae18c1f876eca7bbb4",
+      "src/components/store/expert-operations/OrderPauseRequests.tsx": "ff800c0ecc876bd8db0672e9b1dfe3aebfa623dc89db2be71a6c656eb8561f3a",
+      "src/modules/store/domain/pause-requests.ts": "6601a704c7a431b8cc48edc7092afea3debf62d4a6cf757a10b3d8d8c5ac02db",
+      "src/modules/store/server/expert-operations/work.ts": "724ccbfd96d3c807f223db381980cde31d590543250d4c4e0a9edd4b9d2fc45c",
+      "src/modules/store/server/http/pause-requests.ts": "ae9bb9a2b88d35b4941f884c3ad153abc1894da7c1f420934e94d038e8310210",
+      "src/modules/store/server/orders.ts": "331aabee11416bc8504261d51deb0ecb73f672e5224938ed04149b96e71b3f18",
+      "src/modules/store/server/pages/my-orders.tsx": "a3f80f51e09ee78e750259fc410baf00351abff37f6bce652dbc5fa227d94f56",
+      "src/modules/store/server/pause-requests.ts": "8aa3f966e551777233d7fc2ea06c082be328223a583126b7ab06673d55ab7ca3",
+      "src/modules/store/server/pause-requests/commands.ts": "9c34198db5663655ef861f9674d13318ecd40cbf47b3c815cd2720d2454ae8dc",
+      "src/modules/store/server/pause-requests/state.ts": "7dd1728a1478785ce134e27ed734a728c5b043957ce2b7d23689a3ada0e4d437"
+    },
+    "limitations": [
+      "No full Pay release/upgrade stack, live SMS/provider, production migration/deployment, owner app3000 mutation, hosted workflow or new continuation PR",
+      "No full eraseAccount command or randomized full handoff/erasure/completion race certification; explicit erased buyer refusal, current canonical handoff, competing request/decision/advance, accepted hold completion refusal and native original money/input facts were executed",
+      "No live Figma connection or whole-page visual equivalence claim; browser axe is scoped to the pause panel"
+    ]
+  }
+}

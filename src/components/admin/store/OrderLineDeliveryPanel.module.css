@@ -9,7 +9,8 @@
 .lineHead > div { display: grid; gap: 4px; }
 .lineHead small, .immutable { color: var(--sa-muted, var(--muted)); }
 .state { white-space: nowrap; padding: 4px 8px; border-radius: 8px; background: var(--sa-subtle, var(--background)); font-size: .82rem; }
-.done, .success { color: var(--success, #16794a); }
+.done { background: var(--sds-color-background-positive-tertiary); }
+.done, .success { color: var(--sds-color-text-positive-default, #16794a); }
 .immutable, .feedback { margin: 0; line-height: 1.7; }
 .error { color: var(--danger, #b42318); }
 .form { display: grid; gap: 10px; }
@@ -20,3 +21,7 @@
 .form > label > :is(select,input):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) { .head, .lineHead { display: grid; } .state { justify-self: start; } }
+.prerequisites { display: grid; gap: 8px; min-inline-size: 0; }
+.prerequisites ul { margin: 0; padding-inline-start: 1.25rem; }
+.prerequisites summary { cursor: pointer; min-block-size: 44px; align-content: center; }
+.prerequisites select { min-inline-size: 0; min-block-size: 44px; }

@@ -2,8 +2,164 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #33 verified separate quote, packing and tracking groups for the
+ready-first checkout choice, with one paid invoice and a first-handoff
+cancellation fence. Six fresh PostgreSQL suites, 16 unit cases and three
+Edge views passed at port 3000. Thirty-five of 38 features verified locally.
+Remaining: 13, 29 and 36.
+
+Store #15 verified buyer-selected physical shipment consolidation when the
+prepaid/free carrier and delivery terms match. Migration 292, five fresh
+PostgreSQL suites and four Edge views on port 3000 passed. Thirty-four of 38
+features verified locally. Remaining: 13, 29, 33 and 36.
+
+Store #19 verified Tehran-time scheduled digital gifts for first-party
+automatic codes and purchased files. Fresh PostgreSQL at 291 migrations,
+five native suites and three Edge views on port 3000 passed. Thirty-three of
+38 features verified locally. Remaining: 13, 15, 29, 33 and 36.
+
+Store #38 completed catalog and order attachment recalls, with exact paid
+access attribution and deduplicated order notices. Fresh PostgreSQL at 290
+migrations, the worker and three Edge views on port 3000 passed. Thirty-two of
+38 features verified locally. Remaining: 13, 15, 19, 29, 33 and 36.
+
+Store #38 verified imported code batches, exact quarantine and per-order
+replacement on the existing Docker Desktop main at port 3000. Fresh PostgreSQL
+at 289 migrations and three scope-limited Edge views passed. File recall remains
+in progress, so the complete count stays at 31 of 38.
+
+Store #48 verifies actual prerequisites between a frozen expert step and a
+specific manual line. Migration 288, fresh PostgreSQL and two Edge views on
+port 3000 passed. Thirty-one of 38 locally implemented, seven pending.
+
+Store #14 and #52 implement protected requested documents within the secure
+conversation panel. The current holder reviews the exact submitted revision.
+Correction, acceptance and expiry erase private bytes while preserving status
+history. Migration 287 and four clean local PostgreSQL suites passed.
+Six scoped Edge views passed on port 3000, including retained correction history
+and removal of submitted bytes. Thirty of 38 locally implemented, eight pending.
+
+Store #35 adds parcel-specific failed attempts and estimated retry days. Existing
+Docker Desktop main on port 3000 applied migration 286 and passed three Edge
+views. Twenty-eight of 38 locally implemented, 10 pending.
+
+Owner requested Docker Desktop main on port 3000 using the existing image.
+Continue through `mobocom-app` with the local port 3000 overlay. Store #9
+passed fresh PostgreSQL and three browser views. The line-retention fix in
+#52 passed native checks and the guard mutation. Requested-document retention
+follows #14. Twenty-seven of 38 locally implemented, 11 pending.
+
+Store #5 verified preorder estimates and delay terms in Catalog, checkout
+review and the immutable order line. Connected PostgreSQL and five actual
+browser views passed. Twenty-six of 38 locally implemented, 12 pending.
+
+Store #21 verified the existing shipping calculator's catalog basket mode
+against the buyer quote, with two browser layouts and zero purchase writes.
+Twenty-five of 38 locally implemented, 13 pending.
+
+Store #31 verified a five-minute buyer readiness signal in the existing
+secure-request panel, guarded by buyer ownership and current assignment.
+Fresh PostgreSQL at migration 285 and three browser views passed.
+Twenty-four of 38 locally implemented, 14 pending.
+
+Store #20 and #37 verified product/device checkout reporting and scheduled
+private file checks. Migration 284 passed on upgraded and fresh private
+PostgreSQL. Eight actual browser views passed. Twenty-three of 38 locally
+implemented, 15 pending. See the current Store handoff and evidence.
+
+Store #6 verified optional private scores per fully delivered first-party
+line. Fresh PostgreSQL passed the four requested suites at migration 282.
+The buyer and manager browser flows recorded seven scoped axe-clean views.
+Twenty-one of 38 locally implemented, 17 pending.
+
+Store #12 now verifies targeted sales pauses through manager save, customer
+selection and resumption. Twenty of 38 locally implemented, 18 pending.
+The fresh 281-migration run passed four connected suites. Actual Edge passed
+five scoped views and the checkout lock mutation was detected. See the latest
+Store professional handoff for rollout details.
+
+Local slice11 adds independent accounts, owned-cart validation, frozen purchase
+labels and line-bound secure replies with transactional erasure on delivery.
+Verified on upgraded and fresh280-migration PostgreSQL, five connected suites,
+59 units, types/gates and eight actual scoped browser views with post-write DB
+evidence. The erasure mutation failed and restored checks passed. Independent
+source review ran. New creation defaults off and release needs a coordinated
+cart writer cutover. Nineteen of38 locally implemented,19pending. Next12 extends
+the current global order acceptance owner for a selected service/variant.
+See docs/agent/handoffs/STORE_PROFESSIONAL.md and the account-lines evidence.
+
 Owner authorized all38 selected Store features. Continue `.mobocom/store-professional`,
-`feat/store-professional-2026-12-03`, based on merged PR561/main66cc2f5f.
+`feat/store-professional-continuation-2026-12-03`, based on published PR562 checkpoint
+15ca5121 and owner-merged PR562/main babd17fc. [PR562](https://github.com/WebNetData/MoboComCMS/pull/562)
+contains the first eight-feature batch; actual GitHub state MERGED. Continuation
+was rebased onto it. Local fourth slice4 adds encrypted pre-start proposals,
+claimed holder decisions, original-input history, shared start/erasure claims
+and monotonic start/audit backfill. Six native PG suites,29 units/types/gates,
+12 themed/mobile actual browser views, DB verification and guard mutation passed.
+Fourth slice4 committed a122d568. Fifth slice45 adds Support-owned personalized
+preview/Apply in existing composer with exact-holder safe context/manual send.
+Three native PG suites,29 units/types/gates,4 themed/mobile browser views, actual
+zero-preview-write/one-manual-message DB proof and holder mutation passed.
+Sixth slice44 adds exact-buyer read-only queue bands and canonical-observed-start
+windows with explicit unknown/wait states. Three native PG suites,31 Store hub
+units/types/gates,6 actual themed/mobile axe-clean views, source review, detected/
+restored provenance mutation and7 source/runtime hashes passed. Eleven of38 locally
+implemented at slice6. Seventh slice41 adds nullable first opposite-party message
+views and canonical SMS-copy projection, no GET/inbox-read inference or fulfillment
+gate. Four native suites (unchanged expert-ticket on fresh273-migration DB),32 Store
+units/types/gates,6 distinct actual scoped themed/mobile browser views plus cold
+TicketCenter repeat, post-browser DB proof and detected/restored opposite-party
+mutation passed. Seventeen runtime/source hashes match. New UI/hook Doctor clean;
+shared components retain14 warnings. Independent reviewer quota exhausted, this
+slice has no independent review. Twelve of38 locally implemented;26remain.
+Eighth slice53 adds exact future fixed-price/variant activation, fresh basis/current
+creator authority, counted claims, canonical price-history and durable Operations
+dispatch/deferrals, explicit cancellation/conflict history and separate Admin form.
+Seven native suites/actual dispatcher, fresh274 migrations and3 native suites,
+33+13 units, types/gates,14 distinct scoped browser states, replay-loss recovery,
+original paid2500 snapshots and detected/restored price-basis mutant passed.
+Independent follow-up source review found no blocking53 or41 issue, closing41's
+earlier quota gap; reviewer ran no tests. Thirteen of38 locally implemented;25remain.
+Ninth slice39 committed6d045b1a adds bounded customer pause proposals, exact-holder decisions and canonical
+transactional HELD/resume with no acknowledgment/money/input/physical mutation. Native
+PG and fresh275 migrations/3 suites,33 units/types/gates,20 scoped browser records
+(18 retained names), mixed physical-delivered continuation, post-browser DB, detected/
+restored holder mutant,14 hashes and independent source review passed. Fourteen of38
+locally implemented at slice9;24remained. Tenth slice47 committed9fd28d3a adds explicit Support-owned
+same-buyer/order links with dual authority, original public/private/image history,
+shared linked-source write/status freeze and exact unknown-write retry. Native PG
+and fresh276 migrations/5 suites,33 units/types/gates,12 actual browser views, original
+image/paid/work/physical DB proof, restored shared-guard mutant and independent
+source review passed;15 source/runtime hashes match. Fifteen of38 locally implemented;
+23remained at slice10. Eleventh40 adds private manager review/guarded expert change
+and existing manager queue; one pending/max5/72h, no automatic work/amount change.
+Native/private and fresh277 migrations/5 suites,33 units/types/gates,25 actual scoped
+browser views, one real handoff and explicit new-holder resume, original paid/input/
+physical/warranty DB proof, restored stale-work mutant and independent source review
+passed. Fourteen source/runtime hashes match. Sixteen of38 locally implemented;
+22remained at slice11. Twelfth43 adds scoped internal consultation through canonical
+Support messages, exact recipient/current holder/latest assignment event and30min
+grant, max3 concurrent invitations/max8/order, no full-order access or work/money
+change. Native/private and fresh278 migrations/five suites,33 units/types/gates,
+19 actual scoped browser views, post-browser original money/internal-count proof,
+restored away-back mutant and independent source-only review passed;15 hashes match.
+Seventeen of38 locally implemented at slice12. Thirteenth46 groups ordinary Store
+conversation SMS on canonical Notifications/BackgroundJob/SMS reservations, explicit
+grouped receipt and configurable0/15..120seconds; urgent/non-SMS/legacy notices
+retain original contract. Native actual dispatcher/synthetic provider/UNKNOWN/freeze,
+fresh279 migrations/seven suites/final native rerun,33 units/types/gates,10 actual
+scoped browser views/post-DB proof/restored freeze mutant/independent source review
+passed;11 hashes match. Eighteen of38 locally implemented;20remain. Source audit48
+found whole-order readiness can deadlock a cross-line dependency. Continue11 first:
+same-SKU account instances currently merge cart inputs and Checkout rejects duplicate
+product/variant lines; establish explicit independent account row/secure-input/result
+identity before48 step-to-line release semantics. No11/48 code is implemented yet.
+Latest receipt is sms-coalescing2026-12-03; handoff records verified audit paths.
+Genuine preorder
+needs future allocation/release gates, not a mere label. Latest full evidence is
+in the existing Store professional handoff and escalation receipt.
+No hosted workflow/deployment/merge ran. The PR branch remains unchanged while
+continuation audit/records stay on the separate local branch.
 First slice1/2/10/17/18 is local commit a3a6918b; second slice7/8 is bdcc7e66.
 Third slice3 adds immutable encrypted correction history, selected published file
 access, canonical refund/financial cleanup and current-holder/stage/charge gates.
@@ -12,7 +168,7 @@ views, actual lost-response correction retry/download/history, publication mutan
 detection/restoration and21 source/runtime hashes passed. Sample correction races
 against refund/financial cleanup ended inaccessible; full eraseAccount unrun.
 Independent bounded source review found no blocking issue. Eight of38 selected
-features locally validated;30 remain. Next is4 pre-start specification amendment.
+features were locally validated at slice3; fourth-slice update above supersedes this.
 Final browser checks also assert cold services initialization and reject API5xx;
 an eager staff/line/conversation import cycle found in real Next logs was fixed.
 Metadata-only history reads avoid fetching every historical encrypted payload.

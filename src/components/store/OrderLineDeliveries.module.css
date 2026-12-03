@@ -6,7 +6,7 @@
 .head h3 { margin: 0; font-size: .98rem; }
 .head small, .expiry { color: var(--muted); }
 .state { align-self: flex-start; white-space: nowrap; padding: 4px 9px; border-radius: 999px; background: var(--surface-2, var(--background)); font-size: .82rem; }
-.done { color: var(--success, #16794a); }
+.done { background: var(--sds-color-background-positive-tertiary); color: var(--sds-color-text-positive-default, #16794a); }
 .reveal, .feedback button, .rows button, .actions button { justify-self: start; width: fit-content; min-height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: transparent; color: inherit; cursor: pointer; }
 .reveal:focus-visible, .feedback button:focus-visible, .rows button:focus-visible, .actions button:focus-visible, .files a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .details { display: grid; gap: 10px; min-width: 0; }

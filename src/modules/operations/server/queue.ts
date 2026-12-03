@@ -35,6 +35,12 @@ const HANDLERS: Record<string, { run: Handler }> = {
     return result
   } },
   'downloads.health': { run: async (payload, job) => (await import('@/modules/downloads/server/health')).runHealthBatch(job.checkpoint) },
+  'store.file-integrity': { run: async (_payload, job) => (await import('@/modules/store/server/file-integrity')).checkStoreFileIntegrity(job.checkpoint) },
+  'store.digital-gift': { run: async payload => {
+    const id = Number(payload.giftId)
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2_147_483_647) throw new Error('Invalid digital gift ID')
+    return (await import('@/modules/store/server/digital-gifts')).notifyDigitalGift(id)
+  } },
   'ai.engineering': { run: async payload => (await import('@/modules/ai/server/engineering')).runEngineeringStep(payload) },
   'journal.editorial-decision': { run: async payload => (await import('@/modules/journal/server/review-notifications')).deliverReviewDecision(payload) },
   'journal.comment-published': { run: async payload => {
@@ -52,6 +58,7 @@ const HANDLERS: Record<string, { run: Handler }> = {
   'media.compatible-audio': { run: async (payload, job) => (await import('@/modules/media/server/library')).runCompatibleAudio(payload, job.id, job.attempts) },
   'media.subtitle-scan': { run: async (payload, job) => (await import('@/modules/media/server/found-subtitles/scan')).runSubtitleScan(payload, job) },
   'media.subtitle-backfill': { run: async (payload, job) => (await import('@/modules/media/server/found-subtitles/scan')).runSubtitleBackfill(payload, job) },
+  'store.price-publication': { run: async payload => (await import('@/modules/catalog/server/price-schedules')).publishScheduledPrice(payload) },
   'store.price-drop': {
     run: async (payload, job) => {
       const { deliverProductPriceDrop } = await import('@/modules/catalog/server/price-drop-notifications')
@@ -243,6 +250,12 @@ export async function runScheduledQueue(budgetMs?: number) {
     await reconcileFormWebhookDeliveries()
   } catch (error) {
     logEvent('error', 'forms.webhook_reconcile_failed', { error })
+  }
+  try {
+    const { scheduleStoreFileIntegrity } = await import('@/modules/store/server/file-integrity')
+    await scheduleStoreFileIntegrity()
+  } catch (error) {
+    logEvent('error', 'store.file_integrity_schedule_failed', { errorName: error instanceof Error ? error.name : 'unknown' })
   }
   return runQueue(budgetMs)
 }

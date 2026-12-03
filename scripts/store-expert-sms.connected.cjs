@@ -33,7 +33,7 @@ async function main() {
     last = (await db.setting.findUniqueOrThrow({ where: { key: 'sms.config.v1' } })).value
     const buyer = await user('buyer'), expert = await user('expert', 'store.orders.handle')
     const product = await db.product.create({ data: { name: 'خدمت آزمایشی پیامک', slug: stamp, kind: 'VIRTUAL', price: 3000, priceMinor: 3000n } }); productId = product.id
-    const order = await db.order.create({ data: { productId, userId: buyer.id, assigneeId: expert.id, status: 'PAID', totalMinor: 3000n, totalAmount: 3000, currency: 'IRT', productDelivery: { create: {} } } }); orderId = order.id
+    const order = await db.order.create({ data: { productId, userId: buyer.id, assigneeId: expert.id, status: 'PAID', totalMinor: 3000n, totalAmount: 3000, currency: 'IRT', invoice: { create: { userId: buyer.id, number: stamp, status: 'PAID', total: 3000, totalMinor: 3000n, currency: 'IRT', paidAt: new Date() } }, productDelivery: { create: {} } } }); orderId = order.id
     const first = await post(staffRoute, expert, { purpose: 'detail', message: 'کشور حساب را اعلام کنید', version: null })
     const event = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `store-order:${orderId}:action:${first.ticket.version}` } })
     assert.equal(calls.length, 0, 'request only queues; no provider call inside its transaction')
@@ -65,7 +65,7 @@ async function main() {
     if (orderId) {
       const tickets = await db.ticket.findMany({ where: { orderId }, select: { id: true } })
       await db.ticketMessage.deleteMany({ where: { ticketId: { in: tickets.map(row => row.id) } } })
-      await db.ticket.deleteMany({ where: { orderId } }); await db.orderEvent.deleteMany({ where: { orderId } }); await db.order.delete({ where: { id: orderId } })
+      await db.ticket.deleteMany({ where: { orderId } }); await db.orderEvent.deleteMany({ where: { orderId } }); await db.invoice.deleteMany({ where: { orderId } }); await db.order.delete({ where: { id: orderId } })
     }
     if (productId) await db.product.delete({ where: { id: productId } })
     await db.auditLog.deleteMany({ where: { actorUserId: { in: ids.users } } }); await db.user.deleteMany({ where: { id: { in: ids.users } } }); await db.role.deleteMany({ where: { id: { in: ids.roles } } })

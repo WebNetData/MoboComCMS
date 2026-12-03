@@ -9,6 +9,18 @@ datasource db {
 }
 
 model User {
+  receivedStoreGifts StoreDigitalGift[] @relation("StoreGiftRecipient")
+  shipmentConsolidations ShipmentConsolidation[]
+  fulfillmentQualityEvaluations OrderLineQualityEvaluation[]
+  requestedConsultations StoreConsultation[] @relation("StoreConsultationRequester")
+  invitedConsultations StoreConsultation[] @relation("StoreConsultationRecipient")
+  heldConsultations StoreConsultation[] @relation("StoreConsultationHolder")
+  consultationDecisions StoreConsultation[] @relation("StoreConsultationDecider")
+  orderPauseDecisions OrderPauseRequest[]
+  escalationDecisions OrderEscalation[] @relation("StoreEscalationDecider")
+  escalationOriginalWork OrderEscalation[] @relation("StoreEscalationOriginal")
+  escalationTargetWork OrderEscalation[] @relation("StoreEscalationTarget")
+  productPriceSchedules ProductPriceSchedule[]
   storeServiceDestinations StoreServiceDestination[]
   storeExpertProfile StoreExpertProfile?
   createdServiceCharges OrderServiceCharge[]
@@ -253,6 +265,8 @@ model Role {
 }
 
 model UserNotification {
+  /// Optional shared SMS intent; null retains the original per-notification job.
+  smsJobKey String?
   id         Int       @id @default(autoincrement())
   userId     Int
   kind       String
@@ -273,6 +287,7 @@ model UserNotification {
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@index([kind, createdAt])
+  @@index([userId, smsJobKey])
 }
 
 /// A missing row means the external copy is allowed. In-app notices are never muted here.
@@ -338,11 +353,16 @@ model Plan {
 }
 
 model Order {
+  inputReadiness StoreInputReadiness?
+  pauseRequests OrderPauseRequest[]
+  escalations OrderEscalation[]
+  storeWorkStartedAt DateTime?
   expertWork StoreExpertWork?
   serviceCharges OrderServiceCharge[] @relation("ServiceChargeSource")
   serviceCharge OrderServiceCharge? @relation("ServiceChargeChild")
   serviceCases OrderServiceCase[]
   secureRequests OrderSecureRequest[]
+  productFileAccesses OrderProductFileAccess[]
   quotation StoreQuotation?
 
   deliveryChanges OrderDeliveryChange[]
@@ -357,6 +377,8 @@ model Order {
   id            Int            @id @default(autoincrement())
   userId        Int?
   saleSource    String @default("ONLINE")
+  /// Coarse attribution for the optional Analytics module, expired with its counters.
+  checkoutDevice String?
   createdById   Int?
   createdBy     User? @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
   customerName  String @default("")
@@ -395,6 +417,7 @@ model Order {
   returns       ReturnRequest[]
   deliveryFiles OrderDeliveryFile[]
   shipment      Shipment?
+  shipmentMemberships ShipmentConsolidationMember[]
   @@index([assigneeId, status])
   @@index([saleSource, createdAt])
   cloudOperations HostingOperation[]
@@ -412,6 +435,17 @@ model StoreExpertProfile {
   lastAssignedAt DateTime?
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Short-lived availability signal tied to one expert assignment.
+model StoreInputReadiness {
+  orderId Int @id
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  expertId Int
+  assignmentEventId Int?
+  revision String @unique
+  expiresAt DateTime
+  withdrawnAt DateTime?
 }
 
 /// Frozen sold workflow and warranty promise; version claims fence every staff transition.
@@ -756,6 +790,14 @@ model ResellerBotUpdate {
 }
 
 model Ticket {
+  storeConsultations StoreConsultation[]
+  /// Explicit same-buyer Store follow-up link; source history stays in place.
+  storePrimaryTicketId Int?
+  storePrimaryTicket Ticket? @relation("StoreFollowupLinks", fields: [storePrimaryTicketId], references: [id], onDelete: Restrict)
+  storeFollowups Ticket[] @relation("StoreFollowupLinks")
+  storeLinkedAt DateTime?
+  storeLinkRequestKey String? @unique
+  storeLinkRequestHash String?
   /// Idempotent staff-created conversation linked to an expert work item.
   expertRequestKey String? @unique
   payPaymentId String?
@@ -799,6 +841,7 @@ model Ticket {
   @@index([assignedToId, status])
   @@index([payPaymentId])
   @@index([orderId])
+  @@index([storePrimaryTicketId])
 }
 
 model TicketDepartment {
@@ -819,6 +862,10 @@ model TicketDepartment {
 }
 
 model TicketMessage {
+  consultationQuestion StoreConsultation? @relation("StoreConsultationQuestion")
+  consultationReply StoreConsultation? @relation("StoreConsultationReply")
+  /// First opposite-party viewport receipt; null is unknown, never inferred from polling.
+  recipientViewedAt DateTime?
   id        Int      @id @default(autoincrement())
   ticketId  Int
   userId    Int
@@ -829,6 +876,36 @@ model TicketMessage {
   ticket    Ticket   @relation(fields: [ticketId], references: [id])
   user      User     @relation(fields: [userId], references: [id])
   attachments TicketAttachment[]
+}
+
+model StoreConsultation {
+  id Int @id @default(autoincrement())
+  ticketId Int
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  questionMessageId Int @unique
+  questionMessage TicketMessage @relation("StoreConsultationQuestion", fields: [questionMessageId], references: [id], onDelete: Cascade)
+  replyMessageId Int? @unique
+  replyMessage TicketMessage? @relation("StoreConsultationReply", fields: [replyMessageId], references: [id], onDelete: SetNull)
+  requestedById Int?
+  requestedBy User? @relation("StoreConsultationRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  consultantId Int?
+  consultant User? @relation("StoreConsultationRecipient", fields: [consultantId], references: [id], onDelete: SetNull)
+  holderId Int?
+  holder User? @relation("StoreConsultationHolder", fields: [holderId], references: [id], onDelete: SetNull)
+  assignmentEventId Int @default(0)
+  topic String
+  status String @default("REQUESTED")
+  version Int @default(1)
+  requestKey String @unique
+  requestHash String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedById Int?
+  decidedBy User? @relation("StoreConsultationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decisionHash String @default("")
+  @@index([ticketId, createdAt])
+  @@index([consultantId, status, expiresAt])
 }
 
 model TicketAttachment {
@@ -1132,6 +1209,9 @@ model ProductAttributeGroup {
 }
 
 model Product {
+  stockCodeBatches StoreCodeBatch[]
+  onlineSalePauses String @default("[]")
+  priceSchedules ProductPriceSchedule[]
   purchaseInfo String @default("{}")
   contentDemands ContentDemand[]
 
@@ -1306,6 +1386,9 @@ model ProductPricePoint {
 // The pool of codes (gift cards, licence keys) a product delivers by itself. A row without an order is on the
 // shelf; Product.stock of a CODES product always equals the rows on the shelf minus the units held by open orders.
 model ProductDigitalCode {
+  batchId Int?
+  batch StoreCodeBatch? @relation(fields: [batchId, productId], references: [id, productId], onDelete: Restrict)
+  recalledAt DateTime?
   reportedCases OrderServiceCase[] @relation("CaseOriginalCode")
   replacementCase OrderServiceCase? @relation("CaseReplacementCode")
   id          Int       @id @default(autoincrement())
@@ -1325,10 +1408,98 @@ model ProductDigitalCode {
 
   @@unique([productId, fingerprint])
   @@index([productId, variantId, orderId])
+  @@index([batchId, productId])
   @@index([orderId])
 }
 
+model StoreCodeBatch {
+  id Int @id @default(autoincrement())
+  productId Int
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId Int?
+  codes ProductDigitalCode[]
+  createdAt DateTime @default(now())
+  recalledAt DateTime?
+  recallReason String?
+  @@unique([id, productId])
+  @@index([productId, id])
+}
+
+model OrderEscalation {
+  id Int @id @default(autoincrement())
+  orderId Int
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind String
+  reason String
+  requestedAssigneeId Int?
+  requestedAssignee User? @relation("StoreEscalationOriginal", fields: [requestedAssigneeId], references: [id], onDelete: SetNull)
+  targetAssigneeId Int?
+  targetAssignee User? @relation("StoreEscalationTarget", fields: [targetAssigneeId], references: [id], onDelete: SetNull)
+  requestKey String @unique
+  requestHash String
+  status String @default("REQUESTED")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedById Int?
+  decidedBy User? @relation("StoreEscalationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  resolution String @default("")
+  decisionHash String @default("")
+  @@index([orderId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model OrderPauseRequest {
+  id Int @id @default(autoincrement())
+  orderId Int
+  baseWorkVersion Int
+  reason String
+  untilAt DateTime
+  requestKey String @unique
+  requestHash String
+  status String @default("REQUESTED")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedById Int?
+  decisionReason String @default("")
+  appliedWorkVersion Int?
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+  @@index([orderId, createdAt], map: "OrderPauseRequest_order_created")
+}
+
+model ProductPriceSchedule {
+  id Int @id @default(autoincrement())
+  productId Int
+  variantId Int?
+  createdById Int
+  authAt Float?
+  authMethod String @default("")
+  requestKey String @unique
+  requestHash String
+  basis String
+  currency String
+  priceMinor BigInt
+  compareAtMinor BigInt @default(0)
+  memberPriceMinor BigInt @default(0)
+  activate Boolean @default(false)
+  runAt DateTime
+  status String @default("SCHEDULED")
+  reason String @default("")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  decidedAt DateTime?
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  @@index([productId, createdAt], map: "ProductPriceSchedule_product_created")
+}
+
 model ProductVariant {
+  priceSchedules ProductPriceSchedule[]
   custodyResolutions ReturnCustodyResolution[]
 
   purchaseLines StockPurchaseLine[]
@@ -3578,6 +3749,8 @@ model Cart {
 }
 
 model CartLine {
+  accountKey String @default("")
+  accountRequestHash String @default("")
   id         Int      @id @default(autoincrement())
   cartId     Int
   productId  Int
@@ -3591,12 +3764,47 @@ model CartLine {
   cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  @@unique([cartId, productId, variantKey])
+  @@unique([cartId, productId, variantKey, accountKey])
   @@index([productId])
 }
 
 /// Snapshot of each product line of a store order (price and name at purchase time).
+model OrderInputAmendment {
+  id Int @id @default(autoincrement())
+  orderId Int
+  lineId Int
+  line OrderLine @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
+  version Int @default(1)
+  baseInputVersion Int
+  status String @default("REQUESTED")
+  reason String
+  originalInputs String @default("")
+  proposedInputs String @default("")
+  requestKey String @unique
+  requestHash String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedBy Int?
+  erasedAt DateTime?
+
+  @@index([orderId, status])
+  @@index([lineId, createdAt])
+}
+
 model OrderLine {
+  digitalGifts StoreDigitalGift[]
+  qualityEvaluation OrderLineQualityEvaluation?
+  prerequisiteVersion Int @default(0)
+  prerequisiteStepKey String?
+  prerequisiteLineId Int?
+  prerequisiteLine OrderLine? @relation("OrderLinePrerequisites", fields: [prerequisiteLineId, orderId], references: [id, orderId], onDelete: NoAction, onUpdate: NoAction)
+  dependentLines OrderLine[] @relation("OrderLinePrerequisites")
+  accountKey String @default("")
+  accountLabel String @default("")
+  accountSecureRequests OrderSecureRequest[] @relation("OrderLineSecureRequests")
+  inputVersion Int @default(1)
+  inputAmendments OrderInputAmendment[]
   purchaseInfo String @default("{}")
   deliveryMode String @default("")
   delivery OrderLineDelivery?
@@ -3635,8 +3843,38 @@ model OrderLine {
 
   @@unique([orderId, line])
   @@unique([id, orderId])
+  @@index([prerequisiteLineId, orderId])
   @@index([productId])
   @@index([sellerId, createdAt])
+}
+
+model StoreDigitalGift {
+  id Int @id @default(autoincrement())
+  lineId Int
+  orderId Int
+  line OrderLine @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
+  recipientId Int
+  recipient User @relation("StoreGiftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  requestKey String @unique
+  requestedUsername String
+  message String @default("")
+  releaseAt DateTime
+  notifiedAt DateTime?
+  cancelledAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([lineId, orderId])
+  @@index([recipientId, releaseAt, id])
+  @@index([notifiedAt, cancelledAt, releaseAt])
+}
+
+/// The buyer's private assessment of a fulfilled first-party order line.
+model OrderLineQualityEvaluation {
+  lineId Int @id
+  userId Int
+  rating Int
+  createdAt DateTime @default(now())
+  line OrderLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
 /// Order timeline (status changes, notes); customer-visible rows appear in order tracking.
@@ -3960,6 +4198,7 @@ model ReturnRequest {
 /// A parcel handed to a carrier (waybill): our own waybill number, the carrier's tracking code and its journey.
 model Shipment {
   packages ShipmentParcel[]
+  consolidation ShipmentConsolidation?
   id           Int       @id @default(autoincrement())
   orderId      Int       @unique
   waybill      String    @unique
@@ -3987,8 +4226,37 @@ model Shipment {
   @@index([trackingCode])
 }
 
+/// Consent and attribution for one waybill that serves several paid orders.
+model ShipmentConsolidation {
+  id Int @id @default(autoincrement())
+  buyerId Int?
+  buyer User? @relation(fields: [buyerId], references: [id], onDelete: SetNull)
+  shipmentId Int? @unique
+  shipment Shipment? @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+  requestKey String @unique
+  destinationDigest String
+  state String @default("REQUESTED")
+  version Int @default(1)
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  members ShipmentConsolidationMember[]
+  @@index([buyerId, id])
+}
+
+model ShipmentConsolidationMember {
+  consolidationId Int
+  orderId Int
+  closedAt DateTime?
+  consolidation ShipmentConsolidation @relation(fields: [consolidationId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  @@id([consolidationId, orderId])
+  @@index([orderId, closedAt])
+}
+
 /// One step of a shipment's journey, shown on the public tracking page.
 model ShipmentEvent {
+  requestKey String? @unique
+  retryDay String?
   parcelId Int?
   parcel ShipmentParcel? @relation(fields: [parcelId], references: [id], onDelete: Restrict)
   id         Int      @id @default(autoincrement())
@@ -5225,6 +5493,13 @@ model ProductGroupPrice {
 
 /// Private file delivery for a virtual Store product; no public URL.
 model ProductFile {
+  recalledAt DateTime?
+  recallReason String?
+  orderAccesses OrderProductFileAccess[]
+  integrityStatus String @default("UNCHECKED")
+  integrityCheckedAt DateTime?
+  integrityDueAt DateTime @default(now())
+  @@index([integrityDueAt, id])
   id Int @id @default(autoincrement())
   productId Int
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -5239,7 +5514,21 @@ model ProductFile {
 }
 
 /// A file a specialist hands the buyer of a virtual order (a text file, an archive…); downloadable once delivered.
+model OrderProductFileAccess {
+  fileId Int
+  orderId Int
+  file ProductFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  authorizedAt DateTime @default(now())
+  recallProcessedAt DateTime?
+  @@id([fileId, orderId])
+  @@index([recallProcessedAt, fileId])
+  @@index([orderId])
+}
+
 model OrderSecureRequest {
+  lineId Int?
+  line OrderLine? @relation("OrderLineSecureRequests", fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
   id Int @id @default(autoincrement())
   orderId Int
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -5254,11 +5543,37 @@ model OrderSecureRequest {
   answeredAt DateTime?
   consumedAt DateTime?
   createdAt DateTime @default(now())
+  documents OrderSecureDocument[]
   @@index([orderId, status])
   @@index([status, expiresAt])
+  @@index([orderId, lineId, status])
+}
+
+model OrderSecureDocument {
+  id Int @id @default(autoincrement())
+  requestId Int
+  request OrderSecureRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  version Int
+  uploadKey String
+  format String
+  sizeBytes Int
+  status String @default("SUBMITTED")
+  correction String?
+  encryptedBytes String @default("")
+  createdAt DateTime @default(now())
+  reviewedAt DateTime?
+  @@unique([requestId, version])
+  @@unique([requestId, uploadKey])
+  @@index([status, id])
 }
 
 model OrderDeliveryFile {
+  recalledAt DateTime?
+  recallReason String?
+  integrityStatus String @default("UNCHECKED")
+  integrityCheckedAt DateTime?
+  integrityDueAt DateTime @default(now())
+  @@index([integrityDueAt, id])
   deliveryVersion Int?
   lineId Int?
   line OrderLine? @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)

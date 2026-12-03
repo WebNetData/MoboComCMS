@@ -1,4 +1,76 @@
-Store professional continuation2026-12-03: Checkout V1 review shares real pricing
+Store professional #33 binds the selected physical dispatch plan to Checkout
+and Billing, then uses Store packing checks and Shipping parcel journeys.
+
+Store professional #15 extends Shipping waybills with buyer-approved
+same-destination order membership and shared packing and tracking claims.
+
+Store professional #19 joins exact paid digital line delivery, canonical
+recipient identity, the existing Operations queue, Inbox and buyer Purchases.
+
+Store professional #38 connects Store code batches and private attachments to
+the existing stock, paid order, delivery correction and notification owners.
+
+Store professional #48 connects frozen expert stages and same-order
+prerequisites to the existing Admin line panel and Store delivery transaction.
+
+Store professional #14 and #52 extend the Store secure-request owner, buyer
+and expert panels, Inbox sender checks and the existing fulfillment cleanup to
+cover protected requested documents. Store #35 extends Shipping parcel events
+and buyer/public tracking projections.
+
+Store professional #31 extends the Store secure-request pane with an
+assignment-bound readiness signal and Inbox notice. #21 connects the
+shipping calculator to Catalog variants and the buyer carrier quote owner.
+
+Store professional #6 composes Store fulfillment and Reviews rating validation.
+#20 connects Store purchases to the existing Analytics admin report. #37 checks
+Store attachment integrity with private Media and the existing Operations queue.
+
+Store professional #12 connects Catalog's product editor and persisted pause
+rules to product selection, cart feedback, checkout preview and locked placement.
+See the Store professional handoff for affected buying entry points.
+
+Store professional #11 connects Cart/Checkout account identities to frozen order
+lines and existing Store delivery/SecureRequests/Library. See the Store
+professional handoff for verification, opt-in and coordinated writer cutover.
+
+Store professional continuation2026-12-03: owner-merged PR562/main babd17fc has the
+first eight features. Continuation4 appends encrypted pre-start proposals, claimed
+holder decisions and effective-input versions while keeping purchased originals.
+Shared start/erasure claims and monotonic historical start backfills close races.
+Support45 adds closed personalized ordinary draft templates and minimal exact-holder
+Store context; preview/Apply does not send, existing manual message owner stays.
+Store44 adds opt-in own-order approximate queue bands and observed historical start
+windows, preserving original operations contract and unknown/wait states. Three
+native suites/31 units/6 actual themed-mobile scoped axe-clean views and provenance
+mutation passed. Support41 now adds first opposite-party viewport receipts and
+separate SMS-copy projection, no read-on-GET or fulfillment requirement. Four native
+suites/32 units/6 distinct actual views plus cold ticket repeat, post-browser DB and
+mutation passed;17 hashes match. Independent41 source review remains unavailable
+at that recording; follow-up source review now closed41/53 with no blocker. Catalog53
+adds fixed-price/variant publication with current-actor and pricing-basis claims,
+durable canonical queue/price history, cancellation/conflict and protected paid facts.
+Seven native suites/actual dispatcher, fresh274 migrations/3 suites,33+13 units,
+14 scoped browser states, lost-response replay and price-basis mutant passed.
+Local39 adds exact-holder buyer pause decisions through canonical HELD/resume;
+native PG/fresh275 migrations,33 units/types/gates,20 scoped browser records/18 retained
+screenshots, mixed physical delivery preservation, post-browser DB, holder mutant and
+independent source review passed. Local47 adds same-buyer/order follow-up links, dual Support/Store authority and
+preserved source history/image with shared write freeze. Fresh276 migrations/5 native
+suites,33 units/types/gates,12 scoped browser views, mutation and independent source
+review passed;15 source/runtime hashes match. Local40 adds manager-private escalation and canonical expert change, existing queue,
+kept HELD/steps/warranty and revoked old secure values. Fresh277 migrations/5 suites,
+33 units/types/gates,25 scoped browser views, post-DB proof, stale-work mutant and
+independent review passed;14 hashes. Local43 adds internal Support-note consultation
+with current holder/latest assignment/expiry/exact-recipient grants and no full order
+access. Fresh278 migrations/five suites,33 units/types/gates,19 actual scoped browser
+views, post-DB proof/restored mutant/independent source review and15 hashes passed.
+Seventeen of38 implemented at slice12. Local46 groups ordinary primary-thread SMS
+on existing queue/provider reservations, keeps urgent/non-SMS notices immediate,
+and exposes explicitly grouped receipts. Fresh279 migrations/seven suites/final
+group native,33 units/types/gates,10 actual views/post-DB/restored freeze mutant/
+independent source review and11 hashes passed. Eighteen of38 locally implemented;20pending.
+Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free
 text. Account terms/scoped guides extend existing frozen purchaseInfo. Store-owned

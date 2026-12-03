@@ -1,0 +1,222 @@
+{
+  "date": "2026-12-03",
+  "featureIds": [
+    46
+  ],
+  "status": "bounded locally validated implementation; full38-feature request remains in progress",
+  "baseCommit": "99c0891267f4f54096cfc5333c2776f5d92e9457",
+  "completedSelectedCount": 18,
+  "remainingSelectedCount": 20,
+  "remainingSelectedIds": [
+    5,
+    6,
+    9,
+    11,
+    12,
+    13,
+    14,
+    15,
+    19,
+    20,
+    21,
+    29,
+    31,
+    33,
+    35,
+    36,
+    37,
+    38,
+    48,
+    52
+  ],
+  "environment": {
+    "app": "mobocom-professional-test",
+    "port": 3128,
+    "uid": 1000,
+    "dotenv": false,
+    "privatePostgreSQL": "mobocom_pay_test_professional_20261203",
+    "freshPostgreSQL": "mobocom_pay_test_sms_groups_20261203",
+    "freshMigrationsApplied": 279,
+    "prisma": "5.22.0",
+    "typescript": "7.0.2",
+    "ownerApp3000Untouched": true
+  },
+  "design": {
+    "owner": "Notifications UserNotification + existing notification.deliver BackgroundJob + existing SMS SmsLog reservation; Store validates source, Support owns primary messages",
+    "scope": "Only canonical paid Store primary-thread non-action TICKET_REPLY SMS opts in. Inbox/email/push immediate. Urgent action/secure/customer reply/payment/Forms/ordinary Support remain original singleton contract. Ineligible grouping preserves all original notices.",
+    "setting": "ordinarySmsWindowSeconds=60 default;0 disables;15..120 seconds, invalid13 writes400 and stale settings409. Collection window is not a provider delivery SLA.",
+    "freeze": "Producer resource advisory lock and QUEUED/attempts0/future runAt row claim serialize against actual dispatcher RUNNING claim. max200 members; later/deadline/manual-run/retry producer creates fresh UUID-key job. No User/Order lock after group job claim, no provider inside database transaction.",
+    "metadata": "nullable stable smsJobKey, null legacy; retained soft lookup after job purge yields UNKNOWN rather than another send. Shared grouped flag is separate from recipientViewedAt and provider acceptance never proves handset/read.",
+    "safety": "One shared SMS reservation key retains opt-outs/daily ceilings/duplicate-text ceiling/FAILED/UNKNOWN behavior. Generic alert only, no copied message body/input/credential/file."
+  },
+  "executed": {
+    "native": "scripts/store-sms-coalescing.connected.cjs passed on private and final fresh DB; actual filtered Operations dispatcher and synthetic-only IPPanel",
+    "nativeCoverage": [
+      "ten concurrent group members, original replay, immediate email/push, no singleton member SMS job",
+      "separate order/exact recipient/canonical public staff message source and forged intent rollback",
+      "actual RUNNING provider callback late producer gets new group; expired collection deadline never extends",
+      "one SmsLog/provider acceptance, exact group replay and UNKNOWN outcome one call/no resend",
+      "queue failure rolls back notification+membership; muted recipient/module-off/redacted source/explicit erased buyer/refunded order skipped",
+      "urgent action/payment/Form-style generic Support and disabled/ineligible grouping original immediate channel contract",
+      "copy statuses explicitly grouped; enqueue/provider acceptance never creates message viewed timestamp",
+      "original paid2500/order holder/line/invoice/physical facts; no Wallet/delivery/work initialization"
+    ],
+    "freshDatabaseSuites": [
+      "store-sms-coalescing",
+      "notification-dedup-integrity",
+      "sms-delivery",
+      "store-message-receipts",
+      "store-expert-sms",
+      "invoice-void-settle",
+      "store-checkout-review"
+    ],
+    "additionalFreshDatabaseSuites": [
+      "expert-order-ticket"
+    ],
+    "unitStoreHub": {
+      "passed": 33,
+      "failed": 0
+    },
+    "gates": [
+      "TypeScript7 --noEmit",
+      "architecture",
+      "source syntax/import3686",
+      "schema parity",
+      "money UI3688",
+      "release manifest40releases19unreleased",
+      "git diff --check"
+    ],
+    "browser": [
+      {
+        "scope": "buyer",
+        "views": [
+          {
+            "name": "buyer-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual own buyer conversation retains individual messages and grouped metadata separately from urgent request; no delivery acceptance gate"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "settings",
+        "views": [
+          {
+            "name": "settings-invalid-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "settings-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "settings-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "settings-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "settings-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual settings disable/save/reload, invalid13 rejected400, configured30/60 save/reload; stale parallel form409 retains latest setting instead of overwriting"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "staff",
+        "views": [
+          {
+            "name": "staff-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "staff-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual staff normal message uses grouped queued copy; explicit customer-response request remains independent queued SMS with no group caption; no provider delivery claimed"
+        ],
+        "errors": []
+      }
+    ],
+    "postBrowser": "scripts/store-sms-coalescing.fixture.cjs passed: three ordinary messages grouped queued/no individual SMS jobs/immediate email+push; fourth urgent request independent/due immediately; actual settings final60 after stale409; original paid2500/holder/Invoice/physical PENDING and no Wallet/delivery/work/provider action",
+    "mutation": {
+      "mutation": "allow a RUNNING shared SMS job as collection target and membership claim",
+      "detected": true,
+      "failure": "AssertionError [ERR_ASSERTION]: RUNNING freezes membership before provider I/O\n    at main (/task/scripts/store-sms-coalescing.connected.cjs:23:150) {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 'notification:store-copy:803:761:458d5d7f-2fe7-4142-9d31-38b2692221dd',\n  expected: 'notification:store-copy:803:761:458d5d7f-2fe7-4142-9d31-38b2692221dd',\n  operator: 'notStrictEqual',\n  diff: 'simple'\n}\n",
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepRules": 3,
+      "semgrepTSFiles": 11,
+      "findings": 0,
+      "errors": 0,
+      "redactedGitleaksFindings": 0
+    },
+    "reactDoctor": {
+      "files": 2,
+      "errors": 0,
+      "warnings": 10,
+      "newWarnings": 0,
+      "inheritedWarnings": 10
+    },
+    "independentReview": "source-only pause_review found all-channel suppression regression; fixed with ineligible-source fallback and executable regression. Final source rereview no blocker; reviewer ran no tests.",
+    "screenshotsInspected": [
+      "staff-390-dark-surface.png",
+      "settings-1440-light-surface.png"
+    ]
+  },
+  "corrections": [
+    "Prisma void advisory query deserialization fixed by executeRaw; actual lock/native tests passed",
+    "Legacy expertSMS test lacked buyer-owned paid Invoice required by unchanged customer route; fixture creates/cleans invoice, all original send/replay/preferences assertions retained and passed",
+    "Settings input label separated from help via aria-describedby; new numeric parse finite guard. Owner validation maps to established RevisionError so HTTP400 is returned, not500; actual browser invalid/stale/save/reload passed."
+  ],
+  "sourceRuntimeSha256": {
+    "src/app/admin/store/settings/page.tsx": "76bac7567891944c0906efa7e75b931ff2a8b6de9ff38e24a87c32d67af43451",
+    "src/components/support/MessageReceipt.tsx": "0f8036b19e43bf2a1214b7f0f261708996caa403d3b6c4de8003968ef5965e54",
+    "src/modules/notifications/server/copy-status.ts": "4e52ddf41fcfc35bace952306575ac751ab84efc6b1331ba2911cce6a073612d",
+    "src/modules/notifications/server/inbox.ts": "d2c0f179c06c35c63f83033c93833104b0c9ff72af52b2d25e2e848a17042291",
+    "src/modules/notifications/server/sms-coalescing.ts": "62829a136e0786d91e0116590ec465fba656d1204abb6e342425a9879cd161a0",
+    "src/modules/store/domain/store.ts": "ba04a1182c001654834fabe565c05cf9ec761c6fb6fc12e26cafc88764841b81",
+    "src/modules/store/server/catalog.ts": "240c16cc97606554d205d396a560f19491b2f15851594eba3fba083211031b31",
+    "src/modules/store/server/order-notifications.ts": "741acd5a1d21cdcedffe912b60dd4b557ca534a94931263b301227f07b7ccffe",
+    "src/modules/support/domain/expert-order-ticket.ts": "b4814765d9aae33f2860f2c89aa8c97de7651393a0357b9fd096b0fb80db2398",
+    "src/modules/support/server/message-receipts.ts": "0636411a041c1b059a46091199359a67df33f0f323f5ba170996b93fff8c1ef7",
+    "src/modules/support/server/ticket-reply.ts": "945eabeea6404b7d76370d66dced436b3c6448ddfece016b1a5e993547f23b83"
+  },
+  "limitations": [
+    "No full Pay release/upgrade/live-provider/real-money or production action",
+    "No full eraseAccount/concurrent refund-erasure campaign; explicit stored-state guards are tested",
+    "No randomized crash/lease/membership campaign or actual manual-operator retry browser; native real dispatcher/late producer/replay/UNKNOWN are scoped evidence",
+    "No live Figma connection or unrelated protected-surface equivalence claim",
+    "No hosted workflow, push, continuation PR, merge or deployment"
+  ],
+  "rollback": "Set ordinarySmsWindowSeconds=0 to stop new grouping; keep group-aware delivery/copy status and nullable metadata until existing groups/history are safely drained. Do not roll back to an old per-notification sender for attempted or UNKNOWN groups, drop SMS reservations, or rewrite paid facts."
+}

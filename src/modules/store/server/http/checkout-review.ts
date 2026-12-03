@@ -10,6 +10,7 @@ import { previewStoreCheckout, type CheckoutCommand } from '@/modules/checkout/s
 import { cartCheckoutLines, CART_COOKIE } from '@/modules/store/server/cart'
 import { quotationByToken, readQuotationLines } from '@/modules/store/server/quotations'
 import { StoreError } from '@/modules/store/domain/store'
+import { recordStoreProductStages } from '@/modules/analytics/server/store-funnel-collection'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' } })
 const idOf = (value: unknown) => Number.isSafeInteger(Number(value)) && Number(value) > 0 && Number(value) <= 2147483647 ? Number(value) : null
@@ -28,8 +29,9 @@ export async function POST_review(req: NextRequest) {
       delivery: body.delivery && typeof body.delivery === 'object' ? { date: String((body.delivery as Record<string, unknown>).date || '').slice(0, 10), slotId: String((body.delivery as Record<string, unknown>).slotId || '').slice(0, 20) } : null,
       gatewayRef: typeof body.gatewayRef === 'string' ? body.gatewayRef.slice(0, 80) : undefined,
       discountCode: typeof body.discountCode === 'string' ? body.discountCode.slice(0, 32) : undefined,
-      shippingMode: body.shippingMode === 'PICKUP' ? 'PICKUP' : 'SHIP', gift: body.gift,
+      shippingMode: body.shippingMode === 'PICKUP' ? 'PICKUP' : 'SHIP', gift: body.gift, dispatchChoice: body.dispatchChoice,
       payWith: body.payWith === 'wallet' ? 'wallet' : body.payWith === 'gateway' ? 'gateway' : undefined }
+    let previewGuestToken: string | undefined
     if (typeof body.quotationToken === 'string') {
       const row = await quotationByToken(body.quotationToken)
       if (!row || row.userId !== user.id || typeof body.quotationFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(body.quotationFingerprint)) return reply({ error: 'پیش‌فاکتور برای این حساب در دسترس نیست' }, 404)
@@ -39,10 +41,13 @@ export async function POST_review(req: NextRequest) {
       command.productId = idOf(body.productId); command.variantId = idOf(body.variantId)
       if (!command.productId) return reply({ error: 'محصول معتبر نیست' }, 400)
     } else {
-      command.lines = (await cartCheckoutLines({ userId: user.id, token: req.cookies.get(CART_COOKIE)?.value || null }, true)).lines
+      previewGuestToken = req.cookies.get(CART_COOKIE)?.value
+      command.lines = (await cartCheckoutLines({ userId: user.id, token: previewGuestToken || null }, true)).lines
     }
-    const result = await previewStoreCheckout(command)
-    return result.ok ? reply({ review: result.data }) : reply({ error: result.message, code: result.code }, result.status)
+    const result = await previewStoreCheckout(command, previewGuestToken)
+    if (!result.ok) return reply({ error: result.message, code: result.code }, result.status)
+    await recordStoreProductStages('review', req.headers, command.lines?.map(line => line.productId) ?? [command.productId!])
+    return reply({ review: result.data })
   } catch (error) {
     if (req.signal.aborted) return reply({ error: 'بازبینی بسته شد' }, 499)
     if (error instanceof StoreError || error instanceof JsonBodyError) return reply({ error: error.message, ...('code' in error ? { code: error.code } : {}) }, error.status)

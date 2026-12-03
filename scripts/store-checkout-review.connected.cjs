@@ -18,6 +18,8 @@ const load = require('./connected-source-loader.cjs')({
 const checkout = load('src/modules/checkout/server/checkout.ts')
 const api = load('src/modules/store/server/http/checkout-review.ts')
 const { sealAnswers } = load('src/modules/store/server/order-inputs.ts')
+const { assertDestinationSalesOpen } = load('src/modules/store/server/order-acceptance.ts')
+const { setDigitalMode } = load('src/modules/store/server/digital-codes.ts')
 const req = (body, origin = true, guestToken = '') => new NextRequest('http://localhost/api/store/checkout-review', { method: 'POST', headers: { ...(origin ? { Origin: 'http://localhost' } : {}), ...(guestToken ? { Cookie: `mc_cart=${guestToken}` } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 async function set(key, value) { if (!settings.has(key)) settings.set(key, await db.setting.findUnique({ where: { key } })); await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } }) }
 async function snapshot() {
@@ -28,7 +30,9 @@ async function main() {
   for (const suffix of ['buyer', 'foreign']) { const user = await db.user.create({ data: { email: `${stamp}-${suffix}@example.invalid`, passwordHash: '!', role: 'CUSTOMER', smsAlerts: false, emailAlerts: false, pushAlerts: false } }); users.push(user.id) }
   viewer = await db.user.findUniqueOrThrow({ where: { id: users[0] } })
   await set('storeEnabled', 'true'); await set('store.delivery.v1', JSON.stringify({ enabled: false })); await set('shipping.carriers.v1', JSON.stringify({ enabled: false }))
-  const terms = { format: 'ACCOUNT', includes: ['حساب آزمایشی'], preparationHours: 24, requirements: 'مرورگر', support: 'پشتیبانی آزمایشی', instructions: 'راهنمای خرید', validityDays: 30 }
+  const expectedOn = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10)
+  const terms = { format: 'ACCOUNT', includes: ['حساب آزمایشی'], preparationHours: 24, requirements: 'مرورگر', support: 'پشتیبانی آزمایشی', instructions: 'راهنمای خرید', validityDays: 30,
+    preorder: { expectedOn, delayPolicy: 'در صورت تأخیر، وضعیت را در گفت‌وگوی سفارش اعلام می‌کنیم.' } }
   const product = await db.product.create({ data: { slug: stamp, name: 'خدمت آزمایشی', kind: 'VIRTUAL', digitalMode: 'MANUAL', stock: -1, active: true, approval: 'APPROVED', price: 2500, priceMinor: 2500n, currency: 'IRT', purchaseInfo: JSON.stringify(terms) } }); products.push(product.id)
   await db.walletAccount.create({ data: { userId: viewer.id, currency: 'IRR', balanceMinor: 100000n } })
   const fixtureAnswer = 'synthetic-login-value-only'
@@ -39,10 +43,13 @@ async function main() {
   let review = await checkout.previewStoreCheckout(command)
   assert(review.ok, JSON.stringify(review)); assert.equal(review.data.total, 2500); assert.equal(review.data.amountDue, 0); assert.equal(review.data.walletApplied, 2500)
   assert.equal(review.data.lines[0].inputs[0].value, 'sample@example.invalid')
+  assert.deepEqual(review.data.lines[0].purchaseInfo.preorder, terms.preorder)
+  assert.equal((await checkout.executeCheckout(command)).code, 'REVIEW_REQUIRED', 'payment cannot start before the preorder conditions are reviewed')
   assert(!JSON.stringify(review).includes(fixtureAnswer), 'secret answers must never leave the preview')
   assert.match(review.data.fingerprint, /^[a-f0-9]{64}$/)
   assert.deepEqual(await snapshot(), before, 'a successful review creates no financial/reservation/cart writes')
   const stable = await checkout.previewStoreCheckout(command); assert.equal(stable.data.fingerprint, review.data.fingerprint)
+  await assert.rejects(setDigitalMode(product.id, 'CODES'), /پیش‌سفارش/)
   assert.equal((await api.POST_review(req({}, false))).status, 403, 'explicit Origin required')
   let response = await api.POST_review(req({})); assert.equal(response.status, 200, await response.clone().text()); assert.match(response.headers.get('cache-control'), /no-store/)
   const httpReview = (await response.json()).review; assert.equal(httpReview.fingerprint, review.data.fingerprint)
@@ -51,6 +58,12 @@ async function main() {
   viewer = await db.user.findUniqueOrThrow({ where: { id: users[0] } }); enabled = false; assert.equal((await api.POST_review(req({}))).status, 404); enabled = true
   assert.equal((await checkout.previewStoreCheckout({ ...command, membershipPlanId: 1 })).code, 'BAD_ITEM')
   const reviewedCommand = { ...command, expectedReview: review.data.fingerprint }
+  await db.product.updateMany({ where: { id: product.id }, data: { purchaseInfo: JSON.stringify({ ...terms, preorder: { ...terms.preorder, expectedOn: '2020-01-01' } }) } })
+  assert.equal((await checkout.previewStoreCheckout(command)).code, 'STORE_PREORDER_ENDED')
+  await db.product.updateMany({ where: { id: product.id }, data: { purchaseInfo: JSON.stringify({ ...terms, preorder: { ...terms.preorder, delayPolicy: 'شرط تازه برای تأخیر' } }) } })
+  await assert.rejects(db.$transaction(tx => assertDestinationSalesOpen(tx, [{ productId: product.id, variantId: null, purchaseInfo: JSON.stringify(terms) }])), { code: 'REVIEW_CHANGED' })
+  assert.equal((await checkout.executeCheckout(reviewedCommand)).code, 'REVIEW_CHANGED')
+  await db.product.updateMany({ where: { id: product.id }, data: { purchaseInfo: JSON.stringify(terms) } })
   await db.product.updateMany({ where: { id: product.id }, data: { price: 2600, priceMinor: 2600n } })
   assert.equal((await checkout.executeCheckout(reviewedCommand)).code, 'REVIEW_CHANGED', 'a higher current price cannot silently replace a reviewed one')
   await db.product.updateMany({ where: { id: product.id }, data: { price: 2500, priceMinor: 2500n, purchaseInfo: JSON.stringify({ ...terms, requirements: 'شرط تازه' }) } })

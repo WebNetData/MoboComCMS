@@ -9,7 +9,7 @@ import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { StoreError } from '@/modules/store/domain/store'
-import { customerOrderLineDeliveries, completeOrderLine, correctOrderLine } from '@/modules/store/server/line-delivery'
+import { customerOrderLineDeliveries, completeOrderLine, correctOrderLine, linePrerequisites, setLinePrerequisite } from '@/modules/store/server/line-delivery'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
 const idOf = (raw: string) => { const id = Number(raw); if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw new StoreError('شناسه معتبر نیست', 404); return id }
@@ -41,7 +41,11 @@ export async function GET_admin(req: NextRequest, { params }: { params: Promise<
     const id = idOf((await params).id), manager = guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage')
     const order = await db.order.findFirst({ where: { id, ...(!manager ? { assigneeId: guard.admin.id, status: 'PAID' } : {}) }, select: { userId: true, assigneeId: true } })
     if (!order?.userId) return reply({ lines: [], editable: false })
-    return reply({ lines: await customerOrderLineDeliveries(order.userId, id), editable: manager || order.assigneeId === guard.admin.id })
+    const [lines, prerequisites] = await Promise.all([
+      customerOrderLineDeliveries(order.userId, id),
+      linePrerequisites(id, manager),
+    ])
+    return reply({ lines, prerequisites, editable: manager || order.assigneeId === guard.admin.id })
   } catch (error) { return failure(error) }
 }
 export async function GET_admin_line(req: NextRequest, { params }: Context) {
@@ -63,7 +67,11 @@ export async function PATCH_admin(req: NextRequest, { params }: Context) {
   try {
     if (!(await rateLimitStrict(`store:line-correct:${guard.admin.id}`, 30, 60000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
     const { id, lineId } = await params
-    const line = await correctOrderLine(req, guard.admin, idOf(id), idOf(lineId), await readJsonObject(req, 65536))
+    const input = await readJsonObject(req, 65536)
+    if (input.action === 'save-prerequisite') {
+      return reply(await setLinePrerequisite(req, guard.admin, idOf(id), idOf(lineId), input))
+    }
+    const line = await correctOrderLine(req, guard.admin, idOf(id), idOf(lineId), input)
     return reply({ line })
   } catch (error) { return failure(error) }
 }

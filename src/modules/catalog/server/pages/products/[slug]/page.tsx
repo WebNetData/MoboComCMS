@@ -13,7 +13,8 @@ import { Crumbs, ProductRail, TrustStrip } from '@/components/store/Storefront'
 import { categoryTree, countProductView, findCategory, getStoreSettings, relatedProducts } from '@/modules/store/server/catalog'
 import { unitPrice } from '@/modules/store/server/pricing'
 import { lineLimit } from '@/modules/store/domain/store'
-import { orderPauseMessage } from '@/modules/store/server/order-acceptance'
+import { destinationPauseNotice, orderPauseMessage } from '@/modules/store/server/order-acceptance'
+import { serviceCapacity } from '@/modules/store/server/expert-operations'
 import { getDeliverySettings } from '@/modules/shipping/server/shipping'
 import { ItemActionBar } from '@/components/engage/Engagement'
 import ProductTabs from '@/components/ProductTabs'
@@ -51,7 +52,8 @@ import ProductDownloads from '@/components/store/ProductDownloads'
 import { publishedPageLinks } from '@/modules/site/server/public-pages'
 import { resolveCanonicalAliasSlug } from '@/modules/content/server/canonical-alias'
 import PurchasePromise from '@/components/store/PurchasePromise'
-import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { preorderIssue, readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { independentAccountsAllowed } from '@/modules/store/domain/account-lines'
 
 
 async function loadProduct(slug: string, preview = false) {
@@ -140,6 +142,9 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     ...categoryChain.map((node) => ({ label: node.name, href: `${half.href}&category=${encodeURIComponent(node.slug)}` })),
   ]
   const breadcrumbs = breadcrumbJsonLd(base, [...trail.map((step) => ({ name: step.label, path: step.href })), { name, path: `/products/${product.slug}` }])
+  const asOf = Date.now()
+  const purchaseInfo = readPurchaseInfo(product.purchaseInfo)
+  const productPause = destinationPauseNotice(product, null, asOf) || preorderIssue(purchaseInfo.preorder, new Date(asOf))
   const productLd = productJsonLd({
     name,
     description: richTextToPlain(html, 300),
@@ -148,7 +153,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     brand: product.brand?.name,
     image: product.image || undefined,
     url: `${base}/products/${product.slug}`,
-    inStock,
+    inStock: inStock && !productPause && (!activeVariants.length || activeVariants.some(variant => variant.stock !== 0 && !destinationPauseNotice(product, variant.id, asOf))),
     rating: reviewScore._avg.rating || 0,
     reviewCount,
   })
@@ -167,6 +172,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     const vipVariant = unitPrice(product, variant, true, undefined, deal)
     return {
       id: variant.id, name: isFa ? variant.name : variant.nameEn || variant.name, attributes: parseJson<Record<string, string>>(variant.attributes, {}),
+      salePauseNotice: destinationPauseNotice(product, variant.id, asOf),
       price: minorToNumber(priced.unitMinor, priced.currency), listPrice: priced.listMinor ? minorToNumber(priced.listMinor, priced.currency) : 0,
       memberPrice: vipOn && vipVariant.unitMinor > 0n ? minorToNumber(vipVariant.unitMinor, priced.currency) : 0,
       stock: variant.stock, limit: product.stock === 0 ? 0 : lineLimit(product.stock, variant.stock, product.maxPerOrder), image: variant.image || undefined,
@@ -197,16 +203,21 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     </div>
   )
   const seller = await productSeller(product.id)
+  const capacity = !isPreview(preview) && product.sellerId === null && product.kind === 'VIRTUAL' && product.digitalMode === 'MANUAL' && !productPause && !storeSettings.ordersPaused && inStock
+    ? await serviceCapacity(product.id).catch(() => null)
+    : null
   const purchaseNode = (
     <aside className="sx-pbuy" id="product-purchase" aria-label="خرید کالا">
-      <PurchasePromise info={readPurchaseInfo(product.purchaseInfo)} product={{
+      <PurchasePromise info={purchaseInfo} product={{
         kind: product.kind,
         digitalMode: product.digitalMode,
         isService: product.isService,
         orderFields: readOrderFields(product.orderFields),
         deliveryTemplate: parseJson(product.deliveryTemplate, { rows: [], notices: [] }),
       }} isFa={isFa} />
-      <BuyBox surface={surface}
+      <BuyBox surface={surface} independentAccounts={storeSettings.independentAccountsEnabled && independentAccountsAllowed(product)}
+        serviceCapacity={capacity}
+        preorder={purchaseInfo.preorder}
         seller={seller ? { name: seller.shopName, label: seller.performance.label, href: `/shop/${seller.slug}` } : null}
         productId={product.id} slug={product.slug} kind={product.kind} instant={deliversInstantly(product)} currency={regular.currency}
         price={minorToNumber(regular.unitMinor, regular.currency)} listPrice={regular.listMinor ? minorToNumber(regular.listMinor, regular.currency) : 0}
@@ -218,7 +229,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         variants={buyVariants} axes={variantAxes}
         vip={{ enabled: vipOn, member: viewer.member, access: product.access, giftDays: vipOn ? product.vipGiftDays : 0 }}
         warranty={product.warranty} badges={storeSettings.servicePromises.map(item => item.title)} shipping={shippingNote}
-        orderPauseNotice={orderPauseMessage(storeSettings)}
+        orderPauseNotice={orderPauseMessage(storeSettings)} salePauseNotice={productPause}
         purchaseGuides={purchaseGuides}
         installments={installments} club={loyalty.enabled && loyalty.earnPoints > 0 ? { earnPoints: loyalty.earnPoints, earnStepToman: loyalty.earnStepToman } : null}
         orderFields={readOrderFields(product.orderFields)}

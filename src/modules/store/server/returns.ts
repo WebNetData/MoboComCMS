@@ -88,9 +88,9 @@ function returnableUnits(order: LoadedOrder, lines: RefundLine[], held: Map<numb
   }))
 }
 
-function orderEligibility(order: LoadedOrder, settings: ReturnSettings, held: Map<number, number>) {
+async function orderEligibility(order: LoadedOrder, settings: ReturnSettings, held: Map<number, number>, client: Prisma.TransactionClient = db) {
   const book = ledger(order)
-  return eligibility({
+  const view = eligibility({
     // A refunded order was paid; the fullyRefunded gate keeps it closed and
     // explains that terminal state instead of calling it an unpaid order.
     paid: order.status === 'PAID' || order.status === 'REFUNDED',
@@ -101,6 +101,11 @@ function orderEligibility(order: LoadedOrder, settings: ReturnSettings, held: Ma
     physical: order.lines.some((line) => line.kind === 'PHYSICAL'),
     codes: held.size > 0,
   }, settings)
+  if (view.cancel) {
+    const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
+    if (await splitHandoffExists(client, order.id)) return { ...view, cancel: false, reason: 'بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست.' }
+  }
+  return view
 }
 
 // ------------------------------------------------------------------ customer
@@ -111,7 +116,7 @@ export async function customerReturnInfo(userId: number, orderId: number) {
   if (!order) return null
   const book = ledger(order)
   const held = await heldCodes(order.id)
-  const allowed = orderEligibility(order, settings, held)
+  const allowed = await orderEligibility(order, settings, held)
   const units = returnableUnits(order, book.lines, held, allowed.goods)
   const currency = normalizeCurrency(order.currency, 'IRT')
   return {
@@ -167,7 +172,7 @@ export async function createReturnRequest(req: NextRequest, userId: number, orde
   if (!order) throw new StoreError('سفارش پیدا نشد', 404, 'ORDER_NOT_FOUND')
   const kind: ReturnKind = field('kind') === 'CANCEL' ? 'CANCEL' : 'RETURN'
   const held = await heldCodes(orderId)
-  const allowed = orderEligibility(order, settings, held)
+  const allowed = await orderEligibility(order, settings, held)
   if (kind === 'CANCEL' ? !allowed.cancel : !allowed.return) throw new StoreError(allowed.reason || (kind === 'CANCEL' ? 'لغو این سفارش دیگر ممکن نیست' : 'مرجوع کردن این سفارش ممکن نیست'), 409, 'NOT_ALLOWED')
 
 
@@ -200,7 +205,7 @@ export async function createReturnRequest(req: NextRequest, userId: number, orde
       const current = await loadOrder(orderId, userId, tx)
       if (!current || !['PAID', 'COMPLETED'].includes(current.status)) throw new StoreError('وضعیت سفارش تغییر کرده است', 409)
       const currentHeld = await heldCodes(orderId, tx)
-      const currentAllowed = orderEligibility(current, settings, currentHeld)
+      const currentAllowed = await orderEligibility(current, settings, currentHeld, tx)
       if (kind === 'CANCEL' ? !currentAllowed.cancel : !currentAllowed.return) throw new StoreError(currentAllowed.reason || 'شرایط لغو یا مرجوعی تغییر کرده است؛ سفارش را تازه کنید', 409, 'NOT_ALLOWED')
       const latest = ledger(current)
       const currentUnits = returnableUnits(current, latest.lines, currentHeld, currentAllowed.goods)
@@ -346,10 +351,20 @@ export async function decideReturn(input: { id: number; action: 'approve' | 'rej
   const note = plain(input.note, 1000)
   if (input.action === 'reject' && note.length < 3) throw new StoreError('دلیل رد درخواست را برای مشتری بنویسید')
   const status: ReturnStatus = input.action === 'approve' ? 'APPROVED' : 'REJECTED'
-  const changed = await db.returnRequest.updateMany({ where: { id: input.id, status: 'REQUESTED' }, data: { status, adminNote: note, decidedBy: input.actorId, decidedAt: new Date() } })
-  if (changed.count !== 1) throw new StoreError('وضعیت درخواست تغییر کرده است؛ صفحه را تازه کنید', 409, 'CONFLICT')
-  const row = await db.returnRequest.findUniqueOrThrow({ where: { id: input.id } })
-  await db.orderEvent.create({ data: { orderId: row.orderId, status: status === 'APPROVED' ? 'RETURN_APPROVED' : 'RETURN_REJECTED', note: `${row.number}: ${RETURN_STATUS_LABEL[status]}${note ? ` — ${note}` : ''}`, visible: true, actorId: input.actorId } })
+  const row = await db.$transaction(async tx => {
+    const pending = await tx.returnRequest.findFirst({ where: { id: input.id, status: 'REQUESTED' } })
+    if (!pending) throw new StoreError('وضعیت درخواست تغییر کرده است؛ صفحه را تازه کنید', 409, 'CONFLICT')
+    await lockOrder(tx, pending.orderId)
+    if (status === 'APPROVED' && pending.kind === 'CANCEL') {
+      const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
+      if (await splitHandoffExists(tx, pending.orderId)) throw new StoreError('بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست', 409, 'PARTIAL_DISPATCH')
+    }
+    const changed = await tx.returnRequest.updateMany({ where: { id: input.id, status: 'REQUESTED' }, data: { status, adminNote: note, decidedBy: input.actorId, decidedAt: new Date() } })
+    if (changed.count !== 1) throw new StoreError('وضعیت درخواست تغییر کرده است؛ صفحه را تازه کنید', 409, 'CONFLICT')
+    const updated = await tx.returnRequest.findUniqueOrThrow({ where: { id: input.id } })
+    await tx.orderEvent.create({ data: { orderId: updated.orderId, status: status === 'APPROVED' ? 'RETURN_APPROVED' : 'RETURN_REJECTED', note: `${updated.number}: ${RETURN_STATUS_LABEL[status]}${note ? ` — ${note}` : ''}`, visible: true, actorId: input.actorId } })
+    return updated
+  })
   await notifyCustomer(row, status, `درخواست ${row.number}: ${RETURN_STATUS_LABEL[status]}`, status === 'APPROVED'
     ? `درخواست شما تأیید شد.${note ? ` ${note}` : ''} پس از دریافت کالا، مبلغ به کیف پول شما برمی‌گردد.`
     : `درخواست شما رد شد: ${note}`)

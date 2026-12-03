@@ -1,4 +1,81 @@
-Store professional continuation2026-12-03: FUNCTIONAL bounded local1/2/3/7/8/10/17/18.
+Store professional #33 verifies choosing combined physical delivery or
+sending ready goods early, with exact paid freight and parcel tracking.
+
+Store professional #15 verifies optional consolidation of paid, eligible
+physical orders with one tracking record and separately preserved invoices.
+
+Store professional #19 verifies scheduled digital gift access for the exact
+recipient account, with Tehran timing, cancellation and existing Inbox delivery.
+
+Store professional #38 verifies exact code and file recall, order attribution
+and remediation through the existing product, order and Inbox surfaces.
+
+Store professional #48 verifies constraints between a frozen expert stage and
+specific same-order manual delivery lines, with the original final procedure.
+
+Store professional #14 and #52 add protected document requests with buyer upload,
+exact revision review, correction history and closed-document cleanup. Store #35
+adds parcel failure history and an estimated retry day visible to the buyer.
+
+Store professional #9 verified buyer-facing expert capacity on the owner-requested
+main local runtime, bringing the locally verified total to 27 of 38.
+
+Store professional #5 verified scan of preorder terms before payment and
+preservation as purchased. Twenty-six of 38 selected features are verified locally.
+
+Store professional #31 and #21 locally verified five-minute buyer readiness
+and a read-only shipping simulation with a catalog basket. Twenty-five of the
+38 selected Store features are verified locally.
+
+Store professional #6, #20 and #37 locally verified per-line quality ratings,
+checkout funnel filters and background health checks of private Store files.
+Twenty-three of the 38 selected Store features are verified locally.
+
+Store professional #12 verified service/plan sales pauses, unaffected adjacent
+purchases, existing carts, audited resumption and existing paid-order replay.
+Twenty of the 38 selected Store features are verified locally.
+
+Store professional #11 verified locally with two encrypted independent account
+lines, one Wallet debit and isolated fulfilment/secure-answer erasure. Opt-in
+defaults off. Nineteen of38 locally implemented.
+
+Store professional continuation2026-12-03: FUNCTIONAL bounded local1/2/3/4/7/8/10/17/18.
+Local45 also validated: safe personalized preview/Apply in existing manual Support
+composer,3 native suites/29 units/4 browser views/no preview writes/one manual send.
+Local44 validated: exact-buyer queue bands and canonical observed-start windows,
+honest unknown/wait states;3 native suites/31 unit groups/6 browser views, detected
+provenance mutation restored,7 matched source/runtime hashes. Eleven of38 locally
+implemented at slice6. Local41 adds opposite-party viewport timestamps and separate
+canonical SMS status;4 PG suites/32 units/6 distinct browser views plus cold ticket
+repeat, unchanged workflow/money proof, mutation restored and17 source/runtime hashes.
+Local53 adds future fixed-price/variant-plan publication on canonical pricing lock,
+history and Operations jobs;7 native suites including actual dispatcher, fresh274
+migrations/3 suites,33+13 units and14 scoped browser states, lost-response replay,
+old paid snapshots, mutation restoration and source/runtime hash match passed.
+Independent follow-up source review found no53/41 blocker, closing earlier41 quota
+gap. Local39 adds buyer pause proposal/exact-holder decision through canonical hold;
+fresh275 migrations/3 suites,33 units/types/gates,20 scoped browser records/18 retained
+names, post-browser original money/physical facts, holder mutation and independent
+source review passed. Local47 adds explicit same-buyer/order Support links, dual/held authority and
+original public/private/image history with shared linked-source write freeze. Fresh276
+migrations/5 suites,33 units/types/gates,12 actual browser views, DB/mutation proof and
+independent review passed;15 source/runtime hashes. Local40 adds manager-private escalation/canonical expertise-capacity reassignment,
+kept HELD/steps/warranty and old protected-value cancellation. Fresh277 migrations/
+5 suites,33 units/types/gates,25 actual browser views, post-DB/stale-work mutation
+and independent source review passed;14 hashes. Local43 adds bounded internal
+consultation through canonical Support notes and exact current recipient/assignment
+grants, no whole-order access or financial/work changes. Fresh278 migrations/five
+suites,33 units/types/gates,19 actual scoped browser views, original paid/internal
+count proof, restored away-back mutant and independent source-only review passed;
+15 hashes match. Local46 groups ordinary primary-thread SMS with existing queue/
+SMS reservations, explicit grouped receipts and immediate urgent/non-SMS notices.
+Fresh279 migrations/seven suites/final group rerun,33 units/types/gates,10 actual
+browser views/post-DB/restored freeze mutant/independent source review and11 hashes
+passed. Eighteen of38 locally implemented,20pending. No new continuation PR/deployment.
+First eight owner-merged PR562/main babd17fc. Local4 passed6 native PG suites,
+29 units,12 browser views, source review, start-guard mutation/restoration and17
+source/runtime hashes; original input history and financial snapshots preserved.
+Later counts below are slice-specific history; current remaining count is22.
 Seven native PG suites,67 units, types/scoped gates,20 actual themed/mobile scoped
 axe-clean views, native stale-review mutation detection, exact original source
 restoration and37 source/runtime hashes in slice1. Slice2 adds3 native PG suites,

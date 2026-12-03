@@ -1,0 +1,100 @@
+{
+  "feature": 33,
+  "scope": "Checkout review offers combined or ready-first physical delivery for eligible first-party orders. Separate carrier quotes and exact parcel packing, dispatch and tracking stay with one order and invoice.",
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 292,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-ready-first-checkout",
+      "store-ready-first-packing",
+      "store-checkout-review",
+      "store-shipping-checkout",
+      "store-packing",
+      "store-shipment-consolidation"
+    ]
+  },
+  "units": {
+    "passed": 16,
+    "suites": [
+      "store-physical-dispatch-plan",
+      "returns-invoice"
+    ]
+  },
+  "browser": {
+    "views": [
+      {
+        "stage": "checkout",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "staff",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "tracking",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      }
+    ],
+    "scope": "Buyer selected ready-first in review and paid with a synthetic local wallet. Staff verified the first package and handed it off and delivered it. Buyer tracking differentiated delivered ready goods and the waiting preorder. A contrast fix passed on rerun."
+  },
+  "review": "Independent source review identified unsafe full cancellation after partial handoff. Current buyer eligibility, stale cancellation approval/refund, and staff cancellation are fenced by real parcel handoff under the Order lock. A second independent pass verified the correction and left per-parcel returns as a bounded feature gap.",
+  "fixture": "Synthetic checkout, invoice, wallet movements, packing, shipment, accounts, catalog, stock location and temporary carrier settings were removed.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "syntax": "passed",
+    "money": "passed",
+    "moneyUi": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": {
+      "errors": 0,
+      "warnings": 20
+    }
+  },
+  "limits": [
+    "The same unscheduled prepaid/free carrier supplies both parcel quotes. Collect, pickup, scheduled carriers, conditional quotations and marketplace lines keep combined delivery.",
+    "Standard product returns remain available after aggregate delivery. There is no separate per-parcel return window while the remainder is in transit.",
+    "Verification used an isolated synthetic wallet and no external payment gateway or actual carrier handoff."
+  ],
+  "runtimeSha256": {
+    "scripts/run-pg-checks.cjs": "6c26f200d6eb34b2a91397e811a15e2ab29bb3b3626ef0696ee1441d03901568",
+    "scripts/store-physical-dispatch-plan.test.cjs": "e800535050c0e4ed2981303b3f9c37f556d251c7edda191e14f80bb891031c4c",
+    "scripts/store-ready-first-checkout.connected.cjs": "fda11a414d518db5dba92051e206465dd346b7046f5ff65f7a05d9a2e3f3d0a8",
+    "scripts/store-ready-first-packing.connected.cjs": "5f397096524b7e8c9efd3c14cba542e77e3199faf813eb8a837a1beaea2319b8",
+    "scripts/store-ready-first.fixture.cjs": "7e51586e53db37621cf9cbadcec48dc9526dda4e0baf954a397de5cad3a210d7",
+    "src/app/admin/store/orders/[id]/PackingPanel.tsx": "b47c223e96948ee0c5b797fb09c0cd173a6065f2d083ce09fc98aa092011f775",
+    "src/app/admin/store/orders/[id]/ShipmentPanel.tsx": "c49fbb20a050a26f61141ece1e037884e543ecc5b2176af73a9b93306ad86500",
+    "src/components/store/CartCheckout.tsx": "1b3c2d8236a93641acff65403a583aa776ee6025ef8b09d93632e08960f557b3",
+    "src/components/store/FinalOrderReview.module.css": "647d61d7e79a7791555b183bc305eb00049318b65cbe5672f341915fc0c87504",
+    "src/components/store/FinalOrderReview.tsx": "cff9b96b2b4266be273bba689a10b463fe3a596b19414bb3f2f02c46b4602d20",
+    "src/components/store/ShipmentPackages.tsx": "c6d5cb97eb68eb6b8543caf13574cfb9f297ab3f5cfc63f97ce069a06966ef8c",
+    "src/modules/checkout/domain/store-review.ts": "74af31ee3dc8afd2b1d5e4e1204d86ee4b62db3af1e0de95b04677bb4eaa3ef3",
+    "src/modules/checkout/server/checkout.ts": "675bc0a6cec82d64ad95451765b8421df59c3e1c8546f9191721bd71c63fe177",
+    "src/modules/shipping/domain/consolidation.ts": "6bf7e5fcbd63486ad13162531eb53fb11fc75d73904117cbda5ed53e6aff662f",
+    "src/modules/shipping/domain/physical-dispatch-plan.ts": "dd35b9f4fd8ce5d56890be83c51d78713fb5060f6ff4ce7976b2f2beeec2cd9a",
+    "src/modules/shipping/domain/physical-subtotal.ts": "93f5dbd56f62b7c9ddd6135b6312ef04dea1f2db45f675a9b80edb3ba69ec96e",
+    "src/modules/shipping/server/carriers.ts": "d47237b40a48104739c2cf7affad76ea4e57ede87b5b2f1b30235464b93b58d7",
+    "src/modules/shipping/server/carriers/commands.ts": "bd31b734a0d5f61085c437bc672b360c51eef5d9c8c972bd63a7cad80e75d06b",
+    "src/modules/shipping/server/carriers/dispatch-plan.ts": "c89cdb4c75f0e4570cfea1515a00d56d1836eac18937d473cf40423b9cd43efd",
+    "src/modules/shipping/server/carriers/parcels.ts": "01318b9f8b3295858880e25071d3412e9127685cebf56728cf6cdf9bf299de11",
+    "src/modules/shipping/server/carriers/quotes.ts": "6e6b9d700c126cdf10921d4c9dc8e607020eecb8b19a60c5624675f64175c3f8",
+    "src/modules/shipping/server/carriers/read.ts": "065711b257be687cd0986a04930b798bee75d5d535af5dd515a9fa2379c7b649",
+    "src/modules/shipping/server/carriers/redelivery.ts": "eddca126554b94855f4ac4185f587ced2894e6cf6329529d7dc57908b7880081",
+    "src/modules/store/domain/packing.ts": "21eeb9d1213a2fb16bdb5f650ee71deb2dc374ddf4574621ff844f9789edbae6",
+    "src/modules/store/server/http/checkout-review.ts": "800dc9c81e30799502c535b2b93719f59999e6898f15bf8b59e794ddcd086c76",
+    "src/modules/store/server/http/routes.ts": "c00f9d4b8c776e7ab977db8cdb08625a03a53ac8202a31b4f8795b25dc79862b",
+    "src/modules/store/server/orders.ts": "f201462da65a1011a22ffc794db47f306d532383fb674530a038441e7eea79d3",
+    "src/modules/store/server/packing.ts": "d4cea9904a418282281c4a5b566a291c6e211fa6954fb63f2d2fea1ee202a975",
+    "src/modules/store/server/returns.ts": "8c2b89af5a7c2ed89786e943551d817d1fdb475edcc334b2db0493e1c2f32233",
+    "src/modules/store/server/returns/refunds.ts": "20e8bae1478b3178961110a10c80ecf686af3b67f2250be51f151a6cc098d554",
+    "src/modules/store/ui/cart-client.ts": "5518586a8f02a11c00ce595f3285cf06eb4fd6ada76a3dd4d526d383afb245a6"
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "feature": 11,
+  "scope": "Isolated local Linux UID1000, PostgreSQL 17, Prisma 5.22, TypeScript 7 and actual Edge",
+  "postgres": {
+    "privateUpgrade": 280,
+    "freshMigrationCount": 280,
+    "freshPassed": [
+      "store-account-lines",
+      "store-checkout-review",
+      "store-line-delivery",
+      "expert-order-ticket",
+      "store-opening-controls"
+    ],
+    "mutation": "Removing the completion-time line-bound secure-answer erase failed the new native assertion; restored source and passed again."
+  },
+  "browser": {
+    "views": [
+      {
+        "name": "product-desktop-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "review-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "review-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "review-1440-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "staff-account-picker-desktop",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "buyer-order-mobile-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "staff-independent-delivery",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "staff-independent-delivery-390-dark",
+        "overflow": false,
+        "violations": []
+      }
+    ],
+    "writes": [
+      "Cart response lost after successful commit, exact replay kept one row",
+      "Second independent account added",
+      "Approved wallet checkout created one paid order with two lines",
+      "Staff created two line-bound requests",
+      "Buyer answered both from the secure forms",
+      "Staff delivered first line from existing editor"
+    ],
+    "database": "One wallet purchase of 5000 IRT and empty cart; first delivery and its cancelled/erased secure reply, second pending delivery and separate encrypted reply; paid snapshot preserved.",
+    "limitations": [
+      "Cold compilation required browser retries; first review and first buyer attempts timed out.",
+      "Replaced existing delivered-badge contrast colors with paired SDS tokens after the audit flagged them.",
+      "Settings toggle was exercised in native tests through persisted setting values. No real payment or messaging provider was used."
+    ]
+  },
+  "checks": {
+    "unitsPassed": 59,
+    "typecheck": "passed",
+    "architecture": "passed",
+    "sourceSyntaxImports": "passed",
+    "moneyUi": "passed",
+    "schemaParity": "passed",
+    "releaseMigrations": "passed",
+    "semgrep": "3 scoped rules; 27 TS/TSX; 0 findings",
+    "gitleaks": "redacted; 0 findings",
+    "reactDoctor": "10 files, 0 errors, 45 warnings; maintainability scan reported incomplete",
+    "independentReview": "Source review found no further checkout/authority blocker. Coordinated writer cutover remains required."
+  },
+  "release": "Default off. Stop old Store cart/checkout writers and workers before replacement of the cart unique key; publish new client with migration. Disable new creation for compatible rollback while retaining account-aware code.",
+  "sourceRuntimeSha256": {
+    "prisma/migrations/20270508120000_store_account_lines/migration.sql": "8ee435d5e803454d932bcad6ad778ed58de5708623e19213f0db8b2147630e7c",
+    "prisma/release-manifest.json": "656eb9ebee7fdd7dd9dd13a07d7a9fbcb7637184be29f3326a2c3e23f4b924ff",
+    "prisma/schema.postgresql.prisma": "e272b1cd2a15173524ebdefb1dee8ca16277aa2536a4c63a349c67cec855a2cb",
+    "prisma/schema.prisma": "0fb7036b76af72eda616751a5075dee5ea303ca518291758599c863498576245",
+    "scripts/run-pg-checks.cjs": "fabaf118374938007dc505bb9f73b9e9333872559503a791656e3c0317ea2ba6",
+    "scripts/store-account-lines.browser.cjs": "8ba2390cf1e4d16178c8ea1e3d6036eea7a452b1f41ae31a79d7a0bf71aa7409",
+    "scripts/store-account-lines.connected.cjs": "8589756583c11f02a13cc032d32f929956bf5f235a49fb5085d9015f087b0250",
+    "scripts/store-account-lines.fixture.cjs": "ae3d1119db85cac78a9bf87c75ec6745dda5cb5813a3148f3bc7caaf04ce653b",
+    "src/app/admin/store/orders/[id]/LineInputs.tsx": "e782e4d51f998df0acc40850719609ecb86f0f18b3489498dd6eb46582bb1b19",
+    "src/app/admin/store/settings/page.tsx": "46b42a74c466ca567b2bf9a9e7fd681c0e94bbc44f1a14d866faaa51e78297fc",
+    "src/components/admin/store/OrderLineDeliveryPanel.module.css": "095df9c07fa4dcd38fca58b7207d657391684ebc2906620a6ac3e56414af2206",
+    "src/components/admin/store/OrderLineDeliveryPanel.tsx": "e521deddf881c4fb19b4634d8146c99fe42d6154ba5f5009738c9370a6178ff3",
+    "src/components/store/BuyBox.tsx": "4e4510a5e190a077218647ae190358125735d25581cf51342365e4c3865c6601",
+    "src/components/store/CartCheckout.tsx": "277e136659e1a8f3a2cc0d6935cba5e2e9842aca4ad60e4f70b4603c22a98c6f",
+    "src/components/store/CartPage.tsx": "50edad9326312ea2e5598639b2f94604dc0c8be08e08f0503d331110931e26f9",
+    "src/components/store/FinalOrderReview.tsx": "a905551ea22c10bba699338699ef10b034f48af8902c51b8ef8c69cb7c6ca1e3",
+    "src/components/store/OrderLineDeliveries.module.css": "023916ff704cbbc0e17fd8197f494b92a50024913bdf0b343b5ec0b0f637a072",
+    "src/components/store/OrderLineDeliveries.tsx": "a395be0fe46c4b0f19d9384963182454f991294cc2bacc2688cc10381b4b0d45",
+    "src/components/store/VirtualPurchases.tsx": "a622ea46f1792cae6a3be76f652c758c33af6b3674e357a513b87c7ee5491f39",
+    "src/components/store/order-conversation/SecureRequests.tsx": "cee4a45ef0bf8b24ae0b16954f52be8bd01deddac60a21a3229b10e9e04b4d98",
+    "src/modules/catalog/server/pages/products/[slug]/page.tsx": "e1637fda193006e2ae269fff6ef7fe9653d03e1deb214922d793a4dc8be1b445",
+    "src/modules/checkout/domain/store-review.ts": "241af7337b6bfd6d6f06f563e6e1db822132553e4b493322b71606566073e0dc",
+    "src/modules/checkout/server/checkout.ts": "48e5bc6d6465045c5a906e87f72b6a4b072e36915e1e817444f2ce6a9621baab",
+    "src/modules/store/domain/account-lines.ts": "54a91c6424f8971d0733a4e119de62f1f2658d8aa77525fb8e781cba33d65204",
+    "src/modules/store/domain/secure-request.ts": "d64555bcec787f95dc32b68870a37285d0d613ac0f98552e3369c4026c16dbe8",
+    "src/modules/store/domain/store.ts": "df9cd45d69231296c6bc256af046d377a44f228e12e2d450776ee2617711b188",
+    "src/modules/store/server/cart.ts": "6cb1b419a00971075dbd81362cb5f64bbde6b48504ebb7d7d297355b0b5024e0",
+    "src/modules/store/server/cart/accounts.ts": "e8de295e4aea44a1022558890f0c61fbb8d173282b4b09bbd3c5891a3f0c5d4b",
+    "src/modules/store/server/http/checkout-review.ts": "303266b8fabafc058efcc51bc10bb0725d1ab4e33870b035e7a2f722e2171ebc",
+    "src/modules/store/server/http/secure-requests.ts": "9d2e1d9967dc487f69b1327335f50aa3f91dafcc7f53f3093a0273618222e727",
+    "src/modules/store/server/line-delivery/commands.ts": "9bf6e86ec9d1177b420bdf1e5658b37d992fa1ba28a7d5eb86a2d31e17c5c44c",
+    "src/modules/store/server/line-delivery/read.ts": "80ac6969543e5ac161876d45fdd8fb01343c4c5f4616251167792e4784aabc46",
+    "src/modules/store/server/orders.ts": "56dbdb06bf462f42aca45ce3ea518d337db3a8b1df2157f13fd6ba1e406f9e6c",
+    "src/modules/store/server/secure-requests.ts": "76790d82408b49582a7ac189d020296e9ae69e36735385f577dcdb8f81e8e60e",
+    "src/modules/store/server/secure-requests/lines.ts": "228de2f95f7af2b7d80ab0658e3ab44ecec001c45b64882c2641bbee368252f8",
+    "src/modules/store/server/virtual-purchases.ts": "cfccbe219d97911462c3a20fc31c817ba566cefb19fe4b9145bf99a89617bad0",
+    "src/modules/store/ui/cart-client.ts": "d24149e2f1c4c063d84493907b9cbd724b038e34c35a7f71677753587500def7"
+  }
+}

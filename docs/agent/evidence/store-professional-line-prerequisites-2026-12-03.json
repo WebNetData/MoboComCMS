@@ -1,0 +1,61 @@
+{
+  "feature": 48,
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 288,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-line-delivery",
+      "store-expert-operations",
+      "store-secure-requests",
+      "store-order-services"
+    ],
+    "mutation": "Removing the prior-line requirement failed the release assertion. Restored source passed."
+  },
+  "browser": {
+    "views": [
+      {
+        "stage": "configure",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "ready",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      }
+    ],
+    "scope": "Saved and reloaded a manager prerequisite. With the synthetic step and prerequisite line completed, the holder could open delivery on 390px. Native test completed the actual line writes."
+  },
+  "fixture": "Synthetic case and users removed.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": {
+      "errors": 0,
+      "warnings": 3
+    }
+  },
+  "runtimeSha256": {
+    "prisma/migrations/20270516120000_store_line_prerequisites/migration.sql": "84ee6e8c489b3b9d54523483d7fffd740644e5620aa4146b10209074e219af4b",
+    "prisma/release-manifest.json": "126ef5c5bcf522069adaa4b6037aea1e818b5e6b76096561c88e4c85da2643b8",
+    "prisma/schema.postgresql.prisma": "e1755770a3645f0adb0c1ae94865fbda8011824d6d0bbaefd3a0d883fbee4352",
+    "prisma/schema.prisma": "6aee2cabfab92a730422f551f7f2737468adf96eeb6fa1e2df6726b0efb63b95",
+    "scripts/store-line-delivery.connected.cjs": "20a0ee2e06272c5748cfe07c665d445f4c12116c8ef938a2642c1639613b99cf",
+    "scripts/store-line-prerequisites.fixture.cjs": "05a0e00dcc7d52113fe2717bd083bc8f2dbb4013853e673bc5be944c285c915c",
+    "src/app/admin/store/orders/[id]/page.tsx": "8925a93fe9d90df279bf8a53fefaeb818389fdc7c300fb0e3613dabda1d3ef33",
+    "src/components/admin/store/LinePrerequisiteEditor.tsx": "2f638bc768bcd17762995d5b35162e1466f0a1b3d2b3def355d7f7def0e61cb7",
+    "src/components/admin/store/OrderLineDeliveryPanel.module.css": "bcf19b5ae4d9e865cbe4b6345eb6a4233ae2d87e391f53f16aba07499e00831f",
+    "src/components/admin/store/OrderLineDeliveryPanel.tsx": "c0b9b59e3efb6d06fb6e5cba38bd12d21877fd08ce2f5d7dc3de245c79d87e37",
+    "src/modules/store/domain/line-prerequisite.ts": "c8be05cf04af0b824251a026a3fa1aeace72a76f22fc8445b38d0e80265629e9",
+    "src/modules/store/server/http/line-delivery.ts": "64ac44fa2131e5282f6cc6a4d45250636a0ab54dadec840367f09f52ed897b1a",
+    "src/modules/store/server/line-delivery.ts": "e051668ed0059e37314224034566d214a357b53492d552beafb4628d96fcd443",
+    "src/modules/store/server/line-delivery/commands.ts": "b3c2b4801f93de71198cde36a48aa138c8835063fdcbb6689015193bd53bcf2c",
+    "src/modules/store/server/line-delivery/prerequisites.ts": "78f7e5517bc3b9b974e12ee785cb62a7dc1bbc86252b382608ada03b8e9ab44e"
+  }
+}

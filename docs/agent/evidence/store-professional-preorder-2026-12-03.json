@@ -1,0 +1,88 @@
+{
+  "feature": 5,
+  "runtime": "Isolated Linux UID1000, PostgreSQL, actual Edge with synthetic buyer and staff",
+  "postgres": {
+    "migrations": 285,
+    "passed": [
+      "store-checkout-review",
+      "store-account-lines",
+      "store-sale-pauses",
+      "store-shipping-checkout"
+    ],
+    "assertions": [
+      "Missing review refused",
+      "Expired terms refused",
+      "Edit during the checkout window rejected by the locked acceptance check",
+      "Automatic code delivery transition refused",
+      "One paid invoice and correct replay"
+    ]
+  },
+  "browser": {
+    "views": [
+      {
+        "name": "admin",
+        "violations": [],
+        "overflow": false
+      },
+      {
+        "name": "product",
+        "violations": [],
+        "overflow": false
+      },
+      {
+        "name": "review",
+        "violations": [],
+        "overflow": false
+      },
+      {
+        "name": "owner",
+        "violations": [],
+        "overflow": false
+      },
+      {
+        "name": "staff",
+        "violations": [],
+        "overflow": false
+      }
+    ],
+    "writes": [
+      "Saved preorder terms in Catalog",
+      "Added virtual preorder to cart",
+      "Reviewed terms and paid with synthetic Wallet"
+    ],
+    "persistence": "Updated catalog terms after payment and verified original terms on the buyer and manager order pages and in the sold row."
+  },
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "moneyUi": "passed",
+    "semgrep": "3 scoped rules, 18 TS files, zero findings",
+    "gitleaks": "redacted, zero findings",
+    "reactDoctor": "4 scoped components, zero errors and 12 warnings",
+    "independentReview": "Completed source review; effective product validation was added to the locked Catalog write. No further blocker on rereview."
+  },
+  "scope": "Using the existing purchase promise JSON and full-order payment. Estimated readiness is not a new order state or fulfillment appointment.",
+  "runtimeSha256": {
+    "scripts/store-checkout-review.connected.cjs": "1ba3a7c04ee1a823b60e2b31dec63e7e3df5bdbab957e6422735d705aacd6139",
+    "scripts/store-preorder.browser.cjs": "e5ae9d7a05e8796ec00e17d9cefd3f49b41bd407b42047c39d3a17699c84a3e1",
+    "scripts/store-preorder.fixture.cjs": "23d7d7ab1afb9e7daa5ee3f333d7a020eaf3fd0d83c753af2554a47fb2979bce",
+    "src/app/admin/store/orders/[id]/page.tsx": "73343b3b68bab984d0be013fd144ba3aee31d27eac53d675b9114f33ca958de4",
+    "src/app/admin/store/products/PurchaseInfoEditor.tsx": "df2febfd7f46545d408e319fcf17c653c06f430cba1176b3ad2f25715b601099",
+    "src/components/store/BuyBox.tsx": "97c3e2348f7360576c2426870e29b02bdffcbb7743391a839eff8a7c060577f2",
+    "src/components/store/FinalOrderReview.tsx": "3835938f803ea01f3af88a6d863d093e6cd548b6b096fbbf48c6e156468a9b38",
+    "src/components/store/PreorderNotice.tsx": "a2ccf6f093e6f6f36c9d29202a2816825f5a31103a77b43c1c8747d05eb78150",
+    "src/modules/catalog/server/create.ts": "545110e33747b160e23df92a945448601d0c38e641386e33a3a72c22ed5ef326",
+    "src/modules/catalog/server/pages/products/[slug]/page.tsx": "89fe899d49a0632d206b0349da0b8cd0a42552381fd08f707f9e92aad5c641a4",
+    "src/modules/catalog/server/product-input.ts": "8b83cc080a436bb566debe4c00c98eecf7dc651ee100eebc91de710538352536",
+    "src/modules/catalog/server/revision-state.ts": "01895a35e04b48605f06b5f41e11df8bd212774c37fd3d71deef3a72bb8a4635",
+    "src/modules/checkout/server/checkout.ts": "3bed9c80da05044d3c9909d097b98f6357b24e7e26927e14a985c878796226f0",
+    "src/modules/marketplace/server/marketplace/products.ts": "61ad5007e2bf92947765fce2bae3085bad2418bd598e7fc92a69bde634ef0194",
+    "src/modules/site/server/http/admin/cms/route.ts": "ab2a750ac33a9401ecf5b715e17c2578a2879032b390dada041a949d17c12f85",
+    "src/modules/store/domain/purchase-info.ts": "80c0c94444b3dbaa70695f2f7c706b62b43a2e5965053d9fb613918970d63474",
+    "src/modules/store/server/cart.ts": "be9442e39f20e957b3bb524e3fedf0bc3127d453e6dfc5a400858a5c24f7eff9",
+    "src/modules/store/server/digital-codes.ts": "6742ae68af140ede5363a708a6ac4e16d166e5ba4bd818993eda2d5faf585cee",
+    "src/modules/store/server/order-acceptance.ts": "b54cc19d9de9bd841284268fdc93841b8bc324fafe2ec4916cd54926c549d567",
+    "src/modules/store/server/orders.ts": "34286671e430f008d258c8142cfc024e17c85d38560a9dc383d791f4a2002f15",
+    "src/modules/store/server/pages/my-orders.tsx": "dfc86d0de410a59992deeeb891572125616378e1ffbbadef37b309802954f5f4"
+  }
+}

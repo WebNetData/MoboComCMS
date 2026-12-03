@@ -5,6 +5,7 @@ import { visitorHash } from '@/platform/http/visitor'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { tehranDay } from '@/shared/time/day'
 import { campaignSource, classifyUserAgent, normalizeTrackedPath, sourceOf } from '@/modules/analytics/domain/analytics'
+import { recordStoreProductView } from '@/modules/analytics/server/store-funnel-collection'
 
 /**
  * Cookie-free traffic analytics. A page view increments daily counters; the
@@ -51,6 +52,7 @@ export async function recordPageview(input: { path: unknown; referrer: unknown; 
     // Ignore only the daily visitor conflict, never an unexpected storage failure.
     db.$executeRaw(Prisma.sql`INSERT INTO "AnalyticsVisitor" ("day", "hash") VALUES (${day}, ${hash}) ON CONFLICT ("day", "hash") DO NOTHING`),
   ])
+  await recordStoreProductView(path, day, agent.device)
   return true
 }
 
@@ -81,10 +83,13 @@ export async function recordStoreFunnelEvent(stage: 'cart' | 'checkout', headers
 export async function pruneAnalytics(days = 400) {
   const today = tehranDay()
   const cutoff = tehranDay(new Date(Date.now() - days * 86_400_000))
-  const [visitors, daily, dims] = await Promise.all([
+  const [visitors, daily, dims, checkoutDevices] = await Promise.all([
     db.analyticsVisitor.deleteMany({ where: { day: { lt: tehranDay(new Date(Date.now() - 86_400_000)) } } }),
     db.analyticsDaily.deleteMany({ where: { day: { lt: cutoff } } }),
     db.analyticsDimension.deleteMany({ where: { day: { lt: cutoff } } }),
+    // Drop the analytics marker without changing Order.updatedAt or payment history.
+    db.$executeRaw`UPDATE "Order" SET "checkoutDevice" = NULL
+      WHERE "saleSource" = 'ONLINE' AND "checkoutDevice" IS NOT NULL AND "createdAt" < ${new Date(`${cutoff}T00:00:00+03:30`)}`,
   ])
-  return { today, visitors: visitors.count, daily: daily.count, dimensions: dims.count }
+  return { today, visitors: visitors.count, daily: daily.count, dimensions: dims.count, checkoutDevices }
 }

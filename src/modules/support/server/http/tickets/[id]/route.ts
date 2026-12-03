@@ -15,6 +15,7 @@ import { notifyOrderCustomerReply } from '@/modules/store/server/order-conversat
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
+import { orderMessageReceipts } from '@/modules/support/server/message-receipts'
 import { containsExpertSecret } from '@/modules/support/domain/expert-order-ticket'
 
 export async function GET(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
@@ -38,7 +39,8 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
   const payLinkAllowed = ticket.payPaymentId && (staffView
     ? Boolean(await requirePerm(req, 'mobocom-pay.manage'))
     : Boolean(await db.payPayment.count({ where: { id: ticket.payPaymentId, payerAccountId: user.id } })))
-  return ok({
+  const receipts = storeContext ? await orderMessageReceipts(db, { orderId: ticket.orderId!, userId: ticket.userId, ticketId: ticket.id }, ticket.messages.filter(message => !message.internal)) : null
+  const response = ok({
     id: ticket.id,
     subject: ticket.subject,
     status: ticket.status,
@@ -47,6 +49,8 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     departmentName: departmentConfig ? { fa: departmentConfig.nameFa, en: departmentConfig.nameEn } : { fa: ticket.department, en: ticket.department },
     departmentFields: parseFields(departmentConfig?.fields || '[]'),
     productId: ticket.productId,
+    linkedFollowup: ticket.storePrimaryTicketId !== null,
+    storeFollowup: ticket.storePrimaryTicketId === null ? null : await (await import('@/modules/store/server/followup-links')).linkedFollowupContext(req, ticket, user, staffView),
     expertRequest: ticket.expertRequestKey?.startsWith('form:') ? 'form' : ticket.expertRequestKey?.startsWith('store:') ? 'store' : null,
     serviceContext: readTicketService(ticket.serviceContext),
     payContext: payLinkAllowed ? {
@@ -77,6 +81,7 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     firstResponseAt: staffView ? ticket.firstResponseAt : undefined,
     messages: ticket.messages.filter(m => staffView || !m.internal).map((m) => ({
       id: m.id,
+      ...(receipts ? { receipt: receipts.get(m.id) } : {}),
       fromAdmin: m.fromAdmin,
       internal: m.internal,
       body: renderMessage(m.body),
@@ -84,6 +89,8 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
       attachments: m.attachments.map(file => ({ id: file.id, name: file.originalName, mimeType: file.mimeType, size: file.size, url: `/api/tickets/${ticket.id}/attachments/${file.id}` })),
     })),
   })
+  response.headers.set('Cache-Control', 'private, no-store')
+  return response
 }
 
 export async function POST(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
@@ -93,7 +100,7 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
   if (!user) return err('unauthorized', 401)
   const id = Number(params.id)
   if (!Number.isSafeInteger(id) || id <= 0) return err('invalid ticket id', 400)
-  const ticket = await db.ticket.findUnique({ where: { id }, select: { ...ticketWorkflowSelect, userId: true } })
+  const ticket = await db.ticket.findUnique({ where: { id }, select: { ...ticketWorkflowSelect, userId: true, storePrimaryTicketId: true } })
   if (!ticket) return err('not found', 404)
   const storeThread = ticket.orderId !== null && ticket.expertRequestKey === `store:${ticket.orderId}`
   if (storeThread && !await isModuleEnabled('store')) return err('not found', 404)
@@ -107,6 +114,7 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
     if (!agent || !await canHandleTicket(agent, ticket.department)) return err('forbidden', 403)
     if (body?.internal !== true && heldByAnother(agent, ticket.assignedToId)) return err(HELD_BY_ANOTHER, 403)
   } else if (ticket.userId !== user.id) return err('forbidden', 403)
+  if (ticket.storePrimaryTicketId !== null) return err('این پیگیری متصل شده است؛ پیام جدید را در گفت‌وگوی اصلی سفارش ارسال کنید', 409, { code: 'TICKET_LINKED' })
   const message = sanitizeMessage(String(body?.message || '').trim())
   const plain = richTextToPlain(message)
   if (!plain) return err('Message is required / متن پیام الزامی است')

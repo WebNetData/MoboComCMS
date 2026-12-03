@@ -2,6 +2,7 @@ import Link from '@/components/AppLink'
 import { ReorderPanel } from '@/components/store/ReorderPanel'
 import { ORDER_OPERATIONS_LABEL } from '@/modules/store/domain/order-events'
 import DeliveryChangePanel from '@/components/store/DeliveryChangePanel'
+import ShipmentConsolidationPanel from '@/components/store/ShipmentConsolidationPanel'
 import { notFound, redirect } from 'next/navigation'
 import { getViewer } from '@/modules/membership/server/membership'
 import { CUSTOMER_TABS, customerOrder, customerOrders, customerServiceOrders, type CustomerTab } from '@/modules/store/server/orders'
@@ -10,7 +11,13 @@ import { StoreIcon } from '@/components/store/StoreIcons'
 import { Money } from '@/components/store/Storefront'
 import ReturnPanel from '@/components/store/ReturnPanel'
 import RateSellers from '@/components/marketplace/RateSellers'
+import CustomerQueueStatus from '@/components/store/expert-operations/CustomerQueueStatus'
+import OrderEscalations from '@/components/store/expert-operations/OrderEscalations'
+import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
+import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveries from '@/components/store/OrderLineDeliveries'
+import FulfillmentQuality from '@/components/store/FulfillmentQuality'
+import PreorderNotice from '@/components/store/PreorderNotice'
 import { orderShipment } from '@/modules/shipping/server/carriers'
 import { buyerCodes } from '@/modules/store/server/digital-codes'
 import { orderFileProducts } from '@/modules/store/server/product-files'
@@ -23,6 +30,7 @@ import { customerStoreServiceOrders } from '@/modules/store/server/customer-serv
 import OrderConversation from '@/components/store/OrderConversation'
 import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
 import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
+import { buyerFulfillmentQuality } from '@/modules/store/server/fulfillment-quality'
 import { buyerStoreAccess } from '@/modules/store/server/http/line-delivery'
 import { customerOrderActions } from '@/modules/store/server/customer-actions'
 import { serviceCompletionReport } from '@/modules/store/server/completion-report'
@@ -137,18 +145,25 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const user = await userId(`${base}/${idParam}`)
   const order = Number.isSafeInteger(id) && id > 0 ? await customerOrder(user, id) : null
   if (!order) notFound()
-  const shipment = await orderShipment(order.id).catch(() => null)
+  const shipment = await orderShipment(order.id, user).catch(() => null)
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
   const mixedCart = order.lines.some(line => line.kind === 'PHYSICAL') && order.lines.some(line => line.kind === 'VIRTUAL')
-  const showStoreActions = order.invoiceStatus === 'PAID' && !await buyerStoreAccess(user)
-  const [codes, handoff, serviceOrders, lineDeliveries, actionOrders, report] = await Promise.all([
+  const canAccessStore = !await buyerStoreAccess(user)
+  const showStoreActions = order.invoiceStatus === 'PAID' && canAccessStore
+  const hasVirtualLine = order.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
+  const deliveries = mixedCart || showStoreActions && hasVirtualLine
+    ? customerOrderLineDeliveries(user, order.id, false).catch(() => undefined)
+    : Promise.resolve(undefined)
+  const [codes, handoff, serviceOrders, ownedLineDeliveries, actionOrders, report, qualityLines] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
-    mixedCart ? customerOrderLineDeliveries(user, order.id, false).catch(() => []) : Promise.resolve([]),
+    deliveries,
     showStoreActions ? customerOrderActions(user, order.id) : null,
     showStoreActions ? serviceCompletionReport(user, order.id) : null,
+    canAccessStore && order.lines.some(line => line.lineId > 0) ? deliveries.then(rows => buyerFulfillmentQuality(user, order.id, rows)) : [],
   ])
+  const lineDeliveries = ownedLineDeliveries ?? []
   const actions = actionOrders?.get(order.id) || []
   const tracker = serviceOrders[0]?.tracker
   // Older deliveries of code orders repeat the codes as text: the codes card above already shows them.
@@ -158,7 +173,8 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const pendingHandoff = handoff && !closed && handoff.status !== 'DELIVERED' && !codes.length ? handoff : null
   const hasLineDelivery = order.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
   const hasManualConversation = lineDeliveries.some(line => line.kind === 'VIRTUAL' && line.status !== 'RETURNED' && (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback))
-  const showConversation = !!handoff || hasManualConversation || actions.some(action => action.kind !== 'payment')
+  const activeManualLine = lineDeliveries.some(line => ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status) && (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback))
+  const showConversation = !!handoff || (mixedCart ? hasManualConversation : activeManualLine) || actions.some(action => action.kind !== 'payment')
   const physicalDeliveredVirtualPending = mixedCart && order.fulfilment === 'DELIVERED' && lineDeliveries.some(line => line.kind === 'VIRTUAL' && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status))
   return <div className="sx-my sx-my-detail" dir="rtl">
     <header className="sx-my-head">
@@ -178,6 +194,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {order.paymentUrl && <div className="sx-alert is-warn"><span>این سفارش هنوز پرداخت نشده است.</span><a href={order.paymentUrl} className="sx-btn is-primary">پرداخت سفارش</a></div>}
     <ReorderPanel orderId={order.id} />
     <DeliveryChangePanel orderId={order.id} />
+    {showStoreActions && order.lines.some(line => line.kind === 'PHYSICAL') && <ShipmentConsolidationPanel orderId={order.id} base={base} />}
     {!closed && step >= 0 && <ol className="sx-track" aria-label="مراحل سفارش">{TRACKING_STEPS.map((item, index) => <li key={item.status} className={index < step ? 'is-done' : index === step ? 'is-current' : ''} aria-current={index === step ? 'step' : undefined}>
       <span className="sx-track-dot">{index < step ? <StoreIcon name="check" size={14} /> : fa(index + 1)}</span><b>{item.label}</b>
     </li>)}</ol>}
@@ -185,6 +202,10 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
     {showConversation && <OrderConversation orderId={order.id} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
     {report && <DownloadCompletionReport orderId={order.id} />}
+    {hasLineDelivery && <CustomerQueueStatus orderId={order.id} />}
+    {showStoreActions && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderEscalations orderId={order.id} role="customer" />}
+    {showStoreActions && !closed && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderPauseRequests orderId={order.id} role="customer" />}
+    {hasLineDelivery && <OrderInputAmendments orderId={order.id} />}
     {hasLineDelivery && <OrderLineDeliveries orderId={order.id} lines={order.lines.flatMap((line, index) => line.kind === 'VIRTUAL' && line.lineId > 0 ? [{ lineId: line.lineId, line: index + 1, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind }] : [])} />}
     {codes.length > 0 && !hasLineDelivery && <section className="sx-my-card sx-my-codes" aria-label="کدهای خریداری‌شده">
       <h2><StoreIcon name="bolt" size={17} />کدهای شما</h2>
@@ -194,13 +215,14 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
         <ul>{line.codes.map((code) => <li key={code}><CopyText value={code} label="کد" /></li>)}</ul>
       </div>)}
     </section>}
-    {!hasLineDelivery && fileProducts.map(({ product, access }) => access && <ProductDownloads key={product.id} access={access} slug={product.slug} title={product.name} anchor={`downloads-${product.id}`} />)}
+    {!hasLineDelivery && fileProducts.map(({ product, access }) => access && <ProductDownloads key={product.id} access={access} slug={product.slug} title={product.name} anchor={`downloads-${product.id}`} orderId={order.id} />)}
+    <FulfillmentQuality orderId={order.id} lines={qualityLines} />
     <div className="sx-my-grid">
       <section className="sx-my-card">
         <h2>کالاها <small className="num">({fa(order.lines.reduce((sum, line) => sum + line.quantity, 0))})</small></h2>
         <ul className="sx-my-lines">{order.lines.map((line, index) => <li key={index}>
           {line.image ? <img src={line.image} alt="" loading="lazy" /> : <span className="sx-my-ph"><StoreIcon name="box" size={24} /></span>}
-          <div>{line.slug ? <Link href={`/products/${line.slug}`}>{line.name}</Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} عدد × <Money amount={line.unitPrice} currency={order.currency} /></small></div>
+          <div>{line.slug ? <Link href={`/products/${line.slug}`}>{line.name}</Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} عدد × <Money amount={line.unitPrice} currency={order.currency} /></small>{line.preorder && <PreorderNotice terms={line.preorder} />}</div>
           <Money amount={line.total} currency={order.currency} />
           {!!line.deviceIdentifiers.length && <ul aria-label="شناسهٔ دستگاه‌های فروخته‌شده">{line.deviceIdentifiers.map((id, at) => <li key={at} dir="ltr">{[id.serial && `Serial: ${id.serial}`, id.imei && `IMEI: ${id.imei}`].filter(Boolean).join(' · ')}</li>)}</ul>}
           {!!line.warranties?.length && <div className="sx-my-given" aria-label="اطلاعات ضمانت ثبت‌شده">

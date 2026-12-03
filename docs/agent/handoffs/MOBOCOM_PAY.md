@@ -1,3 +1,97 @@
+## Store ordinary-SMS coalescing compatibility — 2026-12-03
+
+Store46 groups only explicitly verified ordinary primary-thread TICKET_REPLY SMS
+on the existing Notifications/Operations/SMS owners. Inbox/email/push, urgent action/
+secure/buyer reply/payment/Forms/generic Support preserve their original contract.
+Same-job membership claims freeze against RUNNING; shared SMS reservation preserves
+UNKNOWN/replay/opt-out/daily ceilings. No money/delivery or message-read inference.
+Native real dispatcher with synthetic provider, fresh279 migrations/seven suites
+including invoice-void-settle/checkout review and final group rerun,33 units/types/
+gates,10 scoped browser views/post-DB proof/restored freeze mutant/11 hashes passed.
+Independent source review caught all-channel suppression; fallback and executable
+regression fixed it, final source review no blocker. Reviewer ran no tests.
+No full Pay release/upgrade/live-provider/production action. Disable new grouping
+with setting0 for rollback; retain group-aware send/metadata/reservations for history
+and attempted/UNKNOWN groups. [Scope and limitations](STORE_PROFESSIONAL.md#thirteenth-slice--ordinary-conversation-sms-coalescing-46).
+
+## Store internal-consultation compatibility — 2026-12-03
+
+Store43 adds explicit limited invitations referencing canonical internal Support
+messages. Current paid/manual/holder/latest-assignment-event/expiry grants never
+authorize full order/ticket/paid inputs/files. Profile lock bounds invites; claims,
+exact replay and strict audit protect writes. No buyer acknowledgment, financial,
+assignment or work/delivery mutation. Native/private and fresh278 migrations/five
+suites,33 units/types/gates,19 actual scoped browser views, post-browser exact
+internal counts/original paid2500/no Wallet proof, detected/restored away-back
+mutant,15 hashes and independent source-only review passed. Reviewer ran no tests.
+No full Pay release/upgrade/provider/production or full erase/refund-race claim.
+[Scope, evidence and rollback](STORE_PROFESSIONAL.md#twelfth-slice--scoped-internal-specialist-consultation-43).
+
+## Store manager-review compatibility — 2026-12-03
+
+Store40 records customer requests and manager-only review/canonical expert changes.
+Observed request/assignee/work claims plus existing eligibility/profile lock preserve
+capacity/skill/lease, HELD/frozen procedure/warranty, primary handoff and secure-value
+cancellation; no money/input/physical/delivery change or customer acknowledgment.
+Native/private/fresh277 migrations and5 suites,33 units/types/gates,25 scoped browser
+views, one real handoff/resume with original paid2500/no Wallet DB proof, restored
+stale-work mutant and independent source review passed. Reviewer ran no tests.
+Valid31st-candidate projection bug fixed with canonical target validation before FK;
+actual queue/roles/replay checked. No full Pay release/upgrade/provider/production action.
+[Scope, evidence, limitations and rollback](STORE_PROFESSIONAL.md#eleventh-slice--escalationcustomer-requested-expert-change-40).
+
+## Store followup-link compatibility — 2026-12-03
+
+Store47 explicitly links ordinary same-buyer/order Support followups to canonical
+Store conversation through Order/source claims, dual Store/Support held authority
+and strict audit. Source history/images remain; shared replies/status/assignment
+reject linked rows. No money/input/expert-work/physical/delivery mutation or buyer
+acknowledgment. Native/private and fresh276 migrations/5 suites,33 units/types/gates,
+12 actual scoped browser views, original image/paid2500/no Wallet DB proof, detected/
+restored shared-guard mutant and independent source review passed. Reviewer ran no
+tests. No full Pay release/upgrade/live-provider/production action.
+[Scope, evidence, limitations and compatible rollback](STORE_PROFESSIONAL.md#tenth-slice--explicit-duplicate-follow-up-links-47).
+
+## Store customer pause compatibility — 2026-12-03
+
+Store39 adds bounded buyer proposals; current exact holder accepts via existing
+holdExpertWork in the same claimed Order transaction. Pending does not pause,
+accepted replay after resume does not hold again, and held work cannot complete.
+No buyer acknowledgment or money/Invoice/input/physical mutation. Native/private
+PG, fresh275 migrations/3 suites,33 units/types/gates, actual customer/staff/mixed
+browser, post-browser original paid2500/no Wallet/unchanged physical delivery,
+detected/restored holder mutant and independent source review passed. Reviewer
+ran no tests. No full Pay release/upgrade/live-provider/production action.
+[Scope, evidence, limitations and rollback](STORE_PROFESSIONAL.md#ninth-slice--buyer-pause-proposal-and-current-holder-decision-39).
+
+## Store scheduled pricing compatibility — 2026-12-03
+
+Continuation after owner-merged PR562 adds Catalog-owned fixed-price/variant
+publication through canonical Product pricing locks/history and Operations jobs.
+Creator identity/session/2FA/section permission is rechecked at execution; fresh
+basis/target and schedule claims reject edits/revocation, due jobs are durable and
+idempotent. Exact old paid Order/Invoice/line/variant facts and Wallet stayed
+unchanged in native/browser checks. Native schedule/actual dispatcher, checkout
+review/cart snapshot, queue authority/lease and message-receipt suites,274-migration
+empty PostgreSQL,33+13 units/types/scoped gates,14 actual scoped browser states and
+detected/restored pricing-basis mutant passed. Independent source review found no
+blocking53/41 issue and ran no tests. Existing Inbox export now uses its canonical
+absolute owner alias, preserving the unchanged legacy cart fixture. No live Pay/
+provider/production/release action; full Pay release/upgrade stack not rerun.
+[Exact scope, files, evidence, limitations and rollback](STORE_PROFESSIONAL.md#eighth-slice--future-productvariant-prices-and-publication-53).
+
+## Store pre-start amendment compatibility — 2026-12-03
+
+After owner-merged PR562/main babd17fc, accepted nonsecret amendments change only
+effective inputs through ciphertext/version/erasure claims; original encrypted
+inputs remain in history. Existing invoice/amount/currency and Wallet rows stayed
+unchanged in native/browser checks. Pending proposals block actual start/completion
+including legacy Catalog; UUID replay precedes fresh quota/start decisions. Explicit
+erase shares Order locking; financial cleanup also removes history secrets. New
+native and five delivery/expert/service suites, actual buyer/staff browser and DB
+verification passed. Source-review gaps fixed; reviewer ran no tests. Production/
+provider/full eraseAccount unrun. [Scope/evidence/rollback](STORE_PROFESSIONAL.md#owner-merge-and-fourth-slice-4).
+
 ## Store delivery correction compatibility — 2026-12-03
 
 Professional slice3 appends encrypted version history to the existing paid line
@@ -14,6 +108,22 @@ no blocking issue but ran no tests; full eraseAccount/provider/production unrun.
 [Scope, receipt and rollback](STORE_PROFESSIONAL.md#third-slice--versioned-delivery-corrections-3).
 
 ## Store checkout review compatibility — 2026-12-03
+
+Store #33 binds ready-first shipment groups and integer carrier fees to the
+review and recomputes them in Checkout before creating the original invoice.
+Fresh PostgreSQL verified discount and free-shipping thresholds, stale
+review rejection, one wallet debit, replay and the paid invoice. The
+independent reviewer confirmed the added parcel-handoff fence for buyer
+and staff cancellation, including stale cancellation refund requests.
+The existing returns window starts after the aggregate physical delivery.
+Local browser verification used a synthetic wallet.
+[Executed evidence](../evidence/store-professional-ready-first-2026-12-04.json).
+
+The direct Billing invoice refund also checks actual parcel handoff under the
+Order lock before claiming the invoice or creating a money row. Seven fresh
+PostgreSQL suites including order closure passed. A separately reviewed
+regression verified refusal with the invoice still paid and no payment or
+wallet entry. Fully delivered and legacy orders retain the existing path.
 
 Store professional slice1 extends canonical Checkout with an explicit read-only
 preview path and optional expectedReview comparison before placement. Existing
@@ -34,6 +144,46 @@ preview and24 client/replay tests passed. Reviewer executed no independent tests
 quotation recovery browser and actual delayed-invoice race remain unrun. See the
 second-slice Store receipt. The full requested backlog is still in progress.
 No live provider, funds or production action ran.
+
+## Preorder terms in checkout — 2026-12-03
+
+A new preorder requires the existing final-review proof. Placement compares
+preorder terms under the Catalog lock before creating the order or invoice.
+Existing invoice and Wallet owners continue settlement. Local PostgreSQL and
+browser evidence verified the accepted terms, stale-review rejection, one
+synthetic Wallet purchase and immutable sold terms.
+[Store execution receipt](../evidence/store-professional-preorder-2026-12-03.json).
+
+## Product and device purchase reporting — 2026-12-03
+
+The first accepted web Store order records the server-classified coarse device
+when Store and Analytics are enabled. Replays return the original order.
+The report counts canonical paid online invoices in their settlement day, once
+per distinct purchased product. The device marker is pruned with Analytics.
+The local PostgreSQL and actual browser checks verified the purchase, original
+Wallet debit and reporting. The lead reviewed the delegated diff. The additional
+reviewer failed to start. [Store execution receipt](../evidence/store-professional-funnel-file-integrity-2026-12-03.json).
+
+## Store service sales pauses — 2026-12-03
+
+Before new placement Checkout locks eligible product rows and reads current
+pause settings. Exact replay of an already accepted order returns the original
+result. PostgreSQL verified purchase of the other plan, one original Wallet
+debit and an unchanged paid invoice through a later product-wide pause.
+Roll out the upgraded consumers before enabling any rules.
+[Store execution receipt](../evidence/store-professional-sale-pauses-2026-12-03.json).
+
+## Store checkout with independent account lines — 2026-12-03
+
+The Store cart now binds repeated manual-product rows to separate account keys.
+Checkout revalidates the live cart before pricing and again under its lock
+before placement. Purchased account labels and encrypted inputs remain on their
+individual lines. Wallet/Invoice settlement uses its existing path. The native
+account test and Wallet browser purchase proved one 5000 IRT order and one
+debit for two lines with the original paid amount after partial delivery.
+Five connected suites on fresh migration 280 and independent source review
+passed. Release must coordinate Store writers with the new cart unique key.
+See [Store verification](../evidence/store-professional-account-lines-2026-12-03.json).
 
 ## Store line delivery compatibility — 2026-12-03
 

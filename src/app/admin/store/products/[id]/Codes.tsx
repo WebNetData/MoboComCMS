@@ -3,12 +3,15 @@
 import { useState } from 'react'
 import Link from '@/components/AppLink'
 import { Notice, fa, faDate, send, useJson } from '../../shared'
+import CodeBatchList from './CodeBatchList'
 
 type Pool = {
   kind: string; mode: 'MANUAL' | 'CODES'; whenEmpty: 'STOP' | 'STAFF'; stock: number; available: number; delivered: number; returned: number
   variants: { id: number; name: string; stock: number }[]
   shelf: { id: number; variant: string; code: string; createdAt: string }[]
   recent: { id: number; variant: string; code: string; orderId: number; deliveredAt: string; returnedAt: string | null; note: string }[]
+  batches?: React.ComponentProps<typeof CodeBatchList>['batches']
+  nextBatch?: number | null
 }
 
 /**
@@ -74,6 +77,7 @@ export default function ProductCodes({ productId, onStock }: { productId: number
       <small className="sa-sub">دستِ خریداران: {fa(data.delivered)}{data.returned > 0 ? ` · پس‌گرفته‌شده: ${fa(data.returned)}` : ''}</small>
     </div>
 
+    <CodeBatchList key={productId} batches={data.batches ?? []} nextBatch={data.nextBatch ?? null} variants={data.variants} endpoint={url} busy={busy} onAction={act} />
     {on && <>
       {/* Not a <form>: this section sits inside the product form, and a form cannot hold another. */}
       <div className="mq-item">

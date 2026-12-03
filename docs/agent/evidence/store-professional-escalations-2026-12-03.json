@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "baseImplementation": "9fd28d3a",
+  "scope": "#40 customer escalation and manager-reviewed canonical expert changes without automatic work changes or buyer acknowledgment",
+  "status": "bounded local implementation;16of38 implemented,22pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "emptyDatabase": "mobocom_pay_test_escalations_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "20270505120000_store_escalations;277 total applied from empty and incremental upgrade"
+  },
+  "checks": {
+    "postgres": [
+      "store-escalations"
+    ],
+    "emptyPostgres": [
+      "store-escalations",
+      "store-expert-operations",
+      "store-pause-requests",
+      "store-followup-links",
+      "expert-order-ticket"
+    ],
+    "unit": {
+      "storeHub": 33,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7.0.2",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3674 TS/TSX)",
+      "money UI (3676 TS/TSX)",
+      "SQLite/PostgreSQL parity",
+      "release manifest (40 releases,17 unreleased migrations)",
+      "git diff --check"
+    ],
+    "browser": {
+      "request": {
+        "scope": "request",
+        "phase": "",
+        "views": [
+          {
+            "name": "request-compose-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-unknown-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual optional buyer request/cancel, cancellation despite canRequest false, committed-response-loss exact UUID/body retry"
+        ],
+        "errors": []
+      },
+      "queue": {
+        "scope": "queue",
+        "phase": "",
+        "views": [
+          {
+            "name": "queue-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "queue-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual manager queue filter resets an incompatible unpaid tab, selects pending own fixture through current order list and query"
+        ],
+        "errors": []
+      },
+      "resolve": {
+        "scope": "resolve",
+        "phase": "",
+        "views": [
+          {
+            "name": "resolve-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "resolve-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "resolve-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "resolve-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual manager resolve closes request history without reassigning, pausing, resuming or requesting customer acknowledgment"
+        ],
+        "errors": []
+      },
+      "new-after-resolve": {
+        "scope": "new",
+        "phase": "after-resolve",
+        "views": [
+          {
+            "name": "new-after-resolve-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual new buyer request after after-resolve preserves earlier history"
+        ],
+        "errors": []
+      },
+      "reject": {
+        "scope": "reject",
+        "phase": "",
+        "views": [
+          {
+            "name": "reject-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual manager reject closes request history without reassigning, pausing, resuming or requesting customer acknowledgment"
+        ],
+        "errors": []
+      },
+      "new-after-reject": {
+        "scope": "new",
+        "phase": "after-reject",
+        "views": [
+          {
+            "name": "new-after-reject-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual new buyer request after after-reject preserves earlier history"
+        ],
+        "errors": []
+      },
+      "reassign": {
+        "scope": "reassign",
+        "phase": "",
+        "views": [
+          {
+            "name": "reassign-review-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "reassign-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "reassign-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "reassign-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "reassign-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual manager reviewed effects and selected eligible expert; assignment committed before response loss, refreshed changed assignment/work and replayed exact old payload without duplicate handoff; manager work controls readonly"
+        ],
+        "errors": []
+      },
+      "old-worker": {
+        "scope": "old-worker",
+        "phase": "",
+        "views": [
+          {
+            "name": "old-worker-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Former holder cannot open reassigned order or manager-private escalation endpoint"
+        ],
+        "errors": []
+      },
+      "new-worker": {
+        "scope": "new-worker",
+        "phase": "",
+        "views": [
+          {
+            "name": "new-worker-held-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "new-worker-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual new holder retains HELD work, resumes through canonical operation and sees no manager-private escalation reasons"
+        ],
+        "errors": []
+      },
+      "buyer-result": {
+        "scope": "buyer-result",
+        "phase": "",
+        "views": [
+          {
+            "name": "buyer-result-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-result-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-result-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-result-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Buyer sees ordered immutable review/reject/cancel/reassignment history without any delivery acknowledgment"
+        ],
+        "errors": []
+      }
+    },
+    "distinctViews": 25,
+    "postBrowserPostgreSQL": "Four exact outcomes(cancelled,resolved,rejected,reassigned), one assignment/audit despite commit-response-loss replay, new holder explicitly resumed frozen step/warranty, old secure value unavailable, original paid2500/input/Invoice/physical PENDING, no Wallet/completion/customer acknowledgment",
+    "mutation": {
+      "mutation": "remove observed current expert-work-version reassignment guard",
+      "detected": true,
+      "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n200 !== 409\n\n    at main (/task/scripts/store-escalations.connected.cjs:31:9) {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 200,\n  expected: 409,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n",
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 13,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 4,
+      "errors": 0,
+      "warnings": 11,
+      "review": "New panel has reviewed manager/panel complexity and body/status-check heuristic; response is accepted only with successful status and V1 DTO. Eight inherited Admin/list/operations complexity/index/locale/async warnings retained. No suppressions; maintainability incomplete."
+    },
+    "independentReview": {
+      "reviewer": "pause_review",
+      "execution": "read-only bounded source review plus final canonical-eligibility/claim-order/writable follow-up; no independently executed tests",
+      "outcome": "No blocker in owner/manager-only/private scope, request/assignment/work claims, replay, canonical profile lock/capacity/skill/presence, HELD/secret/primary handoff or unchanged money. Final write validation is independent of 30-item projection; unassigned manager controls readonly."
+    },
+    "executionCorrections": [
+      "Initial typecheck identified adminGuard permission must be an array; fixed before successful compile/native/browser",
+      "Native31-profile scenario reproduced valid eligible31st wrongly rejected409 because write authority used bounded DTO; canonical assertExpertAssignment now validates/locks target before request FK/claim, then assignOrder keeps its independent canonical guard. Valid31st200, revoked/nonexistent target canonical400 and fresh capacity/skill/presence refusal preserved",
+      "Nonexistent target is checked before target FK write, avoiding a possible internal error; canonical revoked target now returns400 rather than prior local membership409, exact refusal assertion retained",
+      "Queue browser initially counted broad/stale global rows before filtered response; it now waits matching API response and exact rendered order IDs. Native exact fixture lookups use supported #id form instead of assuming broad numeric search has one match",
+      "Buyer request form is optional disclosure; manager can cancel/resolve only request state, and unassigned manager stage/resume controls are readonly under existing actual-holder server rule",
+      "Remaining role/decision browser scopes ran sequentially with task-only cold restarts; no owner app restart or hosted browser workflow"
+    ],
+    "sourceRuntimeSha256": {
+      "src/app/admin/store/orders/[id]/page.tsx": "f33f7d374a60551b9134dd407e008db024416b4dcc1dae8a49de216f999a3e69",
+      "src/app/admin/store/orders/page.tsx": "dc39ff539176a71ff53171f21166da48261a1e7fb2ab5c761b55d9a24184e804",
+      "src/app/api/admin/store/orders/[id]/escalations/route.ts": "027e4eed13265987e5cb1abde796dd248cf3afdabc1604b1b7f939965f1bfd9b",
+      "src/app/api/store/orders/[id]/escalations/route.ts": "63c3d652f900586b5770668ad5fecb80f64fe545cd37de8965fe5da4dcb6cc77",
+      "src/components/store/expert-operations/OperationsPanel.tsx": "6c333ef48e5c1a10d24307746ea3106e9769c7f2f691fcd04f0c0746bc5df94e",
+      "src/components/store/expert-operations/OrderEscalations.module.css": "eb38e1dc602de0dae6e745c57a23d5caacd6bae0efbcff9658f533b6b032e3a9",
+      "src/components/store/expert-operations/OrderEscalations.tsx": "26521513d02f1c4aa321c28448fc91b064af5c1d840827c2a123f2d4f38531f5",
+      "src/modules/store/domain/escalations.ts": "3de497db87105cd462f9bd44cf0e991e0811eac59e9361bc83ef086612a3c97d",
+      "src/modules/store/server/escalations.ts": "5117745c1c52d78922d5763c9c73126b7a364691475a4e8ed7738383b8f09805",
+      "src/modules/store/server/escalations/commands.ts": "9db1a4772fc5247fa12efdf4c0d0908501cb63d25f7a6044391b12831464ee4b",
+      "src/modules/store/server/escalations/state.ts": "706179de5b90902ed680a500232e75e66ad0e58ebc848d9c15b06fc535e05c1b",
+      "src/modules/store/server/http/escalations.ts": "8cc62494f9f4945b0ab88b97ca54277cb9463bcf656f2ad2d4b2c2bb261c5e68",
+      "src/modules/store/server/orders.ts": "da7fcfa9ba8b6bc1182b7925361fe8a5d0c06212e750505d496fc3eaae7ab190",
+      "src/modules/store/server/pages/my-orders.tsx": "07e354b4ff5315995989b9a0a38db35cf839f5cf96ea684b7df39cc31f8399f6"
+    },
+    "limitations": [
+      "No full Pay release/upgrade stack, live SMS/provider, production migration/deployment, owner app3000 mutation, hosted workflow or new continuation PR",
+      "No full eraseAccount/module-off browser or randomized complete financial/refund/assignment races. Executed real capacity and completion races, explicit erased buyer refusal, actual secure request/answer/cancellation, audit rollback, prestart transfer and postcompletion review",
+      "Native immutable-work/paid/physical facts plus scoped buyer/manager/holder browsers; no separate mixed-order escalation browser claim",
+      "Scoped browser axe only; no live Figma connection or whole-page visual equivalence claim",
+      "Keep additive request history and canonical assignment/secret protections during rollback; never restore paid snapshots or revive cancelled secure answers"
+    ]
+  }
+}

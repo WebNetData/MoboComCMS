@@ -78,6 +78,7 @@ export async function initializeExpertWork(input: CommandAudit & { orderId: numb
     await lockOrderWork(tx, orderId, input.scope)
     const order = await activeOrder(tx, orderId)
     assertHolder(order, input.actorId, input.scope)
+    await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, orderId)
     const existing = await tx.storeExpertWork.findUnique({ where: { orderId } })
     if (existing) return { work: existing }
     const policy = normalizeExpertOperationsPolicy(await readJsonSetting('store.expert-operations.v1', tx))
@@ -85,6 +86,7 @@ export async function initializeExpertWork(input: CommandAudit & { orderId: numb
     if (isMixedOrder(order.lines) && !template) return { work: null }
     const procedure = template || { steps: [{ key: 'service', label: 'انجام خدمت', skill: '' }], warrantyDays: 0, warrantyTerms: '' }
     await assertExpertAssignment(tx, { orderId, targetId: order.assigneeId!, actorId: input.actorId, manager: input.scope.manager, requiredSkill: procedure.steps[0]?.skill })
+    await tx.order.updateMany({ where: { id: orderId, storeWorkStartedAt: null }, data: { storeWorkStartedAt: new Date() } })
     const work = await tx.storeExpertWork.create({ data: {
       orderId, version: 1, template: JSON.stringify(procedure.steps), stepIndex: 0,
       status: procedure.steps.length ? 'ACTIVE' : 'READY_TO_DELIVER', holdReason: '', holdUntil: null, heldAt: null, followupNotifiedAt: null,
@@ -145,13 +147,13 @@ export async function advanceExpertWork(input: CommandAudit & { orderId: number;
   }, { isolationLevel: 'Serializable' })
 }
 
-export async function holdExpertWork(input: CommandAudit & { orderId: number; actorId: number; scope: OrderWorkScope; version: unknown; reason: unknown; holdUntil: unknown }) {
+export async function holdExpertWork(input: CommandAudit & { orderId: number; actorId: number; scope: OrderWorkScope; version: unknown; reason: unknown; holdUntil: unknown }, transaction?: Prisma.TransactionClient) {
   const orderId = parseWorkId(input.orderId), version = Number(input.version)
   const reason = safeText(input.reason, MAX_HOLD_REASON)
   const holdUntil = new Date(String(input.holdUntil ?? ''))
   const now = new Date()
   if (!Number.isSafeInteger(version) || version < 1 || !reason || !Number.isFinite(holdUntil.getTime()) || holdUntil <= now || holdUntil.getTime() > now.getTime() + MAX_HOLD_MS) throw new StoreError('علت توقف و زمان پیگیری معتبر را وارد کنید')
-  return db.$transaction(async tx => {
+  const write = async (tx: Prisma.TransactionClient) => {
     const { order, work } = await workForUpdate(tx, orderId, input.actorId, input.scope)
     if (work.version !== version || work.status !== 'ACTIVE') throw new StoreError('روند سفارش هم‌زمان تغییر کرده یا فعال نیست', 409, 'CONFLICT')
     const newVersion = await claimWork(tx, work, 'ACTIVE', { status: 'HELD', holdReason: reason, holdUntil, heldAt: now, followupNotifiedAt: null })
@@ -159,7 +161,8 @@ export async function holdExpertWork(input: CommandAudit & { orderId: number; ac
     await tx.orderEvent.create({ data: { orderId, status: 'CUSTOMER_ACTION_REQUIRED', note: 'رسیدگی سفارش موقتاً متوقف شده و در زمان تعیین‌شده پیگیری می‌شود', visible: false, actorId: input.actorId } })
     if (order.userId !== null) await createInboxEvent({ userId: order.userId, kind: 'ORDER_STATUS', dedupeKey: `store-expert-hold:${orderId}:${newVersion}`, titleEn: 'Your order is being handled', titleFa: `وضعیت سفارش ${orderId.toLocaleString('fa-IR')}`, bodyEn: 'The specialist paused work and will follow up by the scheduled time.', bodyFa: 'رسیدگی سفارش موقتاً متوقف شده و در زمان تعیین‌شده پیگیری می‌شود.', href: `/dashboard/orders/${orderId}` }, tx)
     return { version: newVersion, status: 'HELD', holdReason: reason, holdUntil: holdUntil.toISOString() }
-  }, { isolationLevel: 'Serializable' })
+  }
+  return transaction ? write(transaction) : db.$transaction(write, { isolationLevel: 'Serializable' })
 }
 
 export async function resumeExpertWork(input: CommandAudit & { orderId: number; actorId: number; scope: OrderWorkScope; version: unknown }) {
@@ -176,6 +179,7 @@ export async function resumeExpertWork(input: CommandAudit & { orderId: number; 
 
 /** Called by canonical order completion before the delivery transition is claimed. */
 export async function assertExpertWorkCanComplete(tx: Prisma.TransactionClient, orderId: number) {
+  await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, orderId)
   const [work, order] = await Promise.all([
     tx.storeExpertWork.findUnique({ where: { orderId } }) as Promise<Work | null>,
     tx.order.findUnique({ where: { id: orderId }, select: { productId: true } }),
@@ -185,6 +189,7 @@ export async function assertExpertWorkCanComplete(tx: Prisma.TransactionClient, 
     const policy = normalizeExpertOperationsPolicy(await readJsonSetting('store.expert-operations.v1', tx))
     const template = policy.templates.find(template => template.productId === order.productId)
     if (template?.steps.length) throw new StoreError('روند کارشناس هنوز تکمیل نشده است', 409, 'EXPERT_WORK_REQUIRED')
+    await tx.order.updateMany({ where: { id: orderId, storeWorkStartedAt: null }, data: { storeWorkStartedAt: new Date() } })
     if (template) await tx.storeExpertWork.create({ data: { orderId, template: '[]', status: 'READY_TO_DELIVER', warrantyDays: template.warrantyDays, warrantyTerms: template.warrantyTerms } })
     return true // Existing orders without a configured procedure keep their established completion path.
   }

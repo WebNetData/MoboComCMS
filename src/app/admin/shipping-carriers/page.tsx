@@ -6,6 +6,7 @@ import { Notice } from '../store/shared'
 import FreeRules from './FreeRules'
 import CarrierEditor, { carrierSummary } from './CarrierEditor'
 import DeliveryAreas from './DeliveryAreas'
+import PurchaseSimulation from './PurchaseSimulation'
 import { PROVINCES } from '@/modules/shipping/domain/shipping'
 import { CARRIER_PRESETS, ZONE_LABEL, etaLabel, presetCarrier, quotes, type Carrier, type CarrierSettings } from '@/modules/shipping/domain/carriers'
 import { latinDigits } from '@/shared/text/digits'
@@ -26,6 +27,7 @@ export default function ShippingCarriersPage() {
   const [loading, setLoading] = useState(true)
   const [preset, setPreset] = useState('blank')
   const [sim, setSim] = useState({ province: 'اصفهان', city: 'اصفهان', grams: '1500', itemRial: '20000000', lat: '', lng: '' })
+  const [productSimulation, setProductSimulation] = useState(false)
 
   const load = useCallback(async () => {
     request.current?.abort()
@@ -114,19 +116,24 @@ export default function ShippingCarriersPage() {
 
       <section className="sa-card sa-form cr-sim">
         <header className="sa-card-head"><h2>محاسبهٔ آزمایشی</h2></header>
-        <p className="sa-hint">مشتری در همین شرایط در صفحهٔ تکمیل سفارش این گزینه‌ها را می‌بیند (با تنظیمات ذخیره‌نشده).</p>
+        <label className="sa-field"><span>مبنای محاسبه</span><select className="select" value={productSimulation ? 'basket' : 'manual'} onChange={event => setProductSimulation(event.target.value === 'basket')}>
+          <option value="manual">وزن و مبلغ دستی</option><option value="basket">سبد آزمایشی کالاها</option>
+        </select></label>
+        {!productSimulation && <p className="sa-hint">محاسبه با تعرفه‌هایی که در این صفحه تنظیم کرده‌اید انجام می‌شود.</p>}
         <div className="sa-grid">
           <label className="sa-field"><span>استان مقصد</span><select className="select" value={sim.province} onChange={(e) => setSim({ ...sim, province: e.target.value, city: e.target.value === 'تهران' ? 'تهران' : sim.city })}>{PROVINCES.map((item) => <option key={item}>{item}</option>)}</select></label>
           <label className="sa-field"><span>شهر مقصد</span><input className="input" value={sim.city} onChange={(e) => setSim({ ...sim, city: e.target.value })} /></label>
-          <label className="sa-field"><span>وزن کالاها + بسته (گرم)</span><input className="input num" dir="ltr" value={sim.grams} onChange={(e) => setSim({ ...sim, grams: e.target.value })} /></label>
-          <label className="sa-field"><span>مبلغ کالاها (ریال)</span><input className="input num" dir="ltr" value={sim.itemRial} onChange={(e) => setSim({ ...sim, itemRial: e.target.value })} /></label>
+          {!productSimulation && <>
+            <label className="sa-field"><span>وزن کالاها + بسته (گرم)</span><input className="input num" dir="ltr" value={sim.grams} onChange={(e) => setSim({ ...sim, grams: e.target.value })} /></label>
+            <label className="sa-field"><span>مبلغ کالاها (ریال)</span><input className="input num" dir="ltr" value={sim.itemRial} onChange={(e) => setSim({ ...sim, itemRial: e.target.value })} /></label>
+          </>}
           <label className="sa-field"><span>عرض مقصد (اختیاری)</span><input className="input num" dir="ltr" inputMode="decimal" value={sim.lat} onChange={(e) => setSim({ ...sim, lat: e.target.value })} placeholder="برای آزمون محدودهٔ نقشه" /></label>
           <label className="sa-field"><span>طول مقصد (اختیاری)</span><input className="input num" dir="ltr" inputMode="decimal" value={sim.lng} onChange={(e) => setSim({ ...sim, lng: e.target.value })} /></label>
         </div>
-        <ul className="cr-quotes">{preview.map((item) => <li key={item.carrierId} className={item.ok ? '' : 'is-off'}>
+        {productSimulation ? <PurchaseSimulation destination={sim} /> : <ul className="cr-quotes">{preview.map((item) => <li key={item.carrierId} className={item.ok ? '' : 'is-off'}>
           <b>{item.name}</b>
           {item.ok ? <><span>{ZONE_LABEL[item.zone]} · {etaLabel(item.etaMin, item.etaMax)}</span><strong>{item.collect ? (item.feeRial ? `پس‌کرایه + ${rial(item.feeRial)} ریال` : 'پس‌کرایه') : item.free ? 'رایگان' : `${rial(item.feeRial)} ریال`}</strong>{item.freeBy && <small className="sa-sub">{item.freeBy}</small>}</> : <span>{item.reason}</span>}
-        </li>)}{!preview.length && <li className="is-off">هیچ روش ارسالی فعال نیست.</li>}</ul>
+        </li>)}{!preview.length && <li className="is-off">هیچ روش ارسالی فعال نیست.</li>}</ul>}
       </section>
     </div></fieldset>
   </div>

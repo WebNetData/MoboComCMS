@@ -1,0 +1,10 @@
+.picker { border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--fg); min-inline-size: 0; }
+.picker summary { padding: 12px; min-block-size: 44px; cursor: pointer; font-weight: 600; }
+.body { display: grid; gap: 10px; padding: 0 12px 12px; }
+.body select, .body button { min-block-size: 44px; min-inline-size: 0; max-inline-size: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
+.body button { cursor: pointer; justify-self: start; }
+.body section { display: grid; gap: 10px; padding: 12px; border-inline-start: 3px solid var(--primary); background: var(--bg); border-radius: 8px; }
+.body p { margin: 0; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hint, .body small { color: var(--muted); line-height: 1.8; }
+.picker :is(summary,button,select):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.body button:disabled, .body select:disabled { opacity: .6; cursor: default; }

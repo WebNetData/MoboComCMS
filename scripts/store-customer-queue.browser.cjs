@@ -1,0 +1,24 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright')
+const f=JSON.parse(fs.readFileSync('var/professional/customer-queue.private.json','utf8')),scope=process.argv.find(value=>value.startsWith('--scope='))?.slice(8)||'queued';assert.equal(f.baseURL,'http://localhost:3128');assert(['queued','offline','waiting'].includes(scope))
+const out='var/professional/customer-queue-browser';fs.mkdirSync(out,{recursive:true});const result={scope,views:[],checks:[],errors:[]}
+const endpoint=`/api/store/orders/${f.orderId}/operations?view=queue`
+async function view(page,name){
+ await page.evaluate(source=>{const script=document.createElement('script');script.nonce=document.querySelector('script[nonce]')?.nonce||'';script.textContent=source;document.head.appendChild(script)},fs.readFileSync(require.resolve('axe-core'),'utf8'))
+ const root=page.getByRole('region',{name:'نوبت و زمان تقریبی شروع خدمت'}),violations=await root.evaluate(root=>window.axe.run(root,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}).then(value=>value.violations)),overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)
+ await root.screenshot({path:path.join(out,name+'-surface.png'),animations:'disabled',caret:'initial'});await page.screenshot({path:path.join(out,name+'.png'),fullPage:true,animations:'disabled',caret:'initial'})
+ result.views.push({name,overflow,violations:violations.map(value=>value.id)});assert.equal(violations.length,0,name+JSON.stringify(violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))));assert(!overflow,name+' overflow')
+}
+;(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
+ const context=await browser.newContext({baseURL:f.baseURL,locale:'fa-IR',viewport:{width:1440,height:980}});await context.addCookies(f.buyerCookies);await context.route('**/*',route=>new URL(route.request().url()).origin===f.baseURL||/^(data|blob):/.test(route.request().url())?route.continue():route.abort())
+ const page=await context.newPage();page.setDefaultTimeout(60000);page.setDefaultNavigationTimeout(120000);page.on('pageerror',error=>result.errors.push(error.message));page.on('response',response=>{if(response.status()>=500&&new URL(response.url()).origin===f.baseURL&&new URL(response.url()).pathname.startsWith('/api/'))result.errors.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`)})
+ const panel=page.getByRole('region',{name:'نوبت و زمان تقریبی شروع خدمت'})
+ try{
+  const ready=page.waitForResponse(response=>response.url().endsWith(endpoint)&&response.status()===200,{timeout:120000});await page.goto(`/dashboard/orders/${f.orderId}`,{waitUntil:'domcontentloaded'});await ready
+  if(scope==='queued'){await panel.getByText('بازهٔ برآوردی شروع:',{exact:true}).waitFor();await panel.getByText('جایگاه تقریبی:',{exact:false}).waitFor();assert.equal(await panel.locator('a').count(),0,'no other buyer/staff links exposed')}
+  else if(scope==='offline'){await panel.getByText('زمان شروع فعلاً مشخص نیست؛',{exact:false}).waitFor();assert.equal(await panel.getByText('بازهٔ برآوردی شروع:',{exact:true}).count(),0)}
+  else{await panel.getByRole('heading',{name:'منتظر اقدام شما',exact:true}).waitFor();assert.equal(await panel.getByText('جایگاه تقریبی:',{exact:false}).count(),0)}
+  const refreshed=page.waitForResponse(response=>response.url().endsWith(endpoint)&&response.status()===200);await panel.getByRole('button',{name:'تازه‌سازی نوبت',exact:true}).click();await refreshed
+  for(const [width,theme] of scope==='queued'?[[1440,'light'],[1440,'dark'],[390,'light'],[390,'dark']]:[[390,'dark']]){await page.setViewportSize({width,height:980});await context.addCookies([{name:'theme',value:theme,url:f.baseURL}]);await page.reload({waitUntil:'domcontentloaded'});await panel.waitFor();await panel.getByRole('button',{name:'تازه‌سازی نوبت',exact:true}).waitFor();const prompt=page.getByRole('dialog',{name:'اعلان‌ها'});if(await prompt.isVisible())await prompt.getByRole('button',{name:'بعداً',exact:true}).click();await view(page,`${scope}-${width}-${theme}`)}
+  assert.deepEqual(result.errors,[]);result.checks.push(scope==='queued'?'Actual mixed-order queue band, historical start window and manual refresh':scope==='offline'?'Actual offline unknown time, no invented start window':'Actual waiting-customer state has no queue rank or ETA')
+ }catch(error){await page.screenshot({path:path.join(out,`failure-${scope}.png`),fullPage:true}).catch(()=>{});fs.writeFileSync(path.join(out,`failure-${scope}.txt`),(await page.locator('body').innerText()).slice(0,12000));throw error}
+}finally{fs.writeFileSync(path.join(out,`results-${scope}.json`),JSON.stringify(result,null,2));await browser.close()};console.log(JSON.stringify(result))})().catch(error=>{console.error(error);process.exitCode=1})

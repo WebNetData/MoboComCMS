@@ -1,0 +1,87 @@
+{
+  "feature": 15,
+  "scope": "Optional same-buyer consolidation of two to five paid first-party physical orders, with exact destination and carrier eligibility, one waybill and separate paid invoices.",
+  "runtime": "Existing Docker Desktop mobocom-app running on localhost:3000 with its original image",
+  "postgres": {
+    "migrations": 292,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-shipment-consolidation",
+      "store-shipping-checkout",
+      "store-packing",
+      "store-redelivery",
+      "store-delivery-changes"
+    ]
+  },
+  "browser": {
+    "views": [
+      {
+        "stage": "buyer",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "staff",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "first",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      },
+      {
+        "stage": "second",
+        "violations": [],
+        "overflow": false,
+        "errors": []
+      }
+    ],
+    "scope": "Buyer requested consolidated shipment from the first order. Manager issued the shared waybill from the second order and handed it off. Both buyer pages rendered the same code and waybill. Buyer history link contrast was corrected and the affected check was rerun."
+  },
+  "fixture": "Both synthetic orders, their separate invoices, the shared waybill, users, and the scoped temporary carrier setting were removed.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "schemaParity": "passed",
+    "syntax": "passed",
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": {
+      "errors": 0,
+      "warnings": 10
+    }
+  },
+  "limits": [
+    "Consolidation applies to the same buyer, destination, delivery window, currency and prepaid or free carrier. Pickup, collect, marketplace, mixed virtual and physical orders are outside this scope.",
+    "Carrier handoff was synthetic and did not invoke an external carrier or change either original invoice."
+  ],
+  "runtimeSha256": {
+    "prisma/migrations/20270520120000_shipment_consolidations/migration.sql": "d8d750617cef27c01868d574fc4221075b6ae5403f1d67499ecbe2cec795dca1",
+    "prisma/release-manifest.json": "b6dbf4397765f88e74c055649b4879a85d28041cf179afc3e9551d6613ee8fb1",
+    "prisma/schema.postgresql.prisma": "1b89542dfd93fd53f495dd0a301300f3b8cc6f14f6cb49f33aefc0087f67e2d1",
+    "prisma/schema.prisma": "3f98a078a9bc8d6366e6d511d0bbd73ea81f984a70bbabc8aa8ac53e640c6720",
+    "scripts/run-pg-checks.cjs": "ba9b30e544cae4ccbb1ea1086ae445cc708e2480de8ad338df93ec9adfdd6b00",
+    "scripts/store-shipment-consolidation.connected.cjs": "fadd165cebf78584180fbf2506c5056ee7c4c8fb02a6dc093f25843d7abd50bc",
+    "scripts/store-shipment-consolidation.fixture.cjs": "473706d85c5165e09e30ddb34e97b63473b167c822ff57a5e120854ed4c33363",
+    "src/app/admin/store/orders/[id]/ShipmentPanel.tsx": "3f0c8b82768a79411c7abeb88cbe17e3ffd6921a0e23fe7e1261973ef4a5fffa",
+    "src/app/api/admin/shipping/orders/[id]/consolidation/route.ts": "5df5c35e12e77c267da42a900906b42d9b4c877a2d977ebbaf8def9106136cda",
+    "src/app/api/store/orders/[id]/shipment-consolidation/route.ts": "7b3dc6202dad54e0ac76a454486188bb350efeb8847a5e6f31ca6cabe55e4b72",
+    "src/components/store/ShipmentConsolidationPanel.module.css": "cff236fa9d8c0cc9afe4c4376ee56f89963ff4606b569b6bb48e3421a09e7abc",
+    "src/components/store/ShipmentConsolidationPanel.tsx": "64af6162f243204d6884ac79a486a0935c2ca5b3613b104c697dbb0961b21ed3",
+    "src/modules/shipping/domain/consolidation.ts": "05a79931c532f1ba5a80d64ee1dd2609ab082dfc56ac009baa0146b7df4a0e24",
+    "src/modules/shipping/server/carriers/commands.ts": "27f5dc90666898cf5177e9107f12eb3669b44d8979f63d6a8acc6140a622dacf",
+    "src/modules/shipping/server/carriers/consolidation.ts": "e20d4f592abf622e41bef62b1a934cbd26ba20e59a018f245a70cbcadd3201c0",
+    "src/modules/shipping/server/carriers/parcels.ts": "0e4a060f53e4b5d515d90d49d3e9ce49e4348e84ce969f648d867aea48039ef6",
+    "src/modules/shipping/server/carriers/read.ts": "4651875070b3c92f515473c8546a226460d6a38943c3c24e1da87570446662ff",
+    "src/modules/shipping/server/carriers/redelivery.ts": "1c5a8aad106612e5f57515bbd6d2fc13ca323937eb47d08aa6bf395fe277dbbb",
+    "src/modules/shipping/server/http/carriers.ts": "a1381fc9f93cbf8d0af9b9999085bbe79ebef3a8105e02092a7d1acffa71bc66",
+    "src/modules/shipping/server/http/consolidation.ts": "bd42899805c3bca48eb3b20e15a5739968b2875862ab285ac92bd5d05cea4e5f",
+    "src/modules/store/server/delivery-changes.ts": "36731537040a9d3f68ea4df3eea4739ee1e22408434f3f9ccdb95f025a7fa762",
+    "src/modules/store/server/orders.ts": "982e0f532851c41580c50f0debea1a5078414c98f3fb5bb106ec8037a91255d2",
+    "src/modules/store/server/pages/my-orders.tsx": "824586d1ebd7545d21eaf9dd16285e458c63bd7b29f60aa7c66c8553da65df26"
+  }
+}
