@@ -13,26 +13,26 @@ export type CustomerLineDelivery = {
   lineId: number; line: number; productId: number | null; name: string; variantName: string; image: string; quantity: number; kind: string
   mode: LineDeliveryMode; staffFallback: boolean; status: string; statusLabel: string; version: number; deliveredAt: string | null; expiresAt: string | null
   currentVersion: number; versions: DeliveryVersionSummary[]; canRevise: boolean
-  canAccess: boolean; canComplete: boolean; purchaseInfo: ReturnType<typeof readPurchaseInfo>; details: DeliveryDetails | null; codes: string[]
+  canAccess: boolean; canComplete: boolean; canEvaluate: boolean; purchaseInfo: ReturnType<typeof readPurchaseInfo>; details: DeliveryDetails | null; codes: string[]
   files: (DeliveryFileView & { href: string })[]; orderHref: string; supportHref: string; legacyShared: boolean
 }
 
 /** Exact-buyer, current money/refund gates precede any decryption. List mode never decrypts results. */
-export async function customerOrderLineDeliveries(userId: number, orderId: number, includeDetails = false, reader: Prisma.TransactionClient = db, selected?: { lineId: number; version: number }): Promise<CustomerLineDelivery[]> {
+export async function customerOrderLineDeliveries(userId: number, orderId: number, includeDetails = false, reader: Prisma.TransactionClient = db, selected?: { lineId: number; version?: number }): Promise<CustomerLineDelivery[]> {
   const order = await reader.order.findFirst({ where: { id: orderId, userId }, include: {
     invoice: { select: { status: true, paidAt: true } }, productDelivery: true,
     lines: { orderBy: { line: 'asc' }, include: { delivery: { select: { version: true, digitalDelivery: includeDetails, deliveredAt: true, expiresAt: true, erasedAt: true, revisions: { orderBy: { version: 'desc' }, take: 49, select: { version: true, reason: true, createdAt: true, erasedAt: true } } } }, product: { select: { digitalMode: true, codesWhenEmpty: true } } } },
     returns: { where: { status: 'REFUNDED' }, select: { lines: true } },
   } })
   if (!order) return []
-  if (selected) {
+  if (selected?.version !== undefined) {
     const line = order.lines.find(item => item.id === selected.lineId)
     if (!line?.delivery || !deliveryVersion(line.delivery, selected.version)) return []
   }
   // History lists are metadata only. Fetch at most the selected/current revision
   // per line, rather than loading up to49 ciphertexts for every product summary.
   const targets = includeDetails ? order.lines.flatMap(line => {
-    const version = selected?.lineId === line.id ? selected.version : line.delivery?.revisions[0]?.version || 1
+    const version = (selected?.lineId === line.id ? selected.version : undefined) ?? line.delivery?.revisions[0]?.version ?? 1
     return line.delivery && !line.delivery.erasedAt && version > 1 ? [{ lineId: line.id, version }] : []
   }) : []
   const revisionSecrets = targets.length ? await reader.orderLineDeliveryRevision.findMany({ where: { OR: targets, erasedAt: null }, select: { lineId: true, version: true, digitalDelivery: true, fileIds: true } }) : []
@@ -42,8 +42,10 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
   const paid = order.status === 'PAID' && order.invoice?.status === 'PAID'
   const dead = ['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '')
   const legacyShared = order.lines.length > 1 && order.lines.every(line => !line.deliveryMode) && order.productDelivery?.status === 'DELIVERED'
+  const mixedPhysical = legacyShared && order.lines.some(line => line.kind === 'PHYSICAL')
   const accountLabels = accountLineLabels(order.lines)
-  return Promise.all(order.lines.map(async line => {
+  const scopedLines = selected ? order.lines.filter(line => line.id === selected.lineId) : order.lines
+  return Promise.all(scopedLines.map(async line => {
     const mode = lineDeliveryMode(line), purchaseInfo = readPurchaseInfo(line.purchaseInfo)
     const returned = returnedLineQuantity(line.line, line.quantity, order.returns)
     const held = codes.filter(code => code.orderLine === line.line && code.productId === line.productId)
@@ -72,6 +74,8 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
       status = held.length >= line.quantity - returned ? 'DELIVERED' : 'PARTIAL'
       deliveredAt = held.find(code => code.deliveredAt)?.deliveredAt || null
     } else status = order.assigneeId ? 'PROCESSING' : 'PENDING'
+    const ambiguousLegacyDelivery = shared && mixedPhysical && (mode === 'MANUAL' || mode === 'CODES' && held.length < line.quantity)
+    const canEvaluate = status === 'DELIVERED' && canAccess && selected?.version === undefined && returned === 0 && line.sellerId === null && order.saleSource === 'ONLINE' && !ambiguousLegacyDelivery
     if (mode !== 'PHYSICAL' && !expiresAt && deliveredAt && purchaseInfo.validityDays > 0) expiresAt = new Date(deliveredAt.getTime() + purchaseInfo.validityDays * 86400000)
     if (expiresAt && expiresAt <= new Date() && ['DELIVERED', 'PARTIAL'].includes(status)) { status = 'EXPIRED'; canAccess = false }
     if (!['DELIVERED', 'PARTIAL'].includes(status)) canAccess = false
@@ -81,7 +85,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
     if (!canAccess) { details = null; files = []; values = [] }
     return { accountLabel: accountLabels.get(line) || '', lineId: line.id, line: line.line, productId: line.productId, name: line.name, variantName: line.variantName, image: line.image, quantity: line.quantity, kind: line.kind,
       mode, staffFallback: mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF', status, statusLabel: LINE_DELIVERY_LABEL[status] || status, version: receipt?.version || 0, currentVersion: receipt?.currentVersion || 0, versions: receipt?.versions || [], canRevise: canAccess && !!result && (mode === 'MANUAL' || mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF' && !held.length) && (receipt?.currentVersion || 0) < 50, deliveredAt: deliveredAt?.toISOString() || null, expiresAt: expiresAt?.toISOString() || null,
-      canAccess, canComplete: paid && !dead && line.kind === 'VIRTUAL' && !result && line.sellerStatus !== 'CANCELLED' && returned < line.quantity && (mode === 'MANUAL' || mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF' && !held.length) && status !== 'DELIVERED',
+      canAccess, canEvaluate, canComplete: paid && !dead && line.kind === 'VIRTUAL' && !result && line.sellerStatus !== 'CANCELLED' && returned < line.quantity && (mode === 'MANUAL' || mode === 'CODES' && line.product?.codesWhenEmpty === 'STAFF' && !held.length) && status !== 'DELIVERED',
       purchaseInfo, details, codes: values, files, orderHref: `/dashboard/orders/${order.id}`, supportHref: `/dashboard/orders/${order.id}#order-conversation`, legacyShared: shared && mode === 'MANUAL' }
   }))
 }

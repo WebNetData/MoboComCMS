@@ -9,6 +9,27 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Sixteenth slice — optional fulfillment quality scores (#6)
+
+The buyer can rate each fully fulfilled first-party online order line from
+the order page. The 1–5 score is optional, private and associated with the
+exact line. Order managers read the score from the existing order page.
+The evaluation does not change order, delivery or payment state.
+
+The private upgrade and a fresh PostgreSQL database reached migration 282.
+The new evaluation suite and the line delivery, delivery revision and account
+line suites passed. Source/import, architecture and TypeScript checks passed
+for this isolated slice. Edge verified two buyer writes, keyboard selection,
+focus after confirmation and the manager read on desktop and mobile. Seven
+scoped views had zero axe violations and no overflow. A database check
+confirmed both exact scores and the original invoice and delivery states.
+The buyer harness's final reload assertion was updated to wait for the
+persisted rows after its immediate DOM count ran too early. The manager
+read and separate database read passed.
+
+Twenty-one of the 38 selected features are verified locally. See
+[acceptance and ownership](../../specs/store-professional/FULFILLMENT_QUALITY.md).
+
 ## Fifteenth slice — pause sales of a service or plan (#12)
 
 Twenty of the 38 selected features are verified locally. Catalog managers can

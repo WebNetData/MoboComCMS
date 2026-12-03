@@ -21,6 +21,7 @@ import OrderConsultations from '@/components/store/OrderConsultations'
 import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
 import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveryPanel from '@/components/admin/store/OrderLineDeliveryPanel'
+import FulfillmentQualityPanel from '@/components/admin/store/FulfillmentQualityPanel'
 import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-details'
 import DeliveryDetailsEditor, { EMPTY_DELIVERY, draftFromTemplate, type DeliveryDraft } from '@/components/admin/store/DeliveryDetailsEditor'
 import { composeDeliveryDetails } from '@/modules/store/domain/delivery-details'
@@ -117,6 +118,7 @@ export default function StoreOrderPage() {
         {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderFollowupLinks orderId={data.id} onChanged={() => void reload()} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderInputAmendments orderId={data.id} staff onChanged={() => void reload()} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} onChanged={() => void reload()} />}
+        {data.manager && data.saleSource === 'ONLINE' && <FulfillmentQualityPanel key={data.id} orderId={data.id} />}
         {!virtual && <PackingPanel orderId={data.id} onChanged={() => void reload()} />}
         {!virtual && data.manager && <DeliveryChangePanel orderId={data.id} />}
         {data.manager && !virtual && data.orderStatus === 'PAID' && <WarrantyPanel orderId={data.id} />}

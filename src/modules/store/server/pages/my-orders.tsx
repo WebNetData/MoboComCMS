@@ -15,6 +15,7 @@ import OrderEscalations from '@/components/store/expert-operations/OrderEscalati
 import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
 import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveries from '@/components/store/OrderLineDeliveries'
+import FulfillmentQuality from '@/components/store/FulfillmentQuality'
 import { orderShipment } from '@/modules/shipping/server/carriers'
 import { buyerCodes } from '@/modules/store/server/digital-codes'
 import { orderFileProducts } from '@/modules/store/server/product-files'
@@ -27,6 +28,7 @@ import { customerStoreServiceOrders } from '@/modules/store/server/customer-serv
 import OrderConversation from '@/components/store/OrderConversation'
 import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
 import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
+import { buyerFulfillmentQuality } from '@/modules/store/server/fulfillment-quality'
 import { buyerStoreAccess } from '@/modules/store/server/http/line-delivery'
 import { customerOrderActions } from '@/modules/store/server/customer-actions'
 import { serviceCompletionReport } from '@/modules/store/server/completion-report'
@@ -145,14 +147,18 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
   const mixedCart = order.lines.some(line => line.kind === 'PHYSICAL') && order.lines.some(line => line.kind === 'VIRTUAL')
-  const showStoreActions = order.invoiceStatus === 'PAID' && !await buyerStoreAccess(user)
-  const [codes, handoff, serviceOrders, lineDeliveries, actionOrders, report] = await Promise.all([
+  const canAccessStore = !await buyerStoreAccess(user)
+  const showStoreActions = order.invoiceStatus === 'PAID' && canAccessStore
+  const deliveries = mixedCart ? customerOrderLineDeliveries(user, order.id, false).catch(() => undefined) : Promise.resolve(undefined)
+  const [codes, handoff, serviceOrders, mixedLineDeliveries, actionOrders, report, qualityLines] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
-    mixedCart ? customerOrderLineDeliveries(user, order.id, false).catch(() => []) : Promise.resolve([]),
+    deliveries,
     showStoreActions ? customerOrderActions(user, order.id) : null,
     showStoreActions ? serviceCompletionReport(user, order.id) : null,
+    canAccessStore && order.lines.some(line => line.lineId > 0) ? deliveries.then(rows => buyerFulfillmentQuality(user, order.id, rows)) : [],
   ])
+  const lineDeliveries = mixedLineDeliveries ?? []
   const actions = actionOrders?.get(order.id) || []
   const tracker = serviceOrders[0]?.tracker
   // Older deliveries of code orders repeat the codes as text: the codes card above already shows them.
@@ -203,6 +209,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
       </div>)}
     </section>}
     {!hasLineDelivery && fileProducts.map(({ product, access }) => access && <ProductDownloads key={product.id} access={access} slug={product.slug} title={product.name} anchor={`downloads-${product.id}`} />)}
+    <FulfillmentQuality orderId={order.id} lines={qualityLines} />
     <div className="sx-my-grid">
       <section className="sx-my-card">
         <h2>کالاها <small className="num">({fa(order.lines.reduce((sum, line) => sum + line.quantity, 0))})</small></h2>

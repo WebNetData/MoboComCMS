@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  fulfillmentQualityEvaluations OrderLineQualityEvaluation[]
   requestedConsultations StoreConsultation[] @relation("StoreConsultationRequester")
   invitedConsultations StoreConsultation[] @relation("StoreConsultationRecipient")
   heldConsultations StoreConsultation[] @relation("StoreConsultationHolder")
@@ -3756,6 +3757,7 @@ model OrderInputAmendment {
 }
 
 model OrderLine {
+  qualityEvaluation OrderLineQualityEvaluation?
   accountKey String @default("")
   accountLabel String @default("")
   accountSecureRequests OrderSecureRequest[] @relation("OrderLineSecureRequests")
@@ -3801,6 +3803,16 @@ model OrderLine {
   @@unique([id, orderId])
   @@index([productId])
   @@index([sellerId, createdAt])
+}
+
+/// The buyer's private assessment of a fulfilled first-party order line.
+model OrderLineQualityEvaluation {
+  lineId Int @id
+  userId Int
+  rating Int
+  createdAt DateTime @default(now())
+  line OrderLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
 /// Order timeline (status changes, notes); customer-visible rows appear in order tracking.

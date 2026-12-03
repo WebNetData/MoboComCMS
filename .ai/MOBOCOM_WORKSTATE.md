@@ -2,6 +2,11 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #6 verified optional private scores per fully delivered first-party
+line. Fresh PostgreSQL passed the four requested suites at migration 282.
+The buyer and manager browser flows recorded seven scoped axe-clean views.
+Twenty-one of 38 locally implemented, 17 pending.
+
 Store #12 now verifies targeted sales pauses through manager save, customer
 selection and resumption. Twenty of 38 locally implemented, 18 pending.
 The fresh 281-migration run passed four connected suites. Actual Edge passed

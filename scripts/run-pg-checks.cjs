@@ -21,6 +21,7 @@ const CHECKS = [
   'store-checkout-review',
   'store-account-lines',
   'store-sale-pauses',
+  'store-fulfillment-quality',
   'store-customer-workspace',
   'store-mixed-secure',
   'store-line-delivery',
