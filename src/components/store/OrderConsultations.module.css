@@ -1,0 +1,142 @@
+.panel {
+  display: grid;
+  gap: var(--sds-size-space-300);
+  min-inline-size: 0;
+  padding: var(--sds-size-space-400);
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-400);
+  background: var(--card);
+  color: var(--text);
+}
+
+.panel :is(h2, h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel h2 {
+  font-size: var(--sds-typography-scale-03);
+}
+
+.panel h3 {
+  font-size: var(--sds-typography-scale-02);
+}
+
+.panel p {
+  line-height: 1.8;
+}
+
+.line,
+.actions {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sds-size-space-200);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  justify-content: space-between;
+}
+
+.panel :is(button, select, summary) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.panel button[aria-disabled='true'] {
+  opacity: .6;
+  cursor: default;
+}
+
+.panel :is(button, select, textarea, summary, h2, h3, .historyRows):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.form,
+.field,
+.surface,
+.reply,
+.historyRows li {
+  display: grid;
+  gap: var(--sds-size-space-200);
+  min-inline-size: 0;
+}
+
+.form {
+  max-inline-size: 38rem;
+}
+
+.field :is(select, textarea) {
+  inline-size: 100%;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.form button,
+.surface > button {
+  justify-self: start;
+}
+
+.surface {
+  padding: var(--sds-size-space-300);
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-200);
+  background: var(--bg);
+}
+
+.reply,
+.error {
+  padding-inline-start: var(--sds-size-space-200);
+  border-inline-start: 2px solid var(--border);
+}
+
+.error {
+  border-color: var(--danger);
+}
+
+.message {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: var(--sds-typography-scale-02);
+  overflow-wrap: anywhere;
+}
+
+.history {
+  border-block-start: 1px solid var(--border);
+}
+
+.panel summary {
+  inline-size: fit-content;
+  padding-block: var(--sds-size-space-200);
+  cursor: pointer;
+}
+
+.disclosure > summary {
+  font-weight: var(--sds-typography-weight-semibold);
+}
+
+.historyRows {
+  margin: 0;
+  padding: 0 var(--sds-size-space-100);
+  list-style: none;
+  max-block-size: 24rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.historyRows li {
+  padding-block: var(--sds-size-space-200);
+}
+
+.historyRows li + li {
+  border-block-start: 1px solid var(--border);
+}

@@ -1,2 +1,2 @@
 export { requestOrderEscalation, decideOrderEscalation } from './escalations/commands'
-export { paidEscalationOrder, escalationView } from './escalations/state'
+export { paidEscalationOrder, escalationView, escalationWorkOpen } from './escalations/state'

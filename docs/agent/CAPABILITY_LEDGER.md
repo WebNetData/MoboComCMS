@@ -21,7 +21,12 @@ migrations/5 suites,33 units/types/gates,12 actual browser views, DB/mutation pr
 independent review passed;15 source/runtime hashes. Local40 adds manager-private escalation/canonical expertise-capacity reassignment,
 kept HELD/steps/warranty and old protected-value cancellation. Fresh277 migrations/
 5 suites,33 units/types/gates,25 actual browser views, post-DB/stale-work mutation
-and independent source review passed;14 hashes. Sixteen of38 locally implemented,22pending. No new continuation PR/deployment.
+and independent source review passed;14 hashes. Local43 adds bounded internal
+consultation through canonical Support notes and exact current recipient/assignment
+grants, no whole-order access or financial/work changes. Fresh278 migrations/five
+suites,33 units/types/gates,19 actual scoped browser views, original paid/internal
+count proof, restored away-back mutant and independent source-only review passed;
+15 hashes match. Seventeen of38 locally implemented,21pending. No new continuation PR/deployment.
 First eight owner-merged PR562/main babd17fc. Local4 passed6 native PG suites,
 29 units,12 browser views, source review, start-guard mutation/restoration and17
 source/runtime hashes; original input history and financial snapshots preserved.

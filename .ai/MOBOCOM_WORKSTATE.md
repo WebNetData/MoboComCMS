@@ -51,7 +51,14 @@ Native/private and fresh277 migrations/5 suites,33 units/types/gates,25 actual s
 browser views, one real handoff and explicit new-holder resume, original paid/input/
 physical/warranty DB proof, restored stale-work mutant and independent source review
 passed. Fourteen source/runtime hashes match. Sixteen of38 locally implemented;
-22remain. Next43 scoped internal specialist consultation through Support/Store.
+22remained at slice11. Twelfth43 adds scoped internal consultation through canonical
+Support messages, exact recipient/current holder/latest assignment event and30min
+grant, max3 concurrent invitations/max8/order, no full-order access or work/money
+change. Native/private and fresh278 migrations/five suites,33 units/types/gates,
+19 actual scoped browser views, post-browser original money/internal-count proof,
+restored away-back mutant and independent source-only review passed;15 hashes match.
+Seventeen of38 locally implemented;21remain. Next46 canonical ordinary notification
+coalescing/urgent immediate routing. Latest receipt is consultations2026-12-03.
 Genuine preorder
 needs future allocation/release gates, not a mere label. Latest full evidence is
 in the existing Store professional handoff and escalation receipt.

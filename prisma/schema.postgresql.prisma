@@ -9,6 +9,10 @@ datasource db {
 }
 
 model User {
+  requestedConsultations StoreConsultation[] @relation("StoreConsultationRequester")
+  invitedConsultations StoreConsultation[] @relation("StoreConsultationRecipient")
+  heldConsultations StoreConsultation[] @relation("StoreConsultationHolder")
+  consultationDecisions StoreConsultation[] @relation("StoreConsultationDecider")
   orderPauseDecisions OrderPauseRequest[]
   escalationDecisions OrderEscalation[] @relation("StoreEscalationDecider")
   escalationOriginalWork OrderEscalation[] @relation("StoreEscalationOriginal")
@@ -764,6 +768,7 @@ model ResellerBotUpdate {
 }
 
 model Ticket {
+  storeConsultations StoreConsultation[]
   /// Explicit same-buyer Store follow-up link; source history stays in place.
   storePrimaryTicketId Int?
   storePrimaryTicket Ticket? @relation("StoreFollowupLinks", fields: [storePrimaryTicketId], references: [id], onDelete: Restrict)
@@ -835,6 +840,8 @@ model TicketDepartment {
 }
 
 model TicketMessage {
+  consultationQuestion StoreConsultation? @relation("StoreConsultationQuestion")
+  consultationReply StoreConsultation? @relation("StoreConsultationReply")
   /// First opposite-party viewport receipt; null is unknown, never inferred from polling.
   recipientViewedAt DateTime?
   id        Int      @id @default(autoincrement())
@@ -847,6 +854,36 @@ model TicketMessage {
   ticket    Ticket   @relation(fields: [ticketId], references: [id])
   user      User     @relation(fields: [userId], references: [id])
   attachments TicketAttachment[]
+}
+
+model StoreConsultation {
+  id Int @id @default(autoincrement())
+  ticketId Int
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  questionMessageId Int @unique
+  questionMessage TicketMessage @relation("StoreConsultationQuestion", fields: [questionMessageId], references: [id], onDelete: Cascade)
+  replyMessageId Int? @unique
+  replyMessage TicketMessage? @relation("StoreConsultationReply", fields: [replyMessageId], references: [id], onDelete: SetNull)
+  requestedById Int?
+  requestedBy User? @relation("StoreConsultationRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  consultantId Int?
+  consultant User? @relation("StoreConsultationRecipient", fields: [consultantId], references: [id], onDelete: SetNull)
+  holderId Int?
+  holder User? @relation("StoreConsultationHolder", fields: [holderId], references: [id], onDelete: SetNull)
+  assignmentEventId Int @default(0)
+  topic String
+  status String @default("REQUESTED")
+  version Int @default(1)
+  requestKey String @unique
+  requestHash String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedById Int?
+  decidedBy User? @relation("StoreConsultationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decisionHash String @default("")
+  @@index([ticketId, createdAt])
+  @@index([consultantId, status, expiresAt])
 }
 
 model TicketAttachment {

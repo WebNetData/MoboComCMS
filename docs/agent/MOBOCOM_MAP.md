@@ -25,7 +25,11 @@ suites,33 units/types/gates,12 scoped browser views, mutation and independent so
 review passed;15 source/runtime hashes match. Local40 adds manager-private escalation and canonical expert change, existing queue,
 kept HELD/steps/warranty and revoked old secure values. Fresh277 migrations/5 suites,
 33 units/types/gates,25 scoped browser views, post-DB proof, stale-work mutant and
-independent review passed;14 hashes. Sixteen of38 locally implemented;22pending.
+independent review passed;14 hashes. Local43 adds internal Support-note consultation
+with current holder/latest assignment/expiry/exact-recipient grants and no full order
+access. Fresh278 migrations/five suites,33 units/types/gates,19 actual scoped browser
+views, post-DB proof/restored mutant/independent source review and15 hashes passed.
+Seventeen of38 locally implemented;21pending.
 Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free

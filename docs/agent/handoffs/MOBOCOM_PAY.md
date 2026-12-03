@@ -1,3 +1,16 @@
+## Store internal-consultation compatibility — 2026-12-03
+
+Store43 adds explicit limited invitations referencing canonical internal Support
+messages. Current paid/manual/holder/latest-assignment-event/expiry grants never
+authorize full order/ticket/paid inputs/files. Profile lock bounds invites; claims,
+exact replay and strict audit protect writes. No buyer acknowledgment, financial,
+assignment or work/delivery mutation. Native/private and fresh278 migrations/five
+suites,33 units/types/gates,19 actual scoped browser views, post-browser exact
+internal counts/original paid2500/no Wallet proof, detected/restored away-back
+mutant,15 hashes and independent source-only review passed. Reviewer ran no tests.
+No full Pay release/upgrade/provider/production or full erase/refund-race claim.
+[Scope, evidence and rollback](STORE_PROFESSIONAL.md#twelfth-slice--scoped-internal-specialist-consultation-43).
+
 ## Store manager-review compatibility — 2026-12-03
 
 Store40 records customer requests and manager-only review/canonical expert changes.

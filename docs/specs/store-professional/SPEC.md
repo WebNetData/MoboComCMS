@@ -372,3 +372,41 @@ no reassignment on replay after later handoff, request/decision/cancel/complete 
 transactional audit rollback and original money/physical facts. Actual buyer request/
 cancel/unknown retry, manager queue/review/resolve/reject/reassign, former-holder
 access and new-holder continuation, scoped themed/mobile browser and mutation gate.
+
+## Scoped internal specialist consultation (#43)
+
+Extend the canonical Support primary Store ticket and internal TicketMessage owner.
+An invitation references one server-created internal question and optional single
+internal reply; bodies/files are never copied into a second chat model. Canonical
+identity FKs, typed closed topics, version claims, UUID/hash replay and strict audit.
+Current Store holder or order manager can explicitly invite/cancel; exact invited
+active Store staff can answer once or decline. No buyer notification/acknowledgment,
+assignment change, work progression, delivery, price or financial mutation.
+
+Eligible invitation targets reuse configured expert product/current-step skill and
+leased presence. Consultation does not reserve fulfillment capacity. Lock the target
+profile before enforcing max3 unexpired pending invitations; max8 history/order.
+Invitation expires after30minutes. Bind to the current holder and latest canonical
+ASSIGNED event (including away-and-back); paid owned invoice, active unerased buyer
+and remaining first-party frozen MANUAL service must still hold. Handoff/completion/
+refund/erasure closes the consultant projection and write grant. Expired/stale grants
+do not expose question/answer in the recipient inbox; requester/current holder/manager
+retains internal history. An invalidated invitation may consume its bounded pending
+slot until its30minute expiry; there is no second queue sweeper or automatic reassignment.
+
+Recipient inbox returns only invitation ID/version, closed topic, escaped nonsecret
+question/reply, timestamps and own display name. No order ID, customer identity,
+product, amounts, paid inputs, files, receipts or unrelated notes. Never broaden
+orderVisibility/ticket access for a consultation. Question/answer max2000 plain chars,
+existing secret detection, no attachments/OTP/password fields or auto-copied context.
+Deleting/erasing canonical messages removes/redacts consultation content too.
+
+V1 private/no-store Admin GET/POST order/:id/consultations and GET/POST
+store/consultations (recipient ID command); Origin/strict limits/bounded closed body.
+GET creates nothing. Explicit preview/manual send, exact body/key unknown-write retry,
+error/read-only states, RTL/theme/mobile/a11y, canonical Admin navigation.
+Native tests cover both scopes, foreign users/IDs, revoked staff, stale/expired/
+completion/erasure/away-and-back grants, quotas and races, idempotency, audit rollback,
+private note/file isolation and unchanged money/work/primary workflow. Actual browser
+request/recipient answer/decline/cancel, hidden details, unknown-response retry and
+scoped axe/visual evidence; deliberate scoped grant removal must fail regression.

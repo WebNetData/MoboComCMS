@@ -38,6 +38,91 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Twelfth slice — scoped internal specialist consultation (#43)
+
+Eleventh40 committed7a39fe51. Twelfth43 is locally implemented on the same
+continuation branch; seventeen of38 implemented,21pending. Support owns the
+canonical primary Store Ticket/internal TicketMessage. StoreConsultation holds
+only explicit message references, canonical User FKs, typed topic/status, TTL,
+assignment binding and version/UUID/hash receipts. Both schemas and additive
+20270506120000_store_consultations are registered; private client/DB278 migrations.
+No parallel chat, identity, assignment, queue, role or attachment system.
+
+Current Store holder or order manager may explicitly invite/cancel; exact invited
+active Store staff may answer once/decline. Product/current frozen-step skill (or
+configured first step before initialization) and leased presence reuse canonical
+expert candidates; bounded UI30 does not authorize writes. Consultation does not
+reserve fulfillment capacity. Profile lock enforces max3 unexpired pending invites;
+max8/order,30minute expiry. Bind to current holder AND latest canonical ASSIGNED
+event, so away-and-back never restores a grant. Active unerased buyer, owned paid
+invoice and remaining first-party frozen MANUAL service must remain. Invalidated
+pending invitations may occupy a slot until their bounded TTL; no second sweeper.
+
+Recipient inbox returns exact nonsecret question/reply, closed topic, timestamps,
+own display name and controls. No order/customer/product/amount/paid-input/file,
+receipt or unrelated private/public note. It never grants full order/ticket access.
+Canonical internal message erasure/redaction removes its content here too; no body
+copy. Question/reply are bounded plain text using existing secret detector and
+sanitizer; no attachments/account credentials/OTP. Internal writes leave public
+ticket status/assignment/response timers untouched. Only generic staff Inbox
+notifications; no customer acknowledgment, work progression, delivery or money write.
+
+Order/row claims and strict audit are atomic; invitation replay precedes fresh
+quota checks, decisions bind actor/body/version and replay is harmless. Recipient
+read locks candidate orders in sorted order and rereads content/status after locks.
+Decision commits its one-order transaction before reading the full recipient inbox,
+avoiding a cross-order lock inversion. GET creates no thread. Admin navigation uses
+the existing Store manifest and permission-filtered tabs. Current holder/manager
+panel and recipient inbox require preview/manual send, show bounded history, errors
+and exact unknown-write retry surviving GET refresh. Buyer UI has no internal panel.
+
+Executed evidence:
+- Private UID1000/no-env native suite passed: holder/exact recipient/Origin/closed
+  nonsecret input scope, actual whole-ticket403/order404, minimal DTO/private-note
+  isolation, no read-created thread, skill/presence refusal, UUID/body replay,
+  stale/expiry/away-back/explicit erased-buyer and completion refusals, canonical
+  question redaction, audit rollback, true answer/cancel one winner, concurrent
+  invitation cap3, two-order simultaneous answers, max8 quota and unchanged paid
+  line/Invoice/work/physical/wallet. Fixture setup respects existing profile max50,
+  terminal erased identities and independent initialization; bulk quota assertions
+  call the same owner directly rather than consume the unrelated HTTP rate budget.
+- Fresh mobocom_pay_test_consultations_20261203 applied all278 migrations from empty
+  and passed five suites: consultations, escalations, expert-operations, followup-links,
+  expert-order-ticket. Thirty-three Store hub units, TypeScript7.0.2, architecture,
+  source3684/moneyUI3686, parity, manifest40releases18unreleased and diff gates passed.
+- Six actual Edge scopes/19 distinct views at1440/390 light/dark: holder request
+  preview zero POST, actual commit-response-loss + refresh + exact UUID/body retry;
+  recipient minimal inbox/full-order refusal, answer preview/manual response and
+  exact lost-response retry; holder history/two further invitations, recipient
+  decline, holder cancel, actual buyer no private content/acknowledgment. Scoped
+  axe0/overflow0/API5xx0; preview and dark mobile screenshots inspected. Buyer cold
+  route used task-only restart; owner3000 untouched. Native retained same-recipient
+  history from other eligible fixture orders can appear in its own inbox, with the
+  same minimal grant projection; no whole-order context is exposed.
+- Post-browser PG proved exact PROCEDURE/ANSWERED, TROUBLESHOOTING/CANCELLED,
+  DELIVERY_REVIEW/DECLINED, allversion2; three questions/one internal answer and
+  exact create/answer/decline/cancel audit counts despite replay. Primary remains
+  OPEN/no public response timers/current holder; work ACTIVE/version1/step0/frozen
+  review-pay/warranty7; original paid2500/input/invoice/physicalPENDING; no ASSIGNED,
+  Wallet or line delivery. Harness corrected its expected chronological outcomes
+  to the actual explicitly selected topics, without loosening write assertions.
+- Removing latest-assignment-event binding caused native away-and-back refusal
+  to fail (unexpected200); exact runtime bytes restored and full native passed.
+  Fifteen source/runtime hashes match. Scoped Semgrep3rules/13TS files0findings/
+  errors, redacted Gitleaks0. Doctor5files0errors14warnings:12 inherited,2 new
+  shared-hook utility/status heuristic advisories; no suppressions. No broad
+  maintainability certification. Independent source-only review and final narrowed
+  navigation/postcommit projection/first-step followup found no blocker; reviewer
+  ran no tests. [Sanitized receipt](../evidence/store-professional-consultations-2026-12-03.json).
+
+No full Pay release/upgrade/live-provider/production action, full eraseAccount,
+concurrent refund/erasure campaign or unrelated visual-equivalence claim. Disable
+new consultation UI/API/navigation with compatible code for rollback; retain
+additive metadata and canonical internal messages/history. Never broaden ordinary
+ticket/order access or remove paid/assignment/expiry guards. Remaining selected IDs:
+5,6,9,11,12,13,14,15,19,20,21,29,31,33,35,36,37,38,46,48,52. Next46 ordinary
+notification coalescing/urgent immediate routing through canonical Notifications.
+
 ## Eleventh slice — escalation/customer-requested expert change (#40)
 
 Tenth slice47 committed `9fd28d3a`. Eleventh slice40 is locally implemented on the
