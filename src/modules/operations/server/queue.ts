@@ -36,6 +36,11 @@ const HANDLERS: Record<string, { run: Handler }> = {
   } },
   'downloads.health': { run: async (payload, job) => (await import('@/modules/downloads/server/health')).runHealthBatch(job.checkpoint) },
   'store.file-integrity': { run: async (_payload, job) => (await import('@/modules/store/server/file-integrity')).checkStoreFileIntegrity(job.checkpoint) },
+  'store.digital-gift': { run: async payload => {
+    const id = Number(payload.giftId)
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2_147_483_647) throw new Error('Invalid digital gift ID')
+    return (await import('@/modules/store/server/digital-gifts')).notifyDigitalGift(id)
+  } },
   'ai.engineering': { run: async payload => (await import('@/modules/ai/server/engineering')).runEngineeringStep(payload) },
   'journal.editorial-decision': { run: async payload => (await import('@/modules/journal/server/review-notifications')).deliverReviewDecision(payload) },
   'journal.comment-published': { run: async payload => {

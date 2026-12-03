@@ -30,7 +30,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |15|Consolidate physical shipments across own orders|Store, Shipping|Audit pending|
 |17|Account ownership and use restrictions|Catalog purchase terms|Implemented; actual Admin save/public and frozen terms passed|
 |18|Product/region/plan activation guide|Catalog purchase terms, Store|Implemented; units and actual scoped guides passed|
-|19|Scheduled digital gifts with secure recipient access|Store gifts, Identity, Notifications|Audit pending|
+|19|Scheduled digital gifts with secure recipient access|Store gifts, Identity, Notifications|Verified on local PostgreSQL and in buyer and recipient browser flows ([spec](DIGITAL_GIFTS.md))|
 |20|Checkout funnel reporting by product/device/stage|Analytics, Store reports|Verified locally on PostgreSQL and in the purchase and report browser flows|
 |21|Admin purchase/shipping simulator without a real sale|Checkout policy, Shipping|Verified locally with shared buyer carrier quotes and two browser layouts|
 |29|Deposit and remaining balance before delivery|Billing, Wallet, Store|Audit pending|

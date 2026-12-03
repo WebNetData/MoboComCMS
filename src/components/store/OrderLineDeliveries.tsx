@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react'
 import type { CustomerLineDelivery } from '@/modules/store/server/line-delivery'
 import styles from './OrderLineDeliveries.module.css'
 import { PurchaseTermsAndGuides } from './PurchasePromise'
+import DigitalGiftSchedule from './DigitalGiftSchedule'
 
 type LineSummary = { accountLabel?: string; lineId: number; line: number; name: string; variantName: string; quantity: number; kind: string }
 type Response = { line: CustomerLineDelivery }
@@ -69,6 +70,7 @@ function LineDelivery({ orderId, line }: { orderId: number; line: LineSummary })
         {!data.codes.length && !data.details?.items.length && !data.details?.note && !data.files.length && <p>جزئیات تحویل برای این کالا ثبت نشده است.</p>}
       </div>}
     </>}
+    {data?.canGift && !selectedVersion && <DigitalGiftSchedule orderId={orderId} lineId={line.lineId} />}
     {data?.canAccess && <PurchaseTermsAndGuides info={data.purchaseInfo} purchasedPlan={line.variantName} />}
     {data?.status === 'EXPIRED' && <p className={styles.feedback}>مدت اعتبار این تحویل پایان یافته است. برای راهنمایی با پشتیبانی همین سفارش تماس بگیرید.</p>}
     {data?.status === 'PARTIAL' && <p className={styles.feedback}>بخشی از تعداد سفارش تحویل شده است؛ وضعیت باقی‌مانده را از پشتیبانی پیگیری کنید.</p>}

@@ -1,0 +1,55 @@
+.schedule {
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 12px;
+  background: var(--card);
+  min-inline-size: 0;
+}
+.schedule summary {
+  padding: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.schedule > .body { padding: 0 12px 12px; }
+.body { display: grid; gap: 12px; margin: 0; min-inline-size: 0; }
+.body p { margin: 0; line-height: 1.8; }
+.body label { display: grid; gap: 6px; min-inline-size: 0; }
+.body input:not(:global(.jdate-proxy)), .body textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface, var(--card));
+  color: var(--fg);
+  font: inherit;
+}
+.body button:not([class]) {
+  min-block-size: 44px;
+  justify-self: start;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface, var(--card));
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.body .primary {
+  min-block-size: 44px;
+  justify-self: start;
+  padding: 6px 12px;
+  background: var(--sds-color-background-brand-default);
+  color: var(--sds-color-text-brand-on-brand);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.schedule :is(summary, button, input, textarea):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.body button:disabled { cursor: default; opacity: .7; }

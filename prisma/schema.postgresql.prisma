@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  receivedStoreGifts StoreDigitalGift[] @relation("StoreGiftRecipient")
   fulfillmentQualityEvaluations OrderLineQualityEvaluation[]
   requestedConsultations StoreConsultation[] @relation("StoreConsultationRequester")
   invitedConsultations StoreConsultation[] @relation("StoreConsultationRecipient")
@@ -3790,6 +3791,7 @@ model OrderInputAmendment {
 }
 
 model OrderLine {
+  digitalGifts StoreDigitalGift[]
   qualityEvaluation OrderLineQualityEvaluation?
   prerequisiteVersion Int @default(0)
   prerequisiteStepKey String?
@@ -3842,6 +3844,25 @@ model OrderLine {
   @@index([prerequisiteLineId, orderId])
   @@index([productId])
   @@index([sellerId, createdAt])
+}
+
+model StoreDigitalGift {
+  id Int @id @default(autoincrement())
+  lineId Int
+  orderId Int
+  line OrderLine @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
+  recipientId Int
+  recipient User @relation("StoreGiftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  requestKey String @unique
+  requestedUsername String
+  message String @default("")
+  releaseAt DateTime
+  notifiedAt DateTime?
+  cancelledAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([lineId, orderId])
+  @@index([recipientId, releaseAt, id])
+  @@index([notifiedAt, cancelledAt, releaseAt])
 }
 
 /// The buyer's private assessment of a fulfilled first-party order line.

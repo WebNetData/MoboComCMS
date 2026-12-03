@@ -2,6 +2,11 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #19 verified Tehran-time scheduled digital gifts for first-party
+automatic codes and purchased files. Fresh PostgreSQL at 291 migrations,
+five native suites and three Edge views on port 3000 passed. Thirty-three of
+38 features verified locally. Remaining: 13, 15, 29, 33 and 36.
+
 Store #38 completed catalog and order attachment recalls, with exact paid
 access attribution and deduplicated order notices. Fresh PostgreSQL at 290
 migrations, the worker and three Edge views on port 3000 passed. Thirty-two of

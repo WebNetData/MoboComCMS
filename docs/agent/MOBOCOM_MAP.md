@@ -1,3 +1,6 @@
+Store professional #19 joins exact paid digital line delivery, canonical
+recipient identity, the existing Operations queue, Inbox and buyer Purchases.
+
 Store professional #38 connects Store code batches and private attachments to
 the existing stock, paid order, delivery correction and notification owners.
 

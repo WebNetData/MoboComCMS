@@ -9,6 +9,26 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-seventh slice — scheduled digital gifts (#19)
+
+The buyer schedules a delivered first-party automatic code or purchased file
+from its order line using Tehran time and the recipient's MoboCom username.
+Entitlement is bound to the exact recipient account. The buyer keeps their
+purchase and can cancel the schedule before release. The recipient opens the
+gift in Purchases. The Inbox notice carries a dashboard link and no code.
+Order, refund, recall and availability checks apply to display and download.
+
+The original main container applied migration 291. Five checks passed on a
+fresh local PostgreSQL as UID1000 without .env. Edge on port 3000 verified
+buyer scheduling, pre-release absence and opening the released gift. The
+buyer and recipient panels passed scoped axe and had no viewport overflow.
+The local background scheduler stays disabled. The queue dispatcher and the
+synthetic recipient's Inbox event ran explicitly. Synthetic rows were removed.
+[Executed evidence](../evidence/store-professional-digital-gifts-2026-12-03.json).
+
+Thirty-three of 38 features are locally verified. Remaining IDs are
+13, 15, 29, 33 and 36.
+
 ## Twenty-sixth slice — order and catalog file recalls (#38 complete)
 
 Managers can recall the exact private attachment in the product or order

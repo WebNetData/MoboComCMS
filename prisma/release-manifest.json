@@ -1220,6 +1220,7 @@
     "20270515120000_store_requested_documents",
     "20270516120000_store_line_prerequisites",
     "20270517120000_store_code_batches",
-    "20270518120000_store_file_recall"
+    "20270518120000_store_file_recall",
+    "20270519120000_store_digital_gifts"
   ]
 }

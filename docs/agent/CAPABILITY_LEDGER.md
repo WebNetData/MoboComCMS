@@ -1,3 +1,6 @@
+Store professional #19 verifies scheduled digital gift access for the exact
+recipient account, with Tehran timing, cancellation and existing Inbox delivery.
+
 Store professional #38 verifies exact code and file recall, order attribution
 and remediation through the existing product, order and Inbox surfaces.
 
