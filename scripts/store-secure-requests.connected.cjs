@@ -18,13 +18,14 @@ let moduleOn = true
 const load = sourceLoader({
   '@/platform/database/prisma': { db },
   'next-auth/jwt': { getToken: async ({ req }) => ({ uid: req.headers.get('x-fixture-user'), authAt: Date.now() }) },
-  '@/extensions/server/modules': { moduleGuard: async id => id === 'store' && !moduleOn ? Response.json({ error: 'off' }, { status: 404 }) : null },
+  '@/extensions/server/modules': { isModuleEnabled: async () => moduleOn, moduleGuard: async id => id === 'store' && !moduleOn ? Response.json({ error: 'off' }, { status: 404 }) : null },
   '@/platform/http/rate-limit': { rateLimitStrict: async () => ({ ok: true }) },
   '@/modules/notifications/server/inbox': { createInboxEvent: async event => { inbox.push(event) } },
   '@/platform/audit/server': { auditAdminStrict: async event => { audits.push(event) } },
 })
 const route = load('src/modules/store/server/http/secure-requests.ts')
 const svc = load('src/modules/store/server/secure-requests.ts')
+const { orderConversationNoticeCurrent } = load('src/modules/store/server/order-conversation/notifications.ts')
 const url = (id, admin) => `${admin ? '/api/admin' : '/api'}/store/orders/${id}/secure-requests`
 const base = 'http://localhost'
 
@@ -56,6 +57,101 @@ async function mustOne(rows, message) {
   assert.ok(result, message || JSON.stringify(rows))
   assert.equal(rows.filter(row => row.status === 200).length, 1, JSON.stringify(rows))
   return result
+}
+
+async function checkDocuments(first, second, buyer, stranger, specialist, colleague) {
+  const bytes = Buffer.from('%PDF-1.4\nSynthetic document content\n%%EOF')
+  const revised = Buffer.from('%PDF-1.4\nSynthetic revised document\n%%EOF')
+  const request = async orderId => {
+    const result = await call('POST', orderId, specialist, { action: 'request', requestKey: randomUUID(), label: 'مدرک آزمایشی', kind: 'DOCUMENT' }, { admin: true })
+    assert.equal(result.status, 201, JSON.stringify(result.data))
+    return result.data.request.id
+  }
+  const id = await request(first.id)
+  const initialNotice = inbox.at(-1)
+  assert.equal(await orderConversationNoticeCurrent(initialNotice), true)
+  async function upload(orderId, actor, docRequest, { content = bytes, key = randomUUID(), expected = 0, origin = base } = {}) {
+    const req = new NextRequest(base + url(orderId, false) + `?document=${docRequest}&expected=${expected}`, {
+      method: 'POST', headers: { 'x-fixture-user': String(actor.id), 'content-type': 'application/octet-stream', 'x-upload-key': key, ...(origin ? { origin } : {}) },
+      body: content, ...(content instanceof ReadableStream ? { duplex: 'half' } : {}),
+    })
+    return (await route.POST_customer(req, { params: Promise.resolve({ id: String(orderId) }) })).status
+  }
+  async function download(actor, docId) {
+    const req = new NextRequest(base + url(first.id, true) + `?request=${id}&document=${docId}`, {
+      headers: { 'x-fixture-user': String(actor.id) },
+    })
+    return route.GET_admin(req, { params: Promise.resolve({ id: String(first.id) }) })
+  }
+  assert.equal((await call('POST', first.id, buyer, { id, value: 'use document upload' })).status, 404)
+  assert.equal(await upload(first.id, stranger, id), 404)
+  assert.equal(await upload(second.id, buyer, id), 409)
+  assert.equal(await upload(first.id, buyer, id, { origin: '' }), 403)
+  assert.equal(await upload(first.id, buyer, id, { content: Buffer.from('<html>synthetic</html>') }), 415)
+  assert.equal(await upload(first.id, buyer, id, {
+    content: new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(2 * 1024 * 1024 + 1)); controller.close() } }),
+  }), 413)
+
+  const key = randomUUID()
+  const responses = await Promise.all([upload(first.id, buyer, id, { key }), upload(first.id, buyer, id, { key })])
+  assert.deepEqual(responses.sort(), [200, 201])
+  assert.equal(await upload(first.id, buyer, id, { key, content: revised }), 409)
+  const original = await db.orderSecureDocument.findFirstOrThrow({ where: { requestId: id } })
+  const submissionNotice = inbox.at(-1)
+  assert.equal(await orderConversationNoticeCurrent(initialNotice), false)
+  assert.equal(await orderConversationNoticeCurrent(submissionNotice), true)
+  assert.equal(await upload(first.id, buyer, id, { key, expected: original.id }), 409)
+  assert.equal(original.version, 1)
+  assert(original.encryptedBytes.startsWith('store:v1:'))
+  assert(!original.encryptedBytes.includes(bytes.toString('base64')))
+  const view = (await call('GET', first.id, buyer)).data.requests.find(row => row.id === id)
+  assert.deepEqual(view.documents, [{ id: original.id, version: 1, status: 'SUBMITTED', correction: null, format: 'pdf' }])
+  assert.equal((await download(colleague, original.id)).status, 403, 'unassigned specialist cannot retrieve document')
+  assert.equal((await download(buyer, original.id)).status, 403)
+  const read = await download(specialist, original.id)
+  assert.equal(read.status, 200)
+  assert.match(read.headers.get('Content-Disposition'), /^attachment/)
+  assert.equal(read.headers.get('Cache-Control'), 'private, no-store')
+  assert.deepEqual(Buffer.from(await read.arrayBuffer()), bytes)
+
+  const review = (documentId, action, reason) => call('POST', first.id, specialist, { id, action, documentId, reason }, { admin: true })
+  assert.equal((await review(original.id, 'document-correct', 'free text')).status, 400)
+  assert.equal((await review(original.id, 'document-correct', 'ILLEGIBLE')).status, 200)
+  const correctionNotice = inbox.at(-1)
+  assert.equal(await orderConversationNoticeCurrent(initialNotice), false, 'initial reminder stays obsolete after reopening')
+  assert.equal(await orderConversationNoticeCurrent(submissionNotice), false)
+  assert.equal(await orderConversationNoticeCurrent(correctionNotice), true)
+  assert.equal(await orderConversationNoticeCurrent({ ...correctionNotice, userId: stranger.id }), false)
+  assert.equal((await download(specialist, original.id)).status, 409)
+  assert.equal(await upload(first.id, buyer, id, { content: revised }), 409, 'an earlier upload form cannot replace a returned revision')
+  assert.equal(await upload(first.id, buyer, id, { key, expected: original.id }), 409, 'consumed key cannot create a later revision')
+  assert.equal(await upload(first.id, buyer, id, { content: revised, expected: original.id }), 201)
+  assert.equal(await orderConversationNoticeCurrent(correctionNotice), false)
+  const versions = await db.orderSecureDocument.findMany({ where: { requestId: id }, orderBy: { version: 'asc' } })
+  assert.equal(versions[0].status, 'RETURNED')
+  assert.equal(versions[0].encryptedBytes, '')
+  assert.equal(versions[0].correction, 'ILLEGIBLE')
+  assert.equal((await review(original.id, 'document-accept')).status, 409, 'review compares the exact revision')
+  assert.equal((await review(versions[1].id, 'document-accept')).status, 200)
+  assert.equal((await download(specialist, versions[1].id)).status, 409)
+  assert.equal((await db.orderSecureDocument.findUniqueOrThrow({ where: { id: versions[1].id } })).encryptedBytes, '')
+
+  const expiring = await request(first.id)
+  const retained = await request(second.id)
+  assert.equal(await upload(first.id, buyer, expiring), 201)
+  assert.equal(await upload(second.id, buyer, retained), 201)
+  await db.orderSecureRequest.update({ where: { id: expiring }, data: { expiresAt: new Date(Date.now() - 10_000) } })
+  await svc.cleanupExpiredOrderSecureRequests()
+  const expiredDocument = await db.orderSecureDocument.findFirstOrThrow({ where: { requestId: expiring } })
+  assert.equal(expiredDocument.status, 'CLOSED')
+  assert.equal(expiredDocument.encryptedBytes, '')
+  const active = await db.orderSecureDocument.findFirstOrThrow({ where: { requestId: retained } })
+  assert(active.encryptedBytes, 'expiry cleanup preserves another active document')
+  assert.equal((await call('POST', second.id, specialist, { action: 'cancel', id: retained }, { admin: true })).status, 200)
+  assert.equal((await db.orderSecureDocument.findUniqueOrThrow({ where: { id: active.id } })).encryptedBytes, '')
+  assert(inbox.some(event => event.dedupeKey === `store-secure-document:${original.id}:correction` && event.userId === buyer.id))
+  assert(!JSON.stringify({ inbox, audits }).includes('Synthetic document content'))
+  console.log('Protected documents: bounded upload, ownership, replay, download, correction, erasure and exact review passed')
 }
 
 async function main() {
@@ -169,6 +265,7 @@ async function main() {
 
   assert.ok(audits.every(item => !JSON.stringify(item.metadata || {}).includes(answerValue)), 'audit metadata excludes the submitted secret')
   assert.equal(await db.orderSecureRequest.count({ where: { orderId: { in: ids.orders }, encryptedValue: answerValue } }), 0)
+  await checkDocuments(first, second, buyer, stranger, specialist, colleague)
   console.log('Store secure requests: holder isolation, same-site writes, expiry, encryption, safe views, one-time consumption and cleanup passed')
 }
 

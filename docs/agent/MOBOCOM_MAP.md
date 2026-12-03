@@ -1,3 +1,8 @@
+Store professional #14 and #52 extend the Store secure-request owner, buyer
+and expert panels, Inbox sender checks and the existing fulfillment cleanup to
+cover protected requested documents. Store #35 extends Shipping parcel events
+and buyer/public tracking projections.
+
 Store professional #31 extends the Store secure-request pane with an
 assignment-bound readiness signal and Inbox notice. #21 connects the
 shipping calculator to Catalog variants and the buyer carrier quote owner.

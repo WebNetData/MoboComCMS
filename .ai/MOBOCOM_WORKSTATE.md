@@ -2,6 +2,13 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #14 and #52 implement protected requested documents within the secure
+conversation panel. The current holder reviews the exact submitted revision.
+Correction, acceptance and expiry erase private bytes while preserving status
+history. Migration 287 and four clean local PostgreSQL suites passed.
+Six scoped Edge views passed on port 3000, including retained correction history
+and removal of submitted bytes. Thirty of 38 locally implemented, eight pending.
+
 Store #35 adds parcel-specific failed attempts and estimated retry days. Existing
 Docker Desktop main on port 3000 applied migration 286 and passed three Edge
 views. Twenty-eight of 38 locally implemented, 10 pending.

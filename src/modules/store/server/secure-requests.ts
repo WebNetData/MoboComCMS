@@ -5,20 +5,20 @@ import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { encryptDigitalDelivery, decryptDigitalDelivery } from '@/modules/catalog/server/digital-delivery'
-import { ORDER_CONVERSATION_SCOPE, isMixedOrder } from '@/modules/store/server/order-conversation/scope'
-import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 import { lockOrderWork, type OrderWorkScope } from '@/modules/store/server/order-work'
 import { lockOrderDispatch } from '@/modules/store/server/packing'
 import type { InputReadiness } from '@/modules/store/domain/input-readiness'
 import { StoreError } from '@/modules/store/domain/store'
 import { secureLineContext, assertSecureLine, expireInactiveLineRequests } from './secure-requests/lines'
+import { activeExpert, ownedOrder, requestWorkIsActive } from './secure-requests/context'
+import { documentViews, eraseClosedSecureDocuments } from './secure-requests/documents'
 import { parseSecureAnswer, parseSecureRequest, secureRequestView, MAX_SECURE_REQUESTS, type SecureRequestView } from '@/modules/store/domain/secure-request'
 
 type Client = Prisma.TransactionClient
 type Row = { lineId?: number | null; lineLabel?: string; id: number; orderId: number; requestedById: number; requestKey: string; label: string; kind: string; status: string; encryptedValue: string; expiresAt: Date; answeredAt: Date | null; consumedAt: Date | null; createdAt: Date }
 const VIEW = { lineId: true, id: true, label: true, kind: true, status: true, expiresAt: true } as const
+export { readRequestedDocument, reviewRequestedDocument, secureDocumentNoticeCurrent, submitRequestedDocument, validateDocumentUploadKey } from './secure-requests/documents'
 const fail = (message: string, status = 409, code?: string) => new StoreError(message, status, code)
-const safeView = (row: Pick<Row, keyof typeof VIEW>): SecureRequestView => secureRequestView(row)
 function mapTransactionConflict(error: unknown, message: string): never {
   if (error && typeof error === 'object' && ['P2002', 'P2034'].includes(String((error as { code?: unknown }).code))) throw fail(message, 409, 'CONFLICT')
   throw error
@@ -30,29 +30,7 @@ async function expireOrder(tx: Client, orderId: number, assigneeId: number | nul
     where: { orderId, OR: [{ status: { in: ['OPEN', 'ANSWERED'] }, expiresAt: { lte: now } }, ...(assigneeId === null ? [{ status: { in: ['OPEN', 'ANSWERED'] } }] : [{ requestedById: { not: assigneeId }, status: { in: ['OPEN', 'ANSWERED'] } }])] },
     data: { status: 'CANCELLED', encryptedValue: '' },
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
-}
-
-async function ownedOrder(tx: Client, orderId: number, userId?: number) {
-  const order = await tx.order.findFirst({
-    where: { id: orderId, status: 'PAID', invoice: { is: { status: 'PAID' } }, ...ORDER_CONVERSATION_SCOPE, ...(userId === undefined ? {} : { userId }) },
-    select: {
-      id: true, userId: true, assigneeId: true, updatedAt: true,
-      assignee: { select: { role: true, status: true, erasedAt: true } },
-      lines: { select: { kind: true } }, productDelivery: { select: { status: true } },
-    },
-  }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
-  if (!order || order.userId === null || !order.productDelivery) throw fail('سفارش مجازی پرداخت‌شده پیدا نشد', 404, 'ORDER_NOT_FOUND')
-  return order
-}
-
-/** Preserve the original window for all-virtual orders. Mixed orders remain
- * open while an eligible manual or staff-fallback code line is incomplete. */
-async function requestWorkIsActive(tx: Client, order: Awaited<ReturnType<typeof ownedOrder>>) {
-  if (!isMixedOrder(order.lines)) return ['PENDING', 'PROCESSING'].includes(order.productDelivery?.status || '')
-  if (['CANCELLED', 'RETURNED'].includes(order.productDelivery?.status || '')) return false
-  const lines = await customerOrderLineDeliveries(order.userId!, order.id, false, tx)
-  return lines.some(line => (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback)
-    && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status))
+  await eraseClosedSecureDocuments(tx, now, { orderId })
 }
 
 async function readinessContext(tx: Client, orderId: number) {
@@ -71,9 +49,6 @@ function readinessView(context: Awaited<ReturnType<typeof readinessContext>>, ex
 }
 
 const readinessNoticeKey = (revision: string) => `store:input-ready:${revision}`
-const activeExpert = (order: Awaited<ReturnType<typeof ownedOrder>>) =>
-  order.assignee?.role === 'ADMIN' && order.assignee.status === 'ACTIVE' && order.assignee.erasedAt === null
-
 export async function changeInputReadiness(input: {
   orderId: number; userId: number; action: 'ready' | 'withdraw'; expected: string | null
   authorize: (tx: Client) => Promise<boolean>
@@ -127,9 +102,16 @@ async function claimBuyerOrder(tx: Client, order: Awaited<ReturnType<typeof owne
   if (!changed.count) throw fail('وضعیت سفارش تغییر کرد؛ دوباره بارگیری کنید', 409, 'ORDER_CHANGED')
 }
 
-async function rows(tx: Client, orderId: number): Promise<Row[]> {
-  const [requests, context] = await Promise.all([tx.orderSecureRequest.findMany({ where: { orderId }, orderBy: { id: 'asc' } }), secureLineContext(tx, orderId)])
-  return requests.map(row => ({ ...row, ...(row.lineId ? { lineLabel: context.labels.get(row.lineId) || '' } : {}) })) as Row[]
+async function views(tx: Client, orderId: number): Promise<SecureRequestView[]> {
+  const [requests, context, documents] = await Promise.all([
+    tx.orderSecureRequest.findMany({ where: { orderId }, orderBy: { id: 'asc' }, select: VIEW }),
+    secureLineContext(tx, orderId),
+    documentViews(tx, orderId),
+  ])
+  return requests.map(row => ({
+    ...secureRequestView({ ...row, lineLabel: row.lineId ? context.labels.get(row.lineId) : undefined }),
+    ...(row.kind === 'DOCUMENT' ? { documents: documents.get(row.id) ?? [] } : {}),
+  }))
 }
 
 export async function adminSecureRequestContext(orderId: number, actorId: number, scope: OrderWorkScope) {
@@ -140,7 +122,7 @@ export async function adminSecureRequestContext(orderId: number, actorId: number
     await expireOrder(tx, orderId, order.assigneeId, new Date())
     const context = await secureLineContext(tx, orderId)
     const readiness = readinessView(await readinessContext(tx, orderId), actorId, new Date())
-    return { requests: (await rows(tx, orderId)).map(safeView), accountLines: context.accountLines, requiresLineSelection: context.requiresLineSelection, readiness }
+    return { requests: await views(tx, orderId), accountLines: context.accountLines, requiresLineSelection: context.requiresLineSelection, readiness }
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
 }
 
@@ -155,7 +137,7 @@ export async function customerSecureRequestContext(orderId: number, userId: numb
     const readiness = order.assigneeId && activeExpert(order) && await requestWorkIsActive(tx, order)
       ? readinessView(await readinessContext(tx, orderId), order.assigneeId, new Date())
       : null
-    return { requests: (await rows(tx, orderId)).map(safeView), readiness }
+    return { requests: await views(tx, orderId), readiness }
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
 }
 
@@ -179,7 +161,7 @@ export async function requestSecureInput(input: {
       const priorMinutes = Math.round((prior.expiresAt.getTime() - prior.createdAt.getTime()) / 60_000)
       if ((prior.lineId ?? null) !== lineId || prior.orderId !== input.orderId || prior.requestedById !== input.actor.id || prior.label !== parsed.label || prior.kind !== parsed.kind || priorMinutes !== parsed.minutes) throw fail('شناسهٔ درخواست قبلاً برای مورد دیگری استفاده شده است', 409, 'REQUEST_KEY_CONFLICT')
       if (prior.status === 'OPEN' && prior.expiresAt > new Date()) {
-        const requests = (await rows(tx, input.orderId)).map(safeView)
+        const requests = await views(tx, input.orderId)
         return { request: requests.find(row => row.id === prior.id)!, requests, replayed: true }
       }
       throw fail('این درخواست قبلاً استفاده یا منقضی شده است', 409, 'REQUEST_KEY_USED')
@@ -193,13 +175,13 @@ export async function requestSecureInput(input: {
     await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'CUSTOMER_ACTION_REQUIRED', note: 'برای ادامهٔ رسیدگی، پاسخ امن مشتری لازم است', visible: false, actorId: input.actor.id } })
     if (order.userId === null) throw fail('حساب مشتری سفارش در دسترس نیست', 409)
     await createInboxEvent({
-      userId: order.userId, kind: 'STORE_ACTION_REQUIRED', dedupeKey: `store-secure:${created.id}:request`,
+      userId: order.userId, kind: 'STORE_ACTION_REQUIRED', dedupeKey: `${created.kind === 'DOCUMENT' ? 'store-secure-document' : 'store-secure'}:${created.id}:request`,
       titleEn: 'The specialist needs information for your order', titleFa: 'کارشناس برای ادامهٔ سفارش به پاسخ شما نیاز دارد',
       bodyEn: 'Open your order to provide the requested information securely.', bodyFa: 'برای ثبت امن پاسخ، جزئیات سفارش را باز کنید.',
       href: `/dashboard/orders/${input.orderId}`, expiresAt: created.expiresAt,
     }, tx)
     await auditAdminStrict({ req: input.req, actor: input.actor, action: 'store.order.secure_request.open', targetType: 'order_secure_request', targetId: created.id, metadata: { orderId: input.orderId, kind: created.kind, expiresAt: created.expiresAt.toISOString() } }, tx)
-    const requests = (await rows(tx, input.orderId)).map(safeView)
+    const requests = await views(tx, input.orderId)
     return { request: requests.find(row => row.id === created.id)!, requests, replayed: false }
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
 }
@@ -209,7 +191,7 @@ export async function answerSecureInput(orderId: number, userId: number, id: num
   return db.$transaction(async tx => {
     const order = await ownedOrder(tx, orderId, userId)
     await expireOrder(tx, orderId, order.assigneeId, new Date())
-    const request = await tx.orderSecureRequest.findFirst({ where: { id, orderId, status: 'OPEN', expiresAt: { gt: new Date() } } }) as Row | null
+    const request = await tx.orderSecureRequest.findFirst({ where: { id, orderId, kind: { not: 'DOCUMENT' }, status: 'OPEN', expiresAt: { gt: new Date() } } }) as Row | null
     if (!request) throw fail('درخواست فعال پیدا نشد؛ از کارشناس بخواهید درخواست تازه‌ای بفرستد', 404, 'REQUEST_NOT_FOUND')
     await claimBuyerOrder(tx, order, request, userId)
     if (request.lineId) await assertSecureLine(tx, orderId, request.lineId)
@@ -223,7 +205,7 @@ export async function answerSecureInput(orderId: number, userId: number, id: num
       bodyEn: 'Open the assigned order to use the response.', bodyFa: 'برای دریافت پاسخ امن، سفارش واگذارشده را باز کنید.',
       href: `/admin/store/orders/${orderId}`,
     }, tx)
-    return { requests: (await rows(tx, orderId)).map(safeView) }
+    return { requests: await views(tx, orderId) }
   }, { isolationLevel: 'Serializable' }).catch(error => mapTransactionConflict(error, 'پاسخ هم‌زمان ثبت شد؛ صفحه را تازه کنید'))
 }
 
@@ -242,7 +224,7 @@ export async function consumeSecureInput(input: { req: NextRequest; orderId: num
     if (!claimed.count) throw fail('پاسخ هم‌زمان دریافت یا منقضی شد', 409, 'ANSWER_CONSUMED')
     await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'SECURE_REPLY_CONSUMED', note: 'کارشناس پاسخ امن مشتری را دریافت کرد', visible: false, actorId: input.actor.id } })
     await auditAdminStrict({ req: input.req, actor: input.actor, action: 'store.order.secure_request.consume', targetType: 'order_secure_request', targetId: request.id, metadata: { orderId: input.orderId, kind: request.kind } }, tx)
-    return { value, requests: (await rows(tx, input.orderId)).map(safeView) }
+    return { value, requests: await views(tx, input.orderId) }
   }).catch(error => mapTransactionConflict(error, 'پاسخ هم‌زمان دریافت شد؛ صفحه را تازه کنید'))
 }
 
@@ -253,9 +235,10 @@ export async function cancelSecureInput(input: { req: NextRequest; orderId: numb
     if (order.assigneeId !== input.actor.id || !await requestWorkIsActive(tx, order)) throw fail('فقط کارشناس مسئول هنگام رسیدگی می‌تواند درخواست را لغو کند', 403, 'NOT_YOUR_WORK')
     const changed = await tx.orderSecureRequest.updateMany({ where: { id: input.id, orderId: input.orderId, requestedById: input.actor.id, status: { in: ['OPEN', 'ANSWERED'] } }, data: { status: 'CANCELLED', encryptedValue: '' } })
     if (!changed.count) throw fail('درخواست فعال پیدا نشد', 404, 'REQUEST_NOT_FOUND')
+    await eraseClosedSecureDocuments(tx, new Date(), { requestId: input.id })
     await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'SECURE_REQUEST_CANCELLED', note: 'درخواست امن مشتری لغو شد', visible: false, actorId: input.actor.id } })
     await auditAdminStrict({ req: input.req, actor: input.actor, action: 'store.order.secure_request.cancel', targetType: 'order_secure_request', targetId: input.id, metadata: { orderId: input.orderId } }, tx)
-    return { requests: (await rows(tx, input.orderId)).map(safeView) }
+    return { requests: await views(tx, input.orderId) }
   })
 }
 
@@ -265,7 +248,9 @@ export async function cancelLineSecureInputs(tx: Client, orderId: number, lineId
 }
 
 /** Scheduler hook: expired answers are erased from the database, not just hidden from readers. */
-export async function cleanupExpiredOrderSecureRequests(client: Pick<Client, 'orderSecureRequest'> = db) {
+export async function cleanupExpiredOrderSecureRequests(client: Pick<Client, 'orderSecureRequest' | 'orderSecureDocument'> = db) {
   const now = new Date()
-  return client.orderSecureRequest.updateMany({ where: { status: { in: ['OPEN', 'ANSWERED'] }, expiresAt: { lte: now } }, data: { status: 'CANCELLED', encryptedValue: '' } })
+  const expired = await client.orderSecureRequest.updateMany({ where: { status: { in: ['OPEN', 'ANSWERED'] }, expiresAt: { lte: now } }, data: { status: 'CANCELLED', encryptedValue: '' } })
+  const documents = await eraseClosedSecureDocuments(client, now)
+  return { count: expired.count + documents.count }
 }

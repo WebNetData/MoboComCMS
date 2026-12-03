@@ -5452,9 +5452,28 @@ model OrderSecureRequest {
   answeredAt DateTime?
   consumedAt DateTime?
   createdAt DateTime @default(now())
+  documents OrderSecureDocument[]
   @@index([orderId, status])
   @@index([status, expiresAt])
   @@index([orderId, lineId, status])
+}
+
+model OrderSecureDocument {
+  id Int @id @default(autoincrement())
+  requestId Int
+  request OrderSecureRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  version Int
+  uploadKey String
+  format String
+  sizeBytes Int
+  status String @default("SUBMITTED")
+  correction String?
+  encryptedBytes String @default("")
+  createdAt DateTime @default(now())
+  reviewedAt DateTime?
+  @@unique([requestId, version])
+  @@unique([requestId, uploadKey])
+  @@index([status, id])
 }
 
 model OrderDeliveryFile {

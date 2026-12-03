@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from '@/platform/routing/navigation'
 import type { InputReadiness } from '@/modules/store/domain/input-readiness'
+import type { SecureRequestView } from '@/modules/store/domain/secure-request'
+import SecureDocumentRequest from './SecureDocumentRequest'
 import s from './SecureRequests.module.css'
 
-type SecureRequest = { id: number; label: string; kind: 'CODE' | 'TEXT'; status: 'OPEN' | 'ANSWERED' | 'CONSUMED' | 'CANCELLED'; expiresAt: string; lineId?: number | null; lineLabel?: string }
+type SecureRequest = SecureRequestView
 type Role = 'staff' | 'customer'
 type Props = { orderId: number; role: Role; disabled?: boolean }
 type AccountLine = { lineId: number; label: string }
@@ -27,6 +29,7 @@ async function call(url: string, signal: AbortSignal, body?: string): Promise<Se
 
 const STATUS: Record<SecureRequest['status'], string> = { OPEN: 'منتظر پاسخ مشتری', ANSWERED: 'پاسخ مشتری رسیده', CONSUMED: 'مصرف شد', CANCELLED: 'پایان‌یافته' }
 const READY_TIME = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' })
+const DOCUMENT_TIME = new Intl.DateTimeFormat('fa-IR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' })
 
 export default function SecureRequests(props: Props) {
   return <SecureRequestsPanel key={`${props.role}-${props.orderId}`} {...props} />
@@ -38,7 +41,7 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
   const [readiness, setReadiness] = useState<InputReadiness | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [label, setLabel] = useState('')
-  const [kind, setKind] = useState<'CODE' | 'TEXT'>('CODE')
+  const [kind, setKind] = useState<SecureRequest['kind']>('CODE')
   const [accountLines, setAccountLines] = useState<AccountLine[]>([])
   const [requiresLineSelection, setRequiresLineSelection] = useState(false)
   const [lineSelection, setLineSelection] = useState('')
@@ -60,7 +63,7 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
   const readyUntil = readiness?.expiresAt ? Date.parse(readiness.expiresAt) : 0
   const isReady = readyUntil > now
   useEffect(() => {
-    const expiresAt = Math.min(...requests.filter(item => item.status === 'OPEN').map(item => Date.parse(item.expiresAt)).filter(value => value > now))
+    const expiresAt = Math.min(...requests.filter(item => item.status === 'OPEN' || item.kind === 'DOCUMENT' && item.status === 'ANSWERED').map(item => Date.parse(item.expiresAt)).filter(value => value > now))
     if (!Number.isFinite(expiresAt)) return
     const timer = window.setTimeout(() => {
       const currentTime = Date.now()
@@ -226,6 +229,10 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
   const createLocked = disabled || busy || !loaded || !!pendingCreate
   const lineLabelId = `secure-line-label-${orderId}`
   const lineHintId = `secure-line-hint-${orderId}`
+  const refreshDocuments = async () => {
+    if (lifecycle.current) await refresh(lifecycle.current.signal)
+    router.refresh()
+  }
   return <section className={s.panel} id={role === 'customer' ? 'order-secure-input' : undefined} aria-labelledby={`secure-title-${orderId}`}>
     <header><h4 id={`secure-title-${orderId}`} ref={title} tabIndex={-1}>درخواست امن اطلاعات</h4><p>کدهای ورود و اطلاعات محرمانه داخل متن گفتگو ارسال نمی‌شوند.</p></header>
     {readiness && loaded && (role === 'customer' || isReady) && <div className={s.readiness}>
@@ -240,11 +247,14 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
     {error && <p className={s.error} role="alert">{error}</p>}
     {readError && <p className={s.error} role="alert">{readError}</p>}
     {requests.length > 0 && <ul className={s.list}>{requests.map(item => <li key={item.id}>
-      <div className={s.rowHead}><b>{item.label}</b><span>{item.status === 'OPEN' && Date.parse(item.expiresAt) <= now ? 'مهلت پاسخ تمام شد' : STATUS[item.status]}</span><time>تا {new Date(item.expiresAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}</time></div>
+      <div className={s.rowHead}><b>{item.label}</b><span>{item.status === 'OPEN' && Date.parse(item.expiresAt) <= now ? 'مهلت پاسخ تمام شد' : item.kind === 'DOCUMENT' && item.status === 'CONSUMED' ? 'مدرک بررسی شد' : STATUS[item.status]}</span><time dateTime={item.expiresAt}>تا {(item.kind === 'DOCUMENT' ? DOCUMENT_TIME : READY_TIME).format(Date.parse(item.expiresAt))}</time></div>
       {item.lineLabel && <p className={s.hint}>حساب مربوط به درخواست <bdi>{item.lineLabel}</bdi></p>}
-      {role === 'customer' && item.status === 'OPEN' && Date.parse(item.expiresAt) > now && <form className={s.form} onSubmit={event => void answer(event, item)}><label><span>{item.kind === 'CODE' ? 'کد یک‌بارمصرف' : item.label}</span><input className="input" dir="ltr" autoComplete="off" type="password" maxLength={500} value={values[item.id] || ''} onChange={event => setValues(current => ({ ...current, [item.id]: event.target.value }))} /></label><button className="btn btn-primary" type="submit" disabled={disabled || busy || !(values[item.id] || '').trim()}>ارسال امن</button></form>}
-      {role === 'staff' && item.status === 'ANSWERED' && <button className="btn btn-primary" type="button" disabled={disabled || busy} onClick={() => void action(item, 'consume')}>مشاهدهٔ یک‌بارهٔ پاسخ</button>}
-      {role === 'staff' && item.status === 'OPEN' && Date.parse(item.expiresAt) > now && <button className="btn btn-ghost" type="button" disabled={disabled || busy} onClick={() => void action(item, 'cancel')}>لغو درخواست</button>}
+      {item.kind === 'DOCUMENT' && <SecureDocumentRequest item={item} endpoint={endpoint} staff={role === 'staff'}
+        active={Date.parse(item.expiresAt) > now && (item.status === 'OPEN' || item.status === 'ANSWERED')}
+        disabled={disabled || busy || !loaded} refresh={refreshDocuments} />}
+      {item.kind !== 'DOCUMENT' && role === 'customer' && item.status === 'OPEN' && Date.parse(item.expiresAt) > now && <form className={s.form} onSubmit={event => void answer(event, item)}><label><span>{item.kind === 'CODE' ? 'کد یک‌بارمصرف' : item.label}</span><input className="input" dir="ltr" autoComplete="off" type="password" maxLength={500} value={values[item.id] || ''} onChange={event => setValues(current => ({ ...current, [item.id]: event.target.value }))} /></label><button className="btn btn-primary" type="submit" disabled={disabled || busy || !(values[item.id] || '').trim()}>ارسال امن</button></form>}
+      {item.kind !== 'DOCUMENT' && role === 'staff' && item.status === 'ANSWERED' && <button className="btn btn-primary" type="button" disabled={disabled || busy} onClick={() => void action(item, 'consume')}>مشاهدهٔ یک‌بارهٔ پاسخ</button>}
+      {role === 'staff' && (item.status === 'OPEN' || item.kind === 'DOCUMENT' && item.status === 'ANSWERED') && Date.parse(item.expiresAt) > now && <button className="btn btn-ghost" type="button" disabled={disabled || busy} onClick={() => void action(item, 'cancel')}>لغو درخواست</button>}
       {secret?.id === item.id && secret.orderId === orderId && item.status === 'CONSUMED' && Date.parse(secret.expiresAt) > now && <div className={s.secret} role="status"><code dir="ltr">{secret.value}</code><button type="button" className="btn btn-ghost" onClick={() => setSecret(null)}>پنهان و پاک‌کردن</button><small>پاسخ از مخزن امن پاک شده است. این مقدار را در گفتگو کپی یا ذخیره نکنید.</small></div>}
     </li>)}</ul>}
     {role === 'staff' && <>
@@ -258,7 +268,7 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
           <small id={lineHintId} className={s.hint}>{accountLines.length ? 'پاسخ فقط برای حساب انتخاب‌شده دریافت می‌شود.' : 'حساب فعالی برای دریافت پاسخ امن وجود ندارد.'}</small>
         </label>}
         <label><span>چه چیزی از مشتری لازم است؟</span><input className="input" maxLength={120} value={label} disabled={createLocked} onChange={event => setLabel(event.target.value)} placeholder="مثلاً کد تأیید ورود" /></label>
-        <label><span>نوع پاسخ</span><select className="input" value={kind} disabled={createLocked} onChange={event => setKind(event.target.value as 'CODE' | 'TEXT')}><option value="CODE">کد کوتاه و یک‌بارمصرف</option><option value="TEXT">متن محرمانه</option></select></label>
+        <label><span>نوع پاسخ</span><select className="input" value={kind} disabled={createLocked} onChange={event => setKind(event.target.value as SecureRequest['kind'])}><option value="CODE">کد کوتاه و یک‌بارمصرف</option><option value="TEXT">متن محرمانه</option><option value="DOCUMENT">فایل مدرک</option></select></label>
         <button type="submit" className="btn btn-secondary" disabled={createLocked || !label.trim() || (requiresLineSelection && !chosenLine)}>درخواست از مشتری</button>
       </form>
       {pendingCreate && <>

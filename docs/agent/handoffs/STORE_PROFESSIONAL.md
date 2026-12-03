@@ -9,6 +9,37 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-third slice — protected requested documents and retention (#14 and #52)
+
+The secure-request owner supports PDF, PNG and JPEG submitted by the exact
+buyer. The current assigned expert can download the exact pending revision,
+accept it or request a correction with a predefined reason. Requests allow
+three versions in 24 hours, with a 2 MiB limit per file. Closed revisions retain
+status and correction history. Secure bytes use existing Store encryption.
+
+Correction, acceptance and explicit cancellation erase the bytes transactionally.
+The existing cleanup erases expired and closed document responses. The open
+request and each correction use the existing action-required notification
+policy with a send-time check of the exact request, revision and assigned actor.
+
+The original Docker Desktop image at port 3000 applied migration 287. All 287
+migrations also applied on a fresh isolated database from the same existing
+container. Four PostgreSQL suites passed. Removing the exact upload revision
+check was detected and the restored check passed. Worker isolation has seven
+passing cases. No outside SMS delivery was invoked.
+
+Six Edge views on port 3000 verified opening, upload, download, returning,
+replacement, acceptance and buyer history. Development compiler restarts
+interrupted first runs. Bounded follow-up views checked persisted responses and
+excluded unrelated requests. Scoped axe checks found no violations. The
+synthetic order, accounts and notification records were removed after confirming
+the paid invoice and both erased revisions. React Doctor reported advisory
+warnings and zero errors.
+[Executed evidence](../evidence/store-professional-requested-documents-2026-12-03.json).
+
+Thirty of 38 features are locally verified. Remaining IDs are
+13, 15, 19, 29, 33, 36, 38 and 48.
+
 ## Twenty-second slice — failed parcel delivery and another attempt (#35)
 
 The scoped Shipping command records a failed attempt against the exact
