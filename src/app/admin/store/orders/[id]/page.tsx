@@ -23,6 +23,8 @@ import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveryPanel from '@/components/admin/store/OrderLineDeliveryPanel'
 import FulfillmentQualityPanel from '@/components/admin/store/FulfillmentQualityPanel'
 import OrderFileIntegrity from '@/components/admin/store/OrderFileIntegrity'
+import PreorderNotice from '@/components/store/PreorderNotice'
+import type { PreorderTerms } from '@/modules/store/domain/purchase-info'
 import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-details'
 import DeliveryDetailsEditor, { EMPTY_DELIVERY, draftFromTemplate, type DeliveryDraft } from '@/components/admin/store/DeliveryDetailsEditor'
 import { composeDeliveryDetails } from '@/modules/store/domain/delivery-details'
@@ -32,7 +34,7 @@ type Detail = Assignment & {
   id: number; createdAt: string; state: { key: string; label: string; tone: string }; fulfilment: string; trackingCode: string; deliveryNote: string
   address: { title: string; recipient: string; phone: string; postalCode: string; address: string; lat: number | null; lng: number | null } | null
   schedule: { date: string; slot: string } | null
-  lines: (InputLine & { productId: number | null; slug: string; name: string; variantName: string; image: string; kind: string; quantity: number; unitPrice: number; listPrice: number; total: number })[]
+  lines: (InputLine & { productId: number | null; slug: string; name: string; variantName: string; image: string; kind: string; quantity: number; unitPrice: number; listPrice: number; total: number; preorder?: PreorderTerms })[]
   currency: string; itemsTotal: number; listTotal: number; discount: number; discountCode: string; shipping: number; total: number; walletApplied: number
   shippingMethod: { carrierId: string; carrierName: string; eta: string; weightGrams: number; collect?: boolean } | null
   invoiceNumber: string; invoiceStatus: string; orderStatus: string; gateway: string; hasDigitalDelivery: boolean; deliveryTemplate: ProductDeliveryTemplate | null
@@ -132,7 +134,7 @@ export default function StoreOrderPage() {
           <header className="sa-card-head"><h2>کالاها</h2><small className="num">{fa(data.lines.reduce((sum, line) => sum + line.quantity, 0))} عدد</small></header>
           <ul className="sa-lines">{data.lines.map((line, index) => <li key={index}>
             {line.image ? <img src={line.image} alt="" /> : <span className="sa-ph" />}
-            <span className="sa-grow">{line.productId ? <Link href={`/admin/store/products/${line.productId}`}><b>{line.name}</b></Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} × <Money value={line.unitPrice} currency={data.currency} /></small></span>
+            <div className="sa-grow">{line.productId ? <Link href={`/admin/store/products/${line.productId}`}><b>{line.name}</b></Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} × <Money value={line.unitPrice} currency={data.currency} /></small>{line.preorder && <PreorderNotice terms={line.preorder} />}</div>
             <Money value={line.total} currency={data.currency} />
             {data.canWork && <LineInputs orderId={data.id} line={line} canErase={data.manager} onErased={(detail) => setData(detail as Detail)} />}
           </li>)}</ul>

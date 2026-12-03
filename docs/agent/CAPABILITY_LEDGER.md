@@ -1,3 +1,6 @@
+Store professional #5 verified scan of preorder terms before payment and
+preservation as purchased. Twenty-six of 38 selected features are verified locally.
+
 Store professional #31 and #21 locally verified five-minute buyer readiness
 and a read-only shipping simulation with a catalog basket. Twenty-five of the
 38 selected Store features are verified locally.

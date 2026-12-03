@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client'
 import { logEvent } from '@/platform/observability/logger'
 import { decryptDigitalDelivery, digitalFingerprint, encryptDigitalDelivery } from '@/modules/catalog/server/digital-delivery'
 import { StoreError } from '@/modules/store/domain/store'
+import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { composeDelivery, maskCode, missingCodes, normalizeCodesWhenEmpty, normalizeDigitalMode, parseCodes, type DeliveredLine, type DigitalMode } from '@/modules/store/domain/digital-codes'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { lockProduct, openOrders, syncCodeStock } from '@/modules/catalog/server/code-stock'
@@ -33,7 +34,7 @@ export async function syncAllCodeStock(limit = 200) {
 }
 
 async function codeProduct(productId: number, client: Prisma.TransactionClient = db) {
-  const product = await client.product.findUnique({ where: { id: productId }, select: { id: true, kind: true, digitalMode: true, openAmount: true, isService: true, variants: { where: { active: true }, select: { id: true, name: true } } } })
+  const product = await client.product.findUnique({ where: { id: productId }, select: { id: true, kind: true, digitalMode: true, openAmount: true, isService: true, purchaseInfo: true, variants: { where: { active: true }, select: { id: true, name: true } } } })
   if (!product) throw new StoreError('محصول پیدا نشد', 404, 'PRODUCT_NOT_FOUND')
   return product
 }
@@ -45,6 +46,7 @@ export async function setDigitalMode(productId: number, value: unknown, client: 
   await lockProduct(client, productId)
   const product = await codeProduct(productId, client), tx = client
   if (mode !== 'MANUAL' && product.kind !== 'VIRTUAL') throw new StoreError('تحویل دیجیتال فقط برای محصول مجازی است')
+  if (mode !== 'MANUAL' && readPurchaseInfo(product.purchaseInfo).preorder) throw new StoreError('پیش از فعال‌کردن تحویل خودکار، پیش‌سفارش را خاموش کنید')
   if (mode === 'FILES' && (product.openAmount || product.isService)) throw new StoreError('تحویل فایل برای خدمت یا سفارش با مبلغ دلخواه فعال نمی‌شود')
   await tx.product.update({ where: { id: productId }, data: { digitalMode: mode } })
   if (mode === 'CODES') return { mode, stock: (await syncCodeStock(tx, productId)) ?? 0 }

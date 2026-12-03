@@ -17,7 +17,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |2|Orders awaiting buyer action|Store, Support, Account|Implemented; native PG and actual browser passed|
 |3|Versioned delivery corrections retaining history|Store line delivery, Media|Implemented; native history/publication/CAS/refund/erasure and8 actual browser views passed|
 |4|Request amended specifications before work begins|Store work, Support|Implemented; native owner/claims/start/erasure/backfill and12 browser views passed|
-|5|Clear preorder terms|Catalog, Checkout, Store|Audit pending|
+|5|Clear preorder terms|Catalog, Checkout, Store|Verified locally with a paid preorder, locked review and retained terms|
 |6|Fulfillment quality evaluation|Store, Reviews|Verified locally on PostgreSQL and in the buyer and manager browser flows|
 |7|Saved nonsecret service destinations|Store, Identity|Implemented; native owner/CAS/quota/erasure and12 actual browser views passed|
 |8|Search phrases converted to visible editable filters|Search, Catalog|Implemented; units/native Catalog and4 actual browser views passed|

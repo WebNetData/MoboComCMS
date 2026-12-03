@@ -16,6 +16,7 @@ import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseR
 import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveries from '@/components/store/OrderLineDeliveries'
 import FulfillmentQuality from '@/components/store/FulfillmentQuality'
+import PreorderNotice from '@/components/store/PreorderNotice'
 import { orderShipment } from '@/modules/shipping/server/carriers'
 import { buyerCodes } from '@/modules/store/server/digital-codes'
 import { orderFileProducts } from '@/modules/store/server/product-files'
@@ -219,7 +220,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
         <h2>کالاها <small className="num">({fa(order.lines.reduce((sum, line) => sum + line.quantity, 0))})</small></h2>
         <ul className="sx-my-lines">{order.lines.map((line, index) => <li key={index}>
           {line.image ? <img src={line.image} alt="" loading="lazy" /> : <span className="sx-my-ph"><StoreIcon name="box" size={24} /></span>}
-          <div>{line.slug ? <Link href={`/products/${line.slug}`}>{line.name}</Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} عدد × <Money amount={line.unitPrice} currency={order.currency} /></small></div>
+          <div>{line.slug ? <Link href={`/products/${line.slug}`}>{line.name}</Link> : <b>{line.name}</b>}{line.variantName && <small>{line.variantName}</small>}<small className="num">{fa(line.quantity)} عدد × <Money amount={line.unitPrice} currency={order.currency} /></small>{line.preorder && <PreorderNotice terms={line.preorder} />}</div>
           <Money amount={line.total} currency={order.currency} />
           {!!line.deviceIdentifiers.length && <ul aria-label="شناسهٔ دستگاه‌های فروخته‌شده">{line.deviceIdentifiers.map((id, at) => <li key={at} dir="ltr">{[id.serial && `Serial: ${id.serial}`, id.imei && `IMEI: ${id.imei}`].filter(Boolean).join(' · ')}</li>)}</ul>}
           {!!line.warranties?.length && <div className="sx-my-given" aria-label="اطلاعات ضمانت ثبت‌شده">

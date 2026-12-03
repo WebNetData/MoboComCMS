@@ -5,7 +5,7 @@ import { adoptEditorStock } from './locations'
 import { RevisionError, type RestoreCommit } from '@/modules/content/server/revisions'
 import { replaceProductRelationships } from '@/modules/catalog/server/product-relationships'
 import { parseProductRelationships } from '@/modules/catalog/domain/product-relationships'
-import { productInput } from '@/modules/catalog/server/product-input'
+import { assertPreorderDelivery, productInput } from '@/modules/catalog/server/product-input'
 import { replaceDeviceCompatibility } from './device-compatibility'
 
 // Catalogue content only. Restoring a description must never rewind stock, money, orders or seller ownership.
@@ -35,7 +35,8 @@ export async function restoreProductRevision(id: number, snapshot: Snapshot, com
     }
     const current = await tx.product.findUniqueOrThrow({ where: { id } }), validated = await productInput(data, current)
     const allowed = new Set<string>([...FIELDS.filter(key => key !== 'id' && key !== 'updatedAt'), ...CONDITION_FIELDS])
-    await tx.product.update({ where: { id }, data: Object.fromEntries(Object.entries(validated.data).filter(([key]) => allowed.has(key))) })
+    const updated = await tx.product.update({ where: { id }, data: Object.fromEntries(Object.entries(validated.data).filter(([key]) => allowed.has(key))) })
+    assertPreorderDelivery(updated)
     // A restored snapshot carries an old sellable count; location-tracked items keep their real units.
     await adoptEditorStock(tx, id)
     const after = (await productRevisionState(id, tx))!

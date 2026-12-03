@@ -1,4 +1,5 @@
 import { EXPERT_FORM_ACCEPTED } from '@/modules/support/domain/service-order-tracker'
+import { readPurchaseInfo, type PreorderTerms } from '@/modules/store/domain/purchase-info'
 import { readGiftOrder } from '@/modules/store/domain/gift-order'
 import { accountLineLabels } from '@/modules/store/domain/account-lines'
 import { assertOrderDispatchReady } from '@/modules/store/server/packing'
@@ -37,6 +38,7 @@ const minorOf = (value: unknown) => {
 export type OrderLineInput = { key: string; label: string; value: string; secret: boolean }
 export type OrderLineView = {
   accountLabel?: string
+  preorder?: PreorderTerms
   productId: number | null; slug: string; name: string; variantName: string; image: string; kind: string; quantity: number; unitPrice: number; listPrice: number; total: number
   /** The order line itself (0 for an order from before carts). */
   lineId: number
@@ -50,7 +52,7 @@ export type OrderLineView = {
 
 type OrderWithLines = {
   id: number; totalMinor: bigint; currency: string; meta: string
-  lines: { accountLabel?: string; accountKey?: string; variantId?: number | null; id?: number; deviceIdentifiers?: string; inputs?: string; inputsErasedAt?: Date | null; openAmountMinor?: bigint; openCurrency?: string; openRate?: string; productId: number | null; name: string; variantName: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; product: { slug: string } | null }[]
+  lines: { accountLabel?: string; accountKey?: string; variantId?: number | null; id?: number; deviceIdentifiers?: string; inputs?: string; inputsErasedAt?: Date | null; openAmountMinor?: bigint; openCurrency?: string; openRate?: string; productId: number | null; name: string; variantName: string; image: string; kind: string; quantity: number; unitPriceMinor: bigint; listPriceMinor: bigint; totalMinor: bigint; purchaseInfo?: string; product: { slug: string } | null }[]
   product: { slug: string; name: string; image: string; kind: string } | null
 }
 
@@ -59,6 +61,7 @@ export function orderLines(order: OrderWithLines): OrderLineView[] {
   const cur = order.currency, labels = accountLineLabels(order.lines)
   if (order.lines.length) return order.lines.map((line) => ({
     accountLabel: labels.get(line) || '',
+    preorder: line.purchaseInfo ? readPurchaseInfo(line.purchaseInfo).preorder : undefined,
     productId: line.productId, slug: line.product?.slug || '', name: line.name, variantName: line.variantName, image: line.image, kind: line.kind,
     quantity: line.quantity, unitPrice: minorToNumber(line.unitPriceMinor, cur), listPrice: line.listPriceMinor ? minorToNumber(line.listPriceMinor, cur) : 0, total: minorToNumber(line.totalMinor, cur),
     lineId: line.id || 0,

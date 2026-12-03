@@ -2,6 +2,10 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #5 verified preorder estimates and delay terms in Catalog, checkout
+review and the immutable order line. Connected PostgreSQL and five actual
+browser views passed. Twenty-six of 38 locally implemented, 12 pending.
+
 Store #21 verified the existing shipping calculator's catalog basket mode
 against the buyer quote, with two browser layouts and zero purchase writes.
 Twenty-five of 38 locally implemented, 13 pending.

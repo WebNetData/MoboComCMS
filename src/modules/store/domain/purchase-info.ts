@@ -1,3 +1,5 @@
+import { tehranDay } from '@/shared/time/day'
+
 export const PURCHASE_FORMATS = ['AUTO', 'FILE', 'ACCOUNT', 'CODE', 'SERVICE', 'PHYSICAL', 'MIXED'] as const
 export type PurchaseFormat = (typeof PURCHASE_FORMATS)[number]
 
@@ -18,8 +20,14 @@ export type AccountTerms = {
 }
 
 export type ActivationGuide = { region: string; plan: string; steps: string[] }
+export type PreorderTerms = { expectedOn: string; delayPolicy: string }
+
+export function preorderIssue(terms: PreorderTerms | undefined, now = new Date()): string {
+  return terms && terms.expectedOn < tehranDay(now) ? 'بازهٔ اعلام‌شدهٔ پیش‌سفارش گذشته است. منتظر اعلام شرایط جدید بمانید.' : ''
+}
 
 export type PurchaseInfo = {
+  preorder?: PreorderTerms
   accountTerms?: AccountTerms
   activationGuides?: ActivationGuide[]
   format: PurchaseFormat
@@ -80,6 +88,19 @@ function validateAccountTerms(input: unknown): AccountTerms | undefined {
     : undefined
 }
 
+function validatePreorder(input: unknown): PreorderTerms | undefined {
+  if (input == null) return undefined
+  const raw = requiredShape(input, ['expectedOn', 'delayPolicy'], 'شرایط پیش‌سفارش')
+  const date = raw.expectedOn
+  if (typeof date !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(date)) throw new Error('تاریخ برآورد آماده‌سازی معتبر نیست')
+  const parsed = new Date(`${date}T00:00:00Z`)
+  if (!Number.isFinite(parsed.getTime()) || !parsed.toISOString().startsWith(date)) throw new Error('تاریخ برآورد آماده‌سازی معتبر نیست')
+  if (typeof raw.delayPolicy !== 'string' || raw.delayPolicy.length > 800 || !cleanText(raw.delayPolicy, 800)) {
+    throw new Error('شرایط تأخیر و انصراف را در حداکثر ۸۰۰ نویسه بنویسید')
+  }
+  return { expectedOn: date, delayPolicy: cleanText(raw.delayPolicy, 800) }
+}
+
 function guideText(input: unknown, limit: number): string {
   if (typeof input !== 'string' || input.length > limit) throw new Error('متن راهنمای فعال‌سازی معتبر نیست یا بیش از حد مجاز است')
   return cleanText(input, limit)
@@ -118,7 +139,7 @@ export function validatePurchaseInfo(input: unknown): PurchaseInfo {
   const raw = parse(input)
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('اطلاعات دریافت محصول باید یک شیء باشد')
   const value = raw as Record<string, unknown>
-  const allowed = new Set([...Object.keys(EMPTY_PURCHASE_INFO), 'accountTerms', 'activationGuides'])
+  const allowed = new Set([...Object.keys(EMPTY_PURCHASE_INFO), 'accountTerms', 'activationGuides', 'preorder'])
   if (Object.keys(value).some(key => !allowed.has(key))) throw new Error('فیلد ناشناخته در اطلاعات دریافت محصول')
   const format = (value.format ?? 'AUTO') as PurchaseFormat
   if (!PURCHASE_FORMATS.includes(format)) throw new Error('روش دریافت محصول معتبر نیست')
@@ -140,7 +161,9 @@ export function validatePurchaseInfo(input: unknown): PurchaseInfo {
   }
   const accountTerms = validateAccountTerms(value.accountTerms)
   const activationGuides = validateActivationGuides(value.activationGuides)
+  const preorder = validatePreorder(value.preorder)
   return {
+    ...(preorder && { preorder }),
     ...(accountTerms && { accountTerms }),
     ...(activationGuides.length > 0 && { activationGuides }),
     format, includes, preparationHours: hours, requirements: text('requirements', 1200),

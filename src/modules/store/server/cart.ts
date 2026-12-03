@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
-import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { preorderIssue, readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { accountLineLabels, independentAccountsAllowed } from '@/modules/store/domain/account-lines'
 import { accountAddRequest, replayAccountAdd, assertIndependentAccountsEnabled } from './cart/accounts'
 import { destinationPauseNotice } from '@/modules/store/server/order-acceptance'
@@ -225,7 +225,7 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnl
   const lines: CartLineView[] = rows.map((row) => {
     const product = row.product
     const variant = row.variantKey ? product.variants.find((v) => v.id === row.variantKey) || null : null
-    const paused = destinationPauseNotice(product, variant?.id ?? null, asOf)
+    const paused = destinationPauseNotice(product, variant?.id ?? null, asOf) || preorderIssue(readPurchaseInfo(product.purchaseInfo).preorder, new Date(asOf))
     const open = openPrices.get(row.id)
     const listed = unitPrice(product, variant, member, undefined, deal)
     const price = open && 'unitMinor' in open ? { ...listed, unitMinor: open.unitMinor, listMinor: 0n } : listed
@@ -343,7 +343,7 @@ async function writeCartAdditions(tx: Prisma.TransactionClient, cartId: number, 
     }
     if (accountKey) await assertIndependentAccountsEnabled(tx)
     const { product, limit: unitLimit } = await purchasable(request.productId, request.variantId, owner.userId, tx)
-    const paused = destinationPauseNotice(product, request.variantId, Date.now())
+    const paused = destinationPauseNotice(product, request.variantId, Date.now()) || preorderIssue(readPurchaseInfo(product.purchaseInfo).preorder)
     if (paused) throw new StoreError(paused, 409, 'STORE_DESTINATION_PAUSED')
     if (unitLimit === 0) throw new StoreError('این کالا ناموجود است', 409, 'OUT_OF_STOCK')
     if (accountKey && !independentAccountsAllowed(product, product.variants.find(row => row.id === variantKey)?.name || '')) throw new StoreError('حساب مستقل فقط برای خدمت دستیِ دارای مشخصات و بدون فروشندهٔ دیگر مجاز است')
@@ -408,7 +408,7 @@ export async function addToCart(owner: CartOwner, input: { productId: unknown; v
   let quantity = Math.max(1, normalizeQuantity(input.quantity ?? 1))
   // Keep the existing pre-creation validation; recheck after taking the cart lock.
   const available = await purchasable(productId, variantId, owner.userId)
-  const paused = destinationPauseNotice(available.product, variantId, Date.now())
+  const paused = destinationPauseNotice(available.product, variantId, Date.now()) || preorderIssue(readPurchaseInfo(available.product.purchaseInfo).preorder)
   if (paused) throw new StoreError(paused, 409, 'STORE_DESTINATION_PAUSED')
   if (available.limit === 0) throw new StoreError('این کالا ناموجود است', 409, 'OUT_OF_STOCK')
   const variantName = available.product.variants.find(variant => variant.id === variantId)?.name || ''
@@ -447,7 +447,7 @@ export async function updateCartLine(owner: CartOwner, lineId: number, quantityI
       return { removed: true }
     }
     const found = await purchasable(line.productId, line.variantKey || null, owner.userId, tx).catch(() => null)
-    const paused = found && destinationPauseNotice(found.product, line.variantKey || null, Date.now())
+    const paused = found && (destinationPauseNotice(found.product, line.variantKey || null, Date.now()) || preorderIssue(readPurchaseInfo(found.product.purchaseInfo).preorder))
     if (paused && quantity > line.quantity) throw new StoreError(paused, 409, 'STORE_DESTINATION_PAUSED')
     // One payment per line: a typed foreign amount is not multiplied.
     const others = await tx.cartLine.findMany({ where: { cartId: cart.id, productId: line.productId, id: { not: line.id } }, select: { quantity: true, variantKey: true } })

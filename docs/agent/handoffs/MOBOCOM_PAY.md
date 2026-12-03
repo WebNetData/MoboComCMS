@@ -129,6 +129,15 @@ quotation recovery browser and actual delayed-invoice race remain unrun. See the
 second-slice Store receipt. The full requested backlog is still in progress.
 No live provider, funds or production action ran.
 
+## Preorder terms in checkout — 2026-12-03
+
+A new preorder requires the existing final-review proof. Placement compares
+preorder terms under the Catalog lock before creating the order or invoice.
+Existing invoice and Wallet owners continue settlement. Local PostgreSQL and
+browser evidence verified the accepted terms, stale-review rejection, one
+synthetic Wallet purchase and immutable sold terms.
+[Store execution receipt](../evidence/store-professional-preorder-2026-12-03.json).
+
 ## Product and device purchase reporting — 2026-12-03
 
 The first accepted web Store order records the server-classified coarse device

@@ -18,7 +18,7 @@ import { legacyNumber, minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY 
 import { emitExtensionEvent } from '@/extensions/server/runtime'
 import { promotionCode, promotionDiscount, releasePromotionForOrder } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
-import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { preorderIssue, readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { accountLineLabels, accountRequestKey, independentAccountsAllowed } from '@/modules/store/domain/account-lines'
 import { assertAccountCheckoutLines } from '@/modules/store/server/cart'
 import { isMember, opensMembersOnly } from '@/modules/membership/server/membership'
@@ -294,6 +294,9 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       if (!product || !isPublishedProduct(product) || !await userOpensAudience(product.audienceGroups, 'product', command.userId) || !await userOpensSection('store', command.userId)) return fail(404, 'PRODUCT_NOT_FOUND', 'محصول یافت نشد')
       if (await ruleRefusal(command.userId, [{ ownerType: 'product', ownerId: product.id }])) return fail(403, 'MEMBERS_ONLY', 'این محصول برای سطح اشتراک شما باز نیست', { upgradeUrl: '/vip' })
       const named = (message: string) => (many && product ? `${product.name}: ${message}` : message)
+      const purchaseInfo = readPurchaseInfo(product.purchaseInfo)
+      const expiredPreorder = preorderIssue(purchaseInfo.preorder)
+      if (expiredPreorder) return fail(409, 'STORE_PREORDER_ENDED', named(expiredPreorder))
       const paused = destinationPauseNotice(product, want.variantId || null, Date.now())
       if (paused) return fail(409, 'STORE_DESTINATION_PAUSED', named(paused))
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) return fail(400, 'BAD_QUANTITY', named('تعداد معتبر نیست'))
@@ -343,7 +346,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       orderLines.push({
         accountLabel: '', accountKey, line: index, productId: product.id, variantId: variant?.id ?? null, name: product.name, variantName: variant?.name || '', sku: variant?.sku || product.sku,
         image: product.image, kind: product.kind, quantity, unitPriceMinor: price.unitMinor, listPriceMinor: price.listMinor, totalMinor: price.unitMinor * BigInt(quantity), currency: price.currency,
-        purchaseInfo: JSON.stringify(readPurchaseInfo(product.purchaseInfo)), deliveryMode: product.kind === 'PHYSICAL' ? 'PHYSICAL' : ['FILES', 'CODES'].includes(product.digitalMode) ? product.digitalMode : 'MANUAL',
+        purchaseInfo: JSON.stringify(purchaseInfo), deliveryMode: product.kind === 'PHYSICAL' ? 'PHYSICAL' : ['FILES', 'CODES'].includes(product.digitalMode) ? product.digitalMode : 'MANUAL',
         sellerId: product.sellerId ?? null, inputs: sealed, openAmountMinor, openCurrency, openRate, unitCostMinor: variant?.costMinor ?? product.costMinor,
       })
       if (index === 0) meta = { kind: 'product', productId: product.id, productName: product.name, variantId: variant?.id || null, variantName: variant?.name || '', variantSku: variant?.sku || '', variantAttributes: variant?.attributes || '{}' }
@@ -496,6 +499,9 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   const preparedAccountLabels = accountLineLabels(orderLines)
   for (const line of orderLines) line.accountLabel = preparedAccountLabels.get(line) || ''
   const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP' }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
+  if (!preview && command.expectedReview === undefined && orderLines.some(line => readPurchaseInfo(line.purchaseInfo).preorder)) {
+    return fail(409, 'REVIEW_REQUIRED', 'شرایط پیش‌سفارش را در بازبینی نهایی بررسی کنید')
+  }
   if (command.expectedReview !== undefined && (!/^[a-f0-9]{64}$/.test(command.expectedReview) || command.expectedReview !== reviewFingerprint)) return fail(409, 'REVIEW_CHANGED', 'قیمت، اطلاعات یا شرایط سفارش تغییر کرده است؛ بازبینی نهایی را دوباره انجام دهید')
   if (preview) {
     const accountLabels = accountLineLabels(orderLines)
@@ -544,7 +550,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       if (formSubmissionId) await assertFormsAvailable(tx)
       if (productId) await assertStoreAcceptsOrders(tx)
       if (command.lines) await assertAccountCheckoutLines(tx, command.userId, command.lines, { claim: true })
-      await assertDestinationSalesOpen(tx, orderLines.filter(line => line.kind === 'VIRTUAL' && line.deliveryMode === 'MANUAL' && line.sellerId === null))
+      await assertDestinationSalesOpen(tx, orderLines)
       const lockedQuotation = command.storeQuotation ? await (await import('@/modules/store/server/quotations')).checkQuotation(tx, { ...command.storeQuotation, userId: command.userId, lines: orderLines, currency, subtotalMinor, channel: 'ONLINE' }) : null
       if (promotion) {
         const claimed = await tx.promotion.updateMany({ where: { id: promotion.id, active: true, reservedCount: promotion.reservedCount }, data: { reservedCount: { increment: 1 } } })

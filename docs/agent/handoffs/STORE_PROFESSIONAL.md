@@ -9,6 +9,26 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twentieth slice — preorder terms through purchase and fulfillment (#5)
+
+The existing product editor accepts an estimated readiness day and terms for
+delays or cancellation. The product and final review show them before payment.
+A preorder uses the original payment and fulfillment flow. Checkout requires
+the final review for a new preorder, rechecks its terms under the Catalog row
+lock, rejects an expired date and preserves the sold terms on the order line.
+The existing buyer and staff order views read the stored terms.
+
+Four connected suites passed on the private PostgreSQL at migration 285.
+Actual Edge verified manager save, mobile product and final review, one
+synthetic wallet purchase and original terms on the buyer and manager order
+pages after a catalog change. Five scoped views had zero axe violations and no
+overflow. TypeScript, architecture, money UI and scoped security gates passed.
+React Doctor reported 12 warnings and zero errors. The independent source
+review prompted effective-row validation of automatic delivery and confirmed
+the Catalog fix. No additional database migration is needed for the purchase
+information JSON. Twenty-six of the 38 selected features are verified locally.
+[Execution receipt](../evidence/store-professional-preorder-2026-12-03.json).
+
 ## Nineteenth slice — simulate shipping with a catalog basket (#21)
 
 The existing shipping settings calculator accepts a hypothetical basket

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
 import type { PurchaseInfo } from '@/modules/store/domain/purchase-info'
+import PreorderNotice from './PreorderNotice'
 import { money } from '@/modules/checkout/ui/client'
 import styles from './FinalOrderReview.module.css'
 import { PurchaseTermsAndGuides } from './PurchasePromise'
@@ -52,6 +53,7 @@ export default function FinalOrderReview({ request, lines, destination, schedule
           <div className={styles.lineHead}><h3>{line.name}{line.accountLabel ? ` · ${line.accountLabel}` : ''}</h3><span>{line.quantity.toLocaleString('fa-IR')} عدد</span></div>
           {line.variantName && <p>{line.variantName}</p>}
           {!!line.inputs?.length && <dl className={styles.inputs}>{line.inputs.map((input, index) => <div key={`${index}:${input.label}`}><dt>{input.label}</dt><dd dir="auto">{input.value}</dd></div>)}</dl>}
+          {line.purchaseInfo?.preorder && <PreorderNotice terms={line.purchaseInfo.preorder} />}
           {line.purchaseInfo && <details><summary>خروجی و شرایط این محصول</summary><ul>{line.purchaseInfo.includes.map((item, index) => <li key={`${index}:${item}`}>{item}</li>)}</ul>{line.purchaseInfo.preparationHours > 0 && <p>زمان آماده‌سازی اعلام‌شده: {line.purchaseInfo.preparationHours.toLocaleString('fa-IR')} ساعت</p>}{line.purchaseInfo.requirements && <p>پیش‌نیازها: {line.purchaseInfo.requirements}</p>}{line.purchaseInfo.support && <p>پشتیبانی: {line.purchaseInfo.support}</p>}<PurchaseTermsAndGuides info={line.purchaseInfo} purchasedPlan={line.variantName || ''} /></details>}
         </li>)}</ol>
         <section className={styles.destination}><h3>دریافت سفارش</h3><p>{quote?.destination || destination}</p>{quote ? quote.delivery && <p>{new Date(`${quote.delivery.date}T12:00:00Z`).toLocaleDateString('fa-IR', { timeZone: 'UTC', dateStyle: 'full' })}؛ ساعت {quote.delivery.slotLabel}</p> : schedule && <p>{schedule}</p>}</section>

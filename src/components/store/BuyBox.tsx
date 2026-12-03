@@ -20,6 +20,8 @@ import { useSite } from '@/components/site/SiteProvider'
 import { fieldsFor, type OrderField } from '@/modules/store/domain/order-inputs'
 import type { PublicPageLink } from '@/modules/site/server/public-pages'
 import ServiceDestinationPicker from '@/components/store/ServiceDestinationPicker'
+import PreorderNotice from '@/components/store/PreorderNotice'
+import type { PreorderTerms } from '@/modules/store/domain/purchase-info'
 
 export type BuyVariant = { id: number; name: string; attributes: Record<string, string>; price: number; listPrice: number; memberPrice: number; stock: number; limit: number; image?: string; salePauseNotice?: string }
 
@@ -54,6 +56,7 @@ export type BuyBoxProps = {
   purchaseGuides?: PublicPageLink[]
   orderPauseNotice?: string
   salePauseNotice?: string
+  preorder?: PreorderTerms
   /** Active installment gateways ("خرید اقساطی") and their shown number of parts. */
   installments?: { label: string; count: number }[]
   /** Customer club earning rule (points per spent Toman), when the club is on. */
@@ -346,7 +349,8 @@ function ProductBuyBox(props: BuyBoxProps) {
         {installmentsNote.length > 0 && <ul className="sx-buy-installments">{installmentsNote.map((row) => <li key={row.label}><StoreIcon name="clock" size={15} /><span>{row.label}: <b className="num">{fa(row.count)}</b> قسط <b className="num">{fa(row.each)}</b> تومانی</span></li>)}</ul>}
       </div>}
 
-      {available && stockLeft >= 0 && stockLeft <= Math.max(props.lowStockAt, 3) && <p className="sx-low is-box">تنها {fa(stockLeft)} عدد در انبار باقی مانده</p>}
+      {props.preorder && <PreorderNotice terms={props.preorder} />}
+      {available && stockLeft >= 0 && stockLeft <= Math.max(props.lowStockAt, 3) && <p className="sx-low is-box">{props.preorder ? `ظرفیت پیش‌سفارش ${fa(stockLeft)} عدد` : `تنها ${fa(stockLeft)} عدد در انبار باقی مانده`}</p>}
       {!available && <p className="sx-unavailable is-box">{props.variants.length && !variant ? 'یکی از گزینه‌ها را انتخاب کنید' : 'این کالا فعلاً موجود نیست'}</p>}
       {!available && !membersOnly && !(props.variants.length && !variant) && <StockAlert productId={props.productId} variantId={variant?.id ?? null} slug={props.slug} />}
 
@@ -388,8 +392,8 @@ function ProductBuyBox(props: BuyBoxProps) {
             </div>
           : <div className="sx-buy-actions">
               {quantityPicker}
-              <button type="button" className="sx-btn is-primary is-block is-large" disabled={!!busy || status === 'loading'} onClick={() => void addCart()}>{busy === 'cart' ? 'در حال افزودن…' : 'افزودن به سبد خرید'}</button>
-              {props.kind !== 'PHYSICAL' && !open && !(props.orderFields || []).length && <button type="button" className="sx-btn is-block" disabled={!!busy || status === 'loading' || !!props.orderPauseNotice} onClick={() => void buyNow()}>{busy === 'buy' ? 'در حال انتقال…' : 'خرید فوری'}</button>}
+              <button type="button" className="sx-btn is-primary is-block is-large" disabled={!!busy || status === 'loading'} onClick={() => void addCart()}>{busy === 'cart' ? 'در حال افزودن…' : props.preorder ? 'افزودن پیش‌سفارش به سبد' : 'افزودن به سبد خرید'}</button>
+              {props.kind !== 'PHYSICAL' && !props.preorder && !open && !(props.orderFields || []).length && <button type="button" className="sx-btn is-block" disabled={!!busy || status === 'loading' || !!props.orderPauseNotice} onClick={() => void buyNow()}>{busy === 'buy' ? 'در حال انتقال…' : 'خرید فوری'}</button>}
             </div>)}
       {message && <p className="sx-buy-msg" role="alert">{message}</p>}
       {error && <CheckoutError code={error.code} message={error.message} needed={error.needed} currency={error.currency || props.currency} />}
