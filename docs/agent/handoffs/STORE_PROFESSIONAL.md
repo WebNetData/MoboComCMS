@@ -38,6 +38,63 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Owner merge and fourth slice (#4)
+
+Actual GitHub read later confirmed PR562 MERGED at main
+`babd17fca9c9dc49dcbf7ef4c991798ee1648983`; continuation was rebased onto it.
+Earlier OPEN/wait statements above are historical. The agent did not merge/deploy.
+Nine of38 are locally implemented:1,2,3,4,7,8,10,17,18;29 remain pending.
+
+Store `input-amendments` owns encrypted proposed/original answer history with
+UUID/hash replay, one live request per line, max10 per order, seven-day expiry,
+claimed decision/version and OrderLine inputVersion. Only existing purchased
+nonsecret kinds/keys are editable. New Catalog fields, passwords, OTP, variant,
+foreign amount, prices and quantity are not accepted. The exact active paid buyer
+requests/cancels; current holder or orders manager accepts/rejects. Acceptance
+CASes original ciphertext+inputVersion+inputsErasedAt before replacing effective
+inputs. Original encrypted values stay in accepted history. Ordinary Support/
+Inbox text carries status only; no second conversation or buyer receipt approval.
+
+Pending requests block initialize, implicit empty-template start, Store transitions,
+legacy Catalog processing/completion and line completion. A counted shared Order
+updatedAt claim fences a Serializable start whose snapshot predates the proposal
+lock. Explicit erasure shares that Order lock; retention cleans history even with
+blank effective inputs, and unused rejected/cancelled/expired copies are erased.
+Financial cleanup removes private payloads while retaining accepted decision status.
+Full eraseAccount was not executed. Monotonic `storeWorkStartedAt` never resets when
+delivery becomes PENDING. Three additive migrations20270428120000/29120000/30120000
+add the table/inputVersion, start marker and known-state/event/audit backfill.
+Both schemas/manifest agree; applied to isolated PostgreSQL (272total), including
+an exact historical PROCESSING audit/currentPENDING fixture. Unknown/truncated
+legacy audit evidence conservatively closes the pre-start window.
+
+Executed: new native input-amendments plus existing delivery-revisions, line-delivery,
+expert-delivery, expert-operations and order-services all passed. New scenarios cover
+owner/Origin/nonsecret scope, current holder, one-winner decisions, UUID mismatch/
+replay, actual request-vs-start and legacy-processing races, request/accept versus
+explicit erasure, blank-effective history retention and unchanged invoice/Wallet.
+29 Store/line units, TypeScript7, architecture, source/import, schema parity, release
+manifest and diff checks passed. Bypassing the pending guard failed the native
+initialization assertion; exact runtime source restored and the new suite passed.
+17 source/runtime hashes matched; Semgrep16files/3rules and redacted Gitleaks clean.
+
+Real Edge buyer request/cancel/error-retry, staff acceptance and buyer accepted-input
+prefill passed12 light/dark1440/390 axe0/overflow0/API5xx0 views. Post-browser native
+verification confirmed one input-version increment, original encrypted history,
+unchanged password, original paid invoice/no Wallet movement. Desktop/light and
+mobile/dark screenshots inspected. Initial execution caught invalid Inbox fragment
+href and SELECT-lock-only Serializable start race; fixed before final acceptance.
+Independent source reviews found/fixed erasure/history and implicit-start gaps;
+Catalog guard-order finding was withdrawn on fresh source inspection. Marker/audit
+SQL rereview found no issue. Reviewer ran no tests. React Doctor2files exited0,
+6warnings/no errors; AbortController/status validation reviewed, complexity and
+maintainability advisories remain. [Sanitized receipt](../evidence/store-professional-input-amendments-2026-12-03.json).
+
+Rollback disables amendment UI/commands while preserving accepted effective inputs,
+encrypted originals, cleanup and start markers. Do not silently restore old inputs
+or bypass pending decisions. Continue29 remaining; next45 extends the existing safe
+Support composer with personalized template preview/apply and explicit manual send.
+
 ## Third slice — versioned delivery corrections (#3)
 
 Second slice is committed locally as `bdcc7e66`. This slice extends the same

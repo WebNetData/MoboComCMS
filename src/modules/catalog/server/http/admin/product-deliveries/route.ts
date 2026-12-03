@@ -40,6 +40,10 @@ export async function PATCH(req: NextRequest) {
   const updated = await db.$transaction(async tx => {
   if (!await requirePerm(req, 'orders.manage', tx)) throw new StoreError('دسترسی تغییر کرده است', 403)
   await lockOrderWork(tx, delivery.orderId, { actorId: admin.id, manager: true })
+  if (status !== 'PENDING') {
+    await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, delivery.orderId)
+    await tx.order.updateMany({ where: { id: delivery.orderId, storeWorkStartedAt: null }, data: { storeWorkStartedAt: new Date() } })
+  }
   if (await tx.storePickup.findUnique({ where: { orderId: delivery.orderId }, select: { orderId: true } })) throw new StoreError('این سفارش را فقط از صف تحویل فروشگاه و با کد مشتری تغییر دهید', 409)
   if (!await tx.invoice.findFirst({ where: { orderId: delivery.orderId, status: 'PAID' }, select: { id: true } })) throw new StoreError('سفارش پرداخت‌شده پیدا نشد', 409)
   const changed = await tx.productDelivery.updateMany({ where: { id, status: delivery.status }, data: { status, trackingCode, deliveryNote, ...(encrypted ? { digitalDelivery: encrypted } : {}), deliveredAt: status === 'DELIVERED' ? delivery.deliveredAt || new Date() : null } })

@@ -1199,6 +1199,9 @@
     "20270424120000_shipping_areas_parcels",
     "20270425120000_store_line_delivery",
     "20270426120000_store_service_destinations",
-    "20270427120000_store_delivery_revisions"
+    "20270427120000_store_delivery_revisions",
+    "20270428120000_store_input_amendments",
+    "20270429120000_store_work_started_at",
+    "20270430120000_store_amendment_start_history"
   ]
 }

@@ -338,6 +338,7 @@ model Plan {
 }
 
 model Order {
+  storeWorkStartedAt DateTime?
   expertWork StoreExpertWork?
   serviceCharges OrderServiceCharge[] @relation("ServiceChargeSource")
   serviceCharge OrderServiceCharge? @relation("ServiceChargeChild")
@@ -3596,7 +3597,32 @@ model CartLine {
 }
 
 /// Snapshot of each product line of a store order (price and name at purchase time).
+model OrderInputAmendment {
+  id Int @id @default(autoincrement())
+  orderId Int
+  lineId Int
+  line OrderLine @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
+  version Int @default(1)
+  baseInputVersion Int
+  status String @default("REQUESTED")
+  reason String
+  originalInputs String @default("")
+  proposedInputs String @default("")
+  requestKey String @unique
+  requestHash String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedBy Int?
+  erasedAt DateTime?
+
+  @@index([orderId, status])
+  @@index([lineId, createdAt])
+}
+
 model OrderLine {
+  inputVersion Int @default(1)
+  inputAmendments OrderInputAmendment[]
   purchaseInfo String @default("{}")
   deliveryMode String @default("")
   delivery OrderLineDelivery?

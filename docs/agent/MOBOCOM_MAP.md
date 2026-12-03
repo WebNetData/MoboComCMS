@@ -1,4 +1,9 @@
-Store professional continuation2026-12-03: Checkout V1 review shares real pricing
+Store professional continuation2026-12-03: owner-merged PR562/main babd17fc has the
+first eight features. Continuation4 appends encrypted pre-start proposals, claimed
+holder decisions and effective-input versions while keeping purchased originals.
+Shared start/erasure claims and monotonic historical start backfills close races.
+Nine of38 locally validated;29pending.
+Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free
 text. Account terms/scoped guides extend existing frozen purchaseInfo. Store-owned

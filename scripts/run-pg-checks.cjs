@@ -7,6 +7,7 @@ const CHECKS = [
   'store-search-intent',
   'store-service-destinations',
   'store-delivery-revisions',
+  'store-input-amendments',
   'store-checkout-review',
   'store-customer-workspace',
   'store-mixed-secure',

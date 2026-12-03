@@ -1,3 +1,15 @@
+## Store pre-start amendment compatibility — 2026-12-03
+
+After owner-merged PR562/main babd17fc, accepted nonsecret amendments change only
+effective inputs through ciphertext/version/erasure claims; original encrypted
+inputs remain in history. Existing invoice/amount/currency and Wallet rows stayed
+unchanged in native/browser checks. Pending proposals block actual start/completion
+including legacy Catalog; UUID replay precedes fresh quota/start decisions. Explicit
+erase shares Order locking; financial cleanup also removes history secrets. New
+native and five delivery/expert/service suites, actual buyer/staff browser and DB
+verification passed. Source-review gaps fixed; reviewer ran no tests. Production/
+provider/full eraseAccount unrun. [Scope/evidence/rollback](STORE_PROFESSIONAL.md#owner-merge-and-fourth-slice-4).
+
 ## Store delivery correction compatibility — 2026-12-03
 
 Professional slice3 appends encrypted version history to the existing paid line

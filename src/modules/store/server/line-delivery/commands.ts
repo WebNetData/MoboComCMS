@@ -69,6 +69,7 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
       return (await customerOrderLineDeliveries(line.order.userId, orderId, true, tx)).find(row => row.lineId === lineId)!
     }
     if (input.version !== 0) throw new StoreError('این ردیف هم‌زمان تغییر کرد؛ تازه کنید', 409)
+    await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, orderId)
     await (await import('@/modules/store/server/expert-operations')).assertExpertWorkCanComplete(tx, orderId)
     await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, orderId)
     const now = new Date(), days = readPurchaseInfo(line.purchaseInfo).validityDays

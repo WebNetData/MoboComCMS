@@ -1,0 +1,28 @@
+.panel { display: grid; gap: 16px; padding: clamp(14px, 2.5vw, 22px); margin-block: 16px; min-inline-size: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--fg); }
+.panel h2, .panel h3, .panel p { margin: 0; }
+.panel h2 { font-size: 1.05rem; }
+.panel h3 { font-size: .95rem; }
+.panel header { display: grid; gap: 8px; }
+.panel header p, .hint, .panel time { color: var(--muted); line-height: 1.8; }
+.panel time { font-size: .8rem; }
+.list { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border-block-end: 1px solid var(--border); }
+.panel button, .form input, .form textarea, .form select { min-block-size: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
+.panel button { cursor: pointer; }
+.panel button:disabled { opacity: .55; cursor: default; }
+.panel :is(button,input,textarea,select):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.panel button.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+.form { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-inline-start: 3px solid var(--primary); border-radius: 12px; }
+.form label { display: grid; gap: 8px; min-inline-size: 0; }
+.form :is(input,textarea,select) { inline-size: 100%; min-inline-size: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history { display: grid; gap: 12px; padding: 16px; min-inline-size: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.history header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.history header > div { display: grid; gap: 4px; }
+.badge { font-size: .8rem; line-height: 1.8; border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; }
+.diff { display: grid; gap: 10px; margin: 0; }
+.diff > div { display: grid; grid-template-columns: minmax(80px,.5fr) minmax(0,1.5fr); gap: 12px; padding-block: 10px; border-block-start: 1px solid var(--border); }
+.diff dt { color: var(--muted); }
+.diff dd { display: grid; gap: 6px; margin: 0; overflow-wrap: anywhere; }
+.feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px; border-inline-start: 3px solid var(--primary); line-height: 1.8; background: var(--bg); }
+@media (max-width: 600px) { .row, .history header { display: grid; } .diff > div { grid-template-columns: minmax(0,1fr); gap: 6px; } .badge { justify-self: start; } }

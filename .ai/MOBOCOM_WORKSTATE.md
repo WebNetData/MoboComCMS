@@ -4,9 +4,13 @@
 
 Owner authorized all38 selected Store features. Continue `.mobocom/store-professional`,
 `feat/store-professional-continuation-2026-12-03`, based on published PR562 checkpoint
-15ca5121 and merged PR561/main66cc2f5f. [PR562](https://github.com/WebNetData/MoboComCMS/pull/562)
-contains the completed eight-feature batch; actual GitHub state OPEN/CLEAN, target
-main. Owner merges, then dependent implementation of the remaining30 continues.
+15ca5121 and owner-merged PR562/main babd17fc. [PR562](https://github.com/WebNetData/MoboComCMS/pull/562)
+contains the first eight-feature batch; actual GitHub state MERGED. Continuation
+was rebased onto it. Local fourth slice4 adds encrypted pre-start proposals,
+claimed holder decisions, original-input history, shared start/erasure claims
+and monotonic start/audit backfill. Six native PG suites,29 units/types/gates,
+12 themed/mobile actual browser views, DB verification and guard mutation passed.
+Nine of38 locally implemented;29 remain, next45 personalized previewed drafts.
 No hosted workflow/deployment/merge ran. The PR branch remains unchanged while
 continuation audit/records stay on the separate local branch.
 First slice1/2/10/17/18 is local commit a3a6918b; second slice7/8 is bdcc7e66.
@@ -17,7 +21,7 @@ views, actual lost-response correction retry/download/history, publication mutan
 detection/restoration and21 source/runtime hashes passed. Sample correction races
 against refund/financial cleanup ended inaccessible; full eraseAccount unrun.
 Independent bounded source review found no blocking issue. Eight of38 selected
-features locally validated;30 remain. Next is4 pre-start specification amendment.
+features were locally validated at slice3; fourth-slice update above supersedes this.
 Final browser checks also assert cold services initialization and reject API5xx;
 an eager staff/line/conversation import cycle found in real Next logs was fixed.
 Metadata-only history reads avoid fetching every historical encrypted payload.

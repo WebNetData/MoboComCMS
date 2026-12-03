@@ -10,6 +10,7 @@ import { StoreIcon } from '@/components/store/StoreIcons'
 import { Money } from '@/components/store/Storefront'
 import ReturnPanel from '@/components/store/ReturnPanel'
 import RateSellers from '@/components/marketplace/RateSellers'
+import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveries from '@/components/store/OrderLineDeliveries'
 import { orderShipment } from '@/modules/shipping/server/carriers'
 import { buyerCodes } from '@/modules/store/server/digital-codes'
@@ -185,6 +186,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
     {showConversation && <OrderConversation orderId={order.id} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
     {report && <DownloadCompletionReport orderId={order.id} />}
+    {hasLineDelivery && <OrderInputAmendments orderId={order.id} />}
     {hasLineDelivery && <OrderLineDeliveries orderId={order.id} lines={order.lines.flatMap((line, index) => line.kind === 'VIRTUAL' && line.lineId > 0 ? [{ lineId: line.lineId, line: index + 1, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind }] : [])} />}
     {codes.length > 0 && !hasLineDelivery && <section className="sx-my-card sx-my-codes" aria-label="کدهای خریداری‌شده">
       <h2><StoreIcon name="bolt" size={17} />کدهای شما</h2>

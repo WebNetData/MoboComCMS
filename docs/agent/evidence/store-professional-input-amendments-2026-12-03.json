@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "base": "owner-merged PR562 main babd17fca9c9dc49dcbf7ef4c991798ee1648983",
+  "scope": "#4 pre-start input amendment requests",
+  "status": "bounded local implementation;9of38 implemented,29pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migrations": [
+      "20270428120000_store_input_amendments",
+      "20270429120000_store_work_started_at",
+      "20270430120000_store_amendment_start_history"
+    ],
+    "migrationExecution": "Incremental on existing isolated synthetic history;272total. Exact audit-history backfill SQL also executed against a synthetic historical PROCESSING audit/currentPENDING fixture."
+  },
+  "checks": {
+    "postgres": [
+      "store-input-amendments",
+      "store-delivery-revisions",
+      "store-line-delivery",
+      "store-expert-delivery",
+      "store-expert-operations",
+      "store-order-services"
+    ],
+    "amendmentScenarios": [
+      "exact paid owner/Origin/nonsecret purchased keys",
+      "proposed encrypted inputs do not apply before approval",
+      "same UUID replay and changed-payload denial",
+      "current-holder/staff read and decision refusals",
+      "single-winner concurrent decisions",
+      "pending proposal blocks actual initialize, transition PROCESSING, legacy Catalog PATCH and completion",
+      "accepted input version increments once and preserves password/original ciphertext",
+      "unchanged original invoice/amount/currency and no Wallet movement",
+      "safe ordinary conversation contains no customer answer values",
+      "buyer cancellation, staff rejection and TTL wipe unused ciphertext",
+      "request versus actual Serializable start cannot both succeed",
+      "request versus explicit erase and acceptance versus erase cannot recreate private history/effective input",
+      "canonical financial helper cleanup",
+      "finished-input retention cleans accepted history with already blank effective input",
+      "monotonic start marker closes window despite PENDING reset",
+      "exact historical legacy audit migration backfill closes window",
+      "partially completed line correction helper cannot bypass another pending amendment in reconstructed legacy state"
+    ],
+    "unit": {
+      "storeHubAndLineDelivery": 29,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3630 TS/TSX)",
+      "SQLite/PostgreSQL schema parity",
+      "release manifest (40 releases,12unreleased migrations)",
+      "git diff --check"
+    ],
+    "browser": {
+      "request": {
+        "scope": "request",
+        "views": [
+          {
+            "name": "request-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "request-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual nonsecret request, transport-error draft retention/retry, cancellation, and new pending proposal"
+        ],
+        "errors": []
+      },
+      "admin": {
+        "scope": "admin",
+        "views": [
+          {
+            "name": "admin-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual staff reviewed old/proposed nonsecret values and accepted without exposing copied password"
+        ],
+        "errors": []
+      },
+      "result": {
+        "scope": "result",
+        "views": [
+          {
+            "name": "result-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "result-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "result-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "result-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Buyer sees accepted effective values while encrypted first input remains retained in history"
+        ],
+        "errors": []
+      }
+    },
+    "postBrowserPostgreSQL": "cancelled ciphertext wiped, accepted original retained encrypted, effective input updated once, password unchanged and original paid invoice/no Wallet movement",
+    "mutation": {
+      "mutation": "bypass pending amendment guard before expert work initialization",
+      "detected": true,
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 16,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 2,
+      "exitCode": 0,
+      "warnings": 6,
+      "errors": 0,
+      "review": "New read effect AbortController fenced and status/body validated; introduced component complexity remains advisory; inherited Admin index-key/complexity warnings remain. Maintainability evidence incomplete."
+    },
+    "independentReview": {
+      "reviewer": "store_review_compat",
+      "execution": "read-only source/design reviews; no independently executed tests",
+      "findingsFixed": [
+        "explicit erasure Order lock prevents history resurrection",
+        "helper guard before implicit expert-work initialization",
+        "monotonic historical start audit backfill"
+      ],
+      "withdrawnFinding": "Reviewer initially reported legacy guard before lock, then withdrew after fresh source confirmed lock precedes guard",
+      "outcome": "No remaining blocking findings in reviewed fixes/marker/SQL scope"
+    },
+    "detectedDuringExecution": [
+      "Initial acceptance rolled back because Inbox does not accept fragment href; changed to canonical order URL",
+      "Actual start race initially allowed both operations with SELECT lock alone; counted shared Order updatedAt claim fenced stale Serializable snapshots and final native race passed"
+    ]
+  },
+  "sourceRuntimeSha256": {
+    "src/app/admin/store/orders/[id]/page.tsx": "30ea1138e9d1e1ffce551e760634b6b2e38caa4a561fcaa2355b32984013566d",
+    "src/app/api/admin/store/orders/[id]/input-amendments/route.ts": "8bb091f152c4ed1eb36670ed8072a848bfd943c2e20d41aed51d6bf76bb3d1b9",
+    "src/app/api/store/orders/[id]/input-amendments/route.ts": "8c774c5b592c3e2707e6fa42435eeb5b604695f6d44e3059781e4b2de72b3dda",
+    "src/components/store/OrderInputAmendments.module.css": "1b0b6b7618250b523637711505c20cbbe38b715ed11e1ca9bad75c427306262b",
+    "src/components/store/OrderInputAmendments.tsx": "48d1c73cc3b5dd6cb012a5341bb9defecf0d5a727a2bda0b3f0181b0a228f842",
+    "src/modules/catalog/server/http/admin/product-deliveries/route.ts": "e5107ea386382795173fa7c22eb9cd85ee9a9a2a22b323023291c45143191ac1",
+    "src/modules/identity/server/erasure/financial.ts": "5648d55b814e427b9e94a5ae4864d10ffa7643f2d29a1e3b3e7f9fd2bee8652a",
+    "src/modules/store/domain/input-amendments.ts": "ec4d4f0b0836821c3e981d5018d3fa4862c84fc94f182a7a5734af8c262a83ea",
+    "src/modules/store/server/expert-operations/work.ts": "e127ec921f891c410cdd32bcf2e6cdd515b6e6707f66d1ff12898188c61634c3",
+    "src/modules/store/server/http/input-amendments.ts": "b3d6e052c7d9c78d50fe2661efb3c64fbb1d55e1053a639cc08797e3d667909e",
+    "src/modules/store/server/input-amendments.ts": "fa4352e7e37f81913d6d2f35054e73026db1011cee0e56898d6ed208979781ff",
+    "src/modules/store/server/input-amendments/commands.ts": "4706072f9bd44946651f31e04940f62212308b571881c2313098979d2e8a207f",
+    "src/modules/store/server/input-amendments/read.ts": "651327d194e36057c32183bb43cca281521a980c260b4fc4433be39bf135295f",
+    "src/modules/store/server/input-amendments/state.ts": "67a10443917a08ba6d4d447f767e6be5cf6185756c8943ce199c43ec459c750e",
+    "src/modules/store/server/line-delivery/commands.ts": "06dc82f2c8b5ce384e30fa1e3675289183aeafb9c5ae63b4d4a8c0fcbb4b85c2",
+    "src/modules/store/server/orders.ts": "a2c437c185abeb5d3a79700dcde98730f0254f4116d56745a9335474c5b83739",
+    "src/modules/store/server/pages/my-orders.tsx": "bb8b473783f7a6dbe799d699d555f892ced2fea6405bc36469d21c5c1c957565"
+  },
+  "limits": [
+    "No full eraseAccount command execution; canonical financial helper and explicit input erasure races tested",
+    "Native concurrency exercises sampled schedules, not exhaustive interleavings",
+    "No production deployment, provider transaction, hosted workflow or new PR for continuation",
+    "No live Figma connection; checked-in MoboCom/SDS tokens retained",
+    "Nonsecret fields only; credential/OTP correction stays on current secure-request workflow",
+    "Legacy unknown purchased kinds/new missing fields are not editable; current Catalog schema is not retroactively trusted",
+    "272 migrations were applied across earlier empty initialization plus additive slices; a fresh272migration empty replay was not repeated for this slice"
+  ]
+}

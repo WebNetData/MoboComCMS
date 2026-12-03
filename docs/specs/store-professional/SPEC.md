@@ -16,7 +16,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |1|Final review before payment|Checkout, Store, Billing|Implemented; native PG and actual browser passed|
 |2|Orders awaiting buyer action|Store, Support, Account|Implemented; native PG and actual browser passed|
 |3|Versioned delivery corrections retaining history|Store line delivery, Media|Implemented; native history/publication/CAS/refund/erasure and8 actual browser views passed|
-|4|Request amended specifications before work begins|Store work, Support|Initial owner/start/input audit recorded; implementation after requested PR merge|
+|4|Request amended specifications before work begins|Store work, Support|Implemented; native owner/claims/start/erasure/backfill and12 browser views passed|
 |5|Clear preorder terms|Catalog, Checkout, Store|Audit pending|
 |6|Fulfillment quality evaluation|Store, Reviews|Audited gap: seller/product ratings lack first-party fulfilled-line scope; implementation pending|
 |7|Saved nonsecret service destinations|Store, Identity|Implemented; native owner/CAS/quota/erasure and12 actual browser views passed|
@@ -143,3 +143,33 @@ in ordinary text. No new order/payment state or amount. Verify original bytes an
 history, stale/concurrent CAS, idempotency/payload mismatch, current-holder refusal,
 unpublished attachment denial, exact buyer/history/refund/expiry/erasure access,
 and actual Admin correction/buyer version selection in both themes and sizes.
+
+## Pre-start input amendments (#4)
+
+Customer proposes edits only to existing nonsecret answer keys/labels/kinds frozen
+with the purchased line. Password/OTP stays on the existing secure-request route;
+quantity, variant, foreign amount, price, recipient ownership and invoice are not
+editable here. Do not validate against a later Catalog form or guess new fields.
+First-party manual service lines with active paid buyer/invoice and original inputs
+are eligible only while aggregate delivery is PENDING and expert work has not been
+initialized. Assignment alone is not start. No line receipt/refund/cancelled line.
+Monotonic Order.storeWorkStartedAt prevents later PENDING resets from reopening
+the window; migration preserves known start events and legacy Catalog audit starts.
+
+Store appends an encrypted proposal with original/proposed inputs, a bounded reason
+code, UUID/hash, base input version, seven-day decision window and claimed status.
+At most ten proposals per order and one live proposal per line. Current holder or
+orders manager accepts/rejects; exact buyer cancels. Acceptance rechecks the start
+boundary and claims the line input version before replacing effective inputs;
+original paid answers remain encrypted in history. Existing authorized input readers
+then see the accepted values without a second resolver. All writes serialize with
+Order locking; pending proposals block initialize/processing/completion until decided,
+cancelled or expired. No financial or delivery state change is implied by acceptance.
+
+Ordinary Support/Inbox receives only safe status notices, no answers or free-text
+reason. No buyer delivery acknowledgment. Closed/refused/expired proposals discard
+unused proposed input; accepted original history follows existing finished-input
+retention/explicit erasure and financial-account cleanup. Native tests cover owner,
+Origin, private input allowlist, current-holder, one-winner accept/CAS, replay, start
+races, no financial changes and cleanup. Actual buyer request/cancel and staff
+acceptance/error states use existing scoped RTL/themed components and a11y checks.

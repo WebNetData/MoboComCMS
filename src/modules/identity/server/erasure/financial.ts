@@ -12,6 +12,8 @@ export async function eraseFinancialIdentity(tx: Prisma.TransactionClient,id:num
   const orders=await tx.order.findMany({where:{userId:id},select:{id:true}}),orderIds=orders.map(o=>o.id)
   await tx.order.updateMany({where:{userId:id},data:{customerName:'',customerPhone:'',meta:'{}',paymentUrl:'',receiptToken:null}})
   await tx.orderLine.updateMany({where:{orderId:{in:orderIds}},data:{inputs:'',inputsErasedAt:new Date()}})
+  await tx.orderInputAmendment.updateMany({where:{orderId:{in:orderIds}},data:{version:{increment:1},originalInputs:'',proposedInputs:'',requestHash:'',erasedAt:new Date()}})
+  await tx.orderInputAmendment.updateMany({where:{orderId:{in:orderIds},status:'REQUESTED'},data:{status:'CANCELLED',decidedAt:new Date()}})
   await tx.orderSecureRequest.updateMany({where:{OR:[{orderId:{in:orderIds}},{requestedById:id}]},data:{status:'CANCELLED',encryptedValue:'',label:''}})
   await tx.orderEvent.updateMany({where:{orderId:{in:orderIds}},data:{note:''}})
   await tx.orderDeliveryFile.deleteMany({where:{orderId:{in:orderIds}}})

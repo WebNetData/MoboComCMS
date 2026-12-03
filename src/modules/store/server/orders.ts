@@ -16,6 +16,7 @@ import { maskAnswers } from '@/modules/store/domain/order-inputs'
 import { customerOrderActions } from '@/modules/store/server/customer-actions'
 import { openAnswers } from '@/modules/store/server/order-inputs'
 import { jalaliDayLabel } from '@/shared/time/jalali'
+import { lockOrderDispatch } from '@/modules/store/server/packing'
 import { lockOrderWork, orderVisibility, type OrderWorkScope } from '@/modules/store/server/order-work'
 
 // Store orders are orders with a product (Order.productId is the first line).
@@ -403,9 +404,12 @@ export async function revealOrderInputs(orderId: number, lineId: number, scope?:
 /** Wipes the buyer's answers from an order (one line, or all of them) once the work is done. */
 export async function eraseOrderInputs(input: { orderId: number; lineId?: number | null; actorId: number | null }) {
   const erased = await db.$transaction(async (tx) => {
+    await lockOrderDispatch(tx, input.orderId)
     const done = await tx.orderLine.updateMany({ where: { orderId: input.orderId, order: STORE_ORDER, inputs: { not: '' }, ...(input.lineId ? { id: input.lineId } : {}) }, data: { inputs: '', inputsErasedAt: new Date() } })
-    if (done.count) await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'INPUTS_ERASED', note: 'اطلاعاتی که خریدار برای انجام سفارش داده بود پاک شد', visible: false, actorId: input.actorId } })
-    return done.count
+    const history = await tx.orderInputAmendment.updateMany({ where: { orderId: input.orderId, erasedAt: null, ...(input.lineId ? { lineId: input.lineId } : {}) }, data: { originalInputs: '', proposedInputs: '', requestHash: '', erasedAt: new Date(), version: { increment: 1 } } })
+    await tx.orderInputAmendment.updateMany({ where: { orderId: input.orderId, status: 'REQUESTED', ...(input.lineId ? { lineId: input.lineId } : {}) }, data: { status: 'CANCELLED', decidedAt: new Date() } })
+    if (done.count || history.count) await tx.orderEvent.create({ data: { orderId: input.orderId, status: 'INPUTS_ERASED', note: 'اطلاعاتی که خریدار برای انجام سفارش داده بود پاک شد', visible: false, actorId: input.actorId } })
+    return done.count || history.count
   })
   if (!erased) throw new StoreError('اطلاعاتی برای پاک‌کردن نمانده است', 409, 'NOTHING_TO_ERASE')
   return erased
@@ -419,6 +423,12 @@ export const ORDER_INPUT_KEEP_DAYS = 7
  */
 export async function eraseFinishedOrderInputs(limit = 200, now = new Date()) {
   const before = new Date(now.getTime() - ORDER_INPUT_KEEP_DAYS * 86_400_000)
+  await (await import('@/modules/store/server/input-amendments')).expireInputAmendments(now)
+  const oldHistory = await db.orderInputAmendment.findMany({ where: { erasedAt: null, line: { order: { OR: [
+    { productDelivery: { is: { status: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] }, updatedAt: { lt: before } } } },
+    { status: { notIn: ['PAID', 'PENDING'] }, createdAt: { lt: before } },
+  ] } } }, select: { id: true }, take: limit, orderBy: { id: 'asc' } })
+  if (oldHistory.length) await db.orderInputAmendment.updateMany({ where: { id: { in: oldHistory.map(row => row.id) }, erasedAt: null }, data: { originalInputs: '', proposedInputs: '', requestHash: '', erasedAt: now, version: { increment: 1 } } })
   const lines = await db.orderLine.findMany({
     where: { inputs: { not: '' }, order: { OR: [
       { productDelivery: { is: { status: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] }, updatedAt: { lt: before } } } },
@@ -456,6 +466,11 @@ export async function transitionOrder(input: {
   const write = async (tx: Prisma.TransactionClient) => {
     await input.beforeWrite?.(tx)
     await lockOrderWork(tx, input.orderId, input.scope)
+    if (['PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) {
+      await lockOrderDispatch(tx, input.orderId)
+      await (await import('@/modules/store/server/input-amendments')).assertInputAmendmentsResolved(tx, input.orderId)
+      await tx.order.updateMany({ where: { id: input.orderId, storeWorkStartedAt: null }, data: { storeWorkStartedAt: new Date() } })
+    }
     if (virtual && to === 'DELIVERED') {
       await (await import('@/modules/store/server/line-delivery')).prepareSingleLineCompletion(tx, input.orderId, secret, input.actorId)
       // Automatic delivery and staff commands serialize with fee proposals on the same Order.
