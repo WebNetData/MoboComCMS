@@ -44,7 +44,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |40|Escalation/manager review/expert change request|Store, Support|Audit pending|
 |41|Sent/failed/actually-viewed message state|Support, Inbox|Audit pending|
 |43|Scoped internal specialist consultation|Store, Support, Identity|Audit pending|
-|44|Approximate queue position/start window|Store expert operations|Audit pending|
+|44|Approximate queue position/start window|Store expert operations|Locally validated: exact-buyer read-only queue bands, observed-start windows and honest unknown states|
 |45|Personalized previewed canned replies|Store, Support|Implemented; native safe context/manual-send guards and4 actual browser views passed|
 |46|Coalesced ordinary notices, immediate urgent notices|Inbox, SMS, Store|Audit pending|
 |47|Link duplicate followups to a primary own-order thread|Store, Support|Audit pending|
@@ -190,3 +190,24 @@ Forms and ordinary Support consumers without Store reply context retain their
 current composition. Verify actual safe context, current-holder refusal, preview
 no-write, manual send, secret refusal and stale-message conflict; browser themes/
 mobile/a11y and source review. No schema or provider call is required.
+
+## Approximate service queue and start window (#44)
+
+Extend the existing buyer operations route with opt-in `?view=queue` returning a
+typed V1 summary; the existing work response without that option stays unchanged.
+Exact active paid buyer/invoice only. Use existing first-party manual line/work,
+Support wait, secure-input and supplemental-charge facts, including mixed carts.
+Show waiting-customer, waiting-staff-review, hold, started and queued separately.
+Queued rank is an approximate five-position band among earlier paid not-started
+orders for that purchased service, excluding waits/held/cancelled/refunded work.
+Assignment/capacity does not promise FIFO; no other buyer/staff identity is returned.
+
+Start-window estimation uses only recent observed payment-to-start intervals for
+the same service, at least8 samples (max40 in30days), quartile bounds rounded to
+five minutes. Backfilled createdAt starts and implausible intervals are excluded.
+It is a historical estimate, not a duration/capacity/SLA guarantee. No current
+eligible online specialist, insufficient history, a passed historical window or
+nonqueued state means explicit unknown/unavailable reason. No invented ETA.
+Return asOf and basis/sample bucket, no individual history. Read-only projection,
+no new queue/job, money/fulfillment mutation or notice. Browser refresh/loading/
+error, RTL/theme/mobile and native owner/filter/privacy/history/unknown checks.

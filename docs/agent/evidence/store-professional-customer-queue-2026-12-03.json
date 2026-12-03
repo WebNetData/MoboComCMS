@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "baseImplementation": "c500acd0",
+  "scope": "#44 own-order approximate service queue and historical start window",
+  "status": "bounded local implementation;11of38 implemented,27pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "none"
+  },
+  "checks": {
+    "postgres": [
+      "store-customer-queue",
+      "store-expert-operations",
+      "store-customer-workspace"
+    ],
+    "unit": {
+      "storeHub": 31,
+      "failed": 0,
+      "explicitQueueFileAlsoRun": true
+    },
+    "typecheck": {
+      "compiler": "TypeScript7.0.2",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3635 TS/TSX)",
+      "git diff --check"
+    ],
+    "browser": [
+      {
+        "scope": "queued",
+        "views": [
+          {
+            "name": "queued-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "queued-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "queued-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "queued-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual mixed-order queue band, historical start window and manual refresh"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "offline",
+        "views": [
+          {
+            "name": "offline-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual offline unknown time, no invented start window"
+        ],
+        "errors": []
+      },
+      {
+        "scope": "waiting",
+        "views": [
+          {
+            "name": "waiting-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual waiting-customer state has no queue rank or ETA"
+        ],
+        "errors": []
+      }
+    ],
+    "mutation": {
+      "mutation": "use conservative legacy marker as observed start instead of exact canonical initialization audit",
+      "detected": true,
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 6,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 1,
+      "exitCode": 0,
+      "warnings": 2,
+      "errors": 0,
+      "review": "Private fetch checks status and version; asynchronous state writes are AbortController fenced. Two heuristic advisories retained; maintainability evidence incomplete."
+    },
+    "independentReview": {
+      "reviewer": "store_review_compat",
+      "execution": "read-only source review; no independent tests",
+      "outcome": "Three P2 findings fixed: physical delivery does not complete pending service, no premature line truncation, only exact canonical initialize audits provide ETA samples; final rereview no blocking issue"
+    },
+    "executionCorrections": [
+      "Native synthetic presence AWAY was rejected by the real constraint; corrected to canonical OFFLINE",
+      "Native HELD fixture needed heldAt; preserved production hold invariant",
+      "Initial Doctor scope argument incorrectly scanned whole repository and returned inherited errors; corrected selected-file invocation exits0; whole-site cleanliness is not claimed",
+      "Initial typecheck invoked a nonexistent native-preview package path; actual installed official TypeScript7.0.2 tsc passed",
+      "Identical observed durations originally rendered an instant; rounded historical windows now have at least five-minute width, tested and browser rechecked"
+    ]
+  },
+  "sourceRuntimeSha256": {
+    "src/components/store/expert-operations/CustomerQueueStatus.module.css": "b83a40867ae209779cf9d0b678786a64e0a826fe78e51a9405fea6a31ab47ba0",
+    "src/components/store/expert-operations/CustomerQueueStatus.tsx": "6d5988d5553f3ac4c57709b45ae2c7a0b9b5b1380c1ffab6b304f327e3c11024",
+    "src/modules/store/domain/customer-queue.ts": "7f44ae519fc1afcb510180536fa39a4e455c4aaaa246d09060a68d2bbab1d10f",
+    "src/modules/store/server/expert-operations.ts": "a69d821186c7abecc3bf5c08c27b2b089acf2035f4fa911cdc18f8aa80b1a01f",
+    "src/modules/store/server/expert-operations/customer-queue.ts": "cb2bab4bdbf14e67ab5f4857eb5fcb5bfe76c750edb2c124e163727c4b0a34f7",
+    "src/modules/store/server/http/expert-operations.ts": "f6192ccaa4a52b311e496a6a46bc4ee65f5a010697f365a3c9c64891d47fd127",
+    "src/modules/store/server/pages/my-orders.tsx": "628cf862f5f173ca64cf2c7194e31d0c026d942191ec44a8b99c3448bb5fdb4d"
+  },
+  "limits": [
+    "No production/provider/hosted workflow/new continuation PR",
+    "Historical estimate is not FIFO, capacity, completion duration or SLA promise; no data means unknown",
+    "Only explicit canonical initialize starts are eligible observations; implicit/legacy starts conservatively excluded",
+    "No live Figma connection; checked-in MoboCom/SDS tokens retained",
+    "Scoped screenshots and axe do not certify unrelated protected whole-page layouts",
+    "Transport-error UI exists but was not deliberately exercised in browser"
+  ]
+}

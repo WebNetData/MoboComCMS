@@ -38,6 +38,59 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Sixth slice — own-order queue and start window (#44)
+
+Fifth slice45 is committed locally as `c500acd0`. This sixth slice extends the
+existing buyer operations endpoint with optional `?view=queue`; old responses
+remain unchanged. Eleven of38 are locally implemented;27 remain pending.
+
+Store `domain/customer-queue` and `server/expert-operations/customer-queue` own
+the typed read-only summary. Exact active paid buyer/invoice only, first-party
+manual lines, no other identities or work details. Current Support/secure-input/
+charge questions, input-review waits, held work, actual start and completion are
+distinct states. Completion requires all relevant manual line receipts, including
+mixed physical orders and orders larger than the20-service display limit.
+Earlier paid, unstarted, nonwaiting orders for the same service provide approximate
+five-position bands. Current eligible online experts come from existing routing.
+At least8 observed same-service payment-to-start intervals from30days/max40 rows
+are needed for quartile windows, rounded to5minutes with minimum5-minute width.
+Only exact-order canonical initialization audits count; conservative legacy start
+markers are not observations. Insufficient history, offline experts and elapsed
+historical windows return honest unknown reasons, never a duration/SLA promise.
+The customer panel uses existing scoped SDS tokens, manual refresh and fenced
+request cancellation. No new queue/job, notice, financial or fulfillment write.
+
+Executed UID1000/no-env/private PostgreSQL: customer-queue, expert-operations and
+customer-workspace passed;31 Store hub unit groups passed (the2 queue groups also
+ran explicitly), TypeScript7.0.2, architecture and source3635 passed. Native tests
+cover exact owner/no-store/legacy response, privacy, unchanged Order/Invoice/Wallet,
+paid rank filters, canonical observation provenance, presence/unknowns, wait/review/
+hold/start, mixed physical delivery and22-line truncation. Deliberately substituting
+legacy markers for canonical start audits failed the provenance assertion; exact
+runtime bytes were restored and native checks passed again.
+
+Actual isolated Edge:4 queued1440/390 light/dark views plus offline/waiting390dark
+passed scoped axe0/overflow0/API5xx0, real refresh and state-specific rank/ETA checks.
+Scoped desktop/light and mobile/dark screenshots inspected. Identical sample times
+initially rendered an instant; minimum rounding width fixed and queued browser
+rechecked. Synthetic AWAY/HELD fixture errors were corrected to valid OFFLINE and
+heldAt, preserving database constraints. An incorrect Doctor scope initially
+scanned unrelated repository files; corrected one-file invocation exits0 with2
+heuristic warnings (status is checked, async writes AbortController fenced),0errors.
+Maintainability subcheck remains incomplete. The initial nonexistent native-preview
+typecheck path was corrected to the actual installed TypeScript compiler.
+Scoped Semgrep6files/3rules and redacted Gitleaks found0 issues;7 source/runtime
+hashes matched. Independent source reviewer found3P2 issues described above, all
+fixed; final rereview no blocking issue, no independently executed tests.
+[Sanitized receipt](../evidence/store-professional-customer-queue-2026-12-03.json).
+
+No migration/provider/production/new PR/hosted workflow. Browser transport-error
+injection and live Figma were not run. Private synthetic fixture restored to queued
+and retained for continuation. Rollback removes the opt-in projection/panel without
+changing stored money/work facts. Next: audited remaining slices; #5 needs genuine
+future-stock allocation, release gates and frozen delay/cancellation/shipping terms,
+not an availability label or stock=-1. Source audit is not implementation evidence.
+
 ## Fifth slice — personalized previewed replies (#45)
 
 Fourth slice4 is local commit `a122d568` on the continuation branch. Fifth slice

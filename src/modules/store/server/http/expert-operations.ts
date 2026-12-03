@@ -14,6 +14,8 @@ import { getExpertOperationsPolicy, getExpertOperationsPolicyRevision, saveExper
 import { autoAssignExpertOrder, saveExpertProfile } from '@/modules/store/server/expert-operations/routing'
 import { adminExpertWork, expertRoster, expertWorkView } from '@/modules/store/server/expert-operations/read'
 import { advanceExpertWork, holdExpertWork, initializeExpertWork, resumeExpertWork } from '@/modules/store/server/expert-operations/work'
+import { customerQueueSummary } from '@/modules/store/server/expert-operations'
+import { buyerStoreAccess } from '@/modules/store/server/http/line-delivery'
 import { customerExpertWork } from '@/modules/store/server/expert-operations/read'
 
 type Context = { params: Promise<{ id: string }> }
@@ -120,6 +122,12 @@ export async function GET_buyer_order_operations(req: NextRequest, context: Cont
   const orderId = idOf((await context.params).id)
   if (!orderId) return reply({ error: 'شناسهٔ سفارش معتبر نیست' }, 400)
   if (!(await rateLimitStrict(`store:expert-operations:buyer-read:${user.id}`, 60, 60_000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
-  try { return reply(await customerExpertWork(orderId, user.id)) }
+  try {
+    if (req.nextUrl.searchParams.get('view') === 'queue') {
+      const denied = await buyerStoreAccess(user.id); if (denied) return denied
+      return reply(await customerQueueSummary(orderId, user.id))
+    }
+    return reply(await customerExpertWork(orderId, user.id))
+  }
   catch (error) { return failure(error) }
 }

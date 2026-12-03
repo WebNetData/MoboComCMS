@@ -1,11 +1,14 @@
 Store professional continuation2026-12-03: FUNCTIONAL bounded local1/2/3/4/7/8/10/17/18.
 Local45 also validated: safe personalized preview/Apply in existing manual Support
 composer,3 native suites/29 units/4 browser views/no preview writes/one manual send.
-Ten of38 locally implemented,28pending; no new continuation PR/deployment.
+Local44 validated: exact-buyer queue bands and canonical observed-start windows,
+honest unknown/wait states;3 native suites/31 unit groups/6 browser views, detected
+provenance mutation restored,7 matched source/runtime hashes. Eleven of38 locally
+implemented,27pending; no new continuation PR/deployment.
 First eight owner-merged PR562/main babd17fc. Local4 passed6 native PG suites,
 29 units,12 browser views, source review, start-guard mutation/restoration and17
 source/runtime hashes; original input history and financial snapshots preserved.
-Full backlog29pending; later counts below are slice-specific history.
+Later counts below are slice-specific history; current remaining count is27.
 Seven native PG suites,67 units, types/scoped gates,20 actual themed/mobile scoped
 axe-clean views, native stale-review mutation detection, exact original source
 restoration and37 source/runtime hashes in slice1. Slice2 adds3 native PG suites,

@@ -4,7 +4,10 @@ holder decisions and effective-input versions while keeping purchased originals.
 Shared start/erasure claims and monotonic historical start backfills close races.
 Support45 adds closed personalized ordinary draft templates and minimal exact-holder
 Store context; preview/Apply does not send, existing manual message owner stays.
-Ten of38 locally validated;28pending.
+Store44 adds opt-in own-order approximate queue bands and observed historical start
+windows, preserving original operations contract and unknown/wait states. Three
+native suites/31 units/6 actual themed-mobile scoped axe-clean views and provenance
+mutation passed. Eleven of38 locally validated;27pending.
 Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free
