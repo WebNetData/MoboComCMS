@@ -14,6 +14,7 @@ import { categoryTree, countProductView, findCategory, getStoreSettings, related
 import { unitPrice } from '@/modules/store/server/pricing'
 import { lineLimit } from '@/modules/store/domain/store'
 import { destinationPauseNotice, orderPauseMessage } from '@/modules/store/server/order-acceptance'
+import { serviceCapacity } from '@/modules/store/server/expert-operations'
 import { getDeliverySettings } from '@/modules/shipping/server/shipping'
 import { ItemActionBar } from '@/components/engage/Engagement'
 import ProductTabs from '@/components/ProductTabs'
@@ -202,6 +203,9 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     </div>
   )
   const seller = await productSeller(product.id)
+  const capacity = !isPreview(preview) && product.sellerId === null && product.kind === 'VIRTUAL' && product.digitalMode === 'MANUAL' && !productPause && !storeSettings.ordersPaused && inStock
+    ? await serviceCapacity(product.id).catch(() => null)
+    : null
   const purchaseNode = (
     <aside className="sx-pbuy" id="product-purchase" aria-label="خرید کالا">
       <PurchasePromise info={purchaseInfo} product={{
@@ -212,6 +216,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         deliveryTemplate: parseJson(product.deliveryTemplate, { rows: [], notices: [] }),
       }} isFa={isFa} />
       <BuyBox surface={surface} independentAccounts={storeSettings.independentAccountsEnabled && independentAccountsAllowed(product)}
+        serviceCapacity={capacity}
         preorder={purchaseInfo.preorder}
         seller={seller ? { name: seller.shopName, label: seller.performance.label, href: `/shop/${seller.slug}` } : null}
         productId={product.id} slug={product.slug} kind={product.kind} instant={deliversInstantly(product)} currency={regular.currency}

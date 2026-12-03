@@ -426,27 +426,36 @@ export async function eraseOrderInputs(input: { orderId: number; lineId?: number
 
 export const ORDER_INPUT_KEEP_DAYS = 7
 
+function finishedLineInputScope(before: Date): Prisma.OrderLineWhereInput {
+  const oldDelivery = { updatedAt: { lt: before } }
+  return { OR: [
+    { delivery: { is: { status: 'DELIVERED', deliveredAt: { lt: before } } } },
+    { order: { status: { notIn: ['PAID', 'PENDING'] }, createdAt: { lt: before } } },
+    { order: { productDelivery: { is: { ...oldDelivery, status: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] } } } }, OR: [
+      { kind: 'PHYSICAL' },
+      { delivery: { is: null }, order: { lines: { none: { kind: 'PHYSICAL' } } } },
+    ] },
+  ] }
+}
+
 /**
  * A login a customer handed over is not kept longer than the work needs: this many days after the order was
  * delivered, cancelled or returned — or after an order that was never paid — the answers are wiped by themselves.
  */
 export async function eraseFinishedOrderInputs(limit = 200, now = new Date()) {
   const before = new Date(now.getTime() - ORDER_INPUT_KEEP_DAYS * 86_400_000)
+  const finished = finishedLineInputScope(before)
   await (await import('@/modules/store/server/input-amendments')).expireInputAmendments(now)
-  const oldHistory = await db.orderInputAmendment.findMany({ where: { erasedAt: null, line: { order: { OR: [
-    { productDelivery: { is: { status: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] }, updatedAt: { lt: before } } } },
-    { status: { notIn: ['PAID', 'PENDING'] }, createdAt: { lt: before } },
-  ] } } }, select: { id: true }, take: limit, orderBy: { id: 'asc' } })
-  if (oldHistory.length) await db.orderInputAmendment.updateMany({ where: { id: { in: oldHistory.map(row => row.id) }, erasedAt: null }, data: { originalInputs: '', proposedInputs: '', requestHash: '', erasedAt: now, version: { increment: 1 } } })
+  const historyWhere = { erasedAt: null, line: finished }
+  const oldHistory = await db.orderInputAmendment.findMany({ where: historyWhere, select: { id: true }, take: limit, orderBy: { id: 'asc' } })
+  if (oldHistory.length) await db.orderInputAmendment.updateMany({ where: { ...historyWhere, id: { in: oldHistory.map(row => row.id) } }, data: { originalInputs: '', proposedInputs: '', requestHash: '', erasedAt: now, version: { increment: 1 } } })
+  const lineWhere = { ...finished, inputs: { not: '' } }
   const lines = await db.orderLine.findMany({
-    where: { inputs: { not: '' }, order: { OR: [
-      { productDelivery: { is: { status: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] }, updatedAt: { lt: before } } } },
-      { status: { notIn: ['PAID', 'PENDING'] }, createdAt: { lt: before } },
-    ] } },
+    where: lineWhere,
     select: { id: true }, take: limit, orderBy: { id: 'asc' },
   })
   if (!lines.length) return 0
-  const done = await db.orderLine.updateMany({ where: { id: { in: lines.map((line) => line.id) }, inputs: { not: '' } }, data: { inputs: '', inputsErasedAt: now } })
+  const done = await db.orderLine.updateMany({ where: { ...lineWhere, id: { in: lines.map((line) => line.id) } }, data: { inputs: '', inputsErasedAt: now } })
   return done.count
 }
 

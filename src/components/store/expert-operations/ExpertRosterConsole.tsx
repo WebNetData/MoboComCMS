@@ -54,6 +54,9 @@ function TemplateEditor({ template, products, busy, onSave, onDelete }: { templa
     <div className={s.stepEditor}><b>مراحل کار</b>{draft.steps.map((step, index) => <div className={s.stepRow} key={`${index}-${step.key}`}><label><span>نام مرحله</span><input className="input" value={step.label} maxLength={120} onChange={event => patchStep(index, { label: event.target.value })} disabled={busy} /></label><label><span>مهارت لازم</span><input className="input" value={step.skill} maxLength={64} onChange={event => patchStep(index, { skill: event.target.value })} disabled={busy} /></label><button className="btn btn-ghost" type="button" aria-label="حذف مرحله" disabled={busy} onClick={() => setDraft(value => ({ ...value, steps: value.steps.filter((_, at) => at !== index) }))}>حذف مرحله</button></div>)}
       {draft.steps.length < MAX_EXPERT_STEPS && <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => setDraft(value => ({ ...value, steps: [...value.steps, { key: `step-${crypto.randomUUID().slice(0, 8)}`, label: '', skill: '' }] }))}>افزودن مرحله</button>}
     </div>
+    <label className="sh-check"><input type="checkbox" checked={draft.showCapacity === true} onChange={event => setDraft(value => ({
+      ...value, showCapacity: event.target.checked ? true : undefined,
+    }))} disabled={busy} />نمایش وضعیت پذیرش در صفحهٔ محصول</label>
     <button className="btn btn-primary" type="submit" disabled={busy || draft.steps.some(step => !step.label.trim() || !step.skill.trim()) || !draft.steps.length && !draft.warrantyDays && !draft.warrantyTerms.trim()}>ذخیرهٔ روند محصول</button>
   </form>
 }

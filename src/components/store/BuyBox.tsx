@@ -22,6 +22,8 @@ import type { PublicPageLink } from '@/modules/site/server/public-pages'
 import ServiceDestinationPicker from '@/components/store/ServiceDestinationPicker'
 import PreorderNotice from '@/components/store/PreorderNotice'
 import type { PreorderTerms } from '@/modules/store/domain/purchase-info'
+import type { ServiceCapacity } from '@/modules/store/domain/expert-operations'
+import ServiceCapacityNotice from '@/components/store/ServiceCapacityNotice'
 
 export type BuyVariant = { id: number; name: string; attributes: Record<string, string>; price: number; listPrice: number; memberPrice: number; stock: number; limit: number; image?: string; salePauseNotice?: string }
 
@@ -57,6 +59,7 @@ export type BuyBoxProps = {
   orderPauseNotice?: string
   salePauseNotice?: string
   preorder?: PreorderTerms
+  serviceCapacity?: ServiceCapacity | null
   /** Active installment gateways ("خرید اقساطی") and their shown number of parts. */
   installments?: { label: string; count: number }[]
   /** Customer club earning rule (points per spent Toman), when the club is on. */
@@ -350,6 +353,7 @@ function ProductBuyBox(props: BuyBoxProps) {
       </div>}
 
       {props.preorder && <PreorderNotice terms={props.preorder} />}
+      {props.serviceCapacity && available && !salePause && !membersOnly && <ServiceCapacityNotice state={props.serviceCapacity} />}
       {available && stockLeft >= 0 && stockLeft <= Math.max(props.lowStockAt, 3) && <p className="sx-low is-box">{props.preorder ? `ظرفیت پیش‌سفارش ${fa(stockLeft)} عدد` : `تنها ${fa(stockLeft)} عدد در انبار باقی مانده`}</p>}
       {!available && <p className="sx-unavailable is-box">{props.variants.length && !variant ? 'یکی از گزینه‌ها را انتخاب کنید' : 'این کالا فعلاً موجود نیست'}</p>}
       {!available && !membersOnly && !(props.variants.length && !variant) && <StockAlert productId={props.productId} variantId={variant?.id ?? null} slug={props.slug} />}

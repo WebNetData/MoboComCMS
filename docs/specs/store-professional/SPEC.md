@@ -21,7 +21,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |6|Fulfillment quality evaluation|Store, Reviews|Verified locally on PostgreSQL and in the buyer and manager browser flows|
 |7|Saved nonsecret service destinations|Store, Identity|Implemented; native owner/CAS/quota/erasure and12 actual browser views passed|
 |8|Search phrases converted to visible editable filters|Search, Catalog|Implemented; units/native Catalog and4 actual browser views passed|
-|9|Service acceptance capacity before purchase|Store expert operations, Catalog|Audit pending|
+|9|Service acceptance capacity before purchase|Store expert operations, Catalog|Verified locally on Docker Desktop main, with staff configuration and both capacity states in the browser|
 |10|Downloadable service completion report|Store line delivery|Implemented; native PG and actual download/access passed|
 |11|Multiple account destinations with independent inputs/results|Store lines, Checkout|Implemented and verified locally; coordinated cutover required|
 |12|Destination outage sales pause|Catalog, Store|Locally verified on fresh PostgreSQL and five actual browser views, including pause, variant choice, retained cart and resumption|
@@ -49,7 +49,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |46|Coalesced ordinary notices, immediate urgent notices|Inbox, SMS, Store|Locally validated: canonical shared SMS jobs/reservations,279 migrations/7 suites plus expert-ticket and10 actual browser views passed|
 |47|Link duplicate followups to a primary own-order thread|Store, Support|Locally validated: dual owner/held authority, original history/image preservation and shared write freeze;276 migrations and12 actual browser views passed|
 |48|Actual prerequisite gates between lines/steps|Store lines, expert stages|Audit pending|
-|52|Retention cleanup of sensitive customer inputs/docs|Store secure inputs, Media, Operations|Audit pending|
+|52|Retention cleanup of sensitive customer inputs/docs|Store secure inputs, Media, Operations|Mixed-order input retention verified on connected PostgreSQL; protected document retention follows #14|
 |53|Scheduled future price/plan publication|Catalog, Operations|Locally validated fixed-price product/variant publication; native/real dispatcher/browser and independent source review passed|
 
 ## Invariants and acceptance

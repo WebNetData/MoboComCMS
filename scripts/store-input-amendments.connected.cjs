@@ -63,6 +63,7 @@ async function main(){
  const eraseRaceOrder=await order(buyer,worker,product),eraseRaceProposal=await owner.requestInputAmendment(buyer.id,eraseRaceOrder.id,proposal(eraseRaceOrder));await Promise.allSettled([owner.decideInputAmendment(req(worker),{actor:worker},eraseRaceOrder.id,decision(eraseRaceProposal)),orders.eraseOrderInputs({orderId:eraseRaceOrder.id,actorId:manager.id})]);assert.equal((await db.orderLine.findUniqueOrThrow({where:{id:eraseRaceOrder.lines[0].id}})).inputs,'');assert.equal((await db.orderInputAmendment.findUniqueOrThrow({where:{id:eraseRaceProposal.id}})).proposedInputs,'')
  const erasedBuyer=await user('erased'),erasedOrder=await order(erasedBuyer,worker,product),erasedProposal=await owner.requestInputAmendment(erasedBuyer.id,erasedOrder.id,proposal(erasedOrder));await db.$transaction(tx=>load('src/modules/identity/server/erasure/financial.ts').eraseFinancialIdentity(tx,erasedBuyer.id));const erased=await db.orderInputAmendment.findUniqueOrThrow({where:{id:erasedProposal.id}});assert.equal(erased.proposedInputs,'');assert.equal(erased.originalInputs,'');assert(erased.erasedAt)
  const retentionOrder=await order(buyer,worker,product),retentionProposal=await owner.requestInputAmendment(buyer.id,retentionOrder.id,proposal(retentionOrder));await owner.decideInputAmendment(req(worker),{actor:worker},retentionOrder.id,decision(retentionProposal));await db.orderLine.updateMany({where:{id:retentionOrder.lines[0].id},data:{inputs:'',inputsErasedAt:new Date()}});await db.productDelivery.updateMany({where:{orderId:retentionOrder.id},data:{status:'CANCELLED',updatedAt:new Date(Date.now()-9*86400000)}});await orders.eraseFinishedOrderInputs(200);assert.equal((await db.orderInputAmendment.findUniqueOrThrow({where:{id:retentionProposal.id}})).originalInputs,'','finished-input retention cleans history even with blank effective input')
+ await assertMixedRetention(buyer,worker,product)
  const twoLine=await order(buyer,worker,product),second=await db.orderLine.create({data:{orderId:twoLine.id,line:1,productId:product.id,name:'Second service',kind:'VIRTUAL',deliveryMode:'MANUAL',inputs:sealAnswers(answers),quantity:1,unitPriceMinor:0n,listPriceMinor:0n,totalMinor:0n,currency:'IRT'}})
  await complete(req(worker),worker,twoLine.id,twoLine.lines[0].id,{version:0,requestKey:randomUUID(),details:{note:'First line completed'}})
  await assert.rejects(owner.requestInputAmendment(buyer.id,twoLine.id,proposal(twoLine,{lineId:second.id})),error=>error.code==='INPUT_AMENDMENT_CLOSED')
@@ -78,3 +79,28 @@ async function main(){
 }
 async function cleanup(){if(keep)return;await db.ticketMessage.deleteMany({where:{ticket:{orderId:{in:ids.orders}}}});await db.ticket.deleteMany({where:{orderId:{in:ids.orders}}});await db.orderEvent.deleteMany({where:{orderId:{in:ids.orders}}});await db.invoice.deleteMany({where:{orderId:{in:ids.orders}}});await db.order.deleteMany({where:{id:{in:ids.orders}}});await db.product.deleteMany({where:{id:{in:ids.products}}});await db.auditLog.deleteMany({where:{actorUserId:{in:ids.users}}});await db.user.deleteMany({where:{id:{in:ids.users}}});await db.role.deleteMany({where:{id:{in:ids.roles}}})}
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await cleanup();await db.$disconnect()})
+async function assertMixedRetention(buyer, worker, product) {
+ const mixed = await order(buyer, worker, product)
+ const [active] = mixed.lines
+ const template = { orderId: mixed.id, name: 'retention fixture', quantity: 1, unitPriceMinor: 2500n, totalMinor: 2500n, currency: 'IRT' }
+ const parcel = await db.orderLine.create({ data: { ...template, line: 1, kind: 'PHYSICAL', deliveryMode: 'PHYSICAL', inputs: sealAnswers(answers) } })
+ const completed = await db.orderLine.create({ data: { ...template, line: 2, kind: 'VIRTUAL', deliveryMode: 'MANUAL', inputs: sealAnswers(answers) } })
+ const now = new Date(), old = new Date(now.getTime() - 9 * 86400_000)
+ await db.orderLineDelivery.create({ data: { orderId: mixed.id, lineId: completed.id, deliveredAt: old, completionKey: randomUUID(), completionHash: 'synthetic-only' } })
+ const savedHistory = await db.orderInputAmendment.create({ data: {
+  orderId: mixed.id, lineId: active.id, baseInputVersion: 1, status: 'ACCEPTED', reason: 'OTHER',
+  originalInputs: sealAnswers(answers), proposedInputs: sealAnswers(answers), requestKey: randomUUID(), requestHash: 'synthetic-only',
+  createdAt: new Date(old.getTime() - 86400_000), decidedAt: old, expiresAt: now,
+ } })
+ for (const status of ['DELIVERED', 'RETURNED']) {
+  await db.productDelivery.updateMany({ where: { orderId: mixed.id }, data: { status, updatedAt: old } })
+  await orders.eraseFinishedOrderInputs(200, now)
+  const rows = await db.orderLine.findMany({ where: { orderId: mixed.id }, orderBy: { line: 'asc' } })
+  assert(rows[0].inputs && !rows[0].inputsErasedAt, 'parcel result cannot erase unfinished service inputs')
+  assert.equal(rows[1].id, parcel.id)
+  assert.equal(rows[1].inputs, '')
+  assert.equal(rows[2].id, completed.id)
+  assert.equal(rows[2].inputs, '')
+  assert((await db.orderInputAmendment.findUniqueOrThrow({ where: { id: savedHistory.id } })).originalInputs)
+ }
+}

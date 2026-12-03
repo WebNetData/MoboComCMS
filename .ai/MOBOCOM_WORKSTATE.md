@@ -2,6 +2,12 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Owner requested Docker Desktop main on port 3000 using the existing image.
+Continue through `mobocom-app` with the local port 3000 overlay. Store #9
+passed fresh PostgreSQL and three browser views. The line-retention fix in
+#52 passed native checks and the guard mutation. Requested-document retention
+follows #14. Twenty-seven of 38 locally implemented, 11 pending.
+
 Store #5 verified preorder estimates and delay terms in Catalog, checkout
 review and the immutable order line. Connected PostgreSQL and five actual
 browser views passed. Twenty-six of 38 locally implemented, 12 pending.

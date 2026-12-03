@@ -1,3 +1,6 @@
+Store professional #9 verified buyer-facing expert capacity on the owner-requested
+main local runtime, bringing the locally verified total to 27 of 38.
+
 Store professional #5 verified scan of preorder terms before payment and
 preservation as purchased. Twenty-six of 38 selected features are verified locally.
 

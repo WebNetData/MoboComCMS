@@ -9,6 +9,45 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Twenty-first slice — capacity on the main local runtime (#9 and part of #52)
+
+Store has an opt-in product capacity indicator in the existing
+expert workflow editor. Its public response is only available, queued or
+unknown. It uses live presence leases, the first step skill, the expert's
+product scope and the existing assignment workload. The connected fixture
+adds full-capacity and lease-expiry assertions. The browser harness covers
+manager save, open capacity and a filled workload.
+
+The retention worker separates a completed parcel from the unfinished virtual
+line in mixed orders and rechecks eligibility when overwriting saved inputs.
+The existing seven-day retention window remains. The connected mixed-order
+fixture covers delivered and returned parcel states, a completed virtual
+sibling and preserved amendment history on the active virtual line.
+
+The owner requested Docker Desktop main on port 3000 using the existing image.
+The stopped Linux engine was recovered. The existing `mobocom-app` was
+recreated on its original image and port with the authoritative continuation
+checkout mounted as its source. Its existing storage and PostgreSQL volume
+were reused, and a local database backup passed a catalog read before the
+migration. Existing data was preserved by skipping the seed. Local scheduled
+jobs were disabled during verification. The local Compose overlay lives at
+`var/professional/main-port3000.compose.yml` in the continuation checkout.
+
+At migration 285, a fresh disposable database on the existing PostgreSQL
+passed four native suites from `mobocom-app` as UID1000 without an .env.
+Actual Edge on port 3000 verified manager configuration, available capacity
+and full capacity. Three scoped views passed axe without overflow. The
+synthetic main database fixture was cleaned after browser verification.
+Removing the first-step skill check or the mixed-order retention guard
+failed its connected assertion. Restored source passed both suites.
+TypeScript, source/import, architecture, 37 units and scoped security gates
+passed. React Doctor reported zero errors and advisory warnings.
+
+Twenty-seven of the 38 selected features are verified locally. #52 still
+needs the requested-document retention path after #14.
+[Capacity evidence](../evidence/store-professional-service-capacity-2026-12-03.json)
+and [retention scope](../../specs/store-professional/INPUT_RETENTION.md).
+
 ## Twentieth slice — preorder terms through purchase and fulfillment (#5)
 
 The existing product editor accepts an estimated readiness day and terms for

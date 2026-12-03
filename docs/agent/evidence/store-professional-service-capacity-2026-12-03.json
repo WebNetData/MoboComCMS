@@ -1,0 +1,57 @@
+{
+  "feature": 9,
+  "runtime": "Existing Docker Desktop mobocom-app on localhost:3000; original local image reused; no build or pull",
+  "postgres": {
+    "migrations": 285,
+    "fresh": true,
+    "uid": 1000,
+    "passed": [
+      "store-expert-operations",
+      "store-input-amendments",
+      "store-line-delivery",
+      "store-input-readiness"
+    ],
+    "mutation": "Removing the first-step skill requirement made the full-capacity regression fail. Restored source passed."
+  },
+  "browser": [
+    {
+      "stage": "configure",
+      "violations": [],
+      "overflow": false,
+      "errors": []
+    },
+    {
+      "stage": "available",
+      "violations": [],
+      "overflow": false,
+      "errors": []
+    },
+    {
+      "stage": "queued",
+      "violations": [],
+      "overflow": false,
+      "errors": []
+    }
+  ],
+  "fixture": "Synthetic catalog item, expert, buyer and workload cleaned from the local main database after the browser check.",
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "sourceSyntaxImports": "passed",
+    "scopedUnits": 37,
+    "security": "Scoped Semgrep and redacted Gitleaks zero findings",
+    "reactDoctor": "Zero errors; inherited BuyBox and expert roster advisories, maintainability phase incomplete"
+  },
+  "runtimeSha256": {
+    "scripts/store-expert-operations.connected.cjs": "ea3cb040947bc8dc1b87dcc86ed5028cba603aea96765e423d81e8cb91d9269c",
+    "scripts/store-service-capacity.fixture.cjs": "2d4506657d71fa8411ed87bcd66a22ac6970d5297099864dbbf54b9a8daeb4b3",
+    "scripts/store-service-capacity.browser.cjs": "6771a67708790f62f1ade99c1caecf15713f8920bb711ff6c9d24228cffa5795",
+    "src/components/store/BuyBox.tsx": "6bdf35dec9ab180dd84dc6b78704b7248582b07e037f02c96bb5f864d572f6f7",
+    "src/components/store/ServiceCapacityNotice.tsx": "bc225b5a87152dbcd744526508b6d3439e8c6abf89c844c0a9235d37f5d788fa",
+    "src/components/store/expert-operations/ExpertRosterConsole.tsx": "62d8a8c7712f6ede80475ae85622d2f11c3f44cbb9bea269287592799689b6f0",
+    "src/modules/catalog/server/pages/products/[slug]/page.tsx": "bf5e111a94412f8e674c51c2038a93be1b57a59e0711c7e0a23e6b8421de4dba",
+    "src/modules/store/domain/expert-operations.ts": "5789da264535f9ede6d9a3623424e4abe5d6414f347be57ef1d496685867aac6",
+    "src/modules/store/server/expert-operations.ts": "5d1ec06b05d0f5cf1e7ed35612f61a1832134799fad532617330b245e94fdb26",
+    "src/modules/store/server/expert-operations/routing.ts": "ff1086f0863661b10539e6aa77c56498900e47cca90e38ee82b0e2b4e1bde511"
+  }
+}

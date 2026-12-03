@@ -13,21 +13,29 @@ async function main(){
  const [manager,expert,next,buyer,stranger,support]=await Promise.all([user('manager','orders.manage'),user('expert','store.orders.handle'),user('next','store.orders.handle'),user('buyer'),user('stranger'),user('support','tickets.handle')])
  for(let i=0;i<2;i++){const p=await db.product.create({data:{slug:`${stamp}-${i}`,name:`خدمت آزمایشی ${i}`,kind:'VIRTUAL',price:1000,priceMinor:1000n}});ids.products.push(p.id)}
  let response=await call(api,manager);assert.equal(response.status,200);assert.equal(response.data.manager,true)
- const policy={autoAssign:true,autoAssignActorId:buyer.id,templates:[{productId:ids.products[0],steps:[{key:'review',label:'بررسی',skill:'review'},{key:'pay',label:'پرداخت',skill:'pay'}],warrantyDays:7,warrantyTerms:'جایگزینی کد نامعتبر'}]}
+ assert.equal(await ops.serviceCapacity(ids.products[0]),null)
+ const policy={autoAssign:true,autoAssignActorId:buyer.id,templates:[{productId:ids.products[0],steps:[{key:'review',label:'بررسی',skill:'review'},{key:'pay',label:'پرداخت',skill:'pay'}],warrantyDays:7,warrantyTerms:'جایگزینی کد نامعتبر',showCapacity:true}]}
  response=await call(api,manager,{action:'policy',policy,revision:response.data.revision});assert.equal(response.status,200);assert.equal(response.data.policy.autoAssignActorId,manager.id)
+ assert.equal(response.data.policy.templates[0].showCapacity,true)
+ assert.equal(await ops.serviceCapacity(ids.products[0]),'UNKNOWN')
+ assert.equal(await ops.serviceCapacity(ids.products[1]),null)
  assert.equal((await call(api,expert,{action:'policy',policy,revision:response.data.revision})).status,403)
  assert.equal((await call(api,manager,{action:'profile',userId:expert.id,presence:'AVAILABLE',capacity:1,skills:['review'],productIds:[ids.products[0]],availableUntil:new Date(Date.now()+3600000).toISOString()},1,'')).status,403)
  for(const [person,skill]of[[expert,'review'],[next,'pay']]){response=await call(api,manager,{action:'profile',userId:person.id,presence:'AVAILABLE',capacity:1,skills:[skill],productIds:[ids.products[0]],availableUntil:new Date(Date.now()+3600000).toISOString()});assert.equal(response.status,200);assert.deepEqual(response.data.profile.productIds,[ids.products[0]])}
  response=await call(api,expert);assert.equal(response.data.manager,false);assert.equal(response.data.experts.length,1)
  assert.equal((await call(api,expert,{action:'profile',userId:expert.id,presence:'OFFLINE',capacity:50})).status,403)
  const a=await order(buyer),b=await order(buyer)
+ assert.equal(await ops.serviceCapacity(ids.products[0]),'AVAILABLE')
+ assert.equal(await ops.serviceCapacity(ids.products[0],db,new Date(Date.now()+7200000)),'UNKNOWN')
  const scope={actorId:manager.id,manager:true}
  const assignments=await Promise.allSettled([assignOrder(a.id,expert.id,scope),assignOrder(b.id,expert.id,scope)]);assert.equal(assignments.filter(r=>r.status==='fulfilled').length,1)
  const held=await db.order.findFirstOrThrow({where:{id:{in:[a.id,b.id]},assigneeId:expert.id}})
+ assert.equal(await ops.serviceCapacity(ids.products[0]),'QUEUED','the second-stage specialist cannot count toward intake')
  const free=held.id===a.id?b:a
  await assert.rejects(assignOrder(free.id,next.id,scope),/مهارت/)
  const profile=await db.storeExpertProfile.findUniqueOrThrow({where:{userId:expert.id}})
  response=await call(api,expert,{action:'profile',userId:expert.id,presence:'OFFLINE',availableUntil:null,revision:profile.updatedAt.toISOString()});assert.equal(response.status,200)
+ assert.equal(await ops.serviceCapacity(ids.products[0]),'UNKNOWN')
  // Current holder keeps working when presence expires or goes offline.
  response=await call(workApi,expert,{action:'initialize'},held.id);assert.equal(response.status,200);let version=response.data.work.version
  await assert.rejects(transitionOrder({orderId:held.id,to:'DELIVERED',actorId:expert.id,scope:{actorId:expert.id,manager:false}}),/مرحله|روند/)
