@@ -11,7 +11,12 @@ mutation passed. Support41 now adds first opposite-party viewport receipts and
 separate SMS-copy projection, no read-on-GET or fulfillment requirement. Four native
 suites/32 units/6 distinct actual views plus cold ticket repeat, post-browser DB and
 mutation passed;17 hashes match. Independent41 source review remains unavailable
-due quota. Twelve of38 locally validated;26pending.
+at that recording; follow-up source review now closed41/53 with no blocker. Catalog53
+adds fixed-price/variant publication with current-actor and pricing-basis claims,
+durable canonical queue/price history, cancellation/conflict and protected paid facts.
+Seven native suites/actual dispatcher, fresh274 migrations/3 suites,33+13 units,
+14 scoped browser states, lost-response replay and price-basis mutant passed.
+Thirteen of38 locally validated;25pending.
 Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free

@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-continuation-2026-12-03",
+  "baseImplementation": "41f5ea68",
+  "scope": "#53 scheduled fixed-price product/variant publication, canonical job dispatch and preserved purchased facts",
+  "status": "bounded local implementation;13of38 implemented,25pending",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "emptyDatabase": "mobocom_pay_test_price_schedules_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "20270502120000_catalog_price_schedules;274 total applied from empty and incremental upgrade"
+  },
+  "checks": {
+    "postgres": [
+      "store-price-schedules",
+      "store-price-schedules-queue (actual filtered Operations dispatcher)",
+      "store-checkout-review",
+      "cart-checkout-snapshot",
+      "queue-authority",
+      "queue-lease",
+      "store-message-receipts"
+    ],
+    "emptyPostgres": [
+      "store-price-schedules",
+      "cart-checkout-snapshot",
+      "queue-authority"
+    ],
+    "unit": {
+      "storeHub": 33,
+      "priceHistoryAndJobStepIsolation": 13,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7.0.2",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3651 TS/TSX)",
+      "money UI (3653 TS/TSX)",
+      "SQLite/PostgreSQL parity",
+      "release manifest (40 releases,14 unreleased migrations)",
+      "git diff --check"
+    ],
+    "browser": {
+      "main": {
+        "views": [
+          {
+            "name": "pending-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "history-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "history-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "history-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "history-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual Admin create/reload/cancel with retained history; Tehran date independent of device timezone",
+          "Same real worker at explicit synthetic due clock applied one schedule and rejected changed Catalog basis; paid history preserved"
+        ],
+        "errors": []
+      },
+      "plan": {
+        "views": [
+          {
+            "name": "draft-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "plan-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual Catalog form saved an inactive new variant; explicit schedule published that exact draft through the real due-clock worker"
+        ],
+        "errors": []
+      },
+      "retry": {
+        "views": [
+          {
+            "name": "retry-1440-light",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actually committed schedule response lost; exact original body/key replay returned the same schedule, then explicit cancellation retained its history"
+        ],
+        "errors": []
+      },
+      "history": {
+        "views": [
+          {
+            "name": "final-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "final-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "final-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "final-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Final bounded expandable history exposes canonical Persian currency/regular/list/member amounts and all statuses in both themes and sizes"
+        ],
+        "errors": []
+      },
+      "anchor": {
+        "views": [
+          {
+            "name": "anchor-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "anchor-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual pricing-card anchor finds separate schedule form and leaves heading unobscured in desktop/mobile Admin"
+        ],
+        "errors": []
+      }
+    },
+    "distinctViews": 14,
+    "postBrowserPostgreSQL": "Original paid2500 order/line/Invoice/variant terms unchanged, no Wallet row and no pending browser schedule",
+    "mutation": {
+      "mutation": "remove scheduled price basis comparison before publication",
+      "detected": true,
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 15,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 3,
+      "exitCode": 0,
+      "warnings": 17,
+      "errors": 0,
+      "review": "Seventeen reviewed complexity/loading/formatter/effect/status/button/index advisories retained, no suppressions. Async read abort and write mounted fences retained. Maintainability evidence incomplete."
+    },
+    "independentReview": {
+      "reviewer": "store_review_compat",
+      "execution": "read-only source review after quota reset; no independently executed tests",
+      "outcome": "No blocking53 authority/locking/replay/deferral/cancellation/purchased-snapshot/deletion-preservation finding; same reviewer also closed41 exact-recipient/GET/view/SMS semantics review gap"
+    },
+    "executionCorrections": [
+      "Read GETs initially shared a lower write quota; distinct strict read/write keys fixed the real issue without weakening limits",
+      "The unchanged cart snapshot fixture exposed a newly introduced relative Inbox export its legacy loader could not resolve; canonical absolute owner alias fixed it, native unchanged assertions passed",
+      "Queue-authority initially did not run because task runtime ownership is intentionally inactive; fixture-only ENGINEERING_RUN_ID=native allowed actual own-job execution, leaving the app disabled",
+      "Actual dispatcher uses a trusted past creation-clock synthetic fixture and a real due job/lease/current wall-clock worker; only its own job IDs can be selected",
+      "Browser accessible-label and repeated-history selectors were narrowed to actual controls and exact schedule IDs, preserving assertions",
+      "Responses are parsed before later navigation; reload readiness uses actual rendered form and a separate read-only API fetch for fixture metadata",
+      "Development loader occasionally failed with Invalid or unexpected token after hot rebuilds; task-only generated .next-dev cache cleared and final cold/scoped browser runs passed; no production readiness inference",
+      "A proposed .next cleanup first refused because only .next-dev exists; no deletion occurred until its exact private absolute target was verified",
+      "Anchor visibility now waits for smooth scrolling to settle and checks point occlusion; focusable target and ten-rem scroll margin preserve title visibility",
+      "History was made expandable/bounded, pending plans remain first, canonical Persian currency/list/member values are shown, and paid-history copy clarified"
+    ]
+  },
+  "sourceRuntimeSha256": {
+    "src/app/admin/products/ProductExtrasEditor.tsx": "d3dc0cd7996ab9b14a0fc0be4f6cbfd7b98d10a765587b19d6da886e748a867f",
+    "src/app/admin/store/products/[id]/page.tsx": "0490c05f12a07b80c066d7d5d835059a184beac1f700f1cc46339c67aaa87755",
+    "src/app/api/admin/store/products/[id]/price-schedules/route.ts": "cf53b24b0299b43e52bc5d82d894aacbc329054343b2b748193ef86b7bb94a14",
+    "src/components/admin/store/ProductPriceSchedules.module.css": "92f41467eee66a829714433aaf35fd693152de71b771776c8e77fc7e90b588af",
+    "src/components/admin/store/ProductPriceSchedules.tsx": "5bc1b0ae94d1ae26ada8948ce6036bdc30fa980883f72f5b1d1c2ebd6e2f10fd",
+    "src/modules/catalog/domain/price-schedules.ts": "b408631dc6810c23ff1a4f3f705837a77bcdd82c675db5c09bc9b8dc6d6e6609",
+    "src/modules/catalog/server/http/admin/price-schedules.ts": "11baaa881538f6f471150d1a4c8ceb8ab93c86969e544a371b5e6763b7063f42",
+    "src/modules/catalog/server/price-schedules.ts": "54432c1ff2baa08bf28ea5ffbdc439fa33c3edbc476a705661115f9f1f74d4ac",
+    "src/modules/catalog/server/price-schedules/commands.ts": "371170032cd87cd2ab42b01b153bfdf38df2b4268609ac19a96d5d220e26ab1b",
+    "src/modules/catalog/server/price-schedules/shared.ts": "59e6452a44270d710071f1206a285bee22ab0fee319ec232487bb8af99191959",
+    "src/modules/catalog/server/price-schedules/worker.ts": "6e76684cdf408cfbccaf9aee8cda70ed239718c0df3fb29db8a3a6b48fba67a6",
+    "src/modules/notifications/server/inbox.ts": "f3a6d189409127ac24a907a3129fbc0dabc11154f895675c6a93d45ab1ed7dd7",
+    "src/modules/operations/domain/job-kinds.ts": "6e714cb215a9a0a3a3d78c553be917e40461390c1b672e67eb63544ff949e45a",
+    "src/modules/operations/server/queue.ts": "e718e35e35de71273763c53061b889b4910161e1943f90d6299e633c562c6ec2",
+    "src/modules/site/server/http/admin/cms/route.ts": "209be05bdf189868a92f3de6457a6b84f218d3ce1ee8cb35ce4ec48fb7225e5a",
+    "src/modules/store/server/admin.ts": "6258f8f8be37e5465a77b7adb885b01c1ec44170ac9f6d707c045532726ea262"
+  },
+  "limits": [
+    "No production/provider/hosted workflow/new continuation PR",
+    "Only fixed-price first-party Product/ProductVariant offers; FX/open-amount and canonical VPN Plan scheduling intentionally unsupported",
+    "Browser due execution advances only explicit synthetic fixture clock; no claim that a real future day elapsed",
+    "No live Figma connection; checked-in MoboCom/SDS tokens retained",
+    "Scoped screenshots/axe do not certify unrelated protected whole-page layouts",
+    "Full Pay release suite and historical Pay upgrade not rerun: this is scoped local Store work, not a payment deployment/release",
+    "Permanent generic queue failures use the existing Operations recovery owner; no second scheduler/queue was created"
+  ]
+}

@@ -38,6 +38,96 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Eighth slice — future product/variant prices and publication (#53)
+
+Seventh slice41 is committed as `41f5ea68`. This eighth slice is local work on the
+same continuation branch, no new PR/deployment. Thirteen of38 implemented;25pending.
+Catalog owns `ProductPriceSchedule`, both schemas and registered additive migration
+`20270502120000_catalog_price_schedules`. Frozen exact regular/list/member minor
+values, currency, target/basis, creator/session method/stamp, UUID/hash, due time,
+claimed status/version, decision reason/time and audit. One pending per target by
+real partial unique index plus Product lock; up to200/product. Only first-party
+FIXED products/variant offers; FX/open-amount and canonical VPN Plan unsupported.
+
+Existing `cms.products`/Store/Origin/strict-limit/body guards and current canonical
+identity/2FA authorize create/cancel. User→Product lock order and current recheck;
+original replay uses frozen currency before fresh basis/date/quota. A current
+pricing/publication/variant fingerprint avoids overwriting intervening edits while
+allowing stock-only changes. Operations persists a due `store.price-publication`
+job atomically. Worker rechecks canonical creator/session/login policy/permission/
+2FA, locks current pricing, checks due/basis, claims schedule and target counts,
+captures canonical price history/price-drop intent and audit in one transaction.
+Early work keeps a future continuation, Store-off defers hourly through the same
+queue, and APPLIED replay repeats only canonical content invalidation. Revocation/
+changed basis closes CONFLICT; cancel is claimed/replay-safe. No Order/Invoice/
+Wallet or purchased line/terms rewrite. Product/variant/User FKs retain history;
+bulk deletion serializes on Product and deactivates historical owners; CMS deletion
+gives an actionable refusal (FK also fails closed in its count/delete race).
+
+Admin editor offers a separate form after its existing product form, reachable
+from pricing card by focused fragment target; no nested form. Existing variant
+editor now explicitly saves inactive drafts that scheduling can later activate.
+Pending plans first, bounded expandable/keyboard-scrollable history, full canonical
+Persian regular/list/member values, Tehran wall time independent of device zone,
+and explicit current/old-paid terms. Unknown POST outcome retains exact body/key
+and disables edits until the same write is replayed. Customer receipts are never
+a fulfillment condition.
+
+Executed UID1000/no-env: native price-schedules (owner/Origin/fresh basis/replay and
+payload mismatch/frozen-currency replay/one pending/concurrent create-apply-cancel/
+revocation/module-off/early continuation/variant activation/history/preservation),
+actual price-schedules-queue, checkout-review, cart-checkout-snapshot, queue-authority,
+queue-lease and message-receipts passed. Actual dispatcher uses only its fixture's
+job IDs, a trusted past creation-clock fixture and a real due job/lease/current
+wall-clock worker; one DONE result/no repeat. Fresh separate
+`mobocom_pay_test_price_schedules_20261203` applied all274 migrations from empty,
+then unchanged price/cart/queue suites passed. Existing private DB upgraded safely.
+New exact-money group plus Store hub33 and price-history/job-isolation13 passed;
+TypeScript7.0.2, architecture/source3651, money-UI3653, schema parity, manifest40
+releases/14unreleased and diff passed. Deliberately removing price-basis guard
+made the intervening-edit refusal fail; exact runtime bytes restored and native
+suite passed again. Seventeen Doctor advisories/0errors across3files reviewed;
+async reads abort, writes mounted-fenced, no suppression; maintainability incomplete.
+Scoped Semgrep15files/3rules and redacted Gitleaks0; canonical/runtime hashes matched.
+
+Actual isolated Edge14 distinct scoped states across main/plan/retry/final-history/
+anchor runs: themed1440/390, scoped axe0/overflow0/API5xx0. Actual create/reload/
+cancel; actual Catalog inactive-plan save then explicit scheduled publication;
+real worker at explicit synthetic due clock (not elapsed future-day proof), conflict
+on changed Catalog basis; committed response aborted and exact same-body/key retry
+returned original schedule; final canonical money/history visuals and unobscured
+stable fragment target. Post-browser PostgreSQL retained original paid2500 line/
+variant/Invoice/Order, no Wallet row/no pending browser intent. Screenshots inspected.
+
+Corrections retained as evidence: read requests initially consumed lower write
+quota, fixed distinct strict keys without weakening limits. The unchanged cart
+snapshot fixture exposed41's new relative Inbox export incompatible with its
+legacy loader; canonical absolute owner alias fixed it, assertions unchanged.
+Queue-authority initially did not execute under inactive task runtime; fixture-only
+`ENGINEERING_RUN_ID=native` runs its own selected jobs, app stays inactive. Browser
+labels/repeated-history selectors narrowed to actual controls/IDs; parse responses
+before navigation and wait for actual rendered reload. Hot development rebuilds
+occasionally reported Invalid/Unexpected token; final cold/scoped runs passed after
+exact private `.next-dev` generated-cache cleanup. Initial `.next` target did not
+exist and no delete occurred. Smooth scrolling needs stable geometry before anchor
+occlusion assertions. One temporary shell stdin redirection was unsupported by
+PowerShell; UID1000 Node file copy was used. No product assertion/constraint disabled.
+
+After the stated quota reset, `store_review_compat` independently reviewed53
+authority/locking/replay/continuations/state/history/deletion/purchased facts and
+41 opposite-party/first timestamp/holder/GET/viewport/SMS semantics: no sourced
+blocking finding. Source only, no independently run tests/release certification.
+This closes41's earlier quota review gap recorded below. [Sanitized receipt](../evidence/store-professional-price-schedules-2026-12-03.json).
+
+No live Figma/provider/production/hosted workflow/new PR. Full Pay release/upgrade
+stack not rerun for this scoped local Store change. Existing Operations owns
+permanent job recovery; no second scheduler. Private task fixture resources and
+three isolated DBs retained for continuation. Rollback closes new scheduling UI/
+creation, handles pending intents explicitly and retains additive history plus
+worker/cancel compatibility until drained; never drop pending plans or rewrite
+already-paid prices. Next39: pause proposals for initialized ACTIVE work with
+current-holder decisions using existing hold/resume and canonical notifications.
+
 ## Seventh slice — registered, SMS-copy and viewed messages (#41)
 
 Sixth slice44 is committed locally as `f9cdd670`. This slice extends existing

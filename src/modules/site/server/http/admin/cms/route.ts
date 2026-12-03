@@ -480,6 +480,7 @@ export async function DELETE(req: NextRequest) {
       })
       return ok({ deleted: true })
     }
+    if (type === 'products' && await db.productPriceSchedule.count({ where: { productId: id } })) return err('این محصول سابقهٔ برنامهٔ قیمت دارد؛ به‌جای حذف آن را غیرفعال کنید', 409)
     if (type === 'productgroups' && await db.productCategory.count({ where: { attributeGroupId: id } })) return err('Group is assigned to a category', 409)
     const gone = type === 'posts' ? await db.$transaction(async tx => {
       const deleted = await tx.post.delete({ where: { id } })

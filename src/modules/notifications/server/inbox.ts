@@ -1,4 +1,4 @@
-export { smsCopyStatuses } from './copy-status'
+export { smsCopyStatuses } from '@/modules/notifications/server/copy-status'
 
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'

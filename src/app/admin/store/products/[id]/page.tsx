@@ -14,6 +14,7 @@ import { usePublicationFocus } from '../../../cms/use-publication-focus'
 import PublishReview, { previewValue, type ReviewRow } from '../../../cms/PublishReview'
 import type { AutofillField } from '@/modules/ai/domain/autofill'
 import ProductCodes from './Codes'
+import ProductPriceSchedules from '@/components/admin/store/ProductPriceSchedules'
 import ProductFilesEditor from '@/components/admin/store/ProductFilesEditor'
 import OrderAsk from '../OrderAsk'
 import DeliveryTemplate from '../DeliveryTemplate'
@@ -237,6 +238,7 @@ export default function ProductEditorPage() {
           </div>
           <p className="sa-hint">قیمت قبل از تخفیف باید بیشتر از قیمت فروش باشد. با گذشت زمان پایان پیشنهاد، قیمت خط‌خورده خودکار پنهان می‌شود.</p>
           </>}
+          {!isNew && <a className="sa-link" href="#sa-price-schedules">برنامه‌ریزی قیمت و انتشار طرح در زمان مشخص</a>}
         </section>
 
         {!isNew && <div id="sa-audience"><ItemAudiencePanel key={`audience:${id}:${form.digitalMode || 'MANUAL'}`} type="product" id={Number(id)} noun="این محصول" /></div>}
@@ -321,6 +323,6 @@ export default function ProductEditorPage() {
         </section>
         {form.image && <section className="sa-card sa-preview"><header className="sa-card-head"><h2>پیش‌نمایش کارت</h2></header><img src={form.image} alt="" /><b>{form.name}</b></section>}
       </aside>
-    </form></OrganizationScope>
+    </form>{!isNew && <ProductPriceSchedules key={Number(id)} productId={Number(id)} />}</OrganizationScope>
   </StoreShell>
 }

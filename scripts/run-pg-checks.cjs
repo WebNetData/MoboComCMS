@@ -11,6 +11,8 @@ const CHECKS = [
   'store-reply-drafts',
   'store-customer-queue',
   'store-message-receipts',
+  'store-price-schedules',
+  'store-price-schedules-queue',
   'store-checkout-review',
   'store-customer-workspace',
   'store-mixed-secure',

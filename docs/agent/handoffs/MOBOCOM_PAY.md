@@ -1,3 +1,19 @@
+## Store scheduled pricing compatibility — 2026-12-03
+
+Continuation after owner-merged PR562 adds Catalog-owned fixed-price/variant
+publication through canonical Product pricing locks/history and Operations jobs.
+Creator identity/session/2FA/section permission is rechecked at execution; fresh
+basis/target and schedule claims reject edits/revocation, due jobs are durable and
+idempotent. Exact old paid Order/Invoice/line/variant facts and Wallet stayed
+unchanged in native/browser checks. Native schedule/actual dispatcher, checkout
+review/cart snapshot, queue authority/lease and message-receipt suites,274-migration
+empty PostgreSQL,33+13 units/types/scoped gates,14 actual scoped browser states and
+detected/restored pricing-basis mutant passed. Independent source review found no
+blocking53/41 issue and ran no tests. Existing Inbox export now uses its canonical
+absolute owner alias, preserving the unchanged legacy cart fixture. No live Pay/
+provider/production/release action; full Pay release/upgrade stack not rerun.
+[Exact scope, files, evidence, limitations and rollback](STORE_PROFESSIONAL.md#eighth-slice--future-productvariant-prices-and-publication-53).
+
 ## Store pre-start amendment compatibility — 2026-12-03
 
 After owner-merged PR562/main babd17fc, accepted nonsecret amendments change only

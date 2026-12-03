@@ -202,17 +202,20 @@ export async function bulkProducts(input: { ids: unknown; action: unknown; value
     let deleted = 0
     let kept = 0
     for (const id of ids) {
-      const used = await db.product.findUnique({ where: { id }, select: { _count: { select: { orders: true, invoices: true, orderLines: true, digitalCodes: true, files: true } } } })
-      if (!used) continue
-      // A product that was sold, or still holds delivery codes, is kept (switched off) instead of deleted.
-      if (used._count.orders || used._count.invoices || used._count.orderLines || used._count.digitalCodes || used._count.files) {
-        await db.product.update({ where: { id }, data: { active: false } })
-        kept++
-      } else {
-        await db.product.delete({ where: { id } })
-        contentChanged({ type: 'product', id }, null, null)
-        deleted++
-      }
+      const outcome = await db.$transaction(async tx => {
+        await prepareProductPriceCapture(tx, id)
+        const used = await tx.product.findUnique({ where: { id }, select: { _count: { select: { orders: true, invoices: true, orderLines: true, digitalCodes: true, files: true, priceSchedules: true } } } })
+        if (!used) return 'missing'
+        // Pricing schedules and paid/delivery history keep their Product owner.
+        if (used._count.orders || used._count.invoices || used._count.orderLines || used._count.digitalCodes || used._count.files || used._count.priceSchedules) {
+          await tx.product.update({ where: { id }, data: { active: false } })
+          return 'kept'
+        }
+        await tx.product.delete({ where: { id } })
+        return 'deleted'
+      })
+      if (outcome === 'kept') kept++
+      else if (outcome === 'deleted') { contentChanged({ type: 'product', id }, null, null); deleted++ }
     }
     return { changed: deleted + kept, deleted, deactivated: kept }
   }

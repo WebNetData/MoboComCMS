@@ -42,7 +42,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Audit pending|
 |39|Customer pause request with expert decision|Store expert work, Support|Audit pending|
 |40|Escalation/manager review/expert change request|Store, Support|Audit pending|
-|41|Sent/failed/actually-viewed message state|Support, Inbox|Locally validated: canonical SMS-copy metadata and opposite-party viewport receipts; independent review pending|
+|41|Sent/failed/actually-viewed message state|Support, Inbox|Locally validated: canonical SMS-copy metadata and opposite-party viewport receipts; follow-up independent source review found no blocker|
 |43|Scoped internal specialist consultation|Store, Support, Identity|Audit pending|
 |44|Approximate queue position/start window|Store expert operations|Locally validated: exact-buyer read-only queue bands, observed-start windows and honest unknown states|
 |45|Personalized previewed canned replies|Store, Support|Implemented; native safe context/manual-send guards and4 actual browser views passed|
@@ -50,7 +50,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |47|Link duplicate followups to a primary own-order thread|Store, Support|Audit pending|
 |48|Actual prerequisite gates between lines/steps|Store lines, expert stages|Audit pending|
 |52|Retention cleanup of sensitive customer inputs/docs|Store secure inputs, Media, Operations|Audit pending|
-|53|Scheduled future price/plan publication|Catalog, Operations|Audit pending|
+|53|Scheduled future price/plan publication|Catalog, Operations|Locally validated fixed-price product/variant publication; native/real dispatcher/browser and independent source review passed|
 
 ## Invariants and acceptance
 
@@ -234,3 +234,32 @@ provider error text, job payload, credentials or other identity is returned.
 Prove owner/holder/Origin/internal/own-message/foreign-ID refusal, replay timestamp,
 unchanged ticket workflow/financial facts, read-only GET, actual visible/hidden/
 offscreen browser behavior and provider-accepted/failed/unknown fixture projection.
+
+## Scheduled Store price and variant-plan publication (#53)
+
+Catalog owns one pending schedule per product/variant target, exact minor-unit
+regular/list/member prices and optional activation of an existing inactive variant
+draft. Store plans are ProductVariant offers; canonical VPN Plan is outside scope.
+Up to200 pending targets per product, all pending plans before bounded expandable
+history. Canonical Persian money displays include regular/list/member values.
+Only fixed-price first-party products: FX/open-amount cost rules remain explicit
+unsupported states. No fictional fixed FX quote. Currency/target are immutable.
+Snapshot current pricing/publication basis in a fingerprint; create needs the
+fresh inspected basis. UUID+hash replay, bounded future180days, strict Origin/Admin
+cms.products guards and atomic durable Operations job. Pending schedules can be
+cancelled by authorized Catalog staff; history remains.
+
+Worker locks canonical Product pricing, revalidates the creating human using
+canonical current identity/session/AuthZ/2FA, checks exact target/basis, claims
+schedule and price changes and captures canonical public price history/price-drop
+intent. Unexpected intervening price/publication/variant changes cause explicit
+CONFLICT, never overwrite. Inventory-only changes are independent. Module-off
+defers through the same queue; no silent lost future publication. Application is
+idempotent, with audit/history and canonical content invalidation. Existing paid
+OrderLine/Invoice/Wallet and old purchased plan terms are never rewritten.
+
+Admin product editor shows persisted future price, Tehran time, pending/applied/
+cancelled/conflict history and explicit create/cancel controls, separate from the
+unsaved product form. Verify real native last-slot/concurrent apply/cancel/replay,
+actor revoke, catalog conflict, queue/module-off, minor-unit mirrors/history and
+old paid snapshots, plus actual browser create/reload/cancel/conflict/themes/a11y.

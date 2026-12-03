@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  productPriceSchedules ProductPriceSchedule[]
   storeServiceDestinations StoreServiceDestination[]
   storeExpertProfile StoreExpertProfile?
   createdServiceCharges OrderServiceCharge[]
@@ -1135,6 +1136,7 @@ model ProductAttributeGroup {
 }
 
 model Product {
+  priceSchedules ProductPriceSchedule[]
   purchaseInfo String @default("{}")
   contentDemands ContentDemand[]
 
@@ -1331,7 +1333,35 @@ model ProductDigitalCode {
   @@index([orderId])
 }
 
+model ProductPriceSchedule {
+  id Int @id @default(autoincrement())
+  productId Int
+  variantId Int?
+  createdById Int
+  authAt Float?
+  authMethod String @default("")
+  requestKey String @unique
+  requestHash String
+  basis String
+  currency String
+  priceMinor BigInt
+  compareAtMinor BigInt @default(0)
+  memberPriceMinor BigInt @default(0)
+  activate Boolean @default(false)
+  runAt DateTime
+  status String @default("SCHEDULED")
+  reason String @default("")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  decidedAt DateTime?
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  @@index([productId, createdAt], map: "ProductPriceSchedule_product_created")
+}
+
 model ProductVariant {
+  priceSchedules ProductPriceSchedule[]
   custodyResolutions ReturnCustodyResolution[]
 
   purchaseLines StockPurchaseLine[]
