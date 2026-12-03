@@ -38,6 +38,49 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Fifth slice — personalized previewed replies (#45)
+
+Fourth slice4 is local commit `a122d568` on the continuation branch. Fifth slice
+extends Support's existing `ExpertOrderTicket` composer and Store's exact-holder
+ticket projection. Ten of38 are locally implemented;28 remain pending.
+
+Support `domain/reply-drafts` defines five closed ordinary templates. Context is
+only exact order number and up to5 frozen virtual product/variant names, with
+bounded plain-text rendering and existing secret-content rule. No buyer identity,
+order answers, delivery/OTP/file secret is included. Store projects the allowlist
+inside its existing current-holder transaction. Pick → preview → explicitly Apply
+only changes the editable draft/purpose and restores editing focus. Sending stays
+the original manual button, latest-message version/holder/Origin/rate/audit and
+notification path. No new conversation, financial state, fulfillment or auto-send.
+Forms has no Store reply context and retains its previous composer. Built-in
+templates can be edited per send; persistent Admin template authoring is not added.
+
+Executed: native store-reply-drafts, expert-order-ticket and store-expert-delivery
+passed exact holder, safe context, preview no writes, canonical null-version initial
+open replay, stale positive-message CAS, secret refusal and unchanged finance.
+29 Store hub units, TypeScript7, architecture, source/import and diff passed.
+Real Edge preview/Apply did not POST or create a message; editing remained possible,
+focus returned to textarea, and only explicit original manual send posted once.
+Four1440/390 light/dark axe0/overflow0/API5xx0 views passed. Post-browser PostgreSQL
+confirmed one message, original paid invoice/no Wallet movement/no delivery state
+change. Desktop/light and mobile/dark scoped screenshots inspected. Disabling the
+holder guard in the private copy failed its native refusal; exact source restored
+and native passed.5 source/runtime hashes matched; Semgrep4files/3rules and redacted
+Gitleaks clean. Independent source review found no blocking issue, ran no tests.
+React Doctor2files exited0,4 inherited composer warnings/no errors, new picker clean;
+maintainability incomplete. Forms UI browser smoke and live Figma were not run.
+[Sanitized receipt](../evidence/store-professional-reply-drafts-2026-12-03.json).
+
+Initial native assertions incorrectly expected no canonical security suffix and a
+409 for intentional null-version open replay; final checks retain that suffix and
+verify duplicate-open no-write plus actual positive-version conflict separately.
+Initial browser selector matched the separate secure-request form; final selector
+uses the real reply composer without dropping no-send/manual-send assertions.
+Rollback removes optional picker/context only; existing message history remains.
+Next44: extend existing customerExpertWork with own-order approximate queue band,
+waiting-buyer/staff distinction and evidence-based start-window/unknown semantics.
+Routing capacity/SLA deadlines alone are not processing-time or start estimates.
+
 ## Owner merge and fourth slice (#4)
 
 Actual GitHub read later confirmed PR562 MERGED at main

@@ -10,7 +10,11 @@ was rebased onto it. Local fourth slice4 adds encrypted pre-start proposals,
 claimed holder decisions, original-input history, shared start/erasure claims
 and monotonic start/audit backfill. Six native PG suites,29 units/types/gates,
 12 themed/mobile actual browser views, DB verification and guard mutation passed.
-Nine of38 locally implemented;29 remain, next45 personalized previewed drafts.
+Fourth slice4 committed a122d568. Fifth slice45 adds Support-owned personalized
+preview/Apply in existing composer with exact-holder safe context/manual send.
+Three native PG suites,29 units/types/gates,4 themed/mobile browser views, actual
+zero-preview-write/one-manual-message DB proof and holder mutation passed.
+Ten of38 locally implemented;28remain, next44 own-order queue/start estimate.
 No hosted workflow/deployment/merge ran. The PR branch remains unchanged while
 continuation audit/records stay on the separate local branch.
 First slice1/2/10/17/18 is local commit a3a6918b; second slice7/8 is bdcc7e66.

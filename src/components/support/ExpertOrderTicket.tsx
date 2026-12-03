@@ -10,10 +10,12 @@ import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-de
 import DeliveredDetails from '@/components/store/DeliveredDetails'
 import SecureRequests from '@/components/store/order-conversation/SecureRequests'
 import s from './ExpertOrderTicket.module.css'
+import OrderReplyDraftPicker from './OrderReplyDraftPicker'
+import type { OrderReplyContext } from '@/modules/support/domain/reply-drafts'
 
 type Message = { id: number; staff: boolean; text: string; createdAt?: string; attachments?: TicketAttachmentView[] }
 type ExpertTicket = Ticket & { messages: Message[] }
-type Snapshot = { ticket: ExpertTicket | null; delivery: OrderConversationDelivery | null; secureInputActive?: boolean }
+type Snapshot = { ticket: ExpertTicket | null; delivery: OrderConversationDelivery | null; secureInputActive?: boolean; replyContext?: OrderReplyContext }
 const STATUS: Record<string, string> = { PENDING: 'منتظر پاسخ مشتری', OPEN: 'منتظر پاسخ کارشناس', CLOSED: 'گفت‌وگو بسته شد' }
 
 async function request(endpoint: string, signal?: AbortSignal, input?: unknown, files: File[] = []) {
@@ -29,6 +31,7 @@ export default function ExpertOrderTicket({ endpoint, writable = true, allowComp
   const panel = useRef<HTMLElement>(null)
   const titleId = useId()
   const guidanceId = useId()
+  const messageInput = useRef<HTMLTextAreaElement>(null)
   const [snapshot, setSnapshot] = useState<Snapshot>({ ticket: null, delivery: null })
   const [loaded, setLoaded] = useState(false)
   const [version, setVersion] = useState(0)
@@ -102,7 +105,8 @@ export default function ExpertOrderTicket({ endpoint, writable = true, allowComp
         <p className={s.hint}>یک یا چند مورد را ثبت کنید. اگر فقط فایل یا توضیح دارید، همان کافی است. پس از ثبت، سفارش تکمیل می‌شود و تأیید مشتری لازم نیست.</p>
         <DeliveryDetailsEditor orderId={orderId} value={details} onChange={setDetails} hasPrevious={Boolean(snapshot.delivery)} title="اطلاعات تحویل" hint="اطلاعات دسترسی محرمانه رمزنگاری می‌شود و فقط خریدار این سفارش می‌بیند." />
       </> : <>
-        {compose === 'verification' ? <p>از مشتری بخواهید تأیید را در سایت یا برنامهٔ اصلی سرویس انجام دهد. کد ورود را در گفتگو درخواست نکنید.</p> : <label><span>متن پیام</span><textarea className="input" rows={3} value={message} onChange={event => setMessage(event.target.value)} maxLength={1500} required disabled={busy} aria-describedby={guidanceId} /></label>}
+        {!isFormExpert && snapshot.replyContext && (compose === 'message' || compose === 'detail') && <OrderReplyDraftPicker context={snapshot.replyContext} disabled={busy} hasDraft={!!message.trim()} onApply={draft => { setMessage(draft.text); setCompose(draft.purpose); messageInput.current?.focus() }} />}
+        {compose === 'verification' ? <p>از مشتری بخواهید تأیید را در سایت یا برنامهٔ اصلی سرویس انجام دهد. کد ورود را در گفتگو درخواست نکنید.</p> : <label><span>متن پیام</span><textarea ref={messageInput} className="input" rows={3} value={message} onChange={event => setMessage(event.target.value)} maxLength={1500} required disabled={busy} aria-describedby={guidanceId} /></label>}
         {!isFormExpert && compose !== 'verification' && <TicketAttachmentPicker files={files} onChange={setFiles} disabled={busy} />}
         <small id={guidanceId} className={s.hint}>{EXPERT_TICKET_SECURITY}</small>
       </>}

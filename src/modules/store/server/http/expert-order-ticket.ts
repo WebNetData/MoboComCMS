@@ -42,7 +42,9 @@ async function expertOrderTicket(req: NextRequest, { params }: RouteContext) {
     return { actor, context: { key: `store:${id}`, orderId: id, userId: order.userId } }
   }, async (tx, context) => {
     const lines = await customerOrderLineDeliveries(context.userId, context.orderId, false, tx)
-    return { delivery: await orderConversationDelivery(context.orderId, context.userId, tx), secureInputActive: !lines.length || lines.some(line => (line.mode === 'MANUAL' || line.staffFallback) && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status)) }
+    const products = await tx.orderLine.findMany({ where: { orderId: context.orderId, kind: 'VIRTUAL' }, orderBy: { line: 'asc' }, take: 5, select: { name: true, variantName: true } })
+    const replyContext = { orderNumber: context.orderId, products: products.map(product => ({ name: product.name.slice(0, 100), variant: product.variantName.slice(0, 100) })) }
+    return { replyContext, delivery: await orderConversationDelivery(context.orderId, context.userId, tx), secureInputActive: !lines.length || lines.some(line => (line.mode === 'MANUAL' || line.staffFallback) && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status)) }
   })
 }
 

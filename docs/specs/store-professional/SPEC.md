@@ -45,7 +45,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |41|Sent/failed/actually-viewed message state|Support, Inbox|Audit pending|
 |43|Scoped internal specialist consultation|Store, Support, Identity|Audit pending|
 |44|Approximate queue position/start window|Store expert operations|Audit pending|
-|45|Personalized previewed canned replies|Store, Support|Audit pending|
+|45|Personalized previewed canned replies|Store, Support|Implemented; native safe context/manual-send guards and4 actual browser views passed|
 |46|Coalesced ordinary notices, immediate urgent notices|Inbox, SMS, Store|Audit pending|
 |47|Link duplicate followups to a primary own-order thread|Store, Support|Audit pending|
 |48|Actual prerequisite gates between lines/steps|Store lines, expert stages|Audit pending|
@@ -173,3 +173,20 @@ retention/explicit erasure and financial-account cleanup. Native tests cover own
 Origin, private input allowlist, current-holder, one-winner accept/CAS, replay, start
 races, no financial changes and cleanup. Actual buyer request/cancel and staff
 acceptance/error states use existing scoped RTL/themed components and a11y checks.
+
+## Personalized previewed reply drafts (#45)
+
+Support owns a closed typed collection of ordinary reply templates. Existing
+Store expert-ticket projection supplies only exact-order number and purchased
+product/variant names for the current authorized holder. No buyer identity/contact,
+order input, delivery secret, secure request or private file location is context.
+Template rendering is bounded plain text and runs the existing secret-content rule.
+
+The current Support composer offers choose → preview → explicitly replace editable
+draft. Applying/previewing never sends or writes. The specialist reviews/edits and
+uses the original manual send action, latest-message CAS, holder/Origin/limits/audit
+and existing notification owner. No payment, fulfillment or auto-message action.
+Forms and ordinary Support consumers without Store reply context retain their
+current composition. Verify actual safe context, current-holder refusal, preview
+no-write, manual send, secret refusal and stale-message conflict; browser themes/
+mobile/a11y and source review. No schema or provider call is required.

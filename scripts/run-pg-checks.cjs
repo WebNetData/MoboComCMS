@@ -8,6 +8,7 @@ const CHECKS = [
   'store-service-destinations',
   'store-delivery-revisions',
   'store-input-amendments',
+  'store-reply-drafts',
   'store-checkout-review',
   'store-customer-workspace',
   'store-mixed-secure',
