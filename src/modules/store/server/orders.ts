@@ -280,6 +280,7 @@ function adminWhere(tab: AdminTab): Prisma.OrderWhereInput {
 const WORK_ACTIVE: Prisma.OrderWhereInput = { status: 'PAID', OR: [{ productDelivery: { is: null } }, { productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED'] } } } }] }
 
 function workWhere(view: string, scope: OrderWorkScope | undefined, overdueCutoff: Date | null): Prisma.OrderWhereInput | null {
+  if (view === 'escalations') return scope && !scope.manager ? { id: -1 } : { status: 'PAID', user: { is: { status: 'ACTIVE', erasedAt: null } }, invoice: { is: { status: 'PAID' } }, escalations: { some: { status: 'REQUESTED', expiresAt: { gt: new Date() } } } }
   if (!['all', 'pending', 'mine', 'unassigned', 'overdue'].includes(view)) return null
   const conditions: Prisma.OrderWhereInput[] = [WORK_ACTIVE]
   if (view === 'mine') {
@@ -324,7 +325,7 @@ export async function adminOrders(input: { tab?: string; q?: string; page?: numb
     }),
     db.order.count({ where }),
     Promise.all(ADMIN_TABS.map((item) => db.order.count({ where: { AND: [adminWhere(item.key), orderVisibility(scope)] } }))),
-    Promise.all(['all', 'pending', 'mine', 'unassigned', 'overdue'].map(view => {
+    Promise.all(['all', 'pending', 'mine', 'unassigned', 'overdue', 'escalations'].map(view => {
       const where = workWhere(view, scope, overdueCutoff)
       return where ? db.order.count({ where: { AND: [STORE_ORDER, orderVisibility(scope), where] } }) : Promise.resolve(0)
     })),
@@ -332,7 +333,7 @@ export async function adminOrders(input: { tab?: string; q?: string; page?: numb
   return {
     tab, q, page, pages: Math.max(1, Math.ceil(total / size)), total, work: String(input.work || ''), overdueHours,
     counts: Object.fromEntries(ADMIN_TABS.map((item, index) => [item.key, counts[index]])) as Record<AdminTab, number>,
-    workCounts: Object.fromEntries(['all', 'pending', 'mine', 'unassigned', 'overdue'].map((key, index) => [key, workCounts[index]])),
+    workCounts: Object.fromEntries(['all', 'pending', 'mine', 'unassigned', 'overdue', 'escalations'].map((key, index) => [key, workCounts[index]])),
     canManageExpertSla: Boolean(scope?.manager),
     orders: rows.map((order) => {
       const lines = orderLines(order)

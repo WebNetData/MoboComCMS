@@ -16,6 +16,7 @@ import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 import LineInputs, { type InputLine } from './LineInputs'
 import WarrantyPanel from './WarrantyPanel'
 import OrderFollowupLinks from '@/components/store/expert-operations/OrderFollowupLinks'
+import OrderEscalations from '@/components/store/expert-operations/OrderEscalations'
 import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
 import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveryPanel from '@/components/admin/store/OrderLineDeliveryPanel'
@@ -109,6 +110,7 @@ export default function StoreOrderPage() {
 
     <div className="sa-cols">
       <div className="sa-stack">
+        {data.orderStatus === 'PAID' && data.manager && data.lines.some(line => line.kind === 'VIRTUAL') && <OrderEscalations orderId={data.id} role="manager" onChanged={refreshWork} />}
         {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderPauseRequests orderId={data.id} role="staff" revision={workRevision} onChanged={refreshWork} />}
         {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderFollowupLinks orderId={data.id} onChanged={() => void reload()} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderInputAmendments orderId={data.id} staff onChanged={() => void reload()} />}
@@ -117,7 +119,7 @@ export default function StoreOrderPage() {
         {!virtual && data.manager && <DeliveryChangePanel orderId={data.id} />}
         {data.manager && !virtual && data.orderStatus === 'PAID' && <WarrantyPanel orderId={data.id} />}
         {data.orderStatus === 'PAID' && <OrderAssignment id={data.id} work={data} onChanged={() => void reload()} />}
-        {data.orderStatus === 'PAID' && (virtual || data.hasExpertWork && data.lines.some(line => line.kind === 'VIRTUAL')) && (data.ownsExpertWork || data.manager) && (virtual ? ['PENDING', 'PROCESSING'] : ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED']).includes(data.fulfilment) && <OperationsPanel orderId={data.id} revision={workRevision} onChanged={refreshWork} />}
+        {data.orderStatus === 'PAID' && (virtual || data.hasExpertWork && data.lines.some(line => line.kind === 'VIRTUAL')) && (data.ownsExpertWork || data.manager) && (virtual ? ['PENDING', 'PROCESSING'] : ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED']).includes(data.fulfilment) && <OperationsPanel orderId={data.id} revision={workRevision} writable={data.ownsExpertWork} onChanged={refreshWork} />}
         {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ServicesPanel orderId={data.id} role="admin" />}
         {data.orderStatus === 'PAID' && data.ownsExpertWork && (virtual || data.lines.some(line => line.kind === 'VIRTUAL')) && <ExpertOrderTicket key={`${data.id}-${data.assigneeId}`} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(data.fulfilment)} allowCompletion={legacyVirtual} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
         <section className="sa-card">

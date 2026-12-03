@@ -1206,6 +1206,7 @@
     "20270501120000_ticket_message_views",
     "20270502120000_catalog_price_schedules",
     "20270503120000_store_pause_requests",
-    "20270504120000_store_followup_links"
+    "20270504120000_store_followup_links",
+    "20270505120000_store_escalations"
   ]
 }

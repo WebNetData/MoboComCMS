@@ -22,7 +22,10 @@ screenshots, mixed physical delivery preservation, post-browser DB, holder mutan
 independent source review passed. Local47 adds same-buyer/order follow-up links, dual Support/Store authority and
 preserved source history/image with shared write freeze. Fresh276 migrations/5 native
 suites,33 units/types/gates,12 scoped browser views, mutation and independent source
-review passed;15 source/runtime hashes match. Fifteen of38 locally implemented;23pending.
+review passed;15 source/runtime hashes match. Local40 adds manager-private escalation and canonical expert change, existing queue,
+kept HELD/steps/warranty and revoked old secure values. Fresh277 migrations/5 suites,
+33 units/types/gates,25 scoped browser views, post-DB proof, stale-work mutant and
+independent review passed;14 hashes. Sixteen of38 locally implemented;22pending.
 Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free

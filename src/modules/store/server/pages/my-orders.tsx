@@ -11,6 +11,7 @@ import { Money } from '@/components/store/Storefront'
 import ReturnPanel from '@/components/store/ReturnPanel'
 import RateSellers from '@/components/marketplace/RateSellers'
 import CustomerQueueStatus from '@/components/store/expert-operations/CustomerQueueStatus'
+import OrderEscalations from '@/components/store/expert-operations/OrderEscalations'
 import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
 import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveries from '@/components/store/OrderLineDeliveries'
@@ -189,6 +190,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {showConversation && <OrderConversation orderId={order.id} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
     {report && <DownloadCompletionReport orderId={order.id} />}
     {hasLineDelivery && <CustomerQueueStatus orderId={order.id} />}
+    {showStoreActions && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderEscalations orderId={order.id} role="customer" />}
     {showStoreActions && !closed && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderPauseRequests orderId={order.id} role="customer" />}
     {hasLineDelivery && <OrderInputAmendments orderId={order.id} />}
     {hasLineDelivery && <OrderLineDeliveries orderId={order.id} lines={order.lines.flatMap((line, index) => line.kind === 'VIRTUAL' && line.lineId > 0 ? [{ lineId: line.lineId, line: index + 1, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind }] : [])} />}

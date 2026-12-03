@@ -10,6 +10,9 @@ datasource db {
 
 model User {
   orderPauseDecisions OrderPauseRequest[]
+  escalationDecisions OrderEscalation[] @relation("StoreEscalationDecider")
+  escalationOriginalWork OrderEscalation[] @relation("StoreEscalationOriginal")
+  escalationTargetWork OrderEscalation[] @relation("StoreEscalationTarget")
   productPriceSchedules ProductPriceSchedule[]
   storeServiceDestinations StoreServiceDestination[]
   storeExpertProfile StoreExpertProfile?
@@ -341,6 +344,7 @@ model Plan {
 
 model Order {
   pauseRequests OrderPauseRequest[]
+  escalations OrderEscalation[]
   storeWorkStartedAt DateTime?
   expertWork StoreExpertWork?
   serviceCharges OrderServiceCharge[] @relation("ServiceChargeSource")
@@ -1341,6 +1345,31 @@ model ProductDigitalCode {
   @@unique([productId, fingerprint])
   @@index([productId, variantId, orderId])
   @@index([orderId])
+}
+
+model OrderEscalation {
+  id Int @id @default(autoincrement())
+  orderId Int
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind String
+  reason String
+  requestedAssigneeId Int?
+  requestedAssignee User? @relation("StoreEscalationOriginal", fields: [requestedAssigneeId], references: [id], onDelete: SetNull)
+  targetAssigneeId Int?
+  targetAssignee User? @relation("StoreEscalationTarget", fields: [targetAssigneeId], references: [id], onDelete: SetNull)
+  requestKey String @unique
+  requestHash String
+  status String @default("REQUESTED")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedById Int?
+  decidedBy User? @relation("StoreEscalationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  resolution String @default("")
+  decisionHash String @default("")
+  @@index([orderId, createdAt])
+  @@index([status, expiresAt])
 }
 
 model OrderPauseRequest {

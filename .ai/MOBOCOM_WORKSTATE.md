@@ -39,16 +39,22 @@ transactional HELD/resume with no acknowledgment/money/input/physical mutation. 
 PG and fresh275 migrations/3 suites,33 units/types/gates,20 scoped browser records
 (18 retained names), mixed physical-delivered continuation, post-browser DB, detected/
 restored holder mutant,14 hashes and independent source review passed. Fourteen of38
-locally implemented at slice9;24remained. Tenth slice47 adds explicit Support-owned
+locally implemented at slice9;24remained. Tenth slice47 committed9fd28d3a adds explicit Support-owned
 same-buyer/order links with dual authority, original public/private/image history,
 shared linked-source write/status freeze and exact unknown-write retry. Native PG
 and fresh276 migrations/5 suites,33 units/types/gates,12 actual browser views, original
 image/paid/work/physical DB proof, restored shared-guard mutant and independent
 source review passed;15 source/runtime hashes match. Fifteen of38 locally implemented;
-23remain. Next40 customer escalation/manager review through canonical assignment.
+23remained at slice10. Eleventh40 adds private manager review/guarded expert change
+and existing manager queue; one pending/max5/72h, no automatic work/amount change.
+Native/private and fresh277 migrations/5 suites,33 units/types/gates,25 actual scoped
+browser views, one real handoff and explicit new-holder resume, original paid/input/
+physical/warranty DB proof, restored stale-work mutant and independent source review
+passed. Fourteen source/runtime hashes match. Sixteen of38 locally implemented;
+22remain. Next43 scoped internal specialist consultation through Support/Store.
 Genuine preorder
 needs future allocation/release gates, not a mere label. Latest full evidence is
-in the existing Store professional handoff and customer-queue receipt.
+in the existing Store professional handoff and escalation receipt.
 No hosted workflow/deployment/merge ran. The PR branch remains unchanged while
 continuation audit/records stay on the separate local branch.
 First slice1/2/10/17/18 is local commit a3a6918b; second slice7/8 is bdcc7e66.

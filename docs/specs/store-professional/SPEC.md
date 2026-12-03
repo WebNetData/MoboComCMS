@@ -41,7 +41,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |37|Periodic availability/integrity checks of sold files|Store files, Media, Operations|Audit pending|
 |38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Audit pending|
 |39|Customer pause request with expert decision|Store expert work, Support|Locally validated: exact-holder proposal/hold/resume, native275-migration DB and actual buyer/staff/mixed browser passed|
-|40|Escalation/manager review/expert change request|Store, Support|Audit pending|
+|40|Escalation/manager review/expert change request|Store, Support|Locally validated: private manager review/canonical guarded reassignment and existing manager queue;277 migrations/5 native suites and25 actual browser views passed|
 |41|Sent/failed/actually-viewed message state|Support, Inbox|Locally validated: canonical SMS-copy metadata and opposite-party viewport receipts; follow-up independent source review found no blocker|
 |43|Scoped internal specialist consultation|Store, Support, Identity|Audit pending|
 |44|Approximate queue position/start window|Store expert operations|Locally validated: exact-buyer read-only queue bands, observed-start windows and honest unknown states|
@@ -335,3 +335,40 @@ retained original message/file/private-note bytes and unchanged paid/work/physic
 facts. Browser: real staff link, buyer preserved source/primary navigation and
 disabled composer, error/retry plus themed/mobile/axe. Deliberate linked-write
 guard removal must fail native refusal; additive migration/parity/types/gates.
+
+## Customer escalation and manager-reviewed expert change (#40)
+
+Store has canonical assignment, expertise/presence/capacity and secure-input handoff;
+no customer escalation model exists. Add Store-owned request history, one pending
+and max5/order, closed kind/reason/resolution,72hour decision expiry and UUID/hash
+replay. Exact active paid buyer with owned paid invoice and remaining first-party
+frozen MANUAL work may request review/change or cancel pending. Proposal does not
+pause work, change prices or promise reassignment. Completed/refunded/closed service
+cannot newly request; existing paid request history remains visible where authorized.
+
+Only `orders.manage`/full-access managers read/decide staff escalation details;
+ordinary specialist gets at most generic primary-thread notice, not private reasons.
+Manager resolves/rejects or explicitly selects a different expert. Reassignment
+requires observed request version/current assignee/current expert-work version,
+canonical current eligible profile/product/current-stage skill/leased presence and
+capacity, and existing assignOrder inside the same locked Order transaction. No
+capacity/presence/skill override. Replay after a subsequent handoff returns history,
+never reassigns again. Preserve frozen procedure/stage/warranty; HELD stays HELD,
+canonical reassignment cancels old protected credentials and updates primary holder.
+
+Manager-visible existing order work filter gains pending escalation count/filter;
+no second queue or role registry. Safe primary notes and canonical Inbox decisions
+communicate actual actions, never reasons/credentials or customer acknowledgment.
+Customer and manager V1 private GET/POST order/:id/escalations use Origin/strict
+limits/closed bounded bodies. Customer DTO omits staff IDs/candidates; manager DTO
+has fresh assignment/work versions and canonical eligible candidates. Public billing,
+paid inputs/results, physical shipping and all amounts remain unchanged. No automatic
+resume/reinitialize/delivery or customer approval after manager resolution.
+
+Native acceptance: owner/manager-only/Origin/input scope, pending/no mutation,
+quota/expiry/replay/stale manager view, real eligible/ineligible/profile/capacity/
+skill/availability handoff, old secure value cancellation, preserved HELD/frozen work,
+no reassignment on replay after later handoff, request/decision/cancel/complete races,
+transactional audit rollback and original money/physical facts. Actual buyer request/
+cancel/unknown retry, manager queue/review/resolve/reject/reassign, former-holder
+access and new-holder continuation, scoped themed/mobile browser and mutation gate.

@@ -38,9 +38,87 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Eleventh slice — escalation/customer-requested expert change (#40)
+
+Tenth slice47 committed `9fd28d3a`. Eleventh slice40 is locally implemented on the
+same continuation branch; sixteen of38 implemented,22pending. OrderEscalation is
+Store-owned, both schemas and registered additive migration
+20270505120000_store_escalations; private DB/client277 migrations/Prisma5.22.
+One pending/max5/order,72hour expiry, closed kind/reason/resolution and UUID/hash
+replay. Exact active paid buyer and owned paid invoice/frozen remaining first-party
+manual service may request/cancel. Pending does not pause, reassign or promise change.
+
+Only orders.manage/full-access managers read/decide details; current specialist
+gets generic Support fact and no private reason. Buyer DTO omits staff IDs/candidates.
+Manager resolves/rejects or explicitly reassigns, claiming current request/assignee/
+work version under canonical Order lock. Canonical assertExpertAssignment validates
+and locks current eligible profile/product/frozen-step skill/lease/capacity before
+target FK and request claim; assignOrder retains its own guarded write in the same
+transaction. No legacy no-profile or capacity override. Bounded30-item candidate
+DTO never becomes write authority. Replays after later handoff do not assign back.
+Canonical handoff preserves HELD/frozen steps/warranty and primary conversation,
+cancels old protected request values and changes no paid amounts/inputs/physical
+delivery. Manager public result is an actual decision, no customer acknowledgment.
+
+Existing manager orders work filter/count gains escalations; no second queue or
+permission system. Switching from an incompatible unpaid tab resets to all. Buyer
+form is optional disclosure, pending-first bounded history and exact unknown-write
+retry. Manager has explicit reviewed effects/candidate choice. OperationsPanel is
+readonly for an unassigned manager; actual holder retains initialize/stage/hold/
+resume. No automatic start/resume/delivery on decision. New specialist resumes
+through existing operation, retaining stage and warranty.
+
+Executed evidence:
+- Private UID1000/no-env store-escalations passed real capacity/completion races,
+  canonical secure request/answer + destruction at transfer, fresh revoked manager/
+  target authority, missing target, stale/idempotent decisions, prestart transfer
+  without starting, earlier request review after actual completion, cancel/review/
+  reject/expiry/quota/explicit erased buyer refusal, audit rollback and frozen
+  money/work/physical facts. Fresh mobocom_pay_test_escalations_20261203 applied277
+  migrations and passed escalation/expert-operations/pause/followup/expert-ticket
+  five suites; final native including31st candidate repeated there passed.
+- Root reproduced valid31st eligible expert wrongly rejected409 by truncated DTO;
+  canonical preflight fixed it and31st returns200. Missing/revoked target now uses
+  canonical400(EXPERT_NOT_ELIGIBLE), while skill/presence/capacity/stale conflicts
+  stay409. Guard validates before FK, preventing internal error on missing target.
+  No assertion was weakened to accept a write with revoked permission.
+-33 Store hub units, TypeScript7.0.2, architecture/source3674/moneyUI3676,
+  parity, manifest40releases/17unreleased and diff checks passed. Independent source
+  review plus final canonical guard/claim-order/writable follow-up found no blocker;
+  no independently executed tests. UI worker changed only its two assigned files.
+- Ten Edge scopes/25 distinct views passed at1440/390 light/dark: optional buyer
+  request/cancel despite canRequest false, actual commit-response-loss exact retry,
+  real manager queue/tab reset/search, resolve/reject/history, actual selected
+  reassignment with response loss + refreshed changed assignment/work + exact old
+  payload replay, old-holder404/private endpoint403, new-holder preserved HELD and
+  explicit resume, buyer history without delivery acknowledgment. Scoped axe0,
+  overflow0/API5xx0. Screenshots inspected. Task-only cold route groups. Initial
+  queue harness assumed broad/stale global rows had count1; corrected matching
+  response/rendered-ID wait, native explicit fixture searches use supported #id.
+- Post-browser PostgreSQL proved4 exact outcomes,1 actual assignment/audit despite
+  replay, frozen review/pay step0/warranty7, new holder explicit ACTIVE/version4,
+  old secure value unavailable, original paid2500/input/Invoice/physical PENDING,
+  no Wallet or completion. Actual encrypted unexpired transfer was tested natively;
+  browser old-value final state makes no claim that TTL cleanup could not also run.
+- Deliberate observed-work-version guard removal failed stale reassignment assertion
+  with200 instead of409; exact runtime source restored and native passed. All14
+  affected source/runtime hashes match. Semgrep3rules/13TS files0findings/errors,
+  redacted Gitleaks0. Doctor4components0errors/11reviewed warnings (3new complexity/
+  body/status heuristics and8inherited), no suppressions; maintainability incomplete.
+
+[Sanitized receipt](../evidence/store-professional-escalations-2026-12-03.json).
+No new PR/push, hosted workflow/provider send, production migration/deployment,
+owner app3000 change or full Pay release/upgrade stack. Full eraseAccount/module-off
+browser, randomized complete financial/refund/assignment races and separate mixed
+escalation browser not run. Keep additive history and canonical assignment/secret
+guards on rollback; never restore paid snapshots or revive cancelled secure answers.
+Ignored private fixtures/results and task3128 remain. Next43: scoped internal
+specialist consultation using existing Support/Store owners and canonical identity,
+without exposing whole order inputs, protected values or unrelated private history.
+
 ## Tenth slice — explicit duplicate follow-up links (#47)
 
-Ninth slice39 committed `6d045b1a`. Tenth slice47 is locally implemented on the same
+Ninth slice39 committed `6d045b1a`; tenth slice47 committed `9fd28d3a` on the same
 continuation branch after owner-merged PR562. Fifteen of38 implemented;23pending.
 Support Ticket owns nullable primary self-FK/time/UUID/hash in both schemas and
 additive registered migration `20270504120000_store_followup_links`. Existing rows

@@ -1,3 +1,16 @@
+## Store manager-review compatibility — 2026-12-03
+
+Store40 records customer requests and manager-only review/canonical expert changes.
+Observed request/assignee/work claims plus existing eligibility/profile lock preserve
+capacity/skill/lease, HELD/frozen procedure/warranty, primary handoff and secure-value
+cancellation; no money/input/physical/delivery change or customer acknowledgment.
+Native/private/fresh277 migrations and5 suites,33 units/types/gates,25 scoped browser
+views, one real handoff/resume with original paid2500/no Wallet DB proof, restored
+stale-work mutant and independent source review passed. Reviewer ran no tests.
+Valid31st-candidate projection bug fixed with canonical target validation before FK;
+actual queue/roles/replay checked. No full Pay release/upgrade/provider/production action.
+[Scope, evidence, limitations and rollback](STORE_PROFESSIONAL.md#eleventh-slice--escalationcustomer-requested-expert-change-40).
+
 ## Store followup-link compatibility — 2026-12-03
 
 Store47 explicitly links ordinary same-buyer/order Support followups to canonical
