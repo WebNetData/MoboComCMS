@@ -1204,6 +1204,7 @@
     "20270429120000_store_work_started_at",
     "20270430120000_store_amendment_start_history",
     "20270501120000_ticket_message_views",
-    "20270502120000_catalog_price_schedules"
+    "20270502120000_catalog_price_schedules",
+    "20270503120000_store_pause_requests"
   ]
 }

@@ -147,13 +147,13 @@ export async function advanceExpertWork(input: CommandAudit & { orderId: number;
   }, { isolationLevel: 'Serializable' })
 }
 
-export async function holdExpertWork(input: CommandAudit & { orderId: number; actorId: number; scope: OrderWorkScope; version: unknown; reason: unknown; holdUntil: unknown }) {
+export async function holdExpertWork(input: CommandAudit & { orderId: number; actorId: number; scope: OrderWorkScope; version: unknown; reason: unknown; holdUntil: unknown }, transaction?: Prisma.TransactionClient) {
   const orderId = parseWorkId(input.orderId), version = Number(input.version)
   const reason = safeText(input.reason, MAX_HOLD_REASON)
   const holdUntil = new Date(String(input.holdUntil ?? ''))
   const now = new Date()
   if (!Number.isSafeInteger(version) || version < 1 || !reason || !Number.isFinite(holdUntil.getTime()) || holdUntil <= now || holdUntil.getTime() > now.getTime() + MAX_HOLD_MS) throw new StoreError('علت توقف و زمان پیگیری معتبر را وارد کنید')
-  return db.$transaction(async tx => {
+  const write = async (tx: Prisma.TransactionClient) => {
     const { order, work } = await workForUpdate(tx, orderId, input.actorId, input.scope)
     if (work.version !== version || work.status !== 'ACTIVE') throw new StoreError('روند سفارش هم‌زمان تغییر کرده یا فعال نیست', 409, 'CONFLICT')
     const newVersion = await claimWork(tx, work, 'ACTIVE', { status: 'HELD', holdReason: reason, holdUntil, heldAt: now, followupNotifiedAt: null })
@@ -161,7 +161,8 @@ export async function holdExpertWork(input: CommandAudit & { orderId: number; ac
     await tx.orderEvent.create({ data: { orderId, status: 'CUSTOMER_ACTION_REQUIRED', note: 'رسیدگی سفارش موقتاً متوقف شده و در زمان تعیین‌شده پیگیری می‌شود', visible: false, actorId: input.actorId } })
     if (order.userId !== null) await createInboxEvent({ userId: order.userId, kind: 'ORDER_STATUS', dedupeKey: `store-expert-hold:${orderId}:${newVersion}`, titleEn: 'Your order is being handled', titleFa: `وضعیت سفارش ${orderId.toLocaleString('fa-IR')}`, bodyEn: 'The specialist paused work and will follow up by the scheduled time.', bodyFa: 'رسیدگی سفارش موقتاً متوقف شده و در زمان تعیین‌شده پیگیری می‌شود.', href: `/dashboard/orders/${orderId}` }, tx)
     return { version: newVersion, status: 'HELD', holdReason: reason, holdUntil: holdUntil.toISOString() }
-  }, { isolationLevel: 'Serializable' })
+  }
+  return transaction ? write(transaction) : db.$transaction(write, { isolationLevel: 'Serializable' })
 }
 
 export async function resumeExpertWork(input: CommandAudit & { orderId: number; actorId: number; scope: OrderWorkScope; version: unknown }) {

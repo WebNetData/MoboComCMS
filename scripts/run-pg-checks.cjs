@@ -13,6 +13,7 @@ const CHECKS = [
   'store-message-receipts',
   'store-price-schedules',
   'store-price-schedules-queue',
+  'store-pause-requests',
   'store-checkout-review',
   'store-customer-workspace',
   'store-mixed-secure',

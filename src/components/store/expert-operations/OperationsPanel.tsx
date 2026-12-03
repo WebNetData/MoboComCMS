@@ -18,7 +18,7 @@ async function call<T>(url: string, method: 'GET' | 'POST', body?: unknown): Pro
   return result as T
 }
 
-export default function OperationsPanel({ orderId, onChanged }: { orderId: number; onChanged?: () => void }) {
+export default function OperationsPanel({ orderId, onChanged, revision = 0 }: { orderId: number; onChanged?: () => void; revision?: number }) {
   const [data, setData] = useState<Snapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -36,7 +36,7 @@ export default function OperationsPanel({ orderId, onChanged }: { orderId: numbe
     catch (cause) { setError(cause instanceof Error ? cause.message : 'دریافت روند سفارش ممکن نشد.') }
     finally { setLoading(false) }
   }, [url])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { void load() }, [load, revision])
 
   async function act(action: 'initialize' | 'advance' | 'hold' | 'resume', extra: Record<string, unknown> = {}) {
     setBusy(true); setError(''); setNotice('')

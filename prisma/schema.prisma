@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  orderPauseDecisions OrderPauseRequest[]
   productPriceSchedules ProductPriceSchedule[]
   storeServiceDestinations StoreServiceDestination[]
   storeExpertProfile StoreExpertProfile?
@@ -339,6 +340,7 @@ model Plan {
 }
 
 model Order {
+  pauseRequests OrderPauseRequest[]
   storeWorkStartedAt DateTime?
   expertWork StoreExpertWork?
   serviceCharges OrderServiceCharge[] @relation("ServiceChargeSource")
@@ -1331,6 +1333,27 @@ model ProductDigitalCode {
   @@unique([productId, fingerprint])
   @@index([productId, variantId, orderId])
   @@index([orderId])
+}
+
+model OrderPauseRequest {
+  id Int @id @default(autoincrement())
+  orderId Int
+  baseWorkVersion Int
+  reason String
+  untilAt DateTime
+  requestKey String @unique
+  requestHash String
+  status String @default("REQUESTED")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  decidedAt DateTime?
+  decidedById Int?
+  decisionReason String @default("")
+  appliedWorkVersion Int?
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+  @@index([orderId, createdAt], map: "OrderPauseRequest_order_created")
 }
 
 model ProductPriceSchedule {

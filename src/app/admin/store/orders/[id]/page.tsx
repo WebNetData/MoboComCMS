@@ -15,6 +15,7 @@ import OperationsPanel from '@/components/store/expert-operations/OperationsPane
 import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 import LineInputs, { type InputLine } from './LineInputs'
 import WarrantyPanel from './WarrantyPanel'
+import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
 import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveryPanel from '@/components/admin/store/OrderLineDeliveryPanel'
 import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-details'
@@ -32,6 +33,7 @@ type Detail = Assignment & {
   invoiceNumber: string; invoiceStatus: string; orderStatus: string; gateway: string; hasDigitalDelivery: boolean; deliveryTemplate: ProductDeliveryTemplate | null
   saleSource: string
   ownsExpertWork: boolean
+  hasExpertWork: boolean
   customer: { id: number | null; name: string; email: string; phone: string; createdAt: string; paidOrders: number; spent: number }
   payments: { id: number; provider: string; status: string; amount: number; createdAt: string }[]
   events: { id: number; status: string; note: string; createdAt: string; visible: boolean; actor: string }[]
@@ -45,6 +47,8 @@ const ACTION_LABEL: Record<FulfilmentStatus, string> = {
 export default function StoreOrderPage() {
   const { id } = useParams<{ id: string }>()
   const { data, error, setData, reload } = useJson<Detail>(`/api/admin/store/orders/${id}`)
+  const [workRevision, setWorkRevision] = useState(0)
+  const refreshWork = () => { setWorkRevision(value => value + 1); void reload() }
   const [to, setTo] = useState<FulfilmentStatus | ''>('')
   const [tracking, setTracking] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -104,13 +108,14 @@ export default function StoreOrderPage() {
 
     <div className="sa-cols">
       <div className="sa-stack">
+        {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderPauseRequests orderId={data.id} role="staff" revision={workRevision} onChanged={refreshWork} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderInputAmendments orderId={data.id} staff onChanged={() => void reload()} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} onChanged={() => void reload()} />}
         {!virtual && <PackingPanel orderId={data.id} onChanged={() => void reload()} />}
         {!virtual && data.manager && <DeliveryChangePanel orderId={data.id} />}
         {data.manager && !virtual && data.orderStatus === 'PAID' && <WarrantyPanel orderId={data.id} />}
         {data.orderStatus === 'PAID' && <OrderAssignment id={data.id} work={data} onChanged={() => void reload()} />}
-        {data.orderStatus === 'PAID' && virtual && (data.ownsExpertWork || data.manager) && ['PENDING', 'PROCESSING'].includes(data.fulfilment) && <OperationsPanel orderId={data.id} onChanged={() => void reload()} />}
+        {data.orderStatus === 'PAID' && (virtual || data.hasExpertWork && data.lines.some(line => line.kind === 'VIRTUAL')) && (data.ownsExpertWork || data.manager) && (virtual ? ['PENDING', 'PROCESSING'] : ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED']).includes(data.fulfilment) && <OperationsPanel orderId={data.id} revision={workRevision} onChanged={refreshWork} />}
         {data.orderStatus === 'PAID' && data.ownsExpertWork && virtual && <ServicesPanel orderId={data.id} role="admin" />}
         {data.orderStatus === 'PAID' && data.ownsExpertWork && (virtual || data.lines.some(line => line.kind === 'VIRTUAL')) && <ExpertOrderTicket key={`${data.id}-${data.assigneeId}`} endpoint={`/api/admin/store/orders/${data.id}/expert-ticket`} writable={['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(data.fulfilment)} allowCompletion={legacyVirtual} onCompleted={() => void reload()} deliveryTemplate={data.deliveryTemplate} variantName={data.lines.find(line => line.kind !== 'PHYSICAL')?.variantName} />}
         <section className="sa-card">

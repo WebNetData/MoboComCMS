@@ -38,6 +38,73 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Ninth slice — buyer pause proposal and current-holder decision (#39)
+
+Eighth slice53 committed `c6bacfbb`. This ninth slice continues locally on the
+same branch after owner-merged PR562. Fourteen of38 locally implemented;24pending.
+Store owns `OrderPauseRequest`, both schemas and registered additive migration
+`20270503120000_store_pause_requests`. One pending request/order, maximum10 total,
+closed nonsecret reasons, UUID/hash replay, requested work version, proposed
+5minute–7day follow-up and min(until,24hour) decision expiry. Exact buyer/paid order,
+owned paid invoice and active unerased buyer are checked. Initialized ACTIVE
+first-party frozen MANUAL work only; pending never pauses work automatically.
+
+Current exact holder accepts/rejects even when a manager can read the order; exact
+buyer cancels. Canonical Order dispatch lock plus request version/status claims
+serialize decisions and assignment/work changes. Accept composes `holdExpertWork`
+using the same transaction, retaining its existing audit/Inbox/follow-up/completion
+guards. Accepted replay after resume returns history and never holds again. No
+customer delivery acknowledgment, input edit, monetary/Invoice/Wallet change or
+physical delivery/tracking mutation. No second conversation/queue. Support receives
+safe public facts; staff replies request no customer response. Read DTO explicitly
+separates past acceptance from current HELD work and derived expired/obsolete state.
+
+New buyer/staff `OrderPauseRequests` supports closed reasons, Tehran Jalali date,
+pending-first history, exact unknown-write retry and stale-read controls. Parent
+revision refreshes canonical OperationsPanel and pause panel in both directions;
+existing initialized mixed work exposes resume after physical delivery. Read404
+hides ineligible surfaces. History is expandable, bounded and keyboard-scrollable.
+
+Executed evidence:
+- Native `store-pause-requests` and unchanged `store-expert-operations` passed on
+  private PostgreSQL as UID1000/no `.env`. Fresh database
+  `mobocom_pay_test_pause_requests_20261203` applied all275 migrations and passed
+  pause/expert-operations/input-amendments suites. Covers owner/Origin/closed inputs,
+  manager/colleague decision refusal, current canonical handoff, explicit erased
+  buyer refusal, request/decision/work versions, cancellation/rejection/expiry/
+  quota/replay, competing create/accept-cancel/accept-advance, audit rollback and
+  accepted-held completion refusal; no full eraseAccount or randomized race claim.
+-33 Store hub units, TypeScript7.0.2, architecture/source3659/moneyUI3661,
+  schema parity, manifest40releases/15unreleased and diff checks passed. Host source
+  gate lacked typescript-api; unchanged gate passed with task Linux dependencies.
+- Seven actual Edge browser scopes produced20 passing scoped view records and18
+  retained screenshot names (two earlier names were reused). Customer create/cancel,
+  actual committed response loss and exact-body/key retry, staff accept/resume/
+  reject, historical versus current status, mixed physical DELIVERED service pause/
+  resume and final bounded history passed at1440/390 light/dark. Scoped axe0,
+  overflow0 and API5xx0 in successful runs. Reviewed actual screenshots. Rejection
+  selector corrected from unmatched exact label to observed accessible role/name.
+  Mixed staff run hit Next dev memory restart; task-only cold repeat passed.
+- Post-browser DB proved original paid2500 order/line/Invoice/secret input, no Wallet
+  or delivery receipt, exact4 request history, resumed ACTIVE work and unchanged
+  physical DELIVERED/tracking. An early verification while browser was still active
+  correctly saw a pending request; verification after completed browser passed.
+- Deliberate exact-holder decision boundary removal failed manager rejection403
+  assertion with200; exact runtime source restored and native suite passed again.
+  Semgrep3rules/13TS files0findings/errors; redacted Gitleaks0. All14 affected
+  source/runtime hashes match. Doctor3components0errors/12reviewed warnings;
+  maintainability incomplete, no suppressions. Independent `pause_review` inspected
+  authority/CAS/transaction/replay/completion/UI boundaries and found no blocker;
+  it ran no tests. Earlier model-specific review/UI follow-ups failed at quota.
+
+[Sanitized receipt](../evidence/store-professional-pause-requests-2026-12-03.json).
+No new PR/push, hosted workflow, provider send, production migration/deployment,
+owner app3000 mutation or full Pay release/upgrade stack. Rollback app/UI only;
+retain additive request history and do not rewrite paid facts. Synthetic fixtures
+and private app3128 remain for continuation. Next47: audit Support-owned duplicate
+follow-up links to canonical same-buyer/order thread without copying private notes,
+secrets/attachments or creating a second conversation; define policy before code.
+
 ## Eighth slice — future product/variant prices and publication (#53)
 
 Seventh slice41 is committed as `41f5ea68`. This eighth slice is local work on the

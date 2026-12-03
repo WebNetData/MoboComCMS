@@ -40,7 +40,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |36|Express service with real bounded capacity and terms|Store expertise, Catalog, Billing|Audit pending|
 |37|Periodic availability/integrity checks of sold files|Store files, Media, Operations|Audit pending|
 |38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Audit pending|
-|39|Customer pause request with expert decision|Store expert work, Support|Audit pending|
+|39|Customer pause request with expert decision|Store expert work, Support|Locally validated: exact-holder proposal/hold/resume, native275-migration DB and actual buyer/staff/mixed browser passed|
 |40|Escalation/manager review/expert change request|Store, Support|Audit pending|
 |41|Sent/failed/actually-viewed message state|Support, Inbox|Locally validated: canonical SMS-copy metadata and opposite-party viewport receipts; follow-up independent source review found no blocker|
 |43|Scoped internal specialist consultation|Store, Support, Identity|Audit pending|
@@ -263,3 +263,32 @@ cancelled/conflict history and explicit create/cancel controls, separate from th
 unsaved product form. Verify real native last-slot/concurrent apply/cancel/replay,
 actor revoke, catalog conflict, queue/module-off, minor-unit mirrors/history and
 old paid snapshots, plus actual browser create/reload/cancel/conflict/themes/a11y.
+
+## Customer pause proposal and current-holder decision (#39)
+
+Pause means temporarily stopping initialized ACTIVE expert service work; pre-start
+input amendment and completed/ready-to-deliver services keep their existing paths.
+First-party manual service including mixed physical sibling carts, exact active
+paid buyer/owned paid invoice and current initialized work version. Customer selects
+a bounded nonsecret reason and a proposed follow-up date,5minutes–7days ahead.
+Proposal expires at the earlier of that date/24hours, one live proposal and at most
+ten/order. UUID+hash replay precedes fresh quota/work checks. Pending proposal does
+not stop work automatically or require a buyer response/delivery acknowledgment.
+
+Store-owned proposal rows extend existing expert work; no second queue, form or
+conversation. Exact buyer cancels a pending proposal; current authorized holder
+accepts/rejects with request/work version claims and an allowed decision reason.
+Accept composes canonical holdExpertWork in the same Order-serialized transaction;
+HELD blocks stage advance/completion and existing resume/follow-up remains expert
+controlled. Resuming never needs a new customer approval. Ready/completed work
+cannot newly pause; a holder can close an obsolete pending proposal with an honest
+reason. No invoice, amount, paid inputs, delivery receipt, assignment or physical
+shipping mutation. No secret/free-text reason in ordinary notices/history.
+
+Read DTO distinguishes proposal history from current HELD work (accepted work
+version), expiry and current work state. Same private buyer/holder/manager guards,
+Origin/strict-limit/bounded body and canonical Inbox/Support safe notices. Generic
+notice records facts, not an instruction to expose credentials or a receipt gate.
+Verify native owner/holder/Origin/stale/replay/request-versus-hold/resume/completion/
+erasure/handoff races, unchanged financial facts and actual buyer request/cancel,
+expert accept/reject, current-state refresh, unknown-write retry and scoped browser.

@@ -16,7 +16,10 @@ adds fixed-price/variant publication with current-actor and pricing-basis claims
 durable canonical queue/price history, cancellation/conflict and protected paid facts.
 Seven native suites/actual dispatcher, fresh274 migrations/3 suites,33+13 units,
 14 scoped browser states, lost-response replay and price-basis mutant passed.
-Thirteen of38 locally validated;25pending.
+Local39 adds exact-holder buyer pause decisions through canonical HELD/resume;
+native PG/fresh275 migrations,33 units/types/gates,20 scoped browser records/18 retained
+screenshots, mixed physical delivery preservation, post-browser DB, holder mutant and
+independent source review passed. Fourteen of38 locally implemented;24pending.
 Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free

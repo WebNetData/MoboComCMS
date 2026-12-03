@@ -353,6 +353,7 @@ function loadAdminOrder(orderId: number, scope?: OrderWorkScope) {
     where: { ...STORE_ORDER, id: orderId, ...orderVisibility(scope) },
     include: {
       ...LINE_INCLUDE,
+      expertWork: { select: { status: true } },
       user: { select: { id: true, name: true, email: true, phone: true, createdAt: true } },
       productDelivery: { select: { id: true, status: true, trackingCode: true, deliveryNote: true, deliveredAt: true, address: true, scheduledDate: true, scheduledSlot: true, digitalDelivery: true } },
       invoice: { select: { id: true, number: true, status: true, discountMinor: true, walletAppliedMinor: true } },
@@ -378,6 +379,7 @@ export async function adminOrder(orderId: number, scope?: OrderWorkScope) {
     assigneeId: order.assigneeId,
     canWork: !scope || scope.manager || order.assigneeId === scope.actorId,
     ownsExpertWork: Boolean(scope && order.assigneeId === scope.actorId && order.userId),
+    hasExpertWork: Boolean(order.expertWork),
     manager: !scope || scope.manager,
     orderStatus: order.status,
     gateway: order.gateway?.name || order.provider,

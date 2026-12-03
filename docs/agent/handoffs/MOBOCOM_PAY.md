@@ -1,3 +1,15 @@
+## Store customer pause compatibility — 2026-12-03
+
+Store39 adds bounded buyer proposals; current exact holder accepts via existing
+holdExpertWork in the same claimed Order transaction. Pending does not pause,
+accepted replay after resume does not hold again, and held work cannot complete.
+No buyer acknowledgment or money/Invoice/input/physical mutation. Native/private
+PG, fresh275 migrations/3 suites,33 units/types/gates, actual customer/staff/mixed
+browser, post-browser original paid2500/no Wallet/unchanged physical delivery,
+detected/restored holder mutant and independent source review passed. Reviewer
+ran no tests. No full Pay release/upgrade/live-provider/production action.
+[Scope, evidence, limitations and rollback](STORE_PROFESSIONAL.md#ninth-slice--buyer-pause-proposal-and-current-holder-decision-39).
+
 ## Store scheduled pricing compatibility — 2026-12-03
 
 Continuation after owner-merged PR562 adds Catalog-owned fixed-price/variant
