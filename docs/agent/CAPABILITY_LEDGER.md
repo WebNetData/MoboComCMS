@@ -1,3 +1,7 @@
+Store professional #12 verified service/plan sales pauses, unaffected adjacent
+purchases, existing carts, audited resumption and existing paid-order replay.
+Twenty of the 38 selected Store features are verified locally.
+
 Store professional #11 verified locally with two encrypted independent account
 lines, one Wallet debit and isolated fulfilment/secure-answer erasure. Opt-in
 defaults off. Nineteen of38 locally implemented.

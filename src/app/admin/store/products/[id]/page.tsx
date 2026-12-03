@@ -15,6 +15,7 @@ import PublishReview, { previewValue, type ReviewRow } from '../../../cms/Publis
 import type { AutofillField } from '@/modules/ai/domain/autofill'
 import ProductCodes from './Codes'
 import ProductPriceSchedules from '@/components/admin/store/ProductPriceSchedules'
+import ProductSalePauses from '@/components/admin/store/ProductSalePauses'
 import ProductFilesEditor from '@/components/admin/store/ProductFilesEditor'
 import OrderAsk from '../OrderAsk'
 import DeliveryTemplate from '../DeliveryTemplate'
@@ -323,6 +324,7 @@ export default function ProductEditorPage() {
         </section>
         {form.image && <section className="sa-card sa-preview"><header className="sa-card-head"><h2>پیش‌نمایش کارت</h2></header><img src={form.image} alt="" /><b>{form.name}</b></section>}
       </aside>
-    </form>{!isNew && <ProductPriceSchedules key={Number(id)} productId={Number(id)} />}</OrganizationScope>
+    </form>{!isNew && form.kind === 'VIRTUAL' && form.digitalMode === 'MANUAL' && <ProductSalePauses key={`sale-pauses:${id}`} productId={Number(id)} />}
+    {!isNew && <ProductPriceSchedules key={Number(id)} productId={Number(id)} />}</OrganizationScope>
   </StoreShell>
 }

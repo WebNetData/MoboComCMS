@@ -2,6 +2,12 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #12 now verifies targeted sales pauses through manager save, customer
+selection and resumption. Twenty of 38 locally implemented, 18 pending.
+The fresh 281-migration run passed four connected suites. Actual Edge passed
+five scoped views and the checkout lock mutation was detected. See the latest
+Store professional handoff for rollout details.
+
 Local slice11 adds independent accounts, owned-cart validation, frozen purchase
 labels and line-bound secure replies with transactional erasure on delivery.
 Verified on upgraded and fresh280-migration PostgreSQL, five connected suites,

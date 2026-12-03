@@ -1,0 +1,87 @@
+{
+  "feature": 12,
+  "scope": "Isolated Linux UID1000, PostgreSQL, synthetic customers and staff, actual Edge",
+  "postgres": {
+    "upgradeAndFreshMigrations": 281,
+    "freshPassed": [
+      "store-sale-pauses",
+      "store-account-lines",
+      "store-checkout-review",
+      "store-opening-controls"
+    ],
+    "lockMutation": "Removing the checkout-side Product row lock failed the manager serialization assertion. Exact source was restored and passed."
+  },
+  "browser": {
+    "views": [
+      {
+        "name": "staff-pause-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "shop-buyer-1440-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "shop-buyer-390-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "staff-resumed-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "shop-reopened-390-dark",
+        "overflow": false,
+        "violations": []
+      }
+    ],
+    "writes": [
+      "Manager paused variant A",
+      "Buyer selected available variant B and added it to the cart",
+      "Manager resumed A"
+    ],
+    "database": "Both audit actions in order. Both cart lines retained, original product stock/price and zero placed orders for browser buyer.",
+    "limitations": [
+      "Cold development compilation restarted once during the first resume attempt. Mobile variant selection was rerun after waiting for hydration."
+    ]
+  },
+  "checks": {
+    "unitTestsPassed": 57,
+    "typecheck": "passed",
+    "architecture": "passed",
+    "sourceSyntaxImports": "passed",
+    "moneyUi": "passed",
+    "schemaParity": "passed",
+    "releaseMigrations": "passed",
+    "semgrep": "3 scoped rules, 11 TS files, zero findings",
+    "gitleaks": "redacted, zero findings",
+    "reactDoctor": "3 files, zero errors, 16 advisories, maintainability phase incomplete",
+    "review": "Independent source review completed. Editor prioritizes active saved variants and retains targets with existing rules."
+  },
+  "release": "New rules default to empty. Upgrade all buying entry points before activating pauses. Clear active rules before reverting to a version that ignores them.",
+  "runtimeSha256": {
+    "prisma/migrations/20270509120000_catalog_online_sale_pauses/migration.sql": "5b0cb1f12eda85b5d298f3f3620b2d98212f9387edce38b52684b50c17444e49",
+    "prisma/release-manifest.json": "c25c6f3a3e32be858509ceeba1cb83e62aced19a8f3a869039a9e4160048b8f0",
+    "prisma/schema.postgresql.prisma": "9277ba2abfc004098f6406149cfe4d374cb40a6f226c639a04e5df213f1b3da4",
+    "prisma/schema.prisma": "2cc2c1575265e98626465c25ee8701c89416513cdf4733f914fda87e239422b5",
+    "scripts/run-pg-checks.cjs": "e7f852588130e62347fae4a16a1dfed555ce3d81834f48f723f659c4d27cb6df",
+    "scripts/store-sale-pauses.browser.cjs": "772c3c6a8d498a17dd7fcde738801effeaa6efd386da65260adcecf7d1a087f3",
+    "scripts/store-sale-pauses.connected.cjs": "9f7320a755d3facad0cbe7ad3b90e7c883904e1705f5da420f3614106188fc6b",
+    "scripts/store-sale-pauses.fixture.cjs": "08cd9f71833d28604be04b1d2262529b7cf736fe20df4cf5860ad7c44447c3e1",
+    "src/app/admin/store/products/[id]/page.tsx": "91afc740b7b12e4eee849f624d8eba99d32e99c3fd067bcba6bb4d4b49c13d61",
+    "src/app/api/admin/store/products/[id]/sale-pauses/route.ts": "287e8fefd878debd7a474430f80254434fc7d85d5d50ea491b115cbbd5c65b7a",
+    "src/components/admin/store/ProductSalePauses.tsx": "2128ebe415382a6321dbca58b21a543ac84b5e1d87829fd4d228948c5a1001fb",
+    "src/components/store/BuyBox.tsx": "c9a71e248d4fd95ad0940b5f0e532e942126e6ae95c535ad7ca52d918b2cb2fc",
+    "src/modules/catalog/domain/sale-pauses.ts": "d106029168dde4d11c69cdd971d9adca4d32a4d7e500a00629accf7bec2faa97",
+    "src/modules/catalog/server/http/admin/sale-pauses.ts": "58e68936051c2bb713d4c3b8908f237a92b92cc6d64e045673c1f99be3a2d290",
+    "src/modules/catalog/server/pages/products/[slug]/page.tsx": "a367e6cbb143a77aa5c93dce67dc196b9e1aec198d92e77009b3d526eca43111",
+    "src/modules/catalog/server/sale-pauses.ts": "a5afa7be2c8f6ae23f8aecfaf347f764be451102add93519908fe23cccd40b70",
+    "src/modules/checkout/server/checkout.ts": "c4e8a753f677b74eeb8354ad0ef465a914159270b81aacbf9ee2107fdf693efc",
+    "src/modules/store/server/cart.ts": "ffbf81f3fe53cfb4105296ab2dc4409493ad1557d1ceafe651e65c916bb5fad7",
+    "src/modules/store/server/order-acceptance.ts": "0dbcb48b96e7d7470ed2ab5644e94ff85e0d6fd3591366b354bf39b3661c184a"
+  }
+}

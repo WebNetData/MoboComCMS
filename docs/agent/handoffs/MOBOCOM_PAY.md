@@ -129,6 +129,15 @@ quotation recovery browser and actual delayed-invoice race remain unrun. See the
 second-slice Store receipt. The full requested backlog is still in progress.
 No live provider, funds or production action ran.
 
+## Store service sales pauses — 2026-12-03
+
+Before new placement Checkout locks eligible product rows and reads current
+pause settings. Exact replay of an already accepted order returns the original
+result. PostgreSQL verified purchase of the other plan, one original Wallet
+debit and an unchanged paid invoice through a later product-wide pause.
+Roll out the upgraded consumers before enabling any rules.
+[Store execution receipt](../evidence/store-professional-sale-pauses-2026-12-03.json).
+
 ## Store checkout with independent account lines — 2026-12-03
 
 The Store cart now binds repeated manual-product rows to separate account keys.

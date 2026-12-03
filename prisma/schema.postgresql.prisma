@@ -1190,6 +1190,7 @@ model ProductAttributeGroup {
 }
 
 model Product {
+  onlineSalePauses String @default("[]")
   priceSchedules ProductPriceSchedule[]
   purchaseInfo String @default("{}")
   contentDemands ContentDemand[]

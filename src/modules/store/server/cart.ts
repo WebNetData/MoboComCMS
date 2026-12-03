@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { accountLineLabels, independentAccountsAllowed } from '@/modules/store/domain/account-lines'
 import { accountAddRequest, replayAccountAdd, assertIndependentAccountsEnabled } from './cart/accounts'
+import { destinationPauseNotice } from '@/modules/store/server/order-acceptance'
 import { db } from '@/platform/database/prisma'
 import { isMember, opensMembersOnly } from '@/modules/membership/server/membership'
 import { MAX_CART_LINES, StoreError, lineLimit, normalizeQuantity } from '@/modules/store/domain/store'
@@ -219,10 +220,12 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnl
     }))
   }
   const labels = accountLineLabels(rows), productQuantities = new Map<number, number>(), skuQuantities = new Map<string, number>()
+  const asOf = Date.now()
   for (const row of rows) { productQuantities.set(row.productId, (productQuantities.get(row.productId) || 0) + row.quantity); const sku = `${row.productId}:${row.variantKey}`; skuQuantities.set(sku, (skuQuantities.get(sku) || 0) + row.quantity) }
   const lines: CartLineView[] = rows.map((row) => {
     const product = row.product
     const variant = row.variantKey ? product.variants.find((v) => v.id === row.variantKey) || null : null
+    const paused = destinationPauseNotice(product, variant?.id ?? null, asOf)
     const open = openPrices.get(row.id)
     const listed = unitPrice(product, variant, member, undefined, deal)
     const price = open && 'unitMinor' in open ? { ...listed, unitMinor: open.unitMinor, listMinor: 0n } : listed
@@ -234,6 +237,7 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnl
     else if (!row.variantKey && product.variants.some((v) => v.active)) issue = 'نوع کالا را دوباره انتخاب کنید'
     else if (product.access === 'MEMBERS' && !opens) issue = 'مخصوص اعضای ویژه'
     else if (row.accountKey && !independentAccountsAllowed(product, variant?.name || '')) issue = 'این نوع محصول دیگر حساب‌های مستقل نمی‌پذیرد؛ ردیف را بررسی کنید'
+    else if (paused) issue = paused
     else if (limit === 0) issue = 'موجودی یا سقف خرید برای مجموع ردیف‌های این محصول کافی نیست'
     else if (row.quantity > limit) issue = `حداکثر ${limit.toLocaleString('fa-IR')} عدد قابل سفارش است`
     else if (price.currency !== currency) issue = 'واحد پول این کالا با بقیهٔ سبد یکسان نیست'
@@ -339,6 +343,8 @@ async function writeCartAdditions(tx: Prisma.TransactionClient, cartId: number, 
     }
     if (accountKey) await assertIndependentAccountsEnabled(tx)
     const { product, limit: unitLimit } = await purchasable(request.productId, request.variantId, owner.userId, tx)
+    const paused = destinationPauseNotice(product, request.variantId, Date.now())
+    if (paused) throw new StoreError(paused, 409, 'STORE_DESTINATION_PAUSED')
     if (unitLimit === 0) throw new StoreError('این کالا ناموجود است', 409, 'OUT_OF_STOCK')
     if (accountKey && !independentAccountsAllowed(product, product.variants.find(row => row.id === variantKey)?.name || '')) throw new StoreError('حساب مستقل فقط برای خدمت دستیِ دارای مشخصات و بدون فروشندهٔ دیگر مجاز است')
     if (strict && product.access === 'MEMBERS' && !opens) throw new StoreError('این بسته مخصوص اعضای ویژه است', 403, 'MEMBERS_ONLY')
@@ -402,6 +408,8 @@ export async function addToCart(owner: CartOwner, input: { productId: unknown; v
   let quantity = Math.max(1, normalizeQuantity(input.quantity ?? 1))
   // Keep the existing pre-creation validation; recheck after taking the cart lock.
   const available = await purchasable(productId, variantId, owner.userId)
+  const paused = destinationPauseNotice(available.product, variantId, Date.now())
+  if (paused) throw new StoreError(paused, 409, 'STORE_DESTINATION_PAUSED')
   if (available.limit === 0) throw new StoreError('این کالا ناموجود است', 409, 'OUT_OF_STOCK')
   const variantName = available.product.variants.find(variant => variant.id === variantId)?.name || ''
   if (account && !independentAccountsAllowed(available.product, variantName)) throw new StoreError('حساب مستقل فقط برای خدمت دستیِ دارای مشخصات و بدون فروشندهٔ دیگر مجاز است')
@@ -439,6 +447,8 @@ export async function updateCartLine(owner: CartOwner, lineId: number, quantityI
       return { removed: true }
     }
     const found = await purchasable(line.productId, line.variantKey || null, owner.userId, tx).catch(() => null)
+    const paused = found && destinationPauseNotice(found.product, line.variantKey || null, Date.now())
+    if (paused && quantity > line.quantity) throw new StoreError(paused, 409, 'STORE_DESTINATION_PAUSED')
     // One payment per line: a typed foreign amount is not multiplied.
     const others = await tx.cartLine.findMany({ where: { cartId: cart.id, productId: line.productId, id: { not: line.id } }, select: { quantity: true, variantKey: true } })
     const otherProduct = others.reduce((sum,row) => sum + row.quantity, 0), otherSku = others.filter(row => row.variantKey === line.variantKey).reduce((sum,row) => sum + row.quantity, 0)

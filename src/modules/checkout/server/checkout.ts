@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import type { StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
 import { validateGiftOrder } from '@/modules/store/domain/gift-order'
 import { getStoreSettings } from '@/modules/store/server/catalog'
-import { assertStoreAcceptsOrders } from '@/modules/store/server/order-acceptance'
+import { assertDestinationSalesOpen, assertStoreAcceptsOrders, destinationPauseNotice } from '@/modules/store/server/order-acceptance'
 import { db } from '@/platform/database/prisma'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { isPublishedProduct } from '@/modules/catalog/domain/product-publication'
@@ -292,6 +292,8 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       if (!product || !isPublishedProduct(product) || !await userOpensAudience(product.audienceGroups, 'product', command.userId) || !await userOpensSection('store', command.userId)) return fail(404, 'PRODUCT_NOT_FOUND', 'محصول یافت نشد')
       if (await ruleRefusal(command.userId, [{ ownerType: 'product', ownerId: product.id }])) return fail(403, 'MEMBERS_ONLY', 'این محصول برای سطح اشتراک شما باز نیست', { upgradeUrl: '/vip' })
       const named = (message: string) => (many && product ? `${product.name}: ${message}` : message)
+      const paused = destinationPauseNotice(product, want.variantId || null, Date.now())
+      if (paused) return fail(409, 'STORE_DESTINATION_PAUSED', named(paused))
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) return fail(400, 'BAD_QUANTITY', named('تعداد معتبر نیست'))
       if (product.access === 'MEMBERS' && !opens) return fail(403, 'MEMBERS_ONLY', named('این محصول مخصوص اعضای ویژه است'), { upgradeUrl: '/vip' })
       if (product.digitalMode === 'FILES' && !await db.productFile.count({ where: { productId: product.id, active: true } })) return fail(409, 'FILES_UNAVAILABLE', named('فایل فعالی برای این محصول ثبت نشده است'))
@@ -540,6 +542,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       if (formSubmissionId) await assertFormsAvailable(tx)
       if (productId) await assertStoreAcceptsOrders(tx)
       if (command.lines) await assertAccountCheckoutLines(tx, command.userId, command.lines, { claim: true })
+      await assertDestinationSalesOpen(tx, orderLines.filter(line => line.kind === 'VIRTUAL' && line.deliveryMode === 'MANUAL' && line.sellerId === null))
       const lockedQuotation = command.storeQuotation ? await (await import('@/modules/store/server/quotations')).checkQuotation(tx, { ...command.storeQuotation, userId: command.userId, lines: orderLines, currency, subtotalMinor, channel: 'ONLINE' }) : null
       if (promotion) {
         const claimed = await tx.promotion.updateMany({ where: { id: promotion.id, active: true, reservedCount: promotion.reservedCount }, data: { reservedCount: { increment: 1 } } })

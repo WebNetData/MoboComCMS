@@ -21,7 +21,7 @@ import { fieldsFor, type OrderField } from '@/modules/store/domain/order-inputs'
 import type { PublicPageLink } from '@/modules/site/server/public-pages'
 import ServiceDestinationPicker from '@/components/store/ServiceDestinationPicker'
 
-export type BuyVariant = { id: number; name: string; attributes: Record<string, string>; price: number; listPrice: number; memberPrice: number; stock: number; limit: number; image?: string }
+export type BuyVariant = { id: number; name: string; attributes: Record<string, string>; price: number; listPrice: number; memberPrice: number; stock: number; limit: number; image?: string; salePauseNotice?: string }
 
 /** Tells the product gallery which picture the chosen variant has (ProductGallery listens for it). */
 export const VARIANT_IMAGE_EVENT = 'store:variant-image'
@@ -53,6 +53,7 @@ export type BuyBoxProps = {
   shipping: string
   purchaseGuides?: PublicPageLink[]
   orderPauseNotice?: string
+  salePauseNotice?: string
   /** Active installment gateways ("خرید اقساطی") and their shown number of parts. */
   installments?: { label: string; count: number }[]
   /** Customer club earning rule (points per spent Toman), when the club is on. */
@@ -127,7 +128,7 @@ function ProductBuyBox(props: BuyBoxProps) {
   const router = useRouter()
   const { status } = useSession()
   // Preselect the first in-stock variant, like Digikala.
-  const [variantId, setVariantId] = useState<number | null>(() => props.variants.find((variant) => variant.limit > 0)?.id ?? null)
+  const [variantId, setVariantId] = useState<number | null>(() => (props.variants.find(variant => variant.limit > 0 && !variant.salePauseNotice) || props.variants.find(variant => variant.limit > 0))?.id ?? null)
   const [quantity, setQuantity] = useState(1)
   const [busy, setBusy] = useState<'' | 'cart' | 'buy'>('')
   const [added, setAdded] = useState(false)
@@ -154,6 +155,7 @@ function ProductBuyBox(props: BuyBoxProps) {
   }, [accountAttempt, accountAdded, added, busy])
 
   const variant = props.variants.find((row) => row.id === variantId) || null
+  const salePause = props.salePauseNotice || variant?.salePauseNotice || ''
   const variantImage = variant?.image || ''
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(VARIANT_IMAGE_EVENT, { detail: { productId: props.productId, image: variantImage } }))
@@ -235,7 +237,7 @@ function ProductBuyBox(props: BuyBoxProps) {
   }
 
   async function addCart() {
-    if (busy || accountAttempt || accountWriting.current) return
+    if (busy || accountAttempt || accountWriting.current || salePause) return
     setMessage(''); setError(null)
     const missing = fields.find((field) => field.required && !(answers[field.key] || '').trim())
     if (missing) { setMessage(`«${missing.label}» را وارد کنید`); return }
@@ -257,7 +259,7 @@ function ProductBuyBox(props: BuyBoxProps) {
   }
 
   async function buyNow() {
-    if (accountLocked || accountWriting.current) return
+    if (accountLocked || accountWriting.current || salePause) return
     if (status !== 'authenticated') { router.push(`/login?next=${encodeURIComponent(`/products/${props.slug}`)}`); return }
     setBusy('buy'); setError(null)
     try {
@@ -301,18 +303,19 @@ function ProductBuyBox(props: BuyBoxProps) {
     })}
     {!axes.length && props.variants.length > 0 && <fieldset className="sx-axis" disabled={accountLocked}>
       <legend>نوع کالا: <b>{variant?.name || 'انتخاب کنید'}</b></legend>
-      <div className="sx-options">{props.variants.map((row) => <button key={row.id} type="button" aria-pressed={row.id === variantId} className={`sx-option${row.id === variantId ? ' is-selected' : ''}${row.limit > 0 ? '' : ' is-out'}`} onClick={() => { setVariantId(row.id); setQuantity(1); setAdded(false) }}>{row.name}</button>)}</div>
+      <div className="sx-options">{props.variants.map((row) => <button key={row.id} type="button" aria-pressed={row.id === variantId} className={`sx-option${row.id === variantId ? ' is-selected' : ''}${row.limit > 0 ? '' : ' is-out'}`} onClick={() => { setVariantId(row.id); setQuantity(1); setAdded(false) }}>{row.name}{row.salePauseNotice ? ' · فروش متوقف' : ''}</button>)}</div>
     </fieldset>}
 
     <div className="sx-buy-card">
       {props.orderPauseNotice && <p className="sx-buy-msg" role="status">{props.orderPauseNotice}</p>}
+      {salePause && <p className="sx-unavailable is-box" role="status"><strong>فروش این گزینه موقتاً متوقف است</strong><br />{salePause}</p>}
       <ul className="sx-buy-facts">
         <li><StoreIcon name="store" size={18} /><span>{props.seller ? <Link href={props.seller.href}><b>{props.seller.name}</b></Link> : <b>فروشگاه {site.brand}</b>}<small>{props.seller ? props.seller.label : 'فروشندهٔ رسمی'}</small></span></li>
         {props.warranty && <li><StoreIcon name="shield" size={18} /><span>{props.warranty}</span></li>}
         <li>{props.kind === 'PHYSICAL' ? <StoreIcon name="truck" size={18} /> : <StoreIcon name="bolt" size={18} />}<span>{props.kind === 'PHYSICAL' ? props.shipping : props.instant ? 'تحویل آنی پس از پرداخت در حساب کاربری' : 'تحویل دیجیتال در حساب کاربری پس از تأیید سفارش'}</span></li>
       </ul>
 
-      {available && open && <div className="sx-open">
+      {available && open && !salePause && <div className="sx-open">
         <label className="sx-open-amount"><span>مبلغی که باید پرداخت شود</span>
           <span className="sx-open-row">
             <input className="num" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="49.99" value={openAmount} disabled={accountLocked} onChange={(event) => { setOpenAmount(event.target.value); setAdded(false) }} aria-describedby="sx-open-hint" />
@@ -347,14 +350,14 @@ function ProductBuyBox(props: BuyBoxProps) {
       {!available && <p className="sx-unavailable is-box">{props.variants.length && !variant ? 'یکی از گزینه‌ها را انتخاب کنید' : 'این کالا فعلاً موجود نیست'}</p>}
       {!available && !membersOnly && !(props.variants.length && !variant) && <StockAlert productId={props.productId} variantId={variant?.id ?? null} slug={props.slug} />}
 
-      {available && !membersOnly && !props.fileAccess?.open && canSeparateAccount && <div className="sx-ask-field">
+      {available && !salePause && !membersOnly && !props.fileAccess?.open && canSeparateAccount && <div className="sx-ask-field">
         <label className="sh-check"><input type="checkbox" checked={separateAccount} disabled={accountLocked || !!busy} aria-describedby={accountHint} onChange={(event) => {
           if (event.target.checked) clearAccountInputs()
           setSeparateAccount(event.target.checked); setAdded(false); setMessage('')
         }} />ثبت اطلاعات برای حساب جداگانه</label>
         <small id={accountHint}>با فعال‌کردن این گزینه، فرم برای ورود اطلاعات تازه پاک می‌شود. تعداد برای همان حساب است و نتیجهٔ آن جداگانه تحویل می‌شود.</small>
       </div>}
-      {available && !membersOnly && !props.fileAccess?.open && fields.length > 0 && <fieldset className="sx-ask" disabled={accountLocked}>
+      {available && !salePause && !membersOnly && !props.fileAccess?.open && fields.length > 0 && <fieldset className="sx-ask" disabled={accountLocked}>
         <legend>اطلاعات لازم برای انجام سفارش</legend>
         {status === 'authenticated' && <ServiceDestinationPicker key={accountRevision} fields={fields} onApply={(destination) => { if (!accountLocked) { setAnswers((current) => destination(current)); setAdded(false) } }} />}
         {fields.map((field) => <label key={field.key} className="sx-ask-field">
@@ -377,7 +380,7 @@ function ProductBuyBox(props: BuyBoxProps) {
         </div>
         : props.fileAccess?.open ? <div className="sx-buy-added"><span><StoreIcon name="check" size={18} />{props.fileAccess.reason === 'purchased' ? 'این محصول را خریده‌اید' : 'دریافت برای حساب شما رایگان است'}</span><a href="#downloads" className="sx-btn is-primary is-block">مشاهده و دریافت فایل‌ها</a></div>
         : membersOnly ? <div className="sx-buy-members"><b>این کالا مخصوص اعضای ویژه است</b><Link href="/vip" className="sx-btn is-primary is-block">عضویت VIP</Link></div>
-        : available && (added
+        : available && !salePause && (added
           ? <div className="sx-buy-added" role="status" ref={accountResult} tabIndex={accountAdded ? -1 : undefined}>
               <span><StoreIcon name="check" size={18} />{accountAdded ? 'حساب جداگانه به سبد خرید اضافه شد' : 'به سبد خرید اضافه شد'}</span>
               <Link href={checkoutPath('/cart', surface)} className="sx-btn is-primary is-block">مشاهدهٔ سبد خرید و ادامه</Link>

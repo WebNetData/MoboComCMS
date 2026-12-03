@@ -1210,6 +1210,7 @@
     "20270505120000_store_escalations",
     "20270506120000_store_consultations",
     "20270507120000_notification_sms_coalescing",
-    "20270508120000_store_account_lines"
+    "20270508120000_store_account_lines",
+    "20270509120000_catalog_online_sale_pauses"
   ]
 }

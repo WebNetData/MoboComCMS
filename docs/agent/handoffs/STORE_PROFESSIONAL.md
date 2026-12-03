@@ -9,6 +9,27 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Fifteenth slice — pause sales of a service or plan (#12)
+
+Twenty of the 38 selected features are verified locally. Catalog managers can
+pause a first-party manual service or a saved plan, give buyers the reason and
+set an optional reopening time. The existing cart retains interrupted selections.
+Store checkout rechecks the rule under the same product lock as the editor.
+The original paid order replays without another debit. No scheduled job is
+needed to reopen a plan when the server clock reaches its deadline.
+
+The task database and a fresh database reached migration 281. Four connected
+suites, 57 unit tests, TypeScript, repository gates and independent source
+review passed. Removing the placement lock broke the concurrency assertion.
+After restoring the lock the suite passed again. Actual Edge checks covered
+the manager write, both buyer layouts, adding the unaffected option and manual
+reopening. All five scoped views had zero axe violations and no document
+overflow. Two audit records and both original cart selections were verified in
+PostgreSQL. React Doctor reported 16 advisories and an incomplete maintainability
+scan. Upgrade all cart and checkout writers before setting active pauses.
+Clear active rules before reverting consumers to a version that ignores them.
+[Execution receipt](../evidence/store-professional-sale-pauses-2026-12-03.json).
+
 ## Fourteenth slice — independent account destinations (#11)
 
 Local on the same continuation branch, based on 15fc943b and merged PR562/main.

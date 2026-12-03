@@ -13,7 +13,7 @@ import { Crumbs, ProductRail, TrustStrip } from '@/components/store/Storefront'
 import { categoryTree, countProductView, findCategory, getStoreSettings, relatedProducts } from '@/modules/store/server/catalog'
 import { unitPrice } from '@/modules/store/server/pricing'
 import { lineLimit } from '@/modules/store/domain/store'
-import { orderPauseMessage } from '@/modules/store/server/order-acceptance'
+import { destinationPauseNotice, orderPauseMessage } from '@/modules/store/server/order-acceptance'
 import { getDeliverySettings } from '@/modules/shipping/server/shipping'
 import { ItemActionBar } from '@/components/engage/Engagement'
 import ProductTabs from '@/components/ProductTabs'
@@ -141,6 +141,8 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     ...categoryChain.map((node) => ({ label: node.name, href: `${half.href}&category=${encodeURIComponent(node.slug)}` })),
   ]
   const breadcrumbs = breadcrumbJsonLd(base, [...trail.map((step) => ({ name: step.label, path: step.href })), { name, path: `/products/${product.slug}` }])
+  const asOf = Date.now()
+  const productPause = destinationPauseNotice(product, null, asOf)
   const productLd = productJsonLd({
     name,
     description: richTextToPlain(html, 300),
@@ -149,7 +151,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     brand: product.brand?.name,
     image: product.image || undefined,
     url: `${base}/products/${product.slug}`,
-    inStock,
+    inStock: inStock && !productPause && (!activeVariants.length || activeVariants.some(variant => variant.stock !== 0 && !destinationPauseNotice(product, variant.id, asOf))),
     rating: reviewScore._avg.rating || 0,
     reviewCount,
   })
@@ -168,6 +170,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     const vipVariant = unitPrice(product, variant, true, undefined, deal)
     return {
       id: variant.id, name: isFa ? variant.name : variant.nameEn || variant.name, attributes: parseJson<Record<string, string>>(variant.attributes, {}),
+      salePauseNotice: destinationPauseNotice(product, variant.id, asOf),
       price: minorToNumber(priced.unitMinor, priced.currency), listPrice: priced.listMinor ? minorToNumber(priced.listMinor, priced.currency) : 0,
       memberPrice: vipOn && vipVariant.unitMinor > 0n ? minorToNumber(vipVariant.unitMinor, priced.currency) : 0,
       stock: variant.stock, limit: product.stock === 0 ? 0 : lineLimit(product.stock, variant.stock, product.maxPerOrder), image: variant.image || undefined,
@@ -219,7 +222,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         variants={buyVariants} axes={variantAxes}
         vip={{ enabled: vipOn, member: viewer.member, access: product.access, giftDays: vipOn ? product.vipGiftDays : 0 }}
         warranty={product.warranty} badges={storeSettings.servicePromises.map(item => item.title)} shipping={shippingNote}
-        orderPauseNotice={orderPauseMessage(storeSettings)}
+        orderPauseNotice={orderPauseMessage(storeSettings)} salePauseNotice={productPause}
         purchaseGuides={purchaseGuides}
         installments={installments} club={loyalty.enabled && loyalty.earnPoints > 0 ? { earnPoints: loyalty.earnPoints, earnStepToman: loyalty.earnStepToman } : null}
         orderFields={readOrderFields(product.orderFields)}

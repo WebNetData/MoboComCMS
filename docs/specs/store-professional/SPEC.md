@@ -24,7 +24,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |9|Service acceptance capacity before purchase|Store expert operations, Catalog|Audit pending|
 |10|Downloadable service completion report|Store line delivery|Implemented; native PG and actual download/access passed|
 |11|Multiple account destinations with independent inputs/results|Store lines, Checkout|Implemented and verified locally; coordinated cutover required|
-|12|Destination outage sales pause|Catalog, Store|Existing global gate mapped; target-specific slice pending|
+|12|Destination outage sales pause|Catalog, Store|Locally verified on fresh PostgreSQL and five actual browser views, including pause, variant choice, retained cart and resumption|
 |13|Buyer-selected fulfillment alternatives and financial differences|Store, Billing|Audit pending|
 |14|Protected requested documents and correction states|Store, Support, Media|Audit pending|
 |15|Consolidate physical shipments across own orders|Store, Shipping|Audit pending|
@@ -506,3 +506,28 @@ answer/completion/handoff races. Browser covers two account purchases with disti
 inputs, actual review/payment/partial delivery, secure account selection, lost-response
 replay, themes/mobile/axe. New schemas/migration/manifest, deliberate identity gate
 mutation, independent payment/security review and sanitized evidence before credit.
+
+## Pause purchase for an interrupted service (#12)
+
+Use the existing Catalog product editor and Store order-acceptance owner.
+The catalog manager can pause a first-party manual virtual product or one of
+its saved variants, provide a short notice for customers, and optionally set
+an end time. The notice expires by server time without a scheduled write.
+Manual resumption clears the rule. The current product/variant state serves as
+the basis for a counted write and the same transaction records its audit.
+
+Existing product and variant visibility, stock and price remain independent of
+the pause. Existing carts retain each line and show why checkout is blocked.
+BuyBox distinguishes an interrupted option from an unavailable stock level.
+Other variants can still be purchased. Checkout preview, cart placement and
+direct placement read the same active pause rule. Placement reads it again while
+holding sorted product locks, after any cart claim. Catalog pause writes lock the
+same product row. Exact order replay and previously placed paid or unpaid
+orders continue through their existing settlement and fulfillment paths.
+
+Accept against PostgreSQL with targeted and whole-product pause, unchanged
+adjacent variant, stale editor/quote, invalid deadline/target, publication
+boundary, authorized/denied callers, serialized purchase versus pause,
+manual resumption/expiry, and unchanged recorded orders and Wallet balances.
+Browser covers actual manager save, disabled option with notice, unaffected
+option, preserved cart and resumption. Values are additive and default open.

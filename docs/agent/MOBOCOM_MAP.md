@@ -1,3 +1,7 @@
+Store professional #12 connects Catalog's product editor and persisted pause
+rules to product selection, cart feedback, checkout preview and locked placement.
+See the Store professional handoff for affected buying entry points.
+
 Store professional #11 connects Cart/Checkout account identities to frozen order
 lines and existing Store delivery/SecureRequests/Library. See the Store
 professional handoff for verification, opt-in and coordinated writer cutover.
