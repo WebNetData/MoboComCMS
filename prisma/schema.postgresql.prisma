@@ -373,6 +373,8 @@ model Order {
   id            Int            @id @default(autoincrement())
   userId        Int?
   saleSource    String @default("ONLINE")
+  /// Coarse attribution for the optional Analytics module, expired with its counters.
+  checkoutDevice String?
   createdById   Int?
   createdBy     User? @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
   customerName  String @default("")
@@ -5401,6 +5403,10 @@ model ProductGroupPrice {
 
 /// Private file delivery for a virtual Store product; no public URL.
 model ProductFile {
+  integrityStatus String @default("UNCHECKED")
+  integrityCheckedAt DateTime?
+  integrityDueAt DateTime @default(now())
+  @@index([integrityDueAt, id])
   id Int @id @default(autoincrement())
   productId Int
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -5438,6 +5444,10 @@ model OrderSecureRequest {
 }
 
 model OrderDeliveryFile {
+  integrityStatus String @default("UNCHECKED")
+  integrityCheckedAt DateTime?
+  integrityDueAt DateTime @default(now())
+  @@index([integrityDueAt, id])
   deliveryVersion Int?
   lineId Int?
   line OrderLine? @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)

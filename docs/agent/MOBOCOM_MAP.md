@@ -1,3 +1,7 @@
+Store professional #6 composes Store fulfillment and Reviews rating validation.
+#20 connects Store purchases to the existing Analytics admin report. #37 checks
+Store attachment integrity with private Media and the existing Operations queue.
+
 Store professional #12 connects Catalog's product editor and persisted pause
 rules to product selection, cart feedback, checkout preview and locked placement.
 See the Store professional handoff for affected buying entry points.

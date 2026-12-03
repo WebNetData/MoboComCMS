@@ -1212,6 +1212,8 @@
     "20270507120000_notification_sms_coalescing",
     "20270508120000_store_account_lines",
     "20270509120000_catalog_online_sale_pauses",
-    "20270510120000_store_fulfillment_quality"
+    "20270510120000_store_fulfillment_quality",
+    "20270511120000_store_checkout_device",
+    "20270512120000_store_file_integrity"
   ]
 }

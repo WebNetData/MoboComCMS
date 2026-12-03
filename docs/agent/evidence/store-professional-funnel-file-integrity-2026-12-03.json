@@ -1,0 +1,120 @@
+{
+  "features": [
+    20,
+    37
+  ],
+  "runtime": "Isolated Linux UID1000, PostgreSQL, actual Edge with synthetic staff and buyers",
+  "postgres": {
+    "migrationCount": 284,
+    "funnelPassed": [
+      "store-funnel-report",
+      "analytics-integrity",
+      "store-checkout-review",
+      "store-sale-pauses",
+      "store-account-lines"
+    ],
+    "integrityPassed": [
+      "store-file-integrity"
+    ]
+  },
+  "browser": {
+    "funnel": [
+      {
+        "name": "desktop-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "desktop-dark",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "mobile-light",
+        "overflow": false,
+        "violations": []
+      },
+      {
+        "name": "mobile-dark",
+        "overflow": false,
+        "violations": []
+      }
+    ],
+    "fileIntegrity": [
+      {
+        "name": "catalog-1440-light",
+        "violations": [],
+        "overflow": false
+      },
+      {
+        "name": "catalog-390-dark",
+        "violations": [],
+        "overflow": false
+      },
+      {
+        "name": "order-1440-light",
+        "violations": [],
+        "overflow": false
+      },
+      {
+        "name": "order-390-dark",
+        "violations": [],
+        "overflow": false
+      }
+    ],
+    "funnelWrites": "Real Android-context product view, cart addition, final review and wallet purchase. Verified one paid order with device attribution in DB; filters distinguished unknown historical device.",
+    "integrityViews": "Healthy catalog attachment and changed order attachment displayed in existing staff contexts."
+  },
+  "checks": {
+    "typecheck": "passed",
+    "architecture": "passed",
+    "sourceSyntaxImports": "passed",
+    "moneyUi": "passed",
+    "schemaParity": "passed",
+    "releaseMigrations": "passed",
+    "semgrep": "3 scoped rules; 26 TS files; zero findings",
+    "gitleaks": "redacted; zero findings",
+    "reactDoctor": "8 scoped React files, zero errors and 4 warnings; maintainability scan incomplete. Reviewed fetch is guarded by abort and request identity.",
+    "funnelReview": "Lead independently reviewed delegated implementation and ran browser purchase/reconciliation. Additional reviewer could not start because of tool errors."
+  },
+  "sourceRuntimeSha256": {
+    "prisma/migrations/20270511120000_store_checkout_device/migration.sql": "15ea405ae9e787adc852bfbfe7feb2e71fd9166fd12ba2a86fc292c9678e918b",
+    "prisma/migrations/20270512120000_store_file_integrity/migration.sql": "c3f4de39fbe9572b0700d400d6205e6f6282cfa9097ff32ae00958574cd70b1b",
+    "prisma/release-manifest.json": "36a7a4a971f534ee7f687357c4ccb983f4a05b479790da003d812584ba693056",
+    "prisma/schema.postgresql.prisma": "fd60fa66b021af32ca855b9884ecef75f24e82d6cec9824d5764b829f0031bfd",
+    "prisma/schema.prisma": "c6d76b3d2a5efee8e98fcd3a0158ff8ad2c90f3bff2257714b7dc9f8e419276d",
+    "scripts/run-pg-checks.cjs": "8ea8a7dc4db3bb18a10a7edd685af91cb68db2c45c0fc3638a94926894b1afc6",
+    "scripts/store-file-integrity.browser.cjs": "e2320fa979089466e99984694a1104b5d8cc454f11776648c5aae767ba36b5df",
+    "scripts/store-file-integrity.connected.cjs": "3ace5a5b45e74fe3dd3cffefe43b538660c8f01fd72c98915fca27d860053556",
+    "scripts/store-file-integrity.fixture.cjs": "42edce71ac1924ed4f02dcea02263a642963fc7d87ecfa4a548219cb637ec0bb",
+    "scripts/store-funnel-report.browser.cjs": "91060507ac926bd3e9592ad1e1267ceac1b5468695f3ad5a29d643f5d04dfb56",
+    "scripts/store-funnel-report.connected.cjs": "a38d7837cf0a78995bbd4482dd812cc54c43e57ed6ecbfd4f05d7e01fd59fcd7",
+    "scripts/store-funnel-report.fixture.cjs": "4579ee6c3d05b7bd75bf5a23a3269c38e918a8e82de7ffaedd0cb7eb481215e2",
+    "src/app/admin/analytics/page.tsx": "d73c43eff72a6ec88c45838b5ac7dfe0cc2723c94af8c1e97382baad46784ee1",
+    "src/app/admin/store/orders/[id]/page.tsx": "a08380dfde47b5ab7b7909778d082b35bd3b6ccfd0b9bd12847635c96b47e40d",
+    "src/components/admin/analytics/StoreFunnelReport.module.css": "a60ba04af2a70e6977c2e302f46d2fc8d4f3bcaa59fe67ab5479223de1299596",
+    "src/components/admin/analytics/StoreFunnelReport.tsx": "6f01ac771af4c3effe94b96a6637d674163bf0df23049c8f199f003e5e5759e4",
+    "src/components/admin/store/DeliveryFiles.tsx": "fcad3ba763ae278209b2c0aadc818af2c2957d564a3232652501442c15c4a346",
+    "src/components/admin/store/FileIntegrity.tsx": "c7d4781c8b1879ebec90188b945a3834a5f883cf87c3c7ba1d7106dc528bb87f",
+    "src/components/admin/store/OrderFileIntegrity.tsx": "af56cbfbfbc6977d4aac95d72db207496a5f56e97355875379a3ec2d7720f72f",
+    "src/components/admin/store/ProductFilesEditor.tsx": "8841ffa98be582ed53f51e2eeab3fd5e6e78e2ad02b58ffde7da8049a7065bd7",
+    "src/modules/analytics/domain/store-funnel.ts": "35a834fda8de1e4a6bdc5df9593505035c76685ab5ac687dd1097f4141b7eb50",
+    "src/modules/analytics/server/collect.ts": "686a376dcea2c15f0a7af31253fd2e51643bd2ecef88b65315f5f92ac1f188a6",
+    "src/modules/analytics/server/dashboard.ts": "bdf455e49a245ced6a7a91b26051cd3cd670cc740b234d025fc27c4995b2e8b2",
+    "src/modules/analytics/server/http/routes.ts": "54bde5b273f79532f3c0c5ed7232463e87db30128a8c8506340cb95125d7e6ae",
+    "src/modules/analytics/server/store-funnel-collection.ts": "5c5efe46b77021b8acd71511e7880675b86fb17a3279af305b6022fe1c1a3f99",
+    "src/modules/analytics/server/store-funnel-report.ts": "0c42f5e2b1232e77e5164538f8166824ce37198e3e914a168a303e09a868adb0",
+    "src/modules/checkout/server/checkout.ts": "5c0f8186119186133843a24fe279a8c3982a6bc9aa7b5cd190829a2f478845cb",
+    "src/modules/checkout/server/http/checkout/route.ts": "c9fdb749e056626163d8bf6ced643237798a9c59467dfaace532f244b615f30d",
+    "src/modules/media/server/private-files.ts": "fde2bbe7c3f5629b645012556bc2f0bdd6970a15a9e9e1521c4d4a27a432dabb",
+    "src/modules/operations/domain/job-kinds.ts": "93851f10dd564a68fb1ccd2b30110774d16b37e660f9a5c7167c3ab141d14427",
+    "src/modules/operations/server/queue.ts": "323e9968e7123c34dd4dba505d964fe4006dd0d89f6050a3683d1cfd60043eef",
+    "src/modules/store/server/cart.ts": "fae8edd57be26fa1455855aca8a796b6e292e68a9170936596ce730c8e46a933",
+    "src/modules/store/server/delivery-files.ts": "616a9e38e043829a3b353a2c455b78cc3379ddb680742d7e7f49d95764f03518",
+    "src/modules/store/server/file-integrity.ts": "4b521a80d943a2d4bf7f75cf2a5370148c855b59a8afea5dd2667321a2f1518f",
+    "src/modules/store/server/http/checkout-review.ts": "051908e7f2bf037441dfd2bbf6297476162b8a45e831302ba02c7c0ce34e1b42",
+    "src/modules/store/server/http/quotations.ts": "63bc371120a9929a836e2e52ab06b3e303e1e20ffb69d67168c62dd0959589de",
+    "src/modules/store/server/http/routes.ts": "e0da2b086e52d0e1e3504a33db4e66e5f996c11eb0ea504e56baa7151bb6d1fd",
+    "src/modules/store/server/product-files.ts": "24d3576a8800cc68c2c2a327d0f45808f1faf9e31119cef470dc230792f3247f"
+  }
+}

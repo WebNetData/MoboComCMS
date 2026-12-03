@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { recordStoreFunnelEvent } from '@/modules/analytics/server/collect'
+import { recordStoreProductStages, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
 import { addCodes, listCodes, removeCode, replaceCode, setCodesWhenEmpty, setDigitalMode } from '@/modules/store/server/digital-codes'
 import { err, ok } from '@/platform/http/response'
 import { auditAdmin } from '@/platform/audit/server'
@@ -70,7 +71,10 @@ export async function POST_cart(req: NextRequest) {
     if (body.bundleId !== undefined && (body.productId !== undefined || body.variantId !== undefined || body.quantity !== undefined)) throw new StoreError('یک کالا یا یک بسته را انتخاب کنید')
     const added = body.bundleId === undefined ? await addToCart(who, body) : await addProductBundle(who, body.bundleId)
     const view = await cartView({ ...who, token: added.token })
-    await recordStoreFunnelEvent('cart', req.headers).catch(() => false)
+    if (added.productIds.length) await Promise.all([
+      recordStoreFunnelEvent('cart', req.headers).catch(() => false),
+      recordStoreProductStages('cart', req.headers, added.productIds),
+    ])
     return withCart({ cart: view, limited: added.limited }, view.token || added.token)
   } catch (error) { return failure(error) }
 }
@@ -165,6 +169,7 @@ export async function POST_cartCheckout(req: NextRequest) {
     idempotencyKey,
     siteUrl,
     channel: 'web',
+    checkoutDevice: await storeCheckoutDevice(req.headers),
   })
   if (!result.ok) return err(result.message, result.status, { code: result.code, ...(result.meta || {}) })
   // A replay returns the old order; today's cart may contain a new purchase.

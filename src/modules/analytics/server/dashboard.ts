@@ -2,6 +2,7 @@ import { db } from '@/platform/database/prisma'
 import { formatMoney, normalizeCurrency } from '@/shared/money'
 import { lastDays, tehranDay } from '@/shared/time/day'
 import { change } from '@/modules/analytics/domain/analytics'
+import { STORE_FUNNEL_DIMENSION } from '@/modules/analytics/domain/store-funnel'
 
 /**
  * The analytics dashboard: traffic (visitors, views, pages, sources, devices),
@@ -30,7 +31,7 @@ export async function analyticsDashboard(days = 30) {
     db.analyticsDaily.findMany({ where: { path: '*', day: { in: range } } }),
     db.analyticsDaily.findMany({ where: { path: '*', day: { in: previous } } }),
     db.analyticsDaily.groupBy({ by: ['path'], where: { day: { in: range }, NOT: { path: '*' } }, _sum: { views: true }, orderBy: { _sum: { views: 'desc' } }, take: 15 }),
-    db.analyticsDimension.findMany({ where: { day: { in: range } }, select: { dim: true, value: true, count: true } }),
+    db.analyticsDimension.findMany({ where: { day: { in: range }, dim: { not: { startsWith: `${STORE_FUNNEL_DIMENSION}:` } } }, select: { dim: true, value: true, count: true } }),
     db.analyticsDaily.findMany({ where: { day: { in: range }, path: { startsWith: '/products/' } }, select: { views: true } }),
     // Online funnel only: in-shop counter sales never passed through the product page, cart or checkout.
     db.invoice.count({ where: { status: 'PAID', saleSource: 'ONLINE', paidAt: { gte: funnelFrom, lt: funnelTo }, OR: [{ productId: { not: null } }, { order: { is: { OR: [{ productId: { not: null } }, { lines: { some: { productId: { not: null } } } }] } } }] } }),

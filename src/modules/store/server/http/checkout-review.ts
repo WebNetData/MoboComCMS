@@ -10,6 +10,7 @@ import { previewStoreCheckout, type CheckoutCommand } from '@/modules/checkout/s
 import { cartCheckoutLines, CART_COOKIE } from '@/modules/store/server/cart'
 import { quotationByToken, readQuotationLines } from '@/modules/store/server/quotations'
 import { StoreError } from '@/modules/store/domain/store'
+import { recordStoreProductStages } from '@/modules/analytics/server/store-funnel-collection'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' } })
 const idOf = (value: unknown) => Number.isSafeInteger(Number(value)) && Number(value) > 0 && Number(value) <= 2147483647 ? Number(value) : null
@@ -44,7 +45,9 @@ export async function POST_review(req: NextRequest) {
       command.lines = (await cartCheckoutLines({ userId: user.id, token: previewGuestToken || null }, true)).lines
     }
     const result = await previewStoreCheckout(command, previewGuestToken)
-    return result.ok ? reply({ review: result.data }) : reply({ error: result.message, code: result.code }, result.status)
+    if (!result.ok) return reply({ error: result.message, code: result.code }, result.status)
+    await recordStoreProductStages('review', req.headers, command.lines?.map(line => line.productId) ?? [command.productId!])
+    return reply({ review: result.data })
   } catch (error) {
     if (req.signal.aborted) return reply({ error: 'بازبینی بسته شد' }, 499)
     if (error instanceof StoreError || error instanceof JsonBodyError) return reply({ error: error.message, ...('code' in error ? { code: error.code } : {}) }, error.status)

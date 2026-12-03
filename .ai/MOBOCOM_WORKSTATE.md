@@ -2,6 +2,11 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #20 and #37 verified product/device checkout reporting and scheduled
+private file checks. Migration 284 passed on upgraded and fresh private
+PostgreSQL. Eight actual browser views passed. Twenty-three of 38 locally
+implemented, 15 pending. See the current Store handoff and evidence.
+
 Store #6 verified optional private scores per fully delivered first-party
 line. Fresh PostgreSQL passed the four requested suites at migration 282.
 The buyer and manager browser flows recorded seven scoped axe-clean views.

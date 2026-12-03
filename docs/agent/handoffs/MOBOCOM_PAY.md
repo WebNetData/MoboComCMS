@@ -129,6 +129,16 @@ quotation recovery browser and actual delayed-invoice race remain unrun. See the
 second-slice Store receipt. The full requested backlog is still in progress.
 No live provider, funds or production action ran.
 
+## Product and device purchase reporting — 2026-12-03
+
+The first accepted web Store order records the server-classified coarse device
+when Store and Analytics are enabled. Replays return the original order.
+The report counts canonical paid online invoices in their settlement day, once
+per distinct purchased product. The device marker is pruned with Analytics.
+The local PostgreSQL and actual browser checks verified the purchase, original
+Wallet debit and reporting. The lead reviewed the delegated diff. The additional
+reviewer failed to start. [Store execution receipt](../evidence/store-professional-funnel-file-integrity-2026-12-03.json).
+
 ## Store service sales pauses — 2026-12-03
 
 Before new placement Checkout locks eligible product rows and reads current

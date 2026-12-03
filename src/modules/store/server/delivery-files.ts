@@ -16,9 +16,16 @@ import { lineDeliveryMode } from '@/modules/store/domain/line-delivery'
 
 export const MAX_DELIVERY_FILES = 20
 const view = (row: { id: number; label: string; filename: string; sizeBytes: bigint }): DeliveryFileView => ({ id: row.id, label: row.label, filename: row.filename, sizeBytes: row.sizeBytes.toString() })
-const listOf = async (orderId: number, reader: Prisma.TransactionClient = db, lineId?: number, deliveryVersion?: number) => (await reader.orderDeliveryFile.findMany({ where: { orderId, ...(lineId ? { lineId } : {}), ...(deliveryVersion ? { deliveryVersion } : {}) }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true } })).map(view)
+const listOf = async (orderId: number, reader: Prisma.TransactionClient = db, lineId?: number, deliveryVersion?: number) => {
+  const rows = await reader.orderDeliveryFile.findMany({
+    where: { orderId, ...(lineId ? { lineId } : {}), ...(deliveryVersion ? { deliveryVersion } : {}) },
+    orderBy: { id: 'asc' },
+    select: { id: true, label: true, filename: true, sizeBytes: true, integrityStatus: true, integrityCheckedAt: true },
+  })
+  return rows.map(row => ({ ...view(row), integrityStatus: row.integrityStatus, integrityCheckedAt: row.integrityCheckedAt }))
+}
 
-export const orderDeliveryFiles = (orderId: number) => listOf(orderId)
+export const orderDeliveryFiles = async (orderId: number) => (await listOf(orderId)).map(({ integrityStatus: _status, integrityCheckedAt: _checked, ...file }) => file)
 export async function visibleOrderDeliveryFiles(orderId: number, actorId: number, manager: boolean, lineId?: number, deliveryVersion?: number) {
   if (!await db.order.count({ where: { id: orderId, ...(!manager ? { assigneeId: actorId, status: 'PAID' } : {}) } })) throw new StoreError('فایل‌های این سفارش در دسترس نیست', 403)
   if (lineId && !await db.orderLine.count({ where: { id: lineId, orderId, kind: 'VIRTUAL' } })) throw new StoreError('ردیف سفارش پیدا نشد', 404)

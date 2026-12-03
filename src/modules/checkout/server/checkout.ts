@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { createHash } from 'node:crypto'
 import type { StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
+import type { StoreCheckoutDevice } from '@/modules/analytics/domain/store-funnel'
 import { validateGiftOrder } from '@/modules/store/domain/gift-order'
 import { getStoreSettings } from '@/modules/store/server/catalog'
 import { assertDestinationSalesOpen, assertStoreAcceptsOrders, destinationPauseNotice } from '@/modules/store/server/order-acceptance'
@@ -106,6 +107,7 @@ export interface CheckoutCommand {
   idempotencyKey: string
   siteUrl: string
   channel?: 'web' | 'telegram'
+  checkoutDevice?: StoreCheckoutDevice | null
   surface?: 'dashboard' | 'cloud'
 }
 
@@ -555,6 +557,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
         userId: command.userId,
         planId,
         productId,
+        checkoutDevice: orderLines.length && command.channel === 'web' ? command.checkoutDevice ?? null : null,
         totalAmount: amount,
         totalMinor: amountMinor,
         currency,

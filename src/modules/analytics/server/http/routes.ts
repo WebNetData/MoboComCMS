@@ -4,6 +4,9 @@ import { clientIp, rateLimitHit } from '@/platform/http/rate-limit'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { recordPageview, recordStoreFunnelEvent } from '@/modules/analytics/server/collect'
 import { analyticsDashboard } from '@/modules/analytics/server/dashboard'
+import { storeFunnelInput } from '@/modules/analytics/domain/store-funnel'
+import { storeFunnelReport } from '@/modules/analytics/server/store-funnel-report'
+import { isModuleEnabled, moduleGuard } from '@/extensions/server/modules'
 import { logEvent } from '@/platform/observability/logger'
 
 /** POST /api/analytics/collect — text/plain JSON { p: path, r: referrer, u: utm_source } from sendBeacon. */
@@ -27,9 +30,19 @@ export async function POST_collect(req: NextRequest) {
 
 /** GET /api/admin/analytics?days=30 */
 export async function GET_admin(req: NextRequest) {
-  const g = await adminGuard(req, 'analytics', ['analytics.view', 'dashboard.view'])
+  const detail = req.nextUrl.searchParams.get('funnel') === '1'
+  const g = await adminGuard(req, 'analytics', detail ? ['analytics.view'] : ['analytics.view', 'dashboard.view'])
   if ('response' in g) return g.response
   const days = Number(req.nextUrl.searchParams.get('days'))
   if (![7, 30, 90].includes(days) && req.nextUrl.searchParams.has('days')) return err('invalid range')
-  return ok(await analyticsDashboard(days || 30))
+  if (detail) {
+    const off = await moduleGuard('store')
+    if (off) return off
+    const input = storeFunnelInput(req.nextUrl.searchParams)
+    if (!input) return err('فیلترهای گزارش معتبر نیست')
+    return Response.json(await storeFunnelReport(days || 30, input), { headers: { 'cache-control': 'private, no-store' } })
+  }
+  const canView = g.admin.roleId == null || !!g.admin.permissions?.includes('analytics.view')
+  const canViewStoreFunnel = canView && await isModuleEnabled('store')
+  return ok({ ...await analyticsDashboard(days || 30), canViewStoreFunnel })
 }

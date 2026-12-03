@@ -35,6 +35,7 @@ const HANDLERS: Record<string, { run: Handler }> = {
     return result
   } },
   'downloads.health': { run: async (payload, job) => (await import('@/modules/downloads/server/health')).runHealthBatch(job.checkpoint) },
+  'store.file-integrity': { run: async (_payload, job) => (await import('@/modules/store/server/file-integrity')).checkStoreFileIntegrity(job.checkpoint) },
   'ai.engineering': { run: async payload => (await import('@/modules/ai/server/engineering')).runEngineeringStep(payload) },
   'journal.editorial-decision': { run: async payload => (await import('@/modules/journal/server/review-notifications')).deliverReviewDecision(payload) },
   'journal.comment-published': { run: async payload => {
@@ -244,6 +245,12 @@ export async function runScheduledQueue(budgetMs?: number) {
     await reconcileFormWebhookDeliveries()
   } catch (error) {
     logEvent('error', 'forms.webhook_reconcile_failed', { error })
+  }
+  try {
+    const { scheduleStoreFileIntegrity } = await import('@/modules/store/server/file-integrity')
+    await scheduleStoreFileIntegrity()
+  } catch (error) {
+    logEvent('error', 'store.file_integrity_schedule_failed', { errorName: error instanceof Error ? error.name : 'unknown' })
   }
   return runQueue(budgetMs)
 }

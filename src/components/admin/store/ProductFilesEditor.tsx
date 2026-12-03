@@ -5,9 +5,10 @@ import { send, useJson } from '@/app/admin/store/shared'
 import Icon from '@/components/site/Icon'
 import LibraryPicker from '@/components/media/LibraryPicker'
 import { formatBytes } from '@/components/media/api'
+import FileIntegrity, { type IntegrityFields } from './FileIntegrity'
 import s from '@/components/store/ProductFiles.module.css'
 
-type FileRow = { id: number; label: string; filename: string; sizeBytes: string; active: boolean }
+type FileRow = IntegrityFields & { id: number; label: string; filename: string; sizeBytes: string; active: boolean }
 type Data = { product: { kind: string; digitalMode: string }; files: FileRow[]; revision: string; maxFileMB: number }
 type Props = { productId: number; onMode?: (mode: string) => void }
 
@@ -46,7 +47,7 @@ function Editor({ productId, initial, reload, onMode }: Props & { initial: Data;
 }
 function FileEditor({ row, save }: { row: FileRow; save: (value: { label: string; active: boolean }) => void }) {
   const [label, setLabel] = useState(row.label)
-  return <li className={row.active ? '' : s.disabled}><span className={s.fileIcon}><Icon name="file" size={23} /></span><div className={s.fileName}><label><span className="sr-only">عنوان {row.filename}</span><input className="input" value={label} onChange={event => setLabel(event.target.value)} maxLength={180} /></label><span dir="auto">{row.filename}</span><small><bdi dir="ltr">{formatBytes(Number(row.sizeBytes))}</bdi> · {row.active ? 'فعال' : 'از دسترس خارج شده'}</small></div><div className={s.actions}><button type="button" className="btn btn-ghost" disabled={!label.trim() || label === row.label} onClick={() => save({ label, active: row.active })}>ذخیرهٔ عنوان</button><button type="button" className="btn btn-ghost" onClick={() => { if (!row.active || window.confirm('این فایل از دسترس خریداران خارج شود؟ نسخهٔ ذخیره‌شده حذف نمی‌شود.')) save({ label: label || row.label, active: !row.active }) }}>{row.active ? 'خارج‌کردن از دسترس' : 'بازگردانی فایل'}</button></div></li>
+  return <li className={row.active ? '' : s.disabled}><span className={s.fileIcon}><Icon name="file" size={23} /></span><div className={s.fileName}><label><span className="sr-only">عنوان {row.filename}</span><input className="input" value={label} onChange={event => setLabel(event.target.value)} maxLength={180} /></label><span dir="auto">{row.filename}</span><small><bdi dir="ltr">{formatBytes(Number(row.sizeBytes))}</bdi> · {row.active ? 'فعال' : 'از دسترس خارج شده'}</small><FileIntegrity {...row} /></div><div className={s.actions}><button type="button" className="btn btn-ghost" disabled={!label.trim() || label === row.label} onClick={() => save({ label, active: row.active })}>ذخیرهٔ عنوان</button><button type="button" className="btn btn-ghost" onClick={() => { if (!row.active || window.confirm('این فایل از دسترس خریداران خارج شود؟ نسخهٔ ذخیره‌شده حذف نمی‌شود.')) save({ label: label || row.label, active: !row.active }) }}>{row.active ? 'خارج‌کردن از دسترس' : 'بازگردانی فایل'}</button></div></li>
 }
 export default function ProductFilesEditor({ productId, onMode }: Props) {
   const { data, error, reload } = useJson<Data>(`/api/admin/store/products/${productId}/files`)

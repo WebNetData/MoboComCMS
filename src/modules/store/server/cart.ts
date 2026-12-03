@@ -382,7 +382,7 @@ export async function addCartComponents(owner: CartOwner, requests: CartAddition
   const opens = await opensMembersOnly(owner.userId, member)
   const cart = await ensureCart(owner)
   await db.$transaction(tx => writeCartAdditions(tx, cart.id, { ...owner, token: cart.token }, requests, true, opens))
-  return { token: cart.token, limited: false }
+  return { token: cart.token, limited: false, productIds: requests.map(request => request.productId) }
 }
 
 /** Reviewed shared selections use the same strict cart write, with a transactional replay/version check. */
@@ -404,7 +404,7 @@ export async function addToCart(owner: CartOwner, input: { productId: unknown; v
   const variantId = Number(input.variantId) || null
   if (!Number.isSafeInteger(productId) || productId <= 0) throw new StoreError('کالا مشخص نیست')
   const account = accountAddRequest(input)
-  if (account) { const replay = await replayAccountAdd(db, owner, productId, variantId || 0, account); if (replay) return replay; await assertIndependentAccountsEnabled(db) }
+  if (account) { const replay = await replayAccountAdd(db, owner, productId, variantId || 0, account); if (replay) return { ...replay, productIds: [] }; await assertIndependentAccountsEnabled(db) }
   let quantity = Math.max(1, normalizeQuantity(input.quantity ?? 1))
   // Keep the existing pre-creation validation; recheck after taking the cart lock.
   const available = await purchasable(productId, variantId, owner.userId)
@@ -429,7 +429,7 @@ export async function addToCart(owner: CartOwner, input: { productId: unknown; v
   const cart = await ensureCart(owner)
   return db.$transaction(async tx => {
     const [added] = await writeCartAdditions(tx, cart.id, { ...owner, token: cart.token }, [{ productId, variantId, quantity, detail, ...(account ? { accountKey: account.key, accountRequestHash: account.hash } : {}) }], false)
-    return { token: cart.token, quantity: added.quantity, limited: added.limited }
+    return { token: cart.token, quantity: added.quantity, limited: added.limited, productIds: added.replayed ? [] : [productId] }
   })
 }
 

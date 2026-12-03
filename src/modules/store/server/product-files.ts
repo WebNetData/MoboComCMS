@@ -22,7 +22,7 @@ export async function productFilesSnapshot(productId: number, reader: Prisma.Tra
   const product = await reader.product.findUnique({ where: { id: productId }, select: { id: true, kind: true, digitalMode: true, openAmount: true, isService: true } })
   if (!product) throw new StoreError('محصول پیدا نشد', 404)
   const rows = await reader.productFile.findMany({ where: { productId }, orderBy: { id: 'asc' }, take: 100 })
-  return { product, files: rows.map(productFileView), revision: sectionSettingsRevision({ mode: product.digitalMode, files: rows.map(row => [row.id, row.label, row.filename, row.sha256, row.active]) }) }
+  return { product, files: rows.map(row => ({ ...productFileView(row), integrityStatus: row.integrityStatus, integrityCheckedAt: row.integrityCheckedAt })), revision: sectionSettingsRevision({ mode: product.digitalMode, files: rows.map(row => [row.id, row.label, row.filename, row.sha256, row.active]) }) }
 }
 
 /** Metadata and strict audit are atomic; blob allocation/cleanup belongs to Media and its HTTP adapter. */

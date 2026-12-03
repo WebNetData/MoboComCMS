@@ -9,6 +9,35 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Seventeenth slice — checkout reporting and file checks (#20 and #37)
+
+Analytics shows daily product views, cart adds, completed checkout reviews
+and paid online invoices across its existing date ranges. Device is a
+coarse category retained under the existing analytics period. A paid invoice
+counts once for each distinct purchased product. Older purchases without a
+device can be included using the unknown filter. The report requires
+`analytics.view` or full staff access.
+
+The Operations scheduler checks active product files and retained order
+attachments through private Media storage. Both size and SHA-256 must match.
+The worker claims limited batches, fences late results and retries failures.
+Catalog managers and authorized order staff see the latest result and time.
+
+Twenty-three of the 38 selected features are verified locally. Private upgrade
+and fresh PostgreSQL reached migration 284. The checkout regression verified
+first placement, replay, one wallet debit, module-off behavior, per-product
+invoice counts, counter exclusions and retention. The file suite verified
+actual queue dispatch, missing, unreadable and same-size changed bytes,
+restoration, concurrent claims and late or interrupted workers. Eight Edge
+views passed axe with no document overflow. The browser test checked a
+synthetic wallet purchase and report filters in light and dark themes. It also
+checked healthy catalog and changed delivery file states. TypeScript,
+architecture, source/import, migration, money UI and scoped security gates
+passed. React Doctor scanned eight components with zero errors and four
+reviewed warnings. Its maintainability pass was incomplete. The lead reviewed
+the delegated analytics implementation. The additional reviewer did not start
+because the agent tool returned errors. See the [execution receipt](../evidence/store-professional-funnel-file-integrity-2026-12-03.json).
+
 ## Sixteenth slice — optional fulfillment quality scores (#6)
 
 The buyer can rate each fully fulfilled first-party online order line from

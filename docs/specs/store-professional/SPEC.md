@@ -31,14 +31,14 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |17|Account ownership and use restrictions|Catalog purchase terms|Implemented; actual Admin save/public and frozen terms passed|
 |18|Product/region/plan activation guide|Catalog purchase terms, Store|Implemented; units and actual scoped guides passed|
 |19|Scheduled digital gifts with secure recipient access|Store gifts, Identity, Notifications|Audit pending|
-|20|Checkout funnel reporting by product/device/stage|Analytics, Store reports|Audit pending|
+|20|Checkout funnel reporting by product/device/stage|Analytics, Store reports|Verified locally on PostgreSQL and in the purchase and report browser flows|
 |21|Admin purchase/shipping simulator without a real sale|Checkout policy, Shipping|Audit pending|
 |29|Deposit and remaining balance before delivery|Billing, Wallet, Store|Audit pending|
 |31|Short-lived buyer readiness for live secure input|Store secure requests, Inbox|Audit pending|
 |33|Combined vs ready-first physical delivery choice|Shipping, Checkout|Audit pending|
 |35|Failed-delivery attempts and rescheduling|Shipping, Billing|Audit pending|
 |36|Express service with real bounded capacity and terms|Store expertise, Catalog, Billing|Audit pending|
-|37|Periodic availability/integrity checks of sold files|Store files, Media, Operations|Audit pending|
+|37|Periodic availability/integrity checks of sold files|Store files, Media, Operations|Verified locally through the queue, private blob checks and staff browser views|
 |38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Audit pending|
 |39|Customer pause request with expert decision|Store expert work, Support|Locally validated: exact-holder proposal/hold/resume, native275-migration DB and actual buyer/staff/mixed browser passed|
 |40|Escalation/manager review/expert change request|Store, Support|Locally validated: private manager review/canonical guarded reassignment and existing manager queue;277 migrations/5 native suites and25 actual browser views passed|

@@ -1,3 +1,7 @@
+Store professional #6, #20 and #37 locally verified per-line quality ratings,
+checkout funnel filters and background health checks of private Store files.
+Twenty-three of the 38 selected Store features are verified locally.
+
 Store professional #12 verified service/plan sales pauses, unaffected adjacent
 purchases, existing carts, audited resumption and existing paid-order replay.
 Twenty of the 38 selected Store features are verified locally.
