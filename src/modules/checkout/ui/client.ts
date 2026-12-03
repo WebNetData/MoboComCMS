@@ -6,6 +6,7 @@ import { newIdempotencyKey } from '@/shared/security/idempotency'
 
 export interface CheckoutResult {
   ok: boolean
+  unresolved: boolean
   paid: boolean
   paymentUrl: string
   invoiceUrl: string
@@ -41,27 +42,32 @@ export interface CheckoutGatewayChoice {
   isDefault: boolean
 }
 
-type CheckoutPayload = { shippingMode?: 'SHIP'|'PICKUP'; surface?: 'dashboard' | 'cloud'; domainOrder?: { name: string; years: number; transfer?: boolean; handle?: string; authCode?: string; jokerContact?:string }; domainRenew?: { domainId: number; years: number }; hostingAddon?: { serviceId: number; kind: 'TRAFFIC' | 'UPGRADE'; packs?: number; productId?: number }; hostingRenewServiceId?: number; hostingRenewalDueAt?: string; hostingProductId?: number; hostingCycle?: string; hostingName?: string; expectedQuote?: { amountMinor: string; currency: string }; formSubmissionId?: number; contentKey?: string; membershipPlanId?: number; membershipTrial?: boolean; membershipOffer?: string; membershipGift?: { email: string; message: string }; planId?: number; offerId?: number; productId?: number; variantId?: number; addressId?: number; delivery?: { date: string; slotId: string }; shippingAddress?: { recipient: string; phone: string; country: string; city: string; postalCode: string; address: string }; payWith?: 'wallet' | 'gateway'; username?: string; gatewayRef?: string; discountCode?: string }
+type CheckoutPayload = { expectedReview?: string; shippingMode?: 'SHIP'|'PICKUP'; surface?: 'dashboard' | 'cloud'; domainOrder?: { name: string; years: number; transfer?: boolean; handle?: string; authCode?: string; jokerContact?:string }; domainRenew?: { domainId: number; years: number }; hostingAddon?: { serviceId: number; kind: 'TRAFFIC' | 'UPGRADE'; packs?: number; productId?: number }; hostingRenewServiceId?: number; hostingRenewalDueAt?: string; hostingProductId?: number; hostingCycle?: string; hostingName?: string; expectedQuote?: { amountMinor: string; currency: string }; formSubmissionId?: number; contentKey?: string; membershipPlanId?: number; membershipTrial?: boolean; membershipOffer?: string; membershipGift?: { email: string; message: string }; planId?: number; offerId?: number; productId?: number; variantId?: number; addressId?: number; delivery?: { date: string; slotId: string }; shippingAddress?: { recipient: string; phone: string; country: string; city: string; postalCode: string; address: string }; payWith?: 'wallet' | 'gateway'; username?: string; gatewayRef?: string; discountCode?: string }
 
 function storageKey(payload: CheckoutPayload) {
   return `happ.checkout.idempotency.${payload.domainOrder ? `domain.${payload.domainOrder.name}.${payload.domainOrder.years}.${payload.domainOrder.transfer ? 't' : 'r'}` : payload.domainRenew ? `domain-renew.${payload.domainRenew.domainId}.${payload.domainRenew.years}` : payload.hostingAddon ? `hosting-addon.${payload.hostingAddon.serviceId}.${payload.hostingAddon.kind}.${payload.hostingAddon.packs || payload.hostingAddon.productId || ''}` : payload.hostingRenewServiceId ? `hosting-renew.${payload.hostingRenewServiceId}.${payload.hostingRenewalDueAt || ''}` : payload.hostingProductId ? `hosting.${payload.hostingProductId}.${payload.hostingCycle || ''}.${payload.hostingName || ''}` : payload.formSubmissionId ? `form.${payload.formSubmissionId}` : payload.contentKey ? `content.${payload.contentKey}` : payload.membershipPlanId ? `vip.${payload.membershipPlanId}.${payload.membershipTrial ? 'trial' : ''}.${payload.membershipGift ? `gift.${payload.membershipGift.email}` : ''}.${payload.membershipOffer || ''}.${payload.discountCode || ''}` : payload.offerId ? `offer.${payload.offerId}` : payload.planId ? `plan.${payload.planId}` : `product.${payload.productId}.${payload.variantId || 0}`}.${String(payload.discountCode || '').trim().toUpperCase()}`
 }
 
+const pendingCheckoutKeys = new Map<string, string>()
+const unresolvedCheckoutKeys = new Set<string>()
 function idempotencyKey(payload: CheckoutPayload) {
   const key = storageKey(payload)
-  try {
-    const existing = sessionStorage.getItem(key)
-    if (existing) return existing
-    const fresh = newIdempotencyKey('web')
-    sessionStorage.setItem(key, fresh)
-    return fresh
-  } catch {
-    return newIdempotencyKey('web')
-  }
+  let value = pendingCheckoutKeys.get(key) || ''
+  if (!value) try {
+    value = sessionStorage.getItem(key) || ''
+    if (value) unresolvedCheckoutKeys.add(key)
+  } catch { /* private mode */ }
+  if (!value) value = newIdempotencyKey('web')
+  pendingCheckoutKeys.set(key, value)
+  try { sessionStorage.setItem(key, value) } catch { /* the in-memory key still fences retries */ }
+  return value
 }
 
 export async function startCheckout(payload: CheckoutPayload): Promise<CheckoutResult> {
   const key = idempotencyKey(payload)
+  const attemptKey = storageKey(payload)
+  const alreadyUnresolved = unresolvedCheckoutKeys.has(attemptKey)
+  unresolvedCheckoutKeys.add(attemptKey)
   let res: Response
   try {
     res = await fetch('/api/checkout', {
@@ -77,12 +83,17 @@ export async function startCheckout(payload: CheckoutPayload): Promise<CheckoutR
   // FrenzyEx v1 has no idempotency-key header. If the network result is
   // ambiguous, preserve the same client key so a retry replays the existing
   // local order instead of creating a second remote checkout.
-  if (String(data?.code || '') !== 'GATEWAY_AMBIGUOUS') {
+  const validSuccess = res.ok && Number.isSafeInteger(data?.orderId) && data.orderId > 0
+  const definitiveFailure = !alreadyUnresolved && res.status >= 400 && res.status < 500 && String(data?.code || '') !== 'GATEWAY_AMBIGUOUS'
+  if (validSuccess || definitiveFailure) {
+    unresolvedCheckoutKeys.delete(attemptKey)
+    pendingCheckoutKeys.delete(storageKey(payload))
     try { sessionStorage.removeItem(storageKey(payload)) } catch {}
   }
 
   return {
-    ok: res.ok,
+    ok: validSuccess,
+    unresolved: !validSuccess && !definitiveFailure,
     paid: Boolean(data?.paid),
     paymentUrl: String(data?.paymentUrl || ''),
     invoiceUrl: String(data?.invoiceUrl || ''),
@@ -97,8 +108,8 @@ export async function startCheckout(payload: CheckoutPayload): Promise<CheckoutR
     balance: Number(data?.balance) || 0,
     currency: String(data?.currency || BASE_CURRENCY),
     fulfillmentPending: Boolean(data?.fulfillmentPending),
-    code: String(data?.code || ''),
-    message: String(data?.error || ''),
+    code: res.ok && !validSuccess ? 'CHECKOUT_RESPONSE_INVALID' : String(data?.code || ''),
+    message: res.ok && !validSuccess ? 'وضعیت سفارش مشخص نشد؛ نتیجهٔ درخواست قبلی را دوباره بررسی کنید.' : String(data?.error || ''),
     status: res.status,
     gatewayLabel: String(data?.gatewayLabel || ''),
     providerAmount: data?.providerAmount == null ? null : Number(data.providerAmount),

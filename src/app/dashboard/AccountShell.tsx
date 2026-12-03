@@ -102,7 +102,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
       { href: '/dashboard/content-requests', label: L('درخواست کالا و محتوا', 'Product & content requests'), icon: 'search' },
       ...(formsOn || storeOn ? [{ href: '/dashboard/requests', label: L('درخواست‌های من', 'My requests'), icon: 'receipt' }] : []),
       ...(paywallOn || storeOn ? [{ href: '/dashboard/purchases', label: L('محصولات و محتوای خریداری‌شده', 'Purchased products & content'), icon: 'lock' }] : []),
-      ...(storeOn ? [{ href: '/dashboard/addresses', label: L('آدرس‌های ارسال', 'Shipping addresses'), icon: 'pin' }, { href: '/dashboard/gift-cards', label: L('کارت هدیه', 'Gift cards'), icon: 'gift' }] : []),
+      ...(storeOn ? [{ href: '/dashboard/addresses', label: L('آدرس‌های ارسال', 'Shipping addresses'), icon: 'pin' }, { href: '/dashboard/service-destinations', label: L('مقصدهای ذخیره‌شده', 'Saved destinations'), icon: 'user' }, { href: '/dashboard/gift-cards', label: L('کارت هدیه', 'Gift cards'), icon: 'gift' }] : []),
       ...(storeOn && clubOn ? [{ href: '/dashboard/club', label: L('باشگاه مشتریان', 'Customer club'), icon: 'crown' }] : []),
       ...(repoOn && hasLicenses ? [{ href: '/dashboard/licenses', label: L('لایسنس‌های من', 'My licenses'), icon: 'key' }] : []),
     ] },

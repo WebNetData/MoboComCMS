@@ -19,7 +19,7 @@ const orderWorker = (req: NextRequest) => adminGuard(req, 'store', ['orders.mana
 /** GET /api/admin/store/orders/:id/files */
 export async function GET_admin(req: NextRequest, rawId: string) {
   const guard = await orderWorker(req); if ('response' in guard) return guard.response
-  try { return reply({ files: await visibleOrderDeliveryFiles(idOf(rawId), guard.admin.id, guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage'), req.nextUrl.searchParams.has('lineId') ? idOf(req.nextUrl.searchParams.get('lineId')) : undefined), maxFileMB: (await mediaSettings()).value.maxFileMB }) } catch (error) { return failure(error) }
+  try { return reply({ files: await visibleOrderDeliveryFiles(idOf(rawId), guard.admin.id, guard.admin.roleId == null || !!guard.admin.permissions?.includes('orders.manage'), req.nextUrl.searchParams.has('lineId') ? idOf(req.nextUrl.searchParams.get('lineId')) : undefined, req.nextUrl.searchParams.has('deliveryVersion') ? idOf(req.nextUrl.searchParams.get('deliveryVersion')) : undefined), maxFileMB: (await mediaSettings()).value.maxFileMB }) } catch (error) { return failure(error) }
 }
 
 /**
@@ -36,11 +36,12 @@ export async function POST_admin(req: NextRequest, rawId: string) {
   try {
     const id = idOf(rawId)
     const lineId = req.nextUrl.searchParams.has('lineId') ? idOf(req.nextUrl.searchParams.get('lineId')) : undefined
+    const deliveryVersion = req.nextUrl.searchParams.has('deliveryVersion') ? idOf(req.nextUrl.searchParams.get('deliveryVersion')) : undefined
     if (!(await rateLimitStrict(`store:order-files:${guard.admin.id}`, 30, 60000)).ok) return reply({ error: 'تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید' }, 429)
     if (req.headers.get('content-type')?.includes('application/json')) {
       const input = await readJsonObject(req, 4096)
       if (input.action !== 'remove') throw new StoreError('عملیات معتبر نیست')
-      const { files, storageKey } = await removeOrderDeliveryFile(audit, id, idOf(input.fileId), scope, lineId)
+      const { files, storageKey } = await removeOrderDeliveryFile(audit, id, idOf(input.fileId), scope, lineId, deliveryVersion)
       await discardPrivateFile(storageKey)
       return reply({ files })
     }
@@ -48,7 +49,7 @@ export async function POST_admin(req: NextRequest, rawId: string) {
     try { filename = privateFilename(decodeURIComponent(req.headers.get('x-file-name') || '')) } catch { throw new StoreError('نام فایل معتبر نیست') }
     const settings = (await mediaSettings()).value
     const blob = await writePrivateFile(privateRequestSource(req.body), { maxBytes: settings.maxFileMB * 1024 ** 2, signal: AbortSignal.any([req.signal, AbortSignal.timeout(settings.timeoutSeconds * 1000)]) }); allocated = blob.storageKey
-    const files = await addOrderDeliveryFile(audit, id, scope, { ...blob, filename }, req.nextUrl.searchParams.get('label'), lineId); allocated = null
+    const files = await addOrderDeliveryFile(audit, id, scope, { ...blob, filename }, req.nextUrl.searchParams.get('label'), lineId, deliveryVersion); allocated = null
     return reply({ files })
   } catch (error) { if (allocated) await discardPrivateFile(allocated); return failure(error) }
 }
@@ -60,7 +61,7 @@ export async function GET_buyer(req: NextRequest, rawOrderId: string, rawFileId:
     if (!actor) return reply({ error: 'برای دریافت فایل وارد حساب شوید' }, 401)
     const denied = await buyerStoreAccess(actor.id); if (denied) return denied
     if (!(await rateLimitStrict(`store:order-file-download:${actor.id}`, 120, 60000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
-    const file = await buyerDeliveryFile(actor.id, idOf(rawOrderId), idOf(rawFileId))
+    const file = await buyerDeliveryFile(actor.id, idOf(rawOrderId), idOf(rawFileId), req.nextUrl.searchParams.has('version') ? idOf(req.nextUrl.searchParams.get('version')) : undefined)
     if (!file) return reply({ error: 'فایل پیدا نشد' }, 404)
     return servePrivateFile(req, file)
   } catch (error) { return failure(error) }

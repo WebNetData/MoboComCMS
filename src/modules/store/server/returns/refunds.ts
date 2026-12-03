@@ -101,6 +101,7 @@ export async function refundReturn(input: { id: number; actorId: number | null; 
   const refundedLines = await client.orderLine.findMany({ where: { orderId: row.orderId, delivery: { is: { erasedAt: null } } }, select: { id: true, line: true, quantity: true, delivery: { select: { version: true } } } })
   const requests = await client.returnRequest.findMany({ where: { orderId: row.orderId, status: 'REFUNDED' }, select: { lines: true } })
   for (const line of refundedLines) if (row.kind === 'CANCEL' || book.remaining - amount <= 0n || returnedLineQuantity(line.line, line.quantity, requests) >= line.quantity) {
+    await client.orderLineDeliveryRevision.updateMany({ where: { lineId: line.id, erasedAt: null }, data: { digitalDelivery: '', requestHash: '', erasedAt: new Date() } })
     await client.orderLineDelivery.updateMany({ where: { lineId: line.id, version: line.delivery!.version, erasedAt: null }, data: { digitalDelivery: '', completionHash: '', erasedAt: new Date(), version: { increment: 1 } } })
   }
   if (resuming && credit.idempotent) {

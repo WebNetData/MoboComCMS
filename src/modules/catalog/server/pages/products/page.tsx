@@ -22,6 +22,7 @@ import {
 import { CategoryGrid, QuickRoutes, ShopHero, StoreDoors, TopSellers, divisionCopy } from '@/components/store/ShopHome'
 import { FileStoreDoor } from '@/components/store/ProductDownloads'
 import FileStore from '@/components/store/FileStore'
+import SearchIntent from '@/components/store/SearchIntent'
 import { ClearFilterDraft, FacetFind, FilterAutoApply, FilterDialogClose, PriceSlider, ShopFilterDialog, ShopFilterTrigger } from '@/components/store/ShopFilters'
 import { colorSwatch } from '@/modules/store/domain/colors'
 import { fileStoreHome, getStoreSettings, shopDivisionHome, shopDivisions, shopHome, shopListing, type CategoryNode, type ProductCard } from '@/modules/store/server/catalog'
@@ -223,6 +224,7 @@ async function Listing({ query }: { query: ShopQuery }) {
         </ul>
       </div>
     </header>
+    <SearchIntent key={shopQueryString(query)} query={query} options={{ currency: result.priceCurrency, brands: result.brands.slice(0, 100).map(brand => ({ slug: brand.slug, name: brand.name })), facets: result.specFacets.slice(0, 20).map(facet => ({ key: facet.key, label: facet.label, values: facet.values.slice(0, 40).map(entry => ({ value: entry.value })) })) }} />
     {node && node.children.some((child) => child.total > 0) && <nav className="sx-subcats" aria-label="زیردسته‌ها">{node.children.filter((child) => child.total > 0).map((child) => <Link key={child.id} href={`/products${shopQueryString(query, { category: child.slug })}`}>
       <span className="sx-subcat-art">{child.image ? <img src={sized(child.image, 96)} alt="" loading="lazy" /> : <StoreIcon name="box" size={22} />}</span><span>{child.name}</span><small className="num">{fa(child.total)}</small>
     </Link>)}</nav>}

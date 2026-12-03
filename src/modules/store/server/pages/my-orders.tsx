@@ -23,6 +23,10 @@ import { customerStoreServiceOrders } from '@/modules/store/server/customer-serv
 import OrderConversation from '@/components/store/OrderConversation'
 import ShipmentPackages, { type ShipmentPackageView } from '@/components/store/ShipmentPackages'
 import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
+import { buyerStoreAccess } from '@/modules/store/server/http/line-delivery'
+import { customerOrderActions } from '@/modules/store/server/customer-actions'
+import { serviceCompletionReport } from '@/modules/store/server/completion-report'
+import { BuyerActionPanel, BuyerActionSummary, DownloadCompletionReport } from '@/components/store/CustomerOrderControls'
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 /** «۳ ساعت پیش» from a moment, at the largest unit that is at least one. */
@@ -91,14 +95,16 @@ const progress = (key: string) => {
 /** /dashboard/orders — Digikala-style order history with status tabs. */
 export async function MyOrdersView({ tab: tabParam, base = '/dashboard/orders' }: { tab?: string; base?: '/dashboard/orders' | '/miniapp/orders' }) {
   const id = await userId(base)
-  const tab = (CUSTOMER_TABS.some((item) => item.key === tabParam) ? tabParam : 'current') as CustomerTab
-  const [{ orders, counts }, services] = await Promise.all([customerOrders(id, tab), customerServiceOrders(id)])
+  const actionsEnabled = !await buyerStoreAccess(id)
+  const tabs = actionsEnabled ? CUSTOMER_TABS : CUSTOMER_TABS.filter(item => item.key !== 'action')
+  const tab = (tabs.some(item => item.key === tabParam) ? tabParam : 'current') as CustomerTab
+  const [{ orders, counts }, services] = await Promise.all([customerOrders(id, tab, actionsEnabled), tab === 'action' ? [] : customerServiceOrders(id)])
   return <div className="sx-my" dir="rtl">
     <header className="sx-my-head"><h1>سفارش‌های من</h1><Link href="/products" className="sx-link">ادامهٔ خرید<StoreIcon name="chevron" size={15} /></Link></header>
-    <nav className="sx-my-tabs" aria-label="وضعیت سفارش‌ها">{CUSTOMER_TABS.map((item) => <Link key={item.key} href={`${base}?tab=${item.key}`} className={item.key === tab ? 'is-active' : ''} aria-current={item.key === tab ? 'page' : undefined}>
+    <nav className="sx-my-tabs" aria-label="وضعیت سفارش‌ها">{tabs.map((item) => <Link key={item.key} href={`${base}?tab=${item.key}`} className={item.key === tab ? 'is-active' : ''} aria-current={item.key === tab ? 'page' : undefined}>
       {item.label}{counts[item.key] > 0 && <span className="num">{fa(counts[item.key])}</span>}
     </Link>)}</nav>
-    {orders.length === 0 ? <div className={`sx-empty${services.length ? ' is-small' : ''}`}><StoreIcon name="receipt" size={services.length ? 28 : 40} /><b>سفارش فروشگاهی در این بخش ندارید</b><Link href="/products" className="sx-btn">رفتن به فروشگاه</Link></div>
+    {orders.length === 0 ? <div className={`sx-empty${services.length ? ' is-small' : ''}`}><StoreIcon name="receipt" size={services.length ? 28 : 40} /><b>{tab === 'action' ? 'در حال حاضر سفارشی منتظر اقدام شما نیست' : 'سفارش فروشگاهی در این بخش ندارید'}</b>{tab !== 'action' && <Link href="/products" className="sx-btn">رفتن به فروشگاه</Link>}</div>
       : <ul className="sx-my-list">{orders.map((order) => <li key={order.id}>
         <Link href={`${base}/${order.id}`} className="sx-my-order">
           <div className="sx-my-order-top">
@@ -106,6 +112,7 @@ export async function MyOrdersView({ tab: tabParam, base = '/dashboard/orders' }
             <span className={`sx-state is-${order.state.tone}`}>{order.state.label}</span>
             <StoreIcon name="chevron" size={18} />
           </div>
+          {order.needsAction && <BuyerActionSummary />}
           {progress(order.state.key)}
           <dl className="sx-my-order-meta">
             <div><dt>تاریخ</dt><dd>{persian(order.createdAt)}</dd></div>
@@ -134,11 +141,15 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
   const mixedCart = order.lines.some(line => line.kind === 'PHYSICAL') && order.lines.some(line => line.kind === 'VIRTUAL')
-  const [codes, handoff, serviceOrders, lineDeliveries] = await Promise.all([
+  const showStoreActions = order.invoiceStatus === 'PAID' && !await buyerStoreAccess(user)
+  const [codes, handoff, serviceOrders, lineDeliveries, actionOrders, report] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
     mixedCart ? customerOrderLineDeliveries(user, order.id, false).catch(() => []) : Promise.resolve([]),
+    showStoreActions ? customerOrderActions(user, order.id) : null,
+    showStoreActions ? serviceCompletionReport(user, order.id) : null,
   ])
+  const actions = actionOrders?.get(order.id) || []
   const tracker = serviceOrders[0]?.tracker
   // Older deliveries of code orders repeat the codes as text: the codes card above already shows them.
   const fileProducts = await orderFileProducts(user, order.id)
@@ -147,13 +158,14 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const pendingHandoff = handoff && !closed && handoff.status !== 'DELIVERED' && !codes.length ? handoff : null
   const hasLineDelivery = order.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
   const hasManualConversation = lineDeliveries.some(line => line.kind === 'VIRTUAL' && line.status !== 'RETURNED' && (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback))
-  const showConversation = !!handoff || hasManualConversation
+  const showConversation = !!handoff || hasManualConversation || actions.some(action => action.kind !== 'payment')
   const physicalDeliveredVirtualPending = mixedCart && order.fulfilment === 'DELIVERED' && lineDeliveries.some(line => line.kind === 'VIRTUAL' && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status))
   return <div className="sx-my sx-my-detail" dir="rtl">
     <header className="sx-my-head">
       <div><Link href={base} className="sx-link"><StoreIcon name="chevron" size={15} />سفارش‌ها</Link><h1>جزئیات سفارش <span className="num">{fa(order.id)}</span></h1></div>
       <span className={`sx-state is-${order.state.tone}`}>{physicalDeliveredVirtualPending ? 'تحویل بخشی از سفارش' : order.state.label}</span>
     </header>
+    <BuyerActionPanel actions={actions} />
     {physicalDeliveredVirtualPending && <p className="sx-alert is-warn" role="status">مرسولهٔ کالای فیزیکی تحویل شده است؛ آماده‌سازی کالای مجازی این سفارش جداگانه ادامه دارد.</p>}
     <dl className="sx-my-facts">
       <div><dt>تاریخ ثبت</dt><dd>{persian(order.createdAt, true)}</dd></div>
@@ -172,6 +184,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     {pendingHandoff && <HandoffCard delivery={pendingHandoff} tracker={tracker} />}
     {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
     {showConversation && <OrderConversation orderId={order.id} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
+    {report && <DownloadCompletionReport orderId={order.id} />}
     {hasLineDelivery && <OrderLineDeliveries orderId={order.id} lines={order.lines.flatMap((line, index) => line.kind === 'VIRTUAL' && line.lineId > 0 ? [{ lineId: line.lineId, line: index + 1, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind }] : [])} />}
     {codes.length > 0 && !hasLineDelivery && <section className="sx-my-card sx-my-codes" aria-label="کدهای خریداری‌شده">
       <h2><StoreIcon name="bolt" size={17} />کدهای شما</h2>

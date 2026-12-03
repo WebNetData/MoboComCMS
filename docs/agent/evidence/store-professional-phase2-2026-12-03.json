@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-2026-12-03",
+  "baseImplementation": "a3a6918bdc8f4a5ee9d0706872e5d3c28e47b31e",
+  "status": "local implementation; complete 38-feature request remains in progress",
+  "scope": [
+    "checkout review read-only guest resolution and unknown-result recovery fixes",
+    "#8 explicit search intent filters",
+    "#7 saved nonsecret service destinations"
+  ],
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "267 existing migrations previously applied from empty, then additive 20270426120000_store_service_destinations applied successfully with existing synthetic paid history"
+  },
+  "checks": {
+    "postgres": [
+      "store-checkout-review",
+      "store-search-intent",
+      "store-service-destinations"
+    ],
+    "units": {
+      "cartClientAndReplay": 24,
+      "storeHubIncludingNewSearchAndDestinations": 23,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture",
+      "source syntax/import (3618 TS/TSX)",
+      "SQLite/PostgreSQL schema parity",
+      "release manifest (40 releases,8 unreleased migrations)",
+      "git diff --check"
+    ],
+    "searchBrowser": {
+      "checks": [
+        "Actual public phrase input, visible opt-out and preserved text, real URL/current filters and removable price chip in desktop/mobile both themes"
+      ],
+      "views": [
+        {
+          "name": "intent-1440-light",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "intent-1440-dark",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "intent-390-light",
+          "overflow": false,
+          "violations": []
+        },
+        {
+          "name": "intent-390-dark",
+          "overflow": false,
+          "violations": []
+        }
+      ],
+      "errors": []
+    },
+    "destinationBrowser": {
+      "admin": {
+        "scope": "admin",
+        "views": [
+          {
+            "name": "admin-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual Admin mapping save/reload; secret field cannot be mapped"
+        ],
+        "errors": []
+      },
+      "management": {
+        "scope": "management",
+        "views": [
+          {
+            "name": "management-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "management-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "management-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "management-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual create, reload, edit and versioned save"
+        ],
+        "errors": []
+      },
+      "buybox": {
+        "scope": "buybox",
+        "views": [
+          {
+            "name": "buybox-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buybox-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buybox-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buybox-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Explicit profile selection leaves fields unchanged until Apply; compatible mapping fills only account and preserves secret; real cart input remains unchanged after later saved-profile edit"
+        ],
+        "errors": []
+      }
+    },
+    "recoveryBrowser": {
+      "normalReplay": {
+        "executed": true,
+        "storageDenied": true,
+        "cartAndDirectPhysical": true,
+        "sameKeyAndPayload": true,
+        "sameOrderAndInvoice": true,
+        "noFreshReview": true,
+        "oneOrderInvoiceWalletDebitEachVerifiedInPostgreSQL": true
+      },
+      "partialEnvelope": {
+        "storageDenied": true,
+        "partialReplayEnvelope": true,
+        "checks": [
+          {
+            "kind": "cart",
+            "sameKey": true,
+            "samePayload": true,
+            "noNewReview": true,
+            "sameOrder": true,
+            "sameInvoice": true,
+            "destination": "/dashboard/orders/37"
+          },
+          {
+            "kind": "product",
+            "sameKey": true,
+            "samePayload": true,
+            "noNewReview": true,
+            "sameOrder": true,
+            "sameInvoice": true,
+            "destination": "/dashboard/orders/38"
+          }
+        ]
+      },
+      "partialEnvelopeLimit": "Real committed POST is aborted, retry fetches real replay then supplies only its valid orderId to exercise the invoice-in-progress envelope. It does not delay the database invoice transaction. Both paths navigated to existing order; PostgreSQL again verified one order/invoice/debit each."
+    },
+    "mutation": {
+      "search": {
+        "exitCode": 1,
+        "detected": true,
+        "restored": true,
+        "sha256": "20074a708abb1ac59d11f8b16618029e91194429267741292a4997ea64d7cb85"
+      },
+      "destinationVersionClaim": {
+        "mutation": "remove destination update version claim",
+        "detected": true,
+        "exactRuntimeBytesRestored": true,
+        "restoredNativeExitCode": 0
+      }
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 22,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "version": "0.9.17",
+      "files": 6,
+      "exitCode": 0,
+      "warnings": 18,
+      "errors": 0,
+      "notes": "Introduced fetch warnings reviewed: bounded private endpoints, response status validated, picker state fenced on unmount. Existing complexity/index-key/formatter warnings remain; maintainability evidence incomplete. Search separately passed with one prop-derived-draft advisory."
+    },
+    "independentReview": {
+      "reviewer": "store_review_compat",
+      "execution": "read-only source review; no independent tests",
+      "checkout": "Initial two P2 findings fixed; followup key persistence/partial replay/guard retry findings fixed; final bounded rereview no blocking findings",
+      "destinations": "No blocking privacy/auth/erasure/quota/CAS/mapping findings; native erasure tests use canonical cleanup helper under reproduced canonical User lock/status transition, not full eraseAccount command"
+    }
+  },
+  "sourceRuntimeSha256": {
+    "src/app/admin/store/products/OrderAsk.tsx": "887ba8f1180bf94ce2463535bf763ba241f5b4b750fd8452ef8f8df40bc5b372",
+    "src/app/api/me/store-destinations/route.ts": "b9209e7cfe93d099606ad3d393de5f3a834e324ebb32eab3398289dca2d1c8c4",
+    "src/app/dashboard/AccountShell.tsx": "3ebbe88cc9ad655d1ec9cef060278c6b68f0fbcada48dea64374505816b17a7b",
+    "src/app/dashboard/service-destinations/page.tsx": "67d810f16b1ffccc6c200f68a8db79408c0a85f31e95fab3229aa864084f56b4",
+    "src/components/store/BuyBox.tsx": "7170f57cc108f8b65c28920d39439ebb8022d394c0ad2068ceae63b13f0544ca",
+    "src/components/store/CartCheckout.tsx": "9610a90c6b510477665aa0208eea347e5c3d476c7d88d639d91d4dbfba968d97",
+    "src/components/store/ProductCheckout.tsx": "ff02e6160ca0169bc2ffb3609939bf5c3e97cc7176e9e65131dc8b6ab3c29204",
+    "src/components/store/SearchIntent.module.css": "7cdf3bc9b823e8c3fdd16d0ff35dd9d970a61a736c3818d5ec80ac9ab7e877db",
+    "src/components/store/SearchIntent.tsx": "298f222459e2be407245673cbe45ed18a0ae1ad75df4cacf1c7e228acb8d20da",
+    "src/components/store/ServiceDestinationPicker.module.css": "6e5aad81b28d746a712ccde40f9b700155566f594efc7dacce497a7c2747c076",
+    "src/components/store/ServiceDestinationPicker.tsx": "e0db7dfc94c68e2ae46bbf8bbd5aa2e49dfae1c52f8af2c1165b97c4f409b374",
+    "src/components/store/ServiceDestinations.module.css": "6881aeebd287989e2ae470186f3726961624a517129905c229fca4deb399bc79",
+    "src/components/store/ServiceDestinations.tsx": "1bb40783620125f1fb1521e3043df12010f21325470be3649017ec39786edac1",
+    "src/modules/catalog/server/pages/products/page.tsx": "2c3416de995d2c4e7fde889c4ffaf5861b6fa5b4d7f5b0c46f7dbdb1f6d16386",
+    "src/modules/checkout/ui/client.ts": "449d20b15b318ce1b04fc8d7a86af9e073a6c55fb5e528a35a490116453d7da9",
+    "src/modules/identity/server/erasure/personal.ts": "9fcdff15bd1adca24808baff691fa68303a6b31aed3386a69d4a9d5a34b59093",
+    "src/modules/store/domain/order-inputs.ts": "0c12c39015a5433e1531e9cb278d6560da1ab0b633519add4ca2d24d46cafbfc",
+    "src/modules/store/domain/search-intent.ts": "ae12a839a697fd54cfa32803289b565deafb098bf34fa93382f501ba1c79c715",
+    "src/modules/store/domain/service-destinations.ts": "e3f68945e41d3cceee4d4cf3440c1fd0faeed536dc3a80822f9522be3508ea85",
+    "src/modules/store/server/cart.ts": "61b50fc0041228732b869c6e44e9f1959b86848e90518b3638e4f4b247ee89bb",
+    "src/modules/store/server/catalog.ts": "3d63358e85a2a277ce067f360a04dd6e8335b1c4cdf93067e488e6d8446150cc",
+    "src/modules/store/server/http/checkout-review.ts": "d08a24b0fcd9183179bae651ced77b0010d25d12f247f7e164c070149c158e0d",
+    "src/modules/store/server/http/service-destinations.ts": "d2b750c95daa3e101cbf5b7b021c332e9e03ee2de9d0cb21883b01d3a8b6dd41",
+    "src/modules/store/server/service-destinations.ts": "e09c15a0062f87074484dc751080d6eae27c1f58ba81dd035faed48bd6b6d96e",
+    "src/modules/store/ui/cart-client.ts": "7caa012592d519419814a7e5404a162ee43a68937d7d9e86b64e5f257e17c3b3"
+  },
+  "limits": [
+    "No production deployment, provider transaction, hosted workflow or PR",
+    "No live Figma connection; preserved existing SDS/MoboCom tokens",
+    "Quotation recovery not exercised in browser; native quotation/replay existing first-slice evidence retained",
+    "Full eraseAccount end-to-end command not run for this new model; canonical cleanup and concurrent late-write fence passed",
+    "Destination deletion and transport failure UI not exercised in browser; native DELETE owner/version checks passed",
+    "Protected whole-page visual equivalence not claimed; search before/after captured and new destination/BuyBox screenshots inspected"
+  ]
+}

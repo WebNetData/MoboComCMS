@@ -65,6 +65,7 @@ export default async function ProductCheckoutPage({ params, searchParams }: Prop
       <ProductCheckout
         orderPauseNotice={orderPauseMessage(store)}
         item={{
+          purchaseInfo: (await import('@/modules/store/domain/purchase-info')).readPurchaseInfo(product.purchaseInfo),
           productId: product.id, slug: product.slug, name: product.name, image: product.image,
           variantId: variant?.id || null, variantName: variant?.name || '', inStock,
           currency, price: legacyNumber(itemMinor, currency), regularPrice: legacyNumber(regularMinor, currency), shipping: legacyNumber(shippingMinor, currency),

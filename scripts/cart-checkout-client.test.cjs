@@ -1,8 +1,9 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript-api')
 require('./dashboard-service-ordering.cases.cjs')
-function fixture(replies, cartReply = {cart: {count: 7}}) {
+function fixture(replies, cartReply = {cart: {count: 7}}, storageDenied = false) {
  const keys = [], events = [], store = new Map(); let issued = 0
- const session = {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key)}
+ const denied = () => { throw new Error('Storage unavailable') }
+ const session = storageDenied ? {getItem:denied,setItem:denied,removeItem:denied} : {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key)}
  const fetch = async (url, input) => {
   if (url === '/api/cart') return cartReply instanceof Error ? Promise.reject(cartReply) : new Response(JSON.stringify(cartReply))
   keys.push(input.headers['Idempotency-Key']); const reply = replies.shift()
@@ -15,16 +16,50 @@ function fixture(replies, cartReply = {cart: {count: 7}}) {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+function directCheckoutFixture(replies, storageDenied = false) {
+ const keys = [], store = new Map(); let issued = 0
+ const denied = () => { throw new Error('Storage unavailable') }
+ const session = storageDenied ? {getItem:denied,setItem:denied,removeItem:denied} : {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key)}
+ const fetch = async (_url, input) => { keys.push(input.headers['Idempotency-Key']); const reply = replies.shift(); if (reply instanceof Error) throw reply; return new Response(JSON.stringify(reply.body), {status: reply.status}) }
+ const mod = {exports: {}}
+ new Function('require', 'module', 'exports', 'fetch', 'sessionStorage', ts.transpileModule(fs.readFileSync('src/modules/checkout/ui/client.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => name === '@/shared/security/idempotency' ? {newIdempotencyKey: () => `direct-checkout-${++issued}`} : {BASE_CURRENCY:'IRT'}, mod, mod.exports, fetch, session)
+ return {checkout: () => mod.exports.startCheckout({productId: 7, expectedReview:'a'.repeat(64)}), keys, store}
+}
+
+test('private storage and guarded retries retain the original unknown attempt', async () => {
+ for (const create of [replies => fixture(replies, undefined, true), replies => directCheckoutFixture(replies, true)]) {
+  const scenario=create([new Error('lost response'), ...[401,403,429,409].map(status=>({status,body:{code:'GUARD_REJECTED'}})), {status:200,body:{orderId:19}} , {status:200,body:{orderId:20}}])
+  await assert.rejects(scenario.checkout(), /lost response/)
+  for(let i=0;i<4;i++) assert.equal((await scenario.checkout()).unresolved,true)
+  assert.equal((await scenario.checkout()).orderId,19)
+  assert.equal(new Set(scenario.keys).size,1)
+  await scenario.checkout();assert.notEqual(scenario.keys.at(-1),scenario.keys[0])
+ }
+})
+
+test('direct checkout retains its original key for uncertain transport, server and malformed results', async () => {
+ for (const first of [new Error('lost response'), {status:503,body:{error:'unavailable'}}, {status:200,body:{}}, {status:409,body:{code:'GATEWAY_AMBIGUOUS'}}]) {
+  const scenario = directCheckoutFixture([first, {status:200,body:{orderId:19,paid:true}}])
+  if(first instanceof Error) await assert.rejects(scenario.checkout(), /lost response/)
+  else { const result=await scenario.checkout(); assert.equal(result.ok,false); assert.equal(result.unresolved,true) }
+  assert.equal((await scenario.checkout()).ok,true);assert.equal(scenario.keys[0],scenario.keys[1]);assert.equal(scenario.store.size,0)
+ }
+ const definitive=directCheckoutFixture([{status:400,body:{code:'BAD_ITEM'}},{status:200,body:{orderId:20}}])
+ assert.equal((await definitive.checkout()).unresolved,false);await definitive.checkout();assert.notEqual(definitive.keys[0],definitive.keys[1])
+})
+
 test('the actual cart checkout sends unpaid bank payments to the gateway before its invoice', async () => {
  const source = ts.transpileModule(fs.readFileSync('src/components/store/CartCheckout.tsx', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX}}).outputText
  const surfaceOwner = require('./connected-source-loader.cjs')()('src/modules/checkout/domain/surface.ts')
  const giftOptions = require('./connected-source-loader.cjs')()('src/components/store/GiftOptions.tsx')
  for (const surface of ['public', 'dashboard']) for (const scenario of [
+  {paid:false, orderId:19, invoiceNumber:'', paymentUrl:'',invoiceUrl:'', expected:'/dashboard/orders/19', full:surface === 'dashboard'},
   {paid: false, paymentUrl: 'https://bank.example.invalid/pay', invoiceUrl: '/invoice/MB-TEST', expected: 'https://bank.example.invalid/pay', full: true},
   {paid: false, paymentUrl: '', invoiceUrl: '/invoice/MB-TEST', expected: surface === 'dashboard' ? '/dashboard/invoices/MB-TEST' : '/invoice/MB-TEST', full: surface === 'dashboard'},
   {paid: true, paymentUrl: 'https://bank.example.invalid/old', invoiceUrl: '/invoice/MB-TEST', expected: surface === 'dashboard' ? '/dashboard/payment/result?invoice=MB-TEST' : '/payment/result?invoice=MB-TEST', full: surface === 'dashboard'},
  ]) {
   const navigations = [], mod = {exports: {}}
+  const ReviewMarker = () => null
   new Function('require', 'module', 'exports', 'window', source)(name => {
    if (name === 'react') return {useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useMemo: fn => fn(), useEffect: () => {}, useRef: () => ({current: null})}
    if (name === '@/platform/routing/navigation') return {useRouter: () => ({push: url => navigations.push({url, full: false})})}
@@ -32,14 +67,15 @@ test('the actual cart checkout sends unpaid bank payments to the gateway before 
    if (name === '@/modules/store/ui/cart-client') return {checkoutCart: async () => ({ok: true, invoiceNumber: 'MB-TEST', ...scenario})}
    if (name === '@/components/store/AddressBook') return {useAddresses: () => ({addresses: [], error: '', reload: async () => {}})}
    if (name === './useCarrierQuotes') return {useCarrierQuotes: () => ({carriers: null, error: '', retry: () => {}})}
+   if (name === './FinalOrderReview') return {default: ReviewMarker}
    if (name === './GiftOptions') return giftOptions
    if (name.startsWith('@/')) return {}
    return require(name)
   }, mod, mod.exports, {location: {assign: url => navigations.push({url, full: true})}})
   const tree = mod.exports.default({surface, cart: {lines: [], currency: 'IRT', count: 1, itemsTotal: 100, listTotal: 100, saving: 0, shipping: 0, hasPhysical: false, blocked: false}, delivery: {enabled: false, days: []}, gateways: []})
   let pay
-  function walk(node) { if (!node || typeof node !== 'object') return; if (Array.isArray(node)) return node.forEach(walk); if (node.type === 'button' && node.props.className?.includes('sh-pay')) pay = node; walk(node.props?.children) }
-  walk(tree); assert.ok(pay); pay.props.onClick(); await tick()
+  function walk(node) { if (!node || typeof node !== 'object') return; if (Array.isArray(node)) return node.forEach(walk); if (node.type === ReviewMarker) pay = node; walk(node.props?.children) }
+  walk(tree); assert.ok(pay); assert.deepEqual(navigations, [], 'rendering a final review never initiates payment'); pay.props.onConfirm('a'.repeat(64)); await tick()
   assert.deepEqual(navigations, [{url: scenario.expected, full: scenario.full}], `${surface}: ${JSON.stringify(scenario)}`)
  }
 })

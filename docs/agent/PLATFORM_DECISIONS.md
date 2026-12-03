@@ -1,3 +1,10 @@
+Owner2026-12-03 authorizes the full38 selected Store backlog and polished MoboCom
+presentation, retaining the original proposal IDs. Execute coherent additive
+slices under existing owners; no buyer receipt approval, no financial/history
+rewrite or parallel shared systems. Owner still merges/deploys. Exact accepted
+scope and current implementation: [spec](../specs/store-professional/SPEC.md) and
+[handoff](handoffs/STORE_PROFESSIONAL.md). This is not whole-site rewrite authority.
+
 Owner2026-12-02 requests Store proposals3/4/5: clear purchase output/preparation/
 requirements/support, independent line delivery, and the existing purchase library
 extended to virtual Store products. Terms freeze at sale; staff completes delivery

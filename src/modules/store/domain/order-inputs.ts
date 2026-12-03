@@ -7,7 +7,7 @@
 
 export const ORDER_FIELD_KINDS = ['text', 'textarea', 'secret', 'url', 'email'] as const
 export type OrderFieldKind = (typeof ORDER_FIELD_KINDS)[number]
-export type OrderField = { key: string; label: string; labelEn: string; kind: OrderFieldKind; required: boolean; help: string; options: string[] }
+export type OrderField = { profileField?: import('@/modules/store/domain/service-destinations').DestinationField; key: string; label: string; labelEn: string; kind: OrderFieldKind; required: boolean; help: string; options: string[] }
 export type OrderAnswer = { key: string; label: string; kind: OrderFieldKind; value: string }
 
 export const MAX_ORDER_FIELDS = 12
@@ -21,6 +21,8 @@ const clean = (value: unknown, max: number) => String(value ?? '').replace(/[\u0
 const parse = (input: unknown): unknown => { if (typeof input !== 'string') return input; try { return JSON.parse(input || '[]') } catch { return null } }
 
 /** The admin's list of order fields, validated (also used to read the stored column). */
+import { destinationMappingAllowed } from '@/modules/store/domain/service-destinations'
+
 export function validateOrderFields(input: unknown): OrderField[] {
   const raw = parse(input)
   if (!Array.isArray(raw) || raw.length > MAX_ORDER_FIELDS) throw new OrderInputError(`حداکثر ${MAX_ORDER_FIELDS.toLocaleString('fa-IR')} فیلد برای اطلاعات سفارش مجاز است`)
@@ -33,9 +35,11 @@ export function validateOrderFields(input: unknown): OrderField[] {
     if (!/^[a-z][a-z0-9_]{0,39}$/.test(key) || keys.has(key)) throw new OrderInputError('کلید هر فیلد باید یکتا و با حروف لاتین کوچک باشد (مثل username)')
     if (!label) throw new OrderInputError('عنوان فیلد را بنویسید')
     if (!ORDER_FIELD_KINDS.includes(kind)) throw new OrderInputError('نوع فیلد معتبر نیست')
+    const profileField = field.profileField
+    if (profileField !== undefined && !destinationMappingAllowed(kind, profileField)) throw new OrderInputError('فیلد مقصد ذخیره‌شده با نوع اطلاعات سفارش سازگار نیست')
     keys.add(key)
     const options = Array.isArray(field.options) ? [...new Set(field.options.map((item) => clean(item, 120)).filter(Boolean))].slice(0, 30) : []
-    return { key, label, labelEn: clean(field.labelEn, 80), kind, required: field.required === true, help: clean(field.help, 200), options }
+    return { key, label, labelEn: clean(field.labelEn, 80), kind, required: field.required === true, help: clean(field.help, 200), options, ...(destinationMappingAllowed(kind, profileField) ? { profileField } : {}) }
   })
 }
 

@@ -1197,6 +1197,8 @@
     "20270422120000_store_expert_delivery",
     "20270423120000_store_expert_operations",
     "20270424120000_shipping_areas_parcels",
-    "20270425120000_store_line_delivery"
+    "20270425120000_store_line_delivery",
+    "20270426120000_store_service_destinations",
+    "20270427120000_store_delivery_revisions"
   ]
 }

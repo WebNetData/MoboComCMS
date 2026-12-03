@@ -19,6 +19,7 @@ import { variantOption } from '@/modules/store/domain/store'
 import { useSite } from '@/components/site/SiteProvider'
 import { fieldsFor, type OrderField } from '@/modules/store/domain/order-inputs'
 import type { PublicPageLink } from '@/modules/site/server/public-pages'
+import ServiceDestinationPicker from '@/components/store/ServiceDestinationPicker'
 
 export type BuyVariant = { id: number; name: string; attributes: Record<string, string>; price: number; listPrice: number; memberPrice: number; stock: number; limit: number; image?: string }
 
@@ -267,6 +268,7 @@ export default function BuyBox(props: BuyBoxProps) {
 
       {available && !membersOnly && !props.fileAccess?.open && fields.length > 0 && <fieldset className="sx-ask">
         <legend>اطلاعات لازم برای انجام سفارش</legend>
+        {status === 'authenticated' && <ServiceDestinationPicker fields={fields} onApply={(destination) => { setAnswers((current) => destination(current)); setAdded(false) }} />}
         {fields.map((field) => <label key={field.key} className="sx-ask-field">
           <span>{field.label}{field.required && <i aria-hidden="true"> *</i>}</span>
           {field.kind === 'textarea'

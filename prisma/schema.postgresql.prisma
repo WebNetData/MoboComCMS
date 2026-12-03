@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  storeServiceDestinations StoreServiceDestination[]
   storeExpertProfile StoreExpertProfile?
   createdServiceCharges OrderServiceCharge[]
   requestedOrderSecrets OrderSecureRequest[] @relation("OrderSecureRequester")
@@ -3454,6 +3455,21 @@ model CopyrightReport {
 }
 
 // ---------------------------------------------------------------- shipping
+model StoreServiceDestination {
+  id        Int @id @default(autoincrement())
+  userId    Int
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  email     String @default("")
+  account   String @default("")
+  region    String @default("")
+  version   Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, id])
+}
+
 model UserAddress {
   id         Int      @id @default(autoincrement())
   userId     Int
@@ -5243,6 +5259,7 @@ model OrderSecureRequest {
 }
 
 model OrderDeliveryFile {
+  deliveryVersion Int?
   lineId Int?
   line OrderLine? @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
   id Int @id @default(autoincrement())
@@ -5258,7 +5275,27 @@ model OrderDeliveryFile {
 }
 
 /// A staff-completed virtual line; aggregate ProductDelivery and money keep their existing owners.
+model OrderLineDeliveryRevision {
+  id Int @id @default(autoincrement())
+  orderId Int
+  lineId Int
+  delivery OrderLineDelivery @relation(fields: [lineId, orderId], references: [lineId, orderId], onDelete: Cascade)
+  version Int
+  reason String
+  digitalDelivery String @default("")
+  fileIds String @default("[]")
+  requestKey String @unique
+  requestHash String
+  createdBy Int?
+  createdAt DateTime @default(now())
+  erasedAt DateTime?
+
+  @@unique([lineId, version])
+  @@index([orderId])
+}
+
 model OrderLineDelivery {
+  revisions OrderLineDeliveryRevision[]
   id Int @id @default(autoincrement())
   orderId Int
   lineId Int @unique

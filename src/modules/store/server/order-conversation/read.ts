@@ -13,7 +13,7 @@ import { buyerCodes } from '@/modules/store/server/digital-codes'
 export async function orderConversationDelivery(orderId: number, userId: number, reader: Prisma.TransactionClient = db): Promise<OrderConversationDelivery | null> {
   const order = await reader.order.findFirst({
     where: { id: orderId, userId, status: 'PAID', invoice: { is: { status: 'PAID' } }, ...ORDER_CONVERSATION_SCOPE, productDelivery: { is: { status: 'DELIVERED' } } },
-    select: { lines: { select: { kind: true, deliveryMode: true, delivery: { select: { id: true } } } }, productDelivery: { select: { deliveredAt: true, digitalDelivery: true, deliveryNote: true } }, deliveryFiles: { orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true } }, returns: { where: { status: 'REFUNDED' }, select: { id: true } } },
+    select: { lines: { select: { kind: true, deliveryMode: true, delivery: { select: { id: true } } } }, productDelivery: { select: { deliveredAt: true, digitalDelivery: true, deliveryNote: true } }, deliveryFiles: { where: { deliveryVersion: null }, orderBy: { id: 'asc' }, select: { id: true, label: true, filename: true, sizeBytes: true } }, returns: { where: { status: 'REFUNDED' }, select: { id: true } } },
   })
   // The aggregate delivery on a mixed order belongs to its physical workflow;
   // per-line virtual results are exposed by the purchase library instead.

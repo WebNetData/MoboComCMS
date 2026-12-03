@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
+import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { db } from '@/platform/database/prisma'
 import { isMember, opensMembersOnly } from '@/modules/membership/server/membership'
 import { MAX_CART_LINES, StoreError, lineLimit, normalizeQuantity } from '@/modules/store/domain/store'
@@ -61,8 +62,12 @@ async function mergeInto(tx: Prisma.TransactionClient, targetId: number, sourceI
 }
 
 /** The owner's cart, or null. Claims/merges a guest cart after sign-in. */
-export async function findCart(owner: CartOwner) {
+export async function findCart(owner: CartOwner, readOnly = false) {
   const token = validToken(owner.token)
+  if (readOnly) {
+    const mine = owner.userId ? await db.cart.findUnique({ where: { userId: owner.userId } }) : null
+    return mine || (token ? await db.cart.findFirst({ where: { token, userId: null } }) : null)
+  }
   for (let attempt = 0; ; attempt++) {
     const guest = token ? await db.cart.findFirst({ where: { token, userId: null } }) : null
     if (!owner.userId) return guest
@@ -119,6 +124,7 @@ async function lockCart(tx: Prisma.TransactionClient, cartId: number, owner: Car
 }
 
 export type CartLineView = {
+  purchaseInfo?: import('@/modules/store/domain/purchase-info').PurchaseInfo
   id: number
   productId: number
   variantId: number | null
@@ -173,8 +179,8 @@ const EMPTY = (token: string): CartView => ({ token, lines: [], count: 0, curren
 /** Prices and availability of every line, recomputed from the catalogue. */
 export type CartLineSnapshot = { lineId: number; quantity: number; updatedAt: Date; inputs: string; openAmountMinor: bigint; openCurrency: string }
 
-async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[]): Promise<CartView> {
-  const cart = await findCart(owner)
+async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnly = false): Promise<CartView> {
+  const cart = await findCart(owner, readOnly)
   if (!cart) return EMPTY(validToken(owner.token) || '')
   const rows = await db.cartLine.findMany({
     where: { cartId: cart.id },
@@ -237,6 +243,7 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[]): Promis
       id: row.id, productId: product.id, variantId: variant?.id ?? null, slug: product.slug, name: product.name,
       variantName: variant?.name || '', attributes, image: product.image, brand: product.brand?.name || '', kind: product.kind, instant: deliversInstantly(product),
       quantity, maxQuantity: limit,
+      purchaseInfo: readPurchaseInfo(product.purchaseInfo),
       unitPrice: minorToNumber(price.unitMinor, price.currency), listPrice: price.listMinor ? minorToNumber(price.listMinor, price.currency) : 0,
       lineTotal: minorToNumber(lineMinor, price.currency), currency: price.currency,
       inputs: maskAnswers(answers).map((answer) => ({ label: answer.label, value: answer.value })),
@@ -434,9 +441,9 @@ export async function removePurchasedLines(owner: CartOwner, lineIds: number[], 
 }
 
 /** The lines checkout will buy (only lines without issues). */
-export async function cartCheckoutLines(owner: CartOwner) {
+export async function cartCheckoutLines(owner: CartOwner, readOnly = false) {
   const snapshot: CartLineSnapshot[] = []
-  const view = await readCart(owner, snapshot)
+  const view = await readCart(owner, snapshot, readOnly)
   if (!view.lines.length) throw new StoreError('سبد خرید شما خالی است', 409, 'CART_EMPTY')
   if (view.overLimit) throw new StoreError(`سبد خرید بیش از ${MAX_CART_LINES.toLocaleString('fa-IR')} ردیف دارد؛ ${view.overLimit.toLocaleString('fa-IR')} ردیف را حذف کنید`, 409, 'CART_FULL')
   if (view.blocked) throw new StoreError('بعضی کالاهای سبد قابل خرید نیستند؛ سبد را بررسی کنید', 409, 'CART_BLOCKED')

@@ -71,6 +71,7 @@ html[data-theme='dark'] .member-shell .app-main :is(.sx-my, .iv-page) { --o-hove
 .member-shell .app-main .sx-my .sx-state { gap: 6px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .member-shell .app-main .sx-my .sx-state::before { width: 6px; height: 6px; }
 .member-shell .app-main .sx-my .sx-state.is-info { color: var(--accent-ink, var(--primary)); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+html[data-theme='dark'] .member-shell .app-main .sx-my .sx-state.is-info { color: color-mix(in srgb, var(--accent-ink, var(--primary)) 85%, var(--text)); }
 html[data-theme='light'] .member-shell .app-main .sx-my .sx-state.is-info { color: color-mix(in srgb, var(--primary) 58%, #000); }
 html[data-theme='light'] .member-shell .app-main .sx-my .sx-state.is-ok { color: #047857; }
 html[data-theme='light'] .member-shell .app-main .sx-my .sx-state.is-warn { color: #92400e; }

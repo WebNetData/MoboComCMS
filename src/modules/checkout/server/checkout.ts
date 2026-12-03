@@ -1,4 +1,6 @@
 import type { Prisma } from '@prisma/client'
+import { createHash } from 'node:crypto'
+import type { StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
 import { validateGiftOrder } from '@/modules/store/domain/gift-order'
 import { getStoreSettings } from '@/modules/store/server/catalog'
 import { assertStoreAcceptsOrders } from '@/modules/store/server/order-acceptance'
@@ -24,7 +26,7 @@ import { checkoutCarrier } from '@/modules/shipping/server/carriers'
 import { ShippingError, shippingFeeMinor } from '@/modules/shipping/domain/shipping'
 import { MAX_CART_LINES, MAX_LINE_QUANTITY, lineLimit } from '@/modules/store/domain/store'
 import { unitPrice } from '@/modules/store/server/pricing'
-import { answersComplete, readOrderFields } from '@/modules/store/domain/order-inputs'
+import { answersComplete, maskAnswers, readOrderFields } from '@/modules/store/domain/order-inputs'
 import { openAmountPrice, openAnswers } from '@/modules/store/server/order-inputs'
 import { StoreError } from '@/modules/store/domain/store'
 import { attachFormOrder, formCheckoutQuote } from '@/modules/forms/server/paid'
@@ -82,6 +84,8 @@ export interface CheckoutCommand {
   domainRenew?: { domainId: number; years: unknown } | null
   /** Optional displayed-price claim; server still computes the authoritative amount. */
   expectedQuote?: { amountMinor: unknown; currency: unknown } | null
+  /** Fingerprint of the actual Store terms and totals the buyer reviewed. */
+  expectedReview?: string
   /** Saved address from the customer's address book (physical products). */
   addressId?: number | null
   /** Chosen delivery day (YYYY-MM-DD, Tehran) and time window. */
@@ -142,9 +146,21 @@ async function replayOrder(userId: number, where: Prisma.OrderWhereUniqueInput):
 }
 
 export async function executeCheckout(command: CheckoutCommand): Promise<CheckoutOutcome> {
+  return runCheckout(command, false)
+}
+
+/** Uses the same policy/pricing path, stopping before any order, reservation or payment write. */
+export async function previewStoreCheckout(command: CheckoutCommand): Promise<CheckoutOutcome> {
+  if (!(command.productId || command.lines?.length) || command.planId || command.offerId || command.membershipPlanId || command.formSubmissionId || command.contentKey || command.hostingProductId || command.hostingRenewServiceId || command.hostingAddon || command.domainOrder || command.domainRenew) return fail(400, 'BAD_ITEM', 'فقط سفارش فروشگاه قابل بازبینی است')
+  return runCheckout(command, true)
+}
+
+async function runCheckout(command: CheckoutCommand, preview: boolean): Promise<CheckoutOutcome> {
   if (!validKey(command.idempotencyKey)) return fail(400, 'IDEMPOTENCY_REQUIRED', 'a valid Idempotency-Key is required')
-  const replay = await replayOrder(command.userId, { idempotencyKey: command.idempotencyKey })
-  if (replay) return replay
+  if (!preview) {
+    const replay = await replayOrder(command.userId, { idempotencyKey: command.idempotencyKey })
+    if (replay) return replay
+  }
 
   const offerId = Number(command.offerId) || null
   const offer = offerId ? await db.serviceOffer.findUnique({ where: { id: offerId } }) : null
@@ -463,6 +479,13 @@ export async function executeCheckout(command: CheckoutCommand): Promise<Checkou
     const customer = await db.user.findUnique({ where: { id: command.userId }, select: { phone: true, phoneVerifiedAt: true } })
     if (!customer?.phone || !customer.phoneVerifiedAt) return fail(400, 'PHONE_REQUIRED', 'برای خرید اقساطی ابتدا شمارهٔ موبایل خود را در حساب کاربری ثبت و تأیید کنید', { profileUrl: '/dashboard/profile' })
     installmentMobile = customer.phone
+  }
+
+  const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP' }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
+  if (command.expectedReview !== undefined && (!/^[a-f0-9]{64}$/.test(command.expectedReview) || command.expectedReview !== reviewFingerprint)) return fail(409, 'REVIEW_CHANGED', 'قیمت، اطلاعات یا شرایط سفارش تغییر کرده است؛ بازبینی نهایی را دوباره انجام دهید')
+  if (preview) {
+    const review: StoreCheckoutReview = { destination: meta.shippingMode === 'PICKUP' ? `تحویل حضوری: ${String(meta.pickupAddress || '')}` : meta.shippingAddress ? ['recipient', 'province', 'city', 'address', 'postalCode'].map(key => (meta.shippingAddress as Record<string, unknown>)[key]).filter(value => typeof value === 'string' && value).join('؛ ') : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است', delivery: delivery ? { date: delivery.date, slotLabel: delivery.slot.label } : null, lines: orderLines.map(line => ({ id: line.line, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind, purchaseInfo: readPurchaseInfo(line.purchaseInfo), inputs: maskAnswers(openAnswers(line.inputs)).map(input => ({ label: input.label, value: input.value })) })), version: 1, fingerprint: reviewFingerprint, currency, subtotal: legacyNumber(subtotalMinor, currency), discount: legacyNumber(discountMinor, currency), shipping: legacyNumber(shippingMinor, currency), total: legacyNumber(amountMinor, currency), walletApplied: legacyNumber(creditMinor, currency), amountDue: legacyNumber(dueMinor, currency), gatewayLabel: gateway ? customerGatewayLabel(gateway) : 'کیف پول', gatewayFeePercent: gateway?.feePercent || 0, collect: carrier?.collect || false }
+    return { ok: true, data: review }
   }
 
   const invoiceFor = (orderId: number, tx?: Prisma.TransactionClient) => createInvoiceForOrder({

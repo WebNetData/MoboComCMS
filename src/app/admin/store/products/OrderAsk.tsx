@@ -1,6 +1,7 @@
 'use client'
 
 import { MAX_ORDER_FIELDS, ORDER_FIELD_KINDS, type OrderField, type OrderFieldKind } from '@/modules/store/domain/order-inputs'
+import { DESTINATION_FIELDS, destinationMappingAllowed, type DestinationField } from '@/modules/store/domain/service-destinations'
 
 type Form = Record<string, any>
 
@@ -28,8 +29,9 @@ export default function OrderAsk({ form, update }: { form: Form; update: (key: s
         <div className="sa-grid">
           <label className="sa-field"><span>عنوان فیلد *</span><input className="input" maxLength={80} value={field.label} placeholder="مثلاً: ایمیل حساب ChatGPT" onChange={(event) => set(index, { label: event.target.value })} /></label>
           <label className="sa-field"><span>کلید (لاتین، یکتا)</span><input className="input" dir="ltr" maxLength={40} value={field.key} onChange={(event) => set(index, { key: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })} /></label>
-          <label className="sa-field"><span>نوع</span><select className="select" value={field.kind} onChange={(event) => set(index, { kind: event.target.value as OrderFieldKind })}>{ORDER_FIELD_KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABEL[kind]}</option>)}</select></label>
+          <label className="sa-field"><span>نوع</span><select className="select" value={field.kind} onChange={(event) => { const kind = event.target.value as OrderFieldKind; set(index, { kind, profileField: destinationMappingAllowed(kind, field.profileField) ? field.profileField : undefined }) }}>{ORDER_FIELD_KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABEL[kind]}</option>)}</select></label>
           <label className="sa-field"><span>راهنما زیر فیلد</span><input className="input" maxLength={200} value={field.help} onChange={(event) => set(index, { help: event.target.value })} /></label>
+          {DESTINATION_FIELDS.some((value) => destinationMappingAllowed(field.kind, value)) && <label className="sa-field"><span>استفاده از مقصد ذخیره‌شده</span><select className="select" value={field.profileField || ''} onChange={(event) => set(index, { profileField: (event.target.value || undefined) as DestinationField | undefined })}><option value="">بدون اتصال</option>{DESTINATION_FIELDS.filter((value) => destinationMappingAllowed(field.kind, value)).map((value) => <option key={value} value={value}>{({ email: 'ایمیل', account: 'شناسهٔ حساب', region: 'منطقه' })[value]}</option>)}</select></label>}
         </div>
         {options.length > 0 && <div className="oa-options" role="group" aria-label="برای کدام گزینه‌ها پرسیده شود">
           <span>برای کدام گزینه پرسیده شود؟</span>

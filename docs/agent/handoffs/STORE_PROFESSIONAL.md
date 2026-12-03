@@ -1,0 +1,276 @@
+# Store professional backlog — 2026-12-03
+
+Owner authorized all38 selected features with polished MoboCom styling. Exact
+original IDs and acceptance are in [the spec](../../specs/store-professional/SPEC.md).
+Authoritative checkout `.mobocom/store-professional`, branch
+`feat/store-professional-2026-12-03`, based on owner-merged PR561/main `66cc2f5f`.
+Owner follow-up authorizes publishing the completed eight-feature batch as a PR
+against main, then continuing the remaining30. Owner merges and deploys.
+This is work in progress, not completion of the38-feature request.
+
+## Publication checkpoint — 2026-12-03
+
+Owner requested a PR for the completed eight-feature batch and continuation of
+the remaining30. Implementation commits: a3a6918b, bdcc7e66, 6f359261. Publication
+is separate from completion of the full backlog. No hosted workflow, merge,
+production migration or deployment is performed. New work continues on a separate
+continuation branch based on this checkpoint so the PR remains reviewable.
+
+## Third slice — versioned delivery corrections (#3)
+
+Second slice is committed locally as `bdcc7e66`. This slice extends the same
+line-delivery/private-file/Support/Inbox/Identity owners. Eight of38 are now
+implemented with bounded local evidence:1,2,3,7,8,10,17,18;30 remain pending.
+
+`OrderLineDeliveryRevision` appends encrypted result versions, bounded reason
+codes, immutable attachment-ID snapshots, actor/time and request identity/hash.
+Original ciphertext, completion key/hash, delivery time and expiry remain intact;
+the parent version is claimed and checked before append. No order/payment state,
+price or purchased validity is changed. New corrections retain current-holder/
+manager, actual paid invoice/order, automatic-code/file, refund, expiry, expert
+stage and supplemental-charge guards. Same-request replay resolves before fresh
+stage/charge/version decisions, including after later drafts or versions exist.
+
+Private correction uploads are tied to the next version and remain unpublished.
+File downloads check membership in the selected published receipt, including
+explicit history. Original/published files cannot be removed; draft files can.
+Original completion hashes and legacy conversation metadata exclude correction
+files. Original or historical secrets never reappear as a file-only revision's
+fallback. Refund and financial-erasure owners also clear child ciphertext/hashes.
+Additive migration `20270427120000_store_delivery_revisions` is registered in both
+schemas/manifest and applied to the existing isolated DB (269 migrations total).
+
+Admin can start an amendment, explicitly load current details through an exact
+staff/holder guarded read, retain/replace files and publish without buyer receipt
+approval. Upload busy-count protection fences save/cancel across overlapping
+uploads. Customer sees current version first, can explicitly choose history,
+reveal/copy its fields or download that version's files, and refresh delivery.
+Both surfaces retain scoped MoboCom/SDS tokens, RTL and existing addresses.
+
+History summaries select metadata only; detail reads batch-fetch the requested/
+current ciphertext per line rather than all49 prior payloads. Missing payloads
+fail closed without original-secret/file fallback. Independent source rereview
+found no issue; native and buyer-browser checks passed after this change.
+
+Real Next logs also exposed an initialization cycle (`VIRTUAL_ORDER` through the
+eager staff-delivery → line-command → conversation-scope imports), which the
+CommonJS native loader did not reproduce. Staff delivery now invokes the existing
+line barrel lazily only inside its legacy-single reader. Final fresh-server buyer
+acceptance first calls services before opening the page and asserts200; Admin and
+buyer acceptance now reject unexpected API5xx. Both final runs passed. Earlier
+UI-only runs did not catch the services500 and are superseded for API health.
+
+Executed evidence:
+
+- Native `store-delivery-revisions` passed immutable originals, file publication/
+  history/exact owner, payload mismatch, old completion and correction replay,
+  holder/Origin refusal, one-winner correction CAS, pending-charge gate, unchanged
+  finance, expiry, real `refundReturn`, financial cleanup and sampled correction
+  races against refund/financial cleanup. Final secrets were inaccessible and the
+  refund credited once. These are sample interleavings, not exhaustive schedules;
+  cleanup tests call the canonical financial helper, not full `eraseAccount`.
+- Existing `store-line-delivery`, `store-expert-delivery`, `store-order-services`
+  native suites passed.27 Store/line unit checks, TypeScript7, architecture,
+  source syntax/import, schema parity, release manifest and diff checks passed.
+- Real Edge Admin uploaded a private file, published a correction, lost its
+  committed PATCH response, retried exact UUID/body and got the same version.
+  PostgreSQL verified one appended version, original paid invoice and no Wallet
+  movement. Buyer downloaded the current file, selected the original masked/
+  revealed secret, then returned to current without mixing results. Eight distinct
+  1440/390 light/dark views had axe0/overflow0/page-errors0. A further Admin preview
+  loaded current details and waited for private-file metadata before capture.
+  Scoped desktop/light and mobile/dark screenshots were visually inspected.
+- Deliberately exposing future draft files through the original receipt failed
+  the native download refusal assertion. Exact runtime bytes were restored and
+  the native suite, including sampled races, passed again.21 changed source hashes
+  matched runtime; Semgrep19 files/3 scoped rules and redacted Gitleaks found none.
+- Independent source review found no blocking issue in publish/replay/file/history/
+  expiry/erasure. Its earlier identified original-hash and legacy-reader consumers
+  were fixed. Reviewer ran no tests. React Doctor4 files exited0 with12 warnings,
+  no errors; bounded sequential uploads and AbortController fencing were reviewed.
+  Existing export/index-key/initial-secret-toggle/complexity advisories remain;
+  maintainability evidence and a live Figma connection are incomplete.
+
+[Sanitized third-slice receipt](../evidence/store-professional-revisions-2026-12-03.json).
+Rollback disables amendment UI/commands but retains the additive rows and cleanup/
+publication guards for existing history. Do not revert to a file reader that exposes
+unpublished drafts or lose historical-secret cleanup. Next: #4 pre-start amendment
+requests through existing Store work/Support, preserving paid snapshots and secrets.
+
+Bounded source audit of #6 confirmed it remains a gap: existing seller reviews
+require a marketplace seller and whole-order delivery, disappear with marketplace
+off and rate shipping/packaging rather than first-party service execution. Product
+reviews are per product/user, not per fulfilled order/line. Reuse Reviews/Store
+ownership while adding actual paid/fulfilled-line eligibility; do not relabel an
+optional marketplace score as fulfillment quality. This audit ran no new #6 tests.
+
+## Second slice — destinations, guided search and checkout recovery
+
+First slice is committed locally as `a3a6918b`. The second slice is local work
+on the same branch/base; no PR or production action. Seven selected features
+now have bounded implementation/evidence:1,2,7,8,10,17,18. Other31 remain pending.
+
+- #7: Store-owned `StoreServiceDestination` stores only label/email/account/region,
+  linked to canonical User. The private API has current-identity, module/section/
+  maintenance, Origin, strict-rate and bounded-body guards. DTOs omit owner and
+  timestamps. All writes serialize on the same User row lock as erasure, recheck
+  active standing and use owner/version claims. Concurrent creates cannot exceed25.
+  Both schemas and additive migration `20270426120000_store_service_destinations`
+  are registered; migration applied to the existing isolated synthetic database.
+  Canonical personal erasure deletes these rows. Admin explicitly maps compatible
+  nonsecret OrderFields; no label inference or secret mapping. Account management
+  and BuyBox preview/explicit Apply use current MoboCom tokens. Existing variant
+  applicability remains `fieldsFor`; options are variant names. Profile changes
+  never rewrite cart/order inputs. No automatic saving of purchase credentials.
+- #8: Deterministic Persian phrases suggest visible, optional real Catalog filters
+  for kind/availability/instant delivery/discount/price/actual public brands/facets.
+  Unknown or ambiguous text stays in search; declined suggestions restore words.
+  Currency conversion uses the current listing's single known currency, refusing
+  mixed/unknown currency assumptions. Existing URLs, editable chips and unrelated
+  filters are retained. The disclosure/input is disabled until hydration is ready.
+- #1 corrections from independent review: preview resolves owned/unclaimed guest
+  carts without claim/merge/reminder writes. Unknown checkout outcomes preserve the
+  original confirmed payload, quotation identity, review fingerprint and actual
+  idempotency key even with browser storage denied. Recovery bypasses fresh review
+  and changed-form validation. Later guard4xx cannot discard an unknown attempt.
+  A valid replay with only an order ID navigates to that existing order. No second
+  financial owner or buyer delivery acknowledgment is introduced.
+
+Executed after these changes:3 native PostgreSQL suites (checkout-review,
+search-intent, service-destinations),24 cart-client/replay tests,23 Store hub tests,
+TypeScript7, architecture, source syntax/import, schema parity, release manifest
+and diff checks passed. Destination native scenarios cover owner/Origin/secret-key
+refusals, CAS and quota races, canonical cleanup under the same User lock/status
+transition and a concurrent late write. This is not a full `eraseAccount` command
+test. Deliberately removing the destination version claim caused the expected race
+assertion failure; exact runtime bytes were restored and native checks passed.
+Search's removed price-recognition branch was also detected/restored.
+
+Actual Edge: #8's4 themed1440/390 views passed axe/overflow/page-error checks and
+real filter/opt-out/URL/chip behavior. #7's12 views passed the same scoped checks:
+actual Admin mapping save/reload and incompatible secret exclusion, buyer create/
+reload/edit, explicit Apply preserving a typed secret, real cart addition and
+unchanged cart inputs after a later profile edit. Desktop/light and mobile/dark
+screenshots were inspected for hierarchy, spacing and theme contrast. Native
+DELETE owner/version passed; deletion and transport-error UI were not exercised.
+
+Actual Cart and direct-physical checkout committed through `route.fetch`, then lost
+the response through `route.abort`, with browser storage denied. Retry retained
+the exact key/body, made no new review, returned the same order/invoice, and native
+verification found one order/invoice/Wallet debit each. A separate run supplied
+only the real replay's order ID to the browser: both paths navigated to that order,
+again with one financial set. That envelope test does not delay invoice creation
+inside PostgreSQL. Quotation recovery browser coverage remains unrun.
+
+Independent `store_review_compat` source review found the original two P2 issues
+and key/partial-replay/guard-retry followups; final bounded rereview found no
+remaining blocking issue in those fixes. Its separate #7 privacy/auth/erasure/
+concurrency review found no blocking issue. The reviewer ran no tests. React Doctor
+six affected files exited0 with18 warnings, no errors; bounded private fetches and
+picker unmount fencing were reviewed, inherited complexity/index-key/formatter
+advisories remain. Maintainability evidence and live Figma connection are incomplete.
+Scoped Semgrep/Gitleaks found no issues;25 changed source/runtime hashes matched.
+[Sanitized second-slice receipt](../evidence/store-professional-phase2-2026-12-03.json).
+
+The former next action, #3, is implemented in the third-slice section above.
+Continue its next accepted slice. Rollback disables the new profile UI/API and search
+helper; keep the additive table and personal-erasure cleanup for already-saved
+data. Never rewrite paid inputs or remove financial history.
+
+## First slice, locally validated implementation
+
+- #1: Checkout exposes `previewStoreCheckout`, sharing the actual placement policy
+  and stopping before writes/reservations/payment. The new bounded, exact-owner,
+  Origin/strict-limit/maintenance guarded Store review endpoint returns V1 safe
+  terms, masked inputs and actual amounts. Native dialog reviews products,
+  destinations, terms, collect freight, Wallet and payment. Placement compares
+  an opaque fingerprint of current inputs/terms/amounts/shipping/gateway/Wallet;
+  stale reviews return409 before writes. Existing idempotent order replay wins
+  before new quote validation. Cart, direct physical and quotations forward it.
+- #2: Derived own paid orders awaiting an actual unanswered expert question,
+  active holder-bound secure input, supplemental charge decision or unpaid child
+  invoice. Existing order tabs and details show the next action. No new queue,
+  financial state or receipt acknowledgment. Informational completion/case
+  messages no longer manufacture a response requirement. Local reply/decision
+  refreshes the existing order surface.
+- #10: exact-owner paid fulfilled service report is an escaped UTF-8 RTL HTML
+  attachment, with restrictive sandbox CSP and no external content or script.
+  Only allowlisted product/variant/quantity/completion timestamps are queried;
+  credentials, private attachment locations and free-text notes are excluded.
+  Refunded/erased/ineligible lines are excluded through current owners.
+- #17/#18: optional typed account-use terms and scoped activation steps extend
+  existing purchaseInfo validation/editor/public promise/frozen purchased guide.
+  Unknown permissions are not guessed. Paid plan names select relevant guides;
+  when no authoritative region snapshot exists, labeled regional guides remain
+  explicit choices. This declares external-service conditions, not control of
+  external account permissions. No new migration is needed for these JSON terms.
+
+## Executed evidence so far
+
+Isolated Linux `/task`, UID1000, no `.env`, private PostgreSQL database
+`mobocom_pay_test_professional_20261203`/non-superuser role. All267 migrations
+applied from empty. Owner app3000 and its bind were not changed/restarted.
+
+- `store-checkout-review.connected.cjs` passed: read-only quote, masked inputs,
+  changed price/terms/destination rejection, real Wallet/invoice/paid placement,
+  original replay, Origin/module/foreign/guest refusals.
+- `run-pg-checks.cjs store-customer-workspace store-shipping-checkout
+  store-quotations cart-checkout-snapshot store-expert-delivery store-order-services`
+  passed all6 suites. Workspace covers actual questions/secure answers/charge
+  decisions and safe reports. Existing shipping/quotation financial snapshots
+  passed with the new optional terms intact.
+-67 scoped units passed: purchase-info, line-delivery, Store/StoreV2 and cart
+  checkout client/replay. The navigation fixture was updated to confirm through
+  the new review component; its existing bank-before-invoice assertions remain.
+- Official TypeScript7, architecture, source/import, schema parity, money-UI,
+  security and audit gates passed at this point. Later edits need scoped recheck.
+- React Doctor8 files exited0 with24 advisories and an incomplete maintainability
+  subcheck. Async quote writes are AbortController-fenced; inherited warnings and
+  index-key/complexity candidates remain review items, not suppressed findings.
+- Actual Edge acceptance passed in separate `--scope=actions|review|product|report|admin`
+  runs:20 scoped axe0/overflow0 views across1440/390 and light/dark, no page errors.
+  Real final checkout, quote failure/retry, reduced motion, keyboard Enter/Escape,
+  focus restoration, secure-input anchors, report download/foreign/guest refusal,
+  Admin save/reload and frozen prior terms passed. Cold editor run was not credited;
+  the final run asserts the sent changed value and reloaded value. The shared
+  whole-flow attempt hit the Next development compiler memory threshold; separate
+  bounded runs used the same private app/database and6GiB heap. Actual screenshot
+  critique fixed dialog centering/focus and dark status contrast. Full pre-change
+  protected screenshots and a live Figma connection were unavailable; no visual
+  equivalence claim is made for unrelated inherited page layouts.
+- A deliberate isolated-copy removal of the stale-review guard failed its native
+  assertion. Exact original runtime bytes were restored and the native suite passed
+  again. Later checks also cover the authoritative current street address and
+  foreign-address refusal, not merely a stale browser address label.
+- Scoped Semgrep3 rules scanned35 files with0 findings/errors; redacted Gitleaks
+  returned0. All37 first-slice runtime source files matched canonical hashes.
+  [Sanitized receipt](../evidence/store-professional-2026-12-03.json).
+
+At the first-slice recording, the delegated reviewer could not run because its
+model quota was exhausted. The second-slice section above supersedes this gap
+with the actual bounded independent source review and subsequent fixes/evidence.
+
+## Continuation and remaining scope
+
+First slice is committed; #7/#8 and checkout recovery are described above.
+Other31 selected IDs remain pending. Inventory found canonical existing owners:
+
+- Support thread/secure requests/Store expert work own collaboration; no second
+  conversation. Revision history, spec changes, secure docs, readiness, customer
+  pause/escalation, receipts/consultation, dependencies and retention extend them.
+- Catalog/Store pricing/public Search facets own preorders, discovery, capacity,
+  provider outage and scheduled price publication. Deposits/alternatives/extra
+  costs compose Billing/Wallet; a partial Wallet payment is not a deposit plan.
+- Shipping's existing independent packages are still one parent order each;
+  consolidation/ready-first/failed attempts require explicit attribution/history.
+- Scheduled virtual gifts need recipient entitlement, not the physical gift
+  metadata. File checks/recall need traceable batch identity; never infer older
+  buyer identity from a product's current downloadable asset.
+
+Private resources currently retained for continuation: container
+`mobocom-professional-test` (`84f51e112b51…`), loopback3128, above private DB/role,
+ignored `var/professional` synthetic sessions/results. Bind `/src` is read-only;
+shared Linux dependency volume `/deps` is read-only and copied into `/task`.
+Only task-owned resources may be removed; preserve owner `mobocom-app` and
+`mobocom-postgres`. Rollback this slice's app/UI without rewriting paid snapshots;
+optional JSON account/guide fields remain readable by the current normalized owner.

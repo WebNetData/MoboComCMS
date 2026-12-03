@@ -22,6 +22,7 @@ export async function erasePersonalRows(tx: Prisma.TransactionClient, id: number
   await tx.userNotification.deleteMany({ where: { userId: id } })
   await tx.userNotificationMute.deleteMany({ where: { userId: id } })
   await tx.pushSubscription.deleteMany({ where: { userId: id } })
+  await tx.storeServiceDestination.deleteMany({ where: { userId: id } })
   await tx.userAddress.deleteMany({ where: { userId: id } })
   await tx.cart.deleteMany({ where: { userId: id } })
   await tx.cartReminder.deleteMany({ where: { userId: id } })
