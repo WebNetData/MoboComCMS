@@ -1188,42 +1188,147 @@
           "sha256": "0deb188bf161b18aa408465c8ddcb8694ae9211ce074b0944ae61a38051ae9d3"
         }
       ]
+    },
+    "1.7.39": {
+      "migrations": [
+        {
+          "name": "20270419180000_pay_wallet_resolution",
+          "sha256": "175761a13c72d0546692d62f2d84286e2129d99de1c4200cbaa548e4169ab695"
+        },
+        {
+          "name": "20270420120000_pay_overpayment_resolution",
+          "sha256": "115495cc6e5a750dab8bf14d2d01bc6a1badbbc0ab4f2f9bc8ad5044b46576c3"
+        },
+        {
+          "name": "20270421120000_pay_reported_receipt_amount",
+          "sha256": "4812233935f84eaec2a7b90e09dc8d440ef342905ae9df4c1588d116ac081823"
+        },
+        {
+          "name": "20270422120000_store_expert_delivery",
+          "sha256": "6b4d19d0cffbf37a81a822871804aaf0ef0d06d7738a8d65985932c64f8e798f"
+        },
+        {
+          "name": "20270423120000_store_expert_operations",
+          "sha256": "e7f291d8c1e1e07ba90b7a903b58948ace19145962af59eb128e0d167eefd785"
+        },
+        {
+          "name": "20270424120000_shipping_areas_parcels",
+          "sha256": "7765d7e72bd1c59460787aab136ac386299c9b173d7c6d754bad510f8bd1c652"
+        },
+        {
+          "name": "20270425120000_store_line_delivery",
+          "sha256": "595143ceb73e9e7f3e11243af3928ab6f07b753e4585b4bbf0fdd0d5eadaeb32"
+        },
+        {
+          "name": "20270426120000_store_service_destinations",
+          "sha256": "9c42dfb194f066b6b44b49ddaf2b24b7b926955651fb00ca5c174a6b0cd36e0d"
+        },
+        {
+          "name": "20270427120000_store_delivery_revisions",
+          "sha256": "a49039d2d9f133ebcac572e760a939cd01a6958131a4a135ae33750ba8e1d88d"
+        },
+        {
+          "name": "20270428120000_store_input_amendments",
+          "sha256": "a21584962546dbf57832a469ee1da694be565b22a9a2fc9414ab6c72ecf74ed6"
+        },
+        {
+          "name": "20270429120000_store_work_started_at",
+          "sha256": "876a9830ce226accb29aec7611fa4f63d5dfcf0c994229625ef543eeb1400729"
+        },
+        {
+          "name": "20270430120000_store_amendment_start_history",
+          "sha256": "8f12b45628ec070a9e51254c962ef0dfd2917a624e614d0c268d990b47af25b0"
+        },
+        {
+          "name": "20270501120000_ticket_message_views",
+          "sha256": "c27febcc7f6898a4c463a90440f9c86fee226375b14f827adc4cc21017ad69b9"
+        },
+        {
+          "name": "20270502120000_catalog_price_schedules",
+          "sha256": "1c75cb2d8ccea9ae8f76354358e624d5b06cdab3a041bb99d734cfb352a48257"
+        },
+        {
+          "name": "20270503120000_store_pause_requests",
+          "sha256": "6c49ec8bcddba2ef52f97193874e9840c801c9d7aa4c1c8e51e08b56984def82"
+        },
+        {
+          "name": "20270504120000_store_followup_links",
+          "sha256": "c508b3dc4ebfeaf0781111bc4f1f113b14cf39b5d925ff057a56cb1d62a69532"
+        },
+        {
+          "name": "20270505120000_store_escalations",
+          "sha256": "8b2fdefc77b1d584028b625323b46047103a00a96da9baa5bac88847ebebe877"
+        },
+        {
+          "name": "20270506120000_store_consultations",
+          "sha256": "f8041e50ebcedf9d04ae87fd26d1693b119a18f7c7e49d7ea10d8d23a6a364a6"
+        },
+        {
+          "name": "20270507120000_notification_sms_coalescing",
+          "sha256": "aadbc34b3924fccd89ad57c39200d04496e44df663668c775f96194963a7d768"
+        },
+        {
+          "name": "20270508120000_store_account_lines",
+          "sha256": "8ee435d5e803454d932bcad6ad778ed58de5708623e19213f0db8b2147630e7c"
+        },
+        {
+          "name": "20270509120000_catalog_online_sale_pauses",
+          "sha256": "5b0cb1f12eda85b5d298f3f3620b2d98212f9387edce38b52684b50c17444e49"
+        },
+        {
+          "name": "20270510120000_store_fulfillment_quality",
+          "sha256": "5661aba7b236363aba5d09c85931aab8fe18a14aa0c67fcc95bfbe79730b5b73"
+        },
+        {
+          "name": "20270511120000_store_checkout_device",
+          "sha256": "15ea405ae9e787adc852bfbfe7feb2e71fd9166fd12ba2a86fc292c9678e918b"
+        },
+        {
+          "name": "20270512120000_store_file_integrity",
+          "sha256": "c3f4de39fbe9572b0700d400d6205e6f6282cfa9097ff32ae00958574cd70b1b"
+        },
+        {
+          "name": "20270513120000_store_input_readiness",
+          "sha256": "5f22469a9a5eafab74436eefb156851cbf2a2848141f15ee81b4b0d843cbf36d"
+        },
+        {
+          "name": "20270514120000_shipping_redelivery_events",
+          "sha256": "ad7f56c6d714a4ab1454b94f25ccb876ab46bb110962874939e88fe401499e7a"
+        },
+        {
+          "name": "20270515120000_store_requested_documents",
+          "sha256": "308cbb8b5ebdbe95f1a101db21b9c1b57431f28929759dd4e3a2a9966b65ef4a"
+        },
+        {
+          "name": "20270516120000_store_line_prerequisites",
+          "sha256": "84ee6e8c489b3b9d54523483d7fffd740644e5620aa4146b10209074e219af4b"
+        },
+        {
+          "name": "20270517120000_store_code_batches",
+          "sha256": "e0a07d61b298e1e5c3767b9a8024420f90eb8f11b9c50ab6ce4df9a57eeee610"
+        },
+        {
+          "name": "20270518120000_store_file_recall",
+          "sha256": "0cce7c7fe0fbee904346a6773aca80b2a2040fbc8da4923bccc06b50ea936d51"
+        },
+        {
+          "name": "20270519120000_store_digital_gifts",
+          "sha256": "710722d672b5f9d8c188514842305100e2b3ede8c8bc538b7f2b211737dfc97e"
+        },
+        {
+          "name": "20270520120000_shipment_consolidations",
+          "sha256": "d8d750617cef27c01868d574fc4221075b6ae5403f1d67499ecbe2cec795dca1"
+        },
+        {
+          "name": "20270521120000_store_express_slots",
+          "sha256": "e6c09989fbe2c6991407bf364e41ff8039da88a449de7c8a271811f3ed316f05"
+        },
+        {
+          "name": "20270522120000_store_financial_options",
+          "sha256": "7d4e3128725dd5968f6630774663b21b093d651f0a4f3a239bb187b3671881ae"
+        }
+      ]
     }
   },
-  "unreleased": [
-    "20270419180000_pay_wallet_resolution",
-    "20270420120000_pay_overpayment_resolution",
-    "20270421120000_pay_reported_receipt_amount",
-    "20270422120000_store_expert_delivery",
-    "20270423120000_store_expert_operations",
-    "20270424120000_shipping_areas_parcels",
-    "20270425120000_store_line_delivery",
-    "20270426120000_store_service_destinations",
-    "20270427120000_store_delivery_revisions",
-    "20270428120000_store_input_amendments",
-    "20270429120000_store_work_started_at",
-    "20270430120000_store_amendment_start_history",
-    "20270501120000_ticket_message_views",
-    "20270502120000_catalog_price_schedules",
-    "20270503120000_store_pause_requests",
-    "20270504120000_store_followup_links",
-    "20270505120000_store_escalations",
-    "20270506120000_store_consultations",
-    "20270507120000_notification_sms_coalescing",
-    "20270508120000_store_account_lines",
-    "20270509120000_catalog_online_sale_pauses",
-    "20270510120000_store_fulfillment_quality",
-    "20270511120000_store_checkout_device",
-    "20270512120000_store_file_integrity",
-    "20270513120000_store_input_readiness",
-    "20270514120000_shipping_redelivery_events",
-    "20270515120000_store_requested_documents",
-    "20270516120000_store_line_prerequisites",
-    "20270517120000_store_code_batches",
-    "20270518120000_store_file_recall",
-    "20270519120000_store_digital_gifts",
-    "20270520120000_shipment_consolidations",
-    "20270521120000_store_express_slots",
-    "20270522120000_store_financial_options"
-  ]
+  "unreleased": []
 }
