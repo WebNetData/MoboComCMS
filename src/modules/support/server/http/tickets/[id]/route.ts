@@ -49,6 +49,8 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     departmentName: departmentConfig ? { fa: departmentConfig.nameFa, en: departmentConfig.nameEn } : { fa: ticket.department, en: ticket.department },
     departmentFields: parseFields(departmentConfig?.fields || '[]'),
     productId: ticket.productId,
+    linkedFollowup: ticket.storePrimaryTicketId !== null,
+    storeFollowup: ticket.storePrimaryTicketId === null ? null : await (await import('@/modules/store/server/followup-links')).linkedFollowupContext(req, ticket, user, staffView),
     expertRequest: ticket.expertRequestKey?.startsWith('form:') ? 'form' : ticket.expertRequestKey?.startsWith('store:') ? 'store' : null,
     serviceContext: readTicketService(ticket.serviceContext),
     payContext: payLinkAllowed ? {
@@ -98,7 +100,7 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
   if (!user) return err('unauthorized', 401)
   const id = Number(params.id)
   if (!Number.isSafeInteger(id) || id <= 0) return err('invalid ticket id', 400)
-  const ticket = await db.ticket.findUnique({ where: { id }, select: { ...ticketWorkflowSelect, userId: true } })
+  const ticket = await db.ticket.findUnique({ where: { id }, select: { ...ticketWorkflowSelect, userId: true, storePrimaryTicketId: true } })
   if (!ticket) return err('not found', 404)
   const storeThread = ticket.orderId !== null && ticket.expertRequestKey === `store:${ticket.orderId}`
   if (storeThread && !await isModuleEnabled('store')) return err('not found', 404)
@@ -112,6 +114,7 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
     if (!agent || !await canHandleTicket(agent, ticket.department)) return err('forbidden', 403)
     if (body?.internal !== true && heldByAnother(agent, ticket.assignedToId)) return err(HELD_BY_ANOTHER, 403)
   } else if (ticket.userId !== user.id) return err('forbidden', 403)
+  if (ticket.storePrimaryTicketId !== null) return err('این پیگیری متصل شده است؛ پیام جدید را در گفت‌وگوی اصلی سفارش ارسال کنید', 409, { code: 'TICKET_LINKED' })
   const message = sanitizeMessage(String(body?.message || '').trim())
   const plain = richTextToPlain(message)
   if (!plain) return err('Message is required / متن پیام الزامی است')

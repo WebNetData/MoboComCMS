@@ -1,3 +1,15 @@
+## Store followup-link compatibility — 2026-12-03
+
+Store47 explicitly links ordinary same-buyer/order Support followups to canonical
+Store conversation through Order/source claims, dual Store/Support held authority
+and strict audit. Source history/images remain; shared replies/status/assignment
+reject linked rows. No money/input/expert-work/physical/delivery mutation or buyer
+acknowledgment. Native/private and fresh276 migrations/5 suites,33 units/types/gates,
+12 actual scoped browser views, original image/paid2500/no Wallet DB proof, detected/
+restored shared-guard mutant and independent source review passed. Reviewer ran no
+tests. No full Pay release/upgrade/live-provider/production action.
+[Scope, evidence, limitations and compatible rollback](STORE_PROFESSIONAL.md#tenth-slice--explicit-duplicate-follow-up-links-47).
+
 ## Store customer pause compatibility — 2026-12-03
 
 Store39 adds bounded buyer proposals; current exact holder accepts via existing

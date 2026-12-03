@@ -760,6 +760,13 @@ model ResellerBotUpdate {
 }
 
 model Ticket {
+  /// Explicit same-buyer Store follow-up link; source history stays in place.
+  storePrimaryTicketId Int?
+  storePrimaryTicket Ticket? @relation("StoreFollowupLinks", fields: [storePrimaryTicketId], references: [id], onDelete: Restrict)
+  storeFollowups Ticket[] @relation("StoreFollowupLinks")
+  storeLinkedAt DateTime?
+  storeLinkRequestKey String? @unique
+  storeLinkRequestHash String?
   /// Idempotent staff-created conversation linked to an expert work item.
   expertRequestKey String? @unique
   payPaymentId String?
@@ -803,6 +810,7 @@ model Ticket {
   @@index([assignedToId, status])
   @@index([payPaymentId])
   @@index([orderId])
+  @@index([storePrimaryTicketId])
 }
 
 model TicketDepartment {

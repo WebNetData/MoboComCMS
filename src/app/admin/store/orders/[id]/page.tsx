@@ -15,6 +15,7 @@ import OperationsPanel from '@/components/store/expert-operations/OperationsPane
 import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
 import LineInputs, { type InputLine } from './LineInputs'
 import WarrantyPanel from './WarrantyPanel'
+import OrderFollowupLinks from '@/components/store/expert-operations/OrderFollowupLinks'
 import OrderPauseRequests from '@/components/store/expert-operations/OrderPauseRequests'
 import OrderInputAmendments from '@/components/store/OrderInputAmendments'
 import OrderLineDeliveryPanel from '@/components/admin/store/OrderLineDeliveryPanel'
@@ -109,6 +110,7 @@ export default function StoreOrderPage() {
     <div className="sa-cols">
       <div className="sa-stack">
         {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderPauseRequests orderId={data.id} role="staff" revision={workRevision} onChanged={refreshWork} />}
+        {data.orderStatus === 'PAID' && data.lines.some(line => line.kind === 'VIRTUAL') && (data.ownsExpertWork || data.manager) && <OrderFollowupLinks orderId={data.id} onChanged={() => void reload()} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderInputAmendments orderId={data.id} staff onChanged={() => void reload()} />}
         {data.lines.some(line => line.kind === 'VIRTUAL') && <OrderLineDeliveryPanel orderId={data.id} onChanged={() => void reload()} />}
         {!virtual && <PackingPanel orderId={data.id} onChanged={() => void reload()} />}

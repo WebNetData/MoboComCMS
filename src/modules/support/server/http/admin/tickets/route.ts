@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { originIsThisSite } from '@/platform/http/origin-policy'
 import { db } from '@/platform/database/prisma'
 import type { Permission } from '@/modules/identity/rbac'
 import { err, ok } from '@/platform/http/response'
@@ -56,6 +57,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  if (!req.headers.get('origin') || !originIsThisSite(req.headers.get('origin'), req.headers.get('host') || req.nextUrl.host)) return err('درخواست باید از همین سایت ارسال شود', 403)
   const admin = await requirePerm(req, 'tickets.handle' as Permission)
   if (!admin) return err('forbidden', 403)
   const b = await req.json().catch(() => null)
@@ -82,7 +84,7 @@ export async function PATCH(req: NextRequest) {
   const count = await db.$transaction(async tx => {
     const now = new Date()
     const claim = await tx.ticket.updateMany({
-      where: ticketWorkflowWhere(existing),
+      where: { ...ticketWorkflowWhere(existing), storePrimaryTicketId: null },
       data: {
         ...(status ? { status, closedAt: status === 'CLOSED' ? (existing.status === 'CLOSED' ? existing.closedAt : null) ?? now : null } : {}),
         ...(hasAssignment ? { assignedToId } : {}),

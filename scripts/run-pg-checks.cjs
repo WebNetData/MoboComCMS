@@ -14,6 +14,7 @@ const CHECKS = [
   'store-price-schedules',
   'store-price-schedules-queue',
   'store-pause-requests',
+  'store-followup-links',
   'store-checkout-review',
   'store-customer-workspace',
   'store-mixed-secure',

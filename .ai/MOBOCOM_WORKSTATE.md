@@ -34,13 +34,18 @@ Seven native suites/actual dispatcher, fresh274 migrations and3 native suites,
 original paid2500 snapshots and detected/restored price-basis mutant passed.
 Independent follow-up source review found no blocking53 or41 issue, closing41's
 earlier quota gap; reviewer ran no tests. Thirteen of38 locally implemented;25remain.
-Ninth slice39 adds bounded customer pause proposals, exact-holder decisions and canonical
+Ninth slice39 committed6d045b1a adds bounded customer pause proposals, exact-holder decisions and canonical
 transactional HELD/resume with no acknowledgment/money/input/physical mutation. Native
 PG and fresh275 migrations/3 suites,33 units/types/gates,20 scoped browser records
 (18 retained names), mixed physical-delivered continuation, post-browser DB, detected/
 restored holder mutant,14 hashes and independent source review passed. Fourteen of38
-locally implemented;24remain. Next47 Support-owned same-buyer/order duplicate follow-up
-link audit, preserving private history and canonical conversation.
+locally implemented at slice9;24remained. Tenth slice47 adds explicit Support-owned
+same-buyer/order links with dual authority, original public/private/image history,
+shared linked-source write/status freeze and exact unknown-write retry. Native PG
+and fresh276 migrations/5 suites,33 units/types/gates,12 actual browser views, original
+image/paid/work/physical DB proof, restored shared-guard mutant and independent
+source review passed;15 source/runtime hashes match. Fifteen of38 locally implemented;
+23remain. Next40 customer escalation/manager review through canonical assignment.
 Genuine preorder
 needs future allocation/release gates, not a mere label. Latest full evidence is
 in the existing Store professional handoff and customer-queue receipt.

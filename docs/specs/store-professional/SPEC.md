@@ -47,7 +47,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |44|Approximate queue position/start window|Store expert operations|Locally validated: exact-buyer read-only queue bands, observed-start windows and honest unknown states|
 |45|Personalized previewed canned replies|Store, Support|Implemented; native safe context/manual-send guards and4 actual browser views passed|
 |46|Coalesced ordinary notices, immediate urgent notices|Inbox, SMS, Store|Audit pending|
-|47|Link duplicate followups to a primary own-order thread|Store, Support|Audit pending|
+|47|Link duplicate followups to a primary own-order thread|Store, Support|Locally validated: dual owner/held authority, original history/image preservation and shared write freeze;276 migrations and12 actual browser views passed|
 |48|Actual prerequisite gates between lines/steps|Store lines, expert stages|Audit pending|
 |52|Retention cleanup of sensitive customer inputs/docs|Store secure inputs, Media, Operations|Audit pending|
 |53|Scheduled future price/plan publication|Catalog, Operations|Locally validated fixed-price product/variant publication; native/real dispatcher/browser and independent source review passed|
@@ -292,3 +292,46 @@ notice records facts, not an instruction to expose credentials or a receipt gate
 Verify native owner/holder/Origin/stale/replay/request-versus-hold/resume/completion/
 erasure/handoff races, unchanged financial facts and actual buyer request/cancel,
 expert accept/reject, current-state refresh, unknown-write retry and scoped browser.
+
+## Duplicate follow-up links to primary order conversation (#47)
+
+Existing `Ticket.expertRequestKey=store:orderId` already owns the single primary
+Store thread, while ordinary Support tickets may separately reference an order.
+No merge/link capability exists. Extend Support Ticket with nullable same-ticket
+primary FK, linked time and request UUID/hash; old rows remain null. Never copy or
+move bodies, internal notes, files, receipts or credentials. Never combine orders
+or owners. Primary is always the existing canonical Store conversation, not an
+arbitrary supplied ticket ID. At most20 linked duplicates/order.
+
+Explicit staff link command requires BOTH current Store holder or order manager
+authority AND `tickets.handle`, the source department and its existing held-work
+guard (`heldByAnother`/`managesTickets`). Store management alone does not close
+another Support worker's ticket. Only exact same-buyer/order, owned paid invoice,
+active unerased buyer, first-party frozen manual service and noncancelled order;
+source is ordinary Support, not form/expert, warranty, subscription, Cloud/Pay,
+payment appeal or alternate service context. Candidate projection contains only
+ID/date/status and only sources the actor can change, never subject/body/files.
+
+Order lock, source updatedAt/link-null claim and strict transactional audit precede
+commit; exact UUID/body replay is harmless, changed body/source/target conflicts.
+Create primary through existing ensureOrderConversation only on explicit write.
+Source becomes CLOSED with preserved messages, attachments, ownership and staff
+response history. Canonical Support reply and Admin status/assignment claims reject
+linked sources even when a caller retained an older pre-link workflow snapshot.
+Current messages remain readable through their original access guards; no new
+permission to private notes or attachment downloads. Customer sees retained history
+and a link to their primary order conversation, with composer disabled. Generic
+notice points to the existing order; linking is not a reply, delivery or acceptance.
+
+V1 Admin GET/POST `/api/admin/store/orders/:id/followup-links`, Origin/strict limits,
+bounded body, private/no-store. POST action LINK carries source ID, observed
+updatedAt and UUID. No caller-supplied primary/user/order reassignment. Read-only
+GET creates no thread. Admin Store shows compact candidates/history and explicit
+link/retry controls; Support ticket views show a canonical shared linked banner
+and freeze public/internal composer/status/assignment. API still owns enforcement.
+Native tests: dual/department/held authority, foreign/order/context refusals,
+stale/replay/lost-response, one source/20 quota, simultaneous link/reply/status,
+retained original message/file/private-note bytes and unchanged paid/work/physical
+facts. Browser: real staff link, buyer preserved source/primary navigation and
+disabled composer, error/retry plus themed/mobile/axe. Deliberate linked-write
+guard removal must fail native refusal; additive migration/parity/types/gates.

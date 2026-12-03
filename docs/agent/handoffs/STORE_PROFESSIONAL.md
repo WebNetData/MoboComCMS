@@ -38,9 +38,88 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Tenth slice — explicit duplicate follow-up links (#47)
+
+Ninth slice39 committed `6d045b1a`. Tenth slice47 is locally implemented on the same
+continuation branch after owner-merged PR562. Fifteen of38 implemented;23pending.
+Support Ticket owns nullable primary self-FK/time/UUID/hash in both schemas and
+additive registered migration `20270504120000_store_followup_links`. Existing rows
+stay null. Database requires complete link metadata and CLOSED status, forbids
+self-links and restricts primary deletion. The application chooses only canonical
+`store:orderId`, never a caller-selected target. No bodies/files/private notes move.
+
+Store paid order/current holder-or-order-manager and exact active buyer/owned paid
+invoice/frozen first-party manual line are checked, including refunded quantity.
+Same actor must ALSO hold Support tickets.handle, source department and its existing
+heldByAnother/managesTickets authority. Store management cannot close a Support
+colleague's held ticket by itself. Source must be ordinary same-user/order Support,
+not form/expert, warranty, Pay/appeal, subscription or other workspace. Residual
+subscription names/links/device/issue metadata after detached FKs is excluded too.
+Candidate projection is ID/date/status only. GET never creates a primary thread.
+
+Explicit LINK uses Order lock, original source updatedAt/status/assignment/link-null
+claim, max20 links, exact global UUID/body hash replay and transactional strict audit.
+Source closes without changing response history, assignment, messages or original
+image bytes. Canonical reply claim rejects linked rows even for stale snapshots
+and internal notes; Admin PATCH guards status/assignment and now explicitly checks
+Origin. Source GET is still authorized by original Support policy; buyer sees public
+messages and authenticated original image, never internal notes. Destination
+projection requires exact buyer or actual current Store assignee, even for managers.
+No implicit destination permission or delivery acknowledgment. One generic canonical
+Inbox notice points to the order; canonical Inbox rejects fragments, UI owns anchors.
+
+New Admin OrderFollowupLinks shows metadata/review, explicit link and exact unknown-
+response retry, bounded history and stale-read controls. Shared LinkedStoreFollowup
+banner serves actual TicketCenter and Admin tickets; source composers/reopen/
+assignment are frozen. An unavailable destination has explicit explanatory copy.
+Unused TicketConversation is unchanged; old detail URL redirects to TicketCenter.
+
+Executed evidence:
+- Private UID1000/no-env native followup-links, support-ticket-claim, ticket-workspaces
+  and pause-requests passed. Covers dual/department/held authority, foreign/context/
+  detached-subscription/stale/quota/replay refusal, canonical root, exact original
+  messages/image bytes and authenticated image download, shared stale internal
+  write/status freeze, database CLOSED constraint, actual link/reply race, audit
+  rollback and unchanged paid/work/physical facts. Fresh database
+  mobocom_pay_test_followup_links_20261203 applied276 migrations and passed those four
+  plus unchanged expert-order-ticket (five suites total: followup, claim,
+  expert-ticket, workspaces, pause). Final narrowed metadata/current-assignee native
+  repeated on that database passed. The private expert-order-ticket available-queue
+  assertion initially failed in fixture-crowded data; unchanged fresh run passed.
+-33 Store hub units, TypeScript7.0.2, architecture/source3666/moneyUI3668,
+  schema parity, manifest40releases/16unreleased and diff checks passed. Existing
+  mixed line endings in Admin tickets were preserved for untouched lines; changed
+  text remained identical and runtime was synchronized. No unrelated CRM edit.
+- Four Edge browser scopes/12 distinct views passed: staff select/review makes no
+  write, actual committed response loss and exact key/body retry links once; buyer
+  preserved source/image download and actual primary navigation; Support manager
+  retained private/public history with no composer/reopen/assignment; legacy detail
+  redirect. Actual1440/390 light/dark, scoped axe0/overflow0/API5xx0, screenshots
+  inspected. Initial global repeated-message selector was scoped to selected detail.
+- Post-browser DB proved exactly1 link/notice, original2 public/private messages and
+  protected PNG bytes, original2500 order/line/Invoice/password/assignment/physical
+  PENDING, no Wallet/expert work/completion. Deliberate shared linked-source reply
+  guard removal failed stale internal-write assertion; exact bytes restored and
+  native passed. Initial mutation needle mismatched CRLF and made no change before
+  the corrected executable mutation.15 source/runtime hashes match.
+- Semgrep3rules/13TS files0findings/errors; redacted Gitleaks0. Doctor5 affected
+  components0errors/14reviewed warnings (new banner clean, new panel complexity and
+  body/status heuristic;12inherited). No suppressions; maintainability incomplete.
+  Independent pause_review plus final narrowed-context follow-up found no blocker;
+  read-only source review, no independently executed tests.
+
+[Sanitized receipt](../evidence/store-professional-followup-links-2026-12-03.json).
+No new PR/push, hosted workflow/provider send, production migration/deployment,
+owner app3000 mutation or full Pay release/upgrade stack. Full eraseAccount,
+module-off browser and randomized full financial/assignment races not run.
+Rollback UI/API with linked-source guards retained for existing links; do not
+restore unrestricted old writers or remove history. Private fixtures remain for
+continuation. Next40: customer escalation/manager review/expert-change request,
+extending Store assignment and Support history with no automatic reassignment.
+
 ## Ninth slice — buyer pause proposal and current-holder decision (#39)
 
-Eighth slice53 committed `c6bacfbb`. This ninth slice continues locally on the
+Eighth slice53 committed `c6bacfbb`; ninth slice39 committed `6d045b1a`. Continuation remains on the
 same branch after owner-merged PR562. Fourteen of38 locally implemented;24pending.
 Store owns `OrderPauseRequest`, both schemas and registered additive migration
 `20270503120000_store_pause_requests`. One pending request/order, maximum10 total,

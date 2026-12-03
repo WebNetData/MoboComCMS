@@ -35,6 +35,7 @@ export async function persistTicketReply(
   const claim = await tx.ticket.updateMany({
     where: {
       userId: ticket.userId,
+      storePrimaryTicketId: null,
       ...(!input.internal && (input.staffReply || ticket.expertRequestKey) ? ticketWorkflowWhere(ticket) : { id: ticket.id, department: ticket.department }),
       ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt, status: 'OPEN' } : {}),
     },

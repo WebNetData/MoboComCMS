@@ -1,0 +1,111 @@
+.panel {
+  display: grid;
+  gap: var(--sds-size-space-300);
+  min-inline-size: 0;
+}
+
+.panel :is(h2, h3, p, dl, dd) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel p {
+  line-height: 1.8;
+}
+
+.header {
+  flex-wrap: wrap;
+  gap: var(--sds-size-space-200);
+}
+
+.panel .control {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.control[aria-disabled='true'] {
+  opacity: .6;
+  cursor: default;
+}
+
+.field,
+.review {
+  display: grid;
+  gap: var(--sds-size-space-200);
+  min-inline-size: 0;
+}
+
+.field select {
+  inline-size: min(100%, 28rem);
+}
+
+.review {
+  padding: var(--sds-size-space-300);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.review h3 {
+  font-size: .95rem;
+  font-weight: 600;
+}
+
+.review button {
+  justify-self: start;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sds-size-space-200) var(--sds-size-space-600);
+}
+
+.facts dt,
+.meta {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.facts dd,
+.historyRows time {
+  font-variant-numeric: tabular-nums;
+}
+
+.history {
+  border-block-start: 1px solid var(--border);
+}
+
+.history summary {
+  padding-block: var(--sds-size-space-300) var(--sds-size-space-200);
+  cursor: pointer;
+}
+
+.historyRows {
+  list-style: none;
+  display: grid;
+  margin: 0;
+  padding: 0 var(--sds-size-space-100);
+  max-block-size: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.historyRows li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sds-size-space-100) var(--sds-size-space-400);
+  padding-block: var(--sds-size-space-200);
+}
+
+.historyRows li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.panel :is(button, select, summary, h2, .historyRows):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
