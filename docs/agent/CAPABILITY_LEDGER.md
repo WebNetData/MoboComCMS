@@ -4,11 +4,15 @@ composer,3 native suites/29 units/4 browser views/no preview writes/one manual s
 Local44 validated: exact-buyer queue bands and canonical observed-start windows,
 honest unknown/wait states;3 native suites/31 unit groups/6 browser views, detected
 provenance mutation restored,7 matched source/runtime hashes. Eleven of38 locally
-implemented,27pending; no new continuation PR/deployment.
+implemented at slice6. Local41 adds opposite-party viewport timestamps and separate
+canonical SMS status;4 PG suites/32 units/6 distinct browser views plus cold ticket
+repeat, unchanged workflow/money proof, mutation restored and17 source/runtime hashes.
+Twelve of38 locally implemented,26pending;41 independent review unavailable due
+reviewer quota. No new continuation PR/deployment.
 First eight owner-merged PR562/main babd17fc. Local4 passed6 native PG suites,
 29 units,12 browser views, source review, start-guard mutation/restoration and17
 source/runtime hashes; original input history and financial snapshots preserved.
-Later counts below are slice-specific history; current remaining count is27.
+Later counts below are slice-specific history; current remaining count is26.
 Seven native PG suites,67 units, types/scoped gates,20 actual themed/mobile scoped
 axe-clean views, native stale-review mutation detection, exact original source
 restoration and37 source/runtime hashes in slice1. Slice2 adds3 native PG suites,

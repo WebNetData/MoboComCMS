@@ -42,7 +42,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |38|Traceable batch recall and per-order remediation|Store code/file inventory, Notifications|Audit pending|
 |39|Customer pause request with expert decision|Store expert work, Support|Audit pending|
 |40|Escalation/manager review/expert change request|Store, Support|Audit pending|
-|41|Sent/failed/actually-viewed message state|Support, Inbox|Audit pending|
+|41|Sent/failed/actually-viewed message state|Support, Inbox|Locally validated: canonical SMS-copy metadata and opposite-party viewport receipts; independent review pending|
 |43|Scoped internal specialist consultation|Store, Support, Identity|Audit pending|
 |44|Approximate queue position/start window|Store expert operations|Locally validated: exact-buyer read-only queue bands, observed-start windows and honest unknown states|
 |45|Personalized previewed canned replies|Store, Support|Implemented; native safe context/manual-send guards and4 actual browser views passed|
@@ -211,3 +211,26 @@ nonqueued state means explicit unknown/unavailable reason. No invented ETA.
 Return asOf and basis/sample bucket, no individual history. Read-only projection,
 no new queue/job, money/fulfillment mutation or notice. Browser refresh/loading/
 error, RTL/theme/mobile and native owner/filter/privacy/history/unknown checks.
+
+## Message registration, SMS copy and actual view (#41)
+
+Support TicketMessage stores nullable first recipientViewedAt, no fabricated
+backfill. Registration means persisted message, SMS status means only the existing
+notification job/provider result (accepted is not handset delivery), and viewed
+means the opposite party's focused visible conversation rendered that exact public
+message in the viewport for750ms. No write on GET, background polling, notification
+readAt or hidden/offscreen rendering. No claim that a person understood the text.
+
+Origin/strict-limit/bounded POST accepts only exact public opposite-party message
+IDs in the canonical store:order thread, active paid buyer or current authorized
+holder. No client timestamp; first server timestamp is immutable/idempotent. Shared
+Order locking serializes holder changes; receipts do not modify workflow/version,
+money or delivery. Viewing is never required to finish. Forms/ordinary Support
+remain unchanged. Existing buyer order and ticket entry points and staff thread
+observe visibility; own sent messages show registration/view status and staff SMS
+copy projection. Missing/deleted delivery evidence remains unknown. No phone,
+provider error text, job payload, credentials or other identity is returned.
+
+Prove owner/holder/Origin/internal/own-message/foreign-ID refusal, replay timestamp,
+unchanged ticket workflow/financial facts, read-only GET, actual visible/hidden/
+offscreen browser behavior and provider-accepted/failed/unknown fixture projection.

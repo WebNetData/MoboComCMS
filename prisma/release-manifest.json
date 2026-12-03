@@ -1202,6 +1202,7 @@
     "20270427120000_store_delivery_revisions",
     "20270428120000_store_input_amendments",
     "20270429120000_store_work_started_at",
-    "20270430120000_store_amendment_start_history"
+    "20270430120000_store_amendment_start_history",
+    "20270501120000_ticket_message_views"
   ]
 }

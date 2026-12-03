@@ -38,6 +38,71 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Seventh slice — registered, SMS-copy and viewed messages (#41)
+
+Sixth slice44 is committed locally as `f9cdd670`. This slice extends existing
+Support messages and Inbox projection; twelve of38 locally implemented,26pending.
+Support `TicketMessage.recipientViewedAt` is additive/nullable with no inferred
+history; both schemas and registered migration `20270501120000_ticket_message_views`.
+Support `message-receipts` updates only exact public opposite-party message IDs
+in canonical store:order thread; first server timestamp claimed only while null.
+Store buyer/staff `/conversation/seen` and `/expert-ticket/seen` POST routes require
+Origin/strict limit/bounded IDs, exact active paid buyer+owned paid invoice or current
+authorized holder, and same Order lock as reassignment/erasure. No Order/Ticket
+workflow/version, financial, fulfillment or acknowledgment mutation/requirement.
+
+Notifications owns a bounded read-only SMS copy projection through existing Inbox
+dedupe keys and delivery jobs. Queue DONE alone is not success; actual SENT provider
+result becomes accepted, FAILED/SKIPPED/UNKNOWN remain separate; expired/deleted
+evidence stays unknown. No phone, provider error/body/log/job/recipient identity leaks.
+Inbox readAt is never used as message view. Existing exact-holder/buyer thread GETs
+project receipts, remain read-only/no-store; Forms/ordinary Support unchanged.
+Thin receipt UI and shared `useMessageViews` observe actual bubbles in the buyer
+order, both customer ticket entry points and current staff thread. Focused visible
+viewport750ms, center-point occlusion check and overlay-close recheck; batched writes,
+abort/cleanup/backoff and no polling-based receipt. It records display, not proof
+that a human read/understood text or a tamperproof recipient assertion.
+
+Executed: incremental migration in existing private DB and all273 migrations from
+empty new `mobocom_pay_test_receipts_20261203` owned by the same non-superuser role.
+UID1000/no-env native store-message-receipts, expert-order-ticket, expert-delivery
+and customer-workspace passed. Existing expert-ticket's unchanged25-item queue
+assertion was starved by retained older synthetic work in populated task DB; same
+suite passed on new empty DB. Native receipts cover exact buyer/holder/Origin,
+internal/own/foreign/invalid-batch refusal, first-timestamp replay, handoff fence,
+read-only GET and Inbox readAt independence, separate erased paid/unpaid sources,
+unchanged workflow/Invoice/Wallet and honest accepted/failed/skipped/unknown SMS.
+Initial test attempted forbidden PAID→VOID and erased-user resurrection; replaced
+with independent synthetic sources, preserving database invariants. Deliberately
+removing opposite-party guard failed own-message422 assertion; exact runtime source
+restored and native suite passed. No provider send ran.
+
+Final32 Store hub unit groups, TypeScript7.0.2, architecture/source3643, schema parity,
+manifest40releases/13unreleased and diff passed. Doctor6files exits0/14warnings,
+0errors; new receipt/hook clean, existing shared complexity/loading/effect/formatter/
+status/button advisories retained, maintainability subcheck incomplete. Scoped
+Semgrep16files/3rules and redacted Gitleaks0;17 source/runtime hashes matched.
+
+Actual isolated Edge final6 distinct views: staff1440/390 light/dark, buyer390light,
+TicketCenter390light, all scoped axe0/overflow0/API5xx0. Actual offscreen, unfocused
+and covered bubble writes none; foreground uncovered bubble writes exact IDs.
+Playwright forces focus, so native CDP focus emulation was explicitly disabled for
+the unfocused assertion, without bypassing product checks. Buyer sees staff view,
+staff sees buyer view and separate provider acceptance; direct SMS-linked TicketCenter
+also generated a new actual receipt in a separate cold run. Combined Next compilation
+hit memory threshold once; isolated cold and final complete scoped runs passed.
+Inherited PWA prompt dismissed using actual Later button for final visible screenshots.
+Post-browser PostgreSQL verified both public timestamps, private note null, original
+paid2500 invoice/Order/PENDING ticket/delivery and no Wallet row. Screenshots inspected.
+[Sanitized receipt](../evidence/store-professional-message-receipts-2026-12-03.json).
+
+Independent review **not run**: existing reviewer exhausted usage quota after44
+and next-slice audits; no independent approval/release-readiness claim. No live
+Figma/provider/production/new PR/hosted workflow/full eraseAccount test. Private
+synthetic fixture and second empty-origin DB retained for authorized continuation.
+Rollback hides receipt UI/routes while retaining additive nullable field and history;
+do not infer historical views or gate delivery. Continue remaining accepted slices.
+
 ## Sixth slice — own-order queue and start window (#44)
 
 Fifth slice45 is committed locally as `c500acd0`. This sixth slice extends the

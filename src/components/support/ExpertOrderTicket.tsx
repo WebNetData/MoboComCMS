@@ -10,6 +10,8 @@ import type { ProductDeliveryTemplate } from '@/modules/store/domain/delivery-de
 import DeliveredDetails from '@/components/store/DeliveredDetails'
 import SecureRequests from '@/components/store/order-conversation/SecureRequests'
 import s from './ExpertOrderTicket.module.css'
+import MessageReceipt from './MessageReceipt'
+import { useMessageViews } from './useMessageViews'
 import OrderReplyDraftPicker from './OrderReplyDraftPicker'
 import type { OrderReplyContext } from '@/modules/support/domain/reply-drafts'
 
@@ -65,6 +67,7 @@ export default function ExpertOrderTicket({ endpoint, writable = true, allowComp
 
   const ticket = snapshot.ticket
   const isFormExpert = endpoint.includes('/forms/')
+  useMessageViews(panel, !isFormExpert && writable ? `${endpoint}/seen` : null, ticket?.messages.filter(message => !message.staff && !message.receipt?.viewedAt).map(message => message.id) || [])
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !compose) return
@@ -90,7 +93,7 @@ export default function ExpertOrderTicket({ endpoint, writable = true, allowComp
     <header className={s.head}><div><h3 id={titleId}>گفت‌وگو با مشتری</h3><small>{ticket ? `تیکت ${ticket.id.toLocaleString('fa-IR')} · ${STATUS[ticket.status] || ticket.status}` : snapshot.delivery ? 'سفارش تکمیل شده' : 'گفت‌وگویی برای این سفارش باز نشده'}</small></div><button type="button" className="btn btn-ghost" disabled={!loaded || busy} onClick={() => { setError(''); setVersion(value => value + 1) }}>تازه‌سازی</button></header>
     {error && <p className={s.error} role="alert">{error}</p>}{notice && <p className={s.notice} role="status">{notice}</p>}
     {!loaded && <p className={s.hint} role="status">در حال دریافت گفتگو…</p>}
-    {ticket && <ol className={s.thread} aria-label="پیام‌های سفارش" tabIndex={0}>{ticket.messages.map(item => <li key={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? 'کارشناس' : 'مشتری'}</b>{item.createdAt && <time>{new Date(item.createdAt).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</time>}</div><p dir="auto">{item.text}</p><TicketAttachmentList files={item.attachments} /></li>)}</ol>}
+    {ticket && <ol className={s.thread} aria-label="پیام‌های سفارش" tabIndex={0}>{ticket.messages.map(item => <li key={item.id} data-message-id={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? 'کارشناس' : 'مشتری'}</b>{item.createdAt && <time>{new Date(item.createdAt).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</time>}</div><p dir="auto">{item.text}</p><TicketAttachmentList files={item.attachments} />{!isFormExpert && item.staff && <MessageReceipt value={item.receipt} showSms />}</li>)}</ol>}
     {snapshot.delivery && <section className={s.result} aria-label="نتیجهٔ ثبت‌شده برای مشتری"><h4>نتیجهٔ تحویل</h4>{snapshot.delivery.deliveredAt && <time>{new Date(snapshot.delivery.deliveredAt).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })}</time>}<DeliveredDetails orderId={snapshot.delivery.orderId} items={snapshot.delivery.items} note={snapshot.delivery.note} files={snapshot.delivery.files} downloadBase={`/api/admin/store/orders/${snapshot.delivery.orderId}`} /></section>}
     {orderId > 0 && !isFormExpert && snapshot.secureInputActive !== false && !snapshot.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="staff" disabled={!writable || busy} />}
       {writable && (ticket?.status !== 'CLOSED' || Boolean(snapshot.delivery?.deliveredAt)) && <div className={s.actions}>

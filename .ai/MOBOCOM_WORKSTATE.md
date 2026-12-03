@@ -18,7 +18,15 @@ Sixth slice44 adds exact-buyer read-only queue bands and canonical-observed-star
 windows with explicit unknown/wait states. Three native PG suites,31 Store hub
 units/types/gates,6 actual themed/mobile axe-clean views, source review, detected/
 restored provenance mutation and7 source/runtime hashes passed. Eleven of38 locally
-implemented;27remain. Next continue audited remaining features; genuine preorder
+implemented at slice6. Seventh slice41 adds nullable first opposite-party message
+views and canonical SMS-copy projection, no GET/inbox-read inference or fulfillment
+gate. Four native suites (unchanged expert-ticket on fresh273-migration DB),32 Store
+units/types/gates,6 distinct actual scoped themed/mobile browser views plus cold
+TicketCenter repeat, post-browser DB proof and detected/restored opposite-party
+mutation passed. Seventeen runtime/source hashes match. New UI/hook Doctor clean;
+shared components retain14 warnings. Independent reviewer quota exhausted, this
+slice has no independent review. Twelve of38 locally implemented;26remain.
+Next continue audited remaining features; genuine preorder
 needs future allocation/release gates, not a mere label. Latest full evidence is
 in the existing Store professional handoff and customer-queue receipt.
 No hosted workflow/deployment/merge ran. The PR branch remains unchanged while

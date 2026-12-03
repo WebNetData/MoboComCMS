@@ -3,6 +3,7 @@ import { richTextToPlain, sanitizeMessage } from '@/shared/content/sanitize'
 import { EXPERT_AUTHENTICATION_REQUEST, EXPERT_TICKET_SECURITY, type ExpertOrderTicket } from '@/modules/support/domain/expert-order-ticket'
 import { notifyTicketReply, persistTicketReply } from '@/modules/support/server/ticket-reply'
 import { ticketWorkflowSelect } from '@/modules/support/server/ticket-workflow'
+import { orderMessageReceipts } from '@/modules/support/server/message-receipts'
 import { recordExpertWorkWait } from '@/modules/support/server/expert-work-wait'
 import { ticketAttachmentRows, type TicketFile } from '@/modules/support/server/ticket-attachments'
 import { notifyOrderActionRequired } from '@/modules/store/server/order-conversation'
@@ -19,18 +20,19 @@ function where(context: Context) {
   return { expertRequestKey: context.key, userId: context.userId, orderId: context.orderId }
 }
 
-export async function readExpertOrderTicket(client: TicketReader, context: Context): Promise<ExpertOrderTicket | null> {
+export async function readExpertOrderTicket(client: Prisma.TransactionClient, context: Context): Promise<ExpertOrderTicket | null> {
   const ticket = await client.ticket.findUnique({
     where: where(context),
     select: {
       id: true, status: true,
-      messages: { where: { internal: false }, orderBy: { id: 'desc' }, take: 100, select: { id: true, fromAdmin: true, body: true, createdAt: true, attachments: true } },
+      messages: { where: { internal: false }, orderBy: { id: 'desc' }, take: 100, select: { id: true, fromAdmin: true, body: true, createdAt: true, attachments: true, recipientViewedAt: true } },
     },
   })
   if (!ticket) return null
+  const receipts = context.key.startsWith('store:') ? await orderMessageReceipts(client, { ...context, ticketId: ticket.id }, ticket.messages) : null
   return {
     id: ticket.id, status: ticket.status, version: ticket.messages[0]?.id ?? null,
-    messages: ticket.messages.reverse().map(({ id, fromAdmin, body, createdAt, attachments }) => ({ id, staff: fromAdmin, text: richTextToPlain(body, 4000), createdAt: createdAt.toISOString(), attachments: attachments.map(file => ({ id: file.id, name: file.originalName, mimeType: file.mimeType, size: file.size, url: `/api/tickets/${ticket.id}/attachments/${file.id}` })) })),
+    messages: ticket.messages.reverse().map(({ id, fromAdmin, body, createdAt, attachments }) => ({ id, ...(receipts ? { receipt: receipts.get(id) } : {}), staff: fromAdmin, text: richTextToPlain(body, 4000), createdAt: createdAt.toISOString(), attachments: attachments.map(file => ({ id: file.id, name: file.originalName, mimeType: file.mimeType, size: file.size, url: `/api/tickets/${ticket.id}/attachments/${file.id}` })) })),
   }
 }
 

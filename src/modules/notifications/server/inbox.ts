@@ -1,3 +1,5 @@
+export { smsCopyStatuses } from './copy-status'
+
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'
 import { isMarketingKind } from '@/modules/automation/domain/engagement'

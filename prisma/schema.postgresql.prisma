@@ -820,6 +820,8 @@ model TicketDepartment {
 }
 
 model TicketMessage {
+  /// First opposite-party viewport receipt; null is unknown, never inferred from polling.
+  recipientViewedAt DateTime?
   id        Int      @id @default(autoincrement())
   ticketId  Int
   userId    Int

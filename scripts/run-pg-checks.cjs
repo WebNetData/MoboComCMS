@@ -10,6 +10,7 @@ const CHECKS = [
   'store-input-amendments',
   'store-reply-drafts',
   'store-customer-queue',
+  'store-message-receipts',
   'store-checkout-review',
   'store-customer-workspace',
   'store-mixed-secure',

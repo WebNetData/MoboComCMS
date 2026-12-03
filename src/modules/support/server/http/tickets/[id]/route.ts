@@ -15,6 +15,7 @@ import { notifyOrderCustomerReply } from '@/modules/store/server/order-conversat
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
+import { orderMessageReceipts } from '@/modules/support/server/message-receipts'
 import { containsExpertSecret } from '@/modules/support/domain/expert-order-ticket'
 
 export async function GET(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
@@ -38,7 +39,8 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
   const payLinkAllowed = ticket.payPaymentId && (staffView
     ? Boolean(await requirePerm(req, 'mobocom-pay.manage'))
     : Boolean(await db.payPayment.count({ where: { id: ticket.payPaymentId, payerAccountId: user.id } })))
-  return ok({
+  const receipts = storeContext ? await orderMessageReceipts(db, { orderId: ticket.orderId!, userId: ticket.userId, ticketId: ticket.id }, ticket.messages.filter(message => !message.internal)) : null
+  const response = ok({
     id: ticket.id,
     subject: ticket.subject,
     status: ticket.status,
@@ -77,6 +79,7 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     firstResponseAt: staffView ? ticket.firstResponseAt : undefined,
     messages: ticket.messages.filter(m => staffView || !m.internal).map((m) => ({
       id: m.id,
+      ...(receipts ? { receipt: receipts.get(m.id) } : {}),
       fromAdmin: m.fromAdmin,
       internal: m.internal,
       body: renderMessage(m.body),
@@ -84,6 +87,8 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
       attachments: m.attachments.map(file => ({ id: file.id, name: file.originalName, mimeType: file.mimeType, size: file.size, url: `/api/tickets/${ticket.id}/attachments/${file.id}` })),
     })),
   })
+  response.headers.set('Cache-Control', 'private, no-store')
+  return response
 }
 
 export async function POST(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
