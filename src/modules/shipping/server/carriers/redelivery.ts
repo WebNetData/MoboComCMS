@@ -6,7 +6,7 @@ import { ShippingError } from '@/modules/shipping/domain/shipping'
 import { tehranDay } from '@/shared/time/day'
 import { auditShipment, type ShipmentAudit } from './parcels'
 import { lockShipmentOrders } from './consolidation'
-import { orderDispatchPlan } from './dispatch-plan'
+import { orderDispatchPlan } from '@/modules/shipping/server/dispatch-plan'
 
 export async function recordRedelivery(shipmentId: number, parcelId: number, input: Record<string, unknown>, audit: ShipmentAudit) {
   return db.$transaction(async tx => {

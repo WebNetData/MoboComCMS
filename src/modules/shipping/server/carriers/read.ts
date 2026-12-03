@@ -11,7 +11,7 @@ import { getCarrierSettings } from './settings'
 import { FAILED_ATTEMPT, RETRY_PLANNED } from '@/modules/shipping/domain/redelivery'
 import { tehranDay } from '@/shared/time/day'
 import { readReadyFirstDispatch, type PhysicalDispatchLine } from '@/modules/shipping/domain/physical-dispatch-plan'
-import { dispatchOrderSelection } from './dispatch-plan'
+import { dispatchOrderSelection } from '@/modules/shipping/server/dispatch-plan'
 
 const parse = (raw: string) => { try { return JSON.parse(raw || '{}') as Record<string, unknown> } catch { return {} } }
 const str = (raw: unknown) => typeof raw === 'string' ? raw : ''

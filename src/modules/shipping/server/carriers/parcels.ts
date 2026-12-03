@@ -8,7 +8,7 @@ import { canMoveTo } from '@/modules/store/domain/store'
 import { ShippingError } from '@/modules/shipping/domain/shipping'
 import { cleanTrackingCode, isShipmentStatus, nextShipmentStatuses, type CarrierSettings } from '@/modules/shipping/domain/carriers'
 import { lockShipmentOrders } from './consolidation'
-import { orderDispatchPlan } from './dispatch-plan'
+import { orderDispatchPlan } from '@/modules/shipping/server/dispatch-plan'
 
 export type ShipmentAudit = Pick<AdminAuditInput, 'req' | 'actor'>
 export const auditShipment = (tx: Prisma.TransactionClient, audit: ShipmentAudit | undefined, action: string, id: number, metadata: Record<string, unknown> = {}) => audit ? auditAdminStrict({ ...audit, action: `shipping.${action}`, targetType: 'shipment', targetId: id, metadata }, tx) : Promise.resolve()

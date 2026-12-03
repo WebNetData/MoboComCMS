@@ -63,7 +63,7 @@ export async function refundReturn(input: { id: number; actorId: number | null; 
     : await run(async (tx) => {
       await lockOrder(tx, row.orderId)
       if (row.kind === 'CANCEL') {
-        const { splitHandoffExists } = await import('@/modules/shipping/server/carriers')
+        const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
         if (await splitHandoffExists(tx, row.orderId)) throw new StoreError('بخشی از سفارش ارسال شده و بازپرداخت کل سفارش ممکن نیست', 409, 'PARTIAL_DISPATCH')
       }
       const others = await tx.returnRequest.aggregate({ where: { orderId: row.orderId, status: 'REFUNDED', id: { not: row.id } }, _sum: { refundMinor: true } })

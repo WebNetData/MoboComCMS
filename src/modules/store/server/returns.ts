@@ -102,7 +102,7 @@ async function orderEligibility(order: LoadedOrder, settings: ReturnSettings, he
     codes: held.size > 0,
   }, settings)
   if (view.cancel) {
-    const { splitHandoffExists } = await import('@/modules/shipping/server/carriers')
+    const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
     if (await splitHandoffExists(client, order.id)) return { ...view, cancel: false, reason: 'بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست.' }
   }
   return view
@@ -356,7 +356,7 @@ export async function decideReturn(input: { id: number; action: 'approve' | 'rej
     if (!pending) throw new StoreError('وضعیت درخواست تغییر کرده است؛ صفحه را تازه کنید', 409, 'CONFLICT')
     await lockOrder(tx, pending.orderId)
     if (status === 'APPROVED' && pending.kind === 'CANCEL') {
-      const { splitHandoffExists } = await import('@/modules/shipping/server/carriers')
+      const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
       if (await splitHandoffExists(tx, pending.orderId)) throw new StoreError('بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست', 409, 'PARTIAL_DISPATCH')
     }
     const changed = await tx.returnRequest.updateMany({ where: { id: input.id, status: 'REQUESTED' }, data: { status, adminNote: note, decidedBy: input.actorId, decidedAt: new Date() } })

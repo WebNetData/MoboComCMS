@@ -13,6 +13,7 @@ const { orderPacking, saveOrderPacking, assertOrderDispatchReady } = load('src/m
 const { createShipment, updateShipment, updateShipmentParcel, orderShipment, publicTracking } = load('src/modules/shipping/server/carriers.ts')
 const { transitionOrder } = load('src/modules/store/server/orders.ts')
 const { customerReturnInfo, decideReturn, refundReturn } = load('src/modules/store/server/returns.ts')
+const { refundPaidInvoice } = load('src/modules/billing/server/order-closure.ts')
 const stamp = 'ready-first-packing-' + randomUUID()
 let manager, buyer, product, order
 const terms = JSON.stringify({ preorder: { expectedOn: '2027-01-23', delayPolicy: 'در صورت تأخیر فروشگاه اطلاع می‌دهد.' } })
@@ -69,6 +70,11 @@ async function main() {
   assert.equal(await stage(), 'PROCESSING', 'one delivered parcel does not close the order')
   assert.equal((await customerReturnInfo(buyer.id, order.id)).eligibility.cancel, false)
   await assert.rejects(transitionOrder({ orderId: order.id, to: 'CANCELLED', actorId: manager.id, restock: true }), error => error.code === 'PARTIAL_DISPATCH')
+  const invoice = await db.invoice.findUniqueOrThrow({ where: { orderId: order.id } })
+  const financeRefund = await refundPaidInvoice(invoice, { totalMinor: 12000n, walletMinor: 12000n, actorId: manager.id, by: 'synthetic-only' })
+  assert.equal(financeRefund.status, 409)
+  assert.equal(await db.payment.count({ where: { invoiceId: invoice.id } }), 0)
+  assert.equal((await db.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, 'PAID')
   const staleCancel = await db.returnRequest.create({ data: {
     userId: buyer.id, orderId: order.id, number: stamp, kind: 'CANCEL', requestedMinor: 12000n, currency: 'IRT',
   } })

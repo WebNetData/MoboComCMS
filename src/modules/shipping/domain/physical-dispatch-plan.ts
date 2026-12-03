@@ -1,5 +1,5 @@
 import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
-import { ShippingError } from './shipping'
+import { ShippingError } from '@/modules/shipping/domain/shipping'
 
 export type PhysicalDispatchChoice = 'COMBINED' | 'READY_FIRST'
 export type PhysicalDispatchLine = {

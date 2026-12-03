@@ -119,6 +119,12 @@ The existing returns window starts after the aggregate physical delivery.
 Local browser verification used a synthetic wallet.
 [Executed evidence](../evidence/store-professional-ready-first-2026-12-04.json).
 
+The direct Billing invoice refund also checks actual parcel handoff under the
+Order lock before claiming the invoice or creating a money row. Seven fresh
+PostgreSQL suites including order closure passed. A separately reviewed
+regression verified refusal with the invoice still paid and no payment or
+wallet entry. Fully delivered and legacy orders retain the existing path.
+
 Store professional slice1 extends canonical Checkout with an explicit read-only
 preview path and optional expectedReview comparison before placement. Existing
 commands and idempotent replay retain their semantics. Prices, promotions,

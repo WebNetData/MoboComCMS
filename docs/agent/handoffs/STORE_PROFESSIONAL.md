@@ -27,6 +27,9 @@ and stale-approval and refund regressions passed, and the reviewer
 confirmed the correction. Synthetic records and tariff settings were removed.
 [Executed evidence](../evidence/store-professional-ready-first-2026-12-04.json).
 
+The follow-up extends the same handoff fence to Billing's direct invoice
+refund. The independent re-review and seven fresh PostgreSQL suites passed.
+
 Thirty-five of 38 features are locally verified. Remaining IDs are
 13, 29 and 36.
 

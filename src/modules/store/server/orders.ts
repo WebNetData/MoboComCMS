@@ -503,7 +503,7 @@ export async function transitionOrder(input: {
     if (['PACKED', 'SHIPPED', 'DELIVERED'].includes(to)) await assertOrderDispatchReady(tx, input.orderId)
     if (!virtual && to === 'CANCELLED') {
       await lockOrderDispatch(tx, input.orderId)
-      const { splitHandoffExists } = await import('@/modules/shipping/server/carriers')
+      const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
       if (await splitHandoffExists(tx, input.orderId)) {
         throw new StoreError('بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست', 409, 'PARTIAL_DISPATCH')
       }
@@ -516,7 +516,7 @@ export async function transitionOrder(input: {
       if (membership && membership.consolidation.shipmentId !== input.sourceShipmentId) {
         throw new StoreError('وضعیت ارسال مشترک را از بارنامهٔ آن تغییر دهید', 409, 'CONSOLIDATION_PENDING')
       }
-      const { orderDispatchPlan } = await import('@/modules/shipping/server/carriers')
+      const { orderDispatchPlan } = await import('@/modules/shipping/server/dispatch-plan')
       if (await orderDispatchPlan(tx, input.orderId) && !await tx.shipment.findFirst({
         where: { id: input.sourceShipmentId ?? 0, orderId: input.orderId }, select: { id: true },
       })) {

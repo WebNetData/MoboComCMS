@@ -51,6 +51,11 @@ export async function refundPaidInvoice(invoice: Invoice & { gateway?: { provide
   const claim = await db.$transaction(async (tx) => {
     if (orderId) {
       await lockOrder(tx, orderId)
+      const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
+      if (await splitHandoffExists(tx, orderId)) {
+        const delivery = await tx.productDelivery.findUnique({ where: { orderId }, select: { status: true } })
+        if (delivery?.status !== 'DELIVERED') return 'PARTIAL_DISPATCH'
+      }
       if(await tx.hostingOperation.count({where:{orderId,status:{in:['QUEUED','RUNNING','PENDING','UNKNOWN','BLOCKED']}}}))return 'HOSTING'
       if (await tx.returnRequest.count({ where: { orderId, status: { in: ['REQUESTED', 'APPROVED', 'REFUNDED'] } } })) return 'RETURNS'
     }
@@ -65,6 +70,7 @@ export async function refundPaidInvoice(invoice: Invoice & { gateway?: { provide
     return 'CLAIMED'
   })
   if (claim === 'HOSTING') return { ok: false, status: 409, message: 'نتیجهٔ عملیات سرویس یا دامنه هنوز قطعی نیست؛ ابتدا از مرکز عملیات کلاد بررسی کنید' }
+  if (claim === 'PARTIAL_DISPATCH') return { ok: false, status: 409, message: 'بخشی از سفارش ارسال شده و بازپرداخت کل فاکتور پیش از تعیین وضعیت همهٔ بسته‌ها در دسترس نیست' }
   if (claim === 'RETURNS') return { ok: false, status: 409, message: 'این سفارش درخواست لغو یا مرجوعی دارد؛ بازپرداخت را از صفحهٔ همان درخواست انجام دهید' }
   if (claim === 'GONE') return { ok: false, status: 409, message: 'وضعیت فاکتور تغییر کرده است؛ صفحه را تازه کنید' }
 

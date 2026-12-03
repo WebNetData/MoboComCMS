@@ -21,7 +21,7 @@ import { getCarrierSettings } from './settings'
 import { linesWeight } from './quotes'
 import { parcelDrafts, auditShipment, syncShipmentOrders, type ShipmentAudit } from './parcels'
 import { claimConsolidation, lockShipmentOrders, publishConsolidation } from './consolidation'
-import { orderDispatchPlan } from './dispatch-plan'
+import { orderDispatchPlan } from '@/modules/shipping/server/dispatch-plan'
 const parse = (raw: string | null | undefined): Record<string, unknown> => { try { return JSON.parse(raw || '{}') } catch { return {} } }
 const str = (raw: unknown) => typeof raw === 'string' ? raw : ''
 async function senderProfile(settings: CarrierSettings) {
