@@ -1,0 +1,25 @@
+.basket {
+  display: grid;
+  gap: var(--sds-size-space-200, 8px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.basket li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(6rem, auto)) auto;
+  align-items: end;
+  gap: var(--sds-size-space-300, 12px);
+  min-width: 0;
+  padding: var(--sds-size-space-300, 12px);
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-200, 8px);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .basket li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .basket li > strong { grid-column: 1 / -1; }
+  .basket li > button { justify-self: start; }
+}

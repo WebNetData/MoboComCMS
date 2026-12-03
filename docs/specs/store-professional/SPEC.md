@@ -32,7 +32,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |18|Product/region/plan activation guide|Catalog purchase terms, Store|Implemented; units and actual scoped guides passed|
 |19|Scheduled digital gifts with secure recipient access|Store gifts, Identity, Notifications|Audit pending|
 |20|Checkout funnel reporting by product/device/stage|Analytics, Store reports|Verified locally on PostgreSQL and in the purchase and report browser flows|
-|21|Admin purchase/shipping simulator without a real sale|Checkout policy, Shipping|Audit pending|
+|21|Admin purchase/shipping simulator without a real sale|Checkout policy, Shipping|Verified locally with shared buyer carrier quotes and two browser layouts|
 |29|Deposit and remaining balance before delivery|Billing, Wallet, Store|Audit pending|
 |31|Short-lived buyer readiness for live secure input|Store secure requests, Inbox|Verified locally on PostgreSQL and in the buyer and assigned expert browser flows|
 |33|Combined vs ready-first physical delivery choice|Shipping, Checkout|Audit pending|

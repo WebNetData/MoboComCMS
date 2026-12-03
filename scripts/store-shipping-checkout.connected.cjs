@@ -93,6 +93,39 @@ async function main() {
   assert.equal(response.status, 200); const quote = await response.json(), option = quote.options.find(row => row.ok)
   assert(option, JSON.stringify(quote)); assert.equal(option.feeMinor, '500'); assert.equal(quote.itemsTotal, 9000)
   assert.equal(option.free, false, 'virtual products cannot unlock physical free shipping')
+  const simulator = '/api/admin/shipping/simulator'
+  const simulation = { province: address.province, city: address.city, geo: { lat: address.lat, lng: address.lng }, lines: [{ productId: products[0], quantity: 1 }] }
+  const simulate = (body, origin = true) => api.POST_simulatorQuote(req(simulator, 'POST', body, origin))
+  assert.equal((await simulate(simulation)).status, 403)
+  viewer = staff
+  assert.equal((await simulate(simulation, false)).status, 403)
+  const found = await api.GET_simulatorProducts(req(simulator + '?q=' + stamp))
+  assert.deepEqual((await found.json()).products.map(row => row.id), [products[0]])
+  const beforeSimulation = await Promise.all([db.order.count(), db.invoice.count(), db.cart.count(), db.shipment.count(), db.inventoryReservation.count()])
+  const narrowCap = await (await simulate(simulation)).json()
+  assert(!narrowCap.options.some(row => row.ok), 'the ordinary price exceeds the carrier cap without the buyer promotion')
+  await carriers.saveCarrierSettings({ ...config, carriers: [{ ...carrier, maxOrderRial: 0 }] })
+  const near = await (await simulate(simulation)).json()
+  viewer = buyer
+  const buyerStandard = await (await api.GET_quotes(req(`/api/shipping/quotes?addressId=${address.id}`))).json()
+  assert.equal(near.options.find(row => row.ok).fee, Number(buyerStandard.options.find(row => row.ok).feeMinor))
+  viewer = staff
+  assert.equal(near.options.find(row => row.ok).total, 1500)
+  const far = await (await simulate({ ...simulation, province: 'تهران', city: 'تهران', geo: { lat: 35.72, lng: 51.39 } })).json()
+  assert(!far.options.some(row => row.ok))
+  assert.equal((await simulate({ ...simulation, lines: [{ productId: products[1], quantity: 1 }] })).status, 404)
+  await carriers.saveCarrierSettings({ ...config, carriers: [
+    { ...carrier, maxOrderRial: 0 },
+    { ...carrier, id: 'qa-collect', name: 'باربری آزمایشی', pricing: 'collect', areaIds: [], maxOrderRial: 0, extraRial: 1000 },
+  ] })
+  const largeBasket = await (await simulate({ ...simulation, lines: [{ productId: products[0], quantity: 2 }] })).json()
+  assert.equal(largeBasket.options.find(row => row.carrierId === carrier.id).free, true)
+  const collect = largeBasket.options.find(row => row.carrierId === 'qa-collect')
+  assert(collect.ok && collect.collect && collect.fee === 100 && collect.total === 2100)
+  assert(largeBasket.weightGrams > near.weightGrams)
+  assert.deepEqual(await Promise.all([db.order.count(), db.invoice.count(), db.cart.count(), db.shipment.count(), db.inventoryReservation.count()]), beforeSimulation)
+  await carriers.saveCarrierSettings(config)
+  viewer = buyer
   const command = { userId: buyer.id, lines: products.map(productId => ({ productId, quantity: 1 })), addressId: address.id, carrierId: carrier.id, discountCode: promotion.code, payWith: 'wallet', siteUrl: 'http://localhost', idempotencyKey: randomUUID(), expectedShipping: { carrierId: carrier.id, feeMinor: option.feeMinor, currency: 'IRT', revision: quote.revision } }
   await carriers.saveCarrierSettings({ ...config, enabled: false })
   const cartApi = load('src/modules/store/server/http/routes.ts')

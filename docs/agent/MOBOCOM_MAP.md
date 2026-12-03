@@ -1,3 +1,7 @@
+Store professional #31 extends the Store secure-request pane with an
+assignment-bound readiness signal and Inbox notice. #21 connects the
+shipping calculator to Catalog variants and the buyer carrier quote owner.
+
 Store professional #6 composes Store fulfillment and Reviews rating validation.
 #20 connects Store purchases to the existing Analytics admin report. #37 checks
 Store attachment integrity with private Media and the existing Operations queue.

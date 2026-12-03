@@ -1,3 +1,7 @@
+Store professional #31 and #21 locally verified five-minute buyer readiness
+and a read-only shipping simulation with a catalog basket. Twenty-five of the
+38 selected Store features are verified locally.
+
 Store professional #6, #20 and #37 locally verified per-line quality ratings,
 checkout funnel filters and background health checks of private Store files.
 Twenty-three of the 38 selected Store features are verified locally.

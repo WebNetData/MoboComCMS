@@ -9,6 +9,27 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Nineteenth slice — simulate shipping with a catalog basket (#21)
+
+The existing shipping settings calculator accepts a hypothetical basket
+of public first-party fixed-price physical products. It resolves saved
+variants and current ordinary online prices, and calls the same live
+carrier quote owner. It displays the cost due at checkout, applicable free
+shipping and collect status. The existing manual calculator remains
+available for previewing unsaved tariff edits.
+
+The expanded PostgreSQL checkout suite compared the simulator to the
+buyer carrier quote. It verified the radius, minimum free threshold, collect
+surcharge, weight differences, staff access, and unchanged counts for orders,
+invoices, carts, reservations and shipments. Actual Edge verified selected
+variant pricing and both carrier outcomes in desktop light and mobile dark.
+Both scoped views had zero axe violations and no overflow. The fixture
+restored the original private test tariff configuration. TypeScript,
+architecture, source/import and scoped security gates passed. React Doctor
+reported one inherited warning and an incomplete maintainability pass.
+Twenty-five of the 38 selected features are verified locally.
+[Acceptance and ownership](../../specs/store-professional/SHIPPING_SIMULATOR.md).
+
 ## Eighteenth slice — buyer availability for secure requests (#31)
 
 The buyer can signal their availability for five minutes in the existing

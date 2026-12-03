@@ -19,6 +19,7 @@ import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { RevisionError } from '@/modules/content/server/revisions'
 import { promotionCode, promotionDiscount } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
+import { simulateShippingPurchase, simulatorProducts } from '@/modules/shipping/server/purchase-simulator'
 
 const privateOk = (value: unknown, status = 200) => { const response = ok(value, status); response.headers.set('Cache-Control', 'private, no-store'); return response }
 function failure(error: unknown) {
@@ -33,6 +34,21 @@ const positiveId = (value: unknown) => { const id = Number(value); return Number
 type IdContext = { params: Promise<{ id: string }> }
 const sameOrigin = (req: NextRequest) => !!req.headers.get('origin') && originIsThisSite(req.headers.get('origin'), req.headers.get('host') || req.nextUrl.host)
 const shipAdmin = (req: NextRequest) => adminGuard(req, 'store', ['orders.manage'])
+
+export async function GET_simulatorProducts(req: NextRequest) {
+  const guard = await shipAdmin(req); if ('response' in guard) return guard.response
+  if (!(await rateLimitStrict(`shipping:simulator-products:${guard.admin.id}`, 60, 60_000)).ok) return err('کمی بعد تلاش کنید', 429)
+  try { return privateOk({ products: await simulatorProducts(req.nextUrl.searchParams.get('q') || '') }) }
+  catch (error) { return failure(error) }
+}
+
+export async function POST_simulatorQuote(req: NextRequest) {
+  if (!sameOrigin(req)) return err('درخواست باید از همین سایت ارسال شود', 403)
+  const guard = await shipAdmin(req); if ('response' in guard) return guard.response
+  if (!(await rateLimitStrict(`shipping:simulator-quote:${guard.admin.id}`, 30, 60_000)).ok) return err('کمی بعد تلاش کنید', 429)
+  try { return privateOk(await simulateShippingPurchase(await readJsonObject(req, 4096))) }
+  catch (error) { return failure(error) }
+}
 
 export async function GET_quotes(req: NextRequest) {
   const off = await moduleGuard('store'); if (off) return off

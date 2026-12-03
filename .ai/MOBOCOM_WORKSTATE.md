@@ -2,6 +2,10 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #21 verified the existing shipping calculator's catalog basket mode
+against the buyer quote, with two browser layouts and zero purchase writes.
+Twenty-five of 38 locally implemented, 13 pending.
+
 Store #31 verified a five-minute buyer readiness signal in the existing
 secure-request panel, guarded by buyer ownership and current assignment.
 Fresh PostgreSQL at migration 285 and three browser views passed.
