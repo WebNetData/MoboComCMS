@@ -2,6 +2,11 @@
 
 ## Store professional backlog — 2026-12-03, in progress
 
+Store #31 verified a five-minute buyer readiness signal in the existing
+secure-request panel, guarded by buyer ownership and current assignment.
+Fresh PostgreSQL at migration 285 and three browser views passed.
+Twenty-four of 38 locally implemented, 14 pending.
+
 Store #20 and #37 verified product/device checkout reporting and scheduled
 private file checks. Migration 284 passed on upgraded and fresh private
 PostgreSQL. Eight actual browser views passed. Twenty-three of 38 locally

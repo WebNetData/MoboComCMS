@@ -23,6 +23,7 @@ const CHECKS = [
   'store-sale-pauses',
   'store-fulfillment-quality',
   'store-file-integrity',
+  'store-input-readiness',
   'store-customer-workspace',
   'store-mixed-secure',
   'store-line-delivery',

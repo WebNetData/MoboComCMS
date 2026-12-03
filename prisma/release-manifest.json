@@ -1214,6 +1214,7 @@
     "20270509120000_catalog_online_sale_pauses",
     "20270510120000_store_fulfillment_quality",
     "20270511120000_store_checkout_device",
-    "20270512120000_store_file_integrity"
+    "20270512120000_store_file_integrity",
+    "20270513120000_store_input_readiness"
   ]
 }

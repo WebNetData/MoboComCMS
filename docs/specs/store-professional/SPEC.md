@@ -34,7 +34,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |20|Checkout funnel reporting by product/device/stage|Analytics, Store reports|Verified locally on PostgreSQL and in the purchase and report browser flows|
 |21|Admin purchase/shipping simulator without a real sale|Checkout policy, Shipping|Audit pending|
 |29|Deposit and remaining balance before delivery|Billing, Wallet, Store|Audit pending|
-|31|Short-lived buyer readiness for live secure input|Store secure requests, Inbox|Audit pending|
+|31|Short-lived buyer readiness for live secure input|Store secure requests, Inbox|Verified locally on PostgreSQL and in the buyer and assigned expert browser flows|
 |33|Combined vs ready-first physical delivery choice|Shipping, Checkout|Audit pending|
 |35|Failed-delivery attempts and rescheduling|Shipping, Billing|Audit pending|
 |36|Express service with real bounded capacity and terms|Store expertise, Catalog, Billing|Audit pending|

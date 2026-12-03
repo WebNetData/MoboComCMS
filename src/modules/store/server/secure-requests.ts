@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
+import { randomUUID } from 'node:crypto'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
@@ -7,6 +8,8 @@ import { encryptDigitalDelivery, decryptDigitalDelivery } from '@/modules/catalo
 import { ORDER_CONVERSATION_SCOPE, isMixedOrder } from '@/modules/store/server/order-conversation/scope'
 import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 import { lockOrderWork, type OrderWorkScope } from '@/modules/store/server/order-work'
+import { lockOrderDispatch } from '@/modules/store/server/packing'
+import type { InputReadiness } from '@/modules/store/domain/input-readiness'
 import { StoreError } from '@/modules/store/domain/store'
 import { secureLineContext, assertSecureLine, expireInactiveLineRequests } from './secure-requests/lines'
 import { parseSecureAnswer, parseSecureRequest, secureRequestView, MAX_SECURE_REQUESTS, type SecureRequestView } from '@/modules/store/domain/secure-request'
@@ -32,7 +35,11 @@ async function expireOrder(tx: Client, orderId: number, assigneeId: number | nul
 async function ownedOrder(tx: Client, orderId: number, userId?: number) {
   const order = await tx.order.findFirst({
     where: { id: orderId, status: 'PAID', invoice: { is: { status: 'PAID' } }, ...ORDER_CONVERSATION_SCOPE, ...(userId === undefined ? {} : { userId }) },
-    select: { id: true, userId: true, assigneeId: true, updatedAt: true, lines: { select: { kind: true } }, productDelivery: { select: { status: true } } },
+    select: {
+      id: true, userId: true, assigneeId: true, updatedAt: true,
+      assignee: { select: { role: true, status: true, erasedAt: true } },
+      lines: { select: { kind: true } }, productDelivery: { select: { status: true } },
+    },
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
   if (!order || order.userId === null || !order.productDelivery) throw fail('سفارش مجازی پرداخت‌شده پیدا نشد', 404, 'ORDER_NOT_FOUND')
   return order
@@ -46,6 +53,67 @@ async function requestWorkIsActive(tx: Client, order: Awaited<ReturnType<typeof 
   const lines = await customerOrderLineDeliveries(order.userId!, order.id, false, tx)
   return lines.some(line => (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback)
     && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status))
+}
+
+async function readinessContext(tx: Client, orderId: number) {
+  const [stored, event] = await Promise.all([
+    tx.storeInputReadiness.findUnique({ where: { orderId } }),
+    tx.orderEvent.findFirst({ where: { orderId, status: 'ASSIGNED' }, orderBy: { id: 'desc' }, select: { id: true } }),
+  ])
+  return { stored, assignmentEventId: event?.id ?? null }
+}
+
+function readinessView(context: Awaited<ReturnType<typeof readinessContext>>, expertId: number, now: Date): InputReadiness {
+  const { stored, assignmentEventId } = context
+  const active = stored?.expertId === expertId && stored.assignmentEventId === assignmentEventId
+    && !stored.withdrawnAt && stored.expiresAt > now
+  return { revision: stored?.revision ?? null, expiresAt: active ? stored.expiresAt.toISOString() : null }
+}
+
+const readinessNoticeKey = (revision: string) => `store:input-ready:${revision}`
+const activeExpert = (order: Awaited<ReturnType<typeof ownedOrder>>) =>
+  order.assignee?.role === 'ADMIN' && order.assignee.status === 'ACTIVE' && order.assignee.erasedAt === null
+
+export async function changeInputReadiness(input: {
+  orderId: number; userId: number; action: 'ready' | 'withdraw'; expected: string | null
+  authorize: (tx: Client) => Promise<boolean>
+}): Promise<InputReadiness> {
+  const { orderId, userId, action, expected, authorize } = input
+  await ownedOrder(db, orderId, userId)
+  return db.$transaction(async tx => {
+    await lockOrderDispatch(tx, orderId)
+    if (!await authorize(tx)) throw fail('دسترسی به سفارش مجاز نیست', 403)
+    const order = await ownedOrder(tx, orderId, userId)
+    const expertId = order.assigneeId
+    if (!expertId || !activeExpert(order) || !await requestWorkIsActive(tx, order)) throw fail('اعلام آمادگی بعد از پذیرش سفارش فعال می‌شود')
+    const context = await readinessContext(tx, orderId)
+    const now = new Date()
+    const current = readinessView(context, expertId, now)
+    if (action === 'ready' && current.expiresAt) return current
+    if (expected !== current.revision) throw fail('وضعیت آمادگی تغییر کرده است. صفحه را تازه کنید.')
+    if (action === 'withdraw') {
+      if (!current.expiresAt || !current.revision) return current
+      await tx.storeInputReadiness.update({ where: { orderId }, data: { withdrawnAt: now } })
+      await tx.userNotification.updateMany({ where: { dedupeKey: readinessNoticeKey(current.revision) }, data: { expiresAt: now } })
+      return { revision: current.revision, expiresAt: null }
+    }
+    // A withdrawn window cannot be repeatedly reopened to flood the expert's inbox.
+    if (context.stored?.withdrawnAt && context.stored.expertId === expertId
+      && context.stored.assignmentEventId === context.assignmentEventId && context.stored.expiresAt > now) {
+      throw fail('برای اعلام دوباره تا پایان بازهٔ قبلی صبر کنید')
+    }
+    const revision = randomUUID()
+    const expiresAt = new Date(now.getTime() + 5 * 60_000)
+    const data = { expertId, assignmentEventId: context.assignmentEventId, revision, expiresAt, withdrawnAt: null }
+    await tx.storeInputReadiness.upsert({ where: { orderId }, create: { orderId, ...data }, update: data })
+    await createInboxEvent({
+      userId: expertId, kind: 'STORE_INPUT_READY', dedupeKey: readinessNoticeKey(revision),
+      titleEn: 'A buyer is available to respond', titleFa: 'خریدار آمادهٔ پاسخ است',
+      bodyFa: 'برای دیدن وضعیت فعلی، گفت‌وگوی سفارش را باز کنید.',
+      href: `/admin/store/orders/${orderId}`, channels: [], expiresAt,
+    }, tx)
+    return { revision, expiresAt: expiresAt.toISOString() }
+  }).catch(error => mapTransactionConflict(error, 'وضعیت آمادگی هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
 }
 
 async function claimBuyerOrder(tx: Client, order: Awaited<ReturnType<typeof ownedOrder>>, request: Row, userId: number) {
@@ -71,7 +139,8 @@ export async function adminSecureRequestContext(orderId: number, actorId: number
     if (order.assigneeId !== actorId || !await requestWorkIsActive(tx, order)) throw fail('ابتدا رسیدگی را بپذیرید؛ فقط کارشناس مسئول می‌تواند درخواست ثبت کند', 403, 'NOT_YOUR_WORK')
     await expireOrder(tx, orderId, order.assigneeId, new Date())
     const context = await secureLineContext(tx, orderId)
-    return { requests: (await rows(tx, orderId)).map(safeView), accountLines: context.accountLines, requiresLineSelection: context.requiresLineSelection }
+    const readiness = readinessView(await readinessContext(tx, orderId), actorId, new Date())
+    return { requests: (await rows(tx, orderId)).map(safeView), accountLines: context.accountLines, requiresLineSelection: context.requiresLineSelection, readiness }
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
 }
 
@@ -79,12 +148,19 @@ export async function adminSecureRequests(orderId: number, actorId: number, scop
   return (await adminSecureRequestContext(orderId, actorId, scope)).requests
 }
 
-export async function customerSecureRequests(orderId: number, userId: number): Promise<SecureRequestView[]> {
+export async function customerSecureRequestContext(orderId: number, userId: number) {
   return db.$transaction(async tx => {
     const order = await ownedOrder(tx, orderId, userId)
     await expireOrder(tx, orderId, order.assigneeId, new Date())
-    return (await rows(tx, orderId)).map(safeView)
+    const readiness = order.assigneeId && activeExpert(order) && await requestWorkIsActive(tx, order)
+      ? readinessView(await readinessContext(tx, orderId), order.assigneeId, new Date())
+      : null
+    return { requests: (await rows(tx, orderId)).map(safeView), readiness }
   }).catch(error => mapTransactionConflict(error, 'درخواست هم‌زمان تغییر کرد؛ صفحه را تازه کنید'))
+}
+
+export async function customerSecureRequests(orderId: number, userId: number): Promise<SecureRequestView[]> {
+  return (await customerSecureRequestContext(orderId, userId)).requests
 }
 
 export async function requestSecureInput(input: {

@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from '@/platform/routing/navigation'
+import type { InputReadiness } from '@/modules/store/domain/input-readiness'
 import s from './SecureRequests.module.css'
 
 type SecureRequest = { id: number; label: string; kind: 'CODE' | 'TEXT'; status: 'OPEN' | 'ANSWERED' | 'CONSUMED' | 'CANCELLED'; expiresAt: string; lineId?: number | null; lineLabel?: string }
 type Role = 'staff' | 'customer'
 type Props = { orderId: number; role: Role; disabled?: boolean }
 type AccountLine = { lineId: number; label: string }
-type SecureResponse = { requests: SecureRequest[]; value?: string; accountLines?: AccountLine[]; requiresLineSelection?: boolean }
+type SecureResponse = { requests: SecureRequest[]; value?: string; accountLines?: AccountLine[]; requiresLineSelection?: boolean; readiness?: InputReadiness | null }
 type Intent = { action: 'request'; requestKey: string; label: string; kind: SecureRequest['kind']; lineId: number | null }
 
 class RequestError extends Error {
@@ -25,6 +26,7 @@ async function call(url: string, signal: AbortSignal, body?: string): Promise<Se
 }
 
 const STATUS: Record<SecureRequest['status'], string> = { OPEN: 'منتظر پاسخ مشتری', ANSWERED: 'پاسخ مشتری رسیده', CONSUMED: 'مصرف شد', CANCELLED: 'پایان‌یافته' }
+const READY_TIME = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' })
 
 export default function SecureRequests(props: Props) {
   return <SecureRequestsPanel key={`${props.role}-${props.orderId}`} {...props} />
@@ -33,6 +35,7 @@ export default function SecureRequests(props: Props) {
 function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
   const router = useRouter()
   const [requests, setRequests] = useState<SecureRequest[]>([])
+  const [readiness, setReadiness] = useState<InputReadiness | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [label, setLabel] = useState('')
   const [kind, setKind] = useState<'CODE' | 'TEXT'>('CODE')
@@ -54,6 +57,8 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
   const retryButton = useRef<HTMLButtonElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const chosenLine = accountLines.find(line => String(line.lineId) === lineSelection)
+  const readyUntil = readiness?.expiresAt ? Date.parse(readiness.expiresAt) : 0
+  const isReady = readyUntil > now
   useEffect(() => {
     const expiresAt = Math.min(...requests.filter(item => item.status === 'OPEN').map(item => Date.parse(item.expiresAt)).filter(value => value > now))
     if (!Number.isFinite(expiresAt)) return
@@ -65,6 +70,11 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
     }, Math.max(0, expiresAt - Date.now() + 10))
     return () => window.clearTimeout(timer)
   }, [requests, now])
+  useEffect(() => {
+    if (!readyUntil) return
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, readyUntil - Date.now() + 10))
+    return () => window.clearTimeout(timer)
+  }, [readyUntil])
   useEffect(() => {
     if (!secret) return
     const expiry = Math.min(30_000, Math.max(0, Date.parse(secret.expiresAt) - Date.now()))
@@ -90,6 +100,7 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
       const result = await call(endpoint, signal)
       if (signal.aborted || request !== requestId.current) return
       setRequests(result.requests)
+      setReadiness(result.readiness ?? null)
       setLoaded(true)
       setReadError('')
       if (role === 'staff') {
@@ -112,6 +123,34 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
     const timer = window.setInterval(() => { if (!document.hidden && !writing.current) void refresh(signal) }, 12_000)
     return () => window.clearInterval(timer)
   }, [refresh])
+
+  async function changeReadiness() {
+    const signal = lifecycle.current?.signal
+    if (!signal || signal.aborted || disabled || writing.current || !loaded || !readiness) return
+    writing.current = true
+    requestId.current += 1
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/store/orders/${orderId}/input-readiness`, {
+        method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: isReady ? 'withdraw' : 'ready', expected: readiness.revision }),
+      })
+      const result = await response.json().catch(() => null)
+      if (signal.aborted) return
+      if (!response.ok || !result?.readiness) throw new Error(result?.error || 'وضعیت آمادگی ثبت نشد.')
+      setReadiness(result.readiness)
+      setNow(Date.now())
+    } catch (problem) {
+      if (!signal.aborted) {
+        setError(problem instanceof Error ? problem.message : 'وضعیت آمادگی ثبت نشد.')
+        void refresh(signal)
+      }
+    } finally {
+      writing.current = false
+      if (!signal.aborted) setBusy(false)
+    }
+  }
 
   async function sendCreate(body: string) {
     const signal = lifecycle.current?.signal
@@ -189,6 +228,15 @@ function SecureRequestsPanel({ orderId, role, disabled = false }: Props) {
   const lineHintId = `secure-line-hint-${orderId}`
   return <section className={s.panel} id={role === 'customer' ? 'order-secure-input' : undefined} aria-labelledby={`secure-title-${orderId}`}>
     <header><h4 id={`secure-title-${orderId}`} ref={title} tabIndex={-1}>درخواست امن اطلاعات</h4><p>کدهای ورود و اطلاعات محرمانه داخل متن گفتگو ارسال نمی‌شوند.</p></header>
+    {readiness && loaded && (role === 'customer' || isReady) && <div className={s.readiness}>
+      <p role="status">{isReady ? <>
+        {role === 'customer' ? 'آمادگی شما به کارشناس اعلام شد تا ' : 'خریدار آمادهٔ پاسخ است تا '}
+        <time dateTime={readiness.expiresAt ?? undefined}>{READY_TIME.format(readyUntil)}</time>
+      </> : 'آمادگی خود را برای پاسخ‌گویی در پنج دقیقهٔ آینده به کارشناس اعلام کنید.'}</p>
+      {role === 'customer' && <button className="btn btn-secondary" type="button" disabled={busy || disabled} onClick={() => void changeReadiness()}>
+        {isReady ? 'برداشتن اعلام آمادگی' : 'آمادهٔ پاسخ هستم'}
+      </button>}
+    </div>}
     {error && <p className={s.error} role="alert">{error}</p>}
     {readError && <p className={s.error} role="alert">{readError}</p>}
     {requests.length > 0 && <ul className={s.list}>{requests.map(item => <li key={item.id}>

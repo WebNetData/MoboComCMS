@@ -149,8 +149,11 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const mixedCart = order.lines.some(line => line.kind === 'PHYSICAL') && order.lines.some(line => line.kind === 'VIRTUAL')
   const canAccessStore = !await buyerStoreAccess(user)
   const showStoreActions = order.invoiceStatus === 'PAID' && canAccessStore
-  const deliveries = mixedCart ? customerOrderLineDeliveries(user, order.id, false).catch(() => undefined) : Promise.resolve(undefined)
-  const [codes, handoff, serviceOrders, mixedLineDeliveries, actionOrders, report, qualityLines] = await Promise.all([
+  const hasVirtualLine = order.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
+  const deliveries = mixedCart || showStoreActions && hasVirtualLine
+    ? customerOrderLineDeliveries(user, order.id, false).catch(() => undefined)
+    : Promise.resolve(undefined)
+  const [codes, handoff, serviceOrders, ownedLineDeliveries, actionOrders, report, qualityLines] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
     deliveries,
@@ -158,7 +161,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     showStoreActions ? serviceCompletionReport(user, order.id) : null,
     canAccessStore && order.lines.some(line => line.lineId > 0) ? deliveries.then(rows => buyerFulfillmentQuality(user, order.id, rows)) : [],
   ])
-  const lineDeliveries = mixedLineDeliveries ?? []
+  const lineDeliveries = ownedLineDeliveries ?? []
   const actions = actionOrders?.get(order.id) || []
   const tracker = serviceOrders[0]?.tracker
   // Older deliveries of code orders repeat the codes as text: the codes card above already shows them.
@@ -168,7 +171,8 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const pendingHandoff = handoff && !closed && handoff.status !== 'DELIVERED' && !codes.length ? handoff : null
   const hasLineDelivery = order.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
   const hasManualConversation = lineDeliveries.some(line => line.kind === 'VIRTUAL' && line.status !== 'RETURNED' && (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback))
-  const showConversation = !!handoff || hasManualConversation || actions.some(action => action.kind !== 'payment')
+  const activeManualLine = lineDeliveries.some(line => ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status) && (line.mode === 'MANUAL' || line.mode === 'CODES' && line.staffFallback))
+  const showConversation = !!handoff || (mixedCart ? hasManualConversation : activeManualLine) || actions.some(action => action.kind !== 'payment')
   const physicalDeliveredVirtualPending = mixedCart && order.fulfilment === 'DELIVERED' && lineDeliveries.some(line => line.kind === 'VIRTUAL' && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(line.status))
   return <div className="sx-my sx-my-detail" dir="rtl">
     <header className="sx-my-head">

@@ -7,7 +7,7 @@ import { originIsThisSite } from '@/platform/http/origin-policy'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { StoreError } from '@/modules/store/domain/store'
 import { SecureRequestInputError } from '@/modules/store/domain/secure-request'
-import { adminSecureRequestContext, answerSecureInput, cancelSecureInput, consumeSecureInput, customerSecureRequests, requestSecureInput } from '@/modules/store/server/secure-requests'
+import { adminSecureRequestContext, answerSecureInput, cancelSecureInput, changeInputReadiness, consumeSecureInput, customerSecureRequestContext, requestSecureInput } from '@/modules/store/server/secure-requests'
 
 type Context = { params: Promise<{ id: string }> }
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
@@ -56,8 +56,28 @@ export async function GET_customer(req: NextRequest, context: Context) {
   const orderId = idOf((await context.params).id)
   if (!orderId) return reply({ error: 'شناسه سفارش معتبر نیست' }, 400)
   if (!(await rateLimitStrict(`store:secure-requests:customer-read:${user.id}`, 60, 60_000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
-  try { return reply({ requests: await customerSecureRequests(orderId, user.id) }) }
+  try { return reply(await customerSecureRequestContext(orderId, user.id)) }
   catch (error) { return failure(error) }
+}
+
+export async function POST_readiness(req: NextRequest, context: Context) {
+  const off = await moduleGuard('store'); if (off) return off
+  if (!localOrigin(req)) return reply({ error: 'درخواست باید از همین سایت ارسال شود' }, 403)
+  const user = await requireUser(req); if (!user) return reply({ error: 'برای ادامه وارد حساب شوید' }, 401)
+  const orderId = idOf((await context.params).id)
+  if (!orderId) return reply({ error: 'شناسه سفارش معتبر نیست' }, 400)
+  if (!(await rateLimitStrict(`store:input-readiness:${user.id}`, 10, 60_000)).ok) return reply({ error: 'کمی بعد دوباره تلاش کنید' }, 429)
+  try {
+    const body = await readJsonObject(req, 1024)
+    if ((body.action !== 'ready' && body.action !== 'withdraw') ||
+      (body.expected !== null && (typeof body.expected !== 'string' || !/^[a-f0-9-]{36}$/.test(body.expected)))) {
+      return reply({ error: 'درخواست اعلام آمادگی معتبر نیست' }, 400)
+    }
+    return reply({ readiness: await changeInputReadiness({
+      orderId, userId: user.id, action: body.action, expected: body.expected,
+      authorize: async tx => (await requireUser(req, tx))?.id === user.id,
+    }) })
+  } catch (error) { return failure(error) }
 }
 
 export async function POST_customer(req: NextRequest, context: Context) {

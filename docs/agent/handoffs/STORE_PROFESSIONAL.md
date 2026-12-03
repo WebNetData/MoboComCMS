@@ -9,6 +9,29 @@ Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
 
+## Eighteenth slice — buyer availability for secure requests (#31)
+
+The buyer can signal their availability for five minutes in the existing
+order conversation. The current assigned expert sees the deadline and
+receives one inbox notice. Withdrawal retires the notice immediately.
+Reassignment invalidates the window. An earlier notice can remain visible
+until its original expiry and leads to the current scope check. A repeat
+submission during the active window returns the current deadline.
+
+The private upgrade and fresh PostgreSQL reached migration 285. The
+readiness, account lines, expert ticket and line-delivery suites passed.
+The final connected check also rejected a banned assignee. Actual Edge
+verified the buyer declaration, expert display and buyer withdrawal with
+three clean axe views. The database verified one expired inbox notice,
+zero secure requests and the original invoice and delivery states.
+
+The buyer conversation is visible while a paid manual virtual line
+is active, including before the first staff message. The time shown uses
+Tehran time. TypeScript, repository gates and scoped security checks passed.
+React Doctor reported advisory warnings and an incomplete maintainability
+pass. Twenty-four of the 38 selected features are verified locally.
+[Acceptance and ownership](../../specs/store-professional/LIVE_INPUT_READINESS.md).
+
 ## Seventeenth slice — checkout reporting and file checks (#20 and #37)
 
 Analytics shows daily product views, cart adds, completed checkout reviews

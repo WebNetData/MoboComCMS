@@ -351,6 +351,7 @@ model Plan {
 }
 
 model Order {
+  inputReadiness StoreInputReadiness?
   pauseRequests OrderPauseRequest[]
   escalations OrderEscalation[]
   storeWorkStartedAt DateTime?
@@ -430,6 +431,17 @@ model StoreExpertProfile {
   lastAssignedAt DateTime?
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Short-lived availability signal tied to one expert assignment.
+model StoreInputReadiness {
+  orderId Int @id
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  expertId Int
+  assignmentEventId Int?
+  revision String @unique
+  expiresAt DateTime
+  withdrawnAt DateTime?
 }
 
 /// Frozen sold workflow and warranty promise; version claims fence every staff transition.
