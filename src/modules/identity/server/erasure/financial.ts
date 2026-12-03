@@ -20,6 +20,7 @@ export async function eraseFinancialIdentity(tx: Prisma.TransactionClient,id:num
   await tx.walletTx.updateMany({where:{userId:id},data:{description:''}})
   await tx.paymentReceipt.updateMany({where:{OR:[{userId:id},{invoice:{userId:id}}]},data:{payerName:'',payerBank:'',payerCard:'',image:'',imageType:'',adminNote:''}})
   await tx.productDelivery.updateMany({where:{orderId:{in:orderIds}},data:{address:'',deliveryNote:'',digitalDelivery:''}})
+  await tx.orderLineDeliveryRevision.updateMany({where:{orderId:{in:orderIds},erasedAt:null},data:{digitalDelivery:'',requestHash:'',erasedAt:new Date()}})
   await tx.orderLineDelivery.updateMany({where:{orderId:{in:orderIds}},data:{digitalDelivery:'',completionHash:'',erasedAt:new Date()}})
   await tx.shipment.updateMany({where:{orderId:{in:orderIds}},data:{receiver:'{}',note:''}})
   await tx.orderDeliveryChange.updateMany({where:{orderId:{in:orderIds}},data:{oldAddress:'{}',newAddress:'{}',reason:'',reviewNote:''}})

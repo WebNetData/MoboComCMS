@@ -7,7 +7,6 @@ import { readDeliveryDetails, type DeliveryDetails } from '@/modules/store/domai
 import { getStoreSettings } from '@/modules/store/server/catalog'
 import { orderDeliveryTemplate } from '@/modules/store/server/delivery-template'
 import { getSiteConfig } from '@/modules/site/config/store'
-import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 import type { DeliveryNotice } from '@/modules/store/domain/delivery-details'
 import type { DeliveryCardData } from '@/modules/store/domain/card-designs'
 
@@ -49,7 +48,9 @@ export async function buyerDelivery(userId: number, orderId: number): Promise<Bu
   if (legacyShared && order.productDelivery?.digitalDelivery) {
     try { details = readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery)) } catch { details = null }
   } else if (legacySingle && order.productDelivery?.digitalDelivery) {
-    const projection = await customerOrderLineDeliveries(userId, orderId, true)
+    // Keep the query scope usable during cold module initialization: the line
+    // command barrel depends on the conversation scope, which imports VIRTUAL_ORDER.
+    const projection = await (await import('@/modules/store/server/line-delivery')).customerOrderLineDeliveries(userId, orderId, true)
     if (projection[0]?.canAccess && !projection[0].legacyShared) {
       try { details = readDeliveryDetails(decryptDigitalDelivery(order.productDelivery.digitalDelivery)) } catch { details = null }
     }

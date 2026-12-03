@@ -30,14 +30,15 @@ function send(url: string, file: File, onProgress: (share: number) => void) {
  * Files the specialist hands over with a virtual order (store/server/delivery-files): a text file, an archive, anything
  * within the media size limit. They are kept on the order right away; the buyer can download them once it is delivered.
  */
-export default function DeliveryFiles({ orderId, lineId }: { orderId: number; lineId?: number }) {
-  const url = `/api/admin/store/orders/${orderId}/files${lineId ? `?lineId=${lineId}` : ''}`
+export default function DeliveryFiles({ orderId, lineId, deliveryVersion, onBusyChange }: { orderId: number; lineId?: number; deliveryVersion?: number; onBusyChange?: (busy: boolean) => void }) {
+  const url = `/api/admin/store/orders/${orderId}/files${lineId ? `?lineId=${lineId}${deliveryVersion ? `&deliveryVersion=${deliveryVersion}` : ''}` : ''}`
   const [files, setFiles] = useState<FileRow[]>([])
   const [maxMB, setMaxMB] = useState<number | null>(null)
   const [uploads, setUploads] = useState<Upload[]>([])
   const [message, setMessage] = useState('')
   const [over, setOver] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const activeUploads = useRef(0)
   const hintId = useId()
 
   useEffect(() => {
@@ -48,7 +49,7 @@ export default function DeliveryFiles({ orderId, lineId }: { orderId: number; li
 
   async function add(list: FileList | null) {
     if (!list?.length) return
-    setMessage('')
+    setMessage(''); activeUploads.current++; onBusyChange?.(true)
     const queue = [...list].map((file, index) => ({ file, key: `${Date.now()}-${index}` }))
     setUploads((current) => [...current, ...queue.map(({ file, key }) => ({ key, name: file.name, size: file.size, progress: 0 }))])
     // One at a time: a slow line finishes each file instead of starving all of them.
@@ -61,6 +62,7 @@ export default function DeliveryFiles({ orderId, lineId }: { orderId: number; li
       } catch (error) { patch({ error: error instanceof Error ? error.message : 'ارسال فایل انجام نشد' }) }
     }
     if (input.current) input.current.value = ''
+    activeUploads.current--; if (!activeUploads.current) onBusyChange?.(false)
   }
 
   async function remove(file: FileRow) {
@@ -81,7 +83,7 @@ export default function DeliveryFiles({ orderId, lineId }: { orderId: number; li
     >
       <input ref={input} type="file" multiple className={styles.fileInput} aria-label="افزودن فایل برای خریدار" aria-describedby={hintId} onChange={(event) => void add(event.target.files)} />
       <span className={styles.dropTitle}>فایل را اینجا رها کنید یا <u>انتخاب کنید</u></span>
-      <small id={hintId}>همان لحظه روی سفارش ذخیره می‌شود و پس از ثبت «تحویل داده شد» برای خریدار قابل دریافت است{maxMB ? ` · حداکثر ${maxMB.toLocaleString('fa-IR')} مگابایت برای هر فایل` : ''}</small>
+      <small id={hintId}>{deliveryVersion ? 'این فایل تا ثبت نهایی اصلاحیه برای خریدار منتشر نمی‌شود' : 'همان لحظه روی سفارش ذخیره می‌شود و پس از ثبت «تحویل داده شد» برای خریدار قابل دریافت است'}{maxMB ? ` · حداکثر ${maxMB.toLocaleString('fa-IR')} مگابایت برای هر فایل` : ''}</small>
     </label>
     {(files.length > 0 || uploads.length > 0) && <ul className={styles.fileList}>
       {files.map((file) => <li key={file.id} className={styles.fileRow}>

@@ -13,5 +13,10 @@
 .immutable, .feedback { margin: 0; line-height: 1.7; }
 .error { color: var(--danger, #b42318); }
 .form { display: grid; gap: 10px; }
+.form > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; line-height: 1.8; }
+.form > label:has(select) { display: grid; }
+.form > label > select { min-block-size: 44px; max-inline-size: 100%; padding: 8px 12px; border: 1px solid var(--sa-line, var(--border)); border-radius: 8px; background: var(--sa-surface, var(--card)); color: var(--sa-text, var(--fg)); font: inherit; }
+.form > label > input[type="checkbox"] { inline-size: 18px; block-size: 18px; accent-color: var(--primary); }
+.form > label > :is(select,input):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) { .head, .lineHead { display: grid; } .state { justify-self: start; } }

@@ -4,13 +4,24 @@
 
 Owner authorized all38 selected Store features. Continue `.mobocom/store-professional`,
 `feat/store-professional-2026-12-03`, based on merged PR561/main66cc2f5f.
-First slice1/2/10/17/18 is local commit a3a6918b. Second slice implements7/8 and
+First slice1/2/10/17/18 is local commit a3a6918b; second slice7/8 is bdcc7e66.
+Third slice3 adds immutable encrypted correction history, selected published file
+access, canonical refund/financial cleanup and current-holder/stage/charge gates.
+Four native PG suites,27 units/types/gates,8 distinct real themed/mobile axe-clean
+views, actual lost-response correction retry/download/history, publication mutant
+detection/restoration and21 source/runtime hashes passed. Sample correction races
+against refund/financial cleanup ended inaccessible; full eraseAccount unrun.
+Independent bounded source review found no blocking issue. Eight of38 selected
+features locally validated;30 remain. Next is4 pre-start specification amendment.
+Final browser checks also assert cold services initialization and reject API5xx;
+an eager staff/line/conversation import cycle found in real Next logs was fixed.
+Metadata-only history reads avoid fetching every historical encrypted payload.
+Second slice includes
 review fixes: native exact-owner/CAS/quota/erasure/search/read-only cart,47 scoped
 units, types/gates,16 further themed/responsive axe-clean views and actual lost
 committed-response recovery with storage denied. One order/invoice/debit per case;
 partial replay navigates to the existing order. Independent source rereview found
-no blocking issue after fixes. Seven of38 selected features locally validated;
-other31 remain pending. Do not describe the whole request as done. [Current files, checks,
+no blocking issue after fixes. Do not describe the whole request as done. [Current files, checks,
 private runtime, gaps and next action](../docs/agent/handoffs/STORE_PROFESSIONAL.md).
 
 ## Store purchase library continuation — 2026-12-03

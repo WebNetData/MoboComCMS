@@ -5,7 +5,10 @@ text. Account terms/scoped guides extend existing frozen purchaseInfo. Store-own
 nonsecret destinations use canonical Identity erasure/locking and explicit field
 mapping; guided search feeds existing Catalog filters. Unknown checkout results
 retain the original attempt/key without fresh review. Seven of38 selected features
-locally validated; bounded independent source review completed,31 remain pending.
+locally validated in slices1/2. Versioned line corrections now extend that same
+owner with immutable ciphertext/file snapshots, selected published-version access,
+current-holder/stage/charge gates and historical-secret cleanup. Eight of38 locally
+validated; bounded independent source reviews completed,30 remain pending.
 [Current implementation/evidence/next slice](handoffs/STORE_PROFESSIONAL.md).
 
 Store purchases2026-12-03: `store/domain/purchase-info` validates Catalog terms;

@@ -1,11 +1,15 @@
-Store professional continuation2026-12-03: FUNCTIONAL bounded local1/2/7/8/10/17/18.
+Store professional continuation2026-12-03: FUNCTIONAL bounded local1/2/3/7/8/10/17/18.
 Seven native PG suites,67 units, types/scoped gates,20 actual themed/mobile scoped
 axe-clean views, native stale-review mutation detection, exact original source
 restoration and37 source/runtime hashes in slice1. Slice2 adds3 native PG suites,
 47 scoped units,16 further themed/mobile axe-clean views, storage-denied lost-response
 replay with one financial set, destination version-claim mutation detection and25
 matched source/runtime hashes. Independent source reviews completed after fixes.
-Full38 scope remains in progress;31 pending, live providers/production unverified.
+Slice3 adds4 native PG suites/27 units/8 distinct browser views, immutable result
+history/published-version files, sample refund/financial-cleanup races, detected/
+restored draft-publication mutant and21 source/runtime hashes. Cold-services
+initialization and API5xx regression checks passed after a lazy import fix. Full38 scope remains
+in progress;30 pending, live providers/production/full eraseAccount unverified.
 [Scope, receipt and next action](handoffs/STORE_PROFESSIONAL.md).
 
 Store purchase promises/line delivery/library2026-12-03: local implementation and

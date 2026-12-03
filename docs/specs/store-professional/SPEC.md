@@ -13,10 +13,10 @@ Keep the original proposal IDs. Exactly38 features were selected:
 | --- | --- | --- | --- |
 |1|Final review before payment|Checkout, Store, Billing|Implemented; native PG and actual browser passed|
 |2|Orders awaiting buyer action|Store, Support, Account|Implemented; native PG and actual browser passed|
-|3|Versioned delivery corrections retaining history|Store line delivery, Media|Audit pending|
+|3|Versioned delivery corrections retaining history|Store line delivery, Media|Implemented; native history/publication/CAS/refund/erasure and8 actual browser views passed|
 |4|Request amended specifications before work begins|Store work, Support|Audit pending|
 |5|Clear preorder terms|Catalog, Checkout, Store|Audit pending|
-|6|Fulfillment quality evaluation|Store, Reviews|Audit pending|
+|6|Fulfillment quality evaluation|Store, Reviews|Audited gap: seller/product ratings lack first-party fulfilled-line scope; implementation pending|
 |7|Saved nonsecret service destinations|Store, Identity|Implemented; native owner/CAS/quota/erasure and12 actual browser views passed|
 |8|Search phrases converted to visible editable filters|Search, Catalog|Implemented; units/native Catalog and4 actual browser views passed|
 |9|Service acceptance capacity before purchase|Store expert operations, Catalog|Audit pending|
@@ -116,3 +116,28 @@ destination, applies it to declared nonsecret purchase fields, checks a secret
 field remains untouched, and confirms changing a saved profile leaves existing
 cart input unchanged. Migration is additive and registered; rollback preserves
 paid facts and only disables the profile UI/commands.
+
+## Versioned delivery corrections (#3) — implemented contract
+
+Extend the existing line-delivery address. Preserve the first encrypted receipt,
+completion identity, delivery time and paid facts. Append immutable encrypted
+revisions with a bounded nonsecret reason code, actor/time, idempotent request
+identity, immutable attachment-ID snapshot and claimed next version. Current
+holder/manager, actual paid invoice/order, refund, automatic-code/file owners and
+existing expiry/erasure rules still gate every write/read. A correction does not
+extend the purchased validity period or require buyer acknowledgment.
+
+Existing private file uploads gain an optional next delivery version. Original
+files stay immutable; current-holder draft correction files remain unpublished
+until a revision snapshots them. Published files cannot be deleted. Customer
+downloads must belong to the requested published version; current line access
+alone is insufficient. Latest result is primary; historical versions are explicit,
+labelled and accessed through the same buyer/paid/refund/expiry guards. Legacy
+unversioned results and automatic code allocation are not rewritten or guessed.
+
+Refund/account erasure also clear historical ciphertext through existing owners.
+Notify through current Support/Inbox owners using versioned dedupe, with no secret
+in ordinary text. No new order/payment state or amount. Verify original bytes and
+history, stale/concurrent CAS, idempotency/payload mismatch, current-holder refusal,
+unpublished attachment denial, exact buyer/history/refund/expiry/erasure access,
+and actual Admin correction/buyer version selection in both themes and sizes.

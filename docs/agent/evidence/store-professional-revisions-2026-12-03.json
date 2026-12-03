@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "branch": "feat/store-professional-2026-12-03",
+  "baseImplementation": "bdcc7e66",
+  "scope": "#3 versioned delivery corrections",
+  "finalReadProjection": "Metadata summaries omit ciphertext; details batch-fetch the selected/current revision per line. Native, types, source review and buyer browser passed after change.",
+  "coldInitializationRegression": "Real Next services500 exposed an eager staff-delivery/line/conversation-scope cycle missed by the native CommonJS loader. Deferred the existing staff-to-line read import; final fresh-server services request before buyer page passed200, and both final browser scopes rejected unexpected API5xx with none observed.",
+  "status": "bounded local implementation; full38 scope still in progress",
+  "environment": {
+    "database": "mobocom_pay_test_professional_20261203",
+    "uid": 1000,
+    "dotenv": false,
+    "port": 3128,
+    "productionTouched": false,
+    "migration": "20270427120000_store_delivery_revisions applied incrementally to existing synthetic paid history;269 migrations total"
+  },
+  "checks": {
+    "postgres": [
+      "store-delivery-revisions",
+      "store-line-delivery",
+      "store-expert-delivery",
+      "store-order-services"
+    ],
+    "revisionsScenarios": [
+      "immutable original ciphertext/completion identity/times/expiry",
+      "unpublished private-file refusal and current/history membership",
+      "original and correction replay despite future drafts/later versions",
+      "changed UUID payload refusal",
+      "current-holder and Origin refusal",
+      "one-winner concurrent correction CAS",
+      "pending supplemental charge blocks new correction but does not block original replay",
+      "unchanged original invoice/order amounts and Wallet rows",
+      "expiry closure across versions",
+      "canonical refundReturn wipes historical ciphertext",
+      "financial erasure helper wipes historical ciphertext and request hashes",
+      "concurrent correction versus actual refundReturn ends inaccessible with one refund credit",
+      "concurrent correction versus financial erasure ends inaccessible"
+    ],
+    "racesLimit": "Observed sample interleavings only, not exhaustive schedule exploration. Last run: correction fulfilled against refund, rejected against financial erasure; final secrets inaccessible.",
+    "unit": {
+      "storeHubAndLineDelivery": 27,
+      "failed": 0
+    },
+    "typecheck": {
+      "compiler": "TypeScript7",
+      "exitCode": 0
+    },
+    "gates": [
+      "architecture boundaries",
+      "source syntax/import (3621 TS/TSX)",
+      "SQLite/PostgreSQL schema parity",
+      "release manifest (40 releases,9 unreleased migrations)",
+      "git diff --check"
+    ],
+    "browser": {
+      "adminWrite": {
+        "scope": "admin",
+        "views": [
+          {
+            "name": "admin-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual private file upload and correction; lost committed PATCH response retried with exact same UUID/body and returned same version"
+        ],
+        "errors": []
+      },
+      "adminPrefillAndSettledViews": {
+        "scope": "admin",
+        "views": [
+          {
+            "name": "admin-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "admin-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Actual private file upload and correction; lost committed PATCH response retried with exact same UUID/body and returned same version"
+        ],
+        "errors": []
+      },
+      "buyer": {
+        "scope": "buyer",
+        "views": [
+          {
+            "name": "buyer-1440-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-1440-dark",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-390-light",
+            "overflow": false,
+            "violations": []
+          },
+          {
+            "name": "buyer-390-dark",
+            "overflow": false,
+            "violations": []
+          }
+        ],
+        "checks": [
+          "Cold services API initializes successfully before the buyer page; no unexpected API5xx during acceptance",
+          "Actual buyer latest result/private download, explicit original version with masked/revealed secret, return to current version without mixing history"
+        ],
+        "errors": []
+      },
+      "postBrowserPostgreSQL": "One appended version, original paid invoice retained and no Wallet movement verified",
+      "notes": "Admin actual file upload + lost committed PATCH response/retry reused exact UUID/body/version; buyer actual current private download and original secret reveal/history switching. Additional preview run loaded current details through the guarded staff GET before screenshots. Eight distinct themed/responsive views; repeated preview views are not counted again."
+    },
+    "mutation": {
+      "mutation": "expose future draft files through original receipt",
+      "detected": true,
+      "exactRuntimeBytesRestored": true,
+      "restoredNativeExitCode": 0
+    },
+    "security": {
+      "semgrepFindings": 0,
+      "semgrepErrors": 0,
+      "scannedFiles": 19,
+      "rules": 3,
+      "gitleaksRedactedFindings": 0
+    },
+    "reactDoctor": {
+      "files": 4,
+      "exitCode": 0,
+      "warnings": 12,
+      "errors": 0,
+      "review": "Abort-fenced async reads; sequential bounded uploads intentionally preserved, with overlapping upload busy-count protection. Inherited helper export/index-key/secret-toggle initialization warnings and complexity remain; response status is validated before applying data. Maintainability evidence incomplete."
+    },
+    "independentReview": {
+      "reviewer": "store_review_compat",
+      "execution": "read-only source review and diff whitespace check; no independent tests",
+      "outcome": "No blocking finding in reviewed publish/replay/file/history/expiry/erasure scope; identified original-file hash and legacy metadata consumers were fixed before review",
+      "laterAddition": "Existing canonical expert-stage and supplemental-charge guards added before new revision claim; replay resolves before these fresh guards. Native pending-charge scenario passed."
+    }
+  },
+  "sourceRuntimeSha256": {
+    "src/app/api/admin/store/orders/[id]/lines/[lineId]/route.ts": "4f4e1330777d38a50a3ef95d4c12d37f3c22de64284b2a116b1d69e9bf3a5938",
+    "src/components/admin/store/DeliveryDetailsEditor.tsx": "c3c4770fe6c8631d39841cc23aa9d1f75fe0cd79428c110f025c9ea60322bc7a",
+    "src/components/admin/store/DeliveryFiles.tsx": "dc10ebbe10a5122d7069b9f24c0fed6580ae410e0f3c9080801edf56b43b2f33",
+    "src/components/admin/store/OrderLineDeliveryPanel.module.css": "20b7df8590dfccd052b90257d816793284e50ba06ec4173827327b392c37d78b",
+    "src/components/admin/store/OrderLineDeliveryPanel.tsx": "4cad00a5dff557cb353abd646f4e2994d99ccf046be1936c43b5f75bc59252ef",
+    "src/components/store/OrderLineDeliveries.module.css": "8fb4c7a67c5f1faf36ca903463d5afd7e7fde75ef4b323107fefd829cb6fb16f",
+    "src/components/store/OrderLineDeliveries.tsx": "82a79fd3a832b63f77d8476698929f1da255f77d91fd64dc8f7363c71af9a56b",
+    "src/modules/identity/server/erasure/financial.ts": "bfe466f673fb8855d87badf640a93788d8417a67450d64a83b6fd0ce63837d01",
+    "src/modules/store/domain/delivery-revisions.ts": "0e715f22542813d469c9da8f217136f43cad8bd51db4d070d89892d72ceb70bd",
+    "src/modules/store/server/delivery-files.ts": "e8e1a1e8f6f4cea881a75785935565b4f0dea5af06656b18b935c091f5a547b2",
+    "src/modules/store/server/http/delivery-files.ts": "357beabb9c180e57946244068a26ab1753103ca81d45cfd36f60c9dab6f25baa",
+    "src/modules/store/server/http/line-delivery.ts": "d5b5cbead3e47451475e2d34c56d486da5d5ca30f251e71ef5c017b37230967b",
+    "src/modules/store/server/line-delivery.ts": "d542633afad141860e2591189ec596d4c7497443a478597ff074abf1c337126b",
+    "src/modules/store/server/line-delivery/commands.ts": "9c363fea6ff491a4a2e01755487cce76da1833ada8812baaf903516dda240629",
+    "src/modules/store/server/line-delivery/read.ts": "7d5c3c04cf2eab74e8aac957a72192fda14cf8e39b7b5a30beb8c7702bb54a22",
+    "src/modules/store/server/line-delivery/revisions.ts": "7686e2c6cbde13efc2d7990d1e1f93ecbbe1448550d11d7c94e01dc6f798087e",
+    "src/modules/store/server/line-delivery/version.ts": "18db1476aff18b339ec965677a8a4f587c78889382d27821edefa0c13cffe92e",
+    "src/modules/store/server/order-conversation/commands.ts": "16bf52e27e79461e0a79b26a4cc8e66f60ef4b05726d1d9ed66c5546236db5f8",
+    "src/modules/store/server/order-conversation/read.ts": "54074bbadb36cbcf6c06b8a7bcdddb891eb40c457ce3a54de3d7e5522989225a",
+    "src/modules/store/server/returns/refunds.ts": "620cfb9b900b27e1e832a4977cafcf9ff96e6f543533c170428d4fa0bd3e0f5c",
+    "src/modules/store/server/staff-delivery.ts": "2c669ccd5935ddf7f6787776ca16d1fe088f1793bb7f27aae0fd7129cd741247"
+  },
+  "limits": [
+    "No full eraseAccount command execution for this new model; financial cleanup helper and concurrent helper race tested",
+    "No production deployment, provider transaction, hosted workflow or PR",
+    "No live Figma connection; existing MoboCom/SDS tokens retained",
+    "No automatic code-pool or product-file correction override; their existing owners remain authoritative",
+    "Existing purchase validity is inherited; corrections never extend it",
+    "Protected whole-page visual equivalence not claimed; scoped screenshots inspected"
+  ]
+}

@@ -24,7 +24,7 @@ export async function prepareSingleLineCompletion(tx: Prisma.TransactionClient, 
   const manual = rows.filter(row => row.kind === 'VIRTUAL' && row.deliveryMode === 'MANUAL' && !row.delivery)
   if (!manual.length) return
   if (rows.length !== 1 || manual.length !== 1) throw new StoreError('هر محصول مجازی را از بخش تحویل همان ردیف تکمیل کنید', 409, 'LINE_DELIVERY_REQUIRED')
-  const line = manual[0], files = await tx.orderDeliveryFile.findMany({ where: { orderId, OR: [{ lineId: line.id }, { lineId: null }] }, select: { id: true } })
+  const line = manual[0], files = await tx.orderDeliveryFile.findMany({ where: { orderId, deliveryVersion: null, OR: [{ lineId: line.id }, { lineId: null }] }, select: { id: true } })
   if (!secret && !files.length) throw new StoreError('نتیجه یا فایل این محصول را ثبت کنید', 400)
   const now = new Date(), days = readPurchaseInfo(line.purchaseInfo).validityDays
   await tx.orderLineDelivery.create({ data: { orderId, lineId: line.id, digitalDelivery: secret ? encryptDigitalDelivery(secret) : '', completionKey: `legacy-line:${line.id}`, completionHash: digitalFingerprint(JSON.stringify({ secret, files })), deliveredBy: actorId, deliveredAt: now, expiresAt: days ? new Date(now.getTime() + days * 86400000) : null } })
@@ -61,7 +61,7 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
     const mode = lineDeliveryMode(line)
     if (mode === 'FILES' || mode === 'CODES' && line.product?.codesWhenEmpty !== 'STAFF') throw new StoreError('این محصول از مسیر تحویل خودکار خودش آماده می‌شود', 409)
     if (await tx.productDigitalCode.count({ where: { orderId, orderLine: line.line, returnedAt: null } })) throw new StoreError('این ردیف کد تخصیص‌یافته دارد؛ از مسیر تعویض کد استفاده کنید', 409)
-    const files = await tx.orderDeliveryFile.findMany({ where: { orderId, lineId }, orderBy: { id: 'asc' }, select: { id: true, sha256: true } })
+    const files = await tx.orderDeliveryFile.findMany({ where: { orderId, lineId, deliveryVersion: null }, orderBy: { id: 'asc' }, select: { id: true, sha256: true } })
     if (!secret && !files.length) throw new StoreError('توضیح انجام خدمت، اطلاعات تحویل یا فایل همین محصول را ثبت کنید')
     const hash = digitalFingerprint(JSON.stringify({ secret, files, expiresAt: explicitExpiry?.toISOString() || null }))
     if (line.delivery) {

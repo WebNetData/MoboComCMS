@@ -7,6 +7,94 @@ Authoritative checkout `.mobocom/store-professional`, branch
 No PR, merge, production migration or deployment is part of this continuation.
 This is work in progress, not completion of the38-feature request.
 
+## Third slice — versioned delivery corrections (#3)
+
+Second slice is committed locally as `bdcc7e66`. This slice extends the same
+line-delivery/private-file/Support/Inbox/Identity owners. Eight of38 are now
+implemented with bounded local evidence:1,2,3,7,8,10,17,18;30 remain pending.
+
+`OrderLineDeliveryRevision` appends encrypted result versions, bounded reason
+codes, immutable attachment-ID snapshots, actor/time and request identity/hash.
+Original ciphertext, completion key/hash, delivery time and expiry remain intact;
+the parent version is claimed and checked before append. No order/payment state,
+price or purchased validity is changed. New corrections retain current-holder/
+manager, actual paid invoice/order, automatic-code/file, refund, expiry, expert
+stage and supplemental-charge guards. Same-request replay resolves before fresh
+stage/charge/version decisions, including after later drafts or versions exist.
+
+Private correction uploads are tied to the next version and remain unpublished.
+File downloads check membership in the selected published receipt, including
+explicit history. Original/published files cannot be removed; draft files can.
+Original completion hashes and legacy conversation metadata exclude correction
+files. Original or historical secrets never reappear as a file-only revision's
+fallback. Refund and financial-erasure owners also clear child ciphertext/hashes.
+Additive migration `20270427120000_store_delivery_revisions` is registered in both
+schemas/manifest and applied to the existing isolated DB (269 migrations total).
+
+Admin can start an amendment, explicitly load current details through an exact
+staff/holder guarded read, retain/replace files and publish without buyer receipt
+approval. Upload busy-count protection fences save/cancel across overlapping
+uploads. Customer sees current version first, can explicitly choose history,
+reveal/copy its fields or download that version's files, and refresh delivery.
+Both surfaces retain scoped MoboCom/SDS tokens, RTL and existing addresses.
+
+History summaries select metadata only; detail reads batch-fetch the requested/
+current ciphertext per line rather than all49 prior payloads. Missing payloads
+fail closed without original-secret/file fallback. Independent source rereview
+found no issue; native and buyer-browser checks passed after this change.
+
+Real Next logs also exposed an initialization cycle (`VIRTUAL_ORDER` through the
+eager staff-delivery → line-command → conversation-scope imports), which the
+CommonJS native loader did not reproduce. Staff delivery now invokes the existing
+line barrel lazily only inside its legacy-single reader. Final fresh-server buyer
+acceptance first calls services before opening the page and asserts200; Admin and
+buyer acceptance now reject unexpected API5xx. Both final runs passed. Earlier
+UI-only runs did not catch the services500 and are superseded for API health.
+
+Executed evidence:
+
+- Native `store-delivery-revisions` passed immutable originals, file publication/
+  history/exact owner, payload mismatch, old completion and correction replay,
+  holder/Origin refusal, one-winner correction CAS, pending-charge gate, unchanged
+  finance, expiry, real `refundReturn`, financial cleanup and sampled correction
+  races against refund/financial cleanup. Final secrets were inaccessible and the
+  refund credited once. These are sample interleavings, not exhaustive schedules;
+  cleanup tests call the canonical financial helper, not full `eraseAccount`.
+- Existing `store-line-delivery`, `store-expert-delivery`, `store-order-services`
+  native suites passed.27 Store/line unit checks, TypeScript7, architecture,
+  source syntax/import, schema parity, release manifest and diff checks passed.
+- Real Edge Admin uploaded a private file, published a correction, lost its
+  committed PATCH response, retried exact UUID/body and got the same version.
+  PostgreSQL verified one appended version, original paid invoice and no Wallet
+  movement. Buyer downloaded the current file, selected the original masked/
+  revealed secret, then returned to current without mixing results. Eight distinct
+  1440/390 light/dark views had axe0/overflow0/page-errors0. A further Admin preview
+  loaded current details and waited for private-file metadata before capture.
+  Scoped desktop/light and mobile/dark screenshots were visually inspected.
+- Deliberately exposing future draft files through the original receipt failed
+  the native download refusal assertion. Exact runtime bytes were restored and
+  the native suite, including sampled races, passed again.21 changed source hashes
+  matched runtime; Semgrep19 files/3 scoped rules and redacted Gitleaks found none.
+- Independent source review found no blocking issue in publish/replay/file/history/
+  expiry/erasure. Its earlier identified original-hash and legacy-reader consumers
+  were fixed. Reviewer ran no tests. React Doctor4 files exited0 with12 warnings,
+  no errors; bounded sequential uploads and AbortController fencing were reviewed.
+  Existing export/index-key/initial-secret-toggle/complexity advisories remain;
+  maintainability evidence and a live Figma connection are incomplete.
+
+[Sanitized third-slice receipt](../evidence/store-professional-revisions-2026-12-03.json).
+Rollback disables amendment UI/commands but retains the additive rows and cleanup/
+publication guards for existing history. Do not revert to a file reader that exposes
+unpublished drafts or lose historical-secret cleanup. Next: #4 pre-start amendment
+requests through existing Store work/Support, preserving paid snapshots and secrets.
+
+Bounded source audit of #6 confirmed it remains a gap: existing seller reviews
+require a marketplace seller and whole-order delivery, disappear with marketplace
+off and rate shipping/packaging rather than first-party service execution. Product
+reviews are per product/user, not per fulfilled order/line. Reuse Reviews/Store
+ownership while adding actual paid/fulfilled-line eligibility; do not relabel an
+optional marketplace score as fulfillment quality. This audit ran no new #6 tests.
+
 ## Second slice — destinations, guided search and checkout recovery
 
 First slice is committed locally as `a3a6918b`. The second slice is local work
@@ -75,10 +163,8 @@ advisories remain. Maintainability evidence and live Figma connection are incomp
 Scoped Semgrep/Gitleaks found no issues;25 changed source/runtime hashes matched.
 [Sanitized second-slice receipt](../evidence/store-professional-phase2-2026-12-03.json).
 
-Next: audit and extend the current line-delivery owner for #3 versioned delivery
-corrections, preserving original ciphertext/facts, current holder and paid/refund/
-expiry access, existing file authorization and notification owners. Then continue
-the remaining accepted scope. Rollback disables the new profile UI/API and search
+The former next action, #3, is implemented in the third-slice section above.
+Continue its next accepted slice. Rollback disables the new profile UI/API and search
 helper; keep the additive table and personal-erasure cleanup for already-saved
 data. Never rewrite paid inputs or remove financial history.
 
