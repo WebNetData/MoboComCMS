@@ -29,7 +29,7 @@ export async function POST_review(req: NextRequest) {
       delivery: body.delivery && typeof body.delivery === 'object' ? { date: String((body.delivery as Record<string, unknown>).date || '').slice(0, 10), slotId: String((body.delivery as Record<string, unknown>).slotId || '').slice(0, 20) } : null,
       gatewayRef: typeof body.gatewayRef === 'string' ? body.gatewayRef.slice(0, 80) : undefined,
       discountCode: typeof body.discountCode === 'string' ? body.discountCode.slice(0, 32) : undefined,
-      shippingMode: body.shippingMode === 'PICKUP' ? 'PICKUP' : 'SHIP', gift: body.gift, dispatchChoice: body.dispatchChoice,
+      shippingMode: body.shippingMode === 'PICKUP' ? 'PICKUP' : 'SHIP', gift: body.gift, dispatchChoice: body.dispatchChoice, storeOption: body.storeOption,
       payWith: body.payWith === 'wallet' ? 'wallet' : body.payWith === 'gateway' ? 'gateway' : undefined }
     let previewGuestToken: string | undefined
     if (typeof body.quotationToken === 'string') {

@@ -1222,6 +1222,8 @@
     "20270517120000_store_code_batches",
     "20270518120000_store_file_recall",
     "20270519120000_store_digital_gifts",
-    "20270520120000_shipment_consolidations"
+    "20270520120000_shipment_consolidations",
+    "20270521120000_store_express_slots",
+    "20270522120000_store_financial_options"
   ]
 }

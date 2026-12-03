@@ -48,7 +48,7 @@ export async function GET_expert_operations(req: NextRequest) {
   try {
     const [policy, revision, roster, products] = await Promise.all([
       getExpertOperationsPolicy(), getExpertOperationsPolicyRevision(), expertRoster(access.admin.id, access.manager),
-      access.manager ? db.product.findMany({ where: { kind: 'VIRTUAL', active: true }, select: { id: true, name: true, digitalMode: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }) : Promise.resolve([]),
+      access.manager ? db.product.findMany({ where: { kind: 'VIRTUAL', active: true }, select: { id: true, name: true, digitalMode: true, currency: true, sellerId: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }) : Promise.resolve([]),
     ])
     return reply({ policy, revision, experts: roster.experts, products, manager: access.manager })
   } catch (error) { return failure(error) }

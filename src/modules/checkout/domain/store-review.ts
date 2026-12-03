@@ -1,5 +1,9 @@
 import type { PurchaseInfo } from '@/modules/store/domain/purchase-info'
 import type { PhysicalDispatchChoice } from '@/modules/shipping/domain/physical-dispatch-plan'
+import type { ExpressTerms } from '@/modules/store/domain/express-service'
+import type { StoreDepositPresentation } from '@/modules/store/domain/deposit-plan'
+
+export type StoreCheckoutOption = 'DEPOSIT' | 'EXPRESS'
 
 /** Same-process V1 presentation contract; secrets and persistence rows never cross it. */
 export type StoreCheckoutReview = {
@@ -18,6 +22,9 @@ export type StoreCheckoutReview = {
   gatewayLabel: string
   gatewayFeePercent: number
   collect: boolean
+  storeOption?: StoreCheckoutOption
+  express?: ExpressTerms & { canPay: boolean }
+  deposit?: StoreDepositPresentation & { gatewayLabel: string; canPay: boolean }
   dispatch?: { choice: PhysicalDispatchChoice; combinedFee: number; readyFirstFee: number; groups: {
     lines: number[]; estimatedReadyOn: string | null; fee: number; eta: string
   }[] }

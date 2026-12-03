@@ -26,6 +26,9 @@ export async function prepareSingleLineCompletion(tx: Prisma.TransactionClient, 
   if (!manual.length) return
   if (rows.length !== 1 || manual.length !== 1) throw new StoreError('هر محصول مجازی را از بخش تحویل همان ردیف تکمیل کنید', 409, 'LINE_DELIVERY_REQUIRED')
   const line = manual[0], files = await tx.orderDeliveryFile.findMany({ where: { orderId, deliveryVersion: null, OR: [{ lineId: line.id }, { lineId: null }] }, select: { id: true } })
+  if (await (await import('@/modules/store/server/order-services')).selectedOrderAlternative(tx, orderId)) {
+    throw new StoreError('جایگزین انتخاب‌شده را از بخش تحویل همان ردیف ثبت کنید', 409, 'SERVICE_ALTERNATIVE_CONFIRMATION')
+  }
   if (!secret && !files.length) throw new StoreError('نتیجه یا فایل این محصول را ثبت کنید', 400)
   const now = new Date(), days = readPurchaseInfo(line.purchaseInfo).validityDays
   await tx.orderLineDelivery.create({ data: { orderId, lineId: line.id, digitalDelivery: secret ? encryptDigitalDelivery(secret) : '', completionKey: `legacy-line:${line.id}`, completionHash: digitalFingerprint(JSON.stringify({ secret, files })), deliveredBy: actorId, deliveredAt: now, expiresAt: days ? new Date(now.getTime() + days * 86400000) : null } })
@@ -64,7 +67,12 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
     if (await tx.productDigitalCode.count({ where: { orderId, orderLine: line.line, returnedAt: null } })) throw new StoreError('این ردیف کد تخصیص‌یافته دارد؛ از مسیر تعویض کد استفاده کنید', 409)
     const files = await tx.orderDeliveryFile.findMany({ where: { orderId, lineId, deliveryVersion: null }, orderBy: { id: 'asc' }, select: { id: true, sha256: true } })
     if (!secret && !files.length) throw new StoreError('توضیح انجام خدمت، اطلاعات تحویل یا فایل همین محصول را ثبت کنید')
-    const hash = digitalFingerprint(JSON.stringify({ secret, files, expiresAt: explicitExpiry?.toISOString() || null }))
+    const services = await import('@/modules/store/server/order-services')
+    const alternative = await services.selectedOrderAlternative(tx, orderId)
+    if (alternative ? alternative.lineId !== lineId || input.alternativeId !== alternative.id : input.alternativeId !== undefined) {
+      throw new StoreError('جایگزین انتخاب‌شده را در فرم تحویل همین ردیف بررسی و تأیید کنید', 409, 'SERVICE_ALTERNATIVE_CONFIRMATION')
+    }
+    const hash = digitalFingerprint(JSON.stringify({ secret, files, expiresAt: explicitExpiry?.toISOString() || null, ...(alternative ? { alternativeId: alternative.id } : {}) }))
     if (line.delivery) {
       if (line.delivery.completionKey !== requestKey || line.delivery.completionHash !== hash) throw new StoreError('نتیجه قبلاً ثبت شده است؛ اطلاعات نهایی بازنویسی نمی‌شود', 409)
       return (await customerOrderLineDeliveries(line.order.userId, orderId, true, tx)).find(row => row.lineId === lineId)!
@@ -74,13 +82,13 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
     if (!await canDeliverAfterPrerequisites(tx, orderId, lineId, line, line.order.userId)) {
       await (await import('@/modules/store/server/expert-operations')).assertExpertWorkCanComplete(tx, orderId)
     }
-    await (await import('@/modules/store/server/order-services')).assertOrderChargesSettled(tx, orderId)
+    await services.assertOrderChargesSettled(tx, orderId)
     const now = new Date(), days = readPurchaseInfo(line.purchaseInfo).validityDays
     const expiresAt = explicitExpiry || (days ? new Date(now.getTime() + days * 86400000) : null)
     if (expiresAt && (expiresAt <= now || expiresAt.getTime() > now.getTime() + 3650 * 86400000)) throw new StoreError('پایان اعتبار باید از اکنون تا ده سال آینده باشد')
     await tx.orderLineDelivery.create({ data: { orderId, lineId, digitalDelivery: secret ? encryptDigitalDelivery(secret) : '', completionKey: requestKey, completionHash: hash, deliveredBy: actor.id, deliveredAt: now, expiresAt } })
     await (await import('@/modules/store/server/secure-requests')).cancelLineSecureInputs(tx, orderId, lineId)
-    const lineLabel = `${line.name.slice(0, 100)}${line.accountLabel ? ` · ${line.accountLabel}` : ''}`
+    const lineLabel = `${(alternative?.title || line.name).slice(0, 100)}${line.accountLabel ? ` · ${line.accountLabel}` : ''}`
     const message = `نتیجهٔ «${lineLabel}» ثبت شد؛ اطلاعات و فایل‌های این محصول در بخش تحویل آن در دسترس است. تأیید دریافت لازم نیست.`
     const ticket = await ensureOrderConversation(tx, orderId, line.order.userId, line.order.assigneeId)
     if (!await persistTicketReply(tx, ticket, actor.id, { message, staffReply: true, internal: false, responseRequired: false })) throw new StoreError('گفت‌وگو هم‌زمان تغییر کرد', 409)
@@ -91,7 +99,7 @@ export async function completeOrderLine(req: NextRequest, actor: Actor, orderId:
     if (!remaining.some(row => (row.mode === 'MANUAL' || row.staffFallback) && ['PENDING', 'PROCESSING', 'PARTIAL'].includes(row.status))) {
       await tx.orderSecureRequest.updateMany({ where: { orderId, status: { in: ['OPEN', 'ANSWERED'] } }, data: { status: 'CANCELLED', encryptedValue: '' } })
     }
-    await auditAdminStrict({ req, actor, action: 'store.line.complete', targetType: 'order', targetId: orderId, metadata: { lineId, files: files.length, expiresAt: expiresAt?.toISOString() || null } }, tx)
+    await auditAdminStrict({ req, actor, action: 'store.line.complete', targetType: 'order', targetId: orderId, metadata: { lineId, files: files.length, expiresAt: expiresAt?.toISOString() || null, ...(alternative ? { alternativeId: alternative.id } : {}) } }, tx)
     return (await customerOrderLineDeliveries(line.order.userId, orderId, true, tx)).find(row => row.lineId === lineId)!
   }, { timeout: 15000 })
 }

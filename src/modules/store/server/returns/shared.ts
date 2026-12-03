@@ -2,6 +2,7 @@ import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import type { LineChoice, RefundLine } from '@/modules/store/domain/returns'
+import { storeAdjustmentPayment } from '@/modules/billing/server/store-adjustments'
 const parseJson = <T>(raw: string, fallback: T): T => { try { return JSON.parse(raw) as T } catch { return fallback } }
 const minorOf = (value: unknown) => { try { return BigInt(String(value ?? '0')) } catch { return 0n } }
 export async function lockOrder(tx: Prisma.TransactionClient, orderId: number) {
@@ -16,6 +17,7 @@ export function loadOrder(orderId: number, userId?: number, client: Prisma.Trans
       productDelivery: { select: { status: true, deliveredAt: true } },
       invoice: { select: { id: true, number: true, status: true } },
       returns: { orderBy: { createdAt: 'desc' } },
+      payments: { where: storeAdjustmentPayment, select: { amountMinor: true } },
       user: { select: { id: true, name: true, email: true, phone: true } },
     },
   })
@@ -24,7 +26,8 @@ export type LoadedOrder = NonNullable<Awaited<ReturnType<typeof loadOrder>>>
 
 /** How much of the order has already gone back, and which quantities are taken by other requests. */
 export function ledger(order: LoadedOrder) {
-  const refunded = order.returns.filter((row) => row.status === 'REFUNDED').reduce((sum, row) => sum + row.refundMinor, 0n)
+  const credits = order.payments.reduce((sum, row) => sum - row.amountMinor, 0n)
+  const refunded = order.returns.filter((row) => row.status === 'REFUNDED').reduce((sum, row) => sum + row.refundMinor, credits)
   const taken = new Map<number, number>()
   for (const row of order.returns) {
     if (!['REQUESTED', 'APPROVED', 'REFUNDED'].includes(row.status)) continue

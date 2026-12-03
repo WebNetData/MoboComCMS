@@ -47,7 +47,7 @@ export default async function InvoicePage({ params: paramsPromise, surface = 'pu
       product: { select: { name: true } },
       gateway: true,
       baleCollections: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true } },
-      order: { select: { id: true, status: true, paymentUrl: true, provider: true, meta: true, customerName: true, lines: { orderBy: { line: 'asc' }, select: { name: true, variantName: true, quantity: true, totalMinor: true } } } },
+      order: { select: { id: true, status: true, paymentUrl: true, provider: true, meta: true, customerName: true, expressSlot: { select: { surchargeMinor: true, currency: true } }, lines: { orderBy: { line: 'asc' }, select: { name: true, variantName: true, quantity: true, totalMinor: true } } } },
       payments: { orderBy: { id: 'desc' }, take: 5 },
     },
   })
@@ -94,6 +94,7 @@ export default async function InvoicePage({ params: paramsPromise, surface = 'pu
     db.paymentReceipt.findMany({ where: { invoiceId: invoice.id }, orderBy: { id: 'desc' }, take: 5 }),
   ]) : [[], []]
   const invoiceCurrency = normalizeCurrency(invoice.currency)
+  const expressMinor = invoice.order?.expressSlot?.currency === invoiceCurrency ? invoice.order.expressSlot.surchargeMinor : 0n
   const transfer = cardTransfer ? transferAmounts(invoiceDueMinor({ totalMinor: invoice.totalMinor || toMinor(invoice.total, invoiceCurrency), walletAppliedMinor: invoice.walletAppliedMinor }), invoiceCurrency) : null
   const manualInstructions = invoice.gateway?.provider === 'MANUAL' ? invoice.gateway?.instructions || '' : ''
   const hostedPayUrl =
@@ -164,6 +165,7 @@ export default async function InvoicePage({ params: paramsPromise, surface = 'pu
                   <td className="num">{money(minorToNumber(line.totalMinor, invoice.currency))}</td>
                 </tr>)}
                 {Number(productMeta.shippingMinor || 0) > 0 && <tr><td>{isFa ? 'هزینهٔ ارسال' : 'Shipping'}</td><td className="num">{isFa ? '۱' : '1'}</td><td className="num">{money(minorToNumber(BigInt(String(productMeta.shippingMinor)), invoice.currency))}</td></tr>}
+                {expressMinor > 0n && <tr><td>{isFa ? 'هزینهٔ سرویس فوری' : 'Express service surcharge'}</td><td className="num">{isFa ? '۱' : '1'}</td><td className="num">{money(minorToNumber(expressMinor, invoiceCurrency))}</td></tr>}
               </> : <tr>
                 <td>
                   {itemTitle}

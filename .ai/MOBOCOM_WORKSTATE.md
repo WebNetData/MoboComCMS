@@ -1,12 +1,27 @@
 # Store shipping areas and parcel tracking — 2026-12-02
 
-## Store professional backlog — 2026-12-03, in progress
+## Store professional backlog — 2026-12-04
+
+Store #13, #29 and #36 are locally verified. Alternatives preserve the original
+invoice and order line while settling any difference. Deposits keep the
+canonical order unpaid until exact settlement. Express uses existing staffing
+capacity and wallet payment, with a timed surcharge credit when work starts
+late. Migration 294, nine fresh PostgreSQL suites and seven Edge views on the
+original port 3000 image passed. All 38 selected features have scoped local
+verification. [Handoff](../docs/agent/handoffs/STORE_PROFESSIONAL.md#final-financial-options--2026-12-04).
 
 Store #33 verified separate quote, packing and tracking groups for the
 ready-first checkout choice, with one paid invoice and a first-handoff
 cancellation fence. Six fresh PostgreSQL suites, 16 unit cases and three
 Edge views passed at port 3000. Thirty-five of 38 features verified locally.
 Remaining: 13, 29 and 36.
+
+Store #36 capacity groundwork is in progress. Fresh migration 293 and four
+PostgreSQL suites verified racing holds and ordinary assignments against the
+same expert slot, expiry and paid/assigned occupancy. Three terms units
+passed. This candidate used the existing Docker app container and a disposable
+database. The active localhost app is still on migration 292. Express Checkout,
+settlement fences and SLA surfaces still need implementation.
 
 Store #15 verified buyer-selected physical shipment consolidation when the
 prepaid/free carrier and delivery terms match. Migration 292, five fresh

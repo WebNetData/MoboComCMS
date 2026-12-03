@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { MAX_EXPERT_CAPACITY, MAX_EXPERT_STEPS, MAX_EXPERT_TEMPLATES, type ExpertOperationsPolicy, type ExpertPresence, type ExpertStep, type ExpertTemplate } from '@/modules/store/domain/expert-operations'
 import s from './expert-operations.module.css'
+import { minorToDecimal, normalizeCurrency, toMinor } from '@/shared/money'
 
 type Profile = { presence: ExpertPresence; availableUntil: string | null; capacity: number; skills: string[]; productIds: number[]; updatedAt?: string }
 type Expert = { userId: number; name: string; role?: string; profile: Profile | null }
-type Product = { id: number; name?: string; title?: string }
+type Product = { id: number; name?: string; title?: string; currency: string; digitalMode: string; sellerId: number | null }
 type Snapshot = { policy: ExpertOperationsPolicy; revision: number | string; experts: Expert[]; products: Product[]; manager: boolean }
 const endpoint = '/api/admin/store/expert-operations'
 
@@ -45,9 +46,30 @@ function ProfileRow({ expert, products, manager, revision, busy, onSave }: { exp
 
 function TemplateEditor({ template, products, busy, onSave, onDelete }: { template: ExpertTemplate; products: Product[]; busy: boolean; onSave: (next: ExpertTemplate) => void; onDelete: () => void }) {
   const [draft, setDraft] = useState(template)
-  useEffect(() => setDraft(template), [template])
+  const [expressAmount, setExpressAmount] = useState(() => template.express ? minorToDecimal(BigInt(template.express.surchargeMinor), template.express.currency) : '')
+  const [expressError, setExpressError] = useState('')
+  useEffect(() => {
+    setDraft(template)
+    setExpressAmount(template.express ? minorToDecimal(BigInt(template.express.surchargeMinor), template.express.currency) : '')
+  }, [template])
+  const product = products.find(item => item.id === draft.productId)
+  const canConfigureExpress = product?.digitalMode === 'MANUAL' && product.sellerId === null
+  const currency = normalizeCurrency(product?.currency || draft.express?.currency || 'IRT')
+  const patchExpress = (patch: Partial<NonNullable<ExpertTemplate['express']>>) => {
+    setDraft(current => ({ ...current, express: current.express ? { ...current.express, ...patch } : undefined }))
+  }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    setExpressError('')
+    if (!draft.express) { onSave(draft); return }
+    try {
+      const surchargeMinor = toMinor(expressAmount, currency)
+      if (surchargeMinor <= 0n || surchargeMinor > 999_999_999_999n) throw Error()
+      onSave({ ...draft, express: { ...draft.express, currency, surchargeMinor: surchargeMinor.toString() } })
+    } catch { setExpressError('هزینهٔ سرویس فوری را با مبلغ مثبت و اعشار مجاز وارد کنید.') }
+  }
   const patchStep = (index: number, patch: Partial<ExpertStep>) => setDraft(current => ({ ...current, steps: current.steps.map((step, at) => at === index ? { ...step, ...patch } : step) }))
-  return <form className={s.section} onSubmit={event => { event.preventDefault(); onSave(draft) }}>
+  return <form className={s.section} onSubmit={submit}>
     <div className={s.expertHeader}><b>{products.find(item => item.id === draft.productId) ? productName(products.find(item => item.id === draft.productId)!) : `محصول ${draft.productId.toLocaleString('fa-IR')}`}</b><button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onDelete}>حذف روند</button></div>
     <label className={s.field}><span>شرایط ضمانت</span><textarea className="input" rows={2} maxLength={4000} value={draft.warrantyTerms} onChange={event => setDraft(value => ({ ...value, warrantyTerms: event.target.value }))} disabled={busy} /></label>
     <div className={s.twoCol}><label><span>مدت ضمانت (روز؛ صفر یعنی بدون ضمانت)</span><input className="input" type="number" min={0} max={3650} value={draft.warrantyDays} onChange={event => setDraft(value => ({ ...value, warrantyDays: Number(event.target.value) }))} disabled={busy} /></label><span className={s.hint}>ضمانت فقط پس از تکمیل سفارش آغاز می‌شود.</span></div>
@@ -57,7 +79,23 @@ function TemplateEditor({ template, products, busy, onSave, onDelete }: { templa
     <label className="sh-check"><input type="checkbox" checked={draft.showCapacity === true} onChange={event => setDraft(value => ({
       ...value, showCapacity: event.target.checked ? true : undefined,
     }))} disabled={busy} />نمایش وضعیت پذیرش در صفحهٔ محصول</label>
-    <button className="btn btn-primary" type="submit" disabled={busy || draft.steps.some(step => !step.label.trim() || !step.skill.trim()) || !draft.steps.length && !draft.warrantyDays && !draft.warrantyTerms.trim()}>ذخیرهٔ روند محصول</button>
+    {(canConfigureExpress || draft.express) && <fieldset className={s.section}>
+      <legend>سرویس فوری</legend>
+      <label className="sh-check"><input type="checkbox" checked={!!draft.express} disabled={busy || (!canConfigureExpress && !draft.express)} onChange={event => {
+        const enabled = event.target.checked
+        setDraft(current => ({ ...current, express: enabled ? { currency, surchargeMinor: '1', startWithinMinutes: 60, requirements: '' } : undefined }))
+      }} />فعال‌کردن خرید فوری با ظرفیت کارشناس</label>
+      {draft.express && <>
+        <div className={s.twoCol}>
+          <label><span>هزینهٔ اضافه ({currency === 'IRT' ? 'تومان' : currency})</span><input className="input" type="text" inputMode="decimal" dir="ltr" value={expressAmount} maxLength={20} onChange={event => setExpressAmount(event.target.value)} required disabled={busy} /></label>
+          <label><span>مهلت شروع پس از پرداخت (دقیقه)</span><input className="input" type="number" min={15} max={1440} required disabled={busy} value={draft.express.startWithinMinutes || ''} onChange={event => patchExpress({ startWithinMinutes: Number(event.target.value) })} /></label>
+        </div>
+        <label className={s.field}><span>پیش‌نیازهای شروع برای خریدار</span><textarea className="input" rows={2} maxLength={700} required value={draft.express.requirements} onChange={event => patchExpress({ requirements: event.target.value })} disabled={busy} /></label>
+        <p className={s.hint}>پرداخت از کیف پول انجام می‌شود. در صورت تأخیر در شروع، هزینهٔ سرویس فوری به کیف پول خریدار برمی‌گردد.</p>
+        {expressError && <p className="sa-notice is-error" role="alert">{expressError}</p>}
+      </>}
+    </fieldset>}
+    <button className="btn btn-primary" type="submit" disabled={busy || draft.steps.some(step => !step.label.trim() || !step.skill.trim()) || (draft.express && (!canConfigureExpress || !draft.steps.length)) || !draft.steps.length && !draft.warrantyDays && !draft.warrantyTerms.trim()}>ذخیرهٔ روند محصول</button>
   </form>
 }
 

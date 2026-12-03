@@ -192,7 +192,7 @@ export async function PATCH(req: NextRequest) {
   const b = await req.json().catch(() => null)
   const id = Number(b?.id)
   if (!id) return err('invalid id')
-  const invoice = await db.invoice.findUnique({ where: { id }, include: { gateway: true } })
+  const invoice = await db.invoice.findUnique({ where: { id }, include: { gateway: true, storeDeposit: { select: { orderId: true } } } })
   if (!invoice) return err('not found', 404)
   if (invoice.kind === 'PAY_COLLECTION') return err('رسید پرداخت پذیرنده را از درگاه پرداخت بررسی کنید؛ تغییر مستقیم سند مجاز نیست', 409)
   const currency = normalizeCurrency(invoice.currency)
@@ -259,6 +259,9 @@ export async function PATCH(req: NextRequest) {
   if (!Object.keys(data).length) return err('nothing to update')
   // What was charged on a paid or refunded invoice is settled: its state and amounts stay (the database refuses them too); a note may still be added.
   const settles = 'status' in data || 'totalMinor' in data
+  if (invoice.storeDeposit && (settles || 'dueAt' in data || 'expiresAt' in data)) {
+    return err('شرایط مالی فاکتور بیعانه ثابت است. برای بستن آن از گزینهٔ ابطال استفاده کنید.', 409)
+  }
   if (settles && ['PAID', 'REFUNDED'].includes(invoice.status)) return err('a paid or refunded invoice cannot be reopened or re-priced — refund it instead', 409)
   const saved = await db.invoice.updateMany({ where: settles ? { id, status: { notIn: ['PAID', 'REFUNDED'] } } : { id }, data })
   if (saved.count !== 1) return err('the invoice was paid meanwhile — reload it', 409)
@@ -271,8 +274,9 @@ export async function DELETE(req: NextRequest) {
   if (!admin) return err('forbidden', 403)
   const id = Number(req.nextUrl.searchParams.get('id'))
   if (!id) return err('invalid id')
-  const invoice = await db.invoice.findUnique({ where: { id } })
+  const invoice = await db.invoice.findUnique({ where: { id }, include: { storeDeposit: { select: { orderId: true } } } })
   if (!invoice) return err('not found', 404)
+  if (invoice.storeDeposit) return err('فاکتور بیعانه برای سوابق مالی نگه داشته می‌شود. در صورت نیاز آن را باطل کنید.', 409)
   if (invoice.status === 'PAID' || invoice.status === 'REFUNDED') return err('settled invoices are kept for accounting', 400)
   // Close it before deleting: a payment arriving now finds a void invoice, and a credit that could
   // not be given back keeps its record instead of being deleted with the invoice.

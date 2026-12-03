@@ -1,8 +1,10 @@
+import { expressTerms, type ExpressTerms } from './express-service'
+
 export const EXPERT_PRESENCES = ['OFFLINE', 'AVAILABLE', 'BUSY'] as const
 export type ExpertPresence = typeof EXPERT_PRESENCES[number]
 
 export type ExpertStep = { key: string; label: string; skill: string }
-export type ExpertTemplate = { productId: number; steps: ExpertStep[]; warrantyDays: number; warrantyTerms: string; showCapacity?: true }
+export type ExpertTemplate = { productId: number; steps: ExpertStep[]; warrantyDays: number; warrantyTerms: string; showCapacity?: true; express?: ExpressTerms & { currency: string } }
 export type ServiceCapacity = 'AVAILABLE' | 'QUEUED' | 'UNKNOWN'
 export type ExpertOperationsPolicy = { autoAssign: boolean; autoAssignActorId: number | null; templates: ExpertTemplate[] }
 
@@ -40,7 +42,14 @@ export function normalizeExpertTemplate(input: unknown): ExpertTemplate | null {
   const steps = row.steps.map(normalizeExpertStep)
   if (steps.some(step => !step) || new Set(steps.map(step => step!.key)).size !== steps.length) return null
   if (row.showCapacity !== undefined && typeof row.showCapacity !== 'boolean') return null
-  return { productId, steps: steps as ExpertStep[], warrantyDays, warrantyTerms, ...(row.showCapacity === true && { showCapacity: true as const }) }
+  let express: ExpertTemplate['express']
+  if (row.express !== undefined) {
+    if (!row.express || typeof row.express !== 'object' || Array.isArray(row.express) || !steps.length) return null
+    const { currency, ...terms } = row.express as Record<string, unknown>
+    if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) return null
+    try { express = { ...expressTerms(terms), currency } } catch { return null }
+  }
+  return { productId, steps: steps as ExpertStep[], warrantyDays, warrantyTerms, ...(row.showCapacity === true && { showCapacity: true as const }), ...(express && { express }) }
 }
 
 export function normalizeExpertOperationsPolicy(input: unknown): ExpertOperationsPolicy {

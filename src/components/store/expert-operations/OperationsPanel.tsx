@@ -2,14 +2,26 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import s from './expert-operations.module.css'
+import { minorToNumber } from '@/shared/money'
+import { money } from '@/modules/checkout/ui/client'
 
 type Step = { key: string; label: string; skill: string; index: number; state: 'DONE' | 'CURRENT' | 'WAITING' }
 type Work = { orderId: number; version: number; status: 'ACTIVE' | 'HELD' | 'READY_TO_DELIVER' | 'COMPLETED'; steps: Step[]; stepIndex: number; currentStep: Step | null; holdReason: string; holdUntil: string | null; heldAt: string | null; updatedAt: string }
 type Candidate = { userId: number; name: string; role?: string; workload: number; capacity: number }
-type Snapshot = { assigneeId: number | null; work: Work | null; candidates: Candidate[]; manager: boolean }
+type Express = { deadline: string; status: 'WAITING' | 'STARTED' | 'COMPENSATED'; currency: string; surchargeMinor: string }
+type Snapshot = { assigneeId: number | null; work: Work | null; candidates: Candidate[]; manager: boolean; express?: Express | null }
 const localHour = () => { const date = new Date(Date.now() + 60 * 60_000); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16) }
 const endpoint = (id: number) => `/api/admin/store/orders/${id}/operations`
 const presence: Record<Work['status'], string> = { ACTIVE: 'در حال انجام', HELD: 'متوقف تا پیگیری', READY_TO_DELIVER: 'آمادهٔ تحویل', COMPLETED: 'تکمیل‌شده' }
+
+function ExpressStatus({ value }: { value: Express }) {
+  const labels = { WAITING: 'در انتظار شروع کار', STARTED: 'کار در مهلت شروع شد', COMPENSATED: 'هزینهٔ سرویس فوری به کیف پول برگشت' }
+  return <section className={s.customerStatus} aria-label="وضعیت سرویس فوری">
+    <b>سرویس فوری</b><span>{labels[value.status]}</span>
+    <time dateTime={value.deadline}>مهلت شروع {new Date(value.deadline).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' })}</time>
+    <span>{money(minorToNumber(BigInt(value.surchargeMinor), value.currency), value.currency, 'fa-IR')}</span>
+  </section>
+}
 
 async function call<T>(url: string, method: 'GET' | 'POST', body?: unknown): Promise<T> {
   const response = await fetch(url, { method, cache: 'no-store', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
@@ -68,6 +80,7 @@ export default function OperationsPanel({ orderId, onChanged, revision = 0, writ
   return <section className={`sa-card ${s.panel}`} aria-labelledby={`expert-operations-${orderId}`} aria-busy={loading || busy}>
     <header className="sa-card-head"><div><h2 id={`expert-operations-${orderId}`}>روند و پیگیری کار</h2><small>مراحل کار و زمان بازگشت به سفارش</small></div>{work && <span className="sa-tag">{presence[work.status]}</span>}</header>
     {error && <p className="sa-notice is-error" role="alert">{error}</p>}{notice && <p className="sa-notice is-ok" role="status">{notice}</p>}
+    {data?.express && <ExpressStatus value={data.express} />}
     {loading && !data && <p role="status">در حال دریافت روند…</p>}
     {data && !writable && <p className="sa-notice" role="note">ثبت و ادامهٔ مراحل با کارشناس فعلی سفارش است. مدیر می‌تواند از بخش واگذاری یا بررسی درخواست، مسئول سفارش را تغییر دهد.</p>}
     {writable && data && !work && <div className={s.empty}><p>برای محصول این سفارش روند کاری تعریف شده است. با آغاز کار، مرحله‌ها و زمان پیگیری ثبت می‌شوند.</p>{data.assigneeId ? <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void act('initialize')}>{busy ? 'در حال آغاز…' : 'آغاز روند کار'}</button> : <><p>برای شروع، ابتدا سفارش را به کارشناس واجد شرایط بسپارید.</p><button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void autoAssign()}>واگذاری خودکار</button></>}</div>}
@@ -87,7 +100,7 @@ export default function OperationsPanel({ orderId, onChanged, revision = 0, writ
   </section>
 }
 
-type CustomerWork = { status: Work['status']; stage: string | null; holdReason: string; holdUntil: string | null }
+type CustomerWork = { status: Work['status'] | null; stage: string | null; holdReason: string; holdUntil: string | null; express?: Express | null }
 export function BuyerOperationsStatus({ orderId }: { orderId: number }) {
   const [work, setWork] = useState<CustomerWork | null>(null)
   useEffect(() => {
@@ -101,6 +114,5 @@ export function BuyerOperationsStatus({ orderId }: { orderId: number }) {
     return () => controller.abort()
   }, [orderId])
   if (!work) return null
-  const labels: Record<CustomerWork['status'], string> = { ACTIVE: 'در حال انجام', HELD: 'در انتظار پیگیری', READY_TO_DELIVER: 'آمادهٔ تحویل', COMPLETED: 'تکمیل‌شده' }
-  return <section className={s.customerStatus} aria-label="وضعیت روند سفارش"><b>{labels[work.status]}</b>{work.stage && <span>مرحلهٔ فعلی: {work.stage}</span>}{work.status === 'HELD' && <><p>{work.holdReason}</p>{work.holdUntil && <time dateTime={work.holdUntil}>پیگیری تا {new Date(work.holdUntil).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })}</time>}</>}</section>
+  return <>{work.express && <ExpressStatus value={work.express} />}{work.status && <section className={s.customerStatus} aria-label="وضعیت روند سفارش"><b>{presence[work.status]}</b>{work.stage && <span>مرحلهٔ فعلی: {work.stage}</span>}{work.status === 'HELD' && <><p>{work.holdReason}</p>{work.holdUntil && <time dateTime={work.holdUntil}>پیگیری تا {new Date(work.holdUntil).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })}</time>}</>}</section>}</>
 }

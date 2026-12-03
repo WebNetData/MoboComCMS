@@ -6,6 +6,25 @@ import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { source, identifier, revision, safeText, serviceMessage, serviceAudit, db, StoreError, type ServiceActor } from './shared'
 import { readOrderServices } from './read'
 import { isModuleEnabled } from '@/extensions/server/modules'
+import { assertAlternativesResolved, availableAlternative } from './alternative-state'
+
+/** Both supplemental work and an accepted replacement use the same invoice owner. */
+export async function createServiceChargeInvoice(tx: Prisma.TransactionClient, sourceOrder: { id: number; userId: number }, row: { id: number; amountMinor: bigint; currency: string; title: string }) {
+  const { id, amountMinor, currency, title } = row
+  const key = `store-supplement:${id}`
+  const child = await tx.order.create({
+    data: {
+      userId: sourceOrder.userId, totalMinor: amountMinor, totalAmount: legacyNumber(amountMinor, currency),
+      currency, status: 'PENDING', idempotencyKey: key,
+      meta: JSON.stringify({ kind: 'store-supplement', sourceOrderId: sourceOrder.id, chargeId: id, title }),
+    },
+  })
+  await createInvoiceForOrder({
+    orderId: child.id, userId: sourceOrder.userId, subtotal: minorToDecimal(amountMinor, currency), currency,
+    notes: `هزینه تکمیلی سفارش ${sourceOrder.id}: ${title}`, idempotencyKey: key, dueDays: 1,
+  }, tx)
+  return child.id
+}
 
 /** Approval purchases additional scope through a distinct canonical Order/Invoice. */
 export async function changeOrderCharge(req: NextRequest, actor: ServiceActor, orderId: number, staff: boolean, input: Record<string, unknown>) {
@@ -13,6 +32,9 @@ export async function changeOrderCharge(req: NextRequest, actor: ServiceActor, o
     const order = await source(tx, orderId, actor, staff)
     if (order.productDelivery?.status === 'DELIVERED') throw new StoreError('برای سفارش انجام‌شده هزینه تازه ثبت نمی‌شود', 409)
     if (input.action === 'offer' && staff) {
+      if (await tx.storeOrderAlternative.count({ where: { orderId, OR: [{ status: 'ACCEPTED' }, availableAlternative(new Date())] } })) {
+        throw new StoreError('هزینهٔ این جایگزین از بخش پیشنهادهای جایگزین تعیین می‌شود', 409)
+      }
       const title = safeText(input.title, 150), description = safeText(input.description, 2000)
       if (typeof input.amount !== 'string' || !/^\d{1,12}(?:\.\d{1,6})?$/.test(input.amount)) throw new StoreError('مبلغ مثبت و دقیق وارد کنید')
       let amountMinor: bigint
@@ -25,7 +47,7 @@ export async function changeOrderCharge(req: NextRequest, actor: ServiceActor, o
       await serviceAudit(tx, req, actor, orderId, 'charge.offer', { chargeId: row.id, amountMinor: amountMinor.toString(), currency: order.currency })
     } else {
       const id = identifier(input.chargeId), version = revision(input.version)
-      const row = await tx.orderServiceCharge.findFirst({ where: { id, orderId } })
+      const row = await tx.orderServiceCharge.findFirst({ where: { id, orderId, alternative: null } })
       if (!row) throw new StoreError('پیشنهاد پیدا نشد', 404)
       const action = String(input.action)
       if (staff && action === 'cancel') {
@@ -34,12 +56,7 @@ export async function changeOrderCharge(req: NextRequest, actor: ServiceActor, o
       } else if (staff || !['accept', 'reject'].includes(action)) throw new StoreError('عملیات مجاز نیست', 403)
       if (row.status === (action === 'accept' ? 'ACCEPTED' : action === 'reject' ? 'REJECTED' : 'CANCELLED') && row.version === version + 1) return readOrderServices(orderId, actor, staff, tx)
       if (row.status !== 'OFFERED' || row.version !== version || row.expiresAt <= new Date()) throw new StoreError('پیشنهاد تغییر کرده یا مهلت آن گذشته است', 409)
-      let childOrderId: number | undefined
-      if (action === 'accept') {
-        const child = await tx.order.create({ data: { userId: order.userId, totalMinor: row.amountMinor, totalAmount: legacyNumber(row.amountMinor, row.currency), currency: row.currency, status: 'PENDING', idempotencyKey: `store-supplement:${id}`, meta: JSON.stringify({ kind: 'store-supplement', sourceOrderId: orderId, chargeId: id, title: row.title }) } })
-        childOrderId = child.id
-        await createInvoiceForOrder({ orderId: child.id, userId: order.userId, subtotal: minorToDecimal(row.amountMinor, row.currency), currency: row.currency, notes: `هزینه تکمیلی سفارش ${orderId}: ${row.title}`, idempotencyKey: `store-supplement:${id}`, dueDays: 1 }, tx)
-      }
+      const childOrderId = action === 'accept' ? await createServiceChargeInvoice(tx, order, row) : undefined
       const status = action === 'accept' ? 'ACCEPTED' : action === 'reject' ? 'REJECTED' : 'CANCELLED'
       if ((await tx.orderServiceCharge.updateMany({ where: { id, orderId, version, status: 'OFFERED', expiresAt: { gt: new Date() } }, data: { status, childOrderId, decidedAt: new Date(), version: { increment: 1 } } })).count !== 1) throw new StoreError('پیشنهاد هم‌زمان تغییر کرد', 409)
       await serviceMessage(tx, orderId, actor, staff, action === 'accept' ? 'هزینه تکمیلی تأیید شد؛ انجام بخش اضافه پس از پرداخت فاکتور جداگانه ادامه می‌یابد.' : action === 'reject' ? 'مشتری پیشنهاد هزینه تکمیلی را نپذیرفت.' : 'کارشناس پیشنهاد هزینه تکمیلی را لغو کرد.')
@@ -50,7 +67,8 @@ export async function changeOrderCharge(req: NextRequest, actor: ServiceActor, o
 }
 
 export async function assertOrderChargesSettled(tx: Prisma.TransactionClient, orderId: number) {
-  const rows = await tx.orderServiceCharge.findMany({ where: { orderId, OR: [{ status: 'OFFERED', expiresAt: { gt: new Date() } }, { status: 'ACCEPTED' }] }, include: { childOrder: { select: { status: true, totalMinor: true, currency: true, invoice: { select: { status: true, totalMinor: true, currency: true } } } } } })
+  await assertAlternativesResolved(tx, orderId)
+  const rows = await tx.orderServiceCharge.findMany({ where: { orderId, alternative: null, OR: [{ status: 'OFFERED', expiresAt: { gt: new Date() } }, { status: 'ACCEPTED' }] }, include: { childOrder: { select: { status: true, totalMinor: true, currency: true, invoice: { select: { status: true, totalMinor: true, currency: true } } } } } })
   if (rows.some(row => row.status === 'OFFERED' || row.childOrder?.status !== 'PAID' || row.childOrder.totalMinor !== row.amountMinor || row.childOrder.currency !== row.currency || row.childOrder.invoice?.status !== 'PAID' || row.childOrder.invoice.totalMinor !== row.amountMinor || row.childOrder.invoice.currency !== row.currency)) throw new StoreError('ابتدا تکلیف پیشنهاد هزینه و پرداخت فاکتور تکمیلی را مشخص کنید', 409, 'SERVICE_CHARGE_PENDING')
 }
 

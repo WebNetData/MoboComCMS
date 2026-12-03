@@ -228,6 +228,13 @@ export async function runExpertOperationFollowups(now = new Date()) {
 export async function expertOperationNoticeCurrent(event: { userId: number; kind: string; dedupeKey: string }, now = new Date()) {
   if (!['ORDER_STATUS', 'STORE_EXPERT_FOLLOWUP'].includes(event.kind)) return true
   if (!await isModuleEnabled('store')) return false
+  const expressAssignment = /^store-express-assign:(\d+)$/.exec(event.dedupeKey)
+  if (expressAssignment) {
+    const orderId = Number(expressAssignment[1])
+    return Number.isSafeInteger(orderId) && !!await db.storeExpressSlot.count({
+      where: { orderId, expertId: event.userId, order: { assigneeId: event.userId, status: 'PAID' } },
+    })
+  }
   const hold = /^store-expert-hold:(\d+):(\d+)$/.exec(event.dedupeKey)
   const followup = /^store-expert-followup:(\d+):(\d+)$/.exec(event.dedupeKey)
   if (!hold && !followup) return true

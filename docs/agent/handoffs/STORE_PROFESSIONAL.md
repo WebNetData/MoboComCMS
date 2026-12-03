@@ -7,7 +7,35 @@ Authoritative checkout `.mobocom/store-professional`, branch
 `feat/store-professional-2026-12-03` batch, based on PR561/main `66cc2f5f`.
 Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
-This is work in progress, not completion of the38-feature request.
+The entries below record the verified scope of the 38 selected features.
+
+## Final financial options — 2026-12-04
+
+The continuation follows owner-merged PR #563. Store now supports optional,
+buyer-approved alternative terms (#13), wallet deposits with an exact remaining
+invoice balance (#29), and prepaid express specialist capacity (#36). See the
+[alternative](../../specs/store-professional/ORDER_ALTERNATIVES.md),
+[deposit](../../specs/store-professional/DEPOSIT_PLAN.md), and
+[express](../../specs/store-professional/EXPRESS_SERVICE.md) specifications.
+
+The existing local Docker Desktop container at port 3000 applied migrations
+293 and 294 after a verified local backup. Fresh PostgreSQL migrated all 294
+migrations and passed nine suites as UID1000 without a .env. Native coverage
+includes the only eligible express-slot race, exact wallet debits and credits,
+deposit settlement racing void, deadline compensation racing itself, timed
+start, immutable alternative terms, independently reviewed cancellation/refund
+guards, and the original standard checkout.
+
+Edge covered staff proposal and buyer acceptance of a cheaper alternative,
+deposit review and the pending/paid balance, and express purchase and its
+deadline. Seven inspected views passed scoped axe and viewport checks.
+Synthetic data is used for all payment checks. The local Compose
+preview has background jobs disabled. The connected suite invokes the real
+deadline processor against a disposable database.
+[Executed evidence](../evidence/store-professional-financial-options-2026-12-04.json).
+
+All 38 selected features now have a locally verified implementation within
+their documented scope.
 
 ## Twenty-ninth slice — ready-first physical shipment (#33)
 
@@ -32,6 +60,13 @@ refund. The independent re-review and seven fresh PostgreSQL suites passed.
 
 Thirty-five of 38 features are locally verified. Remaining IDs are
 13, 29 and 36.
+
+Express service (#36) has an isolated candidate for capacity. Migration 293
+and four native suites passed along with terms units and typecheck. The
+same expert lock fences competing holds and standard assignments. The buyer's
+checkout option, settlement claim, manager terms and deadline flow are still
+in progress. The main local database remains at migration 292.
+[Express service specification](../../specs/store-professional/EXPRESS_SERVICE.md).
 
 ## Twenty-eighth slice — one waybill for compatible paid orders (#15)
 

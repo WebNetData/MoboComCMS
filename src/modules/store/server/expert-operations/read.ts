@@ -6,9 +6,10 @@ import { readJsonSetting } from '@/modules/settings/server'
 import { lockOrderWork, type OrderWorkScope } from '@/modules/store/server/order-work'
 import { EXPERT_ASSIGNMENT_SCOPE, ORDER_CONVERSATION_SCOPE, expertProductId } from '@/modules/store/server/order-conversation/scope'
 import { staffHasOrderAccess, suggestExpertForOrder } from './routing'
+import { expressOrderStatus } from '@/modules/store/server/express-service'
 
 type Step = ExpertStep
-type Reader = Pick<Prisma.TransactionClient, 'order' | 'storeExpertWork' | 'storeExpertProfile' | 'user' | 'setting'>
+type Reader = Pick<Prisma.TransactionClient, 'order' | 'storeExpertWork' | 'storeExpertProfile' | 'storeExpressSlot' | 'user' | 'setting'>
 
 const stepsOf = (raw: string): Step[] => {
   try {
@@ -35,23 +36,26 @@ export async function adminExpertWork(orderId: number, actorId: number, scope: O
   const order = foundOrder ? { ...foundOrder, productId: expertProductId(foundOrder) } : null
   if (!order) throw new StoreError('سفارش مجازیِ در حال انجام پیدا نشد', 404, 'ORDER_NOT_FOUND')
   if (!scope.manager && order.assigneeId !== actorId) throw new StoreError('این سفارش به کارشناس دیگری سپرده شده است', 403, 'NOT_YOUR_WORK')
-  const [work, profiles, policyRaw] = await Promise.all([
+  const [work, policyRaw, express] = await Promise.all([
     reader.storeExpertWork.findUnique({ where: { orderId } }),
-    reader.storeExpertProfile.findMany({ select: { userId: true } }),
     readJsonSetting('store.expert-operations.v1', reader as Pick<Prisma.TransactionClient, 'setting'>),
+    expressOrderStatus(reader, orderId),
   ])
   const template = normalizeExpertOperationsPolicy(policyRaw).templates.find(item => item.productId === order.productId)
   const steps = work ? stepsOf(work.template) : template?.steps ?? []
   const next = steps[(work?.stepIndex ?? 0) + 1]
-  const candidates = next ? await suggestExpertForOrder(reader as Reader, { orderId, requiredSkill: next.skill }) : []
-  return { assigneeId: order.assigneeId, work: work ? expertWorkView(work) : null, candidates, manager: scope.manager }
+  const candidates = next ? await suggestExpertForOrder(reader, { orderId, requiredSkill: next.skill }) : []
+  return { assigneeId: order.assigneeId, work: work ? expertWorkView(work) : null, candidates, manager: scope.manager, express }
 }
 
 export async function customerExpertWork(orderId: number, userId: number) {
   const order = await db.order.findFirst({ where: { id: orderId, userId, status: 'PAID', productId: { not: null }, ...ORDER_CONVERSATION_SCOPE }, select: { id: true } })
   if (!order) throw new StoreError('سفارش پیدا نشد', 404, 'ORDER_NOT_FOUND')
-  const work = await db.storeExpertWork.findUnique({ where: { orderId }, select: { template: true, stepIndex: true, status: true, holdReason: true, holdUntil: true, warrantyDays: true, warrantyTerms: true } })
-  if (!work) return null
+  const [work, express] = await Promise.all([
+    db.storeExpertWork.findUnique({ where: { orderId }, select: { template: true, stepIndex: true, status: true, holdReason: true, holdUntil: true, warrantyDays: true, warrantyTerms: true } }),
+    expressOrderStatus(db, orderId),
+  ])
+  if (!work) return express ? { status: null, express } : null
   const steps = stepsOf(work.template)
   const current = steps[Math.min(work.stepIndex, Math.max(steps.length - 1, 0))]
   return {
@@ -61,6 +65,7 @@ export async function customerExpertWork(orderId: number, userId: number) {
     holdUntil: work.status === 'HELD' ? work.holdUntil?.toISOString() ?? null : null,
     warrantyDays: work.warrantyDays,
     warrantyTerms: work.warrantyTerms,
+    express,
   }
 }
 

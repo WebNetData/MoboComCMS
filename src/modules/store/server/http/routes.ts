@@ -166,6 +166,7 @@ export async function POST_cartCheckout(req: NextRequest) {
     expectedShipping: body.expectedShipping && typeof body.expectedShipping === 'object' ? { carrierId: body.expectedShipping.carrierId, feeMinor: body.expectedShipping.feeMinor, currency: body.expectedShipping.currency, revision: body.expectedShipping.revision } : undefined,
     shippingMode: body?.shippingMode === 'PICKUP' ? 'PICKUP' : 'SHIP',
     dispatchChoice: body.dispatchChoice,
+    storeOption: body.storeOption,
     gift: body.gift,
     payWith: body.payWith === 'wallet' ? 'wallet' : body.payWith === 'gateway' ? 'gateway' : undefined,
     gatewayRef: typeof body.gatewayRef === 'string' ? body.gatewayRef.trim() : undefined,

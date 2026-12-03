@@ -1,0 +1,60 @@
+{
+  "features": [13, 29, 36],
+  "runtime": {
+    "address": "http://localhost:3000",
+    "container": "mobocom-app",
+    "image": "sha256:675416b1f3e773b5e756aba04d451024dff73c845922569504c46ba66c8b0c6c",
+    "migrations": 294,
+    "backupVerified": true,
+    "syntheticFixturesRemoved": true
+  },
+  "postgres": {
+    "migrations": 294,
+    "fresh": true,
+    "uid": 1000,
+    "dotenv": false,
+    "passed": [
+      "store-purchase-options",
+      "store-order-alternatives",
+      "store-express-capacity",
+      "store-order-services",
+      "store-expert-operations",
+      "store-checkout-review",
+      "store-ready-first-checkout",
+      "order-closure",
+      "wallet-iranian-units"
+    ]
+  },
+  "edge": {
+    "views": [
+      { "stage": "alternative-staff", "width": 1440, "theme": "dark" },
+      { "stage": "alternative-consent", "width": 390, "theme": "light" },
+      { "stage": "deposit-review", "width": 390, "theme": "light" },
+      { "stage": "deposit-order", "width": 390, "theme": "light" },
+      { "stage": "deposit-settled", "width": 390, "theme": "light" },
+      { "stage": "express-review", "width": 1440, "theme": "dark" },
+      { "stage": "express-order", "width": 1440, "theme": "dark" }
+    ],
+    "scopedAxeViolations": 0,
+    "horizontalOverflow": false,
+    "pageErrors": 0
+  },
+  "staticChecks": [
+    "TypeScript",
+    "source syntax and imports",
+    "architecture",
+    "security",
+    "money schema and UI",
+    "release manifest",
+    "Prisma schema parity"
+  ],
+  "reactDoctor": { "blockingErrors": 0, "warnings": 27, "files": 8 },
+  "semgrep": { "scanned": 59, "findings": 0 },
+  "gitleaks": { "redactedFindings": 0 },
+  "limits": [
+    "The browser exercises the cheaper alternative and the connected suite covers the higher-price wallet payment.",
+    "Deposit balance settlement used the local Admin action on a synthetic invoice.",
+    "Express deadline compensation used the actual processor in connected PostgreSQL; the existing local background scheduler stays disabled.",
+    "No real provider, hosted CI, or production verification."
+  ]
+}

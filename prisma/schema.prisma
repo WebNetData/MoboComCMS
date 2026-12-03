@@ -24,6 +24,7 @@ model User {
   storeServiceDestinations StoreServiceDestination[]
   storeExpertProfile StoreExpertProfile?
   createdServiceCharges OrderServiceCharge[]
+  createdStoreAlternatives StoreOrderAlternative[]
   requestedOrderSecrets OrderSecureRequest[] @relation("OrderSecureRequester")
   payWalletResolutions PayWalletResolution[]
   crmFollowUps CrmFollowUp[] @relation("CrmFollowUpCustomer")
@@ -358,6 +359,9 @@ model Order {
   escalations OrderEscalation[]
   storeWorkStartedAt DateTime?
   expertWork StoreExpertWork?
+  expressSlot StoreExpressSlot?
+  deposit StoreOrderDeposit?
+  alternatives StoreOrderAlternative[]
   serviceCharges OrderServiceCharge[] @relation("ServiceChargeSource")
   serviceCharge OrderServiceCharge? @relation("ServiceChargeChild")
   serviceCases OrderServiceCase[]
@@ -427,6 +431,7 @@ model Order {
 /// Operational metadata only; canonical staff permissions and Order.assigneeId remain authoritative.
 model StoreExpertProfile {
   userId Int @id
+  expressSlots StoreExpressSlot[]
   presence String @default("OFFLINE")
   capacity Int @default(3)
   skills String @default("[]")
@@ -435,6 +440,37 @@ model StoreExpertProfile {
   lastAssignedAt DateTime?
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Finite express capacity held against the existing qualified expert profile.
+model StoreExpressSlot {
+  orderId Int @id
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  expertId Int
+  expert StoreExpertProfile @relation(fields: [expertId], references: [userId], onDelete: Restrict)
+  terms String
+  surchargeMinor BigInt
+  currency String
+  createdAt DateTime @default(now())
+  holdUntil DateTime
+  deadlineAt DateTime?
+  resolvedAt DateTime?
+  compensatedAt DateTime?
+  @@index([expertId, holdUntil])
+  @@index([resolvedAt, deadlineAt])
+}
+
+/// Wallet deposit retained on the full-price invoice while the balance is due.
+model StoreOrderDeposit {
+  orderId Int @id
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  invoiceId Int @unique
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  depositMinor BigInt
+  totalMinor BigInt
+  currency String
+  bps Int
+  createdAt DateTime @default(now())
 }
 
 /// Short-lived availability signal tied to one expert assignment.
@@ -469,6 +505,7 @@ model StoreExpertWork {
 /// Additional scope has a separately payable child order. The original invoice is never edited.
 model OrderServiceCharge {
   id Int @id @default(autoincrement())
+  alternative StoreOrderAlternative?
   orderId Int
   createdById Int
   version Int @default(1)
@@ -485,6 +522,31 @@ model OrderServiceCharge {
   order Order @relation("ServiceChargeSource", fields: [orderId], references: [id], onDelete: Restrict)
   childOrder Order? @relation("ServiceChargeChild", fields: [childOrderId], references: [id], onDelete: Restrict)
   creator User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  @@index([orderId, status])
+}
+
+/// Consented alternative service terms without rewriting the original commercial record.
+model StoreOrderAlternative {
+  id Int @id @default(autoincrement())
+  requestKey String @unique
+  orderId Int
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  lineId Int
+  line OrderLine @relation(fields: [lineId, orderId], references: [id, orderId], onDelete: Cascade)
+  createdById Int
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  status String @default("OFFERED")
+  version Int @default(1)
+  title String
+  description String
+  totalMinor BigInt
+  amountDeltaMinor BigInt
+  currency String
+  expiresAt DateTime
+  decidedAt DateTime?
+  createdAt DateTime @default(now())
+  chargeId Int? @unique
+  charge OrderServiceCharge? @relation(fields: [chargeId], references: [id], onDelete: Restrict)
   @@index([orderId, status])
 }
 
@@ -1209,6 +1271,7 @@ model ProductAttributeGroup {
 }
 
 model Product {
+  storeDepositBps Int @default(0)
   stockCodeBatches StoreCodeBatch[]
   onlineSalePauses String @default("[]")
   priceSchedules ProductPriceSchedule[]
@@ -1609,6 +1672,7 @@ model Gateway {
 }
 
 model Invoice {
+  storeDeposit StoreOrderDeposit?
   id            Int       @id @default(autoincrement())
   number        String    @unique
   userId        Int?
@@ -3793,6 +3857,7 @@ model OrderInputAmendment {
 }
 
 model OrderLine {
+  alternatives StoreOrderAlternative[]
   digitalGifts StoreDigitalGift[]
   qualityEvaluation OrderLineQualityEvaluation?
   prerequisiteVersion Int @default(0)

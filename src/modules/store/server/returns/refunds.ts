@@ -13,6 +13,7 @@ import { transitionOrder } from '@/modules/store/server/orders'
 import { takeBackCodes } from '@/modules/store/server/digital-codes'
 import { returnedLineQuantity } from '@/modules/store/domain/line-delivery'
 import { loadOrder, lockOrder, notifyCustomer } from './shared'
+import { creditedStoreAdjustments } from '@/modules/billing/server/store-adjustments'
 const OPEN: ReturnStatus[] = ['REQUESTED', 'APPROVED']
 const parseJson = <T>(raw: string, fallback: T): T => { try { return JSON.parse(raw) as T } catch { return fallback } }
 const plain = (value: unknown, max: number) => String(value ?? '').replace(/[<>]/g, '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, max)
@@ -59,15 +60,18 @@ export async function refundReturn(input: { id: number; actorId: number | null; 
 
   // What the order still holds, not counting this request, read under the lock.
   const settled = resuming
-    ? { amount: row.refundMinor, before: order.totalMinor - order.returns.filter((other) => other.status === 'REFUNDED' && other.id !== row.id).reduce((sum, other) => sum + other.refundMinor, 0n) }
+    ? { amount: row.refundMinor, before: order.totalMinor - order.returns.filter((other) => other.status === 'REFUNDED' && other.id !== row.id).reduce((sum, other) => sum + other.refundMinor, await creditedStoreAdjustments(client, row.orderId)) }
     : await run(async (tx) => {
       await lockOrder(tx, row.orderId)
+      if (await (await import('@/modules/store/server/order-services')).alternativeChargeBlocksClosing(tx, row.orderId)) {
+        throw new StoreError('ابتدا وضعیت فاکتور اختلاف مبلغ جایگزین را مشخص کنید', 409, 'ALTERNATIVE_PAYMENT_OPEN')
+      }
       if (row.kind === 'CANCEL') {
         const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
         if (await splitHandoffExists(tx, row.orderId)) throw new StoreError('بخشی از سفارش ارسال شده و بازپرداخت کل سفارش ممکن نیست', 409, 'PARTIAL_DISPATCH')
       }
       const others = await tx.returnRequest.aggregate({ where: { orderId: row.orderId, status: 'REFUNDED', id: { not: row.id } }, _sum: { refundMinor: true } })
-      const before = order.totalMinor - (others._sum.refundMinor || 0n)
+      const before = order.totalMinor - (others._sum.refundMinor || 0n) - await creditedStoreAdjustments(tx, row.orderId)
       const amount = clampRefund(requested, before)
       if (amount <= 0n) throw new StoreError('مبلغی برای بازپرداخت باقی نمانده است')
       const claimed = await tx.returnRequest.updateMany({ where: { id: row.id, status: row.status }, data: { status: 'REFUNDED', refundMinor: amount, refundedAt: new Date(), decidedBy: input.actorId ?? row.decidedBy, decidedAt: row.decidedAt || new Date(), ...(note ? { adminNote: note } : {}) } })

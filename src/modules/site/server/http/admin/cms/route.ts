@@ -22,6 +22,7 @@ import { parseJson, validateFields } from '@/modules/catalog/server/product-conf
 import { assertKindFits, cascadeCategoryKind, kindForCategory } from '@/modules/catalog/server/category-kind'
 import { CategoryKindError } from '@/modules/catalog/domain/category-kind'
 import { assertPreorderDelivery, productInput, saveVariants } from '@/modules/catalog/server/product-input'
+import { saveStoreDepositBps } from '@/modules/catalog/server/store-deposit-settings'
 import { assertCanonicalSourceSlugAvailable } from '@/modules/content/server/canonical-alias'
 import { catalogPublicationIssuesById } from '@/modules/catalog/server/quality'
 import { adoptEditorStock } from '@/modules/catalog/server/locations'
@@ -385,13 +386,16 @@ export async function PATCH(req: NextRequest) {
       const saved = await db.$transaction(async tx => {
         if (typeof b?.slug === 'string' && b.slug !== current.slug) await assertCanonicalSourceSlugAvailable('product', b.slug, id, tx)
         const pricesBefore = await prepareProductPriceCapture(tx, id)
-        const row = await tx.product.update({ where: { id }, data: input.data as any })
+        let row = await tx.product.update({ where: { id }, data: input.data as any })
         assertPreorderDelivery(row)
         // The ticks beside the main category; a main category that was also ticked is not kept twice.
         if (b?.categoryIds !== undefined) await replaceExtraCategories(tx, id, await validateExtraCategories(tx, b.categoryIds, row.categoryId, row.kind))
         else if (row.categoryId) await tx.productCategoryAssignment.deleteMany({ where: { productId: id, categoryId: row.categoryId } })
         if (input.variants) await saveVariants(tx, id, input.variants)
         await adoptEditorStock(tx, id, admin.id)
+        if (b?.storeDepositBps !== undefined) {
+          row = await saveStoreDepositBps(tx, await tx.product.findUniqueOrThrow({ where: { id } }), b.storeDepositBps)
+        }
         if (relationships) await replaceProductRelationships(tx, id, relationships)
         if (b?.deviceCompatibility !== undefined) await replaceDeviceCompatibility(tx, id, b.deviceCompatibility)
         if (bundles) await replaceProductBundles(tx, id, bundles)

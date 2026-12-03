@@ -8,12 +8,12 @@ import { assertDestinationSalesOpen, assertStoreAcceptsOrders, destinationPauseN
 import { db } from '@/platform/database/prisma'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { isPublishedProduct } from '@/modules/catalog/domain/product-publication'
-import { createGatewayInvoice, customerGatewayLabel, gatewayAcceptsCheckoutCurrency, gatewayCallbackUrl, isInstallmentGateway, resolveCheckoutGateway } from '@/modules/billing/server/gateways'
+import { createGatewayInvoice, customerGatewayLabel, gatewayAcceptsCheckoutCurrency, gatewayCallbackUrl, isInstallmentGateway, listCheckoutGateways, resolveCheckoutGateway } from '@/modules/billing/server/gateways'
 import { createInvoiceForOrder, markInvoicePaid, publishInvoiceSettlement, recordProviderEvent, releaseInvoiceCredit } from '@/modules/billing/server/billing'
 import { moveWallet, walletBalanceMinor } from '@/modules/wallet/server/wallet'
 import { checkUsername, sanitizeUsername, suggestUsername, USERNAME_MIN } from '@/modules/subscriptions/server/usernames'
 import { enqueueFulfillment, processFulfillmentJob } from '@/modules/fulfillment/server/jobs'
-import { releaseInventoryReservation, reserveInventory } from '@/modules/catalog/server/inventory'
+import { OutOfStock, releaseInventoryReservation, reserveInventory, reserveInventoryInTransaction } from '@/modules/catalog/server/inventory'
 import { legacyNumber, minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY } from '@/shared/money'
 import { emitExtensionEvent } from '@/extensions/server/runtime'
 import { promotionCode, promotionDiscount, releasePromotionForOrder } from '@/modules/promotions/server/promotions'
@@ -51,6 +51,9 @@ import { HostingRefusal, hostingQuote } from '@/modules/hosting/server/services'
 import { claimRenewalCheckout, hostingRenewalQuote } from '@/modules/hosting/server/renewal'
 import { hostingAddonQuote, type AddonRequest } from '@/modules/hosting/server/addons'
 import { domainOrderQuote, domainRenewQuote, type DomainOrderRequest } from '@/modules/hosting/server/domains'
+import { quoteStoreExpress, reserveStoreExpress, startStoreExpressClock } from '@/modules/store/server/express-service'
+import { configuredStoreDeposit, eligibleStoreDepositGateway, recordStoreDeposit } from '@/modules/store/server/deposit-plan'
+import { storeDepositPresentation } from '@/modules/store/domain/deposit-plan'
 
 export interface CheckoutCommand {
   /** Store-owned reviewed proposal; discount/lines remain server-resolved. */
@@ -90,6 +93,7 @@ export interface CheckoutCommand {
   expectedQuote?: { amountMinor: unknown; currency: unknown } | null
   /** Fingerprint of the actual Store terms and totals the buyer reviewed. */
   expectedReview?: string
+  storeOption?: unknown
   /** Saved address from the customer's address book (physical products). */
   addressId?: number | null
   /** Chosen delivery day (YYYY-MM-DD, Tehran) and time window. */
@@ -477,6 +481,25 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
     return fail(409, 'DISPATCH_CHOICE_UNAVAILABLE', 'ارسال کالاهای آماده زودتر برای این سفارش در دسترس نیست')
   }
 
+  const storeOption = command.storeOption
+  if (storeOption !== undefined && storeOption !== 'EXPRESS' && storeOption !== 'DEPOSIT') return fail(400, 'STORE_OPTION_INVALID', 'روش خرید معتبر نیست')
+  if (storeOption && !preview && !command.expectedReview) return fail(409, 'REVIEW_REQUIRED', 'شرایط خرید را در بازبینی نهایی تأیید کنید')
+  const canOfferStoreOption = orderLines.length === 1 && amountMinor > 0n && !quotation && !command.storeQuotation && !meta.gift
+  const expressQuote = canOfferStoreOption && (preview || storeOption === 'EXPRESS') ? await quoteStoreExpress(orderLines, currency) : null
+  const depositQuote = canOfferStoreOption && !fxCodes.length && (preview || storeOption === 'DEPOSIT')
+    ? await configuredStoreDeposit(db, orderLines, amountMinor, currency)
+    : null
+  const express = storeOption === 'EXPRESS' ? expressQuote : null
+  const deposit = storeOption === 'DEPOSIT' ? depositQuote : null
+  if (storeOption === 'EXPRESS' && !express) return fail(409, 'EXPRESS_UNAVAILABLE', 'ظرفیت سرویس فوری در دسترس نیست')
+  if (storeOption === 'DEPOSIT' && !deposit) return fail(409, 'DEPOSIT_UNAVAILABLE', 'پرداخت بیعانه برای این سفارش در دسترس نیست')
+  const baseAmountMinor = amountMinor
+  const expressMinor = express ? BigInt(express.terms.surchargeMinor) : 0n
+  if (expressMinor) {
+    amountMinor += expressMinor
+    amount = legacyNumber(amountMinor, currency)
+  }
+
   let desiredUsername: string | undefined
   if (planId && command.username?.trim()) {
     const raw = command.username.trim()
@@ -491,21 +514,24 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
 
   const balanceMinor = await walletBalanceMinor(command.userId, currency)
   const balance = minorToNumber(balanceMinor, currency)
-  const walletOnly = command.payWith === 'wallet'
-  if (walletOnly && balanceMinor < amountMinor) {
+  const walletOnly = !!express || (command.payWith === 'wallet' && !deposit)
+  const immediateWalletMinor = deposit?.depositMinor ?? (walletOnly ? amountMinor : 0n)
+  if (balanceMinor < immediateWalletMinor) {
     return fail(402, 'INSUFFICIENT_FUNDS', 'موجودی کیف پول کافی نیست', {
       balance,
       amount,
-      needed: minorToNumber(amountMinor - balanceMinor, currency),
+      needed: minorToNumber(immediateWalletMinor - balanceMinor, currency),
       currency,
     })
   }
-  const creditMinor = balanceMinor >= amountMinor ? amountMinor : walletOnly ? 0n : balanceMinor
+  const creditMinor = deposit ? deposit.depositMinor : balanceMinor >= amountMinor ? amountMinor : walletOnly ? 0n : balanceMinor
   const dueMinor = amountMinor - creditMinor
+  const depositGateway = depositQuote ? (await listCheckoutGateways(currency)).find(option => eligibleStoreDepositGateway(option, depositQuote.balanceMinor, currency)) ?? null : null
+  if (deposit && !depositGateway) return fail(409, 'DEPOSIT_GATEWAY_UNAVAILABLE', 'روش پرداخت ماندهٔ این سفارش آماده نیست')
 
   let gateway: Awaited<ReturnType<typeof resolveCheckoutGateway>> = null
   if (dueMinor > 0n) {
-    gateway = await resolveCheckoutGateway(command.gatewayRef, currency)
+    gateway = deposit ? depositGateway : await resolveCheckoutGateway(command.gatewayRef, currency)
     if (!gateway) {
       return fail(command.gatewayRef ? 409 : 503, command.gatewayRef ? 'GATEWAY_NOT_AVAILABLE' : 'NO_GATEWAY', command.gatewayRef ? 'درگاه انتخاب‌شده فعال یا سازگار نیست' : 'هیچ درگاه پرداخت فعالی تنظیم نشده است', { balance, amount, currency })
     }
@@ -523,7 +549,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
 
   const preparedAccountLabels = accountLineLabels(orderLines)
   for (const line of orderLines) line.accountLabel = preparedAccountLabels.get(line) || ''
-  const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP', physicalDispatch: meta.physicalDispatch, physicalDispatchPricing: meta.physicalDispatchPricing }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
+  const reviewFingerprint = createHash('sha256').update(JSON.stringify({ userId: command.userId, lines: orderLines, amountMinor, currency, shippingMinor, discountMinor, creditMinor, delivery, shippingAddress: meta.shippingAddress, pickupAddress: meta.pickupAddress, pickupInstructions: meta.pickupInstructions, shipping: meta.shipping, gift: meta.gift, gatewayRef: command.gatewayRef || '', gatewayTerms: gateway ? { id: gateway.id, provider: gateway.provider, fiat: gateway.fiat, feePercent: gateway.feePercent, feeBps: gateway.feeBps } : null, shippingMode: command.shippingMode || 'SHIP', physicalDispatch: meta.physicalDispatch, physicalDispatchPricing: meta.physicalDispatchPricing, storeOption, express: express?.terms, deposit }, (_key, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex')
   if (!preview && command.expectedReview === undefined && orderLines.some(line => readPurchaseInfo(line.purchaseInfo).preorder)) {
     return fail(409, 'REVIEW_REQUIRED', 'شرایط پیش‌سفارش را در بازبینی نهایی بررسی کنید')
   }
@@ -535,6 +561,11 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       choice: dispatchChoice, combinedFee: legacyNumber(carrier.feeMinor, currency), readyFirstFee: legacyNumber(readyFirst.feeMinor, currency),
       groups: readyFirst.groups.map(group => ({ lines: group.lines, estimatedReadyOn: group.estimatedReadyOn, fee: legacyNumber(BigInt(group.feeMinor), currency), eta: group.eta })),
     }
+    if (storeOption) review.storeOption = storeOption
+    if (expressQuote) review.express = { ...expressQuote.terms, canPay: balanceMinor >= baseAmountMinor + BigInt(expressQuote.terms.surchargeMinor) }
+    if (depositQuote && depositGateway) review.deposit = {
+      ...storeDepositPresentation(depositQuote), gatewayLabel: customerGatewayLabel(depositGateway), canPay: balanceMinor >= depositQuote.depositMinor,
+    }
     return { ok: true, data: review }
   }
 
@@ -543,12 +574,16 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
     userId: command.userId,
     planId,
     productId,
-    subtotal: legacyNumber(subtotalMinor + shippingMinor, currency),
+    subtotal: legacyNumber(subtotalMinor + shippingMinor + expressMinor, currency),
     discount: legacyNumber(discountMinor, currency),
     currency,
     gatewayId: gateway?.id ?? null,
     walletApplied: legacyNumber(creditMinor, currency),
-    notes: [shippingMinor > 0n ? `Shipping: ${legacyNumber(shippingMinor, currency)} ${currency}` : '', creditMinor > 0n ? `Wallet credit applied: ${legacyNumber(creditMinor, currency)} ${currency}` : ''].filter(Boolean).join('\n'),
+    notes: [
+      shippingMinor > 0n ? `Shipping: ${legacyNumber(shippingMinor, currency)} ${currency}` : '',
+      express ? `هزینهٔ سرویس فوری: ${legacyNumber(expressMinor, currency)} ${currency}` : '',
+      deposit ? `بیعانه از کیف پول: ${legacyNumber(creditMinor, currency)} ${currency}` : creditMinor > 0n ? `Wallet credit applied: ${legacyNumber(creditMinor, currency)} ${currency}` : '',
+    ].filter(Boolean).join('\n'),
     idempotencyKey: `checkout:${command.idempotencyKey}:invoice`,
   }, tx)
 
@@ -586,6 +621,17 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       if (productId) await assertStoreAcceptsOrders(tx)
       if (command.lines) await assertAccountCheckoutLines(tx, command.userId, command.lines, { claim: true })
       await assertDestinationSalesOpen(tx, orderLines)
+      if (deposit) {
+        if (!gateway?.id) throw new StoreError('روش پرداخت ماندهٔ این سفارش آماده نیست', 409, 'DEPOSIT_GATEWAY_UNAVAILABLE')
+        await tx.$queryRaw`SELECT id FROM "Gateway" WHERE id = ${gateway.id} FOR UPDATE`
+        const fresh = await configuredStoreDeposit(tx, orderLines, amountMinor, currency)
+        const freshGateway = (await listCheckoutGateways(currency, tx)).find(option => eligibleStoreDepositGateway(option, deposit.balanceMinor, currency))
+        if (!fresh || fresh.depositMinor !== deposit.depositMinor || fresh.bps !== deposit.bps ||
+          !freshGateway || freshGateway.id !== gateway.id || freshGateway.provider !== gateway.provider ||
+          freshGateway.feeBps !== gateway.feeBps || freshGateway.fiat !== gateway.fiat) {
+          throw new StoreError('شرایط بیعانه یا پرداخت مانده تغییر کرده است. سفارش را دوباره بررسی کنید.', 409, 'REVIEW_CHANGED')
+        }
+      }
       const lockedQuotation = command.storeQuotation ? await (await import('@/modules/store/server/quotations')).checkQuotation(tx, { ...command.storeQuotation, userId: command.userId, lines: orderLines, currency, subtotalMinor, channel: 'ONLINE' }) : null
       if (promotion) {
         const claimed = await tx.promotion.updateMany({ where: { id: promotion.id, active: true, reservedCount: promotion.reservedCount }, data: { reservedCount: { increment: 1 } } })
@@ -610,22 +656,32 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       } })
       if (delivery) await bookDelivery(tx, created.id, delivery.date, delivery.slot.id)
       for (const line of orderLines) await tx.orderLine.create({ data: { ...line, orderId: created.id } })
+      const expressSlot = express ? await reserveStoreExpress(tx, created.id, express) : null
       if (lockedQuotation) await (await import('@/modules/store/server/quotations')).claimQuotation(tx, lockedQuotation, created.id)
       if(command.shippingMode==='PICKUP' && meta.productKind==='PHYSICAL')await (await import('@/modules/store/server/pickup')).createStorePickup(tx,created.id)
       if (orderLines.length) await tx.orderEvent.create({ data: { orderId: created.id, status: 'PENDING', note: 'سفارش ثبت شد' } })
       if (promotion) await tx.promotionRedemption.create({ data: { promotionId: promotion.id, userId: command.userId, orderId: created.id } })
-      const renewInvoice = hostingRenewServiceId ? await invoiceFor(created.id, tx) : null
-      if (renewInvoice && creditMinor > 0n) {
-        const debit = await debitFor(renewInvoice, created.id, tx)
-        if (!debit.ok) throw new HostingRefusal(debit.message || 'برداشت از کیف پول انجام نشد', 409, 'WALLET_FAILED')
+      if (expressSlot || deposit) await reserveInventoryInTransaction(tx, { orderId: created.id })
+      const placementInvoice = hostingRenewServiceId || expressSlot || deposit ? await invoiceFor(created.id, tx) : null
+      if (placementInvoice && creditMinor > 0n) {
+        const debit = await debitFor(placementInvoice, created.id, tx)
+        if (!debit.ok) throw new StoreError(debit.message || 'برداشت از کیف پول انجام نشد', 409, 'WALLET_FAILED')
       }
-      if (renewInvoice && dueMinor === 0n) {
-        const settlement = await markInvoicePaid({ invoiceId: renewInvoice.id, provider: 'WALLET', amount: 0, raw: { source: 'wallet' } }, tx)
-        if (!settlement.ok) throw new HostingRefusal('تسویهٔ تمدید انجام نشد', 409, 'SETTLEMENT_FAILED')
-        const job = await enqueueFulfillment({ kind: 'HOSTING_RENEW', dedupeKey: `HOSTING_RENEW:order:${created.id}`, orderId: created.id, invoiceId: renewInvoice.id }, tx)
-        return { order: created, renewInvoice, renewalSettlement: { invoice: settlement.invoice, job } }
+      if (placementInvoice && deposit) {
+        await recordStoreDeposit(tx, created.id, placementInvoice.id, deposit)
+        const paymentUrl = `/invoice/${placementInvoice.number}`
+        const claimed = await tx.order.updateMany({ where: { id: created.id, status: 'PENDING' }, data: { paymentUrl } })
+        if (claimed.count !== 1) throw new StoreError('وضعیت سفارش هم‌زمان تغییر کرد', 409)
       }
-      return { order: created, renewInvoice, renewalSettlement: null }
+      if (placementInvoice && dueMinor === 0n) {
+        const settlement = await markInvoicePaid({ invoiceId: placementInvoice.id, provider: 'WALLET', amount: 0, raw: { source: 'wallet' } }, tx)
+        if (!settlement.ok) throw new StoreError('تسویهٔ فاکتور انجام نشد', 409, 'SETTLEMENT_FAILED')
+        if (expressSlot) await startStoreExpressClock(tx, expressSlot, settlement.invoice.paidAt!)
+        const kind = expressSlot ? 'DELIVER_PRODUCT' : 'HOSTING_RENEW'
+        const job = await enqueueFulfillment({ kind, dedupeKey: `${kind}:order:${created.id}`, orderId: created.id, invoiceId: placementInvoice.id }, tx)
+        return { order: created, placementInvoice, atomicSettlement: { invoice: settlement.invoice, job } }
+      }
+      return { order: created, placementInvoice, atomicSettlement: null }
     })
   } catch (error) {
     const replayAfterRace = await replayOrder(command.userId, { idempotencyKey: command.idempotencyKey })
@@ -633,6 +689,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
     if (error instanceof Error && error.message.startsWith('PROMOTION_')) return fail(409, error.message, 'discount code could not be reserved; please retry')
     if (error instanceof ShippingError) return fail(error.status, error.code, error.message)
     if (error instanceof StoreError) return fail(error.status, error.code, error.message)
+    if (error instanceof OutOfStock) return fail(409, 'OUT_OF_STOCK', error.message)
     if (error instanceof FormsError) return fail(error.status, 'FORM_REQUEST', error.message)
     if (error instanceof HostingRefusal) return fail(error.status, error.code, error.message)
     throw error
@@ -640,11 +697,11 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   if ('existingId' in placement && placement.existingId !== undefined) {
     return await replayOrder(command.userId, { id: placement.existingId }) ?? fail(409, 'HOSTING_RENEWAL_CHANGED', 'وضعیت تمدید تغییر کرده است. صفحهٔ سرویس را تازه کنید.')
   }
-  const { order, renewInvoice, renewalSettlement } = placement
+  const { order, placementInvoice, atomicSettlement } = placement
 
   await emitExtensionEvent('order.created', { orderId: order.id, userId: command.userId, planId: order.planId, productId: order.productId, totalMinor: order.totalMinor.toString(), currency: order.currency })
 
-  if (productId) {
+  if (productId && !express && !deposit) {
     const reserved = await reserveInventory({ orderId: order.id })
     if (!reserved.ok) {
       await db.order.updateMany({ where: { id: order.id, status: 'PENDING' }, data: { status: 'FAILED' } }).catch(() => {})
@@ -654,7 +711,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   }
 
   if (formSubmissionId) await attachFormOrder(formSubmissionId, order.id)
-  const invoice = renewInvoice ?? await invoiceFor(order.id)
+  const invoice = placementInvoice ?? await invoiceFor(order.id)
   // A price that followed a rate holds for a while only (see billing/server/invoice-rules.ts).
   if (fxCodes.length && !invoice.fxRates) await stampFxInvoice(invoice.id, fxCodes)
   if (quotation) {
@@ -665,7 +722,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
     }
   }
 
-  if (creditMinor > 0n && !renewInvoice) {
+  if (creditMinor > 0n && !placementInvoice) {
     const debit = await debitFor(invoice, order.id)
     if (!debit.ok) {
       await releaseInventoryReservation(order.id)
@@ -677,13 +734,13 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   }
 
   if (dueMinor === 0n) {
-    if (renewalSettlement) await publishInvoiceSettlement(renewalSettlement.invoice)
+    if (atomicSettlement) await publishInvoiceSettlement(atomicSettlement.invoice)
     else {
       const settled = await markInvoicePaid({ invoiceId: invoice.id, provider: 'WALLET', amount: 0, raw: { source: 'wallet' } })
       if (!settled.ok) return fail(500, 'SETTLEMENT_FAILED', settled.message || 'invoice settlement failed')
     }
     const kind = formSubmissionId ? 'FORM_PAID' : hostingProductId ? 'HOSTING_PROVISION' : hostingRenewServiceId ? 'HOSTING_RENEW' : hostingAddon ? 'HOSTING_ADDON' : domainOrder ? 'DOMAIN_ORDER' : domainRenew ? 'DOMAIN_RENEW' : content ? 'GRANT_CONTENT' : membershipPlanId ? 'GRANT_MEMBERSHIP' : planId ? 'PROVISION_SUBSCRIPTION' : 'DELIVER_PRODUCT'
-    const job = renewalSettlement?.job ?? await enqueueFulfillment({ kind, dedupeKey: `${kind}:order:${order.id}`, orderId: order.id, invoiceId: invoice.id })
+    const job = atomicSettlement?.job ?? await enqueueFulfillment({ kind, dedupeKey: `${kind}:order:${order.id}`, orderId: order.id, invoiceId: invoice.id })
     const processed = await processFulfillmentJob(job.id)
     const subscription = planId ? await db.subscription.findFirst({ where: { orderId: order.id } }) : null
     await db.order.update({ where: { id: order.id }, data: { paymentUrl: `/invoice/${invoice.number}` } }).catch(() => {})
@@ -706,6 +763,15 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
         fulfillmentPending: !processed.ok,
       },
     }
+  }
+
+  if (deposit) {
+    const invoiceUrl = `/invoice/${invoice.number}`
+    return { ok: true, data: {
+      paid: false, manual: true, orderId: order.id, invoiceId: invoice.id, invoiceNumber: invoice.number,
+      invoiceUrl, paymentUrl: invoiceUrl, walletApplied: legacyNumber(creditMinor, currency),
+      amountDue: legacyNumber(dueMinor, currency), currency, gatewayLabel: customerGatewayLabel(gateway),
+    } }
   }
 
   const due = legacyNumber(dueMinor, currency)

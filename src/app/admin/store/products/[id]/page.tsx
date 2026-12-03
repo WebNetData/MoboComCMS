@@ -40,6 +40,7 @@ const EMPTY: Form = {
   memberPrice: '', vipGiftDays: 0, active: true, featured: false, sortOrder: 0, seoTitle: '', seoDescription: '', specifications: {}, variants: [], faqs: [],
   pricingMode: 'FIXED', fxCurrency: 'USD', fxAmount: '', fxCompareAt: '', fxMemberPrice: '', markupPercent: '', markupFixed: '',
   isService: false, orderFields: [], deliveryTemplate: { card: false, rows: [], note: '', notices: [] }, openAmount: false, openCurrencies: '', openMin: '', openMax: '',
+  storeDepositBps: 0,
   purchaseInfo: { format: 'AUTO', includes: [], preparationHours: 0, requirements: '', support: '', instructions: '', validityDays: 0 },
 }
 
@@ -239,6 +240,16 @@ export default function ProductEditorPage() {
           </div>
           <p className="sa-hint">قیمت قبل از تخفیف باید بیشتر از قیمت فروش باشد. با گذشت زمان پایان پیشنهاد، قیمت خط‌خورده خودکار پنهان می‌شود.</p>
           </>}
+          {(form.kind === 'VIRTUAL' || form.storeDepositBps > 0) && (
+            <label className="sa-field">
+              <span>درصد بیعانه</span>
+              <input className="input" type="number" dir="ltr" min={0} max={99} step={0.01}
+                value={(form.storeDepositBps ?? 0) / 100}
+                onChange={event => update('storeDepositBps', Math.round(Number(event.target.value) * 100))}
+                aria-describedby="sa-store-deposit-hint" />
+              <small id="sa-store-deposit-hint" className="sa-sub">صفر یعنی غیرفعال. برای محصول مجازی با تحویل دستی، قیمت ثابت، موجودی نامحدود و بدون تنوع یا پیش‌سفارش. بیعانه از کیف پول برداشت می‌شود و تحویل پس از پرداخت مانده شروع می‌شود.</small>
+            </label>
+          )}
           {!isNew && <a className="sa-link" href="#sa-price-schedules">برنامه‌ریزی قیمت و انتشار طرح در زمان مشخص</a>}
         </section>
 
