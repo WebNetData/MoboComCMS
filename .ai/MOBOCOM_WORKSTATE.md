@@ -63,8 +63,12 @@ grouped receipt and configurable0/15..120seconds; urgent/non-SMS/legacy notices
 retain original contract. Native actual dispatcher/synthetic provider/UNKNOWN/freeze,
 fresh279 migrations/seven suites/final native rerun,33 units/types/gates,10 actual
 scoped browser views/post-DB proof/restored freeze mutant/independent source review
-passed;11 hashes match. Eighteen of38 locally implemented;20remain. Next48 purchased
-prerequisite graph. Latest receipt is sms-coalescing2026-12-03.
+passed;11 hashes match. Eighteen of38 locally implemented;20remain. Source audit48
+found whole-order readiness can deadlock a cross-line dependency. Continue11 first:
+same-SKU account instances currently merge cart inputs and Checkout rejects duplicate
+product/variant lines; establish explicit independent account row/secure-input/result
+identity before48 step-to-line release semantics. No11/48 code is implemented yet.
+Latest receipt is sms-coalescing2026-12-03; handoff records verified audit paths.
 Genuine preorder
 needs future allocation/release gates, not a mere label. Latest full evidence is
 in the existing Store professional handoff and escalation receipt.

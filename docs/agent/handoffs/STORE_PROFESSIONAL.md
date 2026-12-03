@@ -124,7 +124,38 @@ copy status/nullable metadata and SMS reservations until existing groups/history
 are safely drained. Never use an old per-notification sender for attempted or
 UNKNOWN groups, clear financial history, or send under replacement keys.
 Remaining selected IDs:5,6,9,11,12,13,14,15,19,20,21,29,31,33,35,36,37,38,48,52.
-Next48 explicit purchased-prerequisite graph through existing Catalog/Store owners.
+## Next-slice source audit — independent account lines before prerequisites
+
+No11/48 implementation is credited. Root and independent source mapping confirmed:
+ProductRelationship is discovery only (RELATED/COMPLEMENTARY/COMPATIBLE). Catalog
+PurchaseInfoEditor → product-input.productOrdering/validatePurchaseInfo is the typed
+declaration owner; Checkout freezes readPurchaseInfo into OrderLine.purchaseInfo
+and review from the same prepared lines; counter-sales/quote has its own matching
+snapshot. There is no current prerequisite relation or blocked-line state.
+
+CompleteOrderLine and legacy virtual transition both require the whole order's
+assertExpertWorkCanComplete/READY_TO_DELIVER; every ExpertStep is linear key/label/
+skill. Grafting a cross-line result→later-step gate can deadlock: A result needs
+whole-work readiness, while a later readiness step waits for A's result. Resolve
+independent account line identity/input/result semantics (#11) before48. Keep
+the canonical Order/Support/line delivery owners; no parallel workflow engine.
+
+Root verified cart mergeInto/writeCartAdditions identify lines by product/variant;
+CartLine has a three-column unique constraint. addToCart replaces answers on that
+same line, and Checkout explicitly rejects duplicate product/variant cart lines.
+CartCheckoutLines already carries server CartLine.id and encrypted per-line inputs;
+OrderLineDelivery is independently unique per paid line. Thus multiple copies of
+the same account service currently share one input/result scope. CartPage shows
+masked answers and a product link; it has no inline account-input editor. Next11
+should add an explicit new-account action through existing product fields (fresh
+inputs, never automatic credential copy), preserve ordinary cart merge/replay,
+aggregate stock/maxPerOrder across account rows and variants, bind live owned cart
+snapshots/review, and freeze safe account labels with independent paid line inputs/
+results. Audit secure requests too: they currently bind Order/holder, not a line;
+multiple-account OTP must be explicitly associated with the selected account line.
+Actual architecture/schema/UI/native/browser work remains pending, not blocked on
+approval. Continue11, then48 with explicit step-to-line release semantics that cannot
+cycle or unlock auto FILES/CODES before their actual prerequisites.
 
 ## Twelfth slice — scoped internal specialist consultation (#43)
 
