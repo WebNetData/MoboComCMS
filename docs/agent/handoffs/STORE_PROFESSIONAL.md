@@ -3,7 +3,8 @@
 Owner authorized all38 selected features with polished MoboCom styling. Exact
 original IDs and acceptance are in [the spec](../../specs/store-professional/SPEC.md).
 Authoritative checkout `.mobocom/store-professional`, branch
-`feat/store-professional-2026-12-03`, based on owner-merged PR561/main `66cc2f5f`.
+`feat/store-professional-continuation-2026-12-03`, continuing the published
+`feat/store-professional-2026-12-03` batch, based on PR561/main `66cc2f5f`.
 Owner follow-up authorizes publishing the completed eight-feature batch as a PR
 against main, then continuing the remaining30. Owner merges and deploys.
 This is work in progress, not completion of the38-feature request.
@@ -15,6 +16,27 @@ the remaining30. Implementation commits: a3a6918b, bdcc7e66, 6f359261. Publicati
 is separate from completion of the full backlog. No hosted workflow, merge,
 production migration or deployment is performed. New work continues on a separate
 continuation branch based on this checkpoint so the PR remains reviewable.
+
+[PR562](https://github.com/WebNetData/MoboComCMS/pull/562) was created against
+`main` at head `15ca51217ff776ca5d8f912da907a6d1d11f6a94`. Actual GitHub CLI read
+returned OPEN/CLEAN. No hosted workflow was dispatched. The owner merges; do not
+claim this batch merged or deploy it. Continuation branch is local, with the same
+checkout/private resources; wait for the requested owner merge before dependent
+implementation, then fetch main and reconcile the published baseline without
+resetting unrelated work. PR creation is complete;30-feature implementation is not.
+
+Read-only #4 continuation audit: `initializeExpertWork` creates the canonical
+work row and is the existing explicit start boundary; assignment alone is not
+start. `workForUpdate` rejects a missing work row as not started. OrderLine inputs
+are encrypted labeled answers with independent erasure; Catalog orderFields can
+change later, so amendment validation must use a purchased schema snapshot rather
+than silently apply today's form or mutate the original paid inputs. Existing
+staff `orders.ts` input reads/erasure and line-completion/secure-input paths must
+share the accepted effective input. Next implementation spec must serialize an
+amendment/acceptance versus initialize/start and completion, preserve original
+financial/purchase snapshots and encrypted history, avoid credentials in ordinary
+Support text, and require a current holder/manager decision. This is source audit,
+not an implemented capability or executed #4 regression.
 
 ## Third slice — versioned delivery corrections (#3)
 

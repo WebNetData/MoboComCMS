@@ -2,6 +2,8 @@
 
 Owner authorization:2026-12-03, implement the complete selected backlog with polished
 MoboCom presentation. Authoritative checkout `.mobocom/store-professional`, branch
+`feat/store-professional-continuation-2026-12-03`, continuing published
+[PR562](https://github.com/WebNetData/MoboComCMS/pull/562) from
 `feat/store-professional-2026-12-03`, base owner-merged main/PR561 `66cc2f5f`.
 This specification tracks execution; a planned row is not an implemented feature.
 
@@ -14,7 +16,7 @@ Keep the original proposal IDs. Exactly38 features were selected:
 |1|Final review before payment|Checkout, Store, Billing|Implemented; native PG and actual browser passed|
 |2|Orders awaiting buyer action|Store, Support, Account|Implemented; native PG and actual browser passed|
 |3|Versioned delivery corrections retaining history|Store line delivery, Media|Implemented; native history/publication/CAS/refund/erasure and8 actual browser views passed|
-|4|Request amended specifications before work begins|Store work, Support|Audit pending|
+|4|Request amended specifications before work begins|Store work, Support|Initial owner/start/input audit recorded; implementation after requested PR merge|
 |5|Clear preorder terms|Catalog, Checkout, Store|Audit pending|
 |6|Fulfillment quality evaluation|Store, Reviews|Audited gap: seller/product ratings lack first-party fulfilled-line scope; implementation pending|
 |7|Saved nonsecret service destinations|Store, Identity|Implemented; native owner/CAS/quota/erasure and12 actual browser views passed|

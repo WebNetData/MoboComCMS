@@ -3,7 +3,12 @@
 ## Store professional backlog — 2026-12-03, in progress
 
 Owner authorized all38 selected Store features. Continue `.mobocom/store-professional`,
-`feat/store-professional-2026-12-03`, based on merged PR561/main66cc2f5f.
+`feat/store-professional-continuation-2026-12-03`, based on published PR562 checkpoint
+15ca5121 and merged PR561/main66cc2f5f. [PR562](https://github.com/WebNetData/MoboComCMS/pull/562)
+contains the completed eight-feature batch; actual GitHub state OPEN/CLEAN, target
+main. Owner merges, then dependent implementation of the remaining30 continues.
+No hosted workflow/deployment/merge ran. The PR branch remains unchanged while
+continuation audit/records stay on the separate local branch.
 First slice1/2/10/17/18 is local commit a3a6918b; second slice7/8 is bdcc7e66.
 Third slice3 adds immutable encrypted correction history, selected published file
 access, canonical refund/financial cleanup and current-holder/stage/charge gates.
