@@ -29,7 +29,11 @@ independent review passed;14 hashes. Local43 adds internal Support-note consulta
 with current holder/latest assignment/expiry/exact-recipient grants and no full order
 access. Fresh278 migrations/five suites,33 units/types/gates,19 actual scoped browser
 views, post-DB proof/restored mutant/independent source review and15 hashes passed.
-Seventeen of38 locally implemented;21pending.
+Seventeen of38 implemented at slice12. Local46 groups ordinary primary-thread SMS
+on existing queue/provider reservations, keeps urgent/non-SMS notices immediate,
+and exposes explicitly grouped receipts. Fresh279 migrations/seven suites/final
+group native,33 units/types/gates,10 actual views/post-DB/restored freeze mutant/
+independent source review and11 hashes passed. Eighteen of38 locally implemented;20pending.
 Checkout V1 review shares real pricing
 without placement writes; Store customer-actions derives next actions from current
 Support/secure-input/charge owners. Completion report excludes all secrets and free

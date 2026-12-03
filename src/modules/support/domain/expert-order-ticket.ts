@@ -1,5 +1,5 @@
 import type { NotificationCopyStatus } from '@/modules/notifications/domain/copy-status'
-export type MessageReceipt = { viewedAt: string | null; sms?: NotificationCopyStatus }
+export type MessageReceipt = { viewedAt: string | null; sms?: NotificationCopyStatus; smsGrouped?: boolean }
 
 export type ExpertOrderTicket = {
   id: number

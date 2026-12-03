@@ -410,3 +410,42 @@ completion/erasure/away-and-back grants, quotas and races, idempotency, audit ro
 private note/file isolation and unchanged money/work/primary workflow. Actual browser
 request/recipient answer/decline/cancel, hidden details, unknown-response retry and
 scoped axe/visual evidence; deliberate scoped grant removal must fail regression.
+
+## Ordinary SMS coalescing, urgent immediate routing (#46)
+
+Reuse Notifications UserNotification and existing notification.deliver BackgroundJob;
+no new group table, worker or provider. Nullable smsJobKey references the canonical
+shared job dedupe key; legacy rows retain per-notification jobs. Only non-action
+TICKET_REPLY from a database-verified canonical same-buyer Store primary thread
+opts in. Inbox/email/push remain immediate and separate; STORE_ACTION_REQUIRED,
+secure requests/answers, buyer replies, payments, Forms and all other event kinds
+retain the original immediate singleton path. Never coalesce credentials or OTP.
+
+Store merchandising setting ordinarySmsWindowSeconds defaults60,0 disables,
+otherwise15..120 seconds. Freeze the chosen window with the durable queued job.
+Producers serialize the recipient/canonical-order resource using a transaction
+advisory lock, then claim only QUEUED/attempts0/future-runAt group jobs before
+joining, max200 members. Queue RUNNING claim freezes membership atomically against
+that row claim. After deadline/manual dispatch/first attempt, producers start a
+fresh job. UUID group keys do not collide. Existing event replay preserves its
+original membership and never manufactures another intent. No User/Order lock is
+taken after the group job lock; provider runs outside a database transaction.
+
+Shared group payload retains existing notificationId/channel dispatcher contract;
+only SMS job is shared. At send, require the claimed RUNNING shared job and recheck
+canonical Store module/paid invoice/active unerased exact buyer/thread/public staff
+message membership. Render only generic update text and thread link, no copied
+message bodies. One shared SMS reservation key composes existing SmsLog idempotency,
+opt-out, daily ceiling, module gates and FAILED/UNKNOWN handling; never retry an
+ambiguous provider outcome under a new key. Group metadata is not an access grant.
+
+Copy-status resolves each member to its shared job and an explicit grouped flag;
+the UI says the SMS status belongs to an aggregate notice, never handset delivery
+or reading of each message. Message viewport/read and fulfillment stay unchanged.
+Native tests: atomic enqueue/rollback/replay, recipient/order isolation, concurrent
+producers, freeze/late producer, scheduler deferral/real dispatcher, provider-safe
+single delivery/retry/unknown, mute/module/refund/erasure, urgent/payment/Form legacy
+paths and original money/work. Browser: actual grouped queued labels, immediate
+urgent labels, setting save/stale/reload and themes/mobile/a11y. Deliberate frozen
+membership claim removal must fail regression; fresh migration/parity/types/gates,
+independent shared-payment compatibility review and sanitized evidence required.

@@ -1,3 +1,19 @@
+## Store ordinary-SMS coalescing compatibility — 2026-12-03
+
+Store46 groups only explicitly verified ordinary primary-thread TICKET_REPLY SMS
+on the existing Notifications/Operations/SMS owners. Inbox/email/push, urgent action/
+secure/buyer reply/payment/Forms/generic Support preserve their original contract.
+Same-job membership claims freeze against RUNNING; shared SMS reservation preserves
+UNKNOWN/replay/opt-out/daily ceilings. No money/delivery or message-read inference.
+Native real dispatcher with synthetic provider, fresh279 migrations/seven suites
+including invoice-void-settle/checkout review and final group rerun,33 units/types/
+gates,10 scoped browser views/post-DB proof/restored freeze mutant/11 hashes passed.
+Independent source review caught all-channel suppression; fallback and executable
+regression fixed it, final source review no blocker. Reviewer ran no tests.
+No full Pay release/upgrade/live-provider/production action. Disable new grouping
+with setting0 for rollback; retain group-aware send/metadata/reservations for history
+and attempted/UNKNOWN groups. [Scope and limitations](STORE_PROFESSIONAL.md#thirteenth-slice--ordinary-conversation-sms-coalescing-46).
+
 ## Store internal-consultation compatibility — 2026-12-03
 
 Store43 adds explicit limited invitations referencing canonical internal Support

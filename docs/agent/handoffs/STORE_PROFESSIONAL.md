@@ -38,6 +38,94 @@ financial/purchase snapshots and encrypted history, avoid credentials in ordinar
 Support text, and require a current holder/manager decision. This is source audit,
 not an implemented capability or executed #4 regression.
 
+## Thirteenth slice — ordinary conversation SMS coalescing (#46)
+
+Twelfth43 committed99c08912. Thirteenth46 is locally implemented on the same
+continuation branch; eighteen of38 implemented,20pending. Notifications retains
+UserNotification, existing notification.deliver BackgroundJob and existing keyed
+SmsLog/provider owner. Nullable smsJobKey is a stable shared intent lookup, no new
+group table/worker/provider. Both schemas and additive registered
+20270507120000_notification_sms_coalescing; private/fresh DB279 migrations.
+
+Only canonical paid same-buyer Store primary-thread non-action TICKET_REPLY SMS
+opts in. Inbox/email/push stay immediate; urgent customer response/secure request/
+answer/buyer reply/payment/Forms/generic Support keep original singleton behavior.
+Store merchandising setting defaults60seconds,0 disables, otherwise15..120; invalid
+writes reject400 and historical malformed reads retain normalized fallback. This
+is a collection window, not a delivery SLA. Ineligible grouping retains the entire
+original immediate notification contract, including all non-SMS channels.
+
+Producer resource advisory lock serializes recipient/order collectors. Existing
+QUEUED/attempts0/future-runAt job-row claim serializes membership against actual
+dispatcher QUEUED→RUNNING, max200 members; later/deadline/manual-run/retry events
+start new UUID-key jobs. Clock follows producer-lock wait; claim uses fresh clock.
+No User/Order lock after group-row claim and no provider inside database transaction.
+Original event replay retains its original membership without another send intent.
+Worker requires claimed RUNNING/first-member payload, rechecks canonical module/
+paid owned invoice/active unerased buyer/public staff source, and renders generic
+thread update only. No copied message/input/credential/file body. One group SMS
+reservation key preserves opt-outs/daily/duplicate-text ceilings and ambiguous
+UNKNOWN/FAILED safety. Purged jobs yield UNKNOWN lookup, never automatic new send.
+
+Copy status resolves members to shared job plus explicit grouped flag, independent
+of recipientViewedAt. Staff label says aggregate conversation notice; acceptance
+is provider acceptance, never handset delivery/reading of each individual message.
+Existing customer conversation remains individual messages, no receipt gate.
+
+Executed evidence:
+- Private UID1000/no-env native suite and final repeated fresh279 suite passed
+  canonical/foreign/forged scope, atomic queue rollback/replay,10 concurrent members,
+  immediate email/push/no singleton member SMS job, separate order, actual filtered
+  Operations dispatcher + synthetic-only IPPanel, RUNNING late producer/new deadline
+  group, one actual SmsLog/provider acceptance, UNKNOWN one call/no resend, explicit
+  mute/module/redaction/erased-buyer/refunded-order guards, legacy urgent/payment/
+  generic Support/disabled and ineligible grouping, grouped copy metadata/no inferred
+  message read, original paid2500/order holder/line/invoice/physical facts and no
+  Wallet/delivery/work initialization. Existing SMS delivery provider repeat/daily
+  ceilings are preserved; another group does not bypass those policies.
+- Fresh mobocom_pay_test_sms_groups_20261203 applied279 migrations and passed seven
+  suites: coalescing, notification-dedup-integrity, SMSdelivery, Store message receipts,
+  expertSMS, invoice-void-settle, checkout-review. Final group suite including stored
+  refund/erasure guards repeated there passed. Shared Support expert-ticket is also
+  checked separately. No full Pay release/upgrade/provider/production claim.
+-33 Store units, TypeScript7.0.2, architecture/source3686/moneyUI3688, parity,
+  manifest40releases19unreleased and diff gates passed. Semgrep3rules/11TS files0
+  findings/errors, redacted Gitleaks0. Doctor2components0errors10 inherited warnings;
+  new finite-number input guard has no warning. Eleven source/runtime hashes match.
+- Three actual Edge scopes/10 distinct views at1440/390 light/dark: ordinary staff
+  send carries grouped queued receipt, customer-response request independently queued
+  with no group label; settings0/30/60 save/reload, invalid13 HTTP400, parallel stale
+  form409 without overwriting latest value; actual own-buyer conversation retains
+  individual messages/metadata/no delivery acknowledgment. Scoped axe0/overflow0/
+  API5xx0 in final runs; shared receipt and settings screenshots inspected. Buyer cold
+  route used task-only restart; owner3000 untouched. Fixed native field label/help
+  association (aria-describedby) and validation error mapping to canonical section
+  history RevisionError; earlier500 invalid-input response is corrected and asserted.
+- Post-browser PG proved3 ordinary messages/group keys/no singleton SMS jobs/
+  immediate email+push, independent urgent job due immediately, final setting60
+  after actual stale409, original paid2500/holder/Invoice/physical PENDING; no group
+  provider call, Wallet, delivery or work initialization. Browser viewedAt follows
+  the existing actual viewport hook; it is not inferred from queue status.
+- Deliberately allowing RUNNING jobs as collection targets and membership claims
+  failed the exact late-producer freeze assertion. Restored exact runtime bytes,
+  full native passed. Independent source review found an all-channel suppression
+  regression; root fixed fallback and added native CANCELLED-primary retention
+  regression. Final source rereview found no blocker; reviewer ran no tests.
+- Existing expertSMS fixture lacked the owned paid Invoice required by unchanged
+  buyer conversation route and failed404. Added/cleaned its synthetic invoice,
+  preserving every original send/replay/preferences assertion; suite now passes.
+  Prisma advisory void query was changed to executeRaw, verified by real PG locks.
+
+[Sanitized receipt](../evidence/store-professional-sms-coalescing-2026-12-03.json).
+No full eraseAccount/concurrent refund-erasure/crash campaign, actual manual retry
+browser, live Figma or unrelated protected-surface equivalence claim. Rollback sets
+ordinarySmsWindowSeconds=0 to stop new grouping, but retains group-aware delivery/
+copy status/nullable metadata and SMS reservations until existing groups/history
+are safely drained. Never use an old per-notification sender for attempted or
+UNKNOWN groups, clear financial history, or send under replacement keys.
+Remaining selected IDs:5,6,9,11,12,13,14,15,19,20,21,29,31,33,35,36,37,38,48,52.
+Next48 explicit purchased-prerequisite graph through existing Catalog/Store owners.
+
 ## Twelfth slice — scoped internal specialist consultation (#43)
 
 Eleventh40 committed7a39fe51. Twelfth43 is locally implemented on the same

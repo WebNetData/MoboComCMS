@@ -26,7 +26,11 @@ consultation through canonical Support notes and exact current recipient/assignm
 grants, no whole-order access or financial/work changes. Fresh278 migrations/five
 suites,33 units/types/gates,19 actual scoped browser views, original paid/internal
 count proof, restored away-back mutant and independent source-only review passed;
-15 hashes match. Seventeen of38 locally implemented,21pending. No new continuation PR/deployment.
+15 hashes match. Local46 groups ordinary primary-thread SMS with existing queue/
+SMS reservations, explicit grouped receipts and immediate urgent/non-SMS notices.
+Fresh279 migrations/seven suites/final group rerun,33 units/types/gates,10 actual
+browser views/post-DB/restored freeze mutant/independent source review and11 hashes
+passed. Eighteen of38 locally implemented,20pending. No new continuation PR/deployment.
 First eight owner-merged PR562/main babd17fc. Local4 passed6 native PG suites,
 29 units,12 browser views, source review, start-guard mutation/restoration and17
 source/runtime hashes; original input history and financial snapshots preserved.

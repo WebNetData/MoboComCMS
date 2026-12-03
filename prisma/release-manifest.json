@@ -1208,6 +1208,7 @@
     "20270503120000_store_pause_requests",
     "20270504120000_store_followup_links",
     "20270505120000_store_escalations",
-    "20270506120000_store_consultations"
+    "20270506120000_store_consultations",
+    "20270507120000_notification_sms_coalescing"
   ]
 }

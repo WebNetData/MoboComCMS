@@ -262,6 +262,8 @@ model Role {
 }
 
 model UserNotification {
+  /// Optional shared SMS intent; null retains the original per-notification job.
+  smsJobKey String?
   id         Int       @id @default(autoincrement())
   userId     Int
   kind       String
@@ -282,6 +284,7 @@ model UserNotification {
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@index([kind, createdAt])
+  @@index([userId, smsJobKey])
 }
 
 /// A missing row means the external copy is allowed. In-app notices are never muted here.

@@ -10,6 +10,6 @@ export default function MessageReceipt({ value, showSms = false }: { value?: Rec
   return <div className={styles.receipt} aria-label="وضعیت پیام">
     <span>در گفتگو ثبت شده</span>
     {value.viewedAt ? <span>در گفتگو دیده شده · <time dateTime={value.viewedAt}>{format.format(new Date(value.viewedAt))}</time></span> : <span>دیده‌شدن در گفتگو ثبت نشده</span>}
-    {showSms && value.sms && <span title="پذیرش سرویس ارسال، به معنی دریافت روی گوشی یا خواندن پیام نیست.">{sms[value.sms]}</span>}
+    {showSms && value.sms && <span title="پذیرش سرویس ارسال، به معنی دریافت روی گوشی یا خواندن پیام نیست.">{value.smsGrouped ? 'اعلان تجمیعی گفت‌وگو · ' : ''}{sms[value.sms]}</span>}
   </div>
 }

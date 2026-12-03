@@ -63,7 +63,9 @@ export async function persistTicketReply(
 }
 
 export async function notifyTicketReply(ticketId: number, customerId: number, messageId: number, tx?: Prisma.TransactionClient) {
+  const policy = await (await import('@/modules/store/server/order-notifications')).ordinaryStoreReplyPolicy(tx || db, ticketId, customerId, messageId)
   await createInboxEvent({
+    ...(policy?.smsCoalesce ? { smsCoalesce: policy.smsCoalesce } : {}),
     userId: customerId, kind: 'TICKET_REPLY', dedupeKey: `ticket:${ticketId}:reply:${messageId}`,
     titleEn: 'Support replied to your ticket', titleFa: 'پشتیبانی به تیکت شما پاسخ داد',
     bodyEn: `Ticket #${ticketId} has a new reply.`, bodyFa: `تیکت شمارهٔ ${ticketId} پاسخ جدید دارد.`,

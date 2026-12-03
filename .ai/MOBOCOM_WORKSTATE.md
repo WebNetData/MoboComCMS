@@ -57,8 +57,14 @@ grant, max3 concurrent invitations/max8/order, no full-order access or work/mone
 change. Native/private and fresh278 migrations/five suites,33 units/types/gates,
 19 actual scoped browser views, post-browser original money/internal-count proof,
 restored away-back mutant and independent source-only review passed;15 hashes match.
-Seventeen of38 locally implemented;21remain. Next46 canonical ordinary notification
-coalescing/urgent immediate routing. Latest receipt is consultations2026-12-03.
+Seventeen of38 locally implemented at slice12. Thirteenth46 groups ordinary Store
+conversation SMS on canonical Notifications/BackgroundJob/SMS reservations, explicit
+grouped receipt and configurable0/15..120seconds; urgent/non-SMS/legacy notices
+retain original contract. Native actual dispatcher/synthetic provider/UNKNOWN/freeze,
+fresh279 migrations/seven suites/final native rerun,33 units/types/gates,10 actual
+scoped browser views/post-DB proof/restored freeze mutant/independent source review
+passed;11 hashes match. Eighteen of38 locally implemented;20remain. Next48 purchased
+prerequisite graph. Latest receipt is sms-coalescing2026-12-03.
 Genuine preorder
 needs future allocation/release gates, not a mere label. Latest full evidence is
 in the existing Store professional handoff and escalation receipt.

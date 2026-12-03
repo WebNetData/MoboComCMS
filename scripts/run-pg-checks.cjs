@@ -17,6 +17,7 @@ const CHECKS = [
   'store-followup-links',
   'store-escalations',
 'store-consultations',
+  'store-sms-coalescing',
   'store-checkout-review',
   'store-customer-workspace',
   'store-mixed-secure',

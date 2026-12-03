@@ -4,6 +4,7 @@ import { audienceClause } from '@/modules/account/server/item-audience'
 import type { Prisma } from '@prisma/client'
 import { deliversInstantly } from '@/modules/store/domain/digital-codes'
 import { cache } from 'react'
+import { RevisionError } from '@/modules/content/server/revisions'
 import { db } from '@/platform/database/prisma'
 import { readJsonSetting, createSectionSettingsHistory, type SectionSettingsContext } from '@/modules/settings/server'
 import { richTextToPlain } from '@/shared/content/sanitize'
@@ -33,6 +34,10 @@ export const storefrontSettingsState = () => storefrontHistory().current()
 export const restoreStorefrontSettings = (...args: Parameters<ReturnType<typeof storefrontHistory>['restore']>) => storefrontHistory().restore(...args)
 
 export async function saveStoreSettings(input: unknown, context?: SectionSettingsContext) {
+  if (input && typeof input === 'object' && 'ordinarySmsWindowSeconds' in input) {
+    const seconds = input.ordinarySmsWindowSeconds
+    if (typeof seconds !== 'number' || !Number.isSafeInteger(seconds) || seconds !== 0 && (seconds < 15 || seconds > 120)) throw new RevisionError('بازهٔ تجمیع پیامک باید صفر یا بین ۱۵ تا ۱۲۰ ثانیه باشد', 400)
+  }
   const next = await storefrontHistory().save(input, context)
   return next
 }
