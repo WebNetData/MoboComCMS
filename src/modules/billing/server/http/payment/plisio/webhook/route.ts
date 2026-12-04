@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/platform/database/prisma'
-import { readCallbackBody } from '@/modules/billing/server/http/payment/callback-input'
+import { callbackBodyForParsing, readCallbackBody } from '@/modules/billing/server/http/payment/callback-input'
 import { verifyCallback, mapPlisioStatus, type PlisioCallbackData } from '@/modules/billing/infrastructure/plisio'
 import { markInvoicePaid, recordProviderEvent, voidOpenInvoice, invoiceDueMinor } from '@/modules/billing/server/billing'
 import { moveWallet } from '@/modules/wallet/server/wallet'
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const raw = await readCallbackBody(req)
   if (!Buffer.isBuffer(raw)) return raw
   const contentType = req.headers.get('content-type') || ''
-  const body = new Response(new Uint8Array(raw), { headers: { 'content-type': contentType } })
+  const body = callbackBodyForParsing(raw, contentType)
   let payload: PlisioCallbackData | null = null
   if (contentType.includes('application/json')) payload = await body.json().catch(() => null)
   else {

@@ -14,3 +14,8 @@ export async function readCallbackBody(request: Request): Promise<Buffer | NextR
     return NextResponse.json({ error: 'unable to read payload' }, { status: 400 })
   }
 }
+
+/** Preserve parameters such as the multipart boundary while parsing the admitted bytes. */
+export function callbackBodyForParsing(bytes: Buffer, contentType: string): Response {
+  return new Response(new Uint8Array(bytes), { headers: { 'content-type': contentType } })
+}

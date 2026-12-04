@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
+import { callbackBodyForParsing, readCallbackBody } from '@/modules/billing/server/http/payment/callback-input'
 import { logEvent } from '@/platform/observability/logger'
 import { settleInvoiceManually } from '@/modules/billing/server/settle'
 import { amountInRial, installmentCredentials, isInstallmentGateway } from '@/modules/billing/server/gateways'
@@ -18,12 +19,15 @@ async function params(req: NextRequest) {
   const values: Record<string, string> = {}
   req.nextUrl.searchParams.forEach((value, key) => { values[key] = value })
   if (req.method === 'POST') {
+    const raw = await readCallbackBody(req)
+    if (!Buffer.isBuffer(raw)) return raw
     const type = req.headers.get('content-type') || ''
+    const input = callbackBodyForParsing(raw, type)
     if (type.includes('application/json')) {
-      const body = await req.json().catch(() => null) as Record<string, unknown> | null
+      const body = await input.json().catch(() => null) as Record<string, unknown> | null
       for (const [key, value] of Object.entries(body || {})) if (typeof value === 'string' || typeof value === 'number') values[key] = String(value)
     } else {
-      const form = await req.formData().catch(() => null)
+      const form = await input.formData().catch(() => null)
       form?.forEach((value, key) => { if (typeof value === 'string') values[key] = value })
     }
   }
@@ -46,6 +50,7 @@ async function handle(req: NextRequest, context: { params: Promise<{ provider: s
   const provider = String((await context.params).provider || '').toUpperCase()
   if (!isInstallmentGateway(provider)) return new Response('unknown provider', { status: 404 })
   const values = await params(req)
+  if (values instanceof Response) return values
   await db.webhookLog.create({ data: { source: provider.toLowerCase(), payload: JSON.stringify(values).slice(0, 4000), valid: !!values.ref } }).catch(() => null)
   const number = String(values.ref || values.transactionId || values.providerId || values.provider_id || '')
   if (!/^[A-Za-z0-9-]{3,40}$/.test(number)) return redirect(req, '/payment/result?failed=1')
