@@ -227,7 +227,7 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
         continue
       }
       const result = await handler.run(payload, { id: job.id, attempts: job.attempts + 1, checkpoint, continueWith })
-      // A quiet marketing window is a scheduled continuation, not a provider failure.
+      // Delivery policy may defer an existing copy without recording a provider failure.
       // Keep the exact claimed row/attempt history; no transport runs while it is deferred.
       if (job.kind === 'notification.deliver' && result && typeof result === 'object' && 'deferUntil' in result) {
         const runAt = new Date(String(result.deferUntil))

@@ -77,6 +77,9 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
   const event = await db.userNotification.findUnique({ where: { id: notificationId } })
   if (!event) return { skipped: 'removed' }
   if (event.deliveryChannels && !event.deliveryChannels.split(',').includes(channel)) return { skipped: 'channel-not-selected' }
+  if (['POST_REVIEW', 'COMMENT_APPROVED', 'COMMENT_REPLY'].includes(event.kind) && !await (await import('@/extensions/server/modules')).isModuleEnabled('journal', db)) {
+    return { deferUntil: new Date(Date.now() + 60_000).toISOString(), reason: 'journal-disabled' }
+  }
   if (channel === 'sms' && event.smsJobKey) return deliverCoalescedSms(event, Number(delivery.attempts || 0))
   if ((event.kind === 'STORE_EXPERT_FOLLOWUP' || event.kind === 'ORDER_STATUS' && event.dedupeKey.startsWith('store-expert-hold:')) && !await (await import('@/modules/store/server/expert-operations')).expertOperationNoticeCurrent(event)) return { skipped: 'expert-work-changed' }
   if (event.kind === 'STORE_SERVICE_UPDATE' && !await (await import('@/modules/store/server/order-services')).serviceChargeNoticeCurrent(event)) return { skipped: 'service-charge-changed' }

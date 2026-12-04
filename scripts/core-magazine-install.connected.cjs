@@ -74,9 +74,48 @@ async function checkMagazineJobs(ownerId) {
     assert.equal(finished.status, 'DONE')
     assert.equal(finished.attempts, 1)
   }
-  const notices = await db.userNotification.findMany({ where: { userId: author.id }, select: { kind: true }, orderBy: { kind: 'asc' } })
+  const notices = await db.userNotification.findMany({ where: { userId: author.id }, select: { id: true, kind: true }, orderBy: { kind: 'asc' } })
   assert.deepEqual(notices.map(notice => notice.kind), ['COMMENT_APPROVED', 'POST_REVIEW'])
   console.log('PostgreSQL: disabled Magazine keeps both original jobs and content, Core progresses, and reactivation delivers one Inbox event per job.')
+  await checkMagazineCopies(notices.map(notice => notice.id))
+}
+
+async function checkMagazineCopies(noticeIds) {
+  const channels = ['email', 'push', 'sms']
+  const dedupeKeys = noticeIds.flatMap(id => channels.map(channel => `notification:${id}:${channel}`))
+  const filter = { dedupeKey: { in: dedupeKeys } }
+  const calls = []
+  // Only provider calls are doubled. The production dispatcher, extension state and scheduling use PostgreSQL.
+  const loadCopies = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db },
+    '@/modules/mail/server/mailer': { notifyUserEmail: async () => { calls.push('email'); return true } },
+    '@/modules/push/server/push': { pushToUser: async () => { calls.push('push'); return { sent: 1 } } },
+    '@/modules/sms/server/sms': { notifyUserEventResult: async () => { calls.push('sms'); return { sent: true, status: 'SENT' } } },
+  })
+  const { runQueue } = loadCopies('src/modules/operations/server/queue.ts')
+  const { saveExtensionState } = load('src/extensions/server/state.ts')
+  const originals = await db.backgroundJob.findMany({ where: filter, orderBy: { id: 'asc' } })
+  assert.equal(originals.length, 6)
+  await saveExtensionState('journal', { enabled: false })
+  assert.equal((await runQueue(5_000, ['notification.deliver'])).ran, 6)
+  assert.deepEqual(calls, [])
+  const paused = await db.backgroundJob.findMany({ where: filter, orderBy: { id: 'asc' } })
+  for (const [index, row] of paused.entries()) {
+    assert.equal(row.id, originals[index].id)
+    assert.equal(row.payload, originals[index].payload)
+    assert.equal(row.status, 'QUEUED')
+    assert.equal(row.attempts, 0)
+    assert.ok(row.runAt > originals[index].runAt)
+    assert.equal(JSON.parse(row.result).reason, 'journal-disabled')
+  }
+
+  await saveExtensionState('journal', { enabled: true })
+  await db.backgroundJob.updateMany({ where: filter, data: { runAt: new Date(0) } })
+  assert.equal((await runQueue(5_000, ['notification.deliver'])).ran, 6)
+  assert.equal((await runQueue(5_000, ['notification.deliver'])).ran, 0)
+  assert.deepEqual(calls.sort(), [...channels, ...channels].sort())
+  assert.equal(await db.backgroundJob.count({ where: { ...filter, status: 'DONE', attempts: 1 } }), 6)
+  console.log('PostgreSQL: six existing Magazine channel copies defer while disabled and resume once each through synthetic transports.')
 }
 
 async function main() {
