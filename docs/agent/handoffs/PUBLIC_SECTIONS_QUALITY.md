@@ -2,6 +2,17 @@
 
 This continues the magazine's public audit across every public section: cinema, games, software, music, the store, the site home and the magazine. It covers 24 pages, each in light and dark, at 1440 and 390 px.
 
+## Seller catalogue and storefront images — 2026-12-04
+
+Continued from `5391101e`. The seller catalogue uses labelled cards when its content area is narrow and a semantic table at desktop width. The filter buttons and counts use the existing theme colors with separate foregrounds. Stock, currency, approval, metrics and actions each have visible labels. Empty search has a reset action. A failed list read has an announced error and keyboard retry that holds the current search. A replaced list request is aborted so it cannot overwrite newer results.
+
+The storefront image fields use distinct native chooser and removal labels with focus and upload feedback. The logo preview is square, the banner preview is 4:1, and dimensions are isolated LTR inside the Persian help text. These controls reuse the existing seller account, media endpoint and profile fields.
+
+- Isolated production Next.js, PostgreSQL 17 with 294 migrations and UID 1000. Chromium captured four catalogue baselines and assessed ten catalogue and six image-control views. At 390 px the table's internal overflow went from 598 px to 0. Checks include 320/390/768/1024/1440, light and dark, RTL, focus, scoped WCAG 2/2.1 A/AA axe, the empty seller, search reset and a controlled list failure followed by a real retry. The native file chooser opened from the keyboard, announced a controlled error, accepted a real local WebP conversion and removed the preview while returning focus to its chooser. Marketplace-off returned 404 for the seller API and hid the catalogue while `/products` returned 200. [Receipt](../evidence/seller-workspace-2026-12-04/receipt.json) · [Catalogue](../evidence/seller-workspace-2026-12-04/catalogue-before-after.webp) · [Image controls](../evidence/seller-workspace-2026-12-04/storefront-images-before-after.webp)
+- Production build with trace check, TypeScript, source, architecture and 36 marketplace/navigation unit cases passed. React Doctor had zero errors and 20 advisories. Explicit table roles preserve semantics when CSS changes display on narrow screens. The remaining reports concern initial query synchronization, debounce subscription and reading error JSON before checking status. Figma frames were unavailable.
+
+Rollback is a revert of this slice. No schema or data backfill is required.
+
 ## Member collections, editorial collections and daily workdesk — 2026-12-04
 
 Continued from `0bfb3abe`. The member's collection form and responsive cards use existing account tokens, preserve the selected visibility after a failed submit and distinguish a featured collection from a private one. The Admin collection index gives draft and featured rows distinct states, a visible field label and a recoverable list error. The specialist workdesk continues to use the existing server-filtered queues. Its cards group counts, items, Tehran timestamps, assignees and CRM due periods. A single refresh/retry control keeps keyboard focus during recovery.

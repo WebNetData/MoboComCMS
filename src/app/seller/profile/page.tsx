@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import Icon from '@/components/site/Icon'
 import { call, useSeller } from '../SellerContext'
+import styles from './StorefrontImages.module.css'
 
 async function upload(file: File) {
   const form = new FormData()
@@ -12,14 +14,52 @@ async function upload(file: File) {
   return String(data.url)
 }
 
-function ImageField({ label, value, hint, onChange }: { label: string; value: string; hint: string; onChange: (url: string) => void }) {
+const IMAGES = {
+  logo: { label: 'لوگو', choose: 'انتخاب لوگو', remove: 'حذف لوگو', hint: 'مربعی، حداقل', dimensions: '۲۵۶×۲۵۶' },
+  banner: { label: 'بنر صفحهٔ فروشگاه', choose: 'انتخاب بنر', remove: 'حذف بنر', hint: 'افقی، پیشنهادی', dimensions: '۱۶۰۰×۴۰۰' },
+} as const
+
+function ImageField({ kind, value, onChange }: { kind: keyof typeof IMAGES; value: string; onChange: (url: string) => void }) {
+  const { label, choose, remove, hint, dimensions } = IMAGES[kind]
+  const descriptionId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  return <div className="sa-field"><span>{label}</span>
-    <div className="sl-image-field">{value ? <img src={value} alt="" /> : <span className="sa-prod-ph" />}
-      <label className="btn btn-ghost btn-sm">{busy ? 'در حال بارگذاری…' : 'انتخاب تصویر'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; setBusy(true); setError(''); try { onChange(await upload(file)) } catch (err) { setError(err instanceof Error ? err.message : 'بارگذاری نشد') } setBusy(false) }} /></label>
-      {value && <button type="button" className="sa-link is-danger" onClick={() => onChange('')}>حذف</button>}
-    </div><small className="sa-sub">{hint}</small>{error && <small className="error-text">{error}</small>}</div>
+  async function selectImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      onChange(await upload(file))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'بارگذاری نشد')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <div className={styles.card} data-image-field={kind}>
+    <div className={styles.header}>
+      <h3>{label}</h3>
+      <p id={descriptionId}>{hint} <bdi dir="ltr">{dimensions}</bdi></p>
+    </div>
+    <div className={`${styles.preview} ${styles[kind]}`} data-image-preview={kind} aria-hidden="true">
+      {value ? <img src={value} alt="" /> : <Icon name="image" size={30} />}
+    </div>
+    <div className={styles.actions}>
+      <label className={`btn btn-ghost ${styles.pick}`} data-busy={busy}>
+        <Icon name="upload" size={17} />{choose}
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-describedby={descriptionId} disabled={busy} onChange={selectImage} />
+      </label>
+      {value && <button type="button" className={`btn btn-ghost ${styles.remove}`} onClick={() => {
+        inputRef.current?.focus()
+        onChange('')
+      }}><Icon name="close" size={17} />{remove}</button>}
+    </div>
+    {busy && <p className={styles.feedback} role="status">در حال بارگذاری {kind === 'logo' ? 'لوگو' : 'بنر'}…</p>}
+    {error && <p className={`${styles.feedback} ${styles.error}`} role="alert">{error}</p>}
+  </div>
 }
 
 export default function SellerProfile() {
@@ -44,9 +84,9 @@ export default function SellerProfile() {
         <label className="sa-field"><span>نام فروشگاه</span><input className="input" value={form.shopName} onChange={(e) => set({ shopName: e.target.value })} required /></label>
         <label className="sa-field"><span>نشانی فروشگاه</span><div className="sl-slug"><span dir="ltr">/shop/</span><input className="input" dir="ltr" value={form.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} required /></div></label>
       </div>
-      <div className="sa-cols">
-        <ImageField label="لوگو" value={form.logo} hint="مربعی، حداقل ۲۵۶×۲۵۶" onChange={(logo) => set({ logo })} />
-        <ImageField label="بنر صفحهٔ فروشگاه" value={form.banner} hint="افقی، پیشنهادی ۱۶۰۰×۴۰۰" onChange={(banner) => set({ banner })} />
+      <div className={styles.images}>
+        <ImageField kind="logo" value={form.logo} onChange={(logo) => set({ logo })} />
+        <ImageField kind="banner" value={form.banner} onChange={(banner) => set({ banner })} />
       </div>
       <label className="sa-field"><span>دربارهٔ فروشگاه</span><textarea className="textarea" rows={4} value={form.about} onChange={(e) => set({ about: e.target.value })} maxLength={2000} /></label>
     </section>
