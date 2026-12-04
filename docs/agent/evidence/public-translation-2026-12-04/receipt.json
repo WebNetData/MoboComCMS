@@ -1,0 +1,427 @@
+[
+  {
+    "navigation": "guest, translated, login, return, original",
+    "googleFixtureRequests": 3
+  },
+  {
+    "route": "/dashboard",
+    "width": 1920,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/dashboard",
+    "width": 1920,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/dashboard",
+    "width": 390,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/dashboard",
+    "width": 390,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/cloud/dashboard",
+    "width": 1920,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/cloud/dashboard",
+    "width": 1920,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/cloud/dashboard",
+    "width": 390,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/cloud/dashboard",
+    "width": 390,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/pay/merchant",
+    "width": 1920,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/pay/merchant",
+    "width": 1920,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/pay/merchant",
+    "width": 390,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/pay/merchant",
+    "width": 390,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/admin",
+    "width": 1920,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/admin",
+    "width": 1920,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/admin",
+    "width": 390,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/admin",
+    "width": 390,
+    "theme": "dark",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "route": "/",
+    "width": 1440,
+    "theme": "light",
+    "authenticated": true,
+    "googleFixtureRequests": 0
+  },
+  {
+    "transition": "session acquired in a second tab",
+    "translatedDocumentReplaced": true
+  },
+  {
+    "transition": "existing guest chat",
+    "translatedDocumentReplaced": true
+  },
+  {
+    "route": "/",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/blog",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/music",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema/browse?kind=SERIES",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/games",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/software",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/products",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/forum",
+    "width": 1440,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/blog",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/music",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema/browse?kind=SERIES",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/games",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/software",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/products",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/forum",
+    "width": 1440,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/blog",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/music",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema/browse?kind=SERIES",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/games",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/software",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/products",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/forum",
+    "width": 390,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/blog",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/music",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema/browse?kind=SERIES",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/games",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/software",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/products",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/forum",
+    "width": 390,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/",
+    "width": 320,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema/browse?kind=SERIES",
+    "width": 320,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/products",
+    "width": 320,
+    "theme": "light",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/",
+    "width": 320,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/cinema/browse?kind=SERIES",
+    "width": 320,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  },
+  {
+    "route": "/products",
+    "width": 320,
+    "theme": "dark",
+    "overflow": 0,
+    "findings": []
+  }
+]

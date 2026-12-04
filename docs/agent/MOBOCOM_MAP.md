@@ -1,3 +1,7 @@
+۲۰۲۶-۱۲-۰۴ · مرز سند ترجمه در `proxy.ts` و `i18n/translation.ts` تعیین
+می‌شود. کنترل‌های انتخاب زبان در افزونهٔ Google Translate و پیمایش سند
+ترجمه‌شده در ورودی مشترک Link/router باقی‌اند. [شواهد](handoffs/FLOATING_CONTROLS.md)
+
 ۲۰۲۶-۱۲-۰۴ · نقشهٔ جاری فایل‌های صفحه، API، manifest، مالکان و حلقه‌های import
 در [شواهد فاز صفر](audits/2026-12-04-platform-inventory.json) روی `5fe90db2` است.
 ناوبری چهار داشبورد، ThemeIndex، ترجمه و مالکان Repository/AI/Automation در

@@ -115,14 +115,41 @@ test('the translation cookie decides the page direction', () => {
   assert.equal(translatedDirection(undefined), null)
   assert.equal(isRtlLanguage('ps'), true)
   const layout = fs.readFileSync(path.resolve(__dirname, '../src/app/layout.tsx'), 'utf8')
-  assert.match(layout, /extensions\['google-translate'\]\?\.enabled \? translatedDirection\(\(await cookies\(\)\)\.get\('googtrans'\)\?\.value\) : null/)
+  assert.match(layout, /scope === 'public' \|\| scope === 'guest' \? \(await cookies\(\)\)\.get\('googtrans'\)\?\.value : undefined/)
+  assert.match(layout, /scope === 'public' && target \? translatedDirection\(translationCookie\) : null/)
+  assert.match(layout, /translate=\{scope === 'public' \? undefined : 'no'\}/)
   assert.match(layout, /dir=\{translated \|\| dirOf\(locale\)\} data-translated=\{translated \|\| undefined\}/)
   const css = fs.readFileSync(path.resolve(__dirname, '../src/app/studio.css'), 'utf8')
-  assert.match(css, /html\[data-translated=ltr\] body \[dir=rtl\]\{direction:ltr\}/)
+  assert.match(css, /html\[data-translated=ltr\].*\[dir=rtl\].*\[translate=no\].*\{direction:ltr\}/)
   assert.match(css, /\.mc-translate\{position:fixed;bottom:24px;inset-inline-end:24px/)
   // the floating support shortcut is gone (owner, 2026-10-28)
   assert.equal(fs.existsSync(path.resolve(__dirname, '../src/plugins/support-dock')), false)
   assert.equal(defaultSite.plugins['support-dock'], undefined)
+})
+
+test('translation scope excludes private pages and signed-in documents', () => {
+  const { offeredTranslationLanguages, translationRequestScope } = load('src/i18n/translation.ts')
+  for (const route of ['/', '/blog/published', '/cinema/browse', '/music/album/album', '/forum/t/42', '/products']) {
+    assert.equal(translationRequestScope(route, 'theme=dark; googtrans=/fa/en'), 'public', route)
+    assert.equal(translationRequestScope(route, 'theme=dark; __Secure-next-auth.session-token.0=session'), 'private', route)
+  }
+  for (const route of ['/dashboard', '/admin', '/cloud/dashboard', '/pay/merchant', '/forum/messages/1',
+    '/cinema/history', '/music/my-playlists', '/checkout', '/invoice/123', '/login', '/receipt/store/token', '/p/form']) {
+    assert.equal(translationRequestScope(route, 'googtrans=/fa/en'), 'guest', route)
+  }
+  assert.equal(translationRequestScope('/blog', 'mc_preview=1'), 'private')
+  assert.equal(translationRequestScope('/blog', '', true), 'private')
+  assert.deepEqual(offeredTranslationLanguages('fa,en, en,zh-CN,not valid'), ['en', 'zh-CN'])
+})
+
+test('active translation uses a new document for internal navigation only', () => {
+  const { translationDocumentNavigation } = load('src/i18n/translation.ts')
+  const current = 'https://mobocom.example/blog?q=x'
+  assert.equal(translationDocumentNavigation('en', current, '/dashboard'), true)
+  assert.equal(translationDocumentNavigation('en', current, '?q=y'), true)
+  assert.equal(translationDocumentNavigation('en', current, '#article'), false)
+  assert.equal(translationDocumentNavigation('en', current, 'https://other.example/'), false)
+  assert.equal(translationDocumentNavigation('', current, '/dashboard'), false)
 })
 
 // ---- the language choice in the site header, with flags (owner, 2026-10-28)

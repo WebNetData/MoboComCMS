@@ -219,7 +219,7 @@ function ActivePublicForm({ form, state = 'open', preview = false, headingLevel 
     {quiz && <div className={`pf-quiz${quiz.passed === true ? ' is-pass' : quiz.passed === false ? ' is-fail' : ''}`} role="status"><span>امتیاز شما</span><strong className="num">{quiz.score.toLocaleString('fa-IR')}<small> از {quiz.max.toLocaleString('fa-IR')}</small></strong>{quiz.passed !== null && <b>{quiz.passed ? 'قبول شدید' : 'به حد قبولی نرسید'}</b>}<i aria-hidden="true"><em style={{ width: `${quiz.max > 0 ? Math.max(0, Math.min(100, (quiz.score / quiz.max) * 100)) : 0}%` }} /></i></div>}
   </section>
 
-  return <form ref={root} onSubmit={submit} className={`public-form card pf ${look}${conversational ? ' pf-conv' : ''}`} style={vars} noValidate>
+  return <form ref={root} onSubmit={submit} className={`public-form card pf ${look}${conversational ? ' pf-conv' : ''}`} style={vars} translate="no" noValidate>
     {head}
     {restored && <p className="pf-draft" role="status">پیش‌نویس قبلی شما بازیابی شد. <button type="button" className="text-link" onClick={() => { dropDraft(); setAnswers({}); setRestored(false); setStep(0) }}>از نو شروع کن</button></p>}
     {conversational && pages.length > 1 && <div className="pf-conv-progress" role="progressbar" aria-valuemin={1} aria-valuemax={pages.length} aria-valuenow={at + 1} aria-label="پیشرفت"><i style={{ width: `${((at + 1) / pages.length) * 100}%` }} /><span className="num">{(at + 1).toLocaleString('fa-IR')} / {pages.length.toLocaleString('fa-IR')}</span></div>}

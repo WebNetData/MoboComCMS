@@ -1,3 +1,7 @@
+۲۰۲۶-۱۲-۰۴ · محدودسازی Google Translate به سندهای عمومی مهمان و حفظ
+خوانایی برند، جست‌وجوی سینما و بخش اطمینان فروشگاه دارای شواهد محلی محدود
+است. [آزمون‌ها و دامنهٔ برش](handoffs/FLOATING_CONTROLS.md)
+
 ۲۰۲۶-۱۲-۰۴ · [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md) وضعیت
 PARTIAL برای پوشش Admin، Theme Assignment، استقلال اختیاری و استحقاق تجاری
 ثبت کرد. lease بازیابی Automation و تحویل durable وبهوک Forms در مالکان

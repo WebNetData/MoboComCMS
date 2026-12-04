@@ -36,6 +36,8 @@ test('only guests on listed public pages are cached, as full HTML documents', ()
   assert.equal(p.decide(on(), req({ fill: true })).reason, 'fill')
   for (const cookie of ['next-auth.session-token=x', '__Secure-next-auth.session-token=x', 'a=1; mc_cart=abc', 'mc_preview=1']) assert.equal(p.decide(on(), req({ cookie })).reason, 'personal', cookie)
   assert.equal(p.decide(on(), req({ cookie: 'lang=fa; theme=dark' })).cache, true)
+  assert.equal(p.decide(on(), req({ cookie: 'lang=fa; googtrans=%2Ffa%2Fen' })).reason, 'personal')
+  assert.equal(p.decide(on(), req({ authorization: true })).reason, 'personal')
   for (const pathname of ['/admin', '/api/x', '/login', '/checkout/1', '/dashboard/orders', '/cart', '/search']) assert.equal(p.decide(on(), req({ pathname })).cache, false, pathname)
   assert.equal(p.decide(on(), req({ pathname: '/unknown' })).reason, 'not-listed')
   // exclusions win over inclusions

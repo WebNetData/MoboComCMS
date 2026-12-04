@@ -37,7 +37,7 @@ export default function DefaultSiteFooter({ navPages }: ThemeFooterProps) {
         </section>
         <div className={styles.grid}>
           <div className={styles.identity}>
-            <Link href="/" className={styles.brand} aria-label={site.brand} translate="no">
+            <Link href="/" className={styles.brand} aria-label={site.wordmark ? site.brand : undefined} translate="no">
               {site.wordmark ? <Wordmark height={48} className={styles.wordmark} lazy /> : <><span className={styles.mark} aria-hidden="true">{site.logo ? <img src={site.logo} alt="" width={44} height={44} loading="lazy" decoding="async" /> : site.brand.trim().slice(0, 1)}</span><strong>{site.brand}</strong></>}
             </Link>
             <p className={styles.tagline}>{translate(site.tagline, locale)}</p>

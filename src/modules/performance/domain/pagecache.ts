@@ -92,7 +92,7 @@ export function normalizePageCache(input: Record<string, unknown> | undefined, p
 }
 
 /** Cookies that make a page personal (session, cart, previews); such visitors are never served from the cache. */
-const PERSONAL_COOKIE = /(^|;\s*)(next-auth\.session-token|__Secure-next-auth\.session-token|next-auth\.session-token\.\d+|__Secure-next-auth\.session-token\.\d+|mc_cart|mc_preview|mc_srv)=/
+const PERSONAL_COOKIE = /(^|;\s*)(next-auth\.session-token|__Secure-next-auth\.session-token|next-auth\.session-token\.\d+|__Secure-next-auth\.session-token\.\d+|mc_cart|mc_preview|mc_srv|googtrans)=/
 /** Tracking parameters that never change the page. */
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|yclid|msclkid|mc_[a-z]+|_rsc|ref|igshid)$/i
 
@@ -102,6 +102,7 @@ export interface RequestInfo {
   search: string
   host: string
   cookie: string
+  authorization?: boolean
   accept: string
   /** Any header that marks a client-side navigation or prefetch (RSC); the `_rsc` query is checked too. */
   rsc: boolean
@@ -125,7 +126,7 @@ export function decide(config: PageCacheConfig, req: RequestInfo): Decision {
   // navigations and prefetches ask for */* with `?_rsc=` and expect a data payload, never HTML.
   if (!/text\/html/.test(req.accept || '')) return { cache: false, reason: 'accept' }
   if (/(^|[?&])_rsc=/.test(req.search)) return { cache: false, reason: 'rsc' }
-  if (PERSONAL_COOKIE.test(req.cookie || '')) return { cache: false, reason: 'personal' }
+  if (req.authorization || PERSONAL_COOKIE.test(req.cookie || '')) return { cache: false, reason: 'personal' }
   const path = req.pathname.length > 1 ? req.pathname.replace(/\/+$/, '') : req.pathname
   if (under(path, '/cloud/dashboard')) return { cache: false, reason: 'private' }
   if (config.exclude.some((prefix) => under(path, prefix))) return { cache: false, reason: 'excluded' }

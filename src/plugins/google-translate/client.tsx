@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import type { PluginClientModule, PluginProps } from '../types'
 import { LanguageFlag, NATIVE_NAMES, PERSIAN_NAMES } from './flags'
+import { useTranslationDocument } from '@/i18n/TranslationDocument'
+import { isPublicTranslationPath, offeredTranslationLanguages } from '@/i18n/translation'
+import { usePathname } from '@/platform/routing/navigation'
 
 // Google Translate website widget, driven by its own `googtrans` cookie:
 // choosing a language sets the cookie and reloads, and the widget script is
@@ -24,10 +27,7 @@ function writeTranslation(target: string) {
   // Google reads the cookie on the host and on the parent domain; clear/set both.
   for (const domain of ['', `;domain=${host}`, host.includes('.') ? `;domain=.${host.split('.').slice(-2).join('.')}` : '']) document.cookie = `googtrans=${value};path=/${domain}${expires}`
 }
-export function activeTranslation() {
-  const match = /^\/[^/]+\/(.+)$/.exec(decodeURIComponent(readCookie('googtrans')))
-  return match?.[1] || ''
-}
+
 
 /** Translated text nodes confuse React's reconciler; ignore the resulting stale-node errors. */
 function patchDomForTranslation() {
@@ -64,20 +64,21 @@ function loadWidget(languages: string[]) {
 
 /** The languages offered, the one in use, the browser's language to suggest, and choosing one. */
 function useTranslation(settings: PluginProps['settings']) {
-  const languages = String(settings.languages || 'en').split(',').map(code => code.trim()).filter(code => /^[a-z]{2,3}(?:-[A-Za-z]{2})?$/.test(code) && code !== SOURCE)
-  const [active, setActive] = useState('')
+  const { scope, target: active } = useTranslationDocument()
+  const pathname = usePathname()
+  const available = (scope === 'public' || scope === 'guest') && isPublicTranslationPath(pathname)
+  const languages = available ? offeredTranslationLanguages(settings.languages) : []
   const [suggestion, setSuggestion] = useState('')
   const key = languages.join(',')
   useEffect(() => {
-    const current = activeTranslation()
-    setActive(current)
-    if (current) { loadWidget(key.split(',')); return }
+    if (!key) return
+    if (active) { loadWidget(key.split(',')); return }
     if (settings.suggest === false || readCookie(DISMISS)) return
     const browser = (navigator.languages?.[0] || navigator.language || '').trim()
     if (!browser || browser.toLowerCase().startsWith('fa')) return
     const match = key.split(',').find(code => code.toLowerCase() === browser.toLowerCase()) || key.split(',').find(code => code.split('-')[0] === browser.split('-')[0].toLowerCase())
     if (match) setSuggestion(match)
-  }, [key, settings.suggest])
+  }, [active, key, settings.suggest])
   const choose = useCallback((target: string) => {
     writeTranslation(target)
     window.location.reload()
@@ -106,7 +107,6 @@ function GoogleTranslate({ settings }: PluginProps) {
   if (!languages.length) return null
 
   return <div className="mc-translate notranslate" translate="no" ref={panel}>
-    <div id="mc-translate-element" hidden/>
     {suggestion && !active && <div className="mc-translate-suggest" role="dialog" aria-label="Translate">
       <span>This site is in Persian. Translate to {NATIVE_NAMES[suggestion] || suggestion}?</span>
       <button type="button" className="mc-translate-yes" onClick={() => choose(suggestion)}>Translate</button>
@@ -185,7 +185,6 @@ function HeaderLanguage({ settings }: PluginProps) {
 
 export const plugin: PluginClientModule = { ui: [
   { slot: 'site.header-actions', Component: HeaderLanguage, order: 5 },
-  // Themes without a header slot (and the account panel) keep the floating button; it hides where the header has one.
+  // Public themes without a header slot keep the floating control.
   { slot: 'site.after-footer', Component: GoogleTranslate, order: 5 },
-  { slot: 'dashboard.bottom', Component: GoogleTranslate, order: 5 },
 ] }

@@ -13,6 +13,7 @@ import { maintenanceDecision, openDuringSiteMaintenance, runsSection, sectionOfP
 import { loadSectionAccess, sectionLock } from '@/modules/account/server/section-access'
 import { opensDuringMaintenance } from '@/modules/account/server/maintenance-access'
 import { sectionLoginPath, sectionOfApi } from '@/modules/account/domain/section-access'
+import { translationRequestScope, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
 
 const REQUEST_ID = /^[A-Za-z0-9._:-]{8,128}$/
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -62,6 +63,7 @@ export async function proxy(req: NextRequest) {
   const requestId = REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID()
   const headers = new Headers(req.headers)
   headers.set('x-request-id', requestId)
+  headers.delete(TRANSLATION_SCOPE_HEADER)
   // One nonce per response. Next reads it from the policy on the request and puts it on the scripts it writes;
   // the layout reads x-nonce for its own. A value sent by the visitor is never used.
   const nonce = usesNonce(req.nextUrl.pathname) ? newNonce() : null
@@ -216,6 +218,11 @@ export async function proxy(req: NextRequest) {
         applySecurityHeaders(req, notice, nonce)
         return notice
       }
+    }
+    if (!redirected && !headers.has('x-maintenance-preview') && !headers.has('x-site-maintenance')) {
+      const privateRequest = req.headers.has('authorization') || req.nextUrl.searchParams.get('chat') === '1'
+      const scope = translationRequestScope(canonicalPath, req.headers.get('cookie') || '', privateRequest)
+      headers.set(TRANSLATION_SCOPE_HEADER, scope)
     }
     if (decision) {
       const url = req.nextUrl.clone()

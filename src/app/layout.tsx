@@ -64,7 +64,8 @@ import { getServerLocale, getServerTheme } from '@/i18n/server'
 import { dirOf } from '@/i18n/config'
 import { deviceLocaleBootstrap } from '@/i18n/device-locale'
 import { cookies, headers } from 'next/headers'
-import { translatedDirection } from '@/i18n/translation'
+import TranslationDocument from '@/i18n/TranslationDocument'
+import { offeredTranslationLanguages, translatedDirection, translationTarget, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
 import { isNonce } from '@/platform/http/csp'
 import { MAINTENANCE_SECTIONS, isMaintenanceSection } from '@/modules/site/domain/maintenance'
 import './maintenance/maintenance.css'
@@ -193,9 +194,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const site = { ...siteConfig, locales, footerYear: new Date().getUTCFullYear().toLocaleString(locale, { useGrouping: false }), navigation: publicPayNavigation([...siteConfig.navigation.filter(link => !pathDisabled(link.href, extensions)), ...(packages?.nav || [])], process.env.NEXTAUTH_URL), footer: publicPayNavigation(siteConfig.footer.filter(link => !pathDisabled(link.href, extensions)), process.env.NEXTAUTH_URL) }
   // The site-wide music player keeps playing across page navigations while the music module is on.
   const musicOn = !pathDisabled('/music', extensions)
-  // While the page is translated into a left-to-right language (the translation plugin's own cookie), the whole site
-  // reads left to right: layout, styles and every article paragraph (studio.css, data-translated).
-  const translated = extensions['google-translate']?.enabled ? translatedDirection((await cookies()).get('googtrans')?.value) : null
+  const translation = extensions['google-translate']
+  const scope = translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
+  const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
+  const requestedTarget = translationTarget(translationCookie)
+  const target = offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
+  const translated = scope === 'public' && target ? translatedDirection(translationCookie) : null
   const design = [...bundledThemes, ...site.themes].find(t => t.id === site.themeId) || bundledThemes[0]
   const fonts = { ...defaultSiteFonts(locale), ...(site.fonts || {}) }
   const light = design.lightColors
@@ -215,7 +219,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (design.extends === 'orbital') Object.assign(tokens, { '--orbital-blue': design.colors.accent, '--hp-radius': `${design.radius}px`, ...(theme === 'dark' ? { '--orbital-bg': design.colors.background, '--orbital-surface': design.colors.surface, '--orbital-text': design.colors.text, '--orbital-muted': design.colors.muted, '--orbital-border': design.colors.border } : {}) })
 
   return (
-    <html lang={locale} dir={translated || dirOf(locale)} data-translated={translated || undefined} data-theme={theme} data-design={resolveCodeThemeId(site)} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} style={tokens} suppressHydrationWarning>
+    <html lang={locale} translate={scope === 'public' ? undefined : 'no'} dir={translated || dirOf(locale)} data-translated={translated || undefined} data-theme={theme} data-design={resolveCodeThemeId(site)} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} style={tokens} suppressHydrationWarning>
       <head>
         {locales.length > 1 && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
@@ -232,10 +236,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <PreviewBridge />
         <WebVitals />
         <AutomaticLinks initialPolicy={forwarderPolicy} />
-        <RouteAliasProvider map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale}>
+        <RouteAliasProvider map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale}><TranslationDocument scope={scope} target={target}>
           <LocaleSetter locale={locale} theme={theme} />
           <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>{musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}<SiteUtilityControls /><PwaClient /><CompareTray /><FormEmbeds /><SitePopups />{siteCode.length > 0 && <SiteCode snippets={siteCode} />}</ExtensionProvider></SiteProvider></Providers></LowDataProvider>
-        </LocaleProvider></SectionNamesProvider></RouteAliasProvider>
+        </TranslationDocument></LocaleProvider></SectionNamesProvider></RouteAliasProvider>
       </body>
     </html>
   )
