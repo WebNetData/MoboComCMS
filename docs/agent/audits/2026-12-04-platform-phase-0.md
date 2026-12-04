@@ -16,9 +16,11 @@
 
 سقف ورودی بارگذاری تصویر پروفایل و انجمن و فرم لغو عضویت خبرنامه نیز اعمال شدند.
 خواندن تصویر سالم، حالت انجمن خاموش و لغو عضویت با لینک قبلی در محیط ایزوله
-آزموده شدند. خواندن لوگوی PWA و تمرین کامل نصب و بازیابی Core + Magazine در صف باقی‌اند.
+آزموده شدند. خواندن لوگوی PWA نیز با سقف حجم و نشان جایگزین روی PostgreSQL و مرورگر
+آزموده شد. تمرین کامل نصب و بازیابی Core + Magazine در صف باقی است.
 [تصویر پروفایل و انجمن](../handoffs/FORUM_ADMIN.md#profile-and-forum-image-admission--2026-12-04)
 · [خبرنامه](../handoffs/CRM_ENGAGEMENT.md#newsletter-unsubscription-admission--2026-12-04)
+· [آیکن نصب](../handoffs/MEDIA_LIBRARY.md#installed-app-icon-logo-source--2026-12-04)
 
 ## پوشش و وضعیت شواهد
 
