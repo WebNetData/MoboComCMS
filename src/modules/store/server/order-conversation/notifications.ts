@@ -6,10 +6,6 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { isMixedOrder } from './scope'
 import { customerOrderLineDeliveries } from '@/modules/store/server/line-delivery'
 
-export async function notifyOrderActionRequired(tx: Prisma.TransactionClient, orderId: number, userId: number, messageId: number, ticketId: number) {
-  return createInboxEvent({ userId, kind: 'STORE_ACTION_REQUIRED', dedupeKey: `store-order:${orderId}:action:${messageId}`, titleEn: 'Your order needs a reply', titleFa: `سفارش ${orderId.toLocaleString('fa-IR')} منتظر پاسخ شماست`, bodyFa: 'برای ادامهٔ انجام سفارش، پیام کارشناس را در گفت‌وگوی سفارش پاسخ دهید.', href: `/dashboard/tickets/${ticketId}`, expiresAt: new Date(Date.now() + 86400_000) }, tx)
-}
-
 /** Recheck source authority at send time, including delayed/retried SMS and handoffs. */
 export async function orderConversationNoticeCurrent(event: { userId: number; kind: string; dedupeKey: string }, now = new Date()) {
   if (!['STORE_ACTION_REQUIRED', 'STORE_CUSTOMER_REPLY'].includes(event.kind)) return true

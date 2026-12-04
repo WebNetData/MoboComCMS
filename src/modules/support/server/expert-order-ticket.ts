@@ -6,7 +6,7 @@ import { ticketWorkflowSelect } from '@/modules/support/server/ticket-workflow'
 import { orderMessageReceipts } from '@/modules/support/server/message-receipts'
 import { recordExpertWorkWait } from '@/modules/support/server/expert-work-wait'
 import { ticketAttachmentRows, type TicketFile } from '@/modules/support/server/ticket-attachments'
-import { notifyOrderActionRequired } from '@/modules/store/server/order-conversation'
+import { notifyOrderActionRequired } from '@/modules/store/server/order-conversation-events'
 
 type TicketReader = Pick<Prisma.TransactionClient, 'ticket'>
 type Context = { key: `store:${number}` | `form:${number}`; orderId: number; userId: number; productId?: number }
