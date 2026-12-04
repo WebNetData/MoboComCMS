@@ -1,5 +1,11 @@
 # Shared media library — continuation, 2026-10-17
 
+## Installed app icon logo source — 2026-12-04
+
+The existing `/pwa-icon/[size]` route reads configured uploaded and remote logos through the public Media reader, with the branding uploader's 15 MiB cap, an eight-second transfer deadline and the existing remote address checks. A compatible logo stored as a static public file is read directly within the real public directory under the same byte cap. Existing 180/192/512 PNG output, padding, colors and the geometric fallback are retained. The app icon setting, branding storage and Media catalogue remain authoritative.
+
+`npm run test:pg -- pwa-logo site-identity-homepages` passed against PostgreSQL 17 with 294 migrations. The fixture checks static and uploaded logos, the actual center and safe-zone pixels, missing and over-limit files, refusal of a private logo address, and the fallback. Chromium rendered all three sizes over local HTTPS against the development server and verified the manifest links. TypeScript, source, architecture and the two-file Semgrep scan passed. A production build of this icon slice and a live logo host are outside this run. Rollback reverts the route and reader without changing stored logos.
+
 Popup consumer2026-11-15: `/api/admin/media` retains normal content/settings/media
 authority first; enabled popup-only staff receive trusted `popup-upload` purpose.
 `currentLibraryUser` rechecks current canonical identity/2FA, popup permission and

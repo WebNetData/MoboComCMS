@@ -1,6 +1,7 @@
 import sharp from 'sharp'
 import { getSiteConfig } from '@/modules/site/config/store'
 import { siteBase } from '@/modules/site/server/seo'
+import { readPwaLogo } from '@/modules/site/server/pwa-logo'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -32,13 +33,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ size
   const site = await getSiteConfig().catch(() => null)
   if (site?.logo) {
     try {
-      const base = await siteBase()
-      const url = /^https?:\/\//.test(site.logo) ? site.logo : `${base}${site.logo}`
-      const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
-      if (response.ok) {
-        const logo = await sharp(Buffer.from(await response.arrayBuffer()), { limitInputPixels: 30_000_000 }).resize(size - inset * 2, size - inset * 2, { fit: 'contain', background: '#ffffff' }).png().toBuffer()
-        png = await sharp({ create: { width: size, height: size, channels: 4, background: '#ffffff' } }).composite([{ input: logo, gravity: 'center' }]).png().toBuffer()
-      }
+      const bytes = await readPwaLogo(site.logo, await siteBase())
+      const logo = await sharp(bytes, { limitInputPixels: 30_000_000 }).resize(size - inset * 2, size - inset * 2, { fit: 'contain', background: '#ffffff' }).png().toBuffer()
+      png = await sharp({ create: { width: size, height: size, channels: 4, background: '#ffffff' } }).composite([{ input: logo, gravity: 'center' }]).png().toBuffer()
     } catch { png = null }
   }
   png ??= await sharp(Buffer.from(monogram(size, maskable ? inset : Math.round(size * 0.04)))).png().toBuffer()
