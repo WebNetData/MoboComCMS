@@ -1,6 +1,5 @@
 import Link from '@/components/AppLink'
-import Icon from '@/components/site/Icon'
-import { PosterCard } from '@/components/media/MediaCards'
+import { EmptyState, PosterCard } from '@/components/media/MediaCards'
 import Pager from '@/components/media/Pager'
 import type { browseCinema } from '@/modules/media/server/queries'
 import { cinemaBrowseHref,type CinemaSearch } from '@/modules/cinema/domain/discovery'
@@ -19,7 +18,13 @@ export default function BrowseResults({result,params,fa}:{result:Result;params:C
 }
 function ResultsContent({result,params,fa}:{result:Result;params:CinemaSearch;fa:boolean}){
   if(result.unavailable)return <Feedback failed fa={fa} href={cinemaBrowseHref(params)}/>
-  if(!result.titles.length)return <Feedback failed={false} fa={fa} href="/cinema/browse"/>
+  if(!result.titles.length){
+    const filtered=Boolean(params.q||params.kind||params.format||params.genre||params.year||params.country||
+      params.dubbed==='1'||params.actor||params.director||params.producer)
+    if(filtered)return <Feedback failed={false} fa={fa} href="/cinema/browse"/>
+    return <EmptyState fa={fa} heading="h3" icon="film"
+      title={fa?'هنوز فیلم یا سریالی منتشر نشده است':'No films or series published yet'}/>
+  }
   return <div className={styles.grid}>{result.titles.map(item=><PosterCard key={item.id} item={item} fa={fa}/>)}</div>
 }
 function Feedback({failed,fa,href}:{failed:boolean;fa:boolean;href:string}){
@@ -32,5 +37,6 @@ function Feedback({failed,fa,href}:{failed:boolean;fa:boolean;href:string}){
     body:failed?'Your filters are retained. Please try again.':'Try another spelling or remove a filter. Only published titles on MoboCom are shown.',
     action:failed?'Retry':'Browse all titles',
   }
-  return <div className={styles.empty} role={failed?'alert':undefined}><Icon name={failed?'refresh':'search'} size={28}/><h3>{text.title}</h3><p>{text.body}</p><Link className={styles.directoryLink} href={href}>{text.action}</Link></div>
+  return <EmptyState fa={fa} title={text.title} text={text.body} icon={failed?'refresh':'search'}
+    heading="h3" alert={failed} action={{href,label:text.action}}/>
 }

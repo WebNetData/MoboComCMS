@@ -45,7 +45,7 @@ export default async function SoftwareHomePage() {
     stats: () => null,
     tiles: () => null,
     news: () => <NewsBox items={news} />,
-    latest: () => latest.length ? <SoftwareShelf title="جدیدترین نرم‌افزارها" items={latest} more="/software/browse" /> : <EmptyState fa title="بخش نرم‌افزار آماده است" text="به‌زودی نرم‌افزارها اینجا منتشر می‌شوند." />,
+    latest: () => latest.length ? <SoftwareShelf title="جدیدترین نرم‌افزارها" items={latest} more="/software/browse" /> : <EmptyState fa icon="devices" title="بخش نرم‌افزار آماده است" text="به‌زودی نرم‌افزارها اینجا منتشر می‌شوند." />,
     categoryShelves: () => shelves.map(({ root, items }) => <SoftwareShelf key={root.id} title={`جدیدترین نرم‌افزارهای ${root.name}`} items={items} more={root.path} icon={platformIcon(root.name)} />),
     vipStrip: () => !viewer.member && <VipStrip fa kind="software" />,
   }

@@ -2,6 +2,16 @@
 
 This continues the magazine's public audit across every public section: cinema, games, software, music, the store, the site home and the magazine. It covers 24 pages, each in light and dark, at 1440 and 390 px.
 
+## Media catalogue discovery — 2026-12-04
+
+Continued on `feat/public-translation-boundary-2026-12-04` from tested baseline `94f2586d`. Cinema, music, games and software share the existing `MediaCards.EmptyState` and section tokens. A filtered query with no results offers a keyboard-accessible link to the full catalogue. An empty catalogue explains that no content has been published and omits the reset link. Cinema retains its existing recovery for a request error. Section homepages use their own icons in the existing empty panel. Cinema posters with no image use a decorative film icon and the existing title. Browse filters and sort controls indicate the current selection and wrap at narrow widths. Motion is limited to short transitions and respects the reduced-motion preference.
+
+- Chromium baseline captured 16 views at 390 and 1440 px. The final run verified 24 filtered views at 320, 390 and 1440 px and eight empty-catalogue scenarios covering both browse and landing pages. Both themes, RTL geometry, focus, reduced motion at 320 px, and the scoped WCAG 2/2.1 A/AA axe scan passed. Reset with Enter revealed the actual published fixture and excluded the draft. [Receipt](../evidence/public-discovery-2026-12-04/receipt.json) · [Before and after](../evidence/public-discovery-2026-12-04/empty-before-after.webp) · [Published and empty](../evidence/public-discovery-2026-12-04/published-and-empty.webp)
+- The run used Next.js development mode over HTTPS loopback with fresh PostgreSQL 17, all 294 migrations, Redis, Node 22 and UID 1000, without a project `.env`. The script removed its synthetic fixtures, then the disposable containers and network were removed. The production build and Figma review were outside this run. Presentation uses the repository's existing section tokens.
+- TypeScript, source, architecture, and 46 scoped unit tests passed. React Doctor reported zero errors and six advisory warnings for the five directly edited React units. The local source graph refresh passed. Repeat with `scripts/public-discovery.browser.cjs` and a disposable database.
+
+Rollback is a revert of this slice. No schema or data backfill is required. Member, seller, expert and Admin tables and forms remain in the broader visual audit.
+
 ## Account dashboard design — 2026-11-03
 
 Owner: the dashboard looked plain, and the request page's sent answers and fields had no style. Branch `feat/member-dashboard-design-2026-11-03` from main `4eb86f7d`, on top of the 96% width above.

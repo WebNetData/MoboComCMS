@@ -83,7 +83,7 @@ export default async function CinemaHomePage() {
             <span className="cn-continue-progress" role="meter" aria-valuenow={item.percent} aria-valuemin={0} aria-valuemax={100} aria-label={fa ? 'پیشرفت تماشا' : 'Watch progress'}><span style={{ width: `${item.percent}%` }} /></span>
           </Link>)}
         </Shelf>}
-        {empty && <EmptyState fa={fa} title={fa ? 'سینمای سایت آماده است' : 'The cinema is ready'} text={fa ? 'به‌زودی فیلم‌ها و سریال‌های تازه اینجا منتشر می‌شوند.' : 'New films and series are coming soon.'} />}
+        {empty && <EmptyState fa={fa} icon="film" title={fa ? 'سینمای سایت آماده است' : 'The cinema is ready'} text={fa ? 'به‌زودی فیلم‌ها و سریال‌های تازه اینجا منتشر می‌شوند.' : 'New films and series are coming soon.'} />}
         {order.filter((key) => key !== 'hero').map((key) => <Fragment key={key}>{blocks[key]()}</Fragment>)}
       </div>
     </MediaShell>

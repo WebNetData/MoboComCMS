@@ -123,7 +123,7 @@ export default async function MusicHomePage() {
       ) : null}
 
       <div className="container md-body">
-        {empty && <EmptyState fa={fa} title={fa ? 'بخش موزیک آماده است' : 'Music is ready'} text={fa ? 'به‌زودی آهنگ‌ها و آلبوم‌های تازه اینجا منتشر می‌شوند.' : 'Fresh songs and albums are coming soon.'} />}
+        {empty && <EmptyState fa={fa} icon="music" title={fa ? 'بخش موزیک آماده است' : 'Music is ready'} text={fa ? 'به‌زودی آهنگ‌ها و آلبوم‌های تازه اینجا منتشر می‌شوند.' : 'Fresh songs and albums are coming soon.'} />}
         {order.filter((key) => key !== 'hero').map((key) => <Fragment key={key}>{blocks[key]()}</Fragment>)}
       </div>
     </MediaShell>

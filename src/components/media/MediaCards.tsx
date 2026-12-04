@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { scoreBand } from '@/modules/media/domain/media'
 import Slider from '@/components/site/Slider'
 import { formatLabel } from '@/modules/cinema/domain/formats'
+import Icon from '@/components/site/Icon'
 
 /** Presentational building blocks shared by the music, cinema and games sections. */
 
@@ -28,22 +29,34 @@ export function Shelf({ title, eyebrow, href, more, children, tone, id }: { titl
   )
 }
 
-export function Chips({ items, hrefFor, active, all }: { items: string[]; hrefFor: (item: string) => string; active?: string; all?: { label: string; href: string } }) {
+export function Chips({ items, hrefFor, active, all, label = 'فیلترها' }: {
+  items: string[]; hrefFor: (item: string) => string; active?: string; all?: { label: string; href: string }; label?: string
+}) {
   if (!items.length) return null
   return (
-    <nav className="md-chips" aria-label="filters">
-      {all && <Link href={all.href} className={!active ? 'is-active' : ''}>{all.label}</Link>}
-      {items.map((item) => <Link key={item} href={hrefFor(item)} className={active === item ? 'is-active' : ''}>{item}</Link>)}
+    <nav className="md-chips" aria-label={label}>
+      {all && <Link href={all.href} className={!active ? 'is-active' : ''} aria-current={!active ? 'true' : undefined}>{all.label}</Link>}
+      {items.map((item) => <Link key={item} href={hrefFor(item)} className={active === item ? 'is-active' : ''} aria-current={active === item ? 'true' : undefined}>{item}</Link>)}
     </nav>
   )
 }
 
-export function EmptyState({ fa, title, text }: Fa & { title?: string; text?: string }) {
+export function EmptyState({ fa, title, text, icon = 'sparkles', action, alert, heading: Heading = 'h2' }: Fa & {
+  title?: string
+  text?: string
+  icon?: string
+  action?: { href: string; label: string }
+  alert?: boolean
+  heading?: 'h2' | 'h3'
+}) {
   return (
-    <div className="md-empty">
-      <span aria-hidden="true">✦</span>
-      <b>{title || (fa ? 'به‌زودی…' : 'Coming soon…')}</b>
-      <p>{text || (fa ? 'هنوز محتوایی در این بخش منتشر نشده است.' : 'Nothing has been published here yet.')}</p>
+    <div className="md-empty md-empty--panel">
+      <div className="md-empty__message" role={alert ? 'alert' : undefined}>
+        <div className="md-empty__icon"><Icon name={icon} size={26} /></div>
+        <Heading>{title || (fa ? 'به‌زودی…' : 'Coming soon…')}</Heading>
+        <p>{text || (fa ? 'هنوز محتوایی در این بخش منتشر نشده است.' : 'Nothing has been published here yet.')}</p>
+      </div>
+      {action && <Link href={action.href} className="md-empty__action"><Icon name={alert ? 'refresh' : 'sliders'} size={18} />{action.label}</Link>}
     </div>
   )
 }
@@ -58,7 +71,7 @@ export function PosterCard({ item, fa, rank }: Fa & { item: TitleLike; rank?: nu
     <Link href={`/cinema/${item.slug}`} className="cn-poster">
       {rank !== undefined && <span className="cn-rank" aria-hidden="true">{rank}</span>}
       <span className="cn-poster-art">
-        {item.poster ? <SiteImage source={item.poster} requestWidth={320} alt={name} loading="lazy" /> : <span className="cn-noart">🎬</span>}
+        {item.poster ? <SiteImage source={item.poster} requestWidth={320} alt="" loading="lazy" /> : <span className="cn-noart"><Icon name="film" size={40} /></span>}
         <span className="cn-poster-badges">
           {item.access === 'MEMBERS' && <VipBadge fa={fa} small />}
           {item.dubbed && <span className="cn-badge is-dub">{fa ? 'دوبله' : 'Dub'}</span>}

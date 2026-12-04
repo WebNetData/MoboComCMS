@@ -47,6 +47,8 @@ export default async function GamesBrowsePage({ searchParams }: { searchParams: 
     return q.toString() ? `/games/browse?${q}` : '/games/browse'
   }
   const sorts: [string | undefined, string][] = [[undefined, 'تازه‌ترین'], ['score', 'بیشترین نمره'], ['views', 'محبوب‌ترین'], ['release', 'تاریخ انتشار']]
+  const filtered = Boolean(params.q || params.platform || params.genre || params.term || params.developer || params.publisher ||
+    params.developerStudioId || params.publisherStudioId || params.lang || params.mode || params.year || params.pick)
   return (
     <MediaShell section="games" search={{ action: '/games/browse', placeholder: 'جست‌وجوی بازی…', value: params.q }}>
       <div className="container gx-browse">
@@ -62,8 +64,12 @@ export default async function GamesBrowsePage({ searchParams }: { searchParams: 
           <h1>{heading(params, genreName)}</h1>
           <span>{result.total.toLocaleString('fa-IR')} بازی</span>
         </header>
-        <nav className="gx-sorts" aria-label="مرتب‌سازی">{sorts.map(([key, label]) => <Link key={label} href={href({ sort: key })} className={(params.sort || undefined) === key ? 'is-active' : ''}>{label}</Link>)}</nav>
-        {result.games.length ? <CoverGrid games={result.games} /> : <EmptyState fa title="بازی‌ای پیدا نشد" text="فیلترها یا عبارت جست‌وجو را تغییر دهید." />}
+        <nav className="gx-sorts" aria-label="مرتب‌سازی">{sorts.map(([key, label]) => <Link key={label} href={href({ sort: key })} className={(params.sort || undefined) === key ? 'is-active' : ''} aria-current={(params.sort || undefined) === key ? 'page' : undefined}>{label}</Link>)}</nav>
+        {result.games.length ? <CoverGrid games={result.games} /> : <EmptyState
+          fa icon={filtered ? 'search' : 'gamepad'} title={filtered ? 'بازی‌ای پیدا نشد' : 'هنوز بازی‌ای منتشر نشده است'}
+          text={filtered ? 'نام بازی را بررسی کنید یا فیلترها را بردارید.' : undefined}
+          action={filtered ? { href: '/games/browse', label: 'نمایش همهٔ بازی‌ها' } : undefined}
+        />}
         <Pager page={result.page} pages={result.pages} fa href={(page) => href({ page: page > 1 ? String(page) : undefined })} />
       </div>
     </MediaShell>
