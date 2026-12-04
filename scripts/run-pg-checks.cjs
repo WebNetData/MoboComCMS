@@ -276,6 +276,8 @@ OPTIONAL_CHECKS.push('account-control')
 OPTIONAL_CHECKS.push('account-erasure-files')
 // Real ffprobe/ffmpeg with libx264 (as in the Dockerfile) on MKV/MP4 files the check makes; run on a database copy.
 OPTIONAL_CHECKS.push('found-subtitles')
+// The signed callback fixture writes through real Billing into its own disposable database.
+OPTIONAL_CHECKS.push('billing-callback-admission')
 const REGISTERED = [...CHECKS, ...OPTIONAL_CHECKS]
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL is not set. Example: node --env-file=.env scripts/run-pg-checks.cjs')
