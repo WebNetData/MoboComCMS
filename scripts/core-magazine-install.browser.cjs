@@ -3,8 +3,8 @@ const assert = require('node:assert/strict')
 const { randomBytes } = require('node:crypto')
 const { chromium } = require('playwright')
 
-const origin = new URL(process.env.MOBOCOM_INSTALL_BROWSER_ORIGIN || 'https://phase-zero.example.invalid:3084').origin
-assert.match(origin, /^https:\/\/phase-zero\.example\.invalid:\d+$/, 'only the reserved browser fixture hostname is supported')
+const origin = new URL(process.env.MOBOCOM_INSTALL_BROWSER_ORIGIN || 'https://127.0.0.1:3084').origin
+assert.match(origin, /^https:\/\/127\.0\.0\.1:\d+$/, 'only the loopback browser fixture is supported')
 const token = process.env.MOBOCOM_INSTALL_BROWSER_TOKEN
 assert.ok(token?.length >= 32, 'the disposable installer needs a token')
 const initialMode = process.env.MOBOCOM_INSTALL_BROWSER_MODE || 'needs-admin'
@@ -16,7 +16,7 @@ const slug = 'core-magazine-lifecycle'
 const article = `/blog/${slug}`
 const comments = `/api/blog/${slug}/comments`
 
-// Request through Chromium so the fixture hostname resolves to loopback and writes carry the browser's real Origin.
+// Request through Chromium so writes carry the browser's real Origin and session cookie.
 function requestsFrom(page) {
   return Object.fromEntries(['GET', 'POST', 'PATCH', 'DELETE'].map(method => [method.toLowerCase(), async (url, { headers, data } = {}) => {
     const result = await page.evaluate(async ({ url, method, headers, data }) => {
@@ -65,7 +65,7 @@ async function install(page) {
   assert.equal(reseller?.defaultEnabled, false)
   assert.equal(catalog.modules.find(module => module.id === 'vpn')?.defaultEnabled, false)
   await page.getByPlaceholder('مثلاً موبوکام').fill('آزمایش نصب مجله')
-  await page.locator('input[type=url]').fill(origin)
+  await page.locator('input[type=url]').fill('https://phase-zero.example.invalid:3084')
   await page.getByRole('button', { name: 'ادامه', exact: true }).click()
   await page.locator('input[autocomplete=name]').fill('مدیر آزمایشی')
   await page.locator('input[type=email]').fill(email)
@@ -158,7 +158,7 @@ async function lifecycle(page, modules) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP phase-zero.example.invalid 127.0.0.1'] })
+  const browser = await chromium.launch({ args: ['--no-proxy-server'] })
   try {
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, viewport: { width: 390, height: 900 }, serviceWorkers: 'block' })
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())

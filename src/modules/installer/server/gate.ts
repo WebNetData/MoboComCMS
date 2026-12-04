@@ -9,7 +9,7 @@ const OPEN = /^\/(?:api\/health|_next|fonts|icons|images)(?:\/|$)|^\/(?:favicon\
  * A site that is not installed yet sends visitors to /install. A working site is never affected:
  * `installMode` answers "installed" from memory, and "unknown" (database outage) is treated like installed.
  */
-export async function installGate(req: NextRequest, requestHeaders: Headers): Promise<NextResponse | null> {
+export async function installGate(req: NextRequest, requestHeaders = req.headers): Promise<NextResponse | null> {
   const path = req.nextUrl.pathname
   // The installer routes own their state, HTTPS, Origin and token checks. They
   // must be reachable before the site's routing and access tables exist.
