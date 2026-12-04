@@ -11,7 +11,7 @@ import { NewsletterError } from '@/modules/mail/domain/newsletter'
 import {
   audienceSizes, campaignCancel, campaignDelete, campaignDuplicate, campaignGet, campaignList, campaignPreview, campaignReport, campaignSave, campaignSchedule,
   campaignTest, exportSubscribers, getNewsletterSettings, importSubscribers, removeSubscriber, runNewsletter, saveNewsletterSettings, subscribe, subscriberList,
-  trackClick, trackOpen, unsubscribe, verifySignature,
+  trackClick, trackOpen, verifySignature,
 } from '@/modules/mail/server/newsletter'
 
 function failure(error: unknown) {
@@ -30,14 +30,7 @@ export async function POST_subscribe(req: NextRequest) {
   try { return ok(await subscribe({ email: body.email, name: body.name, source: 'form', userId: user?.id ?? null })) } catch (error) { return failure(error) }
 }
 
-/** POST /api/newsletter/unsubscribe?t= (also the one-click List-Unsubscribe target) */
-export async function POST_unsubscribe(req: NextRequest) {
-  const form = await req.formData().catch(() => null)
-  const value = req.nextUrl.searchParams.get('t') || String(form?.get('t') || '')
-  const email = await unsubscribe(value)
-  if (req.headers.get('content-type')?.includes('form')) return siteRedirect(`/newsletter/unsubscribe?done=${email ? 1 : 0}`)
-  return email ? ok({ unsubscribed: true }) : err('پیوند لغو عضویت معتبر نیست', 404)
-}
+export { POST_unsubscribe } from '@/modules/mail/server/http/newsletter-unsubscribe'
 
 const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
 

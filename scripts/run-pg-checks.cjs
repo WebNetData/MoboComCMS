@@ -278,6 +278,7 @@ OPTIONAL_CHECKS.push('account-erasure-files')
 OPTIONAL_CHECKS.push('found-subtitles')
 // The signed callback fixture writes through real Billing into its own disposable database.
 OPTIONAL_CHECKS.push('billing-callback-admission', 'billing-browser-callback-admission')
+OPTIONAL_CHECKS.push('newsletter-unsubscribe', 'profile-upload-admission')
 const REGISTERED = [...CHECKS, ...OPTIONAL_CHECKS]
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL is not set. Example: node --env-file=.env scripts/run-pg-checks.cjs')

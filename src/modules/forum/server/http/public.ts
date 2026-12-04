@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createClub, setClubClosed, transferClub } from '@/modules/forum/server/clubs'
 import { err, ok } from '@/platform/http/response'
+import { MultipartError, readMultipart } from '@/platform/http/multipart'
 import { requireUser } from '@/modules/identity/server/access'
 import { moduleGuard } from '@/extensions/server/modules'
 import { ForumError } from '@/modules/forum/domain/forum'
@@ -141,12 +142,14 @@ export async function PATCH_profile(req: NextRequest) {
 export async function POST_upload(req: NextRequest) {
   const g = await guard(req)
   if ('response' in g) return g.response
-  if (Number(req.headers.get('content-length')) > 4 * 1024 * 1024) return err('حجم تصویر حداکثر ۳ مگابایت است', 413)
+  let form: FormData
   try {
-    const form = await req.formData()
-    const file = form.get('file')
-    return ok(await saveProfileImage(g.userId, typeof file === 'string' ? null : file))
-  } catch (error) { return failure(error) }
+    form = await readMultipart(req, 4 * 1024 * 1024, 'حجم تصویر حداکثر ۳ مگابایت است')
+  } catch (error) {
+    return error instanceof MultipartError ? err(error.message, error.status) : err('خواندن فرم بارگذاری انجام نشد', 400)
+  }
+  const file = form.get('file')
+  try { return ok(await saveProfileImage(g.userId, typeof file === 'string' ? null : file)) } catch (error) { return failure(error) }
 }
 
 /** GET /api/forum/media/:file — public profile images. */

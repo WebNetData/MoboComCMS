@@ -31,7 +31,7 @@ function ownHosts(req: NextRequest): Array<string | null> {
 }
 
 /** The headers every response carries. `nonce` is the one the scripts of this response's body carry. */
-function applySecurityHeaders(req: NextRequest, response: NextResponse, nonce: string | null) {
+function applySecurityHeaders(req: NextRequest, response: Response, nonce: string | null) {
   const path = req.nextUrl.pathname
   const cloudPrivate = /^\/cloud\/dashboard(?:\/|$)/.test(path)
   response.headers.set('x-content-type-options', 'nosniff')
@@ -159,7 +159,7 @@ export async function proxy(req: NextRequest) {
   if (MUTATING_METHODS.has(req.method) && ADMIN_WRITE.test(req.nextUrl.pathname) && !ADMIN_WRITE_SKIP.test(req.nextUrl.pathname)) purgeSoon('admin-change')
 
   // Section addresses chosen by the site owner (/game for /games, /discourse for /forum …).
-  let response: NextResponse | null = null
+  let response: Response | null = null
   let canonicalPath = req.nextUrl.pathname
   let redirected = false
   if ((req.method === 'GET' || req.method === 'HEAD') && !NOT_ALIASED.test(req.nextUrl.pathname)) {
@@ -245,6 +245,11 @@ export async function proxy(req: NextRequest) {
       applySecurityHeaders(req, cached as NextResponse, nonceOf(cached.headers.get('content-security-policy')) ?? nonce)
       return cached
     }
+  }
+  // Mail sent before this change already uses this HTTPS address. GET stays a confirmation page.
+  if (!response && req.method === 'POST' && req.nextUrl.pathname === '/newsletter/unsubscribe') {
+    const { POST_unsubscribe } = await import('@/modules/mail/server/http/newsletter-unsubscribe')
+    response = await POST_unsubscribe(req)
   }
   const controlPlane = nativeControlPlaneTarget(req.nextUrl.pathname, req.nextUrl.search, !!process.env.ENGINEERING_RUN_ID)
   if (!response && controlPlane) response = NextResponse.rewrite(controlPlane, { request: { headers } })
