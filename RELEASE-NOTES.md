@@ -1,3 +1,13 @@
+## 1.7.39 — Store fulfillment, delivery and payment review (2026-12-04)
+
+Store adds expert conversations with protected input exchange, a purchased
+product library, a final review of purchase terms, fulfillment alternatives,
+deposits, and express service. Physical orders gain delivery zones, parcel
+groups, combined waybills, and retry estimates. Pay gains bank SMS formatting
+compatibility, receipt diagnostics, and explicit handling of amount differences.
+This version seals 34 PostgreSQL migrations.
+[Operator notes](docs/releases/1.7.39.md).
+
 ## 1.7.38 — Wallet compatibility, payment diagnostics and security (2026-12-01)
 
 Unified Iranian wallet balance, retained SMS reception/match diagnostics,

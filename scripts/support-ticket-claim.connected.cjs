@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { AsyncLocalStorage } = require('node:async_hooks')
 const { randomUUID } = require('node:crypto')
 const { readdir } = require('node:fs/promises')
 const { PrismaClient } = require('@prisma/client')
@@ -15,12 +16,13 @@ const notices = []
 const roles = []
 const stamp = randomUUID().slice(0, 12)
 const department = `TICKET-CLAIM-${stamp}`
+const contender = new AsyncLocalStorage()
 let raceRead
 
 const db = prisma.$extends({ query: { ticket: {
   async findUnique({ args, query }) {
     const snapshot = await query(args)
-    if (raceRead?.id === args.where.id) await raceRead.wait()
+    if (raceRead?.id === args.where.id) await raceRead.wait(contender.getStore())
     return snapshot
   },
 } } })
@@ -59,17 +61,24 @@ function post(actor, ticket, data) {
 
 // Wait until both production handlers have read the same real row, then let both writes compete.
 async function race(ticket, left, right) {
-  let arrivals = 0
+  const arrivals = new Set()
+  let timedOut = false
   let release
   const bothRead = new Promise(resolve => { release = resolve })
-  const timer = setTimeout(release, 4000)
+  const timer = setTimeout(() => { timedOut = true; release() }, 4000)
   raceRead = {
     id: ticket.id,
-    async wait() { if (++arrivals === 2) release(); await bothRead },
+    async wait(operation) {
+      // The winner also reads the ticket to resolve the notification policy.
+      if (operation === undefined || arrivals.has(operation)) return
+      arrivals.add(operation)
+      if (arrivals.size === 2) { clearTimeout(timer); release() }
+      await bothRead
+    },
   }
   try {
-    const results = await Promise.all([left(), right()])
-    assert.equal(arrivals, 2, 'both operations must read before either writes')
+    const results = await Promise.all([contender.run('left', left), contender.run('right', right)])
+    assert.ok(!timedOut && arrivals.size === 2, 'both operations must read before either writes')
     return results
   } finally {
     clearTimeout(timer)

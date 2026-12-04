@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),{randomUUID,createHmac}=require('node:crypto'),{PrismaClient}=require('@prisma/client'),{NextRequest}=require('next/server')
 assert(/test|check/i.test(new URL(process.env.DATABASE_URL).pathname) || new URL(process.env.DATABASE_URL).pathname === '/mobocom_store_experiences_20261114','disposable database required')
 const db=new PrismaClient(),stamp=`desk-${Date.now().toString(36)}`,users=[],roles=[],products=[],forms=[],sessions=[],messages=[]
-let viewer,failAudit=false,failPayment=false,moduleOn=true,realAudit
+let viewer,failAudit=false,failPayment=false,moduleOn=true,realAudit,providerCalls=0
 const configs={'store.loyalty.v1':{enabled:true,earnStepToman:100,earnPoints:1,minRedeem:1,pointValueToman:10,since:'2020-01-01'},'store.delivery.v1':{enabled:false,pickup:{enabled:true,address:'فروشگاه آزمایشی',instructions:'ساعت ۹ تا ۱۸'}}}
 const smsBeforePromise=db.setting.findUnique({where:{key:'sms.config.v1'}})
 db.$use(async(params,next)=>{if(failPayment&&params.model==='Payment'&&params.action==='create')throw Error('payment-fault');return next(params)})
@@ -13,7 +13,7 @@ const load=require('./connected-source-loader.cjs')({
  '@/platform/observability/logger':{logEvent(){},requestIdFrom:()=>stamp},
  '@/platform/http/rate-limit':{rateLimitStrict:async()=>({ok:true}),clientIp:()=>stamp},
  '@/modules/settings/server':{getSettings:async()=>({brandName:'QA',siteUrl:'https://site.invalid'}),readJsonSetting:async key=>configs[key]||null,writeJsonSetting:async(key,value)=>{configs[key]=value}},
- '@/modules/sms/server/ippanel':{sendText:async(key,from,phones,text)=>{messages.push({phones,text});return{ok:true,id:String(messages.length)}},sendPattern:async()=>({ok:true,id:'pattern'}),credit:async()=>({ok:true})},
+ '@/modules/sms/server/ippanel':{sendText:async(key,from,phones,text)=>{providerCalls++;messages.push({phones,text});return{ok:true,id:String(messages.length)}},sendPattern:async()=>{providerCalls++;return{ok:true,id:'pattern'}},credit:async()=>({ok:true})},
  '@/platform/audit/server':{auditAdminStrict:async(input,tx)=>{if(failAudit&&input.action==='store.counter.sale')throw Error('audit-fault');return realAudit.auditAdminStrict(input,tx)}},
 })
 realAudit=load('src/platform/audit/server.ts')
@@ -85,7 +85,14 @@ async function main(){
  await db.user.update({where:{id:customer.id},data:{phone:'+989111111111',phoneVerifiedAt:null}})
  await assert.rejects(identity.claimPhoneLogin(phone),/سازگار نیست/,'an old phone-email alias must never claim an account whose phone changed')
  assert.equal((await call('POST',{op:'customer.resolve',phone})).status,409)
- assert.equal(await sms.notifyUserEvent({userId:customer.id,kind:'STORE_RECEIPT',titleFa:'fixture receipt',href:`/receipt/store/${stored.receiptToken}`}),null,'snapshot mismatch must not authorize an unverified destination')
+ const sentBeforeMismatch=providerCalls
+ const mismatch=await sms.notifyUserEventResult({userId:customer.id,kind:'STORE_RECEIPT',titleFa:'fixture receipt',href:`/receipt/store/${stored.receiptToken}`})
+ assert.equal(mismatch?.status,'SKIPPED','snapshot mismatch must not authorize an unverified destination')
+ assert.equal(mismatch.sent,false)
+ const mismatchLog=await db.smsLog.findUniqueOrThrow({where:{id:mismatch.logId}})
+ const {SMS_SKIP_REASONS}=load('src/modules/sms/domain/diagnostics.ts')
+ assert.equal(mismatchLog.error,SMS_SKIP_REASONS.TRANSACTION_CHANGED)
+ assert.equal(providerCalls,sentBeforeMismatch,'a changed destination never reaches the provider')
  await db.user.update({where:{id:customer.id},data:{phone,phoneVerifiedAt:null}})
  await inbox.deliverInboxCopy(event.id,'sms');assert.ok(messages.some(x=>x.phones.includes(phone)&&x.text.includes(`/receipt/store/${stored.receiptToken}`)))
  const context=await call('GET',null,`?customer=${customer.id}`);assert.ok(context.body.history.some(x=>x.kind==='repair'));assert.ok(context.body.history.some(x=>x.kind==='sale'&&x.channel==='COUNTER'))

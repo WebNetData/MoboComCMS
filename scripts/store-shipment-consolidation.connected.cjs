@@ -23,7 +23,8 @@ const { transitionOrder } = load('src/modules/store/server/orders.ts')
 const base = 'http://localhost:3000'
 const stamp = 'consolidation-' + randomUUID()
 const orders = [], users = []
-let product
+const carrierSettingKey = 'shipping.carriers.v1'
+let product, savedCarrierSetting
 const address = {
   country: 'ایران', province: 'مازندران', city: 'قائم‌شهر', address: 'بلوار کارگر، ساختمان آزمایشی، پلاک ۱',
   phone: '989120000000', postalCode: '4761345678', recipient: 'گیرنده آزمایشی',
@@ -69,7 +70,8 @@ async function pack(id, manager) {
 }
 
 async function main() {
-  await db.setting.upsert({ where: { key: 'shipping.carriers.v1' }, create: { key: 'shipping.carriers.v1', value: '{"enabled":true}' }, update: { value: '{"enabled":true}' } })
+  savedCarrierSetting = await db.setting.findUnique({ where: { key: carrierSettingKey } })
+  await db.setting.upsert({ where: { key: carrierSettingKey }, create: { key: carrierSettingKey, value: '{"enabled":true}' }, update: { value: '{"enabled":true}' } })
   const [buyer, outsider, manager] = await Promise.all([actor('buyer', 'CUSTOMER'), actor('outsider', 'CUSTOMER'), actor('manager', 'ADMIN')])
   product = await db.product.create({ data: { name: 'Synthetic parcel item', slug: stamp, kind: 'PHYSICAL', price: 10000, priceMinor: 10000n, weightGrams: 500 } })
   const first = await order(buyer, '1'), second = await order(buyer, '2')
@@ -131,6 +133,8 @@ async function main() {
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
+  if (savedCarrierSetting) await db.setting.upsert({ where: { key: carrierSettingKey }, create: savedCarrierSetting, update: { value: savedCarrierSetting.value } })
+  else if (savedCarrierSetting === null) await db.setting.deleteMany({ where: { key: carrierSettingKey } })
   await db.shipmentConsolidation.deleteMany({ where: { buyerId: { in: users } } })
   await db.userNotification.deleteMany({ where: { userId: { in: users } } })
   await db.auditLog.deleteMany({ where: { actorUserId: { in: users } } })

@@ -1,5 +1,6 @@
 'use client'
 
+import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { useRef, useState, type FormEvent } from 'react'
 import { ATTEMPT_REASONS } from '@/modules/shipping/domain/redelivery'
 import { tehranDay } from '@/shared/time/day'
@@ -42,7 +43,7 @@ export default function ParcelRedelivery({ canFail, canPlan, disabled, save }: {
       <button type="submit" disabled={disabled || !reason}>ثبت تلاش ناموفق</button>
     </form>}
     {canPlan && <form className={styles.editor} onSubmit={event => void submit(event, 'reschedule')}>
-      <label><span>تاریخ برآورد مراجعهٔ دوباره</span><input type="date" min={tehranDay()} value={day} onChange={event => setDay(event.target.value)} required disabled={disabled} /></label>
+      <label><span>تاریخ برآورد مراجعهٔ دوباره</span><JalaliDateInput aria-label="تاریخ برآورد مراجعهٔ دوباره" min={tehranDay()} value={day} onChange={setDay} required disabled={disabled} /></label>
       <button type="submit" disabled={disabled || !day}>ثبت زمان مراجعه</button>
     </form>}
   </details>

@@ -1,5 +1,6 @@
 'use client'
 
+import JalaliDateInput from '@/components/date/JalaliDateInput'
 import {
   ACCOUNT_OWNERSHIPS, ACCOUNT_PERMISSIONS, EMPTY_PURCHASE_INFO, MAX_ACTIVATION_GUIDES,
   MAX_ACTIVATION_STEPS, PURCHASE_FORMATS, readPurchaseInfo,
@@ -109,8 +110,8 @@ export default function PurchaseInfoEditor({ form, update }: { form: Form; updat
         preorder: event.target.checked ? { expectedOn: '', delayPolicy: '' } : undefined,
       })} />دریافت پیش‌سفارش</label>
       {info.preorder && <>
-        <label className="sa-field"><span>تاریخ برآورد آماده‌سازی</span><input className="input" type="date" value={info.preorder.expectedOn} required
-          onChange={event => patch({ preorder: { ...info.preorder!, expectedOn: event.target.value } })} /></label>
+        <label className="sa-field"><span>تاریخ برآورد آماده‌سازی</span><JalaliDateInput aria-label="تاریخ برآورد آماده‌سازی" value={info.preorder.expectedOn} required
+          onChange={expectedOn => patch({ preorder: { ...info.preorder!, expectedOn } })} /></label>
         <label className="sa-field"><span>شرایط تأخیر و انصراف</span><textarea className="input" rows={3} maxLength={800} required value={info.preorder.delayPolicy}
           onChange={event => patch({ preorder: { ...info.preorder!, delayPolicy: event.target.value } })} /></label>
         <p className="sa-hint">موجودی قابل فروش را برابر تعداد قابل پذیرش تنظیم کنید. مبلغ سفارش طبق روش پرداخت انتخابی در تکمیل خرید محاسبه می‌شود.</p>

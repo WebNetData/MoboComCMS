@@ -1,25 +1,18 @@
 // Real PostgreSQL snapshot cleanup; membership/shipping providers are isolated.
-const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), {PrismaClient} = require('@prisma/client')
 const db = new PrismaClient(), seed = `cart-snapshot-${Date.now()}`, products = []
 let user, cart
-function load(file, cache = new Map()) {
- if (cache.has(file)) return cache.get(file).exports
- const mod = {exports: {}}; cache.set(file, mod)
- new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(file, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
-  if (name === '@/platform/database/prisma') return {db}
-  // Public fixture scope; current group decisions have their own registered PostgreSQL suite.
-  if (name === '@/modules/account/server/item-audience') return {userOpensAudience: async raw => !raw}
-  if (name === '@/modules/account/server/user-groups') return {groupDeal: async () => ({percent:0,prices:new Map()})}
-  if (name === '@/modules/membership/server/membership') return {isMember: async () => false, opensMembersOnly: async (_userId, member) => !!member}
-  if (name === '@/modules/membership/server/tiers') return {tierStanding: async () => null}
-  if (name === '@/modules/membership/server/rules') return {ruleRefusal: async () => null}
-  if (name === '@/modules/shipping/server/shipping') return {getDeliverySettings: async () => ({})}
-  if (name === '@/modules/shipping/server/carriers') return {getCarrierSettings: async () => ({enabled: false})}
-  if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)}
-  return require(name)
- }, mod, mod.exports)
- return mod.exports
-}
+const load = require('./connected-source-loader.cjs')({
+ '@/platform/database/prisma': {db},
+ // Audience and tier decisions have their own connected checks.
+ '@/modules/account/server/item-audience': {userOpensAudience: async raw => !raw},
+ '@/modules/account/server/user-groups': {groupDeal: async () => ({percent: 0, prices: new Map()})},
+ '@/modules/membership/server/membership': {isMember: async () => false, opensMembersOnly: async (_userId, member) => !!member},
+ '@/modules/membership/server/tiers': {tierStanding: async () => null},
+ '@/modules/membership/server/rules': {ruleRefusal: async () => null},
+ '@/modules/shipping/server/shipping': {getDeliverySettings: async () => ({})},
+ '@/modules/shipping/server/carriers': {getCarrierSettings: async () => ({enabled: false})},
+})
 async function main() {
  user = await db.user.create({data: {email: `${seed}@example.invalid`, passwordHash: 'test-only'}})
  for (let i = 0; i < 3; i++) products.push(await db.product.create({data: {slug: `${seed}-${i}`, name: seed, price: 1, priceMinor: 100n, currency: 'USD', stock: 30, approval: 'APPROVED'}}))

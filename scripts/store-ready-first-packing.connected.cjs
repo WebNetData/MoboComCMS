@@ -15,12 +15,14 @@ const { transitionOrder } = load('src/modules/store/server/orders.ts')
 const { customerReturnInfo, decideReturn, refundReturn } = load('src/modules/store/server/returns.ts')
 const { refundPaidInvoice } = load('src/modules/billing/server/order-closure.ts')
 const stamp = 'ready-first-packing-' + randomUUID()
-let manager, buyer, product, order
+const carrierSettingKey = 'shipping.carriers.v1'
+let manager, buyer, product, order, savedCarrierSetting
 const terms = JSON.stringify({ preorder: { expectedOn: '2027-01-23', delayPolicy: 'در صورت تأخیر فروشگاه اطلاع می‌دهد.' } })
 const checks = line => ({ line, ...Object.fromEntries(PACKING_CHECKS.map(item => [item.key, true])) })
 
 async function main() {
-  await db.setting.upsert({ where: { key: 'shipping.carriers.v1' }, create: { key: 'shipping.carriers.v1', value: '{"enabled":true}' }, update: { value: '{"enabled":true}' } })
+  savedCarrierSetting = await db.setting.findUnique({ where: { key: carrierSettingKey } })
+  await db.setting.upsert({ where: { key: carrierSettingKey }, create: { key: carrierSettingKey, value: '{"enabled":true}' }, update: { value: '{"enabled":true}' } })
   manager = await db.user.create({ data: { email: stamp + '-staff@example.invalid', passwordHash: 'synthetic-only', role: 'ADMIN' } })
   buyer = await db.user.create({ data: { email: stamp + '-buyer@example.invalid', passwordHash: 'synthetic-only' } })
   product = await db.product.create({ data: { name: 'Synthetic packing item', slug: stamp, kind: 'PHYSICAL', price: 6000, priceMinor: 6000n } })
@@ -99,6 +101,8 @@ async function main() {
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
+  if (savedCarrierSetting) await db.setting.upsert({ where: { key: carrierSettingKey }, create: savedCarrierSetting, update: { value: savedCarrierSetting.value } })
+  else if (savedCarrierSetting === null) await db.setting.deleteMany({ where: { key: carrierSettingKey } })
   if (order) {
     await db.returnRequest.deleteMany({ where: { orderId: order.id } })
     await db.userNotification.deleteMany({ where: { userId: buyer.id } })

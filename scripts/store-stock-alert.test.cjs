@@ -43,6 +43,7 @@ test('stock alert retries until the deduplicated inbox event and alert marker pe
       return event
     } },
     '@/modules/wallet/server/wallet': {},
+    '@/modules/billing/server/store-adjustments': {},
     '@/modules/providers/server/panel-credentials': {},
     '@/modules/store/server/cart': {},
     '@/shared/money': {},

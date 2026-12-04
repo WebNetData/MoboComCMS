@@ -529,16 +529,16 @@ test('ticket departments require an active owned service only for product and su
 test('support reply waits for the customer and customer reply reopens the ticket', async () => {
   let role = 'ADMIN', status = 'OPEN'
   const db = {
-    ticket: { findUnique: async () => ({ id: 4, userId: 7, status, firstResponseAt: null }), updateMany: async ({ data }) => { status = data.status; return { count: 1 } } },
+    ticket: { findUnique: async () => ({ id: 4, userId: 7, department: 'SALES', status, firstResponseAt: null, orderId: null, expertRequestKey: null, storePrimaryTicketId: null }), updateMany: async ({ data }) => { status = data.status; return { count: 1 } } },
     ticketMessage: { create: async () => ({ id: 1 }) },
     $transaction: async callback => callback(db),
   }
   const route = load('src/modules/support/server/http/tickets/[id]/route.ts', {
-    '@/modules/identity/server/access': { requireUser: async () => ({ id: role === 'ADMIN' ? 1 : 7, role }), requirePerm: async () => true },
+    '@/modules/identity/server/access': { requireUser: async () => ({ id: role === 'ADMIN' ? 1 : 7, role }), requirePerm: async () => role === 'ADMIN' ? { id: 1, role, roleId: null } : null },
     '@/platform/database/prisma': { db },
   })
   const params = { params: Promise.resolve({ id: '4' }) }
-  const request = () => new NextRequest('http://localhost/api/tickets/4', { method: 'POST', body: JSON.stringify({ message: '<p>Update</p>' }) })
+  const request = () => new NextRequest('http://localhost/api/tickets/4', { method: 'POST', headers: { Origin: 'http://localhost' }, body: JSON.stringify({ message: '<p>Update</p>' }) })
   assert.equal((await route.POST(request(), params)).status, 200)
   assert.equal(status, 'PENDING')
   role = 'USER'
@@ -548,7 +548,7 @@ test('support reply waits for the customer and customer reply reopens the ticket
 
 test('an administrator using their customer ticket remains the customer, while a staff reply is marked answered', async () => {
   let status = 'OPEN', sender, lastCustomerAt, lastStaffAt
-  const ticket = { id: 4, userId: 7, department: 'SALES', status, firstResponseAt: null, closedAt: null }
+  const ticket = { id: 4, userId: 7, department: 'SALES', status, firstResponseAt: null, closedAt: null, orderId: null, expertRequestKey: null, storePrimaryTicketId: null }
   const db = {
     ticket: {
       findUnique: async () => ({ ...ticket, status }),
@@ -559,12 +559,11 @@ test('an administrator using their customer ticket remains the customer, while a
   }
   let userId = 7
   const route = load('src/modules/support/server/http/tickets/[id]/route.ts', {
-    '@/modules/identity/server/access': { requireUser: async () => ({ id: userId, role: 'ADMIN' }), requirePerm: async () => true },
-    '@/modules/support/server/department-access': { canHandleTicket: async () => true, heldByAnother: () => false, HELD_BY_ANOTHER: 'held' },
+    '@/modules/identity/server/access': { requireUser: async () => ({ id: userId, role: 'ADMIN' }), requirePerm: async () => ({ id: userId, role: 'ADMIN', roleId: null }) },
     '@/platform/database/prisma': { db },
   })
   const params = { params: Promise.resolve({ id: '4' }) }
-  const request = body => new NextRequest('http://localhost/api/tickets/4', { method: 'POST', body: JSON.stringify({ message: '<p>Update</p>', ...body }) })
+  const request = body => new NextRequest('http://localhost/api/tickets/4', { method: 'POST', headers: { Origin: 'http://localhost' }, body: JSON.stringify({ message: '<p>Update</p>', ...body }) })
   assert.equal((await route.POST(request({ asCustomer: true }), params)).status, 200)
   assert.equal(sender, false)
   assert.equal(status, 'OPEN')

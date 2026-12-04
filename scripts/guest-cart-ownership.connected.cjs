@@ -1,22 +1,9 @@
 // PostgreSQL ownership races with barriers before the existing transaction boundary.
-const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), {PrismaClient} = require('@prisma/client')
 const db = new PrismaClient(), seed = `guest-owner-${Date.now()}`, users = [], carts = [], products = []
 function load(client) {
- const mod = {exports: {}}
- const account = require('./connected-source-loader.cjs')({'@/platform/database/prisma': {db: client}})
- new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync('src/modules/store/server/cart.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
-  if (name === '@/platform/database/prisma') return {db: client}
-  if (name === '@/modules/account/server/item-audience') return account('src/modules/account/server/item-audience.ts')
-  if (name === '@/modules/membership/server/rules') return account('src/modules/membership/server/rules.ts')
-  if (name === '@/modules/store/domain/store' || name === '@/modules/catalog/domain/product-publication' || name === '@/modules/store/domain/order-inputs') {
-   const child = {exports: {}}
-   new Function('module', 'exports', ts.transpileModule(fs.readFileSync('src/' + name.slice(2) + '.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(child, child.exports)
-   return child.exports
-  }
-  if (name.startsWith('@/')) return {}
-  return require(name)
- }, mod, mod.exports)
- return mod.exports
+ const source = require('./connected-source-loader.cjs')({'@/platform/database/prisma': {db: client}})
+ return source('src/modules/store/server/cart.ts')
 }
 const createCart = async userId => {const row = await db.cart.create({data: {userId, token: `${seed}-${carts.length}-cart`}}); carts.push(row.id); return row}
 async function main() {
