@@ -7,8 +7,8 @@ import { db } from '@/platform/database/prisma'
 import { probeDatabase } from '@/platform/database/probe'
 import { applyMigrations, buildProvider } from '@/platform/database/migrate'
 import { extensionCatalog } from '@/extensions/generated/catalog'
-import { saveExtensionState } from '@/extensions/server/state'
-import { setSetting } from '@/modules/settings/server'
+import { getPublicExtensionRuntime, saveExtensionState } from '@/extensions/server/state'
+import { invalidateSettingsCache, setSetting } from '@/modules/settings/server'
 import roles from '../../../../prisma/system-roles.json'
 import {
   InstallError, buildPostgresUrl, describeDatabaseUrl, moduleOrder, normalizePostgres, normalizeSiteInput, normalizeSiteUrl, scrubMessage, serializeRuntimeEnv, toHex, weakSecret, worst,
@@ -135,43 +135,50 @@ export async function applySchema() {
 
 // ------------------------------------------------------------------ site and administrator
 
-export function moduleCatalog() {
-  return extensionCatalog.filter((m) => m.kind === 'module').map((m) => ({ id: m.id, name: m.name, description: m.description, defaultEnabled: m.defaultEnabled !== false, requires: [...(m.requires || [])] }))
+const installModules = extensionCatalog.filter(module => module.kind === 'module')
+
+export async function moduleCatalog() {
+  const runtime = await getPublicExtensionRuntime()
+  return installModules.map(module => ({ id: module.id, name: module.name, description: module.description, defaultEnabled: runtime[module.id]?.enabled === true, requires: [...(module.requires || [])] }))
 }
 
 export async function installSite(input: Record<string, unknown>) {
   return exclusive(async () => {
     if ((await installMode(true)) !== 'needs-admin') throw new InstallError('نصب قبلاً انجام شده یا هنوز جدول‌ها ساخته نشده‌اند', 409)
-    const modules = moduleCatalog()
-    const site = normalizeSiteInput(input, { production: production(), knownModules: modules.map((m) => m.id) })
+    const site = normalizeSiteInput(input, { production: production(), knownModules: installModules.map(module => module.id) })
     await requireConfiguredNetwork(site.siteUrl)
     const warnings: string[] = []
 
-    return db.$transaction(async (tx) => {
-    if (buildProvider() === 'postgresql') await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(18704, 1)')
-    if (await tx.user.count({ where: { role: 'ADMIN' } })) throw new InstallError('مدیر سایت قبلاً ساخته شده است', 409)
-    // The database claim also serializes first-owner creation across app instances.
-    await setSetting('brandName', site.siteName)
-    if (site.tagline) await setSetting('brandTagline', site.tagline)
-    if (site.siteUrl) await setSetting('siteUrl', site.siteUrl)
-    const requires = Object.fromEntries(modules.map((m) => [m.id, m.requires]))
-    for (const id of moduleOrder(site.modules, requires)) {
-      try { await saveExtensionState(id, { enabled: site.modules[id] }) } catch (error) { warnings.push(`${id}: ${error instanceof Error ? error.message : 'تغییر نکرد'}`) }
-    }
+    await db.$transaction(async (tx) => {
+      // The database claim also serializes first-owner creation across app instances.
+      if (buildProvider() === 'postgresql') await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(18704, 1)')
+      if (await tx.user.count({ where: { role: 'ADMIN' } })) throw new InstallError('مدیر سایت قبلاً ساخته شده است', 409)
 
-    // Roles and the administrator last: the first administrator closes the installer for good.
-    for (const role of roles) await tx.role.upsert({ where: { name: role.name }, update: { permissions: role.permissions }, create: role })
-    const adminRole = await tx.role.findUnique({ where: { name: 'admin' } })
-    const passwordHash = await bcrypt.hash(site.adminPassword, 12)
-    const existing = await tx.user.findUnique({ where: { email: site.adminEmail } })
-    const data = { passwordHash, name: site.adminName, role: 'ADMIN', roleId: adminRole?.id ?? null, status: 'ACTIVE', profileCompletedAt: new Date() }
-    if (existing) await tx.user.update({ where: { id: existing.id }, data })
-    else await tx.user.create({ data: { email: site.adminEmail, ...data } })
+      await setSetting('brandName', site.siteName, tx)
+      if (site.tagline) await setSetting('brandTagline', site.tagline, tx)
+      if (site.siteUrl) await setSetting('siteUrl', site.siteUrl, tx)
+      const byId = new Map(installModules.map(module => [module.id, module]))
+      const requires = Object.fromEntries(installModules.map(module => [module.id, [...(module.requires || [])]]))
+      for (const id of moduleOrder(site.modules, requires)) {
+        try {
+          await saveExtensionState(id, { enabled: site.modules[id] }, { transaction: tx })
+        } catch (error) {
+          if (error instanceof Error && !('code' in error)) throw new InstallError(`انتخاب «${byId.get(id)?.name || id}» اعمال نشد. وابستگی‌های این امکان را بررسی کنید.`, 409)
+          throw error
+        }
+      }
+
+      for (const role of roles) await tx.role.upsert({ where: { name: role.name }, update: { permissions: role.permissions }, create: role })
+      const adminRole = await tx.role.findUnique({ where: { name: 'admin' } })
+      const passwordHash = await bcrypt.hash(site.adminPassword, 12)
+      const existing = await tx.user.findUnique({ where: { email: site.adminEmail } })
+      const data = { passwordHash, name: site.adminName, role: 'ADMIN', roleId: adminRole?.id ?? null, status: 'ACTIVE', profileCompletedAt: new Date() }
+      if (existing) await tx.user.update({ where: { id: existing.id }, data })
+      else await tx.user.create({ data: { email: site.adminEmail, ...data } })
+    }, { timeout: 60_000 })
+    markInstalled()
+    await invalidateSettingsCache()
+    try { await finishHostSetup() } catch { warnings.push('بستن پورت موقت نصب انجام نشد؛ از پنل سرور بررسی کنید. ویزارد نصب بسته شده است.') }
     return { ok: true, warnings, loginUrl: hostSetupEnabled() ? `${site.siteUrl}/login?next=/admin` : '/login?next=/admin' }
-    }, { timeout: 60_000 }).then(async result => {
-      markInstalled()
-      try { await finishHostSetup() } catch { result.warnings.push('بستن پورت موقت نصب انجام نشد؛ از پنل سرور بررسی کنید. ویزارد نصب بسته شده است.') }
-      return result
-    })
   })
 }

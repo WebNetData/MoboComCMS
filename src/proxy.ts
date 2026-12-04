@@ -30,6 +30,19 @@ function ownHosts(req: NextRequest): Array<string | null> {
   return [req.headers.get('host') || req.nextUrl.host, configured]
 }
 
+/** State-changing API calls authenticate their origin before reaching their handlers. */
+function mutationOriginRefusal(req: NextRequest): NextResponse | null {
+  if (!MUTATING_METHODS.has(req.method) || !req.nextUrl.pathname.startsWith('/api/') || ORIGIN_EXEMPT.test(req.nextUrl.pathname)) return null
+  const verdict = mutationOrigin({
+    origin: req.headers.get('origin'), secFetchSite: req.headers.get('sec-fetch-site'), referer: req.headers.get('referer'),
+    hasCookies: Boolean(req.headers.get('cookie')?.trim()), hosts: ownHosts(req),
+  })
+  if (verdict === 'foreign-origin') return NextResponse.json({ error: 'forbidden origin' }, { status: 403 })
+  // Signed in by cookie but silent about where the request was made: no current browser does that.
+  if (verdict === 'origin-required') return NextResponse.json({ error: 'origin required' }, { status: 403 })
+  return null
+}
+
 /** The headers every response carries. `nonce` is the one the scripts of this response's body carry. */
 function applySecurityHeaders(req: NextRequest, response: Response, nonce: string | null) {
   const path = req.nextUrl.pathname
@@ -74,8 +87,16 @@ export async function proxy(req: NextRequest) {
   } else headers.delete('content-security-policy')
 
   // Before the first install every page leads to the web installer (never on a working site).
-  const setup = await installGate(req).catch(() => null)
-  if (setup) { setup.headers.set('x-request-id', requestId); return setup as NextResponse }
+  const setup = await installGate(req, headers).catch(() => null)
+  if (setup) {
+    if (setup.headers.has('x-middleware-next')) {
+      const refusal = mutationOriginRefusal(req)
+      if (refusal) return refusal
+    }
+    setup.headers.set('x-request-id', requestId)
+    applySecurityHeaders(req, setup, nonce)
+    return setup
+  }
 
   // Explicit first-party aliases are entry points to the same section, never a
   // second auth origin. Private navigation returns to the canonical host.
@@ -106,20 +127,8 @@ export async function proxy(req: NextRequest) {
     }
   }
 
-  // CSRF/Origin guard: state-changing API calls must originate from this site.
-  if (
-    MUTATING_METHODS.has(req.method) &&
-    req.nextUrl.pathname.startsWith('/api/') &&
-    !ORIGIN_EXEMPT.test(req.nextUrl.pathname)
-  ) {
-    const verdict = mutationOrigin({
-      origin: req.headers.get('origin'), secFetchSite: req.headers.get('sec-fetch-site'), referer: req.headers.get('referer'),
-      hasCookies: Boolean(req.headers.get('cookie')?.trim()), hosts: ownHosts(req),
-    })
-    if (verdict === 'foreign-origin') return NextResponse.json({ error: 'forbidden origin' }, { status: 403 })
-    // Signed in by cookie but silent about where the request was made: no current browser does that.
-    if (verdict === 'origin-required') return NextResponse.json({ error: 'origin required' }, { status: 403 })
-  }
+  const refusal = mutationOriginRefusal(req)
+  if (refusal) return refusal
 
   // The whole site closed. Decided before everything below, so nothing behind it answers; the switch in the server's
   // environment is the way back in if the admin cannot be reached.

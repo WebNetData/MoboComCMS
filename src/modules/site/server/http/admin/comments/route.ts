@@ -1,13 +1,14 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { err, ok } from '@/platform/http/response'
-import { requirePerm } from '@/modules/identity/server/access'
+import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { auditAdmin } from '@/platform/audit/server'
 import { queueCommentNotification } from '@/modules/journal/server/comment-notification-intents'
 import { completeOwnerCase, reopenOwnerCase } from '@/modules/moderation/server/cases'
 
 export async function GET(req: NextRequest) {
-  if (!await requirePerm(req, 'cms.posts')) return err('forbidden', 403)
+  const guard = await adminGuard(req, 'journal', ['cms.posts'])
+  if ('response' in guard) return guard.response
   const status = req.nextUrl.searchParams.get('status') || 'PENDING'
   if (!['PENDING', 'APPROVED', 'REJECTED', 'ALL'].includes(status)) return err('invalid status')
   const requested = Number(req.nextUrl.searchParams.get('page') || 1)
@@ -23,8 +24,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const admin = await requirePerm(req, 'cms.posts')
-  if (!admin) return err('forbidden', 403)
+  const guard = await adminGuard(req, 'journal', ['cms.posts'])
+  if ('response' in guard) return guard.response
+  const { admin } = guard
   const body = await req.json().catch(() => null)
   const id = Number(body?.id)
   const status = body?.status
