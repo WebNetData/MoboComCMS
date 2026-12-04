@@ -1,3 +1,8 @@
+۲۰۲۶-۱۲-۰۴ · جهت تکامل معماری، همان Modular Monolith و مالک‌های فعلی، با
+یک Theme Registry برای Unified و Section است. تخصیص مستقل چهار داشبورد و
+مسیر بازیابی Core هدف معماری‌اند. وضعیت اجرای فعلی در
+[ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
+
 Store professional2026-12-03: Checkout's read-only Store review uses the same
 policy/pricing path as placement and compares current review fingerprints before
 financial writes. Store projects customer actions from existing Support, secure

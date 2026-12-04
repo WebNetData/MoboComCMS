@@ -1,3 +1,8 @@
+۲۰۲۶-۱۲-۰۴ · نقشهٔ جاری فایل‌های صفحه، API، manifest، مالکان و حلقه‌های import
+در [شواهد فاز صفر](audits/2026-12-04-platform-inventory.json) روی `5fe90db2` است.
+ناوبری چهار داشبورد، ThemeIndex، ترجمه و مالکان Repository/AI/Automation در
+[گزارش ممیزی](audits/2026-12-04-platform-phase-0.md) تطبیق داده شده‌اند.
+
 Store professional #33 binds the selected physical dispatch plan to Checkout
 and Billing, then uses Store packing checks and Shipping parcel journeys.
 

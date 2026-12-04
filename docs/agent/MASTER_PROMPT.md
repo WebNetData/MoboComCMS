@@ -2,6 +2,9 @@
 
 The master architecture is [ARCHITECTURE.md](ARCHITECTURE.md), with [owner decisions](PLATFORM_DECISIONS.md). Continue from current repository evidence; attached requirements do not automatically authorize unrelated implementation or deployment.
 
+برای معماری، هوشمندسازی و عرضهٔ تجاری، [مرجع راهبردی مالک](requirements/platform-intelligence-commercial-2026-12-04.md)
+و [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md) مبنای انتخاب بستهٔ بعدی هستند.
+
 ## Read by task
 
 - Repository location/status: [map](MOBOCOM_MAP.md), [capability ledger](CAPABILITY_LEDGER.md).

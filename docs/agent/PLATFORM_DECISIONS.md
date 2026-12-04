@@ -1,3 +1,17 @@
+## معماری و آمادگی تجاری · تصمیم مالک ۲۰۲۶-۱۲-۰۴
+
+ظاهر فعلی هر چهار داشبورد حساب، ابر، پی و مدیریت baseline رسمی و پیش‌فرض است.
+مالک اختیار انتخاب آگاهانهٔ قالب مستقل هر داشبورد را به مدیر مجاز می‌دهد.
+این تصمیم در موارد تعارض، محدودیت دائمی تغییر ظاهر داشبورد را جایگزین می‌کند.
+رجیستری مشترک دو نوع کاربرد Unified و Section دارد. پوستهٔ عمومی مشترک و
+guardها، عملیات حیاتی و مسیر بازیابی Core مستقل از انتخاب قالب باقی می‌مانند.
+محتوای مرجع فارسی است و ترجمهٔ محتوای مجاز از مسیر Google Translate موجود
+می‌گذرد. توزیع تجاری قالب، افزونه و Solution Kit در محدوده است. توسعهٔ جدید
+Messenger، چندفروشندگی، VPN و Reseller به تعویق می‌ماند.
+
+این درخواست ممیزی فاز صفر و ثبت طرح را مجاز می‌داند. پیاده‌سازی بسته‌های این
+طرح به تأیید مالک وابسته است. [متن راهبردی](requirements/platform-intelligence-commercial-2026-12-04.md) · [شواهد و طرح](audits/2026-12-04-platform-phase-0.md)
+
 Owner2026-12-03 authorizes the full38 selected Store backlog and polished MoboCom
 presentation, retaining the original proposal IDs. Execute coherent additive
 slices under existing owners; no buyer receipt approval, no financial/history

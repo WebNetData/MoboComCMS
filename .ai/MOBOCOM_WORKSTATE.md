@@ -1,3 +1,11 @@
+## ممیزی فاز صفر پلتفرم · ۲۰۲۶-۱۲-۰۴
+
+- مبنا `5fe90db2` و شاخهٔ `audit/platform-phase-0-2026-12-04`. گزارش،
+  دستور راهبردی مالک، پوشش Admin/قالب، موجودی، شواهد اجرا، طرح و بازگشت در
+  [رسید ممیزی](../docs/agent/audits/2026-12-04-platform-phase-0.md) ثبت شده‌اند.
+- گام بعد پس از تأیید مالک، محدودسازی اجرای Google Translate در سطح خصوصی
+  است. سپس پذیرش ورودی callback و تمرین کامل Core + Magazine طبق همان گزارش.
+
 # Store shipping areas and parcel tracking — 2026-12-02
 
 ## Store professional backlog — 2026-12-04

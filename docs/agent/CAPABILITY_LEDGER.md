@@ -1,3 +1,8 @@
+۲۰۲۶-۱۲-۰۴ · [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md) وضعیت
+PARTIAL برای پوشش Admin، Theme Assignment، استقلال اختیاری و استحقاق تجاری
+ثبت کرد. lease بازیابی Automation و تحویل durable وبهوک Forms در مالکان
+فعلی وجود دارند. شواهد هر قابلیت محدود به scope همان آزمون یا بررسی سورس است.
+
 Store professional #33 verifies choosing combined physical delivery or
 sending ready goods early, with exact paid freight and parcel tracking.
 

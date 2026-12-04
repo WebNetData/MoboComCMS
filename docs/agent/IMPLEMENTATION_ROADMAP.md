@@ -1,3 +1,9 @@
+۲۰۲۶-۱۲-۰۴ · [نقشهٔ اجرای فاز صفر](audits/2026-12-04-platform-phase-0.md)
+بر اساس `5fe90db2` است. نخستین بستهٔ پیشنهادی، بستن مرز ترجمهٔ حساب کاربری
+در مالک فعلی Google Translate است. پذیرش ورودی callback، نصب Core + Magazine، پوشش Admin، قالب
+چهار داشبورد و توزیع تجاری با وابستگی و گیت مستقل در آن گزارش آمده‌اند.
+شروع بسته‌های این نقشه به تأیید مالک وابسته است.
+
 Current owner-selected prebuild audit2026-11-24 supersedes historical missing-feature assumptions below. First bounded slice: existing CRM/Support department scope and ticket ownership claim, with two-department HTTP and concurrent take/reply/reassign tests; preserve User, money, data and Custom visuals. Then playlist audience/CRM currency, regression fixture alignment, version/CAS/delivery durability, and finally release/backup/upgrade/commercial rehearsal. [Current full matrix and acceptance/rollback](audits/2026-11-24-whole-site-prebuild.md). This is an audit roadmap, not authorization to implement every row at once.
 
 # Incremental platform roadmap

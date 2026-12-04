@@ -1,0 +1,9 @@
+{
+  "source": "Owner attachment 03ead3f1-22df-4f31-94d2-9a6b1a43be1c/Pasted text.txt",
+  "recordedOn": "2026-12-04",
+  "sha256": "f2fa1a19e8eaff6ad9434fcebfe109de5727b556a6ea0861c9d0a705028ff111",
+  "bytes": 77204,
+  "canonicalDecisions": "../PLATFORM_DECISIONS.md",
+  "audit": "../audits/2026-12-04-platform-phase-0.md",
+  "authorization": "Phase 0 audit and roadmap. Platform implementation requires owner approval."
+}
