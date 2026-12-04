@@ -1,5 +1,76 @@
 # Commercial module isolation — owner2026-11-15
 
+## First-owner install and Magazine lifecycle — 2026-12-04
+
+The first-owner install put brand and module settings through independent database
+writes and treated a rejected module choice as a warning. A disposable install
+proved that choosing Resellers with VPN disabled still created the first owner
+and closed setup. Setup now commits the chosen states, brand, system roles and
+first owner in one transaction through the existing Settings and Extensions
+owners. A rejected selection rolls back and the wizard stays open for correction.
+The installed lock and cache invalidation follow commit. Host-listener cleanup
+can still report a warning after a successful install.
+
+A production build reproduced a 500 on the installer with no schema because the
+proxy tried to read ordinary routing and section-access settings. The existing
+setup gate now hands the installer and necessary assets through with the same
+request nonce and headers before loading site policy. The main-origin guard and
+the install route's token, strict limits and origin checks still apply. The
+wizard reads effective defaults from the canonical extension runtime, so it
+does not preselect Resellers when its VPN dependency is off.
+
+Magazine's shared CMS article/category endpoints, public CMS list/detail and
+staff comment moderation now use its existing module guard. Core CMS page
+operations use their existing permissions. Operations pauses both Magazine
+notification intents while the module is disabled, preserves their queue rows,
+and resumes them on a later pass after reactivation. Other work can advance in
+the same scheduler pass. Rows and permissions have the same schema and owners.
+
+Local PostgreSQL 17 applied all 294 migrations to fresh databases, with the
+application and migration commands running as UID 1000 and without a `.env`.
+`core-magazine-install.connected` proved rollback and retry, only Magazine
+enabled among selectable modules, unchanged article/comment rows, preservation
+of both queued intents and delivery once after reactivation.
+`web-operations.connected` and `journal-notification-intents.connected` passed
+separately. The 37 scoped installer, Inbox, scheduling and job tests and 128
+content/navigation checks passed. Source syntax, types, architecture, security,
+audit and diff checks passed at their scoped snapshots.
+
+Build `9124c08c` passed production webpack, TypeScript and runtime traces in
+326.3 seconds on the isolated Linux UID 1000 runtime. Chromium at 390 px used
+the actual wizard over local HTTPS. It started with no tables, created the
+schema, rejected the incompatible selection with 409 and recovered in the same
+wizard. The first owner signed in with the normal login form. `/install` and its
+API closed. Magazine and Core opened in Persian RTL without horizontal overflow
+on the assessed pages. A real CMS publish supplied the article. Store, Music,
+Forum and Software returned 404 when unselected. Magazine pages, the public CMS
+list/detail, staff categories/comments and article read/write/bulk returned 404
+when it was disabled. Core Admin and readiness still answered. Reactivating
+through the audited extensions API restored the same article ID, slug, body,
+status and author. PostgreSQL confirmed 294 migrations, one administrator, one
+published fixture article, zero refused creations and both module audit rows.
+The scenario lives in `scripts/core-magazine-install.browser.cjs`. A dev-mode
+run proved setup but did not complete login. The result above is the production
+browser run, with visible controls selected after hydration.
+
+In follow-up `77a424dd`, the Inbox dispatcher defers email,
+SMS and push while the module is disabled and leaves their queue rows and
+attempt counts intact. In a separate disposable PostgreSQL run, all six
+pre-existing copies remained queued while Magazine was off. The scheduler tried
+them again after reactivation and each reached its synthetic transport once.
+Running that same assertion on the previous dispatcher reached all six synthetic
+transports while Magazine was off, which reproduced the fault.
+
+After the checks, removed the three disposable containers, their volumes, the
+private test network and generated fixture credentials. The existing local app
+on port 3000 still returned readiness 200.
+
+Remaining module boundary work includes digest/batch paths and other optional
+owners' jobs, followed by the Store/Support dependency. Rollback is a source
+reversion with normal module-state controls and no schema downgrade.
+
+## Original commercial-isolation scope — 2026-11-15
+
 Owner reiterates that MoboCom is a commercial modular platform: customer-specific
 capabilities are optional modules/plugins; inactive contributions must disappear
 from ordinary Admin/public settings and direct server/worker entry points, retaining
