@@ -1,6 +1,8 @@
 // How long inbox notices are kept, the daily summary of unread ones, and what a delivery came to.
 // Pure rules; the database side is in server/policy.ts.
 
+export const JOURNAL_NOTICE_KINDS: readonly string[] = ['POST_REVIEW', 'COMMENT_APPROVED', 'COMMENT_REPLY']
+
 export type NotificationPolicy = {
   /** Days a read notice is kept after it was read. 0 = kept for good. */
   readDays: number

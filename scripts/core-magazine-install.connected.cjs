@@ -78,6 +78,7 @@ async function checkMagazineJobs(ownerId) {
   assert.deepEqual(notices.map(notice => notice.kind), ['COMMENT_APPROVED', 'POST_REVIEW'])
   console.log('PostgreSQL: disabled Magazine keeps both original jobs and content, Core progresses, and reactivation delivers one Inbox event per job.')
   await checkMagazineCopies(notices.map(notice => notice.id))
+  await checkMagazineDigests(ownerId, author.id)
 }
 
 async function checkMagazineCopies(noticeIds) {
@@ -116,6 +117,44 @@ async function checkMagazineCopies(noticeIds) {
   assert.deepEqual(calls.sort(), [...channels, ...channels].sort())
   assert.equal(await db.backgroundJob.count({ where: { ...filter, status: 'DONE', attempts: 1 } }), 6)
   console.log('PostgreSQL: six existing Magazine channel copies defer while disabled and resume once each through synthetic transports.')
+}
+
+async function checkMagazineDigests(ownerId, authorId) {
+  const mail = []
+  const loadDigest = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db },
+    '@/modules/mail/server/mailer': { notifyUserEmail: async event => { mail.push(event); return true } },
+  })
+  const { queueInboxDigests, saveNotificationPolicy } = loadDigest('src/modules/notifications/server/policy.ts')
+  const { runQueue } = loadDigest('src/modules/operations/server/queue.ts')
+  const { saveExtensionState } = load('src/extensions/server/state.ts')
+  await saveNotificationPolicy({ digest: { enabled: true, hour: 9 } })
+  const dates = ['2026-05-01', '2026-05-02']
+  for (const day of dates) {
+    const createdAt = new Date(`${day}T03:00:00Z`)
+    await db.userNotification.createMany({ data: [
+      { kind: 'COMMENT_REPLY', titleFa: 'پاسخ مجله', userId: ownerId },
+      { kind: 'TRASH_DECISION', titleFa: 'نتیجهٔ درخواست', userId: ownerId },
+      { kind: 'POST_REVIEW', titleFa: 'نتیجهٔ بازبینی مجله', userId: authorId },
+      { kind: 'COMMENT_APPROVED', titleFa: 'انتشار دیدگاه مجله', userId: authorId },
+    ].map(row => ({ ...row, createdAt, titleEn: 'Fixture notice', href: '/dashboard/notifications', dedupeKey: `digest-fixture:${day}:${row.kind}` })) })
+  }
+  const fixtureNotices = () => db.userNotification.findMany({ where: { dedupeKey: { startsWith: 'digest-fixture:' } }, orderBy: { id: 'asc' } })
+  const before = await fixtureNotices()
+  const queueDay = day => queueInboxDigests(new Date(`${day}T06:00:00Z`))
+  const digestKind = 'notification.digest'
+  assert.deepEqual(await queueDay(dates[0]), { queued: 2, day: dates[0], done: true })
+  await saveExtensionState('journal', { enabled: false })
+  assert.equal((await runQueue(5_000, [digestKind])).ran, 2)
+  const coreMail = { userId: ownerId, kind: 'INBOX_DIGEST', titleFa: '۱ اعلان خوانده‌نشده دارید', bodyFa: '• نتیجهٔ درخواست', href: '/dashboard/notifications' }
+  assert.deepEqual(mail, [coreMail], 'a prior queued digest must re-read module state, recompute its count and omit Magazine titles')
+  assert.deepEqual(await queueDay(dates[1]), { queued: 1, day: dates[1], done: true }, 'Magazine-only members are skipped at admission')
+  assert.equal((await runQueue(5_000, [digestKind])).ran, 1)
+  assert.deepEqual(mail, [coreMail, coreMail])
+  assert.deepEqual(await fixtureNotices(), before)
+  await saveExtensionState('journal', { enabled: true })
+  assert.deepEqual(await queueDay(dates[1]), { queued: 0 }, 'already issued summaries are not replayed')
+  console.log('PostgreSQL: disabling Magazine before a digest is queued or sent omits its titles and totals, retains notices, and still sends the eligible Core summary.')
 }
 
 async function main() {

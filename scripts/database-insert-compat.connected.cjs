@@ -10,6 +10,7 @@ const db=new Proxy(prisma,{get(target,key){
 }});
 const mocks={
  '@/platform/database/prisma':{db},'@/platform/observability/logger':{logEvent:()=>{}},
+ '@/extensions/server/modules':{isModuleEnabled:async()=>true},
  '@/modules/settings/server':{readJsonSetting:async()=>({digest:{enabled:true,hour:9}})},
  '@/modules/notifications/server/inbox':{createInboxEvent:async()=>{}},
  '@/modules/store/server/orders':{transitionOrder:async()=>{}},

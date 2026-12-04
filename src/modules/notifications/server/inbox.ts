@@ -4,6 +4,7 @@ import { validSmsCoalesce, queueCoalescedSms, deliverCoalescedSms, type SmsCoale
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'
 import { isMarketingKind } from '@/modules/automation/domain/engagement'
+import { JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
 
 export type InboxEvent = {
   userId: number
@@ -77,7 +78,7 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
   const event = await db.userNotification.findUnique({ where: { id: notificationId } })
   if (!event) return { skipped: 'removed' }
   if (event.deliveryChannels && !event.deliveryChannels.split(',').includes(channel)) return { skipped: 'channel-not-selected' }
-  if (['POST_REVIEW', 'COMMENT_APPROVED', 'COMMENT_REPLY'].includes(event.kind) && !await (await import('@/extensions/server/modules')).isModuleEnabled('journal', db)) {
+  if (JOURNAL_NOTICE_KINDS.includes(event.kind) && !await (await import('@/extensions/server/modules')).isModuleEnabled('journal', db)) {
     return { deferUntil: new Date(Date.now() + 60_000).toISOString(), reason: 'journal-disabled' }
   }
   if (channel === 'sms' && event.smsJobKey) return deliverCoalescedSms(event, Number(delivery.attempts || 0))

@@ -1,9 +1,10 @@
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'
 import { logEvent } from '@/platform/observability/logger'
+import { isModuleEnabled } from '@/extensions/server/modules'
 import { createSectionSettingsHistory, type SectionSettingsContext } from '@/modules/settings/server/section-history'
 import { EMAIL_EVENTS } from '@/modules/mail/domain/mail'
-import { DIGEST_LIST, digestDay, digestText, digestWindow, normalizeNotificationPolicy, retentionCutoffs, summarizeReceipts, type NotificationPolicy } from '@/modules/notifications/domain/policy'
+import { DIGEST_LIST, JOURNAL_NOTICE_KINDS, digestDay, digestText, digestWindow, normalizeNotificationPolicy, retentionCutoffs, summarizeReceipts, type NotificationPolicy } from '@/modules/notifications/domain/policy'
 
 // Retention of inbox notices, the daily summary email and delivery receipts. The inbox itself (creating a
 // notice and its three channel jobs) stays in inbox.ts; receipts are read from those jobs, not stored again.
@@ -38,8 +39,11 @@ export async function pruneNotifications(limit = 2000, now = new Date()) {
   return { removed: removed.count }
 }
 
-// Kinds that already go out as an email of their own are left out of the summary: nothing is sent twice.
-const emailedKinds = () => EMAIL_EVENTS.map((event) => event.id)
+// Dedicated emails are excluded even when their recipients also receive a digest.
+const emailedKinds = EMAIL_EVENTS.map((event) => event.id)
+async function excludedDigestKinds() {
+  return await isModuleEnabled('journal', db) ? emailedKinds : [...emailedKinds, ...JOURNAL_NOTICE_KINDS]
+}
 
 /**
  * Worker step: once the day's hour has come, queues one summary job for every member who has unread
@@ -54,12 +58,13 @@ export async function queueInboxDigests(now = new Date(), pageSize = 200, maxPag
   if (!day || !window) return { queued: 0 }
   const saved = (await db.setting.findUnique({ where: { key: DIGEST_CURSOR } }))?.value || ''
   if (saved === `${day}:done`) return { queued: 0 }
+  const excludedKinds = await excludedDigestKinds()
   let cursor = saved.startsWith(`${day}:`) ? Number(saved.slice(day.length + 1)) || 0 : 0
   let queued = 0
   let done = false
   for (let page = 0; page < maxPages && !done; page++) {
     const members = await db.userNotification.groupBy({
-      by: ['userId'], where: { readAt: null, createdAt: { gte: window.from, lt: window.to }, kind: { notIn: emailedKinds() }, userId: { gt: cursor } },
+      by: ['userId'], where: { readAt: null, createdAt: { gte: window.from, lt: window.to }, kind: { notIn: excludedKinds }, userId: { gt: cursor } },
       orderBy: { userId: 'asc' }, take: pageSize,
     })
     if (members.length) {
@@ -89,7 +94,7 @@ export async function deliverInboxDigest(userId: number, day: string) {
   if (!policy.digest.enabled) return { sent: false, skipped: 'off' }
   const window = digestWindow(day, policy.digest.hour)
   if (!window) throw new Error('invalid digest day')
-  const where = { userId, readAt: null, createdAt: { gte: window.from, lt: window.to }, kind: { notIn: emailedKinds() } }
+  const where = { userId, readAt: null, createdAt: { gte: window.from, lt: window.to }, kind: { notIn: await excludedDigestKinds() } }
   const [total, rows] = await Promise.all([
     db.userNotification.count({ where }),
     db.userNotification.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: DIGEST_LIST, select: { titleFa: true } }),

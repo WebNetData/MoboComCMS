@@ -65,9 +65,25 @@ After the checks, removed the three disposable containers, their volumes, the
 private test network and generated fixture credentials. The existing local app
 on port 3000 still returned readiness 200.
 
-Remaining module boundary work includes digest/batch paths and other optional
-owners' jobs, followed by the Store/Support dependency. Rollback is a source
-reversion with normal module-state controls and no schema downgrade.
+The daily Inbox digest previously sent Magazine titles after deactivation,
+including titles in mixed digests and complete Magazine-only messages. It now
+uses the same three event kinds as direct delivery and reads the effective
+module state both when finding recipients and when processing a queued digest.
+The row selection updates the digest count and titles together. Other eligible
+notices still reach their recipients, and Inbox rows remain available as history.
+Daily scheduling retains its existing window, cursor and dedupe key. Reactivation
+makes notices eligible for subsequent runs within the existing schedule.
+
+On fresh isolated PostgreSQL, the same test failed on the previous digest policy
+and passed with the new one. It covered a mixed recipient, a Magazine-only
+recipient, deactivation after queueing, the next day's admission and unchanged
+Inbox rows. Only the email transport was synthetic. The existing notification
+policy and portable insert/dedupe suites, nine focused units, TypeScript, source
+syntax, architecture and diff checks passed.
+
+Remaining module boundary work includes other optional owners' jobs and the
+Store/Support dependency. Rollback is a source reversion with normal module-state
+controls and no schema downgrade.
 
 ## Original commercial-isolation scope — 2026-11-15
 
