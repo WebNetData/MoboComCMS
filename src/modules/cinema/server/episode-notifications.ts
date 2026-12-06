@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
+import { getPublicExtensionRuntime } from '@/extensions/server/state'
+import { cinemaFollowDeliveryEnabled } from '@/modules/notifications/domain/policy'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { episodeCode } from '@/modules/cinema/domain/calendar'
 
@@ -36,27 +38,43 @@ export async function scheduleEpisodeAirings(tx: Prisma.TransactionClient, title
   if (wanted.size) await tx.cinemaEpisodeAirNotification.createMany({ data: [...wanted.values()].map((item) => ({ titleId, ...item })) })
 }
 
+async function episodeAlertsEnabled(reader: Pick<Prisma.TransactionClient, 'setting'> = db) {
+  return cinemaFollowDeliveryEnabled(await getPublicExtensionRuntime({ setting: reader.setting }))
+}
+
 /**
  * Engagement job step: a bounded page of followers per aired episode; the cursor moves only after the
  * inbox write, so a stopped run continues where it was. The series must be public and the episode must
  * still exist with an air date that has passed.
  */
 export async function processEpisodeAirNotifications(now = new Date()) {
+  if (!await episodeAlertsEnabled()) return { checked: 0, sent: 0 }
+
   const pending = await db.cinemaEpisodeAirNotification.findMany({
     where: { completedAt: null, dueAt: { lte: now }, title: { is: { kind: 'SERIES', status: 'PUBLISHED', audienceGroups: '', publishedAt: { lte: now } } } },
     orderBy: [{ dueAt: 'asc' }, { id: 'asc' }], take: 10,
     include: { title: { select: { id: true, slug: true, title: true, titleEn: true } } },
   })
+  let checked = 0
   let sent = 0
   for (const airing of pending) {
     const episode = await db.cinemaEpisode.findFirst({
       where: { number: airing.episode, season: { titleId: airing.titleId, number: airing.season } },
       select: { title: true, titleEn: true, airDate: true },
     })
-    // Removed, or its date taken away, after it was registered: nothing to announce.
-    if (!episode?.airDate) { await db.cinemaEpisodeAirNotification.delete({ where: { id: airing.id } }); continue }
-    // Postponed without the registration being moved: wait for the new date instead of blocking the queue.
-    if (episode.airDate > now) { await db.cinemaEpisodeAirNotification.update({ where: { id: airing.id }, data: { dueAt: episode.airDate } }); continue }
+    if (!await episodeAlertsEnabled()) break
+    checked++
+    const currentAiring = { id: airing.id, dueAt: airing.dueAt, completedAt: null }
+
+    // Only reconcile the airing that was read. The editor may have moved it in the meantime.
+    if (!episode?.airDate) {
+      await db.cinemaEpisodeAirNotification.deleteMany({ where: currentAiring })
+      continue
+    }
+    if (episode.airDate > now) {
+      await db.cinemaEpisodeAirNotification.updateMany({ where: currentAiring, data: { dueAt: episode.airDate } })
+      continue
+    }
     const followers = await db.itemFavorite.findMany({
       where: { itemType: 'title', itemId: airing.titleId, notify: true, userId: { gt: airing.lastUserId }, createdAt: { lte: airing.dueAt } },
       orderBy: { userId: 'asc' }, select: { userId: true }, take: 50,
@@ -64,17 +82,29 @@ export async function processEpisodeAirNotifications(now = new Date()) {
     const code = episodeCode(airing.season, airing.episode)
     const seriesEn = airing.title.titleEn || airing.title.title
     for (const follower of followers) {
-      await createInboxEvent({
-        userId: follower.userId, kind: 'FOLLOWED_UPDATE', dedupeKey: `title:${airing.titleId}:s${airing.season}e${airing.episode}:aired:${follower.userId}`,
-        titleFa: `قسمت تازهٔ ${airing.title.title}`, titleEn: `New episode of ${seriesEn}`,
-        bodyFa: `فصل ${airing.season.toLocaleString('fa-IR')} قسمت ${airing.episode.toLocaleString('fa-IR')}${episode.title ? ` «${episode.title}»` : ''} پخش شد.`,
-        bodyEn: `${code}${episode.titleEn || episode.title ? ` “${episode.titleEn || episode.title}”` : ''} has aired.`,
-        href: `/cinema/${encodeURIComponent(airing.title.slug)}`,
+      const outcome = await db.$transaction(async tx => {
+        if (!await episodeAlertsEnabled(tx)) return 'paused'
+        const claim = await tx.cinemaEpisodeAirNotification.updateMany({
+          where: { ...currentAiring, lastUserId: { lt: follower.userId } },
+          data: { lastUserId: follower.userId },
+        })
+        if (!claim.count) return 'skipped'
+
+        await createInboxEvent({
+          userId: follower.userId, kind: 'FOLLOWED_UPDATE', dedupeKey: `title:${airing.titleId}:s${airing.season}e${airing.episode}:aired:${follower.userId}`,
+          titleFa: `قسمت تازهٔ ${airing.title.title}`, titleEn: `New episode of ${seriesEn}`,
+          bodyFa: `فصل ${airing.season.toLocaleString('fa-IR')} قسمت ${airing.episode.toLocaleString('fa-IR')}${episode.title ? ` «${episode.title}»` : ''} پخش شد.`,
+          bodyEn: `${code}${episode.titleEn || episode.title ? ` “${episode.titleEn || episode.title}”` : ''} has aired.`,
+          href: `/cinema/${encodeURIComponent(airing.title.slug)}`,
+        }, tx)
+        return 'sent'
       })
-      await db.cinemaEpisodeAirNotification.update({ where: { id: airing.id }, data: { lastUserId: follower.userId } })
-      sent++
+      if (outcome === 'paused') return { checked, sent }
+      if (outcome === 'sent') sent++
     }
-    if (followers.length < 50) await db.cinemaEpisodeAirNotification.update({ where: { id: airing.id }, data: { completedAt: new Date() } })
+    if (followers.length < 50 && await episodeAlertsEnabled()) {
+      await db.cinemaEpisodeAirNotification.updateMany({ where: currentAiring, data: { completedAt: new Date() } })
+    }
   }
-  return { checked: pending.length, sent }
+  return { checked, sent }
 }

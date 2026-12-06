@@ -1,21 +1,63 @@
-// Real PostgreSQL series, episodes, follows and announcement rows. Only the inbox write is a test double;
-// the job only sees this script's series.
-const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
+// Real PostgreSQL series, follows, module availability and announcement rows. The
+// lifecycle cases also exercise the real Inbox and its three delivery jobs.
+const assert = require('node:assert/strict'), { PrismaClient } = require('@prisma/client')
+const sourceLoader = require('./connected-source-loader.cjs')
+assert.match(new URL(process.env.DATABASE_URL).pathname, /(?:test|check)/i, 'Disposable PostgreSQL required')
 const prisma = new PrismaClient(), seed = `air-${Date.now()}`
-const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
+const cinemaKey = 'extension.cinema.state.v1', reviewsKey = 'extension.reviews.state.v1'
+const moduleKeys = [cinemaKey, reviewsKey]
+let originalSettings
+let afterFollowerRead
 const scoped = new Proxy(prisma.cinemaEpisodeAirNotification, { get: (target, key) => key === 'findMany' ? args => target.findMany({ ...args, where: { AND: [args.where || {}, { title: { slug: { startsWith: seed } } }] } }) : typeof target[key] === 'function' ? target[key].bind(target) : target[key] })
-const db = new Proxy(prisma, { get: (target, key) => key === 'cinemaEpisodeAirNotification' ? scoped : typeof target[key] === 'function' ? target[key].bind(target) : target[key] })
-const inbox = { events: [], failFor: 0 }
-function load(file, real) {
-  const mod = { exports: {} }
-  new Function('require', 'module', 'exports', compile(file))(name => name === '@/platform/database/prisma' ? { db } : Object.hasOwn(real, name) ? real[name] : require(name), mod, mod.exports)
-  return mod.exports
+const favorites = new Proxy(prisma.itemFavorite, { get(target, key) {
+  if (key === 'findMany') return async input => {
+    const result = await target.findMany(input)
+    if (afterFollowerRead?.titleId === input.where.itemId) {
+      const callback = afterFollowerRead.run
+      afterFollowerRead = undefined
+      await callback()
+    }
+    return result
+  }
+  return typeof target[key] === 'function' ? target[key].bind(target) : target[key]
+} })
+const db = new Proxy(prisma, { get(target, key) {
+  if (key === 'cinemaEpisodeAirNotification') return scoped
+  if (key === 'itemFavorite') return favorites
+  return typeof target[key] === 'function' ? target[key].bind(target) : target[key]
+} })
+const inbox = { events: [], failFor: 0, realPrefix: '', switchOffFor: 0, failAfterWriteFor: 0 }
+async function setModule(key, enabled) {
+  const value = JSON.stringify({ enabled, settings: {} })
+  await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } })
 }
-const calendar = load('src/modules/cinema/domain/calendar.ts', {})
-const alerts = load('src/modules/cinema/server/episode-notifications.ts', {
-  '@/modules/cinema/domain/calendar': calendar,
-  '@/modules/notifications/server/inbox': { createInboxEvent: async event => { if (inbox.failFor === event.userId) { inbox.failFor = 0; throw new Error('inbox unavailable') } inbox.events.push(event) } },
-})
+const mocks = {
+  '@/platform/database/prisma': { db },
+  '@/platform/observability/logger': { logEvent: () => {} },
+  react: { ...require('react'), cache: fn => fn },
+}
+const liveInbox = sourceLoader(mocks)('src/modules/notifications/server/inbox.ts')
+const alerts = sourceLoader({
+  ...mocks,
+  '@/modules/notifications/server/inbox': { createInboxEvent: async (event, tx) => {
+    if (inbox.failFor === event.userId) {
+      inbox.failFor = 0
+      throw new Error('inbox unavailable')
+    }
+    if (inbox.realPrefix && event.dedupeKey.startsWith(inbox.realPrefix)) {
+      await liveInbox.createInboxEvent(event, tx)
+      if (inbox.failAfterWriteFor === event.userId) {
+        inbox.failAfterWriteFor = 0
+        throw new Error('owned failure after Inbox write')
+      }
+      if (inbox.switchOffFor === event.userId) {
+        inbox.switchOffFor = 0
+        await setModule(reviewsKey, false)
+      }
+    }
+    inbox.events.push(event)
+  } },
+})('src/modules/cinema/server/episode-notifications.ts')
 const start = new Date(), at = hours => new Date(start.getTime() + hours * 3_600_000)
 let users = 0
 const member = () => prisma.user.create({ data: { email: `${seed}-${users++}@example.invalid`, passwordHash: 'test-only' } })
@@ -34,12 +76,23 @@ const rows = row => prisma.cinemaEpisodeAirNotification.findMany({ where: { titl
 const sentTo = (row, episode) => inbox.events.filter(event => event.dedupeKey.startsWith(`title:${row.id}:s1e${episode}:`)).map(event => event.userId)
 
 async function main() {
+  originalSettings = await prisma.setting.findMany({ where: { key: { in: moduleKeys } } })
+  for (const key of moduleKeys) await setModule(key, true)
   const [early, silent, late] = [await member(), await member(), await member()]
   const show = await series('show')
   await follow(early, show); await follow(silent, show, { notify: false }); await follow(late, show, { createdAt: at(-1) })
   const tree = [{ number: 1, airDate: at(-24 * 40) }, { number: 2, title: 'just aired', airDate: at(-2) }, { number: 3, airDate: at(50) }, { number: 4 }]
   await save(show, tree)
   assert.deepEqual((await rows(show)).map(row => row.episode), [2, 3], 'old and undated episodes are not announced')
+
+  const pending = await rows(show)
+  for (const key of moduleKeys) {
+    await setModule(key, false)
+    assert.deepEqual(await alerts.processEpisodeAirNotifications(new Date()), { checked: 0, sent: 0 }, 'disabled modules hold the original episode')
+    assert.deepEqual(await rows(show), pending)
+    assert.equal(inbox.events.length, 0)
+    await setModule(key, true)
+  }
 
   // ---- an aired episode reaches the members who followed with alerts on before it aired
   assert.deepEqual(await alerts.processEpisodeAirNotifications(new Date()), { checked: 1, sent: 1 })
@@ -102,11 +155,60 @@ async function main() {
   assert.equal(inbox.events.length, before)
   assert.deepEqual((await rows(moved)).map(row => [row.episode, row.dueAt.getTime()]), [[1, at(200).getTime()]], 'the postponed one waits for its new date, the removed one is dropped')
   assert.equal((await rows(draft))[0].completedAt, null)
+
+  const interrupted = await series('interrupted')
+  for (const viewer of [early, silent, late]) await follow(viewer, interrupted)
+  await save(interrupted, [{ number: 1, airDate: at(-1) }])
+  inbox.realPrefix = `title:${interrupted.id}:s1e1:aired:`
+  const notices = () => prisma.userNotification.findMany({ where: { dedupeKey: { startsWith: inbox.realPrefix } }, orderBy: { userId: 'asc' } })
+  inbox.switchOffFor = early.id
+  assert.deepEqual(await alerts.processEpisodeAirNotifications(new Date()), { checked: 1, sent: 1 })
+  const paused = (await rows(interrupted))[0]
+  assert.deepEqual([paused.lastUserId, paused.completedAt], [early.id, null])
+  assert.deepEqual((await notices()).map(row => row.userId), [early.id])
+  assert.deepEqual(await alerts.processEpisodeAirNotifications(new Date()), { checked: 0, sent: 0 })
+  assert.deepEqual((await rows(interrupted))[0], paused)
+
+  await setModule(reviewsKey, true)
+  inbox.failAfterWriteFor = silent.id
+  await assert.rejects(alerts.processEpisodeAirNotifications(new Date()), /owned failure after Inbox write/)
+  assert.deepEqual((await rows(interrupted))[0], paused, 'rollback preserves the precise cursor')
+  assert.deepEqual((await notices()).map(row => row.userId), [early.id], 'rollback also removes the attempted Inbox write')
+
+  const resumed = await Promise.all([alerts.processEpisodeAirNotifications(new Date()), alerts.processEpisodeAirNotifications(new Date())])
+  assert.equal(resumed.reduce((total, result) => total + result.sent, 0), 2)
+  const delivered = await notices()
+  assert.deepEqual(delivered.map(row => row.userId), [early.id, silent.id, late.id])
+  assert.ok((await rows(interrupted))[0].completedAt)
+  const jobKeys = delivered.flatMap(row => ['email', 'sms', 'push'].map(channel => `notification:${row.id}:${channel}`))
+  assert.equal(await prisma.backgroundJob.count({ where: { dedupeKey: { in: jobKeys } } }), 9)
+  assert.deepEqual(await alerts.processEpisodeAirNotifications(new Date()), { checked: 0, sent: 0 })
+
+  const rescheduled = await series('rescheduled')
+  await follow(early, rescheduled)
+  await save(rescheduled, [{ number: 1, airDate: at(-1) }])
+  afterFollowerRead = { titleId: rescheduled.id, run: () => save(rescheduled, [{ number: 1, airDate: at(120) }]) }
+  assert.deepEqual(await alerts.processEpisodeAirNotifications(new Date()), { checked: 1, sent: 0 })
+  const updated = (await rows(rescheduled))[0]
+  assert.deepEqual([updated.dueAt, updated.lastUserId, updated.completedAt], [at(120), 0, null])
+  assert.deepEqual(sentTo(rescheduled, 1), [])
+  assert.deepEqual(await alerts.processEpisodeAirNotifications(at(121)), { checked: 1, sent: 1 })
+  assert.deepEqual(sentTo(rescheduled, 1), [early.id], 'a concurrent date move preserves the later announcement')
+
+  console.log('Cinema episode module lifecycle passed: exact pending records, pause after one recipient, atomic Inbox rollback and concurrent resumption')
   console.log('PostgreSQL episode alerts: followers with alerts on hear once about each newly aired episode; re-saves, date changes, removals, stopped runs and large audiences passed')
 }
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   try {
+    const noticeIds = (await prisma.userNotification.findMany({
+      where: { user: { email: { startsWith: seed } } }, select: { id: true },
+    })).map(row => row.id)
+    await prisma.backgroundJob.deleteMany({ where: { dedupeKey: { in: noticeIds.flatMap(id => ['email', 'sms', 'push'].map(channel => `notification:${id}:${channel}`)) } } })
     await prisma.cinemaTitle.deleteMany({ where: { slug: { startsWith: seed } } })
     await prisma.user.deleteMany({ where: { email: { startsWith: seed } } })
+    if (originalSettings) {
+      await prisma.setting.deleteMany({ where: { key: { in: moduleKeys } } })
+      if (originalSettings.length) await prisma.setting.createMany({ data: originalSettings })
+    }
   } finally { await prisma.$disconnect() }
 })

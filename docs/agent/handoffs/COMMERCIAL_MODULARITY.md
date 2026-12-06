@@ -1,5 +1,37 @@
 # Commercial module isolation — owner2026-11-15
 
+## Scheduled episode announcements while modules are optional
+
+The Cinema producer checks current effective Cinema and Reviews state
+at admission and before changing an airing. Each recipient uses a fresh
+state read and the existing Inbox transaction. The announcement and
+its delivery jobs commit with the advance of the same airing cursor.
+An unavailable dependency leaves the remaining recipients for the
+next pass. A recipient already admitted may finish its transaction.
+
+The cursor claim requires the original airing date and a still-pending
+row. A concurrent worker can only advance the cursor. An Inbox failure
+rolls the claim back. Date changes, removed episodes, existing notice keys
+and bounded pages still use the same Cinema and Inbox owners. Source revert
+keeps scheduled rows, notification rows and delivery keys usable.
+
+On branch `feat/cinema-episode-worker-boundary-2026-12-06` based on
+`c70f3ef6`, native PostgreSQL 17 applied 297 migrations. The previous
+producer sent an episode notice with Cinema disabled. The repaired test
+retained the original airing with either module disabled, paused after the
+first eligible recipient when Reviews changed, and rolled back the Inbox
+write and cursor during an injected failure. Two concurrent resumes
+delivered the remaining recipients once each and retained nine channel
+jobs for the three recipients. An airing moved after follower selection
+remained pending until its new time. The existing 50-plus-5 paging scenario
+also passed.
+
+The Cinema producer queue and downstream delivery suites passed on the same
+isolated PostgreSQL fixture. Thirty-seven focused unit tests, TypeScript,
+source, architecture and security checks passed. The native run used a
+non-root Linux user with isolated local database and synthetic transport
+boundaries.
+
 ## Cinema notification delivery with optional modules
 
 The Inbox delivery worker recognizes existing person-publication and
@@ -19,8 +51,8 @@ windows follow the existing digest schedule.
 
 The Operations, Inbox and digest owners keep the existing notification
 rows and keys. Rollback reverts the delivery predicate and digest
-filter in source. The scheduled episode producer still needs its own
-module check before creating fresh Inbox events.
+filter in source. [The scheduled episode producer](#scheduled-episode-announcements-while-modules-are-optional)
+checks the same dependencies before it creates fresh Inbox events.
 
 On branch `feat/cinema-notification-delivery-boundaries-2026-12-06`
 based on `6b26bc1c`, fresh PostgreSQL 17 applied 297 migrations. The old
