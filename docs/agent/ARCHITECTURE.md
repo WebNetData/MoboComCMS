@@ -553,6 +553,10 @@ Operations supports required modules at a job's dispatch and effect
 checkpoints using the current Extensions state. Jobs that pause release
 their lease and retain their schedule, payload and retry history.
 [Cinema worker evidence](handoffs/COMMERCIAL_MODULARITY.md#cinema-queue-lifecycle-with-optional-modules).
+Inbox transport deferral and digest filtering also use effective module
+state for historical Cinema follow notices. The stored notice kind and
+dedupe namespaces identify the existing producers.
+[Cinema delivery evidence](handoffs/COMMERCIAL_MODULARITY.md#cinema-notification-delivery-with-optional-modules).
 
 Declarative packages execute validated host capabilities. Trusted code requires review and ordinary build/migration/restart/deployment; uploaded TypeScript does not create Next routes dynamically. An interface is not a sandbox: untrusted executable extensions need actual isolation. See [contract §1](contracts/platform-evolution.md#1-modules-packages-and-dynamic-admin) for acceptance and security.
 

@@ -19,7 +19,9 @@ function load(file) {
   new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(full, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText)(name => {
     if (name === '@/platform/database/prisma') return { db }
     if (name === '@/platform/observability/logger') return { logEvent: () => {} }
-    if (name === '@/extensions/server/modules') return { isModuleEnabled: async () => true }
+    if (name === '@/extensions/server/state') return { getPublicExtensionRuntime: async () => ({
+      journal: { enabled: true }, cinema: { enabled: true }, reviews: { enabled: true },
+    }) }
     if (name === '@/modules/settings/server') return { updateJsonSetting: async (_key, work) => work(state.policy, db) }
     if (name === '@/modules/mail/server/mailer') return { notifyUserEmail: async event => { state.mail.push(event); return state.mailResult } }
     if (name.startsWith('@/')) return load(`src/${name.slice(2)}.ts`)

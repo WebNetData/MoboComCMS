@@ -239,6 +239,7 @@ const CHECKS = [
   'taxonomy-recount',
   'cinema-people-names',
   'cinema-queue-lifecycle',
+  'cinema-notification-delivery',
   'player-breaks',
   'ai-usage',
 ]

@@ -1,3 +1,8 @@
+۲۰۲۶-۱۲-۰۶ · Inbox و سیاست خلاصهٔ روزانه از شناسهٔ ذخیره‌شدهٔ
+اعلان اثر یا قسمت سینما و وضعیت مؤثر Extensions برای تصمیم ارسال
+استفاده می‌کنند.
+[مالکیت و شواهد](handoffs/COMMERCIAL_MODULARITY.md#cinema-notification-delivery-with-optional-modules)
+
 ۲۰۲۶-۱۲-۰۶ · صف Operations وضعیت Cinema و Reviews را از رجیستری
 Extensions می‌خواند. مالکان سینما پیش از نوشتن نام یا اعلان، وضعیت
 را از همان نقطهٔ بررسی صف می‌سنجند.

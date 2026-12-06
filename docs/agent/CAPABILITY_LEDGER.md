@@ -1,3 +1,8 @@
+۲۰۲۶-۱۲-۰۶ · نسخه‌های پیامک، ایمیل و اعلان فشاری سینما با خاموشی
+سینما یا نظرات در صف می‌مانند. خلاصهٔ روزانه محدودهٔ فعال را هنگام
+صف‌گذاری و ارسال بررسی می‌کند.
+[شواهد](handoffs/COMMERCIAL_MODULARITY.md#cinema-notification-delivery-with-optional-modules)
+
 ۲۰۲۶-۱۲-۰۶ · کار صف نام‌گذاری سینما و اعلان انتشار با خاموش‌شدن
 ماژول‌های لازم تعلیق می‌شوند و سابقهٔ تلاش حفظ می‌شود.
 [شواهد](handoffs/COMMERCIAL_MODULARITY.md#cinema-queue-lifecycle-with-optional-modules)
