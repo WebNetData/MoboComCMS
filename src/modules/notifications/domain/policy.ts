@@ -3,6 +3,18 @@
 
 export const JOURNAL_NOTICE_KINDS: readonly string[] = ['POST_REVIEW', 'COMMENT_APPROVED', 'COMMENT_REPLY']
 
+export const CINEMA_FOLLOW_KIND = 'FOLLOWED_UPDATE'
+// Existing dedupe namespaces, shared by live delivery and the SQL digest filter.
+export const CINEMA_FOLLOW_PREFIXES = ['cinema:person:', 'title:'] as const
+
+export function isCinemaFollowNotice(kind: string, dedupeKey: string) {
+  return kind === CINEMA_FOLLOW_KIND && CINEMA_FOLLOW_PREFIXES.some(prefix => dedupeKey.startsWith(prefix))
+}
+
+export function cinemaFollowDeliveryEnabled(state: Record<string, { enabled: boolean } | undefined>) {
+  return state.cinema?.enabled === true && state.reviews?.enabled === true
+}
+
 export type NotificationPolicy = {
   /** Days a read notice is kept after it was read. 0 = kept for good. */
   readDays: number

@@ -4,7 +4,7 @@ import { validSmsCoalesce, queueCoalescedSms, deliverCoalescedSms, type SmsCoale
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'
 import { isMarketingKind } from '@/modules/automation/domain/engagement'
-import { JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
+import { cinemaFollowDeliveryEnabled, isCinemaFollowNotice, JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
 
 export type InboxEvent = {
   userId: number
@@ -78,8 +78,14 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
   const event = await db.userNotification.findUnique({ where: { id: notificationId } })
   if (!event) return { skipped: 'removed' }
   if (event.deliveryChannels && !event.deliveryChannels.split(',').includes(channel)) return { skipped: 'channel-not-selected' }
-  if (JOURNAL_NOTICE_KINDS.includes(event.kind) && !await (await import('@/extensions/server/modules')).isModuleEnabled('journal', db)) {
-    return { deferUntil: new Date(Date.now() + 60_000).toISOString(), reason: 'journal-disabled' }
+  const journal = JOURNAL_NOTICE_KINDS.includes(event.kind)
+  const cinema = isCinemaFollowNotice(event.kind, event.dedupeKey)
+  if (journal || cinema) {
+    const { getPublicExtensionRuntime } = await import('@/extensions/server/state')
+    const state = await getPublicExtensionRuntime({ setting: db.setting })
+    if (journal ? !state.journal?.enabled : !cinemaFollowDeliveryEnabled(state)) {
+      return { deferUntil: new Date(Date.now() + 60_000).toISOString(), reason: journal ? 'journal-disabled' : 'cinema-follow-disabled' }
+    }
   }
   if (channel === 'sms' && event.smsJobKey) return deliverCoalescedSms(event, Number(delivery.attempts || 0))
   if ((event.kind === 'STORE_EXPERT_FOLLOWUP' || event.kind === 'ORDER_STATUS' && event.dedupeKey.startsWith('store-expert-hold:')) && !await (await import('@/modules/store/server/expert-operations')).expertOperationNoticeCurrent(event)) return { skipped: 'expert-work-changed' }

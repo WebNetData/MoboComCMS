@@ -1,5 +1,40 @@
 # Commercial module isolation — owner2026-11-15
 
+## Cinema notification delivery with optional modules
+
+The Inbox delivery worker recognizes existing person-publication and
+episode-airing notices by the saved `FOLLOWED_UPDATE` kind and their
+dedupe namespaces. It checks Cinema and Reviews through the effective
+Extensions state. While either is unavailable, the existing copy
+deferral keeps each SMS, email or push job for a later pass. A copy
+already admitted to a provider may finish.
+
+The digest uses the same notice scope when it selects recipients and
+again when it counts and renders an already-queued summary. Other
+followed notices stay eligible through the normal delivery rules.
+The existing daily window and Inbox retention remain authoritative.
+When both modules return, a copy can resume and a summary still in
+its delivery path can include eligible Cinema notices. Earlier daily
+windows follow the existing digest schedule.
+
+The Operations, Inbox and digest owners keep the existing notification
+rows and keys. Rollback reverts the delivery predicate and digest
+filter in source. The scheduled episode producer still needs its own
+module check before creating fresh Inbox events.
+
+On branch `feat/cinema-notification-delivery-boundaries-2026-12-06`
+based on `6b26bc1c`, fresh PostgreSQL 17 applied 297 migrations. The old
+Inbox dispatcher called each transport three times while Cinema was off.
+The fixed dispatcher called each transport only for Music and deferred
+the six Cinema jobs. Tests confirmed retention through both Cinema and
+Reviews disablement and successful delivery of the original jobs after
+reactivation. The digest recomputed recipients, titles and totals from
+the current effective state before sending. Core + Magazine first-owner
+install, notification policy and the Cinema producer queue suites also
+passed. The real queue and PostgreSQL ran as UID 1000 with a synthetic
+email, SMS and push boundary. Eighteen focused unit tests, TypeScript,
+architecture and security checks passed.
+
 ## Cinema queue lifecycle with optional modules
 
 The existing Operations dispatcher reads one current extension state
@@ -32,8 +67,8 @@ also passed against PostgreSQL. Thirty-four focused unit tests, TypeScript,
 source, architecture and security checks passed. The Journal fixture scopes
 its drain to the exact job kind, and the queue regression loader now resolves
 the registry's JSON manifests while keeping its historical source override.
-The next boundary to check is transport and digests for Cinema Inbox
-notifications that were created before a module was turned off.
+The [next boundary](#cinema-notification-delivery-with-optional-modules)
+covers transport copies and digests for existing Cinema Inbox notices.
 
 ## Signed Section palettes — 2026-12-05
 
