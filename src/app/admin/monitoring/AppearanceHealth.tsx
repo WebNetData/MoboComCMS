@@ -12,7 +12,45 @@ const states = {
 } satisfies Record<SectionThemeStatus['state'], { label: string; order: number }>
 const summaryStates = ['available', 'inherited', 'fallback', 'unavailable'] as const
 
-export default function AppearanceHealth({ appearance, runtime }: { appearance: SectionThemeHealth; runtime?: ThemeRuntimeEvent[] }) {
+const runtimeCopy = {
+  server: {
+    title: 'رخدادهای زمان اجرای ظاهر',
+    empty: 'در گزارش اخیر این نمونهٔ سرور رخدادی ثبت نشده است.',
+    detail: 'نمایش با ظاهر والد ادامه یافت.',
+    packages: 'نمایش با پوستهٔ اصلی ادامه یافت.',
+  },
+  browser: {
+    title: 'گزارش‌های مرورگر از بارگیری ظاهر',
+    empty: 'این نمونهٔ سرور گزارش تازه‌ای از مرورگر دریافت نکرده است.',
+    detail: 'مرورگر اعمال نشدن استایل درون‌خطی قالب را گزارش کرد.',
+    packages: 'مرورگر به شیوه‌نامهٔ نمایشی بسته‌ها دسترسی نداشت.',
+  },
+}
+
+function RuntimeReports({ events, source }: { events?: ThemeRuntimeEvent[]; source: keyof typeof runtimeCopy }) {
+  const copy = runtimeCopy[source]
+  const titleId = source === 'server' ? 'appearance-runtime-title' : 'appearance-browser-title'
+  return <section className={styles.runtime} aria-labelledby={titleId}>
+    <h3 id={titleId}>{copy.title}</h3>
+    {events === undefined ? <p>گزارش رخدادها در دسترس نیست.</p> : events.length === 0
+      ? <p>{copy.empty}</p>
+      : <ul>
+        {events.map(item => <li key={`${item.scope}-${item.at}`}>
+          <div>
+            <strong>{item.scope === 'package-layer' ? 'لایهٔ نمایشی بسته‌ها' : sectionThemeLabels[item.scope]}</strong>
+            <p>{item.scope === 'package-layer' ? copy.packages : copy.detail}</p>
+          </div>
+          <time dateTime={item.at}>{time.format(new Date(item.at))}</time>
+        </li>)}
+      </ul>}
+  </section>
+}
+
+export default function AppearanceHealth({ appearance, runtime, browser }: {
+  appearance: SectionThemeHealth
+  runtime?: ThemeRuntimeEvent[]
+  browser?: ThemeRuntimeEvent[]
+}) {
   const sections = appearance && [...appearance].sort((left, right) => states[left.state].order - states[right.state].order)
   return <section className={`sa-card ${styles.panel}`} aria-labelledby="monitoring-appearance">
     <header className={styles.header}>
@@ -47,19 +85,7 @@ export default function AppearanceHealth({ appearance, runtime }: { appearance: 
         </ul>
       </details>
     </> : <p className={styles.notice}>خواندن تنظیمات قالب ممکن نشد. در به‌روزرسانی بعدی دوباره بررسی می‌شود.</p>}
-    <section className={styles.runtime} aria-labelledby="appearance-runtime-title">
-      <h3 id="appearance-runtime-title">رخدادهای زمان اجرای ظاهر</h3>
-      {runtime === undefined ? <p>گزارش رخدادها در دسترس نیست.</p> : runtime.length === 0
-        ? <p>در گزارش اخیر این نمونهٔ سرور رخدادی ثبت نشده است.</p>
-        : <ul>
-          {runtime.map(item => <li key={`${item.scope}-${item.at}`}>
-            <div>
-              <strong>{item.scope === 'package-layer' ? 'لایهٔ نمایشی بسته‌ها' : sectionThemeLabels[item.scope]}</strong>
-              <p>{item.scope === 'package-layer' ? 'نمایش با پوستهٔ اصلی ادامه یافت.' : 'نمایش با ظاهر والد ادامه یافت.'}</p>
-            </div>
-            <time dateTime={item.at}>{time.format(new Date(item.at))}</time>
-          </li>)}
-        </ul>}
-    </section>
+    <RuntimeReports events={runtime} source="server" />
+    <RuntimeReports events={browser} source="browser" />
   </section>
 }

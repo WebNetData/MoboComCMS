@@ -20,6 +20,7 @@ type Overview = {
   backup: BackupHealth
   appearance: SectionThemeHealth
   appearanceRuntime?: ThemeRuntimeEvent[]
+  appearanceBrowser?: ThemeRuntimeEvent[]
   softwareUpdate?: UpdateHealth | null
   repositoryLicenses?: RepositoryLicenseHealth | null
   system: { node: string; platform: string; cpus: number; load: number[]; memory: { total: number; free: number; rss: number; heapUsed: number; heapTotal: number }; uptime: number; disk: { total: number; free: number; usedPercent: number } | null; storage?: StorageCapacity; instance: string }
@@ -131,7 +132,7 @@ export default function Monitoring() {
     </section>
 
     <CommercialHealth update={data.softwareUpdate} licenses={data.repositoryLicenses} />
-    <AppearanceHealth appearance={data.appearance} runtime={data.appearanceRuntime} />
+    <AppearanceHealth appearance={data.appearance} runtime={data.appearanceRuntime} browser={data.appearanceBrowser} />
 
     <div className="sa-kpis">
       <div className="sa-kpi"><small>بار پردازنده ({fa(s.cpus)} هسته)</small><b className="num">{fa(loadPct)}٪</b><Meter label="بار پردازنده" value={loadPct} warn={70} bad={100} /><span className="sa-sub">میانگین ۱/۵/۱۵ دقیقه: {s.load.map((n) => n.toLocaleString('fa-IR')).join(' / ')}</span></div>

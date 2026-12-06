@@ -847,6 +847,10 @@ the owner-facing destination for changes. [Control Center evidence](handoffs/PLA
 Thrown failures in optional Section or package-layer rendering fall back in
 the owning frame. The existing runtime error snapshot retains sampled scope
 and time for the Control Center. [Runtime and redaction evidence](handoffs/PLATFORM_INTEGRATION.md#contained-appearance-runtime-failures).
+The browser checks active section inline styling and the package stylesheet
+through their mounted DOM owners. Operations accepts the fixed scope and
+displays the process-local observation alongside the separate server
+fallback history. [Browser evidence](handoffs/PLATFORM_INTEGRATION.md#browser-observations-for-theme-layers).
 The same Control Center uses the Updater's recorded release check and the
 Repository client's saved signed license evidence. It presents freshness
 and local evidence under the existing Settings guard.

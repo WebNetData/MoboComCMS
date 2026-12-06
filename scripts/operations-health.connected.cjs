@@ -25,6 +25,51 @@ const api=load('src/modules/operations/server/http/monitoring.ts')
 const request=()=>new NextRequest('http://localhost/api/admin/performance')
 async function put(key,value){await db.setting.upsert({where:{key},create:{key,value:JSON.stringify(value)},update:{value:JSON.stringify(value)}})}
 
+async function checkBrowserAppearance() {
+  const url = 'http://localhost/api/metrics/appearance'
+  const headers = { origin: 'http://localhost', 'content-type': 'application/json' }
+  const report = async () => {
+    const response = await api.GET_admin(request())
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  const post = async (data, options = {}) => {
+    const response = await api.POST_appearance(new NextRequest(url, {
+      method: 'POST', headers, body: JSON.stringify(data), ...options,
+    }))
+    assert.equal(response.status, 204)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+  }
+
+  const before = await report()
+  assert.deepEqual(before.appearanceBrowser, [])
+  const marker = 'owned-browser-private-marker'
+  await post({ scope: 'admin' }, { headers: { 'content-type': 'application/json' } })
+  await post({ scope: 'admin' }, { headers: { ...headers, 'content-type': 'text/plain' } })
+  await post({ scope: marker })
+  await post({ scope: 'admin', message: marker })
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({ scope: 'admin' }).padEnd(1024, ' ')))
+      controller.close()
+    },
+  })
+  await post(null, { body: stream, duplex: 'half' })
+  assert.deepEqual((await report()).appearanceBrowser, [])
+
+  await post({ scope: 'music' })
+  await post({ scope: 'music' })
+  await post({ scope: 'package-layer' })
+  const after = await report()
+  assert.deepEqual(after.appearanceBrowser.map(item => item.scope), ['package-layer', 'music'])
+  assert(after.appearanceBrowser.every(item => Number.isFinite(Date.parse(item.at))))
+  assert.deepEqual(after.appearanceRuntime, before.appearanceRuntime)
+  assert(!JSON.stringify(after).includes(marker))
+  const clientRows = after.runtime.errors.filter(item => item.event.startsWith('appearance.browser_layer_report.'))
+  assert.equal(clientRows.length, 2)
+  assert(clientRows.every(item => item.path === ''))
+}
+
 async function checkStorage() {
   const previous = process.env.DOWNLOADS_ROOT
   const download = path.join(dir, 'owned-downloads-location')
@@ -290,11 +335,13 @@ async function main(){
  assert.equal(inherited.appearance.length,themeSectionTargets.length)
  assert.ok(inherited.appearance.every(row=>row.state==='inherited'))
  assert(healthActions({database:false,cacheDegraded:true,failedJobs:0,stalledJobs:0,backup:body.backup}).some(x=>x.id==='database'))
+ await checkBrowserAppearance()
  await checkStorage()
  await checkCommercial()
  console.log('Operations health native acceptance passed: permissions, queue and backup signals, appearance compatibility and contained render failures, read-only/no-store')
  console.log('Commercial health native acceptance passed: fresh, absent, stale and failed release evidence, signed local license states, bounded private counts and zero provider calls')
  console.log('Storage health native acceptance passed: filesystem capacity, missing and malformed paths, bounded shared reads and recovery')
+ console.log('Browser appearance native acceptance passed: bounded fixed-scope input and separate runtime evidence')
 }
 main().finally(async()=>{
  await db.backgroundJob.deleteMany({where:{id:{in:jobs}}})

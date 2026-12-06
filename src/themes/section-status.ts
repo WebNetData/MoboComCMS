@@ -29,5 +29,7 @@ export type SectionThemeStatus = { target: ThemeSectionTarget } & (
 /** Null indicates that the saved appearance configuration itself could not be read. */
 export type SectionThemeHealth = SectionThemeStatus[] | null
 
+export const sectionThemeProbeProperty = '--mobocom-section-theme-applied'
+
 export type ThemeRuntimeScope = ThemeSectionTarget | 'package-layer'
 export type ThemeRuntimeEvent = { scope: ThemeRuntimeScope; at: string }

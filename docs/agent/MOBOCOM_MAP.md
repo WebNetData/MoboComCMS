@@ -1,3 +1,8 @@
+۲۰۲۶-۱۲-۰۶ · `AppearanceRuntimeProbe` مشاهدهٔ محدودهٔ فعال را به
+`/api/metrics/appearance` می‌فرستد. Operations مسیر ورودی و Packages
+معنای رخداد را مدیریت می‌کنند. نمایش از همان تاریخچهٔ Observability می‌خواند.
+[مالکیت و شواهد](handoffs/PLATFORM_INTEGRATION.md#browser-observations-for-theme-layers)
+
 ۲۰۲۶-۱۲-۰۶ · Operations فضای آزاد مسیرهای محلی «داده‌های سایت»،
 «فایل‌های دانلود» و «پشتیبان‌های برنامه» را با تنظیمات مالکان همان
 مسیرها در `/api/admin/performance` و `/admin/monitoring` نشان می‌دهد.

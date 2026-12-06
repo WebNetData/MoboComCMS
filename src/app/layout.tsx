@@ -102,6 +102,7 @@ import { setRouteAliases } from '@/platform/routing/aliases'
 import { loadRoutingState, publicRouteAliases } from '@/modules/site/server/routes'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import WebVitals from '@/components/site/WebVitals'
+import AppearanceRuntimeProbe from '@/components/site/AppearanceRuntimeProbe'
 import AutomaticLinks from '@/components/forwarder/AutomaticLinks'
 import { getAutomaticForwarderPolicy } from '@/modules/forwarder/server/forwarder'
 import { publicPayNavigation } from '@/modules/billing/domain/pay-navigation'
@@ -242,6 +243,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <PreviewBridge />
         {!studioPreview && <WebVitals />}
+        {!studioPreview && packages?.css && <AppearanceRuntimeProbe scope="package-layer" />}
         <AutomaticLinks initialPolicy={forwarderPolicy} />
         <RouteAliasProvider map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale}><TranslationDocument scope={scope} target={target}>
           <LocaleSetter locale={locale} theme={theme} />

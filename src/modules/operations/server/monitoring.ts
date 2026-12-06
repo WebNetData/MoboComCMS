@@ -7,7 +7,7 @@ import { queueOverview } from '@/modules/operations/server/queue'
 import { backupHealth, unavailableBackupHealth } from '@/modules/notifications/server/backup-status'
 import { healthActions } from '@/modules/operations/domain/health'
 import { sectionThemeHealth } from '@/modules/packages/server/section-themes'
-import { themeRuntimeEvents } from '@/modules/packages/server/theme-runtime'
+import { browserAppearanceEvents, themeRuntimeEvents } from '@/modules/packages/server/theme-runtime'
 import { savedUpdateHealth } from '@/modules/updater/server/service'
 import { savedRepositoryLicenseHealth } from '@/modules/repository/server/client/license-health'
 import { storageCapacity } from './storage-capacity'
@@ -104,6 +104,7 @@ export async function monitoringOverview() {
     backup,
     appearance,
     appearanceRuntime: themeRuntimeEvents(runtime.errors),
+    appearanceBrowser: browserAppearanceEvents(runtime.errors),
     softwareUpdate,
     repositoryLicenses,
     health: healthActions({ database: db_.ok, cacheDegraded: degraded, failedJobs: queue.counts.FAILED || 0, stalledJobs, backup }),

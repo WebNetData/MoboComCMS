@@ -1,5 +1,42 @@
 # Connected platform journeys — 2026-11-14
 
+## Browser observations for theme layers
+
+The section frame checks an inline marker through the browser's computed
+style. The package layer checks whether its rendered stylesheet remains
+available to the browser. The probes check the mounted layer and its
+observed changes. Studio previews are excluded. This reports two specific
+browser conditions. Coverage of stylesheet rules, colors, layout defects
+and unrelated JavaScript errors is still open.
+
+Operations accepts the fixed scope through `/api/metrics/appearance`
+under the existing mutation-origin policy. The bounded request sends
+the scope alone and omits credentials. The origin-level referrer keeps
+page paths out of the report. The shared process-local error history
+stores a fixed category, message and server timestamp. The endpoint
+limits requests per client IP and coalesces one scope for five minutes
+per instance. Monitoring displays browser observations separately from
+confirmed server fallbacks. Rollback is confined to the probe, the route
+and the added monitoring projection.
+
+The connected Operations Health suite passed on fresh PostgreSQL 17 with
+all 297 migrations. It exercised the input size limit, format and scope
+validation, duplicate reports and isolation from server fallback events.
+Source, TypeScript, architecture and security checks passed. React Doctor
+reported zero errors. Its passive-effect advisory points to delivery of
+the failure event after the browser observes the rendered layer.
+
+The local production build and trace check passed with 1,049 manifests.
+Chromium used a real installed synthetic package and an active Admin
+theme with isolated PostgreSQL and Redis. Removing the active inline
+style and package stylesheet produced two reports through the public
+route, with unchanged server fallback history. The browser requests
+carried the fixed scope and origin-level referrer. The guest Admin read
+and foreign-origin write were rejected. Four Persian RTL views at 320,
+390 and 1440 pixels passed responsive checks in both themes and four
+scoped axe checks had zero violations. The evidence is in the ignored
+`var/platform-phase-0/appearance-browser-check/` directory.
+
 ## Filesystem capacity in the Control Center
 
 The existing settings-authorized performance API keeps its application
@@ -92,8 +129,9 @@ Screenshots and the receipt are under the ignored
 GitHub package installation suite still needs its host helper and artifact
 fixture.
 
-Filesystem capacity has its own [evidence](#filesystem-capacity-in-the-control-center).
-Browser-side appearance failures remain open.
+Filesystem capacity and browser layer observations have their own
+evidence. [Capacity](#filesystem-capacity-in-the-control-center) ·
+[Browser observations](#browser-observations-for-theme-layers).
 
 ## Section theme status in the Control Center
 
