@@ -1,5 +1,40 @@
 # Commercial module isolation — owner2026-11-15
 
+## Cinema queue lifecycle with optional modules
+
+The existing Operations dispatcher reads one current extension state
+snapshot at each checkpoint for jobs that declare module requirements.
+Cinema people naming requires Cinema. Publication notifications require
+Cinema and Reviews. When a required module is unavailable, the dispatcher
+releases the claimed row back to the queue and restores its attempt count.
+The schedule, payload and previous result stay available for the next pass.
+The dispatcher continues running unrelated job kinds.
+
+The publication worker rechecks the dependencies before writing to Inbox.
+People naming checks before a title's provider work and again before
+persisting the result. Provider work already admitted may finish. The next
+checkpoint controls further writes. Existing per-notice deduplication
+applies when retrying a publication. The adjustment is confined to the
+dispatcher and the two Cinema owners. It can be reverted in source while
+retaining the queue rows and their historical fields.
+
+On branch `feat/optional-module-worker-boundaries-2026-12-06` based on
+`5beb35cf`, a fresh PostgreSQL 17 run applied 297 migrations. The previous
+dispatcher ran both Cinema jobs with Cinema off, in addition to the Core
+job. The same test with the fix retained both exact rows, let Core progress
+and completed the original jobs as their required modules returned. It
+also disabled Reviews during the claimed title read, confirmed retention
+before the Inbox write and checked one Inbox entry after resumption and
+replay. Test delivery and naming used isolated fixtures.
+
+The Cinema names, profile merges, Journal intents and generic queue suites
+also passed against PostgreSQL. Thirty-four focused unit tests, TypeScript,
+source, architecture and security checks passed. The Journal fixture scopes
+its drain to the exact job kind, and the queue regression loader now resolves
+the registry's JSON manifests while keeping its historical source override.
+The next boundary to check is transport and digests for Cinema Inbox
+notifications that were created before a module was turned off.
+
 ## Signed Section palettes — 2026-12-05
 
 The existing Repository publishes Section palette archives declared with
