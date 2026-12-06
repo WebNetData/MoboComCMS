@@ -1,3 +1,8 @@
+۲۰۲۶-۱۲-۰۶ · صف Operations وضعیت Cinema و Reviews را از رجیستری
+Extensions می‌خواند. مالکان سینما پیش از نوشتن نام یا اعلان، وضعیت
+را از همان نقطهٔ بررسی صف می‌سنجند.
+[مالکیت و شواهد](handoffs/COMMERCIAL_MODULARITY.md#cinema-queue-lifecycle-with-optional-modules)
+
 ۲۰۲۶-۱۲-۰۶ · `AppearanceRuntimeProbe` مشاهدهٔ محدودهٔ فعال را به
 `/api/metrics/appearance` می‌فرستد. Operations مسیر ورودی و Packages
 معنای رخداد را مدیریت می‌کنند. نمایش از همان تاریخچهٔ Observability می‌خواند.

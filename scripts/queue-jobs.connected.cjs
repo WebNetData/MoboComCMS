@@ -15,15 +15,19 @@ const mocks = {
  '@/modules/site/server/images': {clearImageCache: async () => {state.runs++; if (state.fail) throw new Error('disk unavailable'); return {cleared: 3}}},
 }
 const modules = new Map()
-function load(relative = file) {
- if (modules.has(relative)) return modules.get(relative).exports
+function load(entry = file) {
+ const base = path.resolve(entry)
+ const full = [base, base + '.ts', base + '.tsx', path.join(base, 'index.ts')].find(name => fs.existsSync(name) && fs.statSync(name).isFile())
+ if (!full) throw Error('Missing source ' + entry)
+ if (full.endsWith('.json')) return JSON.parse(fs.readFileSync(full, 'utf8'))
+ if (modules.has(full)) return modules.get(full).exports
  const mod = {exports: {}}
- modules.set(relative, mod)
- const code = relative === file ? source : fs.readFileSync(relative, 'utf8')
- new Function('require', 'module', 'exports', ts.transpileModule(code, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
+ modules.set(full, mod)
+ const code = full === path.resolve(file) ? source : fs.readFileSync(full, 'utf8')
+ new Function('require', 'module', 'exports', ts.transpileModule(code, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true}}).outputText)(name => {
   if (Object.hasOwn(mocks, name)) return mocks[name]
-  if (name.startsWith('@/')) return load('src/' + name.slice(2) + '.ts')
-  if (name.startsWith('.')) return load(path.resolve(path.dirname(relative), name) + '.ts')
+  if (name.startsWith('@/')) return load('src/' + name.slice(2))
+  if (name.startsWith('.')) return load(path.resolve(path.dirname(full), name))
   return require(name)
  }, mod, mod.exports)
  return mod.exports

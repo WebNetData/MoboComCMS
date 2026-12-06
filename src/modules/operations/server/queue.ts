@@ -1,7 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { JOB_LABEL } from '@/modules/operations/domain/job-kinds'
-import { isModuleEnabled } from '@/extensions/server/modules'
+import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { enqueue } from './enqueue'
 import { runtimeOwnsBackgroundWork } from './runtime'
 
@@ -17,8 +17,10 @@ type Handler = (payload: Record<string, unknown>, job: {
   continueWith: (kind: string, payload: Record<string, unknown>, options?: { dedupeKey?: string }) => Promise<unknown>
 }) => Promise<unknown>
 
+const moduleUnavailable = Symbol('queue.moduleUnavailable')
+
 /** Job kinds. Each handler loads its module lazily, so the queue has no import-time cost. */
-const HANDLERS: Record<string, { run: Handler; module?: string }> = {
+const HANDLERS: Record<string, { run: Handler; modules?: readonly string[] }> = {
   'hosting.operation': { run: async payload => (await import('@/modules/hosting/server/cloud-operations')).runCloudOperation(payload) },
   'identity.erase-files': { run: async payload => (await import('@/modules/identity/server/account-erasure')).runAccountErasureFiles(payload) },
   'pay.webhook-delivery': { run: async payload => (await import('@/modules/billing/server/pay')).deliverPayWebhook(payload) },
@@ -43,18 +45,18 @@ const HANDLERS: Record<string, { run: Handler; module?: string }> = {
     return (await import('@/modules/store/server/digital-gifts')).notifyDigitalGift(id)
   } },
   'ai.engineering': { run: async payload => (await import('@/modules/ai/server/engineering')).runEngineeringStep(payload) },
-  'journal.editorial-decision': { module: 'journal', run: async payload => (await import('@/modules/journal/server/review-notifications')).deliverReviewDecision(payload) },
-  'journal.comment-published': { module: 'journal', run: async payload => {
+  'journal.editorial-decision': { modules: ['journal'], run: async payload => (await import('@/modules/journal/server/review-notifications')).deliverReviewDecision(payload) },
+  'journal.comment-published': { modules: ['journal'], run: async payload => {
     const id = Number(payload.commentId)
     if (!Number.isSafeInteger(id) || id <= 0 || !['moderator', 'auto'].includes(String(payload.by))) throw new Error('Invalid comment notification intent')
     return (await import('@/modules/journal/server/comment-notifications')).notifyCommentPublished(id, payload.by as 'moderator' | 'auto')
   } },
-  'cinema.person-publication': { run: async (payload, job) => {
-    const result = await (await import('@/modules/cinema/server/people-notifications')).deliverPeoplePublication(payload)
+  'cinema.person-publication': { modules: ['cinema', 'reviews'], run: async (payload, job) => {
+    const result = await (await import('@/modules/cinema/server/people-notifications')).deliverPeoplePublication(payload, job.checkpoint)
     if (!result.done) await job.continueWith('cinema.person-publication', { ...payload, cursor: result.cursor }, { dedupeKey: `cinema-person:${payload.personId}:title:${payload.titleId}:after:${result.cursor}` })
     return result
   } },
-  'cinema.people-names': { run: async (payload, job) => (await import('@/modules/cinema/server/metadata/people-names')).runPeopleNamesBackfill(payload, job) },
+  'cinema.people-names': { modules: ['cinema'], run: async (payload, job) => (await import('@/modules/cinema/server/metadata/people-names')).runPeopleNamesBackfill(payload, job) },
   'media.transfer': { run: async payload => (await import('@/modules/media/server/library')).runTransfer(payload) },
   'media.compatible-audio': { run: async (payload, job) => (await import('@/modules/media/server/library')).runCompatibleAudio(payload, job.id, job.attempts) },
   'media.subtitle-scan': { run: async (payload, job) => (await import('@/modules/media/server/found-subtitles/scan')).runSubtitleScan(payload, job) },
@@ -197,12 +199,17 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
       // A damaged captured envelope must not silently turn a human continuation into system work.
       const manual = !!job.dedupeKey?.startsWith('manual:') || job.payload.includes('"__mobocomManualAuthority"') || (payload != null && Object.prototype.hasOwnProperty.call(payload, '__mobocomManualAuthority'))
       const checkpoint = async () => {
-        if (!manual) return
-        const current = await db.backgroundJob.findUnique({ where: { id: job.id } })
-        if (!current || current.status !== lease.status || current.attempts !== lease.attempts || current.lockedAt?.getTime() !== lease.lockedAt.getTime()) throw new Error('Queue lease changed')
-        if (!await (await import('@/modules/operations/server/queue-authority')).authorizedManualJob(payload)) {
-          authorityDenied = true
-          throw new Error('اختیار اپراتور معتبر نیست یا بررسی آن در دسترس نیست؛ با حساب مجاز دوباره تلاش کنید.')
+        if (manual) {
+          const current = await db.backgroundJob.findUnique({ where: { id: job.id } })
+          if (!current || current.status !== lease.status || current.attempts !== lease.attempts || current.lockedAt?.getTime() !== lease.lockedAt.getTime()) throw new Error('Queue lease changed')
+          if (!await (await import('@/modules/operations/server/queue-authority')).authorizedManualJob(payload)) {
+            authorityDenied = true
+            throw new Error('اختیار اپراتور معتبر نیست یا بررسی آن در دسترس نیست؛ با حساب مجاز دوباره تلاش کنید.')
+          }
+        }
+        if (handler.modules) {
+          const extensionState = await getPublicExtensionRuntime({ setting: db.setting })
+          if (handler.modules.some(module => !extensionState[module]?.enabled)) throw moduleUnavailable
         }
       }
       const continueWith = async (kind: string, next: Record<string, unknown>, options: { dedupeKey?: string } = {}) => {
@@ -219,13 +226,6 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
         })
       }
       await checkpoint()
-      if (handler.module && !await isModuleEnabled(handler.module, db)) {
-        // Keep the original row, schedule and retry history. Try again on the next scheduler pass.
-        await db.backgroundJob.updateMany({ where: lease, data: { status: 'QUEUED', lockedAt: null, attempts: job.attempts } })
-        pausedKinds.add(job.kind)
-        ran--
-        continue
-      }
       const result = await handler.run(payload, { id: job.id, attempts: job.attempts + 1, checkpoint, continueWith })
       // Delivery policy may defer an existing copy without recording a provider failure.
       // Keep the exact claimed row/attempt history; no transport runs while it is deferred.
@@ -237,6 +237,13 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
       }
       await db.backgroundJob.updateMany({ where: lease, data: { status: 'DONE', finishedAt: new Date(), lockedAt: null, lastError: '', result: JSON.stringify(result ?? null, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)).slice(0, 4000) } })
     } catch (error) {
+      if (error === moduleUnavailable) {
+        // Keep the claimed row, schedule and retry history for the next scheduler pass.
+        await db.backgroundJob.updateMany({ where: lease, data: { status: 'QUEUED', lockedAt: null, attempts: job.attempts } })
+        pausedKinds.add(job.kind)
+        ran--
+        continue
+      }
       const message = error instanceof Error ? error.message : String(error)
       const attempts = job.attempts + 1
       const failed = await db.backgroundJob.updateMany({ where: lease, data: authorityDenied || attempts >= MAX_ATTEMPTS ? { status: 'FAILED', lastError: message.slice(0, 1000), lockedAt: null, finishedAt: new Date() } : { status: 'QUEUED', lastError: message.slice(0, 1000), lockedAt: null, runAt: new Date(Date.now() + backoff(attempts)) } })

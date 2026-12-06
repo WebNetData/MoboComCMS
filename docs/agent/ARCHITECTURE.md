@@ -549,6 +549,11 @@ Target: DISCOVERED → PACKAGE_VALIDATED → INSTALLED → INACTIVE → ACTIVATI
 
 Activation registers validated typed contributions through the current host registry: navigation/pages/settings/widgets/permissions/context actions/blocks/events/jobs/import-export/automation/analytics/theme options. Only add fields with real consumers. Deactivation withdraws effective UI and server access, invalidates caches and reconciles jobs/handlers without losing data or stranding money. Core keeps the recovery path; protect mandatory dependencies. Uninstall removes runtime registrations/code; purge is a separate explicit privileged operation.
 
+Operations supports required modules at a job's dispatch and effect
+checkpoints using the current Extensions state. Jobs that pause release
+their lease and retain their schedule, payload and retry history.
+[Cinema worker evidence](handoffs/COMMERCIAL_MODULARITY.md#cinema-queue-lifecycle-with-optional-modules).
+
 Declarative packages execute validated host capabilities. Trusted code requires review and ordinary build/migration/restart/deployment; uploaded TypeScript does not create Next routes dynamically. An interface is not a sandbox: untrusted executable extensions need actual isolation. See [contract §1](contracts/platform-evolution.md#1-modules-packages-and-dynamic-admin) for acceptance and security.
 
 ## 7. CMS architecture

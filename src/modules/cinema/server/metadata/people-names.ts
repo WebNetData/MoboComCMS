@@ -104,6 +104,7 @@ export async function runPeopleNamesBackfill(payload: Record<string, unknown>, j
     const named = await namePeople({ imdbId: title.imdbId, director: title.director, producer: title.producer, cast }, { ai: credentials.persianNamesAi })
     if (!named.named) continue
     const f = named.fields
+    await job.checkpoint()
     await saveMediaItem('cinema-titles', { director: f.director ?? title.director, producer: f.producer ?? title.producer, cast: f.cast, directorImages: f.directorImages, peopleNames: f.peopleNames }, title.id, actor)
     changed++
   }
