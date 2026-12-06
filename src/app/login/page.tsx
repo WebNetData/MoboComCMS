@@ -17,12 +17,26 @@ import { emailOtpAvailable } from '@/modules/identity/server/email-otp'
 import SignedIn from './SignedIn'
 import { safeNext, signedInPerson } from './signed-in-person'
 import { authEntryHref } from '@/modules/identity/domain/continuation'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { RECOVERY_LOGIN_HEADER, RECOVERY_PATH } from '@/modules/identity/domain/recovery-login'
 
 export const metadata: Metadata = { title: 'ورود به حساب', robots: { index: false } }
 
 export default async function LoginPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ next?: string; google?: string }> }) {
   const searchParams = await searchParamsPromise
+  if ((await headers()).get(RECOVERY_LOGIN_HEADER) === '1') return <Suspense fallback={<AuthLoading />}><RecoveryLogin /></Suspense>
   return <LoginInner nextPath={String(searchParams?.next || '')} google={String(searchParams?.google || '')} />
+}
+
+async function RecoveryLogin() {
+  if (await signedInPerson()) redirect(RECOVERY_PATH)
+  const [telegram, otp, emailOtp, googleOn] = await Promise.all([telegramConfig(), otpLoginAvailable().catch(() => false), emailOtpAvailable().catch(() => false), googleLoginAvailable().catch(() => false)])
+  return <main className="auth-page auth-page-login auth-recovery"><section className="auth-loading-card mx-auto"><div className="auth-signed">
+    <p className="auth-form-eyebrow">بازیابی مدیریت</p>
+    <p className="auth-form-intro">برای ادامه به حساب خود وارد شوید.</p>
+    <LoginForm recovery otp={otp} emailOtp={emailOtp} telegramLogin={<>{googleOn && <GoogleLoginButton next={RECOVERY_PATH} />}<TelegramLoginButton botUsername={telegram.ready ? telegram.username : ''} /></>} />
+  </div></section></main>
 }
 
 function LoginInner({ nextPath, google }: { nextPath: string; google: string }) {

@@ -21,7 +21,7 @@ const mocks = {
   'next-auth/jwt': { getToken: async () => ({ uid: actor.id, authAt }) },
   '@/platform/config/env': { authSecret: () => 'owned fixture secret' },
   '@/extensions/generated/catalog': { extensionCatalog: manifests, extensionById: new Map(manifests.map(m => [m.id, m])), extensionPermissionIds: ['businesses.manage', 'reviews.moderate'] },
-  '@/themes/generated/catalog': { codeThemeCatalog: [] }, '@/themes/registry': { bundledThemes: [] },
+  '@/themes/generated/catalog': { codeThemeCatalog: [] }, '@/themes/registry': { bundledThemes: [], bundledThemeCatalog: [], sectionThemes: [], isSectionThemeId: id => id === 'businesses-editorial' },
   'react': { cache: fn => fn },
   '@/modules/catalog/server/storefront': { isStoreEnabled: async () => false },
   '@/modules/public-api/server/availability': { isPublicApiEnabled: async () => false },

@@ -14,7 +14,7 @@ import { initialEntryMethod } from '@/modules/identity/domain/account-security'
 import { authEntryHref, safeNext } from '@/modules/identity/domain/continuation'
 
 type CodeProvider = 'credentials' | 'sms-otp' | 'email-otp'
-export default function LoginForm({ telegramLogin, otp = false, emailOtp = false, intent = 'login' }: { telegramLogin?: ReactNode; otp?: boolean; emailOtp?: boolean; intent?: 'login' | 'register' }) {
+export default function LoginForm({ telegramLogin, otp = false, emailOtp = false, intent = 'login', recovery = false }: { telegramLogin?: ReactNode; otp?: boolean; emailOtp?: boolean; intent?: 'login' | 'register'; recovery?: boolean }) {
   const router = useRouter()
   const params = useSearchParams()
   const { t, locale } = useI18n()
@@ -54,7 +54,9 @@ export default function LoginForm({ telegramLogin, otp = false, emailOtp = false
     const next = safeNext(params.get('next')) || '/dashboard'
     // New members (SMS sign-ups especially) first complete the required details.
     const status = await fetch('/api/profile/completion', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-    router.push(!status || status.needsCompletion ? `/welcome?next=${encodeURIComponent(next)}` : next)
+    const destination = !status || status.needsCompletion ? `/welcome?next=${encodeURIComponent(next)}` : next
+    if (recovery) { window.location.assign(destination); return }
+    router.push(destination)
     router.refresh()
   }
 

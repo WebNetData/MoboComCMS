@@ -1,0 +1,60 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(38rem, calc(100% - 1.5rem));
+  block-size: fit-content;
+  max-block-size: min(45rem, calc(100dvh - 2rem));
+  padding: clamp(.85rem, 3vw, 1.4rem);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text);
+  background: var(--card);
+  box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 25%);
+}
+
+.dialog::backdrop { background: rgb(8 8 20 / 65%); }
+.dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: enter .18s ease-out; }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }
+.dialog header, .dialog footer, .files li { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.dialog header, .files li { justify-content: space-between; }
+.dialog footer { justify-content: flex-end; padding-block-start: .65rem; }
+.dialog footer:not(:empty) { border-top: 1px solid var(--border); }
+.body { overflow: auto; overscroll-behavior: contain; padding-block: .15rem .65rem; }
+.body:focus-visible { outline: 2px solid var(--accent-ink, var(--accent)); outline-offset: -2px; border-radius: 8px; }
+.dialog h2, .dialog p { margin: 0; overflow-wrap: anywhere; }
+.dialog p { margin-block: .75rem; line-height: 1.8; }
+.summary { display: grid; gap: .65rem; margin-block: .8rem; }
+.summary div, .files { border: 1px solid var(--border); border-radius: 12px; background: var(--bg-soft); }
+.summary div, .files li { padding: .55rem .75rem; }
+.summary dt, .files small { color: var(--muted); font-size: .82rem; }
+.summary dd { margin: 0; overflow-wrap: anywhere; }
+.files { list-style: none; margin: 0; padding: 0; }
+.files bdi { min-width: 0; overflow-wrap: anywhere; }
+.files li + li { border-top: 1px solid var(--border); }
+.error { border-inline-start: 2px solid var(--danger); padding-inline-start: .65rem; }
+.callout {
+  border: 1px solid color-mix(in srgb, var(--sds-color-text-warning-default) 25%, var(--border));
+  border-radius: 12px;
+  padding: .5rem .75rem;
+  color: var(--sds-color-text-warning-default);
+  background: var(--sds-color-background-warning-tertiary);
+}
+.proof {
+  display: grid;
+  justify-items: start;
+  gap: .6rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+  padding: .75rem;
+  margin-block: .75rem;
+}
+.proof label { display: grid; gap: .45rem; inline-size: 100%; }
+.proof textarea { inline-size: 100%; resize: vertical; font-family: ui-monospace, monospace; }
+.verified { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; color: var(--sds-color-text-positive-default); }

@@ -1,0 +1,33 @@
+.scope { display: contents; }
+
+.scope[data-section-theme] {
+  display: flow-root;
+  --sx-surface: var(--card);
+  --sx-subtle: color-mix(in srgb, var(--card) 90%, var(--bg));
+  --sx-line: var(--border);
+  --sx-text: var(--text);
+  --sx-muted: var(--muted);
+  --sx-accent: var(--accent);
+  --sx-accent-strong: color-mix(in srgb, var(--accent) 83%, var(--text));
+  --sx-accent-soft: color-mix(in srgb, var(--accent) 11%, var(--card));
+  --sx-on-accent: var(--on-accent);
+  --sx-pink: var(--accent);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.scope[data-section-theme] :is(:global(.sx-hero-intro), :global(.sx-lhero), :global(.sx-phero)) {
+  border-color: var(--sx-line);
+  box-shadow: 0 16px 34px -28px color-mix(in srgb, var(--sx-accent) 70%, var(--sx-text));
+}
+
+.scope[data-section-theme] :global(.sx-phero) {
+  background: linear-gradient(150deg, var(--sx-accent-soft), var(--sx-surface) 48%);
+}
+
+.scope[data-section-theme] :is(:global(.sx-tile-link), :global(.store-tab), :global(.sx-filters-open)):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.scope[data-section-theme] :global(.br-tone-dark .br-eyebrow) { color: inherit; }

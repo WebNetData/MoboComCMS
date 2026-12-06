@@ -9,11 +9,14 @@ import { nativeControlPlaneTarget } from '@/modules/server-panel/domain/control-
 import { contentSecurityPolicy, newNonce, nonceOf, usesNonce } from '@/platform/http/csp'
 import { requireUser } from '@/modules/identity/server/access'
 import { loadMaintenance, maintenanceBases } from '@/modules/site/server/maintenance'
-import { maintenanceDecision, openDuringSiteMaintenance, runsSection, sectionOfPath } from '@/modules/site/domain/maintenance'
+import { maintenanceResponse } from '@/modules/site/server/maintenance-response'
+import { maintenanceDecision, openDuringSiteMaintenance, runsSection, sectionOfPath, type MaintenanceSectionId } from '@/modules/site/domain/maintenance'
 import { loadSectionAccess, sectionLock } from '@/modules/account/server/section-access'
 import { opensDuringMaintenance } from '@/modules/account/server/maintenance-access'
 import { sectionLoginPath, sectionOfApi } from '@/modules/account/domain/section-access'
 import { translationRequestScope, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
+import { isRecoveryLogin, RECOVERY_LOGIN_HEADER } from '@/modules/identity/domain/recovery-login'
+import { isStudioPreviewRequest, STUDIO_PREVIEW_HEADER } from '@/modules/site/domain/studio-preview'
 
 const REQUEST_ID = /^[A-Za-z0-9._:-]{8,128}$/
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -66,20 +69,33 @@ function applySecurityHeaders(req: NextRequest, response: Response, nonce: strin
   }
 }
 
-const NOT_ALIASED = /^\/(api|admin|_next|dl|files)(\/|$)/
+const NOT_ALIASED = /^\/(api|admin|_next|dl|files|maintenance)(\/|$)/
 // Writes by admins can change public pages; these never do.
 const ADMIN_WRITE = /^\/api\/admin\//
-const ADMIN_WRITE_SKIP = /^\/api\/admin\/(optimization|performance|monitoring|chat|crm|crm-notes|audit|analytics|backups|incidents|extensions\/state)(\/|$)/
+const ADMIN_WRITE_SKIP = /^\/api\/admin\/(optimization|performance|monitoring|chat|crm|crm-notes|audit|analytics|backups|incidents|extensions\/state|packages\/[^/]+\/(?:manifest-preview|draft)$)(\/|$)/
 
 export async function proxy(req: NextRequest) {
   const incoming = req.headers.get('x-request-id')?.trim() || ''
   const requestId = REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID()
   const headers = new Headers(req.headers)
+  headers.delete(RECOVERY_LOGIN_HEADER)
+  headers.delete(STUDIO_PREVIEW_HEADER)
+  const studioPreview = isStudioPreviewRequest(req.method, req.nextUrl.searchParams, req.headers, req.headers.get('host') || req.nextUrl.host)
+  if (studioPreview) headers.set(STUDIO_PREVIEW_HEADER, '1')
+  const recoveryLogin = isRecoveryLogin(req.method, req.nextUrl.pathname, req.nextUrl.searchParams)
   headers.set('x-request-id', requestId)
   headers.delete(TRANSLATION_SCOPE_HEADER)
   // One nonce per response. Next reads it from the policy on the request and puts it on the scripts it writes;
   // the layout reads x-nonce for its own. A value sent by the visitor is never used.
   const nonce = usesNonce(req.nextUrl.pathname) ? newNonce() : null
+  async function closedPage(scope: 'site' | MaintenanceSectionId, retryAfter: number) {
+    const { notice, renderedNonce } = await maintenanceResponse(req, scope, retryAfter)
+    notice.headers.set('x-request-id', requestId)
+    applySecurityHeaders(req, notice, renderedNonce ?? nonce)
+    // The returned document belongs to the maintenance route, even on an alias.
+    notice.headers.set('content-security-policy', contentSecurityPolicy({ path: '/maintenance', nonce: renderedNonce ?? nonce, production: process.env.NODE_ENV === 'production' }))
+    return notice
+  }
   headers.delete('x-nonce')
   if (nonce) {
     headers.set('x-nonce', nonce)
@@ -140,17 +156,19 @@ export async function proxy(req: NextRequest) {
     else {
       const seconds = closure.reopensAt ? Math.max(60, Math.ceil((new Date(closure.reopensAt).getTime() - Date.now()) / 1000)) : 3600
       if (req.nextUrl.pathname.startsWith('/api/')) return NextResponse.json({ error: 'سایت در حال تعمیر است' }, { status: 503, headers: { 'retry-after': String(seconds), 'cache-control': 'no-store' } })
-      const url = req.nextUrl.clone()
-      url.pathname = '/maintenance'
-      url.search = '?site=1'
-      const notice = NextResponse.rewrite(url, { request: { headers }, status: 503 })
-      notice.headers.set('retry-after', String(seconds))
-      notice.headers.set('x-robots-tag', 'noindex')
-      notice.headers.set('cache-control', 'no-store')
-      notice.headers.set('x-request-id', requestId)
-      applySecurityHeaders(req, notice, nonce)
-      return notice
+      return closedPage('site', seconds)
     }
+  }
+
+  // Recovery sign-in has no configurable public routing, package or cache dependency.
+  if (recoveryLogin && !hostRoute) {
+    headers.set(RECOVERY_LOGIN_HEADER, '1')
+    const response = NextResponse.next({ request: { headers } })
+    response.headers.set('x-request-id', requestId)
+    response.headers.set('cache-control', 'private, no-store')
+    applySecurityHeaders(req, response, nonce)
+    response.headers.set('referrer-policy', 'no-referrer')
+    return response
   }
 
   // A section in maintenance or limited to groups closes its API with its pages.
@@ -187,19 +205,7 @@ export async function proxy(req: NextRequest) {
         const closed = maintenanceDecision({ path: canonicalPath, state, bases, viewer: null })
         const account = closed.action === 'notice' ? await requireUser(req).catch(() => null) : null
         const verdict = account ? maintenanceDecision({ path: canonicalPath, state, bases, viewer: { role: account.role, roleId: account.roleId ?? null, permissions: account.permissions } }) : closed
-        if (verdict.action === 'notice') {
-          const url = req.nextUrl.clone()
-          url.pathname = '/maintenance'
-          url.search = `?section=${verdict.section}`
-          // 503 with Retry-After: a search engine keeps the page it knows and comes back later.
-          const notice = NextResponse.rewrite(url, { request: { headers }, status: 503 })
-          notice.headers.set('retry-after', '3600')
-          notice.headers.set('x-robots-tag', 'noindex')
-          notice.headers.set('cache-control', 'no-store')
-          notice.headers.set('x-request-id', requestId)
-          applySecurityHeaders(req, notice, nonce)
-          return notice
-        }
+        if (verdict.action === 'notice') return closedPage(verdict.section, 3600)
         // The people who run the section see it as it is, and are told nobody else does.
         if (verdict.action === 'pass' && verdict.preview) headers.set('x-maintenance-preview', verdict.preview)
       }
@@ -240,7 +246,7 @@ export async function proxy(req: NextRequest) {
     }
   }
   // Guests get public pages from the page cache (see Optimization in the admin); everything else goes on.
-  if (!hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
+  if (!studioPreview && !hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
     const cached = await pageCacheHandle({
       request: req, canonicalPath, publicPath: req.nextUrl.pathname,
       // The raw address: Next strips `?_rsc=` (client-side navigation) from nextUrl, and those requests must never be cached.
@@ -265,6 +271,10 @@ export async function proxy(req: NextRequest) {
   response ||= NextResponse.next({ request: { headers } })
   response.headers.set('x-request-id', requestId)
   applySecurityHeaders(req, response, nonce)
+  if (studioPreview) {
+    response.headers.set('cache-control', 'private, no-store')
+    response.headers.set('x-robots-tag', 'noindex, nofollow')
+  }
   if (hostRoute) {
     response.headers.set('cache-control', 'private, no-store')
     // Main-domain URLs remain the indexable canonical publication.

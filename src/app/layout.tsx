@@ -79,7 +79,6 @@ import { getSiteSeo, organizationJsonLd } from '@/modules/site/server/seo'
 import { getPublicSiteConfig, getSiteConfig } from '@/modules/site/config/store'
 import { defaultSiteFonts } from '@/modules/site/config/types'
 import { safeCustomCss } from '@/modules/site/config/validation'
-import { bundledThemes } from '@/themes/registry'
 import SiteProvider from '@/components/site/SiteProvider'
 import ExtensionProvider from '@/extensions/client/ExtensionProvider'
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
@@ -88,8 +87,8 @@ import PreviewBridge from '@/components/site/PreviewBridge'
 import { siteIcons } from '@/modules/site/domain/site-identity'
 import MusicPlayerProvider from '@/components/media/MusicPlayer'
 import type { CSSProperties } from 'react'
-import { resolveCodeThemeId } from '@/themes/runtime'
-import { getPackageRuntime } from '@/modules/packages/server/runtime'
+import { resolveCodeThemeId, resolveUnifiedTheme } from '@/themes/runtime'
+import { getRenderPackageRuntime } from '@/modules/packages/server/runtime'
 import PwaClient from '@/components/pwa/PwaClient'
 import { CompareTray } from '@/components/engage/CompareControls'
 import FormEmbeds from '@/components/site/FormEmbeds'
@@ -106,6 +105,8 @@ import WebVitals from '@/components/site/WebVitals'
 import AutomaticLinks from '@/components/forwarder/AutomaticLinks'
 import { getAutomaticForwarderPolicy } from '@/modules/forwarder/server/forwarder'
 import { publicPayNavigation } from '@/modules/billing/domain/pay-navigation'
+import { RECOVERY_LOGIN_HEADER } from '@/modules/identity/domain/recovery-login'
+import { STUDIO_PREVIEW_HEADER } from '@/modules/site/domain/studio-preview'
 
 export const dynamic = 'force-dynamic'
 
@@ -119,11 +120,13 @@ const defaultViewport: Viewport = {
 }
 
 export async function generateViewport(): Promise<Viewport> {
+  if ((await headers()).get(RECOVERY_LOGIN_HEADER) === '1') return defaultViewport
   const { identity } = await getSiteConfig()
   return { ...defaultViewport, ...(identity?.themeColor ? { themeColor: identity.themeColor } : {}) }
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  if ((await headers()).get(RECOVERY_LOGIN_HEADER) === '1') return { title: 'ورود برای بازیابی', robots: { index: false, follow: false } }
   const locale = await getServerLocale()
   const seo = await getSiteSeo(locale)
 
@@ -172,18 +175,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const requestHeaders = await headers()
+  if (requestHeaders.get(RECOVERY_LOGIN_HEADER) === '1') {
+    return <html lang="fa" dir="rtl" data-theme="dark" data-core-recovery="" translate="no"><body><LocaleProvider locale="fa">{children}</LocaleProvider></body></html>
+  }
   const locale = await getServerLocale()
   const theme = await getServerTheme()
   // The nonce of this response (set by the middleware); the one inline script written here carries it.
-  const sent = (await headers()).get('x-nonce')
+  const sent = requestHeaders.get('x-nonce')
   const nonce = isNonce(sent) ? sent : undefined
-  const siteCode = await siteCodeForRender()
+  const studioPreview = requestHeaders.get(STUDIO_PREVIEW_HEADER) === '1'
+  const siteCode = studioPreview ? [] : await siteCodeForRender()
   // Set by the middleware for the people who run a section that is in maintenance: they see it as it is, and are told.
-  const requestHeaders = await headers()
   const previewed = requestHeaders.get('x-maintenance-preview')
   const siteClosed = requestHeaders.get('x-site-maintenance') === '1'
   const previewSection = isMaintenanceSection(previewed) ? MAINTENANCE_SECTIONS.find((item) => item.id === previewed) : null
-  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy] = await Promise.all([organizationJsonLd(locale), getPublicSiteConfig(), getPublicExtensionRuntime(), getPackageRuntime(locale).catch(() => null), loadRoutingState(), getAutomaticForwarderPolicy()])
+  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy] = await Promise.all([organizationJsonLd(locale), getPublicSiteConfig(), getPublicExtensionRuntime(), getRenderPackageRuntime(locale), loadRoutingState(), getAutomaticForwarderPolicy()])
   const lowDataEnabled = (await cookies()).get('mobocom-low-data')?.value === '1'
   const sectionNames = await getSectionNames().catch(() => ({}))
   const routeAliases = publicRouteAliases(routing.aliases)
@@ -193,14 +200,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locales = siteLocales()
   const site = { ...siteConfig, locales, footerYear: new Date().getUTCFullYear().toLocaleString(locale, { useGrouping: false }), navigation: publicPayNavigation([...siteConfig.navigation.filter(link => !pathDisabled(link.href, extensions)), ...(packages?.nav || [])], process.env.NEXTAUTH_URL), footer: publicPayNavigation(siteConfig.footer.filter(link => !pathDisabled(link.href, extensions)), process.env.NEXTAUTH_URL) }
   // The site-wide music player keeps playing across page navigations while the music module is on.
-  const musicOn = !pathDisabled('/music', extensions)
+  const musicOn = !studioPreview && !pathDisabled('/music', extensions)
   const translation = extensions['google-translate']
-  const scope = translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
+  const scope = !studioPreview && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
   const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
   const requestedTarget = translationTarget(translationCookie)
   const target = offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
   const translated = scope === 'public' && target ? translatedDirection(translationCookie) : null
-  const design = [...bundledThemes, ...site.themes].find(t => t.id === site.themeId) || bundledThemes[0]
+  const design = resolveUnifiedTheme(site)
   const fonts = { ...defaultSiteFonts(locale), ...(site.fonts || {}) }
   const light = design.lightColors
   // Readable derivatives of the owner's accent: ink on it, and the shade of it that reads as text on the page.
@@ -219,7 +226,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (design.extends === 'orbital') Object.assign(tokens, { '--orbital-blue': design.colors.accent, '--hp-radius': `${design.radius}px`, ...(theme === 'dark' ? { '--orbital-bg': design.colors.background, '--orbital-surface': design.colors.surface, '--orbital-text': design.colors.text, '--orbital-muted': design.colors.muted, '--orbital-border': design.colors.border } : {}) })
 
   return (
-    <html lang={locale} translate={scope === 'public' ? undefined : 'no'} dir={translated || dirOf(locale)} data-translated={translated || undefined} data-theme={theme} data-design={resolveCodeThemeId(site)} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} style={tokens} suppressHydrationWarning>
+    <html lang={locale} translate={scope === 'public' ? undefined : 'no'} dir={translated || dirOf(locale)} data-translated={translated || undefined} data-theme={theme} data-design={resolveCodeThemeId(site)} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
       <head>
         {locales.length > 1 && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
@@ -234,11 +241,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
         <PreviewBridge />
-        <WebVitals />
+        {!studioPreview && <WebVitals />}
         <AutomaticLinks initialPolicy={forwarderPolicy} />
         <RouteAliasProvider map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale}><TranslationDocument scope={scope} target={target}>
           <LocaleSetter locale={locale} theme={theme} />
-          <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>{musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}<SiteUtilityControls /><PwaClient /><CompareTray /><FormEmbeds /><SitePopups />{siteCode.length > 0 && <SiteCode snippets={siteCode} />}</ExtensionProvider></SiteProvider></Providers></LowDataProvider>
+          <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
+            {musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}
+            {!studioPreview && <><SiteUtilityControls /><PwaClient /><CompareTray /><FormEmbeds /><SitePopups />{siteCode.length > 0 && <SiteCode snippets={siteCode} />}</>}
+          </ExtensionProvider></SiteProvider></Providers></LowDataProvider>
         </TranslationDocument></LocaleProvider></SectionNamesProvider></RouteAliasProvider>
       </body>
     </html>

@@ -1,15 +1,16 @@
 import { extensionCatalog } from '@/extensions/generated/catalog'
 import { codeThemeCatalog } from '@/themes/generated/catalog'
-import { bundledThemes } from '@/themes/registry'
+import { bundledThemeCatalog } from '@/themes/registry'
 import type { Prisma } from '@prisma/client'
 import { assertPackageIdle, type CodeApplyOperation } from '@/modules/packages/domain/apply-operation'
 import { assertPackageCompatibility, assertStoredPackageCompatibility } from './compatibility'
 import { getSiteConfig, getSiteConfigFrom } from '@/modules/site/config/store'
 import { readZip, writeZip, ZipError } from '@/modules/packages/domain/zip'
 import type { SolutionApplyReceipt } from '@/modules/packages/domain/solution-receipt'
+import { isSectionRepositoryReceipt, type SectionRepositoryReceipt } from '@/modules/repository/domain/section-release'
 import {
   PACKAGE_LIMITS, PackageError, isEditable, isTextFile, normalizeEntries, validPackagePath,
-  type PackageManifest,
+  type PackageManifest, type SectionPaletteOverrides,
 } from '@/modules/packages/domain/format'
 
 // Uploaded packages live in namespaced Setting rows, like extension state:
@@ -33,6 +34,8 @@ export interface StoredPackage {
   codeStatus?: 'staged' | 'applied'
   codeApply?: CodeApplyOperation
   solutionApply?: SolutionApplyReceipt
+  /** Set by the host after admitting a Section palette. */
+  sectionThemeSource?: 'local-zip' | SectionRepositoryReceipt
 }
 export interface PackageSummary {
   id: string
@@ -55,14 +58,21 @@ export { fileText, fileBuffer } from './store/files'
 import { fileBytes, fileBuffer, manifestFrom, settingDefaults, totalBytes } from './store/files'
 import { loadPackageFrom, mustLoad, packageTransaction, readIndex, savePackage, writeIndex } from './store/persistence'
 import { syncSiteTheme } from './store/themes'
-import { writeFile, deleteFile } from './store/editor'
+import { assertThemeScopeUnchanged } from './store/theme-design'
+import { assertPackageFileToken, PackageEditConflict, packageRevisionToken } from './store/revision-tokens'
+import type { SiteConfig, ThemeManifest, ThemeSectionTarget } from '@/modules/site/config/types'
+import { assertSectionChild } from './section-themes'
+import { writeFile, deleteFile, inspectManifestDraft } from './store/editor'
+import { clearMatchingPackageDraft } from './store/drafts'
 import { applyEnabled, applySettings } from './store/fields'
+export { discardPackageDraft, readPackageDraft, savePackageDraft } from './store/drafts'
 export { patchPackage, type PackagePatch } from './store/patch'
 export { PackageAuthorityError, type PackageCommandContext } from './store/authority'
+export { isPackageEditToken, PackageEditConflict, packageFileToken, packageRevisionToken } from './store/revision-tokens'
 import { packageCommandActor, auditPackageCommand, type PackageCommandContext } from './store/authority'
 
 /** Trusted owner composition: database-only work, repeated on transaction conflict. */
-export type PackageInstallCommit = (tx: Prisma.TransactionClient, pkg: StoredPackage, upgraded: boolean, actor: Awaited<ReturnType<typeof packageCommandActor>>) => Promise<void>
+export type PackageInstallCommit = (tx: Prisma.TransactionClient, pkg: StoredPackage, upgraded: boolean, actor: Awaited<ReturnType<typeof packageCommandActor>>) => Promise<void | SectionRepositoryReceipt>
 
 export async function packageRevision() { return (await readIndex()).rev }
 export async function packageIds() { return (await readIndex()).ids }
@@ -70,7 +80,7 @@ export async function loadPackage(id: string, reader?: Prisma.TransactionClient)
 
 function reservedIds() {
   // 'source' and 'editor' are admin route segments next to the package ids.
-  return new Set([...extensionCatalog.map(item => item.id), ...bundledThemes.map(theme => theme.id), 'source', 'editor'])
+  return new Set([...extensionCatalog.map(item => item.id), ...bundledThemeCatalog.map(entry => entry.theme.id), 'source', 'editor'])
 }
 /** A code package may carry the id of a built-in plugin/theme of the same kind: applying it edits that source. */
 export function builtinKind(id: string): 'plugin' | 'theme' | 'module' | null {
@@ -94,13 +104,27 @@ export async function activateTheme(id: string) {
 
 export async function installPackage(upload: Buffer, actor: string, context?: PackageCommandContext, commit?: PackageInstallCommit): Promise<{ pkg: StoredPackage; upgraded: boolean }> {
   if (upload.length > PACKAGE_LIMITS.uploadBytes) throw new PackageError(`the file is larger than ${PACKAGE_LIMITS.uploadBytes / 1024 / 1024} MB`)
-  let entries: Map<string, Buffer>
-  try { entries = normalizeEntries(readZip(upload, PACKAGE_LIMITS)) } catch (error) { throw new PackageError(error instanceof ZipError ? error.message : 'the file is not a valid zip archive') }
-  return installEntries(entries, actor, undefined, context, commit)
+  let entries: Map<string, Buffer>, rawEntryCount: number
+  try {
+    const raw = readZip(upload, PACKAGE_LIMITS)
+    entries = normalizeEntries(raw)
+    rawEntryCount = raw.size
+  } catch (error) {
+    throw new PackageError(error instanceof ZipError ? error.message : 'the file is not a valid zip archive')
+  }
+  return persistEntries(entries, actor, undefined, context, undefined, commit, rawEntryCount)
 }
 
 export async function installEntries(entries: Map<string, Buffer>, actor: string, note?: string, context?: PackageCommandContext, commit?: PackageInstallCommit): Promise<{ pkg: StoredPackage; upgraded: boolean }> {
   return persistEntries(entries, actor, note, context, undefined, commit)
+}
+
+export async function createSectionChild(input: { id: string; name: string; target: ThemeSectionTarget; parentId: string; overrides: SectionPaletteOverrides }, context: PackageCommandContext) {
+  const { id, name, target, parentId, overrides } = input
+  const manifest = { id, name, kind: 'theme', version: '1.0.0', design: { sectionTarget: target, sectionParent: parentId, overrides } }
+  const entries = new Map([['manifest.json', Buffer.from(JSON.stringify(manifest, null, 2))]])
+  const { childTheme } = await persistEntries(entries, context.actor.email, undefined, context, undefined, undefined, entries.size, true)
+  return childTheme
 }
 
 /** Source imports retain an already staged package, including one created while files were read. */
@@ -117,7 +141,7 @@ export async function loadSourcePackage(id: string, context: PackageCommandConte
   })
 }
 
-async function persistEntries(entries: Map<string, Buffer>, actor: string, note?: string, context?: PackageCommandContext, sourceId?: string, commit?: PackageInstallCommit): Promise<{ pkg: StoredPackage; upgraded: boolean }> {
+async function persistEntries(entries: Map<string, Buffer>, actor: string, note?: string, context?: PackageCommandContext, sourceId?: string, commit?: PackageInstallCommit, rawEntryCount = entries.size, createOnly = false): Promise<{ pkg: StoredPackage; upgraded: boolean; childTheme?: ThemeManifest }> {
   if (entries.size > PACKAGE_LIMITS.maxEntries || [...entries.values()].reduce((sum, data) => sum + data.length, 0) > PACKAGE_LIMITS.maxTotalBytes) throw new PackageError('the package is too large')
   const manifestSource = entries.get('manifest.json')
   if (!manifestSource) throw new PackageError('manifest.json was not found at the root of the zip')
@@ -133,6 +157,11 @@ async function persistEntries(entries: Map<string, Buffer>, actor: string, note?
     } else files[path] = { base64: data.toString('base64') }
   }
   const manifest = manifestFrom(files)
+  const sectionTarget = manifest.design?.sectionTarget
+  const repositoryPalette = manifest.design?.distribution === 'repository'
+  if (repositoryPalette && !commit) throw new PackageError('این قالب بخش از طریق مخزن امضاشدهٔ موبوکام نصب می‌شود.')
+  if (manifest.design?.sectionParent && commit) throw new PackageError('قالب فرزند از مسیر نصب محلی مدیریت می‌شود.')
+  if (sectionTarget && rawEntryCount !== entries.size) throw new PackageError('بستهٔ قالب بخش فقط می‌تواند شامل manifest.json و README باشد.')
   if (sourceId && (manifest.id !== sourceId || manifest.runtime !== 'code')) throw new PackageError('source import must retain its code package id')
   const builtin = builtinKind(manifest.id)
   const overridesBuiltin = manifest.runtime === 'code' && builtin === manifest.kind
@@ -141,16 +170,29 @@ async function persistEntries(entries: Map<string, Buffer>, actor: string, note?
     const current = await packageCommandActor(context, tx, sourceId ? 'extensions.code' : 'settings.manage')
     const author = current?.email ?? actor
     const previous = await loadPackageFrom(manifest.id, tx, true, true)
+    if (previous && createOnly) throw new PackageEditConflict('شناسهٔ قالب پیش‌تر ثبت شده است.')
     if (sourceId && previous) {
       await auditPackageCommand(tx, context, current, 'code.import', sourceId)
       return { pkg: previous, upgraded: false }
     }
     if (previous && previous.manifest.kind !== manifest.kind) throw new PackageError(`"${manifest.id}" is already installed as a ${previous.manifest.kind}`)
-    if (previous) assertPackageIdle(previous)
-    await assertPackageCompatibility(manifest, tx, previous?.enabled === true || manifest.kind === 'theme' && (await getSiteConfigFrom(tx, true)).themeId === manifest.id)
+    if (previous) {
+      assertPackageIdle(previous)
+      assertThemeScopeUnchanged(previous.manifest, manifest)
+    }
+    const site = manifest.kind === 'theme' ? await getSiteConfigFrom(tx, true) : undefined
+    if (sectionTarget && (site?.themeId === manifest.id || site?.themes.some(theme => theme.id === manifest.id || theme.extends === manifest.id))) {
+      throw new PackageError('شناسهٔ بسته در قالب عمومی سایت استفاده شده است؛ برای قالب بخش شناسهٔ دیگری انتخاب کنید.')
+    }
+    await assertPackageCompatibility(manifest, tx, previous?.enabled === true || site?.themeId === manifest.id)
+    const childTheme = await assertSectionChild(manifest, tx)
     const now = new Date().toISOString()
+    const previousPalette = previous?.sectionThemeSource === 'local-zip' ? previous.files['manifest.json']?.text : undefined
     const revisions: PackageRevision[] = previous
-      ? [{ at: now, path: '*', content: null, actor: author, note: note || `upgrade ${previous.manifest.version} → ${manifest.version}` }, ...previous.revisions].slice(0, PACKAGE_LIMITS.maxRevisions)
+      ? [{
+        at: now, path: previousPalette ? 'manifest.json' : '*', content: previousPalette ?? null,
+        actor: author, note: note || `upgrade ${previous.manifest.version} → ${manifest.version}`,
+      }, ...previous.revisions].slice(0, PACKAGE_LIMITS.maxRevisions)
       : [{ at: now, path: '*', content: null, actor: author, note: note || `install ${manifest.version}` }]
     const pkg: StoredPackage = {
       manifest, files,
@@ -158,14 +200,29 @@ async function persistEntries(entries: Map<string, Buffer>, actor: string, note?
       settings: settingDefaults(manifest, previous?.settings),
       installedAt: previous?.installedAt || now, updatedAt: now, revisions,
       ...(previous?.solutionApply ? { solutionApply: previous.solutionApply } : {}),
+      ...(sectionTarget && !commit ? { sectionThemeSource: 'local-zip' as const } : {}),
       ...(manifest.runtime === 'code' ? { codeStatus: 'staged' as const } : {}),
+    }
+    if (repositoryPalette) {
+      const receipt = await commit?.(tx, pkg, !!previous, current)
+      if (!isSectionRepositoryReceipt(receipt) || receipt.claim.slug !== manifest.id || receipt.claim.target !== sectionTarget
+          || receipt.claim.version !== manifest.version || receipt.claim.requiresCore !== (manifest.requiresCore || '')) {
+        throw new PackageError('رسید معتبر نصب مخزن برای قالب بخش لازم است.')
+      }
+      const prior = previous?.sectionThemeSource
+      if (isSectionRepositoryReceipt(prior) && (prior.repository !== receipt.repository || prior.fingerprint !== receipt.fingerprint)) {
+        throw new PackageError('مبدأ امضاشدهٔ قالب بخش نصب‌شده قابل تغییر نیست.')
+      }
+      pkg.sectionThemeSource = receipt
     }
     if (manifest.kind === 'theme' && manifest.runtime === 'declarative') await syncSiteTheme(tx, manifest)
     await savePackage(tx, pkg)
-    if (commit) await commit(tx, pkg, !!previous, current)
+    if (commit) {
+      if (!repositoryPalette) await commit(tx, pkg, !!previous, current)
+    }
     else if (sourceId) await auditPackageCommand(tx, context, current, 'code.import', sourceId)
     else await auditPackageCommand(tx, context, current, previous ? 'upgrade' : 'install', manifest.id, { version: manifest.version, kind: manifest.kind, runtime: manifest.runtime })
-    return { pkg, upgraded: !!previous }
+    return { pkg, upgraded: !!previous, childTheme }
   })
 }
 
@@ -174,20 +231,21 @@ export async function listPackages(): Promise<PackageSummary[]> {
   const result: PackageSummary[] = []
   for (const id of ids) {
     const pkg = await loadPackageFrom(id, undefined, false, true)
-    if (pkg) result.push(summarize(pkg, site.themeId))
+    if (pkg) result.push(summarize(pkg, site))
   }
   return result.sort((a, b) => a.manifest.name.localeCompare(b.manifest.name))
 }
-export function summarize(pkg: StoredPackage, activeThemeId?: string): PackageSummary {
+export function summarize(pkg: StoredPackage, site?: Pick<SiteConfig, 'themeId' | 'sectionThemes'>): PackageSummary {
+  const target = pkg.manifest.design?.sectionTarget
   return {
     id: pkg.manifest.id, manifest: pkg.manifest, enabled: pkg.enabled, settings: pkg.settings,
-    files: Object.entries(pkg.files).map(([path, file]) => ({ path, bytes: fileBytes(file), editable: isEditable(path) })).sort((a, b) => a.path.localeCompare(b.path)),
+    files: Object.entries(pkg.files).map(([path, file]) => ({ path, bytes: fileBytes(file), editable: pkg.manifest.design?.distribution !== 'repository' && isEditable(path) })).sort((a, b) => a.path.localeCompare(b.path)),
     bytes: totalBytes(pkg.files), installedAt: pkg.installedAt, updatedAt: pkg.updatedAt, revisions: pkg.revisions.length,
     ...(pkg.uninstalledAt ? { uninstalledAt: pkg.uninstalledAt } : {}),
     ...(pkg.codeStatus ? { codeStatus: pkg.codeStatus } : {}),
     ...(pkg.solutionApply ? { solutionApply: pkg.solutionApply } : {}),
     ...(pkg.codeApply ? { codeApply: { id: pkg.codeApply.id, mode: pkg.codeApply.mode, phase: pkg.codeApply.phase, deploy: pkg.codeApply.deploy, intent: pkg.codeApply.intent } } : {}),
-    ...(pkg.manifest.kind === 'theme' ? { active: activeThemeId === pkg.manifest.id } : {}),
+    ...(pkg.manifest.kind === 'theme' ? { active: (target ? site?.sectionThemes?.[target] : site?.themeId) === pkg.manifest.id } : {}),
   }
 }
 
@@ -222,9 +280,12 @@ export async function deletePackage(id: string, context?: PackageCommandContext)
     if (!pkg) throw new PackageError(`package "${id}" is not installed`)
     if (pkg.uninstalledAt) return
     assertPackageIdle(pkg)
-    if (pkg.enabled || pkg.manifest.kind === 'theme' && (await getSiteConfigFrom(tx, true)).themeId === id) throw new PackageError('ابتدا بسته را غیرفعال کنید یا قالب دیگری انتخاب کنید؛ داده‌ای حذف نشد')
+    const target = pkg.manifest.design?.sectionTarget
+    const site = pkg.manifest.kind === 'theme' ? await getSiteConfigFrom(tx, true) : undefined
+    if (target && site?.sectionThemes?.[target] === id) throw new PackageError('ابتدا قالب بخش را در استودیو بردارید؛ داده‌ای حذف نشد.')
+    if (pkg.enabled || site?.themeId === id) throw new PackageError('ابتدا بسته را غیرفعال کنید یا قالب دیگری انتخاب کنید؛ داده‌ای حذف نشد')
     if (pkg.manifest.runtime === 'code' && pkg.codeStatus === 'applied') throw new PackageError('حذف کد اعمال‌شده به نسخهٔ بازبینی‌شده و build/deploy نیاز دارد؛ رسید اعمال حفظ شد')
-    if (pkg.manifest.kind === 'theme' && pkg.manifest.runtime === 'declarative') await syncSiteTheme(tx, null, { removeId: id })
+    if (!target && pkg.manifest.kind === 'theme' && pkg.manifest.runtime === 'declarative') await syncSiteTheme(tx, null, { removeId: id })
     pkg.enabled = false; pkg.uninstalledAt = new Date().toISOString(); pkg.updatedAt = pkg.uninstalledAt
     await savePackage(tx, pkg)
     await auditPackageCommand(tx, context, current, 'uninstall', id, { retained: true })
@@ -239,35 +300,53 @@ export async function exportPackage(id: string) {
 
 // ---- editor ------------------------------------------------------------------
 
+export async function previewPackageManifest(id: string, content: string, expected: string, context: PackageCommandContext) {
+  return packageTransaction(async tx => {
+    await packageCommandActor(context, tx)
+    const stored = await loadPackageFrom(id, tx, true)
+    if (!stored) return null
+    assertPackageFileToken(stored, 'manifest.json', expected)
+    return inspectManifestDraft(tx, stored, content)
+  })
+}
+
 /** Edit only the selected field of the current aggregate, retaining concurrent edits. */
-export async function writePackageFile(id: string, path: string, content: string, actor: string, context?: PackageCommandContext) {
+export async function writePackageFile(id: string, path: string, content: string, actor: string, context?: PackageCommandContext, expected?: string, draftVersion?: string) {
   return packageTransaction(async tx => {
     const current = await packageCommandActor(context, tx)
-    const pkg = await writeFile(tx, mustLoad(await loadPackageFrom(id, tx, true), id), path, content, current?.email ?? actor)
+    const stored = mustLoad(await loadPackageFrom(id, tx, true), id)
+    assertPackageFileToken(stored, path, expected)
+    const pkg = await writeFile(tx, stored, path, content, current?.email ?? actor)
+    if (current && draftVersion) await clearMatchingPackageDraft(tx, { userId: current.id, packageId: id, path }, draftVersion)
     await auditPackageCommand(tx, context, current, 'file.write', id, { path, bytes: content.length })
     return pkg
   })
 }
 
-export async function deletePackageFile(id: string, path: string, actor: string, context?: PackageCommandContext) {
+export async function deletePackageFile(id: string, path: string, actor: string, context?: PackageCommandContext, expected?: string) {
   return packageTransaction(async tx => {
     const current = await packageCommandActor(context, tx)
-    const pkg = await deleteFile(tx, mustLoad(await loadPackageFrom(id, tx, true), id), path, current?.email ?? actor)
+    const stored = mustLoad(await loadPackageFrom(id, tx, true), id)
+    assertPackageFileToken(stored, path, expected)
+    const pkg = await deleteFile(tx, stored, path, current?.email ?? actor)
     await auditPackageCommand(tx, context, current, 'file.delete', id, { path })
     return pkg
   })
 }
 
 /** Keep the originally selected revision; a concurrent prepend must not change the selection. */
-export async function restoreRevision(id: string, index: number, actor: string, context?: PackageCommandContext) {
+export async function restoreRevision(id: string, index: number, actor: string, context?: PackageCommandContext, expected?: string) {
   if (!Number.isInteger(index) || index < 0) throw new PackageError('this revision cannot be restored')
-  let selected: string | undefined
+  let selected = expected
   return packageTransaction(async tx => {
     const current = await packageCommandActor(context, tx)
     const pkg = mustLoad(await loadPackageFrom(id, tx, true), id), revision = pkg.revisions[index]
-    if (!revision || revision.path === '*') throw new PackageError('this revision cannot be restored')
-    const fingerprint = JSON.stringify(revision)
-    if (selected !== undefined && selected !== fingerprint) throw new PackageError('revision history changed; reload it before restoring')
+    if (selected !== undefined && (!revision || selected !== packageRevisionToken(id, revision))) {
+      if (expected === undefined) throw new PackageError('revision history changed; reload it before restoring')
+      throw new PackageEditConflict('تاریخچه تغییر کرده است. آن را دوباره بارگیری کنید و نسخه را بررسی کنید.')
+    }
+    if (!revision || !isEditable(revision.path)) throw new PackageError('this revision cannot be restored')
+    const fingerprint = packageRevisionToken(id, revision)
     selected = fingerprint
     const restored = revision.content === null ? await deleteFile(tx, pkg, revision.path, current?.email ?? actor) : await writeFile(tx, pkg, revision.path, revision.content, current?.email ?? actor)
     await auditPackageCommand(tx, context, current, 'file.restore', id, { index })

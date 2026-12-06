@@ -17,12 +17,12 @@ import { fingerprintOf, sha256, verifyPayload } from './crypto'
 import { LICENSES_KEY, captureEntitlement, assertCurrentEntitlement, type InstallEntitlement } from './client/entitlement'
 import { commitLicenses, unchangedLicense, type LicenseCommandContext } from './client/license-commit'
 import { captureConnection, commitConnection } from './client/connection-commit'
+import { CONFIG_KEY, INSTALLED_KEY } from './client/storage-keys'
+import { SECTION_PALETTE_HEADER, SECTION_PALETTE_FORMAT, sectionReleaseClaim } from '@/modules/repository/domain/section-release'
 
 // The site side of the repository: browse a vendor's catalog, keep licenses, install and update packages.
 // Everything a vendor sends is checked: the key is pinned by the administrator, releases and certificates are signed.
 
-const CONFIG_KEY = 'repository.client.v1'
-const INSTALLED_KEY = 'repository.installed.v1'
 const MAX_CATALOG = 2 * 1024 * 1024
 const MAX_PACKAGE = 4 * 1024 * 1024
 
@@ -124,7 +124,9 @@ async function requireConfig() {
 
 export async function browseCatalog(filter: { q?: string; kind?: string } = {}) {
   const config = await requireConfig()
-  const r = await request(config.url, `/api/repo/v1/catalog?${new URLSearchParams({ q: filter.q || '', kind: filter.kind || '' })}`)
+  const r = await request(config.url, `/api/repo/v1/catalog?${new URLSearchParams({ q: filter.q || '', kind: filter.kind || '' })}`, {
+    headers: { [SECTION_PALETTE_HEADER]: SECTION_PALETTE_FORMAT },
+  })
   if (r.status !== 200) throw problem(r, 'دریافت فهرست ناموفق بود')
   const raw = r.json() as { products?: { slug?: unknown; latest?: { signature?: unknown; size?: unknown } | null }[] }
   const products = normalizeCatalog(raw)
@@ -132,18 +134,31 @@ export async function browseCatalog(filter: { q?: string; kind?: string } = {}) 
   const out = []
   for (const product of products) {
     // A release the pinned key did not sign is shown but cannot be installed.
-    const latest = product.latest && verifyPayload({ slug: product.slug, version: product.latest.version, sha256: product.latest.sha256, size: product.latest.size }, product.latest.signature, config.publicKey) ? product.latest : null
+    const latest = verifiedCatalogRelease(product, config.publicKey)
     const installed = installedMap[product.slug]
     const local = installed ? await loadPackage(product.slug).catch(() => null) : null
     out.push({
       ...product, latest, unverified: !!product.latest && !latest,
       compatible: latest ? coreSatisfies(latest.requiresCore, core) : true,
-      installed: local ? { version: local.manifest.version, enabled: local.enabled } : null,
+      installed: local ? { version: local.manifest.version, enabled: local.enabled, ...(local.manifest.design?.sectionTarget ? { sectionTarget: local.manifest.design.sectionTarget } : {}) } : null,
       update: local && latest && compareVersions(latest.version, local.manifest.version) > 0 ? latest.version : '',
       license: licenses[product.slug] ? { state: licenses[product.slug].state, last5: decryptPanelCredential(licenses[product.slug].keyEnc).slice(-5), updatesUntil: licenses[product.slug].certificate.updatesUntil, checkedAt: licenses[product.slug].checkedAt } : null,
     })
   }
   return { repository: { url: config.url, name: config.name, fingerprint: config.fingerprint, connectedAt: config.connectedAt }, products: out }
+}
+
+function verifiedCatalogRelease(product: CatalogProduct, publicKey: string) {
+  const release = product.latest
+  if (!release) return null
+  const { version, sha256, size, requiresCore, sectionPalette } = release
+  const details = { slug: product.slug, version, sha256, size }
+  if (!verifyPayload(details, release.signature, publicKey)) return null
+  if (sectionPalette === undefined) return release
+  if (!sectionPalette || product.kind !== 'THEME' || release.runtime !== 'declarative'
+      || (sectionPalette.entitlement === 'free') !== product.free) return null
+  const claim = sectionReleaseClaim({ ...details, requiresCore, target: sectionPalette.target, entitlement: sectionPalette.entitlement })
+  return verifyPayload(claim, sectionPalette.signature, publicKey) ? release : null
 }
 
 // ------------------------------------------------------------------ licenses
@@ -232,17 +247,20 @@ export async function installFromRepository(slug: string, actor: string, context
   const catalog = await browseCatalog()
   const product: (typeof catalog.products)[number] | undefined = catalog.products.find((p) => p.slug === slug)
   if (!product) throw new RepoError('این محصول در مخزن نیست', 404)
-  const latest = product.latest
+  const latest = verifiedCatalogRelease(product, config.publicKey)
   if (!latest) throw new RepoError(product.unverified ? 'امضای نسخه با کلید مخزن تأیید نشد؛ نصب انجام نمی‌شود' : 'این محصول نسخهٔ منتشرشده ندارد', product.unverified ? 502 : 404)
   if (!product.compatible) throw new RepoError(`این نسخه به هستهٔ ${latest.requiresCore || '؟'} نیاز دارد و با نسخهٔ فعلی سایت (${currentVersion()}) سازگار نیست`, 409)
 
   const headers: Record<string, string> = {}
+  const policy = latest.sectionPalette
+  if (policy) headers[SECTION_PALETTE_HEADER] = SECTION_PALETTE_FORMAT
+  const scopedSite = policy ? await siteHost() : undefined
   let entitlement: InstallEntitlement | undefined
   if (!product.free) {
     const licenses = await readMap<StoredLicense>(LICENSES_KEY)
     const stored = licenses[slug]
     if (!stored) throw new RepoError('این محصول پولی است؛ ابتدا کلید لایسنس را وارد کنید', 402)
-    const site = await siteHost()
+    const site = scopedSite ?? await siteHost()
     entitlement = captureEntitlement(stored, slug, site, config.publicKey)
     headers['x-license-key'] = entitlement.key
     headers['x-license-site'] = site
@@ -262,6 +280,12 @@ export async function installFromRepository(slug: string, actor: string, context
       if (entitlement) await assertCurrentEntitlement(tx, entitlement, slug, config.publicKey)
       // Signed bytes, rather than editable catalog metadata, decide the installed identity and core requirement.
       if (pkg.manifest.id !== slug || pkg.manifest.version !== latest.version || pkg.manifest.runtime !== latest.runtime || (pkg.manifest.kind === 'theme') !== (product.kind === 'THEME')) throw new RepoError('بستهٔ امضاشده با محصول و نسخهٔ انتخاب‌شده مطابقت ندارد', 502)
+      const design = pkg.manifest.design
+      if (design?.sectionTarget && design.distribution !== 'repository') throw new RepoError('این قالب بخش برای نصب از ZIP محلی منتشر شده است.', 409)
+      if (design?.sectionTarget !== policy?.target || policy && (pkg.manifest.requiresCore || '') !== latest.requiresCore) {
+        throw new RepoError('بخش مقصد یا سازگاری بسته با قرارداد امضاشدهٔ مخزن مطابقت ندارد.', 502)
+      }
+      if (policy && scopedSite !== normalizeSiteHost(await siteBaseUrl(tx))) throw new RepoError('نشانی سایت هنگام دریافت بسته تغییر کرده است؛ دوباره تلاش کنید', 409)
       if (!coreSatisfies(pkg.manifest.requiresCore || '', currentVersion())) throw new RepoError('بستهٔ امضاشده با نسخهٔ فعلی هسته سازگار نیست', 409)
       const row = await tx.setting.findUnique({ where: { key: INSTALLED_KEY } })
       let installed: Record<string, { version: string; installedAt: string }>
@@ -275,6 +299,16 @@ export async function installFromRepository(slug: string, actor: string, context
       if (context) {
         if (!current) throw new PackageAuthorityError()
         await auditAdminStrict({ req: context.req, actor: current, action: 'repository.client.install', targetType: 'repository', targetId: slug, metadata: { version: pkg.manifest.version } }, tx)
+      }
+      if (policy && scopedSite) {
+        return {
+          claim: sectionReleaseClaim({ slug, version: latest.version, sha256: latest.sha256, size: latest.size, requiresCore: latest.requiresCore, target: policy.target, entitlement: policy.entitlement }),
+          signature: policy.signature,
+          repository: config.url,
+          fingerprint: fingerprintOf(config.publicKey),
+          site: scopedSite,
+          ...(entitlement ? { licenseId: entitlement.certificate.license } : {}),
+        }
       }
     })
     await invalidate('settings:').catch(() => undefined)

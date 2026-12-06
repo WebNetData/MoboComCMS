@@ -14,6 +14,7 @@ import ArticleToc from '@/components/ArticleToc'
 import ShareRow from '@/components/ShareRow'
 import PostComments from '@/components/PostComments'
 import JournalTextSize from '@/components/journal/JournalTextSize'
+import JournalThemeScope from '@/components/journal/JournalThemeScope'
 import { db } from '@/platform/database/prisma'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import { dict } from '@/i18n/config'
@@ -207,7 +208,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
           </span>
           <span className="journal-avatar-copy">
             <small>{isFa ? 'نوشتهٔ' : 'Written by'}</small>
-            <strong>{authorName}</strong>
+            <strong><bdi dir="auto">{authorName}</bdi></strong>
           </span>
         </span>
         <span className="jp-facts">
@@ -303,7 +304,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
           <span className="journal-bio-label" id="journal-bio-title">
             {isFa ? 'درباره نویسنده' : 'About the author'}
           </span>
-          <h3>{authorProfile ? <Link href={`/u/${authorProfile.username}`}>{authorName}</Link> : authorName}{authorProfile?.verified && <span className="journal-bio-verified" title={isFa ? 'تأییدشده' : 'Verified'} aria-label={isFa ? 'تأییدشده' : 'Verified'}>✓</span>}</h3>
+          <h3>{authorProfile ? <Link href={`/u/${authorProfile.username}`}><bdi dir="auto">{authorName}</bdi></Link> : <bdi dir="auto">{authorName}</bdi>}{authorProfile?.verified && <span className="journal-bio-verified" title={isFa ? 'تأییدشده' : 'Verified'} aria-label={isFa ? 'تأییدشده' : 'Verified'}>✓</span>}</h3>
           <p dir="auto">
             {authorAbout || (isFa
               ? 'راهنماها و خبرهای کاربردی برای تجربه‌ای امن‌تر و سریع‌تر در دنیای متصل؛ ساده، شفاف و بدون حاشیه.'
@@ -431,7 +432,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(articleLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(crumbsLd) }} />
 
-      {(() => {
+      <JournalThemeScope appearance={theme}>{(() => {
         const crumb = (
           <nav className="journal-crumb-pill" aria-label={isFa ? 'مسیر صفحه' : 'Breadcrumb'}>
             {trail.map((step) => <Fragment key={step.href}><Link href={step.href}>{step.label}</Link><span aria-hidden="true">/</span></Fragment>)}
@@ -456,7 +457,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
             </div>
           </main>
         )
-      })()}
+      })()}</JournalThemeScope>
       <ThemeFooter context={renderContext} choice={designDoc?.layout?.footer} locale={locale} navPages={navPages} builderContext={builderContext} preview={preview} />
     </>
   )

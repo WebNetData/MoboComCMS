@@ -1,0 +1,143 @@
+openapi: 3.0.3
+info:
+  title: MoboCom Repository Section palettes
+  description: Optional Section palette negotiation on the existing v1 machine endpoints.
+  version: 1.0.0
+  contact:
+    name: MoboComCMS
+    url: https://github.com/WebNetData/MoboComCMS
+servers:
+  - url: /
+tags:
+  - name: Repository
+    description: Published releases on the connected vendor.
+paths:
+  /api/repo/v1/catalog:
+    get:
+      operationId: repositoryCatalog
+      tags: [Repository]
+      summary: Read the release catalogue
+      description: Returns the newest published release compatible with the requested package formats.
+      parameters:
+        - $ref: '#/components/parameters/SupportedFormats'
+        - name: q
+          in: query
+          description: Text filter for product names, slugs and summaries.
+          schema: { type: string }
+        - name: kind
+          in: query
+          description: Filter by extension kind.
+          schema: { type: string, enum: [PLUGIN, THEME] }
+      responses:
+        '200':
+          description: Current products. Latest is null when no published version is available to this client.
+          headers:
+            Vary: { $ref: '#/components/headers/FormatVariation' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products]
+                properties:
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      required: [slug, kind, latest]
+                      properties:
+                        slug: { type: string }
+                        kind: { type: string, enum: [PLUGIN, THEME] }
+                        latest:
+                          type: object
+                          nullable: true
+                          properties:
+                            version: { type: string }
+                            size: { type: integer, minimum: 1 }
+                            sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+                            requiresCore: { type: string }
+                            runtime: { type: string, enum: [code, declarative] }
+                            signature: { type: string, description: 'Ed25519 signature of slug, version, SHA-256 and size.' }
+                            sectionPalette: { $ref: '#/components/schemas/SectionPalette' }
+        '404': { description: Repository vendor is unavailable. }
+        '429': { description: Request rate exceeded. }
+  /api/repo/v1/products/{slug}:
+    get:
+      operationId: repositoryProduct
+      tags: [Repository]
+      summary: Read visible versions for a product
+      description: Returns product information and the newest versions visible to the requesting client.
+      parameters:
+        - $ref: '#/components/parameters/SupportedFormats'
+        - $ref: '#/components/parameters/Slug'
+      responses:
+        '200':
+          description: Product details and versions for this client. Only negotiated versions may include sectionTarget.
+          headers:
+            Vary: { $ref: '#/components/headers/FormatVariation' }
+        '404': { description: Product or vendor is unavailable. }
+        '429': { description: Request rate exceeded. }
+  /api/repo/v1/download/{slug}/{version}:
+    get:
+      operationId: repositoryDownload
+      tags: [Repository]
+      summary: Download a version in a supported format
+      description: Checks the requested format before applying the existing paid or free download policy.
+      parameters:
+        - $ref: '#/components/parameters/SupportedFormats'
+        - $ref: '#/components/parameters/Slug'
+        - name: version
+          in: path
+          required: true
+          description: Published package version.
+          schema: { type: string }
+        - name: x-license-key
+          in: header
+          description: License key required for a paid download.
+          schema: { type: string }
+        - name: x-license-site
+          in: header
+          description: Activated site for a paid download.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The original archive under the existing download policy.
+          headers:
+            Vary: { $ref: '#/components/headers/FormatVariation' }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '400': { description: Required license details are malformed. }
+        '403': { description: License does not allow this download. }
+        '404': { description: 'Release is unavailable, including an unnegotiated Section palette.' }
+        '423': { description: The license owner's account is temporarily restricted. }
+        '429': { description: Request rate exceeded. }
+components:
+  parameters:
+    SupportedFormats:
+      name: x-mobocom-repo-formats
+      in: header
+      description: Comma-separated format tokens. Include section-palette-v1 to receive Section releases.
+      schema: { type: string }
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: Existing product and archive identifier.
+      schema: { type: string }
+  headers:
+    FormatVariation:
+      description: Includes x-mobocom-repo-formats to prevent mixing negotiated responses.
+      schema: { type: string }
+  schemas:
+    SectionPalette:
+      type: object
+      required: [target, entitlement, signature]
+      properties:
+        target:
+          type: string
+          description: Registered Section theme target set by the archive manifest.
+        entitlement: { type: string, enum: [free, paid] }
+        signature:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{86}$'
+          description: Ed25519 signature of canonical JSON with format, slug, version, sha256, size, requiresCore, target and entitlement.

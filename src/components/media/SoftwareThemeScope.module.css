@@ -1,0 +1,75 @@
+.scope { display: contents; }
+
+.scope[data-section-theme],
+:global(html[data-theme]) .scope[data-section-theme] :global(.md-embed.md-software) {
+  --sp-bg: var(--bg);
+  --sp-card: var(--card);
+  --sp-line: var(--border);
+  --sp-row: color-mix(in srgb, var(--card) 92%, var(--primary));
+  --sp-text: var(--text);
+  --sp-muted: var(--muted);
+  --sp-band: #29213d;
+  --sp-shadow: 0 16px 38px -28px color-mix(in srgb, var(--primary) 55%, #1a1424);
+  --md-accent: var(--accent-ink);
+  --md-card: var(--sp-card);
+  --md-line: var(--sp-line);
+  --md-text: var(--sp-text);
+  --md-muted: var(--sp-muted);
+  --md-soft: var(--sp-row);
+  color: var(--sp-text);
+  background:
+    radial-gradient(65% 32rem at 88% 0%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 76%),
+    var(--sp-bg);
+}
+
+.scope[data-section-theme] {
+  display: flow-root;
+  --site-accent: var(--accent-ink);
+}
+
+:global(.md-software):has(> .scope[data-section-theme]) { padding-block-end: 0; }
+:global(.md-software) > .scope[data-section-theme] { padding-block-end: 96px; }
+
+.scope[data-section-theme] :global(.sp-hero-band) {
+  background: radial-gradient(65% 130% at 92% 10%, #4b3b66, transparent 78%), var(--sp-band);
+}
+
+.scope[data-section-theme] :global(.sp-hero-text h1) { overflow-wrap: anywhere; }
+.scope[data-section-theme] :global(.br-tone-dark .br-eyebrow) { color: inherit; }
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.md-chips a.is-active),
+  :global(.sp-row-cta), :global(.sp-more-btn), :global(.sp-ranked li:nth-child(-n+3) b), :global(.sp-pager b),
+  :global(.sp-tablist button[aria-selected='true']), :global(.sp-pass), :global(.sp-btn.is-orange),
+  :global(.md-go:not(.is-stream):not(.is-locked))) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-accent) !important;
+}
+
+.scope[data-section-theme] :is(:global(.sp-row-cta:hover), :global(.md-go:not(.is-stream):not(.is-locked):hover)) {
+  filter: brightness(1.05);
+}
+
+.scope[data-section-theme] :global(.sp-btn.is-teal) {
+  background: #e5dcfa;
+  color: #2c243a;
+}
+
+.scope[data-section-theme] :global(.sp-release-detail-head) {
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--sp-line);
+}
+
+.scope[data-section-theme] :is(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.scope[data-section-theme] :global(.sp-hero-band) :is(a, button):focus-visible { outline-color: #e5dcfa; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-section-theme] :is(:global(.sp-tile), :global(.sp-btn), :global(.sp-row-cta), :global(.sp-more-btn), :global(.md-go)) {
+    transition: none;
+    transform: none;
+  }
+}

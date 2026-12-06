@@ -411,7 +411,7 @@ body:has(.mu-player) { padding-block-end: 96px; }
 .cn-imdb small { color: var(--md-muted); font-weight: 600; }
 .cn-imdb.is-large span { font-size: 1.15rem; }
 .cn-badge { padding: 3px 9px; border-radius: 7px; font-size: .74rem; font-weight: 800; background: rgba(255, 255, 255, .12); color: #fff; }
-.cn-badge.is-dub { background: #16a34a; }
+.cn-badge.is-dub { background: #16a34a; color: #071a0b; }
 .cn-badge.is-sub { background: #2563eb; }
 .cn-age { padding: 2px 8px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 6px; font-weight: 800; font-size: .78rem; }
 .cn-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 6px; }

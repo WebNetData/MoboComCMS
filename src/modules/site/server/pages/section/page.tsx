@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
+import MediaThemeScope from '@/components/media/MediaThemeScope'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import { getPublicNavigationPages } from '@/modules/site/server/navigation'
@@ -27,13 +28,14 @@ export async function ThemePageView({ meta, doc, preview }: { meta: ThemeTemplat
     ? { route: 'section' as const, sectionSlug: placement.slug }
     : placement.kind === 'none' ? { route: 'page' as const } : { route: placement.kind }
   const builderContext = { postCategoryId: placement.postCategoryId, productCategoryId: placement.productCategoryId }
+  const content = <main className="br-page-main" data-solution={meta.solution}>
+    {doc
+      ? <BuilderRenderer doc={doc} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, meta.id)} context={builderContext} />
+      : isPreview(preview) ? <div className="br-container"><div className="br-img-ph br-video-ph">{locale === 'fa' ? 'صفحهٔ خالی — یک بخش یا بلوک اضافه کنید' : 'Blank page — add a section or block'}</div></div> : null}
+  </main>
   return <>
     <ThemeHeader context={context} choice={doc?.layout?.header} theme={theme} locale={locale} navPages={navPages} builderContext={builderContext} preview={preview} />
-    <main className="br-page-main" data-solution={meta.solution}>
-      {doc
-        ? <BuilderRenderer doc={doc} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, meta.id)} context={builderContext} />
-        : isPreview(preview) ? <div className="br-container"><div className="br-img-ph br-video-ph">{locale === 'fa' ? 'صفحهٔ خالی — یک بخش یا بلوک اضافه کنید' : 'Blank page — add a section or block'}</div></div> : null}
-    </main>
+    <MediaThemeScope section={placement.kind === 'section' ? placement.slug : undefined} appearance={theme}>{content}</MediaThemeScope>
     <ThemeFooter context={context} choice={doc?.layout?.footer} locale={locale} navPages={navPages} builderContext={builderContext} preview={preview} />
   </>
 }

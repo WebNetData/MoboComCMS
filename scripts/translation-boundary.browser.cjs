@@ -27,17 +27,21 @@ const googleStub = `
   window.mcTranslateInit();
 `
 
-async function openContext(browser, { token, theme = 'light', width = 1440, translated = false, ...options } = {}) {
+async function openContext(browser, { token, theme = 'light', width = 1440, translated = false, provider = 'success', ...options } = {}) {
   const context = await browser.newContext({
     baseURL, ignoreHTTPSErrors: true, viewport: { width, height: width < 600 ? 844 : 1000 },
     locale: 'en-US', colorScheme: theme, ...options,
   })
   const attempts = []
+  let currentProvider = provider
   await context.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.origin === origin) return route.continue()
     if (url.origin === 'https://translate.google.com' && url.pathname === '/translate_a/element.js') {
       attempts.push(url.pathname)
+      if (currentProvider === 'abort') return route.abort()
+      if (currentProvider === 'throw') return route.fulfill({ contentType: 'application/javascript', body: 'window.google={translate:{TranslateElement:function(){throw new Error("fixture")}}}; window.mcTranslateInit();' })
+      if (currentProvider === 'missing') return route.fulfill({ contentType: 'application/javascript', body: '/* no callback */' })
       return route.fulfill({ contentType: 'application/javascript', body: googleStub })
     }
     return route.abort()
@@ -47,7 +51,44 @@ async function openContext(browser, { token, theme = 'light', width = 1440, tran
   if (token) cookies.push({ name: '__Secure-next-auth.session-token', value: token, secure: true, url: baseURL })
   await context.addCookies(cookies)
   await context.addInitScript(() => { window.mobocomTranslationDocument = Math.random() })
-  return { context, attempts, page: await context.newPage() }
+  return { context, attempts, page: await context.newPage(), setProvider: value => { currentProvider = value } }
+}
+
+async function providerFailure(browser, report) {
+  for (const provider of ['abort', 'throw', 'missing']) {
+    const { context, page, attempts, setProvider } = await openContext(browser, { translated: true, width: 390, provider })
+    try {
+      assert.equal((await page.goto('/')).status(), 200)
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-translation-failed'), null, { timeout: 20_000 })
+      assert.equal(await page.locator('html').getAttribute('dir'), 'rtl')
+      assert.equal(await page.locator('html').getAttribute('lang'), 'fa')
+      assert.equal(await page.locator('html').getAttribute('data-translated'), null)
+      assert.equal(await page.locator('#mc-translate-script').count(), 0)
+      assert.match(await page.locator('main h1, h1').first().innerText(), /[\u0600-\u06ff]/)
+      assert.equal(attempts.length, 1)
+      assert.ok((await context.cookies()).some(cookie => cookie.name === 'googtrans' && cookie.value === '/fa/en'))
+      await page.locator('.mc-lang-button').click()
+      assert.equal(await page.locator('.mc-lang-option[lang="fa"]').getAttribute('aria-selected'), 'true')
+      if (provider === 'throw') {
+        await page.locator('.mc-lang-option[lang="fa"]').click()
+        await page.waitForFunction(() => document.documentElement.dir === 'rtl' && !document.documentElement.hasAttribute('data-translation-failed'))
+        assert.equal((await context.cookies()).some(cookie => cookie.name === 'googtrans'), false)
+        assert.equal(attempts.length, 1, 'choosing original Persian after failure does not reload the provider')
+        report.push({ providerFailure: provider, fallback: 'original Persian', attempts: attempts.length })
+        continue
+      }
+      setProvider('success')
+      await page.locator('.mc-lang-option[lang="en"]').click()
+      await expectPublicTranslation(page)
+      assert.equal(attempts.length, 2)
+      assert.equal(await page.locator('#mc-translate-script').count(), 1)
+      await page.locator('.mc-lang-button').click()
+      await page.locator('.mc-lang-option[lang="fa"]').click()
+      await page.waitForFunction(() => document.documentElement.dir === 'rtl' && !document.documentElement.hasAttribute('data-translation-failed'))
+      assert.equal((await context.cookies()).some(cookie => cookie.name === 'googtrans'), false)
+      report.push({ providerFailure: provider, fallback: 'original Persian', attempts: attempts.length })
+    } finally { await context.close() }
+  }
 }
 
 async function expectPublicTranslation(page) {
@@ -258,6 +299,7 @@ async function main() {
   const report = []
   try {
     await navigation(browser, report)
+    await providerFailure(browser, report)
     await privateSurfaces(browser, sessions, report)
     await crossTabAndChat(browser, sessions, report)
     await visualChecks(browser, report)

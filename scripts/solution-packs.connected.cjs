@@ -33,7 +33,7 @@ function load(relative) {
     if (name === '@/extensions/generated/catalog') return { extensionCatalog: catalog, extensionById: new Map(catalog.map(item => [item.id, item])), extensionPermissionIds: [] }
     if (name === '@/extensions/generated/server-registry') return { serverPlugins: {} }
     if (name === '@/themes/generated/catalog') return { codeThemeCatalog: [] }
-    if (name === '@/themes/registry') return { bundledThemes: [] }
+    if (name === '@/themes/registry') return { bundledThemes: [], bundledThemeCatalog: [], sectionThemes: [], isSectionThemeId: id => id === 'businesses-editorial' }
     if (name === 'react') return { cache: fn => fn }
     if (name === '@/modules/catalog/server/storefront') return { isStoreEnabled: async () => false }
     if (name === '@/modules/public-api/server/availability') return { isPublicApiEnabled: async () => false }

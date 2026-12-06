@@ -36,7 +36,7 @@ async function prepare(c, row) {
         fs.mkdirSync(stage, { mode: 0o700 });
         fs.mkdirSync(copied, { mode: 0o755 });
         fs.chownSync(copied, c.runtimeUid, c.runtimeGid);
-        command('/usr/bin/docker', ['run', '--rm', '--network', 'none', '--user', c.runtimeUid + ':' + c.runtimeGid, '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--memory', '384m', '--cpus', '1', '--mount', 'type=volume,source=' + row.volume + ',target=/artifact,readonly', '--mount', 'type=bind,source=' + copied + ',target=/target', '--mount', 'type=bind,source=' + p.TOOLS + ',target=/tools,readonly', '--entrypoint', 'node', c.dependencyImage, '/tools/export.cjs'], { timeout: 180000 });
+        command('/usr/bin/docker', ['--host', 'unix:///var/run/docker.sock', 'run', '--rm', '--pull', 'never', '--network', 'none', '--user', c.runtimeUid + ':' + c.runtimeGid, '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--memory', '384m', '--cpus', '1', '--mount', 'type=volume,source=' + row.volume + ',target=/artifact,readonly', '--mount', 'type=bind,source=' + copied + ',target=/target', '--mount', 'type=bind,source=' + p.TOOLS + ',target=/tools,readonly', '--entrypoint', 'node', c.dependencyImage, '/tools/export.cjs'], { timeout: 180000 });
         // Parent stays root0700 until every code entry is locked; the app cannot race this walk.
         lockCode(copied);
         check(await require('./seal.cjs').sealDirectory(copied) === row.artifact, 'Copied runtime differs from the approved bytes');
@@ -56,6 +56,17 @@ async function prepare(c, row) {
             fs.symlinkSync(source, target);
     }
     return { directory, unit: runtimeUnit(id), cache };
+}
+async function verifyRetained(current) {
+    if (current.id === 'native') {
+        check(current.port === 3000 && !current.unit && !current.directory, 'Invalid native fallback');
+        return;
+    }
+    const directory = path.join(RELEASES, p.runId(current.id));
+    check(current.directory === directory && current.unit === runtimeUnit(current.id) && /^[a-f0-9]{64}$/.test(current.artifact || ''), 'Invalid retained runtime identity');
+    p.owned(RELEASES);
+    check(p.owned(directory).isDirectory(), 'Invalid retained runtime directory');
+    check(await require('./seal.cjs').sealDirectory(directory) === current.artifact, 'Retained runtime bytes changed');
 }
 function start(c, current) {
     if (current.id === 'native')
@@ -90,4 +101,4 @@ function running(current) {
         return false;
     }
 }
-module.exports = { RELEASES, CACHE, runtimeUnit, unitText, prepare, start, stop, running };
+module.exports = { RELEASES, CACHE, runtimeUnit, unitText, prepare, verifyRetained, start, stop, running };

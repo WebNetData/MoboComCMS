@@ -9,6 +9,8 @@ import { activeReviewActor, ReviewError, reviewTransaction, type ReviewSnapshot 
 import { managementTargets } from './management-targets'
 import { withPersonalAi } from './admin-context'
 import { generate } from './client'
+import { operationOutcome } from './telemetry'
+import { issueDraftFeedback, verifyDraftFeedback } from './draft-feedback'
 
 type Tx = Prisma.TransactionClient
 type Input = Record<string, unknown>
@@ -53,19 +55,61 @@ export function listDeskTargets(req: NextRequest, input: Input) {
 export async function suggestDeskAction(req: NextRequest, input: Input) {
   const authorize = () => reviewTransaction(async tx => {
     const current = await context(tx, req, input)
-    const { command } = await selectTarget(tx, current, input)
+    const { command, target } = await selectTarget(tx, current, input)
     if (command !== 'TICKET_NOTE' && command !== 'TICKET_REPLY') throw new ReviewError('این نوع پیش‌نویس در دسترس نیست')
-    return { actorId: current.actor.id, internal: command === 'TICKET_NOTE' }
+    return { actorId: current.actor.id, reviewId: current.row.id, version: current.row.version, signal: current.signal,
+      target: target.id, stamp: target.stamp, command }
   })
-  const { actorId, internal } = await authorize()
+  const binding = await authorize()
+  const { actorId } = binding
   const response = await withPersonalAi(actorId, () => generate({
     system: 'متن فارسی ساده، کوتاه و قابل ویرایش بنویس. فقط JSON با کلید text برگردان. نام، زمان تحویل، علت وقفه، وعده، لینک و اطلاعات شخصی نساز.',
-    user: internal ? 'پیش‌نویس یادداشت داخلی برای بررسی یک تیکت باز بدون تغییر طی ۲۴ ساعت گذشته. از مسئول بخواه وضعیت را بررسی کند.' : 'پیش‌نویس محترمانه برای اطلاع به مشتری که تیکت باز است و در حال بررسی است. تعهد زمانی یا اعلام نتیجه نده.',
+    user: binding.command === 'TICKET_NOTE' ? 'پیش‌نویس یادداشت داخلی برای بررسی یک تیکت باز بدون تغییر طی ۲۴ ساعت گذشته. از مسئول بخواه وضعیت را بررسی کند.' : 'پیش‌نویس محترمانه برای اطلاع به مشتری که تیکت باز است و در حال بررسی است. تعهد زمانی یا اعلام نتیجه نده.',
     maxTokens: 300, json: true,
   }), 'operations')
-  const text = note(JSON.parse(response.text).text)
-  if ((await authorize()).actorId !== actorId) throw stale()
-  return { text }
+  let text: string
+  try { text = suggestedNote(response.text) } catch (error) {
+    await operationOutcome(response.observationId, 'format_invalid')
+    throw error
+  }
+  try { if ((await authorize()).actorId !== actorId) throw stale() } catch (error) {
+    if (error instanceof ReviewError) await operationOutcome(response.observationId, 'source_changed')
+    throw error
+  }
+  const observed = await operationOutcome(response.observationId, 'format_valid')
+  return observed && response.observationId ? { text, feedbackId: issueDraftFeedback(response.observationId, binding) } : { text }
+}
+
+export function rateDeskDraft(req: NextRequest, input: Input) {
+  const rating = input.rating
+  if (rating !== 'useful' && rating !== 'needs_changes') throw new ReviewError('گزینهٔ بازخورد معتبر نیست', 422)
+  return reviewTransaction(async tx => {
+    const current = await context(tx, req, input)
+    const { command, target } = await selectTarget(tx, current, input)
+    if (command !== 'TICKET_NOTE' && command !== 'TICKET_REPLY') throw stale()
+    const id = verifyDraftFeedback(input.feedbackId, { actorId: current.actor.id, reviewId: current.row.id, version: current.row.version,
+      signal: current.signal, target: target.id, stamp: target.stamp, command })
+    const where = { id, purpose: 'operations', kind: 'text', status: 'SUCCEEDED', outcome: 'format_valid' }
+    const claim = await tx.aiInvocation.updateMany({ where: { ...where, humanFeedback: null }, data: { humanFeedback: rating } })
+    if (claim.count === 1) {
+      await auditAdminStrict({ req, actor: current.actor, action: 'ai.management.draft_feedback',
+        targetType: 'ai-invocation', targetId: id, metadata: { rating } }, tx)
+    } else {
+      const saved = await tx.aiInvocation.findFirst({ where, select: { humanFeedback: true } })
+      if (saved?.humanFeedback !== rating) throw stale()
+    }
+    return { rating }
+  })
+}
+
+function suggestedNote(value: string) {
+  const invalid = () => new ReviewError('قالب پیش‌نویس معتبر نیست')
+  // Match exactly one string member before parsing so duplicate keys cannot collapse silently.
+  if (value.length > 8192 || !/^\s*\{\s*"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}\s*$/.test(value)) throw invalid()
+  let parsed: Record<string, unknown>
+  try { parsed = JSON.parse(value) } catch { throw invalid() }
+  if (!Object.hasOwn(parsed, 'text')) throw invalid()
+  return note(parsed.text)
 }
 
 function note(value: unknown) {

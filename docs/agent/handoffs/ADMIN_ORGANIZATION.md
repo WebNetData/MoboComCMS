@@ -2,6 +2,14 @@
 
 Owner, 2026-11-13: «سیستم اصولی و مرتب باید توسعه داده بشه؛ کارمندها و خودم نباید گیج بشیم؛ پروژه ماژولار است. توسعه را در معماری موبوکام ثبت کن تا ایجنت بعدی ادامه بدهد.» This file is the continuation source for Admin information architecture (IA), staff roles and putting a feature in its own module. It records rules, what is done with its evidence, and the next slices. It does not claim that the whole Admin is finished.
 
+## Admin appearance — 2026-12-05
+
+Site Studio assigns the optional graphite theme to the existing Admin shell
+and its permission-filtered navigation. Chromium checked the tools directory
+for an owner and limited staff before and after the assignment. The member
+and guest continuations and the separate Core recovery entry were also run.
+[Theme evidence and rollback](VISUAL_SITE_STUDIO.md#admin-dashboard-section-theme--2026-12-05)
+
 ## Rules (keep them in every slice)
 
 1. **Organize by job, not by builder.** A link sits where the person doing that work looks for it. Each module names its own area in its manifest (`adminMenu.area`, one of `EXTENSION_ADMIN_AREAS` in `platform/extensions/contracts.ts`). Core groups live in `src/app/admin/layout.tsx` (`CORE`), and the areas and their order in `components/admin/navigation/groups.ts` (`CONTROL_AREAS`).

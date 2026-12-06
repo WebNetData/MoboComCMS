@@ -14,6 +14,7 @@ import { db } from '@/platform/database/prisma'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import SectionBarSlot from '@/components/site/SectionBarSlot'
 import StoreSlider from '@/components/store/StoreSlider'
+import StoreThemeScope from '@/components/store/StoreThemeScope'
 import { StoreIcon, type StoreIconName } from '@/components/store/StoreIcons'
 import { sized, srcSet } from '@/shared/media/image'
 import {
@@ -51,7 +52,9 @@ export default async function ProductsPage({ searchParams: searchParamsPromise, 
     return <>
       <ThemeHeader context={SHOP_CONTEXT} choice={placed.doc.layout?.header} theme={theme} locale={locale} navPages={navPages} preview={preview} />
       <SectionBarSlot section="shop" />
-      <main className="br-page-main"><BuilderRenderer doc={placed.doc} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, placed.meta.id)} /></main>
+      <StoreThemeScope appearance={theme}>
+        <main className="br-page-main"><BuilderRenderer doc={placed.doc} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, placed.meta.id)} /></main>
+      </StoreThemeScope>
       <ThemeFooter context={SHOP_CONTEXT} choice={placed.doc.layout?.footer} locale={locale} navPages={navPages} preview={preview} />
     </>
   }
@@ -59,9 +62,11 @@ export default async function ProductsPage({ searchParams: searchParamsPromise, 
   return <>
     <ThemeHeader context={SHOP_CONTEXT} theme={theme} locale={locale} navPages={navPages} preview={preview} />
     <SectionBarSlot section="shop" searchValue={query.q} />
-    <main className="sx-page">
-      {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing />}
-    </main>
+    <StoreThemeScope appearance={theme}>
+      <main className="sx-page">
+        {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing />}
+      </main>
+    </StoreThemeScope>
     <ThemeFooter context={SHOP_CONTEXT} locale={locale} navPages={navPages} preview={preview} />
   </>
 }

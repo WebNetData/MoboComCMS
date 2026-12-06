@@ -22,11 +22,17 @@ test('fixed server repair rejects stale facts and arbitrary commands before touc
     const f = fixture();
     try {
         let proof = { repairId: 'reload-proxy', diagnosticHash: 'wrong', runtimeId: 'native' };
-        const current = { id: 'native', port: 3000 }, d = { active: () => current, approval: () => proof, healthy: async () => true };
+        let packageSwitchPending = false;
+        const current = { id: 'native', port: 3000 }, d = { active: () => current, approval: () => proof, healthy: async () => true,
+            requireSettledPackageRoute() { if (packageSwitchPending) throw new Error('A Package routing receipt needs reconciliation'); } };
         const repair = load('scripts/engineering/repair.cjs', { './protocol.cjs': f.p, './workspace.cjs': f.w, './deployment.cjs': d });
         const diagnosticHash = repair.identity(f.c, current);
         f.records.set(f.id, { id: f.id, phase: 'repairing', diagnosticHash, runtimeId: 'native', allowedRepairs: ['reload-proxy'] });
         f.calls.length = 0;
+        packageSwitchPending = true;
+        await assert.rejects(repair.repair(f.c, f.id), /needs reconciliation/);
+        assert.equal(f.calls.length, 0);
+        packageSwitchPending = false;
         await assert.rejects(repair.repair(f.c, f.id), /Diagnostic changed/);
         assert.equal(f.calls.length, 0);
         proof = { ...proof, diagnosticHash, repairId: 'arbitrary-shell' };

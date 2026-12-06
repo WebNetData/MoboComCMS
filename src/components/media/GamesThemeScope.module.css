@@ -1,0 +1,113 @@
+.scope { display: contents; }
+
+.scope[data-section-theme],
+:global(html[data-theme]) .scope[data-section-theme] :global(.md-embed.md-games) {
+  --gx-bg: var(--bg);
+  --gx-card: var(--card);
+  --gx-card-2: color-mix(in srgb, var(--card) 92%, var(--primary));
+  --gx-line: var(--border);
+  --gx-text: var(--text);
+  --gx-muted: var(--muted);
+  --gx-red: var(--primary);
+  --gx-franchise-year: var(--accent-ink);
+  --gx-red-dark: color-mix(in srgb, var(--primary) 88%, var(--text));
+  --gx-purple: color-mix(in srgb, var(--primary) 72%, var(--text));
+  --gm-violet: var(--gx-purple);
+  --md-accent: var(--primary);
+  --md-card: var(--gx-card);
+  --md-line: var(--gx-line);
+  --md-text: var(--gx-text);
+  --md-muted: var(--gx-muted);
+  --md-soft: var(--gx-card-2);
+  color: var(--text);
+  background:
+    radial-gradient(65% 34rem at 85% 0%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 76%),
+    var(--bg);
+}
+
+.scope[data-section-theme] {
+  display: flow-root;
+  --site-accent: var(--accent-ink);
+}
+
+:global(.md-games):has(> .scope[data-section-theme]) { padding-block-end: 0; }
+:global(.md-games) > .scope[data-section-theme] { padding-block-end: 96px; }
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.gm-detail-hero .gm-hero-shade), :global(.gv-fr-veil), :global(.gx-review-veil)) {
+  background: linear-gradient(to top, var(--gx-bg) 4%, color-mix(in srgb, var(--gx-bg) 93%, transparent) 55%,
+    color-mix(in srgb, var(--gx-bg) 72%, transparent));
+}
+
+.scope[data-section-theme] :is(:global(.gm-detail-info), :global(.gv-fr-inner)) h1 {
+  color: var(--gx-text);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: 0 0 1.5rem var(--gx-bg);
+}
+
+.scope[data-section-theme] :global(.br-tone-dark .br-eyebrow) { color: inherit; }
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.gv-lead), :global(.gv-notes),
+  :global(.gv-score-copy p), :global(.gv-fr-desc), :global(.gv-fr-card p), :global(.gv-review .md-prose)) {
+  color: var(--gx-text);
+}
+
+.scope[data-section-theme] :is(:global(.gx-hero-cta), :global(.gx-title a:hover), :global(.gx-sorts a.is-active),
+  :global(.gx-hero-arrow), :global(.gx-score), :global(.gx-search > button), :global(.gv-seg a.is-active),
+  :global(.gx-tabs button[aria-selected='true']), :global(.md-pager b), :global(.gv-verdict-score)) {
+  color: var(--on-accent);
+}
+
+.scope[data-section-theme] :global(.gx-hero-cta) {
+  background: var(--primary);
+  box-shadow: 0 10px 24px -10px var(--primary);
+}
+
+.scope[data-section-theme] :is(:global(.gx-btn), :global(.gm-btn-primary), :global(.md-go:not(.is-stream):not(.is-locked))) {
+  color: var(--on-accent) !important;
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :global(.gx-btn.is-purple:hover) { background: var(--gx-red-dark); }
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.gm-btn-ghost), :global(.cn-btn-ghost)) {
+  color: var(--gx-text) !important;
+  border-color: var(--gx-line);
+  background: var(--gx-card);
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.gm-btn-ghost:hover), :global(.cn-btn-ghost:hover)) {
+  color: var(--on-accent) !important;
+  background: var(--gx-purple);
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :global(.gv-library-buttons button.is-on) { color: var(--on-accent); }
+
+.scope[data-section-theme] :is(:global(.gv-library-hours .input), :global(.gv-library-buttons :is(button, a):not(.is-on)),
+  :global(.gm-platforms :is(a, em)), :global(.gv-fr-stats > span)) {
+  color: var(--gx-text);
+  border-color: var(--gx-line);
+  background: var(--gx-card);
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.gv-secnav), :global(.gx-review-band)) { background-color: var(--gx-card); }
+
+.scope[data-section-theme] :is(:global(.gv-secnav a:hover), :global(.gv-secnav a:focus-visible),
+  :global(.gx-chips a:hover), :global(.gx-sorts a:not(.is-active):hover), :global(.gv-library-note a)) {
+  color: var(--gx-text);
+}
+
+.scope[data-section-theme] :is(:global(.gv-link), :global(.gx-posts .gx-posts-archive)) { color: var(--accent-ink) !important; }
+
+.scope[data-section-theme] :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-section-theme] :is(:global(.gx-cover-art img), :global(.gx-platform-card),
+    :global(.gx-genre), :global(.gx-btn), :global(.gx-hero-dots button)),
+  .scope[data-section-theme] :global(.gx-platform-card)::after {
+    transition: none;
+    animation: none;
+  }
+}

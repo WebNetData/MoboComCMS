@@ -1,0 +1,55 @@
+.scope { display: contents; }
+
+.scope[data-section-theme] {
+  display: flow-root;
+  --cm-card: var(--card);
+  --cm-soft: color-mix(in srgb, var(--card) 90%, var(--accent));
+  --cm-line: var(--border);
+  --cm-text: var(--text);
+  --cm-muted: var(--muted);
+  --cm-accent: var(--accent);
+  --cm-accent-soft: color-mix(in srgb, var(--accent) 12%, var(--card));
+  --cm-on-accent: var(--on-accent);
+  padding-block-end: 56px;
+  background: var(--bg);
+  color: var(--cm-text);
+}
+
+:global(.md-community):has(> .scope[data-section-theme]) { padding-block-end: 0; }
+
+.scope[data-section-theme] :is(:global(.cm-post), :global(.cm-card), :global(.cm-people.is-grid li)) {
+  box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--cm-text) 26%, transparent);
+}
+
+.scope[data-section-theme] :global(.cm-cover-img[style*='--cm-seed']) {
+  background-image:
+    radial-gradient(80% 130% at 90% 0%, color-mix(in srgb, var(--cm-seed) 55%, transparent), transparent 70%),
+    radial-gradient(70% 120% at 0% 100%, color-mix(in srgb, var(--cm-accent) 48%, transparent), transparent 76%),
+    linear-gradient(140deg, var(--cm-soft), var(--bg));
+}
+
+.scope[data-section-theme] :global(.cm-hero-copy h1) {
+  overflow-wrap: anywhere;
+}
+
+.scope[data-section-theme] :global(.cm-join) {
+  background: radial-gradient(80% 140% at 100% 0%, var(--cm-accent-soft), var(--cm-card));
+}
+
+.scope[data-section-theme] :global(.cm-composer:focus-within) {
+  border-color: var(--cm-accent);
+}
+
+.scope[data-section-theme] :is(:global(.cm-composer-text), :global(.cm-seg a),
+  :global(.cm-tabs a), :global(.cm-side-nav a), :global(.cm-person-copy a)):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.scope[data-section-theme] :global(.cm-composer-text:focus-visible) {
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-section-theme] :is(:global(.cm-btn), :global(.cm-follow), :global(.cm-act)) { transition: none; }
+}

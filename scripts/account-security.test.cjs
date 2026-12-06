@@ -16,6 +16,29 @@ const userGroups = load('src/modules/account/domain/user-groups')
 const audiences = load('src/modules/account/domain/item-audience')
 const sectionAudience = load('src/modules/account/domain/section-access')
 
+test('Google recovery return uses the exact core scope and keeps the ticket in the fragment', () => {
+  const { googleTicketReturn, isRecoveryLogin } = load('src/modules/identity/domain/recovery-login')
+  const ticket = 'ticket-value'
+  assert.equal(googleTicketReturn(ticket, '/dashboard'), '/login/google#ticket=ticket-value&next=%2Fdashboard')
+  const url = new URL(googleTicketReturn(ticket, '/admin/recovery'), 'https://example.test')
+  assert.equal(url.search, '?next=%2Fadmin%2Frecovery')
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get('ticket'), ticket)
+  assert.equal(isRecoveryLogin('GET', url.pathname, url.searchParams), true)
+  for (const search of ['next=%2Fadmin%2Frecovery&x=1', 'next=%2Fadmin%2Frecovery&next=%2Fadmin%2Frecovery', 'next=%2Fadmin%2Frecovery%2F']) assert.equal(isRecoveryLogin('GET', '/login/google', new URLSearchParams(search)), false)
+  assert.equal(isRecoveryLogin('POST', '/login/google', url.searchParams), false)
+})
+
+test('Telegram recovery presentation admits only a structurally valid unambiguous callback', () => {
+  const { isRecoveryLogin } = load('src/modules/identity/domain/recovery-login')
+  const path = '/login/telegram/callback'
+  const signed = 'next=%2Fadmin%2Frecovery&id=123&auth_date=123&hash=abc'
+  assert.equal(isRecoveryLogin('GET', path, new URLSearchParams(signed)), true)
+  for (const query of ['next=%2Fadmin%2Frecovery', signed + '&next=%2Fadmin%2Frecovery', signed + '&hash=duplicate', 'next=%2Fdashboard&id=123&auth_date=123&hash=abc']) {
+    assert.equal(isRecoveryLogin('GET', path, new URLSearchParams(query)), false)
+  }
+  assert.equal(isRecoveryLogin('POST', path, new URLSearchParams(signed)), false)
+})
+
 test('password login normalizes verified-mobile candidates and email without changing the credential contract', () => {
   const { loginIdentifier } = load('src/modules/identity/domain/login-identifier')
   for (const input of ['09123456789', '+989123456789', '00989123456789', '۰۹۱۲۳۴۵۶۷۸۹', '٠٩١٢٣٤٥٦٧٨٩']) assert.deepEqual(loginIdentifier(input), { kind: 'phone', value: '+989123456789' })
@@ -607,7 +630,7 @@ test('Google sign-in: claims, the chooser address, settings and the wiring aroun
   assert.match(read('src/app/api/login/google/callback/route.ts'), /GET_callback as GET/)
   assert.match(read('src/app/api/me/google/route.ts'), /GET_me as GET, DELETE_me as DELETE/)
   const http = read('src/modules/identity/server/http/google.ts')
-  assert.match(http, /\/login\/google#\$\{new URLSearchParams\(\{ ticket: outcome\.ticket/, 'the ticket travels in the fragment')
+  assert.match(http, /googleTicketReturn\(outcome\.ticket, outcome\.next\)/, 'the ticket travels in the fragment')
   assert.match(http, /sameSite: 'lax', path: COOKIE_PATH, maxAge: GOOGLE_FLOW_TTL_MS \/ 1000/)
   assert.match(read('src/modules/social/domain/egress.ts'), /key: 'google',[^\n]*hosts: \['oauth2\.googleapis\.com'\]/)
   assert.match(read('deploy/ubuntu/xray-config.cjs'), /google: \['full:oauth2\.googleapis\.com'\]/)

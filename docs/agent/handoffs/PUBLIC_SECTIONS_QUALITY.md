@@ -2,6 +2,57 @@
 
 This continues the magazine's public audit across every public section: cinema, games, software, music, the store, the site home and the magazine. It covers 24 pages, each in light and dark, at 1440 and 390 px.
 
+## Journal appearance option — 2026-12-05
+
+Magazine can inherit the site design or use «کهربای مجله» on its landing,
+archive and articles. The same Journal and Builder owners render the content.
+[Browser evidence and rollback](VISUAL_SITE_STUDIO.md#journal-section-theme--2026-12-05)
+
+## Persian fallback and journal author names — 2026-12-04
+
+An isolated Chromium run found that blocking the Google widget left the Persian
+home page marked LTR with one failed provider request. The translation plugin
+restores the document's source language and direction when script loading or
+initialization fails. A ten-second deadline covers a missing callback. The
+language menu reflects the Persian fallback and lets the visitor retry or clear
+the saved preference. The existing public-route gate still controls whether the
+widget may load.
+
+A separate Chromium baseline showed that the article byline and bio rendered a
+Latin author name with RTL direction in all eight combinations of linked or plain
+author, viewport and theme. The reader now isolates each displayed author name
+with the browser's automatic direction. The Persian labels, verified badge and
+profile link keep their existing markup and styling.
+
+Fresh PostgreSQL passed `page-lifecycle`, `editor-page-documents`,
+`journal-block-proposals` and `journal-admin-filters`. The 164 focused editor,
+navigation, content-control and journal-scheduling cases passed. React Doctor
+reported zero errors and five advisories on existing dialog markup and the
+article component's size, complexity and sequential reads. The architecture,
+security and locale checks passed. Both changes can be reverted in source
+without migrating content or changing the translation cookie format.
+
+Production compilation and runtime trace validation passed in 279.6 seconds.
+The Chromium translation suite recorded 65 observations, including an aborted
+provider request, throwing initializer and missing callback at 390 px, plus
+successful retry, explicit return to Persian and continued isolation of the
+private dashboards. Provider responses were intercepted locally. Eight Chromium
+article views at 390 and 1440 px in both themes confirmed the linked and plain
+author names became LTR, while the Persian labels and page kept RTL. Scoped axe
+and horizontal overflow checks passed. PostgreSQL still held both published
+fixture rows and their exact original author names. Mobile bio and desktop dark
+byline images were inspected against the approved layout.
+
+Chromium also read a published synthetic Page and Post with distinct titles and
+bodies for each language in PostgreSQL. With a saved manual English preference
+and `SITE_LOCALES=fa`, the body, metadata title and document used Persian/RTL.
+With `SITE_LOCALES=fa,en`, the same records used the stored English body and
+metadata title with English/LTR. The public CMS responses returned both title
+and body fields in both runs. An earlier run with only a bare locale cookie
+was superseded by the supported manual preference because device selection may
+replace a cookie without the manual marker. Keep the existing reader branches,
+columns and API fields until a compatible migration covers both deployments.
+
 ## Seller catalogue and storefront images — 2026-12-04
 
 Continued from `5391101e`. The seller catalogue uses labelled cards when its content area is narrow and a semantic table at desktop width. The filter buttons and counts use the existing theme colors with separate foregrounds. Stock, currency, approval, metrics and actions each have visible labels. Empty search has a reset action. A failed list read has an announced error and keyboard retry that holds the current search. A replaced list request is aborted so it cannot overwrite newer results.

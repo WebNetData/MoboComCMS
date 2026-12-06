@@ -69,3 +69,54 @@ Doctor and exact tested source hashes. Broader build once when practical, no
 full release stack after every edit or live paid provider. Report implemented
 coverage and gaps honestly; do not claim compatibility with every Elementor
 third-party add-on, arbitrary root code, or unexecuted host/provider checks.
+
+## Unified child theme authoring
+
+Studio can create a named local child from a registered Unified code theme.
+Store the child as an existing Site Config theme with `extends` identifying
+its code parent and a snapshot of the parent's light and dark palette and
+radius. Keep the parent and the previously active theme intact. Editing a
+named child changes that copy in the current Studio draft. Publish through
+the existing configuration revision and audit flow. Theme history can restore
+the earlier assignment and theme list.
+
+Use the existing design tab to edit and preview the child. New identifiers
+must be unique across the bundled, custom and installed catalogs. The form
+uses the existing id, name and palette rules. Section themes keep their own
+targeted assignment and licensing rules. A child palette adds no template,
+code or shared navigation by itself. A future scoped child can reuse the
+Section package contract once its inheritance and entitlement rules are set.
+
+Verify a named child starts with the parent's design and is inactive publicly
+before publication. The shared chrome and routes must work after selection.
+Exercise rejected duplicate and Section ids, Persian keyboard access, mobile
+width, contrast, publication against a stale revision and history restore.
+
+## Read-only Studio preview traffic
+
+Recognize the preview only when the browser requests an iframe from the
+same-origin Studio parent on a route with its explicit preview marker. Derive
+the rendering mode from the actual request. Normal visits and other frames
+keep the live behavior. The preview keeps the public page's layout and current
+authorizations and avoids shared caches, analytics, promotional impression
+counts, automatic pop-ups and executing site custom scripts. Editor color
+messages still update the preview. Keep the public/restricted page boundary
+and do not add a preview identity or paid operation.
+
+Verify actual authenticated Studio iframes, a regular visitor on the same
+route, disabled preview module cases and document headers. Capture requests
+and verify representative analytics and pop-up counters with synthetic data.
+
+## Managed copy for the default footer
+
+Edit the existing introduction and support-card copy in Studio's Public
+Text tab. Each slot has a stable key in the current SiteConfig Copy map.
+The default MoboCom footer reads its scoped value first, then any existing
+shared copy override, then the original shipped text. The form edits Persian
+and retains stored locale values. Show the effective draft inside Studio
+before publication. Reset removes the footer's override and falls back
+through the same reader. Preserve the existing links and default layout.
+
+Use the existing SiteConfig publish, revision conflict, history and restore
+flows. Check keyboard navigation, narrow-width copy, public output before
+and after publishing, a stale Studio draft and the previous history version.

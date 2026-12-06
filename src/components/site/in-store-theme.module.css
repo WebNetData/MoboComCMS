@@ -1,0 +1,43 @@
+.scope { display: contents; }
+
+@media screen {
+  .scope[data-section-theme] {
+    display: flow-root;
+    --line: var(--border);
+    --admin-accent-text: var(--accent-ink);
+    --admin-muted-text: var(--muted);
+    --admin-action-surface: color-mix(in srgb, var(--accent) 45%, #21180e);
+    --site-on-accent: var(--on-accent);
+    --sds-theme-accent-soft: var(--primary-soft);
+    color: var(--text);
+  }
+
+  :global(html[data-theme='light']) .scope[data-section-theme] {
+    --admin-action-surface: var(--accent);
+  }
+
+  .scope[data-section-theme-target='retail'][data-section-theme]
+    :is(:global(.cd-step > header), :global(.cd-session-head)) {
+    border-block-end-color: var(--border);
+  }
+
+  .scope[data-section-theme-target='retail'][data-section-theme] :global(.cd-step-mark) {
+    color: var(--accent-ink);
+    background: color-mix(in srgb, var(--accent) 10%, var(--card));
+  }
+
+  .scope[data-section-theme-target='repair'][data-section-theme]:has(:global(.repair-tracking)) {
+    background:
+      radial-gradient(75% 30rem at 90% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+      var(--bg);
+  }
+
+  .scope[data-section-theme-target='repair'][data-section-theme] :global(.repair-tracking__card) {
+    box-shadow: 0 16px 34px -25px color-mix(in srgb, var(--accent) 55%, var(--text));
+  }
+
+  .scope[data-section-theme] :is(button, input, select, textarea, a):focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 3px;
+  }
+}

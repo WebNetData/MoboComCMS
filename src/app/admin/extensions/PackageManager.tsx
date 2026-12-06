@@ -4,6 +4,7 @@ import Icon from '@/components/site/Icon'
 
 import type { PackageRow } from './package-types'
 import PackageCard from './PackageCard'
+import CodePackageReview from './CodePackageReview'
 export type { PackageRow } from './package-types'
 
 type CodeStatus = { mode: 'git' | 'local' | 'off'; ready: boolean; detail: string; deployHook: boolean; owner: boolean }
@@ -17,6 +18,7 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
   const [builtins, setBuiltins] = useState<Builtin[]>([])
   const [busy, setBusy] = useState('')
   const [open, setOpen] = useState('')
+  const [reviewId, setReviewId] = useState('')
   const [drag, setDrag] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -57,7 +59,15 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
     const form = new FormData()
     form.append('file', file)
     const data = await call('upload', () => fetch('/api/admin/packages', { method: 'POST', body: form }), L('Package installed.', 'بسته نصب شد.'))
-    if (data?.package) setMessage({ text: data.upgraded ? L(`${data.package.manifest.name} was updated to v${data.package.manifest.version}.`, `«${data.package.manifest.name}» به نسخهٔ ${data.package.manifest.version} به‌روز شد.`) : data.package.manifest.solutionPack ? L('Solution Pack installed. Review its configuration before applying it.', 'بستهٔ راه‌اندازی نصب شد؛ پیش از اعمال، پیکربندی آن را بررسی کنید.') : data.package.manifest.runtime === 'code' ? L(`${data.package.manifest.name} was uploaded. Apply trusted source, then review the build and deployment before activation.`, `«${data.package.manifest.name}» آپلود شد. سورس مورد اعتماد را اعمال کنید و پیش از فعال‌سازی، build و استقرار را بررسی کنید.`) : L(`${data.package.manifest.name} is installed. Turn it on when you are ready.`, `«${data.package.manifest.name}» نصب شد. هر وقت آماده بودید فعالش کنید.`), error: false })
+    if (data?.package) {
+      const { name, version, solutionPack, runtime, design } = data.package.manifest
+      let text = L(`${name} is installed. Turn it on when you are ready.`, `«${name}» نصب شد. هر وقت آماده بودید فعالش کنید.`)
+      if (data.upgraded) text = L(`${name} was updated to v${version}.`, `«${name}» به نسخهٔ ${version} به‌روز شد.`)
+      else if (design?.sectionTarget) text = L(`${name} is installed. Assign it to its section in Studio.`, `«${name}» نصب شد. قالب را در استودیو برای بخش مقصد انتخاب کنید.`)
+      else if (solutionPack) text = L('Solution Pack installed. Review its configuration before applying it.', 'بستهٔ راه‌اندازی نصب شد؛ پیش از اعمال، پیکربندی آن را بررسی کنید.')
+      else if (runtime === 'code') text = L(`${name} was uploaded. Apply trusted source, then review the build and deployment before activation.`, `«${name}» آپلود شد. سورس مورد اعتماد را اعمال کنید و پیش از فعال‌سازی، build و استقرار را بررسی کنید.`)
+      setMessage({ text, error: false })
+    }
     if (input.current) input.current.value = ''
   }
 
@@ -73,10 +83,7 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
       await call(row.id, () => fetch(`/api/admin/packages/${row.id}/apply`, { method: 'POST' }), L('Cancellation completed; package data and backup retained.', 'لغو کامل شد؛ داده‌ها و نسخهٔ پشتیبان بسته حفظ شدند.'))
       return
     }
-    const where = code?.mode === 'git' ? L(`The source is committed to ${code.detail}; a commit does not confirm deployment.`, `سورس در ${code.detail} ثبت می‌شود؛ commit به معنی استقرار نیست.`) : L('The local source is written; a reviewed build and restart are needed.', 'سورس محلی نوشته می‌شود؛ build بازبینی‌شده و راه‌اندازی دوباره لازم است.')
-    if (!window.confirm(L(`Apply the code of ${row.manifest.name}? Code packages have full server access; apply only trusted code. ${where}`, `کد «${row.manifest.name}» اعمال شود؟ بسته‌های کددار به کل سرور دسترسی دارند؛ فقط کد مورد اعتماد را اعمال کنید. ${where}`))) return
-    const data = await call(row.id, () => fetch(`/api/admin/packages/${row.id}/apply`, { method: 'POST' }), L('Applied.', 'اعمال شد.'))
-    if (data) setMessage({ text: data.mode === 'git' ? L('Source prepared in Git. A commit or accepted deployment request does not confirm deployment; review the build and deployment before activation.', 'سورس در Git آماده شد. ثبت commit یا پذیرش درخواست استقرار، اجرای استقرار را تأیید نمی‌کند؛ پیش از فعال‌سازی، build و استقرار را بررسی کنید.') : L('Source written locally. A reviewed build and restart are needed before activation.', 'سورس محلی نوشته شد. پیش از فعال‌سازی، build بازبینی‌شده و راه‌اندازی دوباره لازم است.'), error: false })
+    setReviewId(row.id)
   }
   async function cancelApply(row: PackageRow) {
     const local = row.codeApply?.mode === 'local'
@@ -92,6 +99,12 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
   }
 
   return <section id="uploaded-packages" className="xm-section" aria-labelledby="pm-title">
+    {reviewId && <CodePackageReview key={reviewId} id={reviewId} label={L} onClose={() => setReviewId('')} onApplied={(pkg, message) => {
+      setRows(items => items.map(row => row.id === pkg.id ? pkg : row))
+      setMessage({ text: message, error: false })
+      void load()
+      onChanged?.()
+    }}/>}
     <h2 id="pm-title">{L('Uploaded plugins & themes', 'افزونه‌ها و قالب‌های آپلودی')}</h2>
     <div className={`pm-drop${drag ? ' is-drag' : ''}`} onDragOver={event => { event.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={event => { event.preventDefault(); setDrag(false); void upload(event.dataTransfer.files?.[0]) }} aria-busy={busy === 'upload'}>
       <input ref={input} type="file" accept=".zip,application/zip" hidden onChange={event => void upload(event.target.files?.[0])} disabled={!!busy || hasPending || loading || loadError}/>

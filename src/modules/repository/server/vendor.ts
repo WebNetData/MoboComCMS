@@ -17,6 +17,7 @@ import {
 } from '@/modules/repository/domain/repository'
 import { fingerprintOf, sha256, signPayload, vendorKeys } from './crypto'
 import { assertLicenseOwner } from '@/modules/repository/server/vendor/access'
+import { isSectionReleaseTarget, sectionReleaseClaim } from '@/modules/repository/domain/section-release'
 
 import { releaseDirectory } from './vendor/release-commands'
 export { releaseDirectory, deleteProduct, uploadRelease } from './vendor/release-commands'
@@ -125,20 +126,25 @@ export async function licensesOf(userId: number) {
 const signedRelease = async (slug: string, r: { version: string; sha256: string; size: number }) => ({ slug, version: r.version, sha256: r.sha256, size: r.size })
 
 /** The catalog: every active product with its newest published release, each release signed so sites can verify it. */
-export async function publicCatalog(filter: { kind?: string; q?: string } = {}) {
+export async function publicCatalog(filter: { kind?: string; q?: string; sectionPalettes?: boolean } = {}) {
   const q = String(filter.q || '').trim().toLowerCase()
   const rows = await db.repoProduct.findMany({
     where: { active: true, ...(filter.kind === 'PLUGIN' || filter.kind === 'THEME' ? { kind: filter.kind } : {}) },
     orderBy: [{ featured: 'desc' }, { downloads: 'desc' }, { updatedAt: 'desc' }], take: 300,
-    include: { releases: { where: { published: true, storageState: 'READY' }, orderBy: { createdAt: 'desc' }, take: 1 } },
+    include: { releases: { where: { published: true, storageState: 'READY', ...(filter.sectionPalettes ? {} : { sectionTarget: null }) }, orderBy: { createdAt: 'desc' }, take: 1 } },
   })
   const products = []
   for (const p of rows) {
     if (q && !`${p.name} ${p.summary} ${p.slug} ${p.category}`.toLowerCase().includes(q)) continue
     const r = p.releases[0]
+    const target = r?.sectionTarget
+    const entitlement = p.priceMinor === 0n ? 'free' : 'paid'
+    const sectionPalette = r && isSectionReleaseTarget(target) && p.kind === 'THEME' && r.runtime === 'declarative'
+      ? { target, entitlement, signature: await signPayload(sectionReleaseClaim({ ...(await signedRelease(p.slug, r)), requiresCore: r.requiresCore, target, entitlement })) }
+      : undefined
     products.push({
       slug: p.slug, kind: p.kind, name: p.name, summary: p.summary, icon: p.icon, author: p.author, category: p.category, price: p.priceMinor.toString(), currency: p.currency, siteLimit: p.siteLimit, supportDays: p.supportDays, featured: p.featured,
-      latest: r ? { version: r.version, size: r.size, sha256: r.sha256, requiresCore: r.requiresCore, runtime: r.runtime, changelog: r.changelog, publishedAt: r.createdAt.toISOString(), signature: await signPayload(await signedRelease(p.slug, r)) } : null,
+      latest: r && (!target || sectionPalette) ? { version: r.version, size: r.size, sha256: r.sha256, requiresCore: r.requiresCore, runtime: r.runtime, changelog: r.changelog, publishedAt: r.createdAt.toISOString(), signature: await signPayload(await signedRelease(p.slug, r)), ...(sectionPalette ? { sectionPalette } : {}) } : null,
     })
   }
   return { products }
@@ -150,13 +156,13 @@ export async function publicMeta() {
   return { name: config.name, publicKey: publicPem, fingerprint: fingerprintOf(publicPem), version: 1 }
 }
 
-export async function publicProduct(slug: string) {
-  const p = await db.repoProduct.findFirst({ where: { slug, active: true }, include: { releases: { where: { published: true, storageState: 'READY' }, orderBy: { createdAt: 'desc' }, take: 10 } } })
+export async function publicProduct(slug: string, sectionPalettes = false) {
+  const p = await db.repoProduct.findFirst({ where: { slug, active: true }, include: { releases: { where: { published: true, storageState: 'READY', ...(sectionPalettes ? {} : { sectionTarget: null }) }, orderBy: { createdAt: 'desc' }, take: 10 } } })
   if (!p) return null
   return {
     id: p.id, slug: p.slug, kind: p.kind, name: p.name, summary: p.summary, description: p.description, icon: p.icon, cover: p.cover, author: p.author, category: p.category,
     price: p.priceMinor.toString(), priceLabel: p.priceMinor === 0n ? 'رایگان' : money(p.priceMinor), siteLimit: p.siteLimit, supportDays: p.supportDays, downloads: p.downloads,
-    releases: p.releases.map((r) => ({ version: r.version, size: r.size, changelog: r.changelog, requiresCore: r.requiresCore, publishedAt: r.createdAt.toISOString() })),
+    releases: p.releases.map((r) => ({ version: r.version, size: r.size, changelog: r.changelog, requiresCore: r.requiresCore, publishedAt: r.createdAt.toISOString(), ...(r.sectionTarget ? { sectionTarget: r.sectionTarget } : {}) })),
   }
 }
 
@@ -210,10 +216,10 @@ export async function deactivateLicense(input: { key: unknown; slug: string; sit
 }
 
 /** A release file. Free products need nothing; paid ones need a license that is active on this site and covers the release date. */
-export async function downloadRelease(input: { slug: string; version: string; key?: unknown; site?: unknown }) {
+export async function downloadRelease(input: { slug: string; version: string; key?: unknown; site?: unknown; sectionPalettes?: boolean }) {
   const product = await db.repoProduct.findFirst({ where: { slug: input.slug, active: true } })
   if (!product) throw new RepoError('محصول پیدا نشد', 404)
-  const release = await db.repoRelease.findFirst({ where: { productId: product.id, version: input.version, published: true, storageState: 'READY' } })
+  const release = await db.repoRelease.findFirst({ where: { productId: product.id, version: input.version, published: true, storageState: 'READY', ...(input.sectionPalettes ? {} : { sectionTarget: null }) } })
   if (!release) throw new RepoError('نسخه پیدا نشد', 404)
   if (product.priceMinor > 0n) {
     const site = normalizeSiteHost(input.site)

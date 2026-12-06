@@ -1,3 +1,9 @@
+.themeScope { display: contents; }
+.themeScope[data-section-theme] { display: block; background: var(--bg); color: var(--text); }
+.themeScope[data-section-theme] .hero,
+.themeScope[data-section-theme] .card,
+.themeScope[data-section-theme] .panel { border-radius: var(--site-radius); }
+
 .page { width: 100%; max-width: none; margin-inline: auto; padding: 32px clamp(16px, 1.25vw, 32px) 80px; color: var(--text); --business-accent: color-mix(in srgb, var(--primary) 9%, var(--card)); --business-muted: color-mix(in srgb, var(--muted) 80%, var(--text)); }
 .hero { position: relative; isolation: isolate; padding: clamp(24px, 3.5vw, 56px); border: 1px solid var(--border); border-radius: 28px; background: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 64%), var(--card); overflow: hidden; }
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--primary); font-size: .82rem; font-weight: 700; margin-bottom: 16px; }

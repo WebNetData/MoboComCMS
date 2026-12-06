@@ -1,5 +1,48 @@
 # Reliability, compatible audio and engineering continuity — 2026-10-23
 
+## Trust seal previews in configuration history — 2026-12-04
+
+Site's existing version history for `site.trust-seals.v1` uses the setting's
+typed defaults and normalization. The authorized version-detail response
+adds only a projection of the enabled seal titles and images for that exact
+version. The preview uses the footer's seal strip, disables verification
+links and sends no referrer for logo requests. An issuer that requires a
+referrer may show the existing text fallback in the preview. The public
+footer keeps the verification link and its issuer-required origin referrer.
+
+The preview writes no setting, revision or audit row. Explicit restore keeps
+the existing authorization, same-origin check, transaction and audit. Closing
+the detail returns keyboard focus to its version. Opening another version
+clears the previous preview before fetching it. The comparison table scrolls
+in a named keyboard-focusable region. The trust seal comparison uses the
+typed version data to identify additions, removals and changed fields, including
+logo images, verification destinations and position. Each seal has a shared
+row for before and after, keeping both values aligned when a name wraps.
+The comparison projection omits URL values.
+
+`owner-settings-history`, `configuration-history`,
+`section-settings-history` and `admin-policy-history` passed against freshly
+migrated isolated PostgreSQL as UID 1000. The expanded owner check verified
+historical selection, normalized enabled logos, disabled/corrupt states,
+permission denial, unchanged settings/revisions/audits after preview, and
+explicit audited restore. The 125 scoped unit tests and the source,
+architecture, security and locale checks passed. React Doctor on the two
+affected components reported no errors and two maintainability/performance
+advisories in history.
+
+The Chromium baseline covered both themes at 390 and 1440 px. Early browser
+runs identified a comparison table that could only be scrolled with a pointer,
+raw seal data and a hidden mobile column. Independent review identified a stale
+preview while a new version loaded. The final production build completed in
+258.4 seconds. All four viewport/theme checks passed scoped axe and table and
+document overflow checks. The final mobile dark and desktop light captures
+were inspected. Chromium exercised a delayed failed request, image fallback,
+no referrer, keyboard close and focus return, guest/member denial, cancel and
+confirm restore, and the changed public footer. PostgreSQL held three retained
+seal records, a latest restore revision, and three audited restores across the
+three executed verification runs. Reverting the source changes restores the
+prior history presentation without changing Setting or ContentRevision rows.
+
 Continue `feat/reliability-media-admin-2026-10-23`, based on main68056743 (PR218).
 On this machine it is `.mobocom/autonomous-foundation`; other clones use this
 branch/current main normally. The older root contains separate owner work. Do
@@ -162,3 +205,51 @@ Raw local reports, screenshots and private fixture state stay ignored under
 `.mobocom/reliability-evidence` and container `/tmp/reliability-*`. Native optional
 suites require `mobocom_reliability_*`; guards and cleanup do not write to a wrong
 database. No hosted Actions, push/PR/merge or deployment is part of this batch.
+
+## Section maintenance HTTP status — 2026-12-05
+
+A local production build on disposable PostgreSQL reproduced a status
+mismatch during Forum theme acceptance. After the maintenance cache expires,
+guest `/forum` and `/forum/t/:id` display the configured notice at the
+requested address with `Retry-After: 3600`. The external HTTP response is
+200. The proxy configures the same Next rewrite with status 503.
+
+The 16.4.6 build runtime's `resolve-routes.js` rewrites to the
+destination and carries response headers without forwarding the rewrite
+status. Normal rendering starts the page response at 200. This explains
+the behavior behind the isolated terminator. The Forum API closure
+returns 503 as an explicit response. The maintenance content, visibility
+rules and scoped bypass passed in Chromium.
+
+The local TLS terminator forwards the plaintext Next origin's scheme for
+rewrite tests. Forwarding HTTPS upstream to that plaintext listener produces
+an unrelated local TLS failure before the notice. With the fixture origin
+set correctly, the notice and 200 status are reproducible. The focused
+receipt can be replayed via `var/platform-phase-0/forum-maintenance-probe.cjs`.
+
+The maintenance transport owner remains `src/proxy.ts` with the existing
+notice route and section policy. Restore the documented page status while
+keeping the same URL, content, retry headers, CSP and scoped bypass. Validate
+both section and site-wide notices behind TLS, API status and normal route
+recovery. Deployment behavior has not been measured in this slice.
+
+### Local resolution
+
+The proxy now sends HTTP 503 with the existing maintenance document at
+the requested URL. A fixed loopback request renders the notice. It
+forwards presentation preferences, and the response uses the rendered
+script nonce. HEAD has no payload. If the notice renderer is unavailable,
+the response retains 503 and presents a short Persian RTL notice. The
+section card now uses the site's surface and readable text roles in
+both appearances.
+
+The combined production build passed in 320.3 seconds. Two PostgreSQL
+suites covered settings claims, authority and history. The transport
+check exercised loopback admission, no forwarded session or bearer
+credential, nonce transfer, HEAD and generic fallback. A Chromium run
+behind local TLS verified four Forum notices and two whole-site
+notices, 503 for pages and API, stable URL, CSP/body nonce agreement,
+an active countdown, owner and Forum-manager 200, sign-in and readiness
+availability, and recovery after reopening. The exact captures had no
+scoped axe violations after correcting the dark card. See
+`var/platform-phase-0/maintenance-status-browser/receipt.json`.

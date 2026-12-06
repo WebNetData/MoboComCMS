@@ -1,0 +1,106 @@
+.scope { display: contents; }
+
+.scope[data-section-theme] {
+  --site-accent: var(--accent-ink);
+  --md-accent: var(--primary);
+  --md-card: var(--card);
+  --md-line: var(--border);
+  --md-text: var(--text);
+  --md-muted: var(--muted);
+  --md-soft: var(--bg-soft);
+  --mu-2: color-mix(in srgb, var(--primary) 75%, var(--text));
+  --mu-3: color-mix(in srgb, var(--primary) 60%, var(--card));
+  --music-hero-surface: color-mix(in srgb, var(--card) 90%, var(--primary));
+  display: flow-root;
+  color: var(--text);
+  background:
+    radial-gradient(65% 32rem at 82% 0%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 74%),
+    var(--bg);
+}
+
+.scope[data-section-theme] :global(.md-embed.md-music) {
+  --mu-2: color-mix(in srgb, var(--primary) 75%, var(--text));
+  --mu-3: color-mix(in srgb, var(--primary) 60%, var(--card));
+  --md-accent: var(--primary);
+}
+
+.scope[data-section-theme] :global(.br-tone-dark .br-eyebrow) { color: inherit; }
+
+:global(.md-music):has(> .scope[data-section-theme]) { padding-block-end: 0; }
+:global(.md-music) > .scope[data-section-theme] { padding-block-end: 96px; }
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.mu-hero), :global(.mu-detail-hero)) {
+  background: var(--music-hero-surface);
+  color: var(--text);
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.mu-hero), :global(.mu-detail-hero))::after {
+  background:
+    radial-gradient(70% 80% at 86% 0%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 72%),
+    linear-gradient(180deg, transparent, var(--bg));
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :global(.mu-hero-bg) { opacity: .14; }
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.mu-hero-lead), :global(.mu-detail-info)) h1 {
+  background: none;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+@media (min-width: 1200px) {
+  .scope[data-section-theme] :global(.mu-hero-lead) h1 {
+    font-size: clamp(2.55rem, 4vw, 4.55rem);
+    line-height: 1.22;
+  }
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.mu-hero), :global(.mu-detail-hero), :global(.mu-artist-hero)) :global(.btn-ghost),
+:global(html[data-theme]) .scope[data-section-theme] :global(.mu-hero-tags) > :is(span, a):not(:global(.vip-chip)) {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.scope[data-section-theme] :global(.mu-artist-hero) {
+  background-color: var(--music-hero-surface);
+  color: var(--text);
+}
+
+.scope[data-section-theme] :global(.mu-artist-hero)::before {
+  background: linear-gradient(0deg, var(--bg), color-mix(in srgb, var(--music-hero-surface) 90%, transparent));
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :global(.mu-hero-queue)::before {
+  color: var(--muted);
+}
+
+.scope[data-section-theme] :is(:global(.mu-pb), :global(.mu-album-play)) {
+  background: linear-gradient(135deg, var(--primary), var(--mu-2));
+  color: var(--on-accent);
+}
+
+.scope[data-section-theme] :is(:global(.md-search > button), :global(.md-chips a.is-active), :global(.md-pager b)) {
+  color: var(--on-accent);
+}
+
+.scope[data-section-theme] :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.scope[data-section-theme] :is(:global(.mu-pb), :global(.md-search > button), :global(.md-chips a.is-active)):focus-visible {
+  outline-color: var(--accent-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-section-theme] :is(:global(.mu-pb), :global(.mu-hero-cover), :global(.mu-hero-cover img),
+    :global(.mu-hero-queue li), :global(.mu-tracklist li), :global(.mu-tl-cover),
+    :global(.mu-album-art), :global(.mu-album-art img), :global(.mu-artist > span), :global(.mu-artist img),
+    :global(.mu-playlist), :global(.mu-detail-cover)) {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}

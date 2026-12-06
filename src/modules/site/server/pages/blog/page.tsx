@@ -21,6 +21,7 @@ import { railOrder } from '@/shared/section-layout'
 import LiveSearchInput from '@/components/search/LiveSearchInput'
 import { Icon } from '@/components/media/PortalIcons'
 import JournalPagination from '@/components/journal/JournalPagination'
+import JournalThemeScope from '@/components/journal/JournalThemeScope'
 import { journalBrowseUrl, journalPagination } from '@/modules/journal/domain/pagination'
 import { pictureOf } from '@/modules/identity/domain/picture'
 import { audienceClause } from '@/modules/account/server/item-audience'
@@ -67,9 +68,11 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
             fallback={<div className="journal-header-shell"><SiteHeader theme={theme} navPages={navPages} /></div>}
           />
           <SectionBarSlot section="blog" />
-          <main className="journal-page journal-liona">
-            <BuilderRenderer doc={builderDoc} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, docPageId)} />
-          </main>
+          <JournalThemeScope appearance={theme}>
+            <main className="journal-page journal-liona">
+              <BuilderRenderer doc={builderDoc} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, docPageId)} />
+            </main>
+          </JournalThemeScope>
           <ThemeFooter context={chromeContext} choice={builderDoc.layout?.footer} locale={locale} navPages={navPages} preview={preview} />
         </>
       )
@@ -204,7 +207,9 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
         fallback={<div className="journal-header-shell"><SiteHeader theme={theme} navPages={navPages} /></div>}
       />
       <SectionBarSlot section="blog" />
-      <main className="journal-page journal-lh">{body}</main>
+      <JournalThemeScope appearance={theme}>
+        <main className="journal-page journal-lh">{body}</main>
+      </JournalThemeScope>
       <ThemeFooter context={chromeContext} locale={locale} navPages={navPages} preview={preview} />
     </>
   )

@@ -1,0 +1,108 @@
+.scope { display: contents; }
+
+.scope[data-section-theme],
+.scope[data-section-theme] :global(.md-embed.md-cinema) {
+  --md-accent: var(--primary);
+  --md-card: var(--card);
+  --md-line: var(--border);
+  --md-text: var(--text);
+  --md-muted: var(--muted);
+  --md-soft: var(--bg-soft);
+  --cl-bg: var(--bg);
+  color: var(--md-text);
+  background:
+    radial-gradient(70% 30rem at 82% 0%, color-mix(in srgb, var(--md-accent) 13%, transparent), transparent 78%),
+    var(--bg);
+}
+
+.scope[data-section-theme] {
+  display: flow-root;
+  --site-accent: var(--accent-ink);
+  --cinema-shade-direction: to right;
+}
+
+.scope[data-section-theme]:dir(rtl) { --cinema-shade-direction: to left; }
+
+:global(.md-cinema):has(> .scope[data-section-theme]) { padding-block-end: 0; }
+:global(.md-cinema) > .scope[data-section-theme] { padding-block-end: 96px; }
+
+:global(html[data-theme]) .scope[data-section-theme][data-section-theme-target] :global(.cn-hero-shade) {
+  background:
+    linear-gradient(to top, var(--bg) 2%, color-mix(in srgb, var(--bg) 83%, transparent) 38%, transparent 85%),
+    linear-gradient(var(--cinema-shade-direction), color-mix(in srgb, var(--bg) 98%, transparent),
+      color-mix(in srgb, var(--bg) 86%, transparent) 35%, transparent 78%);
+}
+
+@media (max-width: 800px) {
+  :global(html[data-theme]) .scope[data-section-theme][data-section-theme-target] :global(.cn-hero-shade) {
+    background: linear-gradient(to top, var(--bg) 6%, color-mix(in srgb, var(--bg) 94%, transparent) 52%,
+      color-mix(in srgb, var(--bg) 15%, transparent) 100%);
+  }
+}
+
+@media (min-width: 801px) {
+  .scope[data-section-theme] :global(.cn-hero-inner) { padding-block-end: 72px; }
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.cn-hero-copy), :global(.cn-detail-info)) h1 {
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: 0 0 1.5rem var(--bg);
+}
+
+.scope[data-section-theme] :global(.br-tone-dark .br-eyebrow) { color: inherit; }
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.cn-hero-summary), :global(.cn-summary), :global(.cn-meta)) {
+  color: var(--md-text);
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.cn-btn-primary), :global(.md-go.is-play),
+  :global(.md-go:not(.is-stream):not(.is-locked):not(.is-play))) {
+  color: var(--on-accent) !important;
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :global(.cn-btn-ghost) {
+  color: var(--md-text) !important;
+  background: var(--md-card);
+  border-color: var(--md-line);
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :global(.cn-btn-ghost:hover) {
+  background: var(--card-hover);
+}
+
+:global(html[data-theme]) .scope[data-section-theme] :is(:global(.cn-play), :global(.cn-season-tabs button.is-active),
+  :global(.md-chips a.is-active), :global(.md-pager b)) {
+  background: var(--md-accent);
+  color: var(--on-accent);
+}
+
+.scope[data-section-theme] :global(.cn-badge.is-dub) {
+  background: #166534;
+  color: #fff;
+}
+
+.scope[data-section-theme] :global(.cn-vip-shelf) {
+  background: radial-gradient(80% 16rem at 80% 0%, color-mix(in srgb, var(--vip-gold) 12%, transparent), transparent 72%), var(--md-card);
+  border-color: var(--md-line);
+}
+
+.scope[data-section-theme] :global(.cn-vip-shelf .md-eyebrow),
+.scope[data-section-theme] :global(.cn-crumbs a:hover) { color: var(--accent-ink); }
+
+.scope[data-section-theme] :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.scope[data-section-theme] :global(.cn-episode-head:focus-visible) { outline-offset: -3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-section-theme] :is(:global(.cn-hero-bg), :global(.cn-hero-copy), :global(.cn-hero-thumbs button),
+    :global(.cn-poster-art img), :global(.cn-poster-hover), :global(.cn-btn-primary), :global(.md-go)) {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}

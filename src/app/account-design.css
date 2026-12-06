@@ -12,6 +12,9 @@
    under the pointer, counting figures, looping or entrance motion, or lifts.
    ============================================================ */
 
+.account-theme-scope { display: contents; }
+.account-theme-scope[data-section-theme] .member-shell { background: var(--bg); color: var(--text); }
+
 .member-shell {
   --acc-line: var(--border);
   --acc-strong: color-mix(in srgb, var(--text) 22%, var(--border));

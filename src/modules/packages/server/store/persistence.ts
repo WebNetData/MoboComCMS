@@ -4,6 +4,7 @@ import { PACKAGE_LIMITS, PackageError } from '@/modules/packages/domain/format'
 import type { StoredPackage, PackageRevision } from '../store'
 import { isCodeApplyOperation } from '@/modules/packages/domain/apply-operation'
 import { isSolutionApplyReceipt } from '@/modules/packages/domain/solution-receipt'
+import { isSectionRepositoryReceipt } from '@/modules/repository/domain/section-release'
 
 export type PackageReader = Pick<Prisma.TransactionClient, 'setting'>
 export const rowKey = (id: string) => `package.${id}.v1`
@@ -53,6 +54,7 @@ export async function loadPackageFrom(id: string, reader: PackageReader = db, st
       || !['plugin', 'theme'].includes(String(pkg.manifest.kind)) || !['code', 'declarative'].includes(String(pkg.manifest.runtime))
       || !record(pkg.files) || !record(pkg.settings)
       || pkg.solutionApply !== undefined && !isSolutionApplyReceipt(pkg.solutionApply)
+      || pkg.sectionThemeSource !== undefined && pkg.sectionThemeSource !== 'local-zip' && !isSectionRepositoryReceipt(pkg.sectionThemeSource)
       || pkg.codeApply !== undefined && (pkg.manifest.runtime !== 'code' || !isCodeApplyOperation(pkg.codeApply))
       || typeof pkg.enabled !== 'boolean' || typeof pkg.installedAt !== 'string' || typeof pkg.updatedAt !== 'string'
       || pkg.uninstalledAt !== undefined && (typeof pkg.uninstalledAt !== 'string' || !Number.isFinite(Date.parse(pkg.uninstalledAt)) || pkg.enabled !== false)
@@ -65,6 +67,12 @@ export async function loadPackageFrom(id: string, reader: PackageReader = db, st
     if (strict) throw new PackageError(`package "${id}" has invalid stored data; repair it before changing it`)
     return null
   }
+}
+
+/** Retained installations continue to reserve their IDs against Unified themes. */
+export async function isPackagedSectionThemeId(id: string | undefined, reader: PackageReader) {
+  if (!id) return false
+  return Boolean((await loadPackageFrom(id, reader, true, true))?.manifest.design?.sectionTarget)
 }
 
 function trimRevisions(revisions: PackageRevision[]) {

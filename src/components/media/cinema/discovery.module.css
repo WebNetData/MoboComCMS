@@ -12,3 +12,12 @@
 @media(min-width:1600px){.grid{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))}}
 @media(max-width:1000px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.query{grid-column:1/-1}.dubbed{grid-column:auto;justify-content:flex-start}.panelHead,.form{padding:20px}.grid{gap:20px 14px}}
 @media(max-width:600px){.page{padding-block:24px;gap:22px}.heading{gap:16px}.heading p{font-size:.82rem}.directoryLink{font-size:.8rem}.fields{gap:18px 12px}.personFilter{grid-column:1/-1}.field input,.field select,.personInput{font-size:.84rem}.form,.panelHead{padding:16px}.panelHead{gap:10px}.panelHead h2{font-size:.9rem}.dubbed{grid-column:1/-1}.formFooter{flex-direction:column;align-items:stretch}.formFooter>.check{align-self:stretch}.formFooter>.submit{width:100%}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}.sort{width:100%}.sort a{flex:1;text-align:center;padding:9px 6px;font-size:.74rem}.profileHero{align-items:flex-start;flex-direction:column;gap:20px;padding:22px}.portrait{width:120px;height:148px}.shelfHead{gap:14px}.breadcrumb{font-size:.75rem}}
+
+:global([data-section-theme-target='cinema'][data-section-theme]) .submit {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+:global(html[data-theme='light'] [data-section-theme-target='cinema'][data-section-theme]) .field select {
+  color-scheme: light;
+}

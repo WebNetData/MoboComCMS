@@ -33,8 +33,10 @@ export default function DesignTab({ config, themes, change, setUploading, export
   const fonts = { ...defaultSiteFonts(lang?.startsWith('fa') ? 'fa' : 'en'), ...(config.fonts || {}) }
 
   function patchTheme(patch: Partial<ThemeManifest>) {
-    const id = base.id.startsWith('custom-') ? base.id : `custom-${base.id}`
-    const edited: ThemeManifest = { ...base, id, name: base.name.includes('Custom') ? base.name : `${base.name} Custom`, extends: base.extends || (base.id.startsWith('custom-') ? undefined : base.id), ...patch }
+    const customized = base.id.startsWith('custom-')
+    const id = customized ? base.id : `custom-${base.id}`
+    const name = customized || base.name.includes('Custom') ? base.name : `${base.name} Custom`
+    const edited: ThemeManifest = { ...base, id, name, extends: base.extends || (customized ? undefined : base.id), ...patch }
     change({ ...config, themeId: id, themes: [...config.themes.filter(t => t.id !== id), edited] })
   }
 
@@ -115,9 +117,9 @@ export default function DesignTab({ config, themes, change, setUploading, export
     </div>
 
     <div className="studio-design-preview">
-      <iframe ref={frameRef} title="پیش‌نمایش زنده" src="/?preview=studio" />
+      <iframe ref={frameRef} title="پیش‌نمایش زنده" src="/?preview=studio" inert sandbox="allow-scripts allow-same-origin" />
       <p>پیش‌نمایش زنده و بی‌درنگ؛ تغییرات تا زمان «انتشار تغییرات» فقط همین‌جا دیده می‌شوند. پس از انتشار، پیش‌نمایش از تنظیمات منتشرشده سایت پر می‌شود.</p>
-      <Link href="/?preview=studio" target="_blank" className="text-link">باز کردن پیش‌نمایش در برگهٔ جدا ↗</Link>
+      <Link href="/" target="_blank" className="text-link">باز کردن سایت منتشرشده در برگهٔ جدا ↗</Link>
     </div>
   </div>
 }

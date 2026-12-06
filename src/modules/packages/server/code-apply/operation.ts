@@ -2,12 +2,16 @@ import { createHash, randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { readFileSync, readlinkSync } from 'node:fs'
 import { PackageError } from '@/modules/packages/domain/format'
-import type { CodeApplyOperation } from '@/modules/packages/domain/apply-operation'
+import { fileFingerprint, reviewToken } from '@/modules/packages/domain/code-snapshot'
+import type { CodeApplyOperation, CodeBuildProof } from '@/modules/packages/domain/apply-operation'
 import type { StoredPackage, PackageCommandContext } from '../store'
 import { fileBuffer } from '../store/files'
 import { packageTransaction, loadPackageFrom, mustLoad, savePackage } from '../store/persistence'
 import { packageCommandActor, auditPackageCommand } from '../store/authority'
+import { PackageEditConflict } from '../store/revision-tokens'
 import { assertStoredPackageCompatibility } from '../compatibility'
+
+export { fileFingerprint, reviewToken } from '@/modules/packages/domain/code-snapshot'
 
 const LOCK_KEY = 'packages.code-apply.v1'
 interface ApplyLock { packageId: string; operationId: string; runner?: string; until?: number; host?: string; pid?: number; namespace?: string }
@@ -34,37 +38,69 @@ async function writeLock(tx: Parameters<Parameters<typeof packageTransaction>[0]
   await tx.setting.upsert({ where: { key: LOCK_KEY }, create: { key: LOCK_KEY, value }, update: { value } })
 }
 
-export function fileFingerprint(files: Map<string, Buffer>) {
-  const hash = createHash('sha256')
-  for (const [name, bytes] of [...files].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
-    hash.update(JSON.stringify([name, bytes.length])); hash.update(bytes)
-  }
-  return hash.digest('hex')
-}
 export function packageFiles(pkg: StoredPackage) {
   return new Map(Object.keys(pkg.files).map(file => [file, fileBuffer(pkg, file)!]))
 }
 
+
+export function requireApplyIntent(pkg: StoredPackage) {
+  if (pkg.codeApply?.intent === 'cancel' && pkg.codeApply.phase !== 'cancelled') {
+    throw new PackageEditConflict('لغو این عملیات در جریان است. بازیابی را از فهرست افزونه‌ها ادامه دهید.')
+  }
+}
+
+export async function reviewCodeFiles(id: string, target: string, context: PackageCommandContext) {
+  return packageTransaction(async tx => {
+    await packageCommandActor(context, tx, 'extensions.code')
+    const pkg = mustLoad(await loadPackageFrom(id, tx, true), id)
+    if (pkg.manifest.runtime !== 'code') throw new PackageError('بازبینی اعمال فقط برای بستهٔ کددار در دسترس است.')
+    await assertStoredPackageCompatibility(pkg, tx)
+    requireApplyIntent(pkg)
+    const files = packageFiles(pkg)
+    const fingerprint = fileFingerprint(files)
+    const prior = pkg.codeApply
+    const admitted = prior && prior.fingerprint === fingerprint && prior.target === target && prior.phase !== 'cancelled'
+    return {
+      kind: pkg.manifest.kind,
+      name: pkg.manifest.name,
+      version: pkg.manifest.version,
+      token: reviewToken(id, fingerprint, target),
+      admitted: Boolean(admitted),
+      build: admitted ? prior.build : undefined,
+      files: [...files].sort(([left], [right]) => left.localeCompare(right, 'en')).map(([path, bytes]) => ({ path, bytes: bytes.length })),
+    }
+  })
+}
+
 /** Claim before effects. The same bytes/target resume one durable operation. */
-export async function beginApply(id: string, target: string, mode: CodeApplyOperation['mode'], actor: string, context?: PackageCommandContext) {
+export async function beginApply(id: string, target: string, mode: CodeApplyOperation['mode'], actor: string, context?: PackageCommandContext, reviewed?: string, validation?: { required: boolean; proof?: CodeBuildProof }) {
   return packageTransaction(async tx => {
     const current = await packageCommandActor(context, tx, 'extensions.code')
     const pkg = mustLoad(await loadPackageFrom(id, tx, true), id)
     if (pkg.manifest.runtime !== 'code') throw new PackageError('only code packages are applied through a build')
     await assertStoredPackageCompatibility(pkg, tx)
     const fingerprint = fileFingerprint(packageFiles(pkg))
+    if (reviewed !== undefined) {
+      requireApplyIntent(pkg)
+      if (reviewed !== reviewToken(id, fingerprint, target)) {
+        throw new PackageEditConflict('فایل‌های بسته یا مقصد اعمال تغییر کرده‌اند. نسخه را دوباره بررسی کنید.')
+      }
+    }
     if (pkg.codeApply && pkg.codeApply.phase !== 'cancelled' && (pkg.codeApply.phase !== 'applied' || pkg.codeApply.fingerprint === fingerprint && pkg.codeApply.target === target)) {
       if (pkg.codeApply.fingerprint !== fingerprint || pkg.codeApply.target !== target || pkg.codeApply.mode !== mode) {
         throw new PackageError('فایل یا مقصد عملیات قبلی تغییر کرده است؛ برای بازیابی، همان مقصد و فایل‌ها لازم است')
       }
       return pkg
     }
-    pkg.codeApply = { id: randomUUID(), fingerprint, target, mode, phase: 'prepared', startedAt: new Date().toISOString() }
+    if (validation?.required && !validation.proof) throw new PackageEditConflict('برای اعمال این نسخه، رسید ساخت ایزوله لازم است.')
+    pkg.codeApply = { id: randomUUID(), fingerprint, target, mode, phase: 'prepared', startedAt: new Date().toISOString(),
+      ...(validation?.proof ? { build: validation.proof } : {}) }
     const lock = await readLock(tx)
     if (lock) throw new PackageError(`ابتدا عملیات ناتمام بستهٔ «${lock.packageId}» را ادامه دهید`)
     await writeLock(tx, { packageId: id, operationId: pkg.codeApply.id })
     await savePackage(tx, pkg)
-    await auditPackageCommand(tx, context, current, 'code.prepare', id, { operationId: pkg.codeApply.id, mode, fingerprint, actor: current?.email ?? actor })
+    await auditPackageCommand(tx, context, current, 'code.prepare', id, { operationId: pkg.codeApply.id, mode, fingerprint,
+      build: pkg.codeApply.build, actor: current?.email ?? actor })
     return pkg
   })
 }

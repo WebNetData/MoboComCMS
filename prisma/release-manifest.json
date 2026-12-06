@@ -1330,5 +1330,9 @@
       ]
     }
   },
-  "unreleased": []
+  "unreleased": [
+    "20270523120000_repository_section_palette",
+    "20270524120000_package_editor_drafts",
+    "20270525120000_ai_invocation_human_feedback"
+  ]
 }

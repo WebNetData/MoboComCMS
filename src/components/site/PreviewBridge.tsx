@@ -17,10 +17,11 @@ type PreviewPayload = {
  */
 export default function PreviewBridge() {
   useEffect(() => {
-    if (!window.location.search.includes('preview=studio')) return
+    if (window.parent === window || new URLSearchParams(location.search).get('preview') !== 'studio') return
+    try { if (window.parent.location.pathname !== '/admin/studio') return } catch { return }
     let styleEl: HTMLStyleElement | null = null
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return
+      if (event.origin !== window.location.origin || event.source !== window.parent) return
       const data = event.data as PreviewPayload | null
       if (!data || data.type !== 'studio-preview') return
       const root = document.documentElement

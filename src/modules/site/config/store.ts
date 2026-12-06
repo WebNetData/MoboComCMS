@@ -4,7 +4,8 @@ import { db } from '@/platform/database/prisma'
 import { defaultSite } from './defaults'
 import { validateSite } from './validation'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
-import { normalizeTrustSeals, visibleSeals } from './trust-seals'
+import { compareTrustSeals, normalizeTrustSeals, projectTrustSeals, type TrustSealPreview } from './trust-seals'
+import type { Snapshot } from '@/modules/content/domain/revisions'
 import { hideDisabledModules } from './visibility'
 import { filterSiteMenus } from './menus'
 import { normalizeCompanyContact } from '../domain/company-contact'
@@ -22,6 +23,28 @@ export async function getTrustSeals() {
 const sealsHistory = () => createSectionSettingsHistory(TRUST_SEALS_KEY, 'settings-trust-seals', normalizeTrustSeals, config => ({ enabled: config.enabled, seals: config.seals.map((seal) => `${seal.kind}:${seal.enabled ? 'on' : 'off'}`) }), { action: 'trust_seals.update', targetId: TRUST_SEALS_KEY })
 export const trustSealsSettingsState = () => sealsHistory().current()
 export const restoreTrustSealsSettings = (...args: Parameters<ReturnType<typeof sealsHistory>['restore']>) => sealsHistory().restore(...args)
+
+function readTrustSealsVersion(snapshot: Snapshot) {
+  if (typeof snapshot.enabled !== 'boolean' || typeof snapshot.title !== 'string' || typeof snapshot.seals !== 'string') return null
+  let seals: unknown
+  try { seals = JSON.parse(snapshot.seals) } catch { return null }
+  if (!Array.isArray(seals)) return null
+  return normalizeTrustSeals({ enabled: snapshot.enabled, title: snapshot.title, seals })
+}
+
+function sealPreview(config: NonNullable<ReturnType<typeof readTrustSealsVersion>>): TrustSealPreview {
+  const projection = projectTrustSeals(config)
+  return { title: projection.title, seals: projection.seals.map(({ id, kind, title, image }) => ({ id, kind, title, image })) }
+}
+
+export function trustSealsVersionDetail(snapshot: Snapshot, previous: Snapshot | null) {
+  const current = readTrustSealsVersion(snapshot)
+  const before = previous && readTrustSealsVersion(previous)
+  return {
+    trustSealsPreview: current ? sealPreview(current) : null,
+    trustSealsChanges: current && before ? compareTrustSeals(before, current) : null,
+  }
+}
 
 export async function saveTrustSeals(input: unknown, context?: SectionSettingsContext) {
   return sealsHistory().save(input, context)
@@ -60,9 +83,8 @@ async function readPublicSiteConfig() {
   const runtime = await getPublicExtensionRuntime().catch(() => ({}))
   const saved = await getSiteConfig()
   const editable = hideDisabledModules({ ...saved, footerExplore: saved.footerExplore ?? saved.navigation }, runtime)
-  const seals = await getTrustSeals()
-  const shown = visibleSeals(seals)
-  const trustSeals = shown.length ? { title: seals.title, seals: shown.map(({ id, kind, title, href, image }) => ({ id, kind, title, href, image })) } : undefined
+  const shown = projectTrustSeals(await getTrustSeals())
+  const trustSeals = shown.seals.length ? shown : undefined
   const contact = saved.contact ? normalizeCompanyContact(saved.contact) : undefined
   const site = { ...filterSiteMenus(editable, link => !/^\/dashboard\/api(?:[/?#]|$)/i.test(link.href)), ...(contact ? { contact: contact.mapEnabled ? contact : { ...contact, latitude: null, longitude: null } } : {}), trustSeals }
   if (await isStoreEnabled()) return site

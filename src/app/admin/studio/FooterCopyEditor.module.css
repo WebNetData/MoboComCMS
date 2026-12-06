@@ -1,0 +1,45 @@
+.panel {
+  display: grid;
+  gap: .75rem;
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  margin-block: .9rem 1.3rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-soft);
+}
+.panel h3 { margin: 0; font-size: 1rem; }
+.preview {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: .6rem .75rem;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.preview summary { cursor: pointer; min-block-size: 32px; align-content: center; }
+.samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.samples > div { display: grid; align-content: start; gap: .3rem; padding: .75rem; background: var(--bg-soft); border-radius: 10px; }
+.samples p { margin: 0; }
+.samples small, .samples strong > span { color: var(--accent-ink, var(--accent)); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .55rem;
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  transition: border-color .16s ease;
+}
+.field:focus-within { border-color: var(--accent-ink, var(--accent)); }
+.field label { flex: 1 1 10rem; min-width: 0; margin: 0; }
+.field :is(input, textarea) { width: 100%; }
+.field:has(textarea) { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.field:has(textarea) label { width: 100%; }
+@media (max-width: 520px) {
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .field label { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .field { transition: none; } }

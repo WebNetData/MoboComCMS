@@ -56,7 +56,8 @@ export async function revisionDetail(entityType: string, entityId: number, versi
   const row = rows[0]
   if (!row || row.version !== version) throw new RevisionError('این نسخه پیدا نشد', 404)
   const before = rows[1] ? parseSnapshot(rows[1].snapshot) : null
-  return { version: row.version, source: row.source, by: row.actorEmail, at: row.createdAt.toISOString(), diff: before ? diffOf(before, parseSnapshot(row.snapshot)) : [] }
+  const snapshot = parseSnapshot(row.snapshot)
+  return { version: row.version, source: row.source, by: row.actorEmail, at: row.createdAt.toISOString(), diff: before ? diffOf(before, snapshot) : [], snapshot, previous: before }
 }
 
 /** The stored content of a version, for the owner that puts it back. */

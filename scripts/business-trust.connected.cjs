@@ -9,7 +9,7 @@ const db=wrap(prisma),manifests=['businesses','reviews'].map(id=>require(path.jo
 const mocks={
  '@/platform/database/prisma':{db},'next-auth/jwt':{getToken:async()=>actor?{uid:actor.id,authAt}:null},'@/platform/config/env':{authSecret:()=> 'owned fixture secret'},
  '@/extensions/generated/catalog':{extensionCatalog:manifests,extensionById:new Map(manifests.map(m=>[m.id,m])),extensionPermissionIds:['businesses.manage','reviews.moderate']},
- '@/themes/generated/catalog':{codeThemeCatalog:[]},'@/themes/registry':{bundledThemes:[]},react:{cache:fn=>fn},
+ '@/themes/generated/catalog':{codeThemeCatalog:[]},'@/themes/registry':{bundledThemes: [], bundledThemeCatalog: [], sectionThemes: [], isSectionThemeId: id => id === 'businesses-editorial'},react:{cache:fn=>fn},
  '@/modules/catalog/server/storefront':{isStoreEnabled:async()=>false},'@/modules/public-api/server/availability':{isPublicApiEnabled:async()=>false},
  '@/platform/observability/logger':{logEvent:()=>{},requestIdFrom:()=>stamp},'@/platform/cache/kv':{cached:async(key,ttl,work)=>work(),invalidate:async()=>{}},
 }

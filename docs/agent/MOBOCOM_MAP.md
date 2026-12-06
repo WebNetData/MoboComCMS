@@ -1,3 +1,18 @@
+۲۰۲۶-۱۲-۰۶ · Operations فضای آزاد مسیرهای محلی «داده‌های سایت»،
+«فایل‌های دانلود» و «پشتیبان‌های برنامه» را با تنظیمات مالکان همان
+مسیرها در `/api/admin/performance` و `/admin/monitoring` نشان می‌دهد.
+[مالکیت و شواهد](handoffs/PLATFORM_INTEGRATION.md#filesystem-capacity-in-the-control-center)
+
+۲۰۲۶-۱۲-۰۶ · API موجود Operations در `/api/admin/performance` خلاصهٔ
+ثبت‌شدهٔ به‌روزرسانی را از Updater و اعتبار گواهی‌های ذخیره‌شده را از
+Repository می‌گیرد و در `/admin/monitoring` نمایش می‌دهد.
+[مالکیت و شواهد](handoffs/PLATFORM_INTEGRATION.md#saved-commercial-health-in-the-control-center)
+
+۲۰۲۶-۱۲-۰۶ · مرکز سلامت `/admin/monitoring` وضعیت تخصیص ۱۷ قالب بخش را
+از resolver مالک Packages و API موجود Operations می‌خواند. خطای بارگیری
+در همان نمای بخش مهار می‌شود و رخداد آن از Observability می‌آید.
+[مالکیت و شواهد](handoffs/PLATFORM_INTEGRATION.md#section-theme-status-in-the-control-center)
+
 ۲۰۲۶-۱۲-۰۴ · مرز سند ترجمه در `proxy.ts` و `i18n/translation.ts` تعیین
 می‌شود. کنترل‌های انتخاب زبان در افزونهٔ Google Translate و پیمایش سند
 ترجمه‌شده در ورودی مشترک Link/router باقی‌اند. [شواهد](handoffs/FLOATING_CONTROLS.md)

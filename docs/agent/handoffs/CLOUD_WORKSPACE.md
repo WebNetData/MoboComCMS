@@ -1,5 +1,10 @@
 # Dedicated Cloud customer workspace — 2026-11-26
 
+The independent Cloud appearance is assigned in Site Studio. The existing
+Hosting guard controls the entry to the themed shell. The same Hosting,
+Identity and service owners remain responsible for workspace data and access.
+[Theme checks and rollback](VISUAL_SITE_STUDIO.md#cloud-dashboard-section-theme--2026-12-05)
+
 ## Compact desktop navigation — 2026-11-29
 
 Cloud shares the compact Pay navigation styles. Edge measured no navigation

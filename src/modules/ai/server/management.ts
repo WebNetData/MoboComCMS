@@ -9,6 +9,7 @@ import { crmFollowUpCustomer, mayManageFollowUps } from '@/modules/livechat/serv
 import { staleOpportunityIndicator } from '@/modules/livechat/server/crm-opportunities'
 import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
 import type { ManagementReport, ManagementSection, ManagementSignal } from '../domain/management'
+import { unavailableSectionThemeCount } from '@/modules/packages/server/section-themes'
 
 type Section = Pick<ManagementSection, 'id' | 'label' | 'href'> & {
   permissions: readonly string[]
@@ -32,6 +33,12 @@ const sections: Section[] = [
     id: 'site', label: 'عملیات سایت', href: '/admin/ai/site-operations', permissions: ['settings.manage'],
     read: (_actor, now, reader) => one('site.jobs', 'کارهای پس‌زمینهٔ ناموفق', 'کارهای ناموفق ثبت‌شده در ۲۴ ساعت اخیر.', 'گروه خطا و علت احتمالی را در دستیار عملیات بررسی کنید.',
       reader.backgroundJob.count({ where: { status: 'FAILED', finishedAt: { gte: new Date(now.getTime() - 86_400_000) } } }), 'urgent'),
+  },
+  {
+    id: 'appearance', label: 'ظاهر سایت', href: '/admin/studio?tab=themes', permissions: ['settings.manage'],
+    read: (_actor, _now, reader) => one('appearance.section-palettes', 'قالب مستقل در دسترس نیست',
+      'بخش‌هایی که انتخاب ذخیره‌شده دارند و اکنون ظاهر خود را از قالب پایه می‌گیرند.',
+      'در استودیو، نصب بسته یا اعتبار مجوز قالب بخش را بررسی کنید.', unavailableSectionThemeCount(reader)),
   },
   {
     id: 'store', label: 'فروشگاه', href: '/admin/operations', module: 'store', permissions: ['orders.manage'],

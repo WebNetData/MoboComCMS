@@ -1,3 +1,52 @@
+## Shared diagnostic boundary regression — 2026-12-06
+
+The shared application logger's redaction is used by existing Billing and
+Mellat callbacks. Four Mellat unit cases and the native callback suite passed
+with all 297 migrations on an isolated PostgreSQL 17 database as a non-root
+Linux user. The SOAP endpoint was substituted in the fixture. The suite
+exercised invalid and cancelled returns, inquiry recovery, concurrent and
+replayed settlement claims, retryable verification and refused settlement
+with an unconfirmed reversal. The patch changes diagnostic output.
+[Boundary and evidence](PLATFORM_INTEGRATION.md#contained-appearance-runtime-failures).
+
+## Pay merchant appearance — 2026-12-05
+
+`pay-merchant-lapis` is a bundled presentation assignment in Site Studio.
+The merchant layout still requires the Pay module and an active merchant.
+An account with settings permission but no merchant record sees the
+existing refusal in the preview. The preview loads the active merchant's
+overview with pointer and keyboard interaction disabled. The public checkout
+retains the terminal's own branding.
+
+- Chromium in both appearances at 390 and 1440 px covered the overview,
+  terminals, mobile menu keyboard controls, settings, history and module
+  toggling. The preview made zero Pay mutation requests. The browser
+  observed the existing API denials for guest, settings-admin without
+  merchant access, pending and suspended users. A separate active merchant's
+  payment list excluded the fixture payment.
+- Before and after PostgreSQL receipts matched the fixture payment's pending
+  state, exact amount and fee, terminal branding, preview merchant record,
+  wallet, settlement and webhook counts. Four ordinary terminal-page reads
+  advanced the owner merchant's revision four times through the existing
+  `botIntegrations` fence. The preview merchant's revision stayed equal.
+- All 22 `--pay` PostgreSQL suites and the separate `pay-center-upgrade`
+  passed under the non-superuser role. The upgraded historical settlements,
+  quotes, reservations and balances matched byte for byte. Configuration
+  history, owner settings history and Solution Packs v2 passed on another
+  database. The Pay and Settings databases used all 294 migrations.
+
+The current theme diff changes no settlement or checkout owner. The new
+appearance can be removed with an ordinary unassignment in Site Studio. The
+evidence uses synthetic data. Live provider and rollout checks remain open.
+[Theme evidence and screenshots location](VISUAL_SITE_STUDIO.md#pay-merchant-dashboard-section-theme--2026-12-05)
+
+## Store/Support notice boundary — 2026-12-04
+
+Source `e96c12a7` changes the Store entrypoint used to queue two ticket notices.
+The independent review found the original transaction and paid-source checks
+intact. Scoped PostgreSQL verification covered authorization, stale claims,
+paid invoices, Wallet and synthetic provider delivery. [Evidence](COMMERCIAL_MODULARITY.md#store-and-support-conversation-events--2026-12-04)
+
 ## Browser payment return limits — 2026-12-04
 
 Follow-up to `1bb24d1f`. Mellat and the existing installment provider routes now admit up to 64 KiB before parsing. The shared parser retains the submitted content type and multipart boundary. Valid GET returns and normal browser redirects keep their current destinations. An empty installment POST can still supply its reference in the query. A rejected or interrupted upload does not reach the callback log, the inbox, invoice writes or provider calls.

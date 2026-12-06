@@ -1,0 +1,34 @@
+.scope { display: contents; }
+
+.scope[data-section-theme] {
+  --site-accent: var(--accent-ink);
+}
+
+.scope[data-section-theme] :global(.journal-lh) {
+  --lh-bg: var(--bg);
+  --lh-bg-2: color-mix(in srgb, var(--bg) 88%, var(--card));
+  --lh-card: var(--card);
+  --lh-card-2: color-mix(in srgb, var(--card) 90%, var(--primary));
+  --lh-line: var(--border);
+  --lh-text: var(--text);
+  --lh-muted: var(--muted);
+  --lh-accent: var(--accent-ink);
+  --lh-purple: color-mix(in srgb, var(--primary) 75%, var(--text));
+}
+
+.scope[data-section-theme] :global(.journal-lh) :global(.lh-btn:not(.is-ghost)),
+.scope[data-section-theme] :global(.journal-lh) :global(.lh-search > button),
+.scope[data-section-theme] :global(.journal-lh) :global(.lh-author i),
+.scope[data-section-theme] :global(.journal-lh) :global(.lh-tabs .gx-tabs button[aria-selected='true']) {
+  color: var(--on-accent) !important;
+}
+
+:global(html[data-theme='dark']) .scope[data-section-theme] :global(.journal-lh .lh-panel) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--lh-c) 15%, var(--lh-card)), var(--lh-card));
+  color: var(--lh-text);
+}
+
+.scope[data-section-theme] :global(.journal-post) {
+  background-color: var(--bg);
+  color: var(--text);
+}

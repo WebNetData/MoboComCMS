@@ -1,0 +1,27 @@
+.panel {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  padding: .8rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 92%, var(--accent));
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+}
+
+.fields label { display: grid; gap: .35rem; min-width: 0; font-size: .85rem; }
+.fields input { min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.result { display: grid; gap: .35rem; min-width: 0; }
+.result p, .error { margin: 0; font-size: .82rem; }
+.result code { display: block; padding: .45rem; overflow: auto; white-space: pre; border-radius: 8px; background: var(--bg); color: var(--text); }
+.result mark { background: var(--accent); color: var(--on-accent); padding-inline: .12em; border-radius: .2em; }
+.error { color: var(--text); }
+
+@media (max-width: 480px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+}

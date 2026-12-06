@@ -64,7 +64,9 @@ async function main() {
     collisionPage = await prisma.page.create({ data: { slug: otherSlug, title: 'Customer page', status: 'DRAFT', content: 'customer data' } })
     const siteOwner = load('src/modules/site/config/provision.ts')
     const defaultSite = load('src/modules/site/config/defaults.ts').defaultSite
+    await assert.rejects(upload({ id: 'businesses-editorial', name: 'Reserved test theme', version: '1.0.0', kind: 'plugin', runtime: 'declarative' }), /built-in extension or theme/)
     await put(siteKey, JSON.stringify({ ...defaultSite, themeId: 'aurora', navigation: [] }))
+    await assert.rejects(prisma.$transaction(tx => siteOwner.planSiteDefaults({ theme: { id: 'businesses-editorial' } }, tx)), /قالب پیشنهادی بسته نصب نشده است/)
     const preservedSite = await prisma.$transaction(tx => siteOwner.planSiteDefaults({ theme: { id: 'noir' }, navigation: [{ label: 'Home', href: '/' }] }, tx))
     assert.equal(preservedSite.theme.action, 'preserve'); assert.equal(preservedSite.navigation.action, 'preserve')
     await assert.rejects(prisma.$transaction(tx => siteOwner.planSiteDefaults({ navigation: [{ label: 'Draft', href: `/p/${otherSlug}` }] }, tx)))

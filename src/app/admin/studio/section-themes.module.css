@@ -1,0 +1,36 @@
+.panel {
+  display: grid;
+  gap: var(--sds-size-space-400, 16px);
+  min-inline-size: 0;
+  padding: clamp(14px, 2.4vw, 22px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 96%, var(--primary));
+}
+
+.heading,
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading { align-items: start; }
+.controls { align-items: end; justify-content: start; }
+.heading h2 { margin: 0; font-size: 1rem; color: var(--text); }
+.heading p,
+.notice { margin: 4px 0 0; font-size: .82rem; color: color-mix(in srgb, var(--text) 82%, var(--bg)); }
+.controls :global(.studio-field) { flex: 1 1 220px; max-inline-size: 350px; margin: 0; }
+.controls > button { flex-shrink: 0; }
+.preview { display: grid; gap: 10px; min-inline-size: 0; }
+
+.preview iframe {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: clamp(440px, 66vh, 680px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}

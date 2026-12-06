@@ -63,6 +63,20 @@
 .auth-story-foot svg { flex: none; color: #86efac; }
 
 /* The form. */
+html[data-core-recovery] {
+  --text: var(--sds-color-white-1000);
+  --sds-theme-accent: #b6a4ff;
+  --sds-theme-accent-strong: #d3c7ff;
+  --sds-theme-accent-on: var(--sds-color-black-1000);
+  --sds-color-text-brand-default: var(--sds-theme-accent);
+  --accent-ink: var(--sds-theme-accent);
+}
+
+.auth-recovery .auth-loading-card {
+  padding: clamp(20px, 5vw, 36px);
+  box-shadow: var(--sds-effects-shadows-drop-shadow-300);
+}
+
 .auth-form-panel { padding: 50px 48px; background: transparent; }
 .auth-form-icon { position: relative; width: 56px; height: 56px; border: 0; border-radius: 18px; color: #fff; background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 50%, #22d3ee)); box-shadow: 0 14px 30px -12px var(--primary); }
 .auth-form-icon::after { content: ''; position: absolute; inset: -6px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); }

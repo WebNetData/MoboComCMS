@@ -12,9 +12,11 @@ const object = (value: string | undefined): Record<string, unknown> => {
   return parsed as Record<string, unknown>
 }
 
+export const backupDirectory = () => path.resolve(process.env.BACKUP_DIR || 'storage/backups')
+
 /** Existing worker manifests. No archive path, encryption material or provider details escape here. */
 export async function listBackupManifests(): Promise<Manifest[]> {
-  const directory = path.resolve(process.env.BACKUP_DIR || 'storage/backups')
+  const directory = backupDirectory()
   let files: string[]
   try { files = await fs.readdir(directory) } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
@@ -31,10 +33,13 @@ export async function listBackupManifests(): Promise<Manifest[]> {
   return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50)
 }
 
+export function unavailableBackupHealth(): BackupHealth {
+  return { status: 'unavailable', enabled: false, scheduler: process.env.BACKUP_SCHEDULER !== 'false', latestAt: null, restoreTest: 'unknown' }
+}
+
 /** Read-only operational signal; presence is not a fresh restore or archive-integrity certification. */
 export async function backupHealth(now = new Date()): Promise<BackupHealth> {
-  const scheduler = process.env.BACKUP_SCHEDULER !== 'false'
-  const fallback: BackupHealth = { status: 'unavailable', enabled: false, scheduler, latestAt: null, restoreTest: 'unknown' }
+  const fallback = unavailableBackupHealth()
   try {
     const [rows, manifests] = await Promise.all([
       db.setting.findMany({ where: { key: { in: ['operations.backup.config', 'operations.backup.state'] } }, select: { key: true, value: true } }),
@@ -55,7 +60,7 @@ export async function backupHealth(now = new Date()): Promise<BackupHealth> {
       return { ...result, status: Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 30 * 60_000 ? 'running' : 'stale' }
     }
     if (!latest || now.getTime() - Date.parse(latest.createdAt) > 24 * 60 * 60_000) return { ...result, status: 'stale' }
-    try { await fs.access(path.resolve(process.env.BACKUP_DIR || 'storage/backups', `${latest.id}.dump.enc`)) }
+    try { await fs.access(path.join(backupDirectory(), `${latest.id}.dump.enc`)) }
     catch { return { ...result, status: 'unavailable' } }
     return { ...result, status: 'available' }
   } catch { return fallback }

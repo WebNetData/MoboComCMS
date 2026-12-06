@@ -1,3 +1,5 @@
+import { redactDiagnosticPath, redactDiagnosticText } from '@/shared/diagnostics/redaction'
+
 /** Site operations: group recurring errors, name a probable cause with its evidence, and point at an allowed path. */
 export class SiteOpsError extends Error { constructor(message: string, readonly status = 400) { super(message) } }
 
@@ -10,13 +12,7 @@ export interface CauseView { id: string; title: string; explanation: string; act
 
 /** Personal data and secrets leave the text before it is grouped, shown or sent to a model. */
 export function sanitize(value: string) {
-  return value
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>')
-    .replace(/(\+?98|0)?9\d{9}\b/g, '<phone>')
-    .replace(/\b(bearer|token|key|secret|password|session)[=:\s]+\S+/gi, '$1=<redacted>')
-    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '<secret>')
-    .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '<ip>')
-    .slice(0, 500)
+  return redactDiagnosticText(value).slice(0, 500)
 }
 /** Same error, different ids: numbers, uuids, quoted values and hashes are folded. */
 export function signature(message: string) {
@@ -63,12 +59,13 @@ export function probableCause(group: Pick<ErrorGroup, 'source' | 'event' | 'sign
 export function groupErrors(samples: ErrorSample[], limit = 40): ErrorGroup[] {
   const groups = new Map<string, ErrorGroup>()
   for (const sample of samples) {
-    const sig = signature(sample.message || sample.event), id = groupId(sample.source, sample.event, sig)
-    const group = groups.get(id) || { id, source: sample.source, event: sample.event, signature: sig, count: 0, firstAt: sample.at, lastAt: sample.at, paths: [], samples: [], cause: null }
+    const event = sanitize(sample.event)
+    const sig = signature(sample.message || event), id = groupId(sample.source, event, sig)
+    const group = groups.get(id) || { id, source: sample.source, event, signature: sig, count: 0, firstAt: sample.at, lastAt: sample.at, paths: [], samples: [], cause: null }
     group.count++
     if (sample.at < group.firstAt) group.firstAt = sample.at
     if (sample.at > group.lastAt) group.lastAt = sample.at
-    const path = sample.path?.replace(/\/\d+(?=\/|$)/g, '/#')
+    const path = sample.path && redactDiagnosticPath(sample.path).replace(/\/:id(?=\/|$)/g, '/#')
     if (path && !group.paths.includes(path) && group.paths.length < 5) group.paths.push(path)
     const clean = sanitize(sample.message)
     if (clean && !group.samples.includes(clean) && group.samples.length < 3) group.samples.push(clean)

@@ -37,6 +37,7 @@ import { getViewer } from '@/modules/membership/server/membership'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { minorToNumber } from '@/shared/money'
 import SectionBarSlot from '@/components/site/SectionBarSlot'
+import StoreThemeScope from '@/components/store/StoreThemeScope'
 import { customerGatewayLabel, installmentConfig, isInstallmentGateway, listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { getLoyaltySettings } from '@/modules/store/server/marketing'
 import { productSeller } from '@/modules/marketplace/server/marketplace'
@@ -273,7 +274,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
       {!isPreview(preview) && <ManageBar title="مدیریت محصول" anyOf={['cms.products']} links={[{ href: `/admin/store/products/${product.id}`, label: 'ویرایش محصول' }, { href: '/admin/store/products', label: 'همهٔ محصولات' }]} />}
       <ThemeHeader context={renderContext} choice={chromeDoc?.layout?.header} theme={theme} locale={locale} navPages={navPages} builderContext={builderContext} preview={preview} />
       <SectionBarSlot section="shop" />
-      {layoutDoc ? (
+      <StoreThemeScope appearance={theme}>{layoutDoc ? (
         <main className="store-product-page store-product-built">
           <div className="br-container">{breadcrumbsNode}</div>
           {ldNodes}
@@ -300,7 +301,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
           <ProductRail title="کالاهای مشابه" icon="box" products={related} more={product.category ? `/products?category=${encodeURIComponent(product.category.slug)}` : '/products'} />
           {builderDoc && <div className="store-product-builder"><BuilderRenderer doc={builderDoc} locale={locale} preview={isPreview(preview)} editable={ownEditable} context={builderContext} /></div>}
         </main>
-      )}
+      )}</StoreThemeScope>
       <ThemeFooter context={renderContext} choice={chromeDoc?.layout?.footer} locale={locale} navPages={navPages} builderContext={builderContext} preview={preview} />
     </>
   )

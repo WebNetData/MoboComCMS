@@ -1,0 +1,29 @@
+.source {
+  min-inline-size: 0;
+  block-size: clamp(24rem, 64dvh, 52rem);
+  overflow: hidden;
+  background: var(--bg-soft);
+  color: var(--text);
+}
+.source :global(.cm-editor) { block-size: 100%; }
+.source :global(.cm-editor.cm-focused) { outline: 2px solid var(--accent-ink, var(--accent)); outline-offset: -2px; }
+.source :global(.cm-scroller) { font: 13px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.source :global(.cm-scroller:focus-visible) { outline: 2px solid var(--accent-ink, var(--accent)); outline-offset: -2px; }
+.source :global(.cm-content) { caret-color: var(--text); padding-block: .8rem; }
+.source :global(.cm-line) { padding-inline: .75rem; }
+.source :global(.cm-activeLine) { background: transparent; }
+.source :global(.cm-focused .cm-activeLine) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.source :global(.cm-gutters) { color: var(--muted); background: var(--card); border-color: var(--border); }
+.source :global(.cm-lineNumbers .cm-gutterElement) { padding-inline: .55rem; }
+.source :global(.cm-tooltip-autocomplete) {
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 .4rem 1.4rem rgb(0 0 0 / 18%);
+}
+.source :global(.cm-tooltip-autocomplete [aria-selected="true"]) { background: var(--sds-color-background-brand-default); color: var(--sds-color-text-brand-on-brand); }
+.source :global(.tok-keyword), .source :global(.tok-typeName) { color: var(--accent-ink, var(--accent)); font-weight: 650; }
+.source :global(.tok-string), .source :global(.tok-string2) { color: var(--sds-color-text-positive-default); }
+.source :global(.tok-number), .source :global(.tok-bool), .source :global(.tok-propertyName) { color: var(--sds-color-text-warning-default); }
+.source :global(.tok-comment) { color: var(--muted); font-style: italic; }

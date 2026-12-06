@@ -45,6 +45,7 @@ async function diagnose(c, input) {
     return w.publicReceipt(row);
 }
 async function repair(c, id) {
+    d.requireSettledPackageRoute();
     const row = p.state(id);
     check(row && row.phase === 'repairing', 'No approved repair request');
     const proof = d.approval(c, id, 'repair'), current = d.active();

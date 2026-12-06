@@ -2,6 +2,7 @@
 // Pure functions (the signing itself lives in server/crypto.ts).
 
 import { satisfiesCompatibilityRange } from '../../../platform/extensions/compatibility'
+import { sectionReleasePolicy, type SectionReleasePolicy } from './section-release'
 
 export class RepoError extends Error {
   constructor(message: string, readonly status = 400, readonly meta: Record<string, unknown> = {}) { super(message) }
@@ -166,7 +167,12 @@ export function certificateProblem(cert: Certificate, expected: { product: strin
   if (cert.product !== expected.product) return 'product'
   if (cert.site !== expected.site) return 'site'
   if (cert.status !== 'ACTIVE') return 'revoked'
-  if (Date.parse(cert.expiresAt) <= now.getTime()) return 'expired'
+  const issuedAt = Date.parse(cert.issuedAt)
+  const expiresAt = Date.parse(cert.expiresAt)
+  const checkedAt = now.getTime()
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt) || !Number.isFinite(checkedAt) || expiresAt <= issuedAt
+      || (cert.updatesUntil !== '' && !Number.isFinite(Date.parse(cert.updatesUntil)))) return 'dates'
+  if (expiresAt <= checkedAt) return 'expired'
   return ''
 }
 
@@ -179,7 +185,7 @@ export function isCertificate(value: unknown): value is Certificate {
 
 // ------------------------------------------------------------------ catalog (the wire format between repository and sites)
 
-export interface CatalogRelease { version: string; size: number; sha256: string; requiresCore: string; runtime: string; changelog: string; publishedAt: string; signature: string }
+export interface CatalogRelease { version: string; size: number; sha256: string; requiresCore: string; runtime: string; changelog: string; publishedAt: string; signature: string; sectionPalette?: SectionReleasePolicy | null }
 export interface CatalogProduct {
   slug: string; kind: 'PLUGIN' | 'THEME'; name: string; summary: string; icon: string; author: string; category: string
   price: string; currency: string; free: boolean; siteLimit: number; supportDays: number; featured: boolean; latest: CatalogRelease | null
@@ -202,7 +208,7 @@ export function normalizeCatalog(input: unknown): CatalogProduct[] {
     out.push({
       slug, kind: p.kind === 'THEME' ? 'THEME' : 'PLUGIN', name: text(p.name, 80) || slug, summary: text(p.summary, 200), icon: httpsOrPath(p.icon), author: text(p.author, 80), category: text(p.category, 40),
       price, currency: 'IRT', free: price === '0', siteLimit: int(p.siteLimit, 0, 1000, 1), supportDays: int(p.supportDays, 0, 3650, 365), featured: p.featured === true,
-      latest: valid ? { version: String(latest!.version), size: int(latest!.size, 0, 50_000_000, 0), sha256: String(latest!.sha256), requiresCore: text(latest!.requiresCore, 20), runtime: latest!.runtime === 'code' ? 'code' : 'declarative', changelog: String(latest!.changelog ?? '').slice(0, 5000), publishedAt: text(latest!.publishedAt, 40), signature: /^[A-Za-z0-9_-]{60,120}$/.test(String(latest!.signature ?? '')) ? String(latest!.signature) : '' } : null,
+      latest: valid ? { version: String(latest!.version), size: int(latest!.size, 0, 50_000_000, 0), sha256: String(latest!.sha256), requiresCore: text(latest!.requiresCore, 60), runtime: latest!.runtime === 'code' ? 'code' : 'declarative', changelog: String(latest!.changelog ?? '').slice(0, 5000), publishedAt: text(latest!.publishedAt, 40), signature: /^[A-Za-z0-9_-]{60,120}$/.test(String(latest!.signature ?? '')) ? String(latest!.signature) : '', ...(Object.hasOwn(latest!, 'sectionPalette') ? { sectionPalette: sectionReleasePolicy(latest!.sectionPalette) ?? null } : {}) } : null,
     })
   }
   return out

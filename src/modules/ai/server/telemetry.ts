@@ -1,6 +1,6 @@
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
-import { invocationPurpose, type AiOutcome, type AiUsage } from '../domain/telemetry'
+import { invocationPurpose, type AiOutcome, type AiUsage, type OperationOutcome } from '../domain/telemetry'
 
 type Meta = { purpose?: unknown; provider: string; model: string; kind?: 'text' | 'image'; transport?: 'api' | 'personal' }
 type Fact = { usage?: AiUsage }
@@ -24,4 +24,12 @@ export async function observeAi<T>(meta: Meta, work: (attempt: () => void, usage
 export async function supportOutcome(id: string | undefined, outcome: AiOutcome) {
   if (!id) return
   try { await db.aiInvocation.updateMany({ where: { id, purpose: 'support', status: 'SUCCEEDED' }, data: { outcome } }) } catch { unavailable() }
+}
+
+export async function operationOutcome(id: string | undefined, outcome: OperationOutcome) {
+  if (!id) return false
+  try {
+    const result = await db.aiInvocation.updateMany({ where: { id, purpose: 'operations', kind: 'text', status: 'SUCCEEDED', outcome: '' }, data: { outcome } })
+    return result.count === 1
+  } catch { unavailable(); return false }
 }
