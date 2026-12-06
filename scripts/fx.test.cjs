@@ -15,6 +15,7 @@ function load(relative, mocks = {}, cache = new Map()) {
     if (Object.hasOwn(mocks, name)) return mocks[name]
     if (name.startsWith('@/') || name.startsWith('.')) {
       const base = name.startsWith('@/') ? path.resolve(root, 'src', name.slice(2)) : path.resolve(path.dirname(absolute), name)
+      if (base.endsWith('.json')) return require(base)
       for (const suffix of ['.ts', '.tsx', '/index.ts']) if (fs.existsSync(base + suffix)) return load(path.relative(root, base + suffix), mocks, cache)
     }
     return require(name)

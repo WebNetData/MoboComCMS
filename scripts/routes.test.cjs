@@ -229,7 +229,7 @@ test('the admin sections and APIs of the VPN, reseller and marketplace modules b
   assert.deepEqual(reseller.requires, ['vpn'])
   assert.ok(!vpn.adminPaths.some((item) => item.includes('reseller')))
   // Every item of the built-in admin menu that leads into one of these sections is covered by a module's adminPaths.
-  const layout = fs.readFileSync(path.resolve(__dirname, '..', 'src/app/admin/layout.tsx'), 'utf8')
+  const layout = fs.readFileSync(path.resolve(__dirname, '..', 'src/app/admin/AdminLayout.tsx'), 'utf8')
   const owned = [...vpn.adminPaths, ...reseller.adminPaths, ...manifestOf('marketplace').adminPaths]
   for (const href of ['/admin/plans', '/admin/service-offers', '/admin/trial', '/admin/subscriptions', '/admin/panels', '/admin/resellers', '/admin/reseller-sales', '/admin/happ', '/admin/connection-guide', '/admin/locations', '/admin/incidents']) {
     assert.ok(layout.includes(`href: '${href}'`), href)

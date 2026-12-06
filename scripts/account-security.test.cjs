@@ -309,7 +309,7 @@ test('the magazine permission is named only where the magazine is guarded', () =
     'src/components/admin/ManageBar.tsx',
     // The component library is read by whoever builds pages in any section, to place components; changing it needs settings.manage.
     'src/modules/site/server/http/admin/components.ts', 'src/modules/packages/server/http/components.ts',
-    'src/app/admin/layout.tsx',
+    'src/app/admin/AdminLayout.tsx',
     // Ready staff roles by job and what each permission is called (the roles page reads them from here).
     'src/modules/identity/domain/staff-roles.ts',
     'src/modules/ai/server/http/admin.ts', 'src/modules/content/server/http/history.ts', 'src/modules/editor/server/documents.ts', 'src/modules/editor/server/document-validation.ts', 'src/modules/editor/server/http/documents.ts', 'src/modules/downloads/server/http/files.ts', 'src/modules/identity/domain/sections.ts', 'src/modules/identity/rbac.ts', 'src/modules/journal/server/body-proposals.ts', 'src/modules/journal/server/http/routes.ts', 'src/modules/journal/server/review-bulk.ts', 'src/modules/journal/server/review.ts',
@@ -451,7 +451,7 @@ test('an author permission is taken only by the content owners, through the scop
     // The sections' managed lists (game platforms, software licences…): nobody's own items; a section author only reads them, through the scope guard.
     'src/modules/vocabulary/domain/registry.ts',
     // Authors may open their existing shared media library; this shell only exposes its menu.
-    'src/app/admin/layout.tsx',
+    'src/app/admin/AdminLayout.tsx',
     // The title form's people suggestions: through the scope guard, an author sees people of published titles and their own.
     'src/modules/cinema/server/http/people.ts',
     // The title form's list of formats (film, series, anime…): not anyone's own items; an author only reads it, through the scope guard.
@@ -460,7 +460,7 @@ test('an author permission is taken only by the content owners, through the scop
     'src/modules/studios/server/http/suggest.ts',
     'src/plugins/cinema/manifest.json', 'src/plugins/games/manifest.json', 'src/plugins/journal/manifest.json', 'src/plugins/music/manifest.json', 'src/plugins/software/manifest.json',
   ].sort(), 'a new place accepts an author permission: it must hold the author to their own items, then be listed here')
-  const authorMenus = read('src/app/admin/layout.tsx').split(/\r?\n/).filter(line => names.some(name => line.includes(name)))
+  const authorMenus = read('src/app/admin/AdminLayout.tsx').split(/\r?\n/).filter(line => names.some(name => line.includes(name)))
   assert.equal(authorMenus.length, 1, 'author permissions expose only the shared Library menu in this shell')
   assert.match(authorMenus[0], /href: '\/admin\/media'/)
   // Where a section's permission is asked plainly, the author permission is not offered beside it.

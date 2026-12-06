@@ -322,7 +322,8 @@ test('the site header: it can stay at the top, its links carry icons, and the ac
   assert.match(auth, /token\.picture = pictureOf\(current\) \|\| null/)
   assert.match(auth, /session\.user\.image = typeof token\.picture === 'string' && token\.picture \? token\.picture : null/)
   assert.match(read('src/app/dashboard/layout.tsx'), /<AccountShell>/)
-  for (const shell of ['src/app/dashboard/AccountShell.tsx', 'src/app/admin/layout.tsx']) assert.match(read(shell), /session\?\.user\?\.image \? <img src=\{session\.user\.image\} alt="" \/> : initial/, shell)
+  assert.match(read('src/app/admin/layout.tsx'), /<AdminLayout\b[^>]*>\{children\}<\/AdminLayout>/)
+  for (const shell of ['src/app/dashboard/AccountShell.tsx', 'src/app/admin/AdminLayout.tsx']) assert.match(read(shell), /session\?\.user\?\.image \? <img src=\{session\.user\.image\} alt="" \/> : initial/, shell)
   assert.match(read('src/modules/forum/server/forum.ts'), /avatar: pictureOf\(user\)/)
   assert.match(read('src/modules/forum/server/forum.ts'), /await ensureUserProfiles\(ids\)/)
   // An article tells its whole path once: home, the magazine, the categories above it, its category, the title — on the page and to search engines.
@@ -420,7 +421,7 @@ test('every menu has one admin page: header, section bars, footer and automatic 
   for (const list of ["key: 'footer'", "key: 'footerExplore'", "key: 'footerAccount'"]) assert.ok(page.includes(list), list)
   // Old addresses and links land on it; the sidebar lists it once; Studio points to it instead of editing menus.
   assert.match(read('src/app/admin/mega-menu/page.tsx'), /redirect\('\/admin\/menus\?tab=sections'\)/)
-  const layout = read('src/app/admin/layout.tsx')
+  const layout = read('src/app/admin/AdminLayout.tsx')
   assert.match(layout, /href: '\/admin\/menus', label: L\('مدیریت منوها[^\n]+perm: 'settings\.manage'/)
   assert.doesNotMatch(layout, /href: '\/admin\/mega-menu'/)
   const studio = read('src/app/admin/studio/DesignTab.tsx')
