@@ -591,7 +591,8 @@ test('wiring: routes, admin page, job, hook and privileges', () => {
   const service = read('src/modules/updater/server/service.ts')
   assert.match(service, /isSafeRef/); assert.match(service, /backupConfirmed/); assert.match(service, /safeHookUrl/); assert.match(service, /redirect: 'manual'/)
   assert.match(read('src/modules/notifications/server/jobs-scheduler.ts'), /name: 'updates'/)
-  assert.match(read('src/app/admin/layout.tsx'), /\/admin\/updates/)
+  assert.match(read('src/app/admin/layout.tsx'), /import AdminLayout from '\.\/AdminLayout'/)
+  assert.match(read('src/app/admin/AdminLayout.tsx'), /href: '\/admin\/updates'[^\r\n]*perm: 'settings\.manage'/)
 })
 
 // ------------------------------------------------------------------ disk space, build isolation and snapshot retention

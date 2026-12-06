@@ -6,6 +6,15 @@
 /* Page labels above a title read in Persian; spaced capitals break joined script. */
 html[dir='rtl'] :where(.admin-shell) :is(.tb-eyebrow, .ticket-eyebrow, .content-eyebrow, .section-kicker) { letter-spacing: 0; text-transform: none; }
 
+.admin-shell[data-section-theme-target='admin'][data-section-theme] {
+  --admin-accent-text: var(--accent-ink);
+  --admin-muted-text: var(--muted);
+  --site-on-accent: var(--on-accent);
+  --sds-theme-accent-soft: var(--primary-soft);
+  --sds-theme-accent-warm: var(--primary-warm);
+  color: var(--text);
+}
+
 /* Readable Admin accents keep the owner's hue; public brand tokens stay intact. */
 .admin-shell {
   --admin-accent-text: var(--primary);

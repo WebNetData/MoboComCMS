@@ -1,3 +1,9 @@
+۲۰۲۶-۱۲-۰۴ · جهت تکامل معماری، همان Modular Monolith و مالک‌های فعلی، با
+یک Theme Registry برای Unified و Section است. مسیر بازیابی Core برای ظاهر
+سایت در اختیار مدیر مجاز است. تخصیص مستقل چهار داشبورد هدف معماری است.
+وضعیت اجرای فعلی در
+[ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
+
 Store professional2026-12-03: Checkout's read-only Store review uses the same
 policy/pricing path as placement and compares current review fingerprints before
 financial writes. Store projects customer actions from existing Support, secure
@@ -155,6 +161,25 @@ review, never automatic fulfillment replay. No Telegram client or second queue/W
 [Contracts, migration, actual evidence and limits](handoffs/MOBOCOM_PAY.md#custom-bot-adapter-and-pay-polish--2026-11-24).
 
 Package lifecycle2026-11-23: existing Packages aggregate/index and Settings own recoverable trusted source-apply receipts/claims; Platform Extension contracts own consumed core/module version/capability compatibility. Canonical Identity and strict Audit guard each phase. Local compensation retains old source, Git recovery never forces or guesses an unknown external outcome. No registry/schema/identity replacement. [Bounded scope, evidence and operational limits](handoffs/COMMERCIAL_MODULARITY.md#package-compatibility-and-recoverable-source-apply--2026-11-23).
+
+Packages owns the reviewed source snapshot and its admission to Git. The
+independent build host reads the reviewed input, validates it on the pinned
+Git base and signs the sealed artifact digest. The app verifies the receipt
+with a public key. The build reuses the established validation and seal
+scripts through an operator command with no AI job or publish credentials.
+The host retains the artifact for a separately authorized deployment. A
+signed Git operation records its source effect without calling the legacy
+rebuild hook. Host preflight derives the candidate from the pinned branch,
+compares its reviewed package bytes and dependencies, and independently
+matches the retained volume to the signed digest. Host runtime approval,
+activation and rollback remain separate from the source effect. Packages
+binds short-lived owner approval and observed runtime state to the exact
+apply operation through Settings and strict Audit. The installed host
+worker resolves canonical Identity when the host requests authorization.
+The operator command uses the existing native release slots, updater lock,
+backup and proxy. A host routing receipt fences other engineering switches
+until the proxy and canonical observation are reconciled.
+[Developer Studio boundary](handoffs/VISUAL_SITE_STUDIO.md#signed-build-receipt-at-git-source-admission).
 
 Pay collection integration2026-11-23: `Invoice.kind=PAY_COLLECTION` is the canonical guest collection document (null User/Order/product, no wallet application), uniquely owned by PayPayment. Shared provider callbacks and PaymentReceipt settle through markInvoicePaid, composing exact-once Pay Wallet credit/journal/audit in the same transaction. Canonical SMS OTP issues payment/browser-scoped proof without login/User creation; Pay persists encrypted phone/hash/last4. No second gateway, identity, receipt store, queue or Telegram client. Fixed+percentage/cap/bearer and provider/total snapshots are immutable per payment. [Evidence/rollback](handoffs/MOBOCOM_PAY.md#shared-gateways-and-verified-payer-checkout--owner-continuation-2026-11-23).
 
@@ -549,6 +574,12 @@ Specialist modules keep typed canonical domain entities.
 
 Navigation extends the existing Site Studio `site.config.v1` and section `site.megamenu.v1` documents. Header/footer trees, independent footer lists and section custom trees are presentation; canonical Magazine/Store/specialist/Forum taxonomies keep their CRUD, IDs, URLs and section permissions. Hidden ancestors prune the whole public branch without deleting data or changing access. Forum menu sources use the canonical guest visibility resolver. Settings writes use revision claims and transactional audit; rendering checks the section document revision before reusing a cached tree. Contracts, Admin paths, verification and continuation: [navigation control](handoffs/NAVIGATION_CONTROL.md).
 
+Site Studio's Public Text tab owns the default MoboCom footer introduction
+and support-card copy through the existing SiteConfig copy map. Footer-only
+keys take precedence over older shared copy values. The public footer and the
+draft text preview use the same fallback, and SiteConfig history handles
+reset and restore. [Managed copy contract](../specs/visual-site-studio/SPEC.md#managed-copy-for-the-default-footer).
+
 A generic Article may be CMS/Publishing. A Movie is Cinema, not a generic custom-content row unless product architecture explicitly chooses otherwise.
 
 Pages and magazine articles use the canonical editor document and revision services. A legacy conversion stays a preview through edits until its explicit first save; omitted parts must be disclosed before acceptance, and autosave resumes only after success. Direction precedence belongs to the editor domain (`resolveTextDirection`), shared by the editing view and public renderer: paragraph choice → block choice → first Unicode letter → page default. See [editor architecture](../editor/ARCHITECTURE.md) for the storage contract and regression checks.
@@ -789,7 +820,72 @@ site default theme
 core/base theme
 ```
 
-A theme controls presentation; modules own business behavior. Current runtime resolves a global theme; independent module assignments are a target, not an implemented fact. Extend the same registry with compatible module slots, typed Admin assignments, CSS isolation and layers defaults → global → module → variant → validated page override. Keep public/Admin/editor/shared scopes separate and test fallback/rollback. See [contract §2](contracts/platform-evolution.md#2-independent-module-themes) and [frontend quality](FRONTEND_QUALITY.md).
+A theme controls presentation. Modules own business behavior. The registry
+keeps Unified designs for the whole site and declares the compatible target
+for each bundled Section design. Site Studio assigns themes to Business
+Experiences, Journal, Music, Cinema, Games, Software, Forum, Store, Community,
+Account, Support, Cloud, Pay Merchant, CRM, Retail, Repair and Admin through
+the existing SiteConfig history.
+Each layout applies semantic tokens at its own boundary. Businesses
+and Journal scope content between the shared header and footer. Music, Cinema,
+Games and Software apply their palettes to catalog content in the shared media shell and
+the placed Builder landing. Forum uses the same content boundary for the board,
+categories, topics, editor and optional landing. Community uses its own
+scope for the directory, feeds, posts and member profile. Identity owns
+the canonical address and the disposition when Community is disabled.
+The shared navigation, persistent music player and standalone Watch
+player use the Unified palette. Store scopes the
+public catalogue and product content, including local Builder paths.
+Checkout and the buyer's private dashboard retain their own scopes.
+Account scopes its whole shell, including the menu and mobile drawer, and keeps explicit Builder
+styles inside that shell. Support scopes the Core ticket center only.
+Without its own assignment it inherits the active Account palette.
+Operations reads Section assignment status through the Packages resolver under
+the existing Control Center permission. The report distinguishes inheritance,
+compatibility or entitlement fallback, and source read failures. Studio remains
+the owner-facing destination for changes. [Control Center evidence](handoffs/PLATFORM_INTEGRATION.md#section-theme-status-in-the-control-center).
+Thrown failures in optional Section or package-layer rendering fall back in
+the owning frame. The existing runtime error snapshot retains sampled scope
+and time for the Control Center. [Runtime and redaction evidence](handoffs/PLATFORM_INTEGRATION.md#contained-appearance-runtime-failures).
+The browser checks active section inline styling and the package stylesheet
+through their mounted DOM owners. Operations accepts the fixed scope and
+displays the process-local observation alongside the separate server
+fallback history. [Browser evidence](handoffs/PLATFORM_INTEGRATION.md#browser-observations-for-theme-layers).
+The same Control Center uses the Updater's recorded release check and the
+Repository client's saved signed license evidence. It presents freshness
+and local evidence under the existing Settings guard.
+[Commercial health](handoffs/PLATFORM_INTEGRATION.md#saved-commercial-health-in-the-control-center).
+Operations also samples local filesystem capacity at the site's data directory,
+the Downloads root and the in-app backup directory, using their existing
+owner configuration. Each read is bounded and returns capacity without
+disclosing the path.
+[Filesystem health](handoffs/PLATFORM_INTEGRATION.md#filesystem-capacity-in-the-control-center).
+Cloud and Pay Merchant apply theme tokens after
+their workspace guards allow the private shell. The public Pay checkout still
+uses the terminal's own branding. Admin applies its tokens on the authenticated
+shell and its permission-filtered navigation. CRM applies its palette inside
+that shell and inherits from Admin when unassigned. Retail scopes the cashier,
+returns, registers and labels. Repair scopes intake and public tracking.
+Repair invoices continue through the cashier's presentation and policies.
+The Core recovery document and
+its sign-in continuation remain independent. An absent or incompatible assignment inherits
+the Unified design. Each additional target must demonstrate its own fallback and
+rollback. [Assignment scenario](../specs/section-theme-assignments/SPEC.md) · [Platform contract](contracts/platform-evolution.md#2-independent-module-themes)
+
+An administrator can import a Section palette from a local declarative ZIP.
+The package store records host admission and keeps its target fixed. The
+same SiteConfig assignment may refer to a bundled design or an eligible
+local package. Preferences and installation have separate owners. Public
+rendering reads only the referenced package and inherits if admission or
+compatibility fails. The Admin layout resolves its theme on the server
+and sends the palette to the existing interactive shell.
+Package assets and Unified theme selection exclude Section palettes.
+Studio history restores assignments, and Package history restores local
+palette manifests. The Repository negotiates Section palette support
+before offering a signed release. Its existing connection and license
+records determine local eligibility for Repository-sourced themes. The
+package retains its signed receipt and files when the theme inherits.
+[Package format](../PACKAGES.md#قالب-مستقل-یک-بخش)
 
 Theme overrides should use documented layout/component boundaries. Pure visual themes should not execute privileged server code.
 
@@ -1104,6 +1200,40 @@ Architecture/skill adoption is documentation completion only. Maturity progresse
 ## Visual site studio continuation —2026-11-07
 
 The existing Site builder/theme registry owns the fullscreen visual studio and typed specialist/account/member-home presentation. Account/content owners retain queries, gates, private values and actions; closed slots never become an arbitrary data/execution engine. Public route adapters exclude internal preview props. Current-entry bindings, explicitly new generation1 article templates and optional proposal-only AI extend the same documents/index/history/audit. No new settings/identity/theme runtime or migration. Existing public designs remain until explicit publication/direct save; archived article templates remain inactive. [Ownership, exact evidence and rollback](handoffs/VISUAL_SITE_STUDIO.md).
+
+Developer Studio uses the Packages aggregate for text files and revision history.
+File and history fingerprints bind editor mutations to the data the operator saw.
+The existing serializable package transaction checks permission and the fingerprint
+before it commits the edit and audit. Manifest preview runs the same package
+validator as a write and projects only normalized palette tokens into the editor.
+The preview request bypasses public page cache invalidation. Search and replacement
+operate on the open draft. [Editor contract and acceptance](../specs/package-crud/SPEC.md).
+
+Packages stores private drafts under the canonical user and editable package
+path. Drafts have their own compare-and-set version and retain the base file
+fingerprint. The file write clears only its matching draft version in the
+same audit transaction. Package render, export and assignment stay on the
+installed aggregate.
+
+The Unified theme library now creates named local child themes from the
+registered code theme catalog. The child stores a full presentation palette
+and reuses its parent's code shell through the existing `extends` field.
+Publication and rollback keep using Site Config and its version history.
+[Authoring boundary and evidence](handoffs/VISUAL_SITE_STUDIO.md#unified-child-themes--2026-12-05).
+
+Section child palettes are local packages linked to a direct parent in the
+same target. Their manifest stores only validated color and radius overrides.
+The existing Section resolver composes an available parent's tokens after
+checking compatibility and repository entitlement. Inheritance retains the
+child assignment and package when the parent becomes unavailable.
+[Child palette evidence](handoffs/VISUAL_SITE_STUDIO.md#linked-child-palettes-for-sections--2026-12-05).
+
+A same-origin Studio frame receives read-only presentation mode through a
+server-derived request flag. Its document skips shared page caching and
+automatic analytics, promotions, pop-ups and site scripts. Permission,
+maintenance and module rules continue to run before rendering.
+[Preview evidence](handoffs/VISUAL_SITE_STUDIO.md#studio-read-only-preview-traffic--2026-12-05).
+
 ## Private AI engineering and recovery — 2026-11-07
 
 AI owns bounded engineering policy/custom skills, pinned canonical knowledge and
@@ -1134,6 +1264,13 @@ AI owns privacy-minimized AiInvocation observations across server text/personal/
 transports; unknown usage is nullable and browser Chat quota is not inferred. Existing
 Settings history and settings.manage guard Admin controls/monitoring. No second search,
 identity, ticket, audit or billing system. [Ownership, evidence and rollout](handoffs/AI_GROUNDED_SUPPORT.md).
+The existing AI monitoring report groups observed support and operations
+validation by purpose, model and transport. It uses the owner's existing
+price table only for metered API responses and reports missing coverage.
+[Observed response evaluation](handoffs/AI_CORE_SUPPORT_RELIABILITY.md#observed-response-evaluation).
+The approved ticket workflow binds a human vote to a single generated draft
+and its current review scope. The existing invocation stores the vote and
+monitoring displays a separate count. [Human feedback on reviewed drafts](handoffs/AI_CORE_SUPPORT_RELIABILITY.md#human-feedback-on-reviewed-drafts).
 
 ## Contextual Admin AI — 2026-11-09
 

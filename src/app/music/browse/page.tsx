@@ -38,21 +38,27 @@ export default async function MusicBrowsePage({ searchParams }: { searchParams: 
     return text ? `/music/browse?${text}` : '/music/browse'
   }
   const heading = params.q ? (fa ? `نتایج «${params.q}»` : `Results for “${params.q}”`) : params.genre || language ? (fa ? `آهنگ‌های ${[params.genre, language?.name].filter(Boolean).join(' · ')}` : `${[params.genre, language?.name].filter(Boolean).join(' · ')} songs`) : params.sort === 'popular' ? (fa ? 'پربازدیدترین آهنگ‌ها' : 'Most played') : (fa ? 'جدیدترین آهنگ‌ها' : 'New releases')
+  const filtered = Boolean(params.q || params.genre || params.lang)
 
   return (
     <MediaShell section="music" active={params.sort === 'popular' ? 'top' : 'new'} nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…', value: params.q }}>
       <div className="container md-body">
         <header className="md-page-head">
-          <h1>{heading}</h1>
+          <h1 dir="auto">{heading}</h1>
           <p className="muted">{result.total.toLocaleString(fa ? 'fa-IR' : 'en-US')} {fa ? 'آهنگ' : 'songs'}</p>
-          <div className="md-sort">
-            <Link href={query({ sort: undefined })} className={params.sort !== 'popular' ? 'is-active' : ''}>{fa ? 'جدیدترین' : 'Newest'}</Link>
-            <Link href={query({ sort: 'popular' })} className={params.sort === 'popular' ? 'is-active' : ''}>{fa ? 'محبوب‌ترین' : 'Most played'}</Link>
-          </div>
+          <nav className="md-sort" aria-label={fa ? 'مرتب‌سازی' : 'Sort'}>
+            <Link href={query({ sort: undefined })} className={params.sort !== 'popular' ? 'is-active' : ''} aria-current={params.sort !== 'popular' ? 'page' : undefined}>{fa ? 'جدیدترین' : 'Newest'}</Link>
+            <Link href={query({ sort: 'popular' })} className={params.sort === 'popular' ? 'is-active' : ''} aria-current={params.sort === 'popular' ? 'page' : undefined}>{fa ? 'محبوب‌ترین' : 'Most played'}</Link>
+          </nav>
         </header>
         {languages.length > 0 && <nav className="mu-lang-row" aria-label={fa ? 'زبان و گویش' : 'Language'}><span>{fa ? 'زبان و گویش' : 'Language'}</span><Link href={query({ lang: undefined })} className={language ? '' : 'is-active'}>{fa ? 'همه' : 'All'}</Link>{languages.map((term) => <Link key={term.id} href={query({ lang: term.slug })} className={language?.id === term.id ? 'is-active' : ''} aria-current={language?.id === term.id ? 'true' : undefined}>{term.name}</Link>)}</nav>}
-        <Chips items={genres} active={params.genre} hrefFor={(g) => query({ genre: g })} all={{ label: fa ? 'همه' : 'All', href: query({ genre: undefined }) }} />
-        {result.tracks.length ? <div className="mu-panel"><TrackList tracks={toPlayerTracks(result.tracks, fa)} /></div> : <EmptyState fa={fa} title={fa ? 'آهنگی پیدا نشد' : 'No songs found'} text={fa ? 'عبارت دیگری را جست‌وجو کنید.' : 'Try another search.'} />}
+        <Chips items={genres} active={params.genre} hrefFor={(g) => query({ genre: g })} all={{ label: fa ? 'همه' : 'All', href: query({ genre: undefined }) }} label={fa ? 'سبک موسیقی' : 'Music genres'} />
+        {result.tracks.length ? <div className="mu-panel"><TrackList tracks={toPlayerTracks(result.tracks, fa)} /></div> : <EmptyState
+          fa={fa} icon={filtered ? 'search' : 'music'}
+          title={filtered ? (fa ? 'آهنگی پیدا نشد' : 'No songs found') : (fa ? 'هنوز آهنگی منتشر نشده است' : 'No songs published yet')}
+          text={filtered ? (fa ? 'نام آهنگ یا خواننده را بررسی کنید یا فیلترها را بردارید.' : 'Try another song or artist name, or clear the filters.') : undefined}
+          action={filtered ? { href: '/music/browse', label: fa ? 'نمایش همهٔ آهنگ‌ها' : 'Browse all songs' } : undefined}
+        />}
         <Pager page={result.page} pages={result.pages} href={(page) => { const q = new URLSearchParams(Object.entries({ ...params, page: String(page) }).filter(([, v]) => v) as [string, string][]); return `/music/browse?${q}` }} fa={fa} />
       </div>
     </MediaShell>

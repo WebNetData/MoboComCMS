@@ -168,8 +168,8 @@
 .cm-post-meta a:hover { text-decoration: underline; }
 .cm-body { font-size: 15px; line-height: 2; overflow-wrap: anywhere; }
 .cm-body.is-small { font-size: 13.5px; line-height: 1.9; }
-.cm-body a { color: var(--cm-accent); }
-.cm-body a:hover { text-decoration: underline; }
+.cm-body a { color: var(--accent-ink, var(--cm-accent)); text-decoration: underline; text-underline-offset: .16em; }
+.cm-body a:hover { text-decoration-thickness: .13em; }
 .cm-images { display: grid; gap: 4px; overflow: hidden; border-radius: 16px; }
 .cm-images.is-1 { grid-template-columns: 1fr; }
 .cm-images.is-2, .cm-images.is-4 { grid-template-columns: 1fr 1fr; }

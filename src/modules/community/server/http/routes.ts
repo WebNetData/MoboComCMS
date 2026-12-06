@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { err, ok } from '@/platform/http/response'
+import { MultipartError, readMultipart } from '@/platform/http/multipart'
 import { moduleGuard } from '@/extensions/server/modules'
 import { requireUser } from '@/modules/identity/server/access'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
@@ -52,8 +53,14 @@ export async function PATCH_myProfile(req: NextRequest) {
 export async function POST_media(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return err('وارد شوید', 401)
-  const form = await req.formData().catch(() => null)
-  const file = form?.get('file')
+  let form: FormData
+  try {
+    // Allow room for the multipart envelope around the existing 4 MiB image limit.
+    form = await readMultipart(req, 5 * 1024 * 1024, 'حجم تصویر حداکثر ۴ مگابایت است')
+  } catch (error) {
+    return error instanceof MultipartError ? err(error.message, error.status) : err('خواندن فرم بارگذاری انجام نشد', 400)
+  }
+  const file = form.get('file')
   try { return ok(await saveProfileMedia(user.id, file instanceof File ? file : null)) } catch (error) { return failure(error) }
 }
 

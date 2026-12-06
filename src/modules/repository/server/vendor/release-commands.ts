@@ -49,32 +49,44 @@ async function cancelOwnedReservation(fileId: string, tokenHash: string, context
   }, () => ({ action: 'release.upload.cancel', targetId: fileId }))
 }
 
+export function assertReleaseScope(releases: readonly { sectionTarget: string | null }[], target: string | null) {
+  if (releases.some(release => release.sectionTarget !== target)) {
+    throw new RepoError('نوع قالب و بخش مقصد برای نسخه‌های یک محصول ثابت است.', 409)
+  }
+}
+
 /** The archive is created once outside retryable SQL work, and compensated only when unreferenced. */
 export async function uploadRelease(productId: number, upload: Buffer, changelog: string, context?: VendorLicenseContext) {
-  const product = await db.repoProduct.findUnique({ where: { id: productId }, include: { releases: { select: { version: true } } } })
+  const product = await db.repoProduct.findUnique({ where: { id: productId }, include: { releases: { select: { version: true, sectionTarget: true } } } })
   if (!product) throw new RepoError('محصول پیدا نشد', 404)
   if (upload.length > PACKAGE_LIMITS.uploadBytes) throw new RepoError(`حجم فایل حداکثر ${PACKAGE_LIMITS.uploadBytes / 1024 / 1024} مگابایت است`, 413)
   let manifest: ReturnType<typeof parseManifest>
   try {
-    const entries = normalizeEntries(readZip(upload, PACKAGE_LIMITS))
+    const raw = readZip(upload, PACKAGE_LIMITS)
+    const entries = normalizeEntries(raw)
     const source = entries.get('manifest.json')
     if (!source) throw new RepoError('manifest.json در ریشهٔ zip نیست')
     manifest = parseManifest(JSON.parse(source.toString('utf8')), new Set(entries.keys()))
+    if (manifest.design?.sectionTarget && raw.size !== entries.size) throw new PackageError('بستهٔ قالب بخش فقط می‌تواند شامل manifest.json و README باشد.')
   } catch (error) {
     if (error instanceof RepoError) throw error
     if (error instanceof ZipError || error instanceof PackageError) throw new RepoError(error.message)
     throw new RepoError('فایل zip یا manifest.json معتبر نیست')
   }
+  const sectionTarget = manifest.design?.sectionTarget ?? null
+  if (sectionTarget && manifest.design?.distribution !== 'repository') throw new RepoError('این قالب بخش برای انتشار از مخزن تعریف نشده است.', 409)
   checkReleaseManifest(manifest, product, product.releases.map(release => release.version))
+  assertReleaseScope(product.releases, sectionTarget)
   const fileId = `${randomUUID()}.zip`
   const tokenHash = sha256(randomUUID())
   let ownsFile = false
   try {
     const reservation = await commitVendorCommand(context, async tx => {
-      const current = await tx.repoProduct.findUnique({ where: { id: productId }, include: { releases: { select: { version: true } } } })
+      const current = await tx.repoProduct.findUnique({ where: { id: productId }, include: { releases: { select: { version: true, sectionTarget: true } } } })
       if (!current) throw new RepoError('محصول پیدا نشد', 404)
       checkReleaseManifest(manifest, current, current.releases.map(release => release.version))
-      return tx.repoRelease.create({ data: { productId, version: manifest.version, fileId, sha256: sha256(upload), size: upload.length, changelog: String(changelog || '').slice(0, 5000), requiresCore: manifest.requiresCore || '', runtime: manifest.runtime, published: false, storageState: 'STAGING', uploadTokenHash: tokenHash } })
+      assertReleaseScope(current.releases, sectionTarget)
+      return tx.repoRelease.create({ data: { productId, version: manifest.version, fileId, sha256: sha256(upload), size: upload.length, changelog: String(changelog || '').slice(0, 5000), requiresCore: manifest.requiresCore || '', runtime: manifest.runtime, sectionTarget, published: false, storageState: 'STAGING', uploadTokenHash: tokenHash } })
     }, row => ({ action: 'release.reserve', targetId: row.id, metadata: { version: row.version, fileId, reservedAt: row.createdAt.toISOString() } }))
     await mkdir(releaseDirectory(), { recursive: true })
     const file = await open(join(releaseDirectory(), fileId), 'wx', 0o600)
@@ -82,10 +94,11 @@ export async function uploadRelease(productId: number, upload: Buffer, changelog
     try { await file.writeFile(upload) }
     finally { await file.close() }
     return await commitVendorCommand(context, async tx => {
-      const current = await tx.repoProduct.findUnique({ where: { id: productId }, include: { releases: { where: { id: { not: reservation.id } }, select: { version: true } } } })
+      const current = await tx.repoProduct.findUnique({ where: { id: productId }, include: { releases: { where: { id: { not: reservation.id } }, select: { version: true, sectionTarget: true } } } })
       if (!current) throw new RepoError('محصول پیدا نشد', 404)
       checkReleaseManifest(manifest, current, current.releases.map(release => release.version))
-      const claim = await tx.repoRelease.updateMany({ where: { id: reservation.id, storageState: 'STAGING', uploadTokenHash: tokenHash }, data: { storageState: 'READY', uploadTokenHash: null, published: true, createdAt: new Date() } })
+      assertReleaseScope(current.releases, sectionTarget)
+      const claim = await tx.repoRelease.updateMany({ where: { id: reservation.id, storageState: 'STAGING', uploadTokenHash: tokenHash, sectionTarget }, data: { storageState: 'READY', uploadTokenHash: null, published: true, createdAt: new Date() } })
       if (claim.count !== 1) throw new RepoError('وضعیت آپلود تغییر کرده است؛ نسخه منتشر نشد', 409)
       return tx.repoRelease.findUniqueOrThrow({ where: { id: reservation.id } })
     }, release => ({ action: 'release.upload', targetId: release.id, metadata: { version: release.version, reservedAt: reservation.createdAt.toISOString() } }))

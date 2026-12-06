@@ -399,7 +399,7 @@ test('services are one list: forms and virtual products marked as a service, eac
   for (const schema of ['prisma/schema.prisma', 'prisma/schema.postgresql.prisma']) assert.match(source(schema), /isService    Boolean @default\(false\)/, schema)
   assert.match(source('prisma/migrations/20261230120000_product_is_service/migration.sql'), /ADD COLUMN "isService" BOOLEAN NOT NULL DEFAULT false/)
   assert.match(source('prisma/release-manifest.json'), /"20261230120000_product_is_service"/)
-  assert.match(source('src/app/admin/layout.tsx'), /href: '\/admin\/services'[^\n]+perm: \['cms\.pages', 'forms\.handle', 'orders\.manage', 'cms\.products'\]/)
+  assert.match(source('src/app/admin/AdminLayout.tsx'), /href: '\/admin\/services'[^\n]+perm: \['cms\.pages', 'forms\.handle', 'orders\.manage', 'cms\.products'\]/)
 })
 
 test('a form is given only to staff who can open form answers', () => {

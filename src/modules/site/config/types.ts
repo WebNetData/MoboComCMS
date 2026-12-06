@@ -1,5 +1,6 @@
 import type { SiteIdentity } from '@/modules/site/domain/site-identity'
 import type { CompanyContact } from '@/modules/site/domain/company-contact'
+import type { VisibleTrustSeals } from './trust-seals'
 export type LocalText = { fa: string; en: string; [locale: string]: string }
 export type SiteLink = { id?: string; label: LocalText; href: string; /** Unset preserves theme defaults; empty removes the icon. */ icon?: string; enabled?: boolean; children?: SiteLink[]; /** Header root presentation; absent preserves the existing dropdown. */ menuDisplay?: 'dropdown' | 'mega'; menuColumns?: 2 | 3 | 4; description?: LocalText }
 export type ContentItem = { title: LocalText; text: LocalText; icon: string; href: string; /** Optional background image (section cards on the homepage). */ image?: string }
@@ -7,6 +8,8 @@ export type SectionKind = 'hero' | 'features' | 'plans' | 'network' | 'steps' | 
 export type SiteSection = { id: string; kind: SectionKind; enabled: boolean; eyebrow: LocalText; title: LocalText; description: LocalText; items: ContentItem[]; action: SiteLink; formSlug: string; image?: string; /** Also show this section on the Telegram mini app home. Unset → kind default (see showsInMiniApp). */ miniapp?: boolean }
 export type ThemeColors = { background: string; surface: string; accent: string; text: string; muted: string; border: string }
 export type ThemeManifest = { id: string; name: string; description: string; version: string; extends?: string; colors: ThemeColors; lightColors?: ThemeColors; radius: number }
+export const themeSectionTargets = ['businesses', 'account', 'cloud', 'pay-merchant', 'admin', 'journal', 'music', 'cinema', 'games', 'software', 'forum', 'store', 'community', 'support', 'crm', 'retail', 'repair'] as const
+export type ThemeSectionTarget = typeof themeSectionTargets[number]
 export type SiteFonts = { body: string; heading: string }
 export type SiteConfig = {
   identity?: SiteIdentity
@@ -17,7 +20,7 @@ export type SiteConfig = {
   /** Runtime only (from SITE_LOCALES, never stored): languages the visitor may switch between. */
   locales?: string[]
   /** Runtime only (from the trust-seals setting): badges shown in the footer. */
-  trustSeals?: { title: string; seals: { id: string; kind: string; title: string; href: string; image: string }[] }
+  trustSeals?: VisibleTrustSeals
   copy?: Record<string, LocalText>
   /** A square mark (favicon-like): the panels, the mini app, structured data. */
   logo?: string
@@ -32,7 +35,7 @@ export type SiteConfig = {
   version: 1; brand: string; tagline: LocalText; announcement: { enabled: boolean; text: LocalText; link: SiteLink }
   navigation: SiteLink[]; footer: SiteLink[]; copyright: LocalText
   footerExplore?: SiteLink[]; footerAccount?: SiteLink[]; automaticPageLinks?: boolean
-  themeId: string; themes: ThemeManifest[]; /** @deprecated runtime extension state lives outside SiteConfig */ plugins: Record<string, boolean>; sections: SiteSection[]
+  themeId: string; themes: ThemeManifest[]; sectionThemes?: Partial<Record<ThemeSectionTarget, string>>; /** @deprecated runtime extension state lives outside SiteConfig */ plugins: Record<string, boolean>; sections: SiteSection[]
 }
 export const local = (fa: string, en: string): LocalText => ({ fa, en })
 export const translate = (value: LocalText, locale: string) => value[locale] || value[locale.split('-')[0]] || value.en || value.fa

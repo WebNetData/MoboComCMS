@@ -1,19 +1,6 @@
-const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript-api')
-function load(relative, mocks = {}, cache = new Map()) {
-  const absolute = path.resolve(__dirname, '..', relative)
-  if (cache.has(absolute)) return cache.get(absolute).exports
-  const code = ts.transpileModule(fs.readFileSync(absolute, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, mod = { exports: {} }
-  cache.set(absolute, mod)
-  new Function('require', 'module', 'exports', code)(name => {
-    if (Object.hasOwn(mocks, name)) return mocks[name]
-    if (name.startsWith('@/') || name.startsWith('.')) {
-      const base = name.startsWith('@/') ? path.resolve(__dirname, '../src', name.slice(2)) : path.resolve(path.dirname(absolute), name)
-      for (const suffix of ['.ts', '/index.ts']) if (fs.existsSync(base + suffix)) return load(base + suffix, mocks, cache)
-    }
-    return require(name)
-  }, mod, mod.exports)
-  return mod.exports
-}
+const { test } = require('node:test'), assert = require('node:assert/strict')
+const sourceLoader = require('./connected-source-loader.cjs')
+const load = (file, mocks) => sourceLoader(mocks)(file)
 
 test('transactional capture queues only a same-currency public base-price drop and propagates queue failure', async () => {
   const product = { active: true, approval: 'APPROVED', currency: 'IRT', price: 100, priceMinor: 100n }, records = [], jobs = []

@@ -1,12 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import Link from '@/components/AppLink'
+import type { ThemeSectionTarget } from '@/modules/site/config/types'
 import { Notice, RepoShell, fa, kb, KIND, send, useJson } from './shared'
 
-type Latest = { version: string; size: number; requiresCore: string; runtime: string; changelog: string; publishedAt: string }
+type Latest = { version: string; size: number; requiresCore: string; runtime: string; changelog: string; publishedAt: string; sectionPalette?: { target: ThemeSectionTarget } }
 type Product = {
   slug: string; kind: string; name: string; summary: string; icon: string; author: string; price: string; free: boolean; siteLimit: number; supportDays: number; featured: boolean
-  latest: Latest | null; unverified: boolean; compatible: boolean; installed: { version: string; enabled: boolean } | null; update: string
+  latest: Latest | null; unverified: boolean; compatible: boolean; installed: { version: string; enabled: boolean; sectionTarget?: ThemeSectionTarget } | null; update: string
   license: { state: string; last5: string; updatesUntil: string; checkedAt: string } | null
 }
 type Data = { connected: boolean; defaultUrl?: string; repository?: { url: string; name: string; fingerprint: string }; products?: Product[] }
@@ -34,7 +36,12 @@ export default function BrowsePage() {
   }
   async function check() { const r = await op('meta', { url: url || data?.defaultUrl || '' }, 'مخزن پیدا شد؛ اثر انگشت کلید را با ارائه‌دهنده تطبیق دهید.', 'meta'); if (r) setMeta(r as unknown as Meta) }
   async function connect() { if (!meta) return; if (await op('connect', { url: meta.url, fingerprint: meta.fingerprint }, 'به مخزن وصل شدید.', 'connect')) { setMeta(null); void reload() } }
-  async function install(p: Product) { const r = await op('install', { slug: p.slug }, `«${p.name}» نصب شد. برای فعال‌سازی به «افزونه‌ها و ماژول‌ها» بروید.`, p.slug); if (r) void reload() }
+  async function install(p: Product) {
+    const message = p.latest?.sectionPalette
+      ? `«${p.name}» نصب شد. قالب را در استودیو برای بخش مقصد انتخاب کنید.`
+      : `«${p.name}» نصب شد. برای فعال‌سازی به «افزونه‌ها و ماژول‌ها» بروید.`
+    if (await op('install', { slug: p.slug }, message, p.slug)) void reload()
+  }
   async function activate(p: Product) { const r = await op('activate', { slug: p.slug, key: keys[p.slug] || '' }, 'لایسنس روی این سایت فعال شد.', `k:${p.slug}`); if (r) { setAskKey(null); setKeys({ ...keys, [p.slug]: '' }); void reload() } }
 
   if (error) return <RepoShell title="مخزن افزونه و قالب"><Notice tone="error">{error}</Notice></RepoShell>
@@ -68,18 +75,19 @@ export default function BrowsePage() {
       <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجو…" aria-label="جست‌وجو" />
     </div>
     <div className="rp-grid">{products.map((p) => <article key={p.slug} className="rp-card">
-      <header><b>{p.name}</b><span className="sa-state">{KIND[p.kind]}</span></header>
+      <header><b>{p.name}</b><span className="sa-state">{p.latest?.sectionPalette || p.installed?.sectionTarget ? 'قالب مستقل بخش' : KIND[p.kind]}</span></header>
       <p className="rp-sum">{p.summary || '—'}</p>
       <dl className="rp-meta">
         <div><dt>قیمت</dt><dd>{p.free ? 'رایگان' : `${fa(Number(p.price))} تومان`}</dd></div>
         <div><dt>آخرین نسخه</dt><dd dir="ltr">{p.latest?.version || '—'}{p.latest ? ` · ${kb(p.latest.size)}` : ''}</dd></div>
-        {p.installed && <div><dt>نصب‌شده</dt><dd dir="ltr">{p.installed.version} {p.installed.enabled ? '' : '(غیرفعال)'}</dd></div>}
+        {p.installed && <div><dt>نصب‌شده</dt><dd dir="ltr">{p.installed.version} {p.installed.enabled || p.installed.sectionTarget ? '' : '(غیرفعال)'}</dd></div>}
         {p.license && <div><dt>لایسنس</dt><dd>…{p.license.last5} · {p.license.state === 'active' ? 'فعال' : p.license.state === 'revoked' ? 'باطل‌شده' : 'بررسی نشد'}</dd></div>}
       </dl>
       {p.unverified && <p className="rp-warn" role="alert">امضای این نسخه با کلید مخزن تأیید نشد؛ نصب غیرفعال است.</p>}
       {!p.compatible && p.latest && <p className="rp-warn">به هستهٔ {p.latest.requiresCore} نیاز دارد.</p>}
       {p.latest?.changelog && <details><summary>تغییرات</summary><pre className="rp-notes">{p.latest.changelog}</pre></details>}
       <footer>
+        {p.installed?.sectionTarget && <Link className="btn btn-ghost btn-sm" href={`/admin/studio?tab=themes#section-theme-title-${p.installed.sectionTarget}`}>استودیو</Link>}
         {p.update && <span className="sa-state is-warn">نسخهٔ {p.update} آماده است</span>}
         {(!p.free && !p.license) || p.license?.state === 'revoked'
           ? (askKey === p.slug

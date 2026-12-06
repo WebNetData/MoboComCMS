@@ -20,6 +20,8 @@ const load = loader(common)
 const { clearAdminPolicyCache } = load('src/modules/identity/server/access.ts')
 const { reviewNow, reviewHistory, decideReview } = load('src/modules/ai/server/management-review.ts')
 const { POST } = load('src/modules/ai/server/http/management-actions.ts')
+const { observeAi, operationOutcome } = load('src/modules/ai/server/telemetry.ts')
+const { verifyDraftFeedback } = load('src/modules/ai/server/draft-feedback.ts')
 
 async function main() {
   try {
@@ -72,19 +74,95 @@ async function main() {
     assert.ok(!JSON.stringify(tickets).includes('private subject'))
     const support = { targetId: owned.id, stamp: owned.stamp, command: 'TICKET_REPLY', text: 'درخواست شما در حال بررسی است.' }
     const { id: reviewId, version: reviewVersion } = await latest()
-    let modelCalls = 0
+    let responseText = JSON.stringify({ text: support.text })
+    let duringGeneration = async () => {}
+    const observations = []
     const mockedAi = loader({ ...common, './client': { generate: async prompt => {
-      modelCalls++
       assert.ok(!JSON.stringify(prompt).includes('private subject'))
       assert.ok(!JSON.stringify(prompt).includes(customer.email))
-      return { text: JSON.stringify({ text: support.text }) }
+      const observed = await observeAi({ purpose: 'operations', provider: 'fixture', model: stamp }, async attempt => {
+        attempt()
+        await duringGeneration()
+        return { text: responseText }
+      })
+      assert.ok(observed.observationId)
+      observations.push(observed.observationId)
+      return { ...observed.value, observationId: observed.observationId }
     } } })
-    const { suggestDeskAction } = mockedAi('src/modules/ai/server/management-actions.ts')
+    const { suggestDeskAction, rateDeskDraft } = mockedAi('src/modules/ai/server/management-actions.ts')
+    const assertOutcome = async outcome => {
+      const row = await db.aiInvocation.findUniqueOrThrow({ where: { id: observations.at(-1) } })
+      assert.equal(row.purpose, 'operations')
+      assert.equal(row.status, 'SUCCEEDED')
+      assert.equal(row.attempts, 1)
+      assert.equal(row.outcome, outcome)
+    }
     const suggestion = { ...support, id: reviewId, version: reviewVersion, signalId: 'support.stale' }
     await assert.rejects(suggestDeskAction(request(), { ...suggestion, targetId: held.id, stamp: held.stamp }), error => error.status === 409)
-    assert.equal(modelCalls, 0)
-    assert.deepEqual(await suggestDeskAction(request(), suggestion), { text: support.text })
-    assert.equal(modelCalls, 1)
+    assert.equal(observations.length, 0)
+    const generated = await suggestDeskAction(request(), suggestion)
+    assert.equal(generated.text, support.text)
+    assert.match(generated.feedbackId, /^[a-f0-9-]+\.\d+\.[a-f0-9]{64}$/)
+    assert.equal(observations.length, 1)
+    await assertOutcome('format_valid')
+    const vote = { ...suggestion, feedbackId: generated.feedbackId, rating: 'useful' }
+    const feedbackRequest = { action: 'feedback', ...vote }
+    delete feedbackRequest.text
+    await assert.rejects(rateDeskDraft(request(), { ...vote, feedbackId: vote.feedbackId.replace(/.$/, vote.feedbackId.endsWith('f') ? 'a' : 'f') }), error => error.status === 409)
+    await assert.rejects(rateDeskDraft(request(), { ...vote, command: 'TICKET_NOTE' }), error => error.status === 409)
+    await assert.rejects(rateDeskDraft(request(), { ...vote, targetId: held.id, stamp: held.stamp }), error => error.status === 409)
+    await db.ticket.update({ where: { id: ticket.id }, data: { updatedAt: new Date(old.getTime() + 1000) } })
+    try {
+      await assert.rejects(rateDeskDraft(request(), vote), error => error.status === 409)
+    } finally { await db.ticket.update({ where: { id: ticket.id }, data: { updatedAt: old } }) }
+    const binding = { actorId: manager.id, reviewId, version: reviewVersion, signal: 'support.stale',
+      target: owned.id, stamp: owned.stamp, command: support.command }
+    assert.equal(verifyDraftFeedback(vote.feedbackId, binding), observations[0])
+    const realClock = Date.now
+    try {
+      Date.now = () => Number(vote.feedbackId.split('.')[1])
+      assert.throws(() => verifyDraftFeedback(vote.feedbackId, binding), error => error.status === 409)
+    } finally { Date.now = realClock }
+    assert.equal((await POST(request({ ...feedbackRequest, text: 'must not be accepted' }))).status, 422)
+    const first = await POST(request(feedbackRequest))
+    assert.equal(first.status, 200)
+    assert.deepEqual(await first.json(), { rating: 'useful' })
+    assert.deepEqual(await rateDeskDraft(request(), vote), { rating: 'useful' })
+    await assert.rejects(rateDeskDraft(request(), { ...vote, rating: 'needs_changes' }), error => error.status === 409)
+    assert.equal(await db.auditLog.count({ where: { action: 'ai.management.draft_feedback', targetId: observations[0] } }), 1)
+    assert.equal((await db.aiInvocation.findUniqueOrThrow({ where: { id: observations[0] } })).humanFeedback, 'useful')
+    await assert.rejects(db.aiInvocation.update({ where: { id: observations[0] }, data: { humanFeedback: 'arbitrary' } }))
+
+    for (const invalid of [
+      'broken JSON', JSON.stringify({ text: support.text, extra: true }),
+      '{"text":"first","text":"duplicate"}', JSON.stringify({ text: '<em>unsafe</em>' }),
+    ]) {
+      responseText = invalid
+      await assert.rejects(suggestDeskAction(request(), suggestion))
+      await assertOutcome('format_invalid')
+    }
+    responseText = JSON.stringify({ text: support.text })
+    duringGeneration = async () => { await db.user.update({ where: { id: manager.id }, data: { status: 'SUSPENDED' } }) }
+    try {
+      await assert.rejects(suggestDeskAction(request(), suggestion), error => error.status === 403)
+      await assertOutcome('source_changed')
+    } finally { await db.user.update({ where: { id: manager.id }, data: { status: 'ACTIVE' } }) }
+    duringGeneration = async () => { await db.ticket.update({ where: { id: ticket.id }, data: { assignedToId: specialist.id } }) }
+    try {
+      await assert.rejects(suggestDeskAction(request(), suggestion), error => error.status === 409)
+      await assertOutcome('source_changed')
+    } finally { await db.ticket.update({ where: { id: ticket.id }, data: { assignedToId: manager.id, updatedAt: old } }) }
+    assert.equal(observations.length, 7)
+    assert.equal(await db.aiInvocation.count({ where: { model: stamp } }), observations.length)
+    await operationOutcome(observations[0], 'source_changed')
+    assert.equal((await db.aiInvocation.findUniqueOrThrow({ where: { id: observations[0] } })).outcome, 'format_valid')
+    const observedSupport = await observeAi({ purpose: 'support', provider: 'fixture', model: stamp }, async attempt => { attempt() })
+    const unfinished = await db.aiInvocation.create({ data: { purpose: 'operations', provider: 'fixture', model: stamp } })
+    assert.ok(observedSupport.observationId)
+    await operationOutcome(observedSupport.observationId, 'format_valid')
+    await operationOutcome(unfinished.id, 'format_valid')
+    assert.equal(await db.aiInvocation.count({ where: { id: { in: [observedSupport.observationId, unfinished.id] }, outcome: '' } }), 2)
+    console.log('Operations drafts bound format and authority outcomes to the synthetic provider invocation')
     assert.equal((await call('support.stale', 'prepare', { ...support, targetId: held.id, stamp: held.stamp })).status, 409)
     assert.equal((await call('support.stale', 'prepare', support)).status, 200)
     assert.equal(await db.ticketMessage.count({ where: { ticketId: ticket.id } }), 0)
@@ -130,6 +208,7 @@ async function main() {
     assert.equal(await db.auditLog.count({ where: { actorUserId: manager.id, action: 'ai.management.action_applied' } }), 4)
     console.log('Reviewed ticket replies and notes, store assignments and notes: scope, previews, stale records, confirmation, audit and once-only effects passed')
   } finally {
+    await db.aiInvocation.deleteMany({ where: { provider: 'fixture', model: stamp } })
     if (order) {
       await db.orderEvent.deleteMany({ where: { orderId: order.id } })
       await db.fulfillmentJob.deleteMany({ where: { orderId: order.id } })

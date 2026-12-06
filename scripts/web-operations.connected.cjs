@@ -8,8 +8,8 @@ const loadFactory = require('./connected-source-loader.cjs')
 const mocks = {
   '@/platform/database/prisma': { db },
   '@/platform/database/migrate': { buildProvider: () => 'postgresql' },
-  '@/extensions/generated/catalog': { extensionCatalog: [] }, '@/extensions/server/state': { saveExtensionState: async () => undefined },
-  '@/modules/settings/server': { setSetting: async (key, value) => { if (!changed.has(key)) changed.set(key, await db.setting.findUnique({ where: { key } })); await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } }) } },
+  '@/extensions/generated/catalog': { extensionCatalog: [] }, '@/extensions/server/state': { getPublicExtensionRuntime: async () => ({}), saveExtensionState: async () => undefined },
+  '@/modules/settings/server': { invalidateSettingsCache: async () => {}, setSetting: async (key, value, tx = db) => { if (!changed.has(key)) changed.set(key, await tx.setting.findUnique({ where: { key } })); await tx.setting.upsert({ where: { key }, create: { key, value }, update: { value } }) } },
   '@/platform/observability/logger': { logEvent() {}, requestIdFrom: () => stamp },
   '@/platform/http/rate-limit': { clientIp: () => '127.0.0.1', rateLimitStrict: async () => ({ ok: true }) },
   '@/extensions/server/modules': { moduleGuard: async () => null, isModuleEnabled: async () => true },

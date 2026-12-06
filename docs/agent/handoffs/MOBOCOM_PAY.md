@@ -1,3 +1,68 @@
+## Shared diagnostic boundary regression — 2026-12-06
+
+The shared application logger's redaction is used by existing Billing and
+Mellat callbacks. Four Mellat unit cases and the native callback suite passed
+with all 297 migrations on an isolated PostgreSQL 17 database as a non-root
+Linux user. The SOAP endpoint was substituted in the fixture. The suite
+exercised invalid and cancelled returns, inquiry recovery, concurrent and
+replayed settlement claims, retryable verification and refused settlement
+with an unconfirmed reversal. The patch changes diagnostic output.
+[Boundary and evidence](PLATFORM_INTEGRATION.md#contained-appearance-runtime-failures).
+
+## Pay merchant appearance — 2026-12-05
+
+`pay-merchant-lapis` is a bundled presentation assignment in Site Studio.
+The merchant layout still requires the Pay module and an active merchant.
+An account with settings permission but no merchant record sees the
+existing refusal in the preview. The preview loads the active merchant's
+overview with pointer and keyboard interaction disabled. The public checkout
+retains the terminal's own branding.
+
+- Chromium in both appearances at 390 and 1440 px covered the overview,
+  terminals, mobile menu keyboard controls, settings, history and module
+  toggling. The preview made zero Pay mutation requests. The browser
+  observed the existing API denials for guest, settings-admin without
+  merchant access, pending and suspended users. A separate active merchant's
+  payment list excluded the fixture payment.
+- Before and after PostgreSQL receipts matched the fixture payment's pending
+  state, exact amount and fee, terminal branding, preview merchant record,
+  wallet, settlement and webhook counts. Four ordinary terminal-page reads
+  advanced the owner merchant's revision four times through the existing
+  `botIntegrations` fence. The preview merchant's revision stayed equal.
+- All 22 `--pay` PostgreSQL suites and the separate `pay-center-upgrade`
+  passed under the non-superuser role. The upgraded historical settlements,
+  quotes, reservations and balances matched byte for byte. Configuration
+  history, owner settings history and Solution Packs v2 passed on another
+  database. The Pay and Settings databases used all 294 migrations.
+
+The current theme diff changes no settlement or checkout owner. The new
+appearance can be removed with an ordinary unassignment in Site Studio. The
+evidence uses synthetic data. Live provider and rollout checks remain open.
+[Theme evidence and screenshots location](VISUAL_SITE_STUDIO.md#pay-merchant-dashboard-section-theme--2026-12-05)
+
+## Store/Support notice boundary — 2026-12-04
+
+Source `e96c12a7` changes the Store entrypoint used to queue two ticket notices.
+The independent review found the original transaction and paid-source checks
+intact. Scoped PostgreSQL verification covered authorization, stale claims,
+paid invoices, Wallet and synthetic provider delivery. [Evidence](COMMERCIAL_MODULARITY.md#store-and-support-conversation-events--2026-12-04)
+
+## Browser payment return limits — 2026-12-04
+
+Follow-up to `1bb24d1f`. Mellat and the existing installment provider routes now admit up to 64 KiB before parsing. The shared parser retains the submitted content type and multipart boundary. Valid GET returns and normal browser redirects keep their current destinations. An empty installment POST can still supply its reference in the query. A rejected or interrupted upload does not reach the callback log, the inbox, invoice writes or provider calls.
+
+`npm run test:pg -- billing-browser-callback-admission mellat-callback billing-callback-admission` passed on PostgreSQL 17 with 294 migrations and a non-superuser database role. The new suite failed before the change with a 303 for an over-limit body. It checks declared and streamed size, cancellation, interrupted reads, JSON and both form encodings, the failure/success redirects, actual installment settlement and replay through native PostgreSQL, and a Mellat GET. The maintained Mellat suite used real NextRequest bodies and ran successful bank inquiry/settlement with both URL encoding and multipart. It kept the other verification, claim and reversal cases. Provider responses are synthetic. The independent review found no blocker. TypeScript, source, architecture, the 71 scoped cases and the four-file Semgrep scan passed. No rendered interface was modified. Live bank/provider behavior and deployed gateway limits remain unverified.
+
+Rollback is a revert of this slice with the existing infrastructure limits retained. The next admission work in the platform audit is Community/Forum uploads and newsletter input.
+
+## Billing webhook body limits — 2026-12-04
+
+Phase 1 continuation from `38b8205f`. FrenzyEx and Plisio use Billing's `callback-input.ts` with the platform streaming reader. A declared or measured body above 64 KiB returns 413 and an interrupted read returns 400, before provider credentials, logs, the inbox or financial records are accessed. This is the application's callback limit, chosen to match its existing JSON limit. FrenzyEx hashes and verifies the original bytes. Plisio decodes the bounded bytes with the original content type and still accepts JSON, URL-encoded and multipart input. Existing invoice binding, signature verification, claims and settlement remain the owners of those operations.
+
+The original callback returned 400 to the over-limit admission assertion. The final `npm run test:pg -- billing-callback-admission frenzyex-reconciliation` fixture uses an empty PostgreSQL 17 database with all 294 migrations and a non-superuser role. It checks declared size, streamed size and cancellation, interrupted reads, exact-boundary FrenzyEx signatures, three Plisio encodings and paid settlement/replay through real invoice, payment and inbox rows for both rails. SMS, extension and referral effects are doubled and the final container had only the internal DB/Redis network. No provider or production data was involved. The independent review confirmed isolation after its original finding was addressed.
+
+The 71 connected-unit/billing/Mellat cases, TypeScript, source and architecture checks passed. In a separate fresh database, all 22 suites from `npm run test:pg -- --pay` passed. The historical settlement upgrade passed in its own empty database. The Pay runner completed without a Redis client handle and used a separate database after the first run remained open in receiving readiness with Redis configured. Three local Semgrep rules on the three product source files and the cached Trivy scan of the production npm lockfile reported zero findings in scope. Browser presentation is unaffected by these two server callbacks. No schema or migration change. Roll back by reverting this slice and retaining any already-configured ingress limits. The browser return follow-up above covers Mellat and installment. Live provider replay and deployed-image checks remain outside this evidence.
+
 ## Store financial purchase options — 2026-12-04
 
 An accepted alternative uses a supplemental invoice for a positive difference

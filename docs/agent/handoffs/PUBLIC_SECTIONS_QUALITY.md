@@ -2,6 +2,87 @@
 
 This continues the magazine's public audit across every public section: cinema, games, software, music, the store, the site home and the magazine. It covers 24 pages, each in light and dark, at 1440 and 390 px.
 
+## Journal appearance option — 2026-12-05
+
+Magazine can inherit the site design or use «کهربای مجله» on its landing,
+archive and articles. The same Journal and Builder owners render the content.
+[Browser evidence and rollback](VISUAL_SITE_STUDIO.md#journal-section-theme--2026-12-05)
+
+## Persian fallback and journal author names — 2026-12-04
+
+An isolated Chromium run found that blocking the Google widget left the Persian
+home page marked LTR with one failed provider request. The translation plugin
+restores the document's source language and direction when script loading or
+initialization fails. A ten-second deadline covers a missing callback. The
+language menu reflects the Persian fallback and lets the visitor retry or clear
+the saved preference. The existing public-route gate still controls whether the
+widget may load.
+
+A separate Chromium baseline showed that the article byline and bio rendered a
+Latin author name with RTL direction in all eight combinations of linked or plain
+author, viewport and theme. The reader now isolates each displayed author name
+with the browser's automatic direction. The Persian labels, verified badge and
+profile link keep their existing markup and styling.
+
+Fresh PostgreSQL passed `page-lifecycle`, `editor-page-documents`,
+`journal-block-proposals` and `journal-admin-filters`. The 164 focused editor,
+navigation, content-control and journal-scheduling cases passed. React Doctor
+reported zero errors and five advisories on existing dialog markup and the
+article component's size, complexity and sequential reads. The architecture,
+security and locale checks passed. Both changes can be reverted in source
+without migrating content or changing the translation cookie format.
+
+Production compilation and runtime trace validation passed in 279.6 seconds.
+The Chromium translation suite recorded 65 observations, including an aborted
+provider request, throwing initializer and missing callback at 390 px, plus
+successful retry, explicit return to Persian and continued isolation of the
+private dashboards. Provider responses were intercepted locally. Eight Chromium
+article views at 390 and 1440 px in both themes confirmed the linked and plain
+author names became LTR, while the Persian labels and page kept RTL. Scoped axe
+and horizontal overflow checks passed. PostgreSQL still held both published
+fixture rows and their exact original author names. Mobile bio and desktop dark
+byline images were inspected against the approved layout.
+
+Chromium also read a published synthetic Page and Post with distinct titles and
+bodies for each language in PostgreSQL. With a saved manual English preference
+and `SITE_LOCALES=fa`, the body, metadata title and document used Persian/RTL.
+With `SITE_LOCALES=fa,en`, the same records used the stored English body and
+metadata title with English/LTR. The public CMS responses returned both title
+and body fields in both runs. An earlier run with only a bare locale cookie
+was superseded by the supported manual preference because device selection may
+replace a cookie without the manual marker. Keep the existing reader branches,
+columns and API fields until a compatible migration covers both deployments.
+
+## Seller catalogue and storefront images — 2026-12-04
+
+Continued from `5391101e`. The seller catalogue uses labelled cards when its content area is narrow and a semantic table at desktop width. The filter buttons and counts use the existing theme colors with separate foregrounds. Stock, currency, approval, metrics and actions each have visible labels. Empty search has a reset action. A failed list read has an announced error and keyboard retry that holds the current search. A replaced list request is aborted so it cannot overwrite newer results.
+
+The storefront image fields use distinct native chooser and removal labels with focus and upload feedback. The logo preview is square, the banner preview is 4:1, and dimensions are isolated LTR inside the Persian help text. These controls reuse the existing seller account, media endpoint and profile fields.
+
+- Isolated production Next.js, PostgreSQL 17 with 294 migrations and UID 1000. Chromium captured four catalogue baselines and assessed ten catalogue and six image-control views. At 390 px the table's internal overflow went from 598 px to 0. Checks include 320/390/768/1024/1440, light and dark, RTL, focus, scoped WCAG 2/2.1 A/AA axe, the empty seller, search reset and a controlled list failure followed by a real retry. The native file chooser opened from the keyboard, announced a controlled error, accepted a real local WebP conversion and removed the preview while returning focus to its chooser. Marketplace-off returned 404 for the seller API and hid the catalogue while `/products` returned 200. [Receipt](../evidence/seller-workspace-2026-12-04/receipt.json) · [Catalogue](../evidence/seller-workspace-2026-12-04/catalogue-before-after.webp) · [Image controls](../evidence/seller-workspace-2026-12-04/storefront-images-before-after.webp)
+- Production build with trace check, TypeScript, source, architecture and 36 marketplace/navigation unit cases passed. React Doctor had zero errors and 20 advisories. Explicit table roles preserve semantics when CSS changes display on narrow screens. The remaining reports concern initial query synchronization, debounce subscription and reading error JSON before checking status. Figma frames were unavailable.
+
+Rollback is a revert of this slice. No schema or data backfill is required.
+
+## Member collections, editorial collections and daily workdesk — 2026-12-04
+
+Continued from `0bfb3abe`. The member's collection form and responsive cards use existing account tokens, preserve the selected visibility after a failed submit and distinguish a featured collection from a private one. The Admin collection index gives draft and featured rows distinct states, a visible field label and a recoverable list error. The specialist workdesk continues to use the existing server-filtered queues. Its cards group counts, items, Tehran timestamps, assignees and CRM due periods. A single refresh/retry control keeps keyboard focus during recovery.
+
+- Chromium captured 14 baseline views and verified 22 final views on compiled production builds. The checks exercised 320, 390 and 1440 px, both themes, RTL, focus, scoped WCAG 2/2.1 A/AA axe, populated and empty lists, authorized workdesk rows and partial queue failure. The collection browser test ran a controlled failure followed by a real creation, added a published fixture item and verified editorial selection, reversal and draft creation. An initial empty fixture was correctly rejected by the existing editorial rule, so the final run used an eligible collection. [Receipt](../evidence/workspace-polish-2026-12-04/receipt.json) · [Member](../evidence/workspace-polish-2026-12-04/member-collections.webp) · [Editorial](../evidence/workspace-polish-2026-12-04/editorial-collections.webp) · [Workdesk](../evidence/workspace-polish-2026-12-04/daily-workdesk.webp)
+- Local runtime used fresh PostgreSQL 17 with 294 migrations, Redis and Node 22 under UID 1000, without a project `.env`. The editorial collections and workdesk connected suites passed. TypeScript, production build with trace check, source and architecture passed. The file-scoped React Doctor run reported four advisories and zero errors. The advisory about resetting loading points to the existing guarded `finally` block. Figma frames were unavailable. Reproduce the collection scenarios with `scripts/workspace-collections.browser.cjs` and owned, synthetic sessions and content.
+
+Rollback is a revert of this slice. No schema or data backfill is required. The seller catalogue is tracked separately.
+
+## Media catalogue discovery — 2026-12-04
+
+Continued on `feat/public-translation-boundary-2026-12-04` from tested baseline `94f2586d`. Cinema, music, games and software share the existing `MediaCards.EmptyState` and section tokens. A filtered query with no results offers a keyboard-accessible link to the full catalogue. An empty catalogue explains that no content has been published and omits the reset link. Cinema retains its existing recovery for a request error. Section homepages use their own icons in the existing empty panel. Cinema posters with no image use a decorative film icon and the existing title. Browse filters and sort controls indicate the current selection and wrap at narrow widths. Motion is limited to short transitions and respects the reduced-motion preference.
+
+- Chromium baseline captured 16 views at 390 and 1440 px. The final run verified 24 filtered views at 320, 390 and 1440 px and eight empty-catalogue scenarios covering both browse and landing pages. Both themes, RTL geometry, focus, reduced motion at 320 px, and the scoped WCAG 2/2.1 A/AA axe scan passed. Reset with Enter revealed the actual published fixture and excluded the draft. [Receipt](../evidence/public-discovery-2026-12-04/receipt.json) · [Before and after](../evidence/public-discovery-2026-12-04/empty-before-after.webp) · [Published and empty](../evidence/public-discovery-2026-12-04/published-and-empty.webp)
+- The run used Next.js development mode over HTTPS loopback with fresh PostgreSQL 17, all 294 migrations, Redis, Node 22 and UID 1000, without a project `.env`. The script removed its synthetic fixtures, then the disposable containers and network were removed. The production build and Figma review were outside this run. Presentation uses the repository's existing section tokens.
+- TypeScript, source, architecture, and 46 scoped unit tests passed. React Doctor reported zero errors and six advisory warnings for the five directly edited React units. The local source graph refresh passed. Repeat with `scripts/public-discovery.browser.cjs` and a disposable database.
+
+Rollback is a revert of this slice. No schema or data backfill is required. Member, seller, expert and Admin tables and forms remain in the broader visual audit.
+
 ## Account dashboard design — 2026-11-03
 
 Owner: the dashboard looked plain, and the request page's sent answers and fields had no style. Branch `feat/member-dashboard-design-2026-11-03` from main `4eb86f7d`, on top of the 96% width above.

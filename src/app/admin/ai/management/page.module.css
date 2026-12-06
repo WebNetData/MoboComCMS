@@ -131,6 +131,26 @@
 .actionBody :is(button, select, textarea, input):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .targetFacts { display: grid; gap: .25rem; margin: 0; padding-inline-start: 1.25rem; color: var(--admin-muted-text, var(--muted)); }
 .actionHint { margin: 0; color: var(--admin-muted-text, var(--muted)); font-size: .9rem; line-height: 1.8; }
+.draftFeedback {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-200, 8px);
+  background: var(--card);
+}
+.draftFeedback p { margin: 0; font-size: .9rem; font-weight: 650; }
+.draftFeedbackActions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.draftFeedbackActions button { min-block-size: 2.75rem; white-space: normal; }
+.draftFeedbackActions button[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--text);
+}
+.draftFeedbackActions button[aria-disabled='true'] { cursor: default; }
+.draftFeedbackStatus { color: var(--admin-muted-text, var(--muted)); font-size: .875rem; }
+.draftFeedbackStatus:empty { margin-block-start: -.5rem; }
 .actionCheck { grid-template-columns: auto 1fr !important; align-items: center; justify-content: start; }
 .actionCheck input { inline-size: 1.125rem; block-size: 1.125rem; accent-color: var(--primary); }
 .actionPreview { display: grid; gap: .75rem; width: 100%; padding: 1rem; border: 1px solid var(--border); border-radius: var(--sds-size-radius-200, 8px); background: var(--card); }

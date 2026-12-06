@@ -1,0 +1,25 @@
+.form {
+  display: grid;
+  justify-items: start;
+  gap: .75rem;
+  margin-block-start: .65rem;
+  padding: .8rem;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 94%, var(--accent));
+}
+
+.parent {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  font-size: .82rem;
+  color: var(--text);
+}
+
+.parent svg { color: var(--accent-ink); }
+.fields { display: grid; width: 100%; gap: .6rem; }
+.fields label, .fields input { min-width: 0; }
+.error { margin: 0; color: var(--text); border-inline-start: 2px solid var(--accent-ink); padding-inline-start: .6rem; font-size: .82rem; }

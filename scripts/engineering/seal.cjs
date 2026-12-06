@@ -37,5 +37,11 @@ async function sealDirectory(root) {
     return digest.digest('hex');
 }
 if (require.main === module)
-    sealDirectory('/artifact').then(value => process.stdout.write(value + '\n')).catch(() => { console.error('Runtime artifact integrity could not be verified'); process.exitCode = 1; });
+    Promise.resolve().then(() => {
+        if (process.argv.length === 3)
+            require('./materialize-package.cjs').verifyMaterializedPackage('/artifact', '/manifest/package', process.argv[2]);
+        else if (process.argv.length !== 2)
+            throw new Error('Invalid runtime seal arguments');
+        return sealDirectory('/artifact');
+    }).then(value => process.stdout.write(value + '\n')).catch(() => { console.error('Runtime artifact integrity could not be verified'); process.exitCode = 1; });
 module.exports = { sealDirectory };

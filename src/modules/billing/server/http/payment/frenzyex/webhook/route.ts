@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/platform/database/prisma'
+import { readCallbackBody } from '@/modules/billing/server/http/payment/callback-input'
 import { verifyFrenzySignature, type FrenzyPaymentSnapshot } from '@/modules/billing/infrastructure/frenzyex'
 import { settleFrenzyInvoice } from '@/modules/billing/server/frenzyex-reconciliation'
 
@@ -66,8 +67,9 @@ function callbackSnapshot(payload: FrenzyCallback, requestId: string, orderRef: 
 
 export async function POST(req: NextRequest) {
   // FrenzyEx signs the exact raw bytes. Never verify re-serialized JSON.
-  const raw = new Uint8Array(await req.arrayBuffer())
-  const rawText = Buffer.from(raw).toString('utf8')
+  const raw = await readCallbackBody(req)
+  if (!Buffer.isBuffer(raw)) return raw
+  const rawText = raw.toString('utf8')
   const signature = String(req.headers.get('x-frenzy-signature') || '').trim()
   const headerEvent = String(req.headers.get('x-frenzy-event') || '').trim()
   const bodyHash = createHash('sha256').update(raw).digest('hex')

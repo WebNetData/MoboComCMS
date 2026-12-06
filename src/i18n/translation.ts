@@ -20,3 +20,48 @@ export function translatedDirection(cookie: string | undefined | null): 'ltr' | 
   const target = translationTarget(cookie)
   return target ? (isRtlLanguage(target) ? 'rtl' : 'ltr') : null
 }
+
+export const TRANSLATION_SCOPE_HEADER = 'x-mobocom-translation-scope'
+
+const PUBLIC_TRANSLATION_PAGES = new Set([
+  '/', '/blog', '/music', '/music/albums', '/music/browse', '/music/playlists',
+  '/cinema', '/cinema/browse', '/cinema/calendar', '/people',
+  '/games', '/games/browse', '/games/calendar', '/games/franchises', '/games/top',
+  '/software', '/software/browse', '/software/releases', '/products',
+  '/forum', '/forum/categories', '/forum/leaderboard', '/forum/search', '/search',
+])
+const PUBLIC_TRANSLATION_DETAIL = [
+  /^\/(?:blog|cinema|games|software|products)\/[^/]+$/,
+  /^\/music\/(?:album|artist|playlist|track)\/[^/]+$/,
+  /^\/forum\/(?:c|t|tag)\/[^/]+$/,
+  /^\/(?:cinema|games|music|software)\/category\/[^/]+(?:\/[^/]+)*$/,
+]
+const NON_PUBLIC_TRANSLATION_PAGE = /^\/(?:cinema|music)\/history$/
+const PRIVATE_TRANSLATION_COOKIE = /(?:^|;\s*)(?:(?:__Secure-)?next-auth\.session-token(?:\.\d+)?|mc_preview)=/
+
+export function isPublicTranslationPath(path: string) {
+  const clean = path.replace(/\/$/, '') || '/'
+  return !NON_PUBLIC_TRANSLATION_PAGE.test(clean) &&
+    (PUBLIC_TRANSLATION_PAGES.has(clean) || PUBLIC_TRANSLATION_DETAIL.some(pattern => pattern.test(clean)))
+}
+
+export function translationRequestScope(path: string, cookies: string, privateRequest = false) {
+  if (privateRequest || PRIVATE_TRANSLATION_COOKIE.test(cookies)) return 'private'
+  return isPublicTranslationPath(path) ? 'public' : 'guest'
+}
+
+export function offeredTranslationLanguages(configured: unknown) {
+  return [...new Set(String(configured || 'en').split(',').map(code => code.trim())
+    .filter(code => TARGET.test(code) && code.toLowerCase() !== 'fa'))]
+}
+
+// Keep Google's translated DOM out of React route transitions. A fresh
+// document also lets the server re-evaluate the translation boundary.
+export function translationDocumentNavigation(target: string, currentHref: string, href: string) {
+  if (!target) return false
+  const current = new URL(currentHref)
+  let destination: URL
+  try { destination = new URL(href, current) } catch { return false }
+  if (destination.origin !== current.origin || destination.protocol !== current.protocol) return false
+  return !destination.hash || destination.pathname !== current.pathname || destination.search !== current.search
+}

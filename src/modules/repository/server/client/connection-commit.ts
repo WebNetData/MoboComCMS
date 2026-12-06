@@ -6,8 +6,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { RepoError } from '@/modules/repository/domain/repository'
 import type { ClientConfig } from '../client'
 import type { LicenseCommandContext } from './license-commit'
-
-const CONFIG_KEY = 'repository.client.v1'
+import { CONFIG_KEY } from './storage-keys'
 
 /** Fresh snapshot before provider IO; corrupt data must not be mistaken for a disconnected site. */
 export async function captureConnection() {

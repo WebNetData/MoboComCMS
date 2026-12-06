@@ -1,0 +1,70 @@
+.panel { display: grid; min-inline-size: 0; gap: .875rem; }
+.panel h2, .card h3 { margin: 0; }
+.panel h2 { font-size: 1.15rem; }
+.panel > header p, .hint {
+  margin: .25rem 0 0;
+  color: var(--admin-muted-text, var(--muted));
+  line-height: 1.75;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: .75rem;
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: start;
+  justify-items: start;
+  min-inline-size: 0;
+  gap: .625rem;
+  padding: .875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-300, 12px);
+  background: color-mix(in srgb, var(--card) 97%, var(--text));
+}
+
+.card h3 { font-size: 1rem; }
+.card a { min-block-size: 2.75rem; white-space: normal; }
+.state {
+  margin: 0;
+  padding: .375rem .625rem;
+  border-inline-start: 2px solid var(--border);
+  font-size: .9rem;
+  line-height: 1.7;
+}
+.state[data-tone='accent'] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
+.state[data-tone='warning'] { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 8%, var(--card)); }
+
+.facts, .counts { inline-size: 100%; margin: 0; }
+.facts { display: grid; gap: .375rem; }
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .125rem .625rem;
+  padding-block: .375rem;
+  border-block-end: 1px solid var(--border);
+}
+.facts dt, .counts dt { color: var(--admin-muted-text, var(--muted)); font-size: .82rem; }
+.facts dd, .counts dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts dd { font-size: .86rem; }
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .375rem;
+}
+.counts > div {
+  display: grid;
+  gap: .125rem;
+  min-inline-size: 0;
+  padding: .375rem .5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-200, 8px);
+}
+.counts > div[data-attention] { border-inline-start: 2px solid var(--warning); }
+.counts dd { font-weight: 700; }
+.hint { margin: 0; font-size: .86rem; }

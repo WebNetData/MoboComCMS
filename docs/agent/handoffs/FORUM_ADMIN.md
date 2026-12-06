@@ -1,5 +1,11 @@
 # Forum admin — 2026-10-26
 
+## Profile and Forum image admission — 2026-12-04
+
+The Community profile endpoint and the Forum image endpoint use the platform multipart reader after their existing account and module guards. The envelope limits are 5 MiB for profile and 4 MiB for Forum. Image limits remain 4 MiB and 3 MiB respectively. Type sniffing, rate limits, file locations and GET URLs stay in the existing Identity and Forum owners.
+
+`npm run test:pg -- profile-upload-admission` passed against PostgreSQL 17 with 294 migrations under UID 1000. The baseline returned 400 instead of 413 for a declared oversize profile request. The final fixture verified guest denial, Forum disabled, declared and streamed oversize including missing and inaccurate length, cancelled and interrupted reads, no file on refusal, and actual storage and download of a synthetic PNG through both routes. The fixture removed its user and scratch files. The browser clients still send multipart and the rendered interface is unchanged. Rollback reverts the handlers and keeps the existing individual file limits.
+
 The owner asked for every section of the admin to be principled, tidy and specialised. This slice brings the forum admin into the shared section frame and gives each tab a shape that fits its job.
 
 Branch `feat/forum-admin-tidy-2026-10-26`, from main `6eeb1193`. Decisions are in `PLATFORM_DECISIONS.md` §6, under "The forum admin".

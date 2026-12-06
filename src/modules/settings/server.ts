@@ -16,9 +16,11 @@ export async function getSettings(): Promise<Record<string, string>> {
   return { ...all }
 }
 
-export async function setSetting(key: string, value: string) {
-  await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
-  await invalidate('settings:').catch(() => undefined)
+export const invalidateSettingsCache = () => invalidate('settings:').catch(() => undefined)
+
+export async function setSetting(key: string, value: string, transaction?: Pick<Prisma.TransactionClient, 'setting'>) {
+  await (transaction ?? db).setting.upsert({ where: { key }, update: { value }, create: { key, value } })
+  if (!transaction) await invalidateSettingsCache()
 }
 
 /** A JSON setting; a missing or corrupt value yields `undefined` so callers apply their defaults. */

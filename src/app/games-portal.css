@@ -418,7 +418,8 @@ html[data-theme='light'] :is(.gv-ranked-copy p, .gv-notes, .gv-score-copy > p) {
 .gv-fr-desc { max-width: 75ch; margin: 0; color: #d4d7e1; line-height: 2; }
 .gv-fr-line { position: relative; display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .gv-fr-line li { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 14px; }
-.gv-fr-year { color: var(--gx-red); font-size: 18px; font-weight: 900; text-align: center; }
+.gv-fr-year { color: var(--gx-franchise-year, var(--gx-red)); font-size: 18px; font-weight: 900; text-align: center; }
+html[data-theme='dark'] .md-games { --gx-franchise-year: #ff657e; }
 .gv-fr-card { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px; border-radius: 16px; background: var(--gx-card); }
 .gv-fr-card:hover { box-shadow: inset 0 0 0 1px var(--gx-red); }
 .gv-fr-card img, .gv-fr-card .gv-cal-ph { width: 80px; height: 80px; border-radius: 12px; object-fit: cover; }

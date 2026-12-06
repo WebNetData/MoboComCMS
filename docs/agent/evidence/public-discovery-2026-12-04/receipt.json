@@ -1,0 +1,370 @@
+{
+  "baseline": "94f2586d",
+  "environment": "Playwright Chromium, isolated PostgreSQL 17, HTTPS loopback, Next.js development runtime, synthetic data",
+  "baselineViews": [
+    {
+      "section": "cinema",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "music",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "games",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "software",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "cinema",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0
+    },
+    {
+      "section": "music",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0
+    },
+    {
+      "section": "games",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0
+    },
+    {
+      "section": "software",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0
+    },
+    {
+      "section": "cinema",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "music",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "games",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "software",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0
+    },
+    {
+      "section": "cinema",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0
+    },
+    {
+      "section": "music",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0
+    },
+    {
+      "section": "games",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0
+    },
+    {
+      "section": "software",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0
+    }
+  ],
+  "verifiedViews": [
+    {
+      "section": "cinema",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "music",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "games",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "software",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "cinema",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "music",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "games",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "software",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "cinema",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "music",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "games",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "software",
+      "width": 1440,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "cinema",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "music",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "games",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "software",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "cinema",
+      "width": 320,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "music",
+      "width": 320,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "games",
+      "width": 320,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "software",
+      "width": 320,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "cinema",
+      "width": 320,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "music",
+      "width": 320,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "games",
+      "width": 320,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    },
+    {
+      "section": "software",
+      "width": 320,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "recovered": true
+    }
+  ],
+  "emptyCatalogViews": [
+    {
+      "section": "cinema",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    },
+    {
+      "section": "music",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    },
+    {
+      "section": "games",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    },
+    {
+      "section": "software",
+      "width": 390,
+      "theme": "light",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    },
+    {
+      "section": "cinema",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    },
+    {
+      "section": "music",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    },
+    {
+      "section": "games",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    },
+    {
+      "section": "software",
+      "width": 390,
+      "theme": "dark",
+      "overflow": 0,
+      "accessibility": [],
+      "emptyCatalog": true,
+      "landing": true
+    }
+  ]
+}

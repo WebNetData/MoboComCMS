@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
 import { assistantMenuHref, patchAssistantMenu, siteMenuRevision, updateSiteConfiguration, type MenuChange } from '@/modules/navigation/server/assistant-menu'
 import { ICON_NAMES } from '@/shared/icons'
-import { bundledThemes } from '@/themes/registry'
+import { bundledThemes, isSectionThemeId } from '@/themes/registry'
 import { getSiteConfigFrom, SITE_KEY } from './store'
 import { validateMenu, validateSite } from './validation'
 import type { SiteLink } from './types'
@@ -68,7 +68,7 @@ export async function planSiteDefaults(input: SiteDefaults, tx: Prisma.Transacti
   }
   const current = await getSiteConfigFrom(tx, true)
   if (current.themes.some(theme => bundledThemes.some(bundled => bundled.id === theme.id))) throw new SiteDefaultsError('شناسهٔ قالب با قالب داخلی تداخل دارد.')
-  const themes = [...bundledThemes, ...current.themes]
+  const themes = [...bundledThemes, ...current.themes.filter(theme => !isSectionThemeId(theme.id) && !isSectionThemeId(theme.extends))]
   let theme: SiteDefaultsPlan['theme']
   if (input.theme !== undefined) {
     if (!input.theme || typeof input.theme !== 'object' || Array.isArray(input.theme) || Object.keys(input.theme).some(key => key !== 'id') || typeof input.theme.id !== 'string') throw new SiteDefaultsError('قالب بسته معتبر نیست.')

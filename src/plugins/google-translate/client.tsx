@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import type { PluginClientModule, PluginProps } from '../types'
 import { LanguageFlag, NATIVE_NAMES, PERSIAN_NAMES } from './flags'
+import { useTranslationDocument } from '@/i18n/TranslationDocument'
+import { isPublicTranslationPath, isRtlLanguage, offeredTranslationLanguages } from '@/i18n/translation'
+import { usePathname } from '@/platform/routing/navigation'
 
 // Google Translate website widget, driven by its own `googtrans` cookie:
 // choosing a language sets the cookie and reloads, and the widget script is
@@ -11,6 +14,7 @@ import { LanguageFlag, NATIVE_NAMES, PERSIAN_NAMES } from './flags'
 
 const SOURCE = 'fa'
 const DISMISS = 'mc-translate-dismissed'
+const FAILED_EVENT = 'mc-translation-failed'
 
 type GoogleWindow = Window & { google?: { translate?: { TranslateElement: new (options: object, element: string) => unknown } }; mcTranslateInit?: () => void; __mcTranslatePatched?: boolean }
 
@@ -24,10 +28,7 @@ function writeTranslation(target: string) {
   // Google reads the cookie on the host and on the parent domain; clear/set both.
   for (const domain of ['', `;domain=${host}`, host.includes('.') ? `;domain=.${host.split('.').slice(-2).join('.')}` : '']) document.cookie = `googtrans=${value};path=/${domain}${expires}`
 }
-export function activeTranslation() {
-  const match = /^\/[^/]+\/(.+)$/.exec(decodeURIComponent(readCookie('googtrans')))
-  return match?.[1] || ''
-}
+
 
 /** Translated text nodes confuse React's reconciler; ignore the resulting stale-node errors. */
 function patchDomForTranslation() {
@@ -48,42 +49,73 @@ function patchDomForTranslation() {
 
 function loadWidget(languages: string[]) {
   const w = window as GoogleWindow
-  if (document.getElementById('mc-translate-script')) return
-  patchDomForTranslation()
+  if (document.documentElement.hasAttribute('data-translation-failed') || document.getElementById('mc-translate-script')) return
   // The widget's own (hidden) element: the floating button renders it; a page with only the header choice gets one here.
   if (!document.getElementById('mc-translate-element')) { const element = document.createElement('div'); element.id = 'mc-translate-element'; element.hidden = true; document.body.appendChild(element) }
-  w.mcTranslateInit = () => {
-    if (w.google?.translate) new w.google.translate.TranslateElement({ pageLanguage: SOURCE, includedLanguages: languages.join(','), autoDisplay: false }, 'mc-translate-element')
-  }
   const script = document.createElement('script')
   script.id = 'mc-translate-script'
   script.src = 'https://translate.google.com/translate_a/element.js?cb=mcTranslateInit'
   script.async = true
+  const sourceLanguage = document.documentElement.lang || SOURCE
+  let settled = false
+  const fail = () => {
+    if (settled) return
+    settled = true
+    window.clearTimeout(timeout)
+    const root = document.documentElement
+    root.removeAttribute('data-translated')
+    root.lang = sourceLanguage
+    root.dir = isRtlLanguage(sourceLanguage) ? 'rtl' : 'ltr'
+    root.setAttribute('data-translation-failed', 'true')
+    script.remove()
+    window.dispatchEvent(new Event(FAILED_EVENT))
+  }
+  const timeout = window.setTimeout(fail, 10_000)
+  script.onerror = fail
+  w.mcTranslateInit = () => {
+    if (settled) return
+    try {
+      if (!w.google?.translate?.TranslateElement) { fail(); return }
+      patchDomForTranslation()
+      new w.google.translate.TranslateElement({ pageLanguage: SOURCE, includedLanguages: languages.join(','), autoDisplay: false }, 'mc-translate-element')
+      settled = true
+      window.clearTimeout(timeout)
+    } catch { fail() }
+  }
   document.body.appendChild(script)
 }
 
 /** The languages offered, the one in use, the browser's language to suggest, and choosing one. */
 function useTranslation(settings: PluginProps['settings']) {
-  const languages = String(settings.languages || 'en').split(',').map(code => code.trim()).filter(code => /^[a-z]{2,3}(?:-[A-Za-z]{2})?$/.test(code) && code !== SOURCE)
-  const [active, setActive] = useState('')
+  const { scope, target } = useTranslationDocument()
+  const pathname = usePathname()
+  const available = (scope === 'public' || scope === 'guest') && isPublicTranslationPath(pathname)
+  const languages = available ? offeredTranslationLanguages(settings.languages) : []
   const [suggestion, setSuggestion] = useState('')
+  const [failed, setFailed] = useState(false)
+  const active = failed ? '' : target
   const key = languages.join(',')
   useEffect(() => {
-    const current = activeTranslation()
-    setActive(current)
-    if (current) { loadWidget(key.split(',')); return }
+    const onFailure = () => setFailed(true)
+    window.addEventListener(FAILED_EVENT, onFailure)
+    if (document.documentElement.hasAttribute('data-translation-failed')) onFailure()
+    return () => window.removeEventListener(FAILED_EVENT, onFailure)
+  }, [])
+  useEffect(() => {
+    if (!key) return
+    if (target) { loadWidget(key.split(',')); return }
     if (settings.suggest === false || readCookie(DISMISS)) return
     const browser = (navigator.languages?.[0] || navigator.language || '').trim()
     if (!browser || browser.toLowerCase().startsWith('fa')) return
     const match = key.split(',').find(code => code.toLowerCase() === browser.toLowerCase()) || key.split(',').find(code => code.split('-')[0] === browser.split('-')[0].toLowerCase())
     if (match) setSuggestion(match)
-  }, [key, settings.suggest])
+  }, [target, key, settings.suggest])
   const choose = useCallback((target: string) => {
     writeTranslation(target)
     window.location.reload()
   }, [])
   const dismiss = () => { document.cookie = `${DISMISS}=1;path=/;max-age=${60 * 60 * 24 * 90};SameSite=Lax`; setSuggestion('') }
-  return { languages, active, suggestion, choose, dismiss }
+  return { languages, active, suggestion, choose, dismiss, failed }
 }
 
 /** Closes a popover on a click outside it or Escape. */
@@ -106,7 +138,6 @@ function GoogleTranslate({ settings }: PluginProps) {
   if (!languages.length) return null
 
   return <div className="mc-translate notranslate" translate="no" ref={panel}>
-    <div id="mc-translate-element" hidden/>
     {suggestion && !active && <div className="mc-translate-suggest" role="dialog" aria-label="Translate">
       <span>This site is in Persian. Translate to {NATIVE_NAMES[suggestion] || suggestion}?</span>
       <button type="button" className="mc-translate-yes" onClick={() => choose(suggestion)}>Translate</button>
@@ -131,7 +162,7 @@ function GoogleTranslate({ settings }: PluginProps) {
  * once, in a small bubble under the button.
  */
 function HeaderLanguage({ settings }: PluginProps) {
-  const { languages, active, suggestion, choose, dismiss } = useTranslation(settings)
+  const { languages, active, suggestion, choose, dismiss, failed } = useTranslation(settings)
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -166,7 +197,7 @@ function HeaderLanguage({ settings }: PluginProps) {
     {open && <div className="mc-lang-panel" id="mc-lang-panel">
       <div className="mc-lang-head"><b>زبان سایت</b><span>Language</span></div>
       <div ref={list} className="mc-lang-list" role="listbox" aria-label="زبان سایت — Language" onKeyDown={move}>
-        {all.map(code => <button key={code} type="button" role="option" aria-selected={current === code} className="mc-lang-option" lang={code} onClick={() => (code === current ? close(true) : choose(code === SOURCE ? '' : code))}>
+        {all.map(code => <button key={code} type="button" role="option" aria-selected={current === code} className="mc-lang-option" lang={code} onClick={() => (code === current && !(failed && code === SOURCE) ? close(true) : choose(code === SOURCE ? '' : code))}>
           <LanguageFlag code={code} className="mc-lang-option-flag"/>
           <span className="mc-lang-names"><b>{NATIVE_NAMES[code] || code}</b><small lang="fa">{PERSIAN_NAMES[code] || code}</small></span>
           {current === code && <svg className="mc-lang-check" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>}
@@ -185,7 +216,6 @@ function HeaderLanguage({ settings }: PluginProps) {
 
 export const plugin: PluginClientModule = { ui: [
   { slot: 'site.header-actions', Component: HeaderLanguage, order: 5 },
-  // Themes without a header slot (and the account panel) keep the floating button; it hides where the header has one.
+  // Public themes without a header slot keep the floating control.
   { slot: 'site.after-footer', Component: GoogleTranslate, order: 5 },
-  { slot: 'dashboard.bottom', Component: GoogleTranslate, order: 5 },
 ] }

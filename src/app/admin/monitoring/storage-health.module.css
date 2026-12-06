@@ -1,0 +1,44 @@
+.panel .note {
+  margin-block: 0 1rem;
+  line-height: 1.8;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.area {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  align-content: start;
+  gap: .45rem;
+  min-inline-size: 0;
+  padding: .875rem 1rem;
+  color: var(--text);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--primary) 5%, var(--card)), var(--card));
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-300, 12px);
+}
+
+.area h3 {
+  margin: 0;
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.6;
+}
+
+.number {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.status {
+  color: var(--admin-muted-text, var(--muted));
+  font-size: .82rem;
+  line-height: 1.6;
+}

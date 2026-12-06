@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/platform/database/prisma'
+import { callbackBodyForParsing, readCallbackBody } from '@/modules/billing/server/http/payment/callback-input'
 import { verifyCallback, mapPlisioStatus, type PlisioCallbackData } from '@/modules/billing/infrastructure/plisio'
 import { markInvoicePaid, recordProviderEvent, voidOpenInvoice, invoiceDueMinor } from '@/modules/billing/server/billing'
 import { moveWallet } from '@/modules/wallet/server/wallet'
@@ -31,11 +32,14 @@ async function candidateSecrets(invoiceGatewaySecret = '', envOnly = false) {
 }
 
 export async function POST(req: NextRequest) {
-  let payload: PlisioCallbackData | null = null
+  const raw = await readCallbackBody(req)
+  if (!Buffer.isBuffer(raw)) return raw
   const contentType = req.headers.get('content-type') || ''
-  if (contentType.includes('application/json')) payload = await req.json().catch(() => null)
+  const body = callbackBodyForParsing(raw, contentType)
+  let payload: PlisioCallbackData | null = null
+  if (contentType.includes('application/json')) payload = await body.json().catch(() => null)
   else {
-    const form = await req.formData().catch(() => null)
+    const form = await body.formData().catch(() => null)
     if (form) {
       payload = {} as PlisioCallbackData
       for (const [key, value] of form.entries()) (payload as any)[key] = typeof value === 'string' ? value : ''

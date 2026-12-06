@@ -10,7 +10,6 @@ import { lockOrderWork } from '@/modules/store/server/order-work'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { ticketWorkflowSelect } from '@/modules/support/server/ticket-workflow'
 import { persistTicketReply } from '@/modules/support/server/ticket-reply'
-import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { customerOrderConversation } from './read'
 
 type Actor = { id: number; email: string }
@@ -60,9 +59,4 @@ export async function completeExpertOrder(req: NextRequest, actor: Actor, orderI
     await auditAdminStrict({ req, actor, action: 'store.order.complete', targetType: 'order', targetId: orderId, metadata: { ticketId: ticket.id, files: order.deliveryFiles.length, fields: Array.isArray(details.items) ? details.items.length : 0 } }, tx)
     return customerOrderConversation(orderId, order.userId, tx)
   })
-}
-
-export async function notifyOrderCustomerReply(tx: Prisma.TransactionClient, orderId: number, assigneeId: number | null, messageId: number) {
-  if (assigneeId === null) return
-  await createInboxEvent({ userId: assigneeId, kind: 'STORE_CUSTOMER_REPLY', dedupeKey: `store-order:${orderId}:customer:${messageId}`, titleEn: 'Customer replied', titleFa: `پاسخ مشتری سفارش ${orderId.toLocaleString('fa-IR')}`, bodyFa: 'مشتری پاسخ داد؛ گفت‌وگوی سفارش را بررسی کنید.', href: `/admin/store/orders/${orderId}` }, tx)
 }

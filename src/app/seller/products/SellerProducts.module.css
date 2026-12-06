@@ -1,0 +1,315 @@
+.catalog { gap: clamp(12px, 2vw, 22px); }
+
+.header {
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--sa-line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, var(--sa-accent-soft), var(--sa-surface) 70%);
+}
+
+.header h1 { font-size: clamp(1.2rem, 3vw, 1.65rem); }
+
+.catalog :is(button, a, input):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.header a,
+.catalog .tabs button,
+.catalog .switch,
+.actions .action,
+.stock .save,
+.empty :is(a, button),
+.pager button {
+  min-block-size: 44px;
+}
+
+.catalog .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  overflow: visible;
+  border: 0;
+}
+
+.catalog .tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  border: 1px solid var(--sa-line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  transition: background-color .18s ease, border-color .18s ease;
+}
+
+.catalog .tabs button[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.catalog .tabs button[aria-pressed='false']:hover {
+  border-color: var(--primary);
+}
+
+.tabCount {
+  border-radius: 9px;
+  padding: 1px 5px;
+  background: var(--sa-subtle);
+  color: var(--text);
+}
+
+.catalog .panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.search {
+  display: grid;
+  justify-self: start;
+  gap: 6px;
+  width: min(100%, 24rem);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.searchField { position: relative; }
+
+.searchField svg {
+  position: absolute;
+  inset-inline-start: 11px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--sa-muted);
+  pointer-events: none;
+}
+
+.searchField input {
+  width: 100%;
+  min-block-size: 44px;
+  padding-inline: 38px;
+}
+
+.panel .table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.table th:nth-child(1) { width: 25%; }
+.table th:nth-child(2) { width: 15%; }
+.table th:nth-child(3) { width: 31%; }
+.table th:nth-child(4), .table th:nth-child(5) { width: 7%; }
+.table th:nth-child(6) { width: 15%; }
+
+.panel .table :is(th, td) {
+  min-width: 0;
+  padding-inline: clamp(6px, 1vw, 12px);
+  overflow-wrap: anywhere;
+}
+
+.product {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.thumb,
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border: 1px solid var(--sa-line);
+  border-radius: 11px;
+  background: var(--sa-accent-soft);
+  color: var(--text);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.name {
+  display: inline;
+  color: var(--text);
+  font-weight: 750;
+}
+
+.name:hover { text-decoration: underline; }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  margin-block-start: 3px;
+  color: var(--sa-muted);
+  font-size: .75rem;
+}
+
+.status {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.status :global(.sa-state) { white-space: normal; }
+
+.status .switch {
+  margin: 0;
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--sa-subtle);
+}
+
+.status .switch[aria-checked='true'] {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--primary) 36%, var(--sa-line));
+  background: var(--sa-accent-soft);
+}
+
+.rejection {
+  padding-inline-start: 7px;
+  border-inline-start: 2px solid var(--danger);
+  color: var(--sa-muted);
+  font-size: .78rem;
+}
+
+.stock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: end;
+  gap: 6px;
+}
+
+.stock label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: var(--sa-muted);
+  font-size: .76rem;
+}
+
+.stock label input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stockHint,
+.stock .save {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.stockHint { color: var(--sa-muted); }
+
+.metric { font-variant-numeric: tabular-nums; }
+.metricLabel { display: none; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.actions .action {
+  gap: 5px;
+  padding-inline: 8px;
+  color: var(--text);
+}
+
+.loading,
+.empty {
+  margin: 0;
+  padding: clamp(13px, 2vw, 21px);
+  border: 1px solid var(--sa-line);
+  border-radius: 14px;
+  background: var(--sa-subtle);
+}
+
+.loading { display: flex; align-items: center; gap: 8px; color: var(--sa-muted); }
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  background: radial-gradient(ellipse at 50% 0%, var(--sa-accent-soft), transparent 80%), var(--sa-surface);
+  text-align: center;
+}
+
+.empty p { margin: 0; font-weight: 750; }
+.pager { flex-wrap: wrap; }
+
+@container (max-width: 45rem) {
+  .panel .table,
+  .panel .table tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .panel .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .panel .table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--sa-line);
+    border-radius: 13px;
+    background: var(--sa-surface);
+  }
+
+  .panel .table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .productCell,
+  .statusCell,
+  .stockCell,
+  .actionsCell { grid-column: 1 / -1; }
+
+  .status { display: flex; align-items: center; flex-wrap: wrap; }
+  .status .rejection { width: 100%; }
+  .table .stockCell { padding-block: 4px; }
+
+  .table td.metric {
+    display: grid;
+    gap: 2px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: var(--sa-subtle);
+  }
+
+  .metricLabel {
+    display: block;
+    color: var(--text);
+    font-size: .75rem;
+  }
+
+  .table td.actionsCell {
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--sa-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog :is(button, a, input), .catalog .tabs button { transition: none; }
+}

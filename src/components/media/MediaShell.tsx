@@ -9,6 +9,7 @@ import { getSectionBar } from '@/modules/navigation/server/megamenu'
 import type { MegaSection } from '@/modules/navigation/domain/megamenu'
 import LiveSearchInput from '@/components/search/LiveSearchInput'
 import PromoSlot from '@/components/promo/PromoSlot'
+import MediaThemeScope from '@/components/media/MediaThemeScope'
 
 const BAR_SECTIONS: readonly MegaSection[] = ['music', 'cinema', 'games', 'software', 'forum', 'celebrities']
 // Sections that carry the site's promotion placements above and below their content.
@@ -25,6 +26,11 @@ export default async function MediaShell({ section, active, nav, children, searc
   const barSection: MegaSection | null = (BAR_SECTIONS as readonly string[]).includes(section) ? (section as MegaSection) : null
   const [locale, theme, navPages, bar] = await Promise.all([getServerLocale(), getServerTheme(), getPublicNavigationPages(), barSection ? getSectionBar(barSection).catch(() => null) : null])
   const context = { route: 'section' as const, sectionSlug: section }
+  const content = <>
+    {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-top" />}
+    {design ? <DesignSurface design={design} locale={locale}>{children}</DesignSurface> : children}
+    {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-bottom" />}
+  </>
   return (
     <>
       <ThemeHeader context={context} theme={theme} locale={locale} navPages={navPages} />
@@ -42,9 +48,7 @@ export default async function MediaShell({ section, active, nav, children, searc
             </nav>
           </div>
         )}
-        {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-top" />}
-        {design ? <DesignSurface design={design} locale={locale}>{children}</DesignSurface> : children}
-        {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-bottom" />}
+        <MediaThemeScope section={section} appearance={theme}>{content}</MediaThemeScope>
       </main>
       <ThemeFooter context={context} locale={locale} navPages={navPages} />
     </>

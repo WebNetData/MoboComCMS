@@ -154,3 +154,1217 @@ below after completion; no pending assertion is a pass.
 
 Final source hashes/cleanup receipt are kept in the ignored local
 `.mobocom/visual-studio` task evidence. No production/release/hosted workflow.
+
+## Business Experiences section theme — 2026-12-04
+
+Site Studio uses the existing theme catalog and SiteConfig transaction. The
+site-wide Unified selection remains the regular fallback. The bundled
+`businesses-editorial` design is eligible for the Business Experiences content
+scope. The header, section bar, footer and other routes stay outside that
+scope. The preview loads the real directory in a separate Studio frame and
+applies the selected bundled ID to that frame. Publishing and restore remain
+the actions that change Settings.
+
+The Studio PUT preserves the assignment for older requests that omit it or
+return the same value without a revision. A changed assignment requires the
+current revision and existing `settings.manage` and Origin checks. An empty
+map is explicit inheritance. History preserves the assignment and older
+snapshots can restore inheritance. Module disable preserves the assignment
+while the existing route and feature guards apply. Studio, package activation
+and Solution Pack provisioning reject the Section ID as a Unified choice.
+
+Fresh PostgreSQL passed `configuration-history`, `solution-packs-v2`,
+`owner-settings-history`, `package-crud`, `package-command`,
+`package-integrity`, and `business-trust`. The expanded cases verify
+permission and Origin denials, stale revisions, legacy and pass-through
+writes, explicit inheritance, restore, and a reserved package ID. The 39 Site
+and Package unit tests passed. The final production build completed in 308.4
+seconds with TypeScript and runtime trace validation. Source, architecture,
+security and audit checks passed. React Doctor reported zero errors and nine
+advisories across five files. It flagged the narrow same-origin preview sandbox
+because it allows scripts and same-origin access for draft messaging.
+
+Chromium verified the Studio draft and public directory at 390 px dark and
+1440 px light. Scoped axe and overflow checks passed. The profile and member
+activity pages also passed scoped axe and overflow at 390 px dark. Computed
+tokens for the home and four dashboards matched before and after the
+assignment at both sizes. A public header and footer signature check also
+passed. Browser runs exercised publication, unchanged-value legacy writes,
+unassigning the section, module disable and re-enable, and both directions
+of history restore. The final PostgreSQL receipt showed inheritance restored,
+four publication revisions containing the assignment and seven restore audits
+across the executed acceptance runs. Local screenshots are under
+`var/platform-phase-0/section-theme-after`.
+
+The next dependency is Core-owned recovery. The existing sign-in page
+inherits the root theme and global styles, while a standalone route handler
+can render outside that layout. Keep password, one-time code and provider
+eligibility in the current Identity runtime, and recovery writes in the
+existing guarded Site Settings transaction. Test recovery from broken global
+styles as well as a missing or incompatible theme. Dashboard theme
+assignments follow that recovery path.
+
+[Assignment scenario and rollback](../../specs/section-theme-assignments/SPEC.md)
+
+## Core appearance recovery — 2026-12-05
+
+`/admin/recovery` renders as a Core document with local styles. The exact
+recovery continuation uses the existing sign-in form, login methods, profile
+completion and MFA through the normal Identity owner. The root short-circuits
+before site metadata, package loads and configured CSS for this document. The
+proxy strips the client-supplied mode header and supplies it for the supported
+recovery entry points. Google and Telegram returns keep their existing proofs
+and become sessions through NextAuth.
+
+Admins with `settings.manage` can reset Unified and Section choices together
+or clear active site custom CSS separately. The existing Site Settings
+transaction claims the current revision, checks authority, writes history and
+audit, and invalidates cache. The older CSS can be restored from Site History.
+A signed-in account without the required permission can open the canonical
+sign-out flow and return to recovery sign-in.
+The existing maintenance policy and package activation owners also apply.
+
+The connected history and owner suites passed against an isolated database
+with all 294 migrations. The recovery test covers the exact fields, current
+authority, Origin, stale and missing revisions, transaction rollback if audit
+fails, and restoring CSS from history. Seventy-seven scoped Identity, Site and
+Package unit cases passed. The first Chromium run exercised real local
+password and MFA, keyboard recovery, and a return to the ordinary Studio after
+the fixture's CSS hid the body. Screenshots and axe identified low contrast on
+the initial Core sign-in. The final Core palette supplies explicit text and
+accent tokens. The 269.8-second production build passed TypeScript and checked
+1043 runtime trace manifests. The final Chromium run passed scoped axe and
+overflow checks at 390 and 1440 px, a 4.5:1 heading contrast check, canonical
+password sign-in, a rejected TOTP and accepted one-time backup code, and
+keyboard reset of each appearance setting. A member received 403. An injected
+request header on regular sign-in had no effect. Synthetic Google and Telegram
+failure returns discarded their initial proof data from the address and
+offered the Core sign-in retry. This evidence covers local continuation and
+rejection. Live provider sign-in success remains unverified.
+
+The post-browser PostgreSQL receipt showed the default design, no custom CSS,
+17 Studio revisions and 10 Site Settings write audits across the repeated
+recovery runs, with the temporary factor removed. React Doctor reported zero
+errors and 13 advisories across five authentication/layout files. Source,
+architecture, security, audit and locale checks passed. Browser captures are
+under `var/platform-phase-0/theme-recovery-after`.
+
+The final build also passed the Business Experiences assignment browser
+scenario, the 65 translation observations and eight article views.
+
+[Recovery flow and acceptance](../../specs/section-theme-assignments/RECOVERY.md)
+
+## Account dashboard section theme — 2026-12-05
+
+The Themes tab assigns the bundled `account-indigo` design (نیلی حساب) to
+`/dashboard`. It keeps each target's draft and published selections in the
+existing SiteConfig assignment map. The Admin Site API also serves eligible
+theme choices by target. The legacy flat choices list still serves Businesses.
+Publishing uses the existing settings permission, Origin check, revision
+claim and history transaction.
+
+`SectionThemeScope` applies semantic color tokens around the Account shell,
+including its navigation and mobile drawer, and around the established
+Businesses content boundary. A same-origin Studio frame can preview the
+current draft in the actual signed-in Account layout. The frame checks the
+parent, target and bundled theme eligibility. The Account Builder template
+stays inside the shell and continues to control its own content.
+
+- Chromium at 390 and 1440 px in both appearances loaded the populated
+  Account overview and Collections route. It compared HTML and shell tokens,
+  opened the mobile menu by keyboard, verified Escape focus return, and
+  exercised signed-out redirect, draft preview, publishing, unassignment,
+  history restore and the standalone default-theme reset. A published Builder
+  surface rendered inside the themed account in the same run.
+- Home, Businesses, Cloud, Pay and Admin had matching document and surface
+  signatures before and after the Account assignment in the mobile-dark and
+  desktop-light reference cases. Businesses retained its own assigned theme.
+  Scoped axe at all four Account combinations and both Studio previews found
+  zero WCAG A/AA violations. The screenshots show the loaded dashboard.
+  Local screenshots and the receipt are under
+  `var/platform-phase-0/account-theme-after`.
+- Four suites ran as UID 1000 against a separate PostgreSQL database with all
+  294 migrations. Configuration history covered both targets, omitted maps,
+  unchanged retired IDs, invalid target assignments, stale writes and
+  Account-only recovery. Owner settings history, Solution Packs v2 and Visual
+  Studio also passed. The Site, Account Security and Packages unit suites
+  passed 77 cases. The final production build completed in 321 seconds with
+  1,043 runtime manifests verified. Source, architecture, security, audit,
+  localization and the independent source review passed. React Doctor
+  reported zero errors and five warnings in the Studio code and iframe
+  pattern. The browser comparison used the repository's SDS tokens and
+  the local reference views.
+- The prior Businesses Studio and Core appearance recovery browser suites
+  also passed on the final build.
+
+Rollback one target by selecting site inheritance for Account and publishing.
+The Businesses selection stays in place. The standalone Core recovery action
+resets all theme assignments together. Cloud, Pay and Admin remain separate
+targets for later implementation. Cloud starts at its existing guarded
+workspace layout and uses its own menu and token consumers.
+
+[Assignment scenario](../../specs/section-theme-assignments/SPEC.md) ·
+[Cloud workspace ownership](CLOUD_WORKSPACE.md)
+
+## Cloud dashboard section theme — 2026-12-05
+
+Site Studio assigns `cloud-harbor` (بندر ابری) to `/cloud/dashboard` through
+the current revisioned settings and history. The Hosting module switch
+controls preview availability. The preview uses the same workspace guard and
+account as the ordinary panel. The separate scope around `CloudShell` provides
+the palette for navigation, the mobile dialog, the overview and service
+pages. Public Cloud routes and the refusal page keep their existing styling.
+
+- Chromium at 390 and 1440 px in both appearances loaded a synthetic active
+  service on the overview and opened its detail. The mobile dialog opened
+  from the keyboard, inherited the assigned palette and returned focus on
+  Escape. Axe found zero scoped WCAG A/AA violations across eight Cloud
+  overview and detail views and two Cloud Studio panels.
+- The browser applied a draft in Studio, published it, switched Hosting off
+  and on, unassigned the Cloud theme and restored that revision. Account and
+  Businesses kept their selections. Document and surface tokens for public
+  Cloud, Account, Businesses, Pay and Admin matched in both reference cases.
+- Guest preview redirected to Login. The restricted member saw the group
+  refusal document and no themed workspace, and the workspace API returned
+  403. The refusal document returned HTTP 200 through the local Next rewrite.
+  The local TLS bridge forwarded the backend's plaintext scheme for that
+  scenario. Another account could not view the fixture service. Hosting-off
+  returned 404 for the workspace and disabled Studio's preview button.
+- Five suites passed as UID 1000 on disposable PostgreSQL databases with
+  294 migrations each. Configuration history, owner settings history, Solution
+  Packs v2, Cloud workspace and Cloud navigation ran. The Cloud navigation
+  migration suite used its own required database prefix. The 77 unit tests,
+  production build with 1,043 runtime manifests, source, architecture, audit,
+  security and localization checks passed. React Doctor reported one Studio
+  iframe warning. A separate source review covered the guard and CSS scope.
+- The prior Account, Businesses and Core appearance recovery browser suites
+  also passed on this build.
+
+The screenshots show real fixture data and the site's checked-in visual
+tokens. The local browser receipt and screenshots are in
+`var/platform-phase-0/cloud-theme-after`. To roll back, choose site inheritance
+for Cloud and publish. The independent Core recovery action can reset all
+assignments. Pay and Admin remain separate targets.
+
+## Pay merchant dashboard section theme — 2026-12-05
+
+Site Studio assigns `pay-merchant-lapis` (لاجوردی پی) through the same
+revisioned settings and history. The theme wraps `MerchantShell` only after
+the module and active-merchant checks succeed. The preview loads through
+those same checks and allows visual inspection with user interaction
+disabled. The public checkout continues to use the terminal's branding.
+
+The final production build checked 1,043 runtime manifests. Chromium checked
+the overview and terminal listing at 390 and 1440 px in both appearances.
+It covered keyboard use and focus return in the mobile menu, previews with
+and without merchant access, publication, module off/on, unassignment,
+history restore, and the original guest, pending and suspended views.
+The merchant API denied unauthorized reads and isolated the fixture from a
+second active merchant. The public checkout and five other surfaces had
+matching document and surface styles across the two reference cases.
+Scoped axe reported zero violations in eight Pay views and two Studio panels.
+React Doctor reported one Studio iframe warning. A separate source review
+checked the guard, scope and preview behavior.
+The previously verified Cloud, Account, Businesses and Core recovery browser
+suites also passed on this build.
+Local screenshots and receipts are under `var/platform-phase-0/pay-theme-after`.
+
+Rollback by selecting site inheritance for Pay and publishing. The other
+assignments stay set. The Core recovery action resets all theme assignments.
+[Payment checks](MOBOCOM_PAY.md#pay-merchant-appearance--2026-12-05)
+
+## Admin dashboard section theme — 2026-12-05
+
+Site Studio assigns `admin-graphite` (گرافیت مدیریت). Semantic tokens apply
+to the existing Admin shell after the session and role gate. The loaded
+document supplies the appearance, including when there is no preference
+cookie. Preview opens the authorized Admin overview with user interaction
+disabled, and the original settings permission and history control
+publication. The Core recovery document and its sign-in continuation have
+their own styles.
+
+- Chromium tested 390 and 1440 px in both appearances for the full owner and
+  for staff with `settings.manage`. The tools directory kept the same set of
+  links for each role after publication. Magazine staff saw their content
+  links and received 403 from Site Settings and Core recovery. Guests returned
+  to Login and members to Account. The Admin shell mounted after client
+  session resolution and used the loaded document's theme on first render.
+- Both Studio previews used the intended scope, accepted no pointer input
+  and issued no API mutation. The browser exercised publishing, history
+  restore, returning only Admin to inheritance, and resetting all choices
+  from Core. The mobile drawer responded to the keyboard and returned focus
+  on Escape. Shared document and four other assigned surfaces had matching
+  tokens in two reference cases. Scoped axe found zero issues across eight
+  tested tools directories and both Studio previews.
+- The final production build checked 1,043 runtime manifests. Configuration
+  history, owner settings history, Solution Packs v2 and Visual Studio ran
+  as UID 1000 against disposable PostgreSQL with 294 migrations. Nine unit
+  suites passed, including a CSS scope assertion and the Updater refresh
+  test after preserving real file reads in its filesystem mock. Source,
+  architecture, security, audit and localization passed. React Doctor
+  reported seven advisories in existing Admin and Studio patterns.
+- The prior Account, Cloud and Businesses checks also passed. The Core
+  recovery suite signed in with password and a backup code while an Admin
+  assignment and synthetic CSS hiding the document were active. The
+  settings audit recorded the reset and separate CSS removal, and the
+  disposable MFA enrollment was removed.
+
+Local Chromium evidence is in `var/platform-phase-0/admin-theme-after`.
+To roll back Admin alone, choose site inheritance and publish. To reset all
+assignments, use Core recovery. The dashboard theme assignments are in
+place. Additional public modules and installable Section themes remain open.
+
+## Journal section theme — 2026-12-05
+
+Site Studio assigns `journal-amber` (کهربای مجله). Both public route owners
+apply the palette to their main content after the Journal module guard.
+The Liona listing consumes scoped editorial tokens. The reader inherits
+semantic tokens and serves its selected Builder template and article
+styles as before. Shared header, footer and section navigation keep the
+Unified palette. The selection is optional and uses the same revision,
+publication, history and recovery contract.
+
+- Chromium covered 18 landing, archive and article cases before and after the
+  assignment. The cases include Persian in dark and light at 390 and 1440 px,
+  and English at 390 px dark and 1440 px light in the legacy bilingual
+  configuration. Both Studio preview sizes passed. The archive search button
+  exceeded 4.5:1 contrast, and the scoped axe checks reported zero violations.
+- Search passed through the real archive form. Approval visibility, the
+  guest-comment denial, and a published single-article Builder template were
+  checked against the fixture. The module switch withdrew the route and the
+  comments API, disabled Studio preview and retained the saved assignment.
+  The archive heading matched its pre-assignment PNG byte for byte after
+  unassignment. History restored the Journal selection.
+- Shared header and footer styles matched on all 18 cases. Twelve control
+  observations on Home, Businesses and the four dashboards had matching
+  tokens. A source review identified the need for a separate CTA foreground,
+  which the scoped CSS now reads from the theme's on-accent token.
+- The production build passed with 1,043 runtime manifests. Seven connected
+  suites passed as UID 1000 against disposable PostgreSQL with 294 migrations.
+  These covered configuration and owner history, Solution Packs v2, Visual
+  Studio, Journal pagination, notification intents and comment notifications.
+  Seven focused unit suites and the source, architecture, security, audit and
+  locale gates passed. React Doctor reported nine warnings in the existing
+  Journal owners and Studio iframe pattern.
+- A separate Persian-only runtime run confirmed the legacy Page/Post reader,
+  metadata and API fields. The Core recovery browser suite also passed on
+  the same build.
+
+Screenshots and the receipt are under `var/platform-phase-0/journal-theme-after`.
+To roll back, select site inheritance for Magazine and publish. Other
+assignments stay set. Additional public modules and installation or purchase
+of Section themes remain open.
+
+## Music section theme — 2026-12-05
+
+Site Studio assigns `music-jade` (یشم موزیک) through the existing versioned
+section settings. The Music content in `MediaShell` and the placed Music
+page in `ThemePageView` share its semantic palette. The site header, footer,
+section bar and persistent audio player keep their Unified styling. The
+Builder retains each document's chosen sections and layout. Its dark hero
+intro uses the document's readable foreground even in light site mode.
+
+- Chromium compared 24 populated landing, browse, track and album cases in
+  each of site inheritance and the Jade assignment. Persian ran in light and
+  dark at 390 and 1,440 px. The legacy bilingual runtime also covered English
+  at 390 px dark and 1,440 px light. The reviewed screenshots confirm the
+  desktop title wraps in two balanced lines and the Builder intro is readable.
+  The scoped axe runs reported zero violations on these cases and on the
+  artist, private playlist, Builder and Studio views.
+- Both Studio preview sizes showed the draft before publication. Search went
+  through the real Music form. The local audio file started through the real
+  media endpoint and kept playing on navigation from a track to its album.
+  Shared chrome styles matched across the matrix. The populated Cinema
+  control and persistent player style signatures matched before and after.
+  Reduced motion stopped the wide hero's record animation.
+- The playlist owner could open the private page and API. The guest went to
+  sign-in and the API returned 401. A different signed-in user got 404 from
+  both entry points. Disabling Music withdrew its public route and media
+  endpoint and disabled the Studio preview while keeping the assignment.
+  Unassignment restored the browse heading PNG byte for byte. Restoring the
+  configuration history reapplied Jade.
+- Production build and TypeScript passed with 1,043 runtime manifests. On
+  disposable PostgreSQL 17 with 294 migrations, six suites passed as UID 1000
+  without a project `.env`. These covered configuration and owner history,
+  Solution Packs v2, Visual Studio, playlist audiences and artist profiles.
+  Forty-three focused unit tests, the source, architecture, security, audit,
+  locale and Graphify checks passed. React Doctor reported one advisory on
+  the existing same-origin Studio iframe.
+
+The local receipt, Chromium screenshots and repro scripts are under
+`var/platform-phase-0`, with images in `music-theme-after`. To roll back,
+select site inheritance for Music and publish. Other assignments retain their
+current selections. Cinema is the next public target. Installable Section
+packages and their commercial lifecycle remain open.
+
+## Cinema section theme — 2026-12-05
+
+Site Studio assigns `cinema-ember` (اخگر سینما) to the catalogue. The scoped
+palette reaches the shared media content and the placed Cinema Builder landing.
+The existing movie and series detail templates keep their owner-rendered
+controls. Shared chrome and the standalone Watch player keep their Unified
+appearance. The inherited design keeps its layout. Its green dubbing badge
+now uses darker text for contrast.
+
+- Chromium compared 30 populated landing, movie browse, series browse, film
+  and series cases in each assignment state. Persian ran in light and dark
+  at 390 and 1,440 px. The legacy bilingual runtime also covered English at
+  390 px dark and 1,440 px light. Scoped axe reported zero violations after
+  the dubbing-badge correction. The selected CTA, filter and season controls
+  passed contrast checks. The wide hero CTA cleared the support launcher.
+  Keyboard focus, reduced motion and viewport overflow were also checked.
+- Both Studio preview sizes showed the draft before publication. The real
+  filter form, a placed Builder landing and two exact-entry Builder templates
+  retained their content. The legacy film URL redirected through the existing
+  canonical alias. Season selection by keyboard opened the second season's
+  links. The actual hosted sample played in both film and episode players.
+  The allowed group member could open and play the restricted title. A guest
+  got 404 on its detail and media endpoint and a denied Watch view.
+- The public download entry returned through the existing media handler.
+  Music, Games and the standalone Watch player matched their style controls
+  before and after the assignment. Disabling Cinema withdrew the public
+  route and media endpoint, stopped Studio preview and retained its selection.
+  Unassignment restored the browse heading PNG byte for byte. Restoring
+  history reapplied the selection.
+- Production build and TypeScript passed with 1,043 runtime manifests. Nine
+  connected suites passed against disposable PostgreSQL 17 with 294 migrations
+  as UID 1000. These covered configuration and owner history, Solution Packs
+  v2, Visual Studio, Cinema discovery, calendar, formats, people and canonical
+  aliases. Forty-one focused unit tests, source, architecture, security, audit,
+  localization and Graphify passed. React Doctor reported one advisory on
+  the existing same-origin Studio iframe.
+
+The local receipt, Chromium captures and repro scripts are under
+`var/platform-phase-0`, with final images in `cinema-theme-after`. To roll
+back the independent palette, select site inheritance for Cinema and publish.
+Games is the next public target.
+
+## Games section theme — 2026-12-05
+
+Site Studio assigns `games-cobalt` (کبالت بازی) through the existing
+versioned settings. The Games catalogue, rankings, calendar, franchises,
+detail and placed Builder landing receive the scoped palette. The Builder
+detail retains the original reviews, requirements and release actions. The
+theme pairs different text colors with the filled and neutral controls. The
+inherited dark franchise gained more readable year labels.
+
+- Chromium compared 32 populated landing, browse, game detail and franchise
+  cases in each assignment state at 390, 768, 1,024 and 1,440 px. Persian ran
+  in light and dark. The bilingual runtime also covered English at 390 px
+  dark and 1,440 px light. Scoped axe reported zero violations after the
+  franchise year correction. Contrast, keyboard focus, reduced motion and
+  viewport overflow were checked.
+- Both Studio preview sizes showed the draft before publication. Keyboard
+  navigation switched the featured game. The real search and platform form
+  filtered the catalogue. Populated rankings, release calendar, created
+  launch and detail Builder templates, and approved reviews were checked.
+- Chromium received the synthetic ZIP from a public download. The released
+  update and allowed group member could download through the existing routes.
+  The future update and a guest checking the group-limited title and link
+  got 404. Cinema, Music and the shared navigation matched their control
+  styles. Module-off withdrew the route and download endpoint and disabled
+  Studio preview while retaining the choice. Unassignment restored the
+  browse heading PNG byte for byte. History restore reapplied the theme.
+- Production build and TypeScript passed with 1,043 runtime manifests. Eight
+  connected suites ran as UID 1000 against disposable PostgreSQL 17 with
+  294 migrations. Configuration and owner history, Solution Packs v2, Visual
+  Studio, editorial Games, canonical aliases, release notifications and the
+  real HTTP release gate passed. The history fixture now checks actual
+  retention and uses a recent baseline for its final restore. The existing
+  Games release-notification suite now uses the shared source loader.
+  Thirty-five focused unit tests, source, architecture, security, audit,
+  localization and Graphify passed. React Doctor reported one advisory on
+  the existing same-origin Studio iframe.
+
+Screenshots, receipts and the local replay are under `var/platform-phase-0`,
+with final images in `games-theme-after`. To roll the Games theme back,
+select site inheritance and publish. Software is the next public target.
+
+## Software section theme — 2026-12-05
+
+Site Studio assigns `software-amethyst` (آمتیست نرم‌افزار) through the
+existing versioned settings. The scoped palette reaches the catalogue,
+category, Software landing in the Builder, detail, release archive and
+individual release. In both assignments, the narrow release view places
+the copy button below the wrapping SHA-256 value. The inherited dark
+view gained a readable “مشاهدهٔ بیشتر” action.
+
+- Chromium compared 42 populated views in each assignment state at 390,
+  768 and 1,440 px. Persian ran in light and dark. The bilingual runtime
+  also checked English at 390 px dark and 1,440 px light. Scoped axe
+  reported zero violations, including the placed Builder landing. Keyboard
+  focus, overflow and the 390 px checksum and copy-button alignment passed.
+- Both Studio previews showed the draft before publication. Windows/ARM64
+  filtering and the history tab worked. A real clipboard read and the
+  SHA-256 calculated from the downloaded synthetic ZIP matched the
+  displayed value. Draft and future releases were concealed. A guest was
+  denied the group-restricted link and the authorized member downloaded it.
+- Published Builder landing and detail templates retained their intended
+  content, and Games and Cinema matched their control styles. Turning the
+  module off retained the setting and withdrew the routes and Studio preview.
+  Unassignment restored inheritance. Configuration history restored the
+  saved independent palette.
+- The production build and TypeScript passed with 1,043 runtime manifests.
+  Eight suites passed against disposable PostgreSQL 17 with 294 migrations.
+  Configuration and owner history, Solution Packs v2, Visual Studio,
+  canonical aliases and Games notifications ran as UID 1000 against a fresh
+  database. The Software compatibility and release suites exercised the
+  isolated app over HTTP. Forty-one focused unit cases and source,
+  architecture, security, audit, localization and Graphify checks passed.
+  React Doctor reported one advisory on the existing same-origin Studio
+  iframe. The check used repository SDS tokens and the real browser.
+
+The local replay, receipts and screenshots are under `var/platform-phase-0`,
+with final images in `software-theme-after`. To roll the palette back,
+select site inheritance for Software and publish. Forum is the next public
+target. Its protected inherited board, topic and signed-in composer have
+12 baseline captures at 390 and 1,440 px in both appearances. A private
+topic with a forum-group grant returned 404 for a guest and 200 for a member.
+
+## Forum section theme — 2026-12-05
+
+Site Studio assigns `forum-teal` (فیروزهٔ تالار) to the board, categories,
+topics and editor. The theme colors the forum's own toolbar, banners, cards
+and composer. The composed site navigation and Community directory retain
+their established presentation. Author group and rank labels keep their
+colored borders and readable text. The composer has a visible keyboard
+outline and readable placeholders in both appearances.
+
+- Chromium compared 28 populated views in each assignment state at 390,
+  768 and 1,440 px. Persian ran in light and dark. The bilingual runtime
+  added English at 390 px dark and 1,440 px light. There was zero overflow
+  and scoped axe reported zero violations, including the placed landing,
+  Markdown preview and opened reply field. Twelve inherited views matched
+  the original color signatures. Unassignment restored the hero styles
+  and its heading capture byte for byte.
+- Both Studio previews showed the draft before publication. The real
+  category and topic routes kept their content. Chromium exercised Tab focus
+  on the composer fields, keyboard activation of the Markdown preview,
+  opening a reply and preserving the category in the guest login return.
+- The placed Builder landing used its assigned palette. A request to
+  `/forum?page=2` returned the existing topic list. The private-category
+  route denied guests and admitted the explicitly authorized group reader
+  without a reply action. Module-off withdrew board, topic and preview
+  while retaining the assignment. Version history restored the palette.
+- With Forum closed, guests, ordinary members and unrelated staff saw the
+  maintenance notice under the requested URL. A Forum section manager and
+  the owner still reached the board and topic. API closure returned 503.
+  The local HTML rewrite returned 200 with its notice and Retry-After.
+  The reliability handoff records the unresolved [HTTP status discrepancy](RELIABILITY_MEDIA_ADMIN.md#section-maintenance-http-status--2026-12-05).
+- The production build and TypeScript passed with 1,043 runtime manifests.
+  Ten native connected suites passed as UID 1000 against disposable
+  PostgreSQL 17 with 294 migrations. Configuration and owner history,
+  Visual Studio, Solution Packs v2, maintenance, board, moderators, groups,
+  profiles and flags ran. The 56 focused unit cases and source, architecture,
+  security, audit, i18n and Graphify checks passed. React Doctor reported its
+  existing same-origin preview iframe warning.
+
+The local Chromium screenshots and receipt are in
+`var/platform-phase-0/forum-theme-after`. Select site inheritance for Forum
+and publish to return to the default. Store is the next independent target.
+
+## Store section theme — 2026-12-05
+
+Site Studio assigns `store-copper` (مس فروشگاه) to the storefront, catalogue
+and public product details. The scope follows the Catalogue owner on the
+native and Builder paths. Shared navigation, buyer dashboard, cart and
+checkout use their existing presentation. The approved inherited Store
+composition was compared against its local baseline.
+
+- Chromium compared 35 populated landing, category, search, physical
+  and digital product views in each assignment state at 390, 768 and
+  1,440 px. Persian ran in light and dark. The bilingual runtime added
+  English at 390 px dark and 1,440 px light. No horizontal overflow and
+  zero scoped axe violations were observed. Twenty inherited Persian
+  views matched their baseline color signatures.
+- Both Studio previews rendered the draft before publication. The mobile
+  filter dialog kept the selected palette in the browser's top layer,
+  opened with the keyboard, closed on Escape and returned focus. A
+  physical product variant went through the real cart API. The selected
+  product and variant IDs and the visible cart line matched the fixture.
+- A published Builder Store landing used the assigned palette; a filtered
+  request and `/products?page=2` returned the native listing. A published
+  Builder product template kept one purchase section. The placed landing,
+  product template and filter dialog each returned zero scoped axe
+  violations. The shared header and assigned Forum colors matched their
+  controls. The real cart view had no Store theme scope.
+- Module-off withdrew catalogue, details and preview while retaining
+  the assignment. Studio unassignment returned to inheritance. The actual
+  configuration-history restore recovered the selected palette.
+- The production build and TypeScript passed with 1,043 runtime manifests.
+  Eight suites passed as UID 1000 against disposable PostgreSQL 17 with
+  294 migrations. Configuration and owner history, Visual Studio, Solution
+  Packs v2, category templates, guest cart ownership, cart writes and
+  checkout snapshot ran. Seventy-six focused unit cases and source,
+  architecture, security, audit, i18n and Graphify checks passed. React
+  Doctor completed its scoped diagnostics with warnings on existing
+  Studio and Catalogue code. Its maintainability pass was incomplete.
+
+The local Chromium screenshots and receipt are in
+`var/platform-phase-0/store-theme-after`. Select site inheritance for Store
+and publish to return to the approved default. Community is the next
+independent target. An inherited baseline of 16 views covers its directory,
+feed, post and profile with no horizontal overflow. The fixture's
+followers-only post returned 404 to a guest.
+
+## Community section theme — 2026-12-05
+
+Site Studio assigns `community-rose` (رز جامعهٔ کاربری) inside the member
+directory, feed, post and Community profile. The shared site chrome and
+Forum's separate palette retain their owners. Inline post links now have
+a persistent underline in both the inherited and assigned appearances.
+The signed-in post composer has an explicit keyboard-focus outline.
+
+- Chromium compared 28 populated views in each assignment state at 390,
+  768 and 1,440 px. Persian ran in light and dark. The bilingual runtime
+  added English at 390 px dark and 1,440 px light. No viewport overflow
+  and zero scoped axe violations were observed in the final run. Sixteen
+  inherited Persian views matched the original color signatures.
+- Both Studio previews showed the draft before publication. The real tag
+  result, private-profile state and signed-in following feed were shown.
+  A guest got 404 for the followers-only post and the authorized follower
+  reached it. Tab reached the signed-in composer with a visible outline.
+  The signed-in feed separately passed the scoped axe scan.
+- The Forum tab kept its place within the Community profile. Toggling
+  Community off preserved the canonical profile's Forum fallback and
+  withdrew the directory, feed and Studio preview. The assignment
+  remained configured. Unassignment restored inheritance and version
+  history restored the saved palette. The independent Forum style matched
+  its control.
+- The production build and TypeScript passed with 1,043 runtime manifests.
+  Ten connected suites used disposable PostgreSQL 17 with 294 migrations.
+  Configuration and owner history, Visual Studio, Solution Packs v2,
+  Community moderation and block coverage, canonical profile merges,
+  Forum profiles, upload admission and actual HTTP profile privacy ran.
+  The 49 focused unit cases and source, architecture, security, audit,
+  locale and Graphify checks passed. React Doctor reported the existing
+  iframe warning and incomplete maintainability analysis.
+
+Screenshots, receipts and the local replay are under
+`var/platform-phase-0/community-theme-after`. Select site inheritance
+for Community and publish to roll back the palette. Support follows as
+a Core account-content target. Eight baseline views of the populated
+inbox and conversation at 390 and 1,440 px passed without overflow.
+
+## Support section theme — 2026-12-05
+
+Site Studio assigns `support-sky` (آبی پشتیبانی) to the account ticket
+center. The inbox, status controls, thread and request form use its palette
+inside the existing Account shell. When Support inherits, it uses the
+active Account palette. The same canonical TicketCenter retains its
+workspace checks and operations.
+
+- Chromium compared 14 populated inbox and conversation views in each
+  assignment state at 390, 768 and 1,440 px. Persian ran in light and
+  dark. The bilingual runtime added English at 390 px dark and 1,440 px
+  light. Eight inherited views matched the original color signatures.
+  The matrices and mobile request form had zero scoped axe violations
+  and the tested pages stayed within the viewport.
+- Both inert Studio previews rendered the draft before publication.
+  The member opened an owned thread with both messages, tabbed to its
+  row, filtered to an empty state and opened the request form. The other
+  account's ticket did not appear, its API read was denied and a guest
+  request got 401. The Account dashboard, staff tickets and Cloud
+  workspace had no Support scope. Cloud was enabled only for the
+  isolated control and then restored.
+- Removing the Support assignment inherited the selected Account palette.
+  Version history restored the Support palette without changing Account.
+- The production build and TypeScript passed with 1,043 runtime manifests.
+  Seven native connected suites passed as UID 1000 against disposable
+  PostgreSQL 17 with 294 migrations. Configuration and owner history,
+  Visual Studio, Solution Packs v2, ticket workspaces, ticket claims and
+  problem reports ran. The 53 focused unit cases and architecture,
+  security, audit, i18n and Graphify checks passed. React Doctor reported
+  its existing iframe advisory and incomplete maintainability analysis.
+
+The local Chromium screenshots and receipt are in
+`var/platform-phase-0/support-theme-after`. Select site inheritance for
+Support and publish to roll back. CRM is the next independent target.
+Eight inherited desktop and mobile views of the populated CRM desk and
+customer detail had no viewport overflow. Unrelated staff received a
+403 from the customer-detail API.
+
+## CRM section theme — 2026-12-05
+
+Site Studio assigns `crm-petrol` (آبی پروندهٔ مشتری) beneath the
+permission-filtered Admin shell. The desk, customer record, opportunities,
+follow-up queue and engagement share the independent content palette. The
+Admin menu retains its selected Admin design. Optional livechat controls
+still follow the existing module state.
+
+- Chromium compared 14 populated and filtered desk and file views in
+  each assignment state at 390, 768 and 1,440 px. Persian ran in light
+  and dark. The bilingual runtime added English at 390 px dark and
+  1,440 px light. Eight inherited views matched the original shell token
+  signatures. Scoped axe reported zero violations or viewport overflow
+  in the matrices and the three desktop opportunities, queue and
+  engagement views.
+- Both inert Studio previews showed the draft before publication. Staff
+  used the real search form and opened the customer record. Unrelated
+  staff received API 403. With livechat off, the authorized record
+  remained available, the optional opportunity action was hidden and
+  the CRM theme persisted. Staff tickets stayed outside the theme scope.
+- Removing the assignment inherited the selected Admin palette.
+  Version history restored the saved CRM theme without changing Admin.
+- The production build and TypeScript passed with 1,043 runtime manifests.
+  Eleven native connected suites passed as UID 1000 against disposable
+  PostgreSQL 17 with 294 migrations. Configuration and owner history,
+  Visual Studio, Solution Packs v2, customer desk, both follow-up suites,
+  opportunities, quotations, engagement and currency scope ran. The
+  34 scoped unit cases and source, architecture, security, audit, i18n and
+  Graphify passed. React Doctor reported its existing iframe advisory
+  and incomplete maintainability analysis.
+
+The local Chromium screenshots and receipt are in
+`var/platform-phase-0/crm-theme-after`. Select site inheritance for CRM
+and publish to return to the Admin palette. Retail and Repair follow.
+
+## Retail and Repair section themes — 2026-12-05
+
+Site Studio assigns `retail-amber` (کهربای صندوق) to the in-store
+cashier, returns, registers and shelf labels. `repair-slate`
+(سنگ‌لوح تعمیر) reaches the Forms-owned in-store intake and public
+tracking. Repair invoices still use the cashier. The Admin shell and
+online order views retain their own styles.
+
+- Chromium compared 25 populated or interactive views in each assignment
+  state at 390, 768 and 1,440 px. The matrices covered the cashier,
+  registers, labels, intake and tracking in Persian light and dark.
+  Twenty inherited views matched the original color signatures. There
+  was no viewport overflow or scoped axe violation.
+- Both inert Studio previews rendered drafts in light and dark. The
+  cashier showed its existing transaction controls and the new layout
+  wrapper had no box in print media. The browser exercised the actual
+  paper-code lookup with a task-owned synthetic receipt. The result
+  moved focus to its heading area, omitted private form answers and
+  tracking code from the response, and produced zero scoped axe issues.
+- Forms-off withdrew the tracking route and Repair preview. In-store-off
+  withdrew intake and the Retail preview while keeping public tracking.
+  The streamed admin intake returned its not-found document. Both choices
+  remained configured. Changing Repair to inheritance kept the Retail
+  choice and configuration history restored both assignments.
+- Production build and TypeScript passed with 1,043 runtime manifests.
+  Nine connected suites passed as UID 1000 against disposable PostgreSQL
+  17 with 294 migrations. Configuration and owner history, Visual Studio,
+  Solution Packs v2, cashier, counter intake, repair invoice, tracking and
+  approval ran. The approval fixture used its declared HTTP origin for
+  the test session cookie. Eighty-six scoped unit cases and architecture,
+  security and audit checks passed. React Doctor reported its existing
+  iframe advisory and incomplete maintainability analysis.
+
+The local Chromium screenshots and receipt are in
+`var/platform-phase-0/retail-repair-after`. Select site inheritance
+for either target and publish to roll back that target.
+
+## Installable Section palettes — 2026-12-05
+
+The uploaded-packages owner admits a local, declarative ZIP with two
+accessible palettes and one registered target. It records local admission
+and reuses the package ID, revisions and retained uninstall. Studio lists
+the ZIP only for its intended section and publishes through the usual
+SiteConfig assignment and history. The same scope uses host tokens for
+bundled and installed themes. Admin supplies the resolved palette from
+its server layout to the existing interactive shell.
+
+- Chromium installed a Journal ZIP through the keyboard-operated file
+  chooser. Both Persian Studio previews applied the draft before
+  publication. Guest, foreign Origin and cookie-only writes received 403.
+  The published design reached the listing and a populated article across
+  four combinations of 390 and 1,440 px with light and dark appearance.
+  The control compared eight Journal views in each of the original,
+  assigned and restored states. Music and the shared document palette
+  kept their recorded signatures. Module-off withdrew the Journal route
+  and kept the assignment. Uninstall required clearing the assignment.
+- A second ZIP applied in the Admin shell at 1,440 px. Its Studio iframe
+  remained inert. Journal content, Journal previews and the assigned Admin
+  shell had zero scoped axe violations. Inspected screenshots include the
+  mobile article, mobile preview and desktop Admin. Browser artifacts are in
+  `var/platform-phase-0/section-pack-browser`, with the JSON receipt.
+- The production build and embedded TypeScript passed in 252.5 s with
+  1,043 runtime manifests. Fifty-three scoped unit cases and ten native
+  suites passed against a freshly migrated PostgreSQL 17 database as UID
+  1000. The suite exercised installer permissions and archive shape,
+  package and Studio rollback, incompatible fallback, a real SQL race
+  between assignment and uninstall, Unified collisions, retained bytes
+  and legacy packages. Synthetic repository signing and vendor admission
+  confirmed that a Section ZIP cannot create a commercial release or
+  install receipt under the current contract. Source, architecture,
+  security and audit checks passed. React Doctor reported zero errors and
+  13 advisories, including its existing same-origin preview iframe rule.
+- Roll back a selection with Studio inheritance or configuration history.
+  Restore a palette's previous manifest in package history. Unassign
+  the target before withdrawing the package. Settings, revisions and files
+  remain inside the retained package.
+
+The [ZIP format and operating steps](../../PACKAGES.md#قالب-مستقل-یک-بخش)
+cover the local path. The
+[commercial continuation](COMMERCIAL_MODULARITY.md#signed-section-palettes--2026-12-05)
+adds signed distribution and local entitlement checks.
+
+## Developer Studio text editing and manifest preview — 2026-12-05
+
+The Packages editor compares open drafts and earlier text revisions in pairs.
+File mutations and revision restore use fingerprints of the original file or
+history entry. A stale request receives HTTP 409 and preserves the operator's
+draft. Existing Admin API callers can omit the additive fingerprints. History
+offers restore for editable text entries with a recorded previous state.
+
+Manifest validation runs the same package checks used on save. An editable local
+Section palette shows an isolated light or dark sample using the host's semantic
+tokens. The installed package, assignment and revision history are read for the
+preview. The browser test checks the actual published article before and after the
+preview. Find and Replace searches exact characters in the open file and updates
+the draft, which goes through the regular save path when submitted. `Tab` moves
+into and out of the editor. `Alt+I` indents. `Ctrl+F` in the editor opens Find.
+
+Native PostgreSQL verified seven package suites, including text restore, stale
+and conflicting commands, strict audit rollback, unsupported media history,
+manifest shape, permission and scope, and draft validation without writes to
+the package, Site Config or audit. Ninety-three scoped unit tests and the source,
+architecture, audit and security gates passed. The independent source review
+identified a legacy media-history action that could not restore its file. The
+editor and store now restrict restore to text entries. React Doctor reported
+zero errors and three advisories covering component complexity and conditional
+loading cleanup.
+
+The final production build completed in 323.9 seconds, including TypeScript
+and 1,044 runtime trace manifests. Chromium exercised comparison, keyboard
+editing, stale save, stale restore, text deletion and recovery, literal search,
+and guarded manifest preview. Eight scoped axe scans at 390 px dark and
+1,440 px light returned zero violations. The 320 px dark editor with a long
+package name matched the viewport width. The browser receipt and screenshots
+are in `var/platform-phase-0/developer-studio-browser`. Earlier scans exposed
+low contrast in the selected file and line numbers. The final screenshots
+show those elements, focus indicators, the search card and both palette views.
+
+A follow-up marked added and removed or edited lines inside both comparison
+panes. The bounded line comparison preserves the source text and distinguishes
+an empty file from an absent file. The 310.6-second build, 96 scoped units
+and all eight Chromium axe scopes passed. The browser receipt includes the
+visual markers and the Persian line count.
+
+Use the existing editor history to recover installed text. Withdrawing this
+editor slice needs no database migration. It leaves the existing trusted
+package build and release path in place. [Editor contract](../../specs/package-crud/SPEC.md).
+
+## Private package draft recovery — 2026-12-05
+
+The operator can save and recover a private file draft in the same editor.
+Packages stores it by canonical user, package and text file. Opening a stored
+draft reloads the installed file before presenting the comparison. The operator
+can then edit or save the reconciled text. Saving an earlier version does not
+clear another window's newer draft. `PackageDraft` is additive in migration
+`20270524120000_package_editor_drafts`. Reinstall can recover retained drafts.
+Deletion of the canonical user removes their drafts through the foreign key.
+
+- PostgreSQL 17 applied the migration on a populated local database and replayed
+  all 296 migrations on a fresh isolated database. Eight native package suites
+  and 93 scoped units passed. Native coverage includes separate staff identities,
+  a concurrent create, stale writes and discard, strict audit rollback, export
+  isolation, package withdrawal, reinstall and user removal.
+- The 316.5-second production build passed TypeScript and checked 1,045 traces.
+  Chromium exercised recovery at 1,440 px light and 390 px dark, guest/public
+  boundary and Origin policy, a conflict during draft save, retention during a
+  competing publish, and a matching save or discard. Both scoped axe scans
+  reported zero violations. See `var/platform-phase-0/private-draft-browser`.
+  Source, architecture, audit, schema parity, release migrations and security
+  gates passed. Scoped React Doctor reported zero errors and six advisories.
+- The existing package file can be restored using package history. When rolling
+  back the application build, retain the additive table so a corrected build
+  can recover existing private drafts. [Contract](../../specs/package-crud/SPEC.md).
+
+## Unified child themes — 2026-12-05
+
+The Unified theme library creates a named local copy from a registered code
+theme. Site Config keeps the copied light and dark colors, radius, and existing
+`extends` link for the parent shell. The author's name survives subsequent
+design edits. The existing Studio revision controls when the child becomes
+public and saves the previous theme selection and library for restoration.
+The live design frame is inert, denies forms and pop-ups, and receives unsaved
+tokens only through the same-origin Studio parent.
+
+- PostgreSQL native checks for configuration history, Visual Studio, local
+  Section packages and repository Section palettes passed. The configuration
+  test verified the bundled parent, local token changes, duplicate and
+  Section-parent rejection, stale write denial, and rollback.
+- The 308.9-second production build passed TypeScript and checked 1,045
+  runtime manifests. Seventy-nine related unit tests and the source,
+  architecture, audit, schema and security gates passed. Scoped React Doctor
+  found zero errors and eight advisories, including the same-origin live
+  preview frame combination.
+- Chromium created a child through the keyboard, rejected an invalid and a
+  duplicate identifier, changed its accent in the inert preview, verified the
+  draft and published public homepage separately, and restored the previous
+  design through Site Config history. The 1,440 px light and 390 px dark
+  creation forms passed scoped axe and viewport checks. Receipt and inspected
+  images are in `var/platform-phase-0/unified-child-theme-browser`.
+
+Restore the published configuration version to undo activation and library
+changes. This flow covers local Unified child themes. Scoped child packages,
+linked parent updates, and approval for shared sensitive themes remain open.
+[Spec](../../specs/visual-site-studio/SPEC.md#unified-child-theme-authoring).
+
+## Studio read-only preview traffic — 2026-12-05
+
+The compiled Unified preview originally sent `/api/analytics/collect`,
+`/api/metrics/vitals`, and requested `/api/promo/serve` from the embedded
+homepage. The browser receipt intercepted these requests on the isolated
+host. The preview adapter now recognizes an explicit same-origin iframe
+navigation from `/admin/studio`, strips externally supplied preview state,
+and applies private cache and indexing rules for the frame. The root omits
+automatic telemetry, PWA controls, pop-ups, site scripts, and player session
+restoration in that document. Promotional placements skip their requests.
+The existing permission, maintenance and module gates still own the page.
+
+Seven native PostgreSQL suites passed, including analytics, pop-ups, Studio,
+configuration history and package controls. The final production build checked
+1,045 runtime manifests in 315 seconds. The broader unit batch passed 182 cases.
+Its prior run identified outdated assertions for the maintenance transport and
+the Admin shell split. Tests now exercise the streamed 503 body and nonce and
+check navigation and scoped styles in the actual shell. React Doctor reported
+zero errors and five advisories. Chromium checked private cache and indexing
+headers, a regular visit using the same query string, and live counters in the
+isolated PostgreSQL database. The iframe made no requests to the watched
+collectors. The normal view added one analytics visit and one popup view.
+`var/platform-phase-0/studio-preview-traffic-receipt.json` records those values.
+On that same build, Chromium reran twelve scoped axe checks across the editor,
+private draft recovery and Unified child form. The local Section package run
+also checked eight Journal views per state, two previews, the Admin shell and
+three denials, with zero scoped axe violations.
+[Scope and acceptance](../../specs/visual-site-studio/SPEC.md#read-only-studio-preview-traffic).
+
+## Linked child palettes for sections — 2026-12-05
+
+Studio creates a named local palette from a bundled or installed parent for
+the same section. The package keeps the direct parent identifier and only
+the user's overrides. Creation adds a Studio choice. The existing conditional
+configuration publish applies it. The Section resolver merges colors and shape
+after it verifies the parent's availability and any required repository
+entitlement. Invalid or unavailable parents fall back with the assignment and
+local package retained. Package editing and import retain the original parent.
+Signed distribution still uses the existing complete Section palette format.
+
+- The final isolated production build and TypeScript passed in 291.2 seconds
+  with 1,046 trace manifests. The scoped unit batch passed 183 cases. Nine
+  native PostgreSQL suites covered local and commercial packages, configuration
+  history, stale editor writes, private drafts, strict audit and source rules.
+  The child cases exercised duplicate IDs, contrast, nested parent denial,
+  parent changes, retained withdrawal and certificate expiration, renewal and
+  revocation. Source, architecture, audit, schema and security gates passed.
+- Chromium operated the form by keyboard at 1,440 px light and 390 px dark,
+  checked the draft and public article separately, published and restored the
+  assignment, and checked guest and missing Origin denials. A second Chromium
+  run installed a parent through the isolated signed repository, assigned its
+  child and observed fallback after revocation while retaining the choice and
+  package. Five scoped axe checks across these two browser runs returned zero
+  violations. React Doctor had zero errors and seven advisories. Receipts and
+  reviewed form screenshots are under `var/platform-phase-0/section-child-browser`
+  and `var/platform-phase-0/repository-section-browser`.
+
+To roll back, reassign or clear the child in Studio. Keep the local package if
+the parent will be reinstalled or relicensed. No data migration is needed
+for this format. [Section palette contract](../../specs/section-theme-assignments/SPEC.md#linked-child-palettes-in-studio).
+
+## Code package source review
+
+The Extensions list and Developer Studio open the same centered, keyboard
+accessible review before preparing staged source. It shows the package,
+version, destination and sorted file paths with byte counts. The existing
+`extensions.code` guard authorizes the private, no-store response. The
+response excludes file contents, credentials and absolute filesystem paths.
+The server checks the review token against the staged bytes and configured
+destination in the transaction that admits the apply. A changed snapshot or a
+cancellation in progress returns 409 and requires a fresh review or recovery.
+The existing cancellation and resume paths retain their recorded operation.
+Bodyless requests retain compatibility; both Admin entry points send the
+token for source preparation. The receipt covers source preparation. Build
+validation and deployment have separate evidence requirements.
+Git review also indicates whether a changed commit sends the configured
+deployment request. It exposes neither that endpoint nor its credentials.
+
+- Exact PostgreSQL production build completed in 282.4 seconds with 1,046
+  trace manifests. Source, architecture, audit, security and diff checks
+  passed. React Doctor reported zero errors and six existing advisories.
+- Six connected suites passed on the isolated migration-backed PostgreSQL
+  fixture as an ordinary role. The code apply suite exercised changed source,
+  changed destination, concurrent cancellation, identical snapshot replay,
+  local source effects and crash recovery. Its Git path used synthetic
+  responses.
+- Chromium opened and closed the dialog by keyboard at 1,440 px light and
+  390 px dark and checked focus return, centering, Persian direction and zero
+  scoped axe violations. A second session changed the staged file. The
+  original dialog got 409 and showed the newest review on reload. Guest and
+  missing Origin requests received 403. The stale attempt created no source
+  directory. Screenshots and receipt are in
+  `var/platform-phase-0/code-stage-review-browser/`.
+
+The existing worker's isolated full build and a sealed package approval
+receipt still need to be connected to this flow. The slice requires no
+migration. To revert the UI, restore the previous launch controls and leave
+recorded operations and their backup directories available for recovery.
+
+## Syntax-aware Developer Studio source field
+
+The existing package editor uses CodeMirror on its own Admin route. The
+language modules load on demand for TS/TSX, CSS, HTML and JSON. Plain text
+remains editable and suggestions come from local language analysis. The
+file's source is LTR inside the Persian form. Filename and controls have
+separate mobile rows and the scroll region is reachable by keyboard. Save,
+search, indentation and revision controls use the existing file API and
+stale-write tokens. The physical Alt+I shortcut works across layouts.
+
+- Exact final production build completed in 278.3 seconds. The package CRUD,
+  private draft and code apply suites passed on isolated PostgreSQL as the
+  ordinary fixture role. Fifty-one package/editor units passed. Source,
+  architecture, security and audit checks passed.
+- Chromium at 1,440 px light and 390 px dark exercised local suggestions by
+  shortcut and button, undo, the physical indentation key, scroll focus,
+  long manifest lines and exact saved Persian text. The existing editor
+  browser suite replayed keyboard navigation, search/replace, stale save and
+  restore, deletion recovery, private drafts and manifest preview. Twelve
+  scoped axe checks across these three runs returned zero violations.
+  Final screenshots and receipts are in `var/platform-phase-0/` under
+  `source-editor-browser`, `developer-studio-browser` and `private-draft-browser`.
+- The lockfile adds 21 MIT packages without changing existing locked entries.
+  The upstream notices ship with the application at
+  [the source-editor notices](../../../public/core/licenses/source-editor.txt).
+  Local HTTP returned 200. Any future engineering dependency image must
+  carry this same lockfile.
+
+The editor does not submit source to a language-server or provider. The
+existing server parser still decides whether a manifest or file can be
+saved. To roll back, restore the previous source field while keeping the
+file revisions and private drafts. There is no editor schema migration.
+
+## Managed copy for the default footer
+
+Studio's Public Text tab exposes the existing introduction and support card
+through seven named SiteConfig copy slots. The form edits Persian and
+previews the effective draft locally. The same reader supplies the public
+footer after publishing. Each footer override falls back to its legacy
+shared copy and then the original default. Reset removes the specific
+override, and history can restore a published version.
+
+A 320 px public browser run found a five-pixel horizontal overflow in the
+shared MoboCom header. Its narrow layout now puts the brand and search above
+the actions at up to 360 px. Both rows keep the original controls, keyboard
+drawer behavior and RTL layout. In the mobile Studio form, reset buttons sit
+below the input so they leave room for Persian text.
+
+- Exact PostgreSQL production build completed in 270.4 seconds. The 23 site
+  unit tests and both connected configuration/history suites passed. Source,
+  architecture, Prisma schema, security and audit checks passed. The seven
+  generated extension outputs matched a temporary index holding the generated
+  stylesheet. AI engineering knowledge validated on the host and in the
+  isolated runtime. React Doctor reported zero errors and four advisories on
+  the existing Studio page.
+- Chromium tested 1,440 px light and 390 px dark Studio, a 320 px public
+  homepage, the keyboard draft preview, 409 after a stale save, publication,
+  reset and recovery from history. Four scoped axe checks had zero issues.
+  Five header scenarios covered guests and members at 320, 360, 390 and
+  1,440 px, with visible controls, no horizontal overflow and focus returning
+  from the mobile menu. The final screenshots and receipts are under
+  `var/platform-phase-0/studio-footer-copy-browser` and
+  `var/platform-phase-0/narrow-header-browser`.
+
+To roll back copy, reset the affected entries or restore the previous
+SiteConfig history version. The header change can be reverted through the
+MoboCom theme stylesheet and its generated output.
+
+The same build passed the Core and Magazine browser installer at 390 px
+from an empty PostgreSQL database. The database recorded 296 applied
+migrations, one first owner, one published test article and two audited
+Magazine module changes. Creation during module-off left no record. The
+separate connected installer suite passed on a fresh migrated database
+and exercised the preserved Magazine jobs and notifications. The Journal
+notification intents suite passed on its own isolated database.
+
+## Signed build receipt at Git source admission
+
+Git source apply can require a signed isolated-build receipt when the
+deployment supplies `PACKAGE_BUILD_PROOF_PUBLIC_KEY`. Packages owns the
+Ed25519 verification, receipt lifetime and matching review token. Approval
+records the tested Git base, artifact and dependency digests with the
+durable apply operation and audit. Before creating Git objects, planning
+checks the branch against that tested base. Retries reuse their admitted
+source, target and receipt.
+
+The private build input pairs a descriptor with the exact archived package
+files from the same authorized read. It refuses snapshots from before an
+edit or target change. Developer Studio downloads that pair together and
+verifies a returned receipt before enabling source preparation. The offline
+operator command checks archive bytes and independently pinned destination
+without materializing or running the package.
+
+- Exact production build on the isolated PostgreSQL runtime took 278.0
+  seconds. Five connected suites passed, including signed Git admission,
+  unchanged-snapshot resume, exact build input, private drafts and Section
+  palettes. The signature tests used fixture keys and the Git tests used
+  a fake transport. Source, architecture, security and audit checks and
+  52 package/editor unit tests passed. A scoped Semgrep run reported zero
+  findings on three files. React Doctor reported zero errors and two
+  advisories in the review dialog.
+- Chromium verified the 12-file download and the offline preflight,
+  rejected stale and forbidden requests, refused an invalid signature,
+  accepted the synthetic receipt, and kept the confirmation button visible
+  while scrolling with the keyboard. Four scoped axe checks had zero issues
+  across the signed Git review and the regression of the original local
+  review at 1,440 px light and 390 px dark. No browser Git write was issued.
+  Final screenshots and receipts are in
+  `var/platform-phase-0/package-build-proof-browser/` and
+  `var/platform-phase-0/code-stage-review-browser/`.
+
+The host-side Package issuer reuses the fixed engineering checks and
+artifact seal through its own operator command. It launches an isolated
+build from the exact Git archive and reviewed package bytes, using a local
+digest-pinned dependency image and fresh socket-only PostgreSQL. It compares
+the built package files with the requested snapshot during a separate
+read-only seal. The host holds the signing key and records the receipt
+beside its local configuration. This runs independently of the AI job,
+approval and publish lifecycle. [Operator command](../../CODE-PACKAGES.md#صدور-رسید-روی-میزبان-ساخت)
+
+- The local Linux Docker run completed on Git base `e96c12a7` with fixture
+  keys and PostgreSQL 17. Production compilation and the trace check ran
+  as UID 1000 on a read-only root without networking. Package admission
+  verified the actual issued Ed25519 receipt, and an independent read-only
+  seal matched its artifact digest. The artifact volume was the only
+  retained Docker resource for that build. The tested host budget was
+  10 GiB with a 5 GiB Node heap and four allocated CPUs. The issuer bounds
+  the Next, Tokio and Rayon worker pools to stay under the container PID
+  limit. The regular AI build path keeps its existing settings.
+- Thirty-one scoped package and materialization tests passed. A second
+  isolated run failed the fixed typecheck on a deliberate TypeScript error
+  in the package. It issued no receipt and retained no volume. Static
+  architecture and security checks passed.
+- The existing host exporter copied the retained artifact into a fresh
+  staging volume. The copy matched the signed seal, booted read-only and
+  offline as UID 1000, and returned HTTP 200 from `/api/health/ready` with
+  a separately migrated PostgreSQL instance and its own runtime header.
+  Changing the staging manifest changed the computed seal and invalidated
+  that copy. The fixture used synthetic production-format settings and
+  loopback HTTP. Build and staging evidence is in `var/platform-phase-0/`
+  (`package-build-issuer-result.json`, `package-build-runtime-result.json`).
+  No traffic switch or live deployment ran.
+
+## Sealed Package candidate preflight
+
+Signed Git apply now records the source effect without calling the legacy
+rebuild hook. The rule follows the admitted operation across key removal,
+lost Git responses and retries. Classic Git applies retain the existing
+callback claim. Operators using signed builds must disable independent
+push-based rebuilds for that destination.
+
+`verify-package-candidate.cjs` uses the Package input and receipt verifiers,
+checks the exact bytes at the current pinned branch, and reseals the owned
+Docker volume without executing candidate code. An actual isolated build
+receipt matched a commit in a disposable local Git mirror and the retained
+Docker artifact. The preflight rejected branch drift, an unrelated Git
+change and a volume from a separate build. Diagnostic evidence is in
+`var/platform-phase-0/package-candidate-result.json`.
+
+The 32 scoped unit tests passed on Windows and as Linux UID 1000 with no
+network. The 16 `package-apply.connected.cjs` checks passed as Linux UID
+1000 on fresh PostgreSQL 17, including the signed lost-response path with
+no callback and the classic path with one callback across retries. Source,
+architecture, types and security checks passed. Scoped Semgrep reported
+zero findings on five files.
+
+Chromium used the existing production-built review component and routed
+its review GET to the updated local backend. The signed case showed the
+receipt requirement and the classic case showed the legacy webhook
+notice at 1,440 px light and 390 px dark. The direct guest request was
+forbidden, focus returned to the trigger, and four scoped axe runs found
+zero violations. The browser issued no Git writes. Screenshots and reports
+are in `var/platform-phase-0/package-candidate-browser/`. The disposable
+backend and browser relay were removed after verification.
+
+## Owner approval for a sealed Package candidate
+
+Packages records explicit promote and rollback approvals by durable apply
+operation in existing Settings, with a matching strict audit entry. The
+POST route accepts the exact operation, commit and artifact from a full
+administrator whose session is fresh and whose MFA policy passes. The host
+worker rechecks current identity and approval expiry. Promotion still needs
+the currently applied signed source and target. Rollback uses the observed
+active operation even if a newer draft exists. Host observations are
+idempotent and only the root-installed worker exposes their entry point.
+
+TypeScript, source, architecture and security checks passed. Scoped Semgrep
+reported zero findings on five files. The host worker bundle built on the
+local checkout. All 33 focused unit tests passed on Windows and offline
+as Linux UID 1000. All 18 connected Package checks passed as Linux UID 1000
+with fresh PostgreSQL 17 and 296 migrations. The fixture refused missing
+MFA, revoked sessions, wrong identity, drift and expired approvals.
+The host adapter compares the whole approved identity, including operation,
+target, base, commit, receipt, dependency and artifact digests.
+
+## Native Package cutover and recovery
+
+The root operator command `activate-package.cjs` uses the Package approval
+adapter, pinned Git branch and sealed volume. Promotion uses the existing
+backup, shared updater lock, native runtime slots and proxy owner. The
+protected copy is resealed. The root-installed worker checks the existing
+PostgreSQL migration inventory before starting it. Both local readiness
+and proxied readiness require the exact runtime header. Rollback uses its
+own fresh approval and checks the previous managed runtime's retained bytes.
+
+A root-private routing receipt records the old and new routes before the
+change. A switch that never reached verified readiness is reconciled to
+the previous route. After verified cutover, reconciliation retries the
+idempotent Package outcome. Until that receipt is resolved, Engineering
+promotion, rollback and repair are fenced. The existing AI watchdog does
+not automatically switch a Package runtime. Manual reconciliation after
+an abruptly terminated process starts with operator inspection of the
+existing host locks. [Operator commands](../../CODE-PACKAGES.md#فعال‌سازی-روی-میزبان-بومی)
+
+Thirty-four focused tests passed on Windows and offline as Linux UID 1000.
+The cutover unit test injected revoked approval at readiness, corrupt
+retained code, unhealthy runtime, wrong proxy routing, temporarily failed
+recovery and unavailable observation. Architecture and security checks
+passed. Scoped Semgrep reported zero findings on eight host files.
+All 18 connected Package checks passed again on fresh PostgreSQL 17 with
+296 migrations. The compiled worker accepted the exact existing list and
+refused a list with one migration omitted.
+
+In Docker, the existing exporter copied the real signed artifact and the
+copy's seal matched. Two offline Next runtimes on fresh PostgreSQL 17
+served the readiness endpoint with separate headers. The actual switch
+coordinator promoted through a disposable loopback HTTP proxy, completed
+an interrupted observation and rolled back through the same endpoint.
+The local adapter simulated installed owner approval and proxy control.
+Nginx reload, systemd units and a live host were not exercised. Evidence:
+`var/platform-phase-0/package-build-runtime-result.json`.
+
+## Owner activation panel in Developer Studio
+
+The Package editor now has an inline owner panel for signed Git source and
+the latest reported host outcome. It shows the exact operation, commit and
+artifact before recording approval. An approved operation remains pending
+until the host reports the outcome. The editor keeps review results local,
+fences stale requests, preserves a conflict message after refreshing and
+restores keyboard focus after cancellation. A stale session can read the
+status and must sign in again to make a decision.
+
+The private GET uses the same canonical permission and transactional Package
+owner as POST. Its result exposes the applicable hashes and deadline, with
+no actors, credentials or runtime paths. The most recent observed operation
+is retained beside its Settings receipt, including across newer source apply.
+Scoped PostgreSQL 17 verification covered 296 fresh migrations, 19 Package
+checks and the installed worker's migration check. Source, TypeScript,
+architecture and security checks passed. React Doctor reported zero errors
+and five advisories across the affected editor and panel. Scoped Semgrep
+reported zero findings on three files. Figma was unavailable. The panel
+uses the checked-in MoboCom tokens and current editor design.
+
+The final production build completed on the disposable local app. Chromium
+ran the real editor and API on PostgreSQL at 1,440 px light and dark,
+390 px dark and 320 px light. It recorded both approvals, rejected eight
+disallowed requests, verified keyboard cancellation focus and retained
+the stale-source conflict after the candidate disappeared. The test seeded
+the two host observations locally; it did not send Git writes or switch
+host traffic. A low-contrast dark status badge was corrected and the final
+eight scoped axe checks had zero violations and no panel overflow.
+Browser receipts and screenshots are in
+`var/platform-phase-0/package-activation-browser/`.
+
+Native destination verification remains an operator release gate.

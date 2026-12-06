@@ -1,3 +1,35 @@
+۲۰۲۶-۱۲-۰۶ · مرکز سلامت گزارش‌های محدود مرورگر دربارهٔ اعمال استایل
+درون‌خطی قالب و دسترسی به شیوه‌نامهٔ بسته‌ها را نشان می‌دهد. آزمون
+PostgreSQL و Chromium اعتبارسنجی ورودی، ثبت دو رخداد واقعی در محیط
+آزمون و تفکیک از رخدادهای سرور را تأیید کردند.
+[شواهد](handoffs/PLATFORM_INTEGRATION.md#browser-observations-for-theme-layers)
+
+۲۰۲۶-۱۲-۰۶ · مرکز سلامت فضای آزاد مسیرهای محلی داده، دانلود و پشتیبان
+را جداگانه نشان می‌دهد. آزمون متصل تأیید کرد که تأخیر خواندن یک مسیر
+سایر شاخص‌ها را پنهان نمی‌کند.
+[شواهد](handoffs/PLATFORM_INTEGRATION.md#filesystem-capacity-in-the-control-center)
+
+۲۰۲۶-۱۲-۰۶ · مرکز سلامت تازگی نتیجهٔ ثبت‌شدهٔ به‌روزرسان و اعتبار
+گواهی‌های ذخیره‌شدهٔ همین سایت را نشان می‌دهد. رفتار بدون تماس بیرونی،
+قطع و بازیابی داده در PostgreSQL و مرورگر تأیید شد.
+[شواهد](handoffs/PLATFORM_INTEGRATION.md#saved-commercial-health-in-the-control-center)
+
+۲۰۲۶-۱۲-۰۶ · مرکز سلامت، دسترسی به قالب انتخاب‌شده، ارث‌بری، بازگشت به
+ظاهر والد و خطای بررسی را برای ۱۷ بخش نشان می‌دهد. شواهد PostgreSQL برای
+سازگاری، انقضا، تمدید و لغو مجوز، و بازیابی Core ثبت شد. خطای مهارشدهٔ
+بارگیری در گزارش همان نمونهٔ سرور ثبت می‌شود. رصد خطاهای مرورگر و CSS
+هنوز باز است.
+[شواهد](handoffs/PLATFORM_INTEGRATION.md#section-theme-status-in-the-control-center)
+
+۲۰۲۶-۱۲-۰۴ · محدودسازی Google Translate به سندهای عمومی مهمان و حفظ
+خوانایی برند، جست‌وجوی سینما و بخش اطمینان فروشگاه دارای شواهد محلی محدود
+است. [آزمون‌ها و دامنهٔ برش](handoffs/FLOATING_CONTROLS.md)
+
+۲۰۲۶-۱۲-۰۴ · [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md) وضعیت
+PARTIAL برای پوشش Admin، Theme Assignment، استقلال اختیاری و استحقاق تجاری
+ثبت کرد. lease بازیابی Automation و تحویل durable وبهوک Forms در مالکان
+فعلی وجود دارند. شواهد هر قابلیت محدود به scope همان آزمون یا بررسی سورس است.
+
 Store professional #33 verifies choosing combined physical delivery or
 sending ready goods early, with exact paid freight and parcel tracking.
 
@@ -567,6 +599,7 @@ Human check2026-11-04: continue Claude’s uncommitted slice in .mobocom/autonom
 | Shop product card | Existing Storefront ProductTile + engage favourites/compare | GOOD bounded local | `ProductTile`, `TileActions.tsx`, `store-cards.css` | tsc; full check; real browser `pw-shop-cards.cjs` (compare on/reload/off, visitor favourite → sign-in, member favourite saved/removed in ItemFavorite, deal badge, axe 1440 light/dark + 390, no overflow) | Favourite state starts unmarked on cards (no per-card read) |
 | Compatible browser audio derivatives | Existing Media Library + Operations + Cinema AUDIO links | GOOD bounded opt-in local | Default-off Media policy; local ffprobe/ffmpeg; AAC128k stereo48kHz; current actor/source/attempt claims; original retained | Actual AC3→AAC/hash, real signed-cookie settings compatibility, current permission/policy/fingerprint/lease refusals and actual Library/browser AAC playback | Video/remote/HLS/DRM transcoding absent; unregistered crash output is reviewed, not overwritten. [Scope](handoffs/RELIABILITY_MEDIA_ADMIN.md). |
 | Twenty-one named configuration history owners | Existing Settings/ContentRevision and owner guards | GOOD bounded local | Livechat/Maintenance join prior19; shared UI addresses/labels and history filter in existing directory | Native concurrency/restore/stale/corrupt/audit rollback; actual form/save/history/409 retention/permission/browser evidence | Not a universal Admin/financial/secret rollback. [Exact coverage](handoffs/RELIABILITY_MEDIA_ADMIN.md). |
+| Trust seal version preview and comparison | Site Trust Seals and existing ContentRevision history | GOOD bounded local | Normalized read-only footer preview and field-by-field seal comparison for the selected version | Four isolated PostgreSQL suites, four RTL Chromium theme/viewport combinations and audited public footer restoration | The settings-wide schema registry remains open. [Executed evidence](handoffs/RELIABILITY_MEDIA_ADMIN.md#trust-seal-previews-in-configuration-history--2026-12-04). |
 | Search replay on current local data | Existing Search and its measurement tool | GOOD measurement; deployment-size evidence pending | Complete-body timings, private JSON reports, current scan plan and guaranteed cleanup |245 documents/20 recorded local queries/3 samples: median18.32ms, p95 25.61ms; isolated database/server removed | Local development data is not production traffic/load. Cap/index/ranking retained. [Report](../SEARCH-MEASUREMENT.md). |
 | Current-checkout engineering continuity | Existing MoboCom skills + pinned Graphify/MCP workspace | GOOD scoped local | Source-only graph/privacy guard; client mirrors; portable launcher/pins; current static Registry traces | Privacy/incremental/network canaries,4 Registry traces/11 owner units, offline pins/392 supporting files, MCP initialize/tools-list2/25 | No agent-token savings, global client config replacement or scanner baseline import. [Continuation](handoffs/RELIABILITY_MEDIA_ADMIN.md). |
 | Admin presentation on current framework pins | Existing Admin layout/shared CRUD/Identity/settings/audit owners | GOOD bounded integration; remaining diagnostics disclosed | Admin-only tidy CSS; accessible controls; claimed Audit request results; current main plus retained owner Admin commit |705 non-root/no-.env units, TS7/gates/build, four native PG suites, real scoped saves/permission/Origin denials,3 maintained browser cases and56 final scoped axe0/no-overflow views | Zero Doctor errors/337 remaining warnings; no universal configuration/production certification. [Exact scope and continuation](handoffs/ADMIN_INTEGRATION.md). |

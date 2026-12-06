@@ -67,7 +67,7 @@ type Answer = { text: string; model: string; provider: string }
 const cacheKey = (identity: string) => `ai:answer:${createHash('sha256').update(identity).digest('hex')}`
 
 /** The same request answered within the purpose's cache time: no provider call, no cost (a hit is noted for monitoring). */
-export async function cachedAnswer(purpose: AiPurpose | undefined, request: Parameters<typeof cacheIdentity>[0], policy: UsagePolicy | null, signal?: AbortSignal): Promise<{ key: string; hours: number; answer: Answer | null }> {
+export async function cachedAnswer(purpose: AiPurpose | undefined, request: Parameters<typeof cacheIdentity>[0], policy: UsagePolicy | null, signal?: AbortSignal): Promise<{ key: string; hours: number; answer: (Answer & { observationId?: string }) | null }> {
   const hours = purpose && policy ? policy.purposes[purpose]?.cacheHours || 0 : 0
   if (!purpose || !hours) return { key: '', hours: 0, answer: null }
   const key = cacheKey(cacheIdentity(request))
@@ -77,7 +77,13 @@ export async function cachedAnswer(purpose: AiPurpose | undefined, request: Para
     const value = raw ? JSON.parse(raw) as Answer : null
     answer = value && typeof value.text === 'string' && value.text.trim() ? value : null
   } catch { answer = null }
-  if (answer) await db.aiInvocation.create({ data: { purpose, provider: answer.provider.slice(0, 60), model: answer.model.slice(0, 200), transport: 'cache', status: 'SUCCEEDED', finishedAt: new Date(), durationMs: 0, attempts: 0 } }).catch(() => undefined)
+  if (answer) {
+    const observed = await db.aiInvocation.create({
+      data: { purpose, provider: answer.provider.slice(0, 60), model: answer.model.slice(0, 200), transport: 'cache', status: 'SUCCEEDED', finishedAt: new Date(), durationMs: 0, attempts: 0 },
+      select: { id: true },
+    }).catch(() => undefined)
+    if (observed && purpose === 'operations') return { key, hours, answer: { ...answer, observationId: observed.id } }
+  }
   return { key, hours, answer }
 }
 

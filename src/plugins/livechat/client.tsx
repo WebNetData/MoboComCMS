@@ -4,6 +4,7 @@ import { useHumanCheck } from '@/extensions/sdk/human-check'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { PluginClientModule, PluginProps } from '../types'
 import { usePathname } from '@/platform/routing/navigation'
+import { useTranslationDocument } from '@/i18n/TranslationDocument'
 import { chatShownOn, chatTextParts } from '@/extensions/sdk/livechat'
 
 type Message = { id: number; sender: 'VISITOR' | 'BOT' | 'AGENT' | 'SYSTEM'; body: string; at: string }
@@ -20,6 +21,8 @@ function Text({ body }: { body: string }) {
 function LiveChat(_props: PluginProps) {
   const human = useHumanCheck('message')
   const pathname = usePathname()
+  const { scope, target } = useTranslationDocument()
+  const translatedGuest = scope === 'public' && Boolean(target)
   const [open, setOpen] = useState(false)
   const [mobile, setMobile] = useState(false)
   const panelId = useId()
@@ -89,7 +92,10 @@ function LiveChat(_props: PluginProps) {
   }, [])
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/chat', { cache: 'no-store' }).catch(() => null)
+    const response = await fetch('/api/chat', {
+      cache: 'no-store',
+      credentials: translatedGuest ? 'omit' : 'same-origin',
+    }).catch(() => null)
     if (!response?.ok) return
     const data: State = await response.json()
     setState(data)
@@ -98,7 +104,7 @@ function LiveChat(_props: PluginProps) {
     setRated(!!data.conversation?.rated)
     setContactSaved(!!data.conversation?.hasContact)
     lastId.current = data.messages.at(-1)?.id || 0
-  }, [])
+  }, [translatedGuest])
 
   useEffect(() => {
     void load()
@@ -188,7 +194,7 @@ function LiveChat(_props: PluginProps) {
   const current = status || 'NEW'
   const showContact = !contactSaved && state.askContact && (current === 'WAITING' || current === 'OPEN')
 
-  return <div className="lc-root" dir="rtl">
+  return <div className="lc-root notranslate" dir="rtl" translate="no">
     {open && <section ref={panel} id={panelId} className="lc-panel" role="dialog" aria-modal={mobile || undefined} aria-label="گفت‌وگوی آنلاین">
       <header className="lc-head">
         <span className="lc-avatar" aria-hidden="true">{current === 'OPEN' ? '👤' : '✦'}</span>
@@ -223,7 +229,14 @@ function LiveChat(_props: PluginProps) {
         <button type="submit" disabled={sending || ((!status || status === 'CLOSED') && !human.ready) || !text.trim()} aria-label="ارسال"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12l-11.5 1.9z" transform="rotate(180 12 12)" /></svg></button>
       </form>
     </section>}
-    <button ref={trigger} type="button" className={`lc-bubble${open ? ' is-open' : ''}`} onClick={() => open ? close() : setOpen(true)} aria-expanded={open} aria-controls={panelId} aria-label={open ? 'بستن گفت‌وگو' : 'گفت‌وگوی آنلاین'}>
+    <button ref={trigger} type="button" className={`lc-bubble${open ? ' is-open' : ''}`} onClick={() => {
+      if (open) close()
+      else if (translatedGuest) {
+        const url = new URL(window.location.href)
+        url.searchParams.set('chat', '1')
+        window.location.assign(url.href)
+      } else setOpen(true)
+    }} aria-expanded={open} aria-controls={panelId} aria-label={open ? 'بستن گفت‌وگو' : 'گفت‌وگوی آنلاین'}>
       {open ? <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg> : <><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M5 18.5 3.5 21l.8-4A8 8 0 1 1 7 19.2" /><path d="M8 10h8M8 14h5" /></svg><span>پشتیبانی آنلاین</span></>}
       {unread > 0 && !open && <i className="lc-badge">{unread.toLocaleString('fa-IR')}</i>}
     </button>

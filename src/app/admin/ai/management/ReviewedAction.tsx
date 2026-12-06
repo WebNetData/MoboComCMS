@@ -27,6 +27,8 @@ const localDraft: Record<DeskCommand, string> = {
   PAY_ASSESSMENT: 'ارزیابی پرداخت بر اساس بررسی سامانهٔ مرجع ثبت شود.',
 }
 type Review = { id: number; version: number }
+type DraftRating = 'useful' | 'needs_changes'
+type DraftFeedback = { id: string; scope: string; rating?: DraftRating }
 
 async function request(body: Record<string, unknown>) {
   const response = await fetch(endpoint, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -52,10 +54,13 @@ export default function ReviewedAction({ signalId, review, busy, saved, onSaved 
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
+  const [feedback, setFeedback] = useState<DraftFeedback>()
   const selected = targets?.targets.find(item => item.id === targetId)
   const stage = saved?.result ? 'done' : saved && !editing ? 'prepared' : 'edit'
   const isPublic = command === 'TICKET_REPLY'
   const actionBusy = busy || working
+  const draftScope = JSON.stringify([review.id, review.version, signalId, selected?.id, selected?.stamp, command])
+  const activeFeedback = feedback?.scope === draftScope ? feedback : undefined
   const canPrepare = selected?.commands.includes(command) && text.trim() &&
     (command !== 'ORDER_ASSIGN' || assigneeId) &&
     (command !== 'PAY_ASSESSMENT' || assessment !== 'CONFIRMED' || externallyChecked)
@@ -67,6 +72,7 @@ export default function ReviewedAction({ signalId, review, busy, saved, onSaved 
   }
 
   async function refreshTargets() {
+    setFeedback(undefined)
     setWorking(true); setError('')
     try {
       const result = await request({ action: 'targets', id: review.id, version: review.version, signalId }) as DeskTargets
@@ -86,12 +92,27 @@ export default function ReviewedAction({ signalId, review, busy, saved, onSaved 
 
   async function suggest() {
     if (!selected || !['TICKET_NOTE', 'TICKET_REPLY'].includes(command)) return
+    setFeedback(undefined)
     setWorking(true); setError('')
     try {
-      const result = await request({ action: 'suggest', id: review.id, version: review.version, signalId, targetId: selected.id, stamp: selected.stamp, command }) as { text?: string }
+      const result = await request({ action: 'suggest', id: review.id, version: review.version, signalId, targetId: selected.id, stamp: selected.stamp, command }) as { text?: string; feedbackId?: string }
       if (!result.text) throw new Error('پیش‌نویس از سرویس دریافت نشد')
       setText(result.text)
+      if (result.feedbackId) setFeedback({ id: result.feedbackId, scope: draftScope })
     } catch (reason) { setError(`${reason instanceof Error ? reason.message : 'پیش‌نویس ساخته نشد'}؛ متن جایگزین محلی را ویرایش کنید`) }
+    finally { setWorking(false) }
+  }
+
+  async function rateDraft(rating: DraftRating) {
+    if (!selected || !activeFeedback || activeFeedback.rating || actionBusy) return
+    setWorking(true); setError('')
+    try {
+      const result = await request({
+        action: 'feedback', id: review.id, version: review.version, signalId,
+        targetId: selected.id, stamp: selected.stamp, command, feedbackId: activeFeedback.id, rating,
+      }) as { rating: DraftRating }
+      setFeedback({ ...activeFeedback, rating: result.rating })
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'بازخورد ثبت نشد') }
     finally { setWorking(false) }
   }
 
@@ -100,6 +121,7 @@ export default function ReviewedAction({ signalId, review, busy, saved, onSaved 
     setWorking(true); setError('')
     try {
       const result = await request({ action: 'prepare', id: review.id, version: review.version, signalId, targetId: selected.id, stamp: selected.stamp, command, text: text.trim(), ...(command === 'ORDER_ASSIGN' ? { assigneeId: Number(assigneeId) } : {}), ...(command === 'PAY_ASSESSMENT' ? { assessment, externallyChecked } : {}) }) as ReviewHistory
+      setFeedback(undefined)
       setEditing(false)
       onSaved(result, 'پیش‌نویس برای بازبینی ذخیره شد')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'پیش‌نویس ذخیره نشد') }
@@ -124,6 +146,7 @@ export default function ReviewedAction({ signalId, review, busy, saved, onSaved 
       {stage === 'edit' && <>
         <label>مورد<select value={targetId} onChange={event => {
           const nextTarget = targets?.targets.find(target => target.id === event.target.value)
+          setFeedback(undefined)
           setTargetId(event.target.value)
           setExternallyChecked(false)
           if (nextTarget && !nextTarget.commands.includes(command)) {
@@ -135,7 +158,7 @@ export default function ReviewedAction({ signalId, review, busy, saved, onSaved 
           {targets?.targets.map(target => <option key={target.id} value={target.id}>{target.label}</option>)}
         </select></label>
         {selected && <ul className={s.targetFacts}>{selected.facts.map(fact => <li key={fact}>{fact}</li>)}</ul>}
-        <label>نوع اقدام<select value={command} onChange={event => { const next = event.target.value as DeskCommand; setCommand(next); setText(localDraft[next]) }} disabled={!selected || actionBusy}>
+        <label>نوع اقدام<select value={command} onChange={event => { const next = event.target.value as DeskCommand; setFeedback(undefined); setCommand(next); setText(localDraft[next]) }} disabled={!selected || actionBusy}>
           {(selected?.commands ?? [command]).map(value => <option key={value} value={value}>{commandLabels[value]}</option>)}
         </select></label>
         {command === 'ORDER_ASSIGN' && <label>مسئول جدید<select value={assigneeId} onChange={event => setAssigneeId(event.target.value)}>
@@ -150,8 +173,16 @@ export default function ReviewedAction({ signalId, review, busy, saved, onSaved 
         </>}
         {command === 'TICKET_NOTE' && <p className={s.actionHint}>یادداشت فقط برای کارکنان قابل مشاهده است.</p>}
         {isPublic && <p className={s.actionHint}>متن پاسخ برای کاربر ارسال می‌شود و پیش از ارسال، متن دقیق را بازبینی کنید.</p>}
-        {command !== 'ORDER_ASSIGN' && <label>{isPublic ? 'متن پاسخ' : 'متن یادداشت یا توضیح'}<textarea value={text} minLength={2} maxLength={850} rows={4} onChange={event => setText(event.target.value)} disabled={actionBusy} /></label>}
+        {command !== 'ORDER_ASSIGN' && <label>{isPublic ? 'متن پاسخ' : 'متن یادداشت یا توضیح'}<textarea value={text} minLength={2} maxLength={850} rows={4} onChange={event => { setText(event.target.value); setFeedback(undefined) }} disabled={actionBusy} /></label>}
         {(command === 'TICKET_NOTE' || isPublic) && <button type="button" className="btn btn-ghost" disabled={actionBusy || !selected} onClick={() => void suggest()}>پیشنهاد متن با هوش مصنوعی</button>}
+        {activeFeedback && <div className={s.draftFeedback} role="group" aria-label="بازخورد پیش‌نویس هوش مصنوعی">
+          <p>این پیش‌نویس چقدر به کارتان آمد؟</p>
+          <div className={s.draftFeedbackActions}>
+            <button type="button" className="btn btn-ghost" aria-pressed={activeFeedback.rating === 'useful'} aria-disabled={actionBusy || Boolean(activeFeedback.rating)} onClick={() => void rateDraft('useful')}>مفید بود</button>
+            <button type="button" className="btn btn-ghost" aria-pressed={activeFeedback.rating === 'needs_changes'} aria-disabled={actionBusy || Boolean(activeFeedback.rating)} onClick={() => void rateDraft('needs_changes')}>نیاز به اصلاح داشت</button>
+          </div>
+          <span className={s.draftFeedbackStatus} role="status">{activeFeedback.rating && 'بازخورد ثبت شد.'}</span>
+        </div>}
         <button type="button" className="btn btn-primary" disabled={actionBusy || !canPrepare} onClick={() => void prepare()}>ذخیره برای بازبینی</button>
         {saved && <button type="button" className="btn btn-ghost" disabled={actionBusy} onClick={() => { setEditing(false); setError('') }}>بازگشت به پیش‌نمایش</button>}
       </>}

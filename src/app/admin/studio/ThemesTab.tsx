@@ -1,10 +1,11 @@
 'use client'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, useId, useRef, type CSSProperties } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import type { SiteConfig, ThemeColors, ThemeManifest } from '@/modules/site/config/types'
 import { codeThemeDesigns } from '@/themes/generated/catalog'
 import { COLOR_KEYS, COLOR_LABELS, LIGHT_FALLBACK } from './DesignTab'
+import ChildThemeForm from './ChildThemeForm'
 
 /** Site Studio keeps at most this many installed or customised designs (validateSite). */
 export const MAX_INSTALLED_THEMES = 20
@@ -26,9 +27,10 @@ function readableOn(hex: string) {
  * comes from and whether it is live. Choosing, customising, installing and removing change the draft; nothing reaches
  * the site until "publish", and every publish is a version in the settings history.
  */
-export default function ThemesTab({ config, themes, savedThemeId, change, importTheme, customize }: {
+export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeId, change, importTheme, customize }: {
   config: SiteConfig
   themes: ThemeManifest[]
+  sectionThemeIds: readonly string[]
   savedThemeId: string
   change: (value: SiteConfig) => void
   importTheme: (file?: File) => void
@@ -38,6 +40,10 @@ export default function ThemesTab({ config, themes, savedThemeId, change, import
   const [source, setSource] = useState<Source | ''>('')
   const [mode, setMode] = useState<'dark' | 'light'>('dark')
   const [drag, setDrag] = useState(false)
+  const [parent, setParent] = useState('')
+  const [created, setCreated] = useState<ThemeManifest | null>(null)
+  const formId = useId()
+  const feedback = useRef<HTMLDivElement>(null)
   // Designs an uploaded package installed belong to that package: they are removed with it, not from here.
   const [packaged, setPackaged] = useState<Set<string> | null>(null)
   useEffect(() => {
@@ -64,6 +70,16 @@ export default function ThemesTab({ config, themes, savedThemeId, change, import
   const full = config.themes.length >= MAX_INSTALLED_THEMES
   const pending = config.themeId !== savedThemeId
 
+  function createChild(theme: ThemeManifest) {
+    if (full) return
+    setParent('')
+    setCreated(theme)
+    setQuery('')
+    setSource('')
+    change({ ...config, themeId: theme.id, themes: [...config.themes, theme] })
+    requestAnimationFrame(() => feedback.current?.focus())
+  }
+
   function remove(theme: ThemeManifest) {
     if (!window.confirm(`قالب «${theme.name}» از استودیو حذف شود؟ پس از انتشار تغییرات، از فهرست قالب‌ها برداشته می‌شود و از تاریخچه قابل بازگردانی است.`)) return
     change({ ...config, themes: config.themes.filter((item) => item.id !== theme.id) })
@@ -74,6 +90,7 @@ export default function ThemesTab({ config, themes, savedThemeId, change, import
   }
 
   return <div className="tm-tab">
+    {created && config.themeId === created.id && savedThemeId !== created.id && <div ref={feedback} tabIndex={-1} role="status" className="tm-status is-pending">قالب «{created.name}» به پیش‌نویس اضافه شد.</div>}
     <div className={`tm-status${pending ? ' is-pending' : ''}`} role="status">
       <Icon name={pending ? 'sparkles' : 'check'} size={18} />
       <span>قالب فعال روی سایت: <b>{nameOf(savedThemeId)}</b>
@@ -125,7 +142,9 @@ export default function ThemesTab({ config, themes, savedThemeId, change, import
             {owned && <button type="button" className="btn btn-ghost btn-sm" onClick={() => download(theme)}>دریافت JSON</button>}
             {removable && <button type="button" className="btn btn-ghost btn-sm tm-remove" onClick={() => remove(theme)}>حذف</button>}
             {from === 'package' && <Link className="btn btn-ghost btn-sm" href="/admin/extensions">مدیریت بسته ↗</Link>}
+            {from === 'code' && <button type="button" className="btn btn-ghost btn-sm" disabled={full} aria-expanded={parent === theme.id} aria-controls={parent === theme.id ? formId : undefined} onClick={() => setParent(parent === theme.id ? '' : theme.id)}>{parent === theme.id ? 'بستن فرم قالب فرزند' : 'ساخت قالب فرزند'}</button>}
           </div>
+          {parent === theme.id && <div id={formId}><ChildThemeForm parent={theme} occupied={new Set([...all.map(item => item.id), ...sectionThemeIds, ...(packaged ?? [])])} onCreate={createChild} /></div>}
         </div>
       </article>
     })}</div>

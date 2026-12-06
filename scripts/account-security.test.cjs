@@ -16,6 +16,29 @@ const userGroups = load('src/modules/account/domain/user-groups')
 const audiences = load('src/modules/account/domain/item-audience')
 const sectionAudience = load('src/modules/account/domain/section-access')
 
+test('Google recovery return uses the exact core scope and keeps the ticket in the fragment', () => {
+  const { googleTicketReturn, isRecoveryLogin } = load('src/modules/identity/domain/recovery-login')
+  const ticket = 'ticket-value'
+  assert.equal(googleTicketReturn(ticket, '/dashboard'), '/login/google#ticket=ticket-value&next=%2Fdashboard')
+  const url = new URL(googleTicketReturn(ticket, '/admin/recovery'), 'https://example.test')
+  assert.equal(url.search, '?next=%2Fadmin%2Frecovery')
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get('ticket'), ticket)
+  assert.equal(isRecoveryLogin('GET', url.pathname, url.searchParams), true)
+  for (const search of ['next=%2Fadmin%2Frecovery&x=1', 'next=%2Fadmin%2Frecovery&next=%2Fadmin%2Frecovery', 'next=%2Fadmin%2Frecovery%2F']) assert.equal(isRecoveryLogin('GET', '/login/google', new URLSearchParams(search)), false)
+  assert.equal(isRecoveryLogin('POST', '/login/google', url.searchParams), false)
+})
+
+test('Telegram recovery presentation admits only a structurally valid unambiguous callback', () => {
+  const { isRecoveryLogin } = load('src/modules/identity/domain/recovery-login')
+  const path = '/login/telegram/callback'
+  const signed = 'next=%2Fadmin%2Frecovery&id=123&auth_date=123&hash=abc'
+  assert.equal(isRecoveryLogin('GET', path, new URLSearchParams(signed)), true)
+  for (const query of ['next=%2Fadmin%2Frecovery', signed + '&next=%2Fadmin%2Frecovery', signed + '&hash=duplicate', 'next=%2Fdashboard&id=123&auth_date=123&hash=abc']) {
+    assert.equal(isRecoveryLogin('GET', path, new URLSearchParams(query)), false)
+  }
+  assert.equal(isRecoveryLogin('POST', path, new URLSearchParams(signed)), false)
+})
+
 test('password login normalizes verified-mobile candidates and email without changing the credential contract', () => {
   const { loginIdentifier } = load('src/modules/identity/domain/login-identifier')
   for (const input of ['09123456789', '+989123456789', '00989123456789', '۰۹۱۲۳۴۵۶۷۸۹', '٠٩١٢٣٤٥٦٧٨٩']) assert.deepEqual(loginIdentifier(input), { kind: 'phone', value: '+989123456789' })
@@ -286,7 +309,7 @@ test('the magazine permission is named only where the magazine is guarded', () =
     'src/components/admin/ManageBar.tsx',
     // The component library is read by whoever builds pages in any section, to place components; changing it needs settings.manage.
     'src/modules/site/server/http/admin/components.ts', 'src/modules/packages/server/http/components.ts',
-    'src/app/admin/layout.tsx',
+    'src/app/admin/AdminLayout.tsx',
     // Ready staff roles by job and what each permission is called (the roles page reads them from here).
     'src/modules/identity/domain/staff-roles.ts',
     'src/modules/ai/server/http/admin.ts', 'src/modules/content/server/http/history.ts', 'src/modules/editor/server/documents.ts', 'src/modules/editor/server/document-validation.ts', 'src/modules/editor/server/http/documents.ts', 'src/modules/downloads/server/http/files.ts', 'src/modules/identity/domain/sections.ts', 'src/modules/identity/rbac.ts', 'src/modules/journal/server/body-proposals.ts', 'src/modules/journal/server/http/routes.ts', 'src/modules/journal/server/review-bulk.ts', 'src/modules/journal/server/review.ts',
@@ -428,7 +451,7 @@ test('an author permission is taken only by the content owners, through the scop
     // The sections' managed lists (game platforms, software licences…): nobody's own items; a section author only reads them, through the scope guard.
     'src/modules/vocabulary/domain/registry.ts',
     // Authors may open their existing shared media library; this shell only exposes its menu.
-    'src/app/admin/layout.tsx',
+    'src/app/admin/AdminLayout.tsx',
     // The title form's people suggestions: through the scope guard, an author sees people of published titles and their own.
     'src/modules/cinema/server/http/people.ts',
     // The title form's list of formats (film, series, anime…): not anyone's own items; an author only reads it, through the scope guard.
@@ -437,7 +460,7 @@ test('an author permission is taken only by the content owners, through the scop
     'src/modules/studios/server/http/suggest.ts',
     'src/plugins/cinema/manifest.json', 'src/plugins/games/manifest.json', 'src/plugins/journal/manifest.json', 'src/plugins/music/manifest.json', 'src/plugins/software/manifest.json',
   ].sort(), 'a new place accepts an author permission: it must hold the author to their own items, then be listed here')
-  const authorMenus = read('src/app/admin/layout.tsx').split(/\r?\n/).filter(line => names.some(name => line.includes(name)))
+  const authorMenus = read('src/app/admin/AdminLayout.tsx').split(/\r?\n/).filter(line => names.some(name => line.includes(name)))
   assert.equal(authorMenus.length, 1, 'author permissions expose only the shared Library menu in this shell')
   assert.match(authorMenus[0], /href: '\/admin\/media'/)
   // Where a section's permission is asked plainly, the author permission is not offered beside it.
@@ -607,7 +630,7 @@ test('Google sign-in: claims, the chooser address, settings and the wiring aroun
   assert.match(read('src/app/api/login/google/callback/route.ts'), /GET_callback as GET/)
   assert.match(read('src/app/api/me/google/route.ts'), /GET_me as GET, DELETE_me as DELETE/)
   const http = read('src/modules/identity/server/http/google.ts')
-  assert.match(http, /\/login\/google#\$\{new URLSearchParams\(\{ ticket: outcome\.ticket/, 'the ticket travels in the fragment')
+  assert.match(http, /googleTicketReturn\(outcome\.ticket, outcome\.next\)/, 'the ticket travels in the fragment')
   assert.match(http, /sameSite: 'lax', path: COOKIE_PATH, maxAge: GOOGLE_FLOW_TTL_MS \/ 1000/)
   assert.match(read('src/modules/social/domain/egress.ts'), /key: 'google',[^\n]*hosts: \['oauth2\.googleapis\.com'\]/)
   assert.match(read('deploy/ubuntu/xray-config.cjs'), /google: \['full:oauth2\.googleapis\.com'\]/)

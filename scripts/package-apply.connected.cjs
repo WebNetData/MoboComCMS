@@ -1,7 +1,7 @@
 // Connected recovery acceptance: real package owner, Identity, strict Audit and PostgreSQL.
 // Run only against a disposable database whose name contains "_test_".
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict')
-const { randomUUID, createHash } = require('node:crypto'), ts = require('typescript-api')
+const { randomUUID, createHash, generateKeyPairSync, sign } = require('node:crypto'), ts = require('typescript-api')
 const { hostname } = require('node:os'), { spawnSync } = require('node:child_process')
 const { PrismaClient } = require('@prisma/client'), { NextRequest } = require('next/server')
 
@@ -110,8 +110,30 @@ async function main() {
     const assertUnlocked = async () => assert.equal(JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: lockKey } })).value), null)
     const cancel = () => apply.cancelCodeApply(id, actor.email, undefined, context)
 
+    const { PackageEditConflict } = load('src/modules/packages/server/store/revision-tokens.ts')
+    const firstReview = await apply.reviewCodePackage(id, context)
+    assert.match(firstReview.token, /^[a-f0-9]{64}$/)
+    assert.deepEqual(firstReview.destination, { mode: 'local', ready: true, repo: undefined, branch: undefined, directory: `src/plugins/${id}`, requestsDeployment: false, buildProofRequired: false })
+    assert.deepEqual(firstReview.files.map(file => file.path), ['index.ts', 'manifest.json'])
+    assert.ok(!JSON.stringify(firstReview).includes('export const updated'))
+    assert.equal((await store.loadPackage(id)).codeApply, undefined)
+    await store.writePackageFile(id, 'index.ts', 'export const afterReview = true\n', actor.email)
+    await assert.rejects(() => apply.applyCodePackage(id, actor.email, undefined, context, firstReview.token), PackageEditConflict)
+    const secondReview = await apply.reviewCodePackage(id, context)
+    process.env.PACKAGE_DEPLOY_WEBHOOK = 'https://review-target.example.invalid'
+    try {
+      await assert.rejects(() => apply.applyCodePackage(id, actor.email, undefined, context, secondReview.token), PackageEditConflict)
+    } finally { delete process.env.PACKAGE_DEPLOY_WEBHOOK }
+    assert.equal((await store.loadPackage(id)).codeApply, undefined)
+    assert.equal(await audits('package.code.prepare'), 0)
+    assert.match(fs.readFileSync(path.join(source, 'index.ts'), 'utf8'), /original/)
+    await store.writePackageFile(id, 'index.ts', entries.get('index.ts').toString('utf8'), actor.email)
+    console.log('ok staged code review is read-only and rejects changed source or destination before apply admission')
+
+    const restoredReview = await apply.reviewCodePackage(id, context)
+    const runReviewed = () => apply.applyCodePackage(id, actor.email, undefined, context, restoredReview.token)
     faultAction = 'package.code.prepare'
-    await assert.rejects(run, /injected strict audit failure/); faultAction = undefined
+    await assert.rejects(runReviewed, /injected strict audit failure/); faultAction = undefined
     assert.equal((await store.loadPackage(id)).codeApply, undefined)
     assert.deepEqual(await prisma.setting.findUnique({ where: { key: lockKey } }), lockBefore)
     assert.match(fs.readFileSync(path.join(source, 'index.ts'), 'utf8'), /original/)
@@ -147,7 +169,7 @@ async function main() {
     await assert.rejects(() => store.writePackageFile(id, 'index.ts', 'edit', actor.email))
     await assert.rejects(() => store.installEntries(entries, actor.email))
     await assert.rejects(() => store.deletePackage(id))
-    await run(); assert.equal((await track()).codeApply.id, operationId)
+    await runReviewed(); assert.equal((await track()).codeApply.id, operationId)
     await assertUnlocked()
     assert.match(fs.readFileSync(path.join(source, 'index.ts'), 'utf8'), /updated/)
     assert.equal(await audits('package.code.apply'), 1)
@@ -187,11 +209,14 @@ async function main() {
     await store.writePackageFile(id, 'index.ts', 'export const cancelAudit = true\n', actor.email)
     faultAction = 'package.code.apply'; await assert.rejects(run, /injected strict audit failure/); faultAction = undefined
     const cancelOperation = (await track()).codeApply
+    const reviewBeforeCancel = await apply.reviewCodePackage(id, context)
     assert.match(fs.readFileSync(path.join(source, 'index.ts'), 'utf8'), /cancelAudit/)
     faultAction = 'package.code.cancel'; await assert.rejects(cancel, /injected strict audit failure/); faultAction = undefined
     pending = await track(); assert.equal(pending.codeApply.id, cancelOperation.id); assert.equal(pending.codeApply.intent, 'cancel')
     assert.notEqual(pending.codeApply.phase, 'cancelled')
     assert.match(fs.readFileSync(path.join(source, 'index.ts'), 'utf8'), /second/)
+    await assert.rejects(() => apply.reviewCodePackage(id, context), PackageEditConflict)
+    await assert.rejects(() => apply.applyCodePackage(id, actor.email, undefined, context, reviewBeforeCancel.token), PackageEditConflict)
     await run(); pending = await track(); assert.equal(pending.codeApply.id, cancelOperation.id); assert.equal(pending.codeApply.phase, 'cancelled')
     await assertUnlocked(); assert.equal(await audits('package.code.cancel'), 2)
     assert.match(fs.readFileSync(path.join(source, 'index.ts'), 'utf8'), /second/)
@@ -229,6 +254,19 @@ async function main() {
 
     await store.writePackageFile(id, 'index.ts', 'export const git = true\n', actor.email)
     Object.assign(process.env, { PACKAGE_APPLY_MODE: 'git', PACKAGE_GIT_TOKEN: 'fixture-token', PACKAGE_GIT_REPO: 'owned/fixture', PACKAGE_GIT_BRANCH: 'main', PACKAGE_GIT_API: 'https://git.invalid', PACKAGE_DEPLOY_WEBHOOK: 'https://deploy.invalid/hook' })
+    const signer = generateKeyPairSync('ed25519')
+    process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY = signer.publicKey.export({ type: 'spki', format: 'der' }).toString('base64')
+    const gitReview = await apply.reviewCodePackage(id, context)
+    assert.deepEqual(gitReview.destination, { mode: 'git', ready: true, repo: 'owned/fixture', branch: 'main', directory: `src/plugins/${id}`, requestsDeployment: false, buildProofRequired: true })
+    assert.doesNotMatch(JSON.stringify(gitReview), /fixture-token|deploy\.invalid/)
+    const { exportCodeBuildInput } = load('src/modules/packages/server/code-apply/build-input.ts')
+    const { packageFiles, fileFingerprint, reviewToken } = load('src/modules/packages/server/code-apply/operation.ts')
+    const { readZip } = load('src/modules/packages/domain/zip.ts')
+    const buildInput = await exportCodeBuildInput(id, gitReview.token, context)
+    const checkedFiles = readZip(buildInput.data, { maxEntries: 200, maxEntryBytes: 1024 * 1024, maxTotalBytes: 4 * 1024 * 1024 })
+    assert.deepEqual(checkedFiles, packageFiles(await store.loadPackage(id)))
+    assert.equal(reviewToken(id, fileFingerprint(checkedFiles), buildInput.descriptor.target), gitReview.token)
+    assert.doesNotMatch(JSON.stringify(buildInput.descriptor), /fixture-token|deploy\.invalid|git\.invalid/)
     const oldHead = '1'.repeat(40), appliedCommit = '2'.repeat(40)
     let head = oldHead, commits = 0, patches = 0, hooks = 0, lost = true, diverged = false, refusePatch = false
     const response = value => ({ ok: true, status: 200, json: async () => value, text: async () => '' })
@@ -253,20 +291,128 @@ async function main() {
       throw Error(`unexpected fake Git request ${method} ${p}`)
     }
     const gitRun = () => apply.applyCodePackage(id, actor.email, fetcher, context)
-    await assert.rejects(gitRun, /lost PATCH response/); const gitPending = await track()
-    assert.equal(commits, 1); assert.equal(patches, 1); assert.equal(head, appliedCommit)
+    const claims = { profile: 'mobocom.package-isolated-build.v1', reviewed: gitReview.token, base: oldHead,
+      artifact: 'a'.repeat(64), dependencies: 'b'.repeat(64), validatedAt: new Date().toISOString() }
+    const proofFor = (claims) => {
+      const payload = Buffer.from(JSON.stringify(claims)).toString('base64url')
+      return payload + '.' + sign(null, Buffer.from(payload, 'ascii'), signer.privateKey).toString('base64url')
+    }
+    const proof = proofFor(claims)
+    const sendProof = receipt => apply.applyCodePackage(id, actor.email, fetcher, context, gitReview.token, receipt)
+    const baselinePrepare = await audits('package.code.prepare')
+    await assert.rejects(gitRun, PackageEditConflict)
+    await assert.rejects(() => sendProof(proof.slice(0, -2) + (proof.endsWith('AA') ? 'BB' : 'AA')))
+    await assert.rejects(() => sendProof(proofFor({ ...claims, reviewed: 'f'.repeat(64) })), PackageEditConflict)
+    await assert.rejects(() => sendProof(proofFor({ ...claims, validatedAt: new Date(Date.now() - 90_000_000).toISOString() })), PackageEditConflict)
+    await assert.rejects(() => sendProof(proofFor({ ...claims, artifact: [claims.artifact] })))
+    assert.equal((await apply.inspectPackageBuildProof(id, proof, context)).build.artifact, claims.artifact)
+    const installedKey = process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY
+    process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY = 'invalid-key'
+    try { await assert.rejects(() => sendProof(proof)) }
+    finally { process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY = installedKey }
+    process.env.PACKAGE_GIT_BRANCH = 'other'
+    try { await assert.rejects(() => exportCodeBuildInput(id, gitReview.token, context), PackageEditConflict) }
+    finally { process.env.PACKAGE_GIT_BRANCH = 'main' }
+    assert.equal(await audits('package.code.prepare'), baselinePrepare)
+    head = 'f'.repeat(40)
+    await assert.rejects(() => sendProof(proof), PackageEditConflict)
+    assert.deepEqual([commits, patches, hooks], [0, 0, 0])
+    await track()
     const gitCancel = () => apply.cancelCodeApply(id, actor.email, fetcher, context)
+    await gitCancel()
+    await assertUnlocked()
+    head = oldHead
+    await assert.rejects(() => sendProof(proof), /lost PATCH response/)
+    const gitPending = await track()
+    assert.deepEqual(gitPending.codeApply.build, { base: claims.base, artifact: claims.artifact, dependencies: claims.dependencies, validatedAt: claims.validatedAt })
+    assert.equal(commits, 1); assert.equal(patches, 1); assert.equal(head, appliedCommit)
     await assert.rejects(gitCancel, undefined, 'published commit cannot be cancelled')
     process.env.PACKAGE_GIT_BRANCH = 'other'; await assert.rejects(gitRun); process.env.PACKAGE_GIT_BRANCH = 'main'
+    const baselineDeployRequests = await audits('package.code.deploy.request')
+    const admittedReview = await apply.reviewCodePackage(id, context)
+    assert.equal(admittedReview.destination.buildProofRequired, false)
+    assert.equal(admittedReview.destination.requestsDeployment, false)
+    delete process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY
+    assert.equal((await apply.reviewCodePackage(id, context)).destination.requestsDeployment, false)
     faultAction = 'package.code.apply'; await assert.rejects(gitRun, /injected strict audit failure/); faultAction = undefined
-    assert.equal((await track()).codeApply.deploy, 'unknown'); assert.equal(hooks, 1)
-    const gitResult = await gitRun(); assert.equal(gitResult.deploy, 'unknown')
+    assert.equal((await track()).codeApply.deploy, undefined); assert.equal(hooks, 0)
+    const gitResult = await gitRun(); assert.equal(gitResult.deploy, null)
     assert.equal((await track()).codeApply.id, gitPending.codeApply.id)
-    await gitRun(); assert.equal(commits, 1); assert.equal(patches, 1); assert.equal(hooks, 1)
+    process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY = installedKey
+    await gitRun(); assert.equal(commits, 1); assert.equal(patches, 1); assert.equal(hooks, 0)
+    assert.equal(await audits('package.code.deploy.request'), baselineDeployRequests)
     await assertUnlocked()
-    console.log('ok Git lost response, drift, divergence and webhook replay')
+    console.log('ok signed Git lost response, drift and replay without the legacy webhook')
+    console.log('ok strict isolated build receipt signature, expiry, snapshot, Git base and durable resume')
+
+    const activation = load('src/modules/packages/server/code-apply/activation.ts')
+    const action = { operationId: gitPending.codeApply.id, action: 'promote', headSha: appliedCommit, artifact: claims.artifact }
+    const approvalKey = `packages.activation.${action.operationId}.v1`
+    const activate = (input = action) => activation.approvePackageActivation(id, input, context)
+    const inspectActivation = () => activation.inspectPackageActivation(id, context)
+    const authorize = (command = 'promote') => activation.packageActivationAuthority(id, action.operationId, command)
+    const observe = (command = 'promote', candidate = action) => activation.recordPackageActivationOutcome(id, action.operationId, command, candidate)
+    await assert.rejects(activate, { name: 'PackageAuthorityError' })
+    await assert.rejects(inspectActivation, { name: 'PackageAuthorityError' })
+    await prisma.user.update({ where: { id: actor.id }, data: { roleId: null } })
+    assert.deepEqual(await inspectActivation(), { freshSession: true, items: [{ operationId: action.operationId,
+      headSha: appliedCommit, artifact: claims.artifact, state: 'ready', action: 'promote', approvedAction: null, expiresAt: null }] })
+    await assert.rejects(() => activate({ ...action, action: 'rollback' }), PackageEditConflict)
+    await assert.rejects(() => activate({ ...action, artifact: '3'.repeat(64) }), PackageEditConflict)
+    await assert.rejects(() => activate({ ...action, headSha: '3'.repeat(40) }), PackageEditConflict)
+    faultAction = 'package.activation.promote.approve'
+    await assert.rejects(activate, /injected strict audit failure/)
+    faultAction = undefined
+    assert.equal(await prisma.setting.findUnique({ where: { key: approvalKey } }), null)
+    const grant = await activate()
+    assert.deepEqual((await inspectActivation()).items[0], { operationId: action.operationId,
+      headSha: appliedCommit, artifact: claims.artifact, state: 'pending', action: 'promote', approvedAction: 'promote', expiresAt: grant.expiresAt })
+    assert.deepEqual(await authorize(), { id: action.operationId, operation: 'promote', packageId: id,
+      target: buildInput.descriptor.target, base: claims.base, headSha: appliedCommit, dependencies: claims.dependencies,
+      artifact: claims.artifact, reviewed: gitReview.token, expiresAt: grant.expiresAt })
+    const storedGrant = await prisma.setting.findUniqueOrThrow({ where: { key: approvalKey } })
+    const expired = JSON.parse(storedGrant.value)
+    expired.approval.expiresAt = Date.now() - 1
+    await prisma.setting.update({ where: { key: approvalKey }, data: { value: JSON.stringify(expired) } })
+    await assert.rejects(authorize, PackageEditConflict)
+    await activate()
+    await prisma.user.update({ where: { id: actor.id }, data: { roleId: role.id } })
+    await assert.rejects(authorize, { name: 'PackageAuthorityError' })
+    await prisma.user.update({ where: { id: actor.id }, data: { roleId: null } })
+    await prisma.setting.update({ where: { key: policyKey }, data: { value: '{"requireAdmin2fa":true}' } })
+    await assert.rejects(authorize, { name: 'PackageAuthorityError' })
+    await prisma.setting.update({ where: { key: policyKey }, data: { value: '{"requireAdmin2fa":false}' } })
+    await prisma.user.update({ where: { id: actor.id }, data: { sessionsRevokedAt: new Date() } })
+    await assert.rejects(authorize, { name: 'PackageAuthorityError' })
+    await prisma.user.update({ where: { id: actor.id }, data: { sessionsRevokedAt: null } })
+    process.env.PACKAGE_GIT_BRANCH = 'other'
+    try { await assert.rejects(authorize, PackageEditConflict) }
+    finally { process.env.PACKAGE_GIT_BRANCH = 'main' }
+    await assert.rejects(() => activation.packageActivationAuthority(themeId, action.operationId, 'promote'), PackageEditConflict)
+    await assert.rejects(() => observe('promote', { ...action, artifact: '3'.repeat(64) }), PackageEditConflict)
+    assert.deepEqual(await observe(), { state: 'active' })
+    assert.deepEqual(await observe(), { state: 'active' })
+    assert.equal(await audits('package.activation.promote.observed'), 1)
+    assert.equal((await inspectActivation()).items[0].state, 'active')
+    await assert.rejects(authorize, PackageEditConflict)
+    console.log('ok package owner activation pins the signed Git receipt, rejects stale authority and audits once')
 
     await store.writePackageFile(id, 'index.ts', 'export const gitCancel = true\n', actor.email)
+    assert.equal((await inspectActivation()).items[0].action, 'rollback')
+    await activate({ ...action, action: 'rollback' })
+    assert.equal((await authorize('rollback')).headSha, appliedCommit)
+    await observe('rollback')
+    await observe('rollback')
+    assert.equal(await audits('package.activation.rollback.observed'), 1)
+    assert.equal((await inspectActivation()).items[0].state, 'rolled-back')
+    await assert.rejects(() => authorize('rollback'), PackageEditConflict)
+    await prisma.user.update({ where: { id: actor.id }, data: { roleId: role.id } })
+    console.log('ok observed activation can be rolled back after a newer draft without a second outcome')
+    await assert.rejects(() => sendProof(proof), PackageEditConflict)
+    await assert.rejects(() => exportCodeBuildInput(id, gitReview.token, context), PackageEditConflict)
+    assert.equal((await apply.reviewCodePackage(id, context)).destination.buildProofRequired, true)
+    delete process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY
+    assert.equal((await apply.reviewCodePackage(id, context)).destination.requestsDeployment, true)
     refusePatch = true
     await assert.rejects(gitRun, /PATCH failed before response/)
     const unconfirmed = (await track()).codeApply
@@ -282,9 +428,19 @@ async function main() {
     refusePatch = false; diverged = false
     faultAction = 'package.code.deploy.request'; await assert.rejects(gitRun, /injected strict audit failure/); faultAction = undefined
     pending = await track(); assert.equal(pending.codeApply.phase, 'effect'); assert.equal(pending.codeApply.deploy, undefined)
-    assert.equal(hooks, 1, 'failed deploy claim cannot send webhook')
-    await gitRun(); pending = await track(); assert.equal(hooks, 2)
+    assert.equal(hooks, 0, 'failed deploy claim cannot send webhook')
+    process.env.PACKAGE_BUILD_PROOF_PUBLIC_KEY = installedKey
+    const classicReview = await apply.reviewCodePackage(id, context)
+    assert.equal(classicReview.destination.buildProofRequired, false)
+    assert.equal(classicReview.destination.requestsDeployment, true)
+    const classicResult = await gitRun(); pending = await track(); assert.equal(hooks, 1)
+    assert.equal(classicResult.deploy, 'unknown')
+    assert.equal((await gitRun()).deploy, 'unknown'); assert.equal(hooks, 1)
     assert.notEqual(pending.codeApply.id, unconfirmed.id); assert.equal(pending.codeApply.phase, 'applied'); await assertUnlocked()
+    await prisma.user.update({ where: { id: actor.id }, data: { roleId: null } })
+    assert.deepEqual((await inspectActivation()).items.map(item => [item.operationId, item.state]), [[action.operationId, 'rolled-back']])
+    await prisma.user.update({ where: { id: actor.id }, data: { roleId: role.id } })
+    console.log('ok owner activation status keeps the observed operation after newer source is applied')
     console.log('ok Git ambiguous, published and diverged cancellation')
     const github = load('src/modules/packages/domain/github.ts'), patchesBeforeNoChange = patches
     await github.publishDirectoryCommit({ token: 'fixture-token', repo: 'owned/fixture', branch: 'main', apiBase: 'https://git.invalid' },
@@ -358,6 +514,8 @@ async function main() {
     }
     if (actor) await prisma.auditLog.deleteMany({ where: { actorUserId: actor.id } })
     await prisma.setting.deleteMany({ where: { key: { in: [packageKey, themeKey] } } })
+    await prisma.setting.deleteMany({ where: { key: { in: [...operations].map(op => `packages.activation.${op}.v1`) } } })
+    await prisma.setting.deleteMany({ where: { key: `packages.activation.latest.${id}.v1` } })
     if (indexBefore !== undefined) await restoreSetting(indexKey, indexBefore)
     if (policyBefore !== undefined) await restoreSetting(policyKey, policyBefore)
     if (lockBefore !== undefined) await restoreSetting(lockKey, lockBefore)

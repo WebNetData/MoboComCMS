@@ -1,0 +1,1786 @@
+{
+  "commit": "5fe90db239b61de4888dbe19b869a3abd1257c07",
+  "performance": {
+    "commit": "5fe90db239b61de4888dbe19b869a3abd1257c07",
+    "node": "v22.23.3",
+    "postgres": "17.11 (Debian 17.11-1.pgdg13+2)",
+    "migrations": 294,
+    "seededIsolatedDbBytes": 31045299,
+    "prismaUserLookup": {
+      "planningMs": 0.307,
+      "executionMs": 0.031,
+      "nodeType": "Index Scan",
+      "index": "User_email_key"
+    },
+    "redis": {
+      "version": "v=7.4.9",
+      "benchmark": [
+        "SET: 27777.78 requests per second, p50=0.031 msec",
+        "GET: 28571.43 requests per second, p50=0.031 msec"
+      ]
+    },
+    "sample": [
+      {
+        "path": "/api/health/live",
+        "ttfbMsSorted": [
+          6.7,
+          7.4,
+          7.4,
+          7.9,
+          19.6,
+          19.9,
+          22.7,
+          25.0,
+          29.5,
+          30.5,
+          32.0,
+          32.9
+        ],
+        "status": [
+          200
+        ],
+        "responseBytesLast": 69
+      },
+      {
+        "path": "/api/health/ready",
+        "ttfbMsSorted": [
+          8.5,
+          8.6,
+          8.7,
+          8.9,
+          9.0,
+          9.6,
+          21.1,
+          21.4,
+          22.1,
+          28.6,
+          31.3,
+          35.6
+        ],
+        "status": [
+          200
+        ],
+        "responseBytesLast": 30
+      },
+      {
+        "path": "/api/auth/session",
+        "ttfbMsSorted": [
+          6.6,
+          6.8,
+          6.9,
+          7.0,
+          7.1,
+          7.2,
+          22.3,
+          22.6,
+          30.8,
+          31.4,
+          32.0,
+          32.8
+        ],
+        "status": [
+          200
+        ],
+        "responseBytesLast": 2
+      },
+      {
+        "path": "/",
+        "ttfbMsSorted": [
+          28.9,
+          32.5,
+          32.6,
+          39.7,
+          43.3,
+          43.7,
+          44.0,
+          45.0,
+          46.1,
+          54.6,
+          58.2,
+          64.5
+        ],
+        "status": [
+          200
+        ],
+        "responseBytesLast": 138549
+      },
+      {
+        "path": "/blog",
+        "ttfbMsSorted": [
+          22.9,
+          23.5,
+          24.1,
+          24.2,
+          24.8,
+          25.6,
+          26.4,
+          33.8,
+          36.0,
+          37.6,
+          39.2,
+          44.7
+        ],
+        "status": [
+          200
+        ],
+        "responseBytesLast": 82194
+      },
+      {
+        "path": "/products",
+        "ttfbMsSorted": [
+          24.8,
+          26.1,
+          26.1,
+          26.6,
+          27.0,
+          28.4,
+          37.8,
+          41.3,
+          43.8,
+          49.4,
+          50.8,
+          51.7
+        ],
+        "status": [
+          200
+        ],
+        "responseBytesLast": 102393
+      }
+    ],
+    "containerResources": [
+      "mobocom-audit-1204-app 0.00% 317.6MiB / 11.53GiB 2.61MB / 12.3kB",
+      "mobocom-audit-1204-pg 0.01% 66.38MiB / 11.53GiB 84.3MB / 156MB",
+      "mobocom-audit-1204-redis 0.28% 6.254MiB / 11.53GiB 44.3MB / 545kB"
+    ],
+    "diskKiB": [
+      "4553780\t/home/node/audit/.next",
+      "1262520\t/home/node/audit/node_modules"
+    ],
+    "build": {
+      "durationSeconds": 391.2,
+      "next": "16.4.6",
+      "target": "production webpack",
+      "staticPages": 131,
+      "traceManifests": 1041,
+      "runtimeStorageExcluded": true,
+      "sampleDuringBuild": {
+        "cpuPercent": 169.89,
+        "memoryGiB": 4.662,
+        "blockReadMB": 136,
+        "blockWriteGB": 1.72
+      },
+      "nextStaticMiB": 51,
+      "nextServerMiB": 200,
+      "nextBuildCacheGiB": 4.0
+    },
+    "fixture": {
+      "nodeUid": 1000,
+      "databaseRoleSuperuser": false,
+      "dotenvFile": false,
+      "data": "fresh migrations, seed and synthetic accounts only",
+      "httpMethod": "two warm-ups + 12 sequential HTTPS samples per path, elapsed time to headers",
+      "redisMethod": "1000 GET and 1000 SET operations, one connection, inside Redis container",
+      "hostVcpus": 28,
+      "dockerAvailableRamBytes": 12384411648
+    }
+  },
+  "browser": {
+    "methodology": "Playwright Chromium, default shipped MoboCom design, synthetic sessions, HTTPS loopback, external requests intercepted and aborted. CSS direction is sampled with translation cookie, without live translation.",
+    "views": [
+      {
+        "key": "account",
+        "route": "/dashboard",
+        "width": 1920,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            276,
+            275
+          ],
+          "h1": null,
+          "headerCount": 1,
+          "footerCount": 0
+        },
+        "axe": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 1
+          }
+        ],
+        "screenshot": "account-1920-light.png",
+        "originalSha256": "ace40e2accb71c8902ba450030b14c1310b31694b462047b7421ceb9f8f152b8"
+      },
+      {
+        "key": "account",
+        "route": "/dashboard",
+        "width": 1920,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            276,
+            275
+          ],
+          "h1": null,
+          "headerCount": 1,
+          "footerCount": 0
+        },
+        "axe": [],
+        "screenshot": "account-1920-dark.png",
+        "originalSha256": "d1a10d2c108d65e7ebc0834218d9fca0bf31d42f7b011a5306d61264d2758abc"
+      },
+      {
+        "key": "account",
+        "route": "/dashboard",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": null,
+          "headerCount": 1,
+          "footerCount": 0
+        },
+        "mobileMenuOpened": true,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 1,
+            "targets": [
+              [
+                ".mc-translate-yes"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "account-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "6501dd390d2d55d021ee5ff35cb0f71d979bca9557ab22e0e9072dc6361e6a47"
+      },
+      {
+        "key": "account",
+        "route": "/dashboard",
+        "width": 390,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "کاربر آزمایشی ممیزی",
+          "headerCount": 8,
+          "footerCount": 1
+        },
+        "mobileMenuOpened": true,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [],
+        "screenshot": "account-390-dark.png",
+        "blockedOrigins": [],
+        "originalSha256": "30db5135be47eb0369a31784b52a59ec5657064c62f88ebc4d3ed7f06fda8eed"
+      },
+      {
+        "key": "cloud",
+        "route": "/cloud/dashboard",
+        "width": 1920,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cloud/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            272,
+            271
+          ],
+          "h1": "پیشخوان ابری شما",
+          "headerCount": 2,
+          "footerCount": 1
+        },
+        "axe": [],
+        "screenshot": "cloud-1920-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "9f2a3dc64c96fefa8023ed7a6e965e9615230fcaf08fd16aa082d7ce7983facb"
+      },
+      {
+        "key": "cloud",
+        "route": "/cloud/dashboard",
+        "width": 1920,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cloud/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            272,
+            271
+          ],
+          "h1": "پیشخوان ابری شما",
+          "headerCount": 2,
+          "footerCount": 1
+        },
+        "axe": [],
+        "screenshot": "cloud-1920-dark.png",
+        "blockedOrigins": [],
+        "originalSha256": "4749237dfab0373efe02fed31a19f457d0c03c46f47d53950108ae446e0a27d3"
+      },
+      {
+        "key": "cloud",
+        "route": "/cloud/dashboard",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cloud/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "در حال آماده‌سازی پنل ابری",
+          "headerCount": 2,
+          "footerCount": 1
+        },
+        "mobileMenuOpened": true,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [],
+        "screenshot": "cloud-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "8f42ca285216b1cbb9ebb72f54a13014f2d5d933b65525312c58d91bb654fbb6"
+      },
+      {
+        "key": "cloud",
+        "route": "/cloud/dashboard",
+        "width": 390,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cloud/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "در حال آماده‌سازی پنل ابری",
+          "headerCount": 2,
+          "footerCount": 1
+        },
+        "mobileMenuOpened": false,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [],
+        "screenshot": "cloud-390-dark.png",
+        "blockedOrigins": [],
+        "originalSha256": "455a819ec1386efa6c2d490d6a11fb174b6a9abf943e4ffc2920a54c0d199c8e"
+      },
+      {
+        "key": "pay",
+        "route": "/pay/merchant",
+        "width": 1920,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/pay/merchant",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            272,
+            247
+          ],
+          "h1": "درگاه پرداخت",
+          "headerCount": 2,
+          "footerCount": 0
+        },
+        "axe": [],
+        "screenshot": "pay-1920-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "9841dcc6e5019878c952646a9b0792de005c770227f4a2f721bbdeb878746c40"
+      },
+      {
+        "key": "pay",
+        "route": "/pay/merchant",
+        "width": 1920,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/pay/merchant",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            272,
+            247
+          ],
+          "h1": "درگاه پرداخت",
+          "headerCount": 2,
+          "footerCount": 0
+        },
+        "axe": [],
+        "screenshot": "pay-1920-dark.png",
+        "blockedOrigins": [],
+        "originalSha256": "d2707211f727f5ab3473179b4efbfa801345cce260c7768c3f3eef5ff35e97a5"
+      },
+      {
+        "key": "pay",
+        "route": "/pay/merchant",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/pay/merchant",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "درگاه پرداخت",
+          "headerCount": 2,
+          "footerCount": 0
+        },
+        "mobileMenuOpened": true,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [],
+        "screenshot": "pay-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "b0e4ef034f828bc7e3a5ffc26bfd7ea6f1a0a1ee94fb3b48fbfc122056703d3a"
+      },
+      {
+        "key": "pay",
+        "route": "/pay/merchant",
+        "width": 390,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/pay/merchant",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "درگاه پرداخت",
+          "headerCount": 2,
+          "footerCount": 0
+        },
+        "mobileMenuOpened": true,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [],
+        "screenshot": "pay-390-dark.png",
+        "blockedOrigins": [],
+        "originalSha256": "85aa5bbe4792c88ba16db9b35e2cf71c39cdea2f347200391910e6a660ef5c21"
+      },
+      {
+        "key": "admin",
+        "route": "/admin",
+        "width": 1920,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/admin",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            324,
+            245
+          ],
+          "h1": "داشبورد",
+          "headerCount": 3,
+          "footerCount": 0
+        },
+        "axe": [],
+        "screenshot": "admin-1920-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "d4a976b2a28b375ddfee273e9a0ec3a1f7b0b50a4bb1c4947824127b9705871f"
+      },
+      {
+        "key": "admin",
+        "route": "/admin",
+        "width": 1920,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/admin",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            324,
+            245
+          ],
+          "h1": "داشبورد",
+          "headerCount": 3,
+          "footerCount": 0
+        },
+        "axe": [],
+        "screenshot": "admin-1920-dark.png",
+        "blockedOrigins": [],
+        "originalSha256": "3efce57708caa92d5bc80e95090cd44919818770506ff76c658b5af4665402e2"
+      },
+      {
+        "key": "admin",
+        "route": "/admin",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/admin",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "داشبورد",
+          "headerCount": 3,
+          "footerCount": 0
+        },
+        "mobileMenuOpened": true,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [],
+        "screenshot": "admin-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "46bff9604895365222cba2ccdaaa505da524df35bd12856a5b179c30618ef2b1"
+      },
+      {
+        "key": "admin",
+        "route": "/admin",
+        "width": 390,
+        "theme": "dark",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/admin",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "dark",
+          "design": "mobocom",
+          "shellDir": "rtl",
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "داشبورد",
+          "headerCount": 3,
+          "footerCount": 0
+        },
+        "mobileMenuOpened": true,
+        "mobileMenuClosedOnEscape": true,
+        "axe": [],
+        "screenshot": "admin-390-dark.png",
+        "blockedOrigins": [],
+        "originalSha256": "31a408b2a071fdfda2126460c102f2dd39d87671d37266e2ac9173fcef53220e"
+      },
+      {
+        "key": "account",
+        "route": "/dashboard",
+        "width": 1920,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "ltr",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "ltr",
+          "mainDir": "ltr",
+          "overflow": 0,
+          "navWidths": [
+            276,
+            275
+          ],
+          "h1": "کاربر آزمایشی ممیزی",
+          "headerCount": 8,
+          "footerCount": 1
+        },
+        "axe": [],
+        "screenshot": "account-1920-light-direction.png",
+        "originalSha256": "d4ee714c188cc7e141c4c95c0a5f8bbd300bcf4a8a24c11a6eba2c793cecc9d6"
+      },
+      {
+        "key": "cloud",
+        "route": "/cloud/dashboard",
+        "width": 1920,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cloud/dashboard",
+        "session": true,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "ltr",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "ltr",
+          "mainDir": "ltr",
+          "overflow": 0,
+          "navWidths": [
+            272,
+            271
+          ],
+          "h1": "پیشخوان ابری شما",
+          "headerCount": 2,
+          "footerCount": 1
+        },
+        "axe": [],
+        "screenshot": "cloud-1920-light-direction.png",
+        "blockedOrigins": [],
+        "originalSha256": "545afed00813b95246351621a840d2be976a1c4139a561f1bec17adb789ec328"
+      },
+      {
+        "key": "pay",
+        "route": "/pay/merchant",
+        "width": 1920,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/pay/merchant",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "ltr",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "ltr",
+          "mainDir": "ltr",
+          "overflow": 0,
+          "navWidths": [
+            272,
+            247
+          ],
+          "h1": "درگاه پرداخت",
+          "headerCount": 2,
+          "footerCount": 0
+        },
+        "axe": [],
+        "screenshot": "pay-1920-light-direction.png",
+        "blockedOrigins": [],
+        "originalSha256": "a2c83940690f5257e8381ab9b89add1fbfec86bbf1a11ad8704c0fa5f83e35ab"
+      },
+      {
+        "key": "admin",
+        "route": "/admin",
+        "width": 1920,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/admin",
+        "session": true,
+        "probeStatus": 200,
+        "dom": {
+          "lang": "fa",
+          "rootDir": "ltr",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": "ltr",
+          "mainDir": "ltr",
+          "overflow": 0,
+          "navWidths": [
+            324,
+            245
+          ],
+          "h1": "داشبورد",
+          "headerCount": 2,
+          "footerCount": 0
+        },
+        "axe": [],
+        "screenshot": "admin-1920-light-direction.png",
+        "blockedOrigins": [],
+        "originalSha256": "b9e3d84f892c544fd7cdb2bcb85a9e99fbeb4cc4df5fe035c5aad131ad8deb1b"
+      },
+      {
+        "key": "home",
+        "route": "/",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "هر آنچه دنیای دیجیتالتنیاز دارد، یک‌جا.",
+          "headerCount": 4,
+          "footerCount": 1
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "home-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "4baafcc0d0be25a26bf6f277448b433056f30cb39ab4d8b9a60d4a45557a0379"
+      },
+      {
+        "key": "home",
+        "route": "/",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "هر آنچه دنیای دیجیتالتنیاز دارد، یک‌جا.",
+          "headerCount": 4,
+          "footerCount": 1
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "home-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "8bb5c836f0faaeef4d44065b3b9a789d158c4480747748ac91bc0c706562a6c1"
+      },
+      {
+        "key": "magazine",
+        "route": "/blog",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/blog",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": null,
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "magazine-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "53528b1f4a93ad07104641cbf9b0f0436c80e9d4a5aa70d2e6419e86f0ab478c"
+      },
+      {
+        "key": "magazine",
+        "route": "/blog",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/blog",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": null,
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "magazine-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "70243bbfe605f7af3462036d11fe1e35659e58e67ec197cd7972cdf4c77c28aa"
+      },
+      {
+        "key": "music",
+        "route": "/music",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/music",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "موزیک",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "music-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "5abe6793f884463eb5e2a93695b8352a17273e4ea73ac4d273fd4029e5b557a1"
+      },
+      {
+        "key": "music",
+        "route": "/music",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/music",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "موزیک",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "music-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "ecc02de935968827dc4788ad826bd5eb12b4868056a91bd0593fd03f7956d058"
+      },
+      {
+        "key": "movies",
+        "route": "/cinema",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cinema",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "فیلم و سریال",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "movies-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "cda3ebcea24c62508bdf7596ef5e3b6dfba26bb5806a5fd3cf9b75ff72960abc"
+      },
+      {
+        "key": "movies",
+        "route": "/cinema",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cinema",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "فیلم و سریال",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "movies-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "e1f0e37353a3e96d5085ce9af379cec3ddf9cf028488fabacd59f287cc2dafbf"
+      },
+      {
+        "key": "series",
+        "route": "/cinema/browse?kind=SERIES",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cinema/browse",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "فیلم و سریال، به انتخاب شما",
+          "headerCount": 5,
+          "footerCount": 3
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "series-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "cecbbc74fa0a208028144221e475e390a774e633f5d28d433d3edecb2ab03d4b"
+      },
+      {
+        "key": "series",
+        "route": "/cinema/browse?kind=SERIES",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cinema/browse",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "فیلم و سریال، به انتخاب شما",
+          "headerCount": 5,
+          "footerCount": 3
+        },
+        "axe": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 1,
+            "targets": [
+              [
+                ".discovery_submit__clyHd"
+              ]
+            ]
+          },
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "series-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "ac43fa9935ea3d1cb5e9107f23012b46796ccab45c838dfe7318acb07e30be25"
+      },
+      {
+        "key": "games",
+        "route": "/games",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/games",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "بازی",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "games-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "ec13350c35dc5de6025e76bdf92f1b82194cba8ee531f8557184d59f62b921b7"
+      },
+      {
+        "key": "games",
+        "route": "/games",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/games",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "بازی",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "games-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "0574000f2384ed40b1abb2e1adb9d823669a5b1d3f9d81dfb8710fcca81b12b1"
+      },
+      {
+        "key": "software",
+        "route": "/software",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/software",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            300
+          ],
+          "h1": "دانلود نرم‌افزار",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "software-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "c3f31eb2726e558a85e0ca5ff124b319cf7ad5aa8fbc848322fa72a123cd660d"
+      },
+      {
+        "key": "software",
+        "route": "/software",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/software",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            370
+          ],
+          "h1": "دانلود نرم‌افزار",
+          "headerCount": 2,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "software-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "411443aff21598a2e0e40e47e6934e55c8f175bd04fb4394939f3ae41d164201"
+      },
+      {
+        "key": "store",
+        "route": "/products",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/products",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "فروشگاه موبوکام",
+          "headerCount": 3,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "store-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "9a7efc5eba36a6af316dd8b90390d5497e1e6bd6d4e20f347c69f556a096989b"
+      },
+      {
+        "key": "store",
+        "route": "/products",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/products",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [],
+          "h1": "فروشگاه موبوکام",
+          "headerCount": 3,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "store-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "acf3dc470a9367e19665e5467217f13e065408dd963d876c30f78b5adff46fbe"
+      },
+      {
+        "key": "forum",
+        "route": "/forum",
+        "width": 1440,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/forum",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            320
+          ],
+          "h1": "تالار گفتمان",
+          "headerCount": 4,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "forum-1440-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "450264fb3bcd6a8129723bd5cb8abf9095e59e3e42db30590bc377427fc56669"
+      },
+      {
+        "key": "forum",
+        "route": "/forum",
+        "width": 390,
+        "theme": "light",
+        "translation": false,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/forum",
+        "dom": {
+          "lang": "fa",
+          "rootDir": "rtl",
+          "dataTheme": "light",
+          "design": "mobocom",
+          "shellDir": null,
+          "mainDir": "rtl",
+          "overflow": 0,
+          "navWidths": [
+            370
+          ],
+          "h1": "تالار گفتمان",
+          "headerCount": 4,
+          "footerCount": 2
+        },
+        "axe": [
+          {
+            "id": "label-content-name-mismatch",
+            "impact": "serious",
+            "count": 2,
+            "targets": [
+              [
+                ".mb-brand"
+              ],
+              [
+                ".Footer_brand__jzFiS"
+              ]
+            ]
+          }
+        ],
+        "screenshot": "forum-390-light.png",
+        "blockedOrigins": [],
+        "originalSha256": "dcccccf19188d17c1ce1d8047c0f63b213ce2084c414790c066b05f4b6cb79cb"
+      }
+    ],
+    "privateTranslationWidgetProbe": [
+      {
+        "key": "cloud",
+        "route": "/cloud/dashboard",
+        "width": 1440,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/cloud/dashboard",
+        "session": true,
+        "translationWidgetInserted": false,
+        "blockedOrigins": []
+      },
+      {
+        "key": "account",
+        "route": "/dashboard",
+        "width": 1440,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/dashboard",
+        "session": true,
+        "translationWidgetInserted": true,
+        "blockedOrigins": [
+          "https://translate.google.com"
+        ]
+      },
+      {
+        "key": "admin",
+        "route": "/admin",
+        "width": 1440,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/admin",
+        "session": true,
+        "probeStatus": 200,
+        "translationWidgetInserted": false,
+        "blockedOrigins": []
+      },
+      {
+        "key": "pay",
+        "route": "/pay/merchant",
+        "width": 1440,
+        "theme": "light",
+        "translation": true,
+        "pageErrors": [],
+        "status": 200,
+        "finalPath": "/pay/merchant",
+        "session": true,
+        "probeStatus": 200,
+        "translationWidgetInserted": false,
+        "blockedOrigins": []
+      }
+    ],
+    "coreMagazineReadSmoke": [
+      {
+        "actor": "public",
+        "route": "/",
+        "finalPath": "/",
+        "status": 200
+      },
+      {
+        "actor": "public",
+        "route": "/blog",
+        "finalPath": "/blog",
+        "status": 200
+      },
+      {
+        "actor": "public",
+        "route": "/api/health/ready",
+        "finalPath": "/api/health/ready",
+        "status": 200
+      },
+      {
+        "actor": "public",
+        "route": "/api/auth/session",
+        "finalPath": "/api/auth/session",
+        "status": 200,
+        "authenticated": false
+      },
+      {
+        "actor": "public",
+        "route": "/products",
+        "finalPath": "/products",
+        "status": 404
+      },
+      {
+        "actor": "public",
+        "route": "/music",
+        "finalPath": "/music",
+        "status": 404
+      },
+      {
+        "actor": "public",
+        "route": "/forum",
+        "finalPath": "/forum",
+        "status": 404
+      },
+      {
+        "actor": "public",
+        "route": "/repository",
+        "finalPath": "/repository",
+        "status": 404
+      },
+      {
+        "actor": "public",
+        "route": "/cloud",
+        "finalPath": "/cloud",
+        "status": 404
+      },
+      {
+        "actor": "public",
+        "route": "/pay",
+        "finalPath": "/pay",
+        "status": 404
+      },
+      {
+        "actor": "member",
+        "route": "/dashboard",
+        "finalPath": "/dashboard",
+        "status": 200
+      },
+      {
+        "actor": "member",
+        "route": "/api/auth/session",
+        "finalPath": "/api/auth/session",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "actor": "member",
+        "route": "/cloud/dashboard",
+        "finalPath": "/cloud/dashboard",
+        "status": 404
+      },
+      {
+        "actor": "member",
+        "route": "/pay/merchant",
+        "finalPath": "/pay/merchant",
+        "status": 404
+      },
+      {
+        "actor": "member",
+        "route": "/api/pay/overview",
+        "finalPath": "/api/pay/overview",
+        "status": 404
+      },
+      {
+        "actor": "member",
+        "route": "/api/cart",
+        "finalPath": "/api/cart",
+        "status": 404
+      },
+      {
+        "actor": "admin",
+        "route": "/admin",
+        "finalPath": "/admin",
+        "status": 200
+      },
+      {
+        "actor": "admin",
+        "route": "/admin/posts",
+        "finalPath": "/admin/posts",
+        "status": 200
+      },
+      {
+        "actor": "admin",
+        "route": "/api/admin/extensions/navigation",
+        "finalPath": "/api/admin/extensions/navigation",
+        "status": 200,
+        "extensionNavTargets": []
+      },
+      {
+        "actor": "admin",
+        "route": "/api/admin/mobocom-pay/operations",
+        "finalPath": "/api/admin/mobocom-pay/operations",
+        "status": 404
+      }
+    ],
+    "discardedDiagnosticCases": [
+      "HTTP runtime rejected production HTTPS preflight before proxy was introduced.",
+      "Initial Chromium hostname mapping closed the connection; recovered with loopback HTTPS.",
+      "Initial hosting/Pay views returned expected 404 because fresh defaults are off; those two modules were enabled only in the isolated baseline fixture.",
+      "Initial mobile probe used a changing accessible name and timed out; stable aria-controls locator was used in final measurements."
+    ]
+  },
+  "security": {
+    "npmAuditProductionAdvisories": 0,
+    "trivyNpmLockVulnerabilities": 0,
+    "semgrepHostOperations": {
+      "trackedFiles": 68,
+      "rules": 4,
+      "findings": 0
+    },
+    "gitleaksRedactedRange": {
+      "commits": 1,
+      "findings": 0
+    }
+  }
+}

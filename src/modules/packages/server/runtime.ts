@@ -6,6 +6,8 @@ import { fileText, loadPackage, packageIds, packageRevision, type StoredPackage 
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { publicPackageCompatible } from './compatibility'
 import type { ExtensionPublicState } from '@/platform/extensions/contracts'
+import { isSectionThemeId } from '@/themes/registry'
+import { recordThemeRuntimeFailure } from './theme-runtime'
 
 export interface PackageSlotContent { id: string; html: string }
 export interface PublicPackageRuntime {
@@ -25,7 +27,7 @@ async function activePackages(activeThemeId: string, runtime: Readonly<Record<st
   const result: StoredPackage[] = []
   for (const id of await packageIds()) {
     const pkg = await loadPackage(id)
-    if (!pkg || pkg.manifest.runtime !== 'declarative' || !publicPackageCompatible(pkg, runtime)) continue
+    if (!pkg || pkg.manifest.design?.sectionTarget || isSectionThemeId(pkg.manifest.id) || pkg.manifest.runtime !== 'declarative' || !publicPackageCompatible(pkg, runtime)) continue
     if (pkg.manifest.kind === 'plugin' ? pkg.enabled : pkg.manifest.id === activeThemeId) result.push(pkg)
   }
   return result
@@ -67,10 +69,18 @@ export const getPackageRuntime = cache(async (locale: string): Promise<PublicPac
 export async function getPackagePage(id: string, slug: string, locale: string) {
   const site = await getSiteConfig()
   const pkg = await loadPackage(id)
-  if (!pkg || pkg.manifest.runtime !== 'declarative') return null
+  if (!pkg || pkg.manifest.design?.sectionTarget || isSectionThemeId(pkg.manifest.id) || pkg.manifest.runtime !== 'declarative') return null
   if (!publicPackageCompatible(pkg, await getPublicExtensionRuntime())) return null
   if (pkg.manifest.kind === 'plugin' ? !pkg.enabled : site.themeId !== id) return null
   const page = pkg.manifest.pages?.find(item => item.slug === slug)
   if (!page) return null
   return { title: page.title, html: renderFile(pkg, fileFor(page.file, locale), site.brand, locale), packageName: pkg.manifest.name }
+}
+
+/** The root renderer can continue with the normal shell when package visuals fail. */
+export function getRenderPackageRuntime(locale: string) {
+  return getPackageRuntime(locale).catch(() => {
+    recordThemeRuntimeFailure('package-layer')
+    return null
+  })
 }

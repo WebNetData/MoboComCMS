@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import type { Prisma } from '@prisma/client'
 import { assertNativeUpdateTarget } from './managed-runtime'
 import { updateJson } from './network'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -9,7 +10,7 @@ import { logEvent } from '@/platform/observability/logger'
 import { readJsonSetting, writeJsonSetting } from '@/modules/settings/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import {
-  UpdateError, chooseMethod, compareVersions, effectiveStatus, isSafeRef, isValidRepo, normalizeRelease, parseRunState, pendingMigrations, pickUpdate, safeHookUrl,
+  UpdateError, chooseMethod, compareVersions, effectiveStatus, isSafeRef, isValidRepo, normalizeRelease, parseRunState, parseVersion, pendingMigrations, pickUpdate, safeHookUrl,
   type Environment, type Release,
 } from '@/modules/updater/domain/updater'
 
@@ -58,10 +59,41 @@ async function fetchReleases(): Promise<Release[]> {
   }
 }
 
-async function readCache(): Promise<CheckCache | null> {
-  const raw = await readJsonSetting(CHECK_KEY)
+function parseCheckCache(raw: Record<string, unknown> | undefined): CheckCache | null {
   if (!raw || !Array.isArray(raw.releases)) return null
   return { checkedAt: String(raw.checkedAt || ''), releases: (raw.releases as unknown[]).map(normalizeRelease).filter((r): r is Release => !!r), error: String(raw.error || ''), notified: String(raw.notified || '') }
+}
+
+async function readCache(): Promise<CheckCache | null> {
+  return parseCheckCache(await readJsonSetting(CHECK_KEY))
+}
+
+export type UpdateHealth = {
+  state: 'unchecked' | 'unavailable' | 'failed' | 'stale' | 'available' | 'none-found'
+  current: string | null
+  latest: string | null
+  checkedAt: string | null
+}
+
+/** Read the outcome already stored by the Updater. Polling Operations does not refresh the feed. */
+export async function savedUpdateHealth(reader: Pick<Prisma.TransactionClient, 'setting'> = db, now?: Date): Promise<UpdateHealth> {
+  const localVersion = currentVersion()
+  const current = localVersion !== '0.0.0' && parseVersion(localVersion) ? localVersion : null
+  const base = { current, latest: null, checkedAt: null }
+  const row = await reader.setting.findUnique({ where: { key: CHECK_KEY }, select: { value: true } })
+  if (!row) return { ...base, state: 'unchecked' }
+  const unavailable = { ...base, state: 'unavailable' as const }
+  let raw: Record<string, unknown> | null
+  try { raw = JSON.parse(row.value) } catch { return unavailable }
+  if (!raw || typeof raw.checkedAt !== 'string' || typeof raw.error !== 'string' || !Array.isArray(raw.releases)) return unavailable
+  const check = parseCheckCache(raw)
+  const timestamp = Date.parse(raw.checkedAt)
+  const clock = (now ?? new Date()).getTime()
+  if (!check || !current || check.releases.length !== raw.releases.length || !Number.isFinite(timestamp)
+      || timestamp > clock || new Date(timestamp).toISOString() !== raw.checkedAt) return unavailable
+  const latest = pickUpdate(current, check.releases)?.version ?? null
+  const state = check.error ? 'failed' : clock - timestamp >= CHECK_TTL_MS ? 'stale' : latest ? 'available' : 'none-found'
+  return { current, latest, checkedAt: new Date(timestamp).toISOString(), state }
 }
 
 /** Asks the release feed (at most every few hours unless `force`); a failure keeps the last known answer and says why. */

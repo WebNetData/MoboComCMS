@@ -15,3 +15,17 @@ Absent-license deactivation preserves the existing audit contract with no vendor
 Confirmed current client validates shape/signature but accepts another product/site. Reuse domain certificateProblem to require the requested product and canonical site before accepting ACTIVE or REVOKED certificates. Misbound responses become unreachable, retain the last certificate/signature and never disable the package. Correct signed revocation and offline-certificate expiry behavior remain compatible. Same Settings/Identity/registry/audit owners and Admin settings.manage/manual versus trusted scheduler paths; no new config, UI, API shape or migration. Provider reconciliation remains separate.
 
 Acceptance: repository-license-map.connected.cjs tests four valid-signature wrong-subject cases and correct signed revocation/expiry; removing subject validation must fail. Compiled actual HTTP refresh tests wrong-product/site revocation plus genuine revocation. Relevant PG/current single connection, local check/build/browser; record only executed evidence.
+
+## Active certificate date validity
+
+Local verification checks that the issue and expiry times are readable and
+ordered. An optional update cutoff must also be readable. An elapsed cutoff
+governs release eligibility separately. A well-formed expired certificate
+can continue through the existing authoritative online download check.
+An active refresh with invalid dates preserves the last accepted certificate
+and package state and records `unreachable`. Confirmed signed revocation
+continues through the existing withdrawal path.
+
+Verify invalid, reversed, equal and expired dates in the shared verifier.
+Use valid synthetic signatures to check that invalid dates cannot start a
+download or replace an accepted certificate during refresh.

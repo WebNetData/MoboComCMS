@@ -690,8 +690,10 @@ test('multi-gateway checkout selection is wired through web, wallet and provider
 
 test('FrenzyEx webhook requires raw-body HMAC and delegates exact paid settlement to the shared reconciler',()=>{
   const webhook=fs.readFileSync(path.join(__dirname,'..','src/modules/billing/server/http/payment/frenzyex/webhook/route.ts'),'utf8')
+  const admission=fs.readFileSync(path.join(__dirname,'..','src/modules/billing/server/http/payment/callback-input.ts'),'utf8')
   const reconcile=fs.readFileSync(path.join(__dirname,'..','src/modules/billing/server/frenzyex-reconciliation.ts'),'utf8')
-  assert.match(webhook,/await req\.arrayBuffer\(\)/)
+  assert.match(webhook,/const raw = await readCallbackBody\(req\)/)
+  assert.match(admission,/return await readBoundedBody\(request, CALLBACK_BODY_LIMIT, true\)/)
   assert.match(webhook,/verifyFrenzySignature\(raw, signature/)
   assert.match(webhook,/event !== 'payment\.completed'/)
   assert.match(webhook,/payload\.status[^\n]*paid/)

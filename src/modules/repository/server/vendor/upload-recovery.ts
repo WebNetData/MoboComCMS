@@ -8,7 +8,7 @@ import { sha256 } from '../crypto'
 import { assertVendorLicenseAuthority, commitVendorCommand, type VendorLicenseContext } from './license-command'
 import { VENDOR_CONFIG_KEY } from './catalog-commands'
 import { inspectRecoveryFile } from './recovery-file'
-import { releaseDirectory, cleanUnreferencedArchive } from './release-commands'
+import { assertReleaseScope, releaseDirectory, cleanUnreferencedArchive } from './release-commands'
 
 async function recoveryEnabled(tx: Prisma.TransactionClient) {
   const setting = await tx.setting.findUnique({ where: { key: VENDOR_CONFIG_KEY } })
@@ -49,9 +49,10 @@ export async function recoverUpload(id: number, input: { evidence?: unknown; ack
       if (!await recoveryEnabled(tx)) throw new RepoError('بازیابی نسخه غیرفعال است', 403)
       const current = await subject(id, tx)
       if (!pending(current) || evidenceOf(current) !== input.evidence) throw new RepoError('وضعیت نسخه تغییر کرده است؛ دوباره بررسی کنید', 409)
-      const others = await tx.repoRelease.findMany({ where: { productId: current.productId, id: { not: id } }, select: { version: true } })
+      const others = await tx.repoRelease.findMany({ where: { productId: current.productId, id: { not: id } }, select: { version: true, sectionTarget: true } })
       checkReleaseManifest({ id: current.product.slug, kind: current.product.kind === 'THEME' ? 'theme' : 'plugin', version: current.version }, current.product, others.map(item => item.version))
-      const claim = await tx.repoRelease.updateMany({ where: { id, storageState: 'STAGING', uploadTokenHash: current.uploadTokenHash, fileId: current.fileId }, data: { storageState: 'READY', uploadTokenHash: null, published: true, fileId, createdAt: new Date() } })
+      assertReleaseScope(others, current.sectionTarget)
+      const claim = await tx.repoRelease.updateMany({ where: { id, storageState: 'STAGING', uploadTokenHash: current.uploadTokenHash, fileId: current.fileId, sectionTarget: current.sectionTarget }, data: { storageState: 'READY', uploadTokenHash: null, published: true, fileId, createdAt: new Date() } })
       if (claim.count !== 1) throw new RepoError('وضعیت نسخه تغییر کرده است', 409)
       return { releaseId: id, fileId, priorFileId: current.fileId, reservedAt: current.createdAt.toISOString() }
     }, result => ({ action: 'release.recover', targetId: id, metadata: result }))

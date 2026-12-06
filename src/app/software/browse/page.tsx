@@ -49,6 +49,8 @@ export default async function SoftwareBrowsePage({ searchParams }: Props) {
     return `/software/browse${next.size ? `?${next}` : ''}`
   }
   const sorts = [['', 'جدیدترین'], ['popular', 'پردانلود'], ['views', 'پربازدید'], ['name', 'الفبایی']]
+  const filtered = Boolean(params.q || params.platform || params.category || params.term || params.license || params.developer ||
+    params.publisher || params.developerStudioId || params.publisherStudioId)
   const pager = <Pager page={feed.page} pages={feed.pages} fa href={(n) => query({ page: n > 1 ? String(n) : undefined })} />
   return (
     <MediaShell section="software" search={{ action: '/software/browse', placeholder: 'جست‌وجوی نرم‌افزار…', value: params.q }}>
@@ -57,11 +59,15 @@ export default async function SoftwareBrowsePage({ searchParams }: Props) {
         <nav className="tc-crumbs sp-crumbs" aria-label="مسیر صفحه"><Link href="/software"><SectionName id="software">نرم‌افزار</SectionName></Link><span aria-hidden="true"> › </span><span aria-current="page">{heading(params, licenseNames)}</span></nav>
         <header className="sp-list-head"><h1>{heading(params, licenseNames)}</h1><span>{feed.total.toLocaleString('fa-IR')} نرم‌افزار</span></header>
         <div className="sp-filters">
-          <nav className="md-chips" aria-label="مرتب‌سازی">{sorts.map(([value, label]) => <Link key={value} href={query({ sort: value || undefined, page: undefined })} className={(params.sort || '') === value ? 'is-active' : ''}>{label}</Link>)}</nav>
-          <nav className="md-chips" aria-label="مجوز"><Link href={query({ license: undefined, page: undefined })} className={!params.license ? 'is-active' : ''}>همه مجوزها</Link>{licenses.map(({ code: l, name }) => <Link key={l} href={query({ license: l, page: undefined })} className={params.license === l ? 'is-active' : ''}>{name}</Link>)}</nav>
+          <nav className="md-chips" aria-label="مرتب‌سازی">{sorts.map(([value, label]) => <Link key={value} href={query({ sort: value || undefined, page: undefined })} className={(params.sort || '') === value ? 'is-active' : ''} aria-current={(params.sort || '') === value ? 'page' : undefined}>{label}</Link>)}</nav>
+          <nav className="md-chips" aria-label="مجوز"><Link href={query({ license: undefined, page: undefined })} className={!params.license ? 'is-active' : ''} aria-current={!params.license ? 'page' : undefined}>همه مجوزها</Link>{licenses.map(({ code: l, name }) => <Link key={l} href={query({ license: l, page: undefined })} className={params.license === l ? 'is-active' : ''} aria-current={params.license === l ? 'page' : undefined}>{name}</Link>)}</nav>
         </div>
         {pager}
-        {feed.items.length ? feed.items.map((item) => <SoftwarePost key={item.id} item={item} fa term={terms.get(item.id)} />) : <EmptyState fa title="چیزی پیدا نشد" text="فیلترها یا عبارت جست‌وجو را تغییر دهید." />}
+        {feed.items.length ? feed.items.map((item) => <SoftwarePost key={item.id} item={item} fa term={terms.get(item.id)} />) : <EmptyState
+          fa icon={filtered ? 'search' : 'devices'} title={filtered ? 'نرم‌افزاری پیدا نشد' : 'هنوز نرم‌افزاری منتشر نشده است'}
+          text={filtered ? 'نام نرم‌افزار را بررسی کنید یا فیلترها را بردارید.' : undefined}
+          action={filtered ? { href: '/software/browse', label: 'نمایش همهٔ نرم‌افزارها' } : undefined}
+        />}
         {pager}
       </SoftwareLayout>
     </MediaShell>

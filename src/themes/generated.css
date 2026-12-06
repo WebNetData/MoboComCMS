@@ -898,6 +898,11 @@ html[dir="ltr"] .mb-drawer { animation-name: mb-slide-ltr; }
   .mb-header .mb-brand-copy small { display: none; }
   .mb-header .mb-brand-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+@media (max-width: 360px) {
+  .mb-header-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; padding-block: 6px; }
+  .mb-header-actions { grid-column: 1 / -1; flex-wrap: wrap; justify-content: space-between; }
+  .mb-pop { top: 126px; }
+}
 @media (prefers-reduced-motion: reduce) { .mb-pop, .mb-drawer, .mb-drawer-shade { animation: none; } .mb-navbar, .mb-header-bar { transition: none; } }
 .mb-breadcrumbs { margin-top: 8px; padding: 8px 16px; width: max-content; max-width: calc(100% - 32px); border-radius: 12px; background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); font-size: 13px; color: var(--muted); }
 

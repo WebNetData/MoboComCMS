@@ -28,15 +28,30 @@ async function socketReady() {
 async function validate() {
     if (fs.existsSync('/work/.engineering-checks.json'))
         throw new Error('An unchanged build cannot be repeated');
-    for (const name of fs.readdirSync('/input')) {
-        if (name === '.git' || name.startsWith('.env') || ['node_modules', 'storage', '.next', '.next-dev'].includes(name))
-            continue;
-        fs.cpSync('/input/' + name, '/work/' + name, { recursive: true, dereference: false, verbatimSymlinks: true });
-    }
+    if (process.argv[2] !== '--prepared-package-source')
+        for (const name of fs.readdirSync('/input')) {
+            if (name === '.git' || name.startsWith('.env') || ['node_modules', 'storage', '.next', '.next-dev'].includes(name))
+                continue;
+            fs.cpSync('/input/' + name, '/work/' + name, { recursive: true, dereference: false, verbatimSymlinks: true });
+        }
     for (const name of fs.readdirSync('/work'))
         if (name === '.env' || (name.startsWith('.env.') && !name.endsWith('.example')))
             throw new Error('No real dotenv files in sandbox');
     fs.cpSync('/opt/deps/node_modules', '/work/node_modules', { recursive: true, dereference: false, verbatimSymlinks: true });
+    if (process.argv[2] === '--prepared-package-source') {
+        // Keep Next and native worker pools within the isolated builder's PID limit.
+        env.CIRCLE_NODE_TOTAL = '5';
+        env.MALLOC_ARENA_MAX = '2';
+        env.RAYON_NUM_THREADS = '2';
+        env.TOKIO_WORKER_THREADS = '2';
+        const { getBinaryTargetForCurrentPlatform } = require('/work/node_modules/@prisma/get-platform');
+        const platform = await getBinaryTargetForCurrentPlatform();
+        const engines = '/work/node_modules/@prisma/engines';
+        env.PRISMA_QUERY_ENGINE_LIBRARY = path.join(engines, `libquery_engine-${platform}.so.node`);
+        env.PRISMA_SCHEMA_ENGINE_BINARY = path.join(engines, `schema-engine-${platform}`);
+        fs.accessSync(env.PRISMA_QUERY_ENGINE_LIBRARY, fs.constants.R_OK);
+        fs.accessSync(env.PRISMA_SCHEMA_ENGINE_BINARY, fs.constants.X_OK);
+    }
     await socketReady();
     run('extensions', 'npm', ['run', 'extensions:generate']);
     run('prisma', 'node', ['node_modules/prisma/build/index.js', 'generate', '--schema', 'prisma/schema.postgresql.prisma']);

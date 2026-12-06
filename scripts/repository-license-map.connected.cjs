@@ -9,16 +9,16 @@ if(!process.argv.some(x=>x.startsWith('--case='))){
  for(const mode of['first','existing']){const run=cp.spawnSync(process.execPath,[__filename,...process.argv.slice(2),'--case=concurrent','--mode='+mode],{stdio:'inherit',env:process.env});if(run.status!==0)process.exit(run.status||1);}
  for(const mode of['revoked','revoked-audit']){const run=cp.spawnSync(process.execPath,[__filename,...process.argv.slice(2),'--case=refresh','--mode='+mode],{stdio:'inherit',env:process.env});if(run.status!==0)process.exit(run.status||1);}
  const empty=cp.spawnSync(process.execPath,[__filename,...process.argv.slice(2),'--case=deactivate','--mode=empty'],{stdio:'inherit',env:process.env});if(empty.status!==0)process.exit(empty.status||1);
- for(const mode of['subject-product','subject-site','revoked-subject-product','revoked-subject-site','signed-revoked','expired-certificate']){const run=cp.spawnSync(process.execPath,[__filename,...process.argv.slice(2),'--case=refresh','--mode='+mode],{stdio:'inherit',env:process.env});if(run.status!==0)process.exit(run.status||1);}
+ for(const mode of['subject-product','subject-site','revoked-subject-product','revoked-subject-site','signed-revoked','expired-certificate','invalid-certificate-dates']){const run=cp.spawnSync(process.execPath,[__filename,...process.argv.slice(2),'--case=refresh','--mode='+mode],{stdio:'inherit',env:process.env});if(run.status!==0)process.exit(run.status||1);}
  for(const op of['connect','disconnect'])for(const mode of['success','authority','module','config','corrupt','audit']){const run=cp.spawnSync(process.execPath,[__filename,...process.argv.slice(2),'--case='+op,'--mode='+mode],{stdio:'inherit',env:process.env});if(run.status!==0)process.exit(run.status||1);}
- console.log('All50 current Repository license/configuration scenarios passed');process.exit(0);
+ console.log('All current Repository license/configuration scenarios passed');process.exit(0);
 }
 if(process.argv.includes('--single-connection')){const url=new URL(process.env.DATABASE_URL);url.searchParams.set('connection_limit','1');process.env.DATABASE_URL=url.toString()}
 const prisma=new PrismaClient(),id='owned-entitlement-'+Date.now(),key='package.'+id+'.v1',themeId=id+'-theme',themeKey='package.'+themeId+'.v1',indexKey='packages.index.v1',policyKey='security.policy.v1',siteKey='site.config.v1',cache=new Map(),authAt=Date.now()-5000;let actor,indexBefore,policyBefore,siteBefore,auditFault=false,receiptFault=false,race=false,raceReads=0,raceRelease,raceBarrier;
 let configReadHook;
 function wrap(target,inTx=false){return new Proxy(target,{get(target,name){if(name==='$transaction')return(work,options)=>target.$transaction(tx=>work(wrap(tx,true)),options);if(name==='setting')return new Proxy(target[name],{get(model,method){if(method==='findUnique'&&!inTx)return async args=>{const result=await model.findUnique(args);if(configReadHook&&args.where.key==='repository.client.v1'){const hook=configReadHook;configReadHook=undefined;await hook();}return result};if(method==='findUnique'&&inTx)return async args=>{const result=await model.findUnique(args);if(race&&args.where.key===indexKey&&raceReads<2){raceReads++;if(raceReads===2)raceRelease();await raceBarrier}return result};if(method==='upsert')return args=>{if(receiptFault&&args.where.key==='repository.installed.v1')throw Error('owned receipt write failure');return model.upsert(args)};return typeof model[method]==='function'?model[method].bind(model):model[method]}});if(name==='auditLog')return new Proxy(target[name],{get(model,method){if(method==='create')return args=>{if(auditFault)throw Error('owned CRUD audit failure');return model.create(args)};return typeof model[method]==='function'?model[method].bind(model):model[method]}});return typeof target[name]==='function'?target[name].bind(target):target[name]}})}const db=wrap(prisma);
 function load(relative){const file=path.resolve(relative);if(cache.has(file))return cache.get(file).exports;const mod={exports:{}};cache.set(file,mod);new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(name=>{
- if(name==='@/platform/database/prisma')return{db};if(name==='next-auth/jwt')return{getToken:async()=>({uid:actor.id,authAt})};if(name==='@/platform/config/env')return{authSecret:()=> 'owned-jwt-decoder-fixture'};if(name==='@/extensions/generated/catalog')return{extensionCatalog:[require('../src/plugins/repository/manifest.json')],extensionById:new Map([['repository',require('../src/plugins/repository/manifest.json')]]),extensionPermissionIds:[]};if(name==='@/themes/generated/catalog')return{codeThemeCatalog:[]};if(name==='@/themes/registry')return{bundledThemes:[]};if(name==='react')return{cache:fn=>file.endsWith('/extensions/server/modules.ts')?(()=>{let captured;return(...args)=>captured??=(fn(...args))})():fn};if(name==='@/modules/catalog/server/storefront')return{isStoreEnabled:async()=>false};if(name==='@/modules/public-api/server/availability')return{isPublicApiEnabled:async()=>false};if(name==='@/modules/packages/server/code-apply')return{};if(name==='@/platform/observability/logger')return{logEvent:()=>{},requestIdFrom:()=>id};
+ if(name==='@/platform/database/prisma')return{db};if(name==='next-auth/jwt')return{getToken:async()=>({uid:actor.id,authAt})};if(name==='@/platform/config/env')return{authSecret:()=> 'owned-jwt-decoder-fixture'};if(name==='@/extensions/generated/catalog')return{extensionCatalog:[require('../src/plugins/repository/manifest.json')],extensionById:new Map([['repository',require('../src/plugins/repository/manifest.json')]]),extensionPermissionIds:[]};if(name==='@/themes/generated/catalog')return{codeThemeCatalog:[]};if(name==='@/themes/registry')return{bundledThemes: [], bundledThemeCatalog: [], sectionThemes: [], isSectionThemeId: id => id === 'businesses-editorial'};if(name==='react')return{cache:fn=>file.endsWith('/extensions/server/modules.ts')?(()=>{let captured;return(...args)=>captured??=(fn(...args))})():fn};if(name==='@/modules/catalog/server/storefront')return{isStoreEnabled:async()=>false};if(name==='@/modules/public-api/server/availability')return{isPublicApiEnabled:async()=>false};if(name==='@/modules/packages/server/code-apply')return{};if(name==='@/platform/observability/logger')return{logEvent:()=>{},requestIdFrom:()=>id};
  if(name==='@/platform/cache/kv')return{cached:async(key,ttl,work)=>work(),invalidate:async()=>{}};if(name==='@/modules/updater/server/service')return{currentVersion:()=>require('../package.json').version};if(name==='@/modules/repository/server/vendor')return{};if(name==='@/modules/providers/server/panel-credentials')return{encryptPanelCredential:x=>x,decryptPanelCredential:x=>x};if(name.startsWith('@/')){const p='src/'+name.slice(2);return load(fs.existsSync(p+'.ts')?p+'.ts':p+'/index.ts')}if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+'.ts');return require(name)
  },mod,mod.exports);return mod.exports}
 async function main(){const licenseKey='repository.licenses.v1',configKey='repository.client.v1',moduleKey='extension.repository.state.v1',siteKey='siteUrl',snapshots=new Map(),oldFetch=global.fetch,oldPrivate=process.env.REPOSITORY_ALLOW_PRIVATE;const selected=process.argv.find(x=>x.startsWith('--case='))?.slice(7)||'deactivate',mode=process.argv.find(x=>x.startsWith('--mode='))?.slice(7)||'unrelated';try{
@@ -71,7 +71,7 @@ if(selected==='concurrent'){
 }
 let beforeCommit,packageBefore;
 const solutionModuleBefore=mode==='revoked'?await prisma.setting.findUniqueOrThrow({where:{key:moduleKey}}):null;
-if(mode.startsWith('revoked')||mode.startsWith('subject-')||mode==='signed-revoked'||mode==='expired-certificate'){
+if(mode.startsWith('revoked')||mode.startsWith('subject-')||['signed-revoked','expired-certificate','invalid-certificate-dates'].includes(mode)){
  const packages=load('src/modules/packages/server/store.ts');
  await packages.installEntries(new Map([['manifest.json',Buffer.from(JSON.stringify({id,name:id,kind:'plugin',runtime:'declarative',version:'1.0.0',...(mode==='revoked'?{solutionPack:{apiVersion:1,modules:[{id:'repository'}]}}:{})}))]]),actor.email);
  if(mode!=='revoked')await packages.setPackageEnabled(id,true);packageBefore=await prisma.setting.findUniqueOrThrow({where:{key}});
@@ -88,12 +88,16 @@ global.fetch=async(url)=>{
  if(mode==='config'){const config=JSON.parse((await prisma.setting.findUniqueOrThrow({where:{key:configKey}})).value);config.connectedAt+='-replaced';await setting(configKey,JSON.stringify(config));}
  if(mode==='audit'||mode==='revoked-audit')auditFault=true;
  beforeCommit=(await prisma.setting.findUniqueOrThrow({where:{key:licenseKey}})).value;
- if(mode.includes('subject-')||mode==='signed-revoked'||mode==='expired-certificate'){
+ if(mode.includes('subject-')||['signed-revoked','expired-certificate','invalid-certificate-dates'].includes(mode)){
   const certificate={...cert};
   if(mode.endsWith('product'))certificate.product=id+'-other';
   if(mode.endsWith('site'))certificate.site='other.invalid';
   if(mode.startsWith('revoked')||mode==='signed-revoked')certificate.status='REVOKED';
-  if(mode==='expired-certificate')certificate.expiresAt=new Date(Date.now()-86400000).toISOString();
+  if(mode==='expired-certificate'){
+   certificate.issuedAt=new Date(Date.now()-15*86400000).toISOString();
+   certificate.expiresAt=new Date(Date.now()-86400000).toISOString();
+  }
+  if(mode==='invalid-certificate-dates')certificate.expiresAt='unparseable';
   return Response.json({certificate,signature:sign(null,Buffer.from(domain.canonicalJson(certificate)),pair.privateKey).toString('base64url')});
  }
  return mode.startsWith('revoked')?Response.json({error:'owned revocation'},{status:403}):Response.json({certificate:cert,signature:stored.signature});
@@ -113,11 +117,11 @@ else {
 assert.equal(await prisma.auditLog.count({where:{actorUserId:actor.id,action:'repository.client.'+selected}}),denied?0:1,'one atomic success audit');
 if(mode==='revoked-audit')assert.deepEqual(await prisma.setting.findUniqueOrThrow({where:{key}}),packageBefore,'package revocation rolls back with failed strict audit');
 if(mode==='revoked'){assert.equal(JSON.parse(after)[id].state,'revoked');assert.equal(JSON.parse((await prisma.setting.findUniqueOrThrow({where:{key}})).value).enabled,false,'actual package disabled atomically');assert.deepEqual(await prisma.setting.findUniqueOrThrow({where:{key:moduleKey}}),solutionModuleBefore,'revoking a solution pack never reverts its module configuration');}
-if(mode.includes('subject-')){
- assert.equal(JSON.parse((await prisma.setting.findUniqueOrThrow({where:{key}})).value).enabled,true,'wrong signed subject must not revoke this package');
- assert.deepEqual(JSON.parse(after)[id].certificate,cert,'wrong signed subject never replaces current certificate');
+if(mode.includes('subject-')||mode==='invalid-certificate-dates'){
+ assert.equal(JSON.parse((await prisma.setting.findUniqueOrThrow({where:{key}})).value).enabled,true,'unusable signed refresh must not revoke this package');
+ assert.deepEqual(JSON.parse(after)[id].certificate,cert,'unusable signed refresh retains the last certificate');
  assert.equal(JSON.parse(after)[id].signature,stored.signature);assert.equal(JSON.parse(after)[id].state,'unreachable');
- assert.deepEqual(await prisma.setting.findUniqueOrThrow({where:{key}}),packageBefore,'wrong signed subject never disables current package');
+ assert.deepEqual(await prisma.setting.findUniqueOrThrow({where:{key}}),packageBefore,'unusable signed refresh preserves current package');
 }
 if(mode==='signed-revoked'){assert.equal(JSON.parse(after)[id].state,'revoked');assert.equal(JSON.parse((await prisma.setting.findUniqueOrThrow({where:{key}})).value).enabled,false);}
 if(mode==='expired-certificate'){assert.equal(JSON.parse(after)[id].state,'active');assert.deepEqual(await prisma.setting.findUniqueOrThrow({where:{key}}),packageBefore,'offline expiry alone does not disable package');}

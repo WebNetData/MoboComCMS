@@ -1,5 +1,231 @@
 # Connected platform journeys — 2026-11-14
 
+## Browser observations for theme layers
+
+The section frame checks an inline marker through the browser's computed
+style. The package layer checks whether its rendered stylesheet remains
+available to the browser. The probes check the mounted layer and its
+observed changes. Studio previews are excluded. This reports two specific
+browser conditions. Coverage of stylesheet rules, colors, layout defects
+and unrelated JavaScript errors is still open.
+
+Operations accepts the fixed scope through `/api/metrics/appearance`
+under the existing mutation-origin policy. The bounded request sends
+the scope alone and omits credentials. The origin-level referrer keeps
+page paths out of the report. The shared process-local error history
+stores a fixed category, message and server timestamp. The endpoint
+limits requests per client IP and coalesces one scope for five minutes
+per instance. Monitoring displays browser observations separately from
+confirmed server fallbacks. Rollback is confined to the probe, the route
+and the added monitoring projection.
+
+The connected Operations Health suite passed on fresh PostgreSQL 17 with
+all 297 migrations. It exercised the input size limit, format and scope
+validation, duplicate reports and isolation from server fallback events.
+Source, TypeScript, architecture and security checks passed. React Doctor
+reported zero errors. Its passive-effect advisory points to delivery of
+the failure event after the browser observes the rendered layer.
+
+The local production build and trace check passed with 1,049 manifests.
+Chromium used a real installed synthetic package and an active Admin
+theme with isolated PostgreSQL and Redis. Removing the active inline
+style and package stylesheet produced two reports through the public
+route, with unchanged server fallback history. The browser requests
+carried the fixed scope and origin-level referrer. The guest Admin read
+and foreign-origin write were rejected. Four Persian RTL views at 320,
+390 and 1440 pixels passed responsive checks in both themes and four
+scoped axe checks had zero violations. The evidence is in the ignored
+`var/platform-phase-0/appearance-browser-check/` directory.
+
+## Filesystem capacity in the Control Center
+
+The existing settings-authorized performance API keeps its application
+disk metric and additionally reports the filesystem capacity seen by the
+site data directory, the Downloads owner's configured root, and the backup
+owner's configured in-app archive directory. Available capacity uses the
+blocks accessible to the application. Each result contains a state or
+numeric capacity. A missing directory reports as missing and a regular
+file in place of a directory reports the reading as unavailable.
+
+The dashboard labels the original application disk separately and explains
+that two paths on the same filesystem can report equal capacities. Each
+metric has an independent deadline and shares a single in-flight read.
+The existing archive status also uses a deadline, allowing the rest of the
+report to finish after a stalled archive read. A stalled probe stays
+unavailable until its outstanding read settles, limiting parallel
+filesystem requests. The projection contains fixed area names, capacities
+and states for the local filesystems the application can read.
+Remote storage providers and the host-level backup location need separate
+evidence. Rollback is confined to the panel, the additive API field and
+the reporting deadlines.
+
+Verification ran in `feat/public-translation-boundary-2026-12-04` at
+`e96c12a7` with the local changes. TypeScript, architecture
+and security checks passed. React Doctor 0.9.17 reported zero errors and
+the same six existing monitoring-page warnings. The connected Operations
+Health suite passed with 297 migrations on fresh PostgreSQL 17, with a
+non-root Linux app user, no `.env` and no external network. Three
+concurrent API requests shared a stalled download read and a stalled
+backup archive read. Each request retained other health signals, and the
+filesystem and backup readings recovered after the fixture released them.
+
+The local production build and runtime trace check passed with 1,048
+manifests. Chromium exercised the result against isolated PostgreSQL and
+Redis. The site storage used the application overlay while Downloads used
+a separate tmpfs. The guest request received 403. The browser displayed
+missing and unreadable backup paths and then restored the capacity during
+polling. Four RTL views at 320, 390 and 1440 pixels passed responsive
+checks in both themes and five scoped axe checks had zero violations.
+The installed stylesheet applied the existing Admin card and border
+tokens in each view. [Evidence directory](../../../var/platform-phase-0/storage-health-browser/).
+The initial browser fixture needed to recreate the tmpfs directory after
+the container restarted. The final run used the recreated mount and the
+compiled stylesheet. The browser proofs cover local filesystems and
+application backups.
+
+## Saved commercial health in the Control Center
+
+The existing settings-authorized performance API reads two operational
+sources. The Updater supplies the release decision already stored by its
+normal check. It compares with the installed version and applies the same
+six-hour evidence window. The panel distinguishes a saved update, a check
+with no newer version, an absent check, stale or failed evidence, and
+unreadable data. A failed check can retain a previously recorded version
+and displays the time of the attempt.
+
+The Repository client reads the effective module state, the pinned local
+connection and the site's saved licenses. It verifies signatures, current
+site and product binding, expiry and recorded revocation. A failed refresh
+is shown separately from the result of verifying the local certificate. The
+panel counts saved licenses and marks its coverage when there are more than
+100 entries. It returns counts and a recorded attempt time. The existing
+repository and updates pages own commands and detailed views.
+
+The projection uses database and local application evidence. It opens no
+provider session, starts no update and changes no license. The separate
+owner reads let one unavailable source leave other Operations signals
+visible. Rollback removes the panel and added read properties. Existing
+settings remain readable by the owner's established tools.
+
+Verification ran on a fresh isolated PostgreSQL 17 database with all 297
+migrations, as UID 1000, without an `.env` file or external network access.
+The 53 Updater tests and the Operations Health, Repository Entitlement and
+Repository Section Palette connected suites passed. Operations exercised
+absent, fresh, stale, failed and malformed evidence, certificate binding
+and signature failures, module disablement and the reporting cap. Test
+tripwires verified zero calls to the release feed and repository vendor.
+TypeScript, architecture, security and the local production build passed.
+React Doctor reported zero errors and six advisories on the existing
+monitoring page.
+
+Chromium verified the production build against isolated PostgreSQL and
+Redis. The panel was checked at 320, 390 and 1440 pixels in light and dark
+themes across four views, with zero findings in five scoped axe checks.
+The API rejected a guest. The panel reflected stale, failed, disabled,
+unreadable and disconnected data and recovered during polling without a
+page reload. The API response excluded the fixture's private values.
+Screenshots and the receipt are under the ignored
+`var/platform-phase-0/commercial-health-browser/` directory. The privileged
+GitHub package installation suite still needs its host helper and artifact
+fixture.
+
+Filesystem capacity and browser layer observations have their own
+evidence. [Capacity](#filesystem-capacity-in-the-control-center) ·
+[Browser observations](#browser-observations-for-theme-layers).
+
+## Section theme status in the Control Center
+
+The existing settings-authorized `/api/admin/performance` response includes the
+saved Section assignments for all 17 registered targets. Operations reads the
+projection inside one database transaction. Packages checks each explicit
+assignment with the same resolver used by the section frame, including same-target
+compatibility and repository entitlement. The report distinguishes a ready
+palette, intentional inheritance, fallback when the selected palette is absent or
+ineligible, and failed reads. A failed configuration read leaves the existing
+operations signals available and the appearance panel marks its own data
+unavailable. The view links to the existing Studio controls.
+
+The status describes assignment readiness and the resulting palette choice for
+an ordinary visit to the section. Access still follows each section's guards and
+maintenance policy. The surrounding Account or Admin shell can supply the parent
+appearance. Standalone Core recovery keeps its own document and resets the stored
+assignments through Site Settings. Runtime CSS and browser error telemetry remains
+an open requirement.
+
+The assignment status and the observed runtime samples are separate.
+
+Four connected suites passed on PostgreSQL 17 with all 297 migrations, as a
+non-root Linux user. They cover permissions, private caching, the read-only
+projection, bundled and local package behavior, signed entitlement expiry,
+renewal and revocation, per-section read failure, a corrupt site configuration,
+and Core recovery. TypeScript, architecture and security invariants passed.
+React Doctor reported zero errors and eight advisories in the existing monitoring
+and Studio components, with zero findings on the new appearance panel.
+The local production build passed and checked all 1,048 file trace manifests.
+Chromium used the real monitoring API and a dedicated PostgreSQL fixture. It
+expanded the 17-section list by keyboard at 1,440 px light and dark, 390 px dark,
+and 320 px light, retained focus, and applied the expected Admin palette tokens.
+A normal public Music request inherited its appearance when its selected palette
+was missing. Studio navigation worked and guest reads were refused. On a
+configuration read failure, the live poll showed the appearance panel's error,
+retained the other operations signals and recovered on the next valid read.
+Five scoped axe checks had zero violations and the panel had no horizontal
+overflow. The panel uses checked-in MoboCom tokens. Figma was unavailable.
+Screenshots and the receipt are in `var/platform-phase-0/appearance-browser/`.
+Rollback removes the read model and panel. Existing theme data is retained.
+
+## Contained appearance runtime failures
+
+The public Section frame and Admin shell use the same render wrapper. If its
+optional palette lookup throws, the owning page renders with the surrounding
+appearance. The root shell also keeps rendering when the optional package layer
+throws. Missing assignments, compatibility and entitlement fallback keep their
+existing status and count as ordinary resolution. The Settings mutation and
+health reads keep their original strict handling.
+
+Each thrown failure records its closed section or package-layer category and a
+fixed message through Observability. The wrapper discards exception content.
+The process samples each category at most once per 30 seconds. The Control
+Center shows up to eight events from the existing 50-error snapshot, with
+scope and time. A quiet snapshot describes recent observations on this server
+process. Browser CSS or JavaScript diagnostics and cross-instance retention
+remain outside this projection.
+
+The structured application logger, runtime error snapshot and AI Site Operations
+reuse the shared diagnostic redactor. App request instrumentation supplies the
+framework route template, an allowed method and bounded error information.
+Tests used synthetic markers to verify that query strings, credentials, headers
+and raw exceptions were omitted while diagnostic categories and codes survived.
+Next.js owns its separate framework stderr. The implementation and evidence
+cover the structured application logger and the diagnostics it produces.
+
+The fresh PostgreSQL 17 run applied all 297 migrations and passed Operations,
+local Section packages, signed repository palettes and configuration recovery
+checks. The same non-root Linux run passed 125 AI and autofill cases, including
+the app logger, request template and AI prompt privacy regressions. TypeScript,
+architecture and security invariants passed. React Doctor reported zero errors
+and ten advisories in existing components. The panel uses the existing
+dependencies and schema.
+
+The local production build verified 1,048 runtime trace manifests. A test-only
+fault in the disposable browser source exercised real GET requests against an
+isolated PostgreSQL fixture. The public Music page, the Admin shell and the
+package-layer fallback rendered successfully. Ordinary fallback produced zero
+runtime samples, repeated errors were sampled once, normal Admin appearance
+returned after the fixture was cleared, and fixed records kept the synthetic
+exception content out of the structured application log and health response.
+Guest health access was refused.
+
+The initial capture showed the floating assistant covering one desktop time
+label. The final responsive cards put times within their content grid. Chromium
+verified all time labels were unobstructed at 1,440 px light and dark, 390 px
+dark and 320 px light, with zero findings in five scoped axe checks. See
+`var/platform-phase-0/theme-runtime-browser/` for the before and after captures.
+[Billing logger regression](MOBOCOM_PAY.md#shared-diagnostic-boundary-regression--2026-12-06).
+
+Rollback removes the appearance observations and render wrappers as one local
+source patch. The assignments and other Settings records stay in place.
+
 ## Automation review list — 2026-11-27
 
 The continuation at `.mobocom/crm-workdesk` from merged PR507/main

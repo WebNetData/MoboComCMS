@@ -7,6 +7,7 @@ import { siteBaseUrl } from '@/modules/site/server/site-url'
 import { RevisionError } from '@/modules/content/server/revisions'
 import { GOOGLE_FLOW_COOKIE, GOOGLE_FLOW_TTL_MS, type GoogleIntent, type GoogleLoginError } from '@/modules/identity/domain/google-login'
 import { GoogleLoginFailure, disconnectGoogle, finishGoogleSignIn, googleConnection, googleLoginAvailable, startGoogleSignIn } from '@/modules/identity/server/google-login'
+import { googleTicketReturn } from '@/modules/identity/domain/recovery-login'
 
 // Google sign-in routes (src/modules/identity/server/google-login.ts):
 //   GET    /api/login/google            → Google's account chooser (?intent=link from account settings)
@@ -74,7 +75,7 @@ export async function GET_callback(req: NextRequest) {
     // The ticket rides in the fragment, which never reaches a server, a log or a referrer.
     const response = outcome.kind === 'linked'
       ? await to(`${profileReturn(outcome.next)}?google=linked`)
-      : await to(`/login/google#${new URLSearchParams({ ticket: outcome.ticket, next: outcome.next }).toString()}`)
+      : await to(googleTicketReturn(outcome.ticket, outcome.next))
     response.cookies.set(GOOGLE_FLOW_COOKIE, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: COOKIE_PATH, maxAge: 0 })
     return response
   } catch (error) {

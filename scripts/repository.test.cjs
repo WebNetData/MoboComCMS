@@ -101,6 +101,23 @@ test('certificates are signed over canonical JSON and checked for product, site,
   assert.equal(r.isCertificate(cert), true); assert.equal(r.isCertificate({ ...cert, status: 'MAYBE' }), false); assert.equal(r.isCertificate(null), false)
 })
 
+test('active certificates have a valid date window and separate update cutoff', () => {
+  const now = new Date('2026-10-01T10:00:00Z')
+  const expected = { product: 'site-palette', site: 'a.example.com' }
+  const cert = r.buildCertificate({ licenseId: 7, ...expected, status: 'ACTIVE', updatesUntil: null, now })
+  for (const dates of [
+    { expiresAt: 'invalid' },
+    { issuedAt: '' },
+    { expiresAt: cert.issuedAt },
+    { expiresAt: '2026-09-30T10:00:00Z' },
+    { updatesUntil: 'invalid' },
+  ]) {
+    assert.equal(r.certificateProblem({ ...cert, ...dates }, expected, now), 'dates', JSON.stringify(dates))
+  }
+  assert.equal(r.certificateProblem({ ...cert, updatesUntil: '2026-09-30T10:00:00Z' }, expected, now), '')
+  assert.equal(r.certificateProblem(cert, expected, new Date(cert.expiresAt)), 'expired')
+})
+
 test("another site's catalog is never trusted as-is", () => {
   const sha = 'a'.repeat(64)
   const list = r.normalizeCatalog({ products: [

@@ -1,3 +1,9 @@
+۲۰۲۶-۱۲-۰۴ · [ماتریس فاز صفر](audits/2026-12-04-platform-phase-0.md)
+شواهد جاری مدیریت‌پذیری، چهار داشبورد و قالب را در کنار
+[فهرست مسیرها و مالکان](audits/2026-12-04-platform-inventory.json) ثبت می‌کند.
+قالب سطح داخلی حساب پوشش محدود دارد. تخصیص مستقل Cloud، Pay و Admin در
+targetهای فعلی موجود نیست. گیت runtime و پوشش فیلد در گزارش همان نسخه مشخص‌اند.
+
 Bale2026-11-24 bounded evidence: Billing SOURCE_ONLY (synthetic original-message
 intake+immutable notices+Admin history verified); Gateway REGISTERED_UNAVAILABLE;
 live personal account/recovery/bank peer, unique-amount accounting/reservations and

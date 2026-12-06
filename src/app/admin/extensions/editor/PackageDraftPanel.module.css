@@ -1,0 +1,20 @@
+.panel {
+  display: grid;
+  gap: .65rem;
+  padding: .8rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 94%, var(--accent));
+}
+
+.head, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+
+.head { color: var(--text); font-size: .82rem; font-weight: 650; }
+.head svg { color: var(--accent-ink); }
+.head time { color: var(--muted); font-weight: 400; }
+.notice { margin: 0; color: var(--text); font-size: .8rem; overflow-wrap: anywhere; }
+.notice[data-error] { border-inline-start: 2px solid var(--accent-ink); padding-inline-start: .55rem; }

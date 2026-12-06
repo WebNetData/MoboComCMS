@@ -1,0 +1,183 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(230px, 320px) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 28px);
+  align-items: start;
+}
+
+.workspace .form {
+  gap: 16px;
+  padding: clamp(16px, 2.5vw, 24px);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 6%, var(--card)), var(--card) 58%);
+}
+
+.formHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block-end: 14px;
+  border-block-end: 1px solid var(--border);
+}
+
+.formHeader h2,
+.section h2 {
+  margin: 0;
+  font-size: 1.075rem;
+  line-height: 1.6;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  inline-size: 42px;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+.field,
+.section {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+}
+
+.field :is(input, select),
+.form button {
+  min-block-size: 44px;
+}
+
+.form button {
+  justify-self: start;
+  max-inline-size: 100%;
+}
+
+.error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-inline-start-width: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 9%, var(--card));
+  color: var(--text);
+  font-size: .875rem;
+}
+
+.section {
+  gap: 12px;
+}
+
+.section .cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+
+.saved {
+  grid-column: 1 / -1;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 0%, var(--primary-soft), transparent 78%), var(--card);
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.7;
+}
+
+.empty p {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.cards .card {
+  min-block-size: 128px;
+  align-items: stretch;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.cards .card:focus-visible,
+.form :is(input, select, button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.cards .cover {
+  flex-basis: clamp(58px, 8vw, 84px);
+  min-block-size: 90px;
+  background: linear-gradient(145deg, var(--primary-soft), var(--bg-soft));
+  color: var(--text);
+}
+
+.cardBody {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.cardBody > [dir] {
+  text-align: match-parent;
+}
+
+.cardBody strong {
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--muted);
+  font-size: .77rem;
+}
+
+.metadata bdi {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  color: var(--text);
+}
+
+.description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.65;
+}
+
+@media (hover: hover) {
+  .cards .card:hover {
+    background-color: var(--card-hover);
+    box-shadow: var(--sds-effects-shadows-drop-shadow-300);
+  }
+}
+
+@media (max-width: 880px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cards .card,
+  .form button {
+    transition: none;
+  }
+}

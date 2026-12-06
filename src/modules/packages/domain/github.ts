@@ -7,6 +7,7 @@ export type FetchLike = (url: string, init?: { method?: string; headers?: Record
 import type { GitApplyPlan } from './apply-operation'
 
 export class GitApplyError extends Error {}
+export class GitApplyBaseConflict extends GitApplyError {}
 
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const BRANCH = /^[A-Za-z0-9._/-]{1,100}$/
@@ -33,9 +34,10 @@ function client(target: GitTarget, fetcher: FetchLike) {
 }
 
 /** Files currently under `directory` on the branch (used to import sources and to delete removed files). */
-export async function listDirectory(target: GitTarget, directory: string, fetcher: FetchLike) {
+export async function listDirectory(target: GitTarget, directory: string, fetcher: FetchLike, expectedHead?: string) {
   const call = client(target, fetcher)
   const ref = await call<{ object: { sha: string } }>('GET', `/git/ref/heads/${target.branch}`)
+  if (expectedHead && ref.object.sha !== expectedHead) throw new GitApplyBaseConflict('شاخه پس از ساخت ایزوله تغییر کرده است. ساخت را روی نسخهٔ تازه تکرار کنید.')
   const commit = await call<{ tree: { sha: string } }>('GET', `/git/commits/${ref.object.sha}`)
   const tree = await call<{ tree: { path: string; type: string; sha: string }[]; truncated?: boolean }>('GET', `/git/trees/${commit.tree.sha}?recursive=1`)
   if (tree.truncated) throw new GitApplyError('the repository tree is too large to list')
@@ -54,9 +56,9 @@ export async function readBlob(target: GitTarget, sha: string, fetcher: FetchLik
  * The ref update is a fast-forward, so a concurrent push makes it fail
  * instead of silently discarding someone else's work.
  */
-export async function prepareDirectoryCommit(target: GitTarget, directory: string, files: GitFile[], message: string, fetcher: FetchLike): Promise<GitApplyPlan> {
+export async function prepareDirectoryCommit(target: GitTarget, directory: string, files: GitFile[], message: string, fetcher: FetchLike, expectedHead?: string): Promise<GitApplyPlan> {
   const call = client(target, fetcher)
-  const { headSha, baseTree, files: existing } = await listDirectory(target, directory, fetcher)
+  const { headSha, baseTree, files: existing } = await listDirectory(target, directory, fetcher, expectedHead)
   const prefix = directory.replace(/\/?$/, '/')
   const wanted = new Set(files.map(file => prefix + file.path))
   const entries: { path: string; mode: '100644'; type: 'blob'; sha: string | null }[] = []

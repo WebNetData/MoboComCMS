@@ -1,8 +1,5 @@
 // Local PostgreSQL: node --env-file=.env scripts/game-release-notifications.connected.cjs
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
 const { PrismaClient } = require('@prisma/client')
 
 process.env.DATABASE_URL = process.env.MOBOCOM_CONNECTED_DATABASE_URL || 'postgresql://mobocom:mobocom-local@127.0.0.1:5435/mobocom?schema=public'
@@ -11,20 +8,14 @@ const seed = `codex-game-notice-${Date.now()}`
 let gameId = 0, updateId = 0
 const userIds = []
 
-function load(relative, mocks) {
-  const source = fs.readFileSync(path.join(__dirname, '..', relative), 'utf8')
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  const mod = { exports: {} }
-  new Function('require', 'module', 'exports', compiled)((name) => mocks[name] || require(name), mod, mod.exports)
-  return mod.exports
-}
-
 async function main() {
-  const inbox = load('src/modules/notifications/server/inbox.ts', { '@/platform/database/prisma': { db } })
-  const releases = load('src/modules/games/server/release-notifications.ts', {
+  const load = require('./connected-source-loader.cjs')({
     '@/platform/database/prisma': { db },
-    '@/modules/notifications/server/inbox': { createInboxEvent: inbox.createInboxEvent },
+    '@/modules/operations/server/queue': { enqueue: async () => { throw new Error('unexpected coalesced SMS enqueue') } },
   })
+  const inbox = load('src/modules/notifications/server/inbox.ts')
+  const loadReleases = require('./connected-source-loader.cjs')({ '@/platform/database/prisma': { db }, '@/modules/notifications/server/inbox': { createInboxEvent: inbox.createInboxEvent } })
+  const releases = loadReleases('src/modules/games/server/release-notifications.ts')
   const active = await db.user.create({ data: { email: `${seed}-active@example.invalid`, passwordHash: 'test-only' } })
   const muted = await db.user.create({ data: { email: `${seed}-muted@example.invalid`, passwordHash: 'test-only' } })
   const late = await db.user.create({ data: { email: `${seed}-late@example.invalid`, passwordHash: 'test-only' } })

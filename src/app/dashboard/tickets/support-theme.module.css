@@ -1,0 +1,38 @@
+.scope { display: contents; }
+
+.scope[data-section-theme] {
+  display: flow-root;
+  min-inline-size: 0;
+  color: var(--text);
+}
+
+.scope[data-section-theme] :global(.ticket-hero) {
+  background:
+    radial-gradient(80% 130% at 92% 0%, color-mix(in srgb, var(--accent) 23%, transparent), transparent 68%),
+    linear-gradient(155deg, var(--card), var(--bg));
+  box-shadow: 0 15px 34px -25px color-mix(in srgb, var(--accent) 66%, var(--text));
+}
+
+.scope[data-section-theme] :global(.ticket-hero h1) {
+  overflow-wrap: anywhere;
+}
+
+.scope[data-section-theme] :global(.ticket-message.from-user .ticket-message-card) {
+  background: color-mix(in srgb, var(--accent) 9%, var(--card));
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
+.scope[data-section-theme] :is(button, select, input, textarea, a, [contenteditable="true"]):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.scope[data-section-theme] :is(:global(.ticket-list-item), :global(.ticket-filters button)):focus-visible {
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-section-theme] :is(:global(.ticket-new), :global(.ticket-department), :global(.ticket-list-item)) {
+    transition: none;
+  }
+}

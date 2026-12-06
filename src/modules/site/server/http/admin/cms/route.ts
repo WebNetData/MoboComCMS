@@ -1,6 +1,7 @@
 import { createJournalPost } from '@/modules/journal/server/create'
 import { createCatalogProduct } from '@/modules/catalog/server/create'
 import { NextRequest } from 'next/server'
+import { moduleGuard } from '@/extensions/server/modules'
 import { contentChanged } from '@/modules/content/server/events'
 import { normalizeAccess } from '@/modules/membership/domain/membership'
 import { db } from '@/platform/database/prisma'
@@ -66,6 +67,8 @@ const PERM_MAP: Record<string, Permission> = {
   locations: 'settings.manage',
 }
 
+const journalCmsUnavailable = (type: string) => type === 'posts' || type === 'postcats' ? moduleGuard('journal') : null
+
 /**
  * Who is asking. Articles may also be written by a magazine author (`journal.author`), who is then held to the
  * articles they wrote: `authorId` is their id, and null for a manager. An author reads the categories to file
@@ -114,6 +117,8 @@ const MODELS: Record<string, any> = {
 
 export async function GET(req: NextRequest) {
   const type = req.nextUrl.searchParams.get('type') || ''
+  const unavailable = await journalCmsUnavailable(type)
+  if (unavailable) return unavailable
   const perm = PERM_MAP[type]
   if (!perm) return err('unknown type', 404)
   const caller = await callerOf(req, type, true)
@@ -216,6 +221,8 @@ function productGroupInput(b: any) {
 
 export async function POST(req: NextRequest) {
   const type = req.nextUrl.searchParams.get('type') || ''
+  const unavailable = await journalCmsUnavailable(type)
+  if (unavailable) return unavailable
   const perm = PERM_MAP[type]
   if (!perm) return err('unknown type', 404)
   const caller = await callerOf(req, type)
@@ -267,6 +274,8 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   const type = req.nextUrl.searchParams.get('type') || ''
+  const unavailable = await journalCmsUnavailable(type)
+  if (unavailable) return unavailable
   const perm = PERM_MAP[type]
   if (!perm) return err('unknown type', 404)
   const caller = await callerOf(req, type)
@@ -462,6 +471,8 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const type = req.nextUrl.searchParams.get('type') || ''
+  const unavailable = await journalCmsUnavailable(type)
+  if (unavailable) return unavailable
   const perm = PERM_MAP[type]
   if (!perm) return err('unknown type', 404)
   const caller = await callerOf(req, type)
@@ -528,6 +539,8 @@ export async function BULK(req: NextRequest) {
   const type = req.nextUrl.searchParams.get('type') || ''
   if (type !== 'posts' && type !== 'pages') return err('unknown type', 404)
   if (!bulkSameOrigin(req)) return err('forbidden', 403)
+  const unavailable = await journalCmsUnavailable(type)
+  if (unavailable) return unavailable
   const caller = await callerOf(req, type)
   if (!caller) return err('forbidden', 403)
   const admin = caller.admin

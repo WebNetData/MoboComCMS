@@ -2,6 +2,8 @@
 
 import { usePathname as useNextPathname, useRouter as useNextRouter } from 'next/navigation'
 import { useMemo } from 'react'
+import { useTranslationDocument } from '@/i18n/TranslationDocument'
+import { translationDocumentNavigation } from '@/i18n/translation'
 import { toInternalPath, toPublicPath } from '@/platform/routing/aliases'
 
 // Client navigation that understands section addresses: components keep
@@ -17,10 +19,25 @@ export function usePathname(): string {
 
 export function useRouter() {
   const router = useNextRouter()
+  const { target } = useTranslationDocument()
   return useMemo(() => ({
     ...router,
-    push: (href: string, options?: Parameters<typeof router.push>[1]) => router.push(toPublicPath(href), options),
-    replace: (href: string, options?: Parameters<typeof router.replace>[1]) => router.replace(toPublicPath(href), options),
-    prefetch: (href: string, options?: Parameters<typeof router.prefetch>[1]) => router.prefetch(toPublicPath(href), options),
-  }), [router])
+    push(href: string, options?: Parameters<typeof router.push>[1]) {
+      const path = toPublicPath(href)
+      if (translationDocumentNavigation(target, window.location.href, path)) window.location.assign(path)
+      else router.push(path, options)
+    },
+    replace(href: string, options?: Parameters<typeof router.replace>[1]) {
+      const path = toPublicPath(href)
+      if (translationDocumentNavigation(target, window.location.href, path)) window.location.replace(path)
+      else router.replace(path, options)
+    },
+    refresh() {
+      if (target) window.location.reload()
+      else router.refresh()
+    },
+    prefetch(href: string, options?: Parameters<typeof router.prefetch>[1]) {
+      if (!target) router.prefetch(toPublicPath(href), options)
+    },
+  }), [router, target])
 }

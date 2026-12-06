@@ -5,15 +5,16 @@ import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import { getSiteConfig } from '@/modules/site/config/store'
 import { validateSite } from '@/modules/site/config/validation'
-import { bundledThemes } from '@/themes/registry'
+import { bundledThemes, sectionThemeTargets, themeSectionTargets, isSectionThemeId } from '@/themes/registry'
+import { getSectionThemeCatalog, resolveAvailableSectionTheme, usesPackagedSectionTheme } from '@/modules/packages/server/section-themes'
 import { extensionCatalog } from '@/extensions/generated/catalog'
 import { JsonSettingMutationError } from '@/modules/settings/server'
 import { siteMenuRevision as revision, updateSiteConfiguration } from '@/modules/navigation/server/assistant-menu'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 export async function GET(req: NextRequest) {
   if (!await requirePerm(req, 'settings.manage')) return err('دسترسی مجاز نیست', 403)
-  const config = await getSiteConfig()
-  return ok({ config, revision: revision(config), themes: bundledThemes })
+  const [config, catalog] = await Promise.all([getSiteConfig(), getSectionThemeCatalog()])
+  return ok({ config, revision: revision(config), themes: bundledThemes, sectionThemes: sectionThemeTargets.businesses, sectionThemeTargets: catalog })
 }
 export async function PUT(req: NextRequest) {
   if (!req.headers.get('origin') || !originIsThisSite(req.headers.get('origin'), req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)
@@ -23,19 +24,38 @@ export async function PUT(req: NextRequest) {
   let value: unknown
   try { value = JSON.parse(raw) } catch { return err('ساختار تنظیمات معتبر نیست') }
   if (!validateSite(value)) return err('تنظیمات، لینک‌ها یا قالب معتبر نیستند')
+  const explicitSectionThemes = Object.hasOwn(value, 'sectionThemes')
+  const expectedRevision = req.headers.get('if-match') ?? undefined
+  if (isSectionThemeId(value.themeId) || value.themes.some(t => isSectionThemeId(t.id) || isSectionThemeId(t.extends))) return err('قالب بخش برای قالب عمومی معتبر نیست')
   if (![...bundledThemes, ...value.themes].some(t => t.id === value.themeId)) return err('قالب انتخابی نصب نشده است')
   if (value.themes.some(t => bundledThemes.some(b => b.id === t.id))) return err('شناسه قالب با قالب داخلی تداخل دارد')
   // Legacy keys are retained for old site documents, but runtime activation is
   // exclusively owned by the extension manager.
   try {
-    await updateSiteConfiguration(req, req.headers.get('if-match') ?? undefined, current => {
+    const saved = await updateSiteConfiguration(req, expectedRevision, current => {
+      if (explicitSectionThemes) for (const target of themeSectionTargets) {
+        if (value.sectionThemes?.[target] === current.sectionThemes?.[target]) continue
+        if (!expectedRevision) throw new JsonSettingMutationError('section revision required')
+      }
       // A retired legacy key must not block an unrelated menu edit. Only the
       // exact value already stored may survive; new/changed unknown keys fail.
       if (Object.entries(value.plugins).some(([id, enabled]) => !extensionCatalog.some(p => p.id === id) && (!Object.hasOwn(current.plugins, id) || current.plugins[id] !== enabled))) throw new JsonSettingMutationError('invalid plugin')
-      return value
+      if (explicitSectionThemes && expectedRevision) return value
+      const { sectionThemes: _assignment, ...legacyConfig } = value
+      return current.sectionThemes === undefined ? legacyConfig : { ...legacyConfig, sectionThemes: current.sectionThemes }
+    }, async (tx, next, current) => {
+      if (await usesPackagedSectionTheme(next, tx)) throw new JsonSettingMutationError('section theme is not unified')
+      if (!explicitSectionThemes) return
+      for (const target of themeSectionTargets) {
+        if (next.sectionThemes?.[target] && next.sectionThemes[target] !== current.sectionThemes?.[target]
+            && !await resolveAvailableSectionTheme(next, target, tx)) throw new JsonSettingMutationError('invalid section theme')
+      }
     })
-    return ok({ saved: true, revision: revision(value) })
+    return ok({ saved: true, revision: revision(saved) })
   } catch (error) {
+    if (error instanceof JsonSettingMutationError && error.message === 'section revision required') return err('نسخهٔ تنظیمات لازم است', 428)
+    if (error instanceof JsonSettingMutationError && error.message === 'invalid section theme') return err('قالب بخش معتبر نیست')
+    if (error instanceof JsonSettingMutationError && error.message === 'section theme is not unified') return err('قالب بخش برای قالب عمومی معتبر نیست')
     if (error instanceof JsonSettingMutationError && error.message === 'invalid plugin') return err('افزونه در پروژه ثبت نشده است')
     if (error instanceof JsonSettingMutationError && error.message === 'forbidden') return err('دسترسی مجاز نیست', 403)
     if (error instanceof JsonSettingMutationError || (error instanceof Error && error.message.includes('invalid stored'))) return err('تنظیمات تغییر کرده یا نیاز به بررسی دارد؛ صفحه را تازه‌سازی کنید و دوباره ذخیره کنید', 409)

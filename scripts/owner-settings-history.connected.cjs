@@ -113,7 +113,78 @@ async function main() { try {
   assert.equal(response.status, 200, JSON.stringify(data)); assert.equal(data.config.enabled, config.enabled); assert.equal(data.settingsRevision, sectionSettingsRevision(data.config))
   response = await seals.PUT_seals(req('/api/admin/trust-seals', { config: { ...config, enabled: !config.enabled } }, { 'if-match': revision }, 'PUT'))
   assert.equal(response.status, 409); assert.equal((await load('src/modules/site/config/store.ts').getTrustSeals()).enabled, config.enabled)
+
+  const sealHistoryType = 'settings-trust-seals'
+  const sealHistory = '/api/admin/history?type=settings-trust-seals&id=1'
+  const sealRows = { entityType: sealHistoryType, entityId: 1 }
+  const visible = { id: 'public', kind: 'custom', title: 'Archived logo', href: 'https://issuer.example.invalid/verify', image: 'https://issuer.example.invalid/logo.png', enabled: true }
+  const retired = { ...visible, id: 'retired', title: 'Retired logo', enabled: false }
+  const added = { ...visible, id: 'new', title: 'New logo', enabled: false }
+  const archived = { enabled: true, title: 'Archived footer', seals: [visible, { ...visible, id: 'hidden', enabled: false }, retired] }
+  const store = load('src/modules/site/config/store.ts')
+  const context = { req: req('/api/admin/trust-seals'), actor }
+  await store.saveTrustSeals({ ...archived, futureSecret: 'private value' }, context)
+  const storedVersion = await db.contentRevision.findFirstOrThrow({ where: sealRows, orderBy: { version: 'desc' } })
+  await store.saveTrustSeals({
+    enabled: false, title: 'Current footer',
+    seals: [archived.seals[1], added, {
+      ...visible, image: 'https://issuer.example.invalid/new-logo.png', href: 'https://issuer.example.invalid/new-verify',
+    }],
+  }, context)
+  const currentVersion = await db.contentRevision.findFirstOrThrow({ where: sealRows, orderBy: { version: 'desc' } })
+  const stateBeforePreview = await store.trustSealsSettingsState()
+  const revisionsBeforePreview = await db.contentRevision.count({ where: sealRows })
+  const auditBeforePreview = await prisma.auditLog.count({ where: { actorUserId: actor.id } })
+  const view = version => history.GET_history(req(`${sealHistory}&version=${version}`))
+
+  permissions = ['journal.author']
+  assert.equal((await view(storedVersion.version)).status, 403)
+  permissions = ['settings.manage']
+  assert.equal((await view(5000)).status, 404)
+  response = await view(storedVersion.version)
+  assert.equal(response.status, 200)
+  const detail = await response.json()
+  const { href: _href, enabled: _enabled, ...expectedSeal } = visible
+  assert.equal(detail.version, storedVersion.version)
+  assert.ok(!Object.hasOwn(detail, 'snapshot'))
+  assert.ok(!Object.hasOwn(detail, 'previous'))
+  assert.deepEqual(detail.trustSealsPreview, { title: archived.title, seals: [expectedSeal] })
+  const currentDetail = await (await view(currentVersion.version)).json()
+  assert.deepEqual(currentDetail.trustSealsPreview, { title: 'Current footer', seals: [] })
+  const enabledLabel = { title: visible.title, enabled: true }
+  const disabledLabel = { ...enabledLabel, enabled: false }
+  assert.deepEqual(currentDetail.trustSealsChanges, [
+    { id: 'hidden', before: disabledLabel, after: disabledLabel, fields: ['position'] },
+    { id: 'new', before: null, after: { title: added.title, enabled: false }, fields: [] },
+    { id: 'public', before: enabledLabel, after: enabledLabel, fields: ['image', 'href', 'position'] },
+    { id: 'retired', before: { title: retired.title, enabled: false }, after: null, fields: [] },
+  ])
+  assert.deepEqual(await store.trustSealsSettingsState(), stateBeforePreview)
+  assert.equal(await db.contentRevision.count({ where: sealRows }), revisionsBeforePreview)
+  assert.equal(await prisma.auditLog.count({ where: { actorUserId: actor.id } }), auditBeforePreview)
+
+  response = await history.POST_history(req('/api/admin/history', { type: sealHistoryType, id: 1, version: storedVersion.version }))
+  assert.equal(response.status, 200, await response.clone().text())
+  const restored = await response.json()
+  assert.equal(restored.version, currentVersion.version + 1)
+  assert.deepEqual(await store.getTrustSeals(), archived)
+  assert.equal((await db.contentRevision.findFirstOrThrow({ where: { ...sealRows, version: restored.version } })).source, 'restore')
+  assert.equal(await prisma.auditLog.count({ where: { actorUserId: actor.id, action: 'content.restore', targetType: sealHistoryType, targetId: '1' } }), 2)
+
+  const invalid = await db.contentRevision.create({ data: {
+    ...sealRows, version: restored.version + 1, source: 'edit', actorEmail: '',
+    snapshot: JSON.stringify({ enabled: true, title: 'Malformed', seals: '{' }), changed: 'seals',
+  } })
+  response = await view(invalid.version)
+  assert.equal(response.status, 200)
+  const invalidDetail = await response.json()
+  assert.ok(invalidDetail.diff.length)
+  assert.equal(invalidDetail.trustSealsPreview, null)
+  assert.equal(invalidDetail.trustSealsChanges, null)
+  assert.deepEqual(await store.getTrustSeals(), archived)
+
   console.log('Seven owner settings (SEO with its one-time legacy seed): owner/API/history transactions, audit envelopes, stale refusal, rollback, restore, corruption and guards passed.')
+  console.log('Trust seal version preview: exact version and enabled logos, disabled/corrupt states, permissions, read-only view and audited restore passed.')
 } finally {
   await prisma.contentRevision.deleteMany({ where: { entityType: { startsWith: stamp } } })
   await prisma.setting.deleteMany({ where: { key: { startsWith: stamp } } })

@@ -1,6 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { JOB_LABEL } from '@/modules/operations/domain/job-kinds'
+import { isModuleEnabled } from '@/extensions/server/modules'
 import { enqueue } from './enqueue'
 import { runtimeOwnsBackgroundWork } from './runtime'
 
@@ -17,7 +18,7 @@ type Handler = (payload: Record<string, unknown>, job: {
 }) => Promise<unknown>
 
 /** Job kinds. Each handler loads its module lazily, so the queue has no import-time cost. */
-const HANDLERS: Record<string, { run: Handler }> = {
+const HANDLERS: Record<string, { run: Handler; module?: string }> = {
   'hosting.operation': { run: async payload => (await import('@/modules/hosting/server/cloud-operations')).runCloudOperation(payload) },
   'identity.erase-files': { run: async payload => (await import('@/modules/identity/server/account-erasure')).runAccountErasureFiles(payload) },
   'pay.webhook-delivery': { run: async payload => (await import('@/modules/billing/server/pay')).deliverPayWebhook(payload) },
@@ -42,8 +43,8 @@ const HANDLERS: Record<string, { run: Handler }> = {
     return (await import('@/modules/store/server/digital-gifts')).notifyDigitalGift(id)
   } },
   'ai.engineering': { run: async payload => (await import('@/modules/ai/server/engineering')).runEngineeringStep(payload) },
-  'journal.editorial-decision': { run: async payload => (await import('@/modules/journal/server/review-notifications')).deliverReviewDecision(payload) },
-  'journal.comment-published': { run: async payload => {
+  'journal.editorial-decision': { module: 'journal', run: async payload => (await import('@/modules/journal/server/review-notifications')).deliverReviewDecision(payload) },
+  'journal.comment-published': { module: 'journal', run: async payload => {
     const id = Number(payload.commentId)
     if (!Number.isSafeInteger(id) || id <= 0 || !['moderator', 'auto'].includes(String(payload.by))) throw new Error('Invalid comment notification intent')
     return (await import('@/modules/journal/server/comment-notifications')).notifyCommentPublished(id, payload.by as 'moderator' | 'auto')
@@ -166,13 +167,16 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
   if (!(kinds?.length === 1 && kinds[0] === 'ai.engineering') && !runtimeOwnsBackgroundWork()) return { ran: 0 }
   const until = Date.now() + budgetMs
   let ran = 0
+  const pausedKinds = new Set<string>()
   // Jobs stuck in RUNNING (a crashed instance) go back to the queue after 10 minutes;
   // a job that was interrupted on every attempt stops instead of taking the instance down again.
   const stuck = { status: 'RUNNING', lockedAt: { lt: new Date(Date.now() - 10 * 60_000) }, ...(kinds ? { kind: { in: kinds } } : {}) }
   await db.backgroundJob.updateMany({ where: { ...stuck, attempts: { gte: MAX_ATTEMPTS } }, data: { status: 'FAILED', lockedAt: null, finishedAt: new Date(), lastError: 'interrupted on every attempt' } })
   await db.backgroundJob.updateMany({ where: stuck, data: { status: 'QUEUED', lockedAt: null } })
   while (Date.now() < until) {
-    const job = await db.backgroundJob.findFirst({ where: { status: 'QUEUED', runAt: { lte: new Date() }, ...(kinds ? { kind: { in: kinds } } : {}) }, orderBy: { id: 'asc' } })
+    const job = await db.backgroundJob.findFirst({ where: {
+      status: 'QUEUED', runAt: { lte: new Date() }, kind: { in: kinds, notIn: [...pausedKinds] },
+    }, orderBy: { id: 'asc' } })
     if (!job) break
     const lockedAt = new Date()
     const claimed = await db.backgroundJob.updateMany({ where: { id: job.id, status: 'QUEUED', attempts: job.attempts }, data: { status: 'RUNNING', lockedAt, attempts: { increment: 1 } } })
@@ -215,8 +219,15 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
         })
       }
       await checkpoint()
+      if (handler.module && !await isModuleEnabled(handler.module, db)) {
+        // Keep the original row, schedule and retry history. Try again on the next scheduler pass.
+        await db.backgroundJob.updateMany({ where: lease, data: { status: 'QUEUED', lockedAt: null, attempts: job.attempts } })
+        pausedKinds.add(job.kind)
+        ran--
+        continue
+      }
       const result = await handler.run(payload, { id: job.id, attempts: job.attempts + 1, checkpoint, continueWith })
-      // A quiet marketing window is a scheduled continuation, not a provider failure.
+      // Delivery policy may defer an existing copy without recording a provider failure.
       // Keep the exact claimed row/attempt history; no transport runs while it is deferred.
       if (job.kind === 'notification.deliver' && result && typeof result === 'object' && 'deferUntil' in result) {
         const runAt = new Date(String(result.deferUntil))

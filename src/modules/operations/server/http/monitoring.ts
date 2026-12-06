@@ -1,9 +1,11 @@
 import type { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
+import { readJsonObject } from '@/platform/http/read-json'
 import { clientIp, rateLimitHit } from '@/platform/http/rate-limit'
 import { auditAdmin } from '@/platform/audit/server'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { monitoringOverview, purgeCdn, recordVital } from '@/modules/operations/server/monitoring'
+import { recordBrowserAppearanceFailure } from '@/modules/packages/server/theme-runtime'
 import { isJobKind } from '@/modules/operations/server/queue'
 import { enqueueManualJob, retryManualJob } from '@/modules/operations/server/queue-authority'
 import { getRawToken } from '@/modules/identity/server/access'
@@ -40,6 +42,16 @@ export async function POST_admin(req: NextRequest) {
   } catch (error) {
     return err(error instanceof Error ? error.message : 'انجام نشد', 400)
   }
+}
+
+/** POST /api/metrics/appearance records one fixed-scope browser observation. */
+export async function POST_appearance(req: NextRequest) {
+  const response = new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
+  if (!req.headers.has('origin') || req.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') return response
+  if (!rateLimitHit(`appearance:${clientIp(req.headers)}`, 12, 60_000).ok) return response
+  const body = await readJsonObject(req, 256).catch(() => null)
+  if (body && Object.keys(body).length === 1) recordBrowserAppearanceFailure(body.scope)
+  return response
 }
 
 /** POST /api/metrics/vitals — sampled Web Vitals from visitors' browsers (sendBeacon). */

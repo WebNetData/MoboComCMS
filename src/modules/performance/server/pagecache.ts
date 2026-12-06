@@ -294,6 +294,7 @@ export async function pageCacheHandle(input: HandleInput): Promise<Response | nu
   const h = input.request.headers
   const info: RequestInfo = {
     method: input.request.method, pathname: input.canonicalPath, search: input.search, host: input.host, cookie: h.get('cookie') || '', accept: h.get('accept') || '',
+    authorization: h.has('authorization'),
     rsc: h.has('rsc') || h.has('next-router-prefetch') || h.has('next-router-state-tree') || h.has('next-action'), fill: !!h.get('x-pagecache-fill') && h.get('x-pagecache-fill') === s.token,
   }
   const d = decide(config, info)

@@ -30,6 +30,10 @@ export function providerUsage(value: unknown, protocol: 'compatible' | 'anthropi
   return { inputTokens, outputTokens, totalTokens, ...(cachedIn ? { cachedInputTokens: cachedIn } : {}), ...(writtenIn ? { cacheWriteTokens: writtenIn } : {}) }
 }
 
-export const AI_OUTCOMES = ['grounded', 'clarify', 'source_changed', 'format_invalid', 'superseded'] as const
-export type AiOutcome = typeof AI_OUTCOMES[number]
+const SUPPORT_OUTCOMES = ['grounded', 'clarify', 'source_changed', 'format_invalid', 'superseded'] as const
+export const AI_OUTCOMES = [...SUPPORT_OUTCOMES, 'format_valid'] as const
+/** Compatibility type used by the support response contract. */
+export type AiOutcome = typeof SUPPORT_OUTCOMES[number]
+/** Operations evaluates the response format and the authority fence. */
+export type OperationOutcome = Extract<typeof AI_OUTCOMES[number], 'format_valid' | 'format_invalid' | 'source_changed'>
 export const monitoringDays = (value: unknown) => [1, 7, 30].includes(Number(value)) ? Number(value) : 7

@@ -62,7 +62,10 @@ html[data-theme="dark"] .mc-lang-panel { box-shadow: 0 30px 70px -20px #000, 0 0
   box-shadow: 0 24px 50px -24px rgb(15 23 42 / .45); animation: mc-lang-in .2s ease-out both;
 }
 .mc-lang-suggest::before { content: ''; position: absolute; inset-block-start: -7px; inset-inline-end: 22px; width: 12px; height: 12px; border-block-start: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); border-inline-start: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); background: var(--site-surface, var(--card)); transform: rotate(45deg); }
-.mc-lang-yes { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--primary); color: var(--on-primary, #fff); font: inherit; font-weight: 800; cursor: pointer; }
+.mc-lang-suggest > span[lang] { min-width: 0; overflow-wrap: anywhere; }
+.mc-lang-yes { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--primary); color: var(--on-primary, #fff); font: inherit; font-weight: 800; cursor: pointer; transition: box-shadow .18s ease, transform .18s ease; }
+.mc-lang-yes:hover { box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--primary) 75%, transparent); }
+.mc-lang-yes:active { transform: scale(.98); }
 .mc-lang-no { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; }
 .mc-lang-no:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
 
@@ -77,5 +80,6 @@ html[data-theme="dark"] .mc-lang-panel { box-shadow: 0 30px 70px -20px #000, 0 0
 }
 @media (prefers-reduced-motion: reduce) {
   .mc-lang-panel, .mc-lang-suggest { animation: none; }
-  .mc-lang-caret { transition: none; }
+  .mc-lang-caret, .mc-lang-yes { transition: none; }
+  .mc-lang-yes:active { transform: none; }
 }

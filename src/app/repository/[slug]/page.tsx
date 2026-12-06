@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 async function load(slug: string) {
   if (await moduleGuard('repository')) return null
   if (!(await getVendorConfig()).enabled) return null
-  const product = await publicProduct(slug)
+  const product = await publicProduct(slug, true)
   return product ? { product, id: product.id } : null
 }
 

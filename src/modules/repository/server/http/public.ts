@@ -6,6 +6,7 @@ import { authSecret } from '@/platform/config/env'
 import { moduleGuard } from '@/extensions/server/modules'
 import { requireUser } from '@/modules/identity/server/access'
 import { RepoError } from '@/modules/repository/domain/repository'
+import { SECTION_PALETTE_HEADER, supportsSectionPalette } from '@/modules/repository/domain/section-release'
 import {
   activateLicense, buyProduct, checkLicense, deactivateLicense, downloadForOwner, downloadRelease, getVendorConfig, licensesOf, publicCatalog, publicMeta, publicProduct, releaseSite,
 } from '@/modules/repository/server/vendor'
@@ -28,18 +29,24 @@ async function vendorGate(req: NextRequest, limit = 120, secret = false) {
 
 export async function GET_meta(req: NextRequest) { const blocked = await vendorGate(req); return blocked || ok(await publicMeta()) }
 
+const requestSectionPalettes = (req: NextRequest) => supportsSectionPalette(req.headers.get(SECTION_PALETTE_HEADER))
+function varyBySectionFormat(response: Response) {
+  response.headers.append('Vary', SECTION_PALETTE_HEADER)
+  return response
+}
+
 export async function GET_catalog(req: NextRequest) {
   const blocked = await vendorGate(req)
   if (blocked) return blocked
   const q = req.nextUrl.searchParams
-  return ok(await publicCatalog({ q: q.get('q') || '', kind: q.get('kind') || '' }))
+  return varyBySectionFormat(ok(await publicCatalog({ q: q.get('q') || '', kind: q.get('kind') || '', sectionPalettes: requestSectionPalettes(req) })))
 }
 
 export async function GET_product(req: NextRequest, slug: string) {
   const blocked = await vendorGate(req)
   if (blocked) return blocked
-  const product = await publicProduct(slug)
-  return product ? ok(product) : err('not found', 404)
+  const product = await publicProduct(slug, requestSectionPalettes(req))
+  return varyBySectionFormat(product ? ok(product) : err('not found', 404))
 }
 
 /** POST /licenses/<activate|check|deactivate> — { key, slug, site, coreVersion } */
@@ -62,9 +69,9 @@ export async function GET_download(req: NextRequest, slug: string, version: stri
   const blocked = await vendorGate(req, 60, true)
   if (blocked) return blocked
   try {
-    const file = await downloadRelease({ slug, version, key: req.headers.get('x-license-key'), site: req.headers.get('x-license-site') })
-    return new Response(new Uint8Array(file.buffer), { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${slug}-${file.version}.zip"`, 'X-Content-SHA256': file.sha256, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
-  } catch (error) { return failure(error) }
+    const file = await downloadRelease({ slug, version, key: req.headers.get('x-license-key'), site: req.headers.get('x-license-site'), sectionPalettes: requestSectionPalettes(req) })
+    return varyBySectionFormat(new Response(new Uint8Array(file.buffer), { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${slug}-${file.version}.zip"`, 'X-Content-SHA256': file.sha256, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } }))
+  } catch (error) { return varyBySectionFormat(failure(error)) }
 }
 
 // ------------------------------------------------------------------ buyers

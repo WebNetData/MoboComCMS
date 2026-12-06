@@ -1,4 +1,5 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { newsletterToken as token } from '@/modules/mail/server/newsletter-subscription'
 import { db } from '@/platform/database/prisma'
 import { authSecret } from '@/platform/config/env'
 import { logEvent } from '@/platform/observability/logger'
@@ -24,7 +25,6 @@ export async function saveNewsletterSettings(input: Record<string, unknown>) {
   return next
 }
 
-const token = () => randomBytes(18).toString('base64url')
 const sign = (value: string) => createHmac('sha256', authSecret()).update(`newsletter:${value}`).digest('base64url').slice(0, 22)
 export function verifySignature(value: string, signature: string) {
   const a = Buffer.from(sign(value)), b = Buffer.from(String(signature || ''))
@@ -66,21 +66,7 @@ export async function confirmSubscription(value: unknown) {
   return row.email
 }
 
-/** Unsubscribes by subscriber token or a campaign delivery token; users are kept on the stop list too. */
-export async function unsubscribe(value: unknown) {
-  const key = String(value || '')
-  if (!/^[A-Za-z0-9_-]{10,60}$/.test(key)) return null
-  const subscriber = await db.newsletterSubscriber.findUnique({ where: { token: key } })
-  const delivery = subscriber ? null : await db.newsletterDelivery.findUnique({ where: { token: key } })
-  const email = subscriber?.email || delivery?.email
-  if (!email) return null
-  await db.newsletterSubscriber.upsert({
-    where: { email },
-    create: { email, status: 'UNSUBSCRIBED', token: token(), source: 'unsubscribe', userId: delivery?.userId ?? null, unsubscribedAt: new Date() },
-    update: { status: 'UNSUBSCRIBED', unsubscribedAt: new Date() },
-  })
-  return email
-}
+export { unsubscribe } from '@/modules/mail/server/newsletter-subscription'
 
 export async function subscriberList(input: { q?: unknown; status?: unknown; page?: unknown }) {
   const page = Math.max(1, Math.round(Number(input.page) || 1))

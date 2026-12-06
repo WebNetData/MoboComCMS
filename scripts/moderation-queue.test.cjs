@@ -123,7 +123,7 @@ test('a yes or no from the overview is exactly the request the owning admin API 
 })
 
 test('the admin menu offers the page to everyone who can moderate something', () => {
-  const layout = fs.readFileSync(path.join(root, 'src/app/admin/layout.tsx'), 'utf8')
+  const layout = fs.readFileSync(path.join(root, 'src/app/admin/AdminLayout.tsx'), 'utf8')
   assert.match(layout, /href: '\/admin\/moderation'[^\n]*perm: \[\.\.\.QUEUE_PERMISSIONS\]/)
 })
 

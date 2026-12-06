@@ -164,7 +164,12 @@ export async function GET_history(req: NextRequest) {
   for (const permission of owner.requiredPerms || []) if (!await requirePerm(req, permission)) return err('دسترسی کافی نیست', 403)
   try {
     const version = idOf(params.get('version'))
-    if (version) return ok(await revisionDetail(type, id, version))
+    if (version) {
+      const { snapshot, previous, ...detail } = await revisionDetail(type, id, version)
+      if (type !== 'settings-trust-seals' || id !== 1) return ok(detail)
+      const { trustSealsVersionDetail } = await import('@/modules/site/config/store')
+      return ok({ ...detail, ...trustSealsVersionDetail(snapshot, previous) })
+    }
     // Where the item came from, when an import made or changed it: read from what the importer records.
     const { IMPORTED_AS, itemProvenance } = await import('@/modules/imports/server/provenance')
     const provenance = IMPORTED_AS[type] ? await itemProvenance(IMPORTED_AS[type], id, await owner.current(id)).catch(() => null) : null

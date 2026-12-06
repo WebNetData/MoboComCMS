@@ -28,6 +28,14 @@ bar for each continuation, not evidence that every platform page has been audite
 
 Figma SDS guides design/code mapping. The actual MoboCom semantic tokens in [`globals.css`](../../src/app/globals.css) and shared primitives in [`ui.css`](../../src/app/ui.css) define the shipped visual baseline. Resolve module and theme overrides through the existing [theme architecture](ARCHITECTURE.md#12-theme-architecture). Compare approved Figma frames when accessible and record the actual reference or its absence. Premium Design coordinates that workflow and the Unslop critique within the approved MoboCom identity.
 
+## بازبینی جزءبه‌جزء ظاهر · درخواست مالک ۲۰۲۶-۱۲-۰۴
+
+کنترل مشترک را در مصرف‌کنندگانش و هر سطح تخصصی را با محتوای نماینده بررسی کنید.
+کارت، فیلتر، متن، جدول، منو، خطا و حالت خالی باید در روشن، تیره و موبایل ظاهر
+کامل و قابل استفاده داشته باشند. حرکت و جلوه را متناسب با نقش کنترل طراحی کنید.
+خوانایی متن فارسی، کنتراست در طول انیمیشن و حالت کاهش حرکت معیار پذیرش‌اند.
+ظاهر و دارایی‌های تأییدشدهٔ فعلی مبنای مقایسه هستند. [برش نخست و شواهد](handoffs/FLOATING_CONTROLS.md)
+
 ## Workspace menus — owner requirement2026-11-25
 
 - On phone/tablet sizes, workspace navigation opens from a visible, styled44px

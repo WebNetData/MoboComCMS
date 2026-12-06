@@ -3,11 +3,12 @@ const p = require('./protocol.cjs'), w = require('./workspace.cjs'), d = require
 async function main() {
     p.check(process.getuid() === 0, 'Root watchdog required');
     const c = p.config(), current = d.active();
-    if (current.id === 'native' || !current.previous || !Number.isFinite(current.at) || Date.now() - current.at > c.autoRollbackMinutes * 60000)
+    if (current.id === 'native' || current.packageActivation || !current.previous || !Number.isFinite(current.at) || Date.now() - current.at > c.autoRollbackMinutes * 60000)
         return;
     if (await d.healthy(current.port, 3))
         return;
     return p.asyncLock('promotion', async () => {
+        d.requireSettledPackageRoute();
         const exact = d.active();
         if (exact.id !== current.id || !await d.healthy(current.previous.port, 5))
             return;

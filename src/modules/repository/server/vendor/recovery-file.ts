@@ -7,7 +7,7 @@ import { checkReleaseManifest } from '@/modules/repository/domain/repository'
 import { sha256 } from '../crypto'
 import { releaseDirectory } from './release-commands'
 
-type Subject = { fileId: string; size: number; sha256: string; version: string; runtime: string; requiresCore: string; product: { slug: string; kind: string } }
+type Subject = { fileId: string; size: number; sha256: string; version: string; runtime: string; requiresCore: string; sectionTarget: string | null; product: { slug: string; kind: string } }
 
 /** Bounded read for reviewed completion. A verified buffer is copied; the old inode never becomes READY. */
 export async function inspectRecoveryFile(row: Subject): Promise<{ state: string; buffer?: Buffer }> {
@@ -29,10 +29,13 @@ export async function inspectRecoveryFile(row: Subject): Promise<{ state: string
     if (used !== start.size || after.size !== start.size || after.mtimeMs !== start.mtimeMs || after.ctimeMs !== start.ctimeMs || current.dev !== after.dev || current.ino !== after.ino || current.size !== after.size || current.mtimeMs !== after.mtimeMs || current.ctimeMs !== after.ctimeMs || current.isSymbolicLink()) return { state: 'changed' }
     const bytes = buffer.subarray(0, used)
     if (used !== row.size || sha256(bytes) !== row.sha256) return { state: 'mismatch' }
-    const entries = normalizeEntries(readZip(bytes, PACKAGE_LIMITS)), source = entries.get('manifest.json')
+    const raw = readZip(bytes, PACKAGE_LIMITS)
+    const entries = normalizeEntries(raw), source = entries.get('manifest.json')
     if (!source) return { state: 'manifest-invalid' }
     const manifest = parseManifest(JSON.parse(source.toString('utf8')), new Set(entries.keys()))
     checkReleaseManifest(manifest, row.product, [])
+    const target = manifest.design?.sectionTarget ?? null
+    if (target !== row.sectionTarget || (target && (manifest.design?.distribution !== 'repository' || raw.size !== entries.size))) return { state: 'manifest-invalid' }
     if (manifest.version !== row.version || manifest.runtime !== row.runtime || (manifest.requiresCore || '') !== row.requiresCore) return { state: 'manifest-invalid' }
     return { state: 'valid', buffer: bytes }
   } catch (error) { return { state: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unavailable' } }

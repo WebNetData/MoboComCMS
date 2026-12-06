@@ -1,8 +1,5 @@
 // Local PostgreSQL + port 3000: node --env-file=.env scripts/software-release.connected.cjs
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
 const { PrismaClient } = require('@prisma/client')
 
 process.env.DATABASE_URL = process.env.MOBOCOM_CONNECTED_DATABASE_URL || 'postgresql://mobocom:mobocom-local@127.0.0.1:5435/mobocom?schema=public'
@@ -13,22 +10,19 @@ const userIds = []
 const rendered = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
 const get = (route) => fetch(`http://127.0.0.1:3000${route}`, { redirect: 'manual', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(45_000) })
 
-function load(relative, mocks) {
-  const source = fs.readFileSync(path.join(__dirname, '..', relative), 'utf8')
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  const mod = { exports: {} }
-  new Function('require', 'module', 'exports', compiled)((name) => mocks[name] || require(name), mod, mod.exports)
-  return mod.exports
-}
-
 async function main() {
-  const inbox = load('src/modules/notifications/server/inbox.ts', { '@/platform/database/prisma': { db } })
-  const notices = load('src/modules/software/server/release-notifications.ts', {
+  const loadInbox = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db },
+    '@/modules/operations/server/queue': { enqueue: async () => { throw new Error('unexpected coalesced SMS enqueue') } },
+  })
+  const inbox = loadInbox('src/modules/notifications/server/inbox.ts')
+  const loadNotices = require('./connected-source-loader.cjs')({
     '@/platform/database/prisma': { db },
     '@/modules/notifications/server/inbox': { createInboxEvent: inbox.createInboxEvent },
     '@/modules/content/server/events': { contentChanged: () => undefined },
   })
-  const projection = load('src/modules/software/server/current-version.ts', { '@/platform/database/prisma': { db } })
+  const notices = loadNotices('src/modules/software/server/release-notifications.ts')
+  const projection = loadInbox('src/modules/software/server/current-version.ts')
   const yesterday = new Date(Date.now() - 86_400_000)
   const tomorrow = new Date(Date.now() + 86_400_000)
   const software = await db.softwareTitle.create({ data: { slug, title: 'Codex software release', version: 'future-9.9', changelog: 'future-secret', publishedAt: yesterday } })

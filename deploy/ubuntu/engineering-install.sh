@@ -38,7 +38,7 @@ docker image inspect postgres:16-bookworm >/dev/null 2>&1 || docker pull postgre
 PG_IMAGE="$(docker image inspect postgres:16-bookworm --format '{{.Id}}')"
 install -d -m 0755 "$TOOLS" /etc/mobocom /run/mobocom-engineering
 install -d -m 0700 /var/lib/mobocom-engineering
-for file in protocol workspace github deployment host host-job broker validate git-credential native-update-check watchdog repair seal artifact native-runtime export; do install -m 0755 "$TASK_DIR/scripts/engineering/$file.cjs" "$TOOLS/$file.cjs"; done
+for file in protocol workspace github deployment host host-job broker validate git-credential native-update-check watchdog repair seal artifact native-runtime export package-activation-host; do install -m 0755 "$TASK_DIR/scripts/engineering/$file.cjs" "$TOOLS/$file.cjs"; done
 install -m 0644 "$TASK_DIR/scripts/generate-ai-knowledge.cjs" "$TOOLS/generate-ai-knowledge.cjs"
 install -d -m 0755 "$TOOLS/host/deploy/ubuntu" "$TOOLS/host/scripts"
 install -m 0755 "$TASK_DIR/deploy/ubuntu/backup.sh" "$TOOLS/host/deploy/ubuntu/backup.sh"

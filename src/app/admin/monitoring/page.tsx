@@ -5,12 +5,25 @@ import { Notice, fa } from '../store/shared'
 import Link from '@/components/AppLink'
 import type { HealthAction } from '@/modules/operations/domain/health'
 import type { BackupHealth } from '@/modules/notifications/domain/backup-health'
+import type { SectionThemeHealth, ThemeRuntimeEvent } from '@/themes/section-status'
+import AppearanceHealth from './AppearanceHealth'
+import CommercialHealth from './CommercialHealth'
+import type { UpdateHealth } from '@/modules/updater/server/service'
+import type { RepositoryLicenseHealth } from '@/modules/repository/server/client/license-health'
+
+import type { StorageCapacity } from '@/modules/operations/server/storage-capacity'
+import storageStyles from './storage-health.module.css'
 
 type Overview = {
   now: string
   health: HealthAction[]
   backup: BackupHealth
-  system: { node: string; platform: string; cpus: number; load: number[]; memory: { total: number; free: number; rss: number; heapUsed: number; heapTotal: number }; uptime: number; disk: { total: number; free: number; usedPercent: number } | null; instance: string }
+  appearance: SectionThemeHealth
+  appearanceRuntime?: ThemeRuntimeEvent[]
+  appearanceBrowser?: ThemeRuntimeEvent[]
+  softwareUpdate?: UpdateHealth | null
+  repositoryLicenses?: RepositoryLicenseHealth | null
+  system: { node: string; platform: string; cpus: number; load: number[]; memory: { total: number; free: number; rss: number; heapUsed: number; heapTotal: number }; uptime: number; disk: { total: number; free: number; usedPercent: number } | null; storage?: StorageCapacity; instance: string }
   database: { ok: boolean; pingMs: number; engine: string }
   cache: { backend: string; pingMs: number; configured: boolean; hits: number; misses: number; errors: number; hitRate: number; degraded?: boolean; degradedSince?: string | null; reconnectAttempts?: number; lastError?: string }
   queue: { counts: Record<string, number>; recent: { id: number; kind: string; label: string; status: string; attempts: number; lastError: string; result: string; createdAt: string; finishedAt: string | null }[] }
@@ -33,6 +46,40 @@ const STATUS: Record<string, [string, string]> = { QUEUED: ['در صف', 'is-inf
 
 function Meter({ value, label, warn = 75, bad = 90 }: { value: number; label: string; warn?: number; bad?: number }) {
   return <span className={`mo-meter ${value >= bad ? 'is-bad' : value >= warn ? 'is-warn' : 'is-ok'}`} role="meter" aria-label={label} aria-valuenow={Math.min(100, value)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.min(100, value)}%` }} /></span>
+}
+
+const storageLabels = {
+  site: 'داده‌های سایت',
+  downloads: 'فایل‌های دانلود',
+  backups: 'پشتیبان‌های برنامه',
+} satisfies Record<keyof StorageCapacity, string>
+
+const storageAreas = ['site', 'downloads', 'backups'] as const
+const capacitySize = (bytes: number) => bytes >= 1024 ** 3
+  ? GB(bytes)
+  : bytes >= 1024 ** 2 ? MB(bytes) : `${fa(Math.floor(bytes / 1024))} کیلوبایت`
+
+function StorageHealth({ capacity }: { capacity?: StorageCapacity }) {
+  return <section className={`sa-card ${storageStyles.panel}`} aria-labelledby="storage-health-heading">
+    <header className="sa-card-head"><h2 id="storage-health-heading">فضای ذخیره‌سازی</h2></header>
+    <p className={`sa-hint ${storageStyles.note}`}>هر ردیف فضای در دسترس برنامه در مسیر همان بخش را نشان می‌دهد. مسیرهای روی یک دیسک می‌توانند اعداد یکسان داشته باشند.</p>
+    <ul className={storageStyles.grid}>
+      {storageAreas.map(area => {
+        const reading = capacity?.[area]
+        const label = storageLabels[area]
+        return <li key={area} className={storageStyles.area}>
+          <h3>{label}</h3>
+          {reading?.state === 'available' ? <>
+            <strong className={`num ${storageStyles.number}`}>{fa(reading.usedPercent)}٪</strong>
+            <Meter label={`مصرف فضا برای ${label}`} value={reading.usedPercent} />
+            <span className="sa-sub">{capacitySize(reading.free)} آزاد از {capacitySize(reading.total)}</span>
+          </> : <span className={storageStyles.status}>
+            {reading?.state === 'missing' ? 'مسیر پیدا نشد' : 'سنجش فضا در دسترس نیست'}
+          </span>}
+        </li>
+      })}
+    </ul>
+  </section>
 }
 
 export default function Monitoring() {
@@ -80,17 +127,22 @@ export default function Monitoring() {
         </li>)}
       </ul>
       {data.backup?.latestAt && <p className="sa-hint">آخرین فایل ثبت‌شده: {clock(data.backup.latestAt)} · آزمون بازیابی همان فایل: {data.backup.restoreTest === 'passed' ? 'موفق ثبت شده' : data.backup.restoreTest === 'failed' ? 'ناموفق ثبت شده' : 'تأیید نشده'}</p>}
-      <div className="sa-row"><Link className="btn btn-ghost" href="/admin/extensions">وضعیت و وابستگی افزونه‌ها</Link><Link className="btn btn-ghost" href="/admin/updates">بررسی سازگاری به‌روزرسانی</Link><Link className="btn btn-ghost" href="/admin/operations">رسیدگی به تحویل سفارش‌ها</Link></div>
+      <div className="sa-row"><Link className="btn btn-ghost" href="/admin/extensions">وضعیت و وابستگی افزونه‌ها</Link><Link className="btn btn-ghost" href="/admin/operations">رسیدگی به تحویل سفارش‌ها</Link></div>
       <p className="sa-hint">این نما فقط وضعیت را می‌خواند؛ تلاش دوباره، آزمون بازیابی و به‌روزرسانی از ابزارهای مجاز هر بخش انجام می‌شوند.</p>
     </section>
+
+    <CommercialHealth update={data.softwareUpdate} licenses={data.repositoryLicenses} />
+    <AppearanceHealth appearance={data.appearance} runtime={data.appearanceRuntime} browser={data.appearanceBrowser} />
 
     <div className="sa-kpis">
       <div className="sa-kpi"><small>بار پردازنده ({fa(s.cpus)} هسته)</small><b className="num">{fa(loadPct)}٪</b><Meter label="بار پردازنده" value={loadPct} warn={70} bad={100} /><span className="sa-sub">میانگین ۱/۵/۱۵ دقیقه: {s.load.map((n) => n.toLocaleString('fa-IR')).join(' / ')}</span></div>
       <div className="sa-kpi"><small>حافظه</small><b className="num">{fa(memUsed)}٪</b><Meter label="مصرف حافظه" value={memUsed} /><span className="sa-sub">برنامه: {MB(s.memory.rss)} از {GB(s.memory.total)}</span></div>
-      <div className="sa-kpi"><small>دیسک</small><b className="num">{s.disk ? `${fa(s.disk.usedPercent)}٪` : '—'}</b>{s.disk && <Meter label="مصرف دیسک" value={s.disk.usedPercent} />}<span className="sa-sub">{s.disk ? `${GB(s.disk.free)} آزاد` : 'نامشخص'}</span></div>
+      <div className="sa-kpi"><small>دیسک اجرای برنامه</small><b className="num">{s.disk ? `${fa(s.disk.usedPercent)}٪` : '—'}</b>{s.disk && <Meter label="مصرف دیسک اجرای برنامه" value={s.disk.usedPercent} />}<span className="sa-sub">{s.disk ? `${GB(s.disk.free)} آزاد` : 'نامشخص'}</span></div>
       <div className="sa-kpi"><small>پایگاه داده ({data.database.engine})</small><b className={data.database.ok ? '' : 'mo-bad'}>{data.database.ok ? `${data.database.pingMs.toLocaleString('fa-IR')} ms` : 'قطع'}</b><span className="sa-sub">{fa(data.runtime.queries)} کوئری · میانگین {data.runtime.avgQueryMs.toLocaleString('fa-IR')} ms</span></div>
       <div className="sa-kpi"><small>کش ({data.cache.backend === 'redis' ? 'Redis' : 'حافظهٔ داخلی'})</small><b className="num">{fa(data.cache.hitRate)}٪ برخورد</b><span className="sa-sub">{data.cache.configured && data.cache.backend !== 'redis' ? '⚠ Redis تنظیم شده ولی در دسترس نیست' : data.cache.backend === 'redis' ? `پینگ ${data.cache.pingMs.toLocaleString('fa-IR')} ms` : 'برای چند سرور، REDIS_URL را تنظیم کنید'}</span></div>
     </div>
+
+    <StorageHealth capacity={s.storage} />
 
     <section className="sa-card">
       <header className="sa-card-head"><h2>سرعت واقعی کاربران (Web Vitals، صدک ۷۵ در ۲۴ ساعت)</h2><small className="sa-sub">{fa(data.vitals.samples)} نمونه از بازدیدها</small></header>

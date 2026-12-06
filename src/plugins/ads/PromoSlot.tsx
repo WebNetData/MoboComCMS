@@ -54,9 +54,14 @@ export default function PromoSlot({ placement, className = '' }: { placement: st
   const box = useRef<HTMLDivElement>(null)
   const counted = useRef('')
 
-  useEffect(() => { setExpect(read(flag(placement)) === '1'); setClosed(read(`promo:closed:${placement}`) === '1') }, [placement])
+  useEffect(() => {
+    if (document.documentElement.dataset.studioPreview === 'on') return
+    setExpect(read(flag(placement)) === '1')
+    setClosed(read(`promo:closed:${placement}`) === '1')
+  }, [placement])
 
   useEffect(() => {
+    if (document.documentElement.dataset.studioPreview === 'on') return
     let alive = true
     askServed(placement, pathname || '/', document.documentElement.lang || 'fa').then((data) => {
       if (!alive) return

@@ -84,6 +84,19 @@ async function main() {
     const after = await usage.usageCost(started)
     assert.ok(after.cachedInputTokens >= 750)
 
+    await usage.saveUsagePolicy({ purposes: { operations: { cacheHours: 1 } } }, { req, actor })
+    const providerDraft = await ask('operations', 'reviewed draft')
+    const calls = sent.length
+    const cachedDraft = await ask('operations', 'reviewed draft')
+    const repeatedDraft = await ask('operations', 'reviewed draft')
+    assert.equal(sent.length, calls)
+    assert.equal(cachedDraft.text, providerDraft.text)
+    assert.ok(cachedDraft.observationId && repeatedDraft.observationId)
+    assert.equal(new Set([providerDraft.observationId, cachedDraft.observationId, repeatedDraft.observationId]).size, 3)
+    const cacheObservation = await prisma.aiInvocation.findUniqueOrThrow({ where: { id: cachedDraft.observationId } })
+    assert.deepEqual([cacheObservation.purpose, cacheObservation.transport, cacheObservation.status, cacheObservation.attempts],
+      ['operations', 'cache', 'SUCCEEDED', 0])
+
     // ---- a lookup that does not answer in time never holds up a request
     const t0 = Date.now()
     assert.equal(await usage.bounded(new Promise(() => {}), undefined, 60), null)

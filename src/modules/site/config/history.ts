@@ -6,7 +6,8 @@ import type { Snapshot } from '@/modules/content/domain/revisions'
 import type { SiteConfig, SiteLink, LocalText } from './types'
 import { getSiteConfigFrom, SITE_KEY } from './store'
 import { validateSite } from './validation'
-import { bundledThemes } from '@/themes/registry'
+import { bundledThemes, isSectionThemeId, themeSectionTargets } from '@/themes/registry'
+import { resolveAvailableSectionTheme, usesPackagedSectionTheme } from '@/modules/packages/server/section-themes'
 import { extensionCatalog } from '@/extensions/generated/catalog'
 import { normalizeCompanyContact } from '@/modules/site/domain/company-contact'
 import { isDeepStrictEqual } from 'node:util'
@@ -19,6 +20,7 @@ export function sitePresentation(value: SiteConfig) {
   return {
     ...(value.contact ? { contact: normalizeCompanyContact(value.contact) } : {}),
     ...pick(value, ['identity', 'version', 'brand', 'logo', 'wordmark', 'wordmarkDark', 'wordmarkHeight', 'customCss', 'automaticPageLinks', 'themeId']),
+    ...(value.sectionThemes ? { sectionThemes: pick(value.sectionThemes, themeSectionTargets) } : {}),
     ...(value.fonts ? { fonts: pick(value.fonts, ['body', 'heading']) } : {}),
     tagline: local(value.tagline), copyright: local(value.copyright),
     ...(value.copy ? { copy: Object.fromEntries(Object.entries(value.copy).map(([key, text]) => [key, local(text)])) } : {}),
@@ -32,8 +34,12 @@ export function sitePresentation(value: SiteConfig) {
 export const siteSettingsSnapshot = (value: SiteConfig) => configurationSnapshot(sitePresentation(value))
 export const siteSettingsState = async () => siteSettingsSnapshot(await getSiteConfigFrom(db, true))
 
-export function installedSiteConfiguration(value: unknown): value is SiteConfig {
-  return validateSite(value) && [...bundledThemes, ...value.themes].some(theme => theme.id === value.themeId) && !value.themes.some(theme => bundledThemes.some(bundled => bundled.id === theme.id)) && !Object.keys(value.plugins).some(id => !extensionCatalog.some(plugin => plugin.id === id))
+function validSitePresentation(value: unknown): value is SiteConfig {
+  return validateSite(value)
+    && !isSectionThemeId(value.themeId)
+    && [...bundledThemes, ...value.themes].some(theme => theme.id === value.themeId)
+    && !value.themes.some(theme => isSectionThemeId(theme.id) || isSectionThemeId(theme.extends) || bundledThemes.some(bundled => bundled.id === theme.id))
+    && !Object.keys(value.plugins).some(id => !extensionCatalog.some(plugin => plugin.id === id))
 }
 
 export async function restoreSiteSettings(id: number, snapshot: Snapshot, commit: RestoreCommit) {
@@ -42,7 +48,12 @@ export async function restoreSiteSettings(id: number, snapshot: Snapshot, commit
   let before: Snapshot = {}, after: Snapshot = {}
   await updateJsonSetting(SITE_KEY, async (stored, tx) => {
     const current = await getSiteConfigFrom(tx, true), candidate = { ...raw, plugins: current.plugins }
-    if (!installedSiteConfiguration(candidate) || !isDeepStrictEqual(sitePresentation(candidate), raw)) throw new RevisionError('نسخهٔ استودیو یا قالب نصب‌شده معتبر نیست؛ چیزی تغییر نکرد.', 422)
+    const invalid = () => new RevisionError('نسخهٔ استودیو یا قالب نصب‌شده معتبر نیست؛ چیزی تغییر نکرد.', 422)
+    if (!validSitePresentation(candidate) || !isDeepStrictEqual(sitePresentation(candidate), raw)
+        || await usesPackagedSectionTheme(candidate, tx)) throw invalid()
+    for (const target of themeSectionTargets) {
+      if (candidate.sectionThemes?.[target] && !await resolveAvailableSectionTheme(candidate, target, tx)) throw invalid()
+    }
     before = siteSettingsSnapshot(current)
     // Only presentation fields return. Unknown root metadata and extension state stay current.
     const restored = restoreKnownConfiguration(stored, sitePresentation(current), raw) as Record<string, unknown>

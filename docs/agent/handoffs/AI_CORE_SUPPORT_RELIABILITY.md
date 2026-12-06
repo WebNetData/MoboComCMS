@@ -5,6 +5,106 @@
 Settings/Identity/Audit/egress/package verifier remain canonical. No schema or
 dependency change, new shared platform service, production deploy or release.
 
+## Observed response evaluation
+
+Operations draft suggestions record validation on their existing AI invocation.
+The outcome distinguishes a valid draft format, rejected output and source or
+authorization changes discovered after the provider returned. Only the matching
+successful invocation can be finalized, once. Support keeps the grounding
+outcomes produced by the existing support owner. Draft validation does not
+measure factual accuracy.
+
+The AI monitoring screen compares observed checks by purpose, model and
+transport. It displays the evaluated denominator, accepted and rejected
+outcomes, cases needing clarification, excluded cases and missing outcomes.
+Only API responses with both token counts and a configured model price enter
+the cost estimate. Personal transports report unknown cost and cache hits
+report no provider call. The report uses existing permissions and invocation
+records and never sends a request to a provider. The API limits the display to
+the 25 largest groups and marks truncation.
+
+AI telemetry, management actions and usage suites passed on PostgreSQL 17
+after all 296 migrations, as a non-root offline Linux user. TypeScript,
+source, architecture and security checks passed. The broader 124-case
+Linux AI suite passed after updating its old engineering repair fixture to
+exercise the Package routing fence. React Doctor reported zero errors and
+two advisories in the monitored components. Scoped Semgrep reported zero
+findings on four files. The local production build passed. Chromium used
+the real monitoring API and seeded PostgreSQL data with no provider call.
+Guest access was refused and purpose filters worked at 1,440 px light and
+dark, 390 px dark and 320 px light, with zero findings in four scoped axe
+checks and no panel overflow. Figma was unavailable. The report uses the
+checked-in MoboCom tokens. Browser evidence is in
+`var/platform-phase-0/ai-evaluation-browser/`.
+
+This slice covers observed support and reviewed operations responses.
+Comparative live provider benchmarks remain unverified.
+
+## Human feedback on reviewed drafts
+
+The approved ticket workflow offers two ratings after a draft has a recorded,
+successful format check. A 15-minute signed receipt binds the vote to the
+current reviewer, review version, finding, target version and command. Editing
+the draft, refreshing its targets or changing the selection clears the prompt
+in the editor. Feedback applies to the draft as generated. Rating has no
+effect on the ticket workflow.
+
+The existing AI invocation stores the choice and the existing Admin audit
+records the first vote. The write validates current scope and claims the
+invocation in one transaction. An identical retry is accepted and a different
+choice for the same draft conflicts. The feedback submission carries the
+signed receipt and selection metadata without draft text. If operations answer
+caching is configured, each cache hit has its own invocation and can receive
+its own rating. Monitoring shows the counts separately from the format check
+and estimated cost.
+
+An additive nullable column and a PostgreSQL check preserve earlier invocation
+rows and constrain ratings to successful operations drafts with valid format.
+Roll back the application to hide the rating UI and preserve existing votes
+in storage. Leave the additive migration applied.
+
+The AI telemetry, management action and usage suites passed on PostgreSQL 17
+with all 297 migrations, as a non-root Linux user. They verified the feedback
+receipt expiry, draft and command binding, stale targets, repeat and conflicting
+votes, rejection of extra text, one audit record, allowed database values,
+the monitoring counts and separate cached draft observations. TypeScript,
+architecture, source security invariants, schema parity and the release migration
+manifest passed. The combined offline AI and autofill run passed 122 cases.
+React Doctor reported zero errors and an advisory on complexity in the
+reviewed action component.
+
+The local production build passed. Chromium exercised the real review, draft,
+feedback and monitoring endpoints with a synthetic provider and a dedicated
+PostgreSQL fixture. It registered both choices by keyboard, kept focus on the
+selected control and removed the prompt after editing at 1,440 px light,
+390 px dark and 320 px light. PostgreSQL held two useful and one needs-changes
+vote, and no ticket message was sent. The monitoring row displayed those
+counts at 320 px. Guest writes were refused. Four scoped axe checks had zero
+violations and the inspected panels had no horizontal overflow. The controls
+use checked-in MoboCom tokens. Browser evidence is in
+`var/platform-phase-0/ai-feedback-browser/`.
+
+## Appearance signal in the management desk — 2026-12-05
+
+Staff with `settings.manage` see an Appearance section in the existing
+management desk. It counts saved Section palette choices that currently
+inherit because the selected palette is unavailable. The same resolver
+drives Studio and rendering. The desk exposes a number, fixed Persian
+labels and the Studio link. A report carries no package identifier or
+license details and requires no provider call.
+
+Six connected suites passed on an isolated PostgreSQL 17 database,
+including the management reader, scheduled review and action regressions.
+The signed repository fixture checked zero for an eligible assignment,
+one after certificate expiry, zero after renewal and omission for
+unrelated permissions. On the exact 320.3-second production build,
+Chromium revoked a synthetic grant, observed the new Appearance card
+and verified its link to Visual Studio. The card had zero scoped axe
+violations. Receipt and capture are in
+`var/platform-phase-0/repository-section-browser`. Rollback removes the
+Appearance indicator from the desk. Palette assignments and history are
+owned by Studio and the existing package and repository modules.
+
 ## Findings and delivered scope
 
 - PARTIAL AI visibility: the existing purpose registry already integrates Admin

@@ -6,6 +6,12 @@ export interface GitApplyPlan {
   changed: boolean
   url?: string
 }
+export interface CodeBuildProof {
+  base: string
+  artifact: string
+  dependencies: string
+  validatedAt: string
+}
 export interface CodeApplyOperation {
   id: string
   fingerprint: string
@@ -15,6 +21,7 @@ export interface CodeApplyOperation {
   startedAt: string
   /** No credentials, webhook URLs or private file contents in this receipt. */
   git?: GitApplyPlan
+  build?: CodeBuildProof
   local?: { before: string | null }
   deploy?: 'claimed' | 'accepted' | 'failed' | 'unknown'
   intent?: 'cancel'
@@ -33,6 +40,9 @@ export function isCodeApplyOperation(value: unknown): value is CodeApplyOperatio
   if (op.git && (!sha(op.git.head) || !sha(op.git.commit) || typeof op.git.changed !== 'boolean'
     || op.git.url !== undefined && (typeof op.git.url !== 'string' || op.git.url.length > 500))) return false
   if (op.local && op.local.before !== null && !hash(op.local.before)) return false
+  if (op.build !== undefined && (!op.build || op.mode !== 'git' || !sha(op.build.base)
+    || !hash(op.build.artifact) || !hash(op.build.dependencies) || typeof op.build.validatedAt !== 'string'
+    || !Number.isFinite(Date.parse(op.build.validatedAt)) || (op.git && op.git.head !== op.build.base))) return false
   if (op.mode === 'git' ? op.local !== undefined : op.git !== undefined || op.deploy !== undefined) return false
   return op.phase === 'prepared' || op.phase === 'cancelled' || (op.mode === 'git' ? !!op.git : !!op.local)
 }

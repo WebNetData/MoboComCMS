@@ -61,10 +61,11 @@ test('rate limiter blocks over the limit and resets after the window', async () 
 })
 
 test('web vitals: percentiles and Google thresholds', () => {
-  const m = load('src/modules/operations/server/monitoring', {
+  const loadMonitoring = require('./connected-source-loader.cjs')({
     '@/platform/database/prisma': { db: {} }, 'node:os': require('node:os'), 'node:fs/promises': require('node:fs/promises'),
     '@/modules/operations/server/queue': { queueOverview: async () => ({}) },
   })
+  const m = loadMonitoring('src/modules/operations/server/monitoring.ts')
   assert.equal(m.percentile([], 75), 0)
   assert.equal(m.percentile([100, 200, 300, 400], 75), 300)
   assert.equal(m.percentile([5], 99), 5)

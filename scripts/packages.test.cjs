@@ -17,9 +17,286 @@ function load(relative) {
   cache.set(file, mod.exports)
   return mod.exports
 }
-const { parseManifest, validPackagePath, normalizeEntries, PACKAGE_LIMITS } = load('src/modules/packages/domain/format.ts')
+const { parseManifest, isSectionPalette, validPackagePath, normalizeEntries, PACKAGE_LIMITS } = load('src/modules/packages/domain/format.ts')
 const { sanitizePackageHtml, sanitizePackageCss, renderPlaceholders } = load('src/modules/packages/domain/sanitize.ts')
 const { readZip, writeZip } = load('src/modules/packages/domain/zip.ts')
+const { sourceMatches, replaceSourceMatches } = load('src/modules/packages/domain/editor-search.ts')
+const { comparePackageText } = load('src/modules/packages/domain/editor-diff.ts')
+const { fileFingerprint, reviewToken } = load('src/modules/packages/domain/code-snapshot.ts')
+const { readBuildInputBundle } = load('src/modules/packages/domain/build-input.ts')
+
+test('isolated build input checks the trusted destination and exact staged bytes', () => {
+  const files = new Map([
+    ['manifest.json', Buffer.from(JSON.stringify({ id: 'build-input-fixture', name: 'Package', version: '1.0.0', kind: 'plugin', runtime: 'code', apiVersion: 1 }))],
+    ['index.ts', Buffer.from('export const label = "موبوکام"\r\n')],
+  ])
+  const pinned = { repo: 'owned/fixture', branch: 'main', target: 'a'.repeat(64) }
+  const directory = 'src/plugins/build-input-fixture'
+  const fingerprint = fileFingerprint(files)
+  const descriptor = { profile: 'mobocom.package-build-input.v1', packageId: 'build-input-fixture',
+    kind: 'plugin', version: '1.0.0', target: pinned.target, reviewed: reviewToken('build-input-fixture', fingerprint, pinned.target),
+    destination: { repo: pinned.repo, branch: pinned.branch, directory },
+  }
+  const encode = (items, details = descriptor) => ({ descriptor: Buffer.from(JSON.stringify(details)).toString('base64url'), archive: writeZip(items).toString('base64') })
+  const accepted = readBuildInputBundle(encode(files), pinned)
+  assert.equal(accepted.directory, directory)
+  assert.equal(accepted.fingerprint, fingerprint)
+  assert.deepEqual(accepted.files, files)
+  assert.throws(() => readBuildInputBundle(encode(files), { ...pinned, branch: 'other' }), /pinned destination/)
+  assert.throws(() => readBuildInputBundle(encode(files), { ...pinned, target: 'b'.repeat(64) }), /pinned destination/)
+  const edited = new Map(files).set('index.ts', Buffer.from('export const label = "موبوکام"\n'))
+  assert.throws(() => readBuildInputBundle(encode(edited), pinned), /reviewed bytes/)
+  assert.throws(() => readBuildInputBundle(encode(files, { ...descriptor, destination: { ...descriptor.destination, directory: 'src/plugins/other' } }), pinned), /reviewed input/)
+  assert.throws(() => readBuildInputBundle(encode(new Map(files).set('../index.ts', Buffer.from('fixture'))), pinned), /build path/)
+})
+
+test('a sealed package source candidate matches the branch, exact files, base and lock', (t) => {
+  const { tmpdir } = require('node:os')
+  const { createHash, generateKeyPairSync, sign } = require('node:crypto')
+  const { pinnedGit } = require('./engineering/package-host-input.cjs')
+  const { verifyPackageSource } = require('./engineering/verify-package-candidate.cjs')
+  const repositoryPath = fs.mkdtempSync(path.join(tmpdir(), 'mobocom-candidate-'))
+  t.after(() => fs.rmSync(repositoryPath, { recursive: true, force: true }))
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const config = { repositoryPath, repo: 'owned/fixture', branch: 'main', target: '4'.repeat(64),
+    publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64') }
+  const git = (...args) => pinnedGit(config, ['-c', 'user.name=Candidate Fixture', '-c', 'user.email=fixture@example.test',
+    '-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args])
+  const head = () => git('rev-parse', 'HEAD').toString('ascii').trim()
+  git('init', '-q')
+  const lock = Buffer.from('{"lockfileVersion":3}\n')
+  fs.writeFileSync(path.join(repositoryPath, 'package-lock.json'), lock)
+  fs.writeFileSync(path.join(repositoryPath, 'README.md'), 'Base\n')
+  git('add', '.')
+  git('commit', '-qm', 'Baseline')
+  const base = head()
+  const id = 'deployment-candidate'
+  const kind = 'plugin'
+  const version = '1.0.0'
+  const directory = `src/plugins/${id}`
+  fs.mkdirSync(path.join(repositoryPath, directory, 'components'), { recursive: true })
+  const files = new Map([
+    ['manifest.json', Buffer.from(JSON.stringify({ id, name: 'Candidate', version, kind, runtime: 'code', apiVersion: 1 }))],
+    ['components/label.ts', Buffer.from('export const label = "موبوکام"\r\n')],
+  ])
+  for (const [name, bytes] of files) fs.writeFileSync(path.join(repositoryPath, directory, name), bytes)
+  git('add', '.')
+  git('commit', '-qm', 'Reviewed files')
+  const commit = head()
+  const reviewed = reviewToken(id, fileFingerprint(files), config.target)
+  const descriptor = { profile: 'mobocom.package-build-input.v1', reviewed, packageId: id, kind, version, target: config.target,
+    destination: { repo: config.repo, branch: config.branch, directory } }
+  const bundle = { descriptor: Buffer.from(JSON.stringify(descriptor)).toString('base64url'), archive: writeZip(files).toString('base64') }
+  const claims = { profile: 'mobocom.package-isolated-build.v1', reviewed, base, artifact: 'a'.repeat(64),
+    dependencies: createHash('sha256').update(lock).digest('hex'), validatedAt: new Date().toISOString() }
+  const receipt = overrides => {
+    const payload = Buffer.from(JSON.stringify({ ...claims, ...overrides })).toString('base64url')
+    return payload + '.' + sign(null, Buffer.from(payload, 'ascii'), privateKey).toString('base64url')
+  }
+  const request = { bundle, commit, receipt: receipt() }
+  const proof = verifyPackageSource(config, request)
+  assert.equal(proof.base, base)
+  assert.equal(proof.commit, commit)
+  assert.equal(proof.artifact, claims.artifact)
+  assert.equal(proof.tree, git('rev-parse', 'HEAD^{tree}').toString('ascii').trim())
+  assert.equal(verifyPackageSource(config, { ...request, receipt: receipt({ base: commit }) }).base, commit)
+  assert.throws(() => verifyPackageSource(config, { ...request, receipt: receipt({ dependencies: 'b'.repeat(64) }) }), /dependency lock/)
+  assert.throws(() => verifyPackageSource(config, { ...request, receipt: receipt({ reviewed: 'f'.repeat(64) }) }))
+
+  const file = path.join(repositoryPath, directory, 'components/label.ts')
+  fs.writeFileSync(file, 'export const label = "Changed"\n')
+  git('commit', '--amend', '-aq', '--no-edit')
+  assert.throws(() => verifyPackageSource(config, request), /current pinned branch/)
+  assert.throws(() => verifyPackageSource(config, { ...request, commit: head() }), /bytes differ/)
+
+  fs.writeFileSync(file, files.get('components/label.ts'))
+  fs.writeFileSync(path.join(repositoryPath, 'README.md'), 'Outside the package\n')
+  git('commit', '--amend', '-aq', '--no-edit')
+  assert.throws(() => verifyPackageSource(config, { ...request, commit: head() }), /outside the reviewed package/)
+
+  fs.writeFileSync(path.join(repositoryPath, 'README.md'), 'Base\n')
+  git('add', '.')
+  git('update-index', '--chmod=+x', `${directory}/components/label.ts`)
+  git('commit', '--amend', '-q', '--no-edit')
+  assert.throws(() => verifyPackageSource(config, { ...request, commit: head() }), /unsupported package entries/)
+  git('update-index', '--chmod=-x', `${directory}/components/label.ts`)
+  git('commit', '-qm', 'Gained an untested parent')
+  assert.throws(() => verifyPackageSource(config, { ...request, commit: head() }), /directly follow the tested base/)
+})
+
+test('host-side owner approval is specific to the candidate, action and expiry', () => {
+  const { randomUUID } = require('node:crypto')
+  const { assertPackageApproval } = require('./engineering/package-activation-host.cjs')
+  const candidate = { id: randomUUID(), packageId: 'approved-package', target: '1'.repeat(64),
+    artifact: '2'.repeat(64), dependencies: '3'.repeat(64), reviewed: '4'.repeat(64), base: '5'.repeat(40), headSha: '6'.repeat(40) }
+  const now = 1761000000000
+  const approval = { ...candidate, operation: 'promote', expiresAt: now + 60_000 }
+  assert.deepEqual(assertPackageApproval(candidate, 'promote', approval, now), approval)
+  for (const field of Object.keys(candidate)) {
+    assert.throws(() => assertPackageApproval(candidate, 'promote', { ...approval, [field]: 'mismatch' }, now), /Fresh owner approval/)
+  }
+  assert.throws(() => assertPackageApproval(candidate, 'rollback', approval, now), /Fresh owner approval/)
+  assert.throws(() => assertPackageApproval(candidate, 'promote', approval, approval.expiresAt), /Fresh owner approval/)
+})
+
+test('package host switching keeps the old route on failure and reconciles a verified cutover once', async () => {
+  const { settlePackageSwitch, switchPackageRuntime } = require('./engineering/package-runtime-switch.cjs')
+  const native = { id: 'native', port: 3000, previous: null }
+  const candidate = { id: 'fixture' }
+  const release = { id: candidate.id, port: 3101, previous: native }
+  const observed = []
+  let active = native, proxy = native.port, pending = null
+  let deny = false, denyAfterReady = false, unhealthy = false, failCandidateRoute = false, failRestore = false, auditUnavailable = false, tamperNative = false
+  const host = {
+    pending: () => pending, active: () => active, proxyPort: () => proxy,
+    save: value => { pending = value }, clear: () => { pending = null }, mark: value => { active = value },
+    updatePhases: () => {},
+    authorize() { assert.equal(deny, false, 'owner approval expired') },
+    verify(value) { assert.ok(!tamperNative || value !== native, 'retained code changed') },
+    ready(value) {
+      assert.ok(!unhealthy || value !== release, 'candidate is unhealthy')
+      if (denyAfterReady) deny = true
+    },
+    publicReady(value) {
+      assert.equal(value.port, proxy)
+      assert.ok(!failCandidateRoute || value !== release, 'proxy hit the wrong runtime')
+      assert.ok(!failRestore || value !== native, 'previous routing could not be verified')
+    },
+    switchProxy(port) { proxy = port },
+    observe(value, operation) {
+      assert.ok(!auditUnavailable, 'audit store unavailable')
+      assert.equal(value, candidate)
+      observed.push(operation)
+      return { state: operation === 'promote' ? 'active' : 'rolled-back' }
+    },
+  }
+  const promote = () => switchPackageRuntime(host, candidate, 'promote', async () => release)
+  const rollback = () => switchPackageRuntime(host, candidate, 'rollback', async current => current.previous)
+  tamperNative = true
+  await assert.rejects(promote, /retained code changed/)
+  tamperNative = false
+  unhealthy = true
+  await assert.rejects(promote, /candidate is unhealthy/)
+  unhealthy = false
+  denyAfterReady = true
+  await assert.rejects(promote, /owner approval expired/)
+  denyAfterReady = deny = false
+  assert.equal(proxy, native.port)
+  assert.equal(pending, null)
+
+  failCandidateRoute = failRestore = true
+  await assert.rejects(promote, /previous routing could not be verified/)
+  assert.equal(pending.phase, 'switching')
+  await assert.rejects(promote, /needs reconciliation/)
+  failRestore = failCandidateRoute = false
+  assert.deepEqual(await settlePackageSwitch(host, pending), { state: 'restored', active: native.id })
+  assert.deepEqual(observed, [])
+  assert.equal(pending, null)
+
+  auditUnavailable = true
+  await assert.rejects(promote, /audit store unavailable/)
+  assert.equal(pending.phase, 'routed')
+  assert.equal(active, release)
+  auditUnavailable = false
+  assert.deepEqual(await settlePackageSwitch(host, pending), { state: 'active', active: release.id })
+  assert.equal(pending, null)
+  tamperNative = true
+  await assert.rejects(rollback, /retained code changed/)
+  assert.equal(proxy, release.port)
+  tamperNative = false
+  assert.deepEqual(await rollback(), { state: 'rolled-back', active: native.id })
+  assert.equal(proxy, native.port)
+  assert.deepEqual(observed, ['promote', 'rollback'])
+})
+
+test('editor compares independent line changes and retains both original text sequences', () => {
+  const first = 'عنوان\r\nنسخهٔ قبلی\r\nثابت\nپایان'
+  const second = 'عنوان\r\nنسخهٔ تازه\r\nثابت\nبخش افزوده\nپایان'
+  const { before, after } = comparePackageText(first, second)
+  assert.equal(before.lines.map(line => line.text).join(''), first)
+  assert.equal(after.lines.map(line => line.text).join(''), second)
+  assert.deepEqual(before.lines.filter(line => line.changed).map(line => line.text), ['نسخهٔ قبلی\r\n'])
+  assert.deepEqual(after.lines.filter(line => line.changed).map(line => line.text), ['نسخهٔ تازه\r\n', 'بخش افزوده\n'])
+})
+
+test('editor comparison bounds large excerpts near the first change', () => {
+  const header = 'قبلی\n'.repeat(10_000)
+  const tail = 'پایان\n'.repeat(10_000)
+  const { before, after } = comparePackageText(header + 'کهنه\n' + tail, header + 'تازه\n' + tail)
+  for (const view of [before, after]) {
+    assert.ok(view.excerpt)
+    assert.ok(view.lines.length <= 400)
+  }
+  assert.deepEqual(before.lines.filter(line => line.changed).map(line => line.text), ['کهنه\n'])
+  assert.deepEqual(after.lines.filter(line => line.changed).map(line => line.text), ['تازه\n'])
+})
+
+test('editor comparison handles identical, empty and missing files', () => {
+  const same = comparePackageText('a\nb', 'a\nb')
+  assert.ok([...same.before.lines, ...same.after.lines].every(line => !line.changed))
+  assert.deepEqual(comparePackageText(null, 'a\n').after.lines, [{ text: 'a\n', changed: true }])
+  assert.deepEqual(comparePackageText('', null).before.lines, [])
+})
+
+test('editor finds literal Persian text and punctuation using textarea offsets', () => {
+  const text = '🎵 متن.* و متن.*'
+  assert.deepEqual(sourceMatches(text, 'متن.*'), [3, 11])
+  assert.deepEqual(sourceMatches(text, '.*'), [6, 14])
+  assert.deepEqual(sourceMatches(text, 'ندارد'), [])
+  assert.deepEqual(sourceMatches(text, ''), [])
+  assert.deepEqual(sourceMatches('aaaaa', 'aa'), [0, 2])
+})
+
+test('editor replaces one match or all matches without expanding replacement syntax', () => {
+  const text = 'X[name] Y[name]'
+  const query = '[name]'
+  const offsets = sourceMatches(text, query)
+  assert.equal(replaceSourceMatches(text, query, '$&', offsets.slice(1)), 'X[name] Y$&')
+  assert.equal(replaceSourceMatches(text, query, '', offsets), 'X Y')
+})
+
+test('editor checks the resulting character cap before replacing', () => {
+  const text = 'x'.repeat(PACKAGE_LIMITS.maxTextFileChars)
+  assert.equal(replaceSourceMatches(text, 'x', 'xx', [0]), null)
+  assert.equal(replaceSourceMatches(text, 'x', '', [0]).length, text.length - 1)
+})
+
+test('linked section palettes accept bounded overrides and retain a direct parent', () => {
+  const design = { sectionTarget: 'music', sectionParent: 'music-jade', overrides: { lightColors: { accent: '#285767' }, radius: 0 } }
+  const child = { id: 'my-child', name: 'فرزند', version: '1.0.0', kind: 'theme', design }
+  const files = new Set(['manifest.json'])
+  assert.deepEqual(parseManifest(child, files).design, design)
+  for (const invalid of [
+    { ...design, sectionParent: child.id },
+    { ...design, distribution: 'repository' },
+    { ...design, overrides: { radius: -1 } },
+    { ...design, overrides: { colors: { accent: 'red' } } },
+    { ...design, overrides: { colors: { unknown: '#285767' } } },
+    { ...design, overrides: { surface: '#285767' } },
+  ]) assert.throws(() => parseManifest({ ...child, design: invalid }, files), /child section palette/)
+  assert.throws(() => parseManifest({ ...child, design: { ...design, sectionTarget: undefined } }, files), /section target/)
+  assert.throws(() => parseManifest(child, new Set(['manifest.json', 'child.css'])), /root README.md/)
+})
+
+test('section palettes are scoped, accessible, and strictly declarative', () => {
+  const dark = { background: '#101D1B', surface: '#1B2B28', accent: '#91DBB7', text: '#F0FAF4', muted: '#BED1C6', border: '#50695E' }
+  const light = { background: '#F0F8F3', surface: '#FFFFFF', accent: '#176943', text: '#1C3027', muted: '#4C6658', border: '#BED1C4' }
+  const manifest = { id: 'my-music', name: 'Music', version: '1.0.0', kind: 'theme', requiresCore: '^1.0.0', design: { sectionTarget: 'music', radius: 16, colors: dark, lightColors: light } }
+  const files = new Set(['manifest.json', 'ReadMe.Md'])
+  assert.equal(parseManifest(manifest, files).design.sectionTarget, 'music')
+  assert.equal(isSectionPalette(dark), true)
+  assert.equal(isSectionPalette({ ...dark, extra: '#000000' }), false)
+  assert.equal(isSectionPalette({ ...dark, muted: '#222222' }), false)
+  const inherited = Object.assign(Object.create({ border: '#50695E' }), { ...dark }); delete inherited.border; inherited.extra = '#000000'
+  assert.equal(isSectionPalette(inherited), false)
+  for (const design of [{ ...manifest.design, sectionTarget: null }, { ...manifest.design, sectionTarget: 'unknown' }, { ...manifest.design, extends: 'clean' }, { ...manifest.design, lightColors: undefined }, { ...manifest.design, colors: { ...dark, text: '#111111' } }, { ...manifest.design, extra: true }]) assert.throws(() => parseManifest({ ...manifest, design }, files))
+  for (const key of ['slots', 'styles', 'pages', 'components', 'settings', 'requires', 'dependencyVersions', 'requiresCapabilities', 'solutionPack', 'unknown']) assert.throws(() => parseManifest({ ...manifest, [key]: [] }, files))
+  for (const invalidFiles of [['manifest.json', 'src/x.ts'], ['manifest.json', 'nested/README.md'], ['manifest.json', 'README.md', 'readme.md'], ['MANIFEST.json']]) assert.throws(() => parseManifest(manifest, new Set(invalidFiles)))
+  assert.throws(() => parseManifest({ ...manifest, runtime: 'code' }, files))
+  assert.throws(() => parseManifest({ ...manifest, kind: 'plugin' }, files))
+  const { sectionTarget, ...legacyDesign } = manifest.design
+  assert.equal(parseManifest({ ...manifest, design: legacyDesign, styles: [] }, files).design.sectionTarget, undefined)
+})
 
 test('customer Solution Pack examples retain their configuration across the distributable ZIP', () => {
   for (const id of ['solution-editorial', 'solution-shop-services', 'solution-business-starter']) {

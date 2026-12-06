@@ -11,6 +11,7 @@ import { isLivePost, livePostWhere } from '@/modules/journal/domain/journal'
 import { incrementPostViews } from '@/modules/journal/server/views'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
+import { moduleGuard } from '@/extensions/server/modules'
 
 /** Members-only and paid article bodies are reduced to a teaser for everyone who may not read them. */
 async function gatePosts<T extends { id?: number; access?: string; content?: string; contentEn?: string }>(posts: T[]): Promise<(T & { locked?: boolean })[]> {
@@ -28,6 +29,10 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams
   const type = sp.get('type') || ''
   const section = type === 'post' || type === 'posts' ? 'journal' : type === 'products' ? 'store' : null
+  if (section === 'journal') {
+    const unavailable = await moduleGuard(section)
+    if (unavailable) return unavailable
+  }
   if (section && (await closedSectionPlugins()).has(section)) return err('not found', 404)
 
   if (type === 'navpages') {

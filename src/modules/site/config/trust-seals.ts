@@ -5,6 +5,14 @@
 export type TrustSealKind = 'enamad' | 'samandehi' | 'custom'
 export type TrustSeal = { id: string; kind: TrustSealKind; title: string; href: string; image: string; enabled: boolean }
 export type TrustSealsConfig = { enabled: boolean; title: string; seals: TrustSeal[] }
+export type VisibleTrustSeals = { title: string; seals: Omit<TrustSeal, 'enabled'>[] }
+export type TrustSealPreview = { title: string; seals: Omit<TrustSeal, 'enabled' | 'href'>[] }
+export type TrustSealChange = {
+  id: string
+  before: Pick<TrustSeal, 'title' | 'enabled'> | null
+  after: Pick<TrustSeal, 'title' | 'enabled'> | null
+  fields: ('title' | 'enabled' | 'kind' | 'image' | 'href' | 'position')[]
+}
 
 export const DEFAULT_TRUST_SEALS: TrustSealsConfig = { enabled: true, title: 'مجوزها و نمادهای اعتماد', seals: [] }
 
@@ -70,3 +78,27 @@ export function normalizeTrustSeals(input: unknown): TrustSealsConfig {
 
 /** What the public footer renders. */
 export const visibleSeals = (config: TrustSealsConfig) => config.enabled ? config.seals.filter((seal) => seal.enabled) : []
+
+export function projectTrustSeals(config: TrustSealsConfig): VisibleTrustSeals {
+  return { title: config.title, seals: visibleSeals(config).map(({ id, kind, title, href, image }) => ({ id, kind, title, href, image })) }
+}
+
+export function compareTrustSeals(before: TrustSealsConfig, after: TrustSealsConfig): TrustSealChange[] {
+  const index = (list: TrustSeal[]) => new Map(list.map((seal, position) => [seal.id, { seal, position }]))
+  const previous = index(before.seals), current = index(after.seals)
+  const label = (seal: TrustSeal | undefined) => seal ? { title: seal.title, enabled: seal.enabled } : null
+  const changes: TrustSealChange[] = []
+  for (const id of new Set([...current.keys(), ...previous.keys()])) {
+    const old = previous.get(id), next = current.get(id)
+    const fields: TrustSealChange['fields'] = []
+    if (old && next) {
+      for (const field of ['title', 'enabled', 'kind', 'image', 'href'] as const) {
+        if (old.seal[field] !== next.seal[field]) fields.push(field)
+      }
+      if (old.position !== next.position) fields.push('position')
+      if (!fields.length) continue
+    }
+    changes.push({ id, before: label(old?.seal), after: label(next?.seal), fields })
+  }
+  return changes
+}

@@ -1,5 +1,6 @@
 import { validSiteIdentity } from '../domain/site-identity'
 import type { SiteConfig, ThemeManifest } from './types'
+import { themeSectionTargets } from './types'
 import { MENU_DEPTH, MENU_ITEMS } from './menus'
 import { validCompanyContact } from '../domain/company-contact'
 
@@ -53,6 +54,7 @@ export function validateSite(v: unknown): v is SiteConfig {
   if (![v.navigation, v.footer].every(validateMenu)) return false
   if ([v.footerExplore, v.footerAccount].some(menu => menu !== undefined && !validateMenu(menu))) return false
   if (v.automaticPageLinks !== undefined && typeof v.automaticPageLinks !== 'boolean') return false
+  if (v.sectionThemes !== undefined && (!record(v.sectionThemes) || Object.keys(v.sectionThemes).some(key => !themeSectionTargets.some(target => target === key)) || Object.values(v.sectionThemes).some(id => typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,49}$/.test(id)))) return false
   if (!text(v.themeId, 50) || !Array.isArray(v.themes) || v.themes.length > 20 || !v.themes.every(validateTheme) || new Set(v.themes.map((t: ThemeManifest) => t.id)).size !== v.themes.length) return false
   if (!record(v.plugins) || Object.keys(v.plugins).length > 50 || !Object.entries(v.plugins).every(([k, enabled]) => /^[a-z][a-z0-9-]{1,60}$/.test(k) && typeof enabled === 'boolean')) return false
   if (!Array.isArray(v.sections) || v.sections.length > 30 || new Set(v.sections.map((s: any) => s?.id)).size !== v.sections.length) return false

@@ -1,5 +1,181 @@
 # Commercial module isolation — owner2026-11-15
 
+## Signed Section palettes — 2026-12-05
+
+The existing Repository publishes Section palette archives declared with
+`design.distribution: repository`. The additive release column records one
+target across surviving versions. The existing reservation and recovery
+claims compare that target against validated ZIP contents. The vendor
+negotiates support on the catalogue, product and download endpoints and
+signs the target, core range, entitlement mode and artifact identity.
+Existing clients continue to receive their supported release formats.
+
+The installed site verifies the pinned key, release claim, archive and
+current license before committing a package and Repository receipt.
+Direct upload and the package editor cannot convert a signed package
+into a locally admitted palette. Public rendering checks persisted
+entitlement without a vendor request. An unexpired certificate survives
+temporary transport failure. Confirmed revocation, expired proof, changed
+site, disconnection or disabled Repository returns the affected section to
+inheritance while preserving the choice, file and audit history. The
+existing update cutoff still controls newer downloads. The underlying
+certificate verifier now rejects malformed active date windows before
+acquisition and keeps the last valid certificate on malformed refresh.
+
+- Isolated PostgreSQL 17 applied migration
+  `20270523120000_repository_section_palette` both after the previous
+  release on the browser database and in a new 295-migration database
+  owned by the non-superuser test role. Nine connected suites passed
+  for signed Section publication and acquisition, local ZIP compatibility,
+  paid entitlement, release reservation, recovery and archive integrity.
+  The separate license-map run exercised invalid dates, accepted date
+  expiry and confirmed revocation. Fifty-four scoped unit tests passed.
+- The production build passed in 358.5 seconds, including TypeScript and
+  1,043 runtime manifests. Schema parity, required release-manifest checks,
+  source imports, architecture, security and audit checks passed.
+  Spectral accepted the [negotiation contract](../../specs/section-theme-assignments/repository-palette.openapi.yaml).
+  Scoped React Doctor found zero errors and five warnings on the selected
+  components.
+- Chromium used a real local vendor and installed-site HTTP boundary.
+  The old download returned 404. The synthetic grant activated and the
+  repository card installed the palette through the keyboard. Studio
+  previewed it, then applied it to a populated Persian RTL article at
+  390 px. The vendor revoked it and refresh returned the article to its
+  original colors. The saved assignment and signed package remained.
+  The tested Repository card and article had zero scoped axe violations.
+  Inspected captures and the receipt are under
+  `var/platform-phase-0/repository-section-browser`.
+
+To roll back appearance, select inheritance in Studio. To withdraw a
+commercial version, unpublish it through Repository, retaining the release
+row, certificate history and archive. Unpublish Section releases before
+running an older vendor build that predates format negotiation. This
+slice verifies local signing, grants and acquisition. New subscription
+billing terms and live rollout remain open.
+
+## First-owner install and Magazine lifecycle — 2026-12-04
+
+The first-owner install put brand and module settings through independent database
+writes and treated a rejected module choice as a warning. A disposable install
+proved that choosing Resellers with VPN disabled still created the first owner
+and closed setup. Setup now commits the chosen states, brand, system roles and
+first owner in one transaction through the existing Settings and Extensions
+owners. A rejected selection rolls back and the wizard stays open for correction.
+The installed lock and cache invalidation follow commit. Host-listener cleanup
+can still report a warning after a successful install.
+
+A production build reproduced a 500 on the installer with no schema because the
+proxy tried to read ordinary routing and section-access settings. The existing
+setup gate now hands the installer and necessary assets through with the same
+request nonce and headers before loading site policy. The main-origin guard and
+the install route's token, strict limits and origin checks still apply. The
+wizard reads effective defaults from the canonical extension runtime, so it
+does not preselect Resellers when its VPN dependency is off.
+
+Magazine's shared CMS article/category endpoints, public CMS list/detail and
+staff comment moderation now use its existing module guard. Core CMS page
+operations use their existing permissions. Operations pauses both Magazine
+notification intents while the module is disabled, preserves their queue rows,
+and resumes them on a later pass after reactivation. Other work can advance in
+the same scheduler pass. Rows and permissions have the same schema and owners.
+
+Local PostgreSQL 17 applied all 294 migrations to fresh databases, with the
+application and migration commands running as UID 1000 and without a `.env`.
+`core-magazine-install.connected` proved rollback and retry, only Magazine
+enabled among selectable modules, unchanged article/comment rows, preservation
+of both queued intents and delivery once after reactivation.
+`web-operations.connected` and `journal-notification-intents.connected` passed
+separately. The 37 scoped installer, Inbox, scheduling and job tests and 128
+content/navigation checks passed. Source syntax, types, architecture, security,
+audit and diff checks passed at their scoped snapshots.
+
+Build `9124c08c` passed production webpack, TypeScript and runtime traces in
+326.3 seconds on the isolated Linux UID 1000 runtime. Chromium at 390 px used
+the actual wizard over local HTTPS. It started with no tables, created the
+schema, rejected the incompatible selection with 409 and recovered in the same
+wizard. The first owner signed in with the normal login form. `/install` and its
+API closed. Magazine and Core opened in Persian RTL without horizontal overflow
+on the assessed pages. A real CMS publish supplied the article. Store, Music,
+Forum and Software returned 404 when unselected. Magazine pages, the public CMS
+list/detail, staff categories/comments and article read/write/bulk returned 404
+when it was disabled. Core Admin and readiness still answered. Reactivating
+through the audited extensions API restored the same article ID, slug, body,
+status and author. PostgreSQL confirmed 294 migrations, one administrator, one
+published fixture article, zero refused creations and both module audit rows.
+The scenario lives in `scripts/core-magazine-install.browser.cjs`. A dev-mode
+run proved setup but did not complete login. The result above is the production
+browser run, with visible controls selected after hydration.
+
+In follow-up `77a424dd`, the Inbox dispatcher defers email,
+SMS and push while the module is disabled and leaves their queue rows and
+attempt counts intact. In a separate disposable PostgreSQL run, all six
+pre-existing copies remained queued while Magazine was off. The scheduler tried
+them again after reactivation and each reached its synthetic transport once.
+Running that same assertion on the previous dispatcher reached all six synthetic
+transports while Magazine was off, which reproduced the fault.
+
+After the checks, removed the three disposable containers, their volumes, the
+private test network and generated fixture credentials. The existing local app
+on port 3000 still returned readiness 200.
+
+The daily Inbox digest previously sent Magazine titles after deactivation,
+including titles in mixed digests and complete Magazine-only messages. It now
+uses the same three event kinds as direct delivery and reads the effective
+module state both when finding recipients and when processing a queued digest.
+The row selection updates the digest count and titles together. Other eligible
+notices still reach their recipients, and Inbox rows remain available as history.
+Daily scheduling retains its existing window, cursor and dedupe key. Reactivation
+makes notices eligible for subsequent runs within the existing schedule.
+
+On fresh isolated PostgreSQL, the same test failed on the previous digest policy
+and passed with the new one. It covered a mixed recipient, a Magazine-only
+recipient, deactivation after queueing, the next day's admission and unchanged
+Inbox rows. Only the email transport was synthetic. The existing notification
+policy and portable insert/dedupe suites, nine focused units, TypeScript, source
+syntax, architecture and diff checks passed.
+
+Remaining module boundary work includes other optional owners' jobs. Rollback is
+a source reversion with normal module-state controls and no schema downgrade.
+
+## Store and Support conversation events — 2026-12-04
+
+Source `e96c12a7` removes the synchronous cycle in the order conversation.
+The baseline had `store/server/order-conversation.ts` reach Support's expert
+ticket through its read model, and the expert ticket imported that same Store
+facade to write a notice. The two notice producers now share Store's focused
+`server/order-conversation-events.ts` entrypoint. The existing facade still
+exports both functions for Store callers. The writer deliberately uses the
+caller's ticket transaction and keeps the same recipient, message, expiration,
+link and dedupe key. The surrounding authority, order claims and send-time
+validation follow their existing owners.
+
+Before/after traversal of the TypeScript import and reexport graph confirmed
+that neither Support writer now has a synchronous path to the Store conversation
+facade. The facade still reaches the Support reader. Graphify was refreshed and
+the independent reviewer confirmed the exact moved bodies and the remaining
+deferred delivery-validation path. Other Store/Support dependencies are tracked
+separately.
+
+Fresh isolated PostgreSQL passed `store-expert-delivery`, `store-message-receipts`,
+`store-sms-coalescing` and `store-mixed-secure` on the baseline and the resulting
+source. `store-expert-sms` and `store-secure-requests` also passed afterward.
+They cover current ownership, synthetic transports, replay, stale suppression,
+provider-copy privacy, audit rollback, and preserved paid invoice and Wallet
+behavior. TypeScript, source syntax/import, architecture and diff checks passed.
+The production build and runtime traces passed in 370.2 seconds. On that build,
+Chromium at 390 px exercised an assigned expert's request and the buyer's reply
+through the Persian RTL forms. The private staff note stayed out of the buyer's
+view. A separate PostgreSQL check found one notice for each correct recipient,
+all three channel jobs for each notice, and the original paid order and invoice
+amount, pending delivery, and zero Wallet entries. The initial browser wait
+matched the request text exactly and timed out because the existing UI appends
+the ticket security guidance. The resumed check reused the persisted request
+and sent the buyer reply once.
+The rollback is a source reversion; the database and queue envelope shapes are
+the existing ones.
+
+## Original commercial-isolation scope — 2026-11-15
+
 Owner reiterates that MoboCom is a commercial modular platform: customer-specific
 capabilities are optional modules/plugins; inactive contributions must disappear
 from ordinary Admin/public settings and direct server/worker entry points, retaining

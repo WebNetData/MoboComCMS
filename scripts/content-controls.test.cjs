@@ -5,6 +5,21 @@ const path = require('node:path')
 const ts = require('typescript-api')
 const { NextRequest } = require('next/server')
 
+test('Studio preview mode is limited to a same-origin frame from the Studio page', () => {
+  const { isStudioPreviewRequest } = load('src/modules/site/domain/studio-preview.ts')
+  const host = 'site.invalid:3084'
+  const query = new URLSearchParams('preview=studio')
+  const allowed = { 'sec-fetch-dest': 'iframe', 'sec-fetch-site': 'same-origin', referer: 'https://site.invalid:3084/admin/studio?tab=design' }
+  assert.equal(isStudioPreviewRequest('GET', query, new Headers(allowed), host), true)
+  assert.equal(isStudioPreviewRequest('HEAD', query, new Headers(allowed), host), false)
+  assert.equal(isStudioPreviewRequest('GET', new URLSearchParams('preview=builder'), new Headers(allowed), host), false)
+  for (const change of [
+    { 'sec-fetch-dest': 'document' }, { 'sec-fetch-site': 'cross-site' },
+    { referer: 'https://localhost:3084/admin/studio' }, { referer: 'https://site.invalid/admin/studio' },
+    { referer: 'https://site.invalid:3084/admin/site' }, { referer: 'no-parent' },
+  ]) assert.equal(isStudioPreviewRequest('GET', query, new Headers({ ...allowed, ...change }), host), false)
+})
+
 test('Cinema filters retain exact people IDs and compose safe URLs across sorting and paging',()=>{
   const {cinemaPersonId,cinemaBrowsePage,cinemaBrowseHref}=load('src/modules/cinema/domain/discovery.ts')
   assert.equal(cinemaPersonId('42'),42);assert.equal(cinemaPersonId(''),null)
@@ -1365,7 +1380,7 @@ test('a stored page goes out with the nonce of the response that carries it', as
   assert.equal(await passed.text(), body(stored))
 })
 
-test('a section in maintenance shows its notice to visitors and itself to the people who run it', async () => {
+test('a section in maintenance shows its notice to visitors and itself to the people who run it', async (context) => {
   const m = load('src/modules/site/domain/maintenance.ts')
   const bases = { businesses: ['/businesses'], store: ['/products', '/cart', '/checkout/product'], magazine: ['/blog'], games: ['/games'], cinema: ['/cinema', '/watch'], music: ['/music'], software: ['/software'], forum: ['/forum'] }
   // What is stored is read whatever it is: every section present, off unless it clearly says on, words as plain bounded text.
@@ -1403,6 +1418,13 @@ test('a section in maintenance shows its notice to visitors and itself to the pe
 
   // ---- through the middleware
   let stored = state, token = null, tokenReads = 0
+  const csp = load('src/platform/http/csp.ts')
+  const renderedNonce = csp.newNonce(), renderedRequests = []
+  const renderedBody = '<!doctype html><title>بازی‌ها بسته است</title><script nonce="' + renderedNonce + '"></script>'
+  context.mock.method(globalThis, 'fetch', async (url, init) => {
+    renderedRequests.push({ url: new URL(url), init })
+    return new Response(renderedBody, { headers: { 'content-type': 'text/html', 'content-security-policy': `script-src 'nonce-${renderedNonce}'` } })
+  })
   const { proxy: middleware } = load('src/proxy.ts', { ...INSTALLED,
     '@/modules/site/server/routes': sectionRoutes({ '/games': '/play' }),
     '@/modules/performance/server/pagecache': { pageCacheHandle: async () => (token ? null : new Response('cached page', { headers: { 'content-type': 'text/html' } })), purgeSoon: () => {} }, // the page cache serves visitors only
@@ -1410,12 +1432,16 @@ test('a section in maintenance shows its notice to visitors and itself to the pe
     '@/modules/site/server/maintenance': { loadMaintenance: async () => stored, maintenanceBases: () => bases },
   })
   const get = (path, headers = {}) => middleware(new NextRequest('http://localhost:3002' + path, { headers: { host: '127.0.0.1:3002', 'x-request-id': 'maintenance-test-1', ...headers } }))
-  const noticed = await get('/play/doom')
+  const noticed = await get('/play/doom', { cookie: 'theme=dark; lang=fa; __Secure-next-auth.session-token=fixture' })
   assert.equal(noticed.status, 503)
-  assert.match(noticed.headers.get('x-middleware-rewrite') || '', /\/maintenance\?section=games$/, 'the notice is shown under the address the section is published at')
+  assert.equal(noticed.headers.get('location'), null, 'the notice is returned under the address the section is published at')
+  assert.equal(renderedRequests.length, 1)
+  assert.equal(renderedRequests[0].url.pathname + renderedRequests[0].url.search, '/maintenance?section=games')
+  assert.equal(renderedRequests[0].init.headers.cookie, 'theme=dark; lang=fa', 'only presentation preferences reach the internal request')
+  assert.equal(renderedRequests[0].init.redirect, 'error')
   assert.deepEqual([noticed.headers.get('retry-after'), noticed.headers.get('x-robots-tag'), noticed.headers.get('cache-control')], ['3600', 'noindex', 'no-store'])
-  assert.ok(noticed.headers.get('content-security-policy'), 'the notice carries the security headers of every page')
-  assert.notEqual(await noticed.text(), 'cached page', 'a stored copy of the page is not served in its place')
+  assert.equal(csp.nonceOf(noticed.headers.get('content-security-policy')), renderedNonce)
+  assert.equal(await noticed.text(), renderedBody, 'the response streams the notice rather than a cached copy of the page')
   token = gamesManager
   const seen = await get('/play/doom')
   assert.equal(seen.status, 200); assert.equal(seen.headers.get('x-middleware-request-x-maintenance-preview'), 'games')
@@ -1643,7 +1669,7 @@ test('the admin menu goes by area: each module names one, and each person sees o
     const menu = JSON.parse(fs.readFileSync(file, 'utf8')).adminMenu
     if (menu) assert.ok(EXTENSION_ADMIN_AREAS.includes(menu.area), id)
   }
-  const layout = fs.readFileSync(path.resolve(__dirname, '../src/app/admin/layout.tsx'), 'utf8')
+  const layout = fs.readFileSync(path.resolve(__dirname, '../src/app/admin/AdminLayout.tsx'), 'utf8')
   assert.doesNotMatch(layout, /part: (WEBSITE|BUSINESS|SYSTEM)/)
   for (const link of ['/admin/celebrities', '/admin/studios']) assert.ok(layout.includes(`href: '${link}'`), link)
   assert.ok(JSON.parse(fs.readFileSync(path.join(dir, 'store/manifest.json'), 'utf8')).adminMenu.items.some(item => item.href === '/admin/product-deliveries'), 'the delivery page has a link')
@@ -1693,13 +1719,14 @@ test('admin pages label themselves in Persian, every permission has a Persian na
 
 test('admin presentation cannot style public pages after a client-side route change', () => {
   const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
+  assert.match(read('src/app/admin/layout.tsx'), /import AdminLayout from ['"]\.\/AdminLayout['"]/)
   for (const sheet of ['admin-tidy', 'admin-areas']) {
     require('postcss').parse(read(`src/app/${sheet}.css`)).walkRules(rule => {
       if (rule.parent.type === 'atrule' && rule.parent.name === 'keyframes') return
       for (const selector of rule.selectors) assert.match(selector, /\.admin-shell\b/, `Unscoped Admin selector: ${selector}`)
     })
     assert.doesNotMatch(read('src/app/layout.tsx'), new RegExp(`import\\s+['"].*${sheet}\\.css['"]`))
-    assert.match(read('src/app/admin/layout.tsx'), new RegExp(`import\\s+['"]\\.\\./${sheet}\\.css['"]`))
+    assert.match(read('src/app/admin/AdminLayout.tsx'), new RegExp(`import\\s+['"]\\.\\./${sheet}\\.css['"]`))
   }
 })
 

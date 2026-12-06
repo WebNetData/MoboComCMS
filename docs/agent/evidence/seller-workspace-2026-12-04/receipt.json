@@ -1,0 +1,313 @@
+{
+  "candidateParent": "5391101e",
+  "environment": "Production Next.js in Node 22 UID 1000, PostgreSQL 17 with 294 migrations, HTTPS loopback Chromium, synthetic sellers and products",
+  "catalogue": {
+    "before": [
+      {
+        "width": 320,
+        "theme": "light",
+        "geometry": {
+          "available": 305,
+          "content": 970,
+          "overflow": 665,
+          "dir": "rtl",
+          "theme": "light"
+        }
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "geometry": {
+          "available": 372,
+          "content": 970,
+          "overflow": 598,
+          "dir": "rtl",
+          "theme": "dark"
+        }
+      },
+      {
+        "width": 1440,
+        "theme": "light",
+        "geometry": {
+          "available": 1115,
+          "content": 1115,
+          "overflow": 0,
+          "dir": "rtl",
+          "theme": "light"
+        }
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "geometry": {
+          "available": 1115,
+          "content": 1115,
+          "overflow": 0,
+          "dir": "rtl",
+          "theme": "dark"
+        }
+      }
+    ],
+    "after": [
+      {
+        "width": 320,
+        "theme": "light",
+        "geometry": {
+          "available": 305,
+          "content": 305,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "light",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 320,
+        "theme": "dark",
+        "geometry": {
+          "available": 305,
+          "content": 305,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "dark",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "geometry": {
+          "available": 372,
+          "content": 372,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "light",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "geometry": {
+          "available": 372,
+          "content": 372,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "dark",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "geometry": {
+          "available": 735,
+          "content": 735,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "light",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "geometry": {
+          "available": 735,
+          "content": 735,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "dark",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 1024,
+        "theme": "light",
+        "geometry": {
+          "available": 716,
+          "content": 716,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "light",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 1024,
+        "theme": "dark",
+        "geometry": {
+          "available": 716,
+          "content": 716,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "dark",
+          "rowDisplay": "grid"
+        }
+      },
+      {
+        "width": 1440,
+        "theme": "light",
+        "geometry": {
+          "available": 1115,
+          "content": 1115,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "light",
+          "rowDisplay": "table-row"
+        }
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "geometry": {
+          "available": 1115,
+          "content": 1115,
+          "overflow": 0,
+          "pageOverflow": 0,
+          "dir": "rtl",
+          "theme": "dark",
+          "rowDisplay": "table-row"
+        }
+      }
+    ],
+    "noResultsAndReset": true,
+    "emptyAccount": true,
+    "readErrorAndKeyboardRetry": true
+  },
+  "storefrontImages": {
+    "assessed": [
+      {
+        "width": 320,
+        "theme": "light",
+        "geometry": {
+          "names": [
+            "انتخاب لوگو",
+            "انتخاب بنر"
+          ],
+          "focusable": true,
+          "dir": "rtl",
+          "theme": "light",
+          "overflow": 0
+        },
+        "ratios": [
+          1,
+          4
+        ],
+        "axeViolations": 0
+      },
+      {
+        "width": 320,
+        "theme": "dark",
+        "geometry": {
+          "names": [
+            "انتخاب لوگو",
+            "انتخاب بنر"
+          ],
+          "focusable": true,
+          "dir": "rtl",
+          "theme": "dark",
+          "overflow": 0
+        },
+        "ratios": [
+          1,
+          4
+        ],
+        "axeViolations": 0
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "geometry": {
+          "names": [
+            "انتخاب لوگو",
+            "انتخاب بنر"
+          ],
+          "focusable": true,
+          "dir": "rtl",
+          "theme": "light",
+          "overflow": 0
+        },
+        "ratios": [
+          1,
+          4.000198807157058
+        ],
+        "axeViolations": 0
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "geometry": {
+          "names": [
+            "انتخاب لوگو",
+            "انتخاب بنر"
+          ],
+          "focusable": true,
+          "dir": "rtl",
+          "theme": "dark",
+          "overflow": 0
+        },
+        "ratios": [
+          1,
+          4.000198807157058
+        ],
+        "axeViolations": 0
+      },
+      {
+        "width": 1440,
+        "theme": "light",
+        "geometry": {
+          "names": [
+            "انتخاب لوگو",
+            "انتخاب بنر"
+          ],
+          "focusable": true,
+          "dir": "rtl",
+          "theme": "light",
+          "overflow": 0
+        },
+        "ratios": [
+          1,
+          4
+        ],
+        "axeViolations": 0
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "geometry": {
+          "names": [
+            "انتخاب لوگو",
+            "انتخاب بنر"
+          ],
+          "focusable": true,
+          "dir": "rtl",
+          "theme": "dark",
+          "overflow": 0
+        },
+        "ratios": [
+          1,
+          4
+        ],
+        "axeViolations": 0
+      }
+    ],
+    "realUpload": true,
+    "controlledError": true,
+    "keyboardChooser": true
+  },
+  "moduleOff": {
+    "apiStatus": 404,
+    "catalogueHidden": true,
+    "storeStatus": 200
+  }
+}

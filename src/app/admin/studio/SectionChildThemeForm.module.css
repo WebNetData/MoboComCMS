@@ -1,0 +1,34 @@
+.form {
+  display: grid;
+  gap: var(--sds-size-space-200, 8px);
+  min-inline-size: 0;
+  padding: clamp(12px, 2vw, 18px);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.parent,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
+
+.parent { margin: 0; color: var(--text); font-weight: 600; }
+.parent svg { color: var(--accent-ink); }
+.parent bdi { overflow-wrap: anywhere; }
+.help { margin: 0; font-size: .82rem; color: color-mix(in srgb, var(--text) 80%, var(--bg)); }
+.controls, .palette { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.controls, .details { display: grid; gap: .75rem; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+.fields label, .fields input { min-inline-size: 0; }
+.fields :global(.studio-field), .radius { margin: 0; }
+.radius { max-inline-size: 12rem; }
+.overrides { border-block: 1px solid var(--border); padding-block: .55rem; }
+.overrides summary { cursor: pointer; color: var(--text); font-size: .9rem; font-weight: 600; }
+.overrides summary:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.details { padding-block-start: .65rem; }
+.palette legend { padding: 0; margin-block-end: .4rem; color: var(--text); font-weight: 600; }
+.error { margin: 0; padding-inline-start: .6rem; border-inline-start: 2px solid var(--accent-ink); color: var(--text); font-size: .85rem; overflow-wrap: anywhere; }

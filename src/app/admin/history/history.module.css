@@ -1,0 +1,87 @@
+.sealPreview {
+  display: grid;
+  gap: var(--sds-size-space-300, 12px);
+  min-inline-size: 0;
+  padding: clamp(12px, 2.4vw, 22px);
+  margin-block-end: 16px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 94%, var(--primary));
+}
+
+.previewLabel {
+  color: var(--text);
+  font-weight: 700;
+  font-size: .79rem;
+}
+
+.sealPreview :global(.trust-seals) {
+  padding: 0;
+  border: 0;
+}
+
+.sealPreview :global(.trust-seals-title),
+.sealPreview :global(.trust-seal-fallback) {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.changes:focus-visible {
+  outline: 2px solid var(--sds-color-border-brand-default);
+  outline-offset: 3px;
+}
+
+.sealDiff :global(table.data) {
+  table-layout: fixed;
+}
+
+.sealDiff :global(th:first-child) {
+  width: 23%;
+}
+
+.sealDiff :global(table.data td),
+.sealDiff :global(tbody th) {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.sealDiff :global(tbody th) {
+  background: transparent;
+  color: var(--text);
+  font-weight: inherit;
+}
+
+.sealChangeValue {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.sealChangeValue small {
+  color: color-mix(in srgb, var(--text) 82%, var(--bg));
+  font-size: .73rem;
+}
+
+@media (max-width: 600px) {
+  .sealVersions :global(.sa-code-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 8px;
+  }
+
+  .sealVersions :global(.sa-link) {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+
+  .sealVersions :global(.sa-grow) > :is(b, small),
+  .sealVersions :global(.sa-code-row) > small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .sealDiff :global(table.data) :is(th, td) {
+    padding-inline: 8px;
+  }
+}

@@ -8,6 +8,8 @@
 
 import { isCompatibilityRange } from '../../../platform/extensions/compatibility'
 import { parseSolutionPack, type SolutionPack } from './solution-pack'
+import { themeSectionTargets, type ThemeSectionTarget } from '../../site/config/types'
+import { contrastRatio } from '../../../shared/color/contrast'
 
 export const PACKAGE_SLOTS = [
   'site.before-header', 'site.after-header', 'site.before-footer', 'site.after-footer',
@@ -25,7 +27,10 @@ export interface PackagePage { slug: string; title: LocalText; file: LocalizedFi
 /** A builder component a declarative package offers: template and style files, typed fields, no script. */
 export interface PackageComponent { name: string; title: LocalText; category?: string; description?: string; template: LocalizedFile; style?: string; fields?: unknown[] }
 export interface PackagePalette { background: string; surface: string; accent: string; text: string; muted: string; border: string }
-export interface PackageDesign { extends?: string; radius: number; colors: PackagePalette; lightColors?: PackagePalette }
+export interface SectionPaletteOverrides { radius?: number; colors?: Partial<PackagePalette>; lightColors?: Partial<PackagePalette> }
+type PaletteDesign = { extends?: string; radius: number; colors: PackagePalette; lightColors?: PackagePalette; sectionTarget?: ThemeSectionTarget; distribution?: 'repository'; sectionParent?: never }
+type ChildDesign = { sectionTarget: ThemeSectionTarget; sectionParent: string; overrides: SectionPaletteOverrides; distribution?: never; extends?: never }
+export type PackageDesign = PaletteDesign | ChildDesign
 
 export interface PackageManifest {
   id: string
@@ -95,9 +100,22 @@ const COLOR = /^#[0-9a-f]{6}$/i
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const shortText = (value: unknown, max: number) => typeof value === 'string' && value.length <= max
 const optionalText = (value: unknown, max: number) => value === undefined || shortText(value, max)
+const paletteKeys: ReadonlySet<string> = new Set(['background', 'surface', 'accent', 'text', 'muted', 'border'])
+const validRadius = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 32
+
+export function isSectionPaletteOverrides(value: unknown): value is SectionPaletteOverrides {
+  if (!isRecord(value) || Object.keys(value).some(key => !['radius', 'colors', 'lightColors'].includes(key))) return false
+  if (value.radius !== undefined && !validRadius(value.radius)) return false
+  return [value.colors, value.lightColors].every(patch => patch === undefined || isRecord(patch)
+    && Object.entries(patch).every(([key, color]) => paletteKeys.has(key) && typeof color === 'string' && COLOR.test(color)))
+}
 
 function palette(value: unknown): value is PackagePalette {
   return isRecord(value) && ['background', 'surface', 'accent', 'text', 'muted', 'border'].every(key => typeof value[key] === 'string' && COLOR.test(value[key] as string))
+}
+export function isSectionPalette(value: unknown): value is PackagePalette {
+  if (!palette(value) || Object.keys(value).length !== 6 || !['background', 'surface', 'accent', 'text', 'muted', 'border'].every(key => Object.hasOwn(value, key))) return false
+  return [value.text, value.muted].every(foreground => [value.background, value.surface].every(background => contrastRatio(foreground, background) >= 4.5))
 }
 function localizedFile(value: unknown): value is LocalizedFile {
   if (typeof value === 'string') return true
@@ -122,6 +140,23 @@ export function parseManifest(raw: unknown, files: ReadonlySet<string>): Package
   if (m.kind !== 'plugin' && m.kind !== 'theme') fail('"kind" must be "plugin" or "theme"')
   const runtime = m.runtime === undefined ? 'declarative' : m.runtime
   if (runtime !== 'declarative' && runtime !== 'code') fail('"runtime" must be "declarative" or "code"')
+  if (isRecord(m.design) && Object.hasOwn(m.design, 'sectionTarget')) {
+    const design = m.design
+    if (m.kind !== 'theme' || runtime !== 'declarative') fail('section palettes require a declarative theme')
+    if (Object.keys(m).some(key => !['id', 'name', 'nameEn', 'description', 'descriptionEn', 'version', 'author', 'kind', 'runtime', 'requiresCore', 'design'].includes(key))) fail('invalid section manifest fields')
+    if (typeof design.sectionTarget !== 'string' || !themeSectionTargets.some(target => target === design.sectionTarget)) fail('invalid section target')
+    if (Object.hasOwn(design, 'sectionParent')) {
+      if (Object.keys(design).some(key => !['sectionTarget', 'sectionParent', 'overrides'].includes(key))
+        || typeof design.sectionParent !== 'string' || design.sectionParent.length > 50 || !ID.test(design.sectionParent)
+        || design.sectionParent === m.id || !isSectionPaletteOverrides(design.overrides)) fail('invalid child section palette')
+    } else {
+      if (Object.keys(design).some(key => !['sectionTarget', 'radius', 'colors', 'lightColors', 'distribution'].includes(key))) fail('invalid section design fields')
+      if (design.distribution !== undefined && design.distribution !== 'repository') fail('invalid section distribution')
+      if (!isSectionPalette(design.colors) || !isSectionPalette(design.lightColors)) fail('section palettes require complete accessible light and dark colors')
+    }
+    const names = [...files]
+    if (!files.has('manifest.json') || names.some(name => name !== 'manifest.json' && !/^readme\.md$/i.test(name)) || names.filter(name => /^readme\.md$/i.test(name)).length > 1) fail('section palettes may contain only manifest.json and a root README.md')
+  } else if (isRecord(m.design) && (m.design.distribution === 'repository' || Object.hasOwn(m.design, 'sectionParent'))) fail('section palette requires a section target')
   let solutionPack: SolutionPack | undefined
   if (m.solutionPack !== undefined) {
     if (m.kind !== 'plugin' || runtime !== 'declarative') fail('"solutionPack" requires a declarative plugin')
@@ -204,8 +239,10 @@ export function parseManifest(raw: unknown, files: ReadonlySet<string>): Package
   if (m.kind === 'theme') {
     if (!isRecord(m.design)) fail('a theme needs a "design" object')
     const d = m.design as Record<string, unknown>
-    if (!palette(d.colors) || (d.lightColors !== undefined && !palette(d.lightColors))) fail('design colors need background, surface, accent, text, muted and border as #rrggbb')
-    if (!Number.isInteger(d.radius) || (d.radius as number) < 0 || (d.radius as number) > 32) fail('design.radius must be an integer 0–32')
+    if (!Object.hasOwn(d, 'sectionParent')) {
+      if (!palette(d.colors) || (d.lightColors !== undefined && !palette(d.lightColors))) fail('design colors need background, surface, accent, text, muted and border as #rrggbb')
+      if (!validRadius(d.radius)) fail('design.radius must be an integer 0–32')
+    }
     if (d.extends !== undefined && (typeof d.extends !== 'string' || !ID.test(d.extends) || d.extends === m.id)) fail('design.extends must be the id of an installed code theme')
   } else if (m.design !== undefined) fail('"design" is only allowed for themes')
 

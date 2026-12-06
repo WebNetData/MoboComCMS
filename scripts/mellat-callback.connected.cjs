@@ -2,6 +2,7 @@
 // The only provider boundary replaced is SOAP fetch to the configured Mellat URL.
 const assert = require('node:assert/strict')
 const { PrismaClient } = require('@prisma/client')
+const { NextRequest } = require('next/server')
 
 const prisma = new PrismaClient()
 const seed = `mellat-callback-${Date.now()}`
@@ -61,13 +62,15 @@ async function fixture({ stock = null, status = 'UNPAID' } = {}) {
   eventKeys.push(eventKey)
   return { user, product, gateway, order, invoice, refId, eventKey, saleOrderId: orderIdFor(number, n), saleReferenceId: eventKey }
 }
-function request(row, extra = {}) {
-  const form = new URLSearchParams({ RefId: row.refId, ResCode: '0', SaleOrderId: row.saleOrderId, SaleReferenceId: row.saleReferenceId, CardHolderPan: '1234-****-5678', ...extra })
-  return new Request(`http://localhost:3116/api/payment/mellat/callback`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', Origin: 'http://localhost:3116' }, body: form })
+function request(row, extra = {}, multipart = false) {
+  const fields = { RefId: row.refId, ResCode: '0', SaleOrderId: row.saleOrderId, SaleReferenceId: row.saleReferenceId, CardHolderPan: '1234-****-5678', ...extra }
+  const body = multipart ? new FormData() : new URLSearchParams()
+  for (const [key, value] of Object.entries(fields)) body.append(key, value)
+  return new NextRequest(`http://localhost:3116/api/payment/mellat/callback`, { method: 'POST', headers: { Origin: 'http://localhost:3116' }, body })
 }
-async function post(row, extra) {
-  const req = request(row, extra)
-  const response = await callback({ nextUrl: new URL(req.url), headers: req.headers, formData: () => req.formData() })
+async function post(row, extra, multipart) {
+  const req = request(row, extra, multipart)
+  const response = await callback(req)
   assert.equal(response.status, 303)
   return response.headers.get('location')
 }
@@ -114,11 +117,11 @@ async function main() {
     assert.deepEqual([result.invoice.status, result.order.status, result.payments.length], ['UNPAID', 'PENDING', 0])
   }
 
-  // A dropped verify response is resolved by inquiry, then paid exactly once. Forged callback amount is ignored.
-  {
+  // Both form encodings recover the dropped verification response and settle the invoice's own amount.
+  for (const multipart of [false, true]) {
     const row = await fixture()
     resetCalls(); script({ network: true }, '0', '0')
-    await post(row, { Amount: '1' })
+    await post(row, { Amount: '1' }, multipart)
     let result = await statuses(row)
     assert.deepEqual(methodNames(), ['bpVerifyRequest', 'bpInquiryRequest', 'bpSettleRequest'])
     assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.payments[0]?.amountMinor, result.wallet.balanceMinor / 10n, result.inbox?.status], ['PAID', 'PAID', 1, 12_345n, 900_000n, 'DONE'])

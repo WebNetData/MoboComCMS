@@ -1,3 +1,5 @@
+import type { Instrumentation } from 'next'
+
 export async function register() {
   // Everything below is Node.js only; keeping the imports inside this branch keeps them out of the Edge build.
   if (process.env.NEXT_RUNTIME === 'nodejs' && process.env.NEXT_PHASE !== 'phase-production-build') {
@@ -30,9 +32,25 @@ export async function register() {
   }
 }
 
-/** Unhandled errors in pages and route handlers land on the monitoring page (and the log). */
-export async function onRequestError(error: unknown, request: { path: string; method: string }) {
+const requestMethods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
+const diagnosticNames = new Set(['Error', 'TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'AbortError'])
+const nodeDiagnosticCodes = new Set([
+  'EACCES', 'EAI_AGAIN', 'EAUTH', 'ECONNREFUSED', 'ECONNRESET', 'ENOMEM', 'ENOENT', 'ENOSPC', 'ENOTFOUND', 'ETIMEDOUT',
+  'ERR_HTTP_HEADERS_SENT', 'ERR_INVALID_URL', 'ERR_MODULE_NOT_FOUND', 'ERR_TLS_CERT_ALTNAME_INVALID',
+])
+
+/** Use Next's route template and fixed diagnostic codes; the request and thrown text can hold arbitrary input. */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
   const { logEvent } = await import('@/platform/observability/logger')
-  logEvent('error', 'request.unhandled', { error: error instanceof Error ? error.message : String(error), path: `${request.method} ${request.path}` })
+  let name = 'Error'
+  let code = ''
+  if (error instanceof Error) {
+    if (diagnosticNames.has(error.name)) name = error.name
+    const candidate = Object.getOwnPropertyDescriptor(error, 'code')?.value
+    if (typeof candidate === 'string' && (/^P[0-9]{4}$/.test(candidate) || nodeDiagnosticCodes.has(candidate))) code = candidate
+  }
+  const route = context?.routePath
+  const path = route && (requestMethods.has(request.method) ? `${request.method} ${route}` : route)
+  logEvent('error', 'request.unhandled', { error: code ? `${name} ${code}` : name, path })
 }

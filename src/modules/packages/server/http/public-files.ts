@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const path = (parts || []).join('/')
   if (!validPackagePath(path) || !PUBLIC_EXTENSIONS.has(extensionOf(path))) return new NextResponse('Not found', { status: 404 })
   const pkg = await loadPackage(id)
-  if (!pkg || pkg.manifest.runtime !== 'declarative' || (pkg.manifest.kind === 'plugin' && !pkg.enabled)) return new NextResponse('Not found', { status: 404 })
+  if (!pkg || pkg.manifest.design?.sectionTarget || pkg.manifest.runtime !== 'declarative' || (pkg.manifest.kind === 'plugin' && !pkg.enabled)) return new NextResponse('Not found', { status: 404 })
   if (!publicPackageCompatible(pkg, await getPublicExtensionRuntime())) return new NextResponse('Not found', { status: 404 })
   const data = fileBuffer(pkg, path)
   if (!data) return new NextResponse('Not found', { status: 404 })

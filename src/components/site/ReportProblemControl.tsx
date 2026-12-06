@@ -75,7 +75,7 @@ export default function ReportProblemControl({ ready }: { ready: boolean }) {
     { value: 'CONTENT', fa: 'مشکل در محتوا یا صفحه', en: 'Content or page problem' },
   ]
 
-  return <div className={styles.report}>
+  return <div className={styles.report} translate="no">
     <button type="button" className="btn btn-ghost btn-sm" disabled={!ready} onClick={() => { setState('idle'); setMessage(''); setTicketId(null); setNote(''); dialog.current?.showModal() }}>
       {fa ? 'گزارش مشکل این صفحه' : 'Report a problem on this page'}
     </button>

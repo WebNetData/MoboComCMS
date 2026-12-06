@@ -25,6 +25,17 @@ model explains a follow-up step for findings from that review.
 
 ## Acceptance
 
+For human feedback, the existing reviewed ticket-draft action returns a
+short-lived receipt only after an observed response passes format and
+current authority checks. The receipt is bound to the review owner and
+version, signal, command and exact target stamp. The same-origin feedback
+action accepts one of `useful` and `needs_changes`. It claims one rating
+per invocation, audits the first write, and returns the saved rating on an
+identical retry. A changed vote, expired receipt, changed target or lost
+permission is refused. No draft text is stored in the feedback record or
+submitted with the vote. The evaluation report aggregates human feedback
+separately from automatic validation outcomes.
+
 - PostgreSQL: stale/closed/recent tickets, separate departments, authorized
   and forbidden report scopes, partial source failure, changed authorization
   during inference, module off and invalid response IDs.
@@ -32,6 +43,19 @@ model explains a follow-up step for findings from that review.
   at 390 and 1440 px, first load/empty/failure states, and reviewed rendering of
   advice. Tests use synthetic data and a model double.
 - Rollback: revert the desk, route and navigation changes in code.
+
+## Appearance availability
+
+The existing management desk shows an Appearance section to staff who
+manage site settings. Its read-only indicator counts configured Section
+palettes the renderer cannot currently use. It asks the same installation,
+compatibility and local entitlement resolver used by Studio and the public
+page. Theme inheritance selected on purpose is normal. A lost data source
+shows the Appearance section as unavailable while unrelated signals still
+work. The next step opens the Themes tab in the existing Visual Studio.
+The report and scheduled reviews carry a count and fixed labels, without
+package identifiers, site binding, certificate content or license keys.
+There is no write action and no provider check on this read.
 
 ## Scheduled reviews and follow-up
 

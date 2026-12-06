@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
+import { callbackBodyForParsing, readCallbackBody } from '@/modules/billing/server/http/payment/callback-input'
 import { logEvent } from '@/platform/observability/logger'
 import { settleInvoiceManually } from '@/modules/billing/server/settle'
 import { moveWallet } from '@/modules/wallet/server/wallet'
@@ -34,7 +35,10 @@ async function finishInbox(id: number, status: 'DONE' | 'FAILED', error = '') {
 
 /** POST /api/payment/mellat/callback — the customer's browser, posted by the bank. */
 export async function POST_callback(req: NextRequest) {
-  const form = await req.formData().catch(() => null)
+  const raw = await readCallbackBody(req)
+  if (!Buffer.isBuffer(raw)) return raw
+  const body = callbackBodyForParsing(raw, req.headers.get('content-type') || '')
+  const form = await body.formData().catch(() => null)
   const refId = field(form, 'RefId'), resCode = field(form, 'ResCode'), saleOrderId = field(form, 'SaleOrderId'), saleReferenceId = field(form, 'SaleReferenceId')
   const pan = field(form, 'CardHolderPan').replace(/[^\d*]/g, '').slice(0, 19)
   await db.webhookLog.create({ data: { source: 'mellat', payload: JSON.stringify({ refId, resCode, saleOrderId, saleReferenceId, pan }), valid: /^\d+$/.test(saleOrderId) } }).catch(() => null)

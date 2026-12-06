@@ -4,8 +4,14 @@ import { db } from '@/platform/database/prisma'
 import { cacheStats, kv, kvHealth } from '@/platform/cache/kv'
 import { metricsSnapshot } from '@/platform/observability/metrics'
 import { queueOverview } from '@/modules/operations/server/queue'
-import { backupHealth } from '@/modules/notifications/server/backup-status'
+import { backupHealth, unavailableBackupHealth } from '@/modules/notifications/server/backup-status'
 import { healthActions } from '@/modules/operations/domain/health'
+import { sectionThemeHealth } from '@/modules/packages/server/section-themes'
+import { browserAppearanceEvents, themeRuntimeEvents } from '@/modules/packages/server/theme-runtime'
+import { savedUpdateHealth } from '@/modules/updater/server/service'
+import { savedRepositoryLicenseHealth } from '@/modules/repository/server/client/license-health'
+import { storageCapacity } from './storage-capacity'
+import { boundedHealthCheck } from './bounded-health-check'
 
 /**
  * The monitoring page: server health (CPU, memory, disk), database and cache
@@ -64,6 +70,9 @@ async function disk() {
   } catch { return null }
 }
 
+const applicationCapacity = boundedHealthCheck(disk, () => null)
+const backupStatus = boundedHealthCheck(backupHealth, unavailableBackupHealth)
+
 async function database() {
   const started = performance.now()
   const ok = await db.$queryRawUnsafe('SELECT 1').then(() => true).catch(() => false)
@@ -72,34 +81,44 @@ async function database() {
 
 export async function monitoringOverview() {
   const store = await kv()
-  const [db_, diskInfo, cachePing, queue, fulfillment, leases, perf, backup, stalledJobs] = await Promise.all([
-    database(), disk(), store.ping(), queueOverview(),
+  const [db_, diskInfo, cachePing, queue, fulfillment, leases, perf, backup, appearance, stalledJobs, softwareUpdate, repositoryLicenses, storage] = await Promise.all([
+    database(), applicationCapacity(), store.ping(), queueOverview(),
     db.fulfillmentJob.groupBy({ by: ['status'], _count: { _all: true } }).catch(() => []),
     db.setting.findMany({ where: { key: { startsWith: 'lease.' } } }).catch(() => []),
     vitals(),
-    backupHealth(),
+    backupStatus(),
+    db.$transaction(sectionThemeHealth, { isolationLevel: 'Serializable', maxWait: 2000, timeout: 6000 }).catch(() => null),
     db.backgroundJob.count({ where: { status: 'RUNNING', lockedAt: { lt: new Date(Date.now() - 10 * 60_000) } } }),
+    savedUpdateHealth().catch(() => null),
+    db.$transaction(savedRepositoryLicenseHealth, { isolationLevel: 'Serializable', maxWait: 2000, timeout: 6000 }).catch(() => null),
+    storageCapacity(),
   ])
   // A configured Redis that does not answer: since when, how many tries, the last error (kv.ts reconnects by itself).
   const { degraded, degradedSince, attempts: reconnectAttempts, lastError } = await kvHealth()
   const redisFallback = { degraded, degradedSince, reconnectAttempts, lastError }
   const memory = process.memoryUsage()
   const total = cacheStats.hits + cacheStats.misses
+  const runtime = metricsSnapshot()
   return {
     now: new Date().toISOString(),
     backup,
+    appearance,
+    appearanceRuntime: themeRuntimeEvents(runtime.errors),
+    appearanceBrowser: browserAppearanceEvents(runtime.errors),
+    softwareUpdate,
+    repositoryLicenses,
     health: healthActions({ database: db_.ok, cacheDegraded: degraded, failedJobs: queue.counts.FAILED || 0, stalledJobs, backup }),
     system: {
       node: process.version, platform: `${os.type()} ${os.release()}`, cpus: os.cpus().length, load: os.loadavg().map((n) => Math.round(n * 100) / 100),
       memory: { total: os.totalmem(), free: os.freemem(), rss: memory.rss, heapUsed: memory.heapUsed, heapTotal: memory.heapTotal },
-      uptime: Math.round(process.uptime()), disk: diskInfo, instance: `${os.hostname()}:${process.pid}`,
+      uptime: Math.round(process.uptime()), disk: diskInfo, storage, instance: `${os.hostname()}:${process.pid}`,
     },
     database: db_,
     cache: { backend: store.kind, pingMs: cachePing, configured: !!process.env.REDIS_URL, ...redisFallback, hits: cacheStats.hits, misses: cacheStats.misses, errors: cacheStats.errors, hitRate: total ? Math.round((cacheStats.hits / total) * 100) : 0 },
     queue,
     fulfillment: Object.fromEntries(fulfillment.map((row) => [row.status, row._count._all])),
     scheduler: leases.map((row) => ({ name: row.key.slice(6), until: row.value })).sort((a, b) => a.name.localeCompare(b.name)),
-    runtime: metricsSnapshot(),
+    runtime,
     vitals: perf,
     cdn: { assetPrefix: process.env.CDN_URL || '', mediaCdn: process.env.NEXT_PUBLIC_MEDIA_CDN || '' },
   }

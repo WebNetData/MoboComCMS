@@ -1,3 +1,14 @@
+.themeScope { display: contents; }
+
+.themeScope[data-section-theme] .shell {
+  --cloud-muted: var(--muted);
+  --cloud-line: var(--border);
+  --cloud-ground: var(--bg-soft);
+  --cloud-menu-ink: var(--accent-ink);
+  --cloud-menu-tint: color-mix(in srgb, var(--cloud-accent) 10%, var(--cloud-surface));
+  --cloud-menu-line: color-mix(in srgb, var(--cloud-accent) 35%, var(--cloud-line));
+}
+
 .shell {
   --cloud-menu-ink: color-mix(in srgb, #128779 52%, var(--cloud-text));
   --cloud-menu-tint: color-mix(in srgb, #4aa99b 12%, var(--cloud-surface));

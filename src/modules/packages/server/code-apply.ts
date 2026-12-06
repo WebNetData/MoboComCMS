@@ -2,22 +2,24 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { PACKAGE_LIMITS, PackageError, validPackagePath } from '@/modules/packages/domain/format'
-import { prepareDirectoryCommit, publishDirectoryCommit, assertGitPlanCancellable, listDirectory, readBlob, validGitTarget, GitApplyError, type FetchLike, type GitTarget } from '@/modules/packages/domain/github'
+import { prepareDirectoryCommit, publishDirectoryCommit, assertGitPlanCancellable, listDirectory, readBlob, validGitTarget, GitApplyError, GitApplyBaseConflict, type FetchLike, type GitTarget } from '@/modules/packages/domain/github'
 import { builtinKind, installEntries, installSourceEntries, loadSourcePackage, loadPackage, type StoredPackage, type PackageCommandContext } from './store'
-import { beginApply, applyStep, finishApply, packageFiles, withApplyRunner } from './code-apply/operation'
+import { beginApply, applyStep, finishApply, packageFiles, reviewCodeFiles, withApplyRunner } from './code-apply/operation'
 import { applyLocal, cancelLocal, localBefore, readLocalTree } from './code-apply/local'
 import { assertPackageCompatibility } from './compatibility'
 import type { CodeApplyOperation } from '@/modules/packages/domain/apply-operation'
+import { configuredBuildProofKey, verifyPackageBuildProof } from './code-apply/build-proof'
+import { PackageEditConflict } from './store/revision-tokens'
 
 // Code packages are trusted TypeScript. They never run from the database: they
 // are written into the source tree and go live only through a normal build,
 // which runs the release checks first. Two ways to get them there:
 //
 //   PACKAGE_APPLY_MODE=git    one commit to PACKAGE_GIT_REPO@PACKAGE_GIT_BRANCH
-//                             using PACKAGE_GIT_TOKEN (contents: write). The
-//                             deploy platform (e.g. Coolify) builds on push;
-//                             PACKAGE_DEPLOY_WEBHOOK (+ PACKAGE_DEPLOY_TOKEN)
-//                             can trigger the deployment explicitly.
+//                             using PACKAGE_GIT_TOKEN (contents: write).
+//                             Unsigned applies can send PACKAGE_DEPLOY_WEBHOOK
+//                             (+ PACKAGE_DEPLOY_TOKEN) explicitly. Keep external
+//                             push-based deploys off for a signed-build target.
 //   PACKAGE_APPLY_MODE=local  write into ./src of this checkout (development or
 //                             a self-built server; rebuild/restart afterwards).
 
@@ -29,7 +31,7 @@ function gitTarget(): Partial<GitTarget> {
   return { token: process.env.PACKAGE_GIT_TOKEN || '', repo: process.env.PACKAGE_GIT_REPO || '', branch: process.env.PACKAGE_GIT_BRANCH || 'main', apiBase: process.env.PACKAGE_GIT_API || undefined }
 }
 const sourceRoot = () => path.join(process.cwd(), 'src')
-function applyTarget(status: ApplyStatus) {
+export function applyTarget(status: ApplyStatus) {
   return createHash('sha256').update(JSON.stringify({ mode: status.mode,
     destination: status.mode === 'git' ? { repo: status.repo, branch: status.branch, api: gitTarget().apiBase || 'https://api.github.com' } : process.cwd(),
     webhook: process.env.PACKAGE_DEPLOY_WEBHOOK || '' })).digest('hex')
@@ -65,11 +67,14 @@ async function triggerDeploy(fetcher: FetchLike) {
 }
 
 /** Put a staged code package into the source tree (git commit or local write). */
-export async function applyCodePackage(id: string, actor: string, fetcher: FetchLike = fetch as unknown as FetchLike, context?: PackageCommandContext): Promise<ApplyResult> {
+export async function applyCodePackage(id: string, actor: string, fetcher: FetchLike = fetch as unknown as FetchLike, context?: PackageCommandContext, reviewed?: string, buildReceipt?: string): Promise<ApplyResult> {
   const status = await applyStatus()
   if (!status.ready) throw new PackageError(`code packages cannot be applied yet: ${status.detail}`)
   const target = applyTarget(status)
-  const pkg = await beginApply(id, target, status.mode as 'git' | 'local', actor, context)
+  const key = status.mode === 'git' ? configuredBuildProofKey() : null
+  if (buildReceipt && (!key || !reviewed)) throw new PackageError('ابتدا بازبینی بسته و تنظیم کلید ساخت را انجام دهید.')
+  const proof = key && reviewed && buildReceipt ? verifyPackageBuildProof(buildReceipt, key, reviewed) : undefined
+  const pkg = await beginApply(id, target, status.mode as 'git' | 'local', actor, context, reviewed, { required: !!key, proof })
   const operation = pkg.codeApply!
   if (operation.intent === 'cancel' && operation.phase !== 'cancelled') return cancelCodeApply(id, actor, fetcher, context)
   const result = (current: StoredPackage, replay = false) => ({ pkg: current, mode: operation.mode,
@@ -87,7 +92,7 @@ export async function applyCodePackage(id: string, actor: string, fetcher: Fetch
       if (operation.mode === 'git') {
         if (!selected.git) {
           const plan = await prepareDirectoryCommit(gitTarget() as GitTarget, directory, [...files].map(([file, data]) => ({ path: file, data })),
-            `${pkg.manifest.name} ${pkg.manifest.version}: code apply ${operation.id} (${actor})`, fetcher)
+            `${pkg.manifest.name} ${pkg.manifest.version}: code apply ${operation.id} (${actor})`, fetcher, operation.build?.base)
           current = await applyStep(id, operation, context, runner, (_pkg, op) => {
             if (op.git) return false
             op.git = plan; op.phase = 'planned'; return true
@@ -107,7 +112,9 @@ export async function applyCodePackage(id: string, actor: string, fetcher: Fetch
         await applyLocal(directory, operation.id, current.codeApply!.local!.before, files, fence)
       }
       current = await applyStep(id, operation, context, runner, (_pkg, op) => { if (op.phase === 'applied') return false; op.phase = 'effect'; return true })
-      if (operation.mode === 'git' && current.codeApply!.git!.changed && process.env.PACKAGE_DEPLOY_WEBHOOK && !current.codeApply!.deploy) {
+      // The admitted build belongs to a separate host activation flow. A legacy
+      // webhook would rebuild from Git instead of activating the reviewed bytes.
+      if (operation.mode === 'git' && !operation.build && current.codeApply!.git!.changed && process.env.PACKAGE_DEPLOY_WEBHOOK && !current.codeApply!.deploy) {
         await fence()
         current = await applyStep(id, operation, context, runner, (_pkg, op) => { if (op.deploy) return false; op.deploy = 'claimed'; return true }, 'code.deploy.request')
         const deploy = await triggerDeploy(fetcher)
@@ -116,10 +123,30 @@ export async function applyCodePackage(id: string, actor: string, fetcher: Fetch
       current = await finishApply(id, operation, actor, context, runner)
       return result(current)
     } catch (error) {
+      if (error instanceof GitApplyBaseConflict) throw new PackageEditConflict(error.message)
       if (error instanceof GitApplyError) throw new PackageError(error.message)
       throw error
     }
   })
+}
+
+export async function reviewCodePackage(id: string, context: PackageCommandContext) {
+  const status = await applyStatus()
+  const review = await reviewCodeFiles(id, applyTarget(status), context)
+  const buildProofRequired = status.mode === 'git' && !review.admitted && !!configuredBuildProofKey()
+  return {
+    ...review,
+    destination: { mode: status.mode, ready: status.ready, repo: status.repo, branch: status.branch,
+      directory: sourceDirectory(review.kind, id), requestsDeployment: status.mode === 'git' && status.ready && status.deployHook && !buildProofRequired && !review.build,
+      buildProofRequired },
+  }
+}
+
+export async function inspectPackageBuildProof(id: string, receipt: string, context: PackageCommandContext) {
+  const review = await reviewCodePackage(id, context)
+  const key = review.destination.mode === 'git' ? configuredBuildProofKey() : null
+  if (!key || !review.destination.ready) throw new PackageError('تأیید رسید ساخت برای این مقصد در دسترس نیست.')
+  return { token: review.token, build: verifyPackageBuildProof(receipt, key, review.token) }
 }
 
 /** Explicit compensation; it never reverts a published Git commit or overwrites

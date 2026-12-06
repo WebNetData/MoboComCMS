@@ -1,3 +1,6 @@
+.themeScope { display: contents; }
+.themeScope[data-section-theme] .shell { --merchant-muted: var(--muted); }
+
 .shell {
   --sds-color-background-brand-default: var(--sds-theme-accent);
   --sds-color-text-brand-on-brand: var(--sds-theme-accent-on);

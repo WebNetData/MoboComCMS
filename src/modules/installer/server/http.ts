@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
   return Response.json({
     mode: g.mode, setup: isSetupMode(), provider: buildProvider(), origin: originOf(req), tokenRequired: Boolean(installationToken()),
     checks: environmentChecks({ https }, g.mode),
-    modules: g.mode === 'needs-admin' ? moduleCatalog() : undefined,
+    modules: g.mode === 'needs-admin' ? await moduleCatalog() : undefined,
     network: await networkStatus(),
   }, { headers: NO_STORE })
 }

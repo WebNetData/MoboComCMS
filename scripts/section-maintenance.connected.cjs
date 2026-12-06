@@ -19,8 +19,59 @@ const load = require('./connected-source-loader.cjs')({
   '@/extensions/generated/catalog': { extensionCatalog: [], extensionPermissionIds: [] },
 })
 const service = load('src/modules/site/server/maintenance.ts')
+const { maintenanceResponse } = load('src/modules/site/server/maintenance-response.ts')
 const stored = async () => JSON.parse((await db.setting.findUniqueOrThrow({ where: { key } })).value)
+
+async function checkNoticeTransport() {
+  const { NextRequest } = require('next/server')
+  const originalOrigin = process.env.INTERNAL_APP_ORIGIN, originalFetch = global.fetch
+  const nonce = 'abcdefghijklmnopqrstuv'
+  let requests = 0
+  try {
+    process.env.INTERNAL_APP_ORIGIN = 'http://127.0.0.1:3800'
+    global.fetch = async (target, options) => {
+      requests++
+      assert.equal(target.href, 'http://127.0.0.1:3800/maintenance?section=forum')
+      assert.equal(options.cache, 'no-store')
+      assert.equal(options.redirect, 'error')
+      assert.equal(options.headers.cookie, 'theme=light; lang=fa')
+      assert.equal(options.headers.authorization, undefined)
+      return new Response('<h1>Rendered notice</h1>', { headers: {
+        'content-type': 'text/html; charset=utf-8', 'content-security-policy': `script-src 'nonce-${nonce}'`,
+        'set-cookie': 'upstream-marker=ignored', location: 'https://other.invalid',
+      } })
+    }
+    const request = new NextRequest('https://fixture.invalid/forum?site=1', { headers: {
+      cookie: 'theme=light; lang=fa; session=isolated-marker', authorization: 'Bearer isolated-marker',
+    } })
+    const result = await maintenanceResponse(request, 'forum', 3600)
+    assert.equal(result.notice.status, 503)
+    assert.equal(result.notice.headers.get('retry-after'), '3600')
+    assert.equal(result.notice.headers.get('set-cookie'), null)
+    assert.equal(result.notice.headers.get('location'), null)
+    assert.equal(result.renderedNonce, nonce)
+    assert.equal(await result.notice.text(), '<h1>Rendered notice</h1>')
+    const head = await maintenanceResponse(new NextRequest(request.url, { method: 'HEAD' }), 'forum', 3600)
+    assert.equal(head.notice.status, 503)
+    assert.equal(head.notice.body, null)
+    assert.equal(requests, 1)
+
+    process.env.INTERNAL_APP_ORIGIN = 'https://other.invalid'
+    const fallback = await maintenanceResponse(request, 'site', 60)
+    assert.equal(fallback.notice.status, 503)
+    assert.equal(fallback.notice.headers.get('retry-after'), '60')
+    assert.match(await fallback.notice.text(), /dir="rtl"/)
+    assert.equal(fallback.renderedNonce, null)
+    assert.equal(requests, 1, 'non-loopback configuration never generates a request')
+  } finally {
+    if (originalOrigin === undefined) delete process.env.INTERNAL_APP_ORIGIN
+    else process.env.INTERNAL_APP_ORIGIN = originalOrigin
+    global.fetch = originalFetch
+  }
+}
+
 async function main() {
+  await checkNoticeTransport()
   // Both see the absent row: the unique-key loser must re-read and merge.
   gate()
   await Promise.all([service.saveSectionMaintenance('store', { enabled: true, title: 'store notice' }), service.saveSectionMaintenance('music', { enabled: true, message: 'music notice' })])

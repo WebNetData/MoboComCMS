@@ -1,0 +1,117 @@
+.images {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(10px, 2vw, 16px);
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(12px, 2vw, 16px);
+  border: 1px solid var(--sa-line);
+  border-radius: 14px;
+  background: var(--sa-surface);
+  overflow-wrap: anywhere;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 750;
+}
+
+.header p {
+  margin: 4px 0 0;
+  color: var(--sa-muted);
+  font-size: .79rem;
+}
+
+.preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--sa-line);
+  border-radius: 11px;
+  background: radial-gradient(ellipse at 50% 0%, var(--sa-accent-soft), transparent 85%), var(--sa-subtle);
+  color: var(--sa-text);
+}
+
+.preview.logo { width: min(96px, 100%); aspect-ratio: 1; }
+.preview.banner { aspect-ratio: 4 / 1; }
+
+.preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.logo img { object-fit: contain; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions .pick,
+.actions .remove {
+  min-height: 44px;
+  gap: 7px;
+}
+
+.pick {
+  position: relative;
+  cursor: pointer;
+}
+
+.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pick:has(input:focus-visible),
+.remove:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.actions .pick[data-busy='true'] {
+  opacity: .7;
+  cursor: wait;
+}
+
+.feedback {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sa-line);
+  border-radius: 9px;
+  color: var(--sa-text);
+  background: var(--sa-subtle);
+  font-size: .82rem;
+}
+
+.feedback.error {
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--sa-line));
+  border-inline-start-width: 3px;
+  background: color-mix(in srgb, var(--danger) 8%, var(--sa-surface));
+}
+
+@media (min-width: 800px) {
+  .images { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actions .pick,
+  .actions .remove { transition: none; }
+}
