@@ -4,13 +4,13 @@ import d from './AdminSettings.module.css'
 type Bank = { id: number; bankName: string; cardNumber?: string; active: boolean; collectionUse: string }
 type Source = { bankAccountId: number; active: boolean; verified: boolean; template: unknown; format: string | null }
 
-export default function SmsAccountConnections({ banks, sources, savedAccountIds, savedPolicyEnabled, truncated }: {
-  banks: Bank[]; sources: Source[]; savedAccountIds: number[]; savedPolicyEnabled: boolean; truncated: boolean
+export default function SmsAccountConnections({ banks, sources, savedAccountIds, truncated }: {
+  banks: Bank[]; sources: Source[]; savedAccountIds: number[]; truncated: boolean
 }) {
   const selectedIds = new Set(savedAccountIds)
   return <section className={d.connectionSummary} aria-labelledby="sms-account-connections-title">
     <h3 id="sms-account-connections-title">حساب‌ها و اتصال پیامک ذخیره‌شده</h3>
-    <p>سیاست مشترک مبلغ یکتا: <strong>{savedPolicyEnabled ? 'فعال' : 'غیرفعال'}</strong>. وضعیت زیر از تنظیمات ذخیره‌شده است؛ تغییرهای ذخیره‌نشدهٔ فرم بالا در آن حساب نمی‌شوند.</p>
+    <p>وضعیت زیر از تنظیمات ذخیره‌شده است. تأیید پیامکی هر روش را در <Link href="/admin/gateways">صفحهٔ درگاه‌ها</Link> تنظیم کنید.</p>
     {!banks.length && <p>ابتدا <Link href="/admin/bank-accounts">حساب مقصد را ثبت کنید</Link>، سپس برای همان حساب منبع بسازید.</p>}
     <ul className={d.connectionList}>
       {banks.map(bank => {

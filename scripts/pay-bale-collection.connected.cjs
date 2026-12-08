@@ -267,8 +267,10 @@ async function main() { try {
   // The immutable Pay deadline is not the automatic quote deadline. A scoped ticket may
   // renew its already-linked automatic invoice and keep an uploaded receipt under review.
   now = RealDate.now() - 1800000
-  payMerchant = await prisma.payMerchant.create({ data: { id: randomUUID(), userId: users[1].id, name: stamp, website: 'https://merchant.invalid', status: 'ACTIVE', baleAllowed: true } })
-  payTerminal = await prisma.payTerminal.create({ data: { id: randomUUID(), merchantId: payMerchant.id, name: stamp, returnUrl: 'https://merchant.invalid/return', active: true, baleEnabled: true } })
+  payMerchant = await prisma.payMerchant.create({ data: { id: randomUUID(), userId: users[1].id, name: stamp, website: 'https://merchant.invalid', status: 'ACTIVE' } })
+  payTerminal = await prisma.payTerminal.create({ data: { id: randomUUID(), merchantId: payMerchant.id, name: stamp, returnUrl: 'https://merchant.invalid/return', active: true } })
+  assert.equal(payMerchant.baleAllowed, false)
+  assert.equal(payTerminal.baleEnabled, false)
   manualGateway = await prisma.gateway.create({ data: { name: stamp + '-manual', provider: 'MANUAL', active: true, fiat: 'IRR', instructions: 'Synthetic manual transfer instructions' } })
   const gatewayRef = 'db:' + smsGateway.id
   async function verifiedCheckout(amount, legacy = false, split = false) {
@@ -401,7 +403,8 @@ async function main() { try {
   const invalid = await postOrder({ ...botOrder, register: '1e3' })
   assert.equal(invalid.status, 422); assert.match((await invalid.json()).message, /register/)
   const currentPaymentSettings = JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })).value)
-  await put(keys[1], JSON.stringify({ ...currentPaymentSettings, paymentMinutes: 60 }))
+  const botPaymentSettings = { ...currentPaymentSettings, paymentMinutes: 60 }
+  await put(keys[1], JSON.stringify({ ...botPaymentSettings, bale: { ...botPaymentSettings.bale, enabled: false } }))
   const createdBotOrder = await postOrder(botOrder)
   const botResponse = await createdBotOrder.json()
   assert.equal(createdBotOrder.status, 200, botResponse.message)
@@ -422,7 +425,8 @@ async function main() { try {
   const smsCheckout = { id: smsId, req: new NextRequest(smsCheckoutUrl, { headers: { cookie: `pay_payer_${smsId}=${checkoutToken}` } }) }
   const smsPeer = await verifiedCheckout(17000000n, false, true)
   const options = (await pay.checkoutView(smsCheckout.id, smsCheckout.req)).gateways
-  assert.ok(options.some(option => option.ref === gatewayRef && option.automatic && !option.manual))
+  assert.ok(options.some(option => option.ref === gatewayRef && option.automatic && !option.manual),
+    'merchant inherits SMS confirmation from the card-transfer gateway with both legacy flags and manual unique amounts off')
   assert.ok(options.some(option => option.id === manualGateway.id && option.manual && !option.automatic))
   const smsOrders = await Promise.all([smsCheckout, smsPeer].map(async checkout => {
     const started = await pay.startPayGateway(checkout.req, checkout.id, { gatewayRef })
@@ -520,6 +524,32 @@ async function main() { try {
   assert.equal((await decidePeer()).alreadyPaid, true)
   assert.equal((await forwarded(peerQuote.collectedRial)).alreadyPaid, true)
   assert.deepEqual(await settledMerchantState(smsPeer, peerQuote.id), raceState)
+  const uploadedFirst = await verifiedCheckout(17100000n)
+  const uploadedStart = await pay.startPayGateway(uploadedFirst.req, uploadedFirst.id, { gatewayRef })
+  invoices.push(uploadedStart.invoiceId)
+  const uploadedQuoteId = new URL(uploadedStart.paymentUrl).pathname.split('/').at(-1)
+  quotes.push(uploadedQuoteId)
+  const uploadedQuote = await changeBaleCheckout(uploadedQuoteId, uploadedFirst.req, 'accept')
+  const uploadedRow = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: uploadedQuoteId } })
+  const ref = `db:${manualGateway.id}`
+  const merchantPolicy = { mode: 'ALLOWLIST', refs: [ref], version: 1 }
+  await prisma.payMerchant.update({ where: { id: payMerchant.id }, data: { gatewayPolicy: JSON.stringify(merchantPolicy) } })
+  try {
+    assert.equal((await baleCheckout(uploadedQuoteId, uploadedFirst.req)).bank, null)
+    const notice = await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: matched.id } })
+    await assert.rejects(prisma.$transaction(tx => collectionSourceActor(tx, uploadedRow, {
+      ...notice, bankAccountId: uploadedRow.bankAccountId, amountMinor: uploadedRow.collectedRial,
+    })), status(503), 'a current platform assignment also governs SMS proof for an issued quote')
+  } finally {
+    await prisma.payMerchant.update({ where: { id: payMerchant.id }, data: { gatewayPolicy: payMerchant.gatewayPolicy } })
+  }
+  await upload(uploadedQuoteId, uploadedQuote.collectedRial, uploadedFirst.req.headers.get('cookie'))
+  const uploadedReceipt = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: uploadedQuoteId } })
+  assert.equal((await forwarded(uploadedQuote.collectedRial)).financialApproval, true)
+  const uploadedState = await settledMerchantState(uploadedFirst, uploadedQuoteId, 'AUTO')
+  assert.equal((await reviewCollectionReceipt(admin, uploadedReceipt.receiptId, 'approve', '', 'UPLOADEDFIRST001')).alreadyPaid, true)
+  assert.deepEqual(await settledMerchantState(uploadedFirst, uploadedQuoteId, 'AUTO'), uploadedState)
+  await put(keys[1], JSON.stringify(botPaymentSettings))
   // A USDT purchase remains bound to its payment deadline and credits the stored
   // amount when an attested automatic notice arrives during that window.
   now = RealDate.now() - 1000
@@ -574,10 +604,10 @@ async function main() { try {
   await assert.rejects(prisma.$transaction(tx => collectionSourceActor(tx, deskRow, historical)), error => error.code === 'PAY_SOURCE_RETIRED')
   await assert.rejects(command(historical.id, 'confirm', 0, deskRow.id), status(409))
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: deskInvoice.id } })).status, 'UNPAID')
-  const enabledPolicy = await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })
-  const transferPolicy = JSON.parse(enabledPolicy.value)
-  await put(keys[1], JSON.stringify({ ...transferPolicy, bale: { ...transferPolicy.bale, enabled: false } }))
-  try { await assert.rejects(command(evidence.id, 'confirm'), status(503)) } finally { await put(keys[1], enabledPolicy.value) }
+  const deskGateway = await prisma.gateway.findUniqueOrThrow({ where: { id: deskRow.gatewayId } })
+  await prisma.gateway.update({ where: { id: deskGateway.id }, data: { config: JSON.stringify({ ...JSON.parse(deskGateway.config), autoVerify: false }) } })
+  try { await assert.rejects(command(evidence.id, 'confirm'), status(503)) }
+  finally { await prisma.gateway.update({ where: { id: deskGateway.id }, data: { config: deskGateway.config } }) }
   assert.equal(await prisma.payTransferReview.count({ where: { noticeId: evidence.id } }), 0)
   assert.equal((await command(evidence.id, 'confirm')).financialApproval, true)
   await assert.rejects(command(evidence.id, 'confirm'), status(409))
@@ -643,9 +673,9 @@ async function main() { try {
   assert.equal(lateMerchantSms.financialApproval, false)
   assert.equal(lateMerchantSms.code, 'LATE_TRANSFER')
   assert.equal((await baleCheckout(ownQuote.id, ownCheckout.req)).lateReceiptAllowed, true)
-  const fallbackPolicy = await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })
-  const activePolicy = JSON.parse(fallbackPolicy.value)
-  await put(keys[1], JSON.stringify({ ...activePolicy, bale: { ...activePolicy.bale, enabled: false } }))
+  const ownGateway = await prisma.gateway.findUniqueOrThrow({ where: { id: ownQuote.gatewayId } })
+  const restoreOwnGateway = () => prisma.gateway.update({ where: { id: ownGateway.id }, data: { config: ownGateway.config } })
+  await prisma.gateway.update({ where: { id: ownGateway.id }, data: { config: JSON.stringify({ ...JSON.parse(ownGateway.config), autoVerify: false }) } })
   try {
     const expired = await baleCheckout(ownQuote.id, ownCheckout.req)
     assert.equal(expired.status, 'EXPIRED')
@@ -654,7 +684,7 @@ async function main() { try {
     await assert.rejects(upload(ownQuote.id, ownQuote.collectedRial), error => error.status === 401)
     assert.equal((await upload(ownQuote.id, ownQuote.collectedRial, ownCheckout.req.headers.get('cookie'))).status, 'UNDER_REVIEW')
   } catch (error) {
-    await put(keys[1], fallbackPolicy.value)
+    await restoreOwnGateway()
     throw error
   }
   const ownReceipt = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: ownQuote.id } })
@@ -701,7 +731,7 @@ async function main() { try {
     assert.equal((await reviewCollectionReceipt(reviewerActor, ownReceipt.receiptId, 'approve', '', ownReference)).alreadyPaid, true)
     assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + ownCheckout.id } }), 1)
     const manualState = await settledMerchantState(ownCheckout, ownQuote.id, 'MANUAL')
-    await put(keys[1], fallbackPolicy.value)
+    await restoreOwnGateway()
     const originalTime = now
     try {
       now = ownQuote.expiresAt.getTime() + 1000
@@ -717,11 +747,11 @@ async function main() { try {
     assert.equal(JSON.parse(audit.metadata).selfReview, true)
   } finally {
     await prisma.user.update({ where: { id: merchantUser.id }, data: { role: merchantUser.role, roleId: null } })
-    await put(keys[1], fallbackPolicy.value)
+    await restoreOwnGateway()
   }
   generalBank = await prisma.bankAccount.create({ data: { bankName: stamp, holderName: stamp, accountNumber: '59001', cardNumber: '7777777777777777', active: true, collectionUse: 'GENERAL' } })
   generalGateway = await prisma.gateway.create({ data: { name: stamp + '-general', provider: 'CARD_TRANSFER', active: true, fiat: 'IRR' } })
-  await put(keys[1], JSON.stringify({ ...activePolicy, bankAccountIds: [], bale: { ...activePolicy.bale, minAdjustmentRial: '10', maxAdjustmentRial: '100' } }))
+  await put(keys[1], JSON.stringify({ ...botPaymentSettings, bankAccountIds: [], bale: { ...botPaymentSettings.bale, minAdjustmentRial: '10', maxAdjustmentRial: '100' } }))
   const manualOnly = []
   for (const order of ['manual-unique-a', 'manual-unique-b']) {
     const payment = await pay.createPayPayment(merchantActor, { terminalId: payTerminal.id, externalId: order, amountRial: '18000000', gatewayRef: 'db:' + generalGateway.id }, randomUUID())
@@ -810,7 +840,7 @@ async function main() { try {
     extraSmsSources.push(saved.source.id)
     return { ...saved, account }
   }))
-  await put(keys[1], JSON.stringify({ ...activePolicy, bankAccountIds: [generalBank.id, secondGeneralBank.id], bale: { ...activePolicy.bale, minAdjustmentRial: '10', maxAdjustmentRial: '100' } }))
+  await put(keys[1], JSON.stringify({ ...botPaymentSettings, bankAccountIds: [generalBank.id, secondGeneralBank.id], bale: { ...botPaymentSettings.bale, minAdjustmentRial: '10', maxAdjustmentRial: '100' } }))
   await prisma.gateway.update({ where: { id: generalGateway.id }, data: { config: gatewayConfig(null) } })
   const { baleCollectionContext } = load('src/modules/billing/server/pay/bale/collection-context.ts')
   const destinations = await prisma.$transaction(async tx => {

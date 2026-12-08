@@ -35,7 +35,7 @@ function SmsTemplateTest({ template }: { template: Template }) {
   </details>
 }
 
-export default function SmsSources({ bankAccounts, savedAccountIds, savedPolicyEnabled, accountFilter }: { bankAccounts: Bank[]; savedAccountIds: number[]; savedPolicyEnabled: boolean; accountFilter: string | null }) {
+export default function SmsSources({ bankAccounts, savedAccountIds, accountFilter }: { bankAccounts: Bank[]; savedAccountIds: number[]; accountFilter: string | null }) {
   const [items, setItems] = useState<Source[]>([]), [presets, setPresets] = useState<Template[]>([]), [selected, setSelected] = useState<Source | null>(null)
   const [label, setLabel] = useState(''), [bankAccountId, setBankAccountId] = useState(''), [template, setTemplate] = useState<Template>(blank), [verified, setVerified] = useState(false), [active, setActive] = useState(false)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [setup, setSetup] = useState<{ source: SavedSource; secret: string } | null>(null)
@@ -101,7 +101,7 @@ export default function SmsSources({ bankAccounts, savedAccountIds, savedPolicyE
     <ErrorNotice error={error} />
     {error && <button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>تازه‌کردن فهرست منابع</button>}
     {accountFilter && <p className={s.notice}>نمایش اتصال‌های حساب با شناسهٔ <bdi>{accountFilter}</bdi>. <Link href="/admin/mobocom-pay/settings#pay-sms-sources">نمایش همهٔ حساب‌ها</Link></p>}
-    {loaded && <SmsAccountConnections banks={accountFilter ? bankAccounts.filter(bank => String(bank.id) === accountFilter) : bankAccounts} sources={items} truncated={truncated} savedAccountIds={savedAccountIds} savedPolicyEnabled={savedPolicyEnabled} />}
+    {loaded && <SmsAccountConnections banks={accountFilter ? bankAccounts.filter(bank => String(bank.id) === accountFilter) : bankAccounts} sources={items} truncated={truncated} savedAccountIds={savedAccountIds} />}
     {setup && <div className={`${s.notice} ${s.stack}`}>
       <p role="status">توکن و بدنه فقط این بار نمایش داده می‌شوند؛ پیش از خروج آن‌ها را در تنظیمات امن برنامه ثبت کنید</p>
       <Field label="کد بانک"><input dir="ltr" readOnly value={setup.source.bankCode} /></Field>

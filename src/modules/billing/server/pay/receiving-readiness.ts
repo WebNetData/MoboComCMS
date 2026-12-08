@@ -1,7 +1,7 @@
 import { PayError } from '@/modules/billing/domain/pay'
 import type { PayReceivingReadiness, ReceivingReadinessCheck } from '@/modules/billing/domain/pay-receiving-readiness'
 import { autoTransferConfig, isAutomaticTransfer } from '@/modules/billing/domain/auto-transfer'
-import { applyGatewayPolicy, storedGatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
+import { applyPayGatewayAccess } from '@/modules/billing/domain/pay-gateway-access'
 import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
 import { smsSourceConfig } from '@/modules/billing/domain/pay-sms-source'
 import { payTransaction, type PayActor } from './context'
@@ -63,7 +63,7 @@ export async function receivingReadiness(actor: PayActor, input: { gatewayId: st
       return result
     }
     const automatic = isAutomaticTransfer(gateway)
-    check('POLICY', settings.bale.enabled ? 'PASS' : automatic ? 'BLOCKED' : 'INFO', settings.bale.enabled ? 'سیاست مبلغ یکتا فعال است.' : automatic ? 'سیاست مبلغ یکتا و تطبیق پیامک غیرفعال است.' : 'سیاست مبلغ یکتا غیرفعال است؛ این درگاه دستی به آن نیاز ندارد.', settingsUrl + '#pay-sms-policy')
+    check('POLICY', automatic || settings.bale.enabled ? 'PASS' : 'INFO', automatic ? 'مبلغ یکتا از تنظیم تأیید خودکار درگاه اعمال می‌شود.' : settings.bale.enabled ? 'مبلغ یکتا برای بررسی دستی پذیرندگان فعال است.' : 'این درگاه از بررسی دستی استفاده می‌کند.', settingsUrl + '#pay-sms-policy')
     check('GATEWAY', !gateway.active || automatic && !config.autoVerify ? 'BLOCKED' : config.autoVerify ? 'PASS' : 'INFO', !gateway.active ? 'درگاه غیرفعال است.' : config.autoVerify ? 'تأیید پیامکی برای همین درگاه فعال است.' : automatic ? 'این نوع درگاه به فعال بودن تأیید خودکار نیاز دارد.' : 'این درگاه روی بررسی دستی رسید تنظیم شده است.', '/admin/gateways')
     const ids = config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds
     const manualBank = automatic ? null : await payCollectionBank(tx, terminal ? settings.bankAccountIds : [])
@@ -102,18 +102,16 @@ export async function receivingReadiness(actor: PayActor, input: { gatewayId: st
     if (automaticConfigured && terminal?.merchant.creditCurrency === 'USDT') {
       automaticConfigured = context!.sms.some(source => smsSourceConfig(JSON.parse(source.templateJson)).format === 'EXTENDED_V1')
     }
-    const sourcePathOpen = settings.bale.enabled && gateway.active && bankReady
+    const sourcePathOpen = gateway.active && bankReady
     check('SOURCE', !config.autoVerify ? 'INFO' : automaticConfigured ? 'PASS' : !sourcePathOpen ? 'NOT_RUN' : 'BLOCKED', !config.autoVerify ? 'این درگاه تأیید پیامکی ندارد؛ پیامک به‌تنهایی این روش را خودکار نمی‌کند.' : automaticConfigured ? 'منبع معتبر برای حساب و کاربرد انتخاب‌شده در قواعد سرور پیدا شد.' : !sourcePathOpen ? 'پس از رفع مانع سیاست مشترک، درگاه یا حساب مقصد، آمادگی پیامک در این مسیر بررسی می‌شود.' : terminal?.merchant.creditCurrency === 'USDT' && context?.sms.length ? 'پرداخت تتر به منبع زمان‌دار نیاز دارد؛ قالب سادهٔ SMS Forwarder کافی نیست.' : 'منبع فعال، بررسی‌شده و معتبر برای این مقصد آماده نیست؛ وضعیت منابع زیر را بررسی کنید.', accountUrl)
     let terminalReady = true
     if (terminal) {
       const merchant = terminal.merchant
-      const policy = applyGatewayPolicy(applyGatewayPolicy([{ ref: `db:${gateway.id}` }], storedGatewayPolicy(merchant.gatewayPolicy)), storedGatewayPolicy(terminal.gatewayPolicy))
+      const policy = applyPayGatewayAccess([{ ref: `db:${gateway.id}` }], { merchant, terminal })
       const ownerAvailable = merchant.user.status === 'ACTIVE' && !await globalAuthenticationDenied(merchant.userId, new Date(), tx)
       const reason = !settings.incomingEnabled ? 'دریافت پرداخت‌های جدید در تنظیمات مشترک متوقف است.'
         : merchant.status !== 'ACTIVE' ? 'پذیرندگی فعال نیست.' : !terminal.active ? 'پایانه غیرفعال است.'
-        : !ownerAvailable ? 'حساب کاربری پذیرنده در دسترس نیست.' : !policy.length ? 'این درگاه در سیاست پذیرنده یا پایانه مجاز نیست.'
-        : automatic && !merchant.baleAllowed ? 'روش خودکار برای این پذیرنده مجاز نیست.'
-        : automatic && !terminal.baleEnabled ? 'روش خودکار برای این پایانه فعال نیست.' : ''
+        : !ownerAvailable ? 'حساب کاربری پذیرنده در دسترس نیست.' : !policy.length ? 'این درگاه در سیاست پذیرنده یا پایانه مجاز نیست.' : ''
       terminalReady = !reason
       check('TERMINAL', terminalReady ? 'PASS' : 'BLOCKED', reason || 'پذیرنده، پایانه و مجوز این درگاه فعال‌اند. محدودیت مبلغ در خود پرداخت بررسی می‌شود.', !settings.incomingEnabled ? settingsUrl + '#pay-receive-settings' : merchantsUrl)
     } else check('TERMINAL', 'INFO', 'فاکتور عادی سایت انتخاب شده است؛ تنظیمات پذیرنده و پایانه در این حالت دخالت ندارند.', merchantsUrl)

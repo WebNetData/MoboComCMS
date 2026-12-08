@@ -5,6 +5,7 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { paySettings } from '../settings'
 import { sourceOwner } from './access'
 import { autoTransferConfig } from '@/modules/billing/domain/auto-transfer'
+import { applyPayGatewayAccess } from '@/modules/billing/domain/pay-gateway-access'
 import { bankCutoverAllowed } from '../bank-cutover-history'
 import { matchesFrozenSms, smsCredentialsReady } from './collection-context'
 
@@ -15,7 +16,7 @@ export async function collectionSourceActor(tx: Prisma.TransactionClient, row: P
   if (notice.status !== 'ORIGINAL_TRANSFER' || notice.direction !== 'CREDIT' || notice.amountMinor !== row.collectedRial || notice.bankAccountId !== row.bankAccountId)
     throw new PayError('مدرک واریز با مبلغ و مقصد درخواست برابر نیست', 409)
   const settings = await paySettings.read(tx)
-  if (!(await isModuleEnabled('mobocom-pay', tx)) || !settings.bale.enabled)
+  if (!(await isModuleEnabled('mobocom-pay', tx)))
     throw new PayError('تأیید خودکار متوقف است', 503)
   const source = await tx.paySmsSource.findUnique({ where: { id: notice.smsSourceId } })
   const actor = source?.active && source.verified && source.bankAccountId === row.bankAccountId &&
@@ -27,12 +28,13 @@ export async function collectionSourceActor(tx: Prisma.TransactionClient, row: P
   const bank = await tx.bankAccount.findUnique({ where: { id: row.bankAccountId } })
   if (invoice.payCollection?.creditCurrency === 'USDT' && notice.code === 'SMS_FORWARDER_CREDIT') throw new PayError('برای نرخ قفل‌شده، مدرک زمان اصلی واریز یا رسید بررسی‌شده لازم است', 409, 'PAY_PURCHASE_TIME_REQUIRED')
   if (invoice.payCollection?.creditCurrency === 'USDT' && notice.sourceSentAt > invoice.payCollection.expiresAt) throw new PayError('اعلان واریز پس از انقضای نرخ خرید تتر است؛ نیاز به رسیدگی و بازگشت وجه دارد', 409, 'PAY_PURCHASE_LATE')
-  if (!invoice.gateway?.active || !bank?.active || (!invoice.payCollection && bank.collectionUse !== 'MOBOCOM_PAY') ||
-      (invoice.payCollection && (!invoice.payCollection.merchant.baleAllowed || !invoice.payCollection.terminal.baleEnabled || invoice.payCollection.merchant.status !== 'ACTIVE' || !invoice.payCollection.terminal.active)))
+  const pay = invoice.payCollection
+  if (!invoice.gateway?.active || !bank?.active || (!pay && bank.collectionUse !== 'MOBOCOM_PAY') ||
+      (pay && (pay.merchant.status !== 'ACTIVE' || !pay.terminal.active ||
+        !applyPayGatewayAccess([{ ref: `db:${row.gatewayId}` }], pay, pay.totalMinor).length)))
     throw new PayError('دریافت این روش متوقف است', 503)
   const config = autoTransferConfig(invoice.gateway.config)
   const ids = config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds
-  const pay = invoice.payCollection
   const pinnedAt = pay?.assignedBankAccountId === row.bankAccountId ? pay.createdAt : row.createdAt
   if (!config.autoVerify || !ids.includes(row.bankAccountId) &&
       !await bankCutoverAllowed(tx, row.bankAccountId, pinnedAt, row.gatewayId)) throw new PayError('تنظیمات روش تأیید تغییر کرده است', 503)

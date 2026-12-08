@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto')
  const meta={name:'Synthetic own Telegram merchant',website:'https://merchant.invalid',note:'Owner explicitly provisions own account'}
  const self=await pay.enrollMerchant(full,{...meta,self:true});extraMerchants.push(self.id);assert.equal(self.userId,full.id);assert.equal(self.status,'PENDING');assert.equal(await db.walletAccount.count({where:{userId:full.id}}),0)
  const manage=(actor,id,action,patch={})=>db.payMerchant.findUniqueOrThrow({where:{id}}).then(row=>pay.manageMerchant(actor,{id,version:row.version,action,note:'Synthetic reviewed setup',...patch}))
- await manage(full,self.id,'status',{status:'ACTIVE'});await manage(full,self.id,'auto-access',{allowed:true});await manage(full,self.id,'terms',{inherit:true})
+ await manage(full,self.id,'status',{status:'ACTIVE'});await manage(full,self.id,'terms',{inherit:true})
  const terminal=await pay.createTerminal(full,{name:'Own Telegram bot',channelType:'BOT',returnUrl:'https://merchant.invalid/return'})
  const bot=await pay.saveBotIntegration(full,{terminalId:terminal.id,version:0,callbackUrl:'https://merchant.invalid/api/payment',callbackToken:'synthetic-only-merchant-account-callback',ackPolicy:'JSON_OK',responseMode:'URL',active:true});assert(bot.token)
  const status=await pay.merchantDirectory(full,new URLSearchParams('q='+encodeURIComponent('۰۹۱۲۰۰۰۱۱۲۲')));assert.equal(status.total,1);assert.equal(status.items[0].id,merchant.id);assert.equal(status.items[0].phone,mobile);assert.equal(status.canProvisionSelf,true)

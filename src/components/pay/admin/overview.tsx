@@ -72,7 +72,7 @@ export default function AdminOverview({ data }: { data: PayAdminOverview }) {
           <div className={styles.sectionHead}><div><h2 id="pay-config-title">وضعیت پیکربندی</h2><p>آمادگی تنظیمات دریافت و تسویه</p></div></div>
           <dl className={`${styles.statusList} ${design.readiness}`}>
             <div><dt><Link href={root + "/settings#pay-receive-settings"}>دریافت درگاه</Link></dt><dd data-ready={settings.incomingEnabled}>{settings.incomingEnabled ? "فعال" : "غیرفعال"}</dd></div>
-            <div><dt><Link href={root + "/settings#pay-sms-policy"}>تطبیق پیامک بانکی</Link></dt><dd data-ready={settings.bale.enabled}>{settings.bale.enabled ? "فعال" : "غیرفعال"}</dd></div>
+            <div><dt><Link href="/admin/gateways">تأیید پیامکی</Link></dt><dd>طبق تنظیم هر درگاه</dd></div>
             <div><dt>صورت‌حساب بانکی</dt><dd data-ready={data.readiness.bankFeedReady}>{data.readiness.bankFeedReady ? "پیکربندی شده" : "پیکربندی نشده"}</dd></div>
             <div><dt><Link href={root + "/settings#pay-settlement-settings"}>مسیرهای تسویهٔ فعال</Link></dt><dd>{settings.rails.filter(rail => rail.enabled).length.toLocaleString("fa-IR")}</dd></div>
           </dl>

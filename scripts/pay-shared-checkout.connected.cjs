@@ -103,6 +103,17 @@ async function main(){
  await assert.rejects(digitalReceipt.issuePayReceiptCode(actor(owner).req,p.id),error=>error.status===409)
  const options=(await pay.checkoutView(p.id,req(p.id,first.cookie))).gateways;assert(options.some(g=>g.provider==='MELLAT'));assert(options.some(g=>g.provider==='CARD_TRANSFER'));const start=await gatewayOwner.startPayGateway(req(p.id,first.cookie),p.id,{gatewayRef:'db:'+gateways[0].id});invoiceIds.push(start.invoiceId);assert.equal(start.manual,true);assert.equal((await db.invoice.findUniqueOrThrow({where:{id:start.invoiceId}})).userId,null);
  await assert.rejects(load('src/modules/billing/server/pay/payment-lifecycle.ts').changeMerchantPaymentLifecycle(actor(owner),p.id,'cancel'),error=>error.code==='PAY_ORDER_UNDER_REVIEW')
+ await db.gateway.update({ where: { id: gateways[0].id }, data: { config: JSON.stringify({ autoVerify: true, autoBankAccountId: bank.id }) } })
+ try {
+  const existing = await pay.checkoutView(p.id, req(p.id, first.cookie))
+  assert.equal(existing.selectedGateway.manual, true, 'a direct receipt checkout keeps its original payment mode after enabling SMS')
+  assert.ok(existing.bank)
+  const repeated = await gatewayOwner.startPayGateway(req(p.id, first.cookie), p.id, { gatewayRef: 'db:' + gateways[0].id })
+  assert.deepEqual(repeated, start)
+  assert.equal(await db.payBaleCollection.count({ where: { invoiceId: start.invoiceId } }), 0)
+ } finally {
+  await db.gateway.update({ where: { id: gateways[0].id }, data: { config: gateways[0].config } })
+ }
  const r=await receipt(p,first);await assert.rejects(receipt(p,first),e=>e.status===409);assert.equal((await pay.checkoutView(p.id,req(p.id,first.cookie))).receipt.status,'PENDING');await assert.rejects(pay.reviewPayReceipt(actor(owner),{id:r.id,action:'approve'}));
  assert.equal((await pay.adminPayPaymentDetails(actor(reviewer),p.id)).payerPhone,phone)
  try {

@@ -80,8 +80,8 @@ function TerminalAccountForm({ terminal, bankAccounts, disabled, save }: {
   </form>
 }
 
-export default function MerchantTerminals({ terminals, bankAccounts, autoAllowed, disabled, action }: {
-  terminals: Terminal[]; bankAccounts: ReceivingAccount[]; autoAllowed: boolean; disabled: boolean; action: MerchantAdminAction
+export default function MerchantTerminals({ terminals, bankAccounts, disabled, action }: {
+  terminals: Terminal[]; bankAccounts: ReceivingAccount[]; disabled: boolean; action: MerchantAdminAction
 }) {
   return <section className={`${s.stack} ${o.controlGroup}`} aria-labelledby="pay-admin-terminals">
     <h3 id="pay-admin-terminals">پایانه‌ها و اتصال‌ها</h3>
@@ -95,8 +95,7 @@ export default function MerchantTerminals({ terminals, bankAccounts, autoAllowed
       <div className={s.row}><h4>{terminal.name}</h4><Badge value={terminal.active ? 'ACTIVE' : 'SUSPENDED'} /></div>
       <p className={o.sub}>{PAY_CHANNEL_LABELS[terminal.channelType]}</p>
       <div className={s.actions}>
-        <button className={s.secondary} type="button" disabled={disabled} onClick={() => void action({ action: 'terminal', terminalId: terminal.id, active: !terminal.active, baleEnabled: terminal.baleEnabled && autoAllowed })}>{terminal.active ? 'توقف پایانه' : 'فعال‌سازی پایانه'}</button>
-        <button className={s.secondary} type="button" disabled={disabled || !autoAllowed} onClick={() => void action({ action: 'terminal', terminalId: terminal.id, active: terminal.active, baleEnabled: !terminal.baleEnabled })}>{terminal.baleEnabled ? 'بستن روش خودکار پایانه' : 'فعال‌کردن روش خودکار پایانه'}</button>
+        <button className={s.secondary} type="button" disabled={disabled} onClick={() => void action({ action: 'terminal', terminalId: terminal.id, active: !terminal.active })}>{terminal.active ? 'توقف پایانه' : 'فعال‌سازی پایانه'}</button>
       </div>
       <div><TerminalAccountForm key={terminal.bankAccountId ?? 'default'} terminal={terminal} bankAccounts={bankAccounts} disabled={disabled} save={action} /></div>
       <details className={o.disclosure}><summary>ویرایش پایانه</summary><TerminalForm terminal={terminal} disabled={disabled} save={action} /></details>

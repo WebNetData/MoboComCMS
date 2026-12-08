@@ -8,6 +8,7 @@ import { automaticSettlement, reviewedSettlement, merchantBankPayments, paidBotU
 import { smsRecentActivity } from './sms-activity'
 import { smsConnection } from '@/modules/billing/domain/pay-sms-heartbeat'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
+import { smsGatewayAccountIds } from '../bale/collection-context'
 
 export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
   return payTransaction(async tx => {
@@ -32,7 +33,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
       }),
       requirePerm(actor.req, 'invoices.manage', tx),
     ])
-    const enabled = settings.bale.enabled
+    const accountIds = await smsGatewayAccountIds(tx, settings.bankAccountIds)
     const invoiceScope = canSeeInvoices ? {} : { payCollection: { isNot: null } }
     const operator = !actor.machine ? await requirePerm(actor.req, 'mobocom-pay.manage', tx) : null
     const recentMessages = await smsRecentActivity(tx, sms, since, invoiceScope)
@@ -47,7 +48,7 @@ export function transferMonitor(actor: PayActor): Promise<TransferMonitor> {
     const sources: TransferMonitor['sources'] = await Promise.all(sms.map(async source => {
       const instanceId = smsInstanceId(source)
       const observation = observations.find(row => row.smsSourceId === source.id && row.instanceId === instanceId)
-      const signal = await smsSourceSignal(tx, source, enabled, now, invoiceScope, observation)
+      const signal = await smsSourceSignal(tx, source, accountIds.has(source.bankAccountId), now, invoiceScope, observation)
       return {
         id: source.id, label: source.label, type: 'SMS', ...signal,
         recentMessages: recentMessages.get(source.id) ?? [],

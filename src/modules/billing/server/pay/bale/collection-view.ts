@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { PayError } from '@/modules/billing/domain/pay'
+import { applyPayGatewayAccess } from '@/modules/billing/domain/pay-gateway-access'
 import { paymentFeeShares } from '@/modules/billing/domain/pay-policy'
 import { baleEffectiveStart, type BaleCheckout } from '@/modules/billing/domain/pay-bale-collection'
 import { auditSystemStrict } from '@/platform/audit/server'
@@ -28,11 +29,7 @@ export async function collectionFor(tx: Prisma.TransactionClient, id: string, re
       if (user?.status !== 'ACTIVE' || await globalAuthenticationDenied(row.invoice.userId, new Date(), tx)) throw new PayError('حساب دریافت‌کنندهٔ فاکتور در دسترس نیست', 403)
     }
   }
-  if (row.invoice.payCollection) {
-    await requirePayPayer(req, row.invoice.payCollection.id, tx)
-    if (row.status === 'PENDING' && (row.bankAccount.collectionUse === 'MOBOCOM_PAY' || row.invoice.gateway?.provider === 'MOBOCOM_PAY') &&
-      (!row.invoice.payCollection.merchant.baleAllowed || !row.invoice.payCollection.terminal.baleEnabled)) throw new PayError('این روش برای پایانه متوقف شده است', 409)
-  }
+  if (row.invoice.payCollection) await requirePayPayer(req, row.invoice.payCollection.id, tx)
   return row
 }
 
@@ -45,6 +42,8 @@ export function collectionReceiptAvailability(row: Awaited<ReturnType<typeof col
 
 async function checkoutContext(tx: Prisma.TransactionClient, row: Awaited<ReturnType<typeof collectionFor>>) {
   const pay = row.invoice.payCollection
+  if (pay && !applyPayGatewayAccess([{ ref: `db:${row.gatewayId}` }], pay, pay.totalMinor).length)
+    throw new PayError('این درگاه برای پایانه متوقف شده است', 409)
   const merchant = pay ? { merchantUserId: pay.merchant.userId, bankAccountId: row.bankAccountId } : undefined
   const destination = { fixedBankAccountId: row.bankAccountId }
   try {

@@ -61,14 +61,14 @@ legacy current-policy use needs explicit preview/acceptance. Reuse Billing/Walle
 Operations and a guarded idempotent receiver, never public add_balance or Ciro's
 shortfall service path. Live bot installation is separate. [Contract/evidence](handoffs/MOBOCOM_PAY.md#underpaid-bot-purchase-wallet-disposition--clarification-2026-12-02).
 
-2026-11-26 owner clarifies that cards/accounts and automatic SMS/Bale approval
-belong to MoboCom management; merchants only use the platform's collection service
-and pay its fee. Merchant-visible automatic status is read-only, including when
-an Admin has granted use. Only existing Admin commands can change the terminal
-flag; new terminals default off. This supersedes merchant self-toggle after grant.
-Personal Bale login stays in the private server connector, not a bot token or
-merchant credential. Admin receives discoverable guides and safe private-panel
-navigation; live commissioning is not implied. [Evidence](handoffs/MOBOCOM_PAY.md#admin-owned-bank-sources-and-setup-guides--2026-11-26).
+2026-12-06 owner places card-transfer SMS confirmation on the platform gateway.
+Merchants use the ready platform gateways allowed by the existing merchant and
+terminal gateway policies. The gateway's confirmation setting applies to site
+checkout and permitted merchants. Bank accounts and verified SMS sources belong
+to MoboCom management. Manual receipt approval and automatic bank matching
+settle the same invoice and credit the beneficiary once. This supersedes the
+2026-11-26 merchant and terminal automatic-approval flags.
+[Contract](../specs/mobocom-pay/SPEC.md#platform-owned-card-transfer-confirmation--2026-12-06).
 
 2026-11-26 owner requires public Pay home/application and a standalone styled
 denial screen with no merchant dashboard/shell; only ACTIVE merchants see it.

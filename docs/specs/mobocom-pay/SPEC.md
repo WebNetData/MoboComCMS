@@ -1,3 +1,20 @@
+## Platform-owned card-transfer confirmation — 2026-12-06
+
+The owner configures payment methods and SMS confirmation in `/admin/gateways`.
+Merchant and terminal gateway access keeps the existing platform catalog, allows
+the owner's ordered selection and amount limits, and requires an active receiving
+merchant and terminal for new checkouts. An allowed card-transfer method inherits
+its SMS confirmation from the gateway. Trusted bank accounts, verified SMS
+sources and exact amount and timing checks apply to automatic settlement.
+
+The shared unique-amount checkbox applies to manual merchant card transfers.
+Automatic gateways apply the configured amount range and validity rules directly.
+Previously issued quotes retain their amount, bank destination and source binding.
+A revoked gateway assignment blocks new quotes and automatic settlement for the
+affected merchant scope. A payer who already accepted an eligible quote can
+submit a receipt for review. Manual approval and SMS settlement use the same
+invoice and ledger entry in either order, including concurrent attempts.
+
 ## Automatic gateway, live equivalent and reported differences — 2026-12-02
 
 Owner requires professional clear Pay checkout: exact saved unique card-transfer

@@ -50,7 +50,8 @@ export async function startPayGateway(req: NextRequest, id: string, input: Recor
     if (!gateway) throw new PayError('درگاه فعال پیدا نشد', 404)
     if (!(await payGatewayOptions(row, tx, catalog)).some(method => method.ref === selected)) throw new PayError('این روش برای این سفارش مجاز یا آماده نیست', 409, 'PAY_GATEWAY_NOT_AVAILABLE')
     const automatic = isAutomaticTransfer(gateway)
-    const manual = !automatic && (gateway.provider === 'CARD_TRANSFER' || gateway.provider === 'MANUAL')
+    const receiptProvider = gateway.provider === 'CARD_TRANSFER' || gateway.provider === 'MANUAL'
+    const manual = !automatic && receiptProvider
     const settings = await paySettings.read(tx)
     const transferQuote = automatic || (settings.bale.enabled && gateway.provider === 'CARD_TRANSFER' && Boolean(gateway.id))
     if (row.status !== 'PENDING' || row.expiresAt <= new Date()) throw new PayError('مهلت یا وضعیت پرداخت تغییر کرده است', 409)
@@ -64,7 +65,7 @@ export async function startPayGateway(req: NextRequest, id: string, input: Recor
     if (row.gatewayAttemptRef && row.gatewayAttemptRef !== selected) throw new PayError('پرداخت قبلاً به روش دیگری متصل شده است', 409)
     if (row.invoiceId) {
       const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: row.invoiceId } })
-      if (row.gatewayAttemptStatus === 'READY') return { existing: { invoiceId: invoice.id, gatewayRef: selected, provider: gateway.provider, manual: manual && !invoice.paymentUrl, paymentUrl: invoice.paymentUrl, status: 'READY' as const } }
+      if (row.gatewayAttemptStatus === 'READY') return { existing: { invoiceId: invoice.id, gatewayRef: selected, provider: gateway.provider, manual: receiptProvider && !invoice.paymentUrl, paymentUrl: invoice.paymentUrl, status: 'READY' as const } }
       if (!automatic && row.gatewayAttemptStatus !== 'FAILED') return { existing: { invoiceId: invoice.id, gatewayRef: selected, provider: gateway.provider, manual, paymentUrl: '', status: row.gatewayAttemptStatus === 'STARTING' ? 'STARTING' as const : 'UNKNOWN' as const } }
       // An automatic bank quote has no external side effect. Resume an interrupted
       // local start on its original invoice, while leaving external attempts fenced.

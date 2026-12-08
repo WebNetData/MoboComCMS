@@ -35,7 +35,8 @@ export async function checkoutView(id: string, req?: NextRequest): Promise<PayCh
     const botCheckout = row.terminal.channelType === 'BOT' || Boolean(delivery)
     const invoice = row.invoice, gateway = invoice?.gateway
     const automatic = Boolean(collection || gateway && isAutomaticTransfer(gateway))
-    const manual = !automatic && (row.gatewayAttemptProvider === 'CARD_TRANSFER' || row.gatewayAttemptProvider === 'MANUAL')
+    const directReceipt = row.gatewayAttemptStatus === 'READY' && !invoice?.paymentUrl && !collection
+    const manual = (!automatic || directReceipt) && (row.gatewayAttemptProvider === 'CARD_TRANSFER' || row.gatewayAttemptProvider === 'MANUAL')
     const bankRetired = verified && manual && gateway?.provider === 'CARD_TRANSFER' && Boolean(row.bankAccount?.archivedAt)
     const methods = verified && row.status === 'PENDING' && !underReview ? await payGatewayOptions(row, tx) : []
     const canResumeLocalStart = automatic && invoice?.status === 'UNPAID' && !invoice.providerTxnId && !invoice.paymentUrl &&

@@ -4,6 +4,7 @@ import { transferDifference, type TransferReviewDetail, type TransferReviewQueue
 import { requirePerm } from '@/modules/identity/server/access'
 import { payContext, payTransaction, type PayActor } from '../context'
 import { collectionSourceActor } from '../bale/collection-proof'
+import { smsGatewayAccountIds } from '../bale/collection-context'
 import { noticeInclude, reviewCollection } from './review-context'
 import { canReviewOwnPayReceipt } from '../receipt-review-access'
 import { transferSuggestions } from './suggestions'
@@ -68,8 +69,11 @@ export function transferReviewQueue(actor: PayActor, params: URLSearchParams): P
     if (sourceId && !sms) throw new PayError('منبع پیامک بانکی پیدا نشد', 404)
     let impact: Prisma.PayBaleCollectionWhereInput | undefined
     if (sms) {
-      const observed = await smsObservations(tx, new Date(+now - 86_400_000), sms.id)
-      const signal = await smsSourceSignal(tx, sms, settings.bale.enabled, now, invoiceScope, observed.find(row => row.instanceId === smsInstanceId(sms)))
+      const [observed, accountIds] = await Promise.all([
+        smsObservations(tx, new Date(+now - 86_400_000), sms.id),
+        smsGatewayAccountIds(tx, settings.bankAccountIds),
+      ])
+      const signal = await smsSourceSignal(tx, sms, accountIds.has(sms.bankAccountId), now, invoiceScope, observed.find(row => row.instanceId === smsInstanceId(sms)))
       impact = smsAffectedWhere(sms, now, signal.health)
     }
     const where: Prisma.PayBaleNoticeWhereInput = { status: 'ORIGINAL_TRANSFER', direction: 'CREDIT', ...(sms && { smsSourceId: sms.id }), ...(closed ? { transferReview: { status: { in: ['CONFIRMED','DISMISSED'] } } } : {

@@ -53,3 +53,10 @@ export function applyGatewayPolicy<T extends { ref: string }>(catalog: T[], poli
   const available = new Map(permitted.map(item => [item.ref, item]))
   return policy.refs.flatMap(ref => available.get(ref) ?? [])
 }
+
+export function applyPayGatewayAccess<T extends { ref: string }>(catalog: T[],
+  scope: { merchant: { gatewayPolicy: string }; terminal: { gatewayPolicy: string } }, total?: bigint) {
+  return applyGatewayPolicy(
+    applyGatewayPolicy(catalog, storedGatewayPolicy(scope.merchant.gatewayPolicy), total),
+    storedGatewayPolicy(scope.terminal.gatewayPolicy), total)
+}

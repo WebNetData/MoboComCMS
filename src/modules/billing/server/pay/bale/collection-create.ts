@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { invoiceDueMinor } from '@/modules/billing/server/billing'
 import { isAutomaticTransfer } from '@/modules/billing/domain/auto-transfer'
+import { applyPayGatewayAccess } from '@/modules/billing/domain/pay-gateway-access'
 import { PayError } from '@/modules/billing/domain/pay'
 import { bankAmountRange, invoicePrincipalRial } from '@/modules/billing/domain/pay-bale-collection'
 import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
@@ -40,7 +41,7 @@ export async function createBaleCollectionInTransaction(tx: Prisma.TransactionCl
   if (invoice.kind === 'PAY_COLLECTION' && (!pay || pay.status !== 'PENDING' || pay.expiresAt <= now || pay.walletTxId !== null || !pay.payerVerifiedAt ||
     !['MOBOCOM_PAY','CARD_TRANSFER'].includes(pay.gatewayAttemptProvider) || pay.gatewayAttemptRef !== `db:${gateway.id}` || !context.settings.incomingEnabled ||
     pay.merchant.status !== 'ACTIVE' || !pay.terminal.active ||
-    ((bank.collectionUse === 'MOBOCOM_PAY' || gateway.provider === 'MOBOCOM_PAY') && (!pay.merchant.baleAllowed || !pay.terminal.baleEnabled)))) throw new PayError('پرداخت پذیرنده برای این روش مجاز نیست', 409)
+    !applyPayGatewayAccess([{ ref: `db:${gateway.id}` }], pay, pay.totalMinor).length)) throw new PayError('پرداخت پذیرنده برای این روش مجاز نیست', 409)
   if (await tx.paymentReceipt.count({ where: { invoiceId: invoice.id, status: 'PENDING' } })) throw new PayError('رسید در انتظار بررسی است؛ درخواست تازه صادر نمی‌شود', 409)
   const previous = await tx.payBaleCollection.findUnique({ where: { activeInvoiceId: invoice.id } })
   if (previous && (previous.status === 'UNDER_REVIEW' || previous.expiresAt > now)) {

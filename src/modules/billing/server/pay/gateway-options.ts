@@ -1,14 +1,14 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { isAutomaticTransfer } from '@/modules/billing/domain/auto-transfer'
-import { applyGatewayPolicy, storedGatewayPolicy, type PayGatewayOption } from '@/modules/billing/domain/pay-gateway-access'
+import { applyPayGatewayAccess, type PayGatewayOption } from '@/modules/billing/domain/pay-gateway-access'
 import { parseRoutingSnapshot } from '@/modules/billing/domain/pay-routing'
 import { checkoutGatewayRef, customerGatewayLabel, listCheckoutGateways } from '@/modules/billing/server/gateways'
 
 type Catalog = Awaited<ReturnType<typeof listCheckoutGateways>>
 type GatewayAuthority = {
-  merchant: { gatewayPolicy: string; baleAllowed: boolean }
-  terminal: { gatewayPolicy: string; baleEnabled: boolean }
+  merchant: { gatewayPolicy: string }
+  terminal: { gatewayPolicy: string }
 }
 type PaymentFacts = { totalMinor?: bigint; creditCurrency?: string; requestedGatewayRef?: string; hasBankAccount?: boolean }
 
@@ -16,7 +16,6 @@ export function eligiblePayGateways(catalog: Catalog, authority?: GatewayAuthori
   const items = catalog.filter(gateway => {
     const automatic = isAutomaticTransfer(gateway)
     if (facts?.creditCurrency === 'USDT' && !['CARD_TRANSFER', 'MANUAL', 'MOBOCOM_PAY'].includes(gateway.provider)) return false
-    if (automatic && authority && !(authority.merchant.baleAllowed && authority.terminal.baleEnabled)) return false
     if (!automatic && gateway.provider === 'CARD_TRANSFER' && facts?.hasBankAccount === false) return false
     if (facts?.requestedGatewayRef && facts.requestedGatewayRef !== checkoutGatewayRef(gateway)) return false
     if (facts?.totalMinor !== undefined) {
@@ -30,8 +29,7 @@ export function eligiblePayGateways(catalog: Catalog, authority?: GatewayAuthori
     return { ref: checkoutGatewayRef(gateway), id: gateway.id, name: customerGatewayLabel(gateway), provider: gateway.provider,
       ...(automatic ? { automatic: true } : {}), manual: !automatic && ['CARD_TRANSFER', 'MANUAL'].includes(gateway.provider), isDefault: false }
   })
-  const allowed = authority ? applyGatewayPolicy(applyGatewayPolicy(items, storedGatewayPolicy(authority.merchant.gatewayPolicy), facts?.totalMinor),
-    storedGatewayPolicy(authority.terminal.gatewayPolicy), facts?.totalMinor) : items
+  const allowed = authority ? applyPayGatewayAccess(items, authority, facts?.totalMinor) : items
   return withGatewayPriority(allowed)
 }
 
@@ -47,8 +45,8 @@ export async function payGatewayOptions(row?: { id?: string; totalMinor: bigint;
   const payment = await reader.payPayment.findUnique({
     where: { id: row.id }, select: {
       createdAt: true, requestedGatewayRef: true, assignedBankAccountId: true, bankAccount: { select: { active: true } },
-      merchant: { select: { gatewayPolicy: true, baleAllowed: true } },
-      terminal: { select: { gatewayPolicy: true, baleEnabled: true } },
+      merchant: { select: { gatewayPolicy: true } },
+      terminal: { select: { gatewayPolicy: true } },
       botDelivery: { select: { routingSnapshot: true } },
     },
   })

@@ -13,7 +13,7 @@ import { Prisma } from '@prisma/client'
 
 const fields = {
   profile: ['name','website'], status: ['status'], terms: ['inherit','feeBearer','feeBps','flatFeeRial','feeCapRial'],
-  'auto-access': ['allowed'], 'credit-mode': ['creditCurrency'], terminal: ['terminalId','active','baleEnabled'],
+  'credit-mode': ['creditCurrency'], terminal: ['terminalId','active'],
   'terminal-account': ['terminalId','bankAccountId'],
   'revoke-bot': ['terminalId','botVersion'], 'terminal-add': ['name','channelType','channelUrl','returnUrl'],
   'terminal-edit': ['terminalId','name','channelType','channelUrl','returnUrl'], 'terminal-delete': ['terminalId'],
@@ -30,7 +30,7 @@ export function manageMerchant(actor: PayActor, input: Record<string, unknown>) 
     if (!row) throw new PayError('پذیرنده پیدا نشد', 404)
     await assertMerchantAdministration(actor, row.userId, tx)
     if (row.version !== input.version) throw new PayError('اطلاعات پذیرنده تغییر کرده؛ دوباره بارگذاری کنید', 409)
-    const data: { version: { increment: number }; name?: string; website?: string; creditCurrency?: string; status?: string; baleAllowed?: boolean; feeBearer?: string; feeBps?: number | null; flatFeeMinor?: bigint | null; feeCapMinor?: bigint | null } = { version: { increment: 1 } }
+    const data: { version: { increment: number }; name?: string; website?: string; creditCurrency?: string; status?: string; feeBearer?: string; feeBps?: number | null; flatFeeMinor?: bigint | null; feeCapMinor?: bigint | null } = { version: { increment: 1 } }
     if (action === 'profile') {
       data.name = text(input.name, 100); data.website = input.website === '' || input.website === undefined ? '' : httpsUrl(input.website)
       if (!data.name) throw new PayError('نام کسب‌وکار لازم است', 422)
@@ -42,9 +42,6 @@ export function manageMerchant(actor: PayActor, input: Record<string, unknown>) 
       if (input.status !== 'ACTIVE' && input.status !== 'SUSPENDED') throw new PayError('وضعیت معتبر نیست', 422)
       if (input.status === 'ACTIVE' && (!await resolveCurrentUser(row.userId, Date.now(), tx) || !await userOpensSection('mobocom-pay', row.userId))) throw new PayError('حساب پذیرنده فعال و مجاز نیست', 409)
       data.status = input.status
-    } else if (action === 'auto-access') {
-      if (typeof input.allowed !== 'boolean') throw new PayError('مجوز معتبر نیست', 422)
-      data.baleAllowed = input.allowed
     } else if (action === 'terms') {
       if (typeof input.inherit !== 'boolean') throw new PayError('نوع قرارداد معتبر نیست', 422)
       if (input.inherit) Object.assign(data, { feeBearer: 'MERCHANT', feeBps: null, flatFeeMinor: null, feeCapMinor: null })
@@ -56,7 +53,7 @@ export function manageMerchant(actor: PayActor, input: Record<string, unknown>) 
     const needsTerminal = ['terminal','terminal-account','terminal-edit','terminal-delete','revoke-bot'].includes(action)
     const terminal = needsTerminal ? row.terminals.find(t => t.id === input.terminalId) : null
     if (needsTerminal && !terminal) throw new PayError('پایانهٔ پذیرنده پیدا نشد', 404)
-    if (action === 'terminal' && (typeof input.active !== 'boolean' || typeof input.baleEnabled !== 'boolean' || input.baleEnabled && !row.baleAllowed)) throw new PayError('وضعیت یا مجوز روش خودکار معتبر نیست', 422)
+    if (action === 'terminal' && typeof input.active !== 'boolean') throw new PayError('وضعیت پایانه معتبر نیست', 422)
     const claim = await tx.payMerchant.updateMany({ where: { id, version: Number(input.version), status: row.status }, data })
     if (claim.count !== 1) throw new PayError('پذیرنده هم‌زمان تغییر کرده است', 409)
     let terminalId = terminal?.id
@@ -96,7 +93,7 @@ export function manageMerchant(actor: PayActor, input: Record<string, unknown>) 
       })
       if (changed.count !== 1) throw new PayError('حساب مقصد پایانه هم‌زمان تغییر کرده است', 409)
     } else if (action === 'terminal' && terminal) {
-      const changed = await tx.payTerminal.updateMany({ where: { id: terminal.id, merchantId: row.id, archivedAt: null, active: terminal.active, baleEnabled: terminal.baleEnabled }, data: { active: input.active as boolean, baleEnabled: input.baleEnabled as boolean } })
+      const changed = await tx.payTerminal.updateMany({ where: { id: terminal.id, merchantId: row.id, archivedAt: null, active: terminal.active }, data: { active: input.active as boolean } })
       if (changed.count !== 1) throw new PayError('پایانه هم‌زمان تغییر کرده است', 409)
     } else if (action === 'revoke-bot' && terminal) {
       const bot = terminal.botIntegration
