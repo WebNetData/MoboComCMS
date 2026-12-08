@@ -185,3 +185,7 @@ Preserve main-domain routing, canonical identity, modular-monolith ownership, an
 Target workload is approximately Sol `10%`, Thinking `30%`, and Agent `60%`; these are workload targets, not guaranteed token ratios.
 
 The legacy `configure-mobocom-agents.py --apply` command can re-enable native roles and must not be run for this Hybrid checkout.
+
+## Owner's local development workflow — 2026-12-08
+
+Use the existing Docker Desktop project `mobocom-local`, container `mobocom-app` (Compose service `app-current`), at `http://localhost:3000` for ongoing development and local review. Keep source changes in the authoritative Git worktree, synchronize and validate them in this same container, then commit/push and open a PR targeting `main`; the owner merges. Preserve its PostgreSQL, storage, environment and unrelated local changes. Resolve the actual source mount and pending overlays before restarting; do not recreate the historical `app` service or start a second development server. Follow the [local runtime continuation](docs/agent/handoffs/HOST_INSTALL_UPGRADE.md#ongoing-local-development--2026-12-08) for restart and source-parity details. Local review is not production deployment authorization.

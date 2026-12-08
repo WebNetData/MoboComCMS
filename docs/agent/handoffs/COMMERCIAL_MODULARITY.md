@@ -1,3 +1,75 @@
+## Private subscription operator interface — verified2026-12-09
+
+Owner requested commercial continuation after merging PRs #571–573. This slice is
+on `feat/commercial-platform-operator-2026-12-08`, based on main `b163b7ca`, in
+`.mobocom/commercial-platform-operator-20261208`. It connects the existing private
+Core + Magazine grant/renew commands to `/admin/repository/licenses`.
+
+The operator enters a canonical active numeric UserId, one/twelve-month term and
+reason. Generated keys remain in page state and are never logged. Stored use
+deadline/period and update-window extension are separate. Renewal acknowledges
+the exact rendered cutoff; changed-row keys invalidate old review. Synchronous
+locks and visible blocked/error states require an explicit successful read/review
+after a failed write; no automatic replay or close/reopen bypass. Existing gift,
+revocation/reactivation and site-release controls remain. Legacy missing claims
+are displayed as unspecified. Platform revoke copy preserves installed code/data.
+No server/API/schema/dependency, payment, pricing or public visual changes.
+
+Source owners: existing Repository license page and its new page-local
+`PlatformSubscription.tsx`; canonical Identity and vendor transaction/Audit remain.
+UI inherits the existing RTL Admin/SDS card/form/table tokens in both themes.
+Figma frames were unavailable; no new palette or shared design system was added.
+
+Executed evidence:
+
+- 18 tests in `repository.test.cjs` and `release-distribution-audit.test.cjs`;
+  registered `repository-platform-plan`, `repository-vendor-licenses` and
+  `repository-license-owner` all passed on fresh PostgreSQL 17 through 298
+  migrations, without .env as UID1000 and a non-superuser DB owner. Owned DB/role
+  removed. Full TypeScript passed again after final loading/lock corrections.
+- `node scripts/repository-platform-operator.browser.cjs` passed against the one
+  existing localhost:3000 server with owned synthetic fixtures. Actual monthly
+  and annual issuance, legacy gift, separate update-window extension, two-context
+  real409/exact-cutoff renewal, explicit re-review, missing-Origin/permission403,
+  revoked and legacy rows, expired annual restart and keyboard acknowledgment
+  passed. One controlled POST abort and failed GET simulate transport failure;
+  those fault cases are distinguished from real successful server mutations.
+- Four real1440/390 light/dark cases passed with actual cookie-driven theme
+  switching, zero scoped WCAG A/AA axe violations, no document overflow/page
+  errors and inspected screenshots. The existing table scrolls horizontally on
+  mobile. Generated keys are masked in screenshots; synthetic auth files are
+  deleted and subjects removed in finally. The test intentionally failed the old
+  page at `UI_OPERATOR_ACTION_MISSING` before source synchronization.
+- Fixture cleanup preserved a separately owned reference/license/user and its
+  referenced product. Product reference checks/deletion use Serializable; no
+  automatic replay. Only exact owned fixture IDs/prefixes are removed. A failed
+  cleanup retains its state for review instead of falsely reporting success.
+- Installed React Doctor, no-cache/telemetry/supply-chain disabled: no bug/error
+  diagnostics on two files, one reviewed maintainability complexity warning in
+  the renewal component. No suppression. Source/import3832, architecture and
+  security invariants passed. Host source-check first lacked typescript-api;
+  the authoritative check passed inside the existing container as node.
+
+External Qwen Agent produced UI/fixture artifacts, Thinking supplied manager and
+independent QA review. Malformed/regressing proposals were rejected; Sol applied
+bounded corrections and independently executed verification. Static QA accepted
+the supplied source, not a claim that Qwen ran tests. Direct Cline shell execution
+remains unverified. Private raw receipts: root `.mobocom/commercial-operator-20261208/`;
+portable browser receipts: this checkout `.mobocom/repository-platform-operator/`.
+Initial browser selectors included option text in an exact label and were fixed;
+the expired fixture initially violated end>createdAt and was made coherent. No
+product constraint or assertion was weakened.
+
+Local runtime remains `mobocom-local / mobocom-app` (service `app-current`), same
+container/network/env/storage/database. Its `/app` UI files match this worktree;
+the read-only `/src` binding still points at the previous commercial checkout.
+Resolve the authoritative source before restart and reapply the two named UI
+files until this PR is owner-merged and the bound source is updated. Do not start
+the historical Compose `app` or another development server. Rollback reverts the
+two UI files; issued licenses/keys/Audit are retained. The private SKU remains
+unpublished; prices, billing, auto-renewal, public delivery and rights review are
+subsequent contracts. No hosted workflow, production or owner merge performed.
+
 ## Private Core + Magazine subscription acceptance — 2026-12-08
 
 The private subscription continues the existing Repository owner and reserved SKU. Its operator grant/renew entrypoints now fail closed without request context; renewal rejects a different PLATFORM SKU. Existing current-permission checks, Serializable claims/retry and strict transactional Audit remain canonical. No migration or parallel license/transaction system was added.
