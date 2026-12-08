@@ -203,7 +203,7 @@ const CHECKS = [
   'repository-entitlement',
   'repository-section-palette',
   'repository-license-map',
-  'repository-vendor-licenses',
+  'repository-vendor-licenses', 'repository-platform-plan',
   'repository-purchase',
   'repository-purchase-recovery',
   'repository-purchase-diagnostics',

@@ -66,7 +66,7 @@ export async function savedRepositoryLicenseHealth(reader: Reader, now = new Dat
       continue
     }
     const problem = certificateProblem(stored.certificate, { product, site }, now)
-    if (problem && !['expired', 'revoked'].includes(problem)) {
+    if (problem && !['expired', 'subscription-expired', 'revoked'].includes(problem)) {
       counts.invalid++
       continue
     }
@@ -74,7 +74,7 @@ export async function savedRepositoryLicenseHealth(reader: Reader, now = new Dat
     if (Number.isFinite(attempt) && attempt <= clock) lastAttempt = Math.max(lastAttempt, attempt)
     if (stored.state === 'unreachable') counts.unreachable++
     if (stored.state === 'revoked' || problem === 'revoked') counts.revoked++
-    else if (problem === 'expired') counts.expired++
+    else if (problem === 'expired' || problem === 'subscription-expired') counts.expired++
     else counts.valid++
   }
   return {

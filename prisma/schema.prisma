@@ -5002,7 +5002,7 @@ model AdPackage {
 model RepoProduct {
   id          Int           @id @default(autoincrement())
   slug        String        @unique // equals the package id in manifest.json
-  kind        String        @default("PLUGIN") // PLUGIN | THEME
+  kind        String        @default("PLUGIN") // PLUGIN | THEME | PLATFORM
   name        String
   summary     String        @default("")
   description String        @default("")
@@ -5064,6 +5064,8 @@ model RepoLicense {
   note         String           @default("")
   createdAt    DateTime         @default(now())
   updatesUntil DateTime? // null = for life
+  subscriptionMonths Int?
+  entitlementUntil DateTime?
   product      RepoProduct      @relation(fields: [productId], references: [id], onDelete: Cascade)
   activations  RepoActivation[]
 

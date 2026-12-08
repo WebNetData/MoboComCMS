@@ -19,6 +19,7 @@ import { commitLicenses, unchangedLicense, type LicenseCommandContext } from './
 import { captureConnection, commitConnection } from './client/connection-commit'
 import { CONFIG_KEY, INSTALLED_KEY } from './client/storage-keys'
 import { SECTION_PALETTE_HEADER, SECTION_PALETTE_FORMAT, sectionReleaseClaim } from '@/modules/repository/domain/section-release'
+import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
 
 // The site side of the repository: browse a vendor's catalog, keep licenses, install and update packages.
 // Everything a vendor sends is checked: the key is pinned by the administrator, releases and certificates are signed.
@@ -145,7 +146,19 @@ export async function browseCatalog(filter: { q?: string; kind?: string } = {}) 
       license: licenses[product.slug] ? { state: licenses[product.slug].state, last5: decryptPanelCredential(licenses[product.slug].keyEnc).slice(-5), updatesUntil: licenses[product.slug].certificate.updatesUntil, checkedAt: licenses[product.slug].checkedAt } : null,
     })
   }
-  return { repository: { url: config.url, name: config.name, fingerprint: config.fingerprint, connectedAt: config.connectedAt }, products: out }
+  const platformSubscription = await readPlatformSubscription(config, licenses[PLATFORM_PRODUCT_SLUG])
+  return { repository: { url: config.url, name: config.name, fingerprint: config.fingerprint, connectedAt: config.connectedAt }, products: out, platformSubscription }
+}
+
+async function readPlatformSubscription(config: ClientConfig, stored?: StoredLicense) {
+  const certificate = stored?.certificate
+  if (!stored || !isCertificate(certificate) || !certificate.entitlementUntil ||
+      !verifyPayload(certificate, stored.signature, config.publicKey)) return null
+  const problem = certificateProblem(certificate, { product: PLATFORM_PRODUCT_SLUG, site: await siteHost() }, new Date())
+  if (problem && !['expired', 'subscription-expired', 'revoked'].includes(problem)) return null
+  const status = stored.state === 'revoked' || problem === 'revoked' ? 'revoked'
+    : problem === 'subscription-expired' ? 'expired' : problem === 'expired' ? 'stale' : 'active'
+  return { status, entitlementUntil: certificate.entitlementUntil, updatesUntil: certificate.updatesUntil, unreachable: stored.state === 'unreachable' }
 }
 
 function verifiedCatalogRelease(product: CatalogProduct, publicKey: string) {
@@ -165,7 +178,7 @@ function verifiedCatalogRelease(product: CatalogProduct, publicKey: string) {
 
 async function siteHost() { return normalizeSiteHost(await siteBaseUrl()) }
 
-export async function activateRepositoryLicense(slug: string, rawKey: unknown, context?: LicenseCommandContext) {
+export async function activateRepositoryLicense(slug: string, rawKey: unknown, context?: LicenseCommandContext, requirePlatformTerm = false) {
   const config = await requireConfig()
   const key = normalizeLicenseKey(rawKey)
   if (!key) throw new RepoError('کلید لایسنس معتبر نیست (مثل MBC-XXXXX-XXXXX-XXXXX-XXXXX)')
@@ -175,6 +188,7 @@ export async function activateRepositoryLicense(slug: string, rawKey: unknown, c
   if (r.status !== 200) throw problem(r, 'فعال‌سازی لایسنس ناموفق بود')
   const answer = r.json() as { certificate?: unknown; signature?: unknown }
   if (!isCertificate(answer.certificate) || typeof answer.signature !== 'string' || !verifyPayload(answer.certificate, answer.signature, config.publicKey)) throw new RepoError('گواهی لایسنس با کلید مخزن تأیید نشد', 502)
+  if (requirePlatformTerm && !answer.certificate.entitlementUntil) throw new RepoError('گواهی دورهٔ اشتراک را ندارد', 502)
   const bad = certificateProblem(answer.certificate, { product: slug, site }, new Date())
   if (bad) throw new RepoError('گواهی لایسنس برای این سایت معتبر نیست', 502)
   const stored: StoredLicense = { keyEnc: encryptPanelCredential(key), certificate: answer.certificate, signature: answer.signature, checkedAt: new Date().toISOString(), state: 'active' }
@@ -215,7 +229,8 @@ export async function refreshRepositoryLicenses(context?: LicenseCommandContext)
       if (r.status !== 200) { if (r.status === 403 || r.status === 404) stored.state = 'revoked'; else stored.state = 'unreachable' } else {
         const answer = r.json() as { certificate?: unknown; signature?: unknown }
         if (isCertificate(answer.certificate) && typeof answer.signature === 'string' && verifyPayload(answer.certificate, answer.signature, config.publicKey)
-          && ['', 'expired', 'revoked'].includes(certificateProblem(answer.certificate, { product: slug, site }, new Date()))) {
+          && (!stored.certificate.entitlementUntil || answer.certificate.entitlementUntil)
+          && ['', 'expired', 'subscription-expired', 'revoked'].includes(certificateProblem(answer.certificate, { product: slug, site }, new Date()))) {
           stored.certificate = answer.certificate; stored.signature = answer.signature
           stored.state = answer.certificate.status === 'ACTIVE' ? 'active' : 'revoked'
         } else stored.state = 'unreachable'
@@ -231,8 +246,10 @@ export async function refreshRepositoryLicenses(context?: LicenseCommandContext)
       if (JSON.stringify(current[slug]) !== JSON.stringify(expected)) continue
       current[slug] = stored
       if (stored.state === 'revoked') {
-        const pkg = await loadPackage(slug, tx)
-        if (pkg) await setPackageEnabled(slug, false, tx)
+        if (!stored.certificate.entitlementUntil) {
+          const pkg = await loadPackage(slug, tx)
+          if (pkg) await setPackageEnabled(slug, false, tx)
+        }
         revoked.push(slug)
       }
     }
