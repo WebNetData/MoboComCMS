@@ -37,7 +37,7 @@ async function context(token,width=1440,theme='light'){
    assert.equal(body.version,version);Object.assign(pricing,body.pricing);version='b'.repeat(64)
    return json({pricing,version,configured:true,invalid:false})
   }
-  if(u.pathname==='/api/repo/mine'&&r.method()==='GET')return json({licenses:[]})
+  if(u.pathname==='/api/repo/mine'&&r.method()==='GET')return json({licenses:license?[{id:license.id,key:'MBC-SYNTHETIC-DEMO',product:'موبوکام Core + Magazine',slug:'mobocom-core-magazine',status:license.status,siteLimit:1,updatesUntil:license.updatesUntil,createdAt:'2026-12-09T12:00:00.000Z',sites:[]}]:[]})
   return route.continue()
  })
  return c
@@ -68,6 +68,8 @@ async function main(){
   const section=page.locator('section').filter({has:page.getByRole('heading',{name:'فروش اشتراک پایه',exact:true})})
   assert.equal(await section.getByLabel('ماهانه (تومان)',{exact:true}).inputValue(),'8000000')
   assert.equal(await section.getByLabel('سالانه (تومان)',{exact:true}).inputValue(),'80000000')
+  await section.getByLabel('ماهانه (تومان)',{exact:true}).fill('۸۰۰۰۰۰۰')
+  assert.equal(await section.getByLabel('ماهانه (تومان)',{exact:true}).inputValue(),'8000000')
   await section.getByLabel('فعال‌سازی فروش اشتراک پایه',{exact:true}).check()
   await section.getByRole('button',{name:'ذخیرهٔ قیمت و وضعیت فروش',exact:true}).click();await section.getByText('قیمت و وضعیت فروش با موفقیت ذخیره شد.').waitFor()
   record('pricing-editor-contract-explicit-save')
@@ -78,6 +80,7 @@ async function main(){
   await trigger.click();const firstPost=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/repo/platform'&&r.request().method()==='POST')
   await region.getByRole('button',{name:/^تأیید و پرداخت/}).click();assert.equal((await firstPost).status(),200)
   await region.getByText(/رسید ۱/).waitFor();assert.equal(posts.length,1);assert.equal(posts[0].months,1)
+  assert.equal(await page.getByText('دانلود آخرین نسخه (zip)',{exact:true}).count(),0,'private platform has no generic package download')
   record('buy-review-cancel-keyboard-confirm-and-frozen-terms-contract')
   mode='lost-response';await region.getByRole('button',{name:'بررسی تمدید اشتراک',exact:true}).click();await region.getByRole('button',{name:/^تأیید و پرداخت/}).click()
   await region.getByRole('button',{name:'بررسی نتیجهٔ درخواست',exact:true}).waitFor()
@@ -103,8 +106,10 @@ async function main(){
  }catch(e){if(page)await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});console.error('BROWSER_FAILED_STAGE_'+stage);throw e}
  finally{
   for(const c of contexts)await c.close().catch(()=>{});if(browser)await browser.close()
-  fixture('cleanup');if(fs.existsSync(auth))fs.unlinkSync(auth)
+  let cleanupError
+  try{fixture('cleanup')}catch(e){cleanupError=e}finally{if(fs.existsSync(auth))fs.unlinkSync(auth)}
   fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({stage,reports,pageErrors:errors,evidence:'actual app UI, explicit page transport contract fixtures, actual HTTP default/guard smoke; financial backend verified separately on real owned PostgreSQL'},null,2))
+  if(cleanupError)throw cleanupError
  }
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1})

@@ -1,3 +1,61 @@
+## Wallet subscription checkout — 2026-12-09
+
+Authoritative branch `feat/commercial-platform-checkout-2026-12-09` in
+`.mobocom/commercial-platform-checkout-20261209`, based on merged main157ad0df/PR574.
+Owner confirmed monthly8,000,000 and yearly80,000,000 **toman**. Prices are editable in
+existing `/admin/repository/settings`; the local actual configuration remains absent,
+therefore sales OFF with approved defaults. New customer review/receipt flow lives at
+`/dashboard/licenses`. [Contract and recovery](../../specs/core-magazine-commercial/CHECKOUT.md).
+
+Repository owns shared private SKU provisioning, licensed periods and immutable
+successful-operation receipts. Existing Settings, current Identity, canonical Wallet
+and strict Audit compose one Serializable transaction. Wallet debits are exactIRR
+80m/800m; never interpret toman as rial. No public catalog/ZIP/Core redistribution,
+automatic renewal, second ledger/order/payment system or provider integration. Source,
+original price/key and history stay unchanged during renewal; exact cutoff is claimed.
+Prices and nonsecret nonce/review metadata are per-account; generated keys are never
+persisted in browser state. Explicit unknown-outcome recovery retains the same nonce.
+A changed policy/quote after unknown outcome can require operator-assisted review;
+no automatic replay, fresh nonce or hidden OpenAI fallback.
+
+Executed evidence so far for this source slice:
+-31 scoped units passed; real Repository grant/vendor-license/owner PostgreSQL
+regressions passed. The new financial fixture passed17 scenarios with real Identity
+JWT/current-user checks, Wallet conversion/ledger, strict Audit, nonce and renewal
+races, insufficient-funds/Audit rollback, orphan refusal, immutable/ownership SQL
+checks, account switching, stale quotes, revocation/module-off and corrupt prices.
+- Fresh299 migrations and historical298→299 rehearsal passed as UID1000,
+NOSUPERUSER, no.env. Original synthetic user/license/key/account/ledger hashes stayed
+identical and no paid receipts or price settings were invented. Owned DB/role dropped.
+Full TypeScript passed; final UI/helper changes receive scoped final checks below.
+- Actual same-container Playwright passed reviewed buy/cancel/manual renewal,
+exact-cutoff payload, lost-response reload/receipt lookup without POST replay, known
+rejection and explicit refresh. Payment actions use **explicit page transport contract
+fixtures**, not fake claims of real wallet mutations. Real HTTP default-price/off,
+Origin403 and current-role403 probes ran against the application server separately.
+- Eight scoped1440/390 light/dark views had axe0, no document overflow/page errors;
+screenshots inspected. Figma frames were unavailable; existing SDS/MoboCom styles
+were retained. Final fixture now includes the synthetic license row and Persian
+price-input regression; final acceptance is recorded in the portable receipt.
+- Scoped Gitleaks0 and existing bounded Semgrep host-operation rules0; the latter
+is not a comprehensive financial SAST certification. Architecture/security/Audit/
+schema/money UI invariants passed. Doctor reported0errors, reviewed maintainability/
+performance warnings; no suppression. Final source and scanner receipts below bind
+accepted evidence to hashes rather than claiming whole-site release readiness.
+
+External Qwen Thinking supplied manager/independent reviews; Qwen Agent supplied
+schema/code/test/UI artifacts. Sol rejected incorrect signatures, duplicate source,
+wrong currency assumptions and other regressions, applied bounded corrections and
+executed tests independently. Launcher exit0/completed is transport evidence only;
+no direct Cline shell execution is claimed. Native OpenAI subagents were not used.
+Private raw records: root `.mobocom/commercial-checkout-20261209/`; portable sanitized
+acceptance is linked below. No hosted workflow, merge, production rollout or live sale.
+
+Rollback disables sales while retaining migration299, receipts, Wallet history,
+license keys/cutoffs and Audit; compatible source can roll back. Never delete money
+history or auto-compensate an ambiguous payment. Complete Pay release/build/live
+provider and redistribution approvals remain separate launch gates.
+
 ## Private subscription operator interface — verified2026-12-09
 
 Owner requested commercial continuation after merging PRs #571–573. This slice is

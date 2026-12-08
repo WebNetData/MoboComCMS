@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Notice, send, useJson } from '../shared';
+import { latinDigits } from '@/shared/text/digits';
 import type {
   PlatformPricing as PlatformPricingValues,
   PlatformPricingView,
@@ -147,7 +148,7 @@ export default function PlatformPricing() {
             onChange={(event) =>
               setForm((current) => ({
                 ...current,
-                monthlyMinor: event.target.value.replace(/[^0-9]/g, ''),
+                monthlyMinor: latinDigits(event.target.value).replace(/[^0-9]/g, ''),
               }))
             }
             aria-describedby="platform-pricing-monthly-hint"
@@ -173,7 +174,7 @@ export default function PlatformPricing() {
             onChange={(event) =>
               setForm((current) => ({
                 ...current,
-                yearlyMinor: event.target.value.replace(/[^0-9]/g, ''),
+                yearlyMinor: latinDigits(event.target.value).replace(/[^0-9]/g, ''),
               }))
             }
             aria-describedby="platform-pricing-yearly-hint"

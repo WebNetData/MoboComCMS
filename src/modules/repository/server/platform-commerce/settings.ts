@@ -15,7 +15,9 @@ export function platformPricingVersion(pricing: PlatformPricing) {
 export async function readPlatformPricing(reader: Pick<Prisma.TransactionClient, 'setting'> = db): Promise<PlatformPricingView> {
   const row = await reader.setting.findUnique({ where: { key: PLATFORM_PRICING_KEY } })
   try {
-    const pricing = parsePlatformPricing(row ? JSON.parse(row.value) : undefined)
+    const stored: unknown = row ? JSON.parse(row.value) : undefined
+    if (row && (!stored || typeof stored !== 'object' || Array.isArray(stored))) throw Error('invalid stored pricing')
+    const pricing = parsePlatformPricing(stored)
     return { pricing, version: platformPricingVersion(pricing), configured: Boolean(row), invalid: false }
   } catch {
     return { pricing: { ...DEFAULT_PLATFORM_PRICING }, version: createHash('sha256').update(`invalid:${row?.value}`).digest('hex'), configured: true, invalid: true }

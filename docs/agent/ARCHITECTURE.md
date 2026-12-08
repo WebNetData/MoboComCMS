@@ -901,6 +901,19 @@ package retains its signed receipt and files when the theme inherits.
 
 Theme overrides should use documented layout/component boundaries. Pure visual themes should not execute privileged server code.
 
+## Core + Magazine commerce — 2026-12-09
+
+Repository owns the private PLATFORM SKU, one-site subscription periods and immutable
+successful purchase/renewal receipts linked to canonical WalletTx. Canonical Settings
+owns the revision-checked pricing value, Identity owns current account authority and
+strict Audit joins the same Serializable transaction. Approved defaults are monthly
+8,000,000/yearly80,000,000 **IRT/toman**; Wallet converts to canonicalIRR by10 exactly.
+Sales remain off without explicit configuration. No new wallet/payment/order/identity,
+public package distribution, automatic renewal or background provider is introduced.
+Shared private SKU provisioning serves manual grants and paid commands. Migration299
+retains money/license history; renewals preserve original license terms and keys.
+[Contract, recovery and release limits](../specs/core-magazine-commercial/CHECKOUT.md).
+
 ## 13. Solution Packs
 
 A Solution Pack is configuration, not a fork:

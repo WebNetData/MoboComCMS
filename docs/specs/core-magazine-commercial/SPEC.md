@@ -1,3 +1,5 @@
+Current continuation2026-12-09: [reviewed wallet checkout and owner-confirmed toman pricing](CHECKOUT.md). Default sales off; historical private-pilot exclusions below describe their original slice.
+
 # Core + Magazine private subscription pilot
 
 The existing Repository vendor issues a private one-site subscription for an

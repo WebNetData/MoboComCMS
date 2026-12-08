@@ -3,11 +3,12 @@ import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { RepoError } from '@/modules/repository/domain/repository'
 import { parsePlatformCommand, type PlatformCommand, type PlatformReceipt } from '@/modules/repository/domain/platform-commerce'
-import { PLATFORM_PRODUCT_SLUG, platformPeriodEnd } from '@/modules/repository/domain/platform-plan'
+import { platformPeriodEnd } from '@/modules/repository/domain/platform-plan'
 import { moveWallet } from '@/modules/wallet/server/wallet'
 import { minorToDecimal } from '@/shared/money'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { issueLicense } from '../vendor/issue-license'
+import { platformProduct } from '../vendor/platform-product'
 import { platformUser, serializePlatformReceipt } from './views'
 import { readPlatformPricing } from './settings'
 
@@ -33,7 +34,7 @@ export async function purchasePlatformSubscription(input: unknown, context: { re
         try { enabled = Boolean(vendor && JSON.parse(vendor.value)?.enabled === true) } catch { /* fail closed */ }
         if (!enabled || config.invalid || !config.pricing.enabled) throw new RepoError('فروش اشتراک پایه فعال نیست', 409)
         if (config.version !== command.quoteHash) throw new RepoError('قیمت تغییر کرده است؛ پیش از خرید دوباره بررسی کنید', 409)
-        const product = await tx.repoProduct.findUnique({ where: { slug: PLATFORM_PRODUCT_SLUG } })
+        const product = await platformProduct(tx)
         if (!product || product.kind !== 'PLATFORM' || product.currency !== 'IRT' || product.siteLimit !== 1) throw new RepoError('اشتراک پایه در دسترس نیست', 409)
         const price = BigInt(command.months === 1 ? config.pricing.monthlyMinor : config.pricing.yearlyMinor)
         const idempotencyKey = `repo:platform:${user.id}:${command.requestId}`

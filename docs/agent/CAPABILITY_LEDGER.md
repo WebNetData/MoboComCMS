@@ -1,3 +1,5 @@
+2026-12-09 · GOOD bounded local Core + Magazine wallet checkout; overall launch PARTIAL. Owner prices monthly8m/yearly80m TOMAN, editable pricing/default saleOFF, canonical WalletIRR proof, immutable owned nonce receipts and manual same-term renewal with exact cutoff. Real17-scenario PostgreSQL,31units, upgrade298→299 and full types passed; actual UI browser contract fixtures/HTTP guards and eight scoped a11y views are distinguished from live financial E2E. Public distribution, production build and complete Pay release validation remain separate. [Contract](../specs/core-magazine-commercial/CHECKOUT.md) · [Evidence](handoffs/COMMERCIAL_MODULARITY.md).
+
 2026-12-09 · GOOD bounded local operator workflow; overall commercial launch remains PARTIAL: canonical active UserId grant, stored use/update windows, exact-cutoff review, failed-write blocking and retained legacy controls at `/admin/repository/licenses`. Three PG suites/18 units and real four-mode browser/cleanup proof. [Evidence and limits](handoffs/COMMERCIAL_MODULARITY.md#private-subscription-operator-interface--verified2026-12-09).
 
 ۲۰۲۶-۱۲-۰۶ · زمان‌بند اعلان قسمت سریال هنگام خاموشی سینما یا نظرات

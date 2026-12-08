@@ -26,7 +26,7 @@ import { releaseDirectory } from './vendor/release-commands'
 export { releaseDirectory, deleteProduct, uploadRelease } from './vendor/release-commands'
 const CONFIG_KEY = VENDOR_CONFIG_KEY
 const hashKey = (key: string) => sha256(`license:${key}`)
-const money = (minor: bigint) => `${Number(minor).toLocaleString('fa-IR')} تومان`
+const money = (minor: bigint) => `${minor.toLocaleString('fa-IR')} تومان`
 
 export interface VendorConfig { enabled: boolean; name: string; archiveRecoveryEnabled?: boolean }
 export async function getVendorConfig(): Promise<VendorConfig> {

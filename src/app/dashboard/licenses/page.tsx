@@ -21,7 +21,7 @@ export default function LicensesDashboard() {
   }
   async function copy(key: string) { try { await navigator.clipboard.writeText(key); setCopied(key); setTimeout(() => setCopied(''), 2000) } catch { /* the key is visible to copy by hand */ } }
   return <div className="pr-portal" dir="rtl">
-    <header className="pr-head"><div><h1>لایسنس‌های من</h1><p>کلید هر افزونه و قالب پولی که خریده‌اید</p></div><Link href="/repository" className="btn btn-ghost">فروشگاه افزونه‌ها</Link></header>
+    <header className="pr-head"><div><h1>لایسنس‌های من</h1><p>اشتراک پایه، افزونه‌ها و قالب‌های خریداری‌شده</p></div><Link href="/repository" className="btn btn-ghost">فروشگاه افزونه‌ها</Link></header>
     <PlatformPurchase onPurchased={() => void load()} />
     {error && <div className="dash-card" role="alert">{error}</div>}
     {!rows && !error && <div className="dt-skeleton" role="status" aria-label="در حال بارگذاری" aria-busy="true"><i /><i /></div>}
