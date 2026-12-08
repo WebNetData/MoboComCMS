@@ -1,3 +1,5 @@
+2026-12-09 · GOOD bounded local operator workflow; overall commercial launch remains PARTIAL: canonical active UserId grant, stored use/update windows, exact-cutoff review, failed-write blocking and retained legacy controls at `/admin/repository/licenses`. Three PG suites/18 units and real four-mode browser/cleanup proof. [Evidence and limits](handoffs/COMMERCIAL_MODULARITY.md#private-subscription-operator-interface--verified2026-12-09).
+
 ۲۰۲۶-۱۲-۰۶ · زمان‌بند اعلان قسمت سریال هنگام خاموشی سینما یا نظرات
 تعلیق می‌شود. ثبت اعلان و پیش‌برد نشانگر همان گیرنده در یک تراکنش انجام
 می‌شود.

@@ -1,3 +1,13 @@
+## Private subscription operator interface — verified2026-12-09
+
+Owner merged PRs #571–573. Continue from main `b163b7ca` in
+`.mobocom/commercial-platform-operator-20261208`, branch
+`feat/commercial-platform-operator-2026-12-08`. Add the existing private grant/renew
+commands to the current Repository license page, preserving all legacy controls.
+Source remains in Git; local review uses `mobocom-local / mobocom-app`:3000.
+[Scope and acceptance](../docs/specs/core-magazine-commercial/SPEC.md#private-operator-interface--2026-12-08).
+Manual monthly/yearly grant, exact-cutoff/stale/expired renewal and retained legacy controls are implemented. 18 units, three fresh-DB PostgreSQL suites, full types, four themed/responsive browser cases, Origin/permission refusal and cleanup/reference proof passed. One Doctor maintainability warning is recorded. Source stays in Git; the same container runs the reviewed UI. [Evidence, limits and rollback](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#private-subscription-operator-interface--verified2026-12-09). Owner merges; no public launch.
+
 ## PR fixes and local acceptance — 2026-12-08
 
 This checkpoint supersedes the earlier Draft/failed-fixture notes below. The owner requested fixes on PRs #571, #572 and #573 and retains merge control. The shared checkpoint remains identical across the three branches.

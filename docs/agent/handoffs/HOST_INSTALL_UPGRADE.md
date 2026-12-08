@@ -1,5 +1,57 @@
 # Ubuntu host installation and recovery continuation — 2026-10-31
 
+## Private operator UI source sync — 2026-12-09
+
+The same `mobocom-local / mobocom-app` now runs the two reviewed Repository UI
+files from `.mobocom/commercial-platform-operator-20261208`. The original `/src`
+mount remains unchanged; a bare restart recopies the older source. Before restart
+resolve the owner-merged main or the authoritative task worktree, then resynchronize
+the named files and verify parity. The private helper
+`.mobocom/commercial-operator-20261208/refresh-ui.py` performs this bounded two-file
+sync without changing environment, database, storage or container identity.
+It is a local receipt/tool, not a public installer. Follow the [verified slice](COMMERCIAL_MODULARITY.md#private-subscription-operator-interface--verified2026-12-09)
+for checks and rollback. Never recreate the historical Compose service `app`.
+
+## Ongoing local development — 2026-12-08
+
+The owner selected this workflow for future development: keep the current local
+Docker environment, apply and review each source slice there, run its scoped
+checks, then commit/push and open a PR to `main`. The owner retains merge control.
+Source remains in the authoritative Git worktree; container-only edits are not a
+development handoff. Preserve existing source changes, PostgreSQL, storage and
+environment. Tests for changed behavior and real browser checks for visible work
+precede PR readiness; use the existing task-specific quality gates.
+
+Current Docker Desktop group is `mobocom-local`, container `mobocom-app`, Compose
+service `app-current`, bound only to `127.0.0.1:3000`. PostgreSQL remains the existing
+`mobocom-postgres` on `mobocom-local_default`. The source mount is currently the
+read-only `.mobocom/platform-phase-0` worktree. The prior application container is
+retained, stopped, as `mobocom-app-before-local-group-20261208-174913`; the older
+rollback container and verified backup also remain. No database or storage was
+recreated during the group change. The historical Compose service `app` names an
+older rollback: do not run the base Compose `up app` to update the current app.
+
+To start stopped existing containers, use `docker start mobocom-postgres mobocom-app`.
+Before a controlled app restart/update, inspect the current source mount and
+resolve the task's authoritative branch. Startup copies `/src` into `/app`.
+The reviewed Pay stylesheet currently comes from the separate
+`.mobocom/publish-pay-landing-20261208` branch as a presentation overlay; preserve
+or deliberately refresh it after startup until that source is integrated.
+Synchronize named changed files from the task worktree into the current container,
+verify source parity and then run the checks; do not treat a stale overlay or a
+container filesystem edit as a committed implementation. Keep only one heavy
+development server running. Changes needing dependency/schema updates require
+their existing controlled local preflight and data-safe workflow.
+
+Actual start verification returned HTTP 200 for live/readiness, home and Pay;
+seed was skipped, environment/mounts matched and the database container ID stayed
+the same. Those are the previous start checks, not newly executed feature tests.
+Private non-secret receipts: `.mobocom/pr-fixes-20261208/local-group-start.json`.
+The latest subscription/layout corrections are in PRs #571 and #573 and the
+external Qwen policy in #572; publishing those PRs is not evidence that the owner
+merged them. Current source and merge state must be verified before the next task.
+
+
 ## Local Docker Desktop source update — 2026-12-08
 
 Owner authorized updating the existing local `mobocom-app` on port 3000 before

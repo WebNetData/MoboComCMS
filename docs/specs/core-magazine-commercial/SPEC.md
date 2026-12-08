@@ -42,3 +42,59 @@ Both private operator entrypoints reject missing context with 403 before using t
 Run `node scripts/run-pg-checks.cjs repository-platform-plan repository-vendor-licenses repository-license-map repository-license-owner repository-vendor-admin repository-entitlement`. All six passed on a fresh PostgreSQL 17 database after all 298 migrations, as Linux UID1000 and a non-superuser owner, without .env or customer data. Eighteen tests in `repository.test.cjs` and `release-distribution-audit.test.cjs` plus full `tsc --noEmit --incremental false` passed. Tests include current permission revocation, strict Audit failure rollback, exactly one winning grant/renew under concurrency, foreign-SKU refusal without date/Audit changes and historical license retention. The foreign-SKU assertion failed before its fix. Removing the context guards in an isolated snapshot caused the expected regression failure; restoring them passed. Synthetic databases and roles were dropped afterward.
 
 Qwen Thinking reviewed the supplied implementation/verification evidence with no remaining concrete findings; it did not independently execute tests. Sol independently reviewed the canonical transaction/permission/Audit boundary and executed the checks. No new operator UI is added: the earlier site-start browser smoke is not a full operator journey. This private source slice may be reviewed for merge; it does not authorize public sales, prices, collection, auto-renewal, public delivery or redistribution rights. Roll back source while retaining additive fields, issued keys and Audit history.
+
+## Private operator interface — 2026-12-08
+
+Owner requested continuing commercial development after merging PRs #571–573.
+Branch `feat/commercial-platform-operator-2026-12-08` starts at main `b163b7ca`.
+This slice connects the tested private subscription commands to the existing
+`/admin/repository/licenses` operator page. Repository remains the owner; canonical
+Identity numeric UserId, `repository.manage` OR `settings.manage`, existing module
+and Origin guards, Serializable claims and strict Audit remain authoritative.
+No schema, permission registry, public route or dependency change is planned.
+
+The operator opens a distinct manual subscription form, enters the active account
+ID, one/twelve-month term and required reason, then receives the actual generated
+key. The UI keeps keys in page state only. The license row shows the stored use
+deadline/period independently of its update window; missing legacy claims are not
+inferred from update dates. Renewal reviews the current stored cutoff, requires
+explicit acknowledgment and sends that exact cutoff once. A changed row clears
+the prior review. Busy controls and a synchronous lock prevent double submission.
+After a failure, an explicit refresh/review is required before another manual
+decision; a network failure is not proof that the write was absent.
+
+Preserve legacy free grants, revoke/reactivate and site-release controls. Keep
+generic update-window extension separate from period renewal. Platform revocation
+copy must preserve the contract that installed code/data are retained. The private
+product remains unpublished; prices, billing, auto-renewal and public distribution
+remain subsequent commercial-contract work.
+
+UI direction: extend the existing wide RTL Repository shell, SDS/MoboCom semantic
+form/card/table styles and Persian typography. Use explicit field labels, concise
+private-pilot explanation, visible busy/error/success/empty/revoked/expired states,
+keyboard confirmation/cancel and focus return. Figma frames are not connected in
+this session; checked-in primitives and current Admin baseline are authoritative.
+
+Acceptance: maintained browser regression exercises manual 1/12-month issuance,
+exact-cutoff renewal, changed/stale acknowledgment, ambiguous-failure blocking,
+current permission denial and legacy controls. Browser requests send Origin for
+mutations. Use synthetic owned local fixtures, never customer data, and clean up
+only owned IDs. Check 1440 light/dark and 390 for layout, keyboard/focus, errors and
+scoped axe. Independently run registered `repository-platform-plan` plus relevant
+Repository unit/connected regressions on a fresh PostgreSQL DB without .env as
+non-root/non-superuser; run types, affected React Doctor and focused source/security
+checks. Report executed evidence separately from Qwen review claims.
+
+Develop/test on the existing `mobocom-local / mobocom-app` at localhost:3000;
+source stays in this Git worktree. Preserve current DB/storage/env and the single
+running development server. Synchronize named files and verify parity before
+browser checks. After acceptance, commit/push and open a PR to main; owner merges.
+Rollback removes the UI slice while retaining issued licenses, keys and Audit.
+
+### Operator acceptance result — 2026-12-09
+
+The scoped implementation and actual checks above completed locally. See
+[the verified handoff](../../agent/handoffs/COMMERCIAL_MODULARITY.md#private-subscription-operator-interface--verified2026-12-09)
+for exact exercised flows, negative regression, cleanup/reference proof, one
+reviewed Doctor maintainability warning, execution-path limits and rollback.
+Public commercial launch remains a separate contract; the owner merges the PR.

@@ -1,3 +1,5 @@
+2026-12-09 · Repository owns the private subscription operator UI: canonical active UserId grant, stored use/update windows, exact-cutoff review, failed-write blocking and retained legacy controls at `/admin/repository/licenses`. Three PG suites/18 units and real four-mode browser/cleanup proof. [Evidence and limits](handoffs/COMMERCIAL_MODULARITY.md#private-subscription-operator-interface--verified2026-12-09).
+
 ۲۰۲۶-۱۲-۰۶ · زمان‌بند قسمت‌های سریال در Cinema وضعیت مؤثر ماژول‌ها
 را می‌خواند و ثبت اعلان و پیش‌برد نشانگر همان نوبت پخش را با Inbox
 در یک تراکنش انجام می‌دهد.

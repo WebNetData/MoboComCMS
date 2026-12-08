@@ -1,3 +1,12 @@
+## Commercial continuation and local review — owner2026-12-08
+
+Continue the existing private Core + Magazine pilot through the current Repository
+owner. The next bounded slice is its operator issuance/renewal interface; existing
+authority, canonical UserId, stored periods and retained installed data remain.
+Use the existing `mobocom-local / mobocom-app` on localhost:3000 for local review,
+then scoped validation and a PR to main for owner merge. Public pricing, billing,
+automatic renewal and redistribution rights require their own commercial contract.
+
 ## معماری و آمادگی تجاری · تصمیم مالک ۲۰۲۶-۱۲-۰۴
 
 ظاهر فعلی هر چهار داشبورد حساب، ابر، پی و مدیریت baseline رسمی و پیش‌فرض است.
