@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Notice, send, useJson, fa } from '../shared';
+import { Notice, send, useJson } from '../shared';
 import type {
   PlatformPricing as PlatformPricingValues,
   PlatformPricingView,
@@ -61,10 +61,10 @@ export default function PlatformPricing() {
   if (!data) return null;
 
   const monthlyPreview = /^[1-9][0-9]*$/.test(form.monthlyMinor)
-    ? fa(Number(form.monthlyMinor))
+    ? BigInt(form.monthlyMinor).toLocaleString('fa-IR')
     : '—';
   const yearlyPreview = /^[1-9][0-9]*$/.test(form.yearlyMinor)
-    ? fa(Number(form.yearlyMinor))
+    ? BigInt(form.yearlyMinor).toLocaleString('fa-IR')
     : '—';
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {

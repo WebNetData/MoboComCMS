@@ -77,7 +77,7 @@ export default function PlatformPurchase({ onPurchased }: { onPurchased: () => v
       {license && <p>پایان استفاده: {termDate(license.entitlementUntil)} · به‌روزرسانی تا {license.updatesUntil ? termDate(license.updatesUntil) : 'بدون محدودیت زمانی'}</p>}
       {!offer.available && <p className="sa-hint">{offer.reason}</p>}
       {pending ? <div>
-        <p>درخواست {pending.command.operation === 'BUY' ? 'خرید' : 'تمدید'} به مبلغ {toman(pending.price)} در انتظار تعیین نتیجه است.</p>
+        <p>درخواست {pending.command.operation === 'BUY' ? 'خرید' : 'تمدید'} {pending.command.quoteHash === offer.quoteHash ? `به مبلغ ${toman(pending.command.months === 1 ? offer.pricing.monthlyMinor : offer.pricing.yearlyMinor)}` : 'با شرایط قبلی'} در انتظار تعیین نتیجه است.</p>
         <p className="sa-hint">شناسه: <code dir="ltr">{pending.command.requestId}</code></p>
         <div className="pr-actions"><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void checkPending()}>بررسی نتیجهٔ درخواست</button><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submit(pending, true)}>ارسال دوبارهٔ همین درخواست</button></div>
       </div> : review ? <div>
