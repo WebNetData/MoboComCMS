@@ -1,3 +1,9 @@
+## Pay landing preview publication — 2026-12-08
+
+Owner requested publishing the existing uncommitted CSS checkpoint. Branch `style/pay-landing-preview-2026-12-08` starts at main `4eed6b0c` and carries only the original PayLanding CSS delta plus this tracking. Original `dev` checkout remains modified and untouched. The CSS adds preview semantic variables/dark-theme mapping and adjusts spacing and feature-grid layout. No payment API, ledger, identity or database behavior changes.
+
+This is a Draft checkpoint: browser evidence for this exact stylesheet at 1440/390 in light/dark, scoped accessibility and independent visual review remain unexecuted. Earlier port-3000 screenshots used the unmodified stylesheet and are not validation of this delta. Preserve existing SDS/MoboCom visuals; owner review and the Pay quality gate precede merge. Revert this CSS commit to roll back presentation. No release, live payment or deployment is authorized by this publication.
+
 ## Platform gateway owns SMS confirmation — 2026-12-06
 
 A healthy card-transfer gateway could be missing from merchant checkout because
