@@ -1,3 +1,9 @@
+# Current MoboCom Codex routing — 2026-12-08
+
+The active Hybrid policy is [AGENTS.md](../../AGENTS.md#hybrid-multi-model-orchestration). Sol 6.2/high coordinates four external Qwen roles through the installed NexusBridge launcher. Native Codex subagents are disabled for this project; the two historical native role sections below are retired reference material, not executable routing. Product architecture, ownership, security and evidence contracts remain active.
+
+The verified headless path is Qwen-generated artifacts from bounded public snapshots, followed by Sol review/application and independent tests. Direct Cline command execution is not credited. Keep serial concurrency1, default Qwen reasoning and no raw Nexus/Cline bypass. The legacy native-agent installer below must not run with --apply for this Hybrid checkout. [Executed handoff](handoffs/AGENT_ORCHESTRATION.md#hybrid-external-qwen-integration--2026-12-08).
+
 # تقسیم کار ایجنت‌های موبوکام
 
 این سیاست، لایهٔ اجرای تیم در کنار [معماری](ARCHITECTURE.md)،
@@ -5,7 +11,7 @@
 قواعد محصول و مهارت‌های `mobocom-*` جایگزین نمی‌شوند؛ Claude، Codex و عامل‌های
 تفویض‌شده همان ownerها، handoff و `.ai/MOBOCOM_WORKSTATE.md` را ادامه می‌دهند.
 
-## تیم سلسله‌مراتبی
+## آرشیو تیم native قبلی — غیرفعال برای Codex موبوکام
 
 برای برنامه‌ریزی وسیع یا کاری که واقعاً به تفویض نیاز دارد، این مسیر را در کلاینتی اجرا کن که مدل‌ها و تفویض دو سطحی در آن تأیید شده‌اند. مدیر اصلی همان نخ اصلی نشست است.
 
@@ -25,7 +31,7 @@
 
 برای کاهش مصرف، موضوع، فایل‌های تحت مالکیت، نتیجهٔ لازم و آزمون را منتقل کن. گزارش‌ها را به یافته، شاهد، مانع و تصمیم لازم محدود کن. تعداد بیشتر ایجنت‌ها می‌تواند مجموع مصرف را بالا ببرد. صرفه‌جویی را از مقایسهٔ توکن کل یک کار هم‌دامنه بسنج، نه فقط حجم گفت‌وگوی مدیر اصلی.
 
-## نقش‌های سازگار با مسیر قبلی
+## آرشیو نقش‌های native سازگار — غیرفعال برای Codex موبوکام
 
 
 | نقش Codex | مدل / effort | مسئولیت |
@@ -55,8 +61,7 @@
 
 - کار کوچک یا ترتیبی را سرگروه انجام می‌دهد. همهٔ نقش‌ها در هر درخواست اجرا
   نمی‌شوند. کار مستقل با خروجی روشن را تفویض کن؛ بررسی انجام‌شده را تکرار نکن.
-- سقف تنظیم‌شده سه زیرایجنت هم‌زمان است؛ سرگروه جزو این عدد نیست. محدودیت واقعی
-  ابزار/نشست اگر کمتر باشد مقدم است. فقط دو سرگروه تعریف‌شدهٔ تیم سلسله‌مراتبی می‌توانند کارمند مستقیم خود را بسازند.
+- در Hybrid موبوکام، اجرای خارجی ترتیبی و concurrency برابر۱ است؛ هیچ native subagent یا worker تو‌در‌تو ساخته نمی‌شود. Sol مأموریت مدیران و workerهای خارجی را از راه‌انداز معتبر اجرا می‌کند.
 - هر مأموریت باید checkout/branch، نتیجهٔ مطلوب، فایل‌های تحت مالکیت یا محدودهٔ
   فقط‌خواندنی، قیود، معیار قبولی، بررسی‌های مجاز و مرز توقف را مشخص کند. به عامل
   بگو تنها نیست و نباید تغییر دیگران را بازگرداند. فقط زمینهٔ لازم را منتقل کن.
