@@ -125,3 +125,63 @@ workers and report to the project manager. Use verified client capabilities.
 Shared architecture/workstate and required real evidence
 remain authoritative for both Claude and Codex.
 <!-- mobocom-agent-orchestration:end -->
+
+# Hybrid Multi-Model Orchestration
+
+## Authority and hierarchy
+- Primary model: `gpt-6.2-sol/high`, acting as Chief Architect, Technical Director, Orchestrator, and final reviewer.
+- External roles:
+  - `development_manager` and `qa_manager`: `qwen3.8-max-thinking-agent`.
+  - `development_worker` and `qa_worker`: `qwen3.8-max-agent`.
+- Both Qwen models use validated model defaults; do not provide explicit reasoning parameters.
+- Sol dispatches manager assignments. Workers report to the relevant external manager, and managers consolidate findings and artifacts for Sol.
+- Do not use native subagents or agent spawning.
+
+
+| External role | Model | Assigned work |
+| --- | --- | --- |
+| development_manager | qwen3.8-max-thinking-agent | Architecture analysis, development planning, complex debugging and technical supervision |
+| qa_manager | qwen3.8-max-thinking-agent | Security analysis, quality assurance, test planning and initial review |
+| development_worker | qwen3.8-max-agent | Backend/frontend/modules/themes/plugins, implementation, optimization and refactoring artifacts |
+| qa_worker | qwen3.8-max-agent | Test artifacts, bounded source exploration, documentation and routine debugging |
+
+## Bridge and runtime
+- Existing runtime entrypoint: `%LOCALAPPDATA%/MoboCom/NexusBridge/start.cjs`.
+- `run-cline.cjs` is mandatory for every launcher invocation.
+- Local endpoint: `http://127.0.0.1:18765/v1`.
+- Fixed upstream: `https://api.nexusapi.co/qwen/v1`.
+- Never bypass the Bridge through raw Cline or Nexus calls.
+- Do not add services or startup behavior, OpenCode, or hidden OpenAI fallbacks.
+- Do not advertise or rely on unsupported `--approval-plan`. Keep `--auto-approve false`; never grant blanket privileges.
+
+## PowerShell launchers
+Use the following explicit commands, replacing `<task.txt>` with the assigned task-file path:
+
+```powershell
+node "$env:LOCALAPPDATA\MoboCom\NexusBridge\run-cline.cjs" --role development_manager --task-file "C:\path\task.txt" --read-only
+node "$env:LOCALAPPDATA\MoboCom\NexusBridge\run-cline.cjs" --role development_worker --task-file "C:\path\task.txt" --read-only
+node "$env:LOCALAPPDATA\MoboCom\NexusBridge\run-cline.cjs" --role qa_manager --task-file "C:\path\task.txt" --read-only
+node "$env:LOCALAPPDATA\MoboCom\NexusBridge\run-cline.cjs" --role qa_worker --task-file "C:\path\task.txt" --read-only
+```
+
+Managers and `qa_worker` are read-only where applicable. Development workers may produce only explicitly named artifacts in the assigned isolated worktree. `--workspace` defaults to a separate scratch workspace; an assigned target worktree is tracked independently for patch artifacts.
+
+## Verified split-execution workflow
+- The active verified path uses bounded public source snapshots supplied by Sol.
+- Qwen returns code, test, documentation, or review artifacts without tool calls.
+- Sol reviews and applies only named files in an authorized isolated worktree, then independently executes and tests them.
+- Direct Cline tests are not validated: old tests were generated and then independently passed by Sol.
+- Desktop IPC in the installed isolated CLI returned “not configured”. This is the user-authorized split-execution fallback.
+- Do not promise automatic writes or commands.
+
+## Acceptance and evidence
+Acceptance requires all of the following: the actual expected model; Bridge route and state evidence; process exit code and `run_result`; scoped files and diff; and independent test evidence. `completion_scope: cli_transport_only` and `task_verified: false` must never be interpreted as end-to-end success. Persist exact executed evidence and all gaps.
+
+Do not automatically replay file-changing tasks. Allow at most one safe read-only retry, and only after verified no-change conditions. Use concurrency `1`, deadline `300`, circuit threshold `2` failures, and cooldown `60`.
+
+## Repository and delegation constraints
+Preserve main-domain routing, canonical identity, modular-monolith ownership, and all security contracts. Suitable analysis, implementation, tests, and documentation may be delegated, while Sol owns sensitive review, application, and actual execution fallback. Use small bounded contexts, avoid duplicate exploration, and execute serially.
+
+Target workload is approximately Sol `10%`, Thinking `30%`, and Agent `60%`; these are workload targets, not guaranteed token ratios.
+
+The legacy `configure-mobocom-agents.py --apply` command can re-enable native roles and must not be run for this Hybrid checkout.
