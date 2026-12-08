@@ -79,7 +79,7 @@ export async function changeTerminal(actor: PayActor, input: Record<string, unkn
   })
 }
 export async function changeMerchant(actor: PayActor, input: Record<string, unknown>) {
-  if (input.action === 'bale-access') return changeMerchantBaleAccess(actor, input)
+  if (input.action === 'bale-access') throw new PayError('تأیید خودکار از تنظیمات درگاه موبوکام اعمال می‌شود', 410)
   if (input.action === 'terms') return changeMerchantTerms(actor, input)
   const id = text(input.id, 60),
     status = text(input.status, 20)
@@ -112,21 +112,6 @@ async function changeMerchantTerms(actor: PayActor, input: Record<string, unknow
     const claim = await tx.payMerchant.updateMany({ where: { id, version: row.version }, data: { ...data, version: { increment: 1 } } })
     if (claim.count !== 1) throw new PayError('قرارداد هم‌زمان تغییر کرده است', 409)
     await payAudit(tx, actor, 'merchant.terms', id, data)
-    return tx.payMerchant.findUniqueOrThrow({ where: { id } })
-  })
-}
-
-async function changeMerchantBaleAccess(actor: PayActor, input: Record<string, unknown>) {
-  const id = text(input.id, 60)
-  if (typeof input.baleAllowed !== 'boolean') throw new PayError('مجوز درگاه موبوکام معتبر نیست')
-  return payTransaction(async tx => {
-    await payContext(actor, tx, 'mobocom-pay.manage')
-    const row = await tx.payMerchant.findUnique({ where: { id } })
-    if (!row) throw new PayError('پذیرنده پیدا نشد', 404)
-    await assertMerchantAdministration(actor, row.userId, tx)
-    const claim = await tx.payMerchant.updateMany({ where: { id, version: row.version }, data: { baleAllowed: input.baleAllowed as boolean, version: { increment: 1 } } })
-    if (claim.count !== 1) throw new PayError('مجوز هم‌زمان تغییر کرده است', 409)
-    await payAudit(tx, actor, 'merchant.bale-access', id, { baleAllowed: input.baleAllowed })
     return tx.payMerchant.findUniqueOrThrow({ where: { id } })
   })
 }

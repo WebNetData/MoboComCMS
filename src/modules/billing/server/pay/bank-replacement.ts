@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client'
 import type { BankReplacementPlan } from '@/modules/billing/domain/pay-bank-replacement'
 import { PayError, type PaySettings } from '@/modules/billing/domain/pay'
 import { autoTransferConfig } from '@/modules/billing/domain/auto-transfer'
-import { applyGatewayPolicy, storedGatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
+import { applyPayGatewayAccess } from '@/modules/billing/domain/pay-gateway-access'
 import { requirePerm } from '@/modules/identity/server/access'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { sectionSettingsRevision, updateJsonSetting } from '@/modules/settings/server'
@@ -36,8 +36,8 @@ async function prepare(tx: Prisma.TransactionClient, settings: PaySettings, from
     tx.bankAccount.findUnique({ where: { id: from } }),
     tx.bankAccount.findUnique({ where: { id: to } }),
     tx.payTerminal.findMany({ where: { bankAccountId: from, archivedAt: null }, orderBy: { id: 'asc' }, select: {
-      id: true, name: true, active: true, baleEnabled: true, gatewayPolicy: true,
-      merchant: { select: { name: true, status: true, baleAllowed: true, gatewayPolicy: true } },
+      id: true, name: true, active: true, gatewayPolicy: true,
+      merchant: { select: { name: true, status: true, gatewayPolicy: true } },
     } }),
     tx.gateway.findMany({ where: { provider: { in: ['CARD_TRANSFER', 'MOBOCOM_PAY'] } }, orderBy: { id: 'asc' },
       select: { id: true, name: true, provider: true, active: true, config: true } }),
@@ -104,8 +104,10 @@ async function prepare(tx: Prisma.TransactionClient, settings: PaySettings, from
         if (activeAuto.some(active => active.id === route.id)) blocking.push('حساب و منبع پیامک جایگزین برای درگاه «' + route.name + '» آماده نیستند.')
       }
     }
-    for (const terminal of terminals.filter(row => row.active && row.baleEnabled && row.merchant.baleAllowed && row.merchant.status === 'ACTIVE')) {
-      const eligible = applyGatewayPolicy(applyGatewayPolicy(readyRoutes, storedGatewayPolicy(terminal.merchant.gatewayPolicy)), storedGatewayPolicy(terminal.gatewayPolicy))
+    for (const terminal of terminals.filter(row => row.active && row.merchant.status === 'ACTIVE')) {
+      const scope = { merchant: terminal.merchant, terminal }
+      if (!applyPayGatewayAccess(activeAuto.map(route => ({ ref: 'db:' + route.id })), scope).length) continue
+      const eligible = applyPayGatewayAccess(readyRoutes, scope)
       if (!eligible.length) blocking.push('درگاه آماده و سازگار برای پایانهٔ «' + terminal.name + '» پیدا نشد.')
     }
   }

@@ -330,18 +330,17 @@ export default function AdminGatewaysPage() {
               <input className="input" dir="ltr" placeholder="BTC,ETH,USDT_TRX" value={form.currencies} onChange={(e) => setForm({ ...form, currencies: e.target.value })} /></label>
             </div>
           )}
- {['CARD_TRANSFER','MOBOCOM_PAY'].includes(form.provider) && <fieldset className="grid-column-span-3">
+ {['CARD_TRANSFER','MOBOCOM_PAY'].includes(form.provider) && <fieldset className={`grid-column-span-3 ${setupStyles.transferGroup}`}>
  <legend>روش تأیید و حساب مقصد این درگاه</legend>
  <label className="flex items-center gap-2 panel-toggle"><input type="checkbox" checked={form.autoVerify} onChange={(e) => setForm({ ...form, autoVerify: e.target.checked })} /> تأیید خودکار با پیامک بانکی</label>
- <p className="muted text-sm">این گزینه فقط سیاست همین درگاه را ذخیره می‌کند. دریافت خودکار به فعال بودن سیاست مبلغ یکتا و منبع پیامکِ همان حساب هم نیاز دارد.</p>
- {!form.autoVerify && <p className="muted text-sm">{form.provider === 'MOBOCOM_PAY' ? 'درگاه موبوکام‌پی برای ثبت به تأیید خودکار نیاز دارد. برای دریافت دستی، نوع «کارت به کارت / انتقال بانکی» را انتخاب کنید.' : 'در این حالت پرداخت با بررسی دستی رسید تأیید می‌شود. برای تطبیق خودکار پیامک، گزینهٔ تأیید خودکار همین درگاه را هم فعال کنید.'}</p>}
+ <p className="muted text-sm">این تنظیم برای پرداخت‌های سایت و پذیرندگانی که به همین درگاه دسترسی دارند اعمال می‌شود. تأیید خودکار به منبع پیامک فعال و تأییدشدهٔ حساب مقصد نیاز دارد.</p>
+ {!form.autoVerify && <p className="muted text-sm">{form.provider === 'MOBOCOM_PAY' ? 'درگاه موبوکام‌پی برای ثبت به تأیید خودکار نیاز دارد. برای دریافت دستی، نوع «کارت به کارت / انتقال بانکی» را انتخاب کنید.' : 'با خاموش بودن این گزینه، رسید پرداخت دستی بررسی می‌شود.'}</p>}
  {form.autoVerify && <>
- <p className="muted text-sm">منبع پیامک این حساب را در تنظیمات موبوکام‌پی تأیید و فعال کنید.</p>
  <label className="label-field"><span className="label">حساب مقصد این درگاه</span><select className="select" aria-describedby="gateway-destination-help" value={form.autoBankAccountId ?? ''} onChange={(e) => setForm({ ...form, autoBankAccountId: e.target.value ? Number(e.target.value) : null })}><option value="">فهرست مشترک حساب‌ها در تنظیمات موبوکام‌پی</option>{bankAccounts.filter(a => a.active || a.id === form.autoBankAccountId).map(a => <option key={a.id} value={a.id} disabled={!a.active}>{a.bankName} · {a.holderName} · {a.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی' : 'عمومی'} · شناسه {a.id}{!a.active && ' (غیرفعال)'}</option>)}</select></label>
  <p id="gateway-destination-help" className="muted">انتخاب یک حساب یعنی مقصد ثابت این درگاه. گزینهٔ فهرست مشترک یعنی استفاده از حساب‌های انتخاب‌شده در تنظیمات موبوکام‌پی؛ برای هر مقصد، منبع پیامک جدا ثبت کنید. برای فاکتورهای عادی سایت، مقصد خودکار باید اختصاصی باشد. در پرداخت پذیرندگان، حساب عمومی هم پشتیبانی می‌شود.</p>
  <div className="flex gap-2 flex-wrap"><Link href="/admin/bank-accounts" className="btn btn-ghost">ثبت یا ویرایش حساب</Link>{payEnabled && <><Link href="/admin/mobocom-pay/settings#pay-receive-settings" className="btn btn-ghost">انتخاب فهرست مشترک</Link><Link href="/admin/mobocom-pay/settings#pay-sms-sources" className="btn btn-ghost">اتصال پیامک حساب</Link></>}</div>
  {!payEnabled && <p className="muted">موبوکام‌پی غیرفعال است؛ مسیر تأیید پیامکی در دسترس نیست.</p>}
- <fieldset className="mt-3"><legend>اطلاعات مقصد در صفحهٔ پرداخت</legend><p className="muted text-sm">مبلغ همیشه نمایش داده می‌شود. فقط مبلغ و شماره کارت دکمهٔ کپی دارند. حداقل یک شمارهٔ مقصد را انتخاب کنید.</p>
+ <fieldset className={setupStyles.transferGroup}><legend>اطلاعات مقصد در صفحهٔ پرداخت</legend><p className="muted text-sm">مبلغ همیشه نمایش داده می‌شود. فقط مبلغ و شماره کارت دکمهٔ کپی دارند. حداقل یک شمارهٔ مقصد را انتخاب کنید.</p>
  {([['cardNumber','شماره کارت'],['bankName','نام بانک'],['holderName','نام صاحب حساب'],['accountNumber','شماره حساب'],['iban','شماره شبا']] as const).map(([key,label]) => <label key={key} className="flex items-center gap-2 panel-toggle"><input type="checkbox" checked={form.autoDisplay[key]} onChange={event => setForm({ ...form, autoDisplay: { ...form.autoDisplay, [key]: event.target.checked } })} />{label}</label>)}
  </fieldset>
  </>}

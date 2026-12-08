@@ -42,7 +42,6 @@ export default function Terminals({
                 <strong>{terminal.name}</strong>
                 <small>{PAY_CHANNEL_LABELS[terminal.channelType] || PAY_CHANNEL_LABELS.WEBSITE}</small>
                 {(terminal.channelUrl || terminal.returnUrl) && <small className={s.ltr}>{terminal.channelUrl || terminal.returnUrl}</small>}
- <small>تأیید خودکار کارت‌به‌کارت: {data.merchant?.baleAllowed && terminal.baleEnabled ? 'فعال توسط مدیریت' : 'فعال نشده توسط مدیریت'}</small>
               </div>
  <div className={s.actions}>
               <button
@@ -96,7 +95,7 @@ export default function Terminals({
           />
         </Field>
         <Field label="نوع پایانه"><select value={channelType} onChange={e => setChannelType(e.target.value as PayChannelType)}>{(Object.entries(PAY_CHANNEL_LABELS) as [PayChannelType, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-<p className={s.muted}>دریافت روی کارت‌های موبوکام انجام می‌شود. مدیریت موبوکام حساب مقصد، منبع پیامک و مجوز تأیید خودکار هر پایانه را تعیین می‌کند.</p>
+        <p className={s.muted}>مدیریت موبوکام درگاه‌های مجاز هر پایانه را تعیین می‌کند. تأیید پیامکی کارت‌به‌کارت از تنظیم همان درگاه پیروی می‌کند.</p>
         {initialWebsite && <><Field label="وب‌سایت کسب‌وکار"><input type="url" dir="ltr" value={website} onChange={e => setWebsite(e.target.value)} required maxLength={1000} placeholder="https://example.com" /></Field><p className={s.muted}>وب‌سایت همراه نخستین پایانه ثبت می‌شود؛ برای تغییر بعدی دامنه با مدیریت تماس بگیرید.</p></>}
         {webChannel && !initialWebsite && <p className={s.muted}>وب‌سایت ثبت‌شده: <bdi dir="ltr">{data.merchant?.website}</bdi>؛ نشانی بازگشت باید روی همین دامنه باشد.</p>}
         {webChannel && <Field label="نشانی بازگشت">

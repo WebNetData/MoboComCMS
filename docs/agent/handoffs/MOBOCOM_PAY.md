@@ -1,3 +1,56 @@
+## Platform gateway owns SMS confirmation — 2026-12-06
+
+A healthy card-transfer gateway could be missing from merchant checkout because
+the picker, quote and matcher required older merchant and terminal approval flags.
+The shared unique-amount switch also blocked SMS independently of the gateway.
+The new readiness assertion reproduced the failure against the base revision
+`180d35b8` with a verified bank SMS source and the old flags off.
+
+The `/admin/gateways` checkbox now controls SMS confirmation for site invoices and
+permitted merchants. The existing gateway access policy still sets the allowed
+gateway order and amount limits for merchants and terminals. The shared checkbox
+now controls optional unique amounts for manual merchant card transfers. The
+amount range and timing settings are still used by automatic quotes. The merchant
+and terminal approval buttons were removed. The old database fields and historical
+audit entries remain for compatibility.
+
+Bank matching still needs a verified source and the original exact amount, bank
+account and quote. Removing a merchant's gateway assignment stops new bank
+instructions and SMS settlement for that scope. Accepted payments can still
+submit a receipt for review. Existing direct receipt checkouts keep their invoice
+and payment mode when the gateway changes to automatic. SMS and receipt review
+use the existing invoice settlement and wallet credit transaction.
+
+The independent review checked current gateway and tenant admission, verified
+source bindings, receipt review after revocation, replay and transaction claims.
+All 22 suites in `npm run test:pay` passed against PostgreSQL 17 with 297
+migrations in a disposable database owned by a non-superuser. The quote suite
+verified one principal payment, one adjustment, one wallet credit and one
+settlement audit entry when SMS follows manual approval, when staff approve
+after SMS, and under concurrent retries. Gateway revocation and verified-source
+boundaries were exercised in the same suite. `pay-center-upgrade` passed in a
+separate database. Local TypeScript, source, architecture, money, migration,
+security and billing checks passed. The broader Linux site suite reproduced eight
+existing Magazine and Search test loader failures on `180d35b8`. The cached
+Linux dependency image lacks CodeMirror packages for the separate TypeScript
+step. TypeScript passed with the worktree's installed dependencies.
+
+Chromium Playwright used the actual Next app and a separate migrated PostgreSQL
+fixture. The Admin switched SMS confirmation on, off and back on with the
+keyboard and saved the gateway each time. The merchant gateway list reflected
+each saved setting. A merchant was denied both Admin writes, and the Admin
+paused and restored a terminal using the simplified form. The gateway editor,
+merchant administration, Pay settings and merchant terminals passed RTL,
+horizontal overflow and axe checks at 390 and 1440 pixels in light and dark
+themes. The gateway form uses the existing SDS styles and accessible contrast.
+React Doctor reported zero errors and 15 warnings on the eight edited React
+files and flagged its maintainability coverage as incomplete. The 14-file
+Semgrep scan and redacted Gitleaks scan returned no findings.
+
+The rollback is a code revert. Settings, invoices and wallet history are retained.
+After a revert, older software reads the original shared, merchant and terminal
+flags again. Deployment and live bank/SMS behavior require their own verification.
+
 ## Shared diagnostic boundary regression — 2026-12-06
 
 The shared application logger's redaction is used by existing Billing and

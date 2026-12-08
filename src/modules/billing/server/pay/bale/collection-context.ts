@@ -12,6 +12,23 @@ import { createHash } from 'node:crypto'
 import { collectionDisplayReady, inspectCollectionSmsSource } from './sms-source-policy'
 export { smsCredentialsReady } from './sms-source-policy'
 
+export async function smsGatewayAccountIds(tx: Prisma.TransactionClient, sharedAccountIds: number[]) {
+  const gateways = await tx.gateway.findMany({
+    where: { active: true, provider: { in: ['CARD_TRANSFER', 'MOBOCOM_PAY'] } },
+    select: { config: true },
+  })
+  return new Set(gateways.flatMap(gateway => {
+    try {
+      const config = autoTransferConfig(gateway.config)
+      if (!config.autoVerify) return []
+      return config.autoBankAccountId ? [config.autoBankAccountId] : sharedAccountIds
+    } catch (error) {
+      if (error instanceof PayError) return []
+      throw error
+    }
+  }))
+}
+
 type MerchantScope = { merchantUserId?: number; bankAccountId?: number | null }
 type Destination = { gatewayConfig?: string; retainedCutover?: boolean; fixedBankAccountId?: number; assignedBankAccountId?: number | null; routingKey?: string }
 
@@ -28,12 +45,15 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
   const stored = await paySettings.read(tx)
   const settings = proposedPolicy ? { ...stored, bale: proposedPolicy.bale, bankAccountIds: proposedPolicy.bankAccountIds } : stored
   const policy = settings.bale
-  if (!policy.enabled || !await isModuleEnabled('mobocom-pay', tx))
-    throw new PayError('مبلغ یکتای کارت‌به‌کارت فعال نیست', 503, 'BALE_COLLECTION_OFF')
+  if (!await isModuleEnabled('mobocom-pay', tx))
+    throw new PayError('دریافت کارت‌به‌کارت موبوکام فعال نیست', 503, 'BALE_COLLECTION_OFF')
   const gateway = gatewayId ? await tx.gateway.findUnique({ where: { id: gatewayId } }) : null
   const config = autoTransferConfig(destination.gatewayConfig ?? gateway?.config)
-  if (!gateway?.active || !['MOBOCOM_PAY','CARD_TRANSFER'].includes(gateway.provider) || (!merchant && !config.autoVerify))
+  if (!gateway?.active || !['MOBOCOM_PAY','CARD_TRANSFER'].includes(gateway.provider) ||
+      (!config.autoVerify && (gateway.provider === 'MOBOCOM_PAY' || !merchant)))
     throw new PayError('درگاه باید به حساب اختصاصی پیامک متصل باشد', 503)
+  if (!config.autoVerify && !policy.enabled)
+    throw new PayError('مبلغ یکتا برای بررسی دستی فعال نیست', 503, 'BALE_COLLECTION_OFF')
   const ids = destination.retainedCutover && destination.fixedBankAccountId
     ? [destination.fixedBankAccountId]
     : config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds

@@ -35,12 +35,27 @@ await assert.rejects(manage('profile',{name:'Changed',website:'https://foreign.i
 await assert.rejects(manage('status',{status:'SUSPENDED'},before.version),isStatus(409))
 await manage('terms',{inherit:false,feeBearer:'CUSTOMER',feeBps:125,flatFeeRial:'1000',feeCapRial:'20000'});assert.equal((await pay.merchantAdminDetail(admin,m.id)).merchant.fees.feeBps,125)
 await manage('terms',{inherit:true});assert.equal((await pay.merchantAdminDetail(admin,m.id)).merchant.fees.inherited,true)
-await assert.rejects(manage('terminal',{terminalId:terminal.id,active:true,baleEnabled:true}),isStatus(422));await manage('auto-access',{allowed:true});await manage('terminal',{terminalId:terminal.id,active:false,baleEnabled:true});assert.equal((await prisma.payTerminal.findUniqueOrThrow({where:{id:terminal.id}})).active,false);for(const value of [true,false]){await assert.rejects(pay.createTerminal(owner,{name:'Untrusted auto toggle',returnUrl:'https://merchant.invalid/return',baleEnabled:value}),e=>e.status===403&&e.code==='PAY_AUTO_ADMIN_ONLY');await assert.rejects(pay.changeTerminal(owner,{id:terminal.id,baleEnabled:value}),e=>e.status===403&&e.code==='PAY_AUTO_ADMIN_ONLY')}assert.equal((await prisma.payTerminal.findUniqueOrThrow({where:{id:terminal.id}})).baleEnabled,true);const forged=await http.payHttp(new NextRequest('https://mobocom.invalid/api/pay/terminals',{method:'PATCH',headers:owner.req.headers,body:JSON.stringify({id:terminal.id,active:true,baleEnabled:false})}),{params:Promise.resolve({resource:['terminals']})});assert.equal(forged.status,403)
+await assert.rejects(manage('terminal', { terminalId: terminal.id, active: true, baleEnabled: true }), isStatus(422))
+await assert.rejects(manage('auto-access', { allowed: true }), isStatus(422))
+await assert.rejects(pay.changeMerchant(admin, { id: m.id, action: 'bale-access', baleAllowed: true }), isStatus(410))
+await manage('terminal', { terminalId: terminal.id, active: false })
+const stopped = await prisma.payTerminal.findUniqueOrThrow({ where: { id: terminal.id } })
+assert.equal(stopped.active, false)
+assert.equal(stopped.baleEnabled, false)
+for (const baleEnabled of [true, false]) {
+  const deniedAutoChange = e => e.status === 403 && e.code === 'PAY_AUTO_ADMIN_ONLY'
+  await assert.rejects(pay.createTerminal(owner, { name: 'Untrusted auto toggle', returnUrl: 'https://merchant.invalid/return', baleEnabled }), deniedAutoChange)
+  await assert.rejects(pay.changeTerminal(owner, { id: terminal.id, baleEnabled }), deniedAutoChange)
+}
+const forged = await http.payHttp(new NextRequest('https://mobocom.invalid/api/pay/terminals', {
+  method: 'PATCH', headers: owner.req.headers, body: JSON.stringify({ id: terminal.id, active: true, baleEnabled: false }),
+}), { params: Promise.resolve({ resource: ['terminals'] }) })
+assert.equal(forged.status, 403)
 const oldKeyHash=(await prisma.payBotIntegration.findUniqueOrThrow({where:{id:bot.integration.id}})).keyHash
 await manage('revoke-bot',{terminalId:terminal.id,botVersion:bot.integration.version});const revoked=await prisma.payBotIntegration.findUniqueOrThrow({where:{id:bot.integration.id}});assert.equal(revoked.active,false);assert.notEqual(revoked.keyHash,oldKeyHash)
 await pay.saveBotIntegration(owner,{terminalId:terminal.id,version:revoked.version,callbackUrl:'https://merchant.invalid/api/payment',ackPolicy:'JSON_OK',responseMode:'URL',active:true})
 await assert.rejects(pay.createBotPayment(new NextRequest('https://mobocom.invalid/api/v1/pay/bot/'+bot.integration.id),bot.integration.id,{api_key:bot.token,amount:10000,order_id:'synthetic-denied',user_id:123,type:'purchase'}),isStatus(401))
-await assert.rejects(manage('terminal',{terminalId:randomUUID(),active:false,baleEnabled:false}),isStatus(404))
+await assert.rejects(manage('terminal',{terminalId:randomUUID(),active:false}),isStatus(404))
 const version=(await prisma.payMerchant.findUniqueOrThrow({where:{id:m.id}})).version
 auditFault=true;try{await assert.rejects(manage('status',{status:'SUSPENDED'}),/synthetic strict audit refusal/)}catch(error){console.error('Primary check failure:',error.stack);throw error}finally{auditFault=false}
 assert.equal((await prisma.payMerchant.findUniqueOrThrow({where:{id:m.id}})).version,version);assert.equal((await pay.merchantPortalAccess(owner.req)).status,'ACTIVE')
