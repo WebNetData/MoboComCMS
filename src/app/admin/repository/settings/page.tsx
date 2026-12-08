@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Notice, RepoShell, fa, send, useJson } from '../shared'
+import PlatformPricing from './PlatformPricing'
 
 type Overview = { stats: { products: number; licenses: number; active: number; revenue: string; downloads: number }; settings: { enabled: boolean; name: string } }
 
@@ -33,6 +34,7 @@ export default function RepositorySettingsPage() {
       <label className="sa-field"><span>نام مخزن (به سایت‌های متصل نشان داده می‌شود)</span><input className="input" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
       <div className="sa-row-actions"><button type="button" className="btn btn-primary" onClick={() => void save()}>ذخیره</button></div>
     </section>
+    <PlatformPricing />
     {meta && <section className="sa-card">
       <header className="sa-card-head"><h2>کلید امضا</h2></header>
       <p className="sa-hint">هر نسخه و هر گواهی لایسنس با این کلید امضا می‌شود. اثر انگشت را در وب‌سایتتان منتشر کنید تا مشتری‌ها هنگام اتصال با آن تطبیق دهند. کلید خصوصی هرگز از سرور خارج نمی‌شود (با متغیر <code dir="ltr">REPOSITORY_SIGNING_KEY</code> می‌توانید کلید خودتان را بدهید).</p>

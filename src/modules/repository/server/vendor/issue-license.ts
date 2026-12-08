@@ -5,12 +5,12 @@ import { RepoError, updatesUntilFor } from '@/modules/repository/domain/reposito
 import { isPlatformMonths, platformPeriodEnd, type PlatformMonths } from '@/modules/repository/domain/platform-plan'
 import { newLicenseKey, sha256 } from '../crypto'
 const hashKey = (key: string) => sha256(`license:${key}`)
-export async function issueLicense(input: { productId: number; userId: number | null; email: string; source: 'PURCHASE' | 'GRANT'; paidMinor: bigint; note: string; paidAt?: Date; subscriptionMonths?: PlatformMonths }, reader: Pick<Prisma.TransactionClient, 'repoProduct' | 'repoLicense'> = db) {
+export async function issueLicense(input: { productId: number; userId: number | null; email: string; source: 'PURCHASE' | 'GRANT'; paidMinor: bigint; note: string; paidAt?: Date; subscriptionMonths?: PlatformMonths; paidPlatform?: true }, reader: Pick<Prisma.TransactionClient, 'repoProduct' | 'repoLicense'> = db) {
   const product = await reader.repoProduct.findUnique({ where: { id: input.productId } })
   if (!product) throw new RepoError('محصول پیدا نشد', 404)
   const months = input.subscriptionMonths
   if (product.kind === 'PLATFORM'
-    ? (!isPlatformMonths(months) || input.source !== 'GRANT' || input.userId === null)
+    ? (!isPlatformMonths(months) || input.userId === null || (input.source !== 'GRANT' && !(input.paidPlatform === true && input.paidMinor > 0n && product.slug === 'mobocom-core-magazine' && product.currency === 'IRT' && product.siteLimit === 1)))
     : months !== undefined) throw new RepoError('نوع و شرایط صدور لایسنس سازگار نیست', 422)
   const from = input.paidAt ?? new Date()
   const entitlementUntil = months ? platformPeriodEnd(from, months) : undefined

@@ -276,6 +276,8 @@ const PAY_CHECKS = [
   'pay-public-account',
 ]
 OPTIONAL_CHECKS.push(...PAY_CHECKS, 'pay-center-upgrade', 'pay-wallet-upgrade', 'crm-scope-currency', 'playlist-audience', 'expert-order-ticket')
+// Immutable commercial receipts are retained; this fixture requires an owned disposable mobocom_checkout_db_* database.
+OPTIONAL_CHECKS.push('repository-platform-commerce')
 OPTIONAL_CHECKS.push('section-hosts')
 OPTIONAL_CHECKS.push('account-control')
 OPTIONAL_CHECKS.push('account-erasure-files')

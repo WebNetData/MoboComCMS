@@ -117,10 +117,11 @@ export async function releaseSite(licenseId: number, site: string, owner?: { use
 }
 
 export async function repositoryStats() {
-  const [products, licenses, active, revenue] = await Promise.all([
+  const [products, licenses, active, revenue, renewals] = await Promise.all([
     db.repoProduct.count(), db.repoLicense.count(), db.repoLicense.count({ where: { status: 'ACTIVE' } }), db.repoLicense.aggregate({ _sum: { paidMinor: true } }),
+    db.repoPlatformPurchase.aggregate({ where: { operation: 'RENEW' }, _sum: { priceMinor: true } }),
   ])
-  return { products, licenses, active, revenue: money(revenue._sum.paidMinor || 0n), downloads: (await db.repoProduct.aggregate({ _sum: { downloads: true } }))._sum.downloads || 0 }
+  return { products, licenses, active, revenue: money((revenue._sum.paidMinor || 0n) + (renewals._sum.priceMinor || 0n)), downloads: (await db.repoProduct.aggregate({ _sum: { downloads: true } }))._sum.downloads || 0 }
 }
 
 // ------------------------------------------------------------------ buying (wallet)
