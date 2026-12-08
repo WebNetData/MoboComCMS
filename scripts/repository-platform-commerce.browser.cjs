@@ -15,7 +15,7 @@ async function context(token,width=1440,theme='light'){
  await c.route('**/*',async route=>{
   const r=route.request(),u=new URL(r.url());let body=null
   if(r.method()==='POST'){try{body=r.postDataJSON()}catch{/* unrelated native form request */}}
-  if(u.origin!==base||r.headers()['next-router-prefetch']==='1')return route.abort()
+  if(u.origin!==base||r.headers()['next-router-prefetch']==='1'||u.pathname.startsWith('/api/chat'))return route.abort()
   const json=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)})
   if(u.pathname==='/api/repo/platform'){
    if(r.method()==='GET'){
@@ -72,7 +72,7 @@ async function main(){
   assert.equal(await section.getByLabel('ماهانه (تومان)',{exact:true}).inputValue(),'8000000')
   await section.getByLabel('فعال‌سازی فروش اشتراک پایه',{exact:true}).check()
   await section.getByRole('button',{name:'ذخیرهٔ قیمت و وضعیت فروش',exact:true}).click();await section.getByText('قیمت و وضعیت فروش با موفقیت ذخیره شد.').waitFor()
-  record('pricing-editor-contract-explicit-save')
+  record('pricing-editor-contract-explicit-save');await page.close()
   stage='buyer-contract';page=await open(buyer,'/dashboard/licenses');await ready(page,'اشتراک پایه موبوکام')
   const region=page.getByRole('region',{name:'اشتراک پایه موبوکام',exact:true})
   const trigger=region.getByRole('button',{name:'بررسی خرید اشتراک',exact:true})
@@ -93,14 +93,14 @@ async function main(){
   record('renew-exact-cutoff-lost-response-reload-and-owned-receipt-contract')
   mode='stale';await region.getByRole('button',{name:'بررسی تمدید اشتراک',exact:true}).click();await region.getByRole('button',{name:/^تأیید و پرداخت/}).click()
   await region.getByText(/قیمت تغییر کرده است/).waitFor();await region.getByRole('button',{name:'دریافت شرایط تازه',exact:true}).click()
-  await region.getByRole('button',{name:'بررسی تمدید اشتراک',exact:true}).waitFor();record('known-business-rejection-and-explicit-refresh-contract')
+  await region.getByRole('button',{name:'بررسی تمدید اشتراک',exact:true}).waitFor();record('known-business-rejection-and-explicit-refresh-contract');await page.close()
   for(const width of [1440,390])for(const color of ['light','dark']){
    stage='visual-'+width+'-'+color
    const a=await context(state.admin.token,width,color),ap=await open(a,'/admin/repository/settings');await ready(ap,'فروش اشتراک پایه');await theme(ap,color);await ready(ap,'فروش اشتراک پایه')
-   await capture(ap,ap.locator('section').filter({has:ap.getByRole('heading',{name:'فروش اشتراک پایه',exact:true})}),'pricing-'+width+'-'+color)
+   await capture(ap,ap.locator('section').filter({has:ap.getByRole('heading',{name:'فروش اشتراک پایه',exact:true})}),'pricing-'+width+'-'+color);await a.close()
    const b=await context(state.buyer.token,width,color),bp=await open(b,'/dashboard/licenses');await ready(bp,'اشتراک پایه موبوکام');await theme(bp,color);await ready(bp,'اشتراک پایه موبوکام')
    await bp.getByRole('button',{name:'بررسی تمدید اشتراک',exact:true}).click()
-   await capture(bp,bp.getByRole('region',{name:'اشتراک پایه موبوکام',exact:true}),'checkout-'+width+'-'+color)
+   await capture(bp,bp.getByRole('region',{name:'اشتراک پایه موبوکام',exact:true}),'checkout-'+width+'-'+color);await b.close()
   }
   assert.deepEqual(errors,[]);record('no-page-errors')
  }catch(e){if(page)await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});console.error('BROWSER_FAILED_STAGE_'+stage);throw e}
