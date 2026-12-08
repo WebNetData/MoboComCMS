@@ -3,6 +3,7 @@
 
 import { satisfiesCompatibilityRange } from '../../../platform/extensions/compatibility'
 import { sectionReleasePolicy, type SectionReleasePolicy } from './section-release'
+import { isPlatformMonths, PLATFORM_PRODUCT_SLUG, type PlatformMonths } from './platform-plan'
 
 export class RepoError extends Error {
   constructor(message: string, readonly status = 400, readonly meta: Record<string, unknown> = {}) { super(message) }
@@ -109,6 +110,7 @@ export function normalizeProduct(input: Record<string, unknown>): ProductData {
 
 /** The manifest inside an uploaded release must describe the product it is published for. */
 export function checkReleaseManifest(manifest: { id: string; kind: string; version: string; requiresCore?: string; runtime?: string }, product: { slug: string; kind: string }, existingVersions: string[]) {
+  if (product.kind === 'PLATFORM') throw new RepoError('بستهٔ پایه از مسیر انتشار پلتفرم عرضه می‌شود', 409)
   if (manifest.id !== product.slug) throw new RepoError(`id در manifest.json («${manifest.id}») با شناسهٔ محصول («${product.slug}») یکی نیست`)
   if ((manifest.kind === 'theme') !== (product.kind === 'THEME')) throw new RepoError('نوع بسته (افزونه/قالب) با نوع محصول یکی نیست')
   if (!isVersion(manifest.version)) throw new RepoError('نسخه در manifest.json معتبر نیست')
@@ -142,6 +144,8 @@ export const ACTIVATION_MESSAGES = { revoked: 'این لایسنس باطل شد
 
 export interface Certificate {
   v: 1; license: number; product: string; site: string; status: LicenseStatus; updatesUntil: string; issuedAt: string; expiresAt: string
+  subscriptionMonths?: PlatformMonths
+  entitlementUntil?: string
 }
 
 /** Stable JSON (sorted keys) so the signature does not depend on property order. */
@@ -154,10 +158,11 @@ export function canonicalJson(value: unknown): string {
 /** How long a site may rely on a certificate without asking the repository again. */
 export const CERTIFICATE_DAYS = 14
 
-export function buildCertificate(input: { licenseId: number; product: string; site: string; status: LicenseStatus; updatesUntil: Date | null; now: Date }): Certificate {
+export function buildCertificate(input: { licenseId: number; product: string; site: string; status: LicenseStatus; updatesUntil: Date | null; now: Date; subscription?: { months: PlatformMonths; until: Date } }): Certificate {
   return {
     v: 1, license: input.licenseId, product: input.product, site: input.site, status: input.status, updatesUntil: input.updatesUntil ? input.updatesUntil.toISOString() : '',
     issuedAt: input.now.toISOString(), expiresAt: new Date(input.now.getTime() + CERTIFICATE_DAYS * 86_400_000).toISOString(),
+    ...(input.subscription && { subscriptionMonths: input.subscription.months, entitlementUntil: input.subscription.until.toISOString() }),
   }
 }
 
@@ -166,12 +171,14 @@ export function certificateProblem(cert: Certificate, expected: { product: strin
   if (cert.v !== 1) return 'unsupported'
   if (cert.product !== expected.product) return 'product'
   if (cert.site !== expected.site) return 'site'
-  if (cert.status !== 'ACTIVE') return 'revoked'
   const issuedAt = Date.parse(cert.issuedAt)
   const expiresAt = Date.parse(cert.expiresAt)
   const checkedAt = now.getTime()
   if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt) || !Number.isFinite(checkedAt) || expiresAt <= issuedAt
       || (cert.updatesUntil !== '' && !Number.isFinite(Date.parse(cert.updatesUntil)))) return 'dates'
+  if (!validSubscriptionClaim(cert)) return 'subscription'
+  if (cert.status !== 'ACTIVE') return 'revoked'
+  if (cert.entitlementUntil && Date.parse(cert.entitlementUntil) <= checkedAt) return 'subscription-expired'
   if (expiresAt <= checkedAt) return 'expired'
   return ''
 }
@@ -180,7 +187,13 @@ export function isCertificate(value: unknown): value is Certificate {
   if (!value || typeof value !== 'object') return false
   const c = value as Record<string, unknown>
   return c.v === 1 && Number.isSafeInteger(c.license) && typeof c.product === 'string' && typeof c.site === 'string' && (c.status === 'ACTIVE' || c.status === 'REVOKED')
-    && typeof c.updatesUntil === 'string' && typeof c.issuedAt === 'string' && typeof c.expiresAt === 'string'
+    && typeof c.updatesUntil === 'string' && typeof c.issuedAt === 'string' && typeof c.expiresAt === 'string' && validSubscriptionClaim(c)
+}
+
+function validSubscriptionClaim(value: { product?: unknown; subscriptionMonths?: unknown; entitlementUntil?: unknown }) {
+  if (value.subscriptionMonths === undefined && value.entitlementUntil === undefined) return true
+  return value.product === PLATFORM_PRODUCT_SLUG && isPlatformMonths(value.subscriptionMonths) &&
+    typeof value.entitlementUntil === 'string' && Number.isFinite(Date.parse(value.entitlementUntil))
 }
 
 // ------------------------------------------------------------------ catalog (the wire format between repository and sites)

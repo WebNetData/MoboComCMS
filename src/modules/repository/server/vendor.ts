@@ -2,10 +2,12 @@ import { issueLicense } from './vendor/issue-license'
 import { VENDOR_CONFIG_KEY } from './vendor/catalog-commands'
 export { saveProduct, saveVendorConfig, setReleasePublished } from './vendor/catalog-commands'
 export { buyProduct } from './vendor/purchase'
+export { grantPlatformSubscription, renewPlatformSubscription } from './vendor/platform-plan'
 export { previewPurchaseRecovery, recoverPurchase } from './vendor/purchase-recovery'
 export { inspectRepositoryArchives } from './vendor/archive-diagnostics'
 export { previewUploadRecovery, recoverUpload } from './vendor/upload-recovery'
-import { commitVendorLicense, type VendorLicenseContext } from './vendor/license-command'
+import { commitVendorCommand, commitVendorLicense, type VendorLicenseContext } from './vendor/license-command'
+import type { Prisma } from '@prisma/client'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { db } from '@/platform/database/prisma'
@@ -18,6 +20,7 @@ import {
 import { fingerprintOf, sha256, signPayload, vendorKeys } from './crypto'
 import { assertLicenseOwner } from '@/modules/repository/server/vendor/access'
 import { isSectionReleaseTarget, sectionReleaseClaim } from '@/modules/repository/domain/section-release'
+import { isPlatformMonths } from '@/modules/repository/domain/platform-plan'
 
 import { releaseDirectory } from './vendor/release-commands'
 export { releaseDirectory, deleteProduct, uploadRelease } from './vendor/release-commands'
@@ -37,7 +40,7 @@ const releaseView = (r: { id: number; version: string; sha256: string; size: num
 })
 
 export async function listProducts() {
-  const rows = await db.repoProduct.findMany({ orderBy: [{ featured: 'desc' }, { updatedAt: 'desc' }], include: { releases: { where: { storageState: 'READY' }, orderBy: { createdAt: 'desc' } }, _count: { select: { licenses: true } } } })
+  const rows = await db.repoProduct.findMany({ where: { kind: { not: 'PLATFORM' } }, orderBy: [{ featured: 'desc' }, { updatedAt: 'desc' }], include: { releases: { where: { storageState: 'READY' }, orderBy: { createdAt: 'desc' } }, _count: { select: { licenses: true } } } })
   return rows.map((p) => ({
     id: p.id, slug: p.slug, kind: p.kind, name: p.name, summary: p.summary, description: p.description, icon: p.icon, cover: p.cover, author: p.author, category: p.category,
     price: p.priceMinor.toString(), priceLabel: p.priceMinor === 0n ? 'رایگان' : money(p.priceMinor), siteLimit: p.siteLimit, supportDays: p.supportDays, active: p.active, featured: p.featured,
@@ -52,9 +55,10 @@ async function readReleaseFile(fileId: string): Promise<Buffer | null> {
 
 // ------------------------------------------------------------------ licenses (vendor's view)
 
-const licenseRow = (l: { id: number; keyEnc: string; keyLast4: string; productId: number; userId: number | null; email: string; source: string; status: string; siteLimit: number; paidMinor: bigint; note: string; createdAt: Date; updatesUntil: Date | null; product?: { slug: string; name: string }; activations?: { site: string; active: boolean; lastSeenAt: Date; coreVersion: string }[] }, reveal: boolean) => ({
+const licenseRow = (l: { id: number; keyEnc: string; keyLast4: string; productId: number; userId: number | null; email: string; source: string; status: string; siteLimit: number; paidMinor: bigint; note: string; createdAt: Date; updatesUntil: Date | null; subscriptionMonths: number | null; entitlementUntil: Date | null; product?: { slug: string; name: string }; activations?: { site: string; active: boolean; lastSeenAt: Date; coreVersion: string }[] }, reveal: boolean) => ({
   id: l.id, key: reveal ? decryptPanelCredential(l.keyEnc) : maskKey(l.keyLast4), productId: l.productId, product: l.product?.name || '', slug: l.product?.slug || '', userId: l.userId, email: l.email, source: l.source, status: l.status,
   siteLimit: l.siteLimit, paid: l.paidMinor > 0n ? money(l.paidMinor) : '', note: l.note, createdAt: l.createdAt.toISOString(), updatesUntil: l.updatesUntil?.toISOString() || '',
+  ...(l.entitlementUntil && { subscriptionMonths: l.subscriptionMonths, entitlementUntil: l.entitlementUntil.toISOString() }),
   sites: (l.activations || []).map((a) => ({ site: a.site, active: a.active, lastSeenAt: a.lastSeenAt.toISOString(), coreVersion: a.coreVersion })),
 })
 
@@ -82,6 +86,12 @@ export async function grantLicense(input: { productId: number; email?: string; u
 
 export async function setLicenseStatus(id: number, status: 'ACTIVE' | 'REVOKED', context?: VendorLicenseContext) {
   await commitVendorLicense(context, async tx => {
+    if (status === 'ACTIVE') {
+      const current = await tx.repoLicense.findUnique({ where: { id }, select: { subscriptionMonths: true, productId: true, userId: true } })
+      if (current?.subscriptionMonths && await tx.repoLicense.findFirst({
+        where: { id: { not: id }, productId: current.productId, userId: current.userId, status: 'ACTIVE' }, select: { id: true },
+      })) throw new RepoError('این حساب اشتراک فعال دیگری دارد', 409)
+    }
     const result = await tx.repoLicense.updateMany({ where: { id }, data: { status } })
     if (!result.count) throw new RepoError('لایسنس پیدا نشد', 404)
   }, () => ({ action: 'status', targetId: id, metadata: { status } }))
@@ -129,7 +139,7 @@ const signedRelease = async (slug: string, r: { version: string; sha256: string;
 export async function publicCatalog(filter: { kind?: string; q?: string; sectionPalettes?: boolean } = {}) {
   const q = String(filter.q || '').trim().toLowerCase()
   const rows = await db.repoProduct.findMany({
-    where: { active: true, ...(filter.kind === 'PLUGIN' || filter.kind === 'THEME' ? { kind: filter.kind } : {}) },
+    where: { active: true, kind: filter.kind === 'PLUGIN' || filter.kind === 'THEME' ? filter.kind : { not: 'PLATFORM' } },
     orderBy: [{ featured: 'desc' }, { downloads: 'desc' }, { updatedAt: 'desc' }], take: 300,
     include: { releases: { where: { published: true, storageState: 'READY', ...(filter.sectionPalettes ? {} : { sectionTarget: null }) }, orderBy: { createdAt: 'desc' }, take: 1 } },
   })
@@ -157,7 +167,7 @@ export async function publicMeta() {
 }
 
 export async function publicProduct(slug: string, sectionPalettes = false) {
-  const p = await db.repoProduct.findFirst({ where: { slug, active: true }, include: { releases: { where: { published: true, storageState: 'READY', ...(sectionPalettes ? {} : { sectionTarget: null }) }, orderBy: { createdAt: 'desc' }, take: 10 } } })
+  const p = await db.repoProduct.findFirst({ where: { slug, active: true, kind: { not: 'PLATFORM' } }, include: { releases: { where: { published: true, storageState: 'READY', ...(sectionPalettes ? {} : { sectionTarget: null }) }, orderBy: { createdAt: 'desc' }, take: 10 } } })
   if (!p) return null
   return {
     id: p.id, slug: p.slug, kind: p.kind, name: p.name, summary: p.summary, description: p.description, icon: p.icon, cover: p.cover, author: p.author, category: p.category,
@@ -166,17 +176,23 @@ export async function publicProduct(slug: string, sectionPalettes = false) {
   }
 }
 
-async function findLicense(rawKey: unknown, slug: string) {
+async function findLicense(rawKey: unknown, slug: string, reader: Pick<Prisma.TransactionClient, 'repoLicense'> = db) {
   const key = normalizeLicenseKey(rawKey)
   if (!key) throw new RepoError('کلید لایسنس معتبر نیست', 400)
-  const license = await db.repoLicense.findUnique({ where: { keyHash: hashKey(key) }, include: { product: true, activations: true } })
+  const license = await reader.repoLicense.findUnique({ where: { keyHash: hashKey(key) }, include: { product: true, activations: true } })
   // The same message for "no such key" and "another product's key": a key is never confirmed to belong to something else.
   if (!license || license.product.slug !== slug) throw new RepoError('این کلید برای این محصول معتبر نیست', 404)
   return license
 }
 
-async function certificateFor(license: { id: number; status: string; updatesUntil: Date | null; product: { slug: string } }, site: string) {
-  const certificate: Certificate = buildCertificate({ licenseId: license.id, product: license.product.slug, site, status: license.status === 'ACTIVE' ? 'ACTIVE' : 'REVOKED', updatesUntil: license.updatesUntil, now: new Date() })
+async function certificateFor(license: Awaited<ReturnType<typeof findLicense>>, site: string) {
+  const certificate: Certificate = buildCertificate({
+    licenseId: license.id, product: license.product.slug, site, status: license.status === 'ACTIVE' ? 'ACTIVE' : 'REVOKED',
+    updatesUntil: license.updatesUntil, now: new Date(),
+    ...(license.entitlementUntil && isPlatformMonths(license.subscriptionMonths) && {
+      subscription: { months: license.subscriptionMonths, until: license.entitlementUntil },
+    }),
+  })
   return { certificate, signature: await signPayload(certificate) }
 }
 
@@ -184,15 +200,33 @@ async function certificateFor(license: { id: number; status: string; updatesUnti
 export async function activateLicense(input: { key: unknown; slug: string; site: unknown; coreVersion?: unknown; ipHash: string }) {
   const site = normalizeSiteHost(input.site)
   const license = await findLicense(input.key, input.slug)
+  if (license.product.kind === 'PLATFORM') {
+    const admitted = await commitVendorCommand(undefined, async tx => {
+      const current = await findLicense(input.key, input.slug, tx)
+      await assertLicenseOwner(current, tx)
+      if (current.status !== 'ACTIVE') throw new RepoError(ACTIVATION_MESSAGES.revoked, 403, { reason: 'revoked' })
+      if (!current.entitlementUntil || !isPlatformMonths(current.subscriptionMonths) || current.entitlementUntil <= new Date())
+        throw new RepoError('دورهٔ اشتراک پایان یافته است', 409, { reason: 'subscription-expired' })
+      await bindSite(current, site, input, tx)
+      return current
+    }, () => ({ action: 'license.activate', targetId: license.id }))
+    return certificateFor(admitted, site)
+  }
   await assertLicenseOwner(license)
-  const decision = decideActivation(license, license.activations, site)
+  await bindSite(license, site, input)
+  return certificateFor(license, site)
+}
+
+async function bindSite(license: Awaited<ReturnType<typeof findLicense>>, site: string,
+  input: { coreVersion?: unknown; ipHash: string }, reader: Pick<Prisma.TransactionClient, 'repoActivation'> = db) {
+  const activations = license.product.kind === 'PLATFORM' ? license.activations.filter(item => item.active) : license.activations
+  const decision = decideActivation(license, activations, site)
   if (!decision.ok) throw new RepoError(ACTIVATION_MESSAGES[decision.reason], decision.reason === 'revoked' ? 403 : 409, { reason: decision.reason })
-  await db.repoActivation.upsert({
+  await reader.repoActivation.upsert({
     where: { licenseId_site: { licenseId: license.id, site } },
     create: { licenseId: license.id, site, coreVersion: String(input.coreVersion || '').slice(0, 20), ipHash: input.ipHash },
     update: { active: true, lastSeenAt: new Date(), coreVersion: String(input.coreVersion || '').slice(0, 20), ipHash: input.ipHash },
   })
-  return certificateFor(license, site)
 }
 
 /** Refreshes a certificate (the site's daily check). A revoked license answers with a revoked certificate, so the site can react. */
@@ -217,7 +251,7 @@ export async function deactivateLicense(input: { key: unknown; slug: string; sit
 
 /** A release file. Free products need nothing; paid ones need a license that is active on this site and covers the release date. */
 export async function downloadRelease(input: { slug: string; version: string; key?: unknown; site?: unknown; sectionPalettes?: boolean }) {
-  const product = await db.repoProduct.findFirst({ where: { slug: input.slug, active: true } })
+  const product = await db.repoProduct.findFirst({ where: { slug: input.slug, active: true, kind: { not: 'PLATFORM' } } })
   if (!product) throw new RepoError('محصول پیدا نشد', 404)
   const release = await db.repoRelease.findFirst({ where: { productId: product.id, version: input.version, published: true, storageState: 'READY', ...(input.sectionPalettes ? {} : { sectionTarget: null }) } })
   if (!release) throw new RepoError('نسخه پیدا نشد', 404)
@@ -238,7 +272,7 @@ export async function downloadRelease(input: { slug: string; version: string; ke
 /** A buyer downloads a release for another (non-MoboCom-connected) site, from their dashboard. */
 export async function downloadForOwner(userId: number, licenseId: number, version?: string) {
   const license = await db.repoLicense.findFirst({ where: { id: licenseId, userId }, include: { product: true } })
-  if (!license || license.status !== 'ACTIVE') throw new RepoError('لایسنس پیدا نشد یا باطل است', 404)
+  if (!license || license.status !== 'ACTIVE' || license.product.kind === 'PLATFORM') throw new RepoError('لایسنس پیدا نشد یا باطل است', 404)
   const release = await db.repoRelease.findFirst({ where: { productId: license.productId, published: true, storageState: 'READY', ...(version ? { version } : {}) }, orderBy: { createdAt: 'desc' } })
   if (!release || !releaseAllowed(release.createdAt, license)) throw new RepoError('نسخه‌ای در دورهٔ لایسنس شما موجود نیست', 404)
   const buffer = await readReleaseFile(release.fileId)
@@ -251,7 +285,7 @@ export async function downloadForOwner(userId: number, licenseId: number, versio
 export async function publicListing(filter: { kind?: string; q?: string } = {}) {
   const q = String(filter.q || '').trim().toLowerCase()
   const rows = await db.repoProduct.findMany({
-    where: { active: true, ...(filter.kind === 'PLUGIN' || filter.kind === 'THEME' ? { kind: filter.kind } : {}) },
+    where: { active: true, kind: filter.kind === 'PLUGIN' || filter.kind === 'THEME' ? filter.kind : { not: 'PLATFORM' } },
     orderBy: [{ featured: 'desc' }, { downloads: 'desc' }, { updatedAt: 'desc' }], take: 200,
     include: { releases: { where: { published: true, storageState: 'READY' }, orderBy: { createdAt: 'desc' }, take: 1, select: { version: true } } },
   })

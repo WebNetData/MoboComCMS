@@ -118,6 +118,71 @@ test('active certificates have a valid date window and separate update cutoff', 
   assert.equal(r.certificateProblem(cert, expected, new Date(cert.expiresAt)), 'expired')
 })
 
+test('platform subscription periods are calendar months in UTC and clamp to the shorter month', () => {
+  const plan = load('src/modules/repository/domain/platform-plan.ts')
+  assert.equal(plan.PLATFORM_PRODUCT_SLUG, 'mobocom-core-magazine')
+  for (const value of [1, 12]) assert.equal(plan.isPlatformMonths(value), true, String(value))
+  for (const bad of [0, 2, 6, -1, 1.5, '1', '12', null, undefined, NaN, [1]]) assert.equal(plan.isPlatformMonths(bad), false, String(bad))
+
+  const end = (iso, months) => plan.platformPeriodEnd(new Date(iso), months).toISOString()
+  // the same clock time is kept for both terms
+  assert.equal(end('2026-01-15T08:30:00.000Z', 1), '2026-02-15T08:30:00.000Z')
+  assert.equal(end('2026-01-15T08:30:00.000Z', 12), '2027-01-15T08:30:00.000Z')
+  // month-end is clamped instead of overflowing into the next month
+  assert.equal(end('2026-01-31T10:00:00.000Z', 1), '2026-02-28T10:00:00.000Z')
+  assert.equal(end('2024-01-31T10:00:00.000Z', 1), '2024-02-29T10:00:00.000Z', 'a leap year keeps 29 February')
+  assert.equal(end('2026-08-31T23:59:59.000Z', 1), '2026-09-30T23:59:59.000Z')
+  assert.equal(end('2026-03-31T00:00:00.000Z', 12), '2027-03-31T00:00:00.000Z')
+  // a year term from a short month still lands on the same day
+  assert.equal(end('2026-02-28T12:00:00.000Z', 12), '2027-02-28T12:00:00.000Z')
+  assert.equal(end('2026-12-31T06:00:00.000Z', 1), '2027-01-31T06:00:00.000Z')
+  // the input is never mutated
+  const from = new Date('2026-05-31T10:00:00.000Z')
+  plan.platformPeriodEnd(from, 1)
+  assert.equal(from.toISOString(), '2026-05-31T10:00:00.000Z')
+
+  // a platform product is never published through the ordinary release path
+  const product = { slug: 'mobocom-core-magazine', kind: 'PLATFORM' }
+  assert.throws(() => r.checkReleaseManifest({ id: product.slug, kind: 'plugin', version: '1.1.0' }, product, []), (e) => e.status === 409)
+})
+
+test('only a signed platform certificate carries a subscription term; expiry is not revocation', () => {
+  const now = new Date('2026-12-08T10:00:00.000Z')
+  const expected = { product: 'mobocom-core-magazine', site: 'shop.example.com' }
+  const platform = r.buildCertificate({ licenseId: 9, ...expected, status: 'ACTIVE', updatesUntil: null, now, subscription: { months: 1, until: new Date('2027-01-08T10:00:00.000Z') } })
+  assert.equal(platform.subscriptionMonths, 1)
+  assert.equal(platform.entitlementUntil, '2027-01-08T10:00:00.000Z')
+  assert.equal(r.certificateProblem(platform, expected, now), '')
+  assert.equal(r.isCertificate(platform), true)
+
+  // a plain (non-platform) certificate stays exactly as it was
+  const plain = r.buildCertificate({ licenseId: 9, product: 'my-plugin', site: 'shop.example.com', status: 'ACTIVE', updatesUntil: null, now })
+  assert.equal(plain.subscriptionMonths, undefined)
+  assert.equal(plain.entitlementUntil, undefined)
+  assert.equal(r.certificateProblem(plain, { ...expected, product: 'my-plugin' }, now), '')
+
+  // the paid term ending is observable but keeps the certificate valid for updates
+  assert.equal(r.certificateProblem(platform, expected, new Date('2027-01-08T10:00:00.000Z')), 'subscription-expired')
+  assert.equal(r.certificateProblem(platform, expected, new Date('2027-01-20T10:00:00.000Z')), 'subscription-expired', 'a used-up term is not shown as a revoked license')
+  assert.equal(r.certificateProblem({ ...platform, status: 'REVOKED' }, expected, now), 'revoked', 'revocation still wins while the term runs')
+
+  // a subscription claim is only meaningful on the platform SKU, with a real term
+  assert.equal(r.certificateProblem({ ...platform, product: 'my-plugin' }, expected, now), 'product', 'the wrong product is refused before the claim')
+  for (const bad of [
+    { ...platform, subscriptionMonths: 2 },
+    { ...platform, subscriptionMonths: undefined },
+    { ...platform, entitlementUntil: undefined },
+    { ...platform, entitlementUntil: 'invalid' },
+    { ...platform, subscriptionMonths: '12' },
+  ]) {
+    assert.equal(r.isCertificate(bad), false, JSON.stringify(bad))
+    assert.equal(r.certificateProblem(bad, expected, now), 'subscription', JSON.stringify(bad))
+  }
+  // an unsigned/absent claim never establishes a paid term
+  assert.equal(r.isCertificate({ ...platform, subscriptionMonths: undefined, entitlementUntil: undefined }), true, 'the same certificate without a term is still valid')
+  assert.equal(r.certificateProblem({ ...platform, subscriptionMonths: undefined, entitlementUntil: undefined }, expected, now), '', 'it simply carries no subscription')
+})
+
 test("another site's catalog is never trusted as-is", () => {
   const sha = 'a'.repeat(64)
   const list = r.normalizeCatalog({ products: [

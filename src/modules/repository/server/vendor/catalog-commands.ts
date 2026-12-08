@@ -1,6 +1,7 @@
 import { updateJsonSetting, JsonSettingMutationError } from '@/modules/settings/server'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { normalizeProduct, RepoError } from '@/modules/repository/domain/repository'
+import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
 import { assertVendorLicenseAuthority, commitVendorCommand, type VendorLicenseContext } from './license-command'
 import type { VendorConfig } from '../vendor'
 
@@ -29,9 +30,10 @@ export async function saveProduct(input: Record<string, unknown>, id?: number, c
     return await commitVendorCommand(context, async tx => {
       if (id) {
         const current = await tx.repoProduct.findUnique({ where: { id } })
-        if (!current) throw new RepoError('محصول پیدا نشد', 404)
+        if (!current || current.kind === 'PLATFORM') throw new RepoError('افزونه یا قالب پیدا نشد', 404)
         return tx.repoProduct.update({ where: { id }, data: { ...data, slug: current.slug, kind: current.kind } })
       }
+      if (data.slug === PLATFORM_PRODUCT_SLUG) throw new RepoError('این شناسه برای اشتراک بستهٔ پایه محفوظ است', 409)
       return tx.repoProduct.create({ data })
     }, saved => ({ action: 'product.save', targetId: saved.id, metadata: { slug: saved.slug } }))
   } catch (error) {

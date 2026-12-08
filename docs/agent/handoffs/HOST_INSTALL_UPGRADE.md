@@ -1,5 +1,75 @@
 # Ubuntu host installation and recovery continuation — 2026-10-31
 
+## Local Docker Desktop source update — 2026-12-08
+
+Owner authorized updating the existing local `mobocom-app` on port 3000 before
+continuing commercial development. The active source is this worktree,
+`.mobocom/platform-phase-0`, branch `feat/commercial-core-magazine-2026-12-08`,
+HEAD `4eed6b0ca7f5a2363687a7172887c3ae70c461ee`, including the existing uncommitted
+subscription implementation. The previous container used `store-professional`
+and package version 1.7.38. The new running package is 1.7.39; its lockfile matches
+this checkout. All pre-existing source/root bytes were verified unchanged before
+these two tracking-document additions. No product implementation was edited.
+
+The existing image is retained with independent dependency/cache volumes, a
+read-only `/src` bind and the same environment and storage as the previous app.
+Only `127.0.0.1:3000` is published. The managed Compose project is now
+`mobocom-local-current`, reusing the existing local PostgreSQL network. Seed,
+background jobs, backup and subscription schedulers remain disabled. Docker
+Desktop software, global configuration and production were not updated.
+
+Executed evidence:
+
+- Candidate `npm ci`, extension/Prisma generation, schema parity, money schema
+  invariants, release-migration manifest, 18 focused unit tests as Linux user
+  `node`, and full `tsc --noEmit --incremental false` passed.
+- PostgreSQL advanced from 294 to 298 migrations, with no failed/pending migration
+  or checksum mismatch (standard LF/CRLF variants considered). User/product/order/
+  invoice/page/license counts stayed 17/23/45/68/6/0. No seed or fixture was applied
+  to the application database.
+- HTTP live/readiness, home, Magazine, empty guest session and Admin entry returned
+  expected responses. Direct Chromium at `http://localhost:3000` rendered home and
+  Magazine, opened the menu with Enter, received HMR frames and redirected guest
+  Admin access to login with no runtime page errors. A separate rendered snapshot
+  confirmed the mobile/password login controls. No login or SMS was submitted.
+- The maintained isolated subscription connected test failed its last legacy
+  fixture: the license email is null, then the fixture searches that email. A
+  diagnostic copy populating only that synthetic email passed the full sequence;
+  the maintained test/source remains unchanged and is **not** reported green.
+
+Private Docker volume `mobocom-local-backup-20261208-1530` contains the PostgreSQL
+custom dump and `storage.tar`; the dump was fully decoded with
+`pg_restore --file=/dev/null`. The original stopped container remains
+`mobocom-app-rollback-20261208-1530`. Never start both development servers together:
+the candidate recorded `oom_kill=1` and peak 8,437,100,544 bytes while the old app
+used about 4.229 GiB. Stopping the old app resolved that observed resource conflict.
+The final app ran alone, approximately 7.7 GiB of the 11.53 GiB Docker allocation
+after browser checks. Existing missing demo assets returned 404 on both versions.
+Earlier guarded/127.0.0.1 browser runs stalled; the direct canonical localhost run
+passed. The precise contribution of interception versus origin was not isolated.
+
+Durable ignored evidence/configuration is in the repository root's
+`.mobocom/local-docker-update-20261208/`: `report.json`, source manifests, redacted
+logs, browser receipts/screenshots, resolved override files and `update.py`.
+Qwen Thinking supplied planning/independent review and Qwen Agent drafted this
+handoff through the validated Bridge; Sol executed and verified the operations.
+There was no native subagent, commit, push, hosted workflow or remote deployment.
+
+Rollback from the repository root:
+
+```powershell
+python .mobocom/local-docker-update-20261208/update.py rollback
+```
+
+The helper verifies the retained container ID, stops/retains the new app under a
+failed-container name and restores the original name/startup. It never restores
+the database automatically. Additive columns/tables remain. This is a local
+development preview, not production release certification. Continue the existing
+commercial subscription slice and correct/verify its maintained legacy fixture
+before claiming that connected suite passes. Ordinary Docker Desktop restart of
+the current container retains the chosen source. The historical Compose override
+for `store-professional` must not be used to replace it unintentionally.
+
 ## Update disk space and snapshot retention — 2026-11-11
 
 Branch `fix/updater-disk-space-2026-11-11` from main `c66753c5` (v1.7.16).

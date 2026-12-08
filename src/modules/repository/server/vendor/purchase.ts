@@ -12,7 +12,7 @@ export async function buyProduct(userId: number, productId: number, requestId: s
   const id = String(requestId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)
   if (id.length < 8) throw new RepoError('درخواست نامعتبر است')
   const quote = await db.repoProduct.findUnique({ where: { id: productId } })
-  if (!quote || !quote.active) throw new RepoError('این محصول در دسترس نیست', 404)
+  if (!quote || !quote.active || quote.kind === 'PLATFORM') throw new RepoError('این محصول در دسترس نیست', 404)
   if (quote.priceMinor === 0n) throw new RepoError('این محصول رایگان است و لایسنس نمی‌خواهد', 409)
   const marker = `buy:${id}`, paymentKey = `repo:buy:${userId}:${productId}:${id}`
   for (let attempt = 0; ; attempt++) {
@@ -28,7 +28,7 @@ export async function buyProduct(userId: number, productId: number, requestId: s
           if (!enabled) throw new RepoError('not found', 404)
         }
         const product = await tx.repoProduct.findUnique({ where: { id: productId } })
-        if (!product || !product.active) throw new RepoError('این محصول در دسترس نیست', 404)
+        if (!product || !product.active || product.kind === 'PLATFORM') throw new RepoError('این محصول در دسترس نیست', 404)
         const existing = await tx.repoLicense.findFirst({ where: { userId, productId, note: marker }, select: { id: true } })
         if (existing) return { licenseId: existing.id, repeated: true }
         if (product.priceMinor !== quote.priceMinor || product.currency !== quote.currency) throw new RepoError('قیمت محصول تغییر کرده است؛ دوباره خرید را انجام دهید', 409)

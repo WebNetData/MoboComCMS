@@ -1,3 +1,28 @@
+## GitHub publication batch — 2026-12-08
+
+The owner requested three separate PRs targeting main from `4eed6b0c`; the owner merges. The shared checkpoint is identical across their branches so publication tracking does not create cross-PR workstate conflicts.
+
+- `feat/commercial-core-magazine-2026-12-08`: original subscription/BOM checkpoint, Draft; maintained legacy-email fixture fails and commercial/security acceptance remains open.
+- `chore/hybrid-qwen-orchestration-2026-12-08`: portable configuration, external Qwen policy, two-file classification helper and canonical Claude premium-design mirror; eight helper tests passed again as Linux user node.
+- `style/pay-landing-preview-2026-12-08`: original stylesheet checkpoint, Draft; this exact CSS still needs responsive/theme/browser/a11y verification.
+
+No native subagents, production deployment, merge or hosted-workflow dispatch. Original root, Pay and pilot checkout bytes remain preserved. Local runtime and editor credentials are excluded from publication. Each branch carries its own scoped handoff; private raw publication receipts remain under `.mobocom/github-publication-20261208/`.
+
+## Commercial pilot publication — 2026-12-08
+
+Existing Core + Magazine subscription and distribution-inventory work is prepared as a Draft PR on `feat/commercial-core-magazine-2026-12-08`, based on main `4eed6b0c`. The maintained legacy-email fixture fails; see the [publication checkpoint](../docs/specs/core-magazine-commercial/SPEC.md#publication-checkpoint--2026-12-08) for required review and evidence. No product implementation was rewritten for publication.
+
+## به‌روزرسانی محیط محلی Docker روی پورت ۳۰۰۰ · ۲۰۲۶-۱۲-۰۸
+
+- `mobocom-app` اکنون نسخهٔ ۱.۷.۳۹ همین worktree و تغییرات ثبت‌نشدهٔ تجاری‌سازی
+  را اجرا می‌کند. تنظیمات، داده‌ها و سورس قبلی حفظ شدند؛ PostgreSQL به ۲۹۸ migration رسید.
+- ۱۸ تست محدود، TypeScript، schema و بررسی مرورگر مستقیم `http://localhost:3000`
+  گذشتند. تست متصل اصلی اشتراک در fixture ایمیل مجوز قدیمی شکست دارد؛ تنها کپی
+  تشخیصی اصلاح‌شده موفق شد و سورس آن تغییر نکرده است.
+- پشتیبان Docker و کانتینر قبلی برای بازگشت حفظ شدند. دو سرور توسعه را هم‌زمان
+  اجرا نکنید؛ OOM کاندید در اجرای هم‌زمان مشاهده شد.
+  [روش اجرا، شواهد، محدودیت‌ها و بازگشت](../docs/agent/handoffs/HOST_INSTALL_UPGRADE.md#local-docker-desktop-source-update--2026-12-08)
+
 ## تأیید کارت‌به‌کارت روی درگاه موبوکام · ۲۰۲۶-۱۲-۰۶
 
 - تأیید پیامکی در تنظیمات همان درگاه برای سایت و پذیرندگان مجاز اعمال
