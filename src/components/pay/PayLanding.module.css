@@ -156,10 +156,7 @@ html[data-theme='dark'] .landing .preview {
 .services { scroll-margin-block-start: 84px; }
 .landing h2 { margin: 0 0 clamp(18px, 3vw, 36px); font-size: clamp(1.45rem, 2.5vw, 2.5rem); line-height: 1.45; }
 .features, .start ol { display: grid; gap: clamp(10px, 1.5vw, 20px); margin: 0; padding: 0; }
-.features { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.features article { grid-column: span 2; }
-.features article:last-child { grid-column: span 3; }
-.features article:nth-child(3) { grid-column: span 1; }
+.features { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .features article, .start li { min-inline-size: 0; padding: clamp(16px, 2vw, 24px); border: 1px solid var(--pay-line); border-radius: 18px; background: var(--pay-surface); }
 .serviceIcon { margin-block-end: 14px; border: 1px solid var(--pay-line); background: var(--pay-tint); color: var(--sds-theme-accent-strong); }
 .landing h3 { margin: 0 0 8px; font-size: 1rem; }
@@ -203,7 +200,6 @@ html[data-theme='dark'] .landing .preview {
   .hero::before { display: none; }
   .intro h1 { max-inline-size: 18ch; }
   .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .features article, .features article:last-child, .features article:nth-child(3) { grid-column: auto; }
   .start ol, .faq { grid-template-columns: minmax(0, 1fr); }
   .faq h2 { margin: 0; }
 }

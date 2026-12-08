@@ -1,3 +1,13 @@
+## PR fixes and local acceptance — 2026-12-08
+
+This checkpoint supersedes the earlier Draft/failed-fixture notes below. The owner requested fixes on PRs #571, #572 and #573 and retains merge control. The shared checkpoint remains identical across the three branches.
+
+- #571: platform grant/renew now require operator context, renewal is restricted to the reserved Core + Magazine SKU, and the historical blank-email fixture remains blank and is found by its unique note. The maintained PostgreSQL suite is registered. Six connected Repository suites, 18 focused unit tests and full TypeScript passed on a new database through 298 migrations as Linux UID1000 with a non-superuser database role and no .env. Missing-context fault injection failed as expected, then the restored code passed. Audit rollback, current permission revocation and grant/renew races are covered. Public sale, billing, auto-renewal, delivery and redistribution approval remain outside this private pilot.
+- #572: independent Qwen Thinking review accepted the supplied portable configuration/helper snapshots without a concrete code defect. The helper is advisory; direct Cline command execution and live-session configuration reload remain unverified. Sol executes and verifies Qwen-produced artifacts. The prior eight independently executed helper tests remain valid; no native fallback or model substitution.
+- #573: restore four equal desktop service cards while retaining preview theme variables. A maintained local browser regression detects the old broken grid and passes the corrected CSS at 1440/390 in light/dark, with actual cookie-driven theme switching, no overflow/page errors, keyboard FAQ/focus and zero scoped axe violations. React Doctor reports zero issues for the affected page. axe-core 4.14.0 is a pinned development-only test dependency.
+
+External Qwen used the existing NexusBridge launcher with actual Agent/Thinking responses. Sol reviewed applied artifacts and executed verification; malformed proposals were rejected. No production, financial state change, hosted-workflow dispatch or merge. Root, original Pay and original pilot checkout bytes remain preserved. Scoped handoffs retain exact commands, limitations and rollback; private receipts are under `.mobocom/pr-fixes-20261208/`.
+
 ## GitHub publication batch — 2026-12-08
 
 The owner requested three separate PRs targeting main from `4eed6b0c`; the owner merges. The shared checkpoint is identical across their branches so publication tracking does not create cross-PR workstate conflicts.
