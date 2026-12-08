@@ -5,6 +5,7 @@ import { issueLicense } from './issue-license'
 import { commitVendorLicense, type VendorLicenseContext } from './license-command'
 
 export async function grantPlatformSubscription(input: { userId: number; months: unknown; note: unknown }, context: VendorLicenseContext) {
+  if (!context) throw new RepoError('forbidden', 403)
   const { userId, months } = input
   const note = typeof input.note === 'string' ? input.note.trim() : ''
   if (!isPlatformMonths(months) || note.length < 3 || note.length > 300)
@@ -29,11 +30,12 @@ export async function grantPlatformSubscription(input: { userId: number; months:
 }
 
 export async function renewPlatformSubscription(id: number, expectedUntil: unknown, context: VendorLicenseContext) {
+  if (!context) throw new RepoError('forbidden', 403)
   if (typeof expectedUntil !== 'string' || !Number.isFinite(Date.parse(expectedUntil)))
     throw new RepoError('پایان دورهٔ فعلی را دوباره بارگیری کنید', 422)
   return commitVendorLicense(context, async tx => {
-    const row = await tx.repoLicense.findUnique({ where: { id }, include: { product: { select: { kind: true } } } })
-    if (row?.product.kind !== 'PLATFORM' || !row.entitlementUntil || !isPlatformMonths(row.subscriptionMonths))
+    const row = await tx.repoLicense.findUnique({ where: { id }, include: { product: { select: { kind: true, slug: true } } } })
+    if (row?.product.kind !== 'PLATFORM' || row.product.slug !== PLATFORM_PRODUCT_SLUG || !row.entitlementUntil || !isPlatformMonths(row.subscriptionMonths))
       throw new RepoError('اشتراک پیدا نشد', 404)
     if (row.status !== 'ACTIVE' || row.entitlementUntil.toISOString() !== expectedUntil)
       throw new RepoError('وضعیت یا پایان دورهٔ اشتراک تغییر کرده است', 409)

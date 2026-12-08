@@ -1,3 +1,11 @@
+## Private Core + Magazine subscription acceptance — 2026-12-08
+
+The private subscription continues the existing Repository owner and reserved SKU. Its operator grant/renew entrypoints now fail closed without request context; renewal rejects a different PLATFORM SKU. Existing current-permission checks, Serializable claims/retry and strict transactional Audit remain canonical. No migration or parallel license/transaction system was added.
+
+The maintained legacy regression preserves the schema-default blank license email and searches the fixture's unique note. The earlier description of SQL NULL was incorrect. The suite is now registered in `run-pg-checks.cjs`. Six connected Repository suites and 18 focused unit tests passed on an empty PostgreSQL 17 database through 298 migrations with no .env, Linux UID1000 and a non-superuser owner. Full TypeScript passed. Races, current-role revocation, Audit rollback and cross-SKU refusal are asserted; the foreign-SKU case and context-removal fault demonstrated genuine failures before restoration. All owned DB fixtures/roles were removed.
+
+See [source acceptance](../../specs/core-magazine-commercial/SPEC.md#source-acceptance-fixes--2026-12-08) for commands, evidence limits and rollback. External Qwen supplied review/artifacts; Sol independently ran the tests. The private SKU remains unpublished: distribution/BOM legal approval, prices, collection, auto-renewal and public delivery are still launch prerequisites, not claims made by these source tests. No production operation, customer data or merge.
+
 # Commercial module isolation — owner2026-11-15
 
 ## Scheduled episode announcements while modules are optional

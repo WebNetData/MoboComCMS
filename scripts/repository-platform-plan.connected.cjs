@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path'), ts = require('typescript-api')
 const { PrismaClient } = require('@prisma/client'), { NextRequest } = require('next/server')
 
 const prisma = new PrismaClient(), cache = new Map()
+let failAudit = false
 const stamp = 'owned-platform-' + Date.now(), authAt = Date.now() - 5000
 const slug = 'mobocom-core-magazine'
 const snapshots = new Map()
@@ -28,6 +29,13 @@ function load(relative) {
     if (name === '@/modules/wallet/server/wallet') return { moveWallet: () => { throw Error('unexpected wallet mutation') }, walletBalance: () => { throw Error('unexpected wallet read') } }
     if (name === '@/modules/providers/server/panel-credentials') return { encryptPanelCredential: x => x, decryptPanelCredential: x => x }
     if (name === '@/modules/packages/server/code-apply') return {}
+    if (name === '@/platform/audit/server') {
+      const realAudit = load('src/platform/audit/server.ts')
+      return { ...realAudit, auditAdminStrict: async (...args) => {
+        if (failAudit) throw new Error('owned audit fault')
+        return realAudit.auditAdminStrict(...args)
+      } }
+    }
     if (name === '@/platform/observability/logger') return { logEvent: () => {}, requestIdFrom: () => stamp }
     if (name === '@/platform/cache/kv') return { cached: async (k, t, work) => work(), invalidate: async () => {} }
     if (name === '@/modules/updater/server/service') return { currentVersion: () => require('../package.json').version }
@@ -144,6 +152,25 @@ async function main() {
     await assert.rejects(() => vendor.renewPlatformSubscription(staleLicense.id, renewedSpent.entitlementUntil, context()), error => error.status === 409, 'a revoked subscription does not renew')
     await assert.rejects(() => vendor.renewPlatformSubscription(999_999_999, new Date().toISOString(), context()), error => error.status === 404, 'an unknown subscription refuses')
 
+    // ---- private operator entrypoints fail closed without canonical request context
+    await assert.rejects(() => vendor.grantPlatformSubscription({ userId: monthly.id, months: 1, note: stamp + ' missing context' }, undefined), error => error.status === 403, 'grant requires operator context')
+    await assert.rejects(() => vendor.renewPlatformSubscription(yearlyGrant.id, yearlyRow.entitlementUntil.toISOString(), undefined), error => error.status === 403, 'renew requires operator context')
+
+    // ---- concurrent grants for one account: exactly one succeeds, one conflicts, one active row remains
+    const grantRaceOwner = await customer('grant-race')
+    const grantRaceOutcomes = await Promise.allSettled([
+      vendor.grantPlatformSubscription({ userId: grantRaceOwner.id, months: 1, note: stamp + ' concurrent grant' }, context()),
+      vendor.grantPlatformSubscription({ userId: grantRaceOwner.id, months: 1, note: stamp + ' concurrent grant' }, context()),
+    ])
+    const grantRaceSuccessIds = grantRaceOutcomes.filter(o => o.status === 'fulfilled').map(o => o.value.id)
+    for (const id of grantRaceSuccessIds) created.licenses.push(id)
+    const grantRaceConflicts = grantRaceOutcomes.filter(o => o.status === 'rejected' && o.reason.status === 409)
+    assert.equal(grantRaceOutcomes.length, 2, 'both concurrent grants answered')
+    assert.equal(grantRaceSuccessIds.length, 1, 'exactly one concurrent grant succeeds')
+    assert.equal(grantRaceConflicts.length, 1, 'the losing grant gets a conflict')
+    const grantRaceActive = await prisma.repoLicense.count({ where: { userId: grantRaceOwner.id, status: 'ACTIVE', product: { kind: 'PLATFORM' } } })
+    assert.equal(grantRaceActive, 1, 'one active subscription remains after the grant race')
+
     // ---- concurrent renewals of the same displayed date: exactly one wins, one 409, no double month
     const claimDate = (await prisma.repoLicense.findUniqueOrThrow({ where: { id: yearlyGrant.id } })).entitlementUntil.toISOString()
     const outcomes = await Promise.allSettled([
@@ -151,13 +178,44 @@ async function main() {
       vendor.renewPlatformSubscription(yearlyGrant.id, claimDate, context()),
     ])
     const fulfilled = outcomes.filter(o => o.status === 'fulfilled'), rejected = outcomes.filter(o => o.status === 'rejected')
-    assert.equal(fulfilled.length + rejected.length, 2, 'both concurrent renewals answered')
+    assert.equal(fulfilled.length, 1, 'exactly one concurrent renewal succeeds')
+    assert.equal(rejected.length, 1, 'exactly one concurrent renewal conflicts')
     for (const rejection of rejected) assert.equal(rejection.reason.status, 409, 'the loser gets a conflict')
     const afterRace = await prisma.repoLicense.findUniqueOrThrow({ where: { id: yearlyGrant.id } })
     assert.ok(afterRace.entitlementUntil.getTime() > Date.parse(claimDate), 'the winner moved the term forward exactly once')
     const raceBase = yearlyRow.entitlementUntil
     assert.equal(afterRace.entitlementUntil.getTime(), periodEnd(raceBase, 12).getTime(), 'only one year was added despite the race')
-    console.log('Actual platform renewal: stale claim, spent term restart, revoked refusal and serializable race passed')
+    // Current role authority is re-read for renewal, not borrowed from an earlier grant.
+    const renewalBefore = await prisma.repoLicense.findUniqueOrThrow({ where: { id: yearlyGrant.id } })
+    const permissionsBefore = (await prisma.role.findUniqueOrThrow({ where: { id: roleRow.id } })).permissions
+    try {
+      await prisma.role.update({ where: { id: roleRow.id }, data: { permissions: '' } })
+      await assert.rejects(() => vendor.renewPlatformSubscription(yearlyGrant.id, renewalBefore.entitlementUntil.toISOString(), context()), error => error.status === 403, 'revoked operator cannot renew')
+    } finally {
+      await prisma.role.update({ where: { id: roleRow.id }, data: { permissions: permissionsBefore } })
+    }
+    const renewalAfterDenial = await prisma.repoLicense.findUniqueOrThrow({ where: { id: yearlyGrant.id } })
+    assert.equal(renewalAfterDenial.entitlementUntil.getTime(), renewalBefore.entitlementUntil.getTime())
+    assert.equal(renewalAfterDenial.updatesUntil?.getTime(), renewalBefore.updatesUntil?.getTime())
+
+    // Fault only the strict Audit boundary; ordinary cases still use the real database Audit writer.
+    const auditOwner = await customer('audit-fault')
+    const licensesBeforeFault = await prisma.repoLicense.count({ where: { userId: auditOwner.id } })
+    const auditsBeforeFault = await prisma.auditLog.count({ where: { actorUserId: actor.id } })
+    failAudit = true
+    try {
+      await assert.rejects(() => vendor.grantPlatformSubscription({ userId: auditOwner.id, months: 1, note: stamp + ' audit fault' }, context()), /owned audit fault/)
+      await assert.rejects(() => vendor.renewPlatformSubscription(yearlyGrant.id, renewalBefore.entitlementUntil.toISOString(), context()), /owned audit fault/)
+    } finally {
+      failAudit = false
+    }
+    assert.equal(await prisma.repoLicense.count({ where: { userId: auditOwner.id } }), licensesBeforeFault, 'Audit failure rolls back issuance')
+    const renewalAfterFault = await prisma.repoLicense.findUniqueOrThrow({ where: { id: yearlyGrant.id } })
+    assert.equal(renewalAfterFault.entitlementUntil.getTime(), renewalBefore.entitlementUntil.getTime(), 'Audit failure rolls back renewal')
+    assert.equal(renewalAfterFault.updatesUntil?.getTime(), renewalBefore.updatesUntil?.getTime())
+    assert.equal(await prisma.auditLog.count({ where: { actorUserId: actor.id } }), auditsBeforeFault, 'no partial Audit commit')
+
+    console.log('Actual platform renewal: stale claim, spent term restart, revoked refusal, strict Audit rollback and serializable races passed')
 
     // ---- a signed certificate carries the term; revocation and expiry stay distinct
     const { buildCertificate, certificateProblem, isCertificate } = load('src/modules/repository/domain/repository.ts')
@@ -194,18 +252,58 @@ async function main() {
     assert.ok(!(await vendor.publicCatalog()).products.some(p => p.slug === slug), 'the private SKU stays out of the signed catalog')
     console.log('Actual private SKU: refused purchase, reserved slug, archive and every public surface passed')
 
+    const foreignProduct = await prisma.repoProduct.create({
+      data: {
+        slug: `platform-${stamp}-foreign`,
+        kind: 'PLATFORM',
+        name: 'Foreign platform product',
+        siteLimit: 1,
+      },
+    })
+    created.products.push(foreignProduct.id)
+    const foreignCreatedAt = new Date(Date.now() - 1000)
+    const foreignUntil = periodEnd(foreignCreatedAt, 1)
+    const foreignLicense = await prisma.repoLicense.create({
+      data: {
+        productId: foreignProduct.id,
+        userId: legacyOwner.id,
+        status: 'ACTIVE',
+        subscriptionMonths: 1,
+        entitlementUntil: foreignUntil,
+        updatesUntil: foreignUntil,
+        source: 'GRANT',
+        keyHash: `${stamp}-foreign`,
+        keyEnc: 'owned secret',
+        keyLast4: 'forgn',
+        createdAt: foreignCreatedAt,
+      },
+    })
+    created.licenses.push(foreignLicense.id)
+    await assert.rejects(
+      () => vendor.renewPlatformSubscription(foreignLicense.id, foreignUntil.toISOString(), context()),
+      error => error?.status === 404,
+    )
+    const untouchedForeign = await prisma.repoLicense.findUniqueOrThrow({
+      where: { id: foreignLicense.id },
+      select: { entitlementUntil: true, updatesUntil: true },
+    })
+    assert.equal(untouchedForeign.entitlementUntil?.toISOString(), foreignUntil.toISOString())
+    assert.equal(untouchedForeign.updatesUntil?.toISOString(), foreignUntil.toISOString())
+    assert.equal(await prisma.auditLog.count({ where: { actorUserId: actor.id, action: 'repository.license.platform.renew', targetId: String(foreignLicense.id) } }), 0)
+
     // ---- an existing legacy license keeps working and is never turned into a subscription
     const legacyProduct = await prisma.repoProduct.create({ data: { slug: stamp + '-legacy', name: stamp + ' legacy', siteLimit: 2, supportDays: 30 } })
     created.products.push(legacyProduct.id)
-    const legacy = await prisma.repoLicense.create({ data: { productId: legacyProduct.id, userId: legacyOwner.id, keyHash: stamp + '-legacy', keyEnc: 'owned secret', keyLast4: 'legac', source: 'GRANT', siteLimit: 2, note: 'owned legacy' } })
+    const legacy = await prisma.repoLicense.create({ data: { productId: legacyProduct.id, userId: legacyOwner.id, keyHash: stamp + '-legacy', keyEnc: 'owned secret', keyLast4: 'legac', source: 'GRANT', siteLimit: 2, note: stamp + ' legacy' } })
     created.licenses.push(legacy.id)
     await assert.rejects(() => vendor.renewPlatformSubscription(legacy.id, new Date().toISOString(), context()), error => error.status === 404, 'a legacy license is not a subscription')
     const legacyAfter = await prisma.repoLicense.findUniqueOrThrow({ where: { id: legacy.id } })
-    assert.equal(legacyAfter.subscriptionMonths, null); assert.equal(legacyAfter.entitlementUntil, null); assert.equal(legacyAfter.updatesUntil, null)
-    // The operator search reads email, note, key tail and site; the fixture is found by its owner's email.
-    const listed = (await vendor.listLicenses({ q: legacyOwner.email })).rows.find(row => row.id === legacy.id)
+    assert.equal(legacyAfter.subscriptionMonths, null); assert.equal(legacyAfter.entitlementUntil, null); assert.equal(legacyAfter.updatesUntil, null); assert.equal(legacyAfter.email, '', 'the schema preserves a missing historical email as an empty string')
+    // The operator search reads email, note, key tail and site; this legacy fixture has a blank email and is found by its unique stamped note.
+    const listed = (await vendor.listLicenses({ q: stamp + ' legacy' })).rows.find(row => row.id === legacy.id)
     assert.ok(listed && !('entitlementUntil' in listed), 'the legacy license is listed without subscription fields')
     const platformListed = (await vendor.listLicenses({ q: monthly.email })).rows.find(row => row.id === monthlyGrant.id)
+    assert.ok(platformListed && platformListed.email === monthly.email, 'populated subscription email remains searchable')
     assert.ok(platformListed && platformListed.subscriptionMonths === 1 && platformListed.entitlementUntil, 'the subscription is visible to the operator')
     const own = (await vendor.licensesOf(monthly.id)).find(row => row.id === monthlyGrant.id)
     assert.ok(own && own.key.startsWith('MBC-') && own.entitlementUntil, 'the owner sees the key and the paid term')
