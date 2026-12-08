@@ -1,3 +1,16 @@
+Final bounded acceptance2026-12-09: [sanitized executed receipt](../../specs/core-magazine-commercial/checkout-validation-2026-12-09.json).
+The final Persian-input/license-row browser regression passed14 observations/eight
+scopes after a transient Next dev memory restart; contexts now close serially and
+unrelated Chat requests are blocked only in the harness. Final17 financial cases,
+full types, source/import3843, release manifest and scoped gates passed. The same
+container matched5400 source inputs (94 CRLF/LF-only differences,0 content mismatches).
+Counts stayed user17/product23/order45/invoice68/page6/repoLicense0, WalletTx19/
+WalletAccount2. Financial hashes stayed identical, sales remained off and no price
+row was seeded. Nested scripts were explicitly synchronized; startup copies script
+root files only. The receipt records the accepted source commit; later acceptance
+prose/JSON commits do not change product source. No live financial browser or
+production-readiness claim.
+
 ## Wallet subscription checkout — 2026-12-09
 
 Authoritative branch `feat/commercial-platform-checkout-2026-12-09` in

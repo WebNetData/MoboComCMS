@@ -1,0 +1,445 @@
+{
+  "date": "2026-12-09",
+  "timezone": "Asia/Tehran",
+  "sourceCommit": "e036f2373e40cd0c9132e7b3af36640a47b29c99",
+  "baseCommit": "157ad0dfd7a4d95648677c6d1edcd847dba91ff5",
+  "branch": "feat/commercial-platform-checkout-2026-12-09",
+  "scope": "bounded local wallet subscription checkout; not commercial launch",
+  "prices": {
+    "currency": "IRT",
+    "unit": "toman",
+    "monthly": "8000000",
+    "yearly": "80000000",
+    "canonicalWalletCurrency": "IRR",
+    "monthlyDebit": "80000000",
+    "yearlyDebit": "800000000",
+    "salesEnabledInActualLocalSite": false
+  },
+  "verification": {
+    "unitTests": {
+      "passed": 31,
+      "failed": 0,
+      "skipped": 0
+    },
+    "realPostgreSQLCommerceScenarios": {
+      "passed": 17,
+      "failed": 0,
+      "realIdentityJWT": true,
+      "realWallet": true,
+      "realAudit": true,
+      "linuxUID": 1000,
+      "databaseRoleSuperuser": false,
+      "dotenvPresent": false,
+      "disposableDatabaseAndRoleDropped": true
+    },
+    "repositoryRegressions": [
+      "repository-platform-plan",
+      "repository-vendor-licenses",
+      "repository-license-owner"
+    ],
+    "upgrade": {
+      "from": 298,
+      "to": 299,
+      "syntheticHistoricalUserLicenseKeyWalletAccountAndLedgerUnchanged": true,
+      "noReceiptOrPriceSeeding": true
+    },
+    "fullTypeScriptExitCode": 0,
+    "sourceSyntaxImport": {
+      "files": 3843,
+      "exitCode": 0
+    },
+    "releaseManifestExitCode": 0,
+    "architectureSecurityAuditSchemaMoneyUIExitCode": 0,
+    "redactedGitleaksFindings": 0,
+    "semgrep": {
+      "findings": 0,
+      "errors": 0,
+      "scope": "existing bounded host-operations rules; not full financial vulnerability coverage",
+      "postScanTestOnlyDelta": "browser contexts closed serially and unrelated Chat requests blocked; no product delta"
+    },
+    "reactDoctor": {
+      "version": "0.9.17",
+      "errors": 0,
+      "warnings": 13,
+      "warningsReviewed": "UI control-flow complexity, guarded async state, error-body status parsing, tiny key lookups, deliberate transactional sequencing and inherited page/performance warnings; no suppression"
+    },
+    "browser": {
+      "exitCode": 0,
+      "actualHTTPDefaultOriginAndPermissionProbes": true,
+      "financialActions": "explicit page transport contract fixtures; backend verified separately on real owned PostgreSQL",
+      "scenarios": [
+        "actual-http-default-off-prices-origin-and-current-permission",
+        "pricing-editor-contract-explicit-save",
+        "buy-review-cancel-keyboard-confirm-and-frozen-terms-contract",
+        "renew-exact-cutoff-lost-response-reload-and-owned-receipt-contract",
+        "known-business-rejection-and-explicit-refresh-contract",
+        "pricing-1440-light",
+        "checkout-1440-light",
+        "pricing-1440-dark",
+        "checkout-1440-dark",
+        "pricing-390-light",
+        "checkout-390-light",
+        "pricing-390-dark",
+        "checkout-390-dark",
+        "no-page-errors"
+      ],
+      "views": 8,
+      "scopedAxeViolations": 0,
+      "pageErrors": [],
+      "transientFailedAttempt": "Next dev memory-threshold self-restart interrupted navigation; rerun passed with serial context cleanup, without increasing runtime heap or timeouts",
+      "screenshots": {
+        "checkout-1440-dark.png": "52ddf8ea1e3ca05b6d91558e772597cf09a097f1d343628a0ec46523cef8f466",
+        "checkout-1440-light.png": "bf6b669b0f0b57f02e9f2b72a9a1b87577e047be586566ba2a5318105acf94a6",
+        "checkout-390-dark.png": "b304cd9cbe8dba598ac346709a6872cae95047ff921f53de7b35a7efd7decdb9",
+        "checkout-390-light.png": "2622068bbd063bebe2667db395db28dd154c15c0217baef5f728b9ce15425eaa",
+        "pricing-1440-dark.png": "07806328bee60a97522fd6cab1fdb56fb945e3c2768d8fd719da829af7b7b459",
+        "pricing-1440-light.png": "26bab48f575f7b38331892e74ae12c5ba2c1601d0edbcebb4e36ab3ba34e5489",
+        "pricing-390-dark.png": "e1ce33d1b283d49863a23189dfa25f99b45823288aaa9b2318737373e2791310",
+        "pricing-390-light.png": "85071f09cf25e99c07d9afb9034c1adbdaa5b4177019dc6b364fe9a9b3fff5f5"
+      }
+    },
+    "visualInspection": "representative mobile/desktop light/dark screenshots inspected; final license-row captures inspected separately"
+  },
+  "runtime": {
+    "project": "mobocom-local",
+    "container": "mobocom-app",
+    "service": "app-current",
+    "containerIdUnchanged": "9d8afdda45d88ac7dcbebd808ef7d791a1210b4df7e1cea922cefd9fa6764a10",
+    "environmentAndMountsUnchanged": true,
+    "url": "http://localhost:3000",
+    "migrationCount": 299,
+    "counts": {
+      "user": 17,
+      "product": 23,
+      "order": 45,
+      "invoice": 68,
+      "page": 6,
+      "repoLicense": 0,
+      "walletTx": 19,
+      "walletAccount": 2
+    },
+    "financialHashesBefore": {
+      "walletTx": "00456d13ec9dc72e050a6262ebd0c9516928d52a4ee98590654b36a756085ad1",
+      "walletAccount": "5d7476698519f451e420ab3b7b0926a483cce1ed26148a163abe29d7c678ec3b",
+      "order": "a77df61515d41449cb298efb830faef9277bc740a70c376e5cebc213f3e78a14",
+      "invoice": "e2ca58253631e4ab64c82ce0a3229b4a3592cd0e9c968cda0523a61a5c3bc953"
+    },
+    "financialHashesAfter": {
+      "walletTx": "00456d13ec9dc72e050a6262ebd0c9516928d52a4ee98590654b36a756085ad1",
+      "walletAccount": "5d7476698519f451e420ab3b7b0926a483cce1ed26148a163abe29d7c678ec3b",
+      "order": "a77df61515d41449cb298efb830faef9277bc740a70c376e5cebc213f3e78a14",
+      "invoice": "e2ca58253631e4ab64c82ce0a3229b4a3592cd0e9c968cda0523a61a5c3bc953"
+    },
+    "trackedSourceInputsMatched": 5400,
+    "lineEndingOnlyDifferences": 94,
+    "contentMismatches": 0,
+    "backupVolume": "mobocom-local-checkout-backup-20261209-015947",
+    "notes": "Same container restarted from clean detached runtime snapshot; nested scripts explicitly synchronized because local startup copies only script root files."
+  },
+  "externalAgents": {
+    "launcher": "%LOCALAPPDATA%/MoboCom/NexusBridge/run-cline.cjs",
+    "route": "http://127.0.0.1:18765/v1",
+    "upstream": "https://api.nexusapi.co/qwen/v1",
+    "routeEvidence": "validated mandatory launcher plus isolated runtime state and CLI model receipts; no packet capture collected in this slice",
+    "reasoning": "validated model defaults, no explicit reasoning parameters",
+    "serial": true,
+    "nativeOpenAISubagentsUsed": false,
+    "directClineTestExecutionClaimed": false,
+    "runs": [
+      {
+        "assignment": "qwen-manager",
+        "role": "development_manager",
+        "selectedModel": "qwen3.8-max-thinking-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-thinking-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 40440,
+          "usage": {
+            "inputTokens": 6421,
+            "outputTokens": 2063,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "5bb81976-ce9c-47b0-8b19-1bb94aef0ee7",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "architecture reviewed with root corrections"
+      },
+      {
+        "assignment": "qwen-domain",
+        "role": "development_worker",
+        "selectedModel": "qwen3.8-max-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 81564,
+          "usage": {
+            "inputTokens": 4628,
+            "outputTokens": 4264,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "d8e4b1b2-831e-40f6-a35a-a8405d0cadbe",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "domain/schema artifacts corrected then tested"
+      },
+      {
+        "assignment": "qwen-settings",
+        "role": "development_worker",
+        "selectedModel": "qwen3.8-max-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 34219,
+          "usage": {
+            "inputTokens": 5875,
+            "outputTokens": 1629,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "71a2a707-53a0-433d-9138-7a6316d4eea0",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "requirements restatement rejected as implementation"
+      },
+      {
+        "assignment": "qwen-settings-code",
+        "role": "development_worker",
+        "selectedModel": "qwen3.8-max-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 67073,
+          "usage": {
+            "inputTokens": 6010,
+            "outputTokens": 3549,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "41d1ca57-60cd-42ab-b411-3a6b6a18d4c7",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "invalid code signatures/imports rejected; Sol implemented"
+      },
+      {
+        "assignment": "qwen-checkout",
+        "role": "development_worker",
+        "selectedModel": "qwen3.8-max-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 77152,
+          "usage": {
+            "inputTokens": 5424,
+            "outputTokens": 4180,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "96ca56c1-bca5-48fd-b8c1-8661cbebe850",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "invalid code and currency assumptions rejected; Sol implemented"
+      },
+      {
+        "assignment": "qwen-qa-review",
+        "role": "qa_manager",
+        "selectedModel": "qwen3.8-max-thinking-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-thinking-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 67694,
+          "usage": {
+            "inputTokens": 9844,
+            "outputTokens": 2682,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "10eb80dd-f5b7-4f53-87ad-1e04e46cf56b",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "independent findings reviewed; SQL key proof/date/receipt corrections tested"
+      },
+      {
+        "assignment": "qwen-qa-unit",
+        "role": "qa_worker",
+        "selectedModel": "qwen3.8-max-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 67028,
+          "usage": {
+            "inputTokens": 3925,
+            "outputTokens": 3559,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "82b54ad2-9fa0-4f32-8213-275a59a12647",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "test artifacts corrected to public contract then executed"
+      },
+      {
+        "assignment": "qwen-ui-pricing",
+        "role": "development_worker",
+        "selectedModel": "qwen3.8-max-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 63459,
+          "usage": {
+            "inputTokens": 3710,
+            "outputTokens": 3375,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "4d2d3500-e50d-43b3-a95b-6b5b469c3a1c",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "UI artifact corrected for CAS/refresh/JSX/errors/Persian digits and executed"
+      },
+      {
+        "assignment": "qwen-final-review",
+        "role": "qa_manager",
+        "selectedModel": "qwen3.8-max-thinking-agent",
+        "runResultModel": {
+          "id": "qwen3.8-max-thinking-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "run_result": {
+          "finishReason": "completed",
+          "durationMs": 23764,
+          "usage": {
+            "inputTokens": 10130,
+            "outputTokens": 988,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false,
+        "runtimeStateId": [
+          "a2eb85ef-3820-4e1a-be8f-945154922b39",
+          "attempt-0",
+          "state"
+        ],
+        "artifactOutcome": "no demonstrated remaining backend finding; server-derived pending price display improved"
+      }
+    ]
+  },
+  "inputSHA256": {
+    "prisma/migrations/20270527120000_repository_platform_commerce/migration.sql": "b005cfd037a4cc5f9e419eeac503db3915a6876409f95814967877117fe3e0e7",
+    "prisma/release-manifest.json": "74d8f243c0a4723aef5283d43c933116b68851c70a7600dc7b13d8b8c15bbd28",
+    "prisma/schema.postgresql.prisma": "10d5e0d9fc9bfd316dc6e04611c68f62832bf7fea0225eca1ae196dbfc40d2d7",
+    "prisma/schema.prisma": "a683f1821d33fc91aca0b537f5e1cfe0bac3277dc11f3c7f3b953ed5ad977252",
+    "scripts/repository-platform-commerce-upgrade.connected.cjs": "df8c4f7469378c67dadd16b6847ef738cdbca24d8481cd31bcdb84a4f6baad71",
+    "scripts/repository-platform-commerce.browser-fixture.cjs": "1c2435dbc8e2bb59f5eeb28e39fb9128f2393ca51e2746ccce72ee5d340f6abf",
+    "scripts/repository-platform-commerce.browser.cjs": "c57a6cca20ccdc5e62f521d6bf391a5896b3cdfd85dd0f657567efcae56ec544",
+    "scripts/repository-platform-commerce.connected.cjs": "47f310b9c8223a5d0c692679c6ec76ea24bd4e71128e8feae0b21e01d07bce9e",
+    "scripts/repository-platform-commerce.fixture.cjs": "efe9fe43cdbbfa90a9778edb49fb36dd9126a8d26aac5281bd765ecc23e5a414",
+    "scripts/repository-platform-commerce.test.cjs": "043199219a3d6cad3408113255bd87c28b65606d59f0db897c7c6b35ee4cc333",
+    "scripts/run-pg-checks.cjs": "9e2ffe1a93e8149aa5b68fa3b0a3c7b970982de4bff1740ee629996c81f0d54d",
+    "src/app/admin/repository/settings/PlatformPricing.tsx": "d5909e9f44f8db8fdadea8e610904293324f057ec902f786d815d56e621d5c7f",
+    "src/app/admin/repository/settings/page.tsx": "429a63541be71cfb6af236bca7ad4d60152b7fb733e23144ec26302c471632b0",
+    "src/app/api/repo/platform/route.ts": "d9199265a407870e2306a95262adcfaa0643c7065c427f94dca095e385f1f6c0",
+    "src/app/dashboard/licenses/PlatformPurchase.tsx": "ca00e64b32371095f8724e993d3a635e90a0ea663d393efe7cb17b5dd176b631",
+    "src/app/dashboard/licenses/page.tsx": "51e5da4a6ac8e672dd4dfa5f91067de76104ec9f9e318dd5565c2a4c65976059",
+    "src/app/dashboard/licenses/platform-purchase-client.ts": "9a1c57d9894e9c6b573e1e3df2aff4914ca7e70f7a237b473ef749ff615aebc1",
+    "src/modules/repository/domain/platform-commerce.ts": "bb6070ee524da67662bf15a1db196e42cff6e0046711e979d246b09f20b29724",
+    "src/modules/repository/server/http/admin.ts": "3928e3bd910c6ae5826f69b00a62f3ba540ac7eb12efea5215c032d16e146a68",
+    "src/modules/repository/server/http/platform.ts": "e4413f5ea9cda17ebf16d4b8b316b7e5c11dbe2ec094a95c6bbfe33be4fc42ef",
+    "src/modules/repository/server/platform-commerce.ts": "4b9c9053f71f64c8457e7ea9726282153e365f38cfd8cfca1d1bd3a61391dc4b",
+    "src/modules/repository/server/platform-commerce/checkout.ts": "2608a7c69dd969a0822f3da133a206c650ca4b50f789679ea775c189d6129f5d",
+    "src/modules/repository/server/platform-commerce/settings.ts": "50da66f10ddf97ad9ac583f5678e77104c8829128c26378524c39a0dc2d35e54",
+    "src/modules/repository/server/platform-commerce/views.ts": "e26d5c4b56cb9ddc94532b418a10db13cb8fa52b082db8fb1397c9a87861ce94",
+    "src/modules/repository/server/vendor.ts": "0f3ca4b433a8837333d3b40e3fe58376c364b63b4188855d8126177ee4727d14",
+    "src/modules/repository/server/vendor/issue-license.ts": "5abf14ea9189a27ec7f6183dcaabd513ff052203910091a4d63d0be966e75f80",
+    "src/modules/repository/server/vendor/platform-plan.ts": "78846934cf68ff5f0eee5895c6bd4314f85eaec8a524b152ce848c6bd4bb07cd",
+    "src/modules/repository/server/vendor/platform-product.ts": "3c2edf608e59c1352a2b6a19a941c6eaf26379f6b77b4e832f9110fc298cfcef"
+  },
+  "notRun": [
+    "production build",
+    "complete Pay release suite",
+    "live payment/provider or production data test",
+    "real browser-to-wallet payment end-to-end",
+    "public Core redistribution approval",
+    "hosted workflow",
+    "merge",
+    "release",
+    "production deploy"
+  ],
+  "recovery": "Disable sales; retain additive schema, Wallet history, receipt, license key/cutoff and Audit. Unknown outcome plus changed policy may require operator-assisted nonce review; never auto-replay with a new cutoff."
+}
