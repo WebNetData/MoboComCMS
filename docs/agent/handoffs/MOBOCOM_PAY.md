@@ -1,3 +1,17 @@
+## Pay landing layout acceptance fixes — 2026-12-08
+
+This supersedes the Draft/unexecuted evidence note below. The proposed six-track grid placed four peer service cards into unequal widths and two rows at 1440px. Restoring four equal tracks and removing per-card spans preserves the existing desktop hierarchy and the two/one-column responsive rules. Preview semantic/dark-theme variables and the intended spacing refinements remain. No payment API, ledger, permissions or database logic changed.
+
+Reproduce with `node scripts/pay-landing.browser.cjs` after `npm ci` and installing the configured Playwright Chromium, against the local running app on `http://localhost:3000` with Pay enabled. The anonymous script never submits login/payment forms. It checks 1440/390 in light/dark via the real theme button/cookie/reload, loaded SDS styles/fonts, four equal peer cards, no clipped controls/document overflow, visible keyboard focus, FAQ Enter toggling, no page errors and scoped WCAG A/AA axe. Timestamped screenshots and JSON are written under ignored `.mobocom/pay-landing-browser/`. `axe-core` 4.14.0 is pinned as a development-only dependency with its lock entry; it adds no production UI code.
+
+Executed: all four viewport/theme cases passed with zero axe violations (and zero incomplete rules), zero overflow/page errors and working FAQ/focus. The maintained test failed on the old CSS specifically at the unequal/two-row desktop grid assertion, then the fixed stylesheet was restored. The initial negative run instead hit a hydration wait timeout; a repeat reached the expected grid assertion. Installed React Doctor scanned the affected `src/app/pay/page.tsx` and returned zero issues. Qwen supplied the CSS/test artifact; Sol reviewed it, independently executed checks and inspected screenshots. The separate Thinking review accepted supplied snapshots/evidence and ran no browser itself. These read-only UI checks do not certify live providers or financial settlement. Revert the presentation/test changes for rollback; no financial data/migrations are involved.
+
+## Pay landing preview publication — 2026-12-08
+
+Owner requested publishing the existing uncommitted CSS checkpoint. Branch `style/pay-landing-preview-2026-12-08` starts at main `4eed6b0c` and carries only the original PayLanding CSS delta plus this tracking. Original `dev` checkout remains modified and untouched. The CSS adds preview semantic variables/dark-theme mapping and adjusts spacing and feature-grid layout. No payment API, ledger, identity or database behavior changes.
+
+This is a Draft checkpoint: browser evidence for this exact stylesheet at 1440/390 in light/dark, scoped accessibility and independent visual review remain unexecuted. Earlier port-3000 screenshots used the unmodified stylesheet and are not validation of this delta. Preserve existing SDS/MoboCom visuals; owner review and the Pay quality gate precede merge. Revert this CSS commit to roll back presentation. No release, live payment or deployment is authorized by this publication.
+
 ## Platform gateway owns SMS confirmation — 2026-12-06
 
 A healthy card-transfer gateway could be missing from merchant checkout because
