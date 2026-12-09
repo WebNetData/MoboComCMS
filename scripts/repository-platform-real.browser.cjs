@@ -72,6 +72,7 @@ async function run({auth,fixture,output}){
  try{
   const initial=await get('monthly',api);assert.equal(initial.available,false);assert.equal(initial.pricing.monthlyMinor,'8000000');assert.equal(initial.pricing.yearlyMinor,'80000000')
   await require('./repository-platform-real/customer-onboarding.cjs').saleOff({make,widget,unchanged,note})
+  await require('./repository-platform-real/wallet-funding.cjs').runFunding({make,fixture,note,output})
   const month=await make('monthly')
   let first,renew,year,firstReadRace
   try{

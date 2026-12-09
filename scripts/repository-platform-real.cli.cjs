@@ -10,11 +10,12 @@ async function main(){
   generate:['node_modules/prisma/build/index.js','generate','--schema','prisma/schema.postgresql.prisma'],
   migrate:['node_modules/prisma/build/index.js','migrate','deploy','--schema','prisma/schema.postgresql.prisma'],
   types:['node_modules/typescript/bin/tsc','--noEmit','--incremental','false'],
+  'mellat-test':['scripts/repository-platform-real/mellat-fixture.test.cjs',file],
  }
  let args=commands[action]
  if(action==='fixture'){
   const task=process.argv[4]
-  if(!['setup','auth','snapshot','orphan','revoke-admin','restore-admin','suspend-monthly','restore-monthly','module-off','bind-monthly-site','monthly-site-state'].includes(task))throw Error('INVALID_FIXTURE_TASK')
+  if(!['setup','auth','snapshot','orphan','revoke-admin','restore-admin','suspend-monthly','restore-monthly','module-off','bind-monthly-site','monthly-site-state','funding-state'].includes(task))throw Error('INVALID_FIXTURE_TASK')
   args=[path.join(c.workspace,'scripts/repository-platform-real.fixture.cjs'),file,task]
  }
  if(!args)throw Error('UNKNOWN_OWNED_COMMAND')

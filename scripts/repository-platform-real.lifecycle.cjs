@@ -68,7 +68,7 @@ async function main(){
   h.secrets.push(password,authSecret,panelKey,url.toString())
   phase(s,'creating-owned-database');s.databaseCreated=true;save(s);h.sql(`BEGIN;\nCREATE ROLE "${s.role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${password}';\nCOMMENT ON ROLE "${s.role}" IS 'mobocom-platform-real:${s.nonce}:${s.sourceCommit}';\nCOMMIT;\nCREATE DATABASE "${s.database}" OWNER "${s.role}";\n`);s.databaseCreated=true;save(s)
   phase(s,'preparing-owned-workspace');s.workspaceCreated=true;save(s);prep.prepare(config)
-  for(const action of ['extensions','generate','migrate','types']){
+  for(const action of ['extensions','generate','migrate','types','mellat-test']){
    phase(s,'owned-'+action);const log=prep.command(config,action);fs.writeFileSync(path.join(output,action+'.redacted.log'),h.redacted(log))
   }
   phase(s,'seeding-owned-fixtures');s.seed=JSON.parse(prep.command(config,'fixture','setup'));save(s)
