@@ -6,7 +6,14 @@ class RecoveryProbe extends Error{}
 function save(s){
  fs.mkdirSync(s.output,{recursive:true});const file=path.join(s.output,'lifecycle.json'),temp=file+'.next'
  const fd=fs.openSync(temp,'w',0o600);try{fs.writeFileSync(fd,JSON.stringify(s,null,2));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
- fs.renameSync(temp,file)
+ // Windows readers/antivirus may briefly hold the destination without delete sharing.
+ // Retry only the atomic journal rename; never replay a lifecycle phase or money command.
+ for(let attempt=0;;attempt++){
+  try{fs.renameSync(temp,file);break}catch(error){
+   if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt>=9)throw error
+   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25*(attempt+1))
+  }
+ }
 }
 function phase(s,name){s.phase=name;save(s);console.log(JSON.stringify({phase:name,nonce:s.nonce}))}
 async function restore(s){
