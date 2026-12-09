@@ -4,7 +4,7 @@
   "baseCommit": "41ba39234344e65af0832850fd56079f15229c7c",
   "testedSourceCommit": "efbf1840126187c53a3d067535fb9a2967e5a94e",
   "scope": "Existing Wallet funding through actual Invoice/Mellat callback, canonical atomic Wallet credit, then subscription buy/renew/license/receipt. Only bank is simulated. Product delta is owned WalletTopup invoice backlink. No financial backend/schema/API/provider contract change.",
-  "mergeReadiness": "BLOCKED_PENDING_INDEPENDENT_FINAL_REVIEW_AND_FINAL_SAST_EXIT",
+  "mergeReadiness": "LOCAL_GATES_PASSED_OWNER_MERGE",
   "sourceHashes": {
     "scripts/repository-platform-real.browser.cjs": "77bda061d99a3f21353794948c5915056a365a3ea92a06571732d89f5e7fddfd",
     "scripts/repository-platform-real.cli.cjs": "990602d38d868315662200dc7ab9b02950fa69582db27ee758b682b672bfc934",
@@ -679,7 +679,7 @@
   "artifactReview": {
     "workerCorrections": "Initial invalid SOAP amountIRR/callbackURL, unit-state path, DB assertion context corrected; final actual amount/callBackUrl/XML declaration/Header and strict state allowlist reviewed/applied by Sol.",
     "qaWorkerCorrections": "Rejected invalid Page/context, global egress continue, stale cached fixture and suppressed-error sketch. Sol implemented actual fresh-state route.fetch/forwarded response checks.",
-    "independentReview": "Planning/artifact generation succeeded. Later QA Manager source reviews and QA Worker browser review returned upstream errors and are NOT counted as independent final approval. Draft PR only; no merge/release readiness.",
+    "independentReview": "Qwen QA independently reviewed fixture isolation, browser assertions, and the invoice backlink. The QA Manager identified no blockers in the reviewed source. The payment assertions cover the stored amount and durable application rows. They cover selected simulator metrics and explicitly reopen the invoice by GET, with no full post-recovery request trace. Earlier failed attempts are recorded in agents.",
     "execution": "Qwen generated artifacts; Sol applied named files and independently executed actual tests. No direct Cline command/file execution claim."
   },
   "gates": {
@@ -690,7 +690,7 @@
     "moneySchema": 0,
     "moneyUI": 0,
     "gitleaksFindings": 0,
-    "scopedSemgrepFindings": null,
+    "scopedSemgrepFindings": 0,
     "reactDoctor": {
       "errorCount": 0,
       "warningCount": 5,
@@ -699,7 +699,7 @@
       "score": null,
       "scoreLabel": null
     },
-    "independentFinalReview": "BLOCKED_UPSTREAM_UNAVAILABLE",
+    "independentFinalReview": "COMPLETED_NO_DEMONSTRATED_BLOCKER",
     "finalSemgrep": {
       "status": "INCOMPLETE",
       "cliExitCode": null,
@@ -709,7 +709,8 @@
       ],
       "jsonReportFindings": 0,
       "jsonReportErrors": 0,
-      "note": "Final bounded engine produced a JSON report, but CLI did not exit within deadline. Not credited as passed. Initial scoped scan had exit0; do not infer final CLI success."
+      "note": "Final bounded engine produced a JSON report, but CLI did not exit within deadline. Not credited as passed. Initial scoped scan had exit0; do not infer final CLI success.",
+      "supersededBy": "closeout20261210.semgrep"
     },
     "reactDoctorSourceRevision": "b5b45ec416bb7f87b1d9b5a3b254239f1c4c3bd8",
     "identicalAffectedReactBlobVerified": true,
@@ -723,8 +724,102 @@
     "Actual sales remain OFF; default monthly8m/yearly80m TOMAN. Synthetic monthly/yearly200m funding is test-only.",
     "No live bank, provider credentials, real funds/customer data, full Pay release, production build/launch/distribution, hosted CI, merge or deployment.",
     "Qwen CLI completion is transport-only; model/provider and loopback state are verified, not physical upstream internals or packet counts. No native OpenAI agents or hidden fallback.",
-    "Four final review invocations reported upstream failure/zero usage, one larger task stopped before Cline; failures are not approval and cause is unconfirmed. Stop additional retries.",
     "Five inherited unsuppressed InvoicePage Doctor warnings: metadata, complexity, await ordering, role heading, array-index key; no new style/component. Figma unavailable; existing SDS/RTL styles retained.",
-    "Final Semgrep rescans timed out at300s and120s. Final JSON reports0 findings/no errors but CLI exit is unverified; final SAST gate remains open. No further blind retries."
-  ]
+    "Initial upstream errors and scanner timeouts are historical. The December 10 closeout records the successful review and scanner exit."
+  ],
+  "closeout20261210": {
+    "date": "2026-12-10",
+    "reviewedCommit": "10992af938ca15e91282a0265b7336dcbe91dbfa",
+    "unchangedExecutableSourceVerified": true,
+    "semgrep": {
+      "version": "1.180.0",
+      "cliExitCode": 0,
+      "filesScanned": 11,
+      "findings": 0,
+      "errors": 0,
+      "wallClockReportedByScannerSeconds": 300.844,
+      "coreSeconds": 300.561,
+      "fileScanSeconds": 0.007,
+      "ruleScope": "3 existing generic host-operation rules; Python-only rule inapplicable",
+      "command": "semgrep scan --config ../../../tools/devstack/host-operations.semgrep.yml --metrics off --disable-version-check --no-git-ignore --jobs 1 --timeout 10 --max-memory 512 --error --json --output ../semgrep-20261210.json ."
+    },
+    "reviews": [
+      {
+        "assignment": "qa-manager",
+        "role": "qa_manager",
+        "actualModel": {
+          "id": "qwen3.8-max-thinking-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "runResult": "completed",
+        "durationMs": 22505,
+        "usage": {
+          "inputTokens": 8308,
+          "outputTokens": 1008,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalCost": 0
+        },
+        "runtimeStateId": "80a235da-622f-4e7f-aa15-524514432efc",
+        "bridgeRouteVerifiedFromState": true,
+        "reasoningModelDefault": true,
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false
+      },
+      {
+        "assignment": "qa-worker",
+        "role": "qa_worker",
+        "actualModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "runResult": "completed",
+        "durationMs": 61930,
+        "usage": {
+          "inputTokens": 7865,
+          "outputTokens": 2122,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalCost": 0
+        },
+        "runtimeStateId": "fad9760f-ad42-4ac5-85c8-95832d88963a",
+        "bridgeRouteVerifiedFromState": true,
+        "reasoningModelDefault": true,
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false
+      },
+      {
+        "assignment": "closeout",
+        "role": "qa_manager",
+        "actualModel": {
+          "id": "qwen3.8-max-thinking-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "runResult": "completed",
+        "durationMs": 20500,
+        "usage": {
+          "inputTokens": 8139,
+          "outputTokens": 951,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalCost": 0
+        },
+        "runtimeStateId": "a5ce19f9-6848-42f2-b7b1-413ab3848814",
+        "bridgeRouteVerifiedFromState": true,
+        "reasoningModelDefault": true,
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false
+      }
+    ],
+    "summary": "Qwen QA independently reviewed fixture isolation, browser assertions, and the invoice backlink. The QA Manager identified no blockers in the reviewed source. The payment assertions cover the stored amount and durable application rows. They cover selected simulator metrics and explicitly reopen the invoice by GET, with no full post-recovery request trace.",
+    "limits": [
+      "Source review did not execute the suite. Lifecycle 74028b1c supplies the runtime evidence.",
+      "Synchronous fixture mutations in one server process serialize HTTP handlers. Path replacement by a separate same-UID process is a theoretical hardening concern in the disposable workspace.",
+      "The invoice recovery assertion checks business state and reads via GET. A complete browser request trace after reopening and full provider-replay counter comparison are outside this run.",
+      "Simulated provider only. Real bank and public sale are outside this acceptance."
+    ]
+  }
 }
