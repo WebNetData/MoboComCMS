@@ -66,6 +66,15 @@ No server/API/schema/price/provider/payment changes; actual salesOFF8m/80m toman
 
 [Executed evidence](../docs/specs/core-magazine-commercial/license-state-validation-2026-12-09.json) · [Handoff](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).
 
+## Distribution inventory preflight — 2026-12-10
+
+The publisher audit now excludes misclassified JavaScript and TypeScript files
+from notice counts. Seven tests passed and the verified 1.7.38 archive retains
+its five attributed documents. Matched 63 installed paths from the 74 entries
+flagged in the committed 1.7.39 lock on the existing local Docker. Commercial
+release verification remains pending for the exact current candidate.
+[Evidence and continuation](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#distribution-inventory-preflight--2026-12-10).
+
 ## New customer subscription journey — 2026-12-09
 
 The owner authorized completing subscription discoverability and canonical Wallet

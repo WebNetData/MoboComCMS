@@ -107,6 +107,30 @@ test('asset evidence links shipped font and flag notices and leaves unknown prov
   assert.equal(fontByPath.get(files[0].path).bytes, files[0].bytes)
 })
 
+test('notice inventory excludes similarly named implementation files', () => {
+  const documents = [
+    'LICENSE-MIT',
+    'docs/NOTICE.md',
+    'docs/map-data.md',
+    'public/core/licenses/source-editor.txt',
+    'vendor/COPYING.LIB',
+    'vendor/LICENSE-MPL-2.0',
+    'vendor/THIRD-PARTY-NOTICES.html',
+    'vendor/NOTICE.xml',
+  ]
+  const implementation = [
+    'scripts/copyright-decision.connected.cjs',
+    'src/modules/copyright/domain/copyright.ts',
+    'src/modules/copyright/server/copyright.ts',
+    'src/modules/repository/server/client/license-commit.ts',
+    'src/modules/repository/server/vendor/license-command.ts',
+    'src/modules/repository/server/vendor/notice.tsx',
+    'vendor/license.js.map',
+  ]
+  const files = [...documents, ...implementation].map(path => ({ path }))
+  assert.deepEqual(identifyAssets(files).notices.map(file => file.path), documents)
+})
+
 test('known content-hashed subsets link to their family notices and unknown hashes stay unresolved', () => {
   const interNotice = 'public/fonts/Inter-LICENSE.txt'
   const vazirmatnNotice = 'public/fonts/Vazirmatn-LICENSE.txt'

@@ -9,6 +9,12 @@ const { verifyPackage } = require('./release-package.cjs')
 const exec = promisify(execFile)
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
 const noticeName = /^(?:licen[cs]es?|notices?|copying|copyright|third[-_ ]party(?:[-_ ](?:licen[cs]es?|notices?))?)(?:[._ -].*)?$/i
+const scriptOrSourceMap = /\.(?:[cm]?[jt]s|[jt]sx)(?:\.map)?$/i
+
+function isNoticeDocument(name) {
+  return noticeName.test(name) && !scriptOrSourceMap.test(name)
+}
+
 const fontFile = /\.(?:woff2?|ttf|otf|eot)$/i
 const fontNotices = {
   inter: 'public/fonts/Inter-LICENSE.txt',
@@ -81,7 +87,7 @@ function identifyAssets(files) {
   const present = new Set(files.map(row => row.path))
   const shippedNotice = candidate => present.has(candidate) ? candidate : null
   for (const file of files) {
-    if (namedNotices.has(file.path) || noticeName.test(path.posix.basename(file.path)) || file.path.startsWith('public/core/licenses/')) notices.push(file)
+    if (namedNotices.has(file.path) || isNoticeDocument(path.posix.basename(file.path)) || file.path.startsWith('public/core/licenses/')) notices.push(file)
     else if (fontFile.test(file.path)) fonts.push({ ...file, notice: shippedNotice(fontNotice(file.path)) })
     else if (file.path.startsWith('public/flags/')) flags.push({ ...file, notice: shippedNotice('public/flags/LICENSE.txt') })
     else if (file.path.startsWith('public/')) otherAssets.push(file)
@@ -113,7 +119,7 @@ async function installedTree(nodeModules) {
       if (!manifestInfo?.isFile()) continue
       const manifest = JSON.parse(await fs.readFile(manifestFile, 'utf8'))
       const notices = (await fs.readdir(location, { withFileTypes: true }))
-        .filter(file => file.isFile() && noticeName.test(file.name)).map(file => file.name).sort()
+        .filter(file => file.isFile() && isNoticeDocument(file.name)).map(file => file.name).sort()
       packages.push({
         path: packagePath, name: manifest.name || entry.name, version: manifest.version || null,
         license: manifest.license, notices,
