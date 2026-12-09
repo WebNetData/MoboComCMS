@@ -33,7 +33,6 @@ export default function AccountShell({ children }: { children: React.ReactNode }
   const journalOn = useModuleEnabled('journal')
   const adsOn = useModuleEnabled('ads')
   const repoOn = useModuleEnabled('repository')
-  const [hasLicenses, setHasLicenses] = useState(false)
   // The customer club is offered only while the shop runs it.
   const [clubOn, setClubOn] = useState(false)
   const communityOn = useModuleEnabled('community')
@@ -56,14 +55,6 @@ export default function AccountShell({ children }: { children: React.ReactNode }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open])
-
-  // The licenses page is offered only where the vendor role is on and this user owns a license.
-  useEffect(() => {
-    if (status !== 'authenticated' || !repoOn) return
-    let active = true
-    fetch('/api/repo/mine', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (active && d?.licenses?.length) setHasLicenses(true) }).catch(() => null)
-    return () => { active = false }
-  }, [status, repoOn])
 
   useEffect(() => {
     if (status !== 'authenticated' || !storeOn) return
@@ -104,7 +95,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
       ...(paywallOn || storeOn ? [{ href: '/dashboard/purchases', label: L('محصولات و محتوای خریداری‌شده', 'Purchased products & content'), icon: 'lock' }] : []),
       ...(storeOn ? [{ href: '/dashboard/addresses', label: L('آدرس‌های ارسال', 'Shipping addresses'), icon: 'pin' }, { href: '/dashboard/service-destinations', label: L('مقصدهای ذخیره‌شده', 'Saved destinations'), icon: 'user' }, { href: '/dashboard/gift-cards', label: L('کارت هدیه', 'Gift cards'), icon: 'gift' }] : []),
       ...(storeOn && clubOn ? [{ href: '/dashboard/club', label: L('باشگاه مشتریان', 'Customer club'), icon: 'crown' }] : []),
-      ...(repoOn && hasLicenses ? [{ href: '/dashboard/licenses', label: L('لایسنس‌های من', 'My licenses'), icon: 'key' }] : []),
+      ...(repoOn ? [{ href: '/dashboard/licenses', label: L('اشتراک و لایسنس‌ها', 'Subscriptions & licenses'), icon: 'key' }] : []),
     ] },
     { id: 'mine', title: L('محتوای من', 'My things'), icon: 'bookmark', items: [
       ...(gamesOn || musicOn || reviewsOn || promptsOn ? [{ href: '/dashboard/library', label: L('کتابخانهٔ من', 'My library'), icon: 'book' }] : []),

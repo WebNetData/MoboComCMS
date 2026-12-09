@@ -71,12 +71,14 @@ async function run({auth,fixture,output}){
  const noSecrets=value=>{const raw=JSON.stringify(value);for(const field of ['keyHash','keyEncrypted','passwordHash','email','idempotencyKey','description','note'])assert(!raw.includes('"'+field+'"'),'private field leaked: '+field)}
  try{
   const initial=await get('monthly',api);assert.equal(initial.available,false);assert.equal(initial.pricing.monthlyMinor,'8000000');assert.equal(initial.pricing.yearlyMinor,'80000000')
+  await require('./repository-platform-real/customer-onboarding.cjs').saleOff({make,widget,unchanged,note})
   const month=await make('monthly')
   let first,renew,year
   try{
    await month.p.goto('/dashboard/licenses');await expect(widget(month.p).getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeDisabled()
    await pricing(true);await month.p.reload();const w=widget(month.p)
    await expect(w.getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeEnabled()
+   await expect(w.getByRole('link',{name:'شارژ کیف پول',exact:true})).toHaveCount(0)
    const beforePosts=postRequests.length;await w.getByRole('button',{name:'بررسی خرید اشتراک',exact:true}).click();await w.getByRole('button',{name:'انصراف',exact:true}).click();assert.equal(postRequests.length,beforePosts)
    first=await buy(month,1)
    let s=money();assert.equal(s.receipts.length,1);assert.equal(s.purchases.length,1);assert.equal(s.licenses.length,1);assert.equal(s.purchases[0].amountMinor,'-80000000');assert.equal(account(s,'monthly'),'1920000000')
@@ -93,6 +95,7 @@ async function run({auth,fixture,output}){
    })
    await expect(w.getByRole('button',{name:'بررسی تمدید اشتراک',exact:true})).toBeEnabled();await w.getByRole('button',{name:'بررسی تمدید اشتراک',exact:true}).click()
    await w.getByRole('button',{name:/^تأیید و پرداخت/}).click();await lost;await month.p.unroute('**/api/repo/platform');await expect(w.getByRole('button',{name:'بررسی نتیجهٔ درخواست',exact:true})).toBeEnabled()
+   await expect(w.getByRole('link',{name:'شارژ کیف پول',exact:true})).toHaveCount(0)
    s=money();assert.equal(s.receipts.length,2);assert.equal(s.purchases.length,2);assert.equal(account(s,'monthly'),'1840000000')
    assert.equal(s.licenses[0].keyHash,originalLicense.keyHash);assert.equal(s.licenses[0].source,originalLicense.source);assert.equal(s.licenses[0].paidMinor,originalLicense.paidMinor)
    assert.equal(renew.command.expectedUntil,first.receipt.entitlementUntil);assert.equal(renew.receipt.licenseId,first.receipt.licenseId)
@@ -107,6 +110,7 @@ async function run({auth,fixture,output}){
   await pricing(true)
   const annual=await make('yearly');try{await annual.p.goto('/dashboard/licenses');year=await buy(annual,12)}finally{await annual.close()}
   let s=money();assert.equal(s.receipts.length,3);assert.equal(s.purchases.length,3);assert.equal(s.purchases.find(p=>p.userId===auth.yearly.id).amountMinor,'-800000000');assert.equal(account(s,'yearly'),'1200000000');assert.equal(s.licenses.find(l=>l.userId===auth.yearly.id).subscriptionMonths,12)
+  await require('./repository-platform-real/customer-onboarding.cjs').insufficient({make,widget,unchanged,note})
   const poor=await make('poor');try{await poor.p.goto('/dashboard/licenses');await expect(widget(poor.p).getByText('موجودی کیف پول برای این دوره کافی نیست.',{exact:true})).toBeVisible();await expect(widget(poor.p).getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeDisabled()}finally{await poor.close()}
   const poorOffer=await get('poor',api),fresh=()=>crypto.randomUUID()
   await unchanged(async()=>{
@@ -144,10 +148,11 @@ async function run({auth,fixture,output}){
   await request('admin',adminApi,{method:'POST',data:{op:'license.status',id:first.receipt.licenseId,status:'REVOKED'}})
   const revoked=await get('admin',check(auth.monthly.id,first.command.requestId));assert.equal(revoked.receipt.proof,'MATCH');assert.equal(revoked.receipt.currentLicense.status,'REVOKED');assert.notEqual(revoked.receipt.entitlementUntil,revoked.receipt.currentLicense.entitlementUntil)
   const axe=require('axe-core')
-  for(const name of ['admin','monthly'])for(const width of [1440,390])for(const dark of [false,true]){
+  for(const name of ['admin','monthly','poor'])for(const width of [1440,390])for(const dark of [false,true]){
    const view=await make(name,{width,height:1000})
    try{
-    await view.p.goto(name==='admin'?'/admin/repository/purchases':'/dashboard/licenses')
+    if(name==='poor')await require('./repository-platform-real/customer-onboarding.cjs').navigate(view.p)
+    else await view.p.goto(name==='admin'?'/admin/repository/purchases':'/dashboard/licenses')
     const desired=dark?'dark':'light',html=view.p.locator('html')
     if(await html.getAttribute('data-theme')!==desired){const navigation=view.p.waitForNavigation({waitUntil:'domcontentloaded'});await view.p.getByRole('button',{name:dark?'فعال کردن حالت تاریک':'فعال کردن حالت روشن',exact:true}).click();await navigation}
     await expect(html).toHaveAttribute('data-theme',desired)
@@ -155,8 +160,9 @@ async function run({auth,fixture,output}){
     else {
      await expect(widget(view.p).getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeVisible()
      const history=require('./repository-platform-real/customer-history.cjs').region(view.p)
-     await expect(history.getByRole('listitem')).toHaveCount(2)
-     await history.locator('summary').first().click()
+     await expect(history.getByRole('listitem')).toHaveCount(name==='poor'?0:2)
+     if(name==='poor')await expect(widget(view.p).getByRole('link',{name:'شارژ کیف پول',exact:true})).toBeVisible()
+     else await history.locator('summary').first().click()
     }
     assert(await view.p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document overflows viewport')
     await view.p.evaluate(axe.source)
