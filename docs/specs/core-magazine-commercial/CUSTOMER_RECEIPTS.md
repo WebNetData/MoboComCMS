@@ -1,3 +1,7 @@
+Executed bounded acceptance: [sanitized receipt](customer-receipts-validation-2026-12-09.json).
+[Handoff and limits](../../agent/handoffs/COMMERCIAL_MODULARITY.md#customer-subscription-history--2026-12-09).
+Actual-site sales remainOFF; this is not public launch approval.
+
 # Customer subscription receipt history — 2026-12-09
 
 Continue merged PR576/main35d72a63 on

@@ -1,3 +1,81 @@
+## Customer subscription history — 2026-12-09
+
+Owner requested continuing after merging PR576/main35d72a63. Authoritative source
+`.mobocom/commercial-platform-customer-20261209`, branch
+`feat/platform-customer-receipts-2026-12-09`; final tested source9643f58b.
+[Contract](../../specs/core-magazine-commercial/CUSTOMER_RECEIPTS.md) ·
+[Sanitized executed receipt](../../specs/core-magazine-commercial/customer-receipts-validation-2026-12-09.json).
+
+New Repository `domain/platform-history.ts` validates bounded query/exact success
+DTOs, `server/platform-commerce/history.ts` composes current platformUser/Identity/
+module authority with one Serializable own-user count/page transaction, and the
+existing HTTP owner exports GET_purchases at `/api/repo/platform/purchases`.
+Only optional single page1..10000,25 rows descendingID; caller owner/license/nonce
+filters and duplicates refuse422 after auth/module checks. No staff bypass.
+Selected public receipt columns feed the unchanged serializer implementation via
+a narrowed Pick. No Wallet ID, key/hash, email, owner/private metadata, current
+price/license state or new schema is exposed. Sale/vendorOFF retains history.
+
+`PlatformHistory.tsx` adds styled RTL account-native receipt rows, exact Toman
+amounts, operation/term, date/historical cutoff, keyboard nonce details and GET-only
+refresh/paging. Decoder binds the expected page and checks shape/order/count/dates/
+amount/currency before formatting. Abort/request keys hide stale results. Canonical
+session-ID keys remount history and the existing dashboard state on account/auth
+change; existing actions and per-account unknown-purchase storage remain intact.
+Confirmed purchase callbacks refresh history. Unknown HTTP/limiter failures become
+generic private500, Vary Cookie preserves prior values/*, typed Origin/command/
+nonce errors retain their contracts. No automatic charge/retry/refund/reissue/export.
+
+Executed:57 units/HTTP passed0fail0skip;3 existing license PG suites,17 checkout,
+7 Admin receipt and7 new owner-history groups passed on fresh299 migrations as
+LinuxUID1000/NOSUPERUSER/no.env.26 buyer rows plus foreign/staff receipts verify
+count/page/order/privacy/no staff bypass, current session/suspension before malformed
+query, sale/vendorOFF, moduleOFF, historical cutoff after revoke and unchanged full
+financial/Audit hashes for reads. Private owner-predicate removal produced an
+AssertionError; exact restoration passed. Full TypeScript and source/import3853,
+release manifest41releases/5unreleased, architecture/security/Audit/schema/money
+checks passed. Gitleaks0, bounded host-operations Semgrep3rules/16targets0findings;
+this is not full financial SAST. Doctor0errors/6 reviewed warnings, no suppression.
+
+Real maintained same-container lifecycle passed twice with no business-response
+fixtures. Final b92e26b0 tests own monthly2/yearly1/poor0/staff0, unknown-owner422,
+anonymous401, explicit GET failure hides old rows, GET retry, keyboard details and
+real in-place cookie/NextAuth session change. Existing monthly buy/renew/yearly
+commands, exact IRR, concurrent nonce and lost-response GET recovery still pass.
+Eight1440/390 light/dark scoped axe0/overflow0/pageerrors0. Four changed customer
+views were inspected; existing SDS/account styles preserved, Figma unavailable.
+First ed748490 functional evidence passed, but full-page scroll/mask artifacts were
+rejected and8images removed. Final capture resets scroll and hides license code
+text as well as masking it, with caret initial. Synthetic fixtures only; no actual
+API/customer credentials were captured or exported. Full receipt binds final hashes.
+
+Same containerID/env/mounts/datasource/PID/readiness200 restored and verified.
+Original user17/role11/product23/order45/invoice68/page6/license0/receipt0/WalletTx19/
+accounts2 and six financial hashes stayed unchanged; migration299, price row absent,
+salesOFF approved monthly8m/yearly80m **toman**.5427 inputs matched (110 EOL-only,
+0content mismatch). Owned DB/role/workspace/backup and separate PG snapshot removed;
+earlier owner backups and all unrelated root/worktree edits preserved. Later docs/
+derived engineering knowledge change no accepted financial/UI code.
+
+Six actual Qwen Thinking/Agent runs through the unchanged validated Cline Bridge
+used independent State and default reasoning; exit0/completed actual model/usage
+records are in the receipt. An initial pre-model failure was the stopped Bridge;
+existing start.cjs was temporarily started on loopback, no provider/key/service/
+startup change. Sol corrected artifacts, rejected fictional PG models/skips and
+executed real canonical tests. Final independent Thinking review found no scoped
+blocker. No native OpenAI agents/fallback or direct Cline execution claim. Serena
+initialization did not respond; targeted local reads/patches preserved scope.
+
+Remaining non-blocking observations: existing same-account license-card load()
+does not abort/sequence overlapping requests; new history is sequenced and account
+remounts clear prior-account state. History shows a privacy-safe generic retry for
+422/429/5xx. Doctor's component complexity/fixed small-array and inherited date/fetch/
+advisory sequencing warnings were reviewed. No broad release readiness claim.
+Rollback reverts compatible read/UI source while retaining receipts, Wallet history,
+license keys/cutoffs and migration299. No production build/full Pay release suite,
+live funds/providers, public sale/distribution, hosted CI, merge or deployment.
+Owner merges the new PR.
+
 ## Receipt history and real HTTP acceptance — 2026-12-09
 
 Published [PR576](https://github.com/WebNetData/MoboComCMS/pull/576) to `main` from

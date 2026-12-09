@@ -1,3 +1,23 @@
+## Customer subscription history — 2026-12-09
+
+Owner requested the next step after merged PR576/main35d72a63. Authoritative source:
+`.mobocom/commercial-platform-customer-20261209`, branch
+`feat/platform-customer-receipts-2026-12-09`; tested source9643f58b.
+Repository now exposes only the current account's immutable receipts at
+`GET /api/repo/platform/purchases`, shown in `/dashboard/licenses` with validated
+DTOs, explicit historical dates, GET refresh/pagination and account-key remounts.
+No schema/dependency/payment action; actual salesOFF8m/80m **toman** remain.
+57units/HTTP,3 existing license PG suites,17 checkout/7 Admin receipt/7 own history
+groups, private ownership-fault detection and full types passed. Real browser/API
+own monthly2/yearly1/empty0, network-failure clearing, GET retry, in-place account
+change,8 responsive/theme axe views and same-container recovery passed.
+5427 runtime inputs/0 content mismatch; all original financial hashes/counts
+preserved. Existing root/worktrees/uncommitted changes untouched.
+[Contract](../docs/specs/core-magazine-commercial/CUSTOMER_RECEIPTS.md) ·
+[Executed receipt](../docs/specs/core-magazine-commercial/customer-receipts-validation-2026-12-09.json).
+Later docs/derived engineering knowledge do not change accepted financial/UI code.
+Owner merges the new PR; no production, real funds, public sale or hosted CI.
+
 ## Receipt history and real HTTP acceptance — 2026-12-09
 
 Owner merged PR575 (`79512616`). Continue this slice in

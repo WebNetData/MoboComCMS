@@ -1,3 +1,24 @@
+## Customer subscription receipt history — 2026-12-09
+
+Repository adds an own-account read endpoint and dashboard history over existing
+immutable receipts. No Wallet/Pay/schema/payment state change. Current Identity
+and module authority precede strict paging; staff sees only own rows, rejected
+caller-owner fields cannot select foreign history. Exact stored IRT amount/period
+is shown without mutable license/current-price inference or financial actions.
+Generic unknown HTTP500/limiter errors are now private/redacted; Vary Cookie is
+additive, existing typed payment errors/Origin/nonce behavior remain.
+57 unit/HTTP checks,17 existing checkout financial groups,7 Admin receipt and7
+new owner-history groups plus3 license suites/full types passed on owned nonroot
+PostgreSQL/no.env. Removing the owner predicate in a private copy failed its
+regression, then restored source passed. Real browser/HTTP tested monthly2/
+yearly1/empty0, foreign query422/anonymous401, GET failure/retry/account-switch,
+existing3 canonical commands, lost-response recovery and immutable financial hashes.
+Eight themed/responsive views and controlled recovery passed; actual salesOFF,
+original financial history retained, synthetic fixtures removed.
+[Full acceptance/limits](COMMERCIAL_MODULARITY.md#customer-subscription-history--2026-12-09) ·
+[Portable receipt](../../specs/core-magazine-commercial/customer-receipts-validation-2026-12-09.json).
+Full Pay release suite/production build/live providers remain separate release gates.
+
 ## Repository receipt history and real financial HTTP E2E — 2026-12-09
 
 This bounded continuation closes PR575's mocked-browser gap: the browser's real
