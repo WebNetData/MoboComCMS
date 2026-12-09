@@ -82,6 +82,19 @@ async function main() {
     ])
     assert.ok(!JSON.stringify(report).includes(stamp))
 
+    await db.post.createMany({ data: [
+      { slug: stamp + '-scheduled', title: stamp, content: '', publishedAt: new Date(Date.now() + 86_400_000) },
+      { slug: stamp + '-ready', title: stamp, content: '', publishedAt: new Date(Date.now() + 86_400_000), cover: '/fixture.webp', excerpt: 'Ready' },
+      { slug: stamp + '-draft', title: stamp, content: '', publishedAt: new Date(Date.now() + 86_400_000), status: 'DRAFT' },
+    ] })
+    current = { ...actor, permissions: ['cms.posts'] }
+    const editorial = await (await GET(request())).json()
+    const scheduled = editorial.sections[0].signals.find(signal => signal.id === 'journal.scheduled-incomplete')
+    assert.equal(scheduled.count, 1)
+    assert.equal(scheduled.destination.href, '/admin/posts?state=scheduled')
+    assert.ok(!JSON.stringify(editorial).includes(stamp))
+    current = actor
+
     const old = new Date(Date.now() - 15 * 86_400_000)
     await db.crmOpportunity.createMany({ data: [
       { userId: user.id, assigneeId: staff.id, title: stamp, stageChangedAt: old },
@@ -185,6 +198,7 @@ async function main() {
     assert.throws(() => managementAdvice('{"advice":[{"signalId":"support.stale","text":"<img>"}]}', new Set(['support.stale'])))
     console.log('Management report: CRM scope, quotation lifecycle and board parity, department filter, partial failure, cache, module, origin, grounded responses and permission changes verified')
   } finally {
+    await db.post.deleteMany({ where: { slug: { startsWith: stamp } } })
     await db.storeQuotation.deleteMany({ where: { userId: user.id } })
     await db.order.deleteMany({ where: { userId: user.id } })
     await db.ticket.deleteMany({ where: { userId: user.id } })

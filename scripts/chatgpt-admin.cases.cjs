@@ -21,6 +21,7 @@ function fixture(extra={}){
   '@/modules/settings/server':{updateJsonSetting:async(key,work)=>{const value=JSON.parse(rows.get(key)||'{}'),result=await work(value,{});rows.set(key,JSON.stringify(value));return result},acquireLease:async(key)=>{if(leases.has(key))return false;leases.add(key);return true}},
   '@/modules/social/server/egress':{egressFetch:extra.fetch||upstream,egressRoute:async()=> 'direct'},
   '@/platform/audit/server':{auditAdminStrict:async()=>{}},
+  './usage':{bounded:async()=>null,usagePolicy:async()=>null,cachedAnswer:async()=>({}),rememberAnswer:async()=>{},reserveAiBudget:async()=>undefined},
   ...extra.mocks,
  }
  const load=loadSource(mocks),session=load('src/modules/ai/server/chatgpt/session.ts'),store=load('src/modules/ai/server/chatgpt/store.ts'),inference=load('src/modules/ai/server/chatgpt/inference.ts')

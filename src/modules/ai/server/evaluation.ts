@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { estimateCost, type ModelPrice } from '../domain/usage'
 
-const cohorts = ['support', 'operations']
+const cohorts = ['support', 'operations', 'production', 'prompts']
 const transports = ['api', 'personal', 'cache']
 const MAX_MODELS = 25
 const keyOf = (row: { purpose: string; provider: string; model: string; transport: string }) =>

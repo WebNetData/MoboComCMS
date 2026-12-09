@@ -1,4 +1,8 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),source=require('./connected-source-loader.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),loadSource=require('./connected-source-loader.cjs');
+const source = mocks => loadSource({
+  './usage': { bounded: async () => null, usagePolicy: async () => null, cachedAnswer: async () => ({}), rememberAnswer: async () => {}, reserveAiBudget: async () => undefined },
+  ...mocks,
+});
 const config={categoryIds:[],length:'medium',tone:'دقیق',keywords:'',instruction:'',cover:false,inline:0,imageStyle:'editorial',ratio:'landscape',productKind:'PHYSICAL',currency:'IRT',specifications:'{}'};
 const target={source:'api',provider:'deepseek',model:'deepseek-flash'};
 test('production requires explicit API consent and bounded known targets while published Chat batches remain unchanged',()=>{

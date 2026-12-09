@@ -10,6 +10,7 @@ import { awaitingQuotationIndicator, staleOpportunityIndicator } from '@/modules
 import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
 import type { ManagementReport, ManagementSection, ManagementSignal } from '../domain/management'
 import { unavailableSectionThemeCount } from '@/modules/packages/server/section-themes'
+import { adminPostStateWhere } from '@/modules/journal/domain/journal'
 
 type Section = Pick<ManagementSection, 'id' | 'label' | 'href'> & {
   permissions: readonly string[]
@@ -93,7 +94,20 @@ const sections: Section[] = [
     read: (_actor, _now, reader) => one('cloud.unknown', 'عملیات کلاد با نتیجهٔ نامشخص', 'درخواست‌های ثبت‌شده‌ای که نتیجهٔ ارائه‌دهنده برایشان مشخص نشده است.', 'وضعیت عملیات را با پنل ارائه‌دهنده تطبیق دهید.',
       reader.hostingOperation.count({ where: { status: 'UNKNOWN' } }), 'urgent'),
   },
-  editorial('journal', 'مجله', '/admin/posts', 'cms.posts', reader => reader.post.count({ where: pending })),
+  {
+    id: 'journal', label: 'مجله', href: '/admin/posts', permissions: ['cms.posts'], module: 'journal',
+    read: async (_actor, now, reader) => {
+      const [review, scheduled] = await Promise.all([
+        reader.post.count({ where: pending }),
+        reader.post.count({ where: { ...adminPostStateWhere('scheduled', now), OR: [{ cover: '' }, { excerpt: '' }] } }),
+      ])
+      return [{ id: 'journal.review', label: 'محتوای در انتظار بازبینی', count: review, detail: 'تعداد رکوردهایی که در صف بررسی این بخش‌اند.', recommendation: 'موارد در انتظار را در پنل بخش بازبینی کنید.', tone: 'attention' }, {
+        id: 'journal.scheduled-incomplete', label: 'انتشار زمان‌بندی‌شده با جلد یا چکیدهٔ خالی', count: scheduled,
+        detail: 'مقاله‌های دارای زمان انتشار آینده که جلد یا چکیده ندارند.', recommendation: 'در فهرست مجله، موارد زمان‌بندی‌شده را بازبینی کنید و جلد و چکیده را قبل از موعد تکمیل کنید.', tone: 'attention',
+        destination: { href: '/admin/posts?state=scheduled', label: 'مقاله‌های زمان‌بندی‌شده' },
+      }]
+    },
+  },
   editorial('music', 'موزیک', '/admin/music', 'music.manage', reader => reader.musicTrack.count({ where: pending })),
   editorial('cinema', 'فیلم و سریال', '/admin/cinema', 'cinema.manage', reader => reader.cinemaTitle.count({ where: pending })),
   editorial('games', 'بازی', '/admin/games', 'games.manage', reader => reader.gameTitle.count({ where: pending })),

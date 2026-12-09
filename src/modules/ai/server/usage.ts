@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import type { NextRequest } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { kv } from '@/platform/cache/kv'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { readJsonSetting, writeJsonSetting } from '@/modules/settings/server'
 import { AI_PURPOSES, type AiPurpose } from '../domain/routing'
-import { cacheIdentity, estimateCost, normalizeUsagePolicy, overCeiling, siteDayStart, type UsagePolicy, type UsageRow } from '../domain/usage'
+import { cacheIdentity, estimateCost, normalizeUsagePolicy, siteDayStart, type UsagePolicy, type UsageRow } from '../domain/usage'
 import { AiError } from './error'
 
 const KEY = 'ai.usage.v1'
@@ -40,27 +41,43 @@ export async function saveUsagePolicy(input: unknown, context: { req: NextReques
 }
 
 /** Today's paid-transport use of a purpose (the site's day). A request the ceiling refused is not use. */
-export async function usageToday(purpose: AiPurpose, now = new Date()) {
+export async function usageToday(purpose: AiPurpose, now = new Date(), reader: Prisma.TransactionClient = db) {
   const where = { purpose, transport: 'api', startedAt: { gte: siteDayStart(now, process.env.SITE_TIMEZONE || 'Asia/Tehran') }, NOT: { errorKind: 'limit' } }
-  const [requests, sum] = await Promise.all([db.aiInvocation.count({ where }), db.aiInvocation.aggregate({ where, _sum: { totalTokens: true } })])
-  return { requests, tokens: sum._sum.totalTokens || 0 }
+  const sum = await reader.aiInvocation.aggregate({ where, _count: { _all: true }, _sum: { totalTokens: true, budgetTokens: true } })
+  return { requests: sum._count._all, tokens: sum._sum.totalTokens ?? 0, reservedTokens: sum._sum.budgetTokens ?? 0 }
 }
 
-/**
- * Refuses a request over the purpose's daily ceiling before anything is sent (and notes the refusal in the monitoring
- * table). Requests in flight at the same moment may pass together: the ceiling bounds the day, not to the request.
- */
-export async function enforceCeiling(purpose: AiPurpose | undefined, meta: { provider: string; model: string }, policy?: UsagePolicy | null, signal?: AbortSignal) {
+/** Record admission under a per-purpose lock before handing a request to the provider. */
+export async function reserveAiBudget(purpose: AiPurpose | undefined, meta: { provider: string; model: string; kind?: 'image' }, tokenEstimate: number | null, signal?: AbortSignal) {
   if (!purpose) return
-  // A policy or a count that cannot be read in time never blocks a request (like the monitoring itself).
-  const usage = (policy === undefined ? await bounded(usagePolicy(), signal) : policy)?.purposes[purpose]
-  if (!usage || (!usage.dailyRequests && !usage.dailyTokens)) return
-  const today = await bounded(usageToday(purpose), signal)
-  if (!today) return
-  const reason = overCeiling(usage, today)
-  if (!reason) return
-  await db.aiInvocation.create({ data: { purpose, provider: meta.provider.slice(0, 60), model: meta.model.slice(0, 200), transport: 'api', status: 'FAILED', finishedAt: new Date(), durationMs: 0, attempts: 0, errorKind: 'limit', errorStatus: 429 } }).catch(() => undefined)
-  throw new AiError(`سقف روزانهٔ ${reason === 'requests' ? 'درخواست' : 'توکن'} «${label(purpose)}» پر شده است؛ از فردا دوباره باز می‌شود، یا سقف را در ادمین › هوش مصنوعی › پایش و مصرف تغییر دهید`, 429)
+  const data = { purpose, provider: meta.provider.slice(0, 60), model: meta.model.slice(0, 200), kind: meta.kind ?? 'text', transport: 'api' }
+  const result = await db.$transaction(async tx => {
+    signal?.throwIfAborted()
+    if (!process.env.DATABASE_URL?.startsWith('file:')) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mobocom-ai-budget'), hashtext(${purpose}))`
+    const row = await tx.setting.findUnique({ where: { key: KEY }, select: { value: true } })
+    const raw: unknown = row ? JSON.parse(row.value) : {}
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid AI usage policy')
+    const limit = normalizeUsagePolicy(raw).purposes[purpose]
+    if (!limit?.dailyRequests && !limit?.dailyTokens) return tx.aiInvocation.create({ data, select: { id: true } })
+    const now = new Date()
+    const today = await usageToday(purpose, now, tx)
+    const remaining = limit.dailyTokens - today.tokens - today.reservedTokens
+    // A compatible image provider can omit usage and has no common output token limit.
+    const budgetTokens = limit.dailyTokens ? tokenEstimate ?? Math.max(0, remaining) : 0
+    const refused = limit.dailyRequests && today.requests >= limit.dailyRequests ? 'requests'
+      : limit.dailyTokens && (remaining <= 0 || budgetTokens > remaining) ? 'tokens' : null
+    signal?.throwIfAborted()
+    if (refused) {
+      await tx.aiInvocation.create({ data: { ...data, status: 'FAILED', startedAt: now, finishedAt: now, durationMs: 0, errorKind: 'limit', errorStatus: 429 } })
+      return { refused }
+    }
+    return tx.aiInvocation.create({ data: { ...data, startedAt: now, budgetTokens }, select: { id: true } })
+  }, { maxWait: LOOKUP_MS, timeout: LOOKUP_MS, isolationLevel: process.env.DATABASE_URL?.startsWith('file:') ? undefined : 'ReadCommitted' }).catch(() => {
+    signal?.throwIfAborted()
+    throw new AiError('بودجهٔ مصرف هوش مصنوعی قابل بررسی نیست؛ کمی بعد دوباره تلاش کنید', 503)
+  })
+  if (result && 'refused' in result) throw new AiError(`بودجهٔ روزانهٔ ${result.refused === 'requests' ? 'درخواست' : 'توکن'} برای «${label(purpose)}» کافی نیست`, 429)
+  return result?.id
 }
 
 type Answer = { text: string; model: string; provider: string }

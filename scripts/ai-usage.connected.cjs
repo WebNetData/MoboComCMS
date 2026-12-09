@@ -5,6 +5,7 @@ process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'ai-usage-check'
 const assert = require('node:assert/strict'), loadSource = require('./connected-source-loader.cjs'), { PrismaClient } = require('@prisma/client'), { NextRequest } = require('next/server')
 const prisma = new PrismaClient(), seed = `aiusage${Date.now()}`, started = new Date()
 const sent = [], claudeSystems = []
+let tokenRace
 // A check that stops early (a promise left hanging) has not passed.
 let finished = false
 process.on('exit', () => { if (!finished && !process.exitCode) { console.error('stopped before the end'); process.exitCode = 1 } })
@@ -13,6 +14,10 @@ const egress = {
   egressFetch: async (url, init) => {
     const body = JSON.parse(init.body)
     sent.push(body.messages.map(m => m.content).join('|'))
+    if (tokenRace && body.messages.some(message => message.content.endsWith(' hold reservation'))) {
+      tokenRace.entered.resolve()
+      await tokenRace.release.promise
+    }
     // Claude's own protocol: the cache's read tokens are counted apart from input_tokens.
     if (String(url).includes('anthropic')) {
       claudeSystems.push(body.system)
@@ -34,14 +39,13 @@ async function main() {
   try {
     const at = async purpose => (await usage.usageToday(purpose)).requests
     const base = { seo: await at('seo'), pages: await at('pages'), journal: await at('journal') }
-    await usage.saveUsagePolicy({ purposes: { seo: { dailyRequests: base.seo + 2 }, pages: { dailyTokens: (await usage.usageToday('pages')).tokens + 150 }, prompts: { cacheHours: 1 }, forum: { promptCache: true } }, prices: [{ provider: 'custom', model: config.model, inputPerMillion: 1, outputPerMillion: 2 }, { provider: 'custom', model: `${seed}-cached`, inputPerMillion: 1, outputPerMillion: 2, cachedPerMillion: 0.1 }] }, { req, actor })
+    await usage.saveUsagePolicy({ purposes: { seo: { dailyRequests: base.seo + 2 }, pages: { dailyTokens: (await usage.usageToday('pages')).tokens + 240 }, prompts: { cacheHours: 1 }, forum: { promptCache: true } }, prices: [{ provider: 'custom', model: config.model, inputPerMillion: 1, outputPerMillion: 2 }, { provider: 'custom', model: `${seed}-cached`, inputPerMillion: 1, outputPerMillion: 2, cachedPerMillion: 0.1 }] }, { req, actor })
     assert.ok(await prisma.auditLog.findFirst({ where: { action: 'ai.usage.update', actorUserId: actor.id } }), 'the change is audited')
 
     // ---- a daily request ceiling: what is over it is refused before anything is sent, and not counted as use
-    assert.equal((await ask('seo', 'one')).text, 'answer 1')
-    assert.equal((await ask('seo', 'two')).text, 'answer 2')
-    await assert.rejects(ask('seo', 'three'), e => e.status === 429 && /سقف روزانهٔ درخواست/.test(e.message))
-    await assert.rejects(ask('seo', 'four'), e => e.status === 429)
+    const parallel = await Promise.allSettled(['one', 'two', 'three', 'four'].map(question => ask('seo', question)))
+    assert.equal(parallel.filter(result => result.status === 'fulfilled').length, 2)
+    assert.equal(parallel.filter(result => result.status === 'rejected' && result.reason.status === 429).length, 2)
     assert.equal(sent.length, 2, 'nothing sent over the ceiling')
     assert.equal(await at('seo'), base.seo + 2, 'refusals are not use')
     assert.equal(await prisma.aiInvocation.count({ where: { purpose: 'seo', errorKind: 'limit', startedAt: { gte: started } } }), 2, 'each refusal is noted for monitoring')
@@ -51,6 +55,7 @@ async function main() {
     await ask('pages', 'a'); await ask('pages', 'b')
     await assert.rejects(ask('pages', 'c'), e => e.status === 429 && /توکن/.test(e.message))
     assert.equal(sent.length, 5)
+    assert.equal(await prisma.aiInvocation.count({ where: { purpose: 'pages', model: config.model, status: 'SUCCEEDED', budgetTokens: 0, totalTokens: 100 } }), 2)
 
     // ---- the cache: the same request within its time is answered without a request; any change asks again
     const first = await ask('prompts', 'improve this')
@@ -103,7 +108,35 @@ async function main() {
     assert.ok(Date.now() - t0 < 1000)
     const aborted = AbortSignal.abort()
     assert.equal(await usage.bounded(new Promise(() => {}), aborted), null, 'the caller gave up: no wait at all')
-    assert.equal(await usage.bounded(Promise.reject(Error('db down'))), null, 'an unreadable policy: no ceiling, no cache')
+    assert.equal(await usage.bounded(Promise.reject(Error('db down'))), null, 'the cache lookup is optional')
+    const journalBefore = (await usage.usageToday('journal')).tokens
+    const savedPolicy = await usage.usagePolicy()
+    await usage.saveUsagePolicy({ ...savedPolicy, purposes: { ...savedPolicy.purposes, journal: { dailyTokens: journalBefore + 170 } } }, { req, actor })
+    tokenRace = { entered: Promise.withResolvers(), release: Promise.withResolvers() }
+    const firstHeld = ask('journal', 'hold reservation')
+    const startedProvider = firstHeld.then(() => { throw Error('provider returned before release') })
+    try {
+      await Promise.race([tokenRace.entered.promise, startedProvider])
+      const admission = await prisma.aiInvocation.findFirstOrThrow({ where: { purpose: 'journal', model: config.model, status: 'RUNNING' } })
+      assert.ok(admission.budgetTokens > 0)
+      const beforeRefusal = sent.length
+      await assert.rejects(ask('journal', 'second reservation'), error => error.status === 429)
+      assert.equal(sent.length, beforeRefusal)
+      tokenRace.release.resolve()
+      await firstHeld
+      const terminal = await prisma.aiInvocation.findUniqueOrThrow({ where: { id: admission.id } })
+      assert.equal(terminal.budgetTokens, 0)
+      assert.equal(terminal.totalTokens, 100)
+      assert.equal((await usage.usageToday('journal')).tokens, journalBefore + 100)
+    } finally {
+      tokenRace.release.resolve()
+      await firstHeld.catch(() => undefined)
+      tokenRace = undefined
+    }
+    const beforeInvalid = sent.length
+    await prisma.setting.update({ where: { key: 'ai.usage.v1' }, data: { value: '{broken' } })
+    await assert.rejects(ask('seo', 'unreadable policy'), error => error.status === 503)
+    assert.equal(sent.length, beforeInvalid)
     assert.equal(await usage.bounded(Promise.resolve(7)), 7)
     finished = true
     console.log('PostgreSQL AI usage: request and token ceilings refuse before sending and are not use, per-purpose days, audited policy, the answer cache (hit, miss, purposes without cache), cost at owner prices, the service prompt cache (stored, priced, Claude marked per purpose) and bounded lookups passed')

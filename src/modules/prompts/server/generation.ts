@@ -4,7 +4,7 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { moduleGuard } from '@/extensions/server/modules'
 import { db } from '@/platform/database/prisma'
 import { rateLimitStrict, clientIp } from '@/platform/http/rate-limit'
-import { generate } from '@/modules/ai/server/generation'
+import { formatOutcome, generate } from '@/modules/ai/server/generation'
 import { assemblePrompt, cleanText, enhancementPrompt, inputChecklist, normalizeInput, PromptError } from '../domain/prompts'
 import { policy, templateBySlug } from './queries'
 import { isMember } from '@/modules/membership/server/membership'
@@ -26,9 +26,14 @@ export async function generatePrompt(req: NextRequest, raw: Record<string, unkno
     if (!settings.aiEnabled || !await isModuleEnabled('ai-assistant')) throw new PromptError('بهبود هوشمند فعال نیست؛ از ساخت ساختاریافته استفاده کنید', 409)
     if (raw.consent !== true) throw new PromptError('برای ارسال ورودی به سرویس هوش مصنوعی، موافقت خود را اعلام کنید')
     if (!(await rateLimitStrict(`prompts:ai:${actor.id}`, settings.aiDailyLimit, 86400000)).ok) throw new PromptError('سقف بهبود هوشمند امروز شما پر شده است', 429)
-    try { const result = await generate(enhancementPrompt(input, output), undefined, 'prompts'); output = cleanText(result.text, 24000); model = result.model; engine = 'AI' }
+    let result: Awaited<ReturnType<typeof generate>>
+    try { result = await generate(enhancementPrompt(input, output), undefined, 'prompts') }
     catch { throw new PromptError('پاسخ سرویس هوش مصنوعی دریافت نشد؛ کمی بعد تلاش کنید یا حالت ساختاریافته را انتخاب کنید', 502) }
+    output = cleanText(result.text, 24000)
+    if (result.observationId) await formatOutcome(result.observationId, output.length >= 10 ? 'format_valid' : 'format_invalid', 'prompts')
     if (output.length < 10) throw new PromptError('پاسخ سرویس کامل نبود؛ دوباره تلاش کنید', 502)
+    model = result.model
+    engine = 'AI'
   } else if (raw.engine !== undefined && raw.engine !== 'structured') throw new PromptError('روش ساخت معتبر نیست')
   if (await moduleGuard('prompt-master', db)) throw new PromptError('پرامپت مستر فعال نیست', 404)
   if (actor && !(await requireUser(req))) throw new PromptError('نشست تغییر کرده؛ دوباره وارد حساب شوید', 401)

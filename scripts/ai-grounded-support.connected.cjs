@@ -15,7 +15,7 @@ const load = require('./connected-source-loader.cjs')({
   '@/platform/cache/kv': { cached: async (key, ttl, work) => work(), invalidate: async () => {} },
   '@/modules/analytics/server/collect': { recordSearch: async () => {} },
   '@/extensions/server/modules': { isModuleEnabled: async () => modules, getModuleStates: async () => ({}), moduleGuard: async () => modules ? null : new Response('{}', { status: 423 }) },
-  '@/modules/settings/server': { getSettings: async () => ({ brandName: 'Owned' }) },
+  '@/modules/settings/server': { getSettings: async () => ({ brandName: 'Owned' }), readJsonSetting: async () => undefined },
   '@/modules/identity/server/access': { requirePerm: async () => allowed ? { id: users[0] } : null, resolveCurrentUser: async id => db.user.findFirst({ where: { id, status: 'ACTIVE' } }) },
   '@/modules/ai/server/generation': { generate: async prompt => {
     calls++; lastPrompt = prompt
@@ -43,6 +43,18 @@ async function main() {
     await db.post.update({ where: { id: sourceId }, data: { views: { increment: 1 } } })
     assert(await sources.sourcesStillPublic(found), 'view-only timestamp changes do not reject a reply')
     modules = false; assert.equal((await sources.supportSources(stamp, '', config)).filter(s => s.ref).length, 0); modules = true
+    const page = await db.page.create({ data: { slug: stamp + '-guide', title: 'راهنمای مرجوعی', content: '<p>راهنمای مرجوعی کالای آزمایشی</p>' } })
+    const hidden = await db.page.create({ data: { slug: stamp + '-draft', title: 'راهنمای مرجوعی', status: 'DRAFT', content: 'hidden-fixture-body' } })
+    try {
+      const settings = { enabled: true, types: [], maxSources: 1, pagePaths: `/p/${page.slug}\n/p/${hidden.slug}\nhttps://unsafe.invalid/p/${page.slug}` }
+      const references = await sources.supportSources('راهنمای مرجوعی', '', settings)
+      assert.deepEqual(references.filter(source => source.page).map(source => source.href), [`/p/${page.slug}`])
+      assert.ok(references.some(source => source.text.includes('کالای آزمایشی')))
+      assert(!JSON.stringify(references).includes('hidden-fixture-body'))
+      assert(await sources.sourcesStillPublic(references))
+      await db.page.update({ where: { id: page.id }, data: { status: 'DRAFT' } })
+      assert.equal(await sources.sourcesStillPublic(references), false)
+    } finally { await db.page.deleteMany({ where: { id: { in: [page.id, hidden.id] } } }) }
     const value = JSON.stringify({ grounding: config, botEnabled: true, knowledge: '' })
     await db.setting.upsert({ where: { key: 'livechat.v1' }, create: { key: 'livechat.v1', value }, update: { value } })
     const chat = await db.chatConversation.create({ data: { token: stamp, userId: users[0] } })
@@ -64,6 +76,13 @@ async function main() {
     await assert.rejects(metrics.observeAi({ purpose: 'support', provider: 'owned-failure', model: 'owned-model' }, async attempt => { attempt(); throw Object.assign(Error('secret-key-and-private-prompt'), { status: 429, credentialReason: 'quota' }) }))
     row = await db.aiInvocation.findFirstOrThrow({ where: { provider: 'owned-failure' }, orderBy: { startedAt: 'desc' } }); observations.push(row.id); assert.equal(row.status, 'FAILED'); assert.equal(row.errorKind, 'quota'); assert(!JSON.stringify(row).includes('secret-key'))
     const report = await monitoring.aiMonitoring({ days: 1, purpose: 'support' }); assert(report.knownUsage >= 1); assert(report.recent.length <= 50); assert(report.recent.some(r => r.totalTokens === null))
+    const generated = await metrics.observeAi({ purpose: 'production', provider: 'owned-test', model: stamp }, async attempt => { attempt(); return 'fixture' })
+    observations.push(generated.observationId)
+    assert.equal(await metrics.formatOutcome(generated.observationId, 'format_valid', 'prompts'), false)
+    assert.equal(await metrics.formatOutcome(generated.observationId, 'format_valid', 'production'), true)
+    assert.equal(await metrics.formatOutcome(generated.observationId, 'format_invalid', 'production'), false)
+    const production = await monitoring.aiMonitoring({ days: 1, purpose: 'production' })
+    assert.equal(production.evaluation.models.find(model => model.model === stamp).accepted, 1)
     const req = new NextRequest('https://owned.test/api/admin/ai/monitoring'); assert.equal((await api.GET(req)).status, 200); allowed = false; assert.equal((await api.GET(req)).status, 403); allowed = true; modules = false; assert.equal((await api.GET(req)).status, 423)
     let attempts = 0
     const unavailable = require('./connected-source-loader.cjs')({ '@/platform/database/prisma': { db: { aiInvocation: { create: async () => { throw Error('db unavailable') } } } }, '@/platform/observability/logger': { logEvent: () => {} } })('src/modules/ai/server/telemetry.ts')

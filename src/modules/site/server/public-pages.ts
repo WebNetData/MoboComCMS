@@ -1,8 +1,16 @@
 import { db } from '@/platform/database/prisma'
+import { plainText } from '@/shared/text/plain'
 
 export type PublicPageLink = { id: number; title: string; href: string }
 const select = { id: true, title: true, slug: true } as const
 const link = (page: { id: number; title: string; slug: string }): PublicPageLink => ({ id: page.id, title: page.title, href: `/p/${page.slug}` })
+
+export async function publishedPageText(slugs: readonly string[]) {
+  if (!slugs.length) return []
+  const rows = await db.page.findMany({ where: { status: 'PUBLISHED', slug: { in: [...slugs] } },
+    select: { ...select, content: true, updatedAt: true } })
+  return rows.map(({ content, updatedAt, ...page }) => ({ ...link(page), slug: page.slug, updatedAt, text: plainText(content, 12000) }))
+}
 
 /** Public titles/addresses only. Admin consumers do not gain access to private Page content. */
 export async function publishedPageOptions(): Promise<PublicPageLink[]> {

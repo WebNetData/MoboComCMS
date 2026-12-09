@@ -3,6 +3,7 @@ function fixture(){
  const rows=new Map(),calls=[];let personal=true,auditFails=false,actor={id:41,email:'owned-routing@invalid.test'},off=null
  const load=loadSource({
   '@/platform/database/prisma':{db:{setting:{findUnique:async({where})=>rows.has(where.key)?{value:rows.get(where.key)}:null}}},
+  './usage':{bounded:async()=>null,usagePolicy:async()=>null,cachedAnswer:async()=>({}),rememberAnswer:async()=>{},reserveAiBudget:async()=>undefined},
   '@/modules/settings/server':{updateJsonSetting:async(key,fn)=>{const v=JSON.parse(rows.get(key)||'{}'),r=await fn(v,{});rows.set(key,JSON.stringify(v));return r}},
   '@/platform/audit/server':{auditAdminStrict:async()=>{if(auditFails)throw Error('owned audit failure')}},
   '@/modules/social/server/egress':{egressRoute:async()=> 'direct',egressFetch:async(url,init)=>{calls.push({url,body:JSON.parse(init.body),headers:init.headers});return Response.json({choices:[{message:{content:'owned API answer'}}]})}},

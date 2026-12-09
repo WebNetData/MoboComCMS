@@ -6,6 +6,16 @@ import { getAiConfig } from './client'
 import { publicAiRoutes, readAiRoutes, resolveAiRoute } from './routing'
 import { readState } from './chatgpt/store'
 import { credentialPoolReady } from './credentials'
+import { db } from '@/platform/database/prisma'
+import type { AiPurpose } from '../domain/routing'
+
+async function lastApiExecution(purpose: AiPurpose, provider: string, model: string) {
+  return db.aiInvocation.findFirst({
+    where: { purpose, provider, model, transport: 'api', attempts: { gt: 0 }, status: { in: ['SUCCEEDED', 'FAILED'] } },
+    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+    select: { status: true, startedAt: true, durationMs: true, errorKind: true, errorStatus: true, totalTokens: true },
+  }).then(row => row && { ...row, startedAt: row.startedAt.toISOString() }).catch(() => undefined)
+}
 
 /** Configuration diagnostics only: never spends quota or refreshes a personal grant. */
 export async function aiReadiness(actorId: number) {
@@ -27,7 +37,9 @@ export async function aiReadiness(actorId: number) {
       if (!config) throw Error('missing config')
       const pooled = await credentialPoolReady(config)
       const configured = config.provider === 'economy' ? await (await import('./economy')).economyReady() : pooled === null ? keylessAi(config.provider) ? !!effectiveBaseUrl(config) : !!decryptPanelCredential(config.apiKey) : pooled
-      return { ...route, readiness: { configured, source: 'api', provider: config.provider, model: effectiveModel(config), message: configured ? 'سرویس و مدل تنظیم شده‌اند؛ اتصال زنده با آزمایش همین کاربرد بررسی می‌شود' : 'کلید API این کاربرد یا پیش‌فرض سایت را تنظیم کنید' } }
+      const model = effectiveModel(config)
+      const lastExecution = configured && config.provider !== 'economy' ? await lastApiExecution(purpose, config.provider, model) : undefined
+      return { ...route, readiness: { configured, source: 'api', provider: config.provider, model, lastExecution, message: configured ? 'سرویس و مدل تنظیم شده‌اند؛ اتصال زنده با آزمایش همین کاربرد بررسی می‌شود' : 'کلید API این کاربرد یا پیش‌فرض سایت را تنظیم کنید' } }
     } catch {
       return { ...route, readiness: { configured: false, source: route.effective.source, provider: '', model: '', message: 'تنظیمات این کاربرد قابل خواندن نیست؛ اتصال و کلید ذخیره‌شده را بررسی کنید' } }
     }
