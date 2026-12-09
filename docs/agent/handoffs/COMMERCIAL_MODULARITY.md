@@ -1628,3 +1628,47 @@ open findings and loading-shell browser limitations; it does not certify release
 Current publication record is documentation only. No product-test rerun, build,
 hosted workflow, provider call, merge, auto-merge or deployment. Owner reviews and
 merges; original theme/data and other checkouts remain preserved.
+
+## Distribution inventory preflight — 2026-12-10
+
+The owner continued commercial preparation while the wallet-funded checkout
+PR 580 remained open. This independent slice starts at merged main
+`41ba39234344e65af0832850fd56079f15229c7c` in
+`.mobocom/commercial-distribution-20261210` on
+`fix/distribution-notice-inventory-2026-12-10`.
+
+The existing publisher-side audit counted JavaScript and TypeScript files such
+as `license-command.ts` as notices. Both archive and installed-package scans
+now exclude those script extensions and their source maps from filename-based
+notice discovery. Existing explicit attributions and document naming behavior
+remain in place. The regression test failed before the change. All seven tests
+passed afterward with `node --test scripts/release-distribution-audit.test.cjs`.
+
+The same local public-download copy of signed 1.7.38 passed package verification
+using its recorded release public key. The archive has 5,560 files. Five source
+files were removed from the notice list, leaving five attributed documents.
+All 22 fonts and 23 flags still reference included documents. A disposable
+installed-tree fixture kept `LICENSE-MIT` and `NOTICE.xml` and excluded a
+similarly named script.
+
+Qwen Thinking reviewed the source twice through the existing Bridge. The
+final call reported `qwen3.8-max-thinking-agent`, exit 0 and
+`run_result: completed`. It found no correctness blocker for the reported
+misclassifications and asked for evidence on the installed-tree call site and
+explicit attributions. The executed fixture and the test's `docs/map-data.md`
+and `public/core/licenses/source-editor.txt` assertions cover those paths.
+File names remain a heuristic. Nonstandard names may require manual review.
+
+The committed 1.7.39 lock has 581 production paths. Of 74 paths flagged for
+follow-up, 63 were installed at matching versions on the existing Linux x64
+`mobocom-app` (read as UID 1000), and 11 were absent. Five installed manifests
+omit a license declaration and TinyMCE points to `license.md`. This is a review
+queue based on package and lock metadata. The next verification requires an
+exact current candidate archive and the notices and assets included with that
+candidate. Findings for the historical archive and installed local packages
+do not establish redistribution permission. The commercial launch remains
+partial, with sales off and live provider acceptance outstanding.
+
+Rollback reverts the inventory script and its regression test. The scope is a
+publisher report, with no product, database, release artifact or runtime
+configuration changes.
