@@ -1,3 +1,11 @@
+## Installed dependency notice evidence — 2026-12-10
+
+PR 582 merged. The publisher audit now records notice hashes and the exact
+manifest reference outcome. All 15 tests passed on Windows and in Docker.
+The 1.7.39 local install matches 63 of 74 flagged lock paths. Sixty-one have
+hashed notices. Two libvips variants instead expose component information in
+README. [Evidence and remaining decisions](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#installed-dependency-notice-evidence--2026-12-10).
+
 ## Signed distribution baseline and current payload — 2026-12-10
 
 PRs 580 and 581 are merged. Verified the published 1.7.39 package (6,082 files)

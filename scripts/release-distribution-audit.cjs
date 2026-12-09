@@ -1,5 +1,7 @@
 // Publisher-side evidence for a specific signed release and an optional installed npm tree.
 const fs = require('node:fs/promises')
+const { constants } = require('node:fs')
+const { createHash } = require('node:crypto')
 const os = require('node:os')
 const path = require('node:path')
 const { execFile } = require('node:child_process')
@@ -97,6 +99,58 @@ function identifyAssets(files) {
   return { notices, fonts, flags, otherAssets }
 }
 
+const MAX_NOTICE_BYTES = 1024 * 1024
+
+async function hashNotice(location, name) {
+  const file = path.join(location, name)
+  const before = await fs.lstat(file)
+  if (!before.isFile()) return { name, status: 'not-regular' }
+  const sameFile = (a, b) => a.isFile() && b.isFile() &&
+    a.dev === b.dev && a.ino === b.ino && a.size === b.size &&
+    a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs
+  const handle = await fs.open(file,
+    constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0))
+  try {
+    const stat = await handle.stat()
+    if (!sameFile(before, stat)) throw Error('Installed notice changed during inventory')
+    if (stat.size > MAX_NOTICE_BYTES) return { name, bytes: stat.size, status: 'size-limit' }
+    const buffer = Buffer.alloc(stat.size + 1)
+    let offset = 0
+    while (offset < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, offset)
+      if (!bytesRead) break
+      offset += bytesRead
+    }
+    const after = await handle.stat()
+    if (offset !== stat.size || !sameFile(stat, after) || !sameFile(after, await fs.lstat(file))) {
+      throw Error('Installed notice changed during inventory')
+    }
+    return { name, bytes: offset, sha256: createHash('sha256').update(buffer.subarray(0, offset)).digest('hex'), status: offset ? 'hashed' : 'empty' }
+  } finally {
+    await handle.close()
+  }
+}
+
+async function observeNotices(location, rawLicense) {
+  const { license } = licenseEvidence(rawLicense)
+  const reference = /^SEE LICENSE IN\s+(.+)$/i.exec(license || '')?.[1]
+  // Use the entry's exact stored name on every platform and keep references inside the package root.
+  const supported = reference && /^[a-z0-9][a-z0-9._ -]{0,127}$/i.test(reference) && !scriptOrSourceMap.test(reference)
+  const entries = await fs.readdir(location, { withFileTypes: true })
+  const notices = entries.filter(file => file.isFile() && isNoticeDocument(file.name)).map(file => file.name).sort()
+  const candidates = entries.filter(file => isNoticeDocument(file.name) || (supported && file.name === reference))
+  const noticeEvidence = []
+  for (const file of candidates.sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
+    noticeEvidence.push(file.isFile() ? await hashNotice(location, file.name) : { name: file.name, status: 'not-regular' })
+  }
+  const exact = noticeEvidence.find(file => file.name === reference)
+  const licenseReference = reference ? {
+    status: !supported ? 'unsupported' : exact?.status || 'missing-or-not-regular',
+    ...(supported ? { name: reference } : {}),
+  } : null
+  return { notices, noticeEvidence, licenseReference }
+}
+
 async function installedTree(nodeModules) {
   const packages = []
   const junctions = []
@@ -120,11 +174,9 @@ async function installedTree(nodeModules) {
       if (manifestInfo?.isSymbolicLink()) junctions.push(packagePath + '/package.json')
       if (!manifestInfo?.isFile()) continue
       const manifest = JSON.parse(await fs.readFile(manifestFile, 'utf8'))
-      const notices = (await fs.readdir(location, { withFileTypes: true }))
-        .filter(file => file.isFile() && isNoticeDocument(file.name)).map(file => file.name).sort()
       packages.push({
         path: packagePath, name: manifest.name || entry.name, version: manifest.version || null,
-        license: manifest.license, notices,
+        license: manifest.license, ...await observeNotices(location, manifest.license),
       })
       const nested = path.join(location, 'node_modules')
       const info = await fs.lstat(nested).catch(error => {
@@ -176,7 +228,7 @@ async function distributionAudit(releaseFile, publicKeyFile, nodeModules) {
   }
 }
 
-module.exports = { buildDependencyInventory, identifyAssets, distributionAudit }
+module.exports = { buildDependencyInventory, identifyAssets, distributionAudit, installedTree }
 if (require.main === module) {
   const [releaseFile, publicKeyFile, nodeModules, extra] = process.argv.slice(2)
   if (!releaseFile || !publicKeyFile || extra) {

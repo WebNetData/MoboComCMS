@@ -1775,3 +1775,46 @@ Commercial approval remains pending for the dependency terms and notices on
 the exact final distribution, rights for other assets, and the live payment
 boundary. Sales remain off. This slice changes the publisher-side report
 only. Reverting the script and test restores the earlier discovery behavior.
+
+## Installed dependency notice evidence — 2026-12-10
+
+PR 582 merged as `3db1f048596a4ca9166398a73e50bbf0e859f7c2`. This
+slice extends the existing publisher audit in
+`.mobocom/commercial-notices-20261210` on
+`feat/distribution-notice-evidence-2026-12-10`. Installed rows retain the
+existing notice filename list and add per-file observations with byte counts
+and SHA-256 for readable files. Files over 1 MiB, empty files, and nonregular
+entries have distinct statuses. `SEE LICENSE IN` reports the status of the
+exact, case-sensitive package-root name, including a nonstandard document
+filename. Nested or unsupported references are left unresolved. The scanner
+is for a quiescent publisher tree. It detects ordinary file changes through
+identity and timestamp checks. It is not a filesystem isolation boundary.
+
+Executed 15 inventory and verifier tests on Windows and as UID 1000 in the
+existing Linux x64 `mobocom-app`. The observation verified the committed
+1.7.39 lock SHA-256
+`e991ac117375bd1014343b6b3ffdf14a9a3a4011522301362ddc846032561323`.
+All 63 installed paths among the 74 flagged production lock entries matched
+their locked versions. Eleven paths were absent. Sixty-one installed paths
+had at least one hashed notice. This is evidence from the local npm install.
+The previously verified source payload does not contain its node_modules.
+
+| Group | Verified observation | Remaining review |
+| --- | --- | --- |
+| buildcheck, cpu-features, gradient-parser, png-js, ssh2 | Each installed version has a hashed root LICENSE despite the missing manifest declaration | Confirm terms from each file and decide which notices the final distribution includes |
+| TinyMCE 8.9.3 | Exact license.md reference resolved and hashed. The file refers to GPL. The product uses GPL mode. | Owner's self-hosted versus closed-source distribution decision. Check terms against the intended delivery. [TinyMCE license documentation](https://www.tiny.cloud/docs/tinymce/latest/license-key/) |
+| Gutenberg | 50 flagged WordPress paths in the lock. The editor imports the WordPress packages through its existing adapter boundary. | Review the versions actually delivered, including their license and notice files. Disabling the editor changes product behavior but does not remove lock entries. [Upstream license](https://github.com/WordPress/gutenberg/blob/trunk/LICENSE.md) |
+| Sharp libvips Linux x64 and Linux musl x64, both 1.3.5 | Both declare LGPL-3.0-or-later and provide a component table in README. Neither yields a standalone root notice under the current scan. | Review notices, sources and binary composition for the target image. Do not equate root-name absence with absence of licensing information. |
+
+Qwen Thinking reviewed the code through the existing Bridge. The final
+source review returned exit 0 and `run_result: completed`. The review's
+boundary notes are captured above. The reported byte counts are intentionally
+part of the reproducibility evidence. The exact-name behavior and nonregular
+handling have local tests. Document bodies are excluded from the report.
+The observed rows and exact notice hashes remain in the local ignored
+`release-notice-docker-observation.json` evidence next to the previous
+distribution preflight. Compatibility is additive to the publisher-side
+JSON and rollback reverts only the audit script and its tests.
+
+This improves the evidence for the owner and license review. Commercial
+distribution and live payment acceptance remain pending.
