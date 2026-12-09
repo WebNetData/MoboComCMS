@@ -6213,6 +6213,7 @@ model AiInvocation {
   inputTokens  Int?
   outputTokens Int?
   totalTokens  Int?
+  budgetTokens Int       @default(0)
   cachedInputTokens Int? // of inputTokens, read from the service's own prompt cache
   cacheWriteTokens  Int? // of inputTokens, written to it (Claude)
   outcome      String    @default("")

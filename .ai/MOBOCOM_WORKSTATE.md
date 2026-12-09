@@ -1,3 +1,10 @@
+## Commercial AI readiness — 2026-12-10
+
+Four extensions to the existing AI, Livechat, Site and Journal owners cover
+opt-in public guide pages, atomic API budget reservations, observed model
+readiness and output checks, and pre-publication editorial evidence. See [the
+handoff](../docs/agent/handoffs/AI_COMMERCIAL_READINESS.md).
+
 ## AI management quotation follow-up — 2026-12-10
 
 The existing AI management desk and sales board share a scoped filter for

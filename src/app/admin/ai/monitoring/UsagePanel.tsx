@@ -4,7 +4,7 @@ import { withRecommended, type ModelPrice, type PurposeUsage, type UsagePolicy }
 import styles from './page.module.css'
 
 type Cost = { total: number; unpricedTokens: number; approximate: boolean; saved: number; cachedInputTokens: number; byPurpose: { purpose: string; cost: number; tokens: number }[]; cachedAnswers: number; refusedByCeiling: number; models: { provider: string; model: string }[] }
-type View = { policy: UsagePolicy; purposes: { id: string; label: string }[]; today: Record<string, { requests: number; tokens: number }>; days: number; cost: Cost }
+type View = { policy: UsagePolicy; purposes: { id: string; label: string }[]; today: Record<string, { requests: number; tokens: number; reservedTokens?: number }>; days: number; cost: Cost }
 const fa = (n: number) => Math.round(n).toLocaleString('fa-IR')
 const usd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 }).format(n)
 const num = (value: string) => { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : 0 }
@@ -45,14 +45,14 @@ export default function UsagePanel({ days }: { days: string }) {
       <div><dt>ردشده با سقف روزانه</dt><dd>{fa(view.cost.refusedByCeiling)}</dd></div>
       <div><dt>پرهزینه‌ترین کاربرد</dt><dd className={styles.small}>{view.cost.byPurpose[0] ? <>{label(view.cost.byPurpose[0].purpose)} · <bdi>{usd(view.cost.byPurpose[0].cost)}</bdi></> : '—'}</dd></div>
     </dl>
-    <p className="sa-sub">سقف روزانه درخواست‌های API پولی همان کاربرد را از ابتدای امروز (به وقت سایت) می‌شمارد؛ پر که شد، تا فردا درخواستی فرستاده نمی‌شود. «حافظه» یعنی همان درخواستِ دقیقاً تکراری تا این چند ساعت بدون فراخوانی دوباره جواب می‌گیرد؛ برای کارهایی که «دوباره بنویس» در آن‌ها معمول است خاموش بماند. ۰ = بدون سقف / بدون حافظه.</p>
+    <p className="sa-sub">برای هر کاربرد، بودجه پیش از فرستادن درخواست به API رزرو می‌شود. توکن گزارش‌شده جدا از رزرو نمایش داده می‌شود. اگر سرویس مصرف را گزارش نکند، رزرو تا پایان روز سایت حفظ می‌شود. پاسخ تکراری از حافظه سهمیه مصرف نمی‌کند. صفر یعنی این سقف یا حافظه خاموش است.</p>
     <p className="sa-sub">«حافظهٔ پرامپت» دستور ثابت ابتدای درخواست را برای Claude علامت می‌زند تا تکرار آن در پنج دقیقه با قیمت بسیار کمتری خوانده شود؛ برای کاربردهای پرتکرار مثل پشتیبانی روشن باشد. DeepSeek، Gemini، OpenAI و Qwen این کار را خودشان انجام می‌دهند و فقط شمرده می‌شود.</p>
     <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="سقف و حافظهٔ هر کاربرد"><table className="sa-table">
       <caption className="sr-only">سقف و حافظهٔ هر کاربرد</caption>
       <thead><tr><th scope="col">کاربرد</th><th scope="col">امروز</th><th scope="col">سقف درخواست در روز</th><th scope="col">سقف توکن در روز</th><th scope="col">حافظه (ساعت)</th><th scope="col">حافظهٔ پرامپت</th></tr></thead>
       <tbody>{view.purposes.map(p => { const v = form.purposes[p.id as keyof UsagePolicy['purposes']], usage = view.today[p.id] || { requests: 0, tokens: 0 }; return <tr key={p.id}>
         <th scope="row">{p.label}</th>
-        <td>{fa(usage.requests)} درخواست{usage.tokens ? ` · ${fa(usage.tokens)} توکن` : ''}</td>
+        <td>{fa(usage.requests)} درخواست{usage.tokens ? ` · ${fa(usage.tokens)} توکن ثبت‌شده` : ''}{usage.reservedTokens ? <small>{fa(usage.reservedTokens)} توکن رزروشده</small> : null}</td>
         <td><input className="input num" type="number" min={0} aria-label={`سقف درخواست روزانهٔ ${p.label}`} value={v.dailyRequests} onChange={e => setPurpose(p.id, { dailyRequests: num(e.target.value) })} /></td>
         <td><input className="input num" type="number" min={0} aria-label={`سقف توکن روزانهٔ ${p.label}`} value={v.dailyTokens} onChange={e => setPurpose(p.id, { dailyTokens: num(e.target.value) })} /></td>
         <td><input className="input num" type="number" min={0} max={720} aria-label={`حافظهٔ پاسخ ${p.label} به ساعت`} value={v.cacheHours} onChange={e => setPurpose(p.id, { cacheHours: num(e.target.value) })} /></td>

@@ -14,7 +14,7 @@ import { readAiRoutes, resolveAiRoute } from './routing'
 import { AiError } from './error'
 import { credentialPoolReady, generateWithCredentialPool } from './credentials'
 import { providerJson } from './provider-json'
-import { bounded, cachedAnswer, enforceCeiling, rememberAnswer, usagePolicy } from './usage'
+import { bounded, cachedAnswer, rememberAnswer, reserveAiBudget, usagePolicy } from './usage'
 export { AiError } from './error'
 
 const KEY = 'ai.config.v1'
@@ -84,7 +84,7 @@ export async function generate(prompt: Prompt, config?: AiConfig, purpose?: AiPu
  * purpose's cache time is answered from the cache without a provider call (ai/server/usage).
  */
 export async function generateApi(prompt: Prompt, settings: AiConfig, options: { support?: boolean; signal?: AbortSignal; purpose?: AiPurpose } = {}): Promise<AiResult> {
-  // An unreadable usage policy means no ceiling and no cache for this request, never a refused one.
+  // Cache is optional. Admission reads the authoritative ceiling on every paid request.
   const policy = await bounded(usagePolicy(), options.signal)
   const cache = await cachedAnswer(options.purpose, { purpose: options.purpose || '', provider: settings.provider, model: effectiveModel(settings), baseUrl: effectiveBaseUrl(settings), system: prompt.system, user: prompt.user, maxTokens: prompt.maxTokens, json: prompt.json }, policy, options.signal)
   if (cache.answer) return { ...cache.answer }
@@ -97,7 +97,9 @@ export async function generateApi(prompt: Prompt, settings: AiConfig, options: {
 async function generateApiUncached(prompt: Prompt, settings: AiConfig, options: { support?: boolean; signal?: AbortSignal; purpose?: AiPurpose } = {}, policy?: Awaited<ReturnType<typeof usagePolicy>> | null): Promise<AiResult> {
   if (settings.provider === 'economy') return (await import('./economy')).generateEconomy(prompt, settings, options, (p, s, o) => generateApiUncached(p, s, o, policy))
   const model = effectiveModel(settings)
-  await enforceCeiling(options.purpose, { provider: settings.provider, model }, policy, options.signal)
+  const maxOutput = settings.provider === 'anthropic' && options.support !== true ? Math.max(prompt.maxTokens, 16000) : prompt.maxTokens
+  const tokenEstimate = Buffer.byteLength(prompt.system) + Buffer.byteLength(prompt.user) + 32 + maxOutput
+  const reservation = await reserveAiBudget(options.purpose, { provider: settings.provider, model }, tokenEstimate, options.signal)
   // Claude caches a prompt only where it is marked; the OpenAI-style services cache a repeated prefix by themselves.
   const promptCache = !!(options.purpose && policy?.purposes[options.purpose]?.promptCache)
   const observed = await observeAi({ purpose: options.purpose, provider: settings.provider, model }, async (attempt, usage) => {
@@ -118,7 +120,7 @@ async function generateApiUncached(prompt: Prompt, settings: AiConfig, options: 
     try { apiKey = decryptPanelCredential(settings.apiKey) } catch { throw new AiError('کلید API قابل خواندن نیست؛ دوباره آن را ذخیره کنید') }
     if (!apiKey && !keylessAi(settings.provider)) throw new AiError('ابتدا کلید API سرویس را در تنظیمات دستیار وارد کنید')
     return { text: await call(apiKey), model, provider: settings.provider, usage: reported }
-  })
+  }, reservation)
   return { ...observed.value, observationId: observed.observationId }
 }
 
