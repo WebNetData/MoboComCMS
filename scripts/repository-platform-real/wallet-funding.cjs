@@ -49,7 +49,12 @@ async function invoiceViews(ctx, output, screenshots) {
     }
     await expect(html).toHaveAttribute('data-theme',desired)
     await expect(p.getByRole('link',{name:/بازگشت به کیف پول/})).toHaveAttribute('href','/dashboard/wallet')
-    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'invoice overflows viewport')
+    const geometry=await p.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].map(el=>({tag:el.tagName,className:typeof el.className==='string'?el.className:'',left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width})).filter(el=>el.left< -1||el.right>innerWidth+1).slice(0,20)}))
+    if(geometry.documentWidth>geometry.viewport){
+      await capture(p,output,`funding-invoice-${width}-${desired}-overflow.png`)
+      fs.writeFileSync(path.join(output,'funding-overflow.json'),JSON.stringify(geometry,null,2))
+    }
+    assert(geometry.documentWidth<=geometry.viewport,'invoice overflows viewport: '+JSON.stringify(geometry))
     await p.evaluate(axe.source)
     const result=await p.locator('.invoice-page').evaluate(async el=>window.axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}))
     assert.deepEqual(result.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)})),[],'invoice accessibility')
