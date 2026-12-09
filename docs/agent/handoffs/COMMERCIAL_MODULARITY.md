@@ -1,5 +1,10 @@
 ## Customer subscription history — 2026-12-09
 
+Published [PR577](https://github.com/WebNetData/MoboComCMS/pull/577) to `main`,
+initial head3d39d43c. GitHub verified OPEN/non-draft and MERGEABLE/CLEAN with no
+hosted checks dispatched. Owner merges; this publication note is documentation
+only and accepted customer/payment/UI code remains9643f58b.
+
 Owner requested continuing after merging PR576/main35d72a63. Authoritative source
 `.mobocom/commercial-platform-customer-20261209`, branch
 `feat/platform-customer-receipts-2026-12-09`; final tested source9643f58b.
