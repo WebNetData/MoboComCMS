@@ -1,3 +1,7 @@
+## Wallet-funded subscription integration — 2026-12-09
+
+PARTIAL bounded funded checkout: local synthetic HTTP/DB/browser integration passed, but independent final review and final SAST exit are BLOCKED; live bank/public sale remain unverified. Draft PR only. [Executed evidence](../specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
+
 ## Account license state reliability — 2026-12-09
 
 GOOD bounded local license-state reliability; commercial launch PARTIAL. Reproduced actual stale-read failure, then verified corrected late-response protection, GET recovery, real rejected/lost release responses and duplicate-click suppression;12 themed/width whole-portal axe views and3 state captures.57units/HTTP/connected PG/full types passed, original data retained, salesOFF. [Executed evidence](../specs/core-magazine-commercial/license-state-validation-2026-12-09.json).

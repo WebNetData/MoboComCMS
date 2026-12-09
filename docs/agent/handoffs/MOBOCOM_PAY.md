@@ -1,3 +1,7 @@
+## Wallet-funded subscription integration — 2026-12-09
+
+Bounded local Wallet-funded subscription integration executed successfully using actual application HTTP/PostgreSQL and a simulated bank; actual salesOFF. Independent final Qwen review is unavailable (upstream failures), so merge readiness remains BLOCKED and PR must remain DRAFT. No live-bank or release claim. Final SAST CLI exit is also unverified after bounded timeouts; JSON0 is not a passed exit. 61units,5 related PG suites plus license/checkout/history/full types, real top-up->purchase and failed/replayed callbacks passed. Preserve existing atomic settlement and money guards; final review blocks merge. [Acceptance](COMMERCIAL_MODULARITY.md#wallet-funded-subscription-integration--2026-12-09).
+
 ## Account license state reliability — 2026-12-09
 
 Client-only license GET sequencing and checked release-site outcomes preserve Repository/Wallet ownership and all server/money contracts. Real negative stale-read regression failed as expected; fixed real HTTP/browser passed without POST replay, with actual Origin403/committed-response-loss and separately asserted activation/financial state.57units/HTTP,31 connected financial/receipt groups,3 license suites/full types passed. Actual salesOFF; full Pay/live funding remains separate. [Acceptance](COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).
