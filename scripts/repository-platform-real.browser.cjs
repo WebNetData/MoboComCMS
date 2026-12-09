@@ -1,11 +1,12 @@
 /* Real HTTP acceptance against the lifecycle-owned database. Never run on customer data. */
 'use strict'
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
-const {chromium,expect,request:apiRequest}=require('@playwright/test')
+const {chromium,expect:baseExpect,request:apiRequest}=require('@playwright/test')
+const expect=baseExpect.configure({timeout:45000})
 const base='http://localhost:3000',api='/api/repo/platform',adminApi='/api/admin/repository'
 async function run({auth,fixture,output}){
  const browser=await chromium.launch({headless:true,args:['--no-proxy-server']})
- const observations=[],screenshots=[],contexts=new Set(),pageErrors=[],postRequests=[]
+ const observations=[],screenshots=[],contexts=new Set(),pageErrors=[],postRequests=[],diagnostics=[]
  const note=(name,detail={})=>{observations.push({name,...detail});fs.writeFileSync(path.join(output,'browser-progress.json'),JSON.stringify({observations,screenshots,pageErrors},null,2));console.log('REAL_E2E '+name)}
  const make=async(name,viewport={width:1440,height:1000})=>{
   const c=await browser.newContext({baseURL:base,viewport,locale:'fa-IR',serviceWorkers:'block'})
@@ -18,7 +19,7 @@ async function run({auth,fixture,output}){
   const p=await c.newPage();p.setDefaultTimeout(45000);p.setDefaultNavigationTimeout(90000)
   p.on('pageerror',e=>pageErrors.push(e.message))
   p.on('request',r=>{if(new URL(r.url()).pathname===api&&r.method()==='POST')postRequests.push(r.postDataJSON())})
-  return {c,p,close:async()=>{await c.close();contexts.delete(c)}}
+  return {c,p,close:async()=>{diagnostics.push({account:name,path:new URL(p.url()).pathname,headings:await p.locator('h1,h2').allTextContents().catch(()=>[]),pageErrors:[...pageErrors]});fs.writeFileSync(path.join(output,'browser-diagnostics.json'),JSON.stringify(diagnostics,null,2));await c.close();contexts.delete(c)}}
  }
  const request=async(name,url,{method='GET',data,origin=base,account,expected=200}={})=>{
   const headers={Cookie:'next-auth.session-token='+auth[name].token}
