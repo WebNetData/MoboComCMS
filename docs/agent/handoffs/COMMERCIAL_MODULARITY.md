@@ -1818,3 +1818,62 @@ JSON and rollback reverts only the audit script and its tests.
 
 This improves the evidence for the owner and license review. Commercial
 distribution and live payment acceptance remain pending.
+
+## Hosted commercial acceptance — 2026-12-10
+
+The owner selected hosting by MoboCom for the first single-site Core + Magazine
+offer. Its operating procedure, matching and sales stop are in
+[Hosted Launch](../../specs/core-magazine-commercial/HOSTED_LAUNCH.md).
+The local acceptance source is merged main
+`12e5d2aa419eaadef678f851a37e7631596fc302` after PR 583.
+The branch is `docs/hosted-commercial-acceptance-2026-12-10` in
+`.mobocom/commercial-hosted-20261210`.
+
+- `node scripts/run-pg-checks.cjs --pay` passed all 22 suites after the
+  299 committed migrations on a fresh PostgreSQL 17 database. The separate
+  `pay-center-upgrade.connected.cjs` check passed with populated old settlement
+  history, retained totals and a prior approval that remained completable.
+  Both ran in the existing Docker as UID 1000 on disposable non-superuser
+  database roles. Temporary workspaces, databases and roles were removed.
+- Architecture, security, migration manifest and 15 package/inventory checks
+  passed. The manifest has five unreleased migrations. No release seal or target
+  migration was performed.
+- Comparison to `efbf1840`, the source of the funded-checkout browser run,
+  found only docs, derived AI knowledge and publisher audit changes. The
+  existing browser and PostgreSQL evidence still covers the same purchase
+  and callback source. The bank used for that run was simulated.
+- Qwen Thinking reviewed the hosted acceptance sequence through the existing
+  Bridge, with exit 0 and `run_result: completed`. It called out target
+  configuration, operator handoff, bank acceptance, reconciliation and
+  shutdown. The runbook addresses these as distinct steps. The model
+  did not execute the checks.
+
+Preflight accepted the synthetic production-shaped configuration and rejected
+the fixture's localhost HTTP URL. That command checks environment shape, not
+production configuration or provider authentication. An initial build
+preparation attempt stopped before running the build and cleaned up. The
+4 GiB Node heap run exhausted its heap and returned exit 1. Its private
+build workspace was removed. The bounded second run used a 6 GiB Node heap
+in a fresh copy of the exact source, UID 1000 and a minimal synthetic build
+environment. `npm run build:postgres` exited 0 after TypeScript, 136 static
+pages and runtime tracing. The trace check reported 1,052 manifests and
+excluded runtime storage. Build elapsed 337.9 seconds including preparation
+and cleanup. The expected warning about the fixture database at loopback
+port 1 is recorded because the build had no production datasource. No package
+was signed, distributed or deployed.
+
+Actual sale remains off. The remaining verification requires the selected
+hosted destination and controlled provider acceptance with the owner. The
+operator keeps the sale disabled on any financial mismatch and retains
+previous entitlements and transaction history. No customer installer is part
+of this offer. The branch records an operating decision and local evidence,
+with no purchase, provisioning, API, schema or financial changes.
+
+The owner supplied `https://mobocom.net/` as the hosted destination.
+Unauthenticated HTTPS GETs validated the certificate and observed HSTS.
+The readiness endpoint returned 200 with `ok: true`. The homepage,
+`/dashboard/licenses` and `/api/repo/platform` returned 503. The platform API
+returned the explicit site-maintenance error. The customer flow is therefore
+unavailable on the target while maintenance is active. The check used no
+session or credentials. Destination configuration, deployed revision and the
+live gateway still need separate acceptance.

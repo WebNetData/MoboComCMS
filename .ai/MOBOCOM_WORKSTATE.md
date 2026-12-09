@@ -1,3 +1,12 @@
+## Hosted commercial acceptance — 2026-12-10
+
+Owner selected MoboCom-hosted delivery for the first Core + Magazine offer.
+The launch runbook records the existing controls, financial reconciliation
+and sales stop. All 22 Pay suites, populated historical settlement upgrade,
+and PostgreSQL production build passed locally. The target mobocom.net serves
+maintenance 503 on customer routes. The local sale remains off.
+[Evidence and remaining target checks](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#hosted-commercial-acceptance--2026-12-10).
+
 ## Installed dependency notice evidence — 2026-12-10
 
 PR 582 merged. The publisher audit now records notice hashes and the exact

@@ -1,3 +1,12 @@
+## مدل عرضهٔ اول موبوکام · تصمیم مالک ۲۰۲۶-۱۲-۱۰
+
+مالک میزبانی توسط موبوکام را برای عرضهٔ اول Core + Magazine انتخاب کرد.
+مشتری اشتراک استفاده از یک سایت میزبانی‌شده را تهیه می‌کند و تیم موبوکام
+عملیات تحویل را انجام می‌دهد. بستهٔ نصب برای واگذاری به مشتری خارج از این
+عرضه است. قیمت‌های تأییدشده و مسیر Wallet/Billing/Repository در
+[راهنمای عرضهٔ میزبانی‌شده](../specs/core-magazine-commercial/HOSTED_LAUNCH.md)
+ثبت شده‌اند. انتخاب مدل عرضه، تأیید مقصد تولید یا مجوز فعال‌سازی فروش نیست.
+
 ## Commercial continuation and local review — owner2026-12-08
 
 Continue the existing private Core + Magazine pilot through the current Repository
