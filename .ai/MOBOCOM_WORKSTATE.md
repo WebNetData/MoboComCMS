@@ -1,3 +1,11 @@
+## Signed distribution baseline and current payload — 2026-12-10
+
+PRs 580 and 581 are merged. Verified the published 1.7.39 package (6,082 files)
+and inventoried the local unsigned payload of main `07b34ddb` (6,310 files).
+Corrected the classification of dated validation JSON. Fourteen tests passed
+on Windows and in Docker. The exact final distribution and commercial rights
+remain pending. [Evidence](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#signed-distribution-baseline-and-current-payload--2026-12-10).
+
 ## Wallet-funded subscription PR 580 closeout — 2026-12-10
 
 Local acceptance passed for the wallet-funded checkout. Independent Qwen QA found no demonstrated blocker in the reviewed source. Semgrep 1.180.0 exited 0 with zero findings and errors over the 11 byte-matched inputs. The existing browser and PostgreSQL evidence applies to the same executable source. Original Docker data and sales-off settings were verified again. The owner retains merge control. Live bank and public sale remain outside this acceptance. [Evidence](../docs/specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
