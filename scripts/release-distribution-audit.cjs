@@ -22,6 +22,7 @@ const fontNotices = {
   editor: 'public/fonts/editor/LICENSES.md',
 }
 const namedNotices = new Set([...Object.values(fontNotices), 'docs/map-data.md'])
+const specValidationReport = /^docs\/specs\/.+-validation-\d{4}-\d{2}-\d{2}\.json$/
 // The hashed names are declared in src/app/fonts.css. A new subset needs attribution evidence.
 const interSubsets = new Set([
   'ba9851c3c22cd980-s.woff2', '21350d82a1f187e9-s.woff2', 'c5fe6dc8356a8c31-s.woff2',
@@ -87,7 +88,8 @@ function identifyAssets(files) {
   const present = new Set(files.map(row => row.path))
   const shippedNotice = candidate => present.has(candidate) ? candidate : null
   for (const file of files) {
-    if (namedNotices.has(file.path) || isNoticeDocument(path.posix.basename(file.path)) || file.path.startsWith('public/core/licenses/')) notices.push(file)
+    if (namedNotices.has(file.path) || file.path.startsWith('public/core/licenses/') ||
+        (!specValidationReport.test(file.path) && isNoticeDocument(path.posix.basename(file.path)))) notices.push(file)
     else if (fontFile.test(file.path)) fonts.push({ ...file, notice: shippedNotice(fontNotice(file.path)) })
     else if (file.path.startsWith('public/flags/')) flags.push({ ...file, notice: shippedNotice('public/flags/LICENSE.txt') })
     else if (file.path.startsWith('public/')) otherAssets.push(file)

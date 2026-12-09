@@ -1724,3 +1724,54 @@ partial, with sales off and live provider acceptance outstanding.
 Rollback reverts the inventory script and its regression test. The scope is a
 publisher report, with no product, database, release artifact or runtime
 configuration changes.
+
+## Signed distribution baseline and current payload — 2026-12-10
+
+PR 580 merged as `578e6888` and PR 581 as `07b34ddb`. The current
+audit targets merged main `07b34ddb408038b19faae209cb42db0711b10114`.
+The existing GitHub v1.7.39 package has a signed manifest for
+`5fe90db239b61de4888dbe19b869a3abd1257c07`. Its envelope SHA-256
+`049ff339fbdf7d6346327ab5e2fcf602511e75076ed8068db04f75b4a9439b8f`
+matched the published digest and checksums. Ed25519 verification used the
+public-key fingerprint already recorded for 1.7.38.
+
+Built an unsigned local payload from the current merged commit using
+`git archive` and the existing `deploy/ubuntu/release-extract.py pack`
+filter. Inventoried both payloads without installing them. The signed release
+has 6,082 files. The current payload has 6,310 files, including 228 additions
+and 313 changed files compared with the signed release. Both report version
+1.7.39. The current payload is a distinct source snapshot and its file evidence
+cannot be attributed to the published release. Both passed the checked archive
+boundaries for runtime data, environment files, private-key file extensions,
+development metadata, and installed npm trees.
+
+| Evidence | Signed 1.7.39 | Current unsigned payload |
+| --- | ---: | ---: |
+| Notice candidates after classification | 5 | 6 |
+| Fonts linked to included notices | 22/22 | 22/22 |
+| Flags linked to included notices | 23/23 | 23/23 |
+| Production lock paths | 560 | 581 |
+| Production paths flagged for review | 74 | 74 |
+
+The sixth notice in the current payload covers the source editor. The first
+audit counted a dated app license-state validation report as a seventh notice.
+The regression reproduced it and the audit now excludes dated validation JSON
+under spec directories, including nested specs, from notice discovery. The
+actual report remains in the payload. JSON notice names, explicit attributions,
+installed-package scanning and release packing are unchanged. All 14 focused
+inventory and release-envelope tests passed on Windows and as UID 1000 in the
+existing `mobocom-app`. Qwen Thinking reported exit 0 and
+`run_result: completed` with no confirmed functional blocker in the diff.
+
+In the existing local Docker, the lock matches the current payload. The five
+installed packages whose manifests omit a license declaration have a regular
+`LICENSE` file: buildcheck, cpu-features, gradient-parser, png-js and ssh2.
+TinyMCE 8.9.3 contains both its referenced `license.md` and `notices.txt`.
+The file names and SHA-256 were read as UID 1000. Their presence does not
+resolve terms, license options or obligations. The npm tree is installed
+separately from both audited source payloads.
+
+Commercial approval remains pending for the dependency terms and notices on
+the exact final distribution, rights for other assets, and the live payment
+boundary. Sales remain off. This slice changes the publisher-side report
+only. Reverting the script and test restores the earlier discovery behavior.

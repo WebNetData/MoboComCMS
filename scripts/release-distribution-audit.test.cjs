@@ -131,6 +131,16 @@ test('notice inventory excludes similarly named implementation files', () => {
   assert.deepEqual(identifyAssets(files).notices.map(file => file.path), documents)
 })
 
+test('commercial validation reports remain archive evidence, not license notices', () => {
+  const pattern = 'docs/specs/core-magazine-commercial/'
+  const files = [
+    { path: pattern + 'license-state-validation-2026-12-09.json' },
+    { path: pattern + 'NOTICE.json' },
+    { path: 'vendor/LICENSE.json' },
+  ]
+  assert.deepEqual(identifyAssets(files).notices, files.slice(1))
+})
+
 test('known content-hashed subsets link to their family notices and unknown hashes stay unresolved', () => {
   const interNotice = 'public/fonts/Inter-LICENSE.txt'
   const vazirmatnNotice = 'public/fonts/Vazirmatn-LICENSE.txt'
