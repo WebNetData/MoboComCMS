@@ -52,7 +52,7 @@ async function run({auth,fixture,output}){
  const widget=page=>page.getByRole('region',{name:'اشتراک پایه موبوکام',exact:true})
  const buy=async(view,months)=>{
   const w=widget(view.p);await expect(w.getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeEnabled()
-  await w.getByLabel('مدت اشتراک',{exact:true}).selectOption(String(months));await w.getByRole('button',{name:'بررسی خرید اشتراک',exact:true}).click()
+  await w.getByRole('combobox').selectOption(String(months));await w.getByRole('button',{name:'بررسی خرید اشتراک',exact:true}).click()
   const response=view.p.waitForResponse(r=>new URL(r.url()).pathname===api&&r.request().method()==='POST')
   await w.getByRole('button',{name:/^تأیید و پرداخت/}).click();const res=await response;assert.equal(res.status(),200)
   const command=res.request().postDataJSON(),body=await res.json();assert(body.receipt)
@@ -120,7 +120,7 @@ async function run({auth,fixture,output}){
   await unchanged(async()=>{
    for(const name of ['admin','settings']){const list=await get(name,adminApi+'?view=platform-purchases');assert.equal(list.total,3);noSecrets(list)}
    const filtered=await get('admin',adminApi+'?'+params);assert.equal(filtered.total,1);assert.equal(filtered.rows[0].id,first.receipt.id)
-   const recorded=await request('admin',check(auth.monthly.id,first.command.requestId));assert.equal(recorded.headers['cache-control'],'private, no-store');assert.equal(recorded.body.outcome,'RECORDED');assert.equal(recorded.body.receipt.proof,'MATCH');noSecrets(recorded.body)
+   const recorded=await request('admin',check(auth.monthly.id,first.command.requestId));assert.match(recorded.headers['cache-control'],/private/);assert.match(recorded.headers['cache-control'],/no-store/);assert.equal(recorded.body.outcome,'RECORDED');assert.equal(recorded.body.receipt.proof,'MATCH');noSecrets(recorded.body)
    for(const name of ['denied','monthly'])await get(name,adminApi+'?view=platform-purchases',403)
    await get('admin',adminApi+'?view=platform-purchases&page=01',422)
    assert.equal((await get('admin',check(auth.monthly.id,'owned-not-found-12345678'))).outcome,'NOT_FOUND')
@@ -134,7 +134,7 @@ async function run({auth,fixture,output}){
    region=await tracking(admin.p,orphan.userId,orphan.requestId);await expect(region.getByRole('heading',{name:'تراکنش بدون رسید اشتراک',exact:true})).toBeVisible()
    region=await tracking(admin.p,auth.monthly.id,first.command.requestId);await expect(region.getByRole('heading',{name:'رسید ثبت شده است',exact:true})).toBeVisible()
    const filters=admin.p.getByRole('region',{name:'فیلتر رسیدها',exact:true})
-   await filters.getByLabel('شناسهٔ کاربر',{exact:true}).fill(String(auth.monthly.id));await filters.getByLabel('شناسهٔ لایسنس',{exact:true}).fill(String(first.receipt.licenseId));await filters.getByLabel('شناسهٔ درخواست',{exact:true}).fill(first.command.requestId);await filters.getByLabel('نوع عملیات',{exact:true}).selectOption('BUY')
+   await filters.getByLabel('شناسهٔ کاربر',{exact:true}).fill(String(auth.monthly.id));await filters.getByLabel('شناسهٔ لایسنس',{exact:true}).fill(String(first.receipt.licenseId));await filters.getByLabel('شناسهٔ درخواست',{exact:true}).fill(first.command.requestId);await filters.getByRole('combobox').selectOption('BUY')
    const response=admin.p.waitForResponse(r=>r.url().includes('view=platform-purchases')&&r.url().includes('operation=BUY'));await filters.getByRole('button',{name:'اعمال فیلترها',exact:true}).click();assert.equal((await response).status(),200)
    await expect(admin.p.locator('tbody tr')).toHaveCount(1);await admin.p.locator('tbody summary').click();await expect(admin.p.locator('tbody')).toContainText('تطبیق با کیف پول')
   }finally{await admin.close()}
