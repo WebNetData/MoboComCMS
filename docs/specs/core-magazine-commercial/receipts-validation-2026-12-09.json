@@ -6,10 +6,12 @@
   "branch": "feat/platform-receipts-real-e2e-2026-12-09",
   "status": "bounded local receipt/history and real HTTP E2E accepted; commercial launch remains partial",
   "originalSite": {
-    "sourceCommit": "2c511668069c467e7d9462dda50517570ccca85a",
+    "sourceCommit": "19180a02aaf8813e6d389ed958dbea38a3736af2",
+    "testedSourceCommit": "2c511668069c467e7d9462dda50517570ccca85a",
+    "postTestChangesOnlyDocumentationAndDerivedKnowledge": true,
     "containerId": "9d8afdda45d88ac7dcbebd808ef7d791a1210b4df7e1cea922cefd9fa6764a10",
     "matchedInputs": 5419,
-    "lineEndingOnly": 112,
+    "lineEndingOnly": 111,
     "contentMismatches": 0,
     "saleEnabled": false,
     "priceRowAbsent": true,
@@ -216,6 +218,17 @@
     "privateGuardRemovalRegressionCaught": true,
     "restoredGuardPositiveRunPassed": true,
     "architectureSecurityAuditSchemaMoneyGates": "passed",
+    "sourceSyntaxImports": {
+      "exitCode": 0,
+      "files": 3849,
+      "environment": "installed Docker dependencies"
+    },
+    "releaseManifest": {
+      "exitCode": 0,
+      "releases": 41,
+      "unreleasedMigrations": 5
+    },
+    "additionalOwnedReceiptCheckSnapshotsRemoved": 4,
     "gitleaksFindings": 0,
     "semgrep": {
       "rules": 3,
