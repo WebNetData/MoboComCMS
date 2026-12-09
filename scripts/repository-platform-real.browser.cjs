@@ -168,7 +168,10 @@ async function run({auth,fixture,output}){
      const historyAxe=await history.evaluate(async el=>window.axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}))
      assert.deepEqual(historyAxe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'customer history accessibility')
     }
-    const file=path.join(output,`${name}-${width}-${desired}.png`);await view.p.screenshot({path:file,fullPage:true,mask:[view.p.locator('.pr-actions code')]})
+    await view.p.evaluate(()=>window.scrollTo(0,0))
+    await expect.poll(()=>view.p.evaluate(()=>window.scrollY)).toBe(0)
+    const file=path.join(output,`${name}-${width}-${desired}.png`)
+    await view.p.screenshot({path:file,fullPage:true,caret:'initial',style:'.pr-actions code { visibility: hidden !important; }',mask:[view.p.locator('.pr-actions code')]})
     screenshots.push({surface:name,width,theme:desired,file:path.basename(file),sha256:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),axeViolations:0})
    }finally{await view.close()}
   }
