@@ -1,3 +1,10 @@
+## AI management quotation follow-up — 2026-12-10
+
+The existing AI management desk and sales board share a scoped filter for
+sent, usable quotations without orders. The change follows the public-site
+opening and keeps customer follow-up inside CRM. See the [AI management
+handoff](../docs/agent/handoffs/AI_MANAGEMENT.md#shared-quotation-follow-up--2026-12-10).
+
 ## Hosted commercial acceptance — 2026-12-10
 
 Owner selected MoboCom-hosted delivery for the first Core + Magazine offer.

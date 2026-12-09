@@ -41,7 +41,7 @@ export function opportunityTargetDay(value: unknown) {
 }
 
 type Owner = 'all' | 'mine' | 'unassigned' | number
-export type OpportunityFilters = { userId?: number; stage?: OpportunityStage; owner?: Owner; stale?: boolean; page: number }
+export type OpportunityFilters = { userId?: number; stage?: OpportunityStage; owner?: Owner; stale?: boolean; awaitingQuotation?: boolean; page: number }
 
 export function opportunityFilters(params: URLSearchParams): OpportunityFilters {
   const userId = params.has('userId') ? Number(params.get('userId')) : undefined
@@ -51,5 +51,5 @@ export function opportunityFilters(params: URLSearchParams): OpportunityFilters 
   const owner = scope === undefined || scope === 'all' || scope === 'mine' || scope === 'unassigned' ? scope : Number(scope)
   if ((userId !== undefined && !validFollowUpId(userId)) || !validFollowUpId(page) || page > 1_000_000 ||
       (stage && !isOpportunityStage(stage)) || (typeof owner === 'number' && !validFollowUpId(owner))) throw new ChatError('فیلتر فرصت فروش معتبر نیست')
-  return { userId, stage: stage as OpportunityStage | undefined, owner, stale: params.get('stale') === '1', page }
+  return { userId, stage: stage as OpportunityStage | undefined, owner, stale: params.get('stale') === '1', awaitingQuotation: params.get('awaitingQuotation') === '1', page }
 }

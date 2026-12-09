@@ -42,10 +42,11 @@ function SalesDesk() {
   const [dismissedSource, setDismissedSource] = useState('')
   const stage = params.get('stage') || ''
   const stale = params.get('stale') === '1'
+  const awaitingQuotation = params.get('awaitingQuotation') === '1'
   const owner = params.get('owner') || 'mine'
   const page = params.get('page') || ''
   const sourceKey = hasSource ? `${source}:${sourceId}` : ''
-  const key = `${userId || ''}:${stage}:${owner}:${page}:${stale}:${reload}`
+  const key = `${userId || ''}:${stage}:${owner}:${page}:${stale}:${awaitingQuotation}:${reload}`
   const current = result?.key === key ? result : null
   const data = current?.data
   const filterOptions = data ?? result?.data
@@ -53,6 +54,7 @@ function SalesDesk() {
   if (userId) listQuery.set('userId', String(userId))
   if (stage) listQuery.set('stage', stage)
   if (stale) listQuery.set('stale', '1')
+  if (awaitingQuotation) listQuery.set('awaitingQuotation', '1')
   listQuery.set('owner', owner)
   if (page) listQuery.set('page', page)
   const listRequest = listQuery.toString()
@@ -133,7 +135,9 @@ function SalesDesk() {
     <section className={styles.panel} aria-labelledby="sales-report-heading" aria-busy={!current}>
       <h2 id="sales-report-heading">گزارش فرصت‌ها</h2>
       {!current && <p role="status">در حال دریافت فرصت‌ها…</p>}
-      {current?.error && <p role="alert">{current.error} <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReload(value => value + 1)}>تلاش دوباره</button></p>}
+      {current?.error && <p role="alert">{current.error} <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReload(value => value + 1)}>تلاش دوباره</button>{' '}
+        {awaitingQuotation && <Link className="sa-link" href={href(query, { awaitingQuotation: '', page: '' })}>بازگشت به تابلوی فرصت‌ها</Link>}
+      </p>}
       {data && <dl className={styles.summary}>
         {stageEntries.map(([value, label]) => <div key={value}><dt>{label}</dt><dd>{fa(data.stats.counts[value] || 0)}</dd></div>)}
         <div><dt>راکد بیش از ۱۴ روز</dt><dd>{fa(data.stats.stale)}</dd></div>
@@ -155,12 +159,14 @@ function SalesDesk() {
         <label>مرحله<select className="input" aria-label="فیلتر مرحله" value={stage} onChange={event => changeFilter({ stage: event.target.value })}><option value="">همهٔ مراحل</option>{stageEntries.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {filterOptions.canManage && <label>مسئول<select className="input" aria-label="فیلتر مسئول" value={owner} onChange={event => changeFilter({ owner: event.target.value === 'mine' ? '' : event.target.value })}><option value="mine">فرصت‌های من</option><option value="all">همهٔ مسئولان</option><option value="unassigned">بدون مسئول</option>{filterOptions.staff.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label>}
         <button className="btn btn-ghost" type="button" aria-pressed={stale} onClick={() => changeFilter({ stale: stale ? '' : '1' })}>فرصت‌های راکد</button>
+        {filterOptions.commerce && <button className="btn btn-ghost" type="button" aria-pressed={awaitingQuotation} onClick={() => changeFilter({ awaitingQuotation: awaitingQuotation ? '' : '1' })}>پیش‌فاکتورهای قابل پیگیری</button>}
         {userId && <Link className="sa-link" href={href(query, { userId: '', create: '' })}>نمایش همهٔ مشتریان</Link>}
       </div>
     )}
     {data && <>
       <section aria-labelledby="sales-board-heading"><h2 id="sales-board-heading">تابلوی فرصت‌ها</h2>
-        <div className={styles.stages}>{stageEntries.filter(([value]) => !stage || value === stage).map(([value, label]) => {
+        {awaitingQuotation && !data.rows.length && <p className={styles.muted}>فرصتی با پیش‌فاکتور قابل پیگیری در این فیلتر وجود ندارد.</p>}
+        <div className={styles.stages}>{stageEntries.filter(([value]) => (!stage || value === stage) && (!awaitingQuotation || data.stats.counts[value] > 0)).map(([value, label]) => {
           const items = data.rows.filter(row => row.stage === value)
           return <section className={styles.stage} key={value} aria-labelledby={`stage-${value}`}>
             <h3 id={`stage-${value}`}>{label}<span>{fa(data.stats.counts[value] || 0)}</span></h3>

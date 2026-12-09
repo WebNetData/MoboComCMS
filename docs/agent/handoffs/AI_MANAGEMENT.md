@@ -1,5 +1,41 @@
 # AI management desk — 2026-11-27
 
+## Shared quotation follow-up — 2026-12-10
+
+The CRM section now shows opportunities with a shared, open, unexpired
+quotation and no linked order. The count is per opportunity. A direct link
+opens the same predicate on the sales board, with the current assignment
+scope, stage filter, stale filter and pagination. The signal reflects the
+stored sharing and order lifecycle. Staff still check the latest customer
+conversation before following up.
+
+CRM and Store must be active. The server requires CRM access and
+`orders.manage`. Managers can see all eligible opportunities and other staff
+see their own assignments. The existing model evidence contains the count and
+fixed diagnostic fields. Review history keeps the existing finding and link
+format. This slice adds no schema change and sends no messages automatically.
+Reverting the change removes the live signal and board filter. Saved review
+findings remain visible through the existing review history.
+
+Verification on 2026-12-10 used the existing `mobocom-local` application.
+All migrations applied to a disposable PostgreSQL database owned by a
+non-superuser. The checkout had no `.env` and checks ran as UID 1000.
+The five connected suites for AI management, management reviews and
+actions, CRM opportunities and quotation lifecycle passed. The new cases
+cover distinct counts, permission and module state, shared and unshared
+quotes, expiry, cancellation, order conversion, closed opportunities
+and bounded model evidence. TypeScript, source, architecture and security
+checks passed.
+
+Actual Edge at 1440 px light and 390 px dark followed the desk link,
+checked the filtered rows and toggled the filter on the sales board.
+RTL, overflow, scoped axe and browser error checks passed. The restricted
+staff fixture received HTTP 403 for the filter and saw no quotation signal.
+React Doctor reported zero errors and three warnings in the existing board
+component, including two guarded fetch state updates. The six runtime files
+matched the checkout byte for byte. Browser fixtures and the disposable
+database were cleaned up. The connected model response used a fixture.
+
 ## Stale CRM sales opportunities — 2026-11-28
 
 Continue the AI management platform in `.mobocom/ai-crm-sales-signals` on
@@ -38,8 +74,8 @@ Checks used a local development server and no live model provider. The
 preview and disposable database were stopped after verification. The
 application and documentation changes are a local worktree diff.
 
-Next coverage: assess shared, open quotations awaiting a customer response
-through CRM's quotation projection and its existing Store permission gate.
+The [shared quotation follow-up](#shared-quotation-follow-up--2026-12-10)
+continues this work using the existing Store permission gate.
 
 ## Reviewed actions for Support, Store and Pay
 
