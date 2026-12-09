@@ -1,6 +1,10 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
-const { buildDependencyInventory, identifyAssets } = require('./release-distribution-audit.cjs')
+const { createHash } = require('node:crypto')
+const fs = require('node:fs/promises')
+const os = require('node:os')
+const path = require('node:path')
+const { buildDependencyInventory, identifyAssets, installedTree } = require('./release-distribution-audit.cjs')
 
 function lock(packages) {
   return {
@@ -77,6 +81,50 @@ test('installed evidence records presence and lock disagreements without assumin
   assert.equal(entries.get('node_modules/editor').review, 'license-reference')
   assert.equal(entries.get('node_modules/unexpected').lockStatus, 'missing')
   assert.equal(entries.get('node_modules/unexpected').review, 'missing-license')
+})
+
+test('installed evidence binds exact notice bytes and reports unresolved references', async (t) => {
+  const temp = await fs.realpath(os.tmpdir())
+  const root = await fs.mkdtemp(path.join(temp, 'mobocom-notice-test-'))
+  t.after(async () => {
+    assert.equal(path.dirname(await fs.realpath(root)), temp)
+    await fs.rm(root, { recursive: true })
+  })
+  const fixture = async (name, license, contents = {}) => {
+    const directory = path.join(root, name)
+    await fs.mkdir(directory)
+    await fs.writeFile(path.join(directory, 'package.json'), JSON.stringify({ name, version: '1.0.0', license }))
+    for (const [file, text] of Object.entries(contents)) await fs.writeFile(path.join(directory, file), text)
+  }
+
+  const text = 'Test-only notice\n'
+  await fixture('editor', 'SEE LICENSE IN TERMS.md', { 'TERMS.md': text, 'NOTICE.xml': 'note', 'license-command.cjs': 'script' })
+  await fixture('unresolved', 'SEE LICENSE IN MISSING.txt')
+  await fixture('case-mismatch', 'SEE LICENSE IN license', { LICENSE: text })
+  await fixture('nested', 'SEE LICENSE IN ../TERMS.md')
+  await fixture('nonregular', { type: 'SEE LICENSE IN LICENSE' })
+  await fs.mkdir(path.join(root, 'nonregular', 'LICENSE'))
+  await fixture('undeclared', undefined, { LICENSE: text })
+  await fixture('empty', 'SEE LICENSE IN LICENSE', { LICENSE: '' })
+  await fixture('large', 'MIT', { LICENSE: Buffer.alloc(1024 * 1024 + 1) })
+  const { packages } = await installedTree(root)
+  const rows = new Map(packages.map(row => [row.name, row]))
+
+  assert.deepEqual(rows.get('editor').notices, ['NOTICE.xml'])
+  assert.deepEqual(rows.get('editor').licenseReference, { name: 'TERMS.md', status: 'hashed' })
+  assert.deepEqual(rows.get('editor').noticeEvidence.find(file => file.name === 'TERMS.md'), {
+    name: 'TERMS.md', bytes: Buffer.byteLength(text), sha256: createHash('sha256').update(text).digest('hex'), status: 'hashed',
+  })
+  assert.equal(rows.get('unresolved').licenseReference.status, 'missing-or-not-regular')
+  assert.deepEqual(rows.get('case-mismatch').licenseReference, { name: 'license', status: 'missing-or-not-regular' })
+  assert.equal(rows.get('case-mismatch').noticeEvidence[0].status, 'hashed')
+  assert.deepEqual(rows.get('nonregular').notices, [])
+  assert.deepEqual(rows.get('nonregular').licenseReference, { name: 'LICENSE', status: 'not-regular' })
+  assert.deepEqual(rows.get('undeclared').notices, ['LICENSE'])
+  assert.equal(rows.get('undeclared').licenseReference, null)
+  assert.deepEqual(rows.get('nested').licenseReference, { status: 'unsupported' })
+  assert.equal(rows.get('empty').licenseReference.status, 'empty')
+  assert.deepEqual(rows.get('large').noticeEvidence, [{ name: 'LICENSE', bytes: 1024 * 1024 + 1, status: 'size-limit' }])
 })
 
 test('asset evidence links shipped font and flag notices and leaves unknown provenance open', () => {
