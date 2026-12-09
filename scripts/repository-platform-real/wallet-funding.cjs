@@ -143,6 +143,9 @@ async function runFunding({make,fixture,note,output}) {
     await expect.poll(()=>committed||!!callbackFailure).toBeTruthy(); if(callbackFailure)throw callbackFailure
     await monthly.view.p.unroute('**/api/payment/mellat/callback',lose)
     assertPaid(state(fixture),'monthly',monthly.invoice.id)
+    // The failed document navigation can still commit Chromium's error page.
+    // Reopen the same authenticated account, as a user would, without any POST replay.
+    await monthly.view.close(); monthly.view=await make('monthly')
     await monthly.view.p.goto('/invoice/'+monthly.invoice.number); await returnToAccount(monthly)
   } finally {await monthly.view.close()}
   note('wallet-funding-lost-request-and-callback',{sameKeyReplay:true,oneInvoice:true,rejectedCallbacksFinanciallyUnchanged:true,storedAmountAuthoritative:true,lostCallbackRecoveredByGet:true,creditIRR:'2000000000'})
