@@ -1,3 +1,55 @@
+## Wallet-funded subscription PR 580 closeout — 2026-12-10
+
+Local acceptance passed for the wallet-funded checkout. Independent Qwen QA found no demonstrated blocker in the reviewed source. Semgrep 1.180.0 exited 0 with zero findings and errors over the 11 byte-matched inputs. The existing browser and PostgreSQL evidence applies to the same executable source. Original Docker data and sales-off settings were verified again. The owner retains merge control. Live bank and public sale remain outside this acceptance. [Evidence](../docs/specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
+
+## Wallet-funded subscription integration — 2026-12-09
+
+Historical checkpoint. The December 10 closeout above supersedes the earlier Draft gates.
+
+Continue `.mobocom/commercial-platform-funding-20261209`, branch
+`feat/platform-funded-checkout-2026-12-09`, above merged PR579/main41ba3923.
+Executed source `efbf1840`, owned lifecycle `74028b1c`. Only product delta:
+an owner's public WALLET_TOPUP invoice links back to canonical Wallet; existing
+Cloud/staff/non-top-up guards and paths remain. No financial backend, schema,
+provider contract, price, production startup or settings changes.
+
+Zero-balance synthetic accounts now fund through actual Wallet UI/API -> Invoice
+-> Mellat application adapter -> real HTTP callback -> atomic PostgreSQL settlement
+and canonical Wallet/Payment -> monthly buy/renew and yearly buy/license/receipt.
+Only bank is simulated: ephemeral UID1000 loopback SOAP fixture and labelled
+intercepted bank form. Existing MELLAT_API_URL override is set only in owned Next.
+200m IRT becomes exactly2b IRR. Two paid top-ups yield one Payment/credit each;
+cancelled and verification-rejected top-ups remain uncredited. Wrong/unknown refs,
+same-key lost-request recovery, committed callback loss/GET recovery, concurrent
+and already-paid replays, and controlled verify loss/inquiry are asserted. Caller
+amount is ignored in favour of stored amount. No ADMIN_CREDIT seed remains.
+
+61 units/HTTP;3 license suites +5 funding/checkout/callback PG suites;17 checkout,
+7 Admin and7 customer-history groups; full types; actual3 subscription commands,
+12 retained themed portal views,4 invoice1440/390 light/dark axe views and3 funding
+captures passed. Seven new captures visually inspected. Original counts/hashes
+(now including Payment), env/mounts/datasource and same container are retained;
+controlled recovery/cleanup replay passed and owned fixtures removed. Earlier
+journal/navigation/response-body harness failures were restored and cleaned and
+are explicitly not full acceptance. Source gates/Gitleaks passed; initial scoped Semgrep passed. Final rescans timed
+out despite0 findings/no errors in the last JSON report; final CLI exit is not
+verified and final SAST remains an open gate;
+Doctor0errors/5 inherited unsuppressed warnings.
+
+Qwen Thinking planned and Agent generated artifacts; Sol corrected/reviewed named
+files and independently executed them. Final independent QA is BLOCKED: both
+models later returned upstream errors through the existing Bridge. One larger
+task had launcher failure without a Cline result. No hidden model substitution,
+native OpenAI agents, direct Nexus bypass or Bridge/config/key change. Completed
+CLI calls are transport-only, not end-to-end success. Final scoped SAST also lacks a verified CLI exit after two bounded timeouts.
+Publish a DRAFT PR only;
+obtain independent review before merge. Bank simulation does not establish live
+gateway readiness. Commercial launch remains PARTIAL; actual salesOFF8m/80m toman.
+Rollback is source/test-only, retaining financial history. Live bank, public sale,
+production release/merge/deployment remain separate.
+
+[Evidence](../docs/specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
+
 ## Account license state reliability — 2026-12-09
 
 Owner continued commercial readiness after merged PR578/main61d13137.

@@ -6,7 +6,14 @@ class RecoveryProbe extends Error{}
 function save(s){
  fs.mkdirSync(s.output,{recursive:true});const file=path.join(s.output,'lifecycle.json'),temp=file+'.next'
  const fd=fs.openSync(temp,'w',0o600);try{fs.writeFileSync(fd,JSON.stringify(s,null,2));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
- fs.renameSync(temp,file)
+ // Windows readers/antivirus may briefly hold the destination without delete sharing.
+ // Retry only the atomic journal rename; never replay a lifecycle phase or money command.
+ for(let attempt=0;;attempt++){
+  try{fs.renameSync(temp,file);break}catch(error){
+   if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt>=9)throw error
+   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25*(attempt+1))
+  }
+ }
 }
 function phase(s,name){s.phase=name;save(s);console.log(JSON.stringify({phase:name,nonce:s.nonce}))}
 async function restore(s){
@@ -68,7 +75,7 @@ async function main(){
   h.secrets.push(password,authSecret,panelKey,url.toString())
   phase(s,'creating-owned-database');s.databaseCreated=true;save(s);h.sql(`BEGIN;\nCREATE ROLE "${s.role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${password}';\nCOMMENT ON ROLE "${s.role}" IS 'mobocom-platform-real:${s.nonce}:${s.sourceCommit}';\nCOMMIT;\nCREATE DATABASE "${s.database}" OWNER "${s.role}";\n`);s.databaseCreated=true;save(s)
   phase(s,'preparing-owned-workspace');s.workspaceCreated=true;save(s);prep.prepare(config)
-  for(const action of ['extensions','generate','migrate','types']){
+  for(const action of ['extensions','generate','migrate','types','mellat-test']){
    phase(s,'owned-'+action);const log=prep.command(config,action);fs.writeFileSync(path.join(output,action+'.redacted.log'),h.redacted(log))
   }
   phase(s,'seeding-owned-fixtures');s.seed=JSON.parse(prep.command(config,'fixture','setup'));save(s)

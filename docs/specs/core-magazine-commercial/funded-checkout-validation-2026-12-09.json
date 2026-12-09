@@ -1,0 +1,825 @@
+{
+  "date": "2026-12-09",
+  "timezone": "Asia/Tehran",
+  "baseCommit": "41ba39234344e65af0832850fd56079f15229c7c",
+  "testedSourceCommit": "efbf1840126187c53a3d067535fb9a2967e5a94e",
+  "scope": "Existing Wallet funding through actual Invoice/Mellat callback, canonical atomic Wallet credit, then subscription buy/renew/license/receipt. Only bank is simulated. Product delta is owned WalletTopup invoice backlink. No financial backend/schema/API/provider contract change.",
+  "mergeReadiness": "LOCAL_GATES_PASSED_OWNER_MERGE",
+  "sourceHashes": {
+    "scripts/repository-platform-real.browser.cjs": "77bda061d99a3f21353794948c5915056a365a3ea92a06571732d89f5e7fddfd",
+    "scripts/repository-platform-real.cli.cjs": "990602d38d868315662200dc7ab9b02950fa69582db27ee758b682b672bfc934",
+    "scripts/repository-platform-real.fixture.cjs": "e8d984d7b232efd1b0a397214fda2f3392f78ad568bea5121e62e4f33ade2d09",
+    "scripts/repository-platform-real.lifecycle.cjs": "b75b50f26dac11cf7b9dc0cd5be7124fa20553a9014df21a76d17430e82d5dbf",
+    "scripts/repository-platform-real.server.cjs": "fc56b2aeb1c3a2d4d6956f9517c177c45687b05b349174f237423ab22c25a5df",
+    "scripts/repository-platform-real/host-audit.cjs": "73416bc4b202d81a4a7bb6af3d66028617774a44f10dcd635528d5c279cad3af",
+    "scripts/repository-platform-real/mellat-fixture.cjs": "a93b17a74c9f46fef2c845d7b82d9b2d8772d9a017689223add706151129439c",
+    "scripts/repository-platform-real/mellat-fixture.test.cjs": "4173932133f020ffe2cc6312bd99bd08cb810a6f97642532a6ebb7cbbfffb0a5",
+    "scripts/repository-platform-real/wallet-funding.cjs": "b06b13101ec79c31b5dbf6fbb9c1957a42fb824bbe6d001dd61cf61f7471a62b",
+    "src/modules/billing/server/pages/invoice/[number]/page.tsx": "51cb72bbc17b0882c665fbd0d60232b5a50b9f7590ff5d8b4965ff18e98d4108"
+  },
+  "incompleteAttempts": [
+    {
+      "nonce": "2c5dd94e",
+      "sourceCommit": "98518a79f0b428f3a98fc50ddc4cdce1f1183428",
+      "exitCode": 1,
+      "reason": "Windows EPERM replacing atomic lifecycle journal before browser. Bounded rename-only sharing-lock retry; no lifecycle/money replay.",
+      "originalDataRestored": true,
+      "ownedFixturesRemoved": true,
+      "fullAcceptance": false
+    },
+    {
+      "nonce": "65af49b4",
+      "sourceCommit": "b5b45ec416bb7f87b1d9b5a3b254239f1c4c3bd8",
+      "exitCode": 1,
+      "reason": "Committed synthetic top-up passed DB proof; aborted callback document navigation raced explicit GET. Fresh same-account context before read-only recovery.",
+      "originalDataRestored": true,
+      "ownedFixturesRemoved": true,
+      "fullAcceptance": false
+    },
+    {
+      "nonce": "36784e90",
+      "sourceCommit": "58f1041668626462f283624818cf2199c9a97c8a",
+      "exitCode": 1,
+      "reason": "Monthly recovery passed; yearly Wallet response body discarded during client navigation. Capture actual route.fetch body before forwarding real response.",
+      "originalDataRestored": true,
+      "ownedFixturesRemoved": true,
+      "fullAcceptance": false
+    },
+    {
+      "nonce": "8d83331d",
+      "sourceCommit": "05dd7b527201fc278c3ff43b2e70cc13f6cbbc86",
+      "exitCode": 1,
+      "reason": "Invoice overflow assertion during theme document navigation before full CSS/reset load; no acceptance.",
+      "originalDataRestored": true,
+      "ownedFixturesRemoved": true,
+      "fullAcceptance": false
+    },
+    {
+      "nonce": "28bd9200",
+      "sourceCommit": "0e262fa1d90bc696dc6d537430c63e2e3e23996c",
+      "exitCode": 1,
+      "reason": "Captured geometry: footer content-box and default body margin before global CSS; later loaded screenshot correctly contained. Await full load and fonts, preserve overflow assertion; no product CSS change.",
+      "originalDataRestored": true,
+      "ownedFixturesRemoved": true,
+      "fullAcceptance": false
+    }
+  ],
+  "unitsHTTP": {
+    "passed": 61,
+    "failed": 0,
+    "skipped": 0
+  },
+  "postgresql": {
+    "nonrootUID": 1000,
+    "dotenv": false,
+    "migrations": 299,
+    "licenseSuites": 3,
+    "additionalSuites": [
+      "wallet-iranian-units",
+      "pay-shared-checkout",
+      "mellat-callback",
+      "billing-callback-admission",
+      "billing-browser-callback-admission"
+    ],
+    "checkoutGroups": 17,
+    "adminReceiptGroups": 7,
+    "ownReceiptGroups": 7,
+    "fullTypesExit": 0,
+    "ownedRoleDatabaseAndWorkspaceRemoved": true,
+    "initialHarnessNamingGuards": "Three suites initially rejected an incompatible temporary database prefix. Guards preserved; rerun succeeded on fresh own appropriately named databases.",
+    "hostOutputEncoding": "Remainder tests/types passed in saved log; wrapper then failed printing Persian via cp1252. UTF8 print corrected, DB/role removed in finally; actual Node test exit codes0 retained."
+  },
+  "browser": {
+    "nonce": "74028b1c",
+    "exitCode": 0,
+    "businessAPI": "real HTTP (no business response fixtures)",
+    "observations": [
+      {
+        "name": "new-customer-sale-off-navigation",
+        "emptyLicenseAndHistory": true,
+        "fundingHidden": true,
+        "noMoneyPost": true,
+        "financialHashUnchanged": true
+      },
+      {
+        "name": "wallet-funding-lost-request-and-callback",
+        "sameKeyReplay": true,
+        "oneInvoice": true,
+        "rejectedCallbacksFinanciallyUnchanged": true,
+        "storedAmountAuthoritative": true,
+        "lostCallbackRecoveredByGet": true,
+        "creditIRR": "2000000000"
+      },
+      {
+        "name": "wallet-funding-concurrent-and-paid-callback-replay",
+        "concurrentUnpaidCallback": true,
+        "paidReplayFinanciallyUnchanged": true,
+        "oneCreditAndPayment": true,
+        "creditIRR": "2000000000"
+      },
+      {
+        "name": "wallet-funding-cancel-verification-and-units",
+        "simulatedBank": true,
+        "realApplicationHTTP": true,
+        "successfulTopups": 2,
+        "failedUncredited": 2,
+        "adminCredits": 0,
+        "payments": 2,
+        "bankVerifyLossInquiry": true,
+        "amountIRT": "200000000",
+        "amountIRR": "2000000000",
+        "screenshots": [
+          {
+            "file": "funding-bank-simulator.png",
+            "sha256": "607c62400d08b761e5fd1a46fb12024dcf940eb879b552c63fad03cb6df639f9"
+          },
+          {
+            "file": "funding-monthly-paid.png",
+            "sha256": "5814c123fa7e66f3829c3bb197eaf988978026b3c4da84f492df3500fbf80079"
+          },
+          {
+            "file": "funding-invoice-1440-light.png",
+            "sha256": "c1d6b0920b4ab37b13151d0a1f2aeaaa1f22f25bf509eefeb623d5a6e2098495",
+            "width": 1440,
+            "theme": "light",
+            "axeViolations": 0
+          },
+          {
+            "file": "funding-invoice-1440-dark.png",
+            "sha256": "63bcd6df51316be562fdee81091d26500ec0b21f26cec392a63e81553fff6f1b",
+            "width": 1440,
+            "theme": "dark",
+            "axeViolations": 0
+          },
+          {
+            "file": "funding-invoice-390-light.png",
+            "sha256": "856599ebe226de199020503b5ec84e8e4e7c2a44f3fcba8ab7ebcaacb88dbdf3",
+            "width": 390,
+            "theme": "light",
+            "axeViolations": 0
+          },
+          {
+            "file": "funding-invoice-390-dark.png",
+            "sha256": "553df72d3b263850b5383a6804b7641241752b84db51f4a1c0bb79c416f6f316",
+            "width": 390,
+            "theme": "dark",
+            "axeViolations": 0
+          },
+          {
+            "file": "funding-yearly-paid.png",
+            "sha256": "40e4f932a1c3dd99eefcc3257d477396ca65b324ca46f7e3840d13197fbeb0fc"
+          }
+        ]
+      },
+      {
+        "name": "license-read-after-purchase-race",
+        "oldActualEmptyResponse": true,
+        "oldResponseFulfilled": true,
+        "oldRequestCancelled": true,
+        "newerNonemptyGets": 1,
+        "newestLicenseRetained": true
+      },
+      {
+        "name": "monthly-buy-and-concurrent-replay",
+        "receipt": 1,
+        "priceToman": "8000000",
+        "walletDebitIRR": "80000000"
+      },
+      {
+        "name": "renewal-response-loss-and-read-only-recovery",
+        "receipt": 2,
+        "replayWhileSalesOff": true,
+        "stableLicenseKey": true
+      },
+      {
+        "name": "new-customer-wallet-round-trip",
+        "walletAndOfferGet": 200,
+        "fixedHrefWithoutQuery": true,
+        "explicitReviewStillRequired": true,
+        "noMoneyPost": true,
+        "noLicenseOrReceipt": true,
+        "financialHashUnchanged": true
+      },
+      {
+        "name": "annual-buy-and-financial-rejection-guards",
+        "priceToman": "80000000",
+        "walletDebitIRR": "800000000"
+      },
+      {
+        "name": "customer-own-history-real-http-ui",
+        "monthly": 2,
+        "yearly": 1,
+        "empty": 0,
+        "staffOwnOnly": 0,
+        "wrongOwnerQuery422": true,
+        "anonymous401": true,
+        "readOnlyHashUnchanged": true,
+        "networkFailureClearedOldRows": true,
+        "explicitGetRetry": true,
+        "inPlaceSessionChange": true
+      },
+      {
+        "name": "license-read-failure-and-explicit-get-recovery",
+        "staleKeysHidden": true,
+        "ownLicenseRecovered": true,
+        "noPostReplay": true,
+        "financialHashUnchanged": true,
+        "stateScreenshot": {
+          "file": "license-read-error.png",
+          "sha256": "7e8bcea762407edce4cc47d59f0dad120eb7d3a062c69fcb6496cc04959ac9e6",
+          "theme": "light",
+          "width": 1440
+        }
+      },
+      {
+        "name": "license-release-rejection-and-lost-response",
+        "originRejection403": true,
+        "rejectedActivationRetained": true,
+        "committedResponseLost": true,
+        "currentActivationInactive": true,
+        "explicitUnknownOutcome": true,
+        "twoExplicitCommandsOnly": true,
+        "duplicateClicksIgnored": true,
+        "financialHashUnchanged": true,
+        "stateScreenshots": [
+          {
+            "file": "license-release-rejected.png",
+            "sha256": "70b6376eecc58e54d2462f06ae78a865322b27613cae8646c939add9ac59e6bc",
+            "theme": "light",
+            "width": 1440
+          },
+          {
+            "file": "license-release-unknown.png",
+            "sha256": "4520e0181699c0b60c5df1f21c1bbc104f90ee3006de060f008651f60c3390ea",
+            "theme": "light",
+            "width": 1440
+          }
+        ]
+      },
+      {
+        "name": "admin-http-history-and-authorization",
+        "realReceipts": 3,
+        "readOnlyHashUnchanged": true
+      },
+      {
+        "name": "real-rtl-browser-and-scoped-accessibility",
+        "screenshots": 12,
+        "viewports": [
+          1440,
+          390
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "historicalPaymentPreservedAfterRevocation": true
+      },
+      {
+        "name": "fresh-role-account-module-and-vendor-guards",
+        "browserPaymentCommands": 3,
+        "receipts": 3,
+        "licenses": 2,
+        "purchasesIncludingSyntheticOrphan": 4
+      }
+    ],
+    "themeScreenshots": [
+      {
+        "surface": "admin",
+        "width": 1440,
+        "theme": "light",
+        "file": "admin-1440-light.png",
+        "sha256": "0e84288799975feb41d9a5cb459d2c1dc276ee9bdd04c9e39663950aebed66ee",
+        "axeViolations": 0
+      },
+      {
+        "surface": "admin",
+        "width": 1440,
+        "theme": "dark",
+        "file": "admin-1440-dark.png",
+        "sha256": "a96ac48031af7957472f4d22f5a4b3d09024965cb1f3215215fcfc95913ecdd5",
+        "axeViolations": 0
+      },
+      {
+        "surface": "admin",
+        "width": 390,
+        "theme": "light",
+        "file": "admin-390-light.png",
+        "sha256": "324164161a6f3d4ee7c4dca01de51be74f863090f9e4979efe753a9d364c3982",
+        "axeViolations": 0
+      },
+      {
+        "surface": "admin",
+        "width": 390,
+        "theme": "dark",
+        "file": "admin-390-dark.png",
+        "sha256": "deb9df2f7c8fd7f885e11e7911af2de8e4b21b268cf1dbb7ec9f4ebe6e82ff3e",
+        "axeViolations": 0
+      },
+      {
+        "surface": "monthly",
+        "width": 1440,
+        "theme": "light",
+        "file": "monthly-1440-light.png",
+        "sha256": "069ca59f6bb1cd25bb95e52a027a35c742ec6d05757edc30926bc781b2a11dc7",
+        "axeViolations": 0
+      },
+      {
+        "surface": "monthly",
+        "width": 1440,
+        "theme": "dark",
+        "file": "monthly-1440-dark.png",
+        "sha256": "1089432cbd1a74d52a32e8f1f3b5404806294ef6d7970d76d28de5da596496eb",
+        "axeViolations": 0
+      },
+      {
+        "surface": "monthly",
+        "width": 390,
+        "theme": "light",
+        "file": "monthly-390-light.png",
+        "sha256": "fffd5c6b4b838638fcd3ef00eb75088dfa5f249a0051141ded923322d0aacc61",
+        "axeViolations": 0
+      },
+      {
+        "surface": "monthly",
+        "width": 390,
+        "theme": "dark",
+        "file": "monthly-390-dark.png",
+        "sha256": "7935abb4f9fa1afb1cf23441ece8f2a97bc9e4936b3cb93b1a63ab658d314de5",
+        "axeViolations": 0
+      },
+      {
+        "surface": "poor",
+        "width": 1440,
+        "theme": "light",
+        "file": "poor-1440-light.png",
+        "sha256": "3e03e9cb628238e55ef3645019e1662eb22d6099dfb8cdc24661163115f831a6",
+        "axeViolations": 0
+      },
+      {
+        "surface": "poor",
+        "width": 1440,
+        "theme": "dark",
+        "file": "poor-1440-dark.png",
+        "sha256": "24646b191f18bbd1b2867f7b7d2a68a074ccf6ceee4816de03eeb3a7ecab2c08",
+        "axeViolations": 0
+      },
+      {
+        "surface": "poor",
+        "width": 390,
+        "theme": "light",
+        "file": "poor-390-light.png",
+        "sha256": "48d54a50740d7896dcc2fdc2ed21048782480f8e5644eb16e08c50e70d39cfa0",
+        "axeViolations": 0
+      },
+      {
+        "surface": "poor",
+        "width": 390,
+        "theme": "dark",
+        "file": "poor-390-dark.png",
+        "sha256": "aa818bac769455fab3200ec55cded668ef2c028d4a58b9ca1a9a42e27a5dbd12",
+        "axeViolations": 0
+      }
+    ],
+    "fundingScreenshots": [
+      {
+        "file": "funding-bank-simulator.png",
+        "sha256": "607c62400d08b761e5fd1a46fb12024dcf940eb879b552c63fad03cb6df639f9"
+      },
+      {
+        "file": "funding-monthly-paid.png",
+        "sha256": "5814c123fa7e66f3829c3bb197eaf988978026b3c4da84f492df3500fbf80079"
+      },
+      {
+        "file": "funding-invoice-1440-light.png",
+        "sha256": "c1d6b0920b4ab37b13151d0a1f2aeaaa1f22f25bf509eefeb623d5a6e2098495",
+        "width": 1440,
+        "theme": "light",
+        "axeViolations": 0
+      },
+      {
+        "file": "funding-invoice-1440-dark.png",
+        "sha256": "63bcd6df51316be562fdee81091d26500ec0b21f26cec392a63e81553fff6f1b",
+        "width": 1440,
+        "theme": "dark",
+        "axeViolations": 0
+      },
+      {
+        "file": "funding-invoice-390-light.png",
+        "sha256": "856599ebe226de199020503b5ec84e8e4e7c2a44f3fcba8ab7ebcaacb88dbdf3",
+        "width": 390,
+        "theme": "light",
+        "axeViolations": 0
+      },
+      {
+        "file": "funding-invoice-390-dark.png",
+        "sha256": "553df72d3b263850b5383a6804b7641241752b84db51f4a1c0bb79c416f6f316",
+        "width": 390,
+        "theme": "dark",
+        "axeViolations": 0
+      },
+      {
+        "file": "funding-yearly-paid.png",
+        "sha256": "40e4f932a1c3dd99eefcc3257d477396ca65b324ca46f7e3840d13197fbeb0fc"
+      }
+    ],
+    "newViewsVisuallyInspected": 7,
+    "pageErrors": 0,
+    "financialSummary": {
+      "receipts": 3,
+      "licenses": 2,
+      "purchases": 4,
+      "browserPaymentCommands": 3
+    },
+    "invoiceAxeScope": ".invoice-page at1440/390 light/dark",
+    "customerAxeScope": "whole .pr-portal plus retained history checks",
+    "bank": "Explicit synthetic intercepted bank page + loopback SOAP HTTP; actual application API/callback/PostgreSQL; no bank-network/real-money proof",
+    "lifecycleDurationMs": 400916,
+    "financialSummaryNote": "3 successful browser subscription commands plus a fourth deliberate orphan fixture for reconciliation diagnostics; two funded-wallet payments are separate."
+  },
+  "runtime": {
+    "sourceCommit": "efbf1840126187c53a3d067535fb9a2967e5a94e",
+    "testedSourceCommit": "efbf1840126187c53a3d067535fb9a2967e5a94e",
+    "postTestChangesOnlyDocumentationAndDerivedKnowledge": true,
+    "containerId": "9d8afdda45d88ac7dcbebd808ef7d791a1210b4df7e1cea922cefd9fa6764a10",
+    "matchedInputs": 5432,
+    "lineEndingOnly": 109,
+    "contentMismatches": 0,
+    "saleEnabled": false,
+    "priceRowAbsent": true,
+    "nestedScriptsSynchronized": true,
+    "financialDataUnchanged": true,
+    "counts": {
+      "user": 17,
+      "role": 11,
+      "product": 23,
+      "order": 45,
+      "invoice": 68,
+      "page": 6,
+      "repoLicense": 0,
+      "repoPlatformPurchase": 0,
+      "walletTx": 19,
+      "walletAccount": 2,
+      "payment": 31
+    },
+    "migrations": 299
+  },
+  "recovery": {
+    "controlledFailureProbe": true,
+    "cleanupReplay": true,
+    "originalDataAndConfigurationPreserved": true,
+    "ownedFixtureCleanup": true,
+    "originalFinancialHashesIncludePayment": true
+  },
+  "agents": [
+    {
+      "assignment": "qwen-manager",
+      "role": "development_manager",
+      "selectedModel": "qwen3.8-max-thinking-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-thinking-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 0,
+      "runResult": "completed",
+      "durationMs": 35787,
+      "usage": {
+        "inputTokens": 9866,
+        "outputTokens": 1845,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "d148cc79-007c-4f47-885e-6fdb1fad50f7",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    },
+    {
+      "assignment": "qwen-worker",
+      "role": "development_worker",
+      "selectedModel": "qwen3.8-max-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 0,
+      "runResult": "completed",
+      "durationMs": 72123,
+      "usage": {
+        "inputTokens": 5494,
+        "outputTokens": 2559,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "e8b8f6de-4ebe-47c4-98cf-9510961c2756",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    },
+    {
+      "assignment": "qwen-worker-revision",
+      "role": "development_worker",
+      "selectedModel": "qwen3.8-max-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 0,
+      "runResult": "completed",
+      "durationMs": 85350,
+      "usage": {
+        "inputTokens": 10135,
+        "outputTokens": 4556,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "ccf98f78-2a94-4449-a6f7-ab9c5ad2feb6",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    },
+    {
+      "assignment": "qwen-qa-worker",
+      "role": "qa_worker",
+      "selectedModel": "qwen3.8-max-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 0,
+      "runResult": "completed",
+      "durationMs": 62031,
+      "usage": {
+        "inputTokens": 8951,
+        "outputTokens": 2937,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "34342ee0-b7e1-45ad-b959-37e98f9b7996",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    },
+    {
+      "assignment": "qwen-review",
+      "role": "qa_manager",
+      "selectedModel": "qwen3.8-max-thinking-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-thinking-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 1,
+      "runResult": "error",
+      "durationMs": 45143,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "84498b08-f433-4da1-a03f-2aa85683abe4",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    },
+    {
+      "assignment": "qwen-review-retry",
+      "role": "qa_manager",
+      "selectedModel": "qwen3.8-max-thinking-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-thinking-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 1,
+      "runResult": "error",
+      "durationMs": 29677,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "1aac1283-d1c8-4142-9ee1-2b8397cfc24f",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    },
+    {
+      "assignment": "qwen-final-review-bounded",
+      "role": "qa_manager",
+      "selectedModel": "qwen3.8-max-thinking-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-thinking-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 1,
+      "runResult": "error",
+      "durationMs": 29757,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "45a83ab9-0c54-4b55-8e89-945f5e7cec78",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    },
+    {
+      "assignment": "qwen-browser-review",
+      "role": "qa_worker",
+      "selectedModel": "qwen3.8-max-agent",
+      "actualReportedModel": {
+        "id": "qwen3.8-max-agent",
+        "provider": "openai-compatible"
+      },
+      "exitCode": 1,
+      "runResult": "error",
+      "durationMs": 29529,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalCost": 0
+      },
+      "runtimeStateId": "87523c1b-8fb7-412f-8cc7-416e675bc007",
+      "bridgeRouteVerifiedFromState": true,
+      "reasoningModelDefault": true,
+      "completionScope": "cli_transport_only",
+      "taskVerifiedByCLI": false
+    }
+  ],
+  "preCLIError": {
+    "assignment": "qwen-final-review",
+    "processExitCode": 1,
+    "error": "LAUNCHER_FAILURE",
+    "runResult": null,
+    "modelExecuted": false,
+    "note": "No Cline result was produced for larger task. Bounded replacement launched expected Thinking model but upstream failed; exact launcher failure cause not confirmed."
+  },
+  "qwenTokens": {
+    "reportedInput": 34446,
+    "reportedOutput": 11897
+  },
+  "artifactReview": {
+    "workerCorrections": "Initial invalid SOAP amountIRR/callbackURL, unit-state path, DB assertion context corrected; final actual amount/callBackUrl/XML declaration/Header and strict state allowlist reviewed/applied by Sol.",
+    "qaWorkerCorrections": "Rejected invalid Page/context, global egress continue, stale cached fixture and suppressed-error sketch. Sol implemented actual fresh-state route.fetch/forwarded response checks.",
+    "independentReview": "Qwen QA independently reviewed fixture isolation, browser assertions, and the invoice backlink. The QA Manager identified no blockers in the reviewed source. The payment assertions cover the stored amount and durable application rows. They cover selected simulator metrics and explicitly reopen the invoice by GET, with no full post-recovery request trace. Earlier failed attempts are recorded in agents.",
+    "execution": "Qwen generated artifacts; Sol applied named files and independently executed actual tests. No direct Cline command/file execution claim."
+  },
+  "gates": {
+    "architecture": 0,
+    "security": 0,
+    "audit": 0,
+    "schemaParity": 0,
+    "moneySchema": 0,
+    "moneyUI": 0,
+    "gitleaksFindings": 0,
+    "scopedSemgrepFindings": 0,
+    "reactDoctor": {
+      "errorCount": 0,
+      "warningCount": 5,
+      "affectedFileCount": 1,
+      "totalDiagnosticCount": 5,
+      "score": null,
+      "scoreLabel": null
+    },
+    "independentFinalReview": "COMPLETED_NO_DEMONSTRATED_BLOCKER",
+    "finalSemgrep": {
+      "status": "INCOMPLETE",
+      "cliExitCode": null,
+      "wrapperTimeoutSeconds": [
+        300,
+        120
+      ],
+      "jsonReportFindings": 0,
+      "jsonReportErrors": 0,
+      "note": "Final bounded engine produced a JSON report, but CLI did not exit within deadline. Not credited as passed. Initial scoped scan had exit0; do not infer final CLI success.",
+      "supersededBy": "closeout20261210.semgrep"
+    },
+    "reactDoctorSourceRevision": "b5b45ec416bb7f87b1d9b5a3b254239f1c4c3bd8",
+    "identicalAffectedReactBlobVerified": true,
+    "finalSemgrepRetry": {
+      "priorDefaultScan": "300s timeout; not passed",
+      "boundedFinalScan": "jobs1,10s/file,512MiB; see semgrep-final result",
+      "ruleScope": "3 existing generic host-operation rules; not full security audit"
+    }
+  },
+  "limits": [
+    "Actual sales remain OFF; default monthly8m/yearly80m TOMAN. Synthetic monthly/yearly200m funding is test-only.",
+    "No live bank, provider credentials, real funds/customer data, full Pay release, production build/launch/distribution, hosted CI, merge or deployment.",
+    "Qwen CLI completion is transport-only; model/provider and loopback state are verified, not physical upstream internals or packet counts. No native OpenAI agents or hidden fallback.",
+    "Five inherited unsuppressed InvoicePage Doctor warnings: metadata, complexity, await ordering, role heading, array-index key; no new style/component. Figma unavailable; existing SDS/RTL styles retained.",
+    "Initial upstream errors and scanner timeouts are historical. The December 10 closeout records the successful review and scanner exit."
+  ],
+  "closeout20261210": {
+    "date": "2026-12-10",
+    "reviewedCommit": "10992af938ca15e91282a0265b7336dcbe91dbfa",
+    "unchangedExecutableSourceVerified": true,
+    "semgrep": {
+      "version": "1.180.0",
+      "cliExitCode": 0,
+      "filesScanned": 11,
+      "findings": 0,
+      "errors": 0,
+      "wallClockReportedByScannerSeconds": 300.844,
+      "coreSeconds": 300.561,
+      "fileScanSeconds": 0.007,
+      "ruleScope": "3 existing generic host-operation rules; Python-only rule inapplicable",
+      "command": "semgrep scan --config ../../../tools/devstack/host-operations.semgrep.yml --metrics off --disable-version-check --no-git-ignore --jobs 1 --timeout 10 --max-memory 512 --error --json --output ../semgrep-20261210.json ."
+    },
+    "reviews": [
+      {
+        "assignment": "qa-manager",
+        "role": "qa_manager",
+        "actualModel": {
+          "id": "qwen3.8-max-thinking-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "runResult": "completed",
+        "durationMs": 22505,
+        "usage": {
+          "inputTokens": 8308,
+          "outputTokens": 1008,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalCost": 0
+        },
+        "runtimeStateId": "80a235da-622f-4e7f-aa15-524514432efc",
+        "bridgeRouteVerifiedFromState": true,
+        "reasoningModelDefault": true,
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false
+      },
+      {
+        "assignment": "qa-worker",
+        "role": "qa_worker",
+        "actualModel": {
+          "id": "qwen3.8-max-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "runResult": "completed",
+        "durationMs": 61930,
+        "usage": {
+          "inputTokens": 7865,
+          "outputTokens": 2122,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalCost": 0
+        },
+        "runtimeStateId": "fad9760f-ad42-4ac5-85c8-95832d88963a",
+        "bridgeRouteVerifiedFromState": true,
+        "reasoningModelDefault": true,
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false
+      },
+      {
+        "assignment": "closeout",
+        "role": "qa_manager",
+        "actualModel": {
+          "id": "qwen3.8-max-thinking-agent",
+          "provider": "openai-compatible"
+        },
+        "exitCode": 0,
+        "runResult": "completed",
+        "durationMs": 20500,
+        "usage": {
+          "inputTokens": 8139,
+          "outputTokens": 951,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalCost": 0
+        },
+        "runtimeStateId": "a5ce19f9-6848-42f2-b7b1-413ab3848814",
+        "bridgeRouteVerifiedFromState": true,
+        "reasoningModelDefault": true,
+        "completionScope": "cli_transport_only",
+        "taskVerifiedByCLI": false
+      }
+    ],
+    "summary": "Qwen QA independently reviewed fixture isolation, browser assertions, and the invoice backlink. The QA Manager identified no blockers in the reviewed source. The payment assertions cover the stored amount and durable application rows. They cover selected simulator metrics and explicitly reopen the invoice by GET, with no full post-recovery request trace.",
+    "limits": [
+      "Source review did not execute the suite. Lifecycle 74028b1c supplies the runtime evidence.",
+      "Synchronous fixture mutations in one server process serialize HTTP handlers. Path replacement by a separate same-UID process is a theoretical hardening concern in the disposable workspace.",
+      "The invoice recovery assertion checks business state and reads via GET. A complete browser request trace after reopening and full provider-replay counter comparison are outside this run.",
+      "Simulated provider only. Real bank and public sale are outside this acceptance."
+    ]
+  }
+}

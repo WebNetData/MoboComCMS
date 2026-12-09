@@ -1,3 +1,13 @@
+## Wallet-funded subscription PR 580 closeout — 2026-12-10
+
+Local acceptance passed for the wallet-funded checkout. Independent Qwen QA found no demonstrated blocker in the reviewed source. Semgrep 1.180.0 exited 0 with zero findings and errors over the 11 byte-matched inputs. The existing browser and PostgreSQL evidence applies to the same executable source. Original Docker data and sales-off settings were verified again. The owner retains merge control. Live bank and public sale remain outside this acceptance. [Evidence](../../specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
+
+## Wallet-funded subscription integration — 2026-12-09
+
+Historical checkpoint. The December 10 closeout above supersedes the earlier Draft gates.
+
+Bounded local Wallet-funded subscription integration executed successfully using actual application HTTP/PostgreSQL and a simulated bank; actual salesOFF. Independent final Qwen review is unavailable (upstream failures), so merge readiness remains BLOCKED and PR must remain DRAFT. No live-bank or release claim. Final SAST CLI exit is also unverified after bounded timeouts; JSON0 is not a passed exit. 61units,5 related PG suites plus license/checkout/history/full types, real top-up->purchase and failed/replayed callbacks passed. Preserve existing atomic settlement and money guards; final review blocks merge. [Acceptance](COMMERCIAL_MODULARITY.md#wallet-funded-subscription-integration--2026-12-09).
+
 ## Account license state reliability — 2026-12-09
 
 Client-only license GET sequencing and checked release-site outcomes preserve Repository/Wallet ownership and all server/money contracts. Real negative stale-read regression failed as expected; fixed real HTTP/browser passed without POST replay, with actual Origin403/committed-response-loss and separately asserted activation/financial state.57units/HTTP,31 connected financial/receipt groups,3 license suites/full types passed. Actual salesOFF; full Pay/live funding remains separate. [Acceptance](COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).

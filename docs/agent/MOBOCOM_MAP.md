@@ -1,3 +1,13 @@
+## Wallet-funded subscription PR 580 closeout — 2026-12-10
+
+Local acceptance passed for the wallet-funded checkout. Independent Qwen QA found no demonstrated blocker in the reviewed source. Semgrep 1.180.0 exited 0 with zero findings and errors over the 11 byte-matched inputs. The existing browser and PostgreSQL evidence applies to the same executable source. Original Docker data and sales-off settings were verified again. The owner retains merge control. Live bank and public sale remain outside this acceptance. [Evidence](../specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
+
+## Wallet-funded subscription integration — 2026-12-09
+
+Historical checkpoint. The December 10 closeout above supersedes the earlier Draft gates.
+
+Bounded local Wallet-funded subscription integration executed successfully using actual application HTTP/PostgreSQL and a simulated bank; actual salesOFF. Independent final Qwen review is unavailable (upstream failures), so merge readiness remains BLOCKED and PR must remain DRAFT. No live-bank or release claim. Final SAST CLI exit is also unverified after bounded timeouts; JSON0 is not a passed exit. Existing Wallet/Billing/Repository composed without a second financial system. [Evidence](../specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
+
 ## Account license state reliability — 2026-12-09
 
 Account license cards now retain newest GET state and hide stale keys during failed reads; explicit GET refresh and serialized checked release actions preserve current owner APIs and identity key remount. No financial/schema contract changes. [Evidence](../specs/core-magazine-commercial/license-state-validation-2026-12-09.json) · [Handoff](handoffs/COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).

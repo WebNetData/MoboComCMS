@@ -20,19 +20,28 @@ async function main(){
     const staff=Object.hasOwn(state.roles,name)
     const user=await db.user.create({data:{email:state.stamp+'-'+name+'@example.invalid',name:'آزمون محلی اشتراک',passwordHash:'synthetic fixture only',role:staff?'ADMIN':'USER',roleId:staff?state.roles[name]:null,totpEnabledAt:staff?new Date():null}})
     state.users[name]={id:user.id,email:user.email}
-    if(['monthly','yearly'].includes(name))assert((await wallet.moveWallet({userId:user.id,currency:'IRT',amount:'200000000',type:'ADMIN_CREDIT',idempotencyKey:state.stamp+'-seed-'+name})).ok)
    }
+   state.gatewayId=(await db.gateway.create({data:{name:'بانک شبیه‌سازی‌شده',provider:'MELLAT',apiKey:'1',secretKey:'owned-fixture',accountUser:'owned-fixture',fiat:'IRR',active:true,isDefault:true}})).id
+   await db.setting.create({data:{key:'siteUrl',value:'http://localhost:3000'}})
    await setting('extension.repository.state.v1',{enabled:true,settings:{}})
    await setting('security.policy.v1',{requireAdmin2fa:false})
    await setting('repository.vendor.v1',{enabled:true,name:'آزمون محلی مخزن'})
    assert.equal(await db.setting.count({where:{key:'repository.platform-commerce.v1'}}),0)
-   save(state);console.log(JSON.stringify({setup:true,users:Object.fromEntries(Object.entries(state.users).map(([k,v])=>[k,v.id])),walletCreditsSynthetic:true,pricingAbsent:true}));return
+   save(state);console.log(JSON.stringify({setup:true,users:Object.fromEntries(Object.entries(state.users).map(([k,v])=>[k,v.id])),walletCreditsSynthetic:false,walletFundingViaGateway:true,pricingAbsent:true}));return
   }
   const state=JSON.parse(fs.readFileSync(file,'utf8'))
   if(action==='auth'){
    const {encode}=require('next-auth/jwt'),tokens={}
    for(const [name,u]of Object.entries(state.users))tokens[name]={id:u.id,token:await encode({secret:c.authSecret,token:{uid:u.id,email:u.email,name:'آزمون محلی',role:state.roles[name]?'ADMIN':'USER',authAt:Date.now(),authMethod:'password'},maxAge:3600})}
    process.stdout.write(JSON.stringify(tokens));return
+  }
+  if(action==='funding-state'){
+   const invoices=await db.invoice.findMany({where:{kind:'WALLET_TOPUP'},orderBy:{id:'asc'},select:{id:true,number:true,userId:true,currency:true,totalMinor:true,status:true,paidAmountMinor:true,providerTxnId:true,idempotencyKey:true}})
+   const topups=await db.walletTx.findMany({where:{type:'TOPUP'},orderBy:{id:'asc'},select:{id:true,userId:true,invoiceId:true,currency:true,amountMinor:true,status:true}})
+   const payments=await db.payment.findMany({orderBy:{id:'asc'},select:{invoiceId:true,provider:true,status:true,amountMinor:true,currency:true}})
+   const accounts=await db.walletAccount.findMany({orderBy:{id:'asc'},select:{userId:true,currency:true,balanceMinor:true}})
+   const provider=require('./repository-platform-real/mellat-fixture.cjs').readState(c)
+   console.log(JSON.stringify({users:Object.fromEntries(Object.entries(state.users).map(([k,v])=>[k,v.id])),invoices,topups,payments,accounts,provider,adminCredits:await db.walletTx.count({where:{type:'ADMIN_CREDIT'}})},(_,v)=>typeof v==='bigint'?v.toString():v));return
   }
   if(action==='bind-monthly-site'||action==='monthly-site-state'){
    const license=await db.repoLicense.findFirst({where:{userId:state.users.monthly.id,product:{slug:'mobocom-core-magazine'}}})
@@ -62,8 +71,9 @@ async function main(){
   if(action==='snapshot'){
    const rows=await db.repoPlatformPurchase.findMany({orderBy:{id:'asc'}}),licenses=await db.repoLicense.findMany({orderBy:{id:'asc'}}),transactions=await db.walletTx.findMany({where:{type:'PURCHASE'},orderBy:{id:'asc'}})
    const accounts=await db.walletAccount.findMany({orderBy:{id:'asc'}})
+   const fundingInvoices=await db.invoice.findMany({orderBy:{id:'asc'}}),fundingPayments=await db.payment.findMany({orderBy:{id:'asc'}}),topups=await db.walletTx.findMany({where:{type:'TOPUP'},orderBy:{id:'asc'}})
    const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v)).digest('hex')
-   const data={receipts:rows.map(r=>({id:r.id,userId:r.userId,requestId:r.requestId,operation:r.operation,months:r.months,priceMinor:r.priceMinor.toString(),walletTxId:r.walletTxId,licenseId:r.licenseId,entitlementUntil:r.entitlementUntil.toISOString(),expectedUntil:r.expectedUntil?.toISOString()??null})),licenses:licenses.map(l=>({id:l.id,userId:l.userId,source:l.source,paidMinor:l.paidMinor.toString(),keyHash:l.keyHash,entitlementUntil:l.entitlementUntil?.toISOString(),subscriptionMonths:l.subscriptionMonths,status:l.status})),purchases:transactions.map(t=>({id:t.id,userId:t.userId,amountMinor:t.amountMinor.toString(),currency:t.currency,status:t.status,type:t.type})),accounts:accounts.map(a=>({userId:a.userId,currency:a.currency,balanceMinor:a.balanceMinor.toString()})),financialHash:hash({rows,licenses,transactions,accounts}),auditCount:await db.auditLog.count()}
+   const data={receipts:rows.map(r=>({id:r.id,userId:r.userId,requestId:r.requestId,operation:r.operation,months:r.months,priceMinor:r.priceMinor.toString(),walletTxId:r.walletTxId,licenseId:r.licenseId,entitlementUntil:r.entitlementUntil.toISOString(),expectedUntil:r.expectedUntil?.toISOString()??null})),licenses:licenses.map(l=>({id:l.id,userId:l.userId,source:l.source,paidMinor:l.paidMinor.toString(),keyHash:l.keyHash,entitlementUntil:l.entitlementUntil?.toISOString(),subscriptionMonths:l.subscriptionMonths,status:l.status})),purchases:transactions.map(t=>({id:t.id,userId:t.userId,amountMinor:t.amountMinor.toString(),currency:t.currency,status:t.status,type:t.type})),accounts:accounts.map(a=>({userId:a.userId,currency:a.currency,balanceMinor:a.balanceMinor.toString()})),financialHash:hash({rows,licenses,transactions,accounts,fundingInvoices,fundingPayments,topups}),auditCount:await db.auditLog.count()}
    console.log(JSON.stringify(data));return
   }
   throw Error('unsupported owned fixture action')

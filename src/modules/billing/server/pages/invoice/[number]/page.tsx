@@ -58,6 +58,7 @@ export default async function InvoicePage({ params: paramsPromise, surface = 'pu
   const isAdmin = (session as any)?.user?.role === 'ADMIN' && await invoiceStaffAccess(new Headers(await headers()))
   if (!isOwner && !isAdmin) notFound()
   const cloudWalletTopup = isOwner && isCloudWalletTopup(invoice, viewerId)
+  const walletTopup = isOwner && invoice.kind === 'WALLET_TOPUP'
   if (cloudWalletTopup && surface === 'public') redirect(checkoutPath(`/invoice/${encodeURIComponent(invoice.number)}`, 'cloud'))
   if (isOwner && surface === 'public' && storedCheckoutSurface(invoice.order?.meta) !== 'public') redirect(checkoutPath(`/invoice/${encodeURIComponent(invoice.number)}`, storedCheckoutSurface(invoice.order?.meta)))
 
@@ -111,7 +112,7 @@ export default async function InvoicePage({ params: paramsPromise, surface = 'pu
       {surface === 'public' && <SiteHeader theme={theme} navPages={navPages} />}
       <Surface className="container py-12 invoice-page">
         <div className="flex items-center justify-between flex-wrap gap-3 mb-6 no-print">
-          <Link href={cloudWalletTopup ? '/cloud/dashboard/wallet' : checkoutPath('/dashboard/invoices', surface)} className="muted">← {cloudWalletTopup ? isFa ? 'بازگشت به کیف پول' : 'Back to wallet' : t.myInvoices}</Link>
+          <Link href={checkoutPath(walletTopup ? '/dashboard/wallet' : '/dashboard/invoices', surface)} className="muted">← {walletTopup ? isFa ? 'بازگشت به کیف پول' : 'Back to wallet' : t.myInvoices}</Link>
           {invoice.status !== 'DRAFT' && <div className="invoice-actions">
             <a href={`/api/invoices/${encodeURIComponent(invoice.number)}/pdf?download=1`} className="btn btn-primary" download><Icon name="file" size={17} /> {isFa ? 'دانلود PDF' : 'Download PDF'}</a>
             <a href={`/api/invoices/${encodeURIComponent(invoice.number)}/pdf`} className="btn btn-ghost" target="_blank" rel="noopener noreferrer"><Icon name="receipt" size={17} /> {isFa ? 'چاپ فاکتور' : 'Print invoice'}</a>

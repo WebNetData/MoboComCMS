@@ -2,6 +2,45 @@ Current continuation2026-12-09: [reviewed wallet checkout and owner-confirmed to
 
 # Core + Magazine private subscription pilot
 
+## Funded checkout acceptance — 2026-12-09
+
+Continue merged PR579/main41ba3923 in
+`.mobocom/commercial-platform-funding-20261209`, branch
+`feat/platform-funded-checkout-2026-12-09`. The owner authorized completing and
+testing Wallet funding through subscription issuance on the existing local app.
+Use the existing Wallet -> Invoice -> Mellat callback -> canonical atomic
+settlement/Wallet credit -> Repository checkout. Do not duplicate financial,
+identity, gateway or receipt owners. No schema/API/provider contract change.
+
+In the guarded owned nonroot/no.env lifecycle, monthly/yearly users start at zero.
+Each starts a 200m IRT top-up through actual Wallet UI/API; the existing Mellat
+adapter sends exactly2b IRR. Only the bank is simulated: a temporary UID1000
+loopback SOAP fixture uses the existing MELLAT_API_URL override in the owned Next
+child, plus an explicitly labelled intercepted bank form. Application endpoints,
+callback, PostgreSQL, invoice claims, WalletTx and Payment are real. No external
+bank request, real credential/fund, normal startup/config/production route or
+persistent service changes. Simulator failure closes the owned server; cleanup
+and original data/env/mount restoration remain mandatory.
+
+Assert pending invoice/ledger and zero initial credit, successful confirmation
+with one PAID invoice/CONFIRMED payment/DONE top-up and exact canonical IRR balance,
+then the existing monthly buy/renew/yearly buy and durable licenses/receipts.
+Reject cancelled/unknown/wrong-order/invalid-reference verification without credit;
+ignore caller amount claims in favour of stored invoice amounts. Exercise explicit
+same-key top-up recovery, duplicate/concurrent/lost-response callbacks and one
+simulated lost verify response resolved by inquiry. Neither a retry nor a forged
+callback may create another credit/payment. Check current account/Origin and own
+invoice access. Bank simulation establishes only local contract/integration proof.
+
+Only proposed product delta: owned public WALLET_TOPUP invoices return to the
+canonical Wallet through checkoutPath, preserving Cloud, staff and non-top-up
+routing/guards and existing SDS/RTL visuals. No arbitrary redirect or automatic
+purchase. Actual site sales remainOFF, approved prices8m/80m toman. Validate
+connected units/currency/checkout invariants, real browser/a11y1440/390 light/dark,
+recovery and original financial hashes; record actual evidence before publication.
+Rollback is source/test-only, retaining all original financial history. Live bank,
+full production release and public-sale approval remain separate.
+
 The existing Repository vendor issues a private one-site subscription for an
 active account that an authorized operator selects by its canonical user ID.
 It supports one or twelve calendar months in UTC, preserving time of day and
