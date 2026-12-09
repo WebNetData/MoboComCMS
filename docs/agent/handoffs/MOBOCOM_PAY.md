@@ -1,3 +1,7 @@
+## New customer subscription journey — 2026-12-09
+
+Presentation-only subscription onboarding composes unchanged Repository and Wallet owners. No funding API, live top-up, charge, schema or provider change. Existing checkout17/receipt14 PG groups,57units/HTTP/full types and same-container real3-command regressions passed; no financial commands in the poor-account wallet navigation, original financial hashes retained. Actual salesOFF. Full Pay release/live funding remains separate. [Full acceptance and limits](COMMERCIAL_MODULARITY.md#new-customer-subscription-journey--2026-12-09).
+
 ## Customer subscription receipt history — 2026-12-09
 
 Repository adds an own-account read endpoint and dashboard history over existing

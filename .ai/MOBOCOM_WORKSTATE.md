@@ -1,3 +1,20 @@
+## New customer subscription journey — 2026-12-09
+
+The owner authorized completing subscription discoverability and canonical Wallet
+funding navigation after merged PR577/mainc07e7d2f. Authoritative checkout:
+`.mobocom/commercial-platform-onboarding-20261209`, branch
+`feat/platform-customer-onboarding-2026-12-09`; tested source7f8ce331.
+AccountShell now exposes `/dashboard/licenses` whenever Repository is enabled,
+including an account with no license, with label «اشتراک و لایسنس‌ها».
+The redundant ownership-discovery fetch/state was removed. An available offer
+with insufficient balance exposes a fixed `/dashboard/wallet` AppLink and an
+instruction to return and review terms. Unavailable sale, pending outcome and
+review branches do not expose this funding action. No automatic purchase,
+query/redirect target, new gateway, price, schema, API or financial logic change.
+Actual-site sales remainOFF; defaults8m monthly/80m yearly **toman**.
+
+[Evidence](../docs/specs/core-magazine-commercial/customer-onboarding-validation-2026-12-09.json) · [Handoff](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#new-customer-subscription-journey--2026-12-09).
+
 ## Customer subscription history — 2026-12-09
 
 Owner requested the next step after merged PR576/main35d72a63. Authoritative source:
