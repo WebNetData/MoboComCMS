@@ -5,7 +5,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { PACKAGE_LIMITS } from '@/modules/packages/domain/format'
 import { PackageAuthorityError } from '@/modules/packages/server/store'
 import { RepoError } from '@/modules/repository/domain/repository'
-import { readPlatformPricing, savePlatformPricing } from '@/modules/repository/server/platform-commerce'
+import { readPlatformPricing, savePlatformPricing, listPlatformPurchases, checkPlatformPurchase } from '@/modules/repository/server/platform-commerce'
 import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
 import {
   deleteProduct, extendLicense, getVendorConfig, grantLicense, grantPlatformSubscription, inspectRepositoryArchives, listLicenses, listProducts, previewPurchaseRecovery, recoverPurchase, previewUploadRecovery, recoverUpload, releaseSite, renewPlatformSubscription, repositoryStats, saveProduct, saveVendorConfig, setLicenseStatus, setReleasePublished, uploadRelease,
@@ -13,6 +13,12 @@ import {
 import { fetchRepositoryMeta, connectRepository, disconnectRepository, activateRepositoryLicense, deactivateRepositoryLicense, browseCatalog, getClientConfig, installFromRepository, refreshRepositoryLicenses, defaultRepositoryUrl } from '@/modules/repository/server/client'
 
 const PERMS = ['repository.manage', 'settings.manage']
+const privateHistoryResponse = <T>(data: T) => {
+  const response = ok(data)
+  response.headers.set('Cache-Control', 'private, no-store')
+  response.headers.set('Vary', 'Cookie')
+  return response
+}
 const idOf = (value: unknown) => { const id = Number(value); return Number.isSafeInteger(id) && id > 0 ? id : 0 }
 const failure = (error: unknown) => { if (error instanceof PackageAuthorityError) return err('forbidden', 403); if (error instanceof RepoError) return err(error.message, error.status, error.meta); throw error }
 
@@ -30,6 +36,8 @@ export async function GET(req: NextRequest) {
       case 'purchase-recovery': return ok(await previewPurchaseRecovery(idOf(q.get('paymentId')), { req, actor: guard.admin }))
       case 'products': return ok({ products: await listProducts() })
       case 'licenses': return ok({ ...(await listLicenses({ q: q.get('q') || '', productId: idOf(q.get('productId')), status: q.get('status') || '', page: Number(q.get('page')) || 1 })), canRecoverPurchases: Boolean(await requirePerm(req, 'finance.manage')) })
+      case 'platform-purchases': return privateHistoryResponse(await listPlatformPurchases({ page: q.get('page'), userId: q.get('userId'), licenseId: q.get('licenseId'), requestId: q.get('requestId'), operation: q.get('operation') }, { req, actor: guard.admin }))
+      case 'platform-purchase-check': return privateHistoryResponse(await checkPlatformPurchase({ userId: q.get('userId'), requestId: q.get('requestId') }, { req, actor: guard.admin }))
       case 'platform-pricing': return ok(await readPlatformPricing())
       case 'settings': return ok({ settings: await getVendorConfig() })
       default: return ok({ stats: await repositoryStats(), settings: await getVendorConfig() })

@@ -1,3 +1,5 @@
+Continuation2026-12-09 after merged PR575: [read-only receipt tracking and real HTTP browser acceptance](RECEIPTS.md).
+
 # Core + Magazine wallet checkout — owner2026-12-09
 
 Authoritative source: `feat/commercial-platform-checkout-2026-12-09`, worktree
