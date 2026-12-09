@@ -10,7 +10,11 @@ const buy = 'بررسی خرید اشتراک'
 function observe(page) {
   const posts = []
   const listener = request => {
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method()) && new URL(request.url()).pathname.startsWith('/api/')) posts.push(request.method() + ' ' + new URL(request.url()).pathname)
+    const pathname = new URL(request.url()).pathname
+    // The existing vitals reporter posts navigation timing, not a financial command.
+    // Every other API write, including subscription and wallet commands, must be absent.
+    if (request.method() === 'POST' && pathname === '/api/metrics/vitals') return
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method()) && pathname.startsWith('/api/')) posts.push(request.method() + ' ' + pathname)
   }
   page.on('request', listener)
   return { posts, stop: () => page.off('request', listener) }
