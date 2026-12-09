@@ -1,3 +1,7 @@
+## New customer subscription journey — 2026-12-09
+
+The same mobocom-local/mobocom-app app-current at localhost3000 runs tested source7f8ce331 from `.mobocom/commercial-platform-onboarding-20261209`; /src remains the existing `.mobocom/platform-phase-0` snapshot. Docker became unavailable during run612592a4; its journal recovery exited0 and restored original data/config before accepted fresh rune74239a7. The accepted lifecycle proved recovery/cleanup replay, original financial hashes/counts, env/mounts and datasource. Owned fixtures removed; earlier owner backups retained. New nested helper explicitly synchronized. [Acceptance](COMMERCIAL_MODULARITY.md#new-customer-subscription-journey--2026-12-09).
+
 ## Customer receipt history runtime — 2026-12-09
 
 Continue `.mobocom/commercial-platform-customer-20261209`, branch

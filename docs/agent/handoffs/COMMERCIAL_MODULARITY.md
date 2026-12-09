@@ -1,3 +1,45 @@
+## New customer subscription journey — 2026-12-09
+
+The owner authorized completing subscription discoverability and canonical Wallet
+funding navigation after merged PR577/mainc07e7d2f. Authoritative checkout:
+`.mobocom/commercial-platform-onboarding-20261209`, branch
+`feat/platform-customer-onboarding-2026-12-09`; tested source7f8ce331.
+AccountShell now exposes `/dashboard/licenses` whenever Repository is enabled,
+including an account with no license, with label «اشتراک و لایسنس‌ها».
+The redundant ownership-discovery fetch/state was removed. An available offer
+with insufficient balance exposes a fixed `/dashboard/wallet` AppLink and an
+instruction to return and review terms. Unavailable sale, pending outcome and
+review branches do not expose this funding action. No automatic purchase,
+query/redirect target, new gateway, price, schema, API or financial logic change.
+Actual-site sales remainOFF; defaults8m monthly/80m yearly **toman**.
+
+57units/HTTP,3 license PostgreSQL suites,17 checkout/7 Admin receipt/7 own history
+groups and full types passed on synthetic nonroot/no.env PostgreSQL. Real same-
+container HTTP/browser covered a new empty account's menu, saleOFF refusal,
+wallet GET200 round-trip and fresh offer GET200 with no financial commands, no new
+license/receipt and unchanged financial hashes, plus the existing3 real synthetic
+BUY/RENEW commands and receipt/auth/nonce/replay tests.12 theme/width views had
+axe0/overflow0/pageErrors0; four new poor-account views visually inspected.
+No live gateway top-up was performed. An interrupted earlier run was recovered
+from its journal after Docker was started; original hashes/config matched.
+The fresh accepted run also passed controlled recovery and cleanup replay.
+All original customer financial data/env/mounts remain; only owned fixtures removed.
+
+Qwen Thinking supplied architecture assignments and independent review; Agent
+supplied source/test artifacts. All4 completed calls had expected reported models,
+independent loopback states, default reasoning and exit0/completed. CLI completion
+remains transport-only; Sol corrected/scoped artifacts and independently ran tests.
+One earlier launcher attempt returned1 without a model result; one safe smaller-
+context retry succeeded. No native OpenAI agents, raw Nexus calls or fallback.
+React Doctor0errors/8 existing reviewed warnings; no rule suppression.
+
+Rollback reverts the two presentation files and their test additions; all licenses,
+receipts, wallet and identity history remain. Overall commercialization remains
+PARTIAL: live funding/provider validation, complete release gates and explicit
+sale/production approval remain separate. Owner merges/deploys; no hosted CI run.
+
+[Executed evidence](../../specs/core-magazine-commercial/customer-onboarding-validation-2026-12-09.json).
+
 ## Customer subscription history — 2026-12-09
 
 Published [PR577](https://github.com/WebNetData/MoboComCMS/pull/577) to `main`,
