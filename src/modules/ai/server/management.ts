@@ -6,7 +6,7 @@ import { allowedDepartmentSlugs } from '@/modules/support/server/department-acce
 import { tehranDay } from '@/shared/time/day'
 import { CRM_PERMISSIONS } from '@/modules/livechat/domain/crm-desk'
 import { crmFollowUpCustomer, mayManageFollowUps } from '@/modules/livechat/server/crm-follow-ups'
-import { staleOpportunityIndicator } from '@/modules/livechat/server/crm-opportunities'
+import { awaitingQuotationIndicator, staleOpportunityIndicator } from '@/modules/livechat/server/crm-opportunities'
 import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
 import type { ManagementReport, ManagementSection, ManagementSignal } from '../domain/management'
 import { unavailableSectionThemeCount } from '@/modules/packages/server/section-themes'
@@ -56,12 +56,13 @@ const sections: Section[] = [
   {
     id: 'crm', label: 'مدیریت ارتباط با مشتریان', href: '/admin/crm/follow-ups', module: 'livechat', permissions: CRM_PERMISSIONS,
     read: async (actor, now, reader) => {
-      const [followUps, opportunities] = await Promise.all([
+      const [followUps, opportunities, quotations] = await Promise.all([
         one('crm.overdue', 'پیگیری معوق', 'پیگیری باز با موعد گذشته، در محدودهٔ دسترسی شما.', 'موعد و مسئول پیگیری را در میز ارتباط با مشتریان مرور کنید.',
           reader.crmFollowUp.count({ where: { status: 'OPEN', dueDay: { lt: tehranDay(now) }, user: crmFollowUpCustomer, ...(mayManageFollowUps(actor) ? {} : { assigneeId: actor.id }) } })),
         staleOpportunityIndicator(actor, now, reader),
+        awaitingQuotationIndicator(actor, now, reader),
       ])
-      return [...followUps, {
+      const signals: ManagementSignal[] = [...followUps, {
         id: 'crm.sales-stale',
         label: 'فرصت فروش راکد',
         count: opportunities.count,
@@ -70,6 +71,16 @@ const sections: Section[] = [
         tone: 'attention',
         destination: { href: opportunities.href, label: 'فرصت‌های راکد در تابلوی فروش' },
       }]
+      if (quotations) signals.push({
+        id: 'crm.quotations-awaiting',
+        label: 'پیش‌فاکتور ارسال‌شدهٔ قابل پیگیری',
+        count: quotations.count,
+        detail: 'تعداد فرصت‌های باز با پیش‌فاکتور ارسال‌شده و معتبر که هنوز به سفارش تبدیل نشده است.',
+        recommendation: 'آخرین گفتگو و مهلت پیش‌فاکتور را بررسی کنید و در صورت نیاز پیگیری را ثبت کنید.',
+        tone: 'attention',
+        destination: { href: quotations.href, label: 'مشاهدهٔ فرصت‌های قابل پیگیری' },
+      })
+      return signals
     },
   },
   {

@@ -6,7 +6,7 @@ import { OPEN_OPPORTUNITY_STAGES, OPPORTUNITY_STAGES, isClosedOpportunity, isOpp
 import { ChatError } from '../../domain/livechat'
 import { authorizeOpportunitySource } from '../crm-opportunity-source'
 import { crmFollowUpCustomer, followUpAssignees, mayManageFollowUps } from '../crm-follow-ups'
-import { opportunityCommerceReport } from './quotation-report'
+import { awaitingQuotationWhere, canReadOpportunityCommerce, opportunityCommerceReport } from './quotation-report'
 
 const pageSize = 25
 const staleWhere = (now: Date) => ({
@@ -22,6 +22,13 @@ export async function staleOpportunityIndicator(actor: AuthedUser, now: Date, re
   const owner = mayManageFollowUps(actor) ? 'all' : 'mine'
   const count = await reader.crmOpportunity.count({ where: { ...opportunityScope(actor, owner), ...staleWhere(now) } })
   return { count, href: `/admin/crm/opportunities?stale=1&owner=${owner}` }
+}
+
+export async function awaitingQuotationIndicator(actor: AuthedUser, now: Date, reader: Prisma.TransactionClient) {
+  if (!await canReadOpportunityCommerce(actor, reader)) return null
+  const owner = mayManageFollowUps(actor) ? 'all' : 'mine'
+  const count = await reader.crmOpportunity.count({ where: { ...opportunityScope(actor, owner), ...awaitingQuotationWhere(now) } })
+  return { count, href: `/admin/crm/opportunities?awaitingQuotation=1&owner=${owner}` }
 }
 const relations = { user: { select: { name: true } }, assignee: { select: { name: true } } } as const
 type OpportunityRow = Prisma.CrmOpportunityGetPayload<{ include: typeof relations }>
@@ -59,14 +66,17 @@ export async function listOpportunities(actor: AuthedUser, filter: OpportunityFi
   const canManage = mayManageFollowUps(actor)
   const owner = filter.owner ?? (canManage ? 'all' : 'mine')
   if (!canManage && owner !== 'mine') throw new ChatError('برای مشاهدهٔ فرصت‌های همکاران دسترسی ندارید', 403)
+  const canReadCommerce = await canReadOpportunityCommerce(actor, db)
+  if (filter.awaitingQuotation && !canReadCommerce) throw new ChatError('دسترسی به پیگیری پیش‌فاکتورها مجاز نیست', 403)
   const staff = canManage ? await followUpAssignees() : []
   if (typeof owner === 'number' && !staff.some(person => person.id === owner)) throw new ChatError('مسئول انتخاب‌شده معتبر نیست')
   const where: Prisma.CrmOpportunityWhereInput = {
     ...opportunityScope(actor, owner), ...(filter.userId ? { userId: filter.userId } : {}),
+    ...(filter.awaitingQuotation ? { AND: [awaitingQuotationWhere(now)] } : {}),
   }
   const stats = await salesSummary(where, now)
   const itemsWhere: Prisma.CrmOpportunityWhereInput = {
-    ...where, stage: filter.stage, ...(filter.stale ? { AND: [staleWhere(now)] } : {}),
+    AND: [where, { stage: filter.stage }, ...(filter.stale ? [staleWhere(now)] : [])],
   }
   const totalOpportunities = Object.values(stats.counts).reduce((sum, count) => sum + count, 0)
   const total = filter.stale ? await db.crmOpportunity.count({ where: itemsWhere })
@@ -76,7 +86,7 @@ export async function listOpportunities(actor: AuthedUser, filter: OpportunityFi
     where: itemsWhere, include: relations, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     skip: (page - 1) * pageSize, take: pageSize,
   }) : []
-  const commerce = await opportunityCommerceReport(actor, where)
+  const commerce = canReadCommerce ? await opportunityCommerceReport(where) : null
   return { rows: rows.map(row => present(row, actor)), staff, canManage, ownId: actor.id, page, pageCount, stats, commerce }
 }
 

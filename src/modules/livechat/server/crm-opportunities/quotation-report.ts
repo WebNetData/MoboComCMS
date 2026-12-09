@@ -2,11 +2,26 @@ import type { Prisma } from '@prisma/client'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { db } from '@/platform/database/prisma'
 import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
+import { OPEN_OPPORTUNITY_STAGES } from '../../domain/crm-opportunities'
+import { crmFollowUpCustomer } from '../crm-follow-ups'
 
-export async function opportunityCommerceReport(actor: AuthedUser, where: Prisma.CrmOpportunityWhereInput) {
-  if (!currentAdminHasPermission(actor, 'orders.manage') || !await isModuleEnabled('store', db)) return null
+export async function canReadOpportunityCommerce(actor: AuthedUser, reader: Prisma.TransactionClient) {
+  return currentAdminHasPermission(actor, 'orders.manage') && await isModuleEnabled('store', reader)
+}
+
+export function awaitingQuotationWhere(now: Date): Prisma.CrmOpportunityWhereInput {
+  return {
+    stage: { in: OPEN_OPPORTUNITY_STAGES },
+    quotations: { some: {
+      sharedAt: { not: null, lte: now },
+      quotation: { status: 'OPEN', orderId: null, expiresAt: { gt: now }, customer: crmFollowUpCustomer },
+    } },
+  }
+}
+
+export async function opportunityCommerceReport(where: Prisma.CrmOpportunityWhereInput) {
   const paid: Prisma.CrmOpportunityWhereInput = {
-    ...where, quotations: { some: { quotation: { order: { status: 'PAID' } } } },
+    AND: [where, { quotations: { some: { quotation: { order: { status: 'PAID' } } } } }],
   }
   const [opportunities, paidOpportunities, estimates, actual] = await db.$transaction([
     db.crmOpportunity.count({ where }),

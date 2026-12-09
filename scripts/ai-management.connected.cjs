@@ -15,6 +15,7 @@ let current = actor
 let changesDuringModel = false
 let rejectDepartment = false
 let providerCalls = 0
+let quotationAdvice = false
 const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db },
   '@/extensions/server/modules': { isModuleEnabled: async id => !disabled.has(id) },
@@ -33,6 +34,13 @@ const load = require('./connected-source-loader.cjs')({
   '../admin-context': { withPersonalAi: async (_id, fn) => fn() },
   '../client': {
     generate: async ({ user }) => {
+      if (quotationAdvice) {
+        const facts = JSON.parse(user)
+        assert.ok(!user.includes(stamp))
+        assert.deepEqual(facts.map(row => [row.id, row.count]), [['crm.sales-stale', 1], ['crm.quotations-awaiting', 1]])
+        assert.deepEqual(Object.keys(facts[1]), ['id', 'label', 'count', 'detail', 'tone'])
+        return { model: 'fixture', text: '{"advice":[{"signalId":"crm.quotations-awaiting","text":"مهلت پیش‌فاکتور را بررسی کنید."}]}' }
+      }
       providerCalls++
       assert.deepEqual(JSON.parse(user).map(row => [row.id, row.count]), [['support.stale', 1]])
       assert.ok(!user.includes(stamp))
@@ -45,6 +53,7 @@ const load = require('./connected-source-loader.cjs')({
 
 const { GET, POST } = load('src/modules/ai/server/http/management.ts')
 const { managementAdvice } = load('src/modules/ai/domain/management.ts')
+const { opportunityFilters } = load('src/modules/livechat/domain/crm-opportunities.ts')
 const { listOpportunities } = load('src/modules/livechat/server/crm-opportunities/index.ts')
 const site = 'https://mobocom.invalid'
 const request = (body, origin = site) => new NextRequest(site + '/api/admin/ai/management',
@@ -97,6 +106,59 @@ async function main() {
     current = { ...actor, permissions: [...actor.permissions, 'users.manage'] }
     await checkSales(3, 'all')
     current = actor
+
+    const now = new Date()
+    const open = await db.crmOpportunity.findMany({ where: { userId: user.id }, select: { id: true, title: true } })
+    const ids = new Map(open.map(row => [row.title.slice(stamp.length), row.id]))
+    const expiry = new Date(now.getTime() + 86_400_000)
+    const order = await db.order.create({ data: { userId: user.id, totalAmount: 19, totalMinor: 1900n, currency: 'IRT', status: 'PENDING' } })
+    const quote = (suffix, sharedAt, overrides = {}) => db.storeQuotation.create({ data: {
+      token: stamp + randomUUID(), userId: user.id, createdById: staff.id, title: stamp,
+      currency: 'IRT', subtotalMinor: 1900n, lines: '[{}]', expiresAt: expiry,
+      crmLink: { create: { opportunityId: ids.get(suffix), sharedAt } }, ...overrides,
+    } })
+    await quote('', now)
+    await quote('', now) // Several eligible quotations still make one opportunity.
+    await quote('-colleague', now)
+    await quote('-unassigned', now, { status: 'CANCELLED' })
+    await quote('-unassigned', now, { status: 'CONVERTED', orderId: order.id, convertedAt: now })
+    await quote('-recent', null)
+    await quote('-recent', now, { expiresAt: now })
+    await quote('-recent', expiry, { expiresAt: new Date(expiry.getTime() + 1_000) })
+    await quote('-closed', now)
+    const findQuoteSignal = async () => {
+      const report = await (await GET(request())).json()
+      assert.ok(!JSON.stringify(report).includes(stamp))
+      return report.sections.find(section => section.id === 'crm').signals.find(item => item.id === 'crm.quotations-awaiting')
+    }
+    const filter = opportunityFilters(new URLSearchParams('awaitingQuotation=1&owner=mine'))
+    assert.equal(await findQuoteSignal(), undefined)
+    await assert.rejects(() => listOpportunities(current, filter, now), { status: 403 })
+    current = { ...actor, permissions: [...actor.permissions, 'orders.manage'] }
+    const ownSignal = await findQuoteSignal()
+    assert.equal(ownSignal.count, 1)
+    assert.equal(ownSignal.destination.href, '/admin/crm/opportunities?awaitingQuotation=1&owner=mine')
+    assert.deepEqual((await listOpportunities(current, { ...filter, stale: true, stage: 'NEW' }, now)).rows.map(row => row.id), [ids.get('')])
+    assert.deepEqual((await listOpportunities(current, { ...filter, stage: 'LOST' }, now)).rows, [])
+    await assert.rejects(() => listOpportunities(current, { ...filter, owner: 'all' }, now), { status: 403 })
+    quotationAdvice = true
+    const quoteAdvice = await POST(request({ section: 'crm' }))
+    assert.equal(quoteAdvice.status, 200)
+    assert.equal((await quoteAdvice.json()).advice[0].signalId, 'crm.quotations-awaiting')
+    quotationAdvice = false
+    current.permissions.push('users.manage')
+    const allSignal = await findQuoteSignal()
+    assert.equal(allSignal.count, 2)
+    assert.equal(allSignal.destination.href, '/admin/crm/opportunities?awaitingQuotation=1&owner=all')
+    const filtered = await listOpportunities(current, { ...filter, owner: 'all' }, now)
+    assert.deepEqual(new Set(filtered.rows.map(row => row.id)), new Set([ids.get(''), ids.get('-colleague')]))
+    assert.equal(filtered.stats.counts.NEW, allSignal.count)
+    assert.equal(filtered.commerce.paidOpportunities, 0)
+    disabled.add('store')
+    assert.equal(await findQuoteSignal(), undefined)
+    await assert.rejects(() => listOpportunities(current, filter, now), { status: 403 })
+    disabled.delete('store')
+    current = actor
     disabled.add('livechat')
     assert.deepEqual((await (await GET(request())).json()).sections.map(section => section.id), ['support'])
     disabled.delete('livechat')
@@ -121,8 +183,10 @@ async function main() {
     assert.equal((await GET(request())).status, 404)
     assert.throws(() => managementAdvice('{"advice":[{"signalId":"foreign","text":"test"}]}', new Set(['support.stale'])))
     assert.throws(() => managementAdvice('{"advice":[{"signalId":"support.stale","text":"<img>"}]}', new Set(['support.stale'])))
-    console.log('Management report: CRM scope and board parity, department filter, partial failure, cache, module, origin, grounded responses and permission changes verified')
+    console.log('Management report: CRM scope, quotation lifecycle and board parity, department filter, partial failure, cache, module, origin, grounded responses and permission changes verified')
   } finally {
+    await db.storeQuotation.deleteMany({ where: { userId: user.id } })
+    await db.order.deleteMany({ where: { userId: user.id } })
     await db.ticket.deleteMany({ where: { userId: user.id } })
     await db.user.delete({ where: { id: user.id } })
     await db.user.deleteMany({ where: { id: { in: [staff.id, colleague.id] } } })
