@@ -16,6 +16,10 @@ const MAX_SAFE_MINOR = 900719925474099n;
 const SAFE_INT32_MAX = 2147483647;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
+export function isPlatformRequestId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() === value && REQUEST_ID_PATTERN.test(value);
+}
+
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -95,7 +99,7 @@ export function parsePlatformCommand(input: unknown): PlatformCommand {
     throw new Error('userId is not accepted');
   }
   rejectUnknownKeys(input, ['requestId', 'operation', 'months', 'quoteHash', 'licenseId', 'expectedUntil']);
-  if (typeof input.requestId !== 'string' || input.requestId.trim() !== input.requestId || !REQUEST_ID_PATTERN.test(input.requestId)) {
+  if (!isPlatformRequestId(input.requestId)) {
     throw new Error('Invalid requestId');
   }
   if (input.operation !== 'BUY' && input.operation !== 'RENEW') {

@@ -1,3 +1,22 @@
+## Receipt history and real HTTP acceptance — 2026-12-09
+
+Owner merged PR575 (`79512616`). Continue this slice in
+`.mobocom/commercial-platform-receipts-20261209`, branch
+`feat/platform-receipts-real-e2e-2026-12-09`. Tested product/test source: `2c511668`;
+later handoff/receipt commits also refresh generated engineering-knowledge text;
+financial/UI code remains unchanged. Existing Repository now owns
+read-only `/admin/repository/purchases`, bounded filters and account/nonce tracking.
+Real browser → Next HTTP → canonical Wallet/PostgreSQL buy, renewal and recovery
+passed on an owned synthetic database; this closes the earlier mocked-browser gap
+for this scope. Actual site remains salesOFF at monthly8m/yearly80m **toman**.
+Same `mobocom-local / mobocom-app`:3000 restored with original env/mounts and all
+financial hashes/counts unchanged; 5419 inputs matched,112 EOL-only,0 content drift.
+48units,17 existing checkout PG groups,7 receipt groups,3 license suites, full types,
+private guard-removal regression,8 browser/axe views and scoped gates passed.
+[Contract](../docs/specs/core-magazine-commercial/RECEIPTS.md) ·
+[Executed evidence and limits](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#receipt-history-and-real-http-acceptance--2026-12-09).
+Owner merges the new PR. No production, live funds, hosted CI or public-sale activation.
+
 ## Active commercial checkout continuation — 2026-12-09
 
 Source: `.mobocom/commercial-platform-checkout-20261209`,

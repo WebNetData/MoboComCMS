@@ -1,3 +1,27 @@
+## Receipt acceptance runtime — 2026-12-09
+
+Authoritative development source is `.mobocom/commercial-platform-receipts-20261209`,
+branch `feat/platform-receipts-real-e2e-2026-12-09`, from merged PR575/main79512616.
+Tested product/test source `2c511668` runs in the SAME `mobocom-local / mobocom-app`
+(service `app-current`, localhost3000); later acceptance commits update docs and generated engineering-knowledge text only.
+The existing read-only `/src` mount remains `.mobocom/platform-phase-0`, detached at
+the reviewed source. Old branches/worktrees/owner modifications remain preserved.
+
+The maintained real E2E driver temporarily used a private one-file startup Git overlay
+and synthetic-only environment, UID1000/owned PG role/database/cache/storage, then
+unconditionally restored original env/mounts/data. Actual HTTP money flows, forced
+post-browser cleanup and stale cleanup replay passed. The private overlay is not in
+this feature branch. Its nonce-labeled temporary backup and owned DB/role/workspace
+were removed after verified restoration; earlier owner backups remain untouched.
+Original counts user17/role11/product23/order45/invoice68/page6/license0/receipt0/
+WalletTx19/accounts2 and all six financial hashes stayed unchanged; migrations299,
+price row absent/defaultsalesOFF. Source parity5419 inputs,112 CRLF/LF-only and0
+content mismatches; new nested test helpers explicitly synchronized (startup only
+copies root scripts). No seed, second server, Compose recreation or real sale.
+
+[Driver/recovery contract](../../specs/core-magazine-commercial/RECEIPTS.md) ·
+[Executed acceptance](../../specs/core-magazine-commercial/receipts-validation-2026-12-09.json).
+
 ## Subscription checkout runtime — 2026-12-09
 
 The owner-approved same `mobocom-local / mobocom-app` now uses a clean detached

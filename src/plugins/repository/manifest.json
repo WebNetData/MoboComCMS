@@ -24,6 +24,7 @@
       { "href": "/admin/repository", "label": "مرور و نصب", "labelEn": "Browse & install", "icon": "sparkles", "permissions": ["settings.manage"], "exact": true },
       { "href": "/admin/repository/products", "label": "محصولات و نسخه‌ها (فروش)", "labelEn": "My products", "icon": "grid", "permissions": ["repository.manage", "settings.manage"] },
       { "href": "/admin/repository/licenses", "label": "لایسنس‌ها", "labelEn": "Licenses", "icon": "shield", "permissions": ["repository.manage", "settings.manage"] },
+      { "href": "/admin/repository/purchases", "label": "رسیدهای اشتراک", "labelEn": "Subscription receipts", "icon": "receipt", "permissions": ["repository.manage", "settings.manage"] },
       { "href": "/admin/repository/settings", "label": "تنظیمات مخزن", "labelEn": "Settings", "icon": "sliders", "permissions": ["repository.manage", "settings.manage"] }
     ]
   }

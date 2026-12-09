@@ -1,0 +1,65 @@
+// Owned, synthetic fixtures only. Server business HTTP requests never use this loader.
+const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto')
+const runtime=require('./repository-platform-real/runtime.cjs')
+async function main(){
+ const c=runtime.readRuntime(process.argv[2]);runtime.enter(c);assert.equal(process.getuid(),1000)
+ const action=process.argv[3],{PrismaClient}=require('@prisma/client'),db=new PrismaClient(),file=c.workspace+'/fixture-state.json'
+ try{
+  await runtime.assertDatabase(db,c)
+  const load=require('./connected-source-loader.cjs')({'@/platform/database/prisma':{db}})
+  const wallet=load('src/modules/wallet/server/wallet.ts')
+  const setting=(key,value)=>db.setting.upsert({where:{key},create:{key,value:JSON.stringify(value)},update:{value:JSON.stringify(value)}})
+  const save=s=>fs.writeFileSync(file,JSON.stringify(s),{mode:0o600})
+  if(action==='setup'){
+   assert.equal(await db.user.count(),0,'fresh owned database required')
+   const state={stamp:'owned-platform-real-'+c.nonce,users:{},roles:{}}
+   for(const [name,permissions]of [['admin','repository.manage'],['settings','settings.manage'],['denied','dashboard.view']]){
+    state.roles[name]=(await db.role.create({data:{name:state.stamp+'-'+name,permissions}})).id
+   }
+   for(const name of ['admin','settings','denied','monthly','yearly','poor']){
+    const staff=Object.hasOwn(state.roles,name)
+    const user=await db.user.create({data:{email:state.stamp+'-'+name+'@example.invalid',name:'آزمون محلی اشتراک',passwordHash:'synthetic fixture only',role:staff?'ADMIN':'USER',roleId:staff?state.roles[name]:null,totpEnabledAt:staff?new Date():null}})
+    state.users[name]={id:user.id,email:user.email}
+    if(['monthly','yearly'].includes(name))assert((await wallet.moveWallet({userId:user.id,currency:'IRT',amount:'200000000',type:'ADMIN_CREDIT',idempotencyKey:state.stamp+'-seed-'+name})).ok)
+   }
+   await setting('extension.repository.state.v1',{enabled:true,settings:{}})
+   await setting('security.policy.v1',{requireAdmin2fa:false})
+   await setting('repository.vendor.v1',{enabled:true,name:'آزمون محلی مخزن'})
+   assert.equal(await db.setting.count({where:{key:'repository.platform-commerce.v1'}}),0)
+   save(state);console.log(JSON.stringify({setup:true,users:Object.fromEntries(Object.entries(state.users).map(([k,v])=>[k,v.id])),walletCreditsSynthetic:true,pricingAbsent:true}));return
+  }
+  const state=JSON.parse(fs.readFileSync(file,'utf8'))
+  if(action==='auth'){
+   const {encode}=require('next-auth/jwt'),tokens={}
+   for(const [name,u]of Object.entries(state.users))tokens[name]={id:u.id,token:await encode({secret:c.authSecret,token:{uid:u.id,email:u.email,name:'آزمون محلی',role:state.roles[name]?'ADMIN':'USER',authAt:Date.now(),authMethod:'password'},maxAge:3600})}
+   process.stdout.write(JSON.stringify(tokens));return
+  }
+  if(action==='orphan'){
+   const requestId='owned-orphan-'+c.nonce,userId=state.users.monthly.id
+   const row=await wallet.moveWallet({userId,currency:'IRT',amount:'-1',type:'PURCHASE',idempotencyKey:`repo:platform:${userId}:${requestId}`})
+   assert(row.ok);console.log(JSON.stringify({requestId,userId,walletTxId:row.txId}));return
+  }
+  if(action==='revoke-admin'||action==='restore-admin'){
+   await db.role.update({where:{id:state.roles.admin},data:{permissions:action==='revoke-admin'?'':'repository.manage'}})
+   console.log(JSON.stringify({permissionsUpdated:true}));return
+  }
+  if(action==='suspend-monthly'||action==='restore-monthly'){
+   const from=action==='suspend-monthly'?'ACTIVE':'BANNED',to=action==='suspend-monthly'?'BANNED':'ACTIVE'
+   const changed=await db.user.updateMany({where:{id:state.users.monthly.id,role:'USER',status:from},data:{status:to}});assert.equal(changed.count,1)
+   console.log(JSON.stringify({accountStatusUpdated:true}));return
+  }
+  if(action==='module-off'){
+   await setting('extension.repository.state.v1',{enabled:false,settings:{}})
+   console.log(JSON.stringify({repositoryModuleDisabledInOwnedDB:true}));return
+  }
+  if(action==='snapshot'){
+   const rows=await db.repoPlatformPurchase.findMany({orderBy:{id:'asc'}}),licenses=await db.repoLicense.findMany({orderBy:{id:'asc'}}),transactions=await db.walletTx.findMany({where:{type:'PURCHASE'},orderBy:{id:'asc'}})
+   const accounts=await db.walletAccount.findMany({orderBy:{id:'asc'}})
+   const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v)).digest('hex')
+   const data={receipts:rows.map(r=>({id:r.id,userId:r.userId,requestId:r.requestId,operation:r.operation,months:r.months,priceMinor:r.priceMinor.toString(),walletTxId:r.walletTxId,licenseId:r.licenseId,entitlementUntil:r.entitlementUntil.toISOString(),expectedUntil:r.expectedUntil?.toISOString()??null})),licenses:licenses.map(l=>({id:l.id,userId:l.userId,source:l.source,paidMinor:l.paidMinor.toString(),keyHash:l.keyHash,entitlementUntil:l.entitlementUntil?.toISOString(),subscriptionMonths:l.subscriptionMonths,status:l.status})),purchases:transactions.map(t=>({id:t.id,userId:t.userId,amountMinor:t.amountMinor.toString(),currency:t.currency,status:t.status,type:t.type})),accounts:accounts.map(a=>({userId:a.userId,currency:a.currency,balanceMinor:a.balanceMinor.toString()})),financialHash:hash({rows,licenses,transactions,accounts}),auditCount:await db.auditLog.count()}
+   console.log(JSON.stringify(data));return
+  }
+  throw Error('unsupported owned fixture action')
+ }finally{await db.$disconnect()}
+}
+main().catch(()=>{console.error('OWNED_REAL_FIXTURE_FAILED');process.exitCode=1})

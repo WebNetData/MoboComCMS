@@ -6,7 +6,7 @@ import { moduleGuard } from '@/extensions/server/modules'
 import { walletBalanceMinor } from '@/modules/wallet/server/wallet'
 import { RepoError } from '@/modules/repository/domain/repository'
 import { PLATFORM_PRODUCT_SLUG, isPlatformMonths } from '@/modules/repository/domain/platform-plan'
-import type { PlatformOffer, PlatformReceipt } from '@/modules/repository/domain/platform-commerce'
+import { isPlatformRequestId, type PlatformOffer, type PlatformReceipt } from '@/modules/repository/domain/platform-commerce'
 import { readPlatformPricing } from './settings'
 
 export async function platformUser(req: NextRequest, reader: Prisma.TransactionClient = db) {
@@ -23,7 +23,7 @@ export function serializePlatformReceipt(row: RepoPlatformPurchase, repeated = f
 }
 
 export async function getPlatformPurchase(req: NextRequest, requestId: string): Promise<PlatformReceipt | null> {
-  if (requestId.trim() !== requestId || !/^[A-Za-z0-9_-]{8,64}$/.test(requestId)) throw new RepoError('شناسهٔ درخواست نامعتبر است', 422)
+  if (!isPlatformRequestId(requestId)) throw new RepoError('شناسهٔ درخواست نامعتبر است', 422)
   const user = await platformUser(req)
   const row = await db.repoPlatformPurchase.findUnique({ where: { userId_requestId: { userId: user.id, requestId } } })
   return row ? serializePlatformReceipt(row) : null

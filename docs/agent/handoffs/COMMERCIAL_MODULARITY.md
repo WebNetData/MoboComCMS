@@ -1,3 +1,93 @@
+## Receipt history and real HTTP acceptance — 2026-12-09
+
+Published [PR576](https://github.com/WebNetData/MoboComCMS/pull/576) to `main` from
+this branch, initial publication head `7c1c2d9`. GitHub verified OPEN/non-draft,
+MERGEABLE/CLEAN with no hosted checks dispatched. The owner merges. This publication
+note changes documentation only; accepted financial/UI code remains `2c511668`.
+
+Owner merged PR575/main `79512616` and authorized completing the next slice.
+Authoritative branch `feat/platform-receipts-real-e2e-2026-12-09`, worktree
+`.mobocom/commercial-platform-receipts-20261209`; accepted product/test commit
+`2c511668`. Later commits update documentation and its generated engineering-knowledge text;
+accepted financial/UI code remains unchanged.
+[Typed scope and recovery](../../specs/core-magazine-commercial/RECEIPTS.md) ·
+[Sanitized executed receipt](../../specs/core-magazine-commercial/receipts-validation-2026-12-09.json).
+
+Repository owns new `domain/platform-purchases.ts`, `server/platform-commerce/
+{purchases,purchase-view}.ts`, existing Admin GET views and the manifest/menu/shell
+entry for `/admin/repository/purchases`. Canonical current Identity/permission and
+module authority precede each Serializable read transaction. Exact AND filters,
+25-row deterministic pages/count, account+nonce tracking and minimal private/no-store
+DTOs expose immutable financial facts separately from current license status/cutoff.
+RECORDED/LEDGER_ONLY/NOT_FOUND are diagnostics only. Foreign-key ownership conflicts
+refuse without disclosure; no write, credit/refund/reissue/replay command was added.
+The shared nonce validator also rejects trailing-newline/noncanonical values.
+
+Executed local acceptance:
+-48 scoped units passed;3 existing platform/vendor/owner PostgreSQL suites and17
+checkout financial groups passed.7 new receipt groups cover paging, AND filters,
+authority/revocation/module-off, history with sale/vendorOFF, strict raw input,
+minimal DTOs, proof mismatch, orphan/foreign ledger and no financial writes by reads.
+A fresh authority check was deliberately removed ONLY from a disposable source copy;
+its regression failed with Missing expected rejection, exact bytes restored and the
+positive suite/full TypeScript passed. Fresh299 migrations, UID1000/NOSUPERUSER/no.env.
+Host unit invocation lacked typescript-api; installed Docker dependencies ran the units.
+- `node scripts/repository-platform-real.lifecycle.cjs` exited0. Real Chromium→Next
+HTTP→canonical Identity/Wallet/Audit→owned PostgreSQL monthly buy/manual renewal/yearly
+buy created3 immutable receipts/2 keys/3 exact IRR debits. Original key/source/paid basis
+survived renewal. Concurrent/exact nonce replay did not debit again. A real committed
+renewal HTTP response was discarded; reload/GET receipt recovery while saleOFF made
+no fresh payment POST. No business API response fixtures were used. Insufficient402,
+missing/foreignOrigin403, cross-account/stale quote/stale cutoff409, current-role403,
+suspended-account401 and module404 all ran against the actual server. Admin list,
+AND filters, Enter tracking, NOT_FOUND caution, synthetic orphan diagnostic, historical
+MATCH after current revocation and sale/vendorOFF history passed without money writes.
+-8 actual1440/390 light/dark views passed scoped WCAG A/AA axe0, no document overflow
+or page errors. All8 screenshots were inspected; generated keys were masked. Existing
+SDS/MoboCom layout/colors/RTL were retained; Figma frames unavailable. Mobile tables
+remain in the existing focusable horizontal scroll wrapper. Doctor:0errors/10 reviewed
+warnings (error-body/status/finally heuristics, modest table complexity/markup reuse,
+pre-existing shared FastRefresh exports and intentionally ordered authorization).
+-Architecture/security/Audit/schema/money UI invariants and Gitleaks0 passed. Existing
+bounded Semgrep host-operations config ran3rules/29targets,0findings/errors; this is
+not a comprehensive financial SAST certification. No suppression or hosted workflow.
+-The same container ID/environment/mounts/loopback3000 were verified after restoration.
+Actual Next process UID/cwd/datasource hash was inspected with the appropriate UID.
+Original user17/role11/product23/order45/invoice68/page6/license0/receipt0/WalletTx19/
+accounts2, six full financial hashes and299 migrations stayed unchanged. Pricing row
+remained absent, default monthly8m/yearly80m **toman**, salesOFF.5419 source inputs
+matched;112 CRLF/LF-only and0 content mismatches. New nested test helpers were explicitly
+synchronized because startup copies root scripts only. Original code is intentionally
+updated to accepted source; original configuration/data are preserved, not rewound.
+
+The247361ms successful lifecycle created an owned synthetic-only env/cache/client/PG
+role/database and private one-file startup Git overlay, never a shipped test bypass.
+Its controlled post-browser exception proved unconditional restoration; replaying
+cleanup with already-removed owned resources also passed. Atomic fsynced journal,
+pre-switch intent, ownership markers and nonce-labeled backup cleanup address the
+independent QA findings. Owned DB/role/workspace/backup and active lock were removed;
+original backups remain. Three earlier attempts were not accepted: wrong UID for
+process proof, premature default hydration assertion and an exact-label selector
+including option text. Each restored/cleaned before a fresh owned run; no automatic
+replay of a customer payment occurred. Private evidence: root `.mobocom/platform-real-e2e/`
+and `.mobocom/commercial-receipts-20261209/`; portable JSON excludes keys/cookies/URLs.
+
+External Qwen used9 actual completed runs through the unchanged validated Cline Bridge:
+Thinking managers/reviews and Agent implementation/UI/unit/browser artifacts, each
+with independent State, default reasoning, expected reported model and exit0/completed.
+Sol corrected/rejected inaccurate artifacts and independently applied/executed checks;
+CLI transport success alone is never task acceptance. Three launcher failures had no
+completed model run and are recorded separately. Total reported Qwen input54987/output29785
+tokens; no native OpenAI subagents or model fallback. Final Thinking review found no
+demonstrated scoped blocker; unchecked client casts of canonical successful DTO rows
+remain a non-blocking malformed-response robustness gap, not payment authorization.
+
+Rollback removes compatible read/UI source or disables sales while retaining receipts,
+Wallet history/balances, license keys/cutoffs and migration299. Never auto-refund/reissue,
+create a fresh nonce for an unknown outcome or restore old customer data automatically.
+Production build/full Pay release suite, live provider, public distribution/launch and
+real-money sale activation remain separate gates. Owner merges the PR; no deployment.
+
 Final bounded acceptance2026-12-09: [sanitized executed receipt](../../specs/core-magazine-commercial/checkout-validation-2026-12-09.json).
 The final Persian-input/license-row browser regression passed14 observations/eight
 scopes after a transient Next dev memory restart; contexts now close serially and
