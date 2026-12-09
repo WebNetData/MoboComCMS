@@ -101,12 +101,25 @@ async function runFunding({make,fixture,note,output}) {
       assertPending(before,ctx.name,before.invoices.find(i=>i.id===lost.body.invoiceId))
       await p.unroute('**/api/wallet',lose)
     }
-    const arrived=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/wallet'&&r.request().method()==='POST')
+    // Capture the real server body before the client navigates to the bank.
+    // Chromium may discard a page Response body immediately after navigation.
+    let received
+    const observe=async route=>{
+      if(route.request().method()!=='POST')return route.fallback()
+      try {
+        const response=await route.fetch()
+        received={status:response.status(),body:await response.json(),key:route.request().headers()['idempotency-key']}
+        await route.fulfill({response})
+      }catch(error){failure=error;await route.abort('failed').catch(()=>{})}
+    }
+    await p.route('**/api/wallet',observe)
     await p.locator('.dt-topup button.dt-wide').click()
-    const response=await arrived; assert.equal(response.status(),200); const data=await response.json()
-    if(lost) { assert.equal(data.replayed,true); assert.equal(data.invoiceId,lost.body.invoiceId); assert.equal(response.request().headers()['idempotency-key'],lost.key) }
+    await expect.poll(()=>!!received||!!failure).toBeTruthy();if(failure)throw failure
+    assert.equal(received.status,200);const data=received.body
+    if(lost) { assert.equal(data.replayed,true); assert.equal(data.invoiceId,lost.body.invoiceId); assert.equal(received.key,lost.key) }
     await expect(p.getByRole('heading',{name:'درگاه شبیه‌سازی‌شده؛ بدون پرداخت واقعی',exact:true})).toBeVisible()
     if(ctx.failure)throw ctx.failure
+    await p.unroute('**/api/wallet',observe)
     const current=state(fixture); ctx.invoice=current.invoices.find(i=>i.id===data.invoiceId); assert(ctx.invoice); assert(ctx.tx)
     assert.equal(ctx.invoice.providerTxnId,ctx.tx.refId); assert.equal(ctx.invoice.currency,'IRT'); assert.equal(ctx.invoice.totalMinor,String(amount))
     assert.equal(ctx.tx.amountRial,(BigInt(amount)*10n).toString()); assertPending(current,ctx.name,ctx.invoice)
