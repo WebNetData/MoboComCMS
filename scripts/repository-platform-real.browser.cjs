@@ -73,14 +73,16 @@ async function run({auth,fixture,output}){
   const initial=await get('monthly',api);assert.equal(initial.available,false);assert.equal(initial.pricing.monthlyMinor,'8000000');assert.equal(initial.pricing.yearlyMinor,'80000000')
   await require('./repository-platform-real/customer-onboarding.cjs').saleOff({make,widget,unchanged,note})
   const month=await make('monthly')
-  let first,renew,year
+  let first,renew,year,firstReadRace
   try{
    await month.p.goto('/dashboard/licenses');await expect(widget(month.p).getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeDisabled()
-   await pricing(true);await month.p.reload();const w=widget(month.p)
+   await pricing(true);firstReadRace=await require('./repository-platform-real/license-state.cjs').armEmptyMine(month.p)
+   await month.p.reload();await firstReadRace.ready();const w=widget(month.p)
    await expect(w.getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeEnabled()
    await expect(w.getByRole('link',{name:'شارژ کیف پول',exact:true})).toHaveCount(0)
    const beforePosts=postRequests.length;await w.getByRole('button',{name:'بررسی خرید اشتراک',exact:true}).click();await w.getByRole('button',{name:'انصراف',exact:true}).click();assert.equal(postRequests.length,beforePosts)
    first=await buy(month,1)
+   note('license-read-after-purchase-race',await firstReadRace.finish());await firstReadRace.dispose();firstReadRace=null
    let s=money();assert.equal(s.receipts.length,1);assert.equal(s.purchases.length,1);assert.equal(s.licenses.length,1);assert.equal(s.purchases[0].amountMinor,'-80000000');assert.equal(account(s,'monthly'),'1920000000')
    const originalLicense=s.licenses[0]
    await unchanged(async()=>{
@@ -106,7 +108,7 @@ async function run({auth,fixture,output}){
    assert.equal(await month.p.evaluate(id=>sessionStorage.getItem('mobocom.platform.purchase.v1:'+id),auth.monthly.id),null)
    await unchanged(async()=>assert.equal((await request('monthly',api,{method:'POST',data:renew.command,account:auth.monthly.id})).body.receipt.id,renew.receipt.id))
    note('renewal-response-loss-and-read-only-recovery',{receipt:renew.receipt.id,replayWhileSalesOff:true,stableLicenseKey:true})
-  }finally{await month.close()}
+  }finally{if(firstReadRace)await firstReadRace.dispose();await month.close()}
   await pricing(true)
   const annual=await make('yearly');try{await annual.p.goto('/dashboard/licenses');year=await buy(annual,12)}finally{await annual.close()}
   let s=money();assert.equal(s.receipts.length,3);assert.equal(s.purchases.length,3);assert.equal(s.purchases.find(p=>p.userId===auth.yearly.id).amountMinor,'-800000000');assert.equal(account(s,'yearly'),'1200000000');assert.equal(s.licenses.find(l=>l.userId===auth.yearly.id).subscriptionMonths,12)
@@ -122,6 +124,7 @@ async function run({auth,fixture,output}){
    await request('monthly',api,{method:'POST',data:{...renew.command,requestId:fresh()},account:auth.monthly.id,expected:409})
   });s=money();assert.equal(account(s,'poor'),'0');assert(!s.licenses.some(l=>l.userId===auth.poor.id));note('annual-buy-and-financial-rejection-guards',{priceToman:'80000000',walletDebitIRR:'800000000'})
   await require('./repository-platform-real/customer-history.cjs').run({make,get,request,unchanged,auth,first:first.receipt,renew:renew.receipt,year:year.receipt,note})
+  await require('./repository-platform-real/license-state.cjs').verifyRefresh({make,unchanged,note})
   const params=new URLSearchParams({view:'platform-purchases',userId:String(auth.monthly.id),licenseId:String(first.receipt.licenseId),requestId:first.command.requestId,operation:'BUY'})
   const check=(userId,requestId)=>adminApi+'?'+new URLSearchParams({view:'platform-purchase-check',userId:String(userId),requestId})
   await unchanged(async()=>{
