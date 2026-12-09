@@ -47,6 +47,9 @@ async function invoiceViews(ctx, output, screenshots) {
       const navigation=p.waitForNavigation({waitUntil:'domcontentloaded'})
       await p.getByRole('button',{name:dark?'فعال کردن حالت تاریک':'فعال کردن حالت روشن',exact:true}).click();await navigation
     }
+    // Theme form navigation reaches DOMContentLoaded before CSS/reset has loaded.
+    // Measure the fully loaded document, not the transient content-box layout.
+    await p.waitForLoadState('load');await p.evaluate(()=>document.fonts.ready)
     await expect(html).toHaveAttribute('data-theme',desired)
     await expect(p.getByRole('link',{name:/بازگشت به کیف پول/})).toHaveAttribute('href','/dashboard/wallet')
     const geometry=await p.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].map(el=>({tag:el.tagName,className:typeof el.className==='string'?el.className:'',left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width})).filter(el=>el.left< -1||el.right>innerWidth+1).slice(0,20)}))
