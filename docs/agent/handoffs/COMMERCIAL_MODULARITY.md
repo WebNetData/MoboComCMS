@@ -1,5 +1,10 @@
 ## Receipt history and real HTTP acceptance — 2026-12-09
 
+Published [PR576](https://github.com/WebNetData/MoboComCMS/pull/576) to `main` from
+this branch, initial publication head `7c1c2d9`. GitHub verified OPEN/non-draft,
+MERGEABLE/CLEAN with no hosted checks dispatched. The owner merges. This publication
+note changes documentation only; accepted financial/UI code remains `2c511668`.
+
 Owner merged PR575/main `79512616` and authorized completing the next slice.
 Authoritative branch `feat/platform-receipts-real-e2e-2026-12-09`, worktree
 `.mobocom/commercial-platform-receipts-20261209`; accepted product/test commit
