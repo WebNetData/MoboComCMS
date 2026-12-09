@@ -1,3 +1,7 @@
+## Account license state reliability — 2026-12-09
+
+Client-only license GET sequencing and checked release-site outcomes preserve Repository/Wallet ownership and all server/money contracts. Real negative stale-read regression failed as expected; fixed real HTTP/browser passed without POST replay, with actual Origin403/committed-response-loss and separately asserted activation/financial state.57units/HTTP,31 connected financial/receipt groups,3 license suites/full types passed. Actual salesOFF; full Pay/live funding remains separate. [Acceptance](COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).
+
 ## New customer subscription journey — 2026-12-09
 
 Presentation-only subscription onboarding composes unchanged Repository and Wallet owners. No funding API, live top-up, charge, schema or provider change. Existing checkout17/receipt14 PG groups,57units/HTTP/full types and same-container real3-command regressions passed; no financial commands in the poor-account wallet navigation, original financial hashes retained. Actual salesOFF. Full Pay release/live funding remains separate. [Full acceptance and limits](COMMERCIAL_MODULARITY.md#new-customer-subscription-journey--2026-12-09).

@@ -1,3 +1,19 @@
+## Account license state reliability — 2026-12-09
+
+Owner continued commercial readiness after merged PR578/main61d13137.
+Authoritative checkout `.mobocom/commercial-platform-license-state-20261209`,
+branch `fix/platform-license-state-2026-12-09`; accepted sourceb38a88a4.
+Only `dashboard/licenses/page.tsx` changes product behavior: abort/generation/mount
+guards keep older GET data/errors/loading from replacing newer license rows.
+Starting a current GET clears stale keys; validated render fields, explicit
+read-only refresh and separate errors make failure/recovery truthful. Existing
+canonical session-ID remount and purchase/history/nonce behavior remain.
+Release-site commands use one synchronous lock, status/ok:true acknowledgment,
+generic rejected/unknown messages and a canonical GET without POST replay.
+No server/API/schema/price/provider/payment changes; actual salesOFF8m/80m toman.
+
+[Executed evidence](../docs/specs/core-magazine-commercial/license-state-validation-2026-12-09.json) · [Handoff](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).
+
 ## New customer subscription journey — 2026-12-09
 
 The owner authorized completing subscription discoverability and canonical Wallet

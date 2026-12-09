@@ -1,3 +1,7 @@
+## Account license state reliability — 2026-12-09
+
+Same mobocom-local/mobocom-app app-current at localhost3000 and existing read-only /src mount run the accepted license-state source. Negative/partial/positive lifecycles all restore original data/config before owned-fixture cleanup. Accepted positive proves same datasource/process/env/mount/financial hashes and recovery replay; nested test helper explicitly copied. [Source/evidence/recovery](COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).
+
 ## New customer subscription journey — 2026-12-09
 
 The same mobocom-local/mobocom-app app-current at localhost3000 runs tested source7f8ce331 from `.mobocom/commercial-platform-onboarding-20261209`; /src remains the existing `.mobocom/platform-phase-0` snapshot. Docker became unavailable during run612592a4; its journal recovery exited0 and restored original data/config before accepted fresh rune74239a7. The accepted lifecycle proved recovery/cleanup replay, original financial hashes/counts, env/mounts and datasource. Owned fixtures removed; earlier owner backups retained. New nested helper explicitly synchronized. [Acceptance](COMMERCIAL_MODULARITY.md#new-customer-subscription-journey--2026-12-09).
