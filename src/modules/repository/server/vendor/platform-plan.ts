@@ -4,6 +4,8 @@ import { resolveCurrentUser } from '@/modules/identity/server/access'
 import { issueLicense } from './issue-license'
 import { commitVendorLicense, type VendorLicenseContext } from './license-command'
 
+import { platformProduct } from './platform-product'
+
 export async function grantPlatformSubscription(input: { userId: number; months: unknown; note: unknown }, context: VendorLicenseContext) {
   if (!context) throw new RepoError('forbidden', 403)
   const { userId, months } = input
@@ -14,12 +16,7 @@ export async function grantPlatformSubscription(input: { userId: number; months:
   return commitVendorLicense(context, async tx => {
     const user = await resolveCurrentUser(userId, undefined, tx)
     if (!user) throw new RepoError('حساب فعال برای اشتراک پیدا نشد', 404)
-    const product = await tx.repoProduct.upsert({
-      where: { slug: PLATFORM_PRODUCT_SLUG },
-      create: { slug: PLATFORM_PRODUCT_SLUG, kind: 'PLATFORM', name: 'موبوکام Core + Magazine', siteLimit: 1 },
-      update: {},
-    })
-    if (product.kind !== 'PLATFORM') throw new RepoError('شناسهٔ بستهٔ پایه در اختیار محصول دیگری است', 409)
+    const product = await platformProduct(tx)
     const existing = await tx.repoLicense.findFirst({ where: { productId: product.id, userId, status: 'ACTIVE' }, select: { id: true } })
     if (existing) throw new RepoError('این حساب اشتراک دارد. همان اشتراک را تمدید کنید', 409)
     const { license, key } = await issueLicense({

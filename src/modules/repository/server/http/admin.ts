@@ -5,6 +5,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { PACKAGE_LIMITS } from '@/modules/packages/domain/format'
 import { PackageAuthorityError } from '@/modules/packages/server/store'
 import { RepoError } from '@/modules/repository/domain/repository'
+import { readPlatformPricing, savePlatformPricing } from '@/modules/repository/server/platform-commerce'
 import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
 import {
   deleteProduct, extendLicense, getVendorConfig, grantLicense, grantPlatformSubscription, inspectRepositoryArchives, listLicenses, listProducts, previewPurchaseRecovery, recoverPurchase, previewUploadRecovery, recoverUpload, releaseSite, renewPlatformSubscription, repositoryStats, saveProduct, saveVendorConfig, setLicenseStatus, setReleasePublished, uploadRelease,
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
       case 'purchase-recovery': return ok(await previewPurchaseRecovery(idOf(q.get('paymentId')), { req, actor: guard.admin }))
       case 'products': return ok({ products: await listProducts() })
       case 'licenses': return ok({ ...(await listLicenses({ q: q.get('q') || '', productId: idOf(q.get('productId')), status: q.get('status') || '', page: Number(q.get('page')) || 1 })), canRecoverPurchases: Boolean(await requirePerm(req, 'finance.manage')) })
+      case 'platform-pricing': return ok(await readPlatformPricing())
       case 'settings': return ok({ settings: await getVendorConfig() })
       default: return ok({ stats: await repositoryStats(), settings: await getVendorConfig() })
     }
@@ -49,6 +51,7 @@ export async function POST(req: NextRequest) {
       case 'product.delete': { await deleteProduct(idOf(body.id), { req, actor: guard.admin }); return ok({ ok: true }) }
       case 'release.publish': { await setReleasePublished(idOf(body.id), body.published !== false, { req, actor: guard.admin }); return ok({ ok: true }) }
       case 'license.grant': { const granted = await grantLicense({ productId: idOf(body.productId), email: String(body.email || ''), userId: idOf(body.userId) || undefined, note: String(body.note || '') }, { req, actor: guard.admin }); return ok(granted) }
+      case 'platform.pricing': return ok(await savePlatformPricing({ pricing: body.pricing, version: body.version }, { req, actor: guard.admin }))
       case 'platform.grant': return ok(await grantPlatformSubscription({ userId: typeof body.userId === 'number' ? body.userId : 0, months: body.months, note: body.note }, { req, actor: guard.admin }))
       case 'platform.renew': return ok(await renewPlatformSubscription(typeof body.id === 'number' ? idOf(body.id) : 0, body.entitlementUntil, { req, actor: guard.admin }))
       case 'license.status': { await setLicenseStatus(idOf(body.id), body.status === 'REVOKED' ? 'REVOKED' : 'ACTIVE', { req, actor: guard.admin }); return ok({ ok: true }) }

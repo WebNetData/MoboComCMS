@@ -1,3 +1,5 @@
+2026-12-09 · Platform subscription commerce: Repository owns private SKU, licensed periods and immutable successful-operation receipts linked to canonical WalletTx; Settings owns revision-checked pricing, Identity current account authority, WalletIRR balances, strict Audit atomic evidence. Customer `/dashboard/licenses`, Admin `/admin/repository/settings`; monthly8m/yearly80m TOMAN, default salesOFF. No second billing/identity/queue or automatic renewal. [Contract](../specs/core-magazine-commercial/CHECKOUT.md).
+
 2026-12-09 · Repository owns the private subscription operator UI: canonical active UserId grant, stored use/update windows, exact-cutoff review, failed-write blocking and retained legacy controls at `/admin/repository/licenses`. Three PG suites/18 units and real four-mode browser/cleanup proof. [Evidence and limits](handoffs/COMMERCIAL_MODULARITY.md#private-subscription-operator-interface--verified2026-12-09).
 
 ۲۰۲۶-۱۲-۰۶ · زمان‌بند قسمت‌های سریال در Cinema وضعیت مؤثر ماژول‌ها

@@ -1,3 +1,17 @@
+## Active commercial checkout continuation — 2026-12-09
+
+Source: `.mobocom/commercial-platform-checkout-20261209`,
+`feat/commercial-platform-checkout-2026-12-09`, from main157ad0df (merged PR574).
+Owner approved monthly8,000,000/yearly80,000,000 **toman**. Canonical Wallet converts
+IRT toIRR exactly; sales remain defaultOFF. Repository now composes reviewed buy/
+renew, immutable nonce receipts, canonical Identity/Settings/Wallet/Audit, private
+SKU and exact-cutoff claims. No auto-renewal or public Core archive distribution.
+[Contract](../docs/specs/core-magazine-commercial/CHECKOUT.md) and
+[executed evidence/limits](../docs/agent/handoffs/COMMERCIAL_MODULARITY.md).
+Actual local runtime remains `mobocom-local / mobocom-app`, port3000. No native
+OpenAI subagents; Qwen artifacts via validated Bridge, Sol applies/tests. Preserve
+old worktrees/root changes and all money history. Owner merges PR; no deployment.
+
 ## Private subscription operator interface — verified2026-12-09
 
 Owner merged PRs #571–573. Continue from main `b163b7ca` in

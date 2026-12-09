@@ -1,3 +1,20 @@
+## Repository platform wallet checkout — 2026-12-09
+
+Repository's paid Core + Magazine flow composes the unchanged canonical Wallet with
+IRT quotes and exactIRR ledger proof, current Identity and strict same-transaction Audit.
+Owner prices: monthly8,000,000/yearly80,000,000 toman. Sales defaultoff. New immutable
+Repository completion receipts reference DONE/PURCHASE WalletTx; no new Pay gateway,
+row type, external crediting, invoice or balance implementation. Nonce/ownership/quote
+and exact-cutoff claims, concurrent requests, orphan refusal and complete Audit-fault
+rollback passed against real non-superuser PostgreSQL with synthetic money and no.env.
+Historical298→299 retained existing user/license/key/account/ledger bytes. UI browser
+payment states use explicit transport fixtures; they are not live financial browser
+execution. [Full scope, evidence and rollback](COMMERCIAL_MODULARITY.md).
+
+No Pay source was changed. Full Pay release suite, live provider, production build and
+production migration remain release gates; they were not run for this bounded local
+Repository slice. Never remove receipts or financial rows to retry/roll back a charge.
+
 ## Pay landing layout acceptance fixes — 2026-12-08
 
 This supersedes the Draft/unexecuted evidence note below. The proposed six-track grid placed four peer service cards into unequal widths and two rows at 1440px. Restoring four equal tracks and removing per-card spans preserves the existing desktop hierarchy and the two/one-column responsive rules. Preview semantic/dark-theme variables and the intended spacing refinements remain. No payment API, ledger, permissions or database logic changed.

@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  repoPlatformPurchases RepoPlatformPurchase[]
   packageDrafts PackageDraft[]
   receivedStoreGifts StoreDigitalGift[] @relation("StoreGiftRecipient")
   shipmentConsolidations ShipmentConsolidation[]
@@ -1802,6 +1803,7 @@ model Payment {
 }
 
 model WalletTx {
+  repoPlatformPurchase RepoPlatformPurchase?
   reversalOfId Int? @unique
   reversalOf WalletTx? @relation("WalletReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
   reversedBy WalletTx? @relation("WalletReversal")
@@ -5049,6 +5051,7 @@ model RepoRelease {
 }
 
 model RepoLicense {
+  platformPurchases RepoPlatformPurchase[]
   id           Int              @id @default(autoincrement())
   keyHash      String           @unique // sha256 of the normalised key (lookup)
   keyEnc       String // the key encrypted, so the buyer can see it again
@@ -5071,6 +5074,30 @@ model RepoLicense {
 
   @@index([productId, status])
   @@index([userId])
+}
+
+model RepoPlatformPurchase {
+  id                Int        @id @default(autoincrement())
+  userId            Int
+  requestId         String
+  operation         String
+  months            Int
+  priceMinor        BigInt
+  currency          String
+  quoteHash         String
+  requestHash       String
+  expectedUntil     DateTime?
+  entitlementUntil  DateTime
+  walletTxId        Int        @unique
+  licenseId         Int
+  createdAt         DateTime   @default(now())
+
+  user              User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  walletTx          WalletTx   @relation(fields: [walletTxId], references: [id], onDelete: Restrict)
+  license           RepoLicense @relation(fields: [licenseId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, requestId])
+  @@index([licenseId, createdAt])
 }
 
 model RepoActivation {

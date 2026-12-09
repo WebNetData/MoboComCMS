@@ -1,3 +1,27 @@
+## Subscription checkout runtime — 2026-12-09
+
+The owner-approved same `mobocom-local / mobocom-app` now uses a clean detached
+snapshot in the existing read-only `/src` mount `.mobocom/platform-phase-0` from
+`feat/commercial-platform-checkout-2026-12-09`. Its former branch/head is preserved
+in the private runtime-before receipt. Startup now sees merged PR574/Pay source plus
+the checkout implementation; the old two-file overlay procedure below is superseded
+for this snapshot. Source authority stays `.mobocom/commercial-platform-checkout-20261209`.
+Do not reset or replace other worktrees, recreate Compose `app`, or start another server.
+
+Before migration299, a new readable PostgreSQL dump and storage archive were kept
+in `mobocom-local-checkout-backup-20261209-015947`. Container ID, loopback3000 binding,
+Compose service `app-current`, environment and volumes remain. The controlled restart
+copies source and generates Prisma before Next listens; probes during that copy
+failed transiently and were not treated as application feature success/failure.
+Final source/hash/data/HTTP checks are in the commercial acceptance receipt. Text
+line-ending-only parity differences are recorded separately from content mismatches.
+No database/storage recreation, seed, scheduler activation or sale activation.
+
+[Contract and recovery](../../specs/core-magazine-commercial/CHECKOUT.md) ·
+[Actual acceptance and explicit limits](COMMERCIAL_MODULARITY.md).
+Rollback retains migration299, financial history, receipts and licenses; disable
+sales and select compatible source. Never automatically restore old customer data.
+
 # Ubuntu host installation and recovery continuation — 2026-10-31
 
 ## Private operator UI source sync — 2026-12-09
