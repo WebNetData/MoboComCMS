@@ -6,7 +6,7 @@ const base='http://localhost:3000',api='/api/repo/platform',adminApi='/api/admin
 async function run({auth,fixture,output}){
  const browser=await chromium.launch({headless:true,args:['--no-proxy-server']})
  const observations=[],screenshots=[],contexts=new Set(),pageErrors=[],postRequests=[]
- const note=(name,detail={})=>{observations.push({name,...detail});console.log('REAL_E2E '+name)}
+ const note=(name,detail={})=>{observations.push({name,...detail});fs.writeFileSync(path.join(output,'browser-progress.json'),JSON.stringify({observations,screenshots,pageErrors},null,2));console.log('REAL_E2E '+name)}
  const make=async(name,viewport={width:1440,height:1000})=>{
   const c=await browser.newContext({baseURL:base,viewport,locale:'fa-IR',serviceWorkers:'block'})
   contexts.add(c);await c.addCookies([{name:'next-auth.session-token',value:auth[name].token,url:base,httpOnly:true,sameSite:'Lax'}])

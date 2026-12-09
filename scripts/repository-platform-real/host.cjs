@@ -28,12 +28,12 @@ function audit(){
  docker('cp',path.join(__dirname,'host-audit.cjs'),'mobocom-app:/tmp/mobocom-platform-original-audit.cjs')
  return JSON.parse(docker('exec','--user','node','mobocom-app','node','/tmp/mobocom-platform-original-audit.cjs'))
 }
-function processProof(){
+function processProof(owned=false){
  docker('cp',path.join(__dirname,'process-proof.cjs'),'mobocom-app:/tmp/mobocom-platform-process-proof.cjs')
- return JSON.parse(docker('exec','mobocom-app','node','/tmp/mobocom-platform-process-proof.cjs'))
+ return JSON.parse(docker('exec','--user',owned?'node':'root','mobocom-app','node','/tmp/mobocom-platform-process-proof.cjs'))
 }
 function proveProcesses(expectedHash,expectedCwd,owned=false){
- const rows=processProof();assert(rows.length>0,'actual Next process required')
+ const rows=processProof(owned);assert(rows.length>0,'actual Next process required')
  for(const row of rows){assert.equal(row.databaseUrlHash,expectedHash,'actual Next datasource differs');assert.equal(row.cwd,expectedCwd);if(owned)assert.equal(row.uid,1000)}
  return rows
 }
