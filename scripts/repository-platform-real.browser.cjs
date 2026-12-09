@@ -124,7 +124,8 @@ async function run({auth,fixture,output}){
    await request('monthly',api,{method:'POST',data:{...renew.command,requestId:fresh()},account:auth.monthly.id,expected:409})
   });s=money();assert.equal(account(s,'poor'),'0');assert(!s.licenses.some(l=>l.userId===auth.poor.id));note('annual-buy-and-financial-rejection-guards',{priceToman:'80000000',walletDebitIRR:'800000000'})
   await require('./repository-platform-real/customer-history.cjs').run({make,get,request,unchanged,auth,first:first.receipt,renew:renew.receipt,year:year.receipt,note})
-  await require('./repository-platform-real/license-state.cjs').verifyRefresh({make,unchanged,note})
+  await require('./repository-platform-real/license-state.cjs').verifyRefresh({make,unchanged,note,output})
+  await require('./repository-platform-real/license-state.cjs').verifyRelease({make,fixture,unchanged,note,output})
   const params=new URLSearchParams({view:'platform-purchases',userId:String(auth.monthly.id),licenseId:String(first.receipt.licenseId),requestId:first.command.requestId,operation:'BUY'})
   const check=(userId,requestId)=>adminApi+'?'+new URLSearchParams({view:'platform-purchase-check',userId:String(userId),requestId})
   await unchanged(async()=>{
@@ -169,7 +170,7 @@ async function run({auth,fixture,output}){
     }
     assert(await view.p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document overflows viewport')
     await view.p.evaluate(axe.source)
-    const scope=name==='admin'?view.p.locator('.rp'):widget(view.p)
+    const scope=name==='admin'?view.p.locator('.rp'):view.p.locator('.pr-portal')
     const result=await scope.evaluate(async el=>window.axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}))
     assert.deepEqual(result.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target)})),[],'scoped accessibility violations')
     if(name!=='admin'){
