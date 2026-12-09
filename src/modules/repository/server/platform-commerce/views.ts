@@ -16,7 +16,7 @@ export async function platformUser(req: NextRequest, reader: Prisma.TransactionC
   return user
 }
 
-export function serializePlatformReceipt(row: RepoPlatformPurchase, repeated = false): PlatformReceipt {
+export function serializePlatformReceipt(row: Pick<RepoPlatformPurchase, 'id' | 'requestId' | 'operation' | 'licenseId' | 'months' | 'priceMinor' | 'currency' | 'entitlementUntil' | 'createdAt'>, repeated = false): PlatformReceipt {
   if (!['BUY', 'RENEW'].includes(row.operation) || !isPlatformMonths(row.months) || row.currency !== 'IRT' || row.priceMinor <= 0n || !Number.isFinite(row.createdAt.getTime()) || !Number.isFinite(row.entitlementUntil.getTime()))
     throw new RepoError('رسید نیاز به بررسی دارد', 500)
   return { id: row.id, requestId: row.requestId, operation: row.operation as 'BUY' | 'RENEW', licenseId: row.licenseId, months: row.months, priceMinor: row.priceMinor.toString(), currency: 'IRT', entitlementUntil: row.entitlementUntil.toISOString(), createdAt: row.createdAt.toISOString(), repeated }

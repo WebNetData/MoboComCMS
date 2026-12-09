@@ -1,0 +1,81 @@
+.status {
+  min-width: 0;
+  padding: 1rem 0;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--acc-line);
+  border-radius: .5rem;
+}
+
+.receipt h3 {
+  margin: 0 0 .75rem;
+  font-size: 1rem;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem 1rem;
+  margin: 0;
+}
+
+.details div {
+  min-width: 0;
+}
+
+.details dt {
+  margin-bottom: .25rem;
+  font-size: .875rem;
+}
+
+.details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tracking {
+  margin-top: 1rem;
+}
+
+.tracking summary {
+  cursor: pointer;
+}
+
+.tracking code {
+  display: block;
+  margin-top: .5rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 600px) {
+  .list,
+  .details {
+    grid-template-columns: 1fr;
+  }
+
+  .pager {
+    flex-wrap: wrap;
+  }
+}
