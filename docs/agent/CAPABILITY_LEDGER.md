@@ -1,3 +1,7 @@
+## Account license state reliability — 2026-12-09
+
+GOOD bounded local license-state reliability; commercial launch PARTIAL. Reproduced actual stale-read failure, then verified corrected late-response protection, GET recovery, real rejected/lost release responses and duplicate-click suppression;12 themed/width whole-portal axe views and3 state captures.57units/HTTP/connected PG/full types passed, original data retained, salesOFF. [Executed evidence](../specs/core-magazine-commercial/license-state-validation-2026-12-09.json).
+
 ## New customer subscription journey — 2026-12-09
 
 GOOD bounded local subscription onboarding; overall commercial launch PARTIAL. Empty-license account navigation, wallet GET round-trip without financial commands,57units/HTTP/connected PG/full types, existing real synthetic3-command checkout and12 responsive/theme axe views passed. Actual salesOFF; live top-up/provider/release and public launch unverified. [Executed evidence](../specs/core-magazine-commercial/customer-onboarding-validation-2026-12-09.json).

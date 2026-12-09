@@ -1,3 +1,7 @@
+## Account license state reliability — 2026-12-09
+
+Account license cards now retain newest GET state and hide stale keys during failed reads; explicit GET refresh and serialized checked release actions preserve current owner APIs and identity key remount. No financial/schema contract changes. [Evidence](../specs/core-magazine-commercial/license-state-validation-2026-12-09.json) · [Handoff](handoffs/COMMERCIAL_MODULARITY.md#account-license-state-reliability--2026-12-09).
+
 ## New customer subscription journey — 2026-12-09
 
 Repository subscription discovery now appears for empty-license accounts while module-enabled; insufficient balance links to canonical Wallet without auto-purchase. Existing money/auth/nonce contracts retained. [Evidence](../specs/core-magazine-commercial/customer-onboarding-validation-2026-12-09.json) · [Handoff](handoffs/COMMERCIAL_MODULARITY.md#new-customer-subscription-journey--2026-12-09).

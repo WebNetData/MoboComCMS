@@ -1,3 +1,53 @@
+## Account license state reliability — 2026-12-09
+
+Owner continued commercial readiness after merged PR578/main61d13137.
+Authoritative checkout `.mobocom/commercial-platform-license-state-20261209`,
+branch `fix/platform-license-state-2026-12-09`; accepted sourceb38a88a4.
+Only `dashboard/licenses/page.tsx` changes product behavior: abort/generation/mount
+guards keep older GET data/errors/loading from replacing newer license rows.
+Starting a current GET clears stale keys; validated render fields, explicit
+read-only refresh and separate errors make failure/recovery truthful. Existing
+canonical session-ID remount and purchase/history/nonce behavior remain.
+Release-site commands use one synchronous lock, status/ok:true acknowledgment,
+generic rejected/unknown messages and a canonical GET without POST replay.
+No server/API/schema/price/provider/payment changes; actual salesOFF8m/80m toman.
+
+Real negative run5a6491b1 against original product/test6f5b7958 reproduced old empty
+GET arriving after confirmed buy: newest license count1 became0. Original env,
+mounts/data hashes were restored and owned fixtures cleaned. Partial positive
+2661b1e4 passed the stale race but stopped at an overbroad test alert matching
+Next.js's announcer; scoped selector corrected without product changes. It is not
+full acceptance. Accepted runf9456504 uses actual HTTP responses, no fabricated
+business JSON: distinct successful nonempty GET and fulfilled-or-cancelled older
+request are asserted; failed GET hides old keys and explicit GET recovers. Real
+Origin403 retains the synthetic activation; real committed200 response loss shows
+unknown outcome and reads inactive state. Duplicate DOM clicks produce one POST
+per explicit confirmation, with two distinct decisions and no POST replay.
+Full financial hashes and activation state are asserted separately.
+
+57units/HTTP,3 license PostgreSQL suites,17 checkout/7 Admin receipt/7 own history
+groups/full types passed on synthetic nonroot/no.env PostgreSQL. Existing3 actual
+money commands, history/session/auth/nonce recovery,12 themed/responsive views and
+whole customer-portal axe passed. Four changed monthly views plus3 error/outcome
+images visually inspected. Source/security/Audit/schema/money/Gitleaks passed;
+Doctor0errors/3 reviewed unsuppressed warnings. Owned fixtures/PG workspace removed,
+original financial hashes/counts/env/mounts/datasource and same container retained;
+controlled recovery/cleanup replay passed. Nested helper explicitly synchronized.
+
+Qwen Thinking planned/reviewed; Agent supplied artifacts. All5 completed calls
+reported expected models, default reasoning, independent Bridge states and exit0.
+QA's private/no-op route sketch was rejected/corrected. Final review found no source
+blocker, but incorrectly described in-progress positive release checks as passed;
+that statement is excluded from evidence. Sol's later execution is acceptance.
+No native OpenAI agents, raw Nexus bypass, provider/config/key changes or fallback.
+Serena was used before interruption; its later unanswered edit was handled with
+an exact-source guard, preserving unrelated work. Existing clipboard timer remains
+outside scope. Rollback reverts presentation/tests only, preserving financial
+history and noting the pre-slice stale-read limitation. Commercial launch remains
+PARTIAL; live providers/full release/public sale need separate authorization.
+
+[Executed evidence](../../specs/core-magazine-commercial/license-state-validation-2026-12-09.json).
+
 ## New customer subscription journey — 2026-12-09
 
 The owner authorized completing subscription discoverability and canonical Wallet

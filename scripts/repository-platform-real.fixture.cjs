@@ -34,6 +34,13 @@ async function main(){
    for(const [name,u]of Object.entries(state.users))tokens[name]={id:u.id,token:await encode({secret:c.authSecret,token:{uid:u.id,email:u.email,name:'آزمون محلی',role:state.roles[name]?'ADMIN':'USER',authAt:Date.now(),authMethod:'password'},maxAge:3600})}
    process.stdout.write(JSON.stringify(tokens));return
   }
+  if(action==='bind-monthly-site'||action==='monthly-site-state'){
+   const license=await db.repoLicense.findFirst({where:{userId:state.users.monthly.id,product:{slug:'mobocom-core-magazine'}}})
+   assert(license);const site='license-state.example.invalid',where={licenseId_site:{licenseId:license.id,site}}
+   if(action==='bind-monthly-site')await db.repoActivation.upsert({where,create:{licenseId:license.id,site,active:true},update:{active:true}})
+   const activation=await db.repoActivation.findUnique({where});assert(activation)
+   console.log(JSON.stringify({site,active:activation.active}));return
+  }
   if(action==='orphan'){
    const requestId='owned-orphan-'+c.nonce,userId=state.users.monthly.id
    const row=await wallet.moveWallet({userId,currency:'IRT',amount:'-1',type:'PURCHASE',idempotencyKey:`repo:platform:${userId}:${requestId}`})
