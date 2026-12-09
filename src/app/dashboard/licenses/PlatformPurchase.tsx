@@ -90,9 +90,11 @@ export default function PlatformPurchase({ onPurchased }: { onPurchased: () => v
         {offer.available && insufficient && <>
           <p className="sa-hint">موجودی کیف پول برای این دوره کافی نیست.</p>
           <p className="sa-hint">پس از شارژ، از «اشتراک و لایسنس‌ها» به این صفحه برگردید و شرایط خرید را دوباره بررسی کنید.</p>
-          <div className="pr-actions"><Link href="/dashboard/wallet" className="btn btn-ghost">شارژ کیف پول</Link></div>
         </>}
-        <button type="button" className="btn btn-primary" disabled={busy || !offer.available || insufficient} onClick={prepare}>{license ? 'بررسی تمدید اشتراک' : 'بررسی خرید اشتراک'}</button>
+        <div className="pr-actions">
+          {offer.available && insufficient && <Link href="/dashboard/wallet" className="btn btn-ghost">شارژ کیف پول</Link>}
+          <button type="button" className="btn btn-primary" disabled={busy || !offer.available || insufficient} onClick={prepare}>{license ? 'بررسی تمدید اشتراک' : 'بررسی خرید اشتراک'}</button>
+        </div>
       </div>}
       {notice && !pending && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setReview(null); setRevision(value => value + 1) }}>دریافت شرایط تازه</button>}
       {receipt && <p role="status">رسید {receipt.id.toLocaleString('fa-IR')} · {toman(receipt.priceMinor)} · پایان استفاده: {termDate(receipt.entitlementUntil)}</p>}

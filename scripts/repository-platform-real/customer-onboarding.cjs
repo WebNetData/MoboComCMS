@@ -21,8 +21,15 @@ function observe(page) {
 }
 async function navigate(page) {
   await page.goto('/dashboard')
+  // Session loading temporarily renders no shell; wait before deciding whether
+  // the phone's navigation toggle is visible, rather than skipping it too early.
+  await expect(page.locator('.member-shell')).toBeVisible()
   const toggle = page.getByRole('button', { name: 'باز کردن منو', exact: true })
-  if (await toggle.isVisible()) await toggle.click()
+  if (page.viewportSize().width === 390) {
+    await expect(toggle).toBeVisible()
+    await toggle.click()
+    await expect(page.getByRole('button', { name: 'بستن منو', exact: true })).toHaveAttribute('aria-expanded', 'true')
+  }
   const link = page.getByRole('link', { name: label, exact: true })
   await expect(link).toHaveAttribute('href', '/dashboard/licenses')
   await link.click()
