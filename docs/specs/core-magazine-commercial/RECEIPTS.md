@@ -1,3 +1,7 @@
+Executed bounded acceptance: [sanitized receipt](receipts-validation-2026-12-09.json) and
+[handoff/limits](../../agent/handoffs/COMMERCIAL_MODULARITY.md#receipt-history-and-real-http-acceptance--2026-12-09).
+The real financial HTTP browser gap is closed for this slice; actual-site sales remainOFF.
+
 # Receipt tracking and real browser acceptance — 2026-12-09
 
 Owner merged PR575 and authorized completing the next slice without another
@@ -71,3 +75,33 @@ actual local evidence, eight representative theme/width views and scoped axe, so
 architecture/security/Audit/money/schema gates and affected React Doctor. Owner
 merges the resulting PR to main. No live funds, public-sale activation, production
 deployment or complete-release certification is authorized by this slice.
+
+## Maintained local reproduction and recovery
+
+From the clean committed authoritative worktree with existing Docker/Node/Playwright
+and installed project dependencies, run:
+
+```powershell
+node scripts/repository-platform-real.lifecycle.cjs
+# Only if its durable journal/active lock reports interrupted recovery:
+node scripts/repository-platform-real.lifecycle.cjs --recover <8-hex-nonce>
+```
+
+This explicit local-only test temporarily occupies the existing port3000 app. It
+rejects an active actual sale or unexpected Docker/source identity, creates a fresh
+owned synthetic database and independent client/cache/storage, clears inherited
+secrets from the nonroot Next environment and never inserts fixtures into `mobocom`.
+The private startup overlay is retained only in a local test ref, not the feature
+branch. Normal shipped startup has no test-mode switch. After browser success a
+controlled exception exercises cleanup; stale cleanup replay must also pass.
+
+Recovery uses the journal under root `.mobocom/platform-real-e2e/<nonce>/`. Use its
+recorded source commit; do not reset another dirty checkout or steal an active lock.
+If needed, select that commit in a separate clean recovery worktree. Ownership checks
+and original configuration/financial fingerprints must pass before owned resources
+or the nonce-labeled temporary backup are deleted. Earlier owner backups are preserved.
+Never automatically restore a database dump to compensate for a failed assertion.
+Source intentionally advances to reviewed code; original data/env/mounts are preserved.
+The full lifecycle measured247361ms including initial preparation/browser/restoration;
+per-phase request/command deadlines are bounded. This is separate from the Cline
+launcher's300-second task policy. No SSE, API-key, provider or Bridge changes are needed.

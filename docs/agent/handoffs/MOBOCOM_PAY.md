@@ -1,3 +1,26 @@
+## Repository receipt history and real financial HTTP E2E — 2026-12-09
+
+This bounded continuation closes PR575's mocked-browser gap: the browser's real
+monthly buy/manual renewal/yearly buy reached Next, canonical Wallet and an owned
+PostgreSQL database, generating3 immutable receipts/2 keys/3 exact IRR debits.
+After discarding a real committed renewal response, GET recovered the same nonce
+while salesOFF without a second debit; original license key/source/paid basis stayed
+unchanged. A fourth synthetic -10IRR orphan remained uncredited and diagnostically
+visible only. Replays, insufficient funds, stale quote/cutoff, Origin/current account/
+current role/module refusal, readonly history and revoked-license proof passed.
+No business API responses were fabricated in this run. No Pay source/schema/gateway
+changed. Actual customer data was never used as fixtures or sent to external models.
+
+New `/admin/repository/purchases` only reads immutable Repository/Wallet evidence,
+requires current repository.manage OR settings.manage and repository module authority,
+and offers no repair/refund/reissue/replay action. Full types,48units,17 checkout PG
+and7 new receipt groups plus3 license regressions passed. Private guard removal was
+caught, then restored source passed. Same-container recovery/final financial hashes
+and counts were verified, owned DB/role/cache/backup removed and sales remainedOFF.
+[Portable executed evidence](../../specs/core-magazine-commercial/receipts-validation-2026-12-09.json) ·
+[Contract, source and remaining gates](COMMERCIAL_MODULARITY.md#receipt-history-and-real-http-acceptance--2026-12-09).
+Full Pay release suite, live provider, production build and public launch stay separate.
+
 ## Repository platform wallet checkout — 2026-12-09
 
 Repository's paid Core + Magazine flow composes the unchanged canonical Wallet with
