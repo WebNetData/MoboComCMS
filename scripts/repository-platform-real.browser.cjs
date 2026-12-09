@@ -22,7 +22,7 @@ async function run({auth,fixture,output}){
   return {c,p,close:async()=>{diagnostics.push({account:name,path:new URL(p.url()).pathname,headings:await p.locator('h1,h2').allTextContents().catch(()=>[]),pageErrors:[...pageErrors]});fs.writeFileSync(path.join(output,'browser-diagnostics.json'),JSON.stringify(diagnostics,null,2));await c.close();contexts.delete(c)}}
  }
  const request=async(name,url,{method='GET',data,origin=base,account,expected=200}={})=>{
-  const headers={Cookie:'next-auth.session-token='+auth[name].token}
+  const headers=name==='anonymous'?{}:{Cookie:'next-auth.session-token='+auth[name].token}
   if(origin!==null)headers.Origin=origin
   if(account!==undefined)headers['X-Platform-Account']=String(account)
   const r=await apiRequest.newContext({baseURL:base,extraHTTPHeaders:headers,timeout:45000})
@@ -56,7 +56,9 @@ async function run({auth,fixture,output}){
   const response=view.p.waitForResponse(r=>new URL(r.url()).pathname===api&&r.request().method()==='POST')
   await w.getByRole('button',{name:/^تأیید و پرداخت/}).click();const res=await response;assert.equal(res.status(),200)
   const command=res.request().postDataJSON(),body=await res.json();assert(body.receipt)
-  await expect(w.getByText(/خرید ثبت شد/)).toBeVisible();return {command,receipt:body.receipt}
+  await expect(w.getByText(/خرید ثبت شد/)).toBeVisible()
+  await expect(require('./repository-platform-real/customer-history.cjs').region(view.p).getByRole('heading',{name:'رسید '+body.receipt.id.toLocaleString('fa-IR'),exact:true})).toBeVisible()
+  return {command,receipt:body.receipt}
  }
  const tracking=async(page,userId,requestId)=>{
   const region=page.getByRole('region',{name:'پیگیری رسید',exact:true})
@@ -115,6 +117,7 @@ async function run({auth,fixture,output}){
    await request('yearly',api,{method:'POST',data:{...year.command,requestId:fresh(),quoteHash:'0'.repeat(64)},account:auth.yearly.id,expected:409})
    await request('monthly',api,{method:'POST',data:{...renew.command,requestId:fresh()},account:auth.monthly.id,expected:409})
   });s=money();assert.equal(account(s,'poor'),'0');assert(!s.licenses.some(l=>l.userId===auth.poor.id));note('annual-buy-and-financial-rejection-guards',{priceToman:'80000000',walletDebitIRR:'800000000'})
+  await require('./repository-platform-real/customer-history.cjs').run({make,get,request,unchanged,auth,first:first.receipt,renew:renew.receipt,year:year.receipt,note})
   const params=new URLSearchParams({view:'platform-purchases',userId:String(auth.monthly.id),licenseId:String(first.receipt.licenseId),requestId:first.command.requestId,operation:'BUY'})
   const check=(userId,requestId)=>adminApi+'?'+new URLSearchParams({view:'platform-purchase-check',userId:String(userId),requestId})
   await unchanged(async()=>{
@@ -149,27 +152,41 @@ async function run({auth,fixture,output}){
     if(await html.getAttribute('data-theme')!==desired){const navigation=view.p.waitForNavigation({waitUntil:'domcontentloaded'});await view.p.getByRole('button',{name:dark?'فعال کردن حالت تاریک':'فعال کردن حالت روشن',exact:true}).click();await navigation}
     await expect(html).toHaveAttribute('data-theme',desired)
     if(name==='admin'){const region=await tracking(view.p,auth.monthly.id,first.command.requestId);await expect(region.getByRole('heading',{name:'رسید ثبت شده است',exact:true})).toBeVisible();await expect(region).toContainText('لغوشده');await expect(view.p.getByRole('table')).toBeVisible()}
-    else await expect(widget(view.p).getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeVisible()
+    else {
+     await expect(widget(view.p).getByRole('button',{name:'بررسی خرید اشتراک',exact:true})).toBeVisible()
+     const history=require('./repository-platform-real/customer-history.cjs').region(view.p)
+     await expect(history.getByRole('listitem')).toHaveCount(2)
+     await history.locator('summary').first().click()
+    }
     assert(await view.p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document overflows viewport')
     await view.p.evaluate(axe.source)
     const scope=name==='admin'?view.p.locator('.rp'):widget(view.p)
     const result=await scope.evaluate(async el=>window.axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}))
     assert.deepEqual(result.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target)})),[],'scoped accessibility violations')
-    const file=path.join(output,`${name}-${width}-${desired}.png`);await view.p.screenshot({path:file,fullPage:true,mask:[view.p.locator('.pr-actions code')]})
+    if(name!=='admin'){
+     const history=require('./repository-platform-real/customer-history.cjs').region(view.p)
+     const historyAxe=await history.evaluate(async el=>window.axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}))
+     assert.deepEqual(historyAxe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'customer history accessibility')
+    }
+    await view.p.evaluate(()=>window.scrollTo(0,0))
+    await expect.poll(()=>view.p.evaluate(()=>window.scrollY)).toBe(0)
+    const file=path.join(output,`${name}-${width}-${desired}.png`)
+    await view.p.screenshot({path:file,fullPage:true,caret:'initial',style:'.pr-actions code { visibility: hidden !important; }',mask:[view.p.locator('.pr-actions code')]})
     screenshots.push({surface:name,width,theme:desired,file:path.basename(file),sha256:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),axeViolations:0})
    }finally{await view.close()}
   }
   note('real-rtl-browser-and-scoped-accessibility',{screenshots:screenshots.length,viewports:[1440,390],themes:['light','dark'],historicalPaymentPreservedAfterRevocation:true})
   await unchanged(async()=>{
    fixture('revoke-admin');await get('admin',check(auth.monthly.id,first.command.requestId),403);await get('admin',check(auth.monthly.id,'owned-not-found-12345678'),403);fixture('restore-admin')
-   fixture('suspend-monthly');await get('monthly',api,401);fixture('restore-monthly')
+   fixture('suspend-monthly');await get('monthly',api,401);await get('monthly','/api/repo/platform/purchases',401);fixture('restore-monthly')
   })
   const vendor=await make('settings');try{
    await vendor.p.goto('/admin/repository/settings');const section=vendor.p.locator('section').filter({has:vendor.p.getByRole('heading',{name:'نقش فروشنده',exact:true})})
    await section.getByRole('checkbox').setChecked(false);const response=vendor.p.waitForResponse(r=>new URL(r.url()).pathname===adminApi&&r.request().method()==='POST');await section.getByRole('button',{name:'ذخیره',exact:true}).click();assert.equal((await response).status(),200)
   }finally{await vendor.close()}
   await unchanged(async()=>assert.equal((await get('admin',check(auth.monthly.id,first.command.requestId))).outcome,'RECORDED'))
-  const final=money();fixture('module-off');await get('admin',adminApi+'?view=platform-purchases',404);await get('monthly',api,404);assert.equal(money().financialHash,final.financialHash)
+  assert.equal((await get('monthly','/api/repo/platform/purchases')).total,2)
+  const final=money();fixture('module-off');await get('admin',adminApi+'?view=platform-purchases',404);await get('monthly',api,404);await get('monthly','/api/repo/platform/purchases',404);assert.equal(money().financialHash,final.financialHash)
   assert.deepEqual(pageErrors,[],'browser page errors');assert.equal(postRequests.length,3,'only three real browser payment commands');assert.equal(final.receipts.length,3);assert.equal(final.licenses.length,2);assert.equal(final.purchases.length,4)
   note('fresh-role-account-module-and-vendor-guards',{browserPaymentCommands:3,receipts:3,licenses:2,purchasesIncludingSyntheticOrphan:4})
   return {status:'passed',businessAPI:'real HTTP (no business response fixtures)',observations,screenshots,pageErrors:0,financialSummary:{receipts:3,licenses:2,purchases:4,browserPaymentCommands:3},providerCalls:0}

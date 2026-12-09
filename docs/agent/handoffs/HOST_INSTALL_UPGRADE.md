@@ -1,3 +1,24 @@
+## Customer receipt history runtime — 2026-12-09
+
+Continue `.mobocom/commercial-platform-customer-20261209`, branch
+`feat/platform-customer-receipts-2026-12-09`, from merged PR576/main35d72a63.
+Tested source9643f58b uses the same mobocom-local/mobocom-app app-current on
+localhost3000; read-only /src mount remains `.mobocom/platform-phase-0` detached
+at the reviewed source. New nested test helpers explicitly synchronized.
+Two fresh owned lifecycle runs passed functional checks and restored original
+env/mount/data. The first run's images were rejected for full-page scroll/mask
+capture behavior; eight stale images were removed. Final b92e26b0 captures reset
+scroll and hide license text in addition to masks; corrected four customer views
+were inspected. No real/API/customer key was exposed; fixtures were synthetic.
+Original financial hashes/counts remain user17/role11/product23/order45/invoice68/
+page6/license0/receipt0/WalletTx19/accounts2, migrations299. Price row absent,
+salesOFF.5427 inputs matched,110 CRLF/LF-only and0 content mismatch at acceptance.
+Owned databases/roles/cache/workspaces/nonce-labeled backup and PG snapshot removed;
+existing owner backups/data preserved. No Compose recreation, seed or second server.
+Later documentation/generated knowledge refresh leaves financial/UI code unchanged.
+[Contract/recovery](../../specs/core-magazine-commercial/CUSTOMER_RECEIPTS.md) ·
+[Evidence](../../specs/core-magazine-commercial/customer-receipts-validation-2026-12-09.json).
+
 ## Receipt acceptance runtime — 2026-12-09
 
 Authoritative development source is `.mobocom/commercial-platform-receipts-20261209`,
