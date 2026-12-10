@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { FOLLOW_UP_QUEUE_PATH, type FollowUpCounts } from '@/modules/livechat/domain/crm-follow-up-queue'
+import { FOLLOW_UP_QUEUE_PATH } from '@/modules/livechat/domain/crm-follow-up-queue'
+import type { WorkdeskItem as Item, WorkdeskQueue as Queue } from '@/modules/reporting/server/workdesk'
+import { formatMoney } from '@/shared/money'
 import styles from './daily-workdesk.module.css'
 
-type Item = { id: string; title: string; href: string; updatedAt: string; assigneeId: number | null; detail?: string; dueDay?: string }
-type Queue = { key: 'store' | 'forms' | 'support' | 'crm'; available: boolean; reason?: 'disabled' | 'forbidden' | 'unavailable'; count?: number; items?: Item[]; due?: FollowUpCounts }
 type Payload = { queues: Queue[] }
 
 const queueLabels = {
@@ -16,6 +16,10 @@ const queueLabels = {
   forms: { fa: 'درخواست‌های باز', en: 'Open form requests', icon: 'file' },
   support: { fa: 'تیکت‌های باز', en: 'Open support tickets', icon: 'ticket' },
   crm: { fa: 'پیگیری‌های من', en: 'My customer follow-ups', icon: 'user' },
+  sales: { fa: 'فروش خالص امروز', en: 'Today’s net sales', icon: 'bag' },
+  delivery: { fa: 'تحویل‌های نیازمند پیگیری', en: 'Deliveries awaiting attention', icon: 'clock' },
+  response: { fa: 'مهلت پاسخ نخست تیکت‌ها', en: 'Ticket first response deadlines', icon: 'ticket' },
+  journal: { fa: 'انتشارهای باقی‌ماندهٔ امروز', en: 'Scheduled later today', icon: 'file' },
 } as const
 
 const dueLabels = {
@@ -36,7 +40,7 @@ const updateDates = {
 }
 
 function WorkItem({ item, crm, lang }: { item: Item; crm: boolean; lang: 'fa' | 'en' }) {
-  const date = item.dueDay || item.updatedAt
+  const date = item.dueDay || item.dueAt || item.updatedAt
   const timestamp = new Date(date)
   const fa = lang === 'fa'
   return <li><Link href={item.href} className={styles.item}>
@@ -44,7 +48,7 @@ function WorkItem({ item, crm, lang }: { item: Item; crm: boolean; lang: 'fa' | 
     {item.detail && <small className={styles.detail} dir="auto">{item.detail}</small>}
     <small className={styles.metadata}>
       {!Number.isNaN(timestamp.getTime()) && <span>
-        <span>{item.dueDay ? (fa ? 'سررسید' : 'Due') : (fa ? 'آخرین تغییر' : 'Updated')}</span>
+        <span>{item.dueDay || item.dueAt ? (fa ? 'موعد' : 'Scheduled for') : (fa ? 'آخرین تغییر' : 'Updated')}</span>
         <time dateTime={date}><bdi>{(item.dueDay ? dueDates : updateDates)[lang].format(timestamp)}</bdi></time>
       </span>}
       {!crm && item.assigneeId && <span>
@@ -59,6 +63,7 @@ function QueueCard({ queue, lang }: { queue: Queue; lang: 'fa' | 'en' }) {
   const fa = lang === 'fa'
   const crm = queue.key === 'crm'
   const due = queue.due
+  const href = crm ? FOLLOW_UP_QUEUE_PATH : queue.href
   return <section className={styles.queue} data-queue={queue.key} aria-labelledby={`workdesk-queue-${queue.key}`}>
     <header className={styles.queueHeader}>
       <span className={styles.queueIcon}><Icon name={label.icon} size={20} /></span>
@@ -74,6 +79,10 @@ function QueueCard({ queue, lang }: { queue: Queue; lang: 'fa' | 'en' }) {
       ? <p className={`${styles.queueState} ${styles.warning}`} data-state="unavailable">
         <Icon name="clock" size={18} />{fa ? 'اطلاعات این صف فعلاً در دسترس نیست.' : 'This queue could not be read right now.'}
       </p>
+      : queue.totals?.length
+        ? <dl className={styles.due}>{queue.totals.map(total => <div key={total.currency}>
+          <dt><bdi>{total.currency}</bdi></dt><dd><bdi>{formatMoney(total.net, total.currency, numberLocales[lang])}</bdi></dd>
+        </div>)}</dl>
       : queue.items?.length
         ? <ul className={styles.items} role="list">
           {queue.items.map((item) => <WorkItem item={item} crm={crm} lang={lang} key={item.id} />)}
@@ -81,8 +90,8 @@ function QueueCard({ queue, lang }: { queue: Queue; lang: 'fa' | 'en' }) {
         : <p className={styles.queueState} data-state="empty">
           <Icon name="check" size={18} />{fa ? 'موردی در صف نیست.' : 'Nothing in this queue.'}
         </p>}
-    {crm && <Link className={`btn btn-ghost ${styles.allLink}`} href={FOLLOW_UP_QUEUE_PATH}>
-      {fa ? 'مشاهدهٔ پیگیری‌ها' : 'View follow-ups'}<Icon name="arrow" className={styles.arrow} size={17} />
+    {href && <Link className={`btn btn-ghost ${styles.allLink}`} href={href}>
+      {crm ? (fa ? 'مشاهدهٔ پیگیری‌ها' : 'View follow-ups') : (fa ? 'مشاهدهٔ جزئیات' : 'View details')}<Icon name="arrow" className={styles.arrow} size={17} />
     </Link>}
   </section>
 }

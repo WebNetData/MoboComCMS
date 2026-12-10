@@ -63,7 +63,9 @@ export async function POST_view(req: NextRequest) {
 /** GET /api/promo/click?t=<token> → counts the click and sends the visitor to the advertiser. */
 export async function GET_click(req: NextRequest) {
   const visitor = `${clientIp(req.headers)}|${(req.headers.get('user-agent') || '').slice(0, 60)}`
-  const target = await recordClick(req.nextUrl.searchParams.get('t') || '', visitor, req.headers.get('user-agent') || '').catch(() => null)
+  const site = process.env.NEXTAUTH_URL
+  const origin = site && URL.canParse(site) && req.headers.get('dnt') !== '1' && req.headers.get('sec-gpc') !== '1' ? new URL(site).origin : undefined
+  const target = await recordClick(req.nextUrl.searchParams.get('t') || '', visitor, req.headers.get('user-agent') || '', origin).catch(() => null)
   if (!target) return siteRedirect('/', 302)
   return new Response(null, { status: 302, headers: { Location: target, 'Referrer-Policy': 'origin', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } })
 }

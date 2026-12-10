@@ -1,5 +1,7 @@
 'use client'
 
+import CampaignPerformance from '../../CampaignPerformance'
+
 import { useEffect, useState, type FormEvent } from 'react'
 import Link from '@/components/AppLink'
 import { useParams, useRouter } from '@/platform/routing/navigation'
@@ -169,6 +171,7 @@ export default function CampaignEditor() {
 
   const title = isNew ? 'کمپین تازه' : campaign?.name || 'کمپین'
   return <AdsShell title={title} actions={<>{campaign && <StatusChip status={campaign.status} />}<Link href="/admin/ads/campaigns" className="btn btn-ghost">بازگشت</Link></>}>
+    {campaign && <CampaignPerformance key={id} campaignId={Number(id)} />}
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     {campaign?.status === 'REJECTED' && <Notice tone="error">ردشده: {campaign.rejectReason}</Notice>}
     {campaign && <div className="ad-decision">

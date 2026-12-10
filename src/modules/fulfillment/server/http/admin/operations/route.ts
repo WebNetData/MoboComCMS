@@ -4,7 +4,9 @@ import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import { auditAdmin } from '@/platform/audit/server'
 import { listFulfillmentOperations, listPaymentIssues, retryPaidFulfillment } from '@/modules/fulfillment/server/operations'
-import { listStoreDeliveryAttention } from '@/modules/fulfillment/server/store-attention'
+import { listStoreDeliveryAttention, reviewStoreDeliveryAttention } from '@/modules/fulfillment/server/store-attention'
+import { originIsThisSite } from '@/platform/http/origin-policy'
+import { StoreError } from '@/modules/store/domain/store'
 import { bot, telegramConfig } from '@/modules/notifications/server/telegram'
 
 export const runtime = 'nodejs'
@@ -30,6 +32,17 @@ export async function PATCH(req: NextRequest) {
   const admin = await requirePerm(req, 'orders.manage')
   if (!admin) return err('forbidden', 403)
   const body = await req.json().catch(() => null)
+  if (body?.action === 'storeAttention.review') {
+    if (!originIsThisSite(req.headers.get('origin'), req.nextUrl.host)) return err('درخواست باید از همین سایت باشد', 403)
+    const { orderId, stageAt, outcome } = body
+    const stage = new Date(typeof stageAt === 'string' ? stageAt : '')
+    if (!Number.isSafeInteger(orderId) || orderId <= 0 || !Number.isFinite(stage.getTime()) || typeof outcome !== 'string' || outcome.trim().length < 5 || outcome.length > 900) return err('نتیجهٔ پیگیری را در ۵ تا ۹۰۰ نویسه بنویسید')
+    try { return ok(await reviewStoreDeliveryAttention(req, admin, orderId, stage, outcome.trim())) }
+    catch (error) {
+      if (error instanceof StoreError) return err(error.message, error.status)
+      return err('ثبت نتیجه ممکن نشد. گزارش را تازه کنید.', 409)
+    }
+  }
   if (body?.action === 'retry') {
     const orderId = Number(body.orderId)
     if (!Number.isSafeInteger(orderId) || orderId <= 0) return err('Invalid order ID.')

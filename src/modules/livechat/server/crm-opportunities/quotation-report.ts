@@ -19,20 +19,20 @@ export function awaitingQuotationWhere(now: Date): Prisma.CrmOpportunityWhereInp
   }
 }
 
-const settledOpportunityOrder = { status: 'PAID', invoice: { is: { status: 'PAID' } } } satisfies Prisma.OrderWhereInput
+const settledOpportunityOrder = { status: 'PAID', invoice: { is: { status: 'PAID', paidAt: { not: null } } } } satisfies Prisma.OrderWhereInput
 
 export function paidDecisionWhere(): Prisma.CrmOpportunityWhereInput {
   return { stage: { in: OPEN_OPPORTUNITY_STAGES }, quotations: { some: { quotation: { order: settledOpportunityOrder } } } }
 }
 
 /** Use the linked Store records. Match the customer before exposing a result or order ID. */
-export async function opportunitySales(rows: { id: number; userId: number; stage: string }[], now: Date) {
+export async function opportunitySales(rows: { id: number; userId: number; stage: string }[], now: Date, reader: Prisma.TransactionClient = db) {
   const sales = new Map<number, OpportunitySale>()
   if (!rows.length) return sales
-  const links = await db.crmOpportunityQuotation.findMany({
+  const links = await reader.crmOpportunityQuotation.findMany({
     where: { opportunityId: { in: rows.map(row => row.id) } }, orderBy: { quotationId: 'desc' },
     select: { opportunityId: true, sharedAt: true, quotation: { select: { userId: true, status: true, updatedAt: true, expiresAt: true,
-      order: { select: { id: true, userId: true, status: true, updatedAt: true, invoice: { select: { status: true, updatedAt: true } } } },
+      order: { select: { id: true, userId: true, status: true, updatedAt: true, invoice: { select: { status: true, updatedAt: true, paidAt: true } } } },
     } } },
   })
   for (const row of rows) {
@@ -51,12 +51,11 @@ export async function opportunitySales(rows: { id: number; userId: number; stage
       recordedAt = order.invoice && order.invoice.updatedAt > order.updatedAt ? order.invoice.updatedAt : order.updatedAt
       const invoiceStatus = order.invoice?.status
       state = order.status === 'REFUNDED' || invoiceStatus === 'REFUNDED' ? 'REFUNDED'
-        : order.status === 'PAID' && invoiceStatus === 'PAID' ? 'PAID'
+        : order.status === 'PAID' && invoiceStatus === 'PAID' && order.invoice?.paidAt ? 'PAID'
         : order.status === 'PAID' || invoiceStatus === 'PAID' || !invoiceStatus ? 'REVIEW'
         : order.status === 'CANCELLED' || invoiceStatus === 'VOID' ? 'CANCELLED' : 'PENDING'
     } else state = quotation.status === 'CANCELLED' ? 'CANCELLED' : quotation.expiresAt <= now ? 'EXPIRED' : sharedAt ? 'SHARED' : 'DRAFT'
-    const paid = ordered.some(({ quotation: { order } }) => order?.userId === row.userId && order.status === 'PAID' && order.invoice?.status === 'PAID')
-    sales.set(row.id, { state, orderId, recordedAt: recordedAt.toISOString(), needsDecision: paid && !isClosedOpportunity(row.stage) })
+    sales.set(row.id, { state, orderId, recordedAt: recordedAt.toISOString(), needsDecision: state === 'PAID' && !isClosedOpportunity(row.stage) })
   }
   return sales
 }

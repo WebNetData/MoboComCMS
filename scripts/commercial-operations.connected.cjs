@@ -11,10 +11,10 @@ const day = 86_400_000
 const actor = { id: -1, role: 'ADMIN', roleId: 7, permissions: ['tickets.handle', 'orders.manage'] }
 const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db },
-  '@/extensions/server/modules': { isModuleEnabled: async () => true },
+  '@/extensions/server/modules': { isModuleEnabled: async () => true, getModuleStates: async () => ({}) },
   '@/modules/support/server/department-access': { allowedDepartmentSlugs: async () => [stamp] },
   '@/modules/identity/server/access': { requirePerm: async () => actor, currentAdminHasPermission: (user, permission) => user.permissions.includes(permission) },
-  '@/modules/site/server/seo': { siteBase: async () => 'https://commercial.invalid' },
+  '@/modules/site/server/seo': { siteBase: async () => 'https://commercial.invalid', pageMeta: async ({ description, path }) => ({ description, alternates: { canonical: 'https://commercial.invalid' + path } }) },
 })
 
 async function main() {

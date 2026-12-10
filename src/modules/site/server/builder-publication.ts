@@ -1,0 +1,49 @@
+import type { BuilderDoc } from '@/modules/site/domain/builder'
+import { builderWidgetModule } from '@/modules/site/domain/builder-content'
+
+const attribute = (value: string) => value.slice(0, 2048).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/** Project authored references for the checklist parser. This markup is never served or executed. */
+export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, boolean>, templates: ReadonlyMap<string, BuilderDoc>) {
+  const parts: string[] = []
+  let length = 0
+  let visited = 0
+  const add = (html: string) => {
+    if (length > 192_000) return
+    parts.push(html.slice(0, 192_001 - length))
+    length += parts.at(-1)!.length
+  }
+  const link = (href: unknown) => { if (typeof href === 'string' && href) add(`<a href="${attribute(href)}"></a>`) }
+  const image = (src: unknown, alt: unknown) => {
+    if (typeof src === 'string' && src) add(`<img src="${attribute(src)}" alt="${attribute(typeof alt === 'string' ? alt : '')}">`)
+  }
+  const visit = (design: BuilderDoc, depth: number) => {
+    if (depth === 0 && design.mode === 'code') { add(design.code.html); return }
+    for (const section of design.sections) for (const column of section.columns) for (const widget of column.widgets) {
+      if (++visited > 1000) { add(' '.repeat(192_001)); return }
+      const owner = builderWidgetModule(widget)
+      if (owner && modules[owner] === false) continue
+      const props = widget.props
+      if (widget.type === 'template' && depth < 3) {
+        const nested = templates.get(props.templateId)
+        if (nested) visit(nested, depth + 1)
+      }
+      if (widget.type === 'html' || widget.type === 'text') add(props.html || '')
+      link(props.href || props.link)
+      link(props.secondaryHref)
+      if (widget.type === 'image' || widget.type === 'hero') image(props.src, props.alt)
+      if (['gallery', 'carousel', 'list', 'pricing'].includes(widget.type) && props.items) {
+        try {
+          const items: unknown = JSON.parse(props.items)
+          if (Array.isArray(items)) for (const item of items.slice(0, 100)) {
+            if (!item || typeof item !== 'object') continue
+            if (widget.type !== 'gallery') link(item.href)
+            if (widget.type === 'gallery' || widget.type === 'carousel') image(item.src, item.alt)
+          }
+        } catch { /* Invalid optional item lists do not render. */ }
+      }
+    }
+  }
+  visit(doc, 0)
+  return parts.join('')
+}

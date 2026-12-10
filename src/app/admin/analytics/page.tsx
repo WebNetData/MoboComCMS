@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import StoreFunnelReport from '@/components/admin/analytics/StoreFunnelReport'
 import StoreCampaignReport from '@/components/admin/analytics/StoreCampaignReport'
+import { demandSection } from '@/modules/support/domain/demand'
+import type { demandPriority } from '@/modules/analytics/server/demand-priority'
 
 type Top = { value: string; count: number }
 type Point = { day: string; visitors: number; views: number; signups: number; sales: number; downloads: number }
@@ -10,6 +12,7 @@ type Data = {
   days: number
   canViewStoreFunnel?: boolean
   canViewCampaigns?: boolean
+  demandPriority?: Awaited<ReturnType<typeof demandPriority>> | null
   storeFunnel: { productPageViews: number; cartEvents: number; checkoutEvents: number; paidInvoices: number }
   summary: { visitors: number; views: number; pagesPerVisit: number; visitorsChange: number | null; viewsChange: number | null; sales: number; salesChange: number | null; revenue: string[]; signups: number; signupsChange: number | null; downloads: number; downloadsChange: number | null; reviews: number; favorites: number; pushSubscribers: number }
   series: Point[]; pages: { path: string; title: string; views: number }[]
@@ -62,6 +65,20 @@ export default function AdminAnalyticsPage() {
     {error && <div className="xm-notice is-error" role="alert">{error}</div>}
     {!data && !error && <div className="tb-empty">در حال بارگذاری…</div>}
     {data && s && <>
+      {data.demandPriority && <section className="card mb-6" aria-labelledby="demand-priority">
+        <h2 id="demand-priority">اولویت‌بندی تقاضا</h2>
+        <div className="an-grid">
+          <TopList title="جست‌وجوهای بدون نتیجه با دست‌کم ۳ تکرار در این بازه" rows={data.demandPriority.searches} />
+          {data.demandPriority.canViewRequests && <section className="card an-list">
+            <h3>درخواست‌های باز براساس تعداد حامیان</h3>
+            {data.demandPriority.requests.length ? <ol>{data.demandPriority.requests.map(row => <li key={row.id}>
+              <span className="an-label" dir="auto">{row.title} <small>· {demandSection(row.section)?.label}</small></span><b>{fa(row.count)}</b>
+            </li>)}</ol> : <p className="muted">در بخش‌های تحت مدیریت شما درخواست بازی نیست.</p>}
+            <Link className="sa-link" href="/admin/content-requests">رسیدگی به درخواست‌ها</Link>
+          </section>}
+        </div>
+      </section>}
+      {data.demandPriority === null && <p role="status">گزارش اولویت‌بندی تقاضا در دسترس نیست.</p>}
       <section className="card an-list" aria-labelledby="store-funnel-title">
         <h2 id="store-funnel-title">قیف خرید فروشگاه</h2>
         <p className="muted">شمار رویدادهای تجمیعی در این بازه؛ مراحل نمایانگر بازدیدکنندهٔ یکتا یا گروه پیوسته نیستند.</p>

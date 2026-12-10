@@ -10,6 +10,7 @@ import { isModuleEnabled, moduleGuard } from '@/extensions/server/modules'
 import { logEvent } from '@/platform/observability/logger'
 import { currentAdminHasPermission } from '@/modules/identity/server/access'
 import { storeCampaignReport } from '@/modules/analytics/server/store-campaign-report'
+import { demandPriority } from '@/modules/analytics/server/demand-priority'
 
 /** POST /api/analytics/collect — text/plain JSON { p: path, r: referrer, u: utm_source } from sendBeacon. */
 export async function POST_collect(req: NextRequest) {
@@ -53,7 +54,12 @@ export async function GET_admin(req: NextRequest) {
     if (!input) return err('فیلترهای گزارش معتبر نیست')
     return Response.json(await storeFunnelReport(days || 30, input), { headers: { 'cache-control': 'private, no-store' } })
   }
-  const canView = g.admin.roleId == null || !!g.admin.permissions?.includes('analytics.view')
+  const canView = currentAdminHasPermission(g.admin, 'analytics.view')
   const canViewStoreFunnel = canView && await isModuleEnabled('store')
-  return ok({ ...await analyticsDashboard(days || 30), canViewStoreFunnel, canViewCampaigns: canViewStoreFunnel && currentAdminHasPermission(g.admin, 'orders.manage') })
+  const [dashboard, priority] = await Promise.all([
+    analyticsDashboard(days || 30),
+    canView ? demandPriority(req, days || 30).catch(() => null) : undefined,
+  ])
+  return Response.json({ ...dashboard, demandPriority: priority, canViewStoreFunnel, canViewCampaigns: canViewStoreFunnel && currentAdminHasPermission(g.admin, 'orders.manage') },
+    { headers: { 'cache-control': 'private, no-store' } })
 }
