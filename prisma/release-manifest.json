@@ -1340,6 +1340,7 @@
     "20270529120000_store_checkout_campaign",
     "20270530120000_crm_order_follow_up",
     "20270531120000_ai_route_evidence",
-    "20270601120000_repository_hosted_delivery"
+    "20270601120000_repository_hosted_delivery",
+    "20270602120000_repository_hosted_refund"
   ]
 }

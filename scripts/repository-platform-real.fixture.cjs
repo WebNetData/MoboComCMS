@@ -13,10 +13,10 @@ async function main(){
   if(action==='setup'){
    assert.equal(await db.user.count(),0,'fresh owned database required')
    const state={stamp:'owned-platform-real-'+c.nonce,users:{},roles:{}}
-   for(const [name,permissions]of [['admin','repository.manage'],['settings','settings.manage'],['denied','dashboard.view']]){
+   for(const [name,permissions]of [['admin','repository.manage'],['settings','settings.manage'],['denied','dashboard.view'],['refund','repository.manage,finance.manage']]){
     state.roles[name]=(await db.role.create({data:{name:state.stamp+'-'+name,permissions}})).id
    }
-   for(const name of ['admin','settings','denied','monthly','yearly','poor']){
+   for(const name of ['admin','settings','denied','monthly','yearly','poor','refund']){
     const staff=Object.hasOwn(state.roles,name)
     const user=await db.user.create({data:{email:state.stamp+'-'+name+'@example.invalid',name:'آزمون محلی اشتراک',passwordHash:'synthetic fixture only',role:staff?'ADMIN':'USER',roleId:staff?state.roles[name]:null,totpEnabledAt:staff?new Date():null}})
     state.users[name]={id:user.id,email:user.email}
@@ -89,6 +89,14 @@ async function main(){
    data.settlementHash=hash({rows,licenseTerms,transactions,accounts,fundingInvoices,fundingPayments,topups})
    data.hostedDeliveryAudits=await db.auditLog.count({where:{action:'repository.license.platform.delivery'}})
    console.log(JSON.stringify(data));return
+  }
+  if(action==='prepare-platform-refund-browser'){
+   const userId=state.users.yearly.id
+   assert.equal(await db.walletTx.count({where:{userId}}),0,'fresh owned buyer required')
+   const credit=await wallet.moveWallet({userId,currency:'IRT',amount:'16000000',type:'ADMIN_CREDIT',idempotencyKey:'owned-platform-refund-'+c.nonce})
+   assert(credit.ok)
+   const ticket=await db.ticket.create({data:{userId,subject:'لغو خرید آزمایشی',messages:{create:{userId,body:'برای این خرید استفاده‌نشده درخواست لغو دارم.'}}}})
+   console.log(JSON.stringify({ticketId:ticket.id}));return
   }
   throw Error('unsupported owned fixture action')
  }finally{await db.$disconnect()}

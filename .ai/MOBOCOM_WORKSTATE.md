@@ -6,6 +6,10 @@ Repository gates new paid orders on the selected Identity accounts while preserv
 
 The Repository vendor records manual delivery against the current activated hostname of a purchased one-site plan. The owner sees the current and last-delivered host in the existing licenses view. [Contract and evidence](../docs/specs/core-magazine-commercial/HOSTED_DELIVERY.md).
 
+## Hosted subscription cancellation and launch handoff — 2026-12-11
+
+Repository restricts an unused initial purchase refund to the same customer's support request and finance-authorized review. The one Wallet credit, license revocation and strict Audit commit together. [Refund scope and evidence](../docs/specs/core-magazine-commercial/REFUNDS.md) · [Destination acceptance](../docs/specs/core-magazine-commercial/DESTINATION_ACCEPTANCE.md).
+
 ## Store dispatch readiness — 2026-12-10
 
 The Store launch card now reads the saved Shipping carrier mode and exposes a direct path to the quote simulator. [Contract and verification](../docs/specs/commercial-growth/SHIPPING_READINESS.md#dispatch-in-the-store-launch-card).

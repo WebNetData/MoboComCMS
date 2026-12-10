@@ -11,6 +11,7 @@ async function main(){
   migrate:['node_modules/prisma/build/index.js','migrate','deploy','--schema','prisma/schema.postgresql.prisma'],
   types:['node_modules/typescript/bin/tsc','--noEmit','--incremental','false'],
   'mellat-test':['scripts/repository-platform-real/mellat-fixture.test.cjs',file],
+  'prepare-platform-refund-browser':[path.join(c.workspace,'scripts/repository-platform-real.fixture.cjs'),file,'prepare-platform-refund-browser'],
  }
  let args=commands[action]
  if(action==='fixture'){

@@ -7,6 +7,7 @@ import { PACKAGE_LIMITS } from '@/modules/packages/domain/format'
 import { PackageAuthorityError } from '@/modules/packages/server/store'
 import { RepoError } from '@/modules/repository/domain/repository'
 import { readPlatformPricing, savePlatformPricing, listPlatformPurchases, checkPlatformPurchase } from '@/modules/repository/server/platform-commerce'
+import { previewPlatformRefund, refundUnusedPlatformPurchase } from '@/modules/repository/server/platform-commerce/refund'
 import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
 import {
   confirmHostedDelivery, deleteProduct, extendLicense, getVendorConfig, grantLicense, grantPlatformSubscription, inspectRepositoryArchives, listLicenses, listProducts, previewPurchaseRecovery, recoverPurchase, previewUploadRecovery, recoverUpload, releaseSite, renewPlatformSubscription, repositoryStats, saveProduct, saveVendorConfig, setLicenseStatus, setReleasePublished, uploadRelease,
@@ -32,6 +33,8 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams
   try {
     switch (q.get('view')) {
+      case 'platform-refund-access': return privateHistoryResponse({ allowed: Boolean(await requirePerm(req, 'finance.manage')) })
+      case 'platform-refund': return privateHistoryResponse({ review: await previewPlatformRefund(idOf(q.get('receiptId')), idOf(q.get('ticketId')), { req, actor: guard.admin }) })
       case 'upload-recovery': return ok(await previewUploadRecovery(idOf(q.get('releaseId')), { req, actor: guard.admin }))
       case 'archives': return ok(await inspectRepositoryArchives({ limit: q.has('limit') ? Number(q.get('limit')) : undefined, afterReleaseId: q.has('afterReleaseId') ? Number(q.get('afterReleaseId')) : undefined, afterFileId: q.get('afterFileId') || '', verifyHashes: q.get('verifyHashes') === 'true' }, { req, actor: guard.admin }))
       case 'purchase-recovery': return ok(await previewPurchaseRecovery(idOf(q.get('paymentId')), { req, actor: guard.admin }))
@@ -67,6 +70,16 @@ export async function POST(req: NextRequest) {
       case 'platform.pricing': return privateHistoryResponse(await savePlatformPricing({ pricing: body.pricing, pilot: body.pilot, version: body.version }, { req, actor: guard.admin }))
       case 'platform.grant': return ok(await grantPlatformSubscription({ userId: typeof body.userId === 'number' ? body.userId : 0, months: body.months, note: body.note }, { req, actor: guard.admin }))
       case 'platform.renew': return ok(await renewPlatformSubscription(typeof body.id === 'number' ? idOf(body.id) : 0, body.entitlementUntil, { req, actor: guard.admin }))
+      case 'platform.refund': {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)
+        const result = await refundUnusedPlatformPurchase({
+          receiptId: typeof body.receiptId === 'number' ? body.receiptId : 0,
+          ticketId: typeof body.ticketId === 'number' ? body.ticketId : 0,
+          evidence: body.evidence, confirmed: body.confirmed,
+        }, { req, actor: guard.admin })
+        return privateHistoryResponse({ refund: result })
+      }
       case 'platform.deliver': {
         const result = await confirmHostedDelivery(typeof body.id === 'number' ? body.id : 0, body.site, body.activeAt, body.previousDeliveryAt, { req, actor: guard.admin })
         return privateHistoryResponse({ delivery: result })

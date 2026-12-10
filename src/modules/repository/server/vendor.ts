@@ -23,6 +23,7 @@ import { fingerprintOf, sha256, signPayload, vendorKeys } from './crypto'
 import { assertLicenseOwner } from '@/modules/repository/server/vendor/access'
 import { isSectionReleaseTarget, sectionReleaseClaim } from '@/modules/repository/domain/section-release'
 import { isPlatformMonths } from '@/modules/repository/domain/platform-plan'
+import { PLATFORM_REFUND_WALLET_PREFIX } from '@/modules/repository/domain/platform-refund'
 
 import { releaseDirectory } from './vendor/release-commands'
 export { releaseDirectory, deleteProduct, uploadRelease } from './vendor/release-commands'
@@ -90,13 +91,16 @@ export async function grantLicense(input: { productId: number; email?: string; u
 
 export async function setLicenseStatus(id: number, status: 'ACTIVE' | 'REVOKED', context?: VendorLicenseContext) {
   await commitVendorLicense(context, async tx => {
+    const current = await tx.repoLicense.findUnique({ where: { id }, select: { status: true, hostedRefundedAt: true, subscriptionMonths: true, productId: true, userId: true } })
+    if (!current) throw new RepoError('لایسنس پیدا نشد', 404)
     if (status === 'ACTIVE') {
-      const current = await tx.repoLicense.findUnique({ where: { id }, select: { subscriptionMonths: true, productId: true, userId: true } })
-      if (current?.subscriptionMonths && await tx.repoLicense.findFirst({
+      if (current.hostedRefundedAt)
+        throw new RepoError('اشتراک بازپرداخت‌شده قابل فعال‌سازی دوباره نیست', 409)
+      if (current.subscriptionMonths && await tx.repoLicense.findFirst({
         where: { id: { not: id }, productId: current.productId, userId: current.userId, status: 'ACTIVE' }, select: { id: true },
       })) throw new RepoError('این حساب اشتراک فعال دیگری دارد', 409)
     }
-    const result = await tx.repoLicense.updateMany({ where: { id }, data: { status } })
+    const result = await tx.repoLicense.updateMany({ where: { id, status: current.status }, data: { status } })
     if (!result.count) throw new RepoError('لایسنس پیدا نشد', 404)
   }, () => ({ action: 'status', targetId: id, metadata: { status } }))
 }
@@ -121,11 +125,16 @@ export async function releaseSite(licenseId: number, site: string, owner?: { use
 }
 
 export async function repositoryStats() {
-  const [products, licenses, active, revenue, renewals] = await Promise.all([
+  const [products, licenses, active, revenue, renewals, refunds] = await Promise.all([
     db.repoProduct.count(), db.repoLicense.count(), db.repoLicense.count({ where: { status: 'ACTIVE' } }), db.repoLicense.aggregate({ _sum: { paidMinor: true } }),
     db.repoPlatformPurchase.aggregate({ where: { operation: 'RENEW' }, _sum: { priceMinor: true } }),
+    db.walletTx.aggregate({
+      where: { idempotencyKey: { startsWith: PLATFORM_REFUND_WALLET_PREFIX }, status: 'DONE', type: 'REFUND', currency: 'IRR' },
+      _sum: { amountMinor: true },
+    }),
   ])
-  return { products, licenses, active, revenue: money((revenue._sum.paidMinor || 0n) + (renewals._sum.priceMinor || 0n)), downloads: (await db.repoProduct.aggregate({ _sum: { downloads: true } }))._sum.downloads || 0 }
+  return { products, licenses, active, revenue: money((revenue._sum.paidMinor || 0n) + (renewals._sum.priceMinor || 0n)),
+    subscriptionRefunds: money((refunds._sum.amountMinor || 0n) / 10n), downloads: (await db.repoProduct.aggregate({ _sum: { downloads: true } }))._sum.downloads || 0 }
 }
 
 // ------------------------------------------------------------------ buying (wallet)

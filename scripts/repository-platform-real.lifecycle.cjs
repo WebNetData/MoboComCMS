@@ -16,6 +16,23 @@ function save(s){
  }
 }
 function phase(s,name){s.phase=name;save(s);console.log(JSON.stringify({phase:name,nonce:s.nonce}))}
+function verifyRestoredState(s){
+ const {migrationCount:previous,...original}=s.before
+ const {migrationCount:current,...restored}=s.after
+ assert.deepEqual(restored,original,'original data or configuration changed; never automatically restore customer data')
+ if(previous===current)return
+ assert(s.backupVerified&&current>previous,'only backed-up startup migrations may advance the restored schema')
+ const files=h.git('diff','--name-status',s.originalSourceHead,s.sourceCommit,'--','prisma/migrations/').split(/\r?\n/)
+ const pattern=/^A\tprisma\/migrations\/([0-9]+_[a-z0-9_]+)\/migration\.sql$/
+ assert(files.every(file=>pattern.test(file)),'startup migration changes may only add migration directories')
+ const namesAt=ref=>h.git('ls-tree','-d','--name-only',ref,'prisma/migrations/').split(/\r?\n/).map(file=>path.posix.basename(file)).sort()
+ const priorNames=namesAt(s.originalSourceHead), reviewedNames=namesAt(s.sourceCommit)
+ assert.equal(priorNames.length,previous)
+ assert.equal(reviewedNames.length,current)
+ assert.deepEqual(h.appliedMigrations().sort(),reviewedNames,'applied schema differs from the reviewed checkout')
+ s.addedMigrations=files.map(file=>file.match(pattern)[1])
+ assert.equal(s.addedMigrations.length,current-previous)
+}
 async function restore(s){
  phase(s,'restoring-original-site');h.assertMeta(s.originalMeta,true)
  h.cleanRuntimeSource(s.originalMeta.runtimeSource)
@@ -25,7 +42,7 @@ async function restore(s){
  h.docker('restart','mobocom-app');await h.waitReady('original-site-restored')
  s.restoredProcesses=h.proveProcesses(s.originalMeta.databaseUrlHash,'/app')
  h.assertMeta(s.originalMeta);s.after=h.audit()
- assert.deepEqual(s.after,s.before,'original database changed; never automatically restore customer data')
+ verifyRestoredState(s)
  assert.equal(s.after.salesEnabled,false)
  s.restored=true;phase(s,'original-site-verified')
 }
@@ -55,10 +72,11 @@ async function recover(nonce){
  cleanupOwned(s);console.log(JSON.stringify({recovered:true,nonce,originalSiteRestored:!!s.restored}))
 }
 async function main(){
- if(process.argv[2]==='--help'){console.log('node scripts/repository-platform-real.lifecycle.cjs [--hosted-delivery | --recover <8-hex nonce>]\nRequires the unchanged local mobocom-local/mobocom-app and a clean task worktree. Creates private test startup commit and owned DB/cache, then restores the same container. No production/provider calls.');return}
+ if(process.argv[2]==='--help'){console.log('node scripts/repository-platform-real.lifecycle.cjs [--hosted-delivery | --refund | --recover <8-hex nonce>]\nRequires the unchanged local mobocom-local/mobocom-app and a clean task worktree. Creates private test startup commit and owned DB/cache, then restores the same container. No production/provider calls.');return}
  if(process.argv[2]==='--recover'){await recover(process.argv[3]);return}
  const hostedDeliveryOnly=process.argv.length===3&&process.argv[2]==='--hosted-delivery'
- assert(process.argv.length===2||hostedDeliveryOnly,'unknown lifecycle option');assert.equal(h.git('status','--porcelain'),'','commit the reviewed slice first')
+ const refundOnly=process.argv.length===3&&process.argv[2]==='--refund'
+ assert(process.argv.length===2||hostedDeliveryOnly||refundOnly,'unknown lifecycle option');assert.equal(h.git('status','--porcelain'),'','commit the reviewed slice first')
  const original=h.info();h.cleanRuntimeSource(original.meta.runtimeSource)
  fs.mkdirSync(root,{recursive:true});assert(!fs.existsSync(lock),'another lifecycle/recovery is pending; do not steal it')
  const nonce=h.crypto.randomBytes(4).toString('hex'),names=h.ownedNames(nonce),output=path.join(root,nonce)
@@ -87,8 +105,8 @@ async function main(){
   h.docker('restart','mobocom-app');await h.waitReady('owned-server')
   s.ownedProcesses=h.proveProcesses(h.hash(config.databaseUrl),s.workspace,true);save(s)
   phase(s,'real-browser-execution')
-  const fixture=action=>JSON.parse(prep.command(config,'fixture',action))
-  s.browser=await require('./repository-platform-real.browser.cjs').run({auth,fixture,output,hostedDeliveryOnly})
+  const fixture=action=>JSON.parse(action==='prepare-platform-refund-browser' ? prep.command(config,action) : prep.command(config,'fixture',action))
+  s.browser=await require('./repository-platform-real.browser.cjs').run({auth,fixture,output,hostedDeliveryOnly,refundOnly})
   assert.equal(s.browser.status,'passed');save(s);success=true
   // Deliberately enter the failure cleanup path AFTER all browser assertions passed.
   throw new RecoveryProbe('controlled post-browser recovery probe')

@@ -2,6 +2,7 @@
 
 import { useSession } from 'next-auth/react'
 import { useEffect, useState } from 'react'
+import Link from '@/components/AppLink'
 import { parsePlatformHistoryResponse, type PlatformHistory as PlatformHistoryResponse } from '@/modules/repository/domain/platform-history'
 import { toman, termDate } from './platform-purchase-client'
 import styles from './platform-history.module.css'
@@ -86,6 +87,7 @@ function InnerHistory({ ownerKey, revision }: InnerProps) {
     </div>}
     {data && data.rows.length === 0 && <div className={styles.status}>هنوز رسید موفقی برای نمایش ثبت نشده است.</div>}
     {data && data.rows.length > 0 && <>
+      <p className="sa-hint">برای بررسی لغو اشتراک، شمارهٔ رسید را در <Link href="/dashboard/tickets">درخواست پشتیبانی</Link> بنویسید.</p>
       <ol className={styles.list} aria-label="رسیدهای خرید و تمدید">
         {data.rows.map((receipt) => <li key={receipt.id} className={styles.receipt}>
           <h3>رسید {receipt.id.toLocaleString('fa-IR')}</h3>
