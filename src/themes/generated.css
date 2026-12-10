@@ -1682,11 +1682,11 @@ html[data-design="mobocom-unified"] [data-section-theme-target="pay-merchant"]:n
 .mcu-home .mb-faq-list details { border-color: var(--mcu-keyline); border-radius: var(--mcu-radius-small); background: var(--card); }
 .mcu-home .mvl-faq-number, .mcu-home .mb-feature-num { display: none; }
 
-html[data-design="mobocom-unified"] body[data-site-surface="public"] .container:not([data-section-theme] *):not(.container .container, .app-shell .container) {
+html[data-design="mobocom-unified"] body:has(.mcu-public-chrome) .container:not([data-section-theme] *):not(.container .container, .app-shell .container) {
   max-inline-size: 1392px;
   inline-size: var(--mcu-content);
 }
-html[data-design="mobocom-unified"] body[data-site-surface="public"] :is(.mm-bar, .page-intro, .content-filters, .product-hero, .post-card, .store-purchase-card, .jp-card, .sp-card, .fp-card, .gv-filters, .cn-filters):not([data-section-theme] *) {
+html[data-design="mobocom-unified"] body:has(.mcu-public-chrome) :is(.mm-bar, .page-intro, .content-filters, .product-hero, .post-card, .store-purchase-card, .jp-card, .sp-card, .fp-card, .gv-filters, .cn-filters):not([data-section-theme] *) {
   border-radius: var(--mcu-radius);
   border-color: var(--mcu-keyline);
   box-shadow: var(--mcu-elevation);
