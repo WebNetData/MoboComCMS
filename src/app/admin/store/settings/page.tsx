@@ -8,11 +8,13 @@ import { Notice, StoreShell, send, useJson } from '../shared'
 import SectionSettingsHistoryLink from '@/components/admin/SectionSettingsHistoryLink'
 import PurchaseGuides from './PurchaseGuides'
 import ServicePromises from './ServicePromises'
+import LaunchReadiness from './LaunchReadiness'
+import type { storeLaunchReadiness } from '@/modules/store/server/launch-readiness'
 import type { PublicPageLink } from '@/modules/site/server/public-pages'
 
 /** Storefront merchandising: landing slides, promo banners, offer title, badges and thresholds. */
 export default function StoreSettingsPage() {
-  const { data, error } = useJson<{ settings: StoreSettings; settingsRevision?: string; purchaseGuidePages: PublicPageLink[] }>('/api/admin/store/settings')
+  const { data, error, setData } = useJson<{ settings: StoreSettings; settingsRevision?: string; purchaseGuidePages: PublicPageLink[]; launchReadiness: Awaited<ReturnType<typeof storeLaunchReadiness>> | null }>('/api/admin/store/settings')
   const [revision, setRevision] = useState('')
   const [form, setForm] = useState<StoreSettings | null>(null)
   const [busy, setBusy] = useState(false)
@@ -27,7 +29,7 @@ export default function StoreSettingsPage() {
     const response = await send<{ settings: StoreSettings; settingsRevision?: string }>('/api/admin/store/settings', 'POST', form, revision ? { 'If-Match': revision } : {})
     setBusy(false)
     if (!response.ok) { setResult({ tone: 'error', text: response.error }); return }
-    setForm(response.data.settings); setRevision(response.data.settingsRevision || ''); setResult({ tone: 'ok', text: 'تنظیمات ویترین ذخیره شد' })
+    setData(current => current && { ...current, ...response.data }); setResult({ tone: 'ok', text: 'تنظیمات ویترین ذخیره شد' })
   }
   async function baseline() {
     setBaselineBusy(true); setResult(null)
@@ -39,6 +41,7 @@ export default function StoreSettingsPage() {
   return <StoreShell title="ویترین فروشگاه" actions={<><SectionSettingsHistoryLink section="storefront" /><Link href="/products" target="_blank" className="btn btn-ghost">پیش‌نمایش</Link><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? 'در حال ذخیره…' : 'ذخیره'}</button></>}>
     {result && <Notice tone={result.tone}>{result.text}</Notice>}
     <div className="sa-stack">
+      {data && <LaunchReadiness snapshot={data.launchReadiness} paused={data.settings.ordersPaused} />}
       <PurchaseGuides ids={form.purchaseGuidePageIds} pages={data?.purchaseGuidePages || []} disabled={busy} onChange={ids => update('purchaseGuidePageIds', ids)} />
       <section className="sa-card"><header className="sa-card-head"><h2>پذیرش سفارش جدید</h2></header><label className="sa-check"><input type="checkbox" disabled={busy} checked={form.ordersPaused} onChange={event => update('ordersPaused', event.target.checked)} />توقف موقت سفارش آنلاین</label><p className="sa-hint">ویترین، سبد خرید و پیگیری سفارش‌های قبلی فعال می‌مانند؛ سفارش آنلاین جدید ثبت نمی‌شود. فروش حضوری و پرداخت فاکتورهای قبلی مستقل‌اند.</p><label className="sa-field"><span>پیام توقف سفارش برای مشتری</span><textarea className="input" rows={2} maxLength={300} disabled={busy} value={form.orderPauseNotice} onChange={event => update('orderPauseNotice', event.target.value)} /></label></section>
       <section className="sa-card"><header className="sa-card-head"><h2>حساب‌های مستقل در یک خرید</h2></header><label className="sa-check"><input type="checkbox" disabled={busy} checked={form.independentAccountsEnabled} onChange={event => update('independentAccountsEnabled', event.target.checked)} />خرید چند حساب جدا برای محصولات دستی</label><p className="sa-hint">برای محصولات دستی دارای فرم، اطلاعات و نتیجهٔ هر حساب در ردیف خودش ثبت می‌شود. خاموش‌کردن این گزینه حساب‌های قبلی سبد و سفارش‌ها را پاک نمی‌کند.</p></section>
