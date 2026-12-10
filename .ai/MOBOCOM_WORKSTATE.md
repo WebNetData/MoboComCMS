@@ -1,3 +1,7 @@
+## Commercial service delivery — 2026-12-10
+
+The existing Forms and Store service desks have independent filters. The download report and health desks query stored rows with scoped filters and bounded pages. [Scope and local evidence](../docs/specs/commercial-growth/SERVICE_DELIVERY.md).
+
 ## Commercial discovery operations — 2026-12-10
 
 Ads placements and advertisers, Cinema people and Music artists now have focused lookup, filtering and stable navigation in their existing Admin desks. [Scope and local evidence](../docs/specs/commercial-growth/DISCOVERY_OPERATIONS.md).

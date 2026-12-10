@@ -1,3 +1,7 @@
+## Commercial service delivery — 2026-12-10
+
+The Site services view uses the existing Forms and Store projections. Download triage adds bounded read views to the existing reports and health routes. [Scope and local evidence](../specs/commercial-growth/SERVICE_DELIVERY.md).
+
 ## Commercial discovery operations — 2026-12-10
 
 The existing Ads, Cinema and Music owners serve four Admin desks with focused lookup and filtering. [Scope and local evidence](../specs/commercial-growth/DISCOVERY_OPERATIONS.md).

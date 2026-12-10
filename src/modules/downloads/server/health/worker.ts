@@ -1,5 +1,7 @@
+import type { Prisma } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
 import { db } from '@/platform/database/prisma'
+import { adminPageSlice } from '@/modules/content/domain/admin-pagination'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { acquireLease, updateJsonSetting } from '@/modules/settings/server'
 import { enqueue } from '@/modules/operations/server/enqueue'
@@ -64,7 +66,39 @@ export async function runHealthBatch(checkpoint: () => Promise<void> = async () 
   }
   return { checked }
 }
+const observationFields = {
+  id: true, sourceKey: true, status: true, httpStatus: true, detail: true,
+  failureCount: true, checkedAt: true, lastSuccessAt: true, nextCheckAt: true,
+} satisfies Prisma.DownloadLinkHealthSelect
+
+async function healthDashboardRows(rows: Prisma.DownloadLinkHealthGetPayload<{ select: typeof observationFields }>[]) {
+  return Promise.all(rows.map(async row => {
+    const source = await healthSource(row.sourceKey)
+    return { ...row, title: source?.title || 'مورد تغییرکرده یا غیرفعال', editHref: source?.admin || '' }
+  }))
+}
+
 export async function healthDashboard() {
-  const rows = await db.downloadLinkHealth.findMany({ orderBy: [{ status: 'asc' }, { checkedAt: 'desc' }], take: 100 })
-  return Promise.all(rows.map(async row => { const source = await healthSource(row.sourceKey); return { id: row.id, sourceKey: row.sourceKey, status: row.status, httpStatus: row.httpStatus, detail: row.detail, failureCount: row.failureCount, checkedAt: row.checkedAt, lastSuccessAt: row.lastSuccessAt, nextCheckAt: row.nextCheckAt, title: source?.title || 'مورد تغییرکرده یا غیرفعال', editHref: source?.admin || '' } }))
+  return healthDashboardRows(await db.downloadLinkHealth.findMany({ orderBy: [{ status: 'asc' }, { checkedAt: 'desc' }], take: 100, select: observationFields }))
+}
+
+export async function healthDashboardDesk(params: URLSearchParams, requestedPage: number, now = new Date()) {
+  const where: Prisma.DownloadLinkHealthWhereInput = {}
+  const status = params.get('status') || '', source = params.get('source'), timing = params.get('timing')
+  if (['PENDING', 'OK', 'FAILED', 'SKIPPED'].includes(status)) where.status = status
+  if (source === 'link' || source === 'track') where.sourceKey = { startsWith: source + ':' }
+  if (timing === 'due') where.nextCheckAt = { lte: now }
+  if (timing === 'upcoming') where.nextCheckAt = { gt: now }
+  if (timing === 'never') where.checkedAt = null
+  if (params.get('failures') === 'repeat') where.failureCount = { gte: 2 }
+  const orderBy: Prisma.DownloadLinkHealthOrderByWithRelationInput[] = params.get('sort') === 'due'
+    ? [{ nextCheckAt: 'asc' }, { id: 'asc' }]
+    : [{ checkedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }]
+  const { rows, total, page, pages } = await db.$transaction(async tx => {
+    const total = await tx.downloadLinkHealth.count({ where })
+    const { page, pages, skip, take } = adminPageSlice(total, requestedPage, 20)
+    const rows = await tx.downloadLinkHealth.findMany({ where, orderBy, skip, take, select: observationFields })
+    return { rows, total, page, pages }
+  }, { isolationLevel: 'RepeatableRead' })
+  return { links: await healthDashboardRows(rows), total, page, pages }
 }

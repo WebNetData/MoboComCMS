@@ -1,5 +1,9 @@
 # Site demand, shared cart and link health — local validation 2026-11-14
 
+## Admin report and observation filters — 2026-12-10
+
+The additive read views page stored report groups and observations. The worker keeps ownership of all scheduling, probes and inventory updates. [Scope and local evidence](../../specs/commercial-growth/SERVICE_DELIVERY.md).
+
 Owner authorized all three flows in [the compact spec](../../specs/site-demand-sharing-health/SPEC.md).
 Checkout `.mobocom/platform-integration`, branch
 `feat/site-requests-shared-cart-link-health-2026-11-14`, base main `cbb469f5` after

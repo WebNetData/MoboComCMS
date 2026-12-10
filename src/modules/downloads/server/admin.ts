@@ -1,7 +1,11 @@
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { rateLimitHit } from '@/platform/http/rate-limit'
 import { tehranDay, lastDays } from '@/shared/time/day'
-import { normalizeReportReason } from '@/modules/downloads/domain/downloads'
+import { REPORT_REASONS, normalizeReportReason } from '@/modules/downloads/domain/downloads'
+import { adminPageParams, adminPageSlice } from '@/modules/content/domain/admin-pagination'
+import { latinDigits } from '@/shared/text/digits'
+import { containsLiteral } from '@/shared/text/search'
 
 export class DownloadError extends Error {
   constructor(message: string, public status = 400) { super(message) }
@@ -59,6 +63,62 @@ export async function reportQueue() {
     byLink.set(row.linkId, entry)
   }
   return [...byLink.values()].sort((a, b) => b.reports.length - a.reports.length)
+}
+
+const reportSections: Record<string, string[]> = {
+  cinema: ['title', 'episode'], games: ['game', 'gameupdate'], software: ['software', 'softwarerelease'],
+}
+
+export async function reportQueueDesk(params: URLSearchParams) {
+  let pageInfo: ReturnType<typeof adminPageParams>
+  try { pageInfo = adminPageParams(params) } catch { throw new DownloadError('جست‌وجو یا شمارهٔ صفحه معتبر نیست') }
+  const reason = params.get('reason') || ''
+  const report: Prisma.LinkReportWhereInput = { status: 'OPEN' }
+  if (REPORT_REASONS.some(item => item.id === reason)) report.reason = reason
+  const link: Prisma.MediaLinkWhereInput = {}
+  const state = params.get('state')
+  if (state === 'active' || state === 'disabled') link.disabled = state === 'disabled'
+  const section = params.get('section')
+  if (section === 'cinema' || section === 'games' || section === 'software') link.ownerType = { in: reportSections[section] }
+  const query = pageInfo.query
+  if (query) {
+    const digits = latinDigits(query).replace(/^#/, ''), id = Number(digits)
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) link.id = id
+    else link.label = { contains: containsLiteral(query), mode: 'insensitive' }
+  }
+  const result = await db.$transaction(async tx => {
+    const total = await tx.mediaLink.count({ where: { ...link, reports: { some: report } } })
+    const { page, pages, skip, take } = adminPageSlice(total, pageInfo.page, 20)
+    const sort = (params.get('sort') === 'recent'
+      ? [{ _max: { createdAt: 'desc' } }, { linkId: 'desc' }]
+      : [{ _count: { id: 'desc' } }, { _max: { createdAt: 'desc' } }, { linkId: 'desc' }]) satisfies Prisma.LinkReportOrderByWithAggregationInput[]
+    const ranked = await tx.linkReport.groupBy({
+      by: ['linkId'], where: { ...report, link: { is: link } }, orderBy: sort, skip, take,
+      _count: { id: true },
+    })
+    const links = await tx.mediaLink.findMany({
+      where: { id: { in: ranked.map(row => row.linkId) } },
+      select: {
+        id: true, ownerType: true, ownerId: true, label: true, quality: true, disabled: true, clicks: true, kind: true,
+        reports: { where: report, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6,
+          select: { id: true, reason: true, note: true, createdAt: true, userId: true } },
+      },
+    })
+    return { total, page, pages, links, ranked }
+  }, { isolationLevel: 'RepeatableRead' })
+  const owners = await ownerLabels(result.links)
+  const byId = new Map(result.links.map(row => [row.id, row]))
+  const queue = result.ranked.map(rank => {
+    const row = byId.get(rank.linkId)
+    if (!row) throw new Error('incomplete download report page')
+    const { reports, ownerType, ownerId, ...link } = row
+    return {
+      link, count: rank._count.id,
+      owner: owners.get(`${ownerType}:${ownerId}`) || { title: `${ownerType} #${ownerId}`, path: '/', admin: '/admin' },
+      reports: reports.map(({ userId, ...report }) => ({ ...report, member: userId !== null })),
+    }
+  })
+  return { queue, page: result.page, pages: result.pages, total: result.total }
 }
 
 /** fixed: the link was repaired · dismiss: not a problem · disable: hide the link on the site. */

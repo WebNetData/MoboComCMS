@@ -5,13 +5,23 @@ import { originIsThisSite } from '@/platform/http/origin-policy'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { readJsonObject } from '@/platform/http/read-json'
 import { healthSettings, saveHealthSettings } from './settings'
-import { healthDashboard, syncHealthInventory, scheduleLinkHealth } from './worker'
+import { healthDashboard, healthDashboardDesk, syncHealthInventory, scheduleLinkHealth } from './worker'
+import { adminPageParams } from '@/modules/content/domain/admin-pagination'
 import { sectionSettingsRevision } from '@/modules/settings/server'
 import { sectionSettingsSaveWith } from '@/modules/settings/server/http/section-history'
 
 export async function GET(req: NextRequest) {
   const g = await adminGuard(req, 'download-guard', ['downloads.manage']); if ('response' in g) return g.response
-  try { const settings = await healthSettings(); return ok({ settings, settingsRevision: sectionSettingsRevision(settings), links: await healthDashboard() }) } catch { return err('وضعیت پایش دریافت نشد؛ دوباره تلاش کنید', 503) }
+  const params = req.nextUrl.searchParams, view = params.get('view')
+  if (view === 'observations') {
+    let page: number
+    try { page = adminPageParams(params).page } catch { return err('شمارهٔ صفحه معتبر نیست') }
+    try { return ok(await healthDashboardDesk(params, page)) } catch { return err('وضعیت پایش دریافت نشد؛ دوباره تلاش کنید', 503) }
+  }
+  try {
+    const settings = await healthSettings()
+    return ok({ settings, settingsRevision: sectionSettingsRevision(settings), links: view === 'settings' ? undefined : await healthDashboard() })
+  } catch { return err('وضعیت پایش دریافت نشد؛ دوباره تلاش کنید', 503) }
 }
 export async function POST(req: NextRequest) {
   const origin = req.headers.get('origin'); if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden origin', 403)
