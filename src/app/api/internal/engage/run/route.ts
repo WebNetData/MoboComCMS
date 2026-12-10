@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { runEngagementJobs } from '@/modules/content/server/jobs'
+import { runExternalNotice, supportNoticeJob } from '@/modules/notifications/server/commercial-notice-jobs'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -17,5 +18,6 @@ export async function POST(req: NextRequest) {
   const expected = Buffer.from(secret)
   const provided = Buffer.from((req.headers.get('authorization') || '').replace(/^Bearer /, ''))
   if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) return err('unauthorized', 401)
-  return ok(await runEngagementJobs({ full: true }))
+  const supportNotices = await runExternalNotice(supportNoticeJob)
+  return ok({ ...await runEngagementJobs({ full: true }), supportNotices })
 }

@@ -6,7 +6,8 @@ import { AdsError } from '@/modules/ads/domain/ads'
 import { currentAdminHasPermission } from '@/modules/identity/server/access'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { originIsThisSite } from '@/platform/http/origin-policy'
-import { campaignPerformance, saveCampaignSpend } from '@/modules/ads/server/performance'
+import { campaignPerformance, performanceCsv, saveCampaignSpend } from '@/modules/ads/server/performance'
+import { isCampaignPeriod } from '@/modules/ads/domain/performance'
 import { flushAdStats, getAdsConfig, saveAdsConfig } from '@/modules/ads/server/serving'
 import {
   adsOverview, campaignCsv, deleteCampaign, deleteCreative, deletePackage, deletePlacement, getCampaign, listAdvertisers, listCampaigns, listPackages, listPlacements,
@@ -30,10 +31,18 @@ export async function GET(req: NextRequest) {
     switch (q.get('view') || 'overview') {
       case 'campaigns': return ok(await listCampaigns({ status: q.get('status') || '', q: q.get('q') || '', advertiserId: idOf(q.get('advertiserId')), page: Number(q.get('page')) || 1 }))
       case 'campaign': return ok(await getCampaign(idOf(q.get('id'))))
-      case 'performance': {
+      case 'performance':
+      case 'performance-csv': {
         if (!canReadPerformance(guard.admin)) return err('دسترسی گزارش فروش لازم است', 403)
         if (!await isModuleEnabled('analytics') || !await isModuleEnabled('store')) return err('تحلیل یا فروشگاه غیرفعال است', 404)
-        return Response.json(await campaignPerformance(idOf(q.get('id'))), { headers: { 'cache-control': 'private, no-store' } })
+        const days = Number(q.get('days') ?? 30)
+        if (!isCampaignPeriod(days)) return err('بازه گزارش معتبر نیست', 422)
+        const id = idOf(q.get('id'))
+        const report = await campaignPerformance(id, new Date(), days)
+        if (q.get('view') === 'performance-csv') return new Response(performanceCsv(report), { headers: {
+          'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="campaign-${id}-performance.csv"`, 'cache-control': 'private, no-store',
+        } })
+        return Response.json(report, { headers: { 'cache-control': 'private, no-store' } })
       }
       case 'placements': return ok({ placements: await listPlacements() })
       case 'advertisers': return ok({ advertisers: await listAdvertisers(q.get('q') || '') })

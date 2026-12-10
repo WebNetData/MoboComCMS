@@ -1,5 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
+import type { ProductMarginFilter } from '@/modules/store/domain/product-margin-filter'
+import { reportCsv } from '@/shared/text/report-csv'
 
 /** Settled Store invoices booked in the period, minus confirmed reversals through the report instant. */
 export function settledStoreInvoices(since: Date, now: Date, tag?: string) {
@@ -36,7 +38,12 @@ export async function storeDailySales(since: Date, now: Date) {
 type ProductMarginRow = { productId: number | null; name: string | null; currency: string; orders: number; net: string;
   knownGoodsCost: string; knownShippingCost: string; unknownGoods: number; unknownShipping: number; contribution: string | null }
 
-export async function productMargins(since: Date, now: Date) {
+const PAGE_SIZE = 50
+
+export async function productMargins(since: Date, now: Date, filter: ProductMarginFilter = { query: '', currency: '', sort: 'orders', page: 1 }) {
+  const order = filter.sort === 'net' ? Prisma.sql`a.currency, SUM(a.gross - a.refund) DESC`
+    : filter.sort === 'unknown' ? Prisma.sql`COUNT(*) FILTER (WHERE a."goodsUnknown" OR a."shippingCost" IS NULL) DESC`
+    : Prisma.sql`COUNT(*) DESC`
   const rows = await db.$queryRaw<ProductMarginRow[]>`
     WITH sales AS (${settledStoreInvoices(since, now)}), attributable AS (
       SELECT a.*, l."productId", l."goodsCost", COALESCE(l."goodsUnknown", true) OR a.restocked AS "goodsUnknown",
@@ -61,8 +68,19 @@ export async function productMargins(since: Date, now: Date) {
       CASE WHEN a."productId" IS NOT NULL AND EVERY(NOT a."goodsUnknown" AND a."shippingCost" IS NOT NULL AND (a.tax = 0 OR a.refund = 0))
         THEN SUM(a.gross - a.refund - a.tax - a."goodsCost" - a."shippingCost")::text END AS contribution
     FROM attributable a LEFT JOIN "Product" p ON p.id = a."productId"
+    WHERE (${filter.currency} = '' OR a.currency = ${filter.currency})
+      AND (${filter.query} = '' OR strpos(lower(p.name), lower(${filter.query})) > 0 OR a."productId"::text = ${filter.query})
     GROUP BY a."productId", p.name, a.currency
-    ORDER BY (a."productId" IS NULL) DESC, COUNT(*) DESC, a."productId", a.currency LIMIT 101
+    ORDER BY (a."productId" IS NULL) DESC, ${order}, a."productId", a.currency
+    LIMIT ${PAGE_SIZE + 1} OFFSET ${(filter.page - 1) * PAGE_SIZE}
   `
-  return { rows: rows.slice(0, 100), hasMore: rows.length > 100 }
+  return { rows: rows.slice(0, PAGE_SIZE), page: filter.page, hasMore: rows.length > PAGE_SIZE }
+}
+
+export function productMarginCsv(report: Awaited<ReturnType<typeof productMargins>>) {
+  return reportCsv(['product_id', 'product', 'currency', 'orders', 'net_minor', 'known_goods_minor', 'known_shipping_minor',
+    'orders_unknown_goods', 'orders_unknown_shipping', 'contribution_minor'], report.rows.map(row => [
+    row.productId, row.name, row.currency, row.orders, row.net, row.productId === null ? null : row.knownGoodsCost,
+    row.productId === null ? null : row.knownShippingCost, row.unknownGoods, row.unknownShipping, row.contribution,
+  ]))
 }

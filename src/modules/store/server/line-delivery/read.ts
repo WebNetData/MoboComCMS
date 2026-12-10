@@ -82,7 +82,6 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
       deliveredAt = held.find(code => code.deliveredAt)?.deliveredAt || null
     } else status = order.assigneeId ? 'PROCESSING' : 'PENDING'
     const ambiguousLegacyDelivery = shared && mixedPhysical && (mode === 'MANUAL' || mode === 'CODES' && held.length < line.quantity)
-    const canEvaluate = status === 'DELIVERED' && canAccess && selected?.version === undefined && returned === 0 && line.sellerId === null && order.saleSource === 'ONLINE' && !ambiguousLegacyDelivery
     if (mode !== 'PHYSICAL' && !expiresAt && deliveredAt && purchaseInfo.validityDays > 0) expiresAt = new Date(deliveredAt.getTime() + purchaseInfo.validityDays * 86400000)
     if (expiresAt && expiresAt <= new Date() && ['DELIVERED', 'PARTIAL'].includes(status)) { status = 'EXPIRED'; canAccess = false }
     if (!['DELIVERED', 'PARTIAL'].includes(status)) canAccess = false
@@ -90,6 +89,7 @@ export async function customerOrderLineDeliveries(userId: number, orderId: numbe
       try { values = held.filter(row => !row.recalledAt).map(row => decryptDigitalDelivery('secret' in row ? String(row.secret) : '')) } catch { values = []; canAccess = false; status = 'UNAVAILABLE' }
     }
     if (!canAccess) { details = null; files = []; values = [] }
+    const canEvaluate = status === 'DELIVERED' && canAccess && selected?.version === undefined && returned === 0 && line.sellerId === null && order.saleSource === 'ONLINE' && !ambiguousLegacyDelivery
     const giftableCodes = mode === 'CODES' && purchaseInfo.format === 'CODE' && !result && !shared &&
       (includeDetails ? values.length === 1 : held.filter(code => !code.recalledAt).length === 1)
     const canGift = canAccess && status === 'DELIVERED' && (giftableFiles || giftableCodes) &&

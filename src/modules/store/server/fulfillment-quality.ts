@@ -1,4 +1,5 @@
 import { db } from '@/platform/database/prisma'
+import type { Prisma } from '@prisma/client'
 import { normalizeRating } from '@/modules/reviews/domain/reviews'
 import { StoreError } from '@/modules/store/domain/store'
 import type { FulfillmentQualityEvaluation, FulfillmentQualityLine } from '@/modules/store/domain/fulfillment-quality'
@@ -33,11 +34,11 @@ function qualityView(line: QualityLine, evaluation: QualityLine['qualityEvaluati
   }
 }
 
-export async function buyerFulfillmentQuality(userId: number, orderId: number, deliveries?: readonly CustomerLineDelivery[]): Promise<FulfillmentQualityLine[]> {
+export async function buyerFulfillmentQuality(userId: number, orderId: number, deliveries?: readonly CustomerLineDelivery[], reader: Prisma.TransactionClient = db): Promise<FulfillmentQualityLine[]> {
   const owned = { orderId, sellerId: null, order: { userId, saleSource: 'ONLINE' } }
   const [lines, deliveryRows] = await Promise.all([
-    db.orderLine.findMany({ where: owned, select: lineSelect, orderBy: { line: 'asc' } }),
-    deliveries ?? customerOrderLineDeliveries(userId, orderId),
+    reader.orderLine.findMany({ where: owned, select: lineSelect, orderBy: { line: 'asc' } }),
+    deliveries ?? customerOrderLineDeliveries(userId, orderId, false, reader),
   ])
   const deliveryById = new Map(deliveryRows.map(line => [line.lineId, line]))
   return lines.flatMap(line => {

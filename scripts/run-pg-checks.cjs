@@ -89,6 +89,7 @@ const CHECKS = [
   'crm-opportunities',
   'crm-opportunity-quotations',
   'commercial-operations',
+  'commercial-growth',
   'automation-event-recovery',
   'ai-connection',
   'ai-engineering',

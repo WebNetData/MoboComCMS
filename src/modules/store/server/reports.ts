@@ -3,13 +3,14 @@ import { db } from '@/platform/database/prisma'
 import { getStoreSettings } from '@/modules/store/server/catalog'
 import { StoreError } from '@/modules/store/domain/store'
 import { productMargins } from './sales-ledger-report'
+import type { ProductMarginFilter } from '@/modules/store/domain/product-margin-filter'
 
 type ChannelRow={channel:string;currency:string;orders:bigint;gross:bigint;knownRevenue:bigint;knownCost:bigint;unknownLines:bigint}
 type EmployeeRow={cashierId:number;name:string;currency:string;method:string;total:bigint;orders:bigint}
 const serial=(row:Record<string,unknown>)=>Object.fromEntries(Object.entries(row).map(([key,value])=>[key,typeof value==='bigint'?value.toString():value]))
 
 /** SQL aggregates bounded periods instead of truncating financial rows. Unknown historical costs stay unknown. */
-export async function storeSalesReport(days=30,now=new Date()){
+export async function storeSalesReport(days=30,now=new Date(), filter?: ProductMarginFilter){
  if(!Number.isInteger(days)||days<1||days>366)throw new StoreError('بازهٔ گزارش از ۱ تا ۳۶۶ روز است')
  const since=new Date(now.getTime()-days*86400000),settings=await getStoreSettings()
  const [channels,refunds,returnRefunds,employees,top,lowStockIds,products]=await Promise.all([
@@ -28,7 +29,7 @@ export async function storeSalesReport(days=30,now=new Date()){
   db.$queryRaw<{id:number}[]>(Prisma.sql`SELECT p.id FROM "Product" p WHERE p.active AND
    ((p.stock>=0 AND p.stock<=COALESCE(NULLIF(p."lowStockAt",0),${settings.lowStockDefault})) OR EXISTS
     (SELECT 1 FROM "ProductVariant" v WHERE v."productId"=p.id AND v.active AND v.stock>=0 AND v.stock<=COALESCE(NULLIF(p."lowStockAt",0),${settings.lowStockDefault}))) ORDER BY p.stock,p.id LIMIT 30`),
-  productMargins(since, now),
+  productMargins(since, now, filter),
  ])
  const stockRows=await db.product.findMany({where:{id:{in:lowStockIds.map(row=>row.id)}},orderBy:{stock:'asc'},select:{id:true,name:true,stock:true,sku:true,lowStockAt:true,variants:{where:{active:true,stock:{gte:0}},select:{id:true,name:true,stock:true}}}})
  const lowStock=stockRows.map(row=>({...row,variants:row.variants.filter(variant=>variant.stock<=(row.lowStockAt||settings.lowStockDefault))}))

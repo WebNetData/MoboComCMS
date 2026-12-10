@@ -72,7 +72,7 @@ export default function AdminAnalyticsPage() {
           {data.demandPriority.canViewRequests && <section className="card an-list">
             <h3>درخواست‌های باز براساس تعداد حامیان</h3>
             {data.demandPriority.requests.length ? <ol>{data.demandPriority.requests.map(row => <li key={row.id}>
-              <span className="an-label" dir="auto">{row.title} <small>· {demandSection(row.section)?.label}</small></span><b>{fa(row.count)}</b>
+              <span className="an-label" dir="auto"><Link href={`/admin/content-requests?section=${encodeURIComponent(row.section)}&id=${row.id}`}>{row.title}</Link> <small>· {demandSection(row.section)?.label}</small></span><b>{fa(row.count)}</b>
             </li>)}</ol> : <p className="muted">در بخش‌های تحت مدیریت شما درخواست بازی نیست.</p>}
             <Link className="sa-link" href="/admin/content-requests">رسیدگی به درخواست‌ها</Link>
           </section>}

@@ -1,6 +1,7 @@
 import { runtimeOwnsBackgroundWork } from '@/modules/operations/server/runtime'
 import { logEvent } from '@/platform/observability/logger'
 import { acquireLease } from '@/modules/settings/server'
+import { storeNoticeJob, supportNoticeJob } from './commercial-notice-jobs'
 
 /**
  * Built-in background jobs, so a plain server needs no cron:
@@ -16,8 +17,8 @@ type Job = { name: string; everyMs: number; run: (tick: number) => Promise<unkno
 const state = globalThis as typeof globalThis & { jobsTimer?: ReturnType<typeof setInterval>; jobsBusy?: Set<string>; jobsTick?: number }
 
 const JOBS: Job[] = [
-  { name: 'store-operations-notices', everyMs: 300_000, run: async () => (await import('@/modules/fulfillment/server/store-notices')).runStoreNotices() },
-  { name: 'support-response-notices', everyMs: 300_000, run: async () => (await import('@/modules/support/server/response-notices')).runSupportResponseNotices() },
+  storeNoticeJob,
+  supportNoticeJob,
   { name: 'download-link-health', everyMs: 5 * 60_000, run: async () => (await import('@/modules/downloads/server/health')).scheduleLinkHealth() },
   { name: 'crm-engagement', everyMs: 60_000, run: async () => (await import('@/modules/automation/server/engagement')).runCrmEngagement() },
   {

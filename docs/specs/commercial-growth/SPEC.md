@@ -42,6 +42,14 @@ notices, and real Admin navigation in the existing local Docker application.
   SMS, email, or push deliveries. Delivery invitations require current
   marketing consent, a confirmed delivery between one and fourteen days old,
   and no linked open ticket or active/settled return.
+- With external cron, the existing fulfillment and engage endpoints also
+  run Store and Support notices respectively. Their named response fields
+  include `completed`, `leased`, or `failed`. Runtime paths use the same
+  database lease to prevent overlapping scans. Existing worker fields remain
+  available to cron callers.
+- The daily workdesk requests its data while the dashboard overview and
+  financial figures are loading, and stays mounted through overview errors
+  or changes to the report's availability.
 - The CRM migration widens the follow-up context constraint to accept Store
   order references and validates existing rows. Code can roll back with the
   wider constraint retained. The change needs no new Prisma fields.
@@ -55,3 +63,22 @@ notices, and real Admin navigation in the existing local Docker application.
   checks passed. The scoped page checklist passed axe in Edge.
 - The existing local application applied the constraint after a PostgreSQL
   backup, synchronized 32 source paths, and passed readiness on port 3000.
+
+## Follow-through
+
+| Area | Completed changes |
+|---|---|
+| Campaigns | 7/30/90-day selector, daily impressions and clicks, editable spend register, audited removal of an incorrect spend record, CSV export of campaign performance |
+| Demand | permission-scoped section picker, status filter, title search, sort by supporters, direct Analytics link to the request |
+| Product report | name or ID filter, currency filter, sorting by volume/net/missing cost, stable pagination, filtered current-page CSV |
+| Delivery feedback | skip orders with only rated lines, verify that an unrated line can actually be evaluated, suppress expired inbox items and badges, suppress previous invitations when consent changes, exclude these notices from digest email |
+
+Financial CSVs preserve the original minor units. Product ranking by net is
+within a currency. CSV names are protected against spreadsheet formulas.
+
+The follow-through passed connected PostgreSQL checks for the real notice
+handlers, lease contention, expired and withdrawn invitations, campaign spend,
+CSV encoding, filtered demand and product totals. In the local browser the
+workdesk rendered with the dashboard statistics request held open and stayed
+mounted when that request failed. The campaign, demand and Store controls also
+passed in the desktop browser against their local APIs.

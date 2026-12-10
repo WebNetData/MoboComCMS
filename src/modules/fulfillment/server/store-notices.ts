@@ -3,10 +3,11 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { activeOperationsStaff, runNoticeTransaction } from '@/modules/notifications/server/operations-recipient'
 import { deliveryAttentionWhere } from './store-attention'
+import { buyerFulfillmentQuality } from '@/modules/store/server/fulfillment-quality'
+import { STORE_DELIVERY_FEEDBACK } from '@/modules/notifications/domain/commercial-notices'
 
 const DAY = 86_400_000
 const RETURN_STATES = ['REQUESTED', 'APPROVED', 'REFUNDED']
-const FEEDBACK_KIND = 'STORE_DELIVERY_FEEDBACK'
 const staffKey = (id: number, version: Date) => `store-delivery-attention:${id}:${version.getTime()}`
 const feedbackKey = (id: number) => `store-delivery-feedback:${id}`
 
@@ -46,6 +47,10 @@ async function inviteFeedback(now: Date) {
       AND u.status = 'ACTIVE' AND u."erasedAt" IS NULL AND u."marketingOptIn"
       AND NOT EXISTS (SELECT 1 FROM "ReturnRequest" r WHERE r."orderId" = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'REFUNDED'))
       AND NOT EXISTS (SELECT 1 FROM "Ticket" t WHERE t."orderId" = o.id AND t.status <> 'CLOSED')
+      AND EXISTS (
+        SELECT 1 FROM "OrderLine" l WHERE l."orderId" = o.id AND l."sellerId" IS NULL AND l."sellerStatus" <> 'CANCELLED'
+          AND NOT EXISTS (SELECT 1 FROM "OrderLineQualityEvaluation" q WHERE q."lineId" = l.id)
+      )
       AND NOT EXISTS (SELECT 1 FROM "UserNotification" n WHERE n."dedupeKey" = 'store-delivery-feedback:' || o.id)
     ORDER BY d."deliveredAt", o.id LIMIT 30
   `
@@ -63,7 +68,9 @@ async function inviteFeedback(now: Date) {
     if (!delivery?.deliveredAt) return 0
     const key = feedbackKey(row.orderId)
     if (await tx.userNotification.findUnique({ where: { dedupeKey: key }, select: { id: true } })) return 0
-    await createInboxEvent({ userId: row.userId, kind: FEEDBACK_KIND, dedupeKey: key, channels: [],
+    const evaluations = await buyerFulfillmentQuality(row.userId, row.orderId, undefined, tx)
+    if (!evaluations.some(line => line.rating === null)) return 0
+    await createInboxEvent({ userId: row.userId, kind: STORE_DELIVERY_FEEDBACK, dedupeKey: key, channels: [],
       titleFa: 'از خریدتان چه تجربه‌ای داشتید؟', titleEn: 'How was your order?',
       bodyFa: 'برای ثبت نظر دربارهٔ خرید، جزئیات سفارش را باز کنید.',
       href: `/dashboard/orders/${row.orderId}`, expiresAt: new Date(delivery.deliveredAt.getTime() + 14 * DAY) }, tx)
