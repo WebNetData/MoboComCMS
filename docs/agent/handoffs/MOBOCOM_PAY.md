@@ -1,3 +1,7 @@
+## Service delivery desk read verification — 2026-12-10
+
+The two Services desks filter the existing owner projections. A synthetic PostgreSQL fixture confirmed the original price, paid-and-waiting and delivered order counts, and separate unpaid form count. Dashboard service-ordering and Store order-services suites also passed. [Evidence](../../specs/commercial-growth/SERVICE_DELIVERY.md).
+
 ## Advertiser desk read verification — 2026-12-10
 
 The advertiser desk keeps the legacy campaign and spent projections. The connected synthetic fixture compared both responses with a total above 2^53 minor units and verified the stored amounts and statuses after the reads. [Scope and local evidence](../../specs/commercial-growth/DISCOVERY_OPERATIONS.md).

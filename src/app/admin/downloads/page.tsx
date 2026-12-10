@@ -1,17 +1,13 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
+import ReportQueue from './ReportQueue'
 
 type Host = { host: string; method: 'nginx' | 'hmac'; secret: string; hasSecret?: boolean; ttlMinutes: number; expression: string; tokenParam: string; expiresParam: string }
 type Settings = { enforceTokens: boolean; tokenTtlMinutes: number; requireLogin: boolean; guestDaily: number; memberDaily: number; vipDaily: number; hosts: Host[]; maskMode: 'external' | 'off'; maskExclude: string[]; maskTtlHours: number; renamePattern: string; scrubWords: string[]; scrubLinks: 'off' | 'listed' | 'all'; autoLocalize: boolean; cleanAudio: boolean; cleanVideo: boolean; cleanArchive: boolean; cleanMaxMb: number; cleanCacheGb: number; tagComment: string }
 type ScrubReport = { sections: { label: string; pending: number; total: number }[]; pending: number; words: number }
-type QueueEntry = {
-  link: { id: number; label: string; quality: string; url: string; disabled: boolean; clicks: number; kind: string }
-  owner: { title: string; path: string; admin: string }
-  reports: { id: number; reason: string; note: string; createdAt: string; userId: number | null }[]
-}
 type Stats = { series: { day: string; count: number }[]; today: number; total: number; members: number; top: { key: string; count: number; title: string; path: string }[]; openReports: number; disabledLinks: number }
-type Data = { settings: Settings; stats: Stats; queue: QueueEntry[]; reasons: { id: string; label: string }[]; tools: { ffmpeg: boolean; sevenZip: boolean; zip: boolean }; cleanCache: { files: number; bytes: number; working: number } }
+type Data = { settings: Settings; stats: Stats; reasons: { id: string; label: string }[]; tools: { ffmpeg: boolean; sevenZip: boolean; zip: boolean }; cleanCache: { files: number; bytes: number; working: number } }
 type Tab = 'reports' | 'stats' | 'settings'
 
 const fa = (n: number) => n.toLocaleString('fa-IR')
@@ -29,7 +25,7 @@ export default function AdminDownloadsPage() {
   const [scrub, setScrub] = useState<{ report: ScrubReport | null; running: boolean; progress: string }>({ report: null, running: false, progress: '' })
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/admin/downloads', { cache: 'no-store' }).catch(() => null)
+    const response = await fetch('/api/admin/downloads?view=summary', { cache: 'no-store' }).catch(() => null)
     const body = await response?.json().catch(() => null)
     if (response?.ok && body) { setData(body); setSettings(body.settings); setWordsText((body.settings.scrubWords || []).join('\n')) }
     else setMessage({ text: body?.error || 'دریافت اطلاعات ناموفق بود', error: true })
@@ -85,7 +81,6 @@ export default function AdminDownloadsPage() {
 
   if (!data || !settings) return <div className="xm-page" dir="rtl">{message ? <div className="xm-notice is-error" role="alert">{message.text}</div> : <div className="tb-empty">در حال بارگذاری…</div>}</div>
 
-  const reasonLabel = (id: string) => data.reasons.find((reason) => reason.id === id)?.label || id
   const max = Math.max(1, ...data.stats.series.map((point) => point.count))
   const setHost = (index: number, patch: Partial<Host>) => setSettings({ ...settings, hosts: settings.hosts.map((host, i) => (i === index ? { ...host, ...patch } : host)) })
 
@@ -100,31 +95,8 @@ export default function AdminDownloadsPage() {
     </nav>
     {message && <div className={`xm-notice${message.error ? ' is-error' : ''}`} role="status">{message.text}</div>}
 
-    {tab === 'reports' && <section className="xm-section">
-      <h2>لینک‌های گزارش‌شده</h2>
-      <div className="fa-list">
-        {data.queue.map((entry) => <article key={entry.link.id} className="card fa-flag">
-          <header>
-            <div><b>{entry.owner.title}</b> <small className="muted">— {entry.link.label || (entry.link.kind === 'STREAM' ? 'پخش آنلاین' : 'دانلود مستقیم')} {entry.link.quality}{entry.link.disabled ? ' · غیرفعال' : ''} · {fa(entry.link.clicks)} کلیک</small></div>
-            <span className="badge">{fa(entry.reports.length)} گزارش</span>
-          </header>
-          <code className="fa-excerpt" dir="ltr">{entry.link.url}</code>
-          <ul className="fa-reasons">{entry.reports.slice(0, 6).map((report) => <li key={report.id}><b>{reasonLabel(report.reason)}</b> · {new Date(report.createdAt).toLocaleString('fa-IR')}{report.userId ? ' · کاربر عضو' : ' · مهمان'}{report.note && <> · «{report.note}»</>}</li>)}</ul>
-          {probes[entry.link.id] && <p className="muted" role="status">{probes[entry.link.id]}</p>}
-          <div className="fa-inline fa-wrap">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void probe(entry.link.id)}>🔍 بررسی لینک</button>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void send('POST', { action: 'fixed', linkId: entry.link.id }, 'گزارش‌ها «رفع شد» علامت خوردند')}>✓ رفع شد</button>
-            {entry.link.disabled
-              ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void send('POST', { action: 'enable', linkId: entry.link.id }, 'لینک دوباره فعال شد')}>فعال‌کردن لینک</button>
-              : <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void send('POST', { action: 'disable', linkId: entry.link.id }, 'لینک از سایت برداشته شد')}>غیرفعال‌کردن لینک</button>}
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void send('POST', { action: 'dismiss', linkId: entry.link.id }, 'گزارش‌ها رد شدند')}>رد گزارش</button>
-            <Link className="btn btn-ghost btn-sm" href={entry.owner.admin}>ویرایش لینک‌ها</Link>
-            <Link className="btn btn-ghost btn-sm" href={entry.owner.path} target="_blank">مشاهده ↗</Link>
-          </div>
-        </article>)}
-        {!data.queue.length && <div className="tb-empty">گزارش بازی وجود ندارد ✓</div>}
-      </div>
-    </section>}
+    {tab === 'reports' && <ReportQueue reasons={data.reasons} busy={busy} probes={probes}
+      onAction={(action, linkId, label) => send('POST', { action, linkId }, label)} onProbe={id => void probe(id)} />}
 
     {tab === 'stats' && <section className="xm-section">
       <h2>دانلودهای ۱۴ روز اخیر</h2>

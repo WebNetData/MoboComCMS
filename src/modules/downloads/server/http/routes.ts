@@ -8,7 +8,7 @@ import { REPORT_REASONS } from '@/modules/downloads/domain/downloads'
 import { getDownloadSettings, publicDownloadSettings, saveDownloadSettings } from '@/modules/downloads/server/guard'
 import { scrubAll, scrubPreview } from '@/modules/downloads/server/scrub'
 import { cleanCacheStats, cleanTools, clearCleanCache } from '@/modules/downloads/server/clean'
-import { DownloadError, downloadStats, probeLink, reportLink, reportQueue, resolveLinkReports } from '@/modules/downloads/server/admin'
+import { DownloadError, downloadStats, probeLink, reportLink, reportQueue, reportQueueDesk, resolveLinkReports } from '@/modules/downloads/server/admin'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -33,7 +33,13 @@ export async function POST_report(req: NextRequest, { params }: Ctx) {
 export async function GET(req: NextRequest) {
   const g = await adminGuard(req, 'download-guard', ['downloads.manage', 'settings.manage'])
   if ('response' in g) return g.response
-  const [settings, stats, queue, tools, cleanCache] = await Promise.all([getDownloadSettings(), downloadStats(), reportQueue(), cleanTools(), cleanCacheStats()])
+  const view = req.nextUrl.searchParams.get('view')
+  if (view === 'reports') {
+    try { return ok(await reportQueueDesk(req.nextUrl.searchParams)) } catch (error) { return failure(error) }
+  }
+  const [settings, stats, queue, tools, cleanCache] = await Promise.all([
+    getDownloadSettings(), downloadStats(), view === 'summary' ? undefined : reportQueue(), cleanTools(), cleanCacheStats(),
+  ])
   return ok({ settings: publicDownloadSettings(settings), stats, queue, reasons: REPORT_REASONS, tools, cleanCache })
 }
 
