@@ -12,6 +12,19 @@ export const DEFAULT_PLATFORM_PRICING: PlatformPricing = {
   yearlyMinor: '80000000',
 };
 
+export const MAX_PLATFORM_PILOT_ACCOUNTS = 50;
+export type PlatformPilot = { enabled: boolean; userIds: number[] };
+
+export function parsePlatformPilot(value: unknown): PlatformPilot {
+  if (!isRecord(value) || Object.keys(value).length !== 2 || typeof value.enabled !== 'boolean' ||
+      !Array.isArray(value.userIds) || value.userIds.length > MAX_PLATFORM_PILOT_ACCOUNTS ||
+      (value.enabled && value.userIds.length === 0)) throw new Error('Invalid platform pilot');
+  const ids = value.userIds as unknown[];
+  if (!ids.every((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0 && id <= SAFE_INT32_MAX) ||
+      new Set(ids).size !== ids.length) throw new Error('Invalid platform pilot accounts');
+  return { enabled: value.enabled, userIds: [...ids].sort((a, b) => a - b) };
+}
+
 const MAX_SAFE_MINOR = 900719925474099n;
 const SAFE_INT32_MAX = 2147483647;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
@@ -171,6 +184,7 @@ export type PlatformOffer = {
 
 export type PlatformPricingView = {
   pricing: PlatformPricing;
+  pilot: PlatformPilot;
   version: string;
   configured: boolean;
   invalid: boolean;

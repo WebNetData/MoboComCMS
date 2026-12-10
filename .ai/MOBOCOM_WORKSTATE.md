@@ -1,3 +1,7 @@
+## Hosted subscription pilot — 2026-12-11
+
+Repository gates new paid orders on the selected Identity accounts while preserving private receipts, explicit renewal and the public-off setting. [Contract and executed checks](../docs/specs/core-magazine-commercial/PILOT.md).
+
 ## Hosted subscription delivery — 2026-12-10
 
 The Repository vendor records manual delivery against the current activated hostname of a purchased one-site plan. The owner sees the current and last-delivered host in the existing licenses view. [Contract and evidence](../docs/specs/core-magazine-commercial/HOSTED_DELIVERY.md).

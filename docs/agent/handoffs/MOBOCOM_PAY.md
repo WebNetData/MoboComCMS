@@ -1,3 +1,7 @@
+## Hosted subscription pilot financial boundary — 2026-12-11
+
+Repository checks the current pilot audience in the Serializable checkout before changing the Wallet. Scoped connected PostgreSQL and same-container browser verification passed with synthetic data. [Scope and executed evidence](../../specs/core-magazine-commercial/PILOT.md).
+
 ## Store marketing desk read verification — 2026-12-10
 
 The marketing desks keep gift liabilities and points balances at the existing scope. The PostgreSQL fixture verified masked gift history and separate estimates for each cart currency before checking that card and loyalty state stayed the same. [Evidence](../../specs/commercial-growth/MARKETING_DESKS.md).

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Notice, send, useJson } from '../shared';
 import { latinDigits } from '@/shared/text/digits';
+import { MAX_PLATFORM_PILOT_ACCOUNTS, parsePlatformPilot } from '@/modules/repository/domain/platform-commerce';
 import type {
   PlatformPricing as PlatformPricingValues,
   PlatformPricingView,
@@ -18,6 +19,8 @@ export default function PlatformPricing() {
     monthlyMinor: '',
     yearlyMinor: '',
   });
+  const [pilotEnabled, setPilotEnabled] = useState(false);
+  const [pilotAccounts, setPilotAccounts] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [refreshRequired, setRefreshRequired] = useState(false);
@@ -27,6 +30,8 @@ export default function PlatformPricing() {
   useEffect(() => {
     if (data && !initialized.current) {
       setForm(data.pricing);
+      setPilotEnabled(data.pilot.enabled);
+      setPilotAccounts(data.pilot.userIds.join('، '));
       version.current = data.version;
       initialized.current = true;
     }
@@ -72,6 +77,16 @@ export default function PlatformPricing() {
     event.preventDefault();
     if (busy || !event.currentTarget.reportValidity() || !data || data.invalid) return;
 
+    let pilot;
+    try {
+      const entries = latinDigits(pilotAccounts).trim().split(/[\s,،]+/).filter(Boolean);
+      if (entries.some(value => !/^[1-9][0-9]{0,9}$/.test(value))) throw Error('invalid account ID');
+      pilot = parsePlatformPilot({ enabled: pilotEnabled, userIds: entries.map(Number) });
+    } catch {
+      setNotice({ tone: 'error', text: `در حالت محدود دست‌کم یک حساب لازم است. حداکثر ${MAX_PLATFORM_PILOT_ACCOUNTS.toLocaleString('fa-IR')} شناسهٔ عددی یکتا وارد کنید.` });
+      return;
+    }
+
     setBusy(true);
     setNotice(null);
     setRefreshRequired(false);
@@ -80,6 +95,7 @@ export default function PlatformPricing() {
       const result = await send('/api/admin/repository', 'POST', {
         op: 'platform.pricing',
         pricing: { ...form },
+        pilot,
         version: version.current,
       });
 
@@ -192,12 +208,32 @@ export default function PlatformPricing() {
               type="checkbox"
               disabled={busy || data.invalid}
               checked={form.enabled}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, enabled: event.target.checked }))
-              }
+              onChange={(event) => {
+                const enabled = event.target.checked;
+                setForm((current) => ({ ...current, enabled }));
+                if (enabled) setPilotEnabled(false);
+              }}
             />
             فعال‌سازی فروش اشتراک پایه
           </label>
+          <span className="sa-hint">این گزینه پیشنهاد را برای همهٔ حساب‌های واجد شرایط باز می‌کند.</span>
+        </div>
+
+        <div className="sa-field">
+          <label className="sa-check" htmlFor="platform-pricing-pilot">
+            <input id="platform-pricing-pilot" type="checkbox" disabled={busy || data.invalid} checked={pilotEnabled}
+              onChange={(event) => {
+                const enabled = event.target.checked;
+                setPilotEnabled(enabled);
+                if (enabled) setForm((current) => ({ ...current, enabled: false }));
+              }} />
+            فروش فقط برای حساب‌های منتخب
+          </label>
+          <label htmlFor="platform-pricing-accounts">شناسهٔ حساب‌های منتخب</label>
+          <textarea id="platform-pricing-accounts" className="input" dir="ltr" rows={2} maxLength={640}
+            disabled={busy || data.invalid} value={pilotAccounts} onChange={(event) => setPilotAccounts(event.target.value)}
+            aria-describedby="platform-pricing-accounts-hint" />
+          <span id="platform-pricing-accounts-hint" className="sa-hint">شناسه‌ها را با ویرگول یا خط جدید جدا کنید. با خاموش‌کردن هر دو گزینه، فروش متوقف و فهرست حفظ می‌شود.</span>
           <p className="sa-hint">
             فعال‌سازی، خرید و تمدید دستی اشتراک یک سایت از موجودی کیف پول را مجاز می‌کند؛ تمدید خودکار انجام نمی‌شود.
           </p>

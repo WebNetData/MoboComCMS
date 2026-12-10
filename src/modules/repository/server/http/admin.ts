@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
       case 'licenses': return privateHistoryResponse({ ...(await listLicenses({ q: q.get('q') || '', productId: idOf(q.get('productId')), status: q.get('status') || '', page: Number(q.get('page')) || 1 })), canRecoverPurchases: Boolean(await requirePerm(req, 'finance.manage')) })
       case 'platform-purchases': return privateHistoryResponse(await listPlatformPurchases({ page: q.get('page'), userId: q.get('userId'), licenseId: q.get('licenseId'), requestId: q.get('requestId'), operation: q.get('operation') }, { req, actor: guard.admin }))
       case 'platform-purchase-check': return privateHistoryResponse(await checkPlatformPurchase({ userId: q.get('userId'), requestId: q.get('requestId') }, { req, actor: guard.admin }))
-      case 'platform-pricing': return ok(await readPlatformPricing())
+      case 'platform-pricing': return privateHistoryResponse(await readPlatformPricing())
       case 'settings': return ok({ settings: await getVendorConfig() })
       default: return ok({ stats: await repositoryStats(), settings: await getVendorConfig() })
     }
@@ -52,6 +52,10 @@ export async function POST(req: NextRequest) {
   if ('response' in guard) return guard.response
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return err('درخواست نامعتبر است')
+  if (body.op === 'platform.pricing' || body.op === 'platform.deliver') {
+    const origin = req.headers.get('origin')
+    if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)
+  }
   try {
     switch (body.op) {
       case 'release.recover': return ok(await recoverUpload(idOf(body.releaseId), { evidence: body.evidence, acknowledgeReviewed: body.acknowledgeReviewed }, { req, actor: guard.admin }))
@@ -60,12 +64,10 @@ export async function POST(req: NextRequest) {
       case 'product.delete': { await deleteProduct(idOf(body.id), { req, actor: guard.admin }); return ok({ ok: true }) }
       case 'release.publish': { await setReleasePublished(idOf(body.id), body.published !== false, { req, actor: guard.admin }); return ok({ ok: true }) }
       case 'license.grant': { const granted = await grantLicense({ productId: idOf(body.productId), email: String(body.email || ''), userId: idOf(body.userId) || undefined, note: String(body.note || '') }, { req, actor: guard.admin }); return ok(granted) }
-      case 'platform.pricing': return ok(await savePlatformPricing({ pricing: body.pricing, version: body.version }, { req, actor: guard.admin }))
+      case 'platform.pricing': return privateHistoryResponse(await savePlatformPricing({ pricing: body.pricing, pilot: body.pilot, version: body.version }, { req, actor: guard.admin }))
       case 'platform.grant': return ok(await grantPlatformSubscription({ userId: typeof body.userId === 'number' ? body.userId : 0, months: body.months, note: body.note }, { req, actor: guard.admin }))
       case 'platform.renew': return ok(await renewPlatformSubscription(typeof body.id === 'number' ? idOf(body.id) : 0, body.entitlementUntil, { req, actor: guard.admin }))
       case 'platform.deliver': {
-        const origin = req.headers.get('origin')
-        if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)
         const result = await confirmHostedDelivery(typeof body.id === 'number' ? body.id : 0, body.site, body.activeAt, body.previousDeliveryAt, { req, actor: guard.admin })
         return privateHistoryResponse({ delivery: result })
       }
