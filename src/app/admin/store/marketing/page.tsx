@@ -3,6 +3,9 @@
 import Link from '@/components/AppLink'
 import { useState, type FormEvent } from 'react'
 import { Notice, Pager, StoreShell, fa, faDate, send, useJson } from '../shared'
+import { DeskSelect } from '@/components/admin/DeskFilters'
+import { deskSearch, deskWindow } from '@/modules/store/domain/marketing-desk'
+import { DAYS, MarketingFilters, ORDER, useMarketingFilters } from './Filters'
 
 type Tone = { tone: 'ok' | 'error'; text: string } | null
 type Tab = 'alerts' | 'carts' | 'gifts' | 'club' | 'installments'
@@ -18,6 +21,7 @@ function Kpis({ items }: { items: [string, string, string?][] }) {
 
 type AlertRow = { productId: number; variantId: number; name: string; variantName: string; slug: string; image: string; stock: number; waiting: number; since: string }
 function Alerts() {
+  const filters = useMarketingFilters({ q: '', stock: '', type: '', age: '', sort: '' })
   const { data, error, reload } = useJson<{ pendingTotal: number; notified30: number; rows: AlertRow[] }>(`${API}?view=alerts`)
   const [notice, setNotice] = useState<Tone>(null)
   async function runNow() {
@@ -27,21 +31,34 @@ function Alerts() {
   }
   if (error) return <Notice tone="error">{error}</Notice>
   if (!data) return <div className="sa-skeleton" />
+  const { q, stock, type, age, sort } = filters.values
+  const since = deskWindow(age)
+  const rows = data.rows.filter(row => deskSearch(q, row.productId, [row.name, row.slug, row.variantName])
+    && (!stock || (stock === 'empty' ? row.stock === 0 : row.stock !== 0))
+    && (!type || Boolean(row.variantId) === (type === 'variant'))
+    && (!since || Date.parse(row.since) >= +since))
+  if (sort === 'oldest') rows.sort((a, b) => Date.parse(a.since) - Date.parse(b.since))
   return <>
-    <Kpis items={[['در انتظار موجودی', fa(data.pendingTotal), 'مشتری منتظر'], ['اطلاع‌رسانی ۳۰ روز اخیر', fa(data.notified30)], ['کالاهای پرتقاضا', fa(data.rows.length)]]} />
+    <Kpis items={[['در انتظار موجودی', fa(data.pendingTotal), 'درخواست منتظر'], ['اطلاع‌رسانی ۳۰ روز اخیر', fa(data.notified30)], ['ردیف‌های فهرست', fa(data.rows.length), 'حداکثر ۱۰۰ ردیف']]} />
     <p className="sa-hint">وقتی موجودی کالا یا نوع آن از صفر بیشتر شود، هر دقیقه به همهٔ منتظرها با اعلان، ایمیل و (اگر در تنظیمات پیامک فعال باشد) پیامک خبر داده می‌شود. این فهرست نشان می‌دهد تأمین کدام کالا بیشترین تقاضا را دارد.</p>
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     <section className="sa-card sa-table-wrap">
       <header className="sa-card-head"><h2>کالاهایی که مشتری منتظرشان است</h2><button type="button" className="btn btn-ghost btn-sm" onClick={() => void runNow()}>بررسی و ارسال اکنون</button></header>
+      <MarketingFilters label="فیلترهای تقاضای موجودی" search="نام کالا، طرح یا شناسهٔ محصول" value={q} onSearch={filters.change('q')} count={rows.length}>
+        <DeskSelect label="موجودی فعلی" value={stock} onChange={filters.change('stock')} options={[['', 'همه'], ['empty', 'تمام‌شده'], ['available', 'موجود یا نامحدود']]} />
+        <DeskSelect label="سطح درخواست" value={type} onChange={filters.change('type')} options={[['', 'همه'], ['product', 'محصول'], ['variant', 'طرح']]} />
+        <DeskSelect label="شروع انتظار" value={age} onChange={filters.change('age')} options={DAYS} />
+        <DeskSelect label="ترتیب تقاضا" value={sort} onChange={filters.change('sort')} options={[['', 'بیشترین درخواست'], ['oldest', 'طولانی‌ترین انتظار']]} />
+      </MarketingFilters>
       <table className="data sa-table" style={{ minWidth: 620 }}><thead><tr><th>کالا</th><th>منتظر</th><th>موجودی فعلی</th><th>از</th><th /></tr></thead><tbody>
-        {data.rows.map((row) => <tr key={`${row.productId}-${row.variantId}`}>
+        {rows.map((row) => <tr key={`${row.productId}-${row.variantId}`}>
           <td><div className="sa-prod">{row.image ? <img src={row.image} alt="" width={40} height={40} /> : <span className="sa-prod-ph" />}<div><b>{row.name}</b>{row.variantName && <small>{row.variantName}</small>}</div></div></td>
           <td><span className="sa-state is-warn num">{fa(row.waiting)} نفر</span></td>
           <td className="num">{row.stock === -1 ? 'نامحدود' : fa(row.stock)}</td>
           <td><small>{row.since ? faDate(row.since) : '—'}</small></td>
           <td><Link className="sa-link" href={`/admin/store/products?q=${encodeURIComponent(row.name)}`}>تأمین موجودی</Link></td>
         </tr>)}
-        {!data.rows.length && <tr><td colSpan={5} className="sa-empty">هیچ مشتری منتظر کالای ناموجودی نیست.</td></tr>}
+        {!rows.length && <tr><td colSpan={5} className="sa-empty">درخواستی در فهرست فعلی با این فیلترها پیدا نشد.</td></tr>}
       </tbody></table>
     </section>
   </>
@@ -51,7 +68,7 @@ function Alerts() {
 
 type RecoveryStep = { afterHours: number; couponCode: string; message: string }
 type RecoverySettings = { enabled: boolean; steps: RecoveryStep[]; minValueToman: number; maxAgeDays: number }
-type CartsData = { settings: RecoverySettings; reminders30: number; recovered30: number; recoveredPaid30: number; recoveredValue30: number; carts: { id: number; updatedAt: string; reminders: number; remindedAt: string | null; user: { id: number; name: string; email: string; phone: string } | null; items: number; value: number; currency: string; names: string[] }[] }
+type CartsData = { settings: RecoverySettings; reminders30: number; recovered30: number; recoveredPaid30: number; recoveredValue30: number; carts: { id: number; updatedAt: string; reminders: number; remindedAt: string | null; user: { id: number; name: string; email: string; phone: string } | null; items: number; estimates: { currency: string; label: string }[]; names: string[] }[] }
 
 function RecoveryForm({ initial, onSaved }: { initial: RecoverySettings; onSaved: () => void }) {
   const [form, setForm] = useState(initial)
@@ -87,24 +104,40 @@ function RecoveryForm({ initial, onSaved }: { initial: RecoverySettings; onSaved
 }
 
 function Carts() {
+  const filters = useMarketingFilters({ q: '', reminder: '', age: '', currency: '', sort: '' })
   const { data, error, reload } = useJson<CartsData>(`${API}?view=carts`)
   if (error) return <Notice tone="error">{error}</Notice>
   if (!data) return <div className="sa-skeleton" />
   const rate = data.reminders30 ? Math.round((data.recovered30 / data.reminders30) * 100) : 0
+  const { q, reminder, age, currency, sort } = filters.values
+  const since = deskWindow(age)
+  const currencies = [...new Set(data.carts.flatMap(cart => cart.estimates.map(item => item.currency)))].sort()
+  const carts = data.carts.filter(cart => deskSearch(q, cart.id, [cart.user?.name ?? '', cart.user?.email ?? '', ...cart.names])
+    && (!reminder || Boolean(cart.reminders) === (reminder === 'sent'))
+    && (!since || Date.parse(cart.updatedAt) >= +since)
+    && (!currency || cart.estimates.some(item => item.currency === currency)))
+  if (sort === 'oldest') carts.sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
+  if (sort === 'items') carts.sort((a, b) => b.items - a.items)
   return <>
     <Kpis items={[['یادآوری ۳۰ روز', fa(data.reminders30)], ['سبدهای بازگشته', fa(data.recovered30), `نرخ بازگشت ${fa(rate)}٪`], ['سفارش پرداخت‌شده', fa(data.recoveredPaid30)], ['فروش بازگردانده', toman(data.recoveredValue30)]]} />
     <div className="sa-cols sa-cols-wide">
       <section className="sa-card sa-table-wrap">
-        <header className="sa-card-head"><h2>سبدهای رهاشده</h2><small>{fa(data.carts.length)} سبد در ۳۰ روز اخیر</small></header>
-        <table className="data sa-table" style={{ minWidth: 640 }}><thead><tr><th>مشتری</th><th>کالاها</th><th>ارزش</th><th>آخرین تغییر</th><th>یادآوری</th></tr></thead><tbody>
-          {data.carts.map((cart) => <tr key={cart.id}>
+        <header className="sa-card-head"><h2>سبدهای رهاشده</h2><small>{fa(data.carts.length)} سبد از فهرست اخیر، حداکثر ۶۰</small></header>
+        <MarketingFilters label="فیلترهای سبد رهاشده" search="نام مشتری، کالا یا شناسهٔ سبد" value={q} onSearch={filters.change('q')} count={carts.length}>
+          <DeskSelect label="وضعیت یادآوری" value={reminder} onChange={filters.change('reminder')} options={[['', 'همه'], ['sent', 'یادآوری شده'], ['none', 'بدون یادآوری']]} />
+          <DeskSelect label="زمان آخرین تغییر" value={age} onChange={filters.change('age')} options={[['', '۳۰ روز اخیر'], ['7', '۷ روز اخیر']]} />
+          <DeskSelect label="ارز کالاهای سبد" value={currency} onChange={filters.change('currency')} options={[['', 'همه'], ...currencies.map(code => [code, code] as const)]} />
+          <DeskSelect label="ترتیب سبدها" value={sort} onChange={filters.change('sort')} options={[['', 'تازه‌ترین تغییر'], ['oldest', 'قدیمی‌ترین تغییر'], ['items', 'بیشترین تعداد کالا']]} />
+        </MarketingFilters>
+        <table className="data sa-table" style={{ minWidth: 640 }}><thead><tr><th>مشتری</th><th>کالاها</th><th>برآورد قیمت پایه</th><th>آخرین تغییر</th><th>یادآوری</th></tr></thead><tbody>
+          {carts.map((cart) => <tr key={cart.id}>
             <td>{cart.user ? <Link className="sa-link" href={`/admin/users/${cart.user.id}`}>{cart.user.name || cart.user.email}</Link> : '—'}{cart.user?.phone && <><br /><small dir="ltr">{cart.user.phone}</small></>}</td>
             <td><small>{cart.names.join('، ')}{cart.items > cart.names.length ? '…' : ''}</small></td>
-            <td className="num">{toman(cart.value)}</td>
+            <td className="num">{cart.estimates.map(item => <div key={item.currency}>{item.label}</div>)}</td>
             <td><small>{faDate(cart.updatedAt, true)}</small></td>
             <td>{cart.reminders ? <span className="sa-state is-info">{fa(cart.reminders)} بار</span> : <span className="sa-state">نه هنوز</span>}</td>
           </tr>)}
-          {!data.carts.length && <tr><td colSpan={5} className="sa-empty">سبد رهاشده‌ای نیست.</td></tr>}
+          {!carts.length && <tr><td colSpan={5} className="sa-empty">سبدی در فهرست فعلی با این فیلترها پیدا نشد.</td></tr>}
         </tbody></table>
       </section>
       <RecoveryForm key={JSON.stringify(data.settings)} initial={data.settings} onSaved={() => void reload()} />
@@ -188,9 +221,10 @@ function GiftSettingsForm({ initial, onSaved }: { initial: GiftSettings; onSaved
 }
 
 function Gifts() {
-  const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
-  const { data, error, reload } = useJson<GiftData>(`${API}?view=gifts&status=${status}&page=${page}`)
+  const filters = useMarketingFilters({ status: '', q: '', source: '', expiry: '', days: '', sort: '' })
+  const { status, q, source, expiry, days, sort } = filters.values
+  const query = new URLSearchParams({ view: 'gifts', ...filters.values, page: String(filters.page) })
+  const { data, error, loading, reload } = useJson<GiftData>(`${API}?${query}`)
   const [notice, setNotice] = useState<Tone>(null)
   async function act(body: Record<string, unknown>, text?: string) {
     const result = await send<{ code?: string }>(API, 'POST', body)
@@ -199,19 +233,24 @@ function Gifts() {
     else if (text) setNotice({ tone: 'ok', text })
     void reload()
   }
-  if (error) return <Notice tone="error">{error}</Notice>
-  if (!data) return <div className="sa-skeleton" />
+  if (!data) return error ? <Notice tone="error">{error}</Notice> : <div className="sa-skeleton" />
   return <>
-    <Kpis items={[['کارت‌های فعال', fa(data.outstanding.count), toman(data.outstanding.amount)], ['استفاده‌شده', fa(data.redeemed.count), toman(data.redeemed.amount)], ['کل کارت‌ها', fa(data.total)]]} />
+    <Kpis items={[['همهٔ کارت‌های فعال', fa(data.outstanding.count), toman(data.outstanding.amount)], ['همهٔ کارت‌های استفاده‌شده', fa(data.redeemed.count), toman(data.redeemed.amount)]]} />
+    {error && <Notice tone="error">{error} <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reload()}>تلاش دوباره</button></Notice>}
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     <div className="sa-cols sa-cols-wide">
       <section className="sa-card sa-table-wrap">
-        <header className="sa-card-head"><h2>کارت‌ها</h2>
-          <select className="select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} aria-label="وضعیت"><option value="">همه</option><option value="ACTIVE">فعال</option><option value="REDEEMED">استفاده‌شده</option><option value="EXPIRED">منقضی</option><option value="DISABLED">غیرفعال</option></select>
-        </header>
+        <header className="sa-card-head"><h2>کارت‌ها</h2></header>
+        <MarketingFilters label="فیلترهای کارت هدیه" search="شناسهٔ کارت" value={q} onSearch={filters.change('q')} count={loading || error ? undefined : data.total}>
+          <DeskSelect label="وضعیت" value={status} onChange={filters.change('status')} options={[['', 'همه'], ...Object.entries(GIFT_STATE).map(([id, [label]]) => [id, label] as const)]} />
+          <DeskSelect label="منبع کارت" value={source} onChange={filters.change('source')} options={[['', 'همه'], ['ADMIN', 'صدور مدیر'], ['PURCHASE', 'خرید مشتری']]} />
+          <DeskSelect label="انقضا" value={expiry} onChange={filters.change('expiry')} options={[['', 'همه'], ['soon', 'در هفت روز آینده'], ['none', 'بدون انقضا']]} />
+          <DeskSelect label="زمان صدور" value={days} onChange={filters.change('days')} options={DAYS} />
+          <DeskSelect label="ترتیب صدور" value={sort} onChange={filters.change('sort')} options={ORDER} />
+        </MarketingFilters>
         <table className="data sa-table" style={{ minWidth: 700 }}><thead><tr><th>کد</th><th>مبلغ</th><th>وضعیت</th><th>منبع</th><th>استفاده‌کننده</th><th>تاریخ</th><th /></tr></thead><tbody>
-          {data.rows.map((row) => { const [label, tone] = GIFT_STATE[row.state] || [row.state, '']; return <tr key={row.id}>
-            <td dir="ltr"><code>••••-{row.last4}</code>{row.note && <><br /><small dir="auto">{row.note}</small></>}</td>
+          {!loading && !error && data.rows.map((row) => { const [label, tone] = GIFT_STATE[row.state] || [row.state, '']; return <tr key={row.id}>
+            <td><code dir="ltr">••••-{row.last4}</code><br /><small>شناسهٔ {fa(row.id)}</small>{row.note && <><br /><small dir="auto">{row.note}</small></>}</td>
             <td className="num">{toman(row.amount)}</td>
             <td><span className={`sa-state ${tone}`}>{label}</span></td>
             <td><small>{row.source === 'PURCHASE' ? `خرید ${row.purchaser?.name || row.purchaser?.email || ''}` : 'صدور مدیر'}{row.recipientName || row.recipientEmail ? ` → ${row.recipientName || row.recipientEmail}` : ''}</small></td>
@@ -223,9 +262,10 @@ function Gifts() {
               {row.state === 'DISABLED' && <button type="button" className="sa-link" onClick={() => void act({ op: 'gift-status', id: row.id, disabled: false }, 'کارت فعال شد.')}>فعال‌سازی</button>}
             </td>
           </tr> })}
-          {!data.rows.length && <tr><td colSpan={7} className="sa-empty">کارتی نیست.</td></tr>}
+          {loading && <tr><td colSpan={7} className="sa-empty"><span role="status">در حال دریافت کارت‌ها…</span></td></tr>}
+          {!loading && !error && !data.rows.length && <tr><td colSpan={7} className="sa-empty">کارتی با این فیلترها پیدا نشد.</td></tr>}
         </tbody></table>
-        <Pager page={data.page} pages={data.pages} onPage={setPage} />
+        {!loading && !error && <Pager page={data.page} pages={data.pages} onPage={filters.setPage} />}
       </section>
       <div className="sa-stack">
         <IssueForm onIssued={() => void reload()} />
@@ -239,7 +279,7 @@ function Gifts() {
 
 type TierRow = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
 type LoyaltySettings = { enabled: boolean; earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number; tiers: TierRow[]; since: string }
-type ClubData = { settings: LoyaltySettings; members: number; outstanding: number; lifetime: number; outstandingValue: number; tiers: (TierRow & { count: number })[]; top: { userId: number; name: string; balance: number; lifetime: number; tier: string }[]; recent: { id: number; userId: number; name: string; points: number; kind: string; note: string; createdAt: string }[] }
+type ClubData = { settings: LoyaltySettings; members: number; outstanding: number; lifetime: number; outstandingValue: number; tiers: (TierRow & { count: number })[]; top: { userId: number; name: string; balance: number; lifetime: number; tier: string }[]; recent: { id: number; userId: number; name: string; points: number; kind: string; note: string; createdAt: string }[]; ledger: { page: number; pages: number; total: number } }
 
 function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: () => void }) {
   const [form, setForm] = useState(initial)
@@ -289,11 +329,13 @@ function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: 
 const KIND: Record<string, string> = { EARN_ORDER: 'خرید', REVERSE_ORDER: 'برگشت', REDEEM: 'تبدیل', ADMIN: 'مدیر', BONUS: 'هدیه' }
 
 function Club() {
-  const { data, error, reload } = useJson<ClubData>(`${API}?view=club`)
+  const filters = useMarketingFilters({ member: '', kind: '', direction: '', days: '', sort: '' })
+  const { member, kind, direction, days, sort } = filters.values
+  const query = new URLSearchParams({ view: 'club', desk: '1', ...filters.values, page: String(filters.page) })
+  const { data, error, loading, reload } = useJson<ClubData>(`${API}?${query}`)
   const [adjust, setAdjust] = useState({ userId: '', points: '', note: '' })
   const [notice, setNotice] = useState<Tone>(null)
-  if (error) return <Notice tone="error">{error}</Notice>
-  if (!data) return <div className="sa-skeleton" />
+  if (!data) return error ? <Notice tone="error">{error}</Notice> : <div className="sa-skeleton" />
   async function submitAdjust(event: FormEvent) {
     event.preventDefault()
     const result = await send<{ balance: number }>(API, 'POST', { op: 'points-adjust', ...adjust })
@@ -302,6 +344,7 @@ function Club() {
   }
   return <>
     <Kpis items={[['اعضای دارای امتیاز', fa(data.members)], ['امتیاز خرج‌نشده', fa(data.outstanding), `تعهد ${toman(data.outstandingValue)}`], ['کل امتیاز داده‌شده', fa(data.lifetime)]]} />
+    {error && <Notice tone="error">{error} <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reload()}>تلاش دوباره</button></Notice>}
     <div className="sa-tier-strip">{data.tiers.map((tier) => <div key={tier.id} style={{ ['--tier' as string]: tier.color }}><i /><b>{tier.name}</b><span className="num">{fa(tier.count)} عضو</span></div>)}</div>
     <div className="sa-cols sa-cols-wide">
       <div className="sa-stack">
@@ -313,11 +356,19 @@ function Club() {
           </tbody></table>
         </section>
         <section className="sa-card sa-table-wrap">
-          <header className="sa-card-head"><h2>آخرین تراکنش‌های امتیاز</h2></header>
+          <header className="sa-card-head"><h2>گردش امتیاز</h2></header>
+          <MarketingFilters label="فیلترهای گردش امتیاز" search="شناسهٔ عضو" value={member} onSearch={filters.change('member')} count={loading || error ? undefined : data.ledger.total}>
+            <DeskSelect label="نوع تراکنش" value={kind} onChange={filters.change('kind')} options={[['', 'همه'], ...Object.entries(KIND)]} />
+            <DeskSelect label="جهت امتیاز" value={direction} onChange={filters.change('direction')} options={[['', 'همه'], ['positive', 'افزایش'], ['negative', 'کاهش']]} />
+            <DeskSelect label="زمان تراکنش" value={days} onChange={filters.change('days')} options={DAYS} />
+            <DeskSelect label="ترتیب تراکنش‌ها" value={sort} onChange={filters.change('sort')} options={ORDER} />
+          </MarketingFilters>
           <table className="data sa-table" style={{ minWidth: 520 }}><thead><tr><th>مشتری</th><th>نوع</th><th>شرح</th><th>امتیاز</th><th>زمان</th></tr></thead><tbody>
-            {data.recent.map((row) => <tr key={row.id}><td>{row.name}</td><td>{KIND[row.kind] || row.kind}</td><td><small>{row.note}</small></td><td className={`num ${row.points > 0 ? 'success-text' : 'error-text'}`}>{row.points > 0 ? '+' : '−'}{fa(Math.abs(row.points))}</td><td><small>{faDate(row.createdAt, true)}</small></td></tr>)}
-            {!data.recent.length && <tr><td colSpan={5} className="sa-empty">—</td></tr>}
+            {!loading && !error && data.recent.map((row) => <tr key={row.id}><td>{row.name}<br /><small>شناسهٔ {fa(row.userId)}</small></td><td>{KIND[row.kind] || row.kind}</td><td><small>{row.note}</small></td><td className={`num ${row.points > 0 ? 'success-text' : 'error-text'}`}>{row.points > 0 ? '+' : '−'}{fa(Math.abs(row.points))}</td><td><small>{faDate(row.createdAt, true)}</small></td></tr>)}
+            {loading && <tr><td colSpan={5} className="sa-empty"><span role="status">در حال دریافت گردش امتیاز…</span></td></tr>}
+            {!loading && !error && !data.recent.length && <tr><td colSpan={5} className="sa-empty">تراکنشی با این فیلترها پیدا نشد.</td></tr>}
           </tbody></table>
+          {!loading && !error && <Pager page={data.ledger.page} pages={data.ledger.pages} onPage={filters.setPage} />}
         </section>
         <form className="sa-card sa-form" onSubmit={submitAdjust}>
           <header className="sa-card-head"><h2>افزودن یا کسر دستی امتیاز</h2></header>

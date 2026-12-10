@@ -1,3 +1,7 @@
+## Store marketing desk read verification — 2026-12-10
+
+The marketing desks keep gift liabilities and points balances at the existing scope. The PostgreSQL fixture verified masked gift history and separate estimates for each cart currency before checking that card and loyalty state stayed the same. [Evidence](../../specs/commercial-growth/MARKETING_DESKS.md).
+
 ## Shipping simulator read verification — 2026-12-10
 
 On a disposable PostgreSQL database, the simulator returned a 7,000-toman subtotal and an exact 7,100-toman total for the collect option with its fee. The free option returned the subtotal. Stored tariff configuration and counts of orders, invoices, carts, reservations and shipments matched their prior values. [Evidence](../../specs/commercial-growth/SHIPPING_READINESS.md).

@@ -1,3 +1,7 @@
+## Commercial marketing desks — 2026-12-10
+
+Connected PostgreSQL verified multi-currency cart estimates, gift and loyalty history filters, and preservation of the corresponding balances and status. [Scope and verification](../specs/commercial-growth/MARKETING_DESKS.md).
+
 ## Commercial shipping readiness — 2026-12-10
 
 Connected PostgreSQL verification covers carrier and rule selection, area readiness, public physical product eligibility and exact simulator totals. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).

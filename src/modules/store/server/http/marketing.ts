@@ -106,8 +106,8 @@ export async function GET_adminMarketing(req: NextRequest) {
     switch (q.get('view')) {
       case 'alerts': return ok(await adminStockAlerts())
       case 'carts': return ok(await adminCartRecovery())
-      case 'gifts': return ok(await adminGiftCards({ status: q.get('status'), page: q.get('page') }))
-      case 'club': return ok(await adminLoyalty())
+      case 'gifts': return ok(await adminGiftCards({ status: q.get('status'), page: q.get('page'), q: q.get('q'), source: q.get('source'), expiry: q.get('expiry'), days: q.get('days'), sort: q.get('sort') }))
+      case 'club': return ok(await adminLoyalty(q.get('desk') === '1' ? q : undefined))
       default: return err('نمای نامعتبر')
     }
   } catch (error) { return failure(error) }

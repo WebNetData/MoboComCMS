@@ -1,4 +1,5 @@
 import { createHmac, randomInt } from 'node:crypto'
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { authSecret } from '@/platform/config/env'
 import { moveWallet } from '@/modules/wallet/server/wallet'
@@ -7,6 +8,7 @@ import { legacyNumber, minorToNumber } from '@/shared/money'
 import { MarketingError, giftCardState, giftCode, giftCodeLooksValid, normalizeGiftCode, validGiftAmount } from '@/modules/store/domain/marketing'
 import { GIFT_CURRENCY, getGiftSettings, notify, positive } from '@/modules/store/server/marketing/core'
 import { emailDocument } from '@/modules/mail/domain/email-layout'
+import { deskId, deskPage, deskWindow } from '@/modules/store/domain/marketing-desk'
 
 const codeHash = (code: string) => createHmac('sha256', authSecret()).update(`gift-card:${code}`).digest('hex')
 
@@ -135,21 +137,36 @@ export async function myGiftCards(userId: number) {
   return { settings: await getGiftSettings(), bought: bought.map((card) => view(card, true)), redeemed: redeemed.map((card) => view(card, false)) }
 }
 
-export async function adminGiftCards(input: { status?: unknown; page?: unknown }) {
-  const page = Math.max(1, Math.round(Number(input.page) || 1))
+export async function adminGiftCards(input: { status?: unknown; page?: unknown; q?: unknown; source?: unknown; expiry?: unknown; days?: unknown; sort?: unknown }) {
+  const requested = deskPage(input.page)
   const status = String(input.status || '')
   const now = new Date()
-  const where = status === 'ACTIVE' ? { status: 'ACTIVE', OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } : status === 'EXPIRED' ? { status: 'ACTIVE', expiresAt: { lte: now } } : ['REDEEMED', 'DISABLED'].includes(status) ? { status } : {}
-  const [rows, total, outstanding, redeemed] = await Promise.all([
-    db.giftCard.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * 30, take: 30 }),
-    db.giftCard.count({ where }),
-    db.giftCard.aggregate({ where: { status: 'ACTIVE', OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, _sum: { amountMinor: true }, _count: { _all: true } }),
+  const active = { status: 'ACTIVE', OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] }
+  const conditions: Prisma.GiftCardWhereInput[] = [
+    status === 'ACTIVE' ? active : status === 'EXPIRED' ? { status: 'ACTIVE', expiresAt: { lt: now } } : ['REDEEMED', 'DISABLED'].includes(status) ? { status } : {},
+  ]
+  if (String(input.q ?? '').trim()) conditions.push({ id: deskId(input.q) })
+  if (input.source === 'ADMIN' || input.source === 'PURCHASE') conditions.push({ source: input.source })
+  if (input.expiry === 'none') conditions.push({ expiresAt: null })
+  if (input.expiry === 'soon') conditions.push({ expiresAt: { gt: now, lte: new Date(+now + 7 * 86_400_000) } })
+  const since = deskWindow(input.days, now)
+  if (since) conditions.push({ createdAt: { gte: since } })
+  const where = { AND: conditions }
+  const [{ rows, total, page, pages }, outstanding, redeemed] = await Promise.all([
+    db.$transaction(async tx => {
+      const total = await tx.giftCard.count({ where })
+      const pages = Math.max(1, Math.ceil(total / 30)), page = Math.min(requested, pages)
+      const rows = await tx.giftCard.findMany({ where, orderBy: input.sort === 'oldest' ? [{ createdAt: 'asc' }, { id: 'asc' }] : { id: 'desc' }, skip: (page - 1) * 30, take: 30,
+        select: { id: true, last4: true, amountMinor: true, status: true, source: true, note: true, recipientName: true, recipientEmail: true, purchaserId: true, redeemedBy: true, createdAt: true, expiresAt: true, redeemedAt: true } })
+      return { rows, total, page, pages }
+    }, { isolationLevel: 'RepeatableRead' }),
+    db.giftCard.aggregate({ where: active, _sum: { amountMinor: true }, _count: { _all: true } }),
     db.giftCard.aggregate({ where: { status: 'REDEEMED' }, _sum: { amountMinor: true }, _count: { _all: true } }),
   ])
   const users = await db.user.findMany({ where: { id: { in: [...new Set(rows.flatMap((row) => [row.purchaserId, row.redeemedBy]).filter((id): id is number => !!id))] } }, select: { id: true, name: true, email: true } })
   const who = (id: number | null) => (id ? users.find((user) => user.id === id) || { id, name: '', email: '' } : null)
   return {
-    settings: await getGiftSettings(), page, pages: Math.max(1, Math.ceil(total / 30)), total,
+    settings: await getGiftSettings(), page, pages, total,
     outstanding: { count: outstanding._count._all, amount: Number(outstanding._sum.amountMinor || 0n) },
     redeemed: { count: redeemed._count._all, amount: Number(redeemed._sum.amountMinor || 0n) },
     rows: rows.map((row) => ({ id: row.id, last4: row.last4, amount: Number(row.amountMinor), state: giftCardState(row, now), source: row.source, note: row.note.startsWith('buy:') ? '' : row.note, recipientName: row.recipientName, recipientEmail: row.recipientEmail, purchaser: who(row.purchaserId), redeemer: who(row.redeemedBy), createdAt: row.createdAt, expiresAt: row.expiresAt, redeemedAt: row.redeemedAt })),

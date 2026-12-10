@@ -2,7 +2,7 @@ import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { cartView } from '@/modules/store/server/cart'
-import { minorToNumber, toMinor } from '@/shared/money'
+import { formatMoney, minorToNumber, toMinor } from '@/shared/money'
 import { dueStep, tomanOf, type RecoverySettings } from '@/modules/store/domain/marketing'
 import { getRecoverySettings } from '@/modules/store/server/marketing/core'
 
@@ -75,18 +75,27 @@ export async function adminCartRecovery() {
     getRecoverySettings(),
     db.cartReminder.count({ where: { sentAt: { gte: since } } }),
     db.cartReminder.findMany({ where: { sentAt: { gte: since }, recoveredOrderId: { not: null } }, select: { recoveredOrderId: true } }),
-    db.cart.findMany({ where: { userId: { not: null }, lines: { some: {} }, updatedAt: { lte: new Date(Date.now() - 3_600_000), gte: since } }, orderBy: { updatedAt: 'desc' }, take: 60, include: { user: { select: { id: true, name: true, email: true, phone: true } }, lines: { include: { product: { select: { name: true, priceMinor: true, currency: true } } } } } }),
+    db.cart.findMany({ where: { userId: { not: null }, lines: { some: {} }, updatedAt: { lte: new Date(Date.now() - 3_600_000), gte: since } }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take: 60, include: { user: { select: { id: true, name: true, email: true, phone: true } }, lines: { include: { product: { select: { name: true, priceMinor: true, currency: true } } } } } }),
   ])
   const orders = await db.order.findMany({ where: { id: { in: recovered.map((row) => row.recoveredOrderId!) } }, select: { id: true, status: true, totalMinor: true, currency: true } })
   const paid = orders.filter((order) => order.status !== 'PENDING' && order.status !== 'FAILED' && order.status !== 'CANCELLED')
-  const carts = open.map((cart) => ({
-    id: cart.id, updatedAt: cart.updatedAt, reminders: cart.reminderCount, remindedAt: cart.remindedAt,
-    user: cart.user ? { id: cart.user.id, name: cart.user.name, email: cart.user.email, phone: cart.user.phone } : null,
-    items: cart.lines.reduce((sum, line) => sum + line.quantity, 0),
-    value: minorToNumber(cart.lines.reduce((sum, line) => sum + line.product.priceMinor * BigInt(line.quantity), 0n), cart.lines[0]?.product.currency || 'IRT'),
-    currency: cart.lines[0]?.product.currency || 'IRT',
-    names: cart.lines.slice(0, 3).map((line) => line.product.name),
-  }))
+  const carts = open.map((cart) => {
+    const amounts = new Map<string, bigint>()
+    for (const line of cart.lines) {
+      const { currency, priceMinor } = line.product
+      amounts.set(currency, (amounts.get(currency) ?? 0n) + priceMinor * BigInt(line.quantity))
+    }
+    return {
+      id: cart.id, updatedAt: cart.updatedAt, reminders: cart.reminderCount, remindedAt: cart.remindedAt,
+      user: cart.user ? { id: cart.user.id, name: cart.user.name, email: cart.user.email, phone: cart.user.phone } : null,
+      items: cart.lines.reduce((sum, line) => sum + line.quantity, 0),
+      value: minorToNumber(cart.lines.reduce((sum, line) => sum + line.product.priceMinor * BigInt(line.quantity), 0n), cart.lines[0]?.product.currency || 'IRT'),
+      currency: cart.lines[0]?.product.currency || 'IRT',
+      names: cart.lines.slice(0, 3).map((line) => line.product.name),
+      estimates: [...amounts.entries()].sort(([a], [b]) => a.localeCompare(b))
+        .map(([currency, amount]) => ({ currency, label: formatMoney(amount, currency, 'fa-IR') })),
+    }
+  })
   return {
     settings, reminders30: reminders, recovered30: recovered.length, recoveredPaid30: paid.length,
     recoveredValue30: paid.reduce((sum, order) => sum + Number(tomanOf(order.totalMinor, order.currency)), 0),
