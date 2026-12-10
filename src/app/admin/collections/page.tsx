@@ -11,6 +11,7 @@ type Row = {
   id: number
   title: string
   visibility: string
+  publishAt?: string | null
   staffAuthored: boolean
   owner: { name: string }
   _count: { items: number; reactions: number }
@@ -27,7 +28,7 @@ function CollectionRow({ row, fa, busy, onCurate }: {
   const href = row.staffAuthored ? `/admin/collections/${row.id}` : `/collections/${row.id}`
   const number = (value: number) => value.toLocaleString(fa ? 'fa-IR' : 'en-US')
   const status = row.staffAuthored
-    ? featured ? (fa ? 'منتشرشده' : 'Published') : (fa ? 'پیش‌نویس' : 'Draft')
+    ? featured ? (fa ? 'منتشرشده' : 'Published') : row.publishAt ? (fa ? 'زمان‌بندی‌شده' : 'Scheduled') : (fa ? 'پیش‌نویس' : 'Draft')
     : featured ? (fa ? 'منتخب' : 'Featured') : (fa ? 'عمومی' : 'Public')
   const action = featured ? (fa ? 'حذف از منتخب‌ها' : 'Unfeature') : (fa ? 'انتخاب تحریریه' : 'Feature')
   const pending = busy === row.id
@@ -54,8 +55,8 @@ function CollectionRow({ row, fa, busy, onCurate }: {
   </li>
 }
 
-function EmptyCollections({ members, fa }: { members?: boolean; fa: boolean }) {
-  const message = members
+function EmptyCollections({ members, fa, filtered }: { members?: boolean; fa: boolean; filtered: boolean }) {
+  const message = filtered ? (fa ? 'مجموعه‌ای با این فیلترها پیدا نشد.' : 'No collections match these filters.') : members
     ? (fa ? 'مجموعهٔ عمومی برای انتخاب پیدا نشد.' : 'No public collections found.')
     : (fa ? 'هنوز مجموعه‌ای برای سایت نساخته‌اید.' : 'No collection written for the site yet.')
   return <div className={styles.empty}>
@@ -69,6 +70,8 @@ export default function AdminCollectionsPage() {
   const fa = locale === 'fa'
   const router = useRouter()
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({ q: '', source: '', state: '', sort: '' })
   const [listing, setListing] = useState<Listing | null>(null)
   const [retry, setRetry] = useState(0)
   const [listFailed, setListFailed] = useState(false)
@@ -77,10 +80,11 @@ export default function AdminCollectionsPage() {
   const [error, setError] = useState('')
   const [title, setTitle] = useState('')
   const createRunning = useRef(false)
+  const query = new URLSearchParams({ desk: '1', page: String(page), ...filters }).toString()
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`/api/admin/collections?page=${page}`, { cache: 'no-store', signal })
+      const response = await fetch(`/api/admin/collections?${query}`, { cache: 'no-store', signal })
       if (!response.ok) throw new Error()
       const next = await response.json() as Listing
       if (!Array.isArray(next.items)) throw new Error()
@@ -90,7 +94,7 @@ export default function AdminCollectionsPage() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [page])
+  }, [query])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -102,6 +106,12 @@ export default function AdminCollectionsPage() {
     setListFailed(false)
     setLoading(true)
     setPage(next)
+  }
+
+  function filter(patch: Partial<typeof filters>) {
+    if (Object.entries(patch).every(([key, value]) => filters[key as keyof typeof filters] === value) && page === 1) return
+    changePage(1)
+    setFilters(current => ({ ...current, ...patch }))
   }
 
   async function curate(row: Row) {
@@ -156,6 +166,7 @@ export default function AdminCollectionsPage() {
   const members = listing?.items.filter((row) => !row.staffAuthored) || []
   const createPending = busy === -1
   const canShowLists = !loading && !listFailed && listing
+  const filtered = Boolean(filters.q || filters.source || filters.state)
 
   return <div className={styles.page} data-workspace-collections="editorial">
     <header className={styles.header}>
@@ -167,6 +178,14 @@ export default function AdminCollectionsPage() {
     </header>
 
     {error && <p role="alert" className={styles.error}>{error}</p>}
+    <form className="sa-card sa-toolbar" role="search" aria-label={fa ? 'فیلترهای مجموعه‌های منتخب' : 'Editorial collection filters'} onSubmit={event => { event.preventDefault(); filter({ q: search.trim() }) }}>
+      <label className="sa-field"><span>{fa ? 'متن یا شناسهٔ مجموعه' : 'Collection text or ID'}</span><input type="search" className="input" maxLength={100} value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <button type="submit" className="btn btn-primary" disabled={busy !== null}>{fa ? 'جست‌وجو' : 'Search'}</button>
+      <label className="sa-field"><span>{fa ? 'منبع مجموعه' : 'Collection source'}</span><select className="select" value={filters.source} disabled={busy !== null} onChange={event => filter({ source: event.target.value })}><option value="">{fa ? 'همه' : 'All'}</option><option value="staff">{fa ? 'تحریریه' : 'Editorial'}</option><option value="member">{fa ? 'کاربران' : 'Members'}</option></select></label>
+      <label className="sa-field"><span>{fa ? 'وضعیت مجموعه' : 'Collection status'}</span><select className="select" value={filters.state} disabled={busy !== null} onChange={event => filter({ state: event.target.value })}><option value="">{fa ? 'همه' : 'All'}</option><option value="draft">{fa ? 'پیش‌نویس' : 'Draft'}</option><option value="scheduled">{fa ? 'زمان‌بندی‌شده' : 'Scheduled'}</option><option value="public">{fa ? 'منتشرشده یا عمومی' : 'Published or public'}</option><option value="featured">{fa ? 'منتخب کاربران' : 'Featured member lists'}</option></select></label>
+      <label className="sa-field"><span>{fa ? 'ترتیب مجموعه‌ها' : 'Collection order'}</span><select className="select" value={filters.sort} disabled={busy !== null} onChange={event => filter({ sort: event.target.value })}><option value="">{fa ? 'ترتیب تحریریه' : 'Editorial order'}</option><option value="liked">{fa ? 'بیشترین پسند' : 'Most liked'}</option></select></label>
+      {canShowLists && <small className="sa-sub" role="status">{canShowLists.total.toLocaleString(fa ? 'fa-IR' : 'en-US')} {fa ? 'مجموعه' : 'collections'}</small>}
+    </form>
     <section className={`sa-card ${styles.section}`} aria-labelledby="editorial-collections">
       <header className={styles.sectionHeader}>
         <span className={styles.tile} aria-hidden="true"><Icon name="folder" size={20} /></span>
@@ -190,7 +209,7 @@ export default function AdminCollectionsPage() {
       </div>}
       {canShowLists && (own.length > 0 ? <ul role="list" className={`collections-admin-list ${styles.list}`}>
         {own.map((row) => <CollectionRow key={row.id} row={row} fa={fa} busy={busy} onCurate={curate} />)}
-      </ul> : <EmptyCollections fa={fa} />)}
+      </ul> : <EmptyCollections fa={fa} filtered={filtered} />)}
     </section>
 
     <section className={`sa-card ${styles.section}`} aria-labelledby="member-collections">
@@ -200,13 +219,13 @@ export default function AdminCollectionsPage() {
       </header>
       {canShowLists && (members.length > 0 ? <ul role="list" className={`collections-admin-list ${styles.list}`}>
         {members.map((row) => <CollectionRow key={row.id} row={row} fa={fa} busy={busy} onCurate={curate} />)}
-      </ul> : <EmptyCollections members fa={fa} />)}
+      </ul> : <EmptyCollections members fa={fa} filtered={filtered} />)}
     </section>
 
     {canShowLists && canShowLists.pages > 1 && <nav className="collections-pages" aria-label={fa ? 'صفحه‌بندی' : 'Pagination'}>
-      <button className="btn btn-ghost btn-sm" type="button" disabled={page <= 1 || busy !== null} onClick={() => changePage(page - 1)}>{fa ? 'قبلی' : 'Previous'}</button>
-      <bdi>{page} / {canShowLists.pages}</bdi>
-      <button className="btn btn-ghost btn-sm" type="button" disabled={page >= canShowLists.pages || busy !== null} onClick={() => changePage(page + 1)}>{fa ? 'بعدی' : 'Next'}</button>
+      <button className="btn btn-ghost btn-sm" type="button" disabled={canShowLists.page <= 1 || busy !== null} onClick={() => changePage(canShowLists.page - 1)}>{fa ? 'قبلی' : 'Previous'}</button>
+      <bdi>{canShowLists.page} / {canShowLists.pages}</bdi>
+      <button className="btn btn-ghost btn-sm" type="button" disabled={canShowLists.page >= canShowLists.pages || busy !== null} onClick={() => changePage(canShowLists.page + 1)}>{fa ? 'بعدی' : 'Next'}</button>
     </nav>}
   </div>
 }

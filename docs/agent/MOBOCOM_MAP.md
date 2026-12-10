@@ -657,6 +657,9 @@ Keep this file concise. Record only durable architecture facts that prevent repe
 
 ## Modules
 
+Content, Prompts, Studios and Vocabulary own the focused
+[commercial editorial operations](../specs/commercial-growth/EDITORIAL_OPERATIONS.md).
+
 Identity audit, Catalog feedback, Content history and Mail history own
 the [commercial admin operations](../specs/commercial-growth/ADMIN_OPERATIONS.md).
 

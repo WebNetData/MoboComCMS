@@ -25,7 +25,8 @@ export async function GET_collections(req: NextRequest) {
     const result = await searchSite({ q: find, log: false, suggestion: true })
     return ok({ items: result.hits.slice(0, 12).map((hit) => ({ key: `${hit.type}:${hit.id}`, type: hit.type, title: hit.title, subtitle: hit.subtitle, image: hit.image })) })
   }
-  return ok(await adminCollections(req.nextUrl.searchParams.get('page')))
+  const params = req.nextUrl.searchParams
+  return ok(await adminCollections(params.get('page'), params.get('desk') === '1' ? params : undefined))
 }
 
 /** POST /api/admin/collections { title, description?, cover? } — a new draft written for the site. */

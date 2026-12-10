@@ -586,6 +586,10 @@ Content PDF2026-11-05: FUNCTIONAL — eight native Persian designs for registere
 
 # CAPABILITY_LEDGER.md
 
+The December 10 [editorial operations slice](../specs/commercial-growth/EDITORIAL_OPERATIONS.md)
+adds scoped filters and ordered pages for collections, templates, studio
+profiles and Cinema link vocabulary.
+
 The December 10 [admin operations slice](../specs/commercial-growth/ADMIN_OPERATIONS.md)
 adds focused read filters to audit, product feedback, version history and
 email logs through their existing owners.

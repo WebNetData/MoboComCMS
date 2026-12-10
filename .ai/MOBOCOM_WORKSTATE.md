@@ -1,3 +1,8 @@
+## Commercial editorial operations — 2026-12-10
+
+Collections, prompt templates, studio profiles and Cinema link vocabulary
+have focused search, filtering and result navigation. See the [editorial operations spec](../docs/specs/commercial-growth/EDITORIAL_OPERATIONS.md).
+
 ## Commercial admin operations — 2026-12-10
 
 The activity audit, product feedback, version history and email log have

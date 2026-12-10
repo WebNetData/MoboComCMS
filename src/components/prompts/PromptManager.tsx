@@ -14,6 +14,8 @@ type AdminData = { templates: (EditableTemplate & { id: number; version: number 
 export default function PromptManager({ query, categories, editId }: { query: string; categories: { code: string; name: string }[]; editId: string }) {
   const router = useRouter(), [data, setData] = useState<AdminData | null>(null), [revision, setRevision] = useState(0), [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<EditableTemplate | null>(null), [remove, setRemove] = useState<EditableTemplate | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
+  const filters = new URLSearchParams(query)
+  const selectedCategory = filters.get('category') || ''
   useEffect(() => {
     if (!editId) return
     const controller = new AbortController()
@@ -22,7 +24,7 @@ export default function PromptManager({ query, categories, editId }: { query: st
   }, [editId])
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setError('')
-    promptRequest<AdminData>('/api/admin/prompts?' + query, undefined, controller.signal).then(setData).catch(e => { if (!controller.signal.aborted) setError(e.message) }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    promptRequest<AdminData>('/api/admin/prompts?desk=1&' + query, undefined, controller.signal).then(setData).catch(e => { if (!controller.signal.aborted) setError(e.message) }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [query, revision])
   function search(e: React.FormEvent<HTMLFormElement>) {
@@ -48,7 +50,16 @@ export default function PromptManager({ query, categories, editId }: { query: st
     <TemplateWorkflow data={data} query={query} statusHref={statusHref}/>
     <p className={s.feedback} role="status">{notice}</p>
     {editing && <TemplateEditor key={`${editing.id || 'new'}:${editing.version || 0}`} initial={editing} categories={categories} canManage={data?.canManage===true} reviewAuthors={data?.reviewAuthors!==false} cancel={() => setEditing(null)} done={() => { setEditing(null); setRevision(v => v + 1); setNotice('الگو ذخیره شد') }} />}
-    <form className={s.filters} onSubmit={search}><label className={s.field}>جست‌وجوی الگو<input name="q" defaultValue={new URLSearchParams(query).get('q') || ''} maxLength={100} type="search" /></label><label className={s.field}>نوع<select name="kind" defaultValue={new URLSearchParams(query).get('kind') || ''}><option value="">همه</option>{PROMPT_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label><label className={s.field}>وضعیت<select name="status" defaultValue={new URLSearchParams(query).get('status') || ''}><option value="">همه</option>{Object.entries(TEMPLATE_STATUS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><button className={s.primary} type="submit">نمایش</button></form>
+    <form className={`${s.filters} ${s.editorialFilters}`} role="search" aria-label="فیلترهای الگوهای پرامپت" onSubmit={search}>
+      <label className={s.field}>جست‌وجوی الگو<input name="q" defaultValue={filters.get('q') || ''} maxLength={100} type="search" /></label>
+      <label className={s.field}>نوع<select name="kind" defaultValue={filters.get('kind') || ''}><option value="">همه</option>{PROMPT_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
+      <label className={s.field}>وضعیت<select name="status" defaultValue={filters.get('status') || ''}><option value="">همه</option>{Object.entries(TEMPLATE_STATUS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+      <label className={s.field}>دستهٔ الگو<select name="category" defaultValue={selectedCategory}><option value="">همه</option>{selectedCategory && !categories.some(item => item.code === selectedCategory) && <option value={selectedCategory}>{selectedCategory}</option>}{categories.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
+      <label className={s.field}>منتخب تحریریه<select name="featured" defaultValue={filters.get('featured') || ''}><option value="">همه</option><option value="yes">منتخب</option><option value="no">عادی</option></select></label>
+      <label className={s.field}>نمونهٔ ثبت‌شده<select name="samples" defaultValue={filters.get('samples') || ''}><option value="">همه</option><option value="true">دارای نمونه</option><option value="false">بدون نمونه</option></select></label>
+      <label className={s.field}>ترتیب الگوها<select name="sort" defaultValue={filters.get('sort') || ''}><option value="">ترتیب تحریریه</option><option value="updated">آخرین ویرایش</option></select></label>
+      <button className={s.primary} type="submit">نمایش</button>
+    </form>
     {error && <div className={s.error} role="alert">{error}<button type="button" className={s.secondary} onClick={() => setRevision(v => v + 1)}>دریافت دوبارهٔ فهرست</button></div>}
     {remove && <div className={s.error} role="alert"><span>{data?.mine?'الگوی «'+remove.title+'» برای تصمیم مدیر به سطل زباله فرستاده شود؟':'الگوی «'+remove.title+'» برای همیشه حذف شود؟ پرامپت‌های ساخته‌شدهٔ کاربران حذف نمی‌شوند.'}</span><button className={s.secondary} type="button" onClick={() => setRemove(null)} disabled={busy}>انصراف</button><button className={s.primary} type="button" onClick={confirmDelete} disabled={busy}>{data?.mine?'ارسال به سطل زباله':'حذف قطعی الگو'}</button></div>}
     <div aria-busy={loading}>{loading ? <p role="status">در حال دریافت الگوها…</p> : !data?.templates.length && !error ? <div className={s.empty}><Icon name="layers" size={30} /><h2>الگویی در این فهرست نیست</h2><p>فیلترها را تغییر دهید یا یک الگوی جدید بسازید.</p></div> : data && !error && <TemplateList entries={data.templates} categories={categories} canManage={data.canManage} reviewAuthors={data.reviewAuthors} busy={busy} edit={entry=>{setEditing(entry);setError('');setNotice('')}} remove={setRemove} restore={restore}/>}</div>

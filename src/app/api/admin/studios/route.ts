@@ -14,7 +14,11 @@ async function guard(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const access = await guard(req)
   if ('response' in access) return access.response
-  return ok(await adminStudios({ q: req.nextUrl.searchParams.get('q') || '', page: Number(req.nextUrl.searchParams.get('page')) || 1 }))
+  const p = req.nextUrl.searchParams
+  const desk = p.get('desk') === '1'
+  return ok(await adminStudios({ q: p.get('q') || '', page: Number(p.get('page')) || 1, ...(desk && {
+    desk, info: p.get('info') || '', catalog: p.get('catalog') || '', sort: p.get('sort') || '',
+  }) }))
 }
 
 export async function PATCH(req: NextRequest) {
