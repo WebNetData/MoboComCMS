@@ -305,7 +305,7 @@ export function freeAreaLabel(rule: Pick<FreeShippingRule, 'area' | 'cities'>, o
   return 'در سراسر کشور'
 }
 
-const ruleOpen = (rule: FreeShippingRule, now: Date) => rule.enabled && (!rule.startsAt || new Date(rule.startsAt) <= now) && (!rule.endsAt || now <= new Date(rule.endsAt))
+export const ruleOpen = (rule: FreeShippingRule, now: Date) => rule.enabled && (!rule.startsAt || new Date(rule.startsAt) <= now) && (!rule.endsAt || now <= new Date(rule.endsAt))
 
 /** Does the rule's area hold the address? */
 function ruleCovers(rule: FreeShippingRule, origin: { province: string; city: string }, dest: { province: string; city: string }) {

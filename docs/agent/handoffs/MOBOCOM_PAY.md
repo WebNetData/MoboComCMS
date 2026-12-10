@@ -1,3 +1,7 @@
+## Shipping simulator read verification — 2026-12-10
+
+On a disposable PostgreSQL database, the simulator returned a 7,000-toman subtotal and an exact 7,100-toman total for the collect option with its fee. The free option returned the subtotal. Stored tariff configuration and counts of orders, invoices, carts, reservations and shipments matched their prior values. [Evidence](../../specs/commercial-growth/SHIPPING_READINESS.md).
+
 ## Service delivery desk read verification — 2026-12-10
 
 The two Services desks filter the existing owner projections. A synthetic PostgreSQL fixture confirmed the original price, paid-and-waiting and delivered order counts, and separate unpaid form count. Dashboard service-ordering and Store order-services suites also passed. [Evidence](../../specs/commercial-growth/SERVICE_DELIVERY.md).

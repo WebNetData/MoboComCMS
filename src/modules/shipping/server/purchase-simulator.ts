@@ -5,6 +5,8 @@ import { minorToNumber } from '@/shared/money'
 import { parseGeoPoint } from '@/modules/shipping/domain/delivery-areas'
 import { PROVINCES, ShippingError } from '@/modules/shipping/domain/shipping'
 import { quoteOptions } from '@/modules/shipping/server/carriers'
+import { latinDigits } from '@/shared/text/digits'
+import { containsLiteral } from '@/shared/text/search'
 
 const eligible = { ...publicProductWhere, kind: 'PHYSICAL', sellerId: null, pricingMode: 'FIXED', openAmount: false, access: 'PUBLIC' } as const
 const idOf = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2147483647 ? value : null
@@ -13,8 +15,11 @@ const cityOf = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 export async function simulatorProducts(query: string) {
   const search = query.trim()
   if (search.length > 100) throw new ShippingError('عبارت جست‌وجو بیش از حد طولانی است', 400)
+  const digits = latinDigits(search).replace(/^#/, '')
+  const id = /^\d+$/.test(digits) ? idOf(Number(digits)) : null
+  const match = id ? { id } : search ? { name: { contains: containsLiteral(search), mode: 'insensitive' as const } } : {}
   return db.product.findMany({
-    where: { ...eligible, ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}) },
+    where: { ...eligible, ...match },
     select: { id: true, name: true, variants: { where: { active: true }, orderBy: { id: 'asc' }, select: { id: true, name: true }, take: 100 } },
     orderBy: [{ name: 'asc' }, { id: 'asc' }], take: 25,
   })

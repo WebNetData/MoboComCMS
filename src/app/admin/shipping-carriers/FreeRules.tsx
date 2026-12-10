@@ -1,10 +1,15 @@
 'use client'
 
+import { DeskSelect } from '@/components/admin/DeskFilters'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { freeAreaLabel, type Carrier, type FreeArea, type FreeShippingRule } from '@/modules/shipping/domain/carriers'
 import type { DeliveryArea } from '@/modules/shipping/domain/delivery-areas'
+import { findFreeRules, freeRuleWindow } from '@/modules/shipping/domain/admin-discovery'
+import { AREA_SCOPE_FILTER, ShippingFilters, useShippingFilters } from './ShippingFilters'
 
 const AREAS: [FreeArea, string][] = [['city', 'شهر فروشگاه'], ['outside', 'خارج از شهر فروشگاه'], ['province', 'استان فروشگاه'], ['cities', 'شهرهای انتخابی'], ['except', 'همه‌جا به‌جز شهرهای انتخابی'], ['country', 'سراسر کشور']]
+const windows = { current: 'در بازهٔ فعال', upcoming: 'در انتظار شروع', closed: 'خارج از بازه', off: 'غیرفعال' }
+const defaults = { q: '', window: '', carrier: '', coverage: '', sort: '' }
 const toman = (rial: number) => Math.round(rial / 10)
 const digits = (value: string) => Math.max(0, Math.round(Number(value.replace(/[^\d۰-۹]/g, '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))) || 0))
 // The day as the device sees it: an ISO moment at local midnight in Tehran is the previous day in UTC.
@@ -15,21 +20,38 @@ const dateOnly = (iso: string) => { const at = new Date(iso); return iso && Numb
  * minimum (Toman here, stored as Rial like every shipping amount), an area, optional carriers and an optional window.
  */
 export default function FreeRules({ rules, carriers, origin, areas = [], onChange }: { rules: FreeShippingRule[]; carriers: Carrier[]; origin: { province: string; city: string }; areas?: DeliveryArea[]; onChange: (rules: FreeShippingRule[]) => void }) {
-  const set = (id: string, patch: Partial<FreeShippingRule>) => onChange(rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)))
+  const filters = useShippingFilters(defaults)
+  const now = new Date()
+  const matched = findFreeRules(rules, filters.values, now)
+  const pinned = rules.find(rule => rule.id === filters.editing && !matched.includes(rule))
+  const listed = pinned ? [...matched, pinned] : matched
+  const set = (id: string, patch: Partial<FreeShippingRule>) => {
+    filters.keepVisible(id)
+    onChange(rules.map(rule => rule.id === id ? { ...rule, ...patch } : rule))
+  }
   function add() {
     let n = rules.length + 1, id = `rule-${n}`
     while (rules.some((rule) => rule.id === id)) id = `rule-${++n}`
+    filters.reset()
     onChange([...rules, { id, enabled: true, label: '', minRial: 50_000_000, area: 'city', cities: [], carrierIds: [], areaIds: [], startsAt: '', endsAt: '' }])
   }
   return <section className="sa-card sa-form cr-free" aria-labelledby="cr-free-title">
     <header className="sa-card-head"><h2 id="cr-free-title">قواعد ارسال رایگان</h2></header>
     <p className="sa-hint">وقتی جمع کالاهای سبد به حداقل برسد و آدرس مشتری در محدودهٔ قاعده باشد، هزینهٔ ارسال صفر می‌شود؛ در سبد خرید هم نوار «چقدر تا ارسال رایگان» نشان داده می‌شود. شهر فروشگاه: <b>{origin.city}</b> ({origin.province}).</p>
     {!rules.length && <p className="sa-empty">هنوز قاعده‌ای ندارید؛ مثلاً «خرید بالای ۵ میلیون تومان، ارسال رایگان در شهر فروشگاه».</p>}
-    <ol className="cr-free-list">{rules.map((rule) => <li key={rule.id} className={rule.enabled ? '' : 'is-off'}>
+    {!!rules.length && <ShippingFilters label="فیلترهای ارسال رایگان" search="نام قاعده، شناسه یا شهر" value={filters.values.q} onSearch={filters.change('q')} count={matched.length}>
+      <DeskSelect label="بازهٔ قاعده" value={filters.values.window} onChange={filters.change('window')} options={[['', 'همه'], ...Object.entries(windows)]} />
+      <DeskSelect label="روش مشمول قاعده" value={filters.values.carrier} onChange={filters.change('carrier')} options={[['', 'همه'], ...carriers.map(carrier => [carrier.id, carrier.name] as const)]} />
+      <DeskSelect label="پوشش قاعده" value={filters.values.coverage} onChange={filters.change('coverage')} options={AREA_SCOPE_FILTER} />
+      <DeskSelect label="ترتیب قواعد" value={filters.values.sort} onChange={filters.change('sort')} options={[['', 'ترتیب ذخیره'], ['minimum', 'کمترین حداقل خرید']]} />
+    </ShippingFilters>}
+    {!!rules.length && !listed.length && <p className="sa-empty">قاعده‌ای با این فیلترها پیدا نشد.</p>}
+    <ol className="cr-free-list">{listed.map((rule) => <li key={rule.id} className={rule.enabled ? '' : 'is-off'}>
       <div className="cr-line">
         <label className="sa-check"><input type="checkbox" checked={rule.enabled} onChange={(e) => set(rule.id, { enabled: e.target.checked })} /><b>{rule.label || `ارسال رایگان ${freeAreaLabel(rule, origin)} از ${toman(rule.minRial).toLocaleString('fa-IR')} تومان`}</b></label>
         <button type="button" className="sa-link is-danger" onClick={() => onChange(rules.filter((item) => item.id !== rule.id))}>حذف قاعده</button>
       </div>
+      <small className="sa-sub">{windows[freeRuleWindow(rule, now)]}{rule === pinned ? ' · در حال ویرایش، خارج از فیلتر' : ''}</small>
       <div className="sa-grid">
         <label className="sa-field"><span>حداقل جمع کالاها (تومان)</span><input className="input num" dir="ltr" inputMode="numeric" value={toman(rule.minRial)} onChange={(e) => set(rule.id, { minRial: digits(e.target.value) * 10 })} /></label>
         <label className="sa-field"><span>محدوده</span><select className="select" value={rule.area} onChange={(e) => set(rule.id, { area: e.target.value as FreeArea })}>{AREAS.map(([value, label]) => <option key={value} value={value}>{value === 'city' || value === 'outside' ? `${label} (${origin.city})` : value === 'province' ? `${label} (${origin.province})` : label}</option>)}</select></label>

@@ -53,6 +53,7 @@ const CHECKS = [
   'store-delivery-changes',
   'store-shipping-zones',
   'store-shipping-checkout',
+  'commercial-shipping-readiness',
   'store-shipment-consolidation',
   'store-ready-first-packing',
   'store-ready-first-checkout',
