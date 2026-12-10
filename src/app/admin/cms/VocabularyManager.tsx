@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Notice, fa, send, useJson } from '../store/shared'
+import { Notice, Pager, fa, send, useJson } from '../store/shared'
 import type { VocabularyEntry } from '@/modules/vocabulary/domain/vocabulary'
 import { listsOf, type VocabularySection } from '@/modules/vocabulary/domain/registry'
+import { filterVocabularyList } from '@/modules/vocabulary/domain/admin-list'
 
 type Row = VocabularyEntry & { uses: number }
 type Draft = { id: number | null; code: string; name: string; nameEn: string; icon: string; family: string; sortOrder: string; active: boolean }
@@ -13,16 +14,22 @@ const EMPTY: Draft = { id: null, code: '', name: '', nameEn: '', icon: '', famil
  * A section's managed lists (game platforms and stores, software licences, …): a tab per list, each entry with how
  * many items use it. The code is fixed once created; the name, emoji, order and whether it is offered are the owner's.
  */
-export default function VocabularyManager({ section, noun }: { section: VocabularySection; noun: string }) {
+export default function VocabularyManager({ section, noun, filtering = false }: { section: VocabularySection; noun: string; filtering?: boolean }) {
   const api = `/api/admin/vocabulary?section=${section}`
   const definitions = listsOf(section)
   const { data, error, loading, reload } = useJson<{ lists: Record<string, Row[]> }>(api)
   const [list, setList] = useState(definitions[0].list)
+  const [filters, setFilters] = useState({ q: '', active: '', used: '', sort: '', page: 1 })
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const meta = definitions.find((definition) => definition.list === list) ?? definitions[0]
   const rows = data?.lists[list] || []
+  const matches = filtering ? filterVocabularyList(rows, filters) : rows
+  const pages = Math.max(1, Math.ceil(matches.length / 25))
+  const page = Math.min(pages, filters.page)
+  const visible = filtering ? matches.slice((page - 1) * 25, page * 25) : matches
+  const filter = (patch: Partial<typeof filters>) => setFilters(current => ({ ...current, page: 1, ...patch }))
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => (current ? { ...current, [key]: value } : current))
   const run = async (work: () => ReturnType<typeof send>, done: string) => {
     setBusy(true); setMessage(null)
@@ -45,10 +52,17 @@ export default function VocabularyManager({ section, noun }: { section: Vocabula
       <p className="cf-intro">فهرست‌هایی که در فرم {noun} و فیلترهای سایت دیده می‌شوند. کد هر مورد همان چیزی است که روی {noun} ذخیره می‌شود و بعد از ساخت ثابت می‌ماند؛ نام، نماد، ترتیب و فعال بودنش را هر وقت بخواهید عوض کنید. موردی را که استفاده شده حذف نکنید، غیرفعالش کنید.</p>
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setDraft({ ...EMPTY, sortOrder: String(rows.length) }); setMessage(null) }}>+ {meta.one} تازه</button>
     </div>
-    {definitions.length > 1 && <nav className="cf-tabs" aria-label="فهرست‌ها">{definitions.map((item) => <button key={item.list} type="button" className={item.list === list ? 'is-active' : ''} aria-pressed={item.list === list} onClick={() => { setList(item.list); setDraft(null); setMessage(null) }}>
+    {definitions.length > 1 && <nav className="cf-tabs" aria-label="فهرست‌ها">{definitions.map((item) => <button key={item.list} type="button" className={item.list === list ? 'is-active' : ''} aria-pressed={item.list === list} onClick={() => { setList(item.list); setDraft(null); setMessage(null); if (filtering) filter({}) }}>
       {item.title}<span>{fa(data?.lists[item.list]?.length ?? 0)}</span>
     </button>)}</nav>}
     <p className="cf-where">{meta.hint}</p>
+    {filtering && <search className="sa-toolbar" aria-label="فیلترهای واژگان لینک">
+      <label className="sa-field"><span>نام یا کد واژه</span><input type="search" className="input" value={filters.q} maxLength={100} onChange={event => filter({ q: event.target.value })} /></label>
+      <label className="sa-field"><span>وضعیت واژه</span><select className="select" value={filters.active} onChange={event => filter({ active: event.target.value })}><option value="">همه</option><option value="yes">فعال</option><option value="no">غیرفعال</option></select></label>
+      <label className="sa-field"><span>کاربرد واژه</span><select className="select" value={filters.used} onChange={event => filter({ used: event.target.value })}><option value="">همه</option><option value="yes">استفاده‌شده</option><option value="no">بدون استفاده</option></select></label>
+      <label className="sa-field"><span>ترتیب واژگان</span><select className="select" value={filters.sort} onChange={event => filter({ sort: event.target.value })}><option value="">ترتیب فهرست</option><option value="name">نام</option><option value="uses">بیشترین استفاده</option></select></label>
+      {data && !error && <small className="sa-sub" role="status">{fa(matches.length)} از {fa(rows.length)} واژه</small>}
+    </search>}
     {message && <Notice tone={message.tone}>{message.text}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
 
@@ -66,8 +80,8 @@ export default function VocabularyManager({ section, noun }: { section: Vocabula
       <div className="cf-actions"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'در حال ذخیره…' : draft.id ? 'ذخیرهٔ تغییرات' : 'افزودن'}</button><button type="button" className="btn btn-ghost" onClick={() => setDraft(null)}>انصراف</button></div>
     </form>}
 
-    {loading && !data ? <div className="sa-skeleton" aria-busy="true" /> : rows.length === 0 ? <p className="mx-links-empty">هنوز موردی در {meta.title} نیست.</p> : <ul className="cf-list">
-      {rows.map((row) => <li key={row.id} className={row.active ? '' : 'is-off'}>
+    {loading && !data ? <div className="sa-skeleton" aria-busy="true" /> : visible.length === 0 ? <p className="mx-links-empty">{rows.length ? 'واژه‌ای با این فیلترها پیدا نشد.' : `هنوز موردی در ${meta.title} نیست.`}</p> : <ul className="cf-list">
+      {visible.map((row) => <li key={row.id} className={row.active ? '' : 'is-off'}>
         <span className="cf-icon" aria-hidden="true">{row.icon || meta.icon}</span>
         <div className="cf-main">
           <strong>{row.name}{row.nameEn && row.nameEn !== row.name && <small dir="ltr">{row.nameEn}</small>}</strong>
@@ -80,5 +94,6 @@ export default function VocabularyManager({ section, noun }: { section: Vocabula
         </div>
       </li>)}
     </ul>}
+    {filtering && <Pager page={page} pages={pages} onPage={next => filter({ page: next })} />}
   </div>
 }

@@ -32,10 +32,37 @@ export async function templateDirectory(input: Record<string, unknown>, admin = 
   const q = cleanText(input.q, 100), kind = isKind(input.kind) ? input.kind : '', category = cleanText(input.category, 40)
   const pageSize = admin ? 20 : 12
   const insensitive = /^postgres(?:ql)?:/.test(process.env.DATABASE_URL || '') ? { mode: 'insensitive' as const } : {}
+  const desk = admin && input.desk === '1'
   const samples = input.samples === 'true', sort = input.sort === 'newest' ? 'newest' : 'curated'
   const author = Number(input.author), publicAuthor = Number.isSafeInteger(author) && author > 0 ? author : null
   const own = admin ? (authorId ? { createdById: authorId } : {}) : publicAuthor ? { createdById: publicAuthor } : {}
-  const where = { ...own, ...(admin ? (['DRAFT', 'PENDING', 'PUBLISHED', 'TRASHED'].includes(String(input.status)) ? { status: String(input.status) } : { status: { not: 'TRASHED' } }) : { ...publicTemplateWhere(), ...await audienceClause('prompt') }), ...(samples ? { showcase: { not: '{}' } } : {}), ...(kind ? { kind } : {}), ...(category ? { category } : {}), ...(q ? { OR: ['title', 'summary', 'tags', 'slug'].map(key => ({ [key]: { contains: q, ...insensitive } })) } : {}) }
+  const status = ['DRAFT', 'PENDING', 'PUBLISHED', 'TRASHED'].includes(String(input.status)) ? String(input.status) : { not: 'TRASHED' }
+  const base: Prisma.PromptTemplateWhereInput = {
+    ...own,
+    ...(samples ? { showcase: { not: '{}' } } : desk && input.samples === 'false' ? { showcase: '{}' } : {}),
+    ...(desk && (input.featured === 'yes' || input.featured === 'no') ? { featured: input.featured === 'yes' } : {}),
+    ...(kind && { kind }), ...(category && { category }),
+    ...(q && { OR: ['title', 'summary', 'tags', 'slug'].map(key => ({ [key]: { contains: desk ? q.replace(/[\\%_]/g, '\\$&') : q, ...insensitive } })) }),
+  }
+  if (desk) {
+    return db.$transaction(async tx => {
+      const groups = await tx.promptTemplate.groupBy({ by: ['status'], where: base, _count: { _all: true } })
+      const counts = Object.fromEntries(groups.map(row => [row.status, row._count._all]))
+      const total = typeof status === 'string' ? counts[status] || 0
+        : groups.reduce((sum, group) => group.status === 'TRASHED' ? sum : sum + group._count._all, 0)
+      const pages = Math.max(1, Math.ceil(total / pageSize))
+      const page = Math.max(1, Math.min(pages, Math.floor(Number(input.page)) || 1))
+      const orderBy: Prisma.PromptTemplateOrderByWithRelationInput[] = input.sort === 'updated'
+        ? [{ updatedAt: 'desc' }, { id: 'desc' }]
+        : sort === 'newest' ? [{ id: 'desc' }] : [{ featured: 'desc' }, { sortOrder: 'asc' }, { id: 'desc' }]
+      const rows = await tx.promptTemplate.findMany({
+        where: { ...base, status }, orderBy, skip: (page - 1) * pageSize, take: pageSize,
+        include: { createdBy: { select: templateAuthor } },
+      })
+      return { templates: rows.map(row => ({ ...row, paywall: null })), total, page, pages, q, kind, category, sort, samples, author: '', counts }
+    }, { isolationLevel: 'RepeatableRead' })
+  }
+  const where = admin ? { ...base, status } : { ...publicTemplateWhere(), ...await audienceClause('prompt'), ...base }
   const total = await db.promptTemplate.count({ where }), pages = Math.max(1, Math.ceil(total / pageSize))
   const page = Math.max(1, Math.min(pages, Math.floor(Number(input.page) || 1)))
   const orderBy: Prisma.PromptTemplateOrderByWithRelationInput[] = sort === 'newest' ? [{ id: 'desc' }] : [{ featured: 'desc' }, { sortOrder: 'asc' }, { id: 'desc' }]

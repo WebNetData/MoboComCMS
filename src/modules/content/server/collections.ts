@@ -5,6 +5,7 @@ import { itemCard, itemCards } from '@/modules/content/server/registry'
 import { parseItemKey, type ItemRef } from '@/modules/content/domain/items'
 import type { Prisma } from '@prisma/client'
 import { randomBytes } from 'node:crypto'
+import { latinDigits } from '@/shared/text/digits'
 
 const PAGE_SIZE = 24
 const MAX_ITEMS = 500
@@ -257,14 +258,45 @@ export async function saveCollection(userId: number, id: number, on: boolean, sh
 // ------------------------------------------------------------------ collections written by staff
 
 /** The admin list: collections written for the site (drafts first), then members' public lists that can be selected. */
-export async function adminCollections(rawPage: unknown) {
-  const current = page(rawPage)
-  const where = { OR: [{ staffAuthored: true }, { visibility: { in: ['PUBLIC', 'EDITORIAL'] } }] }
-  const [total, rows] = await Promise.all([
-    db.userCollection.count({ where }),
-    db.userCollection.findMany({ where, orderBy: [{ staffAuthored: 'desc' }, { visibility: 'asc' }, { updatedAt: 'desc' }, { id: 'desc' }], skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE, select: { id: true, title: true, description: true, cover: true, visibility: true, staffAuthored: true, updatedAt: true, owner: { select: { name: true } }, _count: { select: { items: true, reactions: true } } } }),
-  ])
-  return { items: rows, page: current, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), total }
+export async function adminCollections(rawPage: unknown, filters?: URLSearchParams) {
+  const and: Prisma.UserCollectionWhereInput[] = [
+    { OR: [{ staffAuthored: true }, { visibility: { in: ['PUBLIC', 'EDITORIAL'] } }] },
+  ]
+  const source = filters?.get('source')
+  if (source === 'staff' || source === 'member') and.push({ staffAuthored: source === 'staff' })
+  const state = filters?.get('state')
+  if (state === 'draft') and.push({ staffAuthored: true, visibility: 'PRIVATE', publishAt: null })
+  if (state === 'scheduled') and.push({ staffAuthored: true, visibility: 'PRIVATE', publishAt: { not: null } })
+  if (state === 'featured') and.push({ staffAuthored: false, visibility: 'EDITORIAL' })
+  if (state === 'public') and.push({ OR: [{ staffAuthored: true, visibility: 'EDITORIAL' }, { staffAuthored: false, visibility: 'PUBLIC' }] })
+  const q = filters?.get('q')?.trim().slice(0, 100)
+  if (q) {
+    const digits = latinDigits(q).replace(/^#/, ''), id = Number(digits)
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) and.push({ id })
+    else {
+      const literal = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const }
+      and.push({ OR: [{ title: literal }, { description: literal }] })
+    }
+  }
+  const where = { AND: and }
+  const orderBy: Prisma.UserCollectionOrderByWithRelationInput[] = [
+    { staffAuthored: 'desc' },
+    filters?.get('sort') === 'liked' ? { reactions: { _count: 'desc' } } : { visibility: 'asc' },
+    { updatedAt: 'desc' }, { id: 'desc' },
+  ]
+  return db.$transaction(async tx => {
+    const total = await tx.userCollection.count({ where })
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+    const current = Math.min(page(rawPage), pages)
+    const items = await tx.userCollection.findMany({
+      where, orderBy, skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE,
+      select: { id: true, title: true, description: true, cover: true, visibility: true, staffAuthored: true,
+        updatedAt: true, ...(filters && { publishAt: true }),
+        owner: { select: { name: true } }, _count: { select: { items: true, reactions: true } },
+      },
+    })
+    return { items, page: current, pages, total }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
 /** A new collection of the site, as a draft. The staff member is recorded as its owner; the public sees the site's byline. */

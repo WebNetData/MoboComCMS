@@ -110,6 +110,8 @@
 .steps h3 { margin: 1px 0 6px; font-size: .86rem; }
 .steps p { margin: 0; font-size: .78rem; color: var(--pm-muted); line-height: 2; }
 .filters { display: grid; grid-template-columns: minmax(180px, 1fr) 160px 200px auto; align-items: end; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 25px; }
+.filters.editorialFilters { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.filters.editorialFilters button { grid-column: auto; }
 .pagination { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 30px; color: var(--pm-muted); font-size: .82rem; }
 .empty { text-align: center; padding: 52px 24px; border: 1px dashed var(--border); border-radius: 20px; background: var(--card); grid-column: 1/-1; }
 .empty > svg { color: var(--pm-ink); }
