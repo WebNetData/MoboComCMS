@@ -5,6 +5,7 @@ import { CREDENTIAL_REASONS, type AiCredentialPool } from '../domain/credentials
 import { readCredentialPools } from './credentials/store'
 import { readCredentialHealth, recordCredentialResult } from './credentials/health'
 import { AiError } from './error'
+import { aiRouteEvidence } from './route-evidence'
 export { saveCredentialPool } from './credentials/store'
 
 export async function credentialPoolsView() {
@@ -23,6 +24,10 @@ export async function credentialPoolReady(settings: AiConfig) {
   const pool = selectedPool((await readCredentialPools()).pools, settings)
   return pool ? pool.keys.some(k => k.enabled) : null
 }
+export async function credentialRouteEvidence(settings: AiConfig) {
+  const pool = selectedPool((await readCredentialPools()).pools, settings)
+  return { pooled: pool ? pool.keys.some(key => key.enabled) : null, evidence: aiRouteEvidence(settings, pool) }
+}
 /** Read-only metadata requests reuse the same authorized destination and cooldowns. */
 export async function credentialForMetadata(settings: AiConfig) {
   const pool=selectedPool((await readCredentialPools()).pools,settings)
@@ -32,9 +37,10 @@ export async function credentialForMetadata(settings: AiConfig) {
   return decryptPanelCredential(key.secret)
 }
 /** Only explicit rejected attempts may switch keys, within one fixed provider/model/destination and deadline. */
-export async function generateWithCredentialPool(settings: AiConfig, request: (secret: string, signal: AbortSignal) => Promise<string>): Promise<string | null> {
+export async function generateWithCredentialPool(settings: AiConfig, request: (secret: string, signal: AbortSignal, evidence: string) => Promise<string>): Promise<string | null> {
   const config = await readCredentialPools(), pool = selectedPool(config.pools, settings)
   if (!pool) return null
+  const evidence = aiRouteEvidence(settings, pool)
   const deadline = AbortSignal.timeout(120_000)
   let last: AiError | undefined
   for (const key of pool.keys) {
@@ -49,7 +55,7 @@ export async function generateWithCredentialPool(settings: AiConfig, request: (s
       let secret: string
       try { secret = decryptPanelCredential(key.secret); if (!secret) throw Error('empty') }
       catch { await recordCredentialResult(pool.provider, key, started, 'auth'); last = new AiError('کلید قابل خواندن نیست؛ کلید را دوباره ذخیره کنید', 503, 'auth'); continue }
-      const text = await request(secret, deadline)
+      const text = await request(secret, deadline, evidence)
       if (!text.trim()) throw new AiError('سرویس پاسخ متنی کامل نداد؛ درخواست تکرار نشد', 502, 'unavailable', false)
       if ((await readCredentialPools()).revision !== config.revision) throw new AiError('تنظیم کلیدها هنگام پاسخ تغییر کرد؛ نتیجه استفاده نشد', 409)
       await recordCredentialResult(pool.provider, key, started)

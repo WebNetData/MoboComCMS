@@ -11,13 +11,13 @@ const failureNames: Record<string, string> = { auth: 'احراز هویت', quot
 
 function ExecutionSummary({ execution }: { execution: Execution }) {
   return <p>
-    آخرین اجرای ثبت‌شده · {executionDate.format(new Date(execution.startedAt))} · {execution.status === 'SUCCEEDED' ? 'موفق' : (failureNames[execution.errorKind] ?? 'ناموفق')}
+    آخرین اجرای ثبت‌شده با تنظیم فعلی · {executionDate.format(new Date(execution.startedAt))} · {execution.status === 'SUCCEEDED' ? 'موفق' : (failureNames[execution.errorKind] ?? 'ناموفق')}
     {execution.errorStatus !== null && <> · HTTP {execution.errorStatus}</>}
     {execution.durationMs !== null && <> · {executionNumber.format(execution.durationMs / 1000)} ثانیه</>}
     <> · {execution.totalTokens === null ? 'مصرف گزارش نشده' : `${executionNumber.format(execution.totalTokens)} توکن`}</>
   </p>
 }
-type Route = { id: string; label: string; personal: boolean; source: string; config: Config | null; effective: { source: string; provider: string; model: string; inheritedFrom: string }; readiness?: { configured: boolean; source: string; provider: string; model: string; message: string; lastExecution?: Execution | null } }
+type Route = { id: string; label: string; personal: boolean; source: string; config: Config | null; effective: { source: string; provider: string; model: string; inheritedFrom: string }; readiness?: { configured: boolean; source: string; provider: string; model: string; message: string; lastExecution?: Execution | null; observationUnavailable?: boolean } }
 const endpoint = '/api/admin/ai/routing'
 
 export default function AiRouting() {
@@ -42,8 +42,9 @@ export default function AiRouting() {
       {saved && <p className="xm-notice seo-wide" role="status">{saved}</p>}
       <label className="studio-field seo-wide"><span>بخش یا کاربرد</span><select className="input" value={purpose} disabled={saving} onChange={e => { setPurpose(e.target.value); setSaved('') }}>{data.routes.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
       {selected.readiness && <div className="xm-notice seo-wide" role="status"><strong>{selected.readiness.configured ? 'پیکربندی آماده است' : 'نیازمند تنظیم'} · {selected.label}</strong><p>{selected.readiness.message}</p>{selected.readiness.provider && <p dir="ltr">{selected.readiness.provider} · {selected.readiness.model}</p>}
-        {selected.readiness.lastExecution ? <ExecutionSummary execution={selected.readiness.lastExecution} /> : selected.readiness.lastExecution === null && <p>هنوز اجرای ثبت‌شده‌ای برای این کاربرد و مدل وجود ندارد.</p>}
-        <small>این نما سهمیه مصرف نمی‌کند. سابقهٔ اجرا به کاربرد و مدل مربوط است. برای بررسی تنظیمات فعلی از آزمایش اتصال استفاده کنید.</small>
+        {selected.readiness.lastExecution ? <ExecutionSummary execution={selected.readiness.lastExecution} /> : selected.readiness.lastExecution === null && <p>هنوز اجرایی با تنظیم فعلی این کاربرد ثبت نشده است.</p>}
+        {selected.readiness.observationUnavailable && <p>خواندن سابقهٔ اجرا موقتاً ممکن نیست.</p>}
+        <small>باز کردن این نما سهمیه مصرف نمی‌کند.</small>
       </div>}
       <RoutingForm key={`${purpose}:${revision}`} route={selected} providers={data.providers} routes={data.routes} onBusy={setSaving} onSaved={routes => { setData(current => current ? { ...current, routes } : current); setRevision(v => v + 1); setSaved(`تنظیم ${selected.label} ذخیره شد`) }} />
     </>}

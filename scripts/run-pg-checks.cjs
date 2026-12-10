@@ -256,6 +256,7 @@ const CHECKS = [
   'cinema-notification-delivery',
   'player-breaks',
   'ai-usage',
+  'ai-route-evidence',
 ]
 
 // These invoke optional tools/protocol servers, queue workers or canonical-setting fixtures.
