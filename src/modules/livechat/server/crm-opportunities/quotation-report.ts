@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { db } from '@/platform/database/prisma'
 import { currentAdminHasPermission, type AuthedUser } from '@/modules/identity/server/access'
-import { OPEN_OPPORTUNITY_STAGES } from '../../domain/crm-opportunities'
+import { isClosedOpportunity, OPEN_OPPORTUNITY_STAGES, type OpportunitySale } from '../../domain/crm-opportunities'
 import { crmFollowUpCustomer } from '../crm-follow-ups'
 
 export async function canReadOpportunityCommerce(actor: AuthedUser, reader: Prisma.TransactionClient) {
@@ -17,6 +17,48 @@ export function awaitingQuotationWhere(now: Date): Prisma.CrmOpportunityWhereInp
       quotation: { status: 'OPEN', orderId: null, expiresAt: { gt: now }, customer: crmFollowUpCustomer },
     } },
   }
+}
+
+const settledOpportunityOrder = { status: 'PAID', invoice: { is: { status: 'PAID' } } } satisfies Prisma.OrderWhereInput
+
+export function paidDecisionWhere(): Prisma.CrmOpportunityWhereInput {
+  return { stage: { in: OPEN_OPPORTUNITY_STAGES }, quotations: { some: { quotation: { order: settledOpportunityOrder } } } }
+}
+
+/** Use the linked Store records. Match the customer before exposing a result or order ID. */
+export async function opportunitySales(rows: { id: number; userId: number; stage: string }[], now: Date) {
+  const sales = new Map<number, OpportunitySale>()
+  if (!rows.length) return sales
+  const links = await db.crmOpportunityQuotation.findMany({
+    where: { opportunityId: { in: rows.map(row => row.id) } }, orderBy: { quotationId: 'desc' },
+    select: { opportunityId: true, sharedAt: true, quotation: { select: { userId: true, status: true, updatedAt: true, expiresAt: true,
+      order: { select: { id: true, userId: true, status: true, updatedAt: true, invoice: { select: { status: true, updatedAt: true } } } },
+    } } },
+  })
+  for (const row of rows) {
+    const related = links.filter(link => link.opportunityId === row.id && link.quotation.userId === row.userId)
+    const ordered = related.filter(link => link.quotation.order)
+    const link = ordered[0] ?? related[0]
+    if (!link) continue
+    const { quotation, sharedAt } = link
+    const order = quotation.order
+    let state: OpportunitySale['state']
+    let orderId: number | null = null
+    let recordedAt = sharedAt && sharedAt > quotation.updatedAt ? sharedAt : quotation.updatedAt
+    if (ordered.length > 1 || (order && order.userId !== row.userId) || (!order && quotation.status === 'CONVERTED')) state = 'REVIEW'
+    else if (order) {
+      orderId = order.id
+      recordedAt = order.invoice && order.invoice.updatedAt > order.updatedAt ? order.invoice.updatedAt : order.updatedAt
+      const invoiceStatus = order.invoice?.status
+      state = order.status === 'REFUNDED' || invoiceStatus === 'REFUNDED' ? 'REFUNDED'
+        : order.status === 'PAID' && invoiceStatus === 'PAID' ? 'PAID'
+        : order.status === 'PAID' || invoiceStatus === 'PAID' || !invoiceStatus ? 'REVIEW'
+        : order.status === 'CANCELLED' || invoiceStatus === 'VOID' ? 'CANCELLED' : 'PENDING'
+    } else state = quotation.status === 'CANCELLED' ? 'CANCELLED' : quotation.expiresAt <= now ? 'EXPIRED' : sharedAt ? 'SHARED' : 'DRAFT'
+    const paid = ordered.some(({ quotation: { order } }) => order?.userId === row.userId && order.status === 'PAID' && order.invoice?.status === 'PAID')
+    sales.set(row.id, { state, orderId, recordedAt: recordedAt.toISOString(), needsDecision: paid && !isClosedOpportunity(row.stage) })
+  }
+  return sales
 }
 
 export async function opportunityCommerceReport(where: Prisma.CrmOpportunityWhereInput) {

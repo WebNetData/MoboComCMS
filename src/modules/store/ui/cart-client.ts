@@ -1,6 +1,7 @@
 'use client'
 
 import { newIdempotencyKey } from '@/shared/security/idempotency'
+import { currentStoreCampaign } from '@/modules/analytics/ui/store-campaign'
 
 // Browser helpers for the cart API. Every change broadcasts the new item
 // count so the header cart button stays in sync without a page reload.
@@ -73,7 +74,7 @@ export async function checkoutCart(payload: { expectedReview?: string; storeOpti
   const alreadyUnresolved = unresolvedCheckoutKeys.has(storageKey)
   // Mark before transport: an exception or unreadable response is also unknown.
   unresolvedCheckoutKeys.add(storageKey)
-  const response = await fetch(quotation ? `/api/store/quotations/${encodeURIComponent(quotation.token)}/checkout` : '/api/cart/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ ...payload, ...(quotation ? { confirmed: true, fingerprint: quotation.fingerprint } : {}) }) })
+  const response = await fetch(quotation ? `/api/store/quotations/${encodeURIComponent(quotation.token)}/checkout` : '/api/cart/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ ...payload, checkoutCampaign: currentStoreCampaign(), ...(quotation ? { confirmed: true, fingerprint: quotation.fingerprint } : {}) }) })
   const data = await response.json().catch(() => null)
   const validSuccess = response.ok && Number.isSafeInteger(data?.orderId) && data.orderId > 0
   // Unresolved outcomes must retry the same order, including malformed replies.

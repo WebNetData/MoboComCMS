@@ -13,6 +13,12 @@ export const isOpportunityStage = (stage: unknown): stage is OpportunityStage =>
   typeof stage === 'string' && Object.hasOwn(OPPORTUNITY_STAGE, stage)
 export const isClosedOpportunity = (stage: string) => stage === 'WON' || stage === 'LOST'
 
+export const OPPORTUNITY_SALE_LABEL = {
+  DRAFT: 'پیش‌فاکتور ارسال‌نشده', SHARED: 'پیش‌فاکتور ارسال‌شده', EXPIRED: 'پیش‌فاکتور منقضی', CANCELLED: 'لغوشده',
+  PENDING: 'سفارش در انتظار پرداخت', PAID: 'فروش پرداخت‌شده', REFUNDED: 'سفارش بازپرداخت‌شده', REVIEW: 'نیازمند تطبیق اسناد فروش',
+} as const
+export type OpportunitySale = { state: keyof typeof OPPORTUNITY_SALE_LABEL; orderId: number | null; recordedAt: string; needsDecision: boolean }
+
 export type OpportunitySource = { type: 'FORM' | 'TICKET'; id: number }
 export function opportunitySource(type: unknown, id: unknown): OpportunitySource {
   if ((type !== 'FORM' && type !== 'TICKET') || !validFollowUpId(id)) throw new ChatError('منبع فرصت معتبر نیست')
@@ -41,7 +47,7 @@ export function opportunityTargetDay(value: unknown) {
 }
 
 type Owner = 'all' | 'mine' | 'unassigned' | number
-export type OpportunityFilters = { userId?: number; stage?: OpportunityStage; owner?: Owner; stale?: boolean; awaitingQuotation?: boolean; page: number }
+export type OpportunityFilters = { userId?: number; stage?: OpportunityStage; owner?: Owner; stale?: boolean; awaitingQuotation?: boolean; paidDecision?: boolean; page: number }
 
 export function opportunityFilters(params: URLSearchParams): OpportunityFilters {
   const userId = params.has('userId') ? Number(params.get('userId')) : undefined
@@ -51,5 +57,5 @@ export function opportunityFilters(params: URLSearchParams): OpportunityFilters 
   const owner = scope === undefined || scope === 'all' || scope === 'mine' || scope === 'unassigned' ? scope : Number(scope)
   if ((userId !== undefined && !validFollowUpId(userId)) || !validFollowUpId(page) || page > 1_000_000 ||
       (stage && !isOpportunityStage(stage)) || (typeof owner === 'number' && !validFollowUpId(owner))) throw new ChatError('فیلتر فرصت فروش معتبر نیست')
-  return { userId, stage: stage as OpportunityStage | undefined, owner, stale: params.get('stale') === '1', awaitingQuotation: params.get('awaitingQuotation') === '1', page }
+  return { userId, stage: stage as OpportunityStage | undefined, owner, stale: params.get('stale') === '1', awaitingQuotation: params.get('awaitingQuotation') === '1', paidDecision: params.get('paidDecision') === '1', page }
 }

@@ -125,19 +125,23 @@ async function main() {
   modules.store = true
   assert.equal((await analytics.GET_admin(request(query + '&device=bad', { user: analyst }))).status, 400)
 
-  const orderPayload = { payWith: 'wallet', expectedReview: reviewResponse.review.fingerprint }
+  const orderPayload = { payWith: 'wallet', expectedReview: reviewResponse.review.fingerprint, checkoutCampaign: 'newsletter:summer-promo' }
   const key = randomUUID()
   const placed = await success(await cart.POST_cartCheckout(request('/api/cart/checkout', { user: buyer, body: orderPayload, key })))
   assert.equal(placed.paid, true)
-  const replay = await success(await cart.POST_cartCheckout(request('/api/cart/checkout', { user: buyer, body: orderPayload, key, agent: desktop })))
+  const replay = await success(await cart.POST_cartCheckout(request('/api/cart/checkout', { user: buyer, body: { ...orderPayload, checkoutCampaign: 'telegram:other-promo' }, key, agent: desktop })))
   assert.equal(replay.orderId, placed.orderId)
   assert.equal(await db.walletTx.count({ where: { orderId: placed.orderId, type: 'PURCHASE' } }), 1)
-  assert.equal((await db.order.findUniqueOrThrow({ where: { id: placed.orderId } })).checkoutDevice, 'mobile')
+  const original = await db.order.findUniqueOrThrow({ where: { id: placed.orderId } })
+  assert.equal(original.checkoutDevice, 'mobile')
+  assert.equal(original.checkoutCampaign, orderPayload.checkoutCampaign)
   modules.analytics = false
   const offOrder = await success(await checkout.POST(request('/api/checkout', {
-    user: buyer, body: { productId: B.id, payWith: 'wallet', checkoutDevice: 'tablet' }, key: randomUUID(), agent: desktop,
+    user: buyer, body: { productId: B.id, payWith: 'wallet', checkoutDevice: 'tablet', checkoutCampaign: 'telegram:other-promo' }, key: randomUUID(), agent: desktop,
   })))
-  assert.equal((await db.order.findUniqueOrThrow({ where: { id: offOrder.orderId } })).checkoutDevice, null)
+  const withoutAnalytics = await db.order.findUniqueOrThrow({ where: { id: offOrder.orderId } })
+  assert.equal(withoutAnalytics.checkoutDevice, null)
+  assert.equal(withoutAnalytics.checkoutCampaign, null)
   modules.analytics = true
 
   const firstDay = new Date(`${lastDays(7)[0]}T00:00:00+03:30`)

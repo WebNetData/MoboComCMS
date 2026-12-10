@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { formatCurrency } from '@/shared/money/client'
+import StoreDeliveryAttention from './StoreDeliveryAttention'
+import type { listStoreDeliveryAttention } from '@/modules/fulfillment/server/store-attention'
 
 type QueueItem = {
   orderId: number
@@ -25,7 +27,7 @@ type QueueItem = {
 }
 
 type PaymentIssue = { id: string; provider: string; kind: string; orderId: number | null; invoiceId: number | null; attempts: number; reason: string; at: string }
-type Operations = { items: QueueItem[]; paymentIssues: PaymentIssue[]; scanned: number; limit: number; alerts: { enabled: boolean; chatId: string } }
+type Operations = { items: QueueItem[]; paymentIssues: PaymentIssue[]; scanned: number; limit: number; storeAttention?: Awaited<ReturnType<typeof listStoreDeliveryAttention>>; alerts: { enabled: boolean; chatId: string } }
 
 /** Delivery job states and the provisioning errors stored in English, read in Persian. */
 const STATUS_FA: Record<string, string> = { FAILED: 'ناموفق', MISSING: 'ثبت نشده', PENDING: 'در انتظار', PROCESSING: 'در حال اجرا', DONE: 'انجام شد', SUCCEEDED: 'انجام شد' }
@@ -103,6 +105,7 @@ export default function AdminOperationsPage() {
       <div className="card kpi"><div className="muted text-xs">{L('در حال پردازش', 'Processing')}</div><div className="num text-2xl font-extrabold">{running}</div></div>
       <div className="card kpi"><div className="muted text-xs">{L('در صف', 'Queued')}</div><div className="num text-2xl font-extrabold">{(data?.items.length || 0) - failed - running}</div></div>
     </div>
+    {data?.storeAttention && <StoreDeliveryAttention report={data.storeAttention} fa={fa} />}
     <div className="card overflow-x-auto mb-6">
       <div className="flex items-center justify-between gap-3 flex-wrap mb-4"><h2 className="font-bold">{L('صف فعال‌سازی و تحویل', 'Fulfillment queue')}</h2><span className="muted text-xs">{data ? L(`آخرین ${data.scanned} پرداخت بررسی شد`, `Latest ${data.scanned} paid invoices checked`) : L('در حال بارگذاری', 'Loading')}</span></div>
       <table className="data"><thead><tr><th>{L('سفارش', 'Order')}</th><th>{L('کاربر / مورد', 'Customer / item')}</th><th>{L('وضعیت', 'Status')}</th><th>{L('آخرین تلاش', 'Last attempt')}</th><th>{L('علت / تلاش بعدی', 'Reason / next try')}</th><th>{L('اقدام', 'Action')}</th></tr></thead><tbody>

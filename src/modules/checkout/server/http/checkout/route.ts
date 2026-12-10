@@ -3,7 +3,7 @@ import { err, ok } from '@/platform/http/response'
 import { requireUser } from '@/modules/identity/server/access'
 import { getSettings } from '@/modules/settings/server'
 import { executeCheckout } from '@/modules/checkout/server/checkout'
-import { storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
+import { storeCheckoutCampaign, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
 
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
     siteUrl,
     channel: 'web',
     checkoutDevice: body?.productId ? await storeCheckoutDevice(req.headers) : null,
+    checkoutCampaign: body?.productId ? await storeCheckoutCampaign(body.checkoutCampaign, req.headers) : null,
     surface: body?.surface === 'dashboard' || body?.surface === 'cloud' ? body.surface : undefined,
   })
   if (!result.ok) return err(result.message, result.status, { code: result.code, ...(result.meta || {}) })

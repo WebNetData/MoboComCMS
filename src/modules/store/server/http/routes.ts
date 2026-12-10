@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { recordStoreFunnelEvent } from '@/modules/analytics/server/collect'
-import { recordStoreProductStages, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
+import { recordStoreProductStages, storeCheckoutCampaign, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
 import { addCodes, listCodes, removeCode, replaceCode, setCodesWhenEmpty, setDigitalMode } from '@/modules/store/server/digital-codes'
 import { codeBatchOrders, listCodeBatches, recallCodeBatch } from '@/modules/store/server/code-batches'
 import { originIsThisSite } from '@/platform/http/origin-policy'
@@ -175,6 +175,7 @@ export async function POST_cartCheckout(req: NextRequest) {
     siteUrl,
     channel: 'web',
     checkoutDevice: await storeCheckoutDevice(req.headers),
+    checkoutCampaign: await storeCheckoutCampaign(body.checkoutCampaign, req.headers),
   })
   if (!result.ok) return err(result.message, result.status, { code: result.code, ...(result.meta || {}) })
   // A replay returns the old order; today's cart may contain a new purchase.

@@ -1,0 +1,102 @@
+const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
+const { PrismaClient } = require('@prisma/client')
+const { NextRequest } = require('next/server')
+
+assert.match(new URL(process.env.DATABASE_URL).pathname, /test/)
+const db = new PrismaClient()
+const stamp = 'commerce-' + randomUUID().slice(0, 8)
+const now = new Date()
+const day = 86_400_000
+const actor = { id: -1, role: 'ADMIN', roleId: 7, permissions: ['tickets.handle', 'orders.manage'] }
+const load = require('./connected-source-loader.cjs')({
+  '@/platform/database/prisma': { db },
+  '@/extensions/server/modules': { isModuleEnabled: async () => true },
+  '@/modules/support/server/department-access': { allowedDepartmentSlugs: async () => [stamp] },
+  '@/modules/identity/server/access': { requirePerm: async () => actor, currentAdminHasPermission: (user, permission) => user.permissions.includes(permission) },
+  '@/modules/site/server/seo': { siteBase: async () => 'https://commercial.invalid' },
+})
+
+async function main() {
+  const user = await db.user.create({ data: { email: `${stamp}@example.invalid`, passwordHash: '!' } })
+  const staff = await db.user.create({ data: { email: `staff-${stamp}@example.invalid`, role: 'ADMIN', passwordHash: '!' } })
+  actor.id = staff.id
+  const orderIds = []
+  const campaign = `mail:${stamp}`
+  const order = async (label, amountMinor, currency, status, tag = campaign) => {
+    const paid = status === 'PAID' || status === 'REFUNDED'
+    const row = await db.order.create({ data: { userId: user.id, status: paid ? status : 'PENDING', totalAmount: Number(amountMinor), totalMinor: amountMinor, currency, checkoutCampaign: tag,
+      invoice: { create: { userId: user.id, number: `${stamp}-${label}`, totalMinor: amountMinor, currency, status, paidAt: paid ? now : null } },
+    }, include: { invoice: true } })
+    orderIds.push(row.id)
+    return row
+  }
+  try {
+    const paid = await order('paid', 1000n, 'IRT', 'PAID')
+    const full = await order('full', 800n, 'IRT', 'REFUNDED')
+    await order('usd', 375n, 'USD', 'PAID')
+    await order('unpaid', 500n, 'IRT', 'UNPAID')
+    await order('untagged', 600n, 'IRT', 'PAID', null)
+    const creditFor = async (row, slug, amountMinor) => db.payment.create({ data: { userId: user.id, orderId: row.id, invoiceId: row.invoice.id,
+      provider: 'WALLET', eventKey: `store-adjustment:ALTERNATIVE_PRICE:${row.id}:${slug}`, status: 'REFUNDED', amountMinor: -amountMinor, currency: 'IRT', createdAt: now,
+    } })
+    await creditFor(paid, '1', 200n)
+    await creditFor(full, '2', 100n)
+    const paidBack = await db.walletTx.create({ data: { userId: user.id, orderId: paid.id, invoiceId: paid.invoice.id, type: 'REFUND', currency: 'IRT', amount: 150, amountMinor: 150n } })
+    await db.returnRequest.createMany({ data: [
+      { orderId: paid.id, userId: user.id, number: `${stamp}-credited`, status: 'REFUNDED', requestedMinor: 150n, refundMinor: 150n, refundedAt: now, walletTxId: paidBack.id, currency: 'IRT' },
+      { orderId: paid.id, userId: user.id, number: `${stamp}-unfinished`, status: 'REFUNDED', requestedMinor: 100n, refundMinor: 100n, refundedAt: now, currency: 'IRT' },
+    ] })
+    const { storeCampaignReport } = load('src/modules/analytics/server/store-campaign-report.ts')
+    const report = await storeCampaignReport(7, now)
+    assert.deepEqual(report.rows.filter(row => row.campaign === campaign), [
+      { campaign, currency: 'IRT', orders: 2, grossMinor: '1800', refundMinor: '1150', netMinor: '650' },
+      { campaign, currency: 'USD', orders: 1, grossMinor: '375', refundMinor: '0', netMinor: '375' },
+    ])
+    const { storeCampaignTag } = load('src/modules/analytics/domain/store-campaign.ts')
+    assert.equal(storeCampaignTag(campaign.toUpperCase()), campaign)
+    assert.equal(storeCampaignTag(campaign + '\n'), null)
+
+    const opportunity = await db.crmOpportunity.create({ data: { userId: user.id, assigneeId: staff.id, stage: 'PROPOSAL', title: stamp } })
+    await db.storeQuotation.create({ data: { userId: user.id, createdById: staff.id, title: stamp, token: stamp, subtotalMinor: 1000n, currency: 'IRT',
+      orderId: paid.id, expiresAt: new Date(+now + day), convertedAt: now, status: 'CONVERTED', lines: '[{}]', crmLink: { create: { opportunityId: opportunity.id, sharedAt: now } },
+    } })
+    const { listOpportunities } = load('src/modules/livechat/server/crm-opportunities/index.ts')
+    const filtered = await listOpportunities(actor, { paidDecision: true, owner: 'mine', page: 1 }, now)
+    const sale = filtered.rows.find(row => row.id === opportunity.id)
+    assert.equal(sale.stage, 'PROPOSAL')
+    assert.deepEqual([sale.sale.state, sale.sale.orderId, sale.sale.needsDecision], ['PAID', paid.id, true])
+    await assert.rejects(() => listOpportunities({ ...actor, permissions: ['tickets.handle'] }, { paidDecision: true, page: 1 }, now), { status: 403 })
+
+    await db.productDelivery.create({ data: { orderId: paid.id, status: 'PACKED', updatedAt: new Date(+now - 2 * day) } })
+    const { listStoreDeliveryAttention } = load('src/modules/fulfillment/server/store-attention.ts')
+    const delivery = (await listStoreDeliveryAttention(now)).rows.find(row => row.orderId === paid.id)
+    assert.deepEqual([delivery.stage, delivery.shipment, delivery.job, delivery.reason], ['PACKED', null, null, 'NO_CONFIRMED_REASON'])
+    await db.ticket.createMany({ data: [
+      { userId: user.id, subject: 'due-soon', department: stamp, slaDueAt: new Date(+now + 30 * 60_000) },
+      { userId: user.id, subject: 'overdue', department: stamp, slaDueAt: new Date(+now - 60_000) },
+      { userId: user.id, subject: 'answered', department: stamp, firstResponseAt: now, slaDueAt: now },
+      { userId: user.id, subject: 'different-department', department: 'private-' + stamp, slaDueAt: now },
+    ] })
+    const tickets = load('src/modules/support/server/http/admin/tickets/route.ts')
+    const response = await tickets.GET(new NextRequest('https://commercial.invalid/api/admin/tickets?sla=attention'))
+    assert.deepEqual((await response.json()).map(row => [row.subject, row.slaAttention]), [['overdue', 'BREACHED'], ['due-soon', 'DUE_SOON']])
+
+    const page = await db.page.create({ data: { title: stamp, slug: stamp, status: 'DRAFT', content: '<a href="/p/nonexistent-commerce-fixture">missing</a><a href="https://example.invalid">external</a><img src="/art.png" alt="">' } })
+    const { pagePublicationChecklist } = load('src/modules/site/server/page-publication-checklist.ts')
+    const issues = (await pagePublicationChecklist(now)).rows.find(row => row.id === page.id).issues.map(item => item.key)
+    for (const key of ['link-missing', 'link-manual', 'image-alt']) assert.ok(issues.includes(key), key)
+    console.log('Commercial operations: exact campaign net and currencies, CRM financial scope and unchanged stage, evidence, scoped SLA and page checklist passed')
+  } finally {
+    await db.page.deleteMany({ where: { slug: stamp } })
+    await db.ticket.deleteMany({ where: { userId: user.id } })
+    await db.storeQuotation.deleteMany({ where: { token: stamp } })
+    await db.returnRequest.deleteMany({ where: { orderId: { in: orderIds } } })
+    await db.walletTx.deleteMany({ where: { userId: user.id } })
+    await db.payment.deleteMany({ where: { orderId: { in: orderIds } } })
+    await db.invoice.deleteMany({ where: { orderId: { in: orderIds } } })
+    await db.order.deleteMany({ where: { id: { in: orderIds } } })
+    await db.user.deleteMany({ where: { id: { in: [staff.id, user.id] } } })
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => db.$disconnect())

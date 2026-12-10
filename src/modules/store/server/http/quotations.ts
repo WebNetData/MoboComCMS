@@ -11,7 +11,7 @@ import { ShippingError } from '@/modules/shipping/domain/shipping'
 import { createQuotation, cancelQuotation, listQuotations, quotationByToken, quotationPreview } from '@/modules/store/server/quotations'
 import { counterProducts, counterCustomers } from '@/modules/store/server/counter-sales'
 import { executeCheckout } from '@/modules/checkout/server/checkout'
-import { storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
+import { storeCheckoutCampaign, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
 import { readQuotationLines } from '@/modules/store/server/quotations/read'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } })
@@ -59,7 +59,7 @@ export async function POST_checkout(req: NextRequest, context: Context) {
       userId: user.id, email: user.email, lines: readQuotationLines(row.lines), storeQuotation: { id: row.id, fingerprint: body.fingerprint },
       expectedReview: typeof body.expectedReview === 'string' ? body.expectedReview : undefined,
       idempotencyKey: `quotation:${row.id}:customer:${row.userId}`, siteUrl, channel: 'web',
-      checkoutDevice: await storeCheckoutDevice(req.headers), addressId: idOf(body.addressId) || null,
+      checkoutDevice: await storeCheckoutDevice(req.headers), checkoutCampaign: await storeCheckoutCampaign(body.checkoutCampaign, req.headers), addressId: idOf(body.addressId) || null,
       expectedShipping: body.expectedShipping && typeof body.expectedShipping === 'object' ? { carrierId: body.expectedShipping.carrierId, feeMinor: body.expectedShipping.feeMinor, currency: body.expectedShipping.currency, revision: body.expectedShipping.revision } : undefined,
       carrierId: typeof body.carrierId === 'string' ? body.carrierId.slice(0, 30) : null,
       shippingMode: body.shippingMode === 'PICKUP' ? 'PICKUP' : 'SHIP',

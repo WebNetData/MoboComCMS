@@ -8,3 +8,11 @@ export function ticketSlaState(ticket: { status: string; firstResponseAt: Date |
   if (!ticket.slaDueAt) return 'UNSET'
   return ticket.slaDueAt.getTime() < now.getTime() ? 'BREACHED' : 'DUE'
 }
+
+const FIRST_RESPONSE_WARNING_MS = 2 * 60 * 60_000
+export const firstResponseAttentionEnd = (now: Date) => new Date(now.getTime() + FIRST_RESPONSE_WARNING_MS)
+
+export function ticketSlaAttention(ticket: Parameters<typeof ticketSlaState>[0], now: Date) {
+  const status = ticketSlaState(ticket, now)
+  return status === 'BREACHED' ? 'BREACHED' : status === 'DUE' && ticket.slaDueAt! <= firstResponseAttentionEnd(now) ? 'DUE_SOON' : null
+}

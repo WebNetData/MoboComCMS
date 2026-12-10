@@ -8,6 +8,8 @@ import { storeFunnelInput } from '@/modules/analytics/domain/store-funnel'
 import { storeFunnelReport } from '@/modules/analytics/server/store-funnel-report'
 import { isModuleEnabled, moduleGuard } from '@/extensions/server/modules'
 import { logEvent } from '@/platform/observability/logger'
+import { currentAdminHasPermission } from '@/modules/identity/server/access'
+import { storeCampaignReport } from '@/modules/analytics/server/store-campaign-report'
 
 /** POST /api/analytics/collect — text/plain JSON { p: path, r: referrer, u: utm_source } from sendBeacon. */
 export async function POST_collect(req: NextRequest) {
@@ -31,10 +33,19 @@ export async function POST_collect(req: NextRequest) {
 /** GET /api/admin/analytics?days=30 */
 export async function GET_admin(req: NextRequest) {
   const detail = req.nextUrl.searchParams.get('funnel') === '1'
-  const g = await adminGuard(req, 'analytics', detail ? ['analytics.view'] : ['analytics.view', 'dashboard.view'])
+  const campaigns = req.nextUrl.searchParams.get('campaigns') === '1'
+  const g = await adminGuard(req, 'analytics', detail || campaigns ? ['analytics.view'] : ['analytics.view', 'dashboard.view'])
   if ('response' in g) return g.response
   const days = Number(req.nextUrl.searchParams.get('days'))
   if (![7, 30, 90].includes(days) && req.nextUrl.searchParams.has('days')) return err('invalid range')
+  if (campaigns) {
+    if (!currentAdminHasPermission(g.admin, 'orders.manage')) return err('دسترسی مدیریت سفارش لازم است', 403)
+    const off = await moduleGuard('store')
+    if (off) return off
+    const page = Number(req.nextUrl.searchParams.get('page') ?? 1)
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000) return err('شمارهٔ صفحه معتبر نیست')
+    return Response.json(await storeCampaignReport(days || 30, new Date(), page), { headers: { 'cache-control': 'private, no-store' } })
+  }
   if (detail) {
     const off = await moduleGuard('store')
     if (off) return off
@@ -44,5 +55,5 @@ export async function GET_admin(req: NextRequest) {
   }
   const canView = g.admin.roleId == null || !!g.admin.permissions?.includes('analytics.view')
   const canViewStoreFunnel = canView && await isModuleEnabled('store')
-  return ok({ ...await analyticsDashboard(days || 30), canViewStoreFunnel })
+  return ok({ ...await analyticsDashboard(days || 30), canViewStoreFunnel, canViewCampaigns: canViewStoreFunnel && currentAdminHasPermission(g.admin, 'orders.manage') })
 }
