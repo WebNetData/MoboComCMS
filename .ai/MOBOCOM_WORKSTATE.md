@@ -1,6 +1,6 @@
 ## MoboCom Unified parent theme — 2026-12-11
 
-The bundled library now offers the optional MoboCom Unified design across the public site and the Account, Admin, Cloud and Pay merchant workspaces. [Design contract and local evidence](../docs/specs/section-theme-assignments/MOBOCOM_UNIFIED.md).
+The bundled library offers the public MoboCom Unified parent theme based on the owner's document (9).html. It owns its header, home and footer. [Design contract and local evidence](../docs/specs/section-theme-assignments/MOBOCOM_UNIFIED.md).
 
 ## Hosted subscription pilot — 2026-12-11
 

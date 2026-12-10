@@ -1,7 +1,5 @@
 'use client'
 
-import AppearanceDock from '@/components/shell/AppearanceDock'
-
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import Link from '@/components/AppLink'
@@ -12,7 +10,7 @@ import { usePathname } from '@/platform/routing/navigation'
 import { useShellGroups } from '@/components/shell/ShellNav'
 import CloudNavigation from './cloud-navigation'
 import CloudDrawer from './cloud-drawer'
-import { cloudDashboardPath, cloudGroups, cloudMenuLabel } from './cloud-menu'
+import { cloudDashboardPath, cloudMenuLabel } from './cloud-menu'
 import scroll from '@/components/shell/WorkspaceScroll.module.css'
 import s from './cloud-shell.module.css'
 
@@ -42,7 +40,7 @@ export default function CloudShell({ children, locale, theme, name }: { children
 
   return <div className={`${s.shell} ${scroll.shell}`} dir="rtl">
     <a href="#cloud-content" className={s.skip}>رفتن به محتوای پنل</a>
-    <header className={s.header} data-workspace-part="header">
+    <header className={s.header}>
       <div className={s.headerStart}>
         <button type="button" className={`${s.control} ${s.menuToggle}`} aria-label="باز کردن منوی پنل ابری" aria-expanded={open} aria-controls="cloud-mobile-navigation" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           <Icon name="menu" size={22} />
@@ -58,7 +56,7 @@ export default function CloudShell({ children, locale, theme, name }: { children
         <ThemeLangControls locale={locale} theme={theme} compact />
       </div>
     </header>
-    <aside className={s.sidebar} data-workspace-part="rail" aria-label="منوی کناری پنل ابری">
+    <aside className={s.sidebar} aria-label="منوی کناری پنل ابری">
       <Link href={cloudDashboardPath} className={s.brand}>
         <span className={s.mark}><Icon name="cloud" size={21} /></span>
         <strong dir="auto">{name}</strong>
@@ -66,10 +64,7 @@ export default function CloudShell({ children, locale, theme, name }: { children
       <CloudNavigation path={path} choice={groups.choice} onToggle={groups.toggle} />
       <CloudAccount />
     </aside>
-    <main id="cloud-content" className={s.content} data-workspace-part="content" tabIndex={-1}>{children}</main>
-    <AppearanceDock label="میان‌برهای پنل ابری" path={path}
-      links={cloudGroups.flatMap(group => group.items)}
-      priority={[cloudDashboardPath, cloudDashboardPath + '/services', cloudDashboardPath + '/wallet', cloudDashboardPath + '/support']} />
+    <main id="cloud-content" className={s.content} tabIndex={-1}>{children}</main>
     <CloudDrawer open={open} onClose={close} name={name}>
       <CloudNavigation path={path} choice={groups.choice} onToggle={groups.toggle} onNavigate={close} shown={open} />
       <CloudAccount onNavigate={close} />

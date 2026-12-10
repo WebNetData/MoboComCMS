@@ -112,7 +112,7 @@ export default function DashboardHome({ children }: { children?: ReactNode }) {
       </div>}
     </section>
 
-    <nav data-dashboard-part="shortcuts" className="ud-quick" aria-label="دسترسی سریع"><h2 className="mcu-shortcuts-title">دسترسی سریع</h2>{quick.map((q) => <Link key={q.href} href={q.href}><span><Icon name={q.icon} size={18} /></span>{q.label}</Link>)}</nav>
+    <nav data-dashboard-part="shortcuts" className="ud-quick" aria-label="دسترسی سریع">{quick.map((q) => <Link key={q.href} href={q.href}><span><Icon name={q.icon} size={18} /></span>{q.label}</Link>)}</nav>
 
     <div className="ud-kpis" data-dashboard-part="metrics">
       <Link href="/dashboard/wallet" className="ud-kpi is-wallet">

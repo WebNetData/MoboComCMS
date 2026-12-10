@@ -1,8 +1,5 @@
 'use client'
 
-import AppearanceDock from '@/components/shell/AppearanceDock'
-import { merchantGroups } from './merchant-menu'
-
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import Link from '@/components/AppLink'
@@ -41,19 +38,16 @@ export default function MerchantShell({ children, locale, theme }: { children: R
   const account = { name: session?.user?.name || '', email: session?.user?.email || '', image: session?.user?.image || '', authenticated: status === 'authenticated' }
   return <div className={`${s.shell} ${scroll.shell}`} dir="rtl">
     <a href="#merchant-content" className={s.skip}>رفتن به محتوای پنل</a>
-    <header className={s.header} data-workspace-part="header">
+    <header className={s.header}>
       <Link href="/pay/merchant" className={s.brand}><span className={s.mark}><Icon name="card" size={23} /></span><bdi>MoboCom Pay</bdi></Link>
       <div className={s.tools}><Link href="/pay/merchant/support" className={s.supportLink} aria-label="پشتیبانی موبوکام‌پی"><Icon name="ticket" size={18} /></Link><ThemeLangControls locale={locale} theme={theme} compact /><Link href="/dashboard/profile" className={s.accountLink} aria-label="تنظیمات حساب موبوکام"><span className={s.avatar} aria-hidden="true"><ProfilePortrait image={account.image} name={account.name || account.email || 'موبوکام'} /></span></Link>
         <button type="button" className={s.menuToggle} aria-label="باز کردن منوی پذیرندگان" aria-expanded={open} aria-controls="merchant-mobile-navigation" aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="menu" size={22} /></button>
       </div>
     </header>
     <div className={s.workspace}>
-      <aside className={s.sidebar} data-workspace-part="rail" aria-label="منوی کناری پذیرندگان"><div className={s.sidebarInner}><div className={s.sidebarHeading}><span className={s.sidebarSymbol}><Icon name="card" size={20} /></span><strong>پنل پذیرندگان</strong></div>{navigation}<MerchantAccount {...account} /></div></aside>
-      <main id="merchant-content" className={s.content} data-workspace-part="content" tabIndex={-1}>{children}</main>
+      <aside className={s.sidebar} aria-label="منوی کناری پذیرندگان"><div className={s.sidebarInner}><div className={s.sidebarHeading}><span className={s.sidebarSymbol}><Icon name="card" size={20} /></span><strong>پنل پذیرندگان</strong></div>{navigation}<MerchantAccount {...account} /></div></aside>
+      <main id="merchant-content" className={s.content} tabIndex={-1}>{children}</main>
     </div>
-    <AppearanceDock label="میان‌برهای پنل پذیرندگان" path={path}
-      links={merchantGroups.flatMap(group => group.items)}
-      priority={['/pay/merchant', '/pay/merchant/payments', '/pay/merchant/settlements', '/pay/merchant/support']} />
     <MerchantDrawer open={open} onClose={close}><MerchantNavigation path={path} choice={groups.choice} onToggle={groups.toggle} onNavigate={close} shown={open} /><MerchantAccount {...account} onNavigate={close} /></MerchantDrawer>
   </div>
 }

@@ -30,13 +30,13 @@ export default function DefaultSiteFooter({ navPages }: ThemeFooterProps) {
   return <>
     <PluginOutlet slot="site.before-footer" site={site} locale={locale} />
     <footer className={`site-footer ${styles.footer}`} aria-label={L('پایین صفحه', 'Site footer')} data-testid="site-footer">
-      <div className={styles.shell} data-footer-part="shell">
+      <div className={styles.shell}>
         <div className={styles.ambient} aria-hidden="true"><span /><span /><span /></div>
-        <section className={styles.intro} data-footer-part="intro" aria-labelledby={titleId}>
+        <section className={styles.intro} aria-labelledby={titleId}>
           <div className={styles.introCopy}><span className={styles.eyebrow}><Icon name="sparkles" size={17} />{translate(getFooterCopy(site.copy, 'eyebrow'), locale)}</span><h2 id={titleId}>{translate(getFooterCopy(site.copy, 'headline'), locale)}<span>{translate(getFooterCopy(site.copy, 'headlineDetail'), locale)}</span></h2><p>{translate(site.copyright, locale)}</p></div>
           <div className={styles.introActions}>{(site.footerExplore ?? site.navigation).length > 0 && <Link href={`#${sectionsId}`} className={styles.explore}>{translate(getFooterCopy(site.copy, 'discovery'), locale)}<Icon name="arrow" size={19} /></Link>}<Link href="/dashboard" className={styles.accountLink}><Icon name="user" size={17} />{L('حساب کاربری شما', 'Your account')}</Link></div>
         </section>
-        <div className={styles.grid} data-footer-part="directory">
+        <div className={styles.grid}>
           <div className={styles.identity}>
             <Link href="/" className={styles.brand} aria-label={site.wordmark ? site.brand : undefined} translate="no">
               {site.wordmark ? <Wordmark height={48} className={styles.wordmark} lazy /> : <><span className={styles.mark} aria-hidden="true">{site.logo ? <img src={site.logo} alt="" width={44} height={44} loading="lazy" decoding="async" /> : site.brand.trim().slice(0, 1)}</span><strong>{site.brand}</strong></>}
@@ -50,8 +50,8 @@ export default function DefaultSiteFooter({ navPages }: ThemeFooterProps) {
           <div className={styles.accountColumn}><FooterNav title={L('فضای شخصی شما', 'Your space')} links={account} /><div className={styles.help}><span className={styles.helpIcon}><Icon name="chat" size={22} /></span><h3>{translate(getFooterCopy(site.copy, 'supportTitle'), locale)}</h3><p>{translate(getFooterCopy(site.copy, 'supportBody'), locale)}</p><Link href="/dashboard/tickets">{translate(getFooterCopy(site.copy, 'supportAction'), locale)}<Icon name="arrow" size={17} /></Link></div></div>
         </div>
         <TrustSeals className={styles.seals} />
-        <div className={styles.bottom} data-footer-part="legal"><div className={styles.legal}><span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} <b translate="no">{site.brand}</b></span><span>{L('همراه لحظه‌های دیجیتال شما.', 'For your everyday digital life.')}</span></div><FooterBackToTop label={L('بازگشت به بالا', 'Back to top')} /></div>
-        <div className={styles.wordArt} data-footer-part="wordmark" aria-hidden="true" translate="no">{site.brand}</div>
+        <div className={styles.bottom}><div className={styles.legal}><span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} <b translate="no">{site.brand}</b></span><span>{L('همراه لحظه‌های دیجیتال شما.', 'For your everyday digital life.')}</span></div><FooterBackToTop label={L('بازگشت به بالا', 'Back to top')} /></div>
+        <div className={styles.wordArt} aria-hidden="true" translate="no">{site.brand}</div>
       </div>
     </footer>
     <PluginOutlet slot="site.after-footer" site={site} locale={locale} />

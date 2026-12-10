@@ -25,7 +25,6 @@ import BrandMark from '@/components/BrandMark'
 import BrandLockup, { Wordmark } from '@/components/site/SiteLogo'
 import { QUEUE_PERMISSIONS } from '@/modules/moderation/domain/queue'
 import ShellNav from '@/components/shell/ShellNav'
-import AppearanceDock from '@/components/shell/AppearanceDock'
 import { ControlNavigationProvider } from '@/components/admin/navigation/ControlNavigation'
 import AreaRail from '@/components/admin/navigation/AreaRail'
 import { CONTROL_AREAS, controlAreas, searchControlGroups, type ControlGroup } from '@/components/admin/navigation/groups'
@@ -425,9 +424,6 @@ export default function AdminLayout({ children, sectionTheme }: { children: Reac
           <p className="muted">{L('ماژول مربوط به این صفحه در «افزونه‌ها و ماژول‌ها» خاموش شده است. داده‌ها حذف نشده‌اند و با فعال‌سازی دوباره برمی‌گردند.', 'Its feature module is disabled in Extensions & modules. Nothing was deleted — turning it back on restores everything.')}</p>
           <Link className="btn btn-primary" href="/admin/extensions">{L('مدیریت ماژول‌ها', 'Manage modules')}</Link>
         </div> : children}</ControlNavigationProvider></main>
-        <AppearanceDock label={L('میان‌برهای مدیریت', 'Admin shortcuts')} path={pathname}
-          links={controls.flatMap(group => group.items)}
-          priority={['/admin', '/admin/orders', '/admin/moderation', '/admin/studio']} />
       </div>
     </SectionThemeFrame>
     </AiPageProvider>
