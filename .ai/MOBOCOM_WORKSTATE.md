@@ -1,3 +1,7 @@
+## Store dispatch readiness — 2026-12-10
+
+The Store launch card now reads the saved Shipping carrier mode and exposes a direct path to the quote simulator. [Contract and verification](../docs/specs/commercial-growth/SHIPPING_READINESS.md#dispatch-in-the-store-launch-card).
+
 ## Commercial marketing desks — 2026-12-10
 
 The Store marketing suite adds focused read-side controls and displays cart estimates per currency. [Scope and verification](../docs/specs/commercial-growth/MARKETING_DESKS.md).
