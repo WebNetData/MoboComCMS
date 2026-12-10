@@ -233,7 +233,8 @@ export async function GET_admin(req: NextRequest) {
   if ('response' in g) return g.response
   const params = req.nextUrl.searchParams
   const section = params.get('section') || 'dashboard'
-  if (section === 'reports') return ok(await reportQueue(params.get('status') || 'OPEN'))
+  if (section === 'reports') return ok(await reportQueue(params.get('status') || 'OPEN',
+    ['q', 'reason', 'target', 'sort', 'page'].some(key => params.has(key)) ? params : undefined))
   if (section === 'posts') return ok(await moderationPosts({ q: params.get('q') || '', status: params.get('status') || '', page: Number(params.get('page')) || 1 }))
   if (section === 'people') return ok(await verificationList({ q: params.get('q') || '', verified: params.get('verified') || '', page: Number(params.get('page')) || 1 }))
   return ok(await communityDashboard())

@@ -657,6 +657,9 @@ Keep this file concise. Record only durable architecture facts that prevent repe
 
 ## Modules
 
+The shipment desk, pickup queue, expert inbox and community report queue
+extend their existing owners. See [commercial customer operations](../specs/commercial-growth/CUSTOMER_OPERATIONS.md).
+
 The admin comment, import, stock and webhook queues extend their existing
 owners. See [commercial content operations](../specs/commercial-growth/CONTENT_OPERATIONS.md).
 
