@@ -62,7 +62,7 @@ export default function PurchaseRefund({ onRefund }: { onRefund: () => void }) {
   if (!access?.allowed) return null
   return <section className="sa-card" aria-labelledby="platform-refund-heading" aria-busy={busy}>
     <div className="sa-card-head"><h2 id="platform-refund-heading">لغو و بازپرداخت اشتراک پایه</h2></div>
-    <p className="sa-hint">برای خرید اولیه‌ای که فعال یا تحویل نشده است، رسید و درخواست پشتیبانی مشتری را بازبینی کنید.</p>
+    <p className="sa-hint">برای خرید اولیه‌ای که دامنه‌اش فعال نشده و سایتش تحویل داده نشده است، رسید و درخواست پشتیبانی مشتری را بازبینی کنید.</p>
     <form className="sa-form" onSubmit={inspect}>
       <div className="sa-grid">
         <label className="sa-field">شناسهٔ رسید<input className="input" dir="ltr" inputMode="numeric" required maxLength={10} value={receiptId} disabled={busy}

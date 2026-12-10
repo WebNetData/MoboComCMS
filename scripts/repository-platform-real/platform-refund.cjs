@@ -29,16 +29,18 @@ async function run({ make, get, fixture, buy, money, account, note }) {
     assert.equal(result.status(), 200)
     assert.equal((await result.json()).refund.amountToman, '8000000')
     await expect(region.getByText(/^اشتراک لغو شد و اعتبار با تراکنش/)).toBeVisible()
+    await operator.p.setViewportSize({ width: 390, height: 844 })
     await region.getByRole('button', { name: 'بازبینی بازپرداخت' }).click()
     await expect(region.getByText('بازپرداخت قبلاً در کیف پول ثبت شده است.')).toBeVisible()
     await expect(submit).toHaveCount(0)
+    assert.ok(await region.evaluate(element => element.scrollWidth <= element.clientWidth), 'refund panel overflows on mobile')
   } finally { await operator.close() }
 
   const owned = await get('yearly', '/api/repo/mine')
   assert.equal(owned.licenses.find(row => row.id === purchase.receipt.licenseId).status, 'REVOKED')
   assert.equal(account(money(), 'yearly'), '160000000')
   assert.equal((await get('yearly', '/api/repo/platform/purchases')).total, 1)
-  note('platform-refund-real-operator-and-wallet', { confirmationStatus: 200, walletRestored: true, originalReceiptPreserved: true })
+  note('platform-refund-real-operator-and-wallet', { confirmationStatus: 200, walletRestored: true, originalReceiptPreserved: true, mobileReview: true })
 }
 
 module.exports = { run }
