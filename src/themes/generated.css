@@ -1700,6 +1700,7 @@ html[data-design="mobocom-unified"] body:has(.mcu-public-chrome) :is(.mm-bar, .p
 
 @media (max-width: 760px) {
   .mcu-public-chrome .mb-header-bar { min-block-size: 62px; }
+  .mcu-public-chrome .mb-header .mb-brand { flex: 1 1 auto; gap: 7px; }
   .mcu-public-chrome .mb-brand-copy small { display: none; }
   .mcu-public-chrome .mb-brand-copy strong { font-size: .96rem; }
   .mcu-lead { min-block-size: auto; }
@@ -1740,6 +1741,24 @@ html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme
   background-image: repeating-linear-gradient(135deg, transparent 0 25px, #81ceff16 25px 26px), radial-gradient(ellipse at 22% 10%, #2782b7, transparent 62%), linear-gradient(125deg, #0b1c34, #153a63);
 }
 html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud-hero-copy h1 { font-size: clamp(1.2rem, 2.6vw, 2rem); }
+.mcu-shortcuts-title { display: none; }
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: clamp(10px, 1.5vw, 17px);
+  border: 1px solid var(--mcu-keyline);
+  border-radius: var(--mcu-radius);
+  background: var(--mcu-wash);
+}
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .mcu-shortcuts-title {
+  display: block;
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 780;
+}
 html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud-quick > a {
   min-block-size: 52px;
   background: var(--card);
@@ -1792,13 +1811,8 @@ html[data-design="mobocom-unified"] :is([data-section-theme-target="cloud"], [da
   }
   html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud > :not(.ud-hero, .ud-quick) { grid-column: 1 / -1; }
   html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud > .ud-quick {
-    align-content: start;
+    align-self: start;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-    padding: 12px;
-    border: 1px solid var(--mcu-keyline);
-    border-radius: var(--mcu-radius);
-    background: var(--mcu-wash);
   }
   html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud-hero-body {
     align-items: center;
@@ -1847,7 +1861,11 @@ html[data-design="mobocom-unified"] :is([data-section-theme-target="cloud"], [da
     padding-block-end: calc(76px + env(safe-area-inset-bottom, 0px));
     scroll-padding-block-end: calc(76px + env(safe-area-inset-bottom, 0px));
   }
-  html[data-design="mobocom-unified"] body:has(.mu-player, .fx-dock, .promo-slot.is-sticky, .pwa-chip, .compare-tray, .dash-savebar, .mobile-drawer:not([hidden]), [role="dialog"][aria-modal="true"]) .mcu-dock {
+  html[data-design="mobocom-unified"] body:has(
+    .mu-player, .fx-dock, .promo-slot.is-sticky, .pwa-chip[data-placement="ready"], .cmp-tray,
+    .sx-cart-sticky, .wl-foot, .dash-savebar, .sh-sticky-save, .st-savebar, .apx-savebar,
+    .mobile-drawer:not([hidden]), dialog:modal, [role="dialog"][aria-modal="true"]
+  ) .mcu-dock {
     visibility: hidden;
   }
 }
