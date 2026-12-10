@@ -1,0 +1,33 @@
+{
+  "id": "mobocom-unified",
+  "name": "MoboCom Unified",
+  "description": "قالب مادر آبی موبوکام برای سایت عمومی و پیشخوان‌های حساب، مدیریت، ابر و پذیرندگان پرداخت",
+  "version": "1.0.0",
+  "kind": "theme",
+  "apiVersion": 1,
+  "capabilities": ["ui"],
+  "design": {
+    "id": "mobocom-unified",
+    "name": "موبوکام یکپارچه",
+    "description": "خانوادهٔ روشن و تیرهٔ آبی موبوکام با صفحهٔ اول رسانه‌ای و پیشخوان‌های هماهنگ؛ قابل استفاده به‌عنوان پایهٔ قالب‌های فرزند",
+    "version": "1.0.0",
+    "radius": 20,
+    "colors": {
+      "background": "#070F1D",
+      "surface": "#101C30",
+      "accent": "#41BAFF",
+      "text": "#EEF5FF",
+      "muted": "#ACBBD2",
+      "border": "#2A3D57"
+    },
+    "lightColors": {
+      "background": "#F3F7FC",
+      "surface": "#FFFFFF",
+      "accent": "#167CE9",
+      "text": "#111C2E",
+      "muted": "#465873",
+      "border": "#D8E4F0"
+    }
+  },
+  "requiresCore": "^1.0.0"
+}

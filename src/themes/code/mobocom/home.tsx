@@ -1,7 +1,9 @@
 import Link from '@/platform/routing/Link'
 import { ThemePlanCards, ThemePublicForm, themeFormatAmount, themeImage, themeImageSet, type ThemeHomeProps } from '@/themes/sdk/server'
 import type { ThemeServerModule } from '@/themes/types'
+import type { ComponentType } from 'react'
 import HomeHero from './home/hero'
+import type { HomeProps } from './home/discovery'
 import ServiceDirectory from './home/service-directory'
 import Icon from './icons'
 
@@ -22,11 +24,11 @@ const SHOWCASE: { kind: Showcase['kind']; href: string; fa: string; en: string; 
  * copy, visibility); links into switched-off modules are dropped so the page
  * never advertises a section that returns 404.
  */
-function MobocomHome(props: ThemeHomeProps) {
-  return <main className="mb-home" data-presentation="universe" id="main-content">{props.site.sections.filter(section => section.enabled).map(section => <MobocomSection key={section.id} section={section} {...props}/>)}</main>
+export function MobocomHome({ Hero = HomeHero, ...props }: ThemeHomeProps & { Hero?: ComponentType<HomeProps> }) {
+  return <main className="mb-home" data-presentation="universe" id="main-content">{props.site.sections.filter(section => section.enabled).map(section => <MobocomSection key={section.id} section={section} Hero={Hero} {...props}/>)}</main>
 }
 
-function MobocomSection({ section, site, locale, data }: ThemeHomeProps & { section: Section }) {
+function MobocomSection({ section, site, locale, data, Hero }: ThemeHomeProps & { section: Section; Hero: ComponentType<HomeProps> }) {
   const fa = locale === 'fa'
   const L = (faText: string, en: string) => site.copy?.[en]?.[locale] || (fa ? faText : en)
   const T = (value: LocalText) => value[locale] || value.fa || value.en
@@ -39,7 +41,7 @@ function MobocomSection({ section, site, locale, data }: ThemeHomeProps & { sect
 
   switch (section.kind) {
     case 'hero':
-      return <HomeHero section={section} site={site} locale={locale} data={data}/>
+      return <Hero section={section} site={site} locale={locale} data={data}/>
     case 'services':
       return <ServiceDirectory section={section} site={site} locale={locale} data={data}/>
     case 'products':

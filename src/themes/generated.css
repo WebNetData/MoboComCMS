@@ -1408,6 +1408,180 @@ html[data-theme="dark"] .mb-home[data-presentation="universe"] { --home-depth: 0
 }
 
 
+/* theme: mobocom-unified */
+/* One palette for public chrome and inherited workspaces. Site Studio supplies the colors. */
+html[data-design="mobocom-unified"] {
+  --mu-radius: var(--site-radius, 20px);
+  --mu-radius-small: calc(var(--mu-radius) * .65);
+  --mu-keyline: color-mix(in srgb, var(--primary) 17%, var(--border));
+  --mu-wash: color-mix(in srgb, var(--primary) 8%, var(--card));
+  --mu-elevation: 0 18px 46px -33px color-mix(in srgb, var(--text) 45%, transparent);
+  --mu-content: min(1320px, 100% - 48px);
+  --mb-radius: var(--mu-radius);
+  --mb-radius-sm: var(--mu-radius-small);
+  --mb-shadow: var(--mu-elevation);
+  --mb-hair: 1px solid var(--border);
+  --mb-soft: var(--mu-wash);
+  --mb-gold: #e8a93a;
+  --mb-chrome: var(--mu-content);
+}
+
+html[data-design="mobocom-unified"] .mb-container { width: var(--mu-content); }
+html[data-design="mobocom-unified"] .mb-header-bar { border-color: var(--mu-keyline); }
+html[data-design="mobocom-unified"] .mb-navbar-inner { column-gap: 6px; }
+html[data-design="mobocom-unified"] .mb-nav-entry { border-radius: var(--mu-radius-small); }
+html[data-design="mobocom-unified"] .mb-nav-entry[aria-current="page"] { background: var(--mu-wash); }
+
+.mu-hero {
+  padding-block: clamp(24px, 4vw, 58px) clamp(36px, 6vw, 86px);
+}
+
+.mu-lead {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
+  align-items: center;
+  gap: clamp(24px, 4.2vw, 66px);
+  padding: clamp(24px, 4vw, 62px);
+  isolation: isolate;
+  border: 1px solid var(--mu-keyline);
+  border-radius: calc(var(--mu-radius) + 10px);
+  background: linear-gradient(144deg, var(--card) 20%, var(--mu-wash) 100%);
+  box-shadow: var(--mu-elevation);
+}
+
+.mu-lead::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: linear-gradient(to right, var(--mu-keyline) 1px, transparent 1px), linear-gradient(to bottom, var(--mu-keyline) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: .4;
+  mask-image: radial-gradient(ellipse at 50% 70%, #000 0, transparent 72%);
+  content: '';
+  pointer-events: none;
+}
+
+.mu-intro, .mu-visual { min-inline-size: 0; }
+.mu-eyebrow { display: flex; align-items: center; gap: .55rem; margin-block: 0 16px; color: var(--accent-ink); font-size: .86rem; font-weight: 750; }
+.mu-eyebrow > span { inline-size: 8px; block-size: 8px; flex: none; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 4px var(--mu-wash); }
+.mu-intro h1 { margin: 0; color: var(--text); font-size: clamp(2.15rem, 4.4vw, 4.5rem); font-weight: 900; line-height: 1.29; overflow-wrap: anywhere; text-wrap: balance; }
+.mu-intro h1 span { display: block; }
+.mu-intro h1 span + span { color: var(--accent-ink); }
+.mu-description { max-inline-size: 47ch; margin-block: 20px 24px; color: var(--muted); font-size: clamp(.95rem, 1.45vw, 1.14rem); line-height: 1.9; }
+
+.mu-intro .mu-search {
+  margin-block: 0;
+  max-inline-size: 100%;
+  min-block-size: 56px;
+  padding-inline: 14px 5px;
+  gap: 8px;
+  color: var(--accent-ink);
+  border: 1px solid var(--mu-keyline);
+  border-radius: var(--mu-radius-small);
+  background: var(--card);
+  box-shadow: var(--mu-elevation);
+}
+.mu-search > button { border-radius: calc(var(--mu-radius-small) - 3px); }
+.mu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-block-start: 20px; }
+.mu-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-block-size: 44px; padding: 8px 18px; border: 1px solid var(--mu-keyline); border-radius: var(--mu-radius-small); font-size: .9rem; font-weight: 750; }
+.mu-actions .mu-primary { color: var(--on-primary); border-color: transparent; background: var(--primary); }
+.mu-actions .mu-secondary { color: var(--accent-ink); background: var(--card); }
+
+.mu-visual { display: grid; gap: 12px; }
+.mu-feature, .mu-atlas { position: relative; display: grid; aspect-ratio: 1.62; overflow: hidden; isolation: isolate; border-radius: var(--mu-radius); background: #0a162b; color: #eef5ff; }
+.mu-feature > img { inline-size: 100%; block-size: 100%; max-block-size: 100%; object-fit: cover; }
+.mu-home .mu-feature { color: #eef5ff; }
+.mu-feature-caption {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 42px 18px 17px;
+  background: linear-gradient(0deg, #030b18 4%, #071326d9 62%, #07132600);
+}
+.mu-feature-caption > span { min-inline-size: 0; display: grid; gap: 4px; }
+.mu-feature-caption b { font-size: clamp(1.05rem, 2vw, 1.55rem); overflow-wrap: anywhere; }
+.mu-feature-caption small { color: #d3e2f5; }
+.mu-feature-caption > svg { flex: none; }
+
+.mu-atlas { place-items: center; background: radial-gradient(circle at 50% 35%, #153b61 0, #0d2542 47%, #071421 100%); }
+.mu-atlas::after { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 48% 46%, transparent 20%, #07142188 100%); content: ''; }
+.mu-atlas img { position: absolute; inset-block-start: 0; inline-size: 79%; block-size: auto; opacity: .79; object-fit: contain; }
+.mu-atlas-name { position: absolute; z-index: 1; inset-block-end: 12%; inset-inline: 10%; color: #eef5ff; font-size: clamp(1.2rem, 4.2vw, 3.75rem); font-weight: 850; text-align: center; letter-spacing: .03em; overflow-wrap: anywhere; }
+
+.mu-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mu-quick a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-block-size: 53px; padding: 6px 8px; background: var(--card); border: 1px solid var(--mu-keyline); border-radius: var(--mu-radius-small); font-size: .9rem; font-weight: 740; }
+.mu-quick a > span:nth-child(2) { overflow-wrap: anywhere; }
+.mu-quick a > svg { color: var(--accent-ink); }
+.mu-quick-icon { inline-size: 32px; block-size: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--mu-wash); color: var(--accent-ink); }
+.mu-quick a:hover, .mu-actions .mu-secondary:hover { border-color: var(--primary); }
+.mu-lead a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.mu-lead a.mu-feature:focus-visible { outline-color: #41baff; }
+.mu-home .mb-heading h2 { letter-spacing: -.025em; color: var(--text); }
+
+/* Inherited workspaces keep their navigation, breakpoints and explicit Section theme assignments. */
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell,
+html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) {
+  background: var(--bg);
+}
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell .side,
+html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) .side {
+  background: linear-gradient(150deg, var(--card) 0%, var(--mu-wash) 100%);
+  border-inline-end-color: var(--mu-keyline);
+}
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell :is(.dash-top, .mobile-bar),
+html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) :is(.dash-top, .mobile-bar) {
+  background: var(--card);
+  border-block-end-color: var(--mu-keyline);
+}
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell .side-link-active,
+html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) .side-link-active {
+  box-shadow: inset 0 0 0 1px var(--mu-keyline);
+  border-radius: var(--mu-radius-small);
+}
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell .dash-card,
+html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) .sa-card {
+  border-color: var(--mu-keyline);
+  border-radius: var(--mu-radius);
+  box-shadow: var(--mu-elevation);
+}
+html[data-design="mobocom-unified"] [data-section-theme-target="cloud"]:not([data-section-theme]) > div[dir="rtl"] {
+  --cloud-accent: var(--primary);
+  --cloud-menu-ink: var(--accent-ink);
+  --cloud-menu-tint: var(--mu-wash);
+  --cloud-menu-line: var(--mu-keyline);
+  --cloud-ground: var(--bg);
+}
+html[data-design="mobocom-unified"] [data-section-theme-target="pay-merchant"]:not([data-section-theme]) > div[dir="rtl"] {
+  --merchant-panel-radius: var(--mu-radius);
+  --merchant-line: var(--mu-keyline);
+  --merchant-shadow: var(--mu-elevation);
+}
+
+@media (max-width: 860px) {
+  html[data-design="mobocom-unified"] { --mu-content: calc(100% - 32px); }
+  .mu-lead { gap: 18px; }
+  .mu-quick a { font-size: .82rem; }
+}
+@media (max-width: 700px) {
+  .mu-lead { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 20px; }
+  .mu-description { margin-block: 14px 18px; }
+  .mu-feature-caption { padding: 35px 13px 12px; }
+  .mu-quick a { min-block-size: 46px; }
+}
+@media (max-width: 360px) {
+  .mu-lead { padding: 14px; }
+  .mu-actions a { padding-inline: 12px; }
+  .mu-quick a { gap: 5px; }
+  .mu-quick a > svg { display: none; }
+}
+
+
 /* theme: orbital */
 /* MoboComCMS Orbital: shared design foundation. Marketing compositions live in homepage.css. */
 [data-design="orbital"] {
