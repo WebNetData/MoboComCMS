@@ -371,7 +371,12 @@ export async function POST_inventory(req: NextRequest) {
 export async function GET_brands(req: NextRequest) {
   const g = await catalogAdmin(req)
   if ('response' in g) return g.response
-  return ok({ brands: await listBrands() })
+  const p = req.nextUrl.searchParams
+  const filtered = ['q', 'featured', 'usage', 'sort', 'page'].some((key) => p.has(key))
+  return ok(await listBrands(filtered ? {
+    q: p.get('q') || '', featured: p.get('featured') || '', usage: p.get('usage') || '',
+    sort: p.get('sort') || '', page: Number(p.get('page')),
+  } : undefined))
 }
 
 export async function POST_brands(req: NextRequest) {

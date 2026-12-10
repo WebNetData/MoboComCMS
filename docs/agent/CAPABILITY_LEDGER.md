@@ -586,6 +586,10 @@ Content PDF2026-11-05: FUNCTIONAL — eight native Persian designs for registere
 
 # CAPABILITY_LEDGER.md
 
+The December 10 commercial catalog operations slice adds read-side filtering,
+bounded pages and matching totals to purchase orders, brands, newsletter
+campaigns and the media library. See [executed checks and coverage](../specs/commercial-growth/CATALOG_OPERATIONS.md).
+
 Human check2026-11-04: continue Claude’s uncommitted slice in .mobocom/autonomous-foundation / feat/human-check-2026-11-04 from main1b27c884. Existing Identity security/Settings/history/audit owners now provide local proof-of-work, Turnstile compatibility, nine switches, one-use PostgreSQL claims and all affected web clients; OTP entry composes login OR registration. No hosted Actions or production deployment. [Owners, executed checks and remaining limits](handoffs/HUMAN_CHECK.md).
 
 | Capability | Owner | Status | Key files/contracts | Verification | Notes |

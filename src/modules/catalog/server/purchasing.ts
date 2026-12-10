@@ -4,6 +4,7 @@ import { db } from '@/platform/database/prisma'
 import { minorToDecimal, toMinor } from '@/shared/money'
 import { LocationError, itemKey } from '@/modules/catalog/server/locations'
 import { ownItem, createReceipt } from '@/modules/catalog/server/stock-documents'
+import { latinDigits } from '@/shared/text/digits'
 
 type Audit = (tx: Prisma.TransactionClient, id: number) => Promise<void>
 const noAudit: Audit = async () => {}
@@ -79,10 +80,29 @@ const publicPurchase = (row: PurchaseWithLines) => ({
   lines: row.lines.map((line) => ({ id: line.id, itemKey: line.itemKey, productId: line.productId, variantId: line.variantId, name: line.name, quantity: line.quantity, receivedQuantity: line.receivedQuantity, outstanding: line.quantity - line.receivedQuantity, unitCostMinor: line.unitCostMinor.toString() })),
 })
 
-export async function listPurchases(page = 1) {
-  const size = 30, requested = Number(page) || 1, safePage = Number.isSafeInteger(requested) ? Math.max(1, Math.min(100_000, requested)) : 1, skip = (safePage - 1) * size
-  const [rows, total] = await Promise.all([db.stockPurchase.findMany({ orderBy: { id: 'desc' }, skip, take: size, include: { location: { select: { name: true } }, lines: { orderBy: { id: 'asc' } } } }), db.stockPurchase.count()])
-  return { pages: Math.max(1, Math.ceil(total / size)), purchases: rows.map(publicPurchase) }
+export async function listPurchases(requestedPage = 1, filters: { q?: string; status?: string; location?: number; due?: string } = {}, now = new Date()) {
+  const size = 30
+  const where: Prisma.StockPurchaseWhereInput = {}
+  const q = (filters.q || '').trim().slice(0, 100).replace(/[\\%_]/g, '\\$&')
+  if (q) where.OR = [{ supplier: { contains: q, mode: 'insensitive' } }, { number: { contains: latinDigits(q), mode: 'insensitive' } }]
+  if (filters.location && Number.isInteger(filters.location) && filters.location > 0 && filters.location <= 2_147_483_647) where.locationId = filters.location
+  if (filters.status && ['OPEN', 'PARTIAL', 'RECEIVED', 'CANCELLED'].includes(filters.status)) where.status = filters.status
+  if (filters.due === 'overdue' || filters.due === 'week' || filters.due === 'missing') {
+    where.AND = { status: { in: ['OPEN', 'PARTIAL'] } }
+    if (filters.due === 'overdue') where.expectedAt = { lt: now }
+    if (filters.due === 'week') where.expectedAt = { gte: now, lt: new Date(+now + 7 * 86_400_000) }
+    if (filters.due === 'missing') where.expectedAt = null
+  }
+  return db.$transaction(async (tx) => {
+    const total = await tx.stockPurchase.count({ where })
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(requestedPage) || 1))
+    const rows = await tx.stockPurchase.findMany({
+      where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size,
+      include: { location: { select: { name: true } }, lines: { orderBy: { id: 'asc' } } },
+    })
+    return { page, pages, total, purchases: rows.map(publicPurchase) }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }
 
 export async function purchaseDetail(purchaseId: unknown) {

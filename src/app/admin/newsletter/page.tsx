@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useState } from 'react'
-import { Notice, Pager, fa, faDate } from '../store/shared'
+import { Notice, Pager, fa, faDate, useJson } from '../store/shared'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
 
 const RichEditor = dynamic(() => import('@/components/editor/ContentEditor'), { ssr: false, loading: () => <div className="cms-editor-loading" aria-busy="true">…</div> })
@@ -101,14 +101,17 @@ function Editor({ initial, sizes, onDone }: { initial: Draft; sizes: Record<stri
 // ------------------------------------------------------------------ campaigns
 
 function Campaigns({ onEdit }: { onEdit: (draft: Draft) => void }) {
-  const { data, error, reload } = useView<{ campaigns: Campaign[] }>('/api/admin/newsletter?view=campaigns')
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({ q: '', status: '', audience: '', page: '1' })
+  const { data, error, loading, reload } = useJson<{ campaigns: Campaign[]; page: number; pages: number; summary: { total: number; sent: number; failed: number; opens: number; clicks: number; active: boolean } }>(`/api/admin/newsletter?${new URLSearchParams({ view: 'campaign-queue', ...filters })}`)
+  const filter = (patch: Partial<typeof filters>) => setFilters(current => ({ ...current, page: '1', ...patch }))
   const [notice, setNotice] = useState<Tone>(null)
   const [report, setReport] = useState<{ campaign: Campaign; statuses: Record<string, number>; recent: { email: string; status: string; error: string; openedAt: string | null; opens: number; clicks: number }[] } | null>(null)
   useEffect(() => {
-    if (!data?.campaigns.some((row) => row.status === 'SENDING' || row.status === 'SCHEDULED')) return
+    if (!data?.summary.active) return
     const timer = setInterval(() => void reload(), 5000)
     return () => clearInterval(timer)
-  }, [data, reload])
+  }, [data?.summary.active, reload])
   async function act(body: Record<string, unknown>, text: string) {
     const result = await call(body)
     setNotice(result.ok ? { tone: 'ok', text } : { tone: 'error', text: result.error })
@@ -123,20 +126,23 @@ function Campaigns({ onEdit }: { onEdit: (draft: Draft) => void }) {
     const response = await fetch(`/api/admin/newsletter?view=report&id=${id}`, { cache: 'no-store' })
     if (response.ok) setReport(await response.json())
   }
-  if (error) return <Notice tone="error">{error}</Notice>
-  if (!data) return <div className="sa-skeleton" />
-  const sent = data.campaigns.reduce((sum, row) => sum + row.sent, 0)
-  const opens = data.campaigns.reduce((sum, row) => sum + row.opens, 0)
-  const clicks = data.campaigns.reduce((sum, row) => sum + row.clicks, 0)
   return <>
-    <div className="sa-kpis">
-      <div className="sa-kpi"><small>ایمیل‌های ارسال‌شده</small><b className="num">{fa(sent)}</b></div>
-      <div className="sa-kpi"><small>نرخ بازشدن</small><b className="num">{fa(pct(opens, sent))}٪</b></div>
-      <div className="sa-kpi"><small>نرخ کلیک</small><b className="num">{fa(pct(clicks, sent))}٪</b></div>
-      <div className="sa-kpi"><small>کمپین‌ها</small><b className="num">{fa(data.campaigns.length)}</b></div>
-    </div>
+    <form className="sa-toolbar" role="search" aria-label="فیلترهای کمپین خبرنامه" onSubmit={(event) => { event.preventDefault(); filter({ q: search.trim() }) }}>
+      <label className="sa-field"><span>موضوع، پیش‌عنوان یا شناسه</span><input type="search" className="input" maxLength={120} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      <button type="submit" className="btn btn-primary">جست‌وجو</button>
+      <label className="sa-field"><span>وضعیت کمپین</span><select className="select" value={filters.status} onChange={(event) => filter({ status: event.target.value })}><option value="">همه</option>{Object.entries(STATUS).map(([value, [name]]) => <option key={value} value={value}>{name}</option>)}</select></label>
+      <label className="sa-field"><span>گروه گیرندگان</span><select className="select" value={filters.audience} onChange={(event) => filter({ audience: event.target.value })}><option value="">همه</option>{Object.entries(AUDIENCE).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+    </form>
+    {error && <Notice tone="error">{error} <button type="button" className="btn btn-primary btn-sm" onClick={() => void reload()}>تلاش دوباره</button></Notice>}
+    {loading && !data && <div className="sa-skeleton" role="status" aria-label="در حال بارگیری کمپین‌ها" />}
+    {data && <div className="sa-kpis" aria-label="آمار کمپین‌های منطبق">
+      <div className="sa-kpi"><small>ایمیل‌های ارسال‌شده</small><b className="num">{fa(data.summary.sent)}</b><small>{fa(data.summary.failed)} ناموفق</small></div>
+      <div className="sa-kpi"><small>نرخ بازشدن</small><b className="num">{fa(pct(data.summary.opens, data.summary.sent))}٪</b></div>
+      <div className="sa-kpi"><small>نرخ کلیک</small><b className="num">{fa(pct(data.summary.clicks, data.summary.sent))}٪</b></div>
+      <div className="sa-kpi"><small>کمپین‌های منطبق</small><b className="num">{fa(data.summary.total)}</b></div>
+    </div>}
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-    <section className="sa-card sa-table-wrap" tabIndex={0} aria-label="کمپین‌های خبرنامه">
+    {data && <section className="sa-card sa-table-wrap" tabIndex={0} aria-label="کمپین‌های خبرنامه" aria-busy={loading}>
       <table className="data sa-table" style={{ minWidth: 820 }}><thead><tr><th>کمپین</th><th>گیرندگان</th><th>وضعیت</th><th>ارسال</th><th>باز شده</th><th>کلیک</th><th /></tr></thead><tbody>
         {data.campaigns.map((row) => { const [label, tone] = STATUS[row.status] || [row.status, '']; return <tr key={row.id}>
           <td><b>{row.subject}</b><br /><small className="sa-hint">{faDate(row.createdAt)}</small></td>
@@ -155,7 +161,8 @@ function Campaigns({ onEdit }: { onEdit: (draft: Draft) => void }) {
         </tr> })}
         {!data.campaigns.length && <tr><td colSpan={7} className="sa-empty">هنوز کمپینی نساخته‌اید.</td></tr>}
       </tbody></table>
-    </section>
+    </section>}
+    {data && <Pager page={data.page} pages={data.pages} onPage={(page) => filter({ page: String(page) })} />}
     {report && <section className="sa-card sa-table-wrap" tabIndex={0} aria-label="گزارش کمپین خبرنامه">
       <header className="sa-card-head"><h2>گزارش «{report.campaign.subject}»</h2><button type="button" className="btn btn-ghost btn-sm" onClick={() => setReport(null)}>بستن</button></header>
       <p className="sa-hint">ارسال‌شده {fa(report.statuses.SENT || 0)} · در صف {fa(report.statuses.PENDING || 0)} · ناموفق {fa(report.statuses.FAILED || 0)}</p>

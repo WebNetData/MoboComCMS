@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { Prisma } from '@prisma/client'
 import { newsletterToken as token } from '@/modules/mail/server/newsletter-subscription'
 import { db } from '@/platform/database/prisma'
 import { authSecret } from '@/platform/config/env'
@@ -7,7 +8,8 @@ import { getSettings, readJsonSetting, writeJsonSetting } from '@/modules/settin
 import { cleanRichText } from '@/shared/content/sanitize'
 import { deliverableEmail } from '@/modules/mail/domain/mail'
 import { getSmtp, sendMail } from '@/modules/mail/server/mailer'
-import { NewsletterError, batchSize, campaignDocument, normalizeEmail, trackLinks, validateCampaign, type Audience } from '@/modules/mail/domain/newsletter'
+import { AUDIENCES, NewsletterError, batchSize, campaignDocument, normalizeEmail, trackLinks, validateCampaign, type Audience } from '@/modules/mail/domain/newsletter'
+import { latinDigits } from '@/shared/text/digits'
 
 // Newsletter: double opt-in subscribers, campaigns to subscribers / users /
 // customers, sent in small batches by the job scheduler within the site's
@@ -143,6 +145,43 @@ export async function audienceSizes() {
 export async function campaignList() {
   const rows = await db.newsletterCampaign.findMany({ orderBy: { id: 'desc' }, take: 100 })
   return rows.map(({ html, ...row }) => ({ ...row, hasBody: !!html }))
+}
+
+export async function campaignQueue(params: URLSearchParams) {
+  const where: Prisma.NewsletterCampaignWhereInput = {}
+  const q = (params.get('q') || '').trim().slice(0, 120)
+  const number = latinDigits(q).replace(/^#/, '')
+  if (q) {
+    const literal = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: Prisma.QueryMode.insensitive }
+    const id = Number(number)
+    where.OR = [{ subject: literal }, { preheader: literal }]
+    if (/^\d+$/.test(number) && id > 0 && id <= 2_147_483_647) where.OR.push({ id })
+  }
+  const status = params.get('status') || ''
+  if (['DRAFT', 'SCHEDULED', 'SENDING', 'SENT', 'CANCELLED'].includes(status)) where.status = status
+  const audience = params.get('audience') as Audience
+  if (AUDIENCES.includes(audience)) where.audience = audience
+  return db.$transaction(async (tx) => {
+    const size = 25
+    const groups = await tx.newsletterCampaign.groupBy({
+      by: ['status'], where, _count: true, _sum: { sent: true, failed: true, opens: true, clicks: true },
+    })
+    const summary = groups.reduce((totals, group) => ({
+      total: totals.total + group._count,
+      sent: totals.sent + (group._sum.sent ?? 0),
+      failed: totals.failed + (group._sum.failed ?? 0),
+      opens: totals.opens + (group._sum.opens ?? 0),
+      clicks: totals.clicks + (group._sum.clicks ?? 0),
+      active: totals.active || group.status === 'SCHEDULED' || group.status === 'SENDING',
+    }), { total: 0, sent: 0, failed: 0, opens: 0, clicks: 0, active: false })
+    const pages = Math.max(1, Math.ceil(summary.total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
+    const campaigns = await tx.newsletterCampaign.findMany({
+      where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size,
+      select: { id: true, subject: true, preheader: true, audience: true, status: true, scheduledAt: true, startedAt: true, finishedAt: true, total: true, sent: true, failed: true, opens: true, clicks: true, createdAt: true },
+    })
+    return { campaigns, summary, page, pages }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }
 
 export async function campaignGet(id: unknown) {

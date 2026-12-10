@@ -1,3 +1,14 @@
+## Commercial catalog operations — 2026-12-10
+
+Continued from merged PR #592 in `commercial-catalog-operations-20261210`.
+Twenty changes to purchase orders, brands, newsletter campaigns and the media
+library are recorded in the [catalog operations spec](../docs/specs/commercial-growth/CATALOG_OPERATIONS.md).
+The new four-route regression and three existing connected suites passed on fresh
+PostgreSQL as a non-root user. TypeScript, architecture, source and security
+checks passed. The existing `mobocom-local / mobocom-app` on port 3000 has
+the updated files. Edge verified all four panels at 1440 px light and 390 px
+dark with eight passing scoped axe scans.
+
 ## Commercial service quality — 2026-12-10
 
 Continued from merged PR #591 in `commercial-service-quality-20261210`.

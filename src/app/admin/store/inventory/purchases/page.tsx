@@ -57,7 +57,10 @@ function Purchases() {
   const [locationId, setLocationId] = useState(0), [supplier, setSupplier] = useState(''), [expectedAt, setExpectedAt] = useState(''), [note, setNote] = useState(''), [lines, setLines] = useState<DraftLine[]>([])
   const [busy, setBusy] = useState(false), [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null), [page, setPage] = useState(1), [attempt, setAttempt] = useState(0), [showing, setShowing] = useState(0)
   const requestKey = useRef(''), active = (locations || []).filter(row => row.active), target = locationId || active.find(row => row.isDefault)?.id || active[0]?.id || 0
-  const list = useJson<{ pages: number; purchases: Purchase[] }>(`/api/admin/store/purchases?page=${page}&r=${attempt}`)
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({ q: '', status: '', location: '', due: '' })
+  const list = useJson<{ page: number; pages: number; total: number; purchases: Purchase[] }>(`/api/admin/store/purchases?${new URLSearchParams({ ...filters, page: String(page), r: String(attempt) })}`)
+  const filter = (patch: Partial<typeof filters>) => { setFilters(current => ({ ...current, ...patch })); setPage(1) }
   const seed = useJson<{ item: PickedItem }>(productParam ? `/api/admin/store/purchases?product=${encodeURIComponent(productParam)}&variant=${encodeURIComponent(variantParam || '')}` : null)
   const seeded = useRef('')
   useEffect(() => {
@@ -97,10 +100,18 @@ function Purchases() {
     </section>
     {showing > 0 && <PurchaseView key={showing} id={showing} onClose={() => setShowing(0)} onChanged={() => setAttempt(value => value + 1)} />}
     <section className="sa-card" aria-labelledby="st-purchases"><header className="sa-card-head"><h2 id="st-purchases">سفارش‌های خرید</h2></header>
+      <form className="sa-toolbar" role="search" aria-label="فیلترهای سفارش خرید" onSubmit={(event) => { event.preventDefault(); filter({ q: search.trim() }) }}>
+        <label className="sa-field"><span>شماره یا تأمین‌کننده</span><input type="search" className="input" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <button type="submit" className="btn btn-primary">جست‌وجو</button>
+        <label className="sa-field"><span>وضعیت سفارش خرید</span><select className="select" value={filters.status} onChange={(event) => filter({ status: event.target.value })}><option value="">همه</option>{Object.entries(stateLabel).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+        <label className="sa-field"><span>انبار مقصد</span><select className="select" value={filters.location} onChange={(event) => filter({ location: event.target.value })}><option value="">همه</option>{(locations || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+        <label className="sa-field"><span>موعد دریافت</span><select className="select" value={filters.due} onChange={(event) => filter({ due: event.target.value })}><option value="">همه</option><option value="overdue">گذشته</option><option value="week">تا ۷ روز آینده</option><option value="missing">بدون موعد</option></select></label>
+        {list.data && <span className="sa-hint" role="status">{fa(list.data.total)} سفارش</span>}
+      </form>
       {list.error && <Notice tone="error">{list.error}</Notice>}
-      <div className="st-docs">{list.data?.purchases.map(row => <div className="st-doc" key={row.id}><span><b><bdi dir="ltr">{row.number}</bdi></b> · {row.supplier || 'بدون نام تأمین‌کننده'} · {stateLabel[row.status] || row.status}<small>{fa(row.lines.length)} قلم · {money(row.totalCostMinor, row.currency)} · {faDate(row.createdAt, true)}</small></span><button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowing(row.id)}>مشاهده و دریافت</button></div>)}</div>
-      {list.data && !list.data.purchases.length && <p className="sa-empty">هنوز سفارش خرید ثبت نشده است.</p>}
-      {list.data && <Pager page={page} pages={list.data.pages} onPage={setPage} />}
+      <div className="st-docs" aria-busy={list.loading}>{list.data?.purchases.map(row => <div className="st-doc" key={row.id}><span><b><bdi dir="ltr">{row.number}</bdi></b> · {row.supplier || 'بدون نام تأمین‌کننده'} · {stateLabel[row.status] || row.status}<small>{row.location} · {fa(row.lines.length)} قلم · {money(row.totalCostMinor, row.currency)} · {faDate(row.createdAt, true)}</small>{row.expectedAt && <small>موعد دریافت {faDate(row.expectedAt)}</small>}</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowing(row.id)}>مشاهده و دریافت</button></div>)}</div>
+      {list.data && !list.data.purchases.length && <p className="sa-empty">سفارش خریدی با این فیلترها پیدا نشد.</p>}
+      {list.data && <Pager page={list.data.page} pages={list.data.pages} onPage={setPage} />}
     </section>
   </StoreShell>
 }

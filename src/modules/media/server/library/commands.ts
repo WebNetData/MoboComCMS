@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { folderId, folderKey, libraryName, libraryTags, LibraryError, LIBRARY_KINDS } from '@/modules/media/domain/library'
@@ -8,22 +9,40 @@ import { assetView, discoverAssets } from './catalog'
 export async function queryLibrary(actor: LibraryActor, params: URLSearchParams) {
   const user = await currentLibraryUser(actor)
   const folder = params.get('folder')
-  const q = (params.get('q') || '').trim().slice(0, 120)
+  const q = (params.get('q') || '').trim().slice(0, 120).replace(/[\\%_]/g, '\\$&')
   const kind = params.get('kind') || ''
-  const rawPage = Number(params.get('page'))
-  const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? Math.min(rawPage, 1000000) : 1
-  const where = {
+  const literal = { contains: q, mode: Prisma.QueryMode.insensitive }
+  const where: Prisma.MediaAssetWhereInput = {
     archivedAt: params.get('trash') === '1' ? { not: null } : null,
     ...(folder !== null && folder !== 'all' ? { folderId: folderId(folder) } : {}),
     ...(LIBRARY_KINDS.includes(kind as typeof LIBRARY_KINDS[number]) ? { kind } : {}),
-    ...(q ? { OR: [{ name: { contains: q } }, { alt: { contains: q } }, { caption: { contains: q } }, { tags: { contains: q } }] } : {}),
-    ...(params.get('tag') ? { tags: { contains: JSON.stringify(libraryTags([params.get('tag')])[0]) } } : {}),
+    ...(q ? { OR: [{ name: literal }, { alt: literal }, { caption: literal }, { tags: literal }] } : {}),
   }
-  const [folders, total, items] = await Promise.all([
-    db.mediaFolder.findMany({ orderBy: { name: 'asc' } }), db.mediaAsset.count({ where }),
-    db.mediaAsset.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 40, take: 40 }),
-  ])
-  return { items: items.map(r => assetView(r, user)), folders: folders.map(f => ({ id: f.id, name: f.name, parentId: f.parentId, revision: f.revision, editable: user.manageLibrary || f.createdById === user.id })), total, page, pages: Math.max(1, Math.ceil(total / 40)), manage: user.manageLibrary, configure: user.configureLibrary, serverTools: user.serverTools, userId: user.id }
+  const [tag] = libraryTags([params.get('tag') || ''])
+  const details: Prisma.MediaAssetWhereInput[] = []
+  if (tag) {
+    const raw = JSON.stringify(tag)
+    const escaped = raw.replace(/[\\%_]/g, '\\$&')
+    // Tags are a compact JSON array. Include the array delimiters or separators in the match.
+    details.push({ OR: [
+      { tags: `[${raw}]` }, { tags: { startsWith: `[${escaped},` } },
+      { tags: { contains: `,${escaped},` } }, { tags: { endsWith: `,${escaped}]` } },
+    ] })
+  }
+  if (params.get('alt') === 'missing') details.push({ kind: 'image', alt: '' })
+  if (details.length) where.AND = details
+  const sort = params.get('sort')
+  const direction = sort === 'oldest' ? 'asc' : 'desc'
+  const orderBy: Prisma.MediaAssetOrderByWithRelationInput[] = [{ createdAt: direction }, { id: direction }]
+  if (sort === 'largest' || sort === 'smallest') orderBy.unshift({ bytes: sort === 'largest' ? 'desc' : 'asc' })
+  return db.$transaction(async (tx) => {
+    const size = 40
+    const [folders, total] = await Promise.all([tx.mediaFolder.findMany({ orderBy: { name: 'asc' } }), tx.mediaAsset.count({ where })])
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
+    const items = await tx.mediaAsset.findMany({ where, orderBy, skip: (page - 1) * size, take: size })
+    return { items: items.map(r => assetView(r, user)), folders: folders.map(f => ({ id: f.id, name: f.name, parentId: f.parentId, revision: f.revision, editable: user.manageLibrary || f.createdById === user.id })), total, page, pages, manage: user.manageLibrary, configure: user.configureLibrary, serverTools: user.serverTools, userId: user.id }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }
 
 export async function libraryCommand(actor: LibraryActor, input: Record<string, unknown>, req: NextRequest) {

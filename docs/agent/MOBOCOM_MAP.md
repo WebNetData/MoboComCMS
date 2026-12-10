@@ -656,6 +656,11 @@ Keep this file concise. Record only durable architecture facts that prevent repe
 - **Local run:** `docker compose -f docker-compose.local.yml up -d` (app 3000, PostgreSQL 127.0.0.1:5435); `scripts/local-dev-start.sh` copies the tree into the container, so restart the app container after each change.
 
 ## Modules
+
+The Store purchase and brand queues, Mail campaign queue, and Media library
+retain their owners and have locally verified query workflows described in
+[commercial catalog operations](../specs/commercial-growth/CATALOG_OPERATIONS.md).
+
 | Module | Root | Canonical entities | Public contract | Notes |
 |---|---|---|---|---|
 | identity | `src/modules/identity` | `User`, `Role`, `UserProfile`, `UserFollow`, `UserBlock`, `AccessRestriction` (main schema) | `/api/me`, `/api/admin/users`, `/api/admin/roles`, `/api/admin/section-managers`, `/api/people/<username>/follow` (served by community) | One identity for every module. Follow/block and profile privacy are owned here. Global authentication and former raw-token HTTP consumers extend the existing guards; [bounded fresh-main evidence](audits/2026-10-11-current-account-consumers.md). Wider restriction workflow/rollout remains PARTIAL. |
