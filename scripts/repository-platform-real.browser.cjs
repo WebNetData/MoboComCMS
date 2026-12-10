@@ -36,15 +36,25 @@ async function run({auth,fixture,output,hostedDeliveryOnly=false}){
  const money=()=>fixture('snapshot')
  const unchanged=async fn=>{const before=money();await fn();assert.equal(money().financialHash,before.financialHash,'read/rejected request mutated financial data')}
  const account=(s,name)=>s.accounts.find(a=>a.userId===auth[name].id&&a.currency==='IRR')?.balanceMinor??'0'
- const pricing=async enabled=>{
-  const view=await make('settings')
+ const pricing=async (enabled,pilot)=>{
+  const view=await make('settings',pilot?.viewport)
   try{
    await view.p.goto('/admin/repository/settings');const form=view.p.locator('section').filter({has:view.p.getByRole('heading',{name:'فروش اشتراک پایه',exact:true})})
    await expect(form.getByLabel('ماهانه (تومان)',{exact:true})).toHaveValue('8000000')
    await form.getByLabel('ماهانه (تومان)',{exact:true}).fill('۸۰۰۰۰۰۰');await form.getByLabel('سالانه (تومان)',{exact:true}).fill('۸۰۰۰۰۰۰۰')
+   if(pilot){
+    const accounts=form.getByRole('textbox',{name:'شناسهٔ حساب‌های منتخب'})
+    if(pilot.userId)await accounts.fill(pilot.userId.toLocaleString('fa-IR',{useGrouping:false}))
+    else await expect(accounts).toHaveValue(String(auth.monthly.id))
+    await form.getByRole('checkbox',{name:'فروش فقط برای حساب‌های منتخب'}).setChecked(pilot.enabled)
+   }
    await form.getByRole('checkbox',{name:'فعال‌سازی فروش اشتراک پایه'}).setChecked(enabled)
    const response=view.p.waitForResponse(r=>new URL(r.url()).pathname===adminApi&&r.request().method()==='POST')
-   await form.getByRole('button',{name:'ذخیرهٔ قیمت و وضعیت فروش',exact:true}).click();assert.equal((await response).status(),200)
+   await form.getByRole('button',{name:'ذخیرهٔ قیمت و وضعیت فروش',exact:true}).click();const saved=await response;assert.equal(saved.status(),200)
+   if(pilot){
+    assert.equal(saved.headers()['cache-control'],'private, no-store')
+    assert.deepEqual((await saved.json()).pilot,{enabled:pilot.enabled,userIds:[auth.monthly.id]})
+   }
    await expect(form.getByText('قیمت و وضعیت فروش با موفقیت ذخیره شد.',{exact:true})).toBeVisible()
    const persisted=await get('settings',adminApi+'?view=platform-pricing');assert.equal(persisted.pricing.enabled,enabled)
   }finally{await view.close()}
@@ -73,11 +83,17 @@ async function run({auth,fixture,output,hostedDeliveryOnly=false}){
   const initial=await get('monthly',api);assert.equal(initial.available,false);assert.equal(initial.pricing.monthlyMinor,'8000000');assert.equal(initial.pricing.yearlyMinor,'80000000')
   if(hostedDeliveryOnly){
    fixture('credit-hosted-delivery-test-wallet')
-   await pricing(true)
+   await pricing(false,{enabled:true,userId:auth.monthly.id})
+   assert.equal((await get('monthly',api)).available,true)
+   assert.equal((await get('yearly',api)).available,false)
    const customer=await make('monthly')
    let purchase
    try{await customer.p.goto('/dashboard/licenses');purchase=await buy(customer,1)}finally{await customer.close()}
    assert.equal(account(money(),'monthly'),'80000000')
+   await pricing(false,{enabled:false,viewport:{width:390,height:844}})
+   assert.equal((await get('monthly',api)).available,false)
+   assert.equal((await get('monthly',api+'?requestId='+purchase.receipt.requestId)).receipt.id,purchase.receipt.id)
+   note('pilot-browser-real-sale-and-pause',{publicSaleOff:true,selectedBuyerOnly:true,receiptSurvivesPause:true,desktopAndMobile:true})
    await require('./repository-platform-real/hosted-delivery.cjs').run({make,get,request,money,note,licenseId:purchase.receipt.licenseId})
    assert.equal(postRequests.length,1)
    assert.deepEqual(pageErrors,[])

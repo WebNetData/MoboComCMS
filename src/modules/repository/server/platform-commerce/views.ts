@@ -7,7 +7,7 @@ import { walletBalanceMinor } from '@/modules/wallet/server/wallet'
 import { RepoError } from '@/modules/repository/domain/repository'
 import { PLATFORM_PRODUCT_SLUG, isPlatformMonths } from '@/modules/repository/domain/platform-plan'
 import { isPlatformRequestId, type PlatformOffer, type PlatformReceipt } from '@/modules/repository/domain/platform-commerce'
-import { readPlatformPricing } from './settings'
+import { platformCustomerQuote, platformSaleAllows, readPlatformPricing } from './settings'
 
 export async function platformUser(req: NextRequest, reader: Prisma.TransactionClient = db) {
   const user = await requireUser(req, reader)
@@ -40,11 +40,12 @@ export async function getPlatformOffer(req: NextRequest): Promise<PlatformOffer>
   const row = active[0] ?? claims[0]
   const valid = row && isPlatformMonths(row.subscriptionMonths) && row.entitlementUntil && Number.isFinite(row.entitlementUntil.getTime()) && row.siteLimit === 1 && row.currency === 'IRT'
   const legacy = active.length > 1 || (active.length === 1 && !valid)
-  const available = !config.invalid && config.pricing.enabled && vendorEnabled && !legacy
+  const saleEnabled = platformSaleAllows(config, user.id)
+  const available = saleEnabled && vendorEnabled && !legacy
   return {
     userId: user.id, available,
     reason: legacy ? 'شرایط اشتراک فعلی نیاز به بررسی پشتیبانی دارد' : !available ? 'فروش اشتراک پایه در حال حاضر فعال نیست' : undefined,
-    pricing: config.pricing, quoteHash: config.version,
+    pricing: { ...config.pricing, enabled: saleEnabled }, quoteHash: platformCustomerQuote(config),
     balanceMinor: (await walletBalanceMinor(user.id, 'IRT', db)).toString(),
     license: valid && row && isPlatformMonths(row.subscriptionMonths) && row.entitlementUntil ? { id: row.id, status: row.status, months: row.subscriptionMonths, entitlementUntil: row.entitlementUntil.toISOString(), updatesUntil: row.updatesUntil?.toISOString() ?? null } : null,
   }

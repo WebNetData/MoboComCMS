@@ -10,7 +10,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { issueLicense } from '../vendor/issue-license'
 import { platformProduct } from '../vendor/platform-product'
 import { platformUser, serializePlatformReceipt } from './views'
-import { readPlatformPricing } from './settings'
+import { platformCustomerQuote, platformSaleAllows, readPlatformPricing } from './settings'
 
 /** Only this whole database transaction can retry; no external effects occur inside. */
 export async function purchasePlatformSubscription(input: unknown, context: { req: NextRequest }): Promise<PlatformReceipt> {
@@ -32,8 +32,8 @@ export async function purchasePlatformSubscription(input: unknown, context: { re
         const vendor = await tx.setting.findUnique({ where: { key: 'repository.vendor.v1' } })
         let enabled = false
         try { enabled = Boolean(vendor && JSON.parse(vendor.value)?.enabled === true) } catch { /* fail closed */ }
-        if (!enabled || config.invalid || !config.pricing.enabled) throw new RepoError('فروش اشتراک پایه فعال نیست', 409)
-        if (config.version !== command.quoteHash) throw new RepoError('قیمت تغییر کرده است؛ پیش از خرید دوباره بررسی کنید', 409)
+        if (!enabled || !platformSaleAllows(config, user.id)) throw new RepoError('فروش اشتراک پایه فعال نیست', 409)
+        if (platformCustomerQuote(config) !== command.quoteHash) throw new RepoError('شرایط فروش تغییر کرده است؛ پیش از خرید دوباره بررسی کنید', 409)
         const product = await platformProduct(tx)
         if (!product || product.kind !== 'PLATFORM' || product.currency !== 'IRT' || product.siteLimit !== 1) throw new RepoError('اشتراک پایه در دسترس نیست', 409)
         const price = BigInt(command.months === 1 ? config.pricing.monthlyMinor : config.pricing.yearlyMinor)

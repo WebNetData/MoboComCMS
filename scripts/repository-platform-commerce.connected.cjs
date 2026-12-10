@@ -201,6 +201,61 @@ async function main(){
   await db.setting.update({where:{key:settings.PLATFORM_PRICING_KEY},data:{value:'null'}})
   assert.equal((await settings.readPlatformPricing()).invalid,true,'persisted JSON null is invalid, not a missing setting')
   check('corrupt pricing fails closed without silently resetting it')
+
+  await setting('repository.vendor.v1',{enabled:true})
+  await setting(settings.PLATFORM_PRICING_KEY,defaults.pricing)
+  const [pilotBuyer, secondPilotBuyer]=await Promise.all([user('pilot-buyer'),user('pilot-secondary')])
+  for(const u of [pilotBuyer,secondPilotBuyer]){
+    const paid=await wallet.moveWallet({userId:u.id,currency:'IRT',amount:'20000000',type:'ADMIN_CREDIT',idempotencyKey:stamp+'-credit-'+u.id})
+    assert.equal(paid.ok,true)
+  }
+  async function saveAudience(pilot, version=defaults.version, expected=200, who=admin, terms=defaults.pricing, options={}){
+    const res=await adminApi.POST(await fx.request(who,{op:'platform.pricing',pricing:terms,pilot,version},options))
+    assert.equal(res.status,expected)
+    return res.json()
+  }
+  const pilot={enabled:true,userIds:[secondPilotBuyer.id,pilotBuyer.id]}
+  await saveAudience(pilot,defaults.version,403,buyer)
+  await saveAudience(pilot,defaults.version,403,admin,defaults.pricing,{origin:null})
+  await saveAudience({enabled:true,userIds:[]},defaults.version,422)
+  await saveAudience({enabled:true,userIds:[pilotBuyer.id,pilotBuyer.id]},defaults.version,422)
+  await saveAudience({enabled:true,userIds:[2147483647]},defaults.version,422)
+  await saveAudience(pilot,defaults.version,422,admin,pricing)
+  const pilotSettings=await saveAudience(pilot)
+  assert.equal(pilotSettings.pricing.enabled,false,'old binaries must see public sale off')
+  assert.deepEqual(pilotSettings.pilot.userIds,[pilotBuyer.id,secondPilotBuyer.id].sort((a,b)=>a-b))
+  await saveAudience(undefined,defaults.version,409)
+  await saveAudience(undefined,pilotSettings.version,409,admin,pricing)
+  const pilotView=await adminApi.GET(await fx.request(admin,undefined,{query:'?view=platform-pricing'}))
+  assert.equal(pilotView.headers.get('cache-control'),'private, no-store')
+  assert.deepEqual((await pilotView.json()).pilot,pilotSettings.pilot)
+  const offer=async who=>{
+    const res=await api.GET(await fx.request(who,undefined,{ip:'127.0.2.'+(++post.count)}))
+    assert.equal(res.status,200)
+    return res.json()
+  }
+  const selectedOffer=await offer(pilotBuyer), hiddenOffer=await offer(other)
+  assert.equal(selectedOffer.available,true);assert.equal(hiddenOffer.available,false)
+  assert(!('pilot' in selectedOffer) && !('pilot' in selectedOffer.pricing) && !('userIds' in hiddenOffer.pricing))
+  assert.notEqual(selectedOffer.quoteHash,pilotSettings.version,'customer quote must not expose the settings fingerprint')
+  const pilotCommand={...buy,requestId:'pilot-first-buy',quoteHash:selectedOffer.quoteHash}
+  const otherBefore=await balance(other)
+  await post(other,pilotCommand,409);assert.equal(await balance(other),otherBefore)
+  const pilotReceipt=await post(pilotBuyer,pilotCommand)
+  assert.equal(await balance(pilotBuyer),120000000n)
+  check('pilot eligibility, confidential quote, strict input, canonical admin permission, old binary and legacy write safety')
+
+  const update=await saveAudience({enabled:true,userIds:[secondPilotBuyer.id]},pilotSettings.version)
+  const stale={...pilotCommand,requestId:'pilot-second-buy'}
+  await post(secondPilotBuyer,stale,409)
+  await post(pilotBuyer,{...pilotCommand,requestId:'pilot-fresh-renew',operation:'RENEW',licenseId:pilotReceipt.licenseId,expectedUntil:pilotReceipt.entitlementUntil},409)
+  assert.equal((await post(pilotBuyer,pilotCommand)).id,pilotReceipt.id)
+  assert.equal(await balance(secondPilotBuyer),200000000n)
+  const stopped=await saveAudience({enabled:false,userIds:update.pilot.userIds},update.version)
+  assert.deepEqual(stopped.pilot.userIds,update.pilot.userIds)
+  assert.equal((await offer(secondPilotBuyer)).available,false)
+  assert.equal(await db.repoPlatformPurchase.count({where:{userId:pilotBuyer.id}}),1)
+  check('pilot removal and pause preserve receipts and reusable membership without a debit or stale acceptance')
   console.log(JSON.stringify({status:'passed',cases,syntheticOnly:true,realWallet:true,realIdentity:true,realPostgreSQL:true,realAudit:true}))
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.$disconnect())
