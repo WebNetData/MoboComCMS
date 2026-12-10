@@ -16,6 +16,7 @@ import BrandLockup from '@/components/site/SiteLogo'
 import NotificationCount from '@/components/NotificationCount'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import ShellNav, { useShellGroups, type ShellGroup } from '@/components/shell/ShellNav'
+import AppearanceDock from '@/components/shell/AppearanceDock'
 
 export default function AccountShell({ children }: { children: React.ReactNode }) {
   const site = useSite()
@@ -208,6 +209,9 @@ export default function AccountShell({ children }: { children: React.ReactNode }
           </div>
         </header>
         <main className="app-main"><PluginOutlet slot="dashboard.top" site={site} locale={locale}/>{children}<PluginOutlet slot="dashboard.bottom" site={site} locale={locale}/></main>
+        <AppearanceDock label={L('میان‌برهای حساب', 'Account shortcuts')} path={pathname}
+          links={NAV_GROUPS.flatMap(group => group.items)}
+          priority={['/dashboard', '/dashboard/orders', '/dashboard/wallet', '/dashboard/notifications']} />
       </div>
     </div>
   )

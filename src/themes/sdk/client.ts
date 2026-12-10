@@ -13,6 +13,8 @@ export { default as Link } from '@/platform/routing/Link'
 export { default as ThemeLiveSearch } from '@/components/search/LiveSearchInput'
 export { default as ThemeNavigationBranch } from '@/components/site/NavigationBranch'
 export { default as ThemeNavigationIcon } from '@/components/site/NavigationIcon'
+export { default as ThemeAppearanceDock } from '@/components/shell/AppearanceDock'
+export { useModuleEnabled as useThemeModuleEnabled } from '@/extensions/client/ExtensionProvider'
 export { localizeMenu, flattenMenu, DEFAULT_FOOTER_ACCOUNT, type PublicMenuLink } from '@/modules/site/config/menus'
 
 /** Trust seals (eNamad, Samandehi, …) configured in the admin; renders nothing when none are set. */

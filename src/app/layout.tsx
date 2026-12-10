@@ -233,7 +233,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
         {site.customCss?.trim() ? <style data-site-custom dangerouslySetInnerHTML={{ __html: safeCustomCss(site.customCss) }} /> : null}
       </head>
-      <body>
+      <body data-site-surface={scope}>
         {siteClosed ? <div className="mnt-preview" role="status">سایت در حالت تعمیر است و فقط شما و افراد مجاز آن را می‌بینید. <a href="/admin/maintenance">مدیریت</a></div> : null}
         {previewSection ? <div className="mnt-preview" role="status">بخش «{previewSection.label}» در حالت تعمیر است؛ بازدیدکنندگان اعلان به‌روزرسانی را می‌بینند و فقط شما و مدیران این بخش آن را می‌بینید.<a href="/admin/maintenance">تنظیم</a></div> : null}
         <script

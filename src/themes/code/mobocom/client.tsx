@@ -2,7 +2,7 @@
 
 import Link from '@/platform/routing/Link'
 import { usePathname } from '@/platform/routing/navigation'
-import { localizeMenu, ThemeNavigationBranch, ThemeNavigationIcon, type PublicMenuLink } from '@/themes/sdk/client'
+import { localizeMenu, ThemeAppearanceDock, ThemeNavigationBranch, ThemeNavigationIcon, useThemeModuleEnabled, type PublicMenuLink } from '@/themes/sdk/client'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { DefaultThemeFooter, ThemeLangControls, ThemePluginOutlet, ThemeSiteSearch, ThemeWordmark, themeSignOut, useThemeI18n, useThemeSession, useThemeSite } from '@/themes/sdk/client'
 import type { ThemeClientModule, ThemeFooterProps, ThemeHeaderProps } from '@/themes/types'
@@ -124,10 +124,11 @@ function AccountMenu({ L }: { L: (fa: string, en: string) => string }) {
   </div>
 }
 
-function MobocomHeader({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
+export function MobocomHeader({ theme, navPages, breadcrumbs, unified }: ThemeHeaderProps & { unified?: boolean }) {
   const { data: session } = useThemeSession()
   const { locale } = useThemeI18n()
   const site = useThemeSite()
+  const searchEnabled = useThemeModuleEnabled('search')
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -203,6 +204,17 @@ function MobocomHeader({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
         </div>
       </div>
     </div>}
+    {unified && <ThemeAppearanceDock
+      label={L('میان‌برهای سایت', 'Site shortcuts')}
+      path={pathname}
+      priority={['/', '/products', '/store', '/search', user ? '/dashboard' : '/login'].filter(href => href !== '/store' || !links.some(link => link.href === '/products'))}
+      links={[
+        { href: '/', label: L('خانه', 'Home'), icon: 'home', exact: true },
+        ...links.filter(link => link.href !== '/' && link.href !== '/search').map(link => ({ ...link, icon: link.icon || navIcon(link.href) })),
+        ...(searchEnabled ? [{ href: '/search', label: L('جست‌وجو', 'Search'), icon: 'search' }] : []),
+        user ? { href: '/dashboard', label: L('حساب من', 'My account'), icon: 'user' } : { href: '/login', label: L('ورود', 'Sign in'), icon: 'user' },
+      ]}
+    />}
     <ThemePluginOutlet slot="site.after-header" site={site} locale={locale}/>
   </>
 }

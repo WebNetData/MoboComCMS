@@ -3,7 +3,7 @@ import { MobocomHome } from '../mobocom/home'
 import UnifiedHero from './hero'
 
 const Home: NonNullable<ThemeServerModule['Home']> = props => (
-  <div data-code-theme="mobocom" className="mu-home">
+  <div data-code-theme="mobocom" className="mcu-home">
     <MobocomHome {...props} Hero={UnifiedHero} />
   </div>
 )
