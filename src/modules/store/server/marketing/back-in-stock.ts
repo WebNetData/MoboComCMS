@@ -67,7 +67,7 @@ export async function runStockAlerts(limit = 300) {
 
 export async function adminStockAlerts() {
   const [groups, notified30, pendingTotal] = await Promise.all([
-    db.stockAlert.groupBy({ by: ['productId', 'variantId'], where: { notifiedAt: null }, _count: { _all: true }, _min: { createdAt: true }, orderBy: { _count: { productId: 'desc' } }, take: 100 }),
+    db.stockAlert.groupBy({ by: ['productId', 'variantId'], where: { notifiedAt: null }, _count: { _all: true }, _min: { createdAt: true }, orderBy: [{ _count: { productId: 'desc' } }, { productId: 'asc' }, { variantId: 'asc' }], take: 100 }),
     db.stockAlert.count({ where: { notifiedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } }),
     db.stockAlert.count({ where: { notifiedAt: null } }),
   ])

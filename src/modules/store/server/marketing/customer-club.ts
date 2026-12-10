@@ -10,6 +10,7 @@ import { runStockAlerts } from '@/modules/store/server/marketing/back-in-stock'
 import { runCartRecovery } from '@/modules/store/server/marketing/abandoned-carts'
 import { minorToDecimal } from '@/shared/money'
 import { storeAdjustmentPayment } from '@/modules/billing/server/store-adjustments'
+import { deskId, deskPage, deskWindow } from '@/modules/store/domain/marketing-desk'
 
 /** Counter composes the same points ledger/rules inside its financial transaction. */
 export async function counterClub(tx: Prisma.TransactionClient, input: { userId: number; orderId: number; totalMinor: bigint; currency: string; redeem: number; key: string }, phase: 'REDEEM' | 'EARN') {
@@ -248,14 +249,28 @@ export async function adjustPoints(userIdInput: unknown, pointsInput: unknown, n
   return (await db.loyaltyAccount.findUnique({ where: { userId } }))?.balance || 0
 }
 
-export async function adminLoyalty() {
+export async function adminLoyalty(filters?: URLSearchParams) {
   const settings = await getLoyaltySettings()
-  const [members, totals, top, recent] = await Promise.all([
+  const where: Prisma.LoyaltyEntryWhereInput = { points: { not: 0 } }
+  const user = filters?.get('member')?.trim(), kind = filters?.get('kind') || '', direction = filters?.get('direction')
+  if (user) where.userId = deskId(user)
+  if (['EARN_ORDER', 'REVERSE_ORDER', 'REDEEM', 'ADMIN', 'BONUS'].includes(kind)) where.kind = kind
+  if (direction === 'positive' || direction === 'negative') where.points = direction === 'positive' ? { gt: 0 } : { lt: 0 }
+  const since = deskWindow(filters?.get('days'))
+  if (since) where.createdAt = { gte: since }
+  const [members, totals, top, ledger] = await Promise.all([
     db.loyaltyAccount.count(),
     db.loyaltyAccount.aggregate({ _sum: { balance: true, lifetime: true } }),
     db.loyaltyAccount.findMany({ orderBy: { lifetime: 'desc' }, take: 20 }),
-    db.loyaltyEntry.findMany({ where: { points: { not: 0 } }, orderBy: { id: 'desc' }, take: 30 }),
+    db.$transaction(async tx => {
+      const total = filters ? await tx.loyaltyEntry.count({ where }) : 0
+      const pages = Math.max(1, Math.ceil(total / 30)), page = Math.min(deskPage(filters?.get('page')), pages)
+      const rows = await tx.loyaltyEntry.findMany({ where, orderBy: filters?.get('sort') === 'oldest' ? [{ createdAt: 'asc' }, { id: 'asc' }] : { id: 'desc' }, skip: (page - 1) * 30, take: 30,
+        select: { id: true, userId: true, points: true, kind: true, note: true, createdAt: true } })
+      return { rows, page, pages, total }
+    }, { isolationLevel: 'RepeatableRead' }),
   ])
+  const recent = ledger.rows
   const users = await db.user.findMany({ where: { id: { in: [...new Set([...top.map((row) => row.userId), ...recent.map((row) => row.userId)])] } }, select: { id: true, name: true, email: true } })
   const name = (id: number) => { const user = users.find((row) => row.id === id); return user ? user.name || user.email : `#${id}` }
   const tierCounts = settings.tiers.map((tier, index) => ({ ...tier, count: 0, next: settings.tiers[index + 1]?.minLifetime ?? null }))
@@ -263,6 +278,7 @@ export async function adminLoyalty() {
   return {
     settings, members, outstanding: totals._sum.balance || 0, lifetime: totals._sum.lifetime || 0, outstandingValue: Number(redeemValue(settings, totals._sum.balance || 0)),
     tiers: tierCounts,
+    ...(filters && { ledger: { page: ledger.page, pages: ledger.pages, total: ledger.total } }),
     top: top.map((row) => ({ userId: row.userId, name: name(row.userId), balance: row.balance, lifetime: row.lifetime, tier: tierFor(settings, row.lifetime).tier.name })),
     recent: recent.map((row) => ({ id: row.id, userId: row.userId, name: name(row.userId), points: row.points, kind: row.kind, note: row.note, createdAt: row.createdAt })),
   }

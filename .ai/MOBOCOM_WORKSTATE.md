@@ -1,3 +1,7 @@
+## Commercial marketing desks — 2026-12-10
+
+The Store marketing suite adds focused read-side controls and displays cart estimates per currency. [Scope and verification](../docs/specs/commercial-growth/MARKETING_DESKS.md).
+
 ## Commercial shipping readiness — 2026-12-10
 
 The existing shipping settings page exposes controls for carriers, delivery areas and free-shipping rules. The basket simulator has localized lookup and validation. [Scope and local evidence](../docs/specs/commercial-growth/SHIPPING_READINESS.md).

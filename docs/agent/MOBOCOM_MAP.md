@@ -1,3 +1,7 @@
+## Commercial marketing desks — 2026-12-10
+
+The Store marketing page uses the existing stock alerts, carts, gift cards and loyalty owners. [Scope and verification](../specs/commercial-growth/MARKETING_DESKS.md).
+
 ## Commercial shipping readiness — 2026-12-10
 
 Shipping settings and basket simulation continue through their existing owners with focused read controls and localized input. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).
