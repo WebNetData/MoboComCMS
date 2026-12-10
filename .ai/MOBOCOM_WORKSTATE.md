@@ -1,3 +1,7 @@
+## Hosted subscription delivery — 2026-12-10
+
+The Repository vendor records manual delivery against the current activated hostname of a purchased one-site plan. The owner sees the current and last-delivered host in the existing licenses view. [Contract and evidence](../docs/specs/core-magazine-commercial/HOSTED_DELIVERY.md).
+
 ## Store dispatch readiness — 2026-12-10
 
 The Store launch card now reads the saved Shipping carrier mode and exposes a direct path to the quote simulator. [Contract and verification](../docs/specs/commercial-growth/SHIPPING_READINESS.md#dispatch-in-the-store-launch-card).

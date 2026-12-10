@@ -82,7 +82,10 @@ export async function GET_mine(req: NextRequest) {
   if (off) return off
   const userId = await userIdOf(req)
   if (!userId) return err('ابتدا وارد حساب خود شوید', 401)
-  return ok({ licenses: await licensesOf(userId) })
+  const response = ok({ licenses: await licensesOf(userId) })
+  response.headers.set('Cache-Control', 'private, no-store')
+  response.headers.set('Vary', 'Cookie')
+  return response
 }
 
 export async function POST_mine(req: NextRequest) {

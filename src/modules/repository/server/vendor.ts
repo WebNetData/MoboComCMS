@@ -3,6 +3,8 @@ import { VENDOR_CONFIG_KEY } from './vendor/catalog-commands'
 export { saveProduct, saveVendorConfig, setReleasePublished } from './vendor/catalog-commands'
 export { buyProduct } from './vendor/purchase'
 export { grantPlatformSubscription, renewPlatformSubscription } from './vendor/platform-plan'
+export { confirmHostedDelivery } from './vendor/hosted-delivery'
+import { hostedDeliveryView, hostedPurchaseProof } from './vendor/hosted-delivery'
 export { previewPurchaseRecovery, recoverPurchase } from './vendor/purchase-recovery'
 export { inspectRepositoryArchives } from './vendor/archive-diagnostics'
 export { previewUploadRecovery, recoverUpload } from './vendor/upload-recovery'
@@ -55,10 +57,12 @@ async function readReleaseFile(fileId: string): Promise<Buffer | null> {
 
 // ------------------------------------------------------------------ licenses (vendor's view)
 
-const licenseRow = (l: { id: number; keyEnc: string; keyLast4: string; productId: number; userId: number | null; email: string; source: string; status: string; siteLimit: number; paidMinor: bigint; note: string; createdAt: Date; updatesUntil: Date | null; subscriptionMonths: number | null; entitlementUntil: Date | null; product?: { slug: string; name: string }; activations?: { site: string; active: boolean; lastSeenAt: Date; coreVersion: string }[] }, reveal: boolean) => ({
+const licenseRelations = { product: { select: { slug: true, name: true, kind: true } }, activations: true, platformPurchases: hostedPurchaseProof } satisfies Prisma.RepoLicenseInclude
+const licenseRow = (l: Prisma.RepoLicenseGetPayload<{ include: typeof licenseRelations }>, reveal: boolean) => ({
   id: l.id, key: reveal ? decryptPanelCredential(l.keyEnc) : maskKey(l.keyLast4), productId: l.productId, product: l.product?.name || '', slug: l.product?.slug || '', userId: l.userId, email: l.email, source: l.source, status: l.status,
   siteLimit: l.siteLimit, paid: l.paidMinor > 0n ? money(l.paidMinor) : '', note: l.note, createdAt: l.createdAt.toISOString(), updatesUntil: l.updatesUntil?.toISOString() || '',
   ...(l.entitlementUntil && { subscriptionMonths: l.subscriptionMonths, entitlementUntil: l.entitlementUntil.toISOString() }),
+  hostedDelivery: hostedDeliveryView(l),
   sites: (l.activations || []).map((a) => ({ site: a.site, active: a.active, lastSeenAt: a.lastSeenAt.toISOString(), coreVersion: a.coreVersion })),
 })
 
@@ -70,7 +74,7 @@ export async function listLicenses(filter: { q?: string; productId?: number; sta
     ...(q ? { OR: [{ email: { contains: q } }, { note: { contains: q } }, { keyLast4: { contains: q.slice(-5).toUpperCase() } }, { activations: { some: { site: { contains: q.toLowerCase() } } } }] } : {}),
   }
   const [rows, total] = await Promise.all([
-    db.repoLicense.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 25, take: 25, include: { product: { select: { slug: true, name: true } }, activations: true } }),
+    db.repoLicense.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 25, take: 25, include: licenseRelations }),
     db.repoLicense.count({ where }),
   ])
   return { rows: rows.map((l) => licenseRow(l, false)), total, page, pages: Math.max(1, Math.ceil(total / 25)) }
@@ -128,7 +132,7 @@ export async function repositoryStats() {
 
 /** The buyer's own licenses, with the full keys. */
 export async function licensesOf(userId: number) {
-  const rows = await db.repoLicense.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, include: { product: { select: { slug: true, name: true } }, activations: true } })
+  const rows = await db.repoLicense.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, include: licenseRelations })
   return rows.map((l) => licenseRow(l, true))
 }
 

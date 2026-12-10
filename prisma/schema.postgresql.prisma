@@ -5070,6 +5070,8 @@ model RepoLicense {
   updatesUntil DateTime? // null = for life
   subscriptionMonths Int?
   entitlementUntil DateTime?
+  hostedDeliveredAt DateTime?
+  hostedDeliveredSite String?
   product      RepoProduct      @relation(fields: [productId], references: [id], onDelete: Cascade)
   activations  RepoActivation[]
 
