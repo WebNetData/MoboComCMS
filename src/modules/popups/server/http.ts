@@ -36,7 +36,8 @@ const PERMISSIONS = ['popups.manage', 'settings.manage']
 export async function GET_admin(req: NextRequest) {
   const g = await adminGuard(req, 'popups', PERMISSIONS)
   if ('response' in g) return g.response
-  return ok(await adminPopups())
+  const params = req.nextUrl.searchParams
+  return ok(await adminPopups(['q', 'timing', 'audience', 'sort', 'page'].some((key) => params.has(key)) ? params : undefined))
 }
 
 /** POST /api/admin/popups { op: save | status | restart | delete, … } */

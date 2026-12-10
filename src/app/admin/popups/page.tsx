@@ -10,7 +10,7 @@ import { DEFAULT_CUSTOM_STYLE, customPopupStyle } from '@/modules/popups/domain/
 import { POPUP_AUDIENCES, POPUP_DESIGNS, POPUP_EFFECTS, POPUP_KINDS, POPUP_POSITIONS, POPUP_REPEATS, POPUP_STATUS_LABEL, frequencyLabel } from '@/modules/popups/domain/popups'
 import { SITE_GROUP_FAMILIES, type SiteGroup } from '@/modules/account/domain/site-groups'
 import { ImageField } from '../ads/shared'
-import { Notice, fa, send, useJson } from '../store/shared'
+import { Notice, Pager, fa, send, useJson } from '../store/shared'
 import './popups.css'
 
 type Draft = {
@@ -19,11 +19,12 @@ type Draft = {
   audience: string; groupIds: string[]; sections: string[]; repeatHours: number; maxViews: number; delaySeconds: number; pages: string; priority: number
   presentation?: PopupPresentation
 }
-type Row = Draft & { id: number; startsAt: string | null; endsAt: string | null; guestViews: number; memberViews: number; people: number; clicks: number }
-type Data = { popups: Row[]; groups: SiteGroup[]; sections: { id: string; label: string }[]; templates?: { id: string; name: string }[] }
+type Row = Draft & { id: number; startsAt: string | null; endsAt: string | null; guestViews: number; memberViews: number; people: number; clicks: number; timing: string }
+type Data = { popups: Row[]; groups: SiteGroup[]; sections: { id: string; label: string }[]; templates?: { id: string; name: string }[]; page: number; pages: number; total: number }
 
 const EMPTY: Draft = { title: '', body: '', kind: 'NOTICE', design: 'seal', effect: 'rise', position: 'center', image: '', actionLabel: '', actionUrl: '', closeLabel: '', mustConfirm: false, status: 'DRAFT', startsAt: '', endsAt: '', audience: 'ALL', groupIds: [], sections: [], repeatHours: 24, maxViews: 0, delaySeconds: 2, pages: '', priority: 0 }
 const TONE: Record<string, string> = { ACTIVE: 'is-ok', PAUSED: 'is-info', DRAFT: '' }
+const TIMING: Record<string, string> = { DRAFT: 'پیش‌نویس', PAUSED: 'متوقف', SCHEDULED: 'زمان‌بندی‌شده', LIVE: 'در بازهٔ نمایش', ENDED: 'پایان‌یافته' }
 
 function Choice({ legend, options, value, onChange }: { legend: string; options: readonly { id: string; label: string; hint?: string }[]; value: string; onChange: (id: string) => void }) {
   return <fieldset className="pm-choice"><legend>{legend}</legend><div>{options.map((option) => <label key={option.id} className={value === option.id ? 'is-on' : ''} title={option.hint}><input type="radio" name={legend} checked={value === option.id} onChange={() => onChange(option.id)} /><span>{option.label}</span></label>)}</div></fieldset>
@@ -34,7 +35,10 @@ function Chips<T extends string | number>({ legend, options, value, onChange }: 
 }
 
 export default function PopupsPage() {
-  const { data, error, reload } = useJson<Data>('/api/admin/popups')
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({ q: '', timing: '', audience: '', sort: '', page: '1' })
+  const { data, error, loading, reload } = useJson<Data>(`/api/admin/popups?${new URLSearchParams(filters)}`)
+  const filter = (patch: Partial<typeof filters>) => setFilters(current => ({ ...current, page: '1', ...patch }))
   const [draft, setDraft] = useState<Draft | null>(null)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -164,14 +168,23 @@ export default function PopupsPage() {
     </div>}
 
     {!draft && <section className="sa-card" aria-label="فهرست پاپ‌آپ‌ها">
-      {data && !data.popups.length && <div className="pm-empty"><h2>هنوز پاپ‌آپی نساخته‌اید</h2><p className="sa-hint">اولین اطلاعیه را بسازید و مخاطب و تعداد نمایشش را انتخاب کنید.</p></div>}
+      <form className="sa-toolbar" role="search" aria-label="فیلترهای پاپ‌آپ" onSubmit={(event) => { event.preventDefault(); filter({ q: search.trim() }) }}>
+        <label className="sa-field"><span>عنوان پاپ‌آپ</span><input type="search" className="input" maxLength={120} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <button type="submit" className="btn btn-primary">جست‌وجو</button>
+        <label className="sa-field"><span>وضعیت نمایش</span><select className="select" value={filters.timing} onChange={(event) => filter({ timing: event.target.value })}><option value="">همه</option>{Object.entries(TIMING).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label className="sa-field"><span>مخاطب پاپ‌آپ</span><select className="select" value={filters.audience} onChange={(event) => filter({ audience: event.target.value })}><option value="">همهٔ تنظیمات مخاطب</option>{POPUP_AUDIENCES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label className="sa-field"><span>ترتیب پاپ‌آپ‌ها</span><select className="select" value={filters.sort} onChange={(event) => filter({ sort: event.target.value })}><option value="">آخرین تغییر</option><option value="priority">اولویت نمایش</option></select></label>
+        {data && <small className="sa-sub" role="status">{fa(data.total)} پاپ‌آپ</small>}
+      </form>
+      {loading && !data && <p className="sa-sub" role="status">در حال دریافت پاپ‌آپ‌ها…</p>}
+      {data && !data.popups.length && <div className="pm-empty"><p className="sa-hint">پاپ‌آپی با این فیلترها پیدا نشد.</p></div>}
       {data && data.popups.length > 0 && <div className="sa-table-wrap"><table className="sa-table">
         <thead><tr><th>عنوان</th><th>مخاطب</th><th>تکرار</th><th>وضعیت</th><th>نمایش</th><th>افراد</th><th>کلیک</th><th><span className="sr-only">عملیات</span></th></tr></thead>
         <tbody>{data.popups.map((row) => <tr key={row.id}>
           <td><b>{row.title}</b></td>
           <td>{audienceName(row)}</td>
           <td>{frequencyLabel(row)}</td>
-          <td><span className={`sa-state ${TONE[row.status] || ''}`}>{POPUP_STATUS_LABEL[row.status] || row.status}</span></td>
+          <td><span className={`sa-state ${TONE[row.status] || ''}`}>{TIMING[row.timing] || POPUP_STATUS_LABEL[row.status] || row.status}</span></td>
           <td className="num">{fa(row.memberViews + row.guestViews)}</td>
           <td className="num">{fa(row.people)}</td>
           <td className="num">{fa(row.clicks)}</td>
@@ -184,6 +197,7 @@ export default function PopupsPage() {
           </div></td>
         </tr>)}</tbody>
       </table></div>}
+      {data && <Pager page={data.page} pages={data.pages} onPage={(page) => filter({ page: String(page) })} />}
     </section>}
   </div>
 }

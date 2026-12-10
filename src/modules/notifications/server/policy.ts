@@ -6,6 +6,7 @@ import { createSectionSettingsHistory, type SectionSettingsContext } from '@/mod
 import { EMAIL_EVENTS } from '@/modules/mail/domain/mail'
 import { CINEMA_FOLLOW_KIND, CINEMA_FOLLOW_PREFIXES, cinemaFollowDeliveryEnabled, DIGEST_LIST, JOURNAL_NOTICE_KINDS, digestDay, digestText, digestWindow, normalizeNotificationPolicy, retentionCutoffs, summarizeReceipts, type NotificationPolicy } from '@/modules/notifications/domain/policy'
 import { STAFF_COMMERCIAL_NOTICES, STORE_DELIVERY_FEEDBACK } from '@/modules/notifications/domain/commercial-notices'
+import { redactDiagnosticText } from '@/shared/diagnostics/redaction'
 
 // Retention of inbox notices, the daily summary email and delivery receipts. The inbox itself (creating a
 // notice and its three channel jobs) stays in inbox.ts; receipts are read from those jobs, not stored again.
@@ -141,6 +142,38 @@ export async function deliveryReceipts(days = 7, now = new Date()) {
     channels: summarizeReceipts(jobs),
     // A summary job carries no channel: it is an email.
     digests: summarizeReceipts(digests.map((job) => ({ ...job, payload: '{"channel":"email"}' }))).email,
-    failures: failures.map((job) => ({ id: job.id, channel: channel(job.payload), retrying: job.status === 'QUEUED', attempts: job.attempts, error: job.lastError.slice(0, 200), createdAt: job.createdAt })),
+    failures: failures.map((job) => ({ id: job.id, channel: channel(job.payload), retrying: job.status === 'QUEUED', attempts: job.attempts, error: redactDiagnosticText(job.lastError, 200), createdAt: job.createdAt })),
   }
+}
+
+/** Match failures on the existing delivery jobs. Legacy malformed payloads can still be counted. */
+export async function deliveryFailureQueue(params: URLSearchParams, now = new Date()) {
+  const requested = Number(params.get('days'))
+  const days = [1, 3, 7].includes(requested) ? requested : 7
+  const since = new Date(+now - days * 86_400_000)
+  const channel = params.get('channel')
+  const state = params.get('state')
+  const channelOf = Prisma.sql`CASE WHEN pg_input_is_valid(payload, 'jsonb') THEN payload::jsonb ->> 'channel' END`
+  const clauses = [Prisma.sql`kind = 'notification.deliver' AND "createdAt" >= ${since} AND "createdAt" <= ${now}`]
+  if (state === 'FAILED') clauses.push(Prisma.sql`status = 'FAILED'`)
+  else if (state === 'RETRY') clauses.push(Prisma.sql`status = 'QUEUED' AND attempts > 0`)
+  else clauses.push(Prisma.sql`(status = 'FAILED' OR (status = 'QUEUED' AND attempts > 0))`)
+  if (channel && ['sms', 'email', 'push'].includes(channel)) clauses.push(Prisma.sql`(${channelOf}) = ${channel}`)
+  const where = Prisma.join(clauses, ' AND ')
+  return db.$transaction(async (tx) => {
+    const size = 20
+    const [{ count }] = await tx.$queryRaw<{ count: bigint }[]>`SELECT COUNT(*) AS count FROM "BackgroundJob" WHERE ${where}`
+    const total = Number(count)
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
+    const rows = await tx.$queryRaw<{ id: number; channel: string | null; retrying: boolean; attempts: number; createdAt: Date; lastError: string }[]>`
+      SELECT id, ${channelOf} AS channel, (status = 'QUEUED') AS retrying, attempts, "createdAt", "lastError"
+      FROM "BackgroundJob" WHERE ${where} ORDER BY "createdAt" DESC, id DESC
+      LIMIT ${size} OFFSET ${(page - 1) * size}
+    `
+    const failures = rows.map(({ channel: value, lastError, ...row }) => ({
+      ...row, channel: value && ['sms', 'email', 'push'].includes(value) ? value : '', error: redactDiagnosticText(lastError, 200),
+    }))
+    return { failures, days, page, pages, total }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }

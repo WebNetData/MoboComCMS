@@ -1,3 +1,13 @@
+## Commercial campaign workflows — 2026-12-10
+
+Continued from merged PR #593 in `commercial-campaign-workflows-20261210`.
+Twenty changes across popups, discount codes, delivery reports and taxonomy
+are recorded in the [campaign workflows spec](../docs/specs/commercial-growth/CAMPAIGN_WORKFLOWS.md).
+The new connected suite and four existing suites passed on fresh PostgreSQL
+as a non-root user. TypeScript, architecture, source and security checks passed.
+The existing `mobocom-local / mobocom-app` was updated on port 3000. All four
+panels passed in Edge at 1440 px light and 390 px dark with eight axe checks.
+
 ## Commercial catalog operations — 2026-12-10
 
 Continued from merged PR #592 in `commercial-catalog-operations-20261210`.

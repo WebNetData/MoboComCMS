@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
@@ -41,8 +42,45 @@ function parseInput(body: any, fallbackChannel = 'ONLINE') {
 
 export async function GET(req: NextRequest) {
   if (!await promotionsAdmin(req)) return err('forbidden', 403)
-  const [rows, plans, vipPlans] = await Promise.all([db.promotion.findMany({ orderBy: { id: 'desc' }, take: 300 }), db.plan.findMany({ select: { id: true, name: true, nameEn: true }, orderBy: { sort: 'asc' } }), db.membershipPlan.findMany({ select: { id: true, name: true }, orderBy: { sortOrder: 'asc' } })])
-  return ok({ vipPlans, promotions: rows.map(row => ({ ...row, amountMinor: undefined, minSubtotalMinor: undefined, value: row.kind === 'PERCENT' ? row.percentBps / 100 : legacyNumber(row.amountMinor, row.currency), minSubtotal: legacyNumber(row.minSubtotalMinor, row.currency) })), plans })
+  const params = req.nextUrl.searchParams
+  const paged = ['q', 'timing', 'channel', 'kind', 'page'].some((key) => params.has(key))
+  const now = new Date()
+  const where: Prisma.PromotionWhereInput = {}
+  const q = promotionCode(params.get('q')).slice(0, 32).replace(/[\\%_]/g, '\\$&')
+  if (q) where.code = { contains: q, mode: 'insensitive' }
+  const channel = params.get('channel')
+  if (channel === 'ONLINE' || channel === 'COUNTER' || channel === 'BOTH') where.salesChannel = channel
+  const kind = params.get('kind')
+  if (kind === 'FIXED' || kind === 'PERCENT') where.kind = kind
+  const timing = params.get('timing')
+  const unexpired = { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }
+  if (timing === 'OFF') where.active = false
+  if (timing === 'SCHEDULED') Object.assign(where, { active: true, startsAt: { gt: now }, AND: [unexpired] })
+  if (timing === 'CURRENT') Object.assign(where, { active: true, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, unexpired] })
+  if (timing === 'ENDED') Object.assign(where, { active: true, endsAt: { lte: now } })
+  const orderBy = { id: 'desc' as const }
+  const list = paged ? db.$transaction(async (tx) => {
+    const size = 25
+    const total = await tx.promotion.count({ where })
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
+    const rows = await tx.promotion.findMany({ where, orderBy, skip: (page - 1) * size, take: size })
+    return { rows, pagination: { total, page, pages } }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }) : db.promotion.findMany({ orderBy, take: 300 }).then(rows => ({ rows, pagination: {} }))
+  const [report, plans, vipPlans] = await Promise.all([
+    list,
+    db.plan.findMany({ select: { id: true, name: true, nameEn: true }, orderBy: { sort: 'asc' } }),
+    db.membershipPlan.findMany({ select: { id: true, name: true }, orderBy: { sortOrder: 'asc' } }),
+  ])
+  return ok({
+    vipPlans, plans, ...report.pagination,
+    promotions: report.rows.map(({ amountMinor, minSubtotalMinor, ...row }) => ({
+      ...row,
+      value: row.kind === 'PERCENT' ? row.percentBps / 100 : legacyNumber(amountMinor, row.currency),
+      minSubtotal: legacyNumber(minSubtotalMinor, row.currency),
+      ...(paged ? { timing: !row.active ? 'OFF' : row.endsAt && row.endsAt <= now ? 'ENDED' : row.startsAt && row.startsAt > now ? 'SCHEDULED' : 'CURRENT' } : {}),
+    })),
+  })
 }
 
 export async function POST(req: NextRequest) {

@@ -5,7 +5,7 @@ import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { RevisionError } from '@/modules/content/server/revisions'
 import { sectionSettingsRevision } from '@/modules/settings/server/section-history'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
-import { deliveryReceipts, getNotificationPolicy, saveNotificationPolicy } from '@/modules/notifications/server/policy'
+import { deliveryFailureQueue, deliveryReceipts, getNotificationPolicy, saveNotificationPolicy } from '@/modules/notifications/server/policy'
 
 const guard = (req: NextRequest) => adminGuard(req, null, ['settings.manage'])
 
@@ -13,6 +13,12 @@ const guard = (req: NextRequest) => adminGuard(req, null, ['settings.manage'])
 export async function GET(req: NextRequest) {
   const g = await guard(req)
   if ('response' in g) return g.response
+  const params = req.nextUrl.searchParams
+  if (params.get('view') === 'failures') {
+    const response = ok(await deliveryFailureQueue(params))
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  }
   const [policy, receipts] = await Promise.all([getNotificationPolicy(), deliveryReceipts()])
   const response = ok({ policy, receipts, revision: sectionSettingsRevision(policy) }); response.headers.set('Cache-Control', 'private, no-store'); return response
 }

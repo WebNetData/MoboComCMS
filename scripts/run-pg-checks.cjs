@@ -92,6 +92,7 @@ const CHECKS = [
   'commercial-growth',
   'commercial-service-quality',
   'commercial-catalog-operations',
+  'commercial-campaign-workflows',
   'automation-event-recovery',
   'ai-connection',
   'ai-engineering',

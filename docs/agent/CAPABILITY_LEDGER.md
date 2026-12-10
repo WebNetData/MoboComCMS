@@ -586,6 +586,10 @@ Content PDF2026-11-05: FUNCTIONAL — eight native Persian designs for registere
 
 # CAPABILITY_LEDGER.md
 
+The December 10 [campaign workflows slice](../specs/commercial-growth/CAMPAIGN_WORKFLOWS.md)
+adds admin filtering for popup schedules, discount codes, delivery failures
+and content taxonomy without changing their public paths.
+
 The December 10 commercial catalog operations slice adds read-side filtering,
 bounded pages and matching totals to purchase orders, brands, newsletter
 campaigns and the media library. See [executed checks and coverage](../specs/commercial-growth/CATALOG_OPERATIONS.md).

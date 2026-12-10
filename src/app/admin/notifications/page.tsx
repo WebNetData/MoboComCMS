@@ -1,16 +1,14 @@
 'use client'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import SectionSettingsHistoryLink from '@/components/admin/SectionSettingsHistoryLink'
+import DeliveryFailures, { DELIVERY_CHANNEL_LABELS } from './DeliveryFailures'
 
 type Policy = { readDays: number; unreadDays: number; digest: { enabled: boolean; hour: number } }
 type Counts = { sent: number; notSent: number; waiting: number; failed: number }
 type Receipts = {
   days: number; counted: number; total: number; channels: { sms: Counts; email: Counts; push: Counts }; digests: Counts
-  failures: { id: number; channel: string; retrying: boolean; attempts: number; error: string; createdAt: string }[]
 }
 const fa = (n: number) => n.toLocaleString('fa-IR')
-const CHANNEL: Record<string, string> = { sms: 'پیامک', email: 'ایمیل', push: 'اعلان مرورگر' }
-const when = (value: string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }).format(new Date(value))
 
 /** Member notifications: how long they are kept, the daily summary email, and what delivery came to. */
 export default function AdminNotificationsPage() {
@@ -53,16 +51,13 @@ export default function AdminNotificationsPage() {
       <div className="sa-table-wrap" tabIndex={0} role="region" aria-label="رسید تحویل اعلان‌ها"><table className="data sa-table" style={{ minWidth: 0 }}>
         <thead><tr><th>کانال</th><th>رسید</th><th>فرستاده نشد</th><th>در صف</th><th>ناموفق</th></tr></thead>
         <tbody>
-          {rows.map(([key, counts]) => <tr key={key}><td>{CHANNEL[key]}</td><td className="num">{fa(counts.sent)}</td><td className="num">{fa(counts.notSent)}</td><td className="num">{fa(counts.waiting)}</td><td className="num">{counts.failed ? <b style={{ color: 'var(--sa-danger)' }}>{fa(counts.failed)}</b> : fa(0)}</td></tr>)}
+          {rows.map(([key, counts]) => <tr key={key}><td>{DELIVERY_CHANNEL_LABELS[key]}</td><td className="num">{fa(counts.sent)}</td><td className="num">{fa(counts.notSent)}</td><td className="num">{fa(counts.waiting)}</td><td className="num">{counts.failed ? <b style={{ color: 'var(--sa-danger)' }}>{fa(counts.failed)}</b> : fa(0)}</td></tr>)}
           <tr><td>خلاصهٔ روزانه (ایمیل)</td><td className="num">{fa(receipts.digests.sent)}</td><td className="num">{fa(receipts.digests.notSent)}</td><td className="num">{fa(receipts.digests.waiting)}</td><td className="num">{receipts.digests.failed ? <b style={{ color: 'var(--sa-danger)' }}>{fa(receipts.digests.failed)}</b> : fa(0)}</td></tr>
         </tbody>
       </table></div>
       <p className="sa-sub">«فرستاده نشد» خطا نیست: کاربر آن کانال را برای آن نوع اعلان خاموش کرده، نشانی یا شماره ندارد، یا آن کانال روی سایت راه‌اندازی نشده است. رسیدها یک هفته نگه داشته می‌شوند.{receipts.counted < receipts.total ? ` شمارش روی ${fa(receipts.counted)} نسخهٔ آخر انجام شده است.` : ''}</p>
-      {receipts.failures.length > 0 && <>
-        <h3 className="sa-sub">آخرین خطاها</h3>
-        <ul className="sa-rows">{receipts.failures.map((row) => <li key={row.id}><span className="sa-grow"><b>{CHANNEL[row.channel] || row.channel}</b><small dir="auto">{row.error || '—'}</small></span><small className="sa-sub">{row.retrying ? `تلاش ${fa(row.attempts)}؛ دوباره امتحان می‌شود` : 'متوقف شد'} · {when(row.createdAt)}</small></li>)}</ul>
-      </>}
     </section>
+    <DeliveryFailures />
 
     <form className="sa-card sa-form" onSubmit={save}>
       <header className="sa-card-head"><h2>نگهداری و خلاصهٔ روزانه</h2></header>
