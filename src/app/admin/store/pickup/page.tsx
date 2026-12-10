@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 import Link from '@/components/AppLink'
-import {StoreShell,Notice,useJson,send,faDate} from '../shared'
+import {StoreShell,Notice,Pager,useJson,send,fa,faDate} from '../shared'
 import '../desk.css'
 type Order={orderId:number;customer:string;invoice:string;status:string;attempts:number;items:string;createdAt:string}
 function Pickup({order,reload,manager}:{order:Order;reload:()=>Promise<void>;manager:boolean}){
@@ -19,14 +19,24 @@ function Pickup({order,reload,manager}:{order:Order;reload:()=>Promise<void>;man
  </section>
 }
 export default function PickupPage(){
- const {data,error,loading,reload}=useJson<{orders:Order[];manager:boolean}>('/api/admin/store/pickup')
- const orders=data?.orders||[],ready=orders.filter(order=>order.status==='READY').length
+ const [search, setSearch] = useState('')
+ const [filters, setFilters] = useState({ q: '', status: '', locked: '', page: '1' })
+ const {data,error,loading,reload}=useJson<{orders:Order[];manager:boolean;counts:Record<string,number>;page:number;pages:number;total:number}>(`/api/admin/store/pickup?${new URLSearchParams(filters)}`)
+ const filter = (patch: Partial<typeof filters>) => setFilters(current => ({ ...current, page: '1', ...patch }))
+ const orders=data?.orders||[]
  return <StoreShell title="تحویل سفارش آنلاین از فروشگاه" actions={<button className="btn btn-ghost" type="button" disabled={loading} onClick={()=>void reload()}>{loading?'در حال تازه‌سازی…':'تازه‌سازی'}</button>}>
   <p className="sa-hint">فقط سفارش پرداخت‌شده آمادهٔ تحویل می‌شود. کارشناس ابتدا سفارش را از صفحهٔ سفارش‌ها برمی‌دارد؛ تحویل نهایی فقط با کد مشتری ثبت می‌شود.</p>
+  <form className="sa-toolbar" role="search" aria-label="فیلترهای تحویل حضوری" onSubmit={(event) => { event.preventDefault(); filter({ q: search.trim() }) }}>
+    <label className="sa-field"><span>شمارهٔ سفارش، فاکتور یا نام مشتری</span><input type="search" className="input" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+    <button type="submit" className="btn btn-primary">جست‌وجو</button>
+    <label className="sa-field"><span>وضعیت آماده‌سازی</span><select className="select" value={filters.status} onChange={(event) => filter({ status: event.target.value })}><option value="">همه</option><option value="READY">آمادهٔ مراجعه</option><option value="WAITING">در انتظار آماده‌سازی</option></select></label>
+    <label className="sa-check"><input type="checkbox" checked={filters.locked === '1'} onChange={(event) => filter({ locked: event.target.checked ? '1' : '' })} />فقط کدهای قفل‌شده</label>
+  </form>
   {error&&<Notice tone="error">{error}</Notice>}
   {loading&&!data&&<p className="sa-hint" role="status">در حال دریافت سفارش‌ها…</p>}
-  {orders.length>0&&<p className="cd-meta" role="status"><span className="cd-num">{ready.toLocaleString('fa-IR')}</span> آمادهٔ مراجعه · <span className="cd-num">{(orders.length-ready).toLocaleString('fa-IR')}</span> در انتظار آماده‌سازی</p>}
+  {data&&!error&&<p className="cd-meta" role="status"><span className="cd-num">{fa(data.counts.READY || 0)}</span> آمادهٔ مراجعه · <span className="cd-num">{fa(data.counts.WAITING || 0)}</span> در انتظار آماده‌سازی</p>}
   {orders.length>0&&<div className="cd-pickups">{orders.map(order=><Pickup key={order.orderId} order={order} reload={reload} manager={!!data?.manager}/>)}</div>}
-  {data&&!orders.length&&<div className="cd-empty-state"><b>سفارشی برای تحویل حضوری نیست</b><span>سفارش‌های پرداخت‌شده با روش «تحویل از فروشگاه» اینجا می‌آیند</span></div>}
+  {data&&!orders.length&&<div className="cd-empty-state"><b>سفارشی با این فیلترها پیدا نشد</b></div>}
+  {data&&<Pager page={data.page} pages={data.pages} onPage={(page) => filter({ page: String(page) })} />}
  </StoreShell>
 }

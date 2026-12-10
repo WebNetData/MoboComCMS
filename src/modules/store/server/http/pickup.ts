@@ -3,13 +3,16 @@ import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { requirePerm } from '@/modules/identity/server/access'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
-import { pickupQueue,movePickup } from '@/modules/store/server/pickup'
+import { pickupDesk,pickupQueue,movePickup } from '@/modules/store/server/pickup'
 import { StoreError } from '@/modules/store/domain/store'
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
 export async function GET(req:NextRequest){
  const g=await adminGuard(req,'store',['orders.manage','store.orders.handle']);if('response'in g)return g.response
  const manager=g.admin.roleId==null||!!g.admin.permissions?.includes('orders.manage')
- return reply({orders:await pickupQueue({actorId:g.admin.id,manager}),manager})
+ const scope = { actorId: g.admin.id, manager }
+ const params = req.nextUrl.searchParams
+ if (['q', 'status', 'page', 'locked'].some(key => params.has(key))) return reply({ ...await pickupDesk(scope, params), manager })
+ return reply({orders:await pickupQueue(scope),manager})
 }
 export async function POST(req:NextRequest){
  const g=await adminGuard(req,'store',['orders.manage','store.orders.handle']);if('response'in g)return g.response

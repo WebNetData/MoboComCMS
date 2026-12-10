@@ -1,3 +1,8 @@
+## Commercial customer operations — 2026-12-10
+
+The shipment desk, Store pickup, expert inbox and community moderation queue
+have scoped search, filters and counts. See the [customer operations spec](../docs/specs/commercial-growth/CUSTOMER_OPERATIONS.md).
+
 ## Commercial content operations — 2026-12-10
 
 Continued from merged PR #594 in `commercial-content-operations-20261210`.

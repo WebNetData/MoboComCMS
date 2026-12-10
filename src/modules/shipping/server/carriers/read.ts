@@ -1,4 +1,4 @@
-import type { ShipmentParcel } from '@prisma/client'
+import { Prisma, type ShipmentParcel } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { minorToNumber, normalizeCurrency } from '@/shared/money'
 import {
@@ -10,6 +10,7 @@ import {
 import { getCarrierSettings } from './settings'
 import { FAILED_ATTEMPT, RETRY_PLANNED } from '@/modules/shipping/domain/redelivery'
 import { tehranDay } from '@/shared/time/day'
+import { latinDigits } from '@/shared/text/digits'
 import { readReadyFirstDispatch, type PhysicalDispatchLine } from '@/modules/shipping/domain/physical-dispatch-plan'
 import { dispatchOrderSelection } from '@/modules/shipping/server/dispatch-plan'
 
@@ -72,26 +73,49 @@ export async function orderShipment(orderId: number, buyerId?: number) {
   return row ? shipmentView(row, settings) : null
 }
 
-export async function adminShipments(input: { status?: string; carrier?: string; q?: string; page?: number }) {
-  const page = Math.max(1, Math.min(1000, Math.floor(Number(input.page) || 1)))
+export async function adminShipments(input: { status?: string; carrier?: string; q?: string; page?: number; tracking?: string; days?: number; sort?: string; desk?: boolean }, now = new Date()) {
   const q = String(input.q || '').trim().slice(0, 60)
-  const id = Number(q.replace(/^#/, ''))
-  const where = {
-    ...(input.status && isShipmentStatus(input.status) ? { status: input.status } : input.status === 'open' ? { status: { in: ['READY', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'] } } : {}),
-    ...(input.carrier ? { carrier: input.carrier } : {}),
-    ...(q ? { OR: [{ waybill: { contains: q.toUpperCase() } }, { trackingCode: { contains: q } }, ...(Number.isSafeInteger(id) && id > 0 ? [{ orderId: id }] : [])] } : {}),
+  const filters: Prisma.ShipmentWhereInput = {}
+  if (input.carrier) filters.carrier = input.carrier
+  const missingTracking: Prisma.ShipmentWhereInput = { OR: [
+    { packages: { some: { trackingCode: '' } } },
+    { packages: { none: {} }, trackingCode: '' },
+  ] }
+  if (input.tracking === 'missing') filters.AND = [missingTracking]
+  if (input.tracking === 'recorded') filters.NOT = missingTracking
+  if (input.days && [1, 7, 30].includes(input.days)) filters.createdAt = { gte: new Date(+now - input.days * 86_400_000), lte: now }
+  if (q) {
+    const digits = latinDigits(q).replace(/^#/, '')
+    const id = Number(digits)
+    const literal = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: Prisma.QueryMode.insensitive }
+    filters.OR = [{ waybill: literal }, { trackingCode: literal }]
+    if (input.desk) filters.OR.push({ packages: { some: { trackingCode: literal } } })
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) filters.OR.push({ orderId: id })
   }
-  const [rows, total, settings, counts] = await Promise.all([
-    db.shipment.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 30, take: 30 }),
-    db.shipment.count({ where }),
+  const inMotion = ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY']
+  const state = input.status === 'open' ? { in: ['READY', ...inMotion] }
+    : input.status === 'IN_TRANSIT' && input.desk ? { in: inMotion }
+      : input.status && isShipmentStatus(input.status) ? input.status : undefined
+  const where = { ...filters, status: state }
+  const direction = input.sort === 'oldest' ? 'asc' : 'desc'
+  const [report, settings] = await Promise.all([
+    db.$transaction(async (tx) => {
+      const groups = await tx.shipment.groupBy({ by: ['status'], where: input.desk ? filters : undefined, _count: { _all: true } })
+      const total = await tx.shipment.count({ where })
+      const pages = Math.max(1, Math.ceil(total / 30))
+      const page = Math.min(pages, Math.max(1, Math.trunc(Number(input.page)) || 1))
+      const rows = await tx.shipment.findMany({
+        where, orderBy: [{ createdAt: direction }, { id: direction }], skip: (page - 1) * 30, take: 30,
+        include: { packages: input.desk ? { orderBy: { position: 'asc' } } : false },
+      })
+      return { rows, total, page, pages, counts: Object.fromEntries(groups.map((row) => [row.status, row._count._all])) }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }),
     getCarrierSettings(),
-    db.shipment.groupBy({ by: ['status'], _count: { _all: true } }),
   ])
   return {
-    page, pages: Math.max(1, Math.ceil(total / 30)), total,
-    counts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
+    ...report,
     carriers: settings.carriers.map((carrier) => ({ id: carrier.id, name: carrier.name })),
-    rows: rows.map((row) => shipmentView(row, settings)),
+    rows: report.rows.map((row) => shipmentView(row, settings)),
   }
 }
 

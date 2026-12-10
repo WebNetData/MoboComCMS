@@ -586,6 +586,10 @@ Content PDF2026-11-05: FUNCTIONAL — eight native Persian designs for registere
 
 # CAPABILITY_LEDGER.md
 
+The December 10 [customer operations slice](../specs/commercial-growth/CUSTOMER_OPERATIONS.md)
+adds queue search, sorting and scoped filters to shipments, pickup,
+consultations and community reports.
+
 The December 10 [content operations slice](../specs/commercial-growth/CONTENT_OPERATIONS.md)
 adds scoped filters and matching totals to magazine moderation, import history,
 warehouse movements and form webhook history.

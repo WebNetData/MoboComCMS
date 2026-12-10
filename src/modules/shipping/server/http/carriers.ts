@@ -111,7 +111,10 @@ export async function PUT_carriers(req: NextRequest) {
 export async function GET_shipments(req: NextRequest) {
   const g = await shipAdmin(req); if ('response' in g) return g.response
   const p = req.nextUrl.searchParams, ids = (p.get('ids') || '').split(',').map(positiveId).filter(Boolean)
-  return privateOk(ids.length ? { rows: await shipmentsForLabels(ids) } : await adminShipments({ status: p.get('status') || '', carrier: p.get('carrier') || '', q: p.get('q') || '', page: Number(p.get('page')) || 1 }))
+  return privateOk(ids.length ? { rows: await shipmentsForLabels(ids) } : await adminShipments({
+    status: p.get('status') || '', carrier: p.get('carrier') || '', q: p.get('q') || '', page: Number(p.get('page')) || 1,
+    tracking: p.get('tracking') || '', days: Number(p.get('days')), sort: p.get('sort') || '', desk: p.get('desk') === '1',
+  }))
 }
 export async function POST_shipments(req: NextRequest) {
   if (!sameOrigin(req)) return err('درخواست باید از همین سایت ارسال شود', 403)

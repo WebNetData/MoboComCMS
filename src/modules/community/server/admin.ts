@@ -1,8 +1,10 @@
 import { db } from '@/platform/database/prisma'
+import { Prisma } from '@prisma/client'
 import { completeOwnerCase } from '@/modules/moderation/server/cases'
 import { plainText } from '@/shared/text/plain'
 import { CommunityError, REPORT_REASONS, hashtagsIn } from '@/modules/community/domain/community'
 import { ensureUserProfiles, profileCards } from '@/modules/identity/server/profile'
+import { latinDigits } from '@/shared/text/digits'
 
 // Community moderation: health dashboard, reports, post moderation and the
 // verified badge.
@@ -39,15 +41,39 @@ export async function communityDashboard(now = new Date()) {
   }
 }
 
-export async function reportQueue(status: string) {
-  const rows = await db.communityReport.findMany({
-    where: { businessId: null, status: ['OPEN', 'RESOLVED', 'DISMISSED'].includes(status) ? status : 'OPEN' }, orderBy: { createdAt: 'desc' }, take: 100,
-    include: { post: { select: { id: true, content: true, images: true, status: true, authorId: true, createdAt: true } }, comment: { select: { id: true, content: true, status: true, authorId: true, postId: true } } },
-  })
+export async function reportQueue(status: string, filters?: URLSearchParams) {
+  const selected = ['OPEN', 'RESOLVED', 'DISMISSED'].includes(status) ? status : 'OPEN'
+  const base: Prisma.CommunityReportWhereInput = { businessId: null }
+  const reason = filters?.get('reason')
+  if (reason && Object.hasOwn(REPORT_REASONS, reason)) base.reason = reason
+  const kind = filters?.get('target')
+  if (kind === 'post') base.postId = { not: null }
+  if (kind === 'comment') base.commentId = { not: null }
+  const q = filters?.get('q')?.trim().slice(0, 100)
+  if (q) {
+    const digits = latinDigits(q).replace(/^#/, '')
+    const id = Number(digits)
+    const literal = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: Prisma.QueryMode.insensitive }
+    base.OR = [{ note: literal }, { post: { is: { content: literal } } }, { comment: { is: { content: literal } } }]
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) base.OR.push({ id })
+  }
+  const direction = filters?.get('sort') === 'oldest' ? 'asc' : 'desc'
+  const { counts, page, pages, total, rows } = await db.$transaction(async (tx) => {
+    const groups = await tx.communityReport.groupBy({ where: base, by: ['status'], _count: { _all: true } })
+    const counts = Object.fromEntries(groups.map(row => [row.status, row._count._all]))
+    const total = counts[selected] || 0
+    const size = filters ? 25 : 100
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(filters?.get('page'))) || 1))
+    const rows = await tx.communityReport.findMany({
+      where: { ...base, status: selected }, orderBy: [{ createdAt: direction }, { id: direction }], skip: (page - 1) * size, take: size,
+      include: { post: { select: { id: true, content: true, status: true, authorId: true } }, comment: { select: { id: true, content: true, status: true, authorId: true, postId: true } } },
+    })
+    return { counts, page, pages, total, rows }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
   const cards = await profileCards(rows.flatMap((row) => [row.reporterId, row.post?.authorId, row.comment?.authorId].filter((v): v is number => !!v)))
-  const counts = await db.communityReport.groupBy({ where: { businessId: null }, by: ['status'], _count: { _all: true } })
   return {
-    counts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
+    counts, ...(filters ? { page, pages, total } : {}),
     reasons: REPORT_REASONS,
     reports: rows.map((row) => ({
       id: row.id, reason: row.reason, reasonLabel: REPORT_REASONS[row.reason as keyof typeof REPORT_REASONS] || row.reason, note: row.note, status: row.status, createdAt: row.createdAt.toISOString(),

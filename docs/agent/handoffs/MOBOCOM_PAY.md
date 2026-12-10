@@ -1,3 +1,12 @@
+## Paid-order pickup desk — 2026-12-10
+
+The pickup desk filters and counts only orders in the actor's current Store
+scope with a paid order and invoice. The list projection contains operational
+metadata. The existing commands handle code issuance and collection.
+The connected tests verified the exclusion of pickup secrets and
+out-of-scope orders from the response. The new suite and Store counter checks
+passed on disposable PostgreSQL. [Scope and verification](../../specs/commercial-growth/CUSTOMER_OPERATIONS.md).
+
 ## Stock ledger and form webhook reports — 2026-12-10
 
 The existing stock ledger and form webhook history add read-side filters,
