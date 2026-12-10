@@ -95,9 +95,9 @@ async function main(){
   const currentReview={activeAt:secondSeen.toISOString()}
   await db.repoLicense.update({where:{id:license.id},data:{status:'REVOKED'}})
   assert.equal((await postDelivery(admin,currentReview)).status,409)
-  await db.repoLicense.update({where:{id:license.id},data:{status:'ACTIVE',entitlementUntil:firstSeen}})
+  await db.repoLicense.update({where:{id:license.id},data:{status:'ACTIVE',createdAt:new Date('2025-12-01T10:00:00.000Z'),entitlementUntil:firstSeen}})
   assert.equal((await postDelivery(admin,currentReview)).status,409)
-  await db.repoLicense.update({where:{id:license.id},data:{entitlementUntil:license.entitlementUntil}})
+  await db.repoLicense.update({where:{id:license.id},data:{createdAt:license.createdAt,entitlementUntil:license.entitlementUntil}})
   await db.user.update({where:{id:buyer.id},data:{status:'INACTIVE'}})
   assert.equal((await postDelivery(admin,currentReview)).status,409)
   await db.user.update({where:{id:buyer.id},data:{status:'ACTIVE'}})
