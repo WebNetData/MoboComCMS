@@ -19,6 +19,7 @@ import { variantOption } from '@/modules/store/domain/store'
 import { useSite } from '@/components/site/SiteProvider'
 import { fieldsFor, type OrderField } from '@/modules/store/domain/order-inputs'
 import type { PublicPageLink } from '@/modules/site/server/public-pages'
+import PurchaseGuideLinks from './PurchaseGuideLinks'
 import ServiceDestinationPicker from '@/components/store/ServiceDestinationPicker'
 import PreorderNotice from '@/components/store/PreorderNotice'
 import type { PreorderTerms } from '@/modules/store/domain/purchase-info'
@@ -403,7 +404,7 @@ function ProductBuyBox(props: BuyBoxProps) {
       {error && <CheckoutError code={error.code} message={error.message} needed={error.needed} currency={error.currency || props.currency} />}
     </div>
 
-    {!!props.purchaseGuides?.length && <nav className="sx-purchase-guides" aria-label="راهنمای خرید"><h2>پیش از خرید بخوانید</h2><ul>{props.purchaseGuides.map(page => <li key={page.id}><Link href={page.href}>{page.title}</Link></li>)}</ul></nav>}
+    <PurchaseGuideLinks pages={props.purchaseGuides ?? []} />
     {props.badges.length > 0 && <ul className="sx-badges">{props.badges.map((badge) => <li key={badge}><StoreIcon name="check" size={14} />{badge}</li>)}</ul>}
   </div>
 }

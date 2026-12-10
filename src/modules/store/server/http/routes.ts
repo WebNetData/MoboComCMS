@@ -18,6 +18,7 @@ import { addProductBundle } from '@/modules/store/server/bundles'
 import { CART_COOKIE, addToCart, cartCheckoutLines, cartView, clearCart, removePurchasedLines, updateCartLine, type CartOwner } from '@/modules/store/server/cart'
 import { getStoreSettings, saveStoreSettings } from '@/modules/store/server/catalog'
 import { publishedPageOptions } from '@/modules/site/server/public-pages'
+import { storeLaunchReadiness } from '@/modules/store/server/launch-readiness'
 import { sectionSettingsSaveWith } from '@/modules/settings/server/http/section-history'
 import { sectionSettingsRevision } from '@/modules/settings/server/section-history'
 import { markCartRecovered } from '@/modules/store/server/marketing'
@@ -428,7 +429,11 @@ export async function GET_storeSettings(req: NextRequest) {
   const g = await adminGuard(req, 'store', ['settings.manage', 'cms.products'])
   if ('response' in g) return g.response
   const settings = await getStoreSettings()
-  return ok({ settings, settingsRevision: sectionSettingsRevision(settings), purchaseGuidePages: await publishedPageOptions() })
+  const [purchaseGuidePages, launchReadiness] = await Promise.all([
+    publishedPageOptions(),
+    storeLaunchReadiness().catch(() => null),
+  ])
+  return ok({ settings, settingsRevision: sectionSettingsRevision(settings), purchaseGuidePages, launchReadiness })
 }
 
 export async function POST_storeSettings(req: NextRequest) {
