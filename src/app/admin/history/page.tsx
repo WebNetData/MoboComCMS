@@ -9,7 +9,10 @@ import type { TrustSealChange, TrustSealPreview } from '@/modules/site/config/tr
 import '@/components/admin/authoring-controls.css'
 import styles from './history.module.css'
 
-type Version = { version: number; changed: string[]; source: string; by: string; at: string }
+import JalaliDateInput from '@/components/date/JalaliDateInput'
+import { filterRevisionSummaries, type RevisionSummary as Version } from '@/modules/content/domain/revision-list'
+import { Pager } from '../store/shared'
+
 type Provenance = { sources: { source: string; externalId: string }[]; imports: { job: number; adapter: string; file: string; by: string; at: string; action: string; undone: boolean; fields: string[] }[]; editedSince: string[] | boolean } | null
 type Detail = { version: number; source: string; by: string; at: string; diff: { field: string; before: string; after: string }[]; trustSealsPreview?: TrustSealPreview | null; trustSealsChanges?: TrustSealChange[] | null }
 const SOURCE: Record<string, string> = { baseline: 'وضعیت پیش از ثبت نسخه‌ها', edit: 'ویرایش', restore: 'بازگردانی', import: 'ورود گروهی' }
@@ -51,14 +54,14 @@ function HistoryDiff({ detail }: { detail: Detail }) {
 
 const when = (iso: string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }).format(new Date(iso))
 
-function History() {
-  const params = useSearchParams()
-  const type = params.get('type') || '', id = params.get('id') || ''
+function History({ type, id }: { type: string; id: string }) {
   const settingsForm = Object.hasOwn(SETTINGS_FORMS, type) ? SETTINGS_FORMS[type] : null
   // A page-builder document (home, a page, a layout, a theme template) is versioned as `builder:<page id>`.
   const builderPage = /^builder:([a-zA-Z0-9-]{1,40})$/.exec(type)?.[1] ?? null
   const base = `/api/admin/history?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`
   const [versions, setVersions] = useState<Version[] | null>(null)
+  const [filters, setFilters] = useState({ version: '', source: '', day: '', sort: '', page: 1 })
+  const filter = (patch: Partial<typeof filters>) => setFilters(current => ({ ...current, page: 1, ...patch }))
   const [selected, setSelected] = useState<{ base: string; detail: Detail } | null>(null)
   const detail = selected?.base === base ? selected.detail : null
   const detailRequest = useRef<AbortController | null>(null)
@@ -114,15 +117,28 @@ function History() {
   }
 
   const newest = versions?.[0]?.version
+  const matching = versions ? filterRevisionSummaries(versions, filters) : []
+  const size = 10
+  const pages = Math.max(1, Math.ceil(matching.length / size))
+  const page = Math.min(pages, filters.page)
+  const visible = matching.slice((page - 1) * size, page * size)
   return <div className="sa cm-history" dir="rtl">
     <header className="sa-head"><div><h1>{settingsForm ? `تاریخچهٔ تنظیمات ${settingsForm.label}` : builderPage ? 'تاریخچهٔ طرح صفحه‌ساز' : 'تاریخچهٔ نسخه‌ها'}</h1><p className="sa-sub"><bdi dir="ltr">{type} #{id}</bdi> · پس از هر ذخیره، فیلدهای خودِ مورد به‌صورت یک نسخه نگه داشته می‌شود.</p></div><div className="sa-head-actions">{settingsForm && <Link className="btn btn-ghost btn-sm" href={settingsForm.href}>بازگشت به تنظیمات</Link>}{builderPage && <Link className="btn btn-ghost btn-sm" href={`/admin/builder/${encodeURIComponent(builderPage)}`}>بازگشت به صفحه‌ساز</Link>}<Link className="btn btn-ghost btn-sm" href={`/admin/audit?targetType=${encodeURIComponent(type)}&targetId=${encodeURIComponent(id)}`}>رخدادهای ممیزی این مورد</Link></div></header>
     {message && <p className={`sa-notice ${message.error ? 'is-error' : 'is-ok'}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
     <section className={`sa-card ${type === 'settings-trust-seals' ? styles.sealVersions : ''}`} aria-label="نسخه‌ها">
-      {!versions ? <p className="sa-sub">در حال دریافت…</p> : versions.length ? <ul className="sa-rows">{versions.map((row) => <li key={row.version} className="sa-code-row">
+      {versions && versions.length > 0 && <div className="sa-toolbar" role="group" aria-label="فیلترهای تاریخچهٔ نسخه">
+        <label className="sa-field"><span>شمارهٔ نسخه</span><input type="search" className="input" inputMode="numeric" maxLength={11} value={filters.version} onChange={event => filter({ version: event.target.value })} /></label>
+        <label className="sa-field"><span>منبع نسخه</span><select className="select" value={filters.source} onChange={event => filter({ source: event.target.value })}><option value="">همه</option>{Object.entries(SOURCE).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="sa-field"><span>روز ثبت نسخه</span><JalaliDateInput className="input" value={filters.day} onChange={value => filter({ day: value })} /></label>
+        <label className="sa-field"><span>ترتیب نسخه‌ها</span><select className="select" value={filters.sort} onChange={event => filter({ sort: event.target.value })}><option value="">جدیدترین</option><option value="oldest">قدیمی‌ترین</option></select></label>
+        <small className="sa-sub" role="status">{fa(matching.length)} از {fa(versions.length)} نسخهٔ موجود</small>
+      </div>}
+      {!versions ? <p className="sa-sub">در حال دریافت…</p> : visible.length ? <ul className="sa-rows">{visible.map((row) => <li key={row.version} className="sa-code-row">
         <button type="button" className="sa-link" onClick={(event) => void open(row.version, event.currentTarget)} disabled={busy} aria-expanded={detail?.version === row.version}><span className="sa-grow"><b>نسخهٔ {fa(row.version)} · {SOURCE[row.source] || row.source}</b><small>{opening === row.version ? 'در حال دریافت نسخه…' : row.changed.length ? `تغییر در: ${row.changed.map(fieldName).join('، ')}` : row.source === 'baseline' ? 'نقطهٔ شروع تاریخچه' : 'ایجاد'}</small></span></button>
         <small className="sa-sub">{row.by || '—'} · {when(row.at)}</small>
         {row.version !== newest && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void restore(row.version)}>بازگردانی</button>}
-      </li>)}</ul> : <p className="sa-sub">برای این مورد هنوز نسخه‌ای ثبت نشده است؛ با اولین ویرایش، وضعیت فعلی و وضعیت تازه هر دو نگه داشته می‌شوند.</p>}
+      </li>)}</ul> : <p className="sa-sub">{versions.length ? 'نسخه‌ای با این فیلترها پیدا نشد.' : 'برای این مورد هنوز نسخه‌ای ثبت نشده است؛ با اولین ویرایش، وضعیت فعلی و وضعیت تازه هر دو نگه داشته می‌شوند.'}</p>}
+      <Pager page={page} pages={pages} onPage={next => filter({ page: next })} />
     </section>
     {provenance && <section className="sa-card" aria-label="منبع داده">
       <header className="sa-card-head"><h2>منبع داده</h2>{provenance.editedSince === true || (Array.isArray(provenance.editedSince) && provenance.editedSince.length > 0) ? <span className="sa-state is-warn">پس از آخرین ورود، این‌جا ویرایش شده</span> : <span className="sa-state is-ok">همان است که آخرین ورود نوشت</span>}</header>
@@ -147,4 +163,10 @@ function History() {
 }
 
 /** /admin/history?type=&id= — the versions of one edited item, what each changed, and putting one back. */
-export default function HistoryPage() { return <Suspense fallback={null}><History /></Suspense> }
+function SelectedHistory() {
+  const params = useSearchParams()
+  const type = params.get('type') || '', id = params.get('id') || ''
+  return <History key={JSON.stringify([type, id])} type={type} id={id} />
+}
+
+export default function HistoryPage() { return <Suspense fallback={null}><SelectedHistory /></Suspense> }

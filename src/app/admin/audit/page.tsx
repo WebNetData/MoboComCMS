@@ -1,9 +1,10 @@
 'use client'
 
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useSearchParams } from '@/platform/routing/navigation'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
+import { useJson } from '../store/shared'
 
 interface AuditRow {
   id: number
@@ -28,63 +29,40 @@ const VERB: Record<string, string> = {
 const verb = (action: string) => VERB[action.split('.').at(-1) || ''] || ''
 const when = (value: string) => new Date(value).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
 const hasMetadata = (value: Record<string, unknown>) => !!value && Object.keys(value).length > 0
+const EMPTY_FILTERS = { action: '', targetType: '', targetId: '', actorUserId: '', requestId: '', from: '', to: '' }
 
 function AuditLog() {
   const search = useSearchParams()
-  const loadId = useRef(0)
-  const [rows, setRows] = useState<AuditRow[]>([])
-  const [cursor, setCursor] = useState<number | null>(null)
-  const [nextCursor, setNextCursor] = useState<number | null>(null)
-  const [action, setAction] = useState('')
-  const [targetType, setTargetType] = useState(() => search.get('targetType') || '')
-  const [targetId, setTargetId] = useState(() => search.get('targetId') || '')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [failed, setFailed] = useState(false)
-
-  async function load(next: number | null = null, filters = { action, targetType, targetId, from, to }) {
-    const requestId = ++loadId.current
-    setLoading(true)
-    const sp = new URLSearchParams({ take: '50' })
-    if (next) sp.set('cursor', String(next))
-    if (filters.action.trim()) sp.set('action', filters.action.trim())
-    if (filters.targetType.trim()) sp.set('targetType', filters.targetType.trim())
-    if (filters.targetId.trim()) sp.set('targetId', filters.targetId.trim())
-    if (filters.from) sp.set('from', filters.from)
-    if (filters.to) sp.set('to', filters.to)
-    try {
-      const res = await fetch(`/api/admin/audit?${sp.toString()}`, { cache: 'no-store' }).catch(() => null)
-      const body = res?.ok ? await res.json().catch(() => null) : null
-      if (requestId !== loadId.current) return
-      setFailed(!body)
-      setRows(body?.items || [])
-      setNextCursor(body?.nextCursor || null)
-      setCursor(next)
-    } finally {
-      if (requestId === loadId.current) setLoading(false)
-    }
-  }
-
-  useEffect(() => { void load(null); return () => { loadId.current++ } }, [])
-  const filtered = !!(action || targetType || targetId || from || to)
-  const clear = () => { setAction(''); setTargetType(''); setTargetId(''); setFrom(''); setTo(''); void load(null, { action: '', targetType: '', targetId: '', from: '', to: '' }) }
+  const [draft, setDraft] = useState(() => ({ ...EMPTY_FILTERS, targetType: search.get('targetType') || '', targetId: search.get('targetId') || '', requestId: search.get('requestId') || '', actorUserId: search.get('actorUserId') || '' }))
+  const [query, setQuery] = useState(draft)
+  const [trail, setTrail] = useState<number[]>([])
+  const params = new URLSearchParams({ ...query, cursor: String(trail.at(-1) || '') })
+  const { data, loading, error, reload } = useJson<{ items: AuditRow[]; nextCursor: number | null }>(`/api/admin/audit?${params}`)
+  const rows = data?.items || []
+  const nextCursor = data?.nextCursor
+  const filtered = Object.values(query).some(Boolean)
+  const activeFilters = Object.values(draft).some(Boolean) || filtered
+  const edit = (name: keyof typeof draft, value: string) => setDraft(current => ({ ...current, [name]: value }))
+  const apply = (value: typeof draft) => { setQuery(value); setTrail([]) }
+  const clear = () => { setDraft(EMPTY_FILTERS); apply(EMPTY_FILTERS) }
 
   return (
     <div className="sa audit-log" dir="rtl">
       <header className="sa-head"><div><h1>گزارش فعالیت‌ها</h1><p className="sa-sub">هر تغییر حساس با انجام‌دهنده، شناسهٔ درخواست و جزئیات پاک‌سازی‌شده این‌جا ثبت می‌شود.</p></div></header>
 
-      <form className="sa-card audit-filters" onSubmit={(e) => { e.preventDefault(); void load(null) }}>
-        <label className="sa-field"><span>عملیات</span><input className="input" dir="ltr" value={action} onChange={(e) => setAction(e.target.value)} placeholder="invoice.refund" /></label>
-        <label className="sa-field"><span>نوع مورد</span><input className="input" dir="ltr" value={targetType} onChange={(e) => setTargetType(e.target.value)} placeholder="invoice" /></label>
-        <label className="sa-field"><span>شناسهٔ مورد</span><input className="input" dir="ltr" value={targetId} onChange={(e) => setTargetId(e.target.value)} placeholder="42" /></label>
-        <label className="sa-field"><span>از روز</span><JalaliDateInput className="input" value={from} onChange={(value) => setFrom(value)} /></label>
-        <label className="sa-field"><span>تا روز</span><JalaliDateInput className="input" value={to} onChange={(value) => setTo(value)} /></label>
-        <div className="audit-filter-actions"><button className="btn btn-primary" type="submit" disabled={loading}>اعمال فیلتر</button>{filtered && <button className="btn btn-ghost" type="button" onClick={clear}>پاک کردن</button>}</div>
+      <form className="sa-card audit-filters" aria-label="فیلترهای گزارش فعالیت" onSubmit={(e) => { e.preventDefault(); apply(draft) }}>
+        <label className="sa-field"><span>عملیات</span><input className="input" dir="ltr" maxLength={100} value={draft.action} onChange={(e) => edit('action', e.target.value)} placeholder="invoice.refund" /></label>
+        <label className="sa-field"><span>نوع مورد</span><input className="input" dir="ltr" maxLength={80} value={draft.targetType} onChange={(e) => edit('targetType', e.target.value)} placeholder="invoice" /></label>
+        <label className="sa-field"><span>شناسهٔ مورد</span><input className="input" dir="ltr" maxLength={80} value={draft.targetId} onChange={(e) => edit('targetId', e.target.value)} placeholder="42" /></label>
+        <label className="sa-field"><span>شناسهٔ انجام‌دهنده</span><input className="input" dir="ltr" inputMode="numeric" maxLength={10} value={draft.actorUserId} onChange={(e) => edit('actorUserId', e.target.value)} /></label>
+        <label className="sa-field"><span>شناسهٔ درخواست</span><input className="input" dir="ltr" maxLength={160} value={draft.requestId} onChange={(e) => edit('requestId', e.target.value)} /></label>
+        <label className="sa-field"><span>از روز</span><JalaliDateInput className="input" value={draft.from} onChange={(value) => edit('from', value)} /></label>
+        <label className="sa-field"><span>تا روز</span><JalaliDateInput className="input" value={draft.to} onChange={(value) => edit('to', value)} /></label>
+        <div className="audit-filter-actions"><button className="btn btn-primary" type="submit" disabled={loading}>اعمال فیلتر</button>{activeFilters && <button className="btn btn-ghost" type="button" onClick={clear}>پاک کردن</button>}</div>
       </form>
 
       <section className="sa-card audit-list" aria-label="رخدادها" aria-busy={loading}>
-        {loading && !rows.length ? <p role="status">در حال دریافت گزارش…</p> : failed ? <p className="sa-notice is-error" role="alert">دریافت گزارش ممکن نشد؛ دوباره تلاش کنید.</p> : rows.length === 0 ? <p className="sa-empty">{filtered ? 'رخدادی با این فیلتر پیدا نشد.' : 'هنوز رخدادی ثبت نشده است.'}</p> : <ol className="audit-rows">
+        {loading || !data && !error ? <p role="status">در حال دریافت گزارش…</p> : error ? <p className="sa-notice is-error" role="alert">{error} <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reload()}>تلاش دوباره</button></p> : rows.length === 0 ? <p className="sa-empty">{filtered ? 'رخدادی با این فیلتر پیدا نشد.' : 'هنوز رخدادی ثبت نشده است.'}</p> : <ol className="audit-rows">
           {rows.map((row) => <li key={row.id} className="audit-row">
             <div className="audit-main">
               <span className="audit-what">{verb(row.action) && <b>{verb(row.action)}</b>}<bdi dir="ltr" className="audit-code">{row.action}</bdi></span>
@@ -103,9 +81,10 @@ function AuditLog() {
         </ol>}
       </section>
 
-      {(cursor || nextCursor) && <nav className="sa-pager" aria-label="صفحه‌ها">
-        <button className="btn btn-ghost btn-sm" disabled={!cursor || loading} onClick={() => void load(null)}>جدیدترین</button>
-        <button className="btn btn-ghost btn-sm" disabled={!nextCursor || loading} onClick={() => void load(nextCursor)}>قدیمی‌تر</button>
+      {(trail.length > 0 || nextCursor) && <nav className="sa-pager" aria-label="صفحه‌های گزارش فعالیت">
+        <button className="btn btn-ghost btn-sm" disabled={!trail.length || loading} onClick={() => setTrail([])}>جدیدترین</button>
+        <button className="btn btn-ghost btn-sm" disabled={!trail.length || loading} onClick={() => setTrail(current => current.slice(0, -1))}>صفحهٔ پیشین</button>
+        <button className="btn btn-ghost btn-sm" disabled={!nextCursor || loading || !!error} onClick={() => { if (nextCursor) setTrail(current => [...current, nextCursor]) }}>قدیمی‌تر</button>
       </nav>}
     </div>
   )
