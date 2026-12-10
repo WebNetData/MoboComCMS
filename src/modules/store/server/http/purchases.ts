@@ -20,7 +20,9 @@ export async function GET_purchases(req: NextRequest) {
     const params = req.nextUrl.searchParams
     if (params.has('product')) return reply({ item: await purchasableItem(params.get('product'), params.get('variant')) })
     if (params.has('purchase')) return reply(await purchaseDetail(params.get('purchase')))
-    return reply(await listPurchases(Number(params.get('page')) || 1))
+    return reply(await listPurchases(Number(params.get('page')) || 1, {
+      q: params.get('q') || '', status: params.get('status') || '', location: Number(params.get('location')), due: params.get('due') || '',
+    }))
   } catch (error) { return failure(error) }
 }
 

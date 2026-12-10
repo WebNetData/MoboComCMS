@@ -9,7 +9,7 @@ import { requireUser } from '@/modules/identity/server/access'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { NewsletterError } from '@/modules/mail/domain/newsletter'
 import {
-  audienceSizes, campaignCancel, campaignDelete, campaignDuplicate, campaignGet, campaignList, campaignPreview, campaignReport, campaignSave, campaignSchedule,
+  audienceSizes, campaignCancel, campaignDelete, campaignDuplicate, campaignGet, campaignList, campaignPreview, campaignQueue, campaignReport, campaignSave, campaignSchedule,
   campaignTest, exportSubscribers, getNewsletterSettings, importSubscribers, removeSubscriber, runNewsletter, saveNewsletterSettings, subscribe, subscriberList,
   trackClick, trackOpen, verifySignature,
 } from '@/modules/mail/server/newsletter'
@@ -63,6 +63,7 @@ export async function GET_admin(req: NextRequest) {
   try {
     switch (q.get('view') || 'campaigns') {
       case 'campaigns': return ok({ campaigns: await campaignList(), settings: await getNewsletterSettings() })
+      case 'campaign-queue': return ok(await campaignQueue(q))
       case 'campaign': return ok(await campaignGet(q.get('id')))
       case 'report': return ok(await campaignReport(q.get('id')))
       case 'subscribers': return ok(await subscriberList({ q: q.get('q'), status: q.get('status'), page: q.get('page') }))

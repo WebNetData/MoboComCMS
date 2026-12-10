@@ -358,9 +358,32 @@ export async function updateStock(items: unknown, actorId?: number) {
 
 // ------------------------------------------------------------------ brands
 
-export async function listBrands() {
-  const rows = await db.productBrand.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], include: { _count: { select: { products: true } } } })
-  return rows.map(({ _count, ...row }) => ({ ...row, products: _count.products }))
+export async function listBrands(filters?: { q?: string; featured?: string; usage?: string; sort?: string; page: number }) {
+  const where: Prisma.ProductBrandWhereInput = {}
+  const q = filters?.q?.trim().slice(0, 100).replace(/[\\%_]/g, '\\$&')
+  if (q) {
+    const literal = { contains: q, mode: Prisma.QueryMode.insensitive }
+    where.OR = [{ name: literal }, { nameEn: literal }, { slug: literal }]
+  }
+  if (filters?.featured === 'yes' || filters?.featured === 'no') where.featured = filters.featured === 'yes'
+  if (filters?.usage === 'used') where.products = { some: {} }
+  if (filters?.usage === 'unused') where.products = { none: {} }
+  const orderBy: Prisma.ProductBrandOrderByWithRelationInput[] = []
+  if (filters?.sort === 'products') orderBy.push({ products: { _count: 'desc' } })
+  else if (filters?.sort === 'recent') orderBy.push({ id: 'desc' })
+  else if (filters?.sort !== 'name') orderBy.push({ sortOrder: 'asc' })
+  orderBy.push({ name: 'asc' }, { id: 'asc' })
+  const include = { _count: { select: { products: true } } } as const
+  const view = ({ _count, ...row }: Prisma.ProductBrandGetPayload<{ include: typeof include }>) => ({ ...row, products: _count.products })
+  if (!filters) return { brands: (await db.productBrand.findMany({ orderBy, include })).map(view) }
+  return db.$transaction(async (tx) => {
+    const size = 25
+    const total = await tx.productBrand.count({ where })
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(filters.page) || 1))
+    const rows = await tx.productBrand.findMany({ where, orderBy, include, skip: (page - 1) * size, take: size })
+    return { brands: rows.map(view), page, pages, total }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }
 
 export async function saveBrand(input: Record<string, unknown>, id?: number) {
