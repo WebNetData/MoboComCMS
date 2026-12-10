@@ -7,6 +7,7 @@ import { PACKAGE_LIMITS } from '@/modules/packages/domain/format'
 import { PackageAuthorityError } from '@/modules/packages/server/store'
 import { RepoError } from '@/modules/repository/domain/repository'
 import { readPlatformPricing, savePlatformPricing, listPlatformPurchases, checkPlatformPurchase } from '@/modules/repository/server/platform-commerce'
+import { previewPlatformRefund, refundUnusedPlatformPurchase } from '@/modules/repository/server/platform-commerce/refund'
 import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
 import {
   confirmHostedDelivery, deleteProduct, extendLicense, getVendorConfig, grantLicense, grantPlatformSubscription, inspectRepositoryArchives, listLicenses, listProducts, previewPurchaseRecovery, recoverPurchase, previewUploadRecovery, recoverUpload, releaseSite, renewPlatformSubscription, repositoryStats, saveProduct, saveVendorConfig, setLicenseStatus, setReleasePublished, uploadRelease,
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest) {
       case 'licenses': return privateHistoryResponse({ ...(await listLicenses({ q: q.get('q') || '', productId: idOf(q.get('productId')), status: q.get('status') || '', page: Number(q.get('page')) || 1 })), canRecoverPurchases: Boolean(await requirePerm(req, 'finance.manage')) })
       case 'platform-purchases': return privateHistoryResponse(await listPlatformPurchases({ page: q.get('page'), userId: q.get('userId'), licenseId: q.get('licenseId'), requestId: q.get('requestId'), operation: q.get('operation') }, { req, actor: guard.admin }))
       case 'platform-purchase-check': return privateHistoryResponse(await checkPlatformPurchase({ userId: q.get('userId'), requestId: q.get('requestId') }, { req, actor: guard.admin }))
+      case 'platform-refund-access': return privateHistoryResponse({ allowed: Boolean(await requirePerm(req, 'finance.manage')) })
+      case 'platform-refund': return privateHistoryResponse({ review: await previewPlatformRefund(idOf(q.get('receiptId')), idOf(q.get('ticketId')), { req, actor: guard.admin }) })
       case 'platform-pricing': return ok(await readPlatformPricing())
       case 'settings': return ok({ settings: await getVendorConfig() })
       default: return ok({ stats: await repositoryStats(), settings: await getVendorConfig() })
@@ -63,6 +66,16 @@ export async function POST(req: NextRequest) {
       case 'platform.pricing': return ok(await savePlatformPricing({ pricing: body.pricing, version: body.version }, { req, actor: guard.admin }))
       case 'platform.grant': return ok(await grantPlatformSubscription({ userId: typeof body.userId === 'number' ? body.userId : 0, months: body.months, note: body.note }, { req, actor: guard.admin }))
       case 'platform.renew': return ok(await renewPlatformSubscription(typeof body.id === 'number' ? idOf(body.id) : 0, body.entitlementUntil, { req, actor: guard.admin }))
+      case 'platform.refund': {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)
+        const result = await refundUnusedPlatformPurchase({
+          receiptId: typeof body.receiptId === 'number' ? body.receiptId : 0,
+          ticketId: typeof body.ticketId === 'number' ? body.ticketId : 0,
+          evidence: body.evidence, confirmed: body.confirmed,
+        }, { req, actor: guard.admin })
+        return privateHistoryResponse({ refund: result })
+      }
       case 'platform.deliver': {
         const origin = req.headers.get('origin')
         if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)

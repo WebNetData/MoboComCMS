@@ -5072,6 +5072,7 @@ model RepoLicense {
   entitlementUntil DateTime?
   hostedDeliveredAt DateTime?
   hostedDeliveredSite String?
+  hostedRefundedAt DateTime?
   product      RepoProduct      @relation(fields: [productId], references: [id], onDelete: Cascade)
   activations  RepoActivation[]
 

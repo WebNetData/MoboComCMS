@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Notice, RepoShell, fa, send, useJson } from '../shared'
 import PlatformPricing from './PlatformPricing'
 
-type Overview = { stats: { products: number; licenses: number; active: number; revenue: string; downloads: number }; settings: { enabled: boolean; name: string } }
+type Overview = { stats: { products: number; licenses: number; active: number; revenue: string; subscriptionRefunds: string; downloads: number }; settings: { enabled: boolean; name: string } }
 
 export default function RepositorySettingsPage() {
   const { data, error, reload } = useJson<Overview>('/api/admin/repository')
@@ -26,7 +26,8 @@ export default function RepositorySettingsPage() {
       <div className="sa-kpi"><small>محصول</small><b className="num">{fa(data!.stats.products)}</b></div>
       <div className="sa-kpi"><small>لایسنس</small><b className="num">{fa(data!.stats.licenses)}</b><span className="sa-sub">{fa(data!.stats.active)} فعال</span></div>
       <div className="sa-kpi"><small>دانلود</small><b className="num">{fa(data!.stats.downloads)}</b></div>
-      <div className="sa-kpi"><small>درآمد فروش</small><b className="num">{data!.stats.revenue}</b></div>
+      <div className="sa-kpi"><small>فروش ناخالص</small><b className="num">{data!.stats.revenue}</b></div>
+      <div className="sa-kpi"><small>بازپرداخت اشتراک پایه</small><b className="num">{data!.stats.subscriptionRefunds}</b></div>
     </div>
     <section className="sa-card ad-form">
       <header className="sa-card-head"><h2>نقش فروشنده</h2></header>

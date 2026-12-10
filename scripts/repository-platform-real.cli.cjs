@@ -15,7 +15,8 @@ async function main(){
  let args=commands[action]
  if(action==='fixture'){
   const task=process.argv[4]
-  if(!['setup','auth','snapshot','orphan','revoke-admin','restore-admin','suspend-monthly','restore-monthly','module-off','bind-monthly-site','monthly-site-state','funding-state','credit-hosted-delivery-test-wallet'].includes(task))throw Error('INVALID_FIXTURE_TASK')
+  const isRefundFixture=task==='prepare-platform-refund-browser'
+  if(!isRefundFixture&&!['setup','auth','snapshot','orphan','revoke-admin','restore-admin','suspend-monthly','restore-monthly','module-off','bind-monthly-site','monthly-site-state','funding-state','credit-hosted-delivery-test-wallet'].includes(task))throw Error('INVALID_FIXTURE_TASK')
   args=[path.join(c.workspace,'scripts/repository-platform-real.fixture.cjs'),file,task]
  }
  if(!args)throw Error('UNKNOWN_OWNED_COMMAND')

@@ -86,6 +86,7 @@ function InnerHistory({ ownerKey, revision }: InnerProps) {
     </div>}
     {data && data.rows.length === 0 && <div className={styles.status}>هنوز رسید موفقی برای نمایش ثبت نشده است.</div>}
     {data && data.rows.length > 0 && <>
+      <p className="sa-hint">برای بررسی لغو اشتراک، شمارهٔ رسید را در <a href="/dashboard/tickets">درخواست پشتیبانی</a> بنویسید.</p>
       <ol className={styles.list} aria-label="رسیدهای خرید و تمدید">
         {data.rows.map((receipt) => <li key={receipt.id} className={styles.receipt}>
           <h3>رسید {receipt.id.toLocaleString('fa-IR')}</h3>

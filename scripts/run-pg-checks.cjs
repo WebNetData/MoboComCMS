@@ -294,6 +294,7 @@ OPTIONAL_CHECKS.push(...PAY_CHECKS, 'pay-center-upgrade', 'pay-wallet-upgrade', 
 // Immutable commercial receipts are retained; this fixture requires an owned disposable mobocom_checkout_db_* database.
 OPTIONAL_CHECKS.push('repository-platform-commerce', 'repository-platform-purchases', 'repository-platform-history')
 OPTIONAL_CHECKS.push('section-hosts')
+OPTIONAL_CHECKS.push('repository-platform-refund')
 OPTIONAL_CHECKS.push('account-control')
 OPTIONAL_CHECKS.push('account-erasure-files')
 // Real ffprobe/ffmpeg with libx264 (as in the Dockerfile) on MKV/MP4 files the check makes; run on a database copy.

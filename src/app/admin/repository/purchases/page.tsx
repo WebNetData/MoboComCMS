@@ -10,6 +10,7 @@ import { latinDigits } from '@/shared/text/digits';
 import { RepoShell, Notice, fa, faDate } from '../shared';
 import PurchaseCheck from './PurchaseCheck';
 import PurchaseFacts from './PurchaseFacts';
+import PurchaseRefund from './PurchaseRefund';
 import styles from './purchases.module.css';
 
 type DraftFilters = {
@@ -158,8 +159,9 @@ export default function PurchasesPage() {
 
   return (
     <RepoShell title="رسیدهای اشتراک پایه">
-      <p className="sa-hint">سوابق خرید و تمدید از کیف پول؛ این صفحه فقط برای مشاهده و پیگیری است.</p>
+      <p className="sa-hint">سوابق خرید و تمدید از کیف پول و پیگیری درخواست‌های اشتراک.</p>
       <PurchaseCheck />
+      <PurchaseRefund onRefund={reload} />
 
       <section className="sa-card" aria-labelledby="purchase-filters-title">
         <div className="sa-card-head"><h2 id="purchase-filters-title">فیلتر رسیدها</h2></div>

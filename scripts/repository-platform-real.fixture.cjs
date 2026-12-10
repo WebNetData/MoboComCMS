@@ -13,7 +13,7 @@ async function main(){
   if(action==='setup'){
    assert.equal(await db.user.count(),0,'fresh owned database required')
    const state={stamp:'owned-platform-real-'+c.nonce,users:{},roles:{}}
-   for(const [name,permissions]of [['admin','repository.manage'],['settings','settings.manage'],['denied','dashboard.view']]){
+   for(const [name,permissions]of [['admin','repository.manage'],['settings','settings.manage'],['denied','dashboard.view'],['refund','repository.manage,finance.manage']]){
     state.roles[name]=(await db.role.create({data:{name:state.stamp+'-'+name,permissions}})).id
    }
    for(const name of ['admin','settings','denied','monthly','yearly','poor']){
@@ -47,6 +47,14 @@ async function main(){
    assert.equal(await db.walletTx.count(),0,'unused owned database required')
    const credit=await wallet.moveWallet({userId:state.users.monthly.id,currency:'IRT',amount:'16000000',type:'ADMIN_CREDIT',idempotencyKey:'owned-hosted-delivery-'+c.nonce})
    assert(credit.ok);console.log(JSON.stringify({syntheticCreditToman:'16000000'}));return
+  }
+  if(action==='prepare-platform-refund-browser'){
+   const userId=state.users.yearly.id
+   assert.equal(await db.walletTx.count({where:{userId}}),0,'fresh owned buyer required')
+   const credit=await wallet.moveWallet({userId,currency:'IRT',amount:'16000000',type:'ADMIN_CREDIT',idempotencyKey:'owned-platform-refund-'+c.nonce})
+   assert(credit.ok)
+   const ticket=await db.ticket.create({data:{userId,subject:'لغو خرید آزمایشی',messages:{create:{userId,body:'برای این خرید استفاده‌نشده درخواست لغو دارم.'}}}})
+   console.log(JSON.stringify({ticketId:ticket.id}));return
   }
   if(action==='bind-monthly-site'||action==='monthly-site-state'){
    const license=await db.repoLicense.findFirst({where:{userId:state.users.monthly.id,product:{slug:'mobocom-core-magazine'}}})
