@@ -70,6 +70,10 @@ const JOBS: Job[] = [
     run: async () => (await import('@/modules/hosting/server/domains')).runDomainLifecycle(),
   },
   {
+    name: 'repository-platform-renewal-notices', everyMs: 5 * 60_000,
+    run: async () => (await import('@/modules/repository/server/platform-renewal-notices')).runPlatformRenewalNotices(),
+  },
+  {
     // Hosting: due-date reminders, wallet renewals, suspension and termination of unpaid services.
     name: 'hosting-lifecycle', everyMs: 60 * 60_000,
     run: async () => (await import('@/modules/hosting/server/renewal')).runHostingLifecycle(),

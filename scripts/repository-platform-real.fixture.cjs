@@ -48,6 +48,12 @@ async function main(){
    const credit=await wallet.moveWallet({userId:state.users.monthly.id,currency:'IRT',amount:'16000000',type:'ADMIN_CREDIT',idempotencyKey:'owned-hosted-delivery-'+c.nonce})
    assert(credit.ok);console.log(JSON.stringify({syntheticCreditToman:'16000000'}));return
   }
+  if(action==='run-platform-renewal-warning'){
+   const purchase=await db.repoPlatformPurchase.findFirstOrThrow({where:{userId:state.users.monthly.id,operation:'BUY'}})
+   const {runPlatformRenewalNotices}=load('src/modules/repository/server/platform-renewal-notices.ts')
+   const result=await runPlatformRenewalNotices(new Date(purchase.entitlementUntil.getTime()-7*86400_000))
+   console.log(JSON.stringify(result));return
+  }
   if(action==='bind-monthly-site'||action==='monthly-site-state'){
    const license=await db.repoLicense.findFirst({where:{userId:state.users.monthly.id,product:{slug:'mobocom-core-magazine'}}})
    assert(license);const site='license-state.example.invalid',where={licenseId_site:{licenseId:license.id,site}}
