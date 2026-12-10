@@ -299,6 +299,11 @@ html[data-design="mobocom-unified"] body:has(.mcu-public-chrome) :is(.mm-bar, .p
   .mcu-home .muv-directory .muv-service-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); }
   .mcu-home .muv-directory .muv-service { min-block-size: 124px; }
 }
+@media (max-width: 480px) {
+  .mcu-public-chrome .mb-header-bar { flex-wrap: wrap; column-gap: 5px; }
+  .mcu-public-chrome .mb-header .mb-brand { min-inline-size: min(105px, 35%); }
+  .mcu-public-chrome .mb-header-actions > .mb-guest { display: none; }
+}
 
 /* Shared workspace frame, with each section's own navigation and data */
 html[data-design="mobocom-unified"] :is(.account-theme-scope, .admin-shell):not([data-section-theme]) .side {
