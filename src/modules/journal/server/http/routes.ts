@@ -4,6 +4,8 @@ import { err, ok } from '@/platform/http/response'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { journalDashboard, getJournalSettings, saveJournalSettings, journalPickers, searchJournalPicker, latestLivePostSlug } from '@/modules/journal/server/admin'
 import { searchPostLinkItems, searchPostLinkProducts, parsePostLinkRefs } from '@/modules/journal/server/item-links'
+import { editorialSchedule, editorialScheduleCsv } from '@/modules/journal/server/editorial-schedule'
+import { readEditorialScheduleFilter } from '@/modules/journal/domain/editorial-schedule'
 
 const journalAdmin = (req: NextRequest) => adminGuard(req, 'journal', ['cms.posts'])
 
@@ -11,6 +13,17 @@ const journalAdmin = (req: NextRequest) => adminGuard(req, 'journal', ['cms.post
 export async function GET_dashboard(req: NextRequest) {
   const g = await journalAdmin(req)
   if ('response' in g) return g.response
+  const view = req.nextUrl.searchParams.get('view')
+  if (view === 'schedule' || view === 'schedule-csv') {
+    const now = new Date()
+    const filter = readEditorialScheduleFilter(req.nextUrl.searchParams, now)
+    if (!filter) return err('فیلتر تقویم انتشار معتبر نیست', 422)
+    const report = await editorialSchedule(now, filter)
+    if (view === 'schedule-csv') return new Response(editorialScheduleCsv(report), { headers: {
+      'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="journal-schedule.csv"', 'cache-control': 'private, no-store',
+    } })
+    return Response.json(report, { headers: { 'cache-control': 'private, no-store' } })
+  }
   return ok(await journalDashboard())
 }
 

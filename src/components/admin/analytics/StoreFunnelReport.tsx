@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { STORE_FUNNEL_DEVICES, type StoreFunnelDevice, type StoreFunnelReport as Report } from '@/modules/analytics/domain/store-funnel'
+import Link from '@/components/AppLink'
+import { STORE_FUNNEL_DEVICES, STORE_FUNNEL_RANKS, type StoreFunnelDevice, type StoreFunnelRank, type StoreFunnelReport as Report } from '@/modules/analytics/domain/store-funnel'
 import styles from './StoreFunnelReport.module.css'
 
 const DEVICE_LABELS: Record<StoreFunnelDevice, string> = {
@@ -18,16 +19,19 @@ const STAGES = [
   ['paidInvoices', 'فاکتور پرداخت‌شده'],
 ] as const
 const formatNumber = new Intl.NumberFormat('fa-IR')
+const formatRatio = new Intl.NumberFormat('fa-IR', { style: 'percent', maximumFractionDigits: 2 })
 
 export default function StoreFunnelReport({ days }: { days: number }) {
   const [device, setDevice] = useState<StoreFunnelDevice>('all')
+  const [rank, setRank] = useState<StoreFunnelRank>('views')
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState({ days, page: 1 })
   const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<{ url: string; retry: number; data: Report | null }>()
   const page = cursor.days === days ? cursor.page : 1
-  const url = `/api/admin/analytics?${new URLSearchParams({ funnel: '1', days: String(days), device, q: query, page: String(page) })}`
+  const filters = new URLSearchParams({ days: String(days), device, q: query, page: String(page), rank })
+  const url = `/api/admin/analytics?funnel=1&${filters}`
   const current = result?.url === url && result.retry === retry ? result : null
   const data = current?.data
 
@@ -79,6 +83,12 @@ export default function StoreFunnelReport({ days }: { days: number }) {
           {STORE_FUNNEL_DEVICES.map(value => <option key={value} value={value}>{DEVICE_LABELS[value]}</option>)}
         </select>
       </label>
+      <label><span>رتبه‌بندی مراحل خرید</span>
+        <select className="select" value={rank} onChange={event => {
+          const value = event.target.value
+          if (Object.hasOwn(STORE_FUNNEL_RANKS, value)) { setRank(value as StoreFunnelRank); setCursor({ days, page: 1 }) }
+        }}>{Object.entries(STORE_FUNNEL_RANKS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select>
+      </label>
     </div>
     <div aria-busy={!current}>
       {!current && <p className={styles.details} role="status">در حال دریافت گزارش…</p>}
@@ -86,11 +96,23 @@ export default function StoreFunnelReport({ days }: { days: number }) {
         <p role="alert">گزارش دریافت نشد.</p>
         <button className="btn btn-secondary" type="button" onClick={() => setRetry(value => value + 1)}>تلاش دوباره</button>
       </div>}
+      {data && <>
+        <h3>جمع همهٔ کالاهای مطابق فیلتر</h3>
+        <dl className={styles.stages}>
+          <div><dt>کالا</dt><dd>{formatNumber.format(data.totals.products)}</dd></div>
+          {STAGES.map(([key, label]) => <div key={key}><dt>{key === 'paidInvoices' ? 'جفت فاکتور و کالا' : label}</dt><dd>{formatNumber.format(data.totals[key])}</dd></div>)}
+        </dl>
+        <p className={styles.details}>نسبت جفت فاکتور–کالا به بازدید ثبت‌شده{' '}
+          <strong>{data.totals.views ? formatRatio.format(data.totals.paidInvoices / data.totals.views) : 'دادهٔ کافی نیست'}</strong>.
+          {' '}این نسبت از دو مجموع مستقل به دست می‌آید و مسیر خرید یک بازدیدکننده را دنبال نمی‌کند.
+        </p>
+        {data.products.length > 0 && <a className="sa-link" href={`/api/admin/analytics?funnel=csv&${filters}`}>دریافت CSV این صفحهٔ مراحل خرید</a>}
+      </>}
       {data && (data.products.length === 0
         ? <p className={styles.details} role="status">برای این فیلترها داده‌ای ثبت نشده است.</p>
         : <ul className={styles.products} aria-label="محصولات و مراحل خرید">
           {data.products.map(product => <li className={styles.product} key={product.productId}>
-            <h3 dir="auto">{product.name}</h3>
+            <h3 dir="auto">{data.publicLinks[product.productId] ? <Link className="sa-link" href={data.publicLinks[product.productId]}>{product.name}</Link> : product.name}</h3>
             <dl className={styles.stages}>
               {STAGES.map(([key, label]) => <div key={key} className={key === 'paidInvoices' ? styles.paid : ''}>
                 <dt>{label}</dt>

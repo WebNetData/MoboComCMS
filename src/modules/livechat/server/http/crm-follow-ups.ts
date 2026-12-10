@@ -13,12 +13,14 @@ async function handle(req: NextRequest, action?: 'create' | 'update') {
   if ('response' in guard) return guard.response
   const userId = Number(req.nextUrl.searchParams.get('userId'))
   if (!validFollowUpId(userId)) return err('شناسهٔ مشتری معتبر نیست')
+  const focus = !action && req.nextUrl.searchParams.has('focus') ? Number(req.nextUrl.searchParams.get('focus')) : undefined
+  if (focus !== undefined && !validFollowUpId(focus)) return err('شناسهٔ پیگیری معتبر نیست')
   try {
     const input = action ? await req.json().catch(() => null) : null
     if (action && (!input || typeof input !== 'object' || Array.isArray(input))) return err('اطلاعات پیگیری معتبر نیست')
     const response = action
       ? ok(await saveFollowUp(req, guard.admin, userId, input, action === 'create'), action === 'create' ? 201 : 200)
-      : ok(await listFollowUps(userId, guard.admin))
+      : ok(await listFollowUps(userId, guard.admin, focus))
     response.headers.set('Cache-Control', 'private, no-store')
     return response
   } catch (error) {
