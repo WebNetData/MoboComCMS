@@ -5,6 +5,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { auditAdmin } from '@/platform/audit/server'
 import { listFulfillmentOperations, listPaymentIssues, retryPaidFulfillment } from '@/modules/fulfillment/server/operations'
 import { listStoreDeliveryAttention, reviewStoreDeliveryAttention } from '@/modules/fulfillment/server/store-attention'
+import { readDeliveryAttentionFilter } from '@/modules/fulfillment/domain/store-attention'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { StoreError } from '@/modules/store/domain/store'
 import { bot, telegramConfig } from '@/modules/notifications/server/telegram'
@@ -18,6 +19,11 @@ const ALERT_CHAT = 'fulfillmentAlertsChatId'
 export async function GET(req: NextRequest) {
   const admin = await requirePerm(req, 'orders.manage')
   if (!admin) return err('forbidden', 403)
+  if (req.nextUrl.searchParams.get('view') === 'store-attention') {
+    const filter = readDeliveryAttentionFilter(req.nextUrl.searchParams)
+    if (!filter) return err('فیلتر پیگیری تحویل معتبر نیست', 422)
+    return Response.json(await listStoreDeliveryAttention(new Date(), filter, admin.id), { headers: { 'cache-control': 'private, no-store' } })
+  }
   const [queue, paymentIssues, rows, storeAttention] = await Promise.all([
     listFulfillmentOperations(),
     listPaymentIssues(),

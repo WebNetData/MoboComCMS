@@ -13,6 +13,9 @@ import { parsePermissions } from '@/modules/identity/rbac'
 import { canHandleDepartment } from '@/modules/support/domain/department-config'
 import { TICKET_CHANGED, ticketWorkflowSelect, ticketWorkflowWhere } from '@/modules/support/server/ticket-workflow'
 import { recordExpertWorkWait } from '@/modules/support/server/expert-work-wait'
+import { readSlaDeskFilters } from '@/modules/support/domain/sla-desk'
+import type { Prisma } from '@prisma/client'
+import { containsLiteral } from '@/shared/text/search'
 
 export async function GET(req: NextRequest) {
   const admin = await requirePerm(req, 'tickets.handle' as Permission)
@@ -29,17 +32,41 @@ export async function GET(req: NextRequest) {
     })))
   }
   const now = new Date()
-  const attention = req.nextUrl.searchParams.get('sla') === 'attention'
-  const [tickets, departments] = await Promise.all([db.ticket.findMany({
-    where: { ...(allowed === null ? {} : { department: { in: allowed } }),
-      ...(attention ? { firstResponseAt: null, status: { not: 'CLOSED' }, slaDueAt: { lte: firstResponseAttentionEnd(now) } } : {}) },
+  const desk = req.nextUrl.searchParams.get('view') === 'sla-desk'
+  const filters = desk ? readSlaDeskFilters(req.nextUrl.searchParams) : null
+  if (desk && !filters) return err('فیلتر مهلت تیکت معتبر نیست', 422)
+  const attention = desk || req.nextUrl.searchParams.get('sla') === 'attention'
+  const end = firstResponseAttentionEnd(now)
+  const departmentScope: Prisma.TicketWhereInput = allowed === null ? {} : { department: { in: allowed } }
+  const search = filters?.query ? { contains: containsLiteral(filters.query), mode: 'insensitive' as const } : undefined
+  const base: Prisma.TicketWhereInput = { AND: [departmentScope,
+    ...(attention ? [{ firstResponseAt: null, status: { not: 'CLOSED' }, slaDueAt: { lte: end } }] : []),
+    ...(filters?.department && filters.department !== 'ALL' ? [{ department: filters.department }] : []),
+    ...(filters?.status && filters.status !== 'ALL' ? [{ status: filters.status }] : []),
+    ...(filters?.owner === 'mine' ? [{ assignedToId: admin.id }] : filters?.owner === 'unassigned' ? [{ assignedToId: null }] : []),
+    ...(filters && search ? [{ OR: [
+      ...(filters.ticketId ? [{ id: filters.ticketId }] : []),
+      { subject: search },
+      { user: { is: { OR: [{ name: search }, { email: search }] } } },
+    ] }] : []),
+  ] }
+  const overdue: Prisma.TicketWhereInput = { AND: [base, { slaDueAt: { lt: now } }] }
+  const soon: Prisma.TicketWhereInput = { AND: [base, { slaDueAt: { gte: now } }] }
+  const where = filters?.window === 'overdue' ? overdue : filters?.window === 'soon' ? soon : base
+  const size = 40
+  const ticketRows = db.ticket.findMany({
+    where,
     include: { user: { select: { email: true, name: true } }, messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
     orderBy: attention ? [{ slaDueAt: 'asc' }, { id: 'asc' }] : { updatedAt: 'desc' },
-    take: 200,
-  }), db.ticketDepartment.findMany({ select: { slug: true, nameFa: true, nameEn: true } })])
+    skip: filters ? (filters.page - 1) * size : undefined, take: filters ? size : 200,
+  })
+  const departmentRows = db.ticketDepartment.findMany({ where: allowed === null ? undefined : { slug: { in: allowed } }, select: { slug: true, nameFa: true, nameEn: true } })
+  const [tickets, departments, overdueCount, soonCount] = filters ? await db.$transaction([
+    ticketRows, departmentRows, db.ticket.count({ where: overdue }), db.ticket.count({ where: soon }),
+  ], process.env.DATABASE_URL?.startsWith('file:') ? undefined : { isolationLevel: 'RepeatableRead' })
+    : [...await Promise.all([ticketRows, departmentRows]), 0, 0] as const
   const names = new Map(departments.map(d => [d.slug, { fa: d.nameFa, en: d.nameEn }]))
-  return ok(
-    tickets.map((t) => ({
+  const rows = tickets.map((t) => ({
       id: t.id,
       subject: t.subject,
       status: t.status,
@@ -57,7 +84,11 @@ export async function GET(req: NextRequest) {
       lastMessage: richTextToPlain(t.messages[0]?.body || '', 120),
       updatedAt: t.updatedAt,
     }))
-  )
+  if (!filters) return ok(rows)
+  const total = filters.window === 'overdue' ? overdueCount : filters.window === 'soon' ? soonCount : overdueCount + soonCount
+  const availableDepartments = new Map([...names, ...rows.filter(row => !names.has(row.department)).map(row => [row.department, row.departmentName] as const)])
+  return Response.json({ rows, page: filters.page, total, hasMore: filters.page * size < total, overdueCount, soonCount, departments: [...availableDepartments] },
+    { headers: { 'cache-control': 'private, no-store' } })
 }
 
 export async function PATCH(req: NextRequest) {

@@ -73,7 +73,7 @@ async function main() {
     const delivery = (await listStoreDeliveryAttention(now)).rows.find(row => row.orderId === paid.id)
     assert.deepEqual([delivery.stage, delivery.shipment, delivery.job, delivery.reason], ['PACKED', null, null, 'NO_CONFIRMED_REASON'])
     await db.ticket.createMany({ data: [
-      { userId: user.id, subject: 'due-soon', department: stamp, slaDueAt: new Date(+now + 30 * 60_000) },
+      { userId: user.id, subject: 'due-soon', department: stamp, assignedToId: staff.id, slaDueAt: new Date(+now + 30 * 60_000) },
       { userId: user.id, subject: 'overdue', department: stamp, slaDueAt: new Date(+now - 60_000) },
       { userId: user.id, subject: 'answered', department: stamp, firstResponseAt: now, slaDueAt: now },
       { userId: user.id, subject: 'different-department', department: 'private-' + stamp, slaDueAt: now },
@@ -81,14 +81,40 @@ async function main() {
     const tickets = load('src/modules/support/server/http/admin/tickets/route.ts')
     const response = await tickets.GET(new NextRequest('https://commercial.invalid/api/admin/tickets?sla=attention'))
     assert.deepEqual((await response.json()).map(row => [row.subject, row.slaAttention]), [['overdue', 'BREACHED'], ['due-soon', 'DUE_SOON']])
+    const desk = async params => tickets.GET(new NextRequest('https://commercial.invalid/api/admin/tickets?view=sla-desk&' + params))
+    const mine = await (await desk(`window=soon&owner=mine&department=${stamp}`)).json()
+    assert.deepEqual([mine.total, mine.soonCount, mine.overdueCount, mine.rows.map(row => row.subject)], [1, 1, 0, ['due-soon']])
+    const otherScope = await (await desk(`department=private-${stamp}`)).json()
+    assert.deepEqual([otherScope.total, otherScope.rows.length], [0, 0])
+    assert.equal((await desk('page=NaN')).status, 422)
+    await db.ticket.createMany({ data: Array.from({ length: 42 }, (_, index) => ({
+      userId: user.id, subject: `multiple-${index}`, department: stamp, slaDueAt: new Date(+now - 1000),
+    })) })
+    const first = await (await desk('owner=unassigned&window=overdue')).json()
+    const next = await (await desk('owner=unassigned&window=overdue&page=2')).json()
+    assert.deepEqual([first.total, first.rows.length, first.hasMore, next.rows.length, next.hasMore], [43, 40, true, 3, false])
+    assert.equal(new Set([...first.rows, ...next.rows].map(row => row.id)).size, 43)
 
     const page = await db.page.create({ data: { title: stamp, slug: stamp, status: 'DRAFT', content: '<a href="/p/nonexistent-commerce-fixture">missing</a><a href="https://example.invalid">external</a><img src="/art.png" alt="">' } })
     const { pagePublicationChecklist } = load('src/modules/site/server/page-publication-checklist.ts')
     const issues = (await pagePublicationChecklist(now)).rows.find(row => row.id === page.id).issues.map(item => item.key)
     for (const key of ['link-missing', 'link-manual', 'image-alt']) assert.ok(issues.includes(key), key)
+    assert.deepEqual((await pagePublicationChecklist(now, { query: stamp, page: 1 })).rows.map(row => row.id), [page.id])
+    assert.equal((await pagePublicationChecklist(now, { query: '%', page: 1 })).rows.length, 0)
+    await db.page.createMany({ data: Array.from({ length: 31 }, (_, index) => ({
+      title: 'editorial-fixture-' + stamp, slug: `${stamp}-draft-${index}`, status: 'DRAFT',
+    })) })
+    const firstDrafts = await pagePublicationChecklist(now, { query: 'editorial-fixture-' + stamp, page: 1 })
+    const nextDrafts = await pagePublicationChecklist(now, { query: 'editorial-fixture-' + stamp, page: 2 })
+    assert.deepEqual([firstDrafts.rows.length, firstDrafts.hasMore, nextDrafts.rows.length, nextDrafts.hasMore], [30, true, 1, false])
+    const { publicationPreviewImage, publicationFindingGroup } = load('src/modules/site/domain/page-publication.ts')
+    assert.equal(publicationPreviewImage('/api/media/covers/sample-photo.webp', 'https://commercial.invalid/p/sample'), '/api/media/covers/sample-photo.webp')
+    assert.equal(publicationPreviewImage('https://outside.invalid/og.png', 'https://commercial.invalid/p/sample'), null)
+    assert.equal(publicationPreviewImage('/api/media/covers/sample.svg', 'https://commercial.invalid/p/sample'), null)
+    assert.equal(publicationFindingGroup('image-alt'), 'images')
     console.log('Commercial operations: exact campaign net and currencies, CRM financial scope and unchanged stage, evidence, scoped SLA and page checklist passed')
   } finally {
-    await db.page.deleteMany({ where: { slug: stamp } })
+    await db.page.deleteMany({ where: { slug: { startsWith: stamp } } })
     await db.ticket.deleteMany({ where: { userId: user.id } })
     await db.storeQuotation.deleteMany({ where: { token: stamp } })
     await db.returnRequest.deleteMany({ where: { orderId: { in: orderIds } } })

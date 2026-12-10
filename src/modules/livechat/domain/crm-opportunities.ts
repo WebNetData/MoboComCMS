@@ -12,6 +12,9 @@ export const OPEN_OPPORTUNITY_STAGES = ['NEW', 'QUALIFIED', 'PROPOSAL']
 export const isOpportunityStage = (stage: unknown): stage is OpportunityStage =>
   typeof stage === 'string' && Object.hasOwn(OPPORTUNITY_STAGE, stage)
 export const isClosedOpportunity = (stage: string) => stage === 'WON' || stage === 'LOST'
+export const OPPORTUNITY_CURRENCIES = ['IRT', 'IRR', 'USD', 'EUR'] as const
+export const OPPORTUNITY_DEADLINES = { overdue: 'موعد گذشته', today: 'موعد امروز', week: 'هفت روز آینده', unset: 'بدون موعد' } as const
+type OpportunityDeadline = keyof typeof OPPORTUNITY_DEADLINES
 
 export const OPPORTUNITY_SALE_LABEL = {
   DRAFT: 'پیش‌فاکتور ارسال‌نشده', SHARED: 'پیش‌فاکتور ارسال‌شده', EXPIRED: 'پیش‌فاکتور منقضی', CANCELLED: 'لغوشده',
@@ -47,7 +50,8 @@ export function opportunityTargetDay(value: unknown) {
 }
 
 type Owner = 'all' | 'mine' | 'unassigned' | number
-export type OpportunityFilters = { userId?: number; stage?: OpportunityStage; owner?: Owner; stale?: boolean; awaitingQuotation?: boolean; paidDecision?: boolean; page: number }
+export type OpportunityFilters = { userId?: number; stage?: OpportunityStage; owner?: Owner; stale?: boolean; awaitingQuotation?: boolean; paidDecision?: boolean;
+  query?: string; currency?: string; deadline?: OpportunityDeadline; sort?: 'updated' | 'target'; page: number }
 
 export function opportunityFilters(params: URLSearchParams): OpportunityFilters {
   const userId = params.has('userId') ? Number(params.get('userId')) : undefined
@@ -55,7 +59,14 @@ export function opportunityFilters(params: URLSearchParams): OpportunityFilters 
   const stage = params.get('stage') || undefined
   const scope = params.get('owner') || undefined
   const owner = scope === undefined || scope === 'all' || scope === 'mine' || scope === 'unassigned' ? scope : Number(scope)
+  const query = params.get('q')?.trim() || undefined
+  const currency = params.get('currency') || undefined
+  const deadline = params.get('deadline') || undefined
+  const sort = params.get('sort') || undefined
   if ((userId !== undefined && !validFollowUpId(userId)) || !validFollowUpId(page) || page > 1_000_000 ||
-      (stage && !isOpportunityStage(stage)) || (typeof owner === 'number' && !validFollowUpId(owner))) throw new ChatError('فیلتر فرصت فروش معتبر نیست')
-  return { userId, stage: stage as OpportunityStage | undefined, owner, stale: params.get('stale') === '1', awaitingQuotation: params.get('awaitingQuotation') === '1', paidDecision: params.get('paidDecision') === '1', page }
+      (stage && !isOpportunityStage(stage)) || (typeof owner === 'number' && !validFollowUpId(owner)) ||
+      (query && (query.length > 100 || /[\u0000-\u001f]/.test(query))) || (currency && !OPPORTUNITY_CURRENCIES.some(code => code === currency)) ||
+      (deadline && !Object.hasOwn(OPPORTUNITY_DEADLINES, deadline)) || (sort !== undefined && sort !== 'updated' && sort !== 'target')) throw new ChatError('فیلتر فرصت فروش معتبر نیست')
+  return { userId, stage: stage as OpportunityStage | undefined, owner, stale: params.get('stale') === '1', awaitingQuotation: params.get('awaitingQuotation') === '1',
+    paidDecision: params.get('paidDecision') === '1', query, currency, deadline: deadline as OpportunityDeadline | undefined, sort, page }
 }

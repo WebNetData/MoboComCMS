@@ -1,5 +1,6 @@
 import { createJournalPost } from '@/modules/journal/server/create'
 import { pagePublicationChecklist } from '@/modules/site/server/page-publication-checklist'
+import { readPagePublicationFilter } from '@/modules/site/domain/page-publication'
 import { createCatalogProduct } from '@/modules/catalog/server/create'
 import { NextRequest } from 'next/server'
 import { moduleGuard } from '@/extensions/server/modules'
@@ -125,7 +126,9 @@ export async function GET(req: NextRequest) {
   const caller = await callerOf(req, type, true)
   if (!caller) return err('forbidden', 403)
   if (type === 'pages' && req.nextUrl.searchParams.get('publicationChecklist') === '1') {
-    return Response.json(await pagePublicationChecklist(), { headers: { 'cache-control': 'private, no-store' } })
+    const filter = readPagePublicationFilter(req.nextUrl.searchParams)
+    if (!filter) return err('فیلتر بررسی پیش‌نویس معتبر نیست', 422)
+    return Response.json(await pagePublicationChecklist(new Date(), filter), { headers: { 'cache-control': 'private, no-store' } })
   }
   // An author's list, counts and single reads are their own articles; someone else's is not there for them.
   const own = type === 'posts' && caller.authorId ? { authorId: caller.authorId } : null

@@ -2,6 +2,9 @@ import type { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import type { AuthedUser } from '@/modules/identity/server/access'
+import { tehranDay } from '@/shared/time/day'
+import { containsLiteral } from '@/shared/text/search'
+import { latinDigits } from '@/shared/text/digits'
 import { OPEN_OPPORTUNITY_STAGES, OPPORTUNITY_STAGES, isClosedOpportunity, isOpportunityStage, type OpportunityFilters, type OpportunitySource } from '../../domain/crm-opportunities'
 import { ChatError } from '../../domain/livechat'
 import { authorizeOpportunitySource } from '../crm-opportunity-source'
@@ -47,10 +50,10 @@ async function salesSummary(where: Prisma.CrmOpportunityWhereInput, now: Date) {
   const [counts, stale, won] = await Promise.all([
     db.crmOpportunity.groupBy({ where, by: ['stage'], _count: { _all: true } }),
     db.crmOpportunity.count({
-      where: { ...where, ...staleWhere(now) },
+      where: { AND: [where, staleWhere(now)] },
     }),
     db.crmOpportunity.groupBy({
-      where: { ...where, stage: 'WON' }, by: ['currency'], _sum: { amountMinor: true }, orderBy: { currency: 'asc' },
+      where: { AND: [where, { stage: 'WON' }] }, by: ['currency'], _sum: { amountMinor: true }, orderBy: { currency: 'asc' },
     }),
   ])
   const byStage = Object.fromEntries(OPPORTUNITY_STAGES.map(stage => [stage, 0])) as Record<(typeof OPPORTUNITY_STAGES)[number], number>
@@ -71,8 +74,20 @@ export async function listOpportunities(actor: AuthedUser, filter: OpportunityFi
   const staff = canManage ? await followUpAssignees() : []
   if (typeof owner === 'number' && !staff.some(person => person.id === owner)) throw new ChatError('مسئول انتخاب‌شده معتبر نیست')
   const requirements = [...(filter.awaitingQuotation ? [awaitingQuotationWhere(now)] : []), ...(filter.paidDecision ? [paidDecisionWhere()] : [])]
+  if (filter.query) {
+    const digits = latinDigits(filter.query.replace(/^#/, ''))
+    const id = /^\d{1,10}$/.test(digits) && Number(digits) > 0 && Number(digits) <= 2_147_483_647 ? Number(digits) : undefined
+    requirements.push({ OR: [{ title: { contains: containsLiteral(filter.query), mode: 'insensitive' } }, ...(id ? [{ id }] : [])] })
+  }
+  if (filter.deadline) {
+    const day = tehranDay(now)
+    const upcoming = tehranDay(new Date(now.getTime() + 7 * 86_400_000))
+    const targetDay = filter.deadline === 'unset' ? null : filter.deadline === 'today' ? day :
+      filter.deadline === 'overdue' ? { lt: day } : { gt: day, lte: upcoming }
+    requirements.push({ stage: { in: OPEN_OPPORTUNITY_STAGES }, targetDay })
+  }
   const where: Prisma.CrmOpportunityWhereInput = {
-    ...opportunityScope(actor, owner), ...(filter.userId ? { userId: filter.userId } : {}),
+    ...opportunityScope(actor, owner), ...(filter.userId ? { userId: filter.userId } : {}), currency: filter.currency,
     ...(requirements.length ? { AND: requirements } : {}),
   }
   const stats = await salesSummary(where, now)
@@ -84,7 +99,10 @@ export async function listOpportunities(actor: AuthedUser, filter: OpportunityFi
     : filter.stage ? stats.counts[filter.stage] : totalOpportunities
   const pageCount = Math.max(1, Math.ceil(total / pageSize)), page = Math.min(filter.page, pageCount)
   const rows = total ? await db.crmOpportunity.findMany({
-    where: itemsWhere, include: relations, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    where: itemsWhere, include: relations, orderBy: [
+      ...(filter.sort === 'target' ? [{ targetDay: { sort: 'asc' as const, nulls: 'last' as const } }] : []),
+      { updatedAt: 'desc' }, { id: 'desc' },
+    ],
     skip: (page - 1) * pageSize, take: pageSize,
   }) : []
   const [commerce, sales] = await Promise.all([
