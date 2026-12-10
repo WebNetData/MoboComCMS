@@ -385,6 +385,7 @@ model Order {
   saleSource    String @default("ONLINE")
   /// Coarse attribution for the optional Analytics module, expired with its counters.
   checkoutDevice String?
+  checkoutCampaign String?
   createdById   Int?
   createdBy     User? @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
   customerName  String @default("")

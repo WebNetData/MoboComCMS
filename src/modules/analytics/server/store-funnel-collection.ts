@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { classifyUserAgent } from '@/modules/analytics/domain/analytics'
+import { storeCampaignTag } from '@/modules/analytics/domain/store-campaign'
 import { storeFunnelDimension, type StoreCheckoutDevice, type StoreFunnelStage } from '@/modules/analytics/domain/store-funnel'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 import { db } from '@/platform/database/prisma'
@@ -36,6 +37,13 @@ export async function recordStoreProductStages(stage: 'cart' | 'review', headers
     const device = await storeCheckoutDevice(headers)
     if (device) await bumpStoreProducts(tehranDay(), device, stage, productIds)
   } catch (error) { collectionFailed(stage, error) }
+}
+
+export async function storeCheckoutCampaign(value: unknown, headers: Headers): Promise<string | null> {
+  const tag = storeCampaignTag(value)
+  if (!tag || headers.get('dnt') === '1' || headers.get('sec-gpc') === '1') return null
+  if (!await storeCheckoutDevice(headers)) return null
+  return tag
 }
 
 export async function recordStoreProductView(path: string, day: string, device: StoreCheckoutDevice) {

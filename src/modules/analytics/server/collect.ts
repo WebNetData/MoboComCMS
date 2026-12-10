@@ -88,8 +88,8 @@ export async function pruneAnalytics(days = 400) {
     db.analyticsDaily.deleteMany({ where: { day: { lt: cutoff } } }),
     db.analyticsDimension.deleteMany({ where: { day: { lt: cutoff } } }),
     // Drop the analytics marker without changing Order.updatedAt or payment history.
-    db.$executeRaw`UPDATE "Order" SET "checkoutDevice" = NULL
-      WHERE "saleSource" = 'ONLINE' AND "checkoutDevice" IS NOT NULL AND "createdAt" < ${new Date(`${cutoff}T00:00:00+03:30`)}`,
+    db.$executeRaw`UPDATE "Order" SET "checkoutDevice" = NULL, "checkoutCampaign" = NULL
+      WHERE "saleSource" = 'ONLINE' AND ("checkoutDevice" IS NOT NULL OR "checkoutCampaign" IS NOT NULL) AND "createdAt" < ${new Date(`${cutoff}T00:00:00+03:30`)}`,
   ])
   return { today, visitors: visitors.count, daily: daily.count, dimensions: dims.count, checkoutDevices }
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import { usePromptPlacement } from './usePromptPlacement'
 import { normalizeTrackedPath } from '@/modules/analytics/domain/analytics'
+import { rememberStoreCampaign } from '@/modules/analytics/ui/store-campaign'
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
@@ -67,6 +68,7 @@ export default function PwaClient() {
   useEffect(() => {
     if (!analyticsOn || isPrivate || !normalizeTrackedPath(pathname)) return
     const params = new URLSearchParams(window.location.search)
+    rememberStoreCampaign(params)
     const payload = JSON.stringify({ p: pathname, r: document.referrer, u: params.get('utm_source') || '' })
     const sent = navigator.sendBeacon?.('/api/analytics/collect', new Blob([payload], { type: 'text/plain' }))
     if (!sent) fetch('/api/analytics/collect', { method: 'POST', body: payload, keepalive: true, headers: { 'content-type': 'text/plain' } }).catch(() => undefined)

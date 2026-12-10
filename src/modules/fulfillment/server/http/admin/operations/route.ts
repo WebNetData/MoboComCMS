@@ -4,6 +4,7 @@ import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import { auditAdmin } from '@/platform/audit/server'
 import { listFulfillmentOperations, listPaymentIssues, retryPaidFulfillment } from '@/modules/fulfillment/server/operations'
+import { listStoreDeliveryAttention } from '@/modules/fulfillment/server/store-attention'
 import { bot, telegramConfig } from '@/modules/notifications/server/telegram'
 
 export const runtime = 'nodejs'
@@ -15,13 +16,14 @@ const ALERT_CHAT = 'fulfillmentAlertsChatId'
 export async function GET(req: NextRequest) {
   const admin = await requirePerm(req, 'orders.manage')
   if (!admin) return err('forbidden', 403)
-  const [queue, paymentIssues, rows] = await Promise.all([
+  const [queue, paymentIssues, rows, storeAttention] = await Promise.all([
     listFulfillmentOperations(),
     listPaymentIssues(),
     db.setting.findMany({ where: { key: { in: [ALERT_ENABLED, ALERT_CHAT] } } }),
+    listStoreDeliveryAttention(),
   ])
   const settings = Object.fromEntries(rows.map((row) => [row.key, row.value]))
-  return ok({ ...queue, paymentIssues, alerts: { enabled: settings[ALERT_ENABLED] === 'true', chatId: settings[ALERT_CHAT] || '' } })
+  return ok({ ...queue, paymentIssues, storeAttention, alerts: { enabled: settings[ALERT_ENABLED] === 'true', chatId: settings[ALERT_CHAT] || '' } })
 }
 
 export async function PATCH(req: NextRequest) {

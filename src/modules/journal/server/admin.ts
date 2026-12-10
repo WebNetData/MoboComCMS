@@ -5,6 +5,7 @@ import type { Prisma } from '@prisma/client'
 import { categoryDescendants } from '@/modules/site/domain/categories'
 import { categoryMembership } from '@/modules/site/server/categories'
 import { ADMIN_POST_STATES, adminPostStateWhere, type AdminPostFilters, JOURNAL_HEALTH, livePostWhere, normalizeJournalSettings, postIssues, type JournalHealth, type JournalSettings } from '@/modules/journal/domain/journal'
+import { publicationChecklist } from '@/modules/site/server/publication-checklist'
 
 // Journal admin: Liona home settings, editorial dashboard and pickers.
 
@@ -70,7 +71,7 @@ export async function journalDashboard(now = new Date()) {
     db.post.count({ where: { status: 'DRAFT' } }),
     db.post.count({ where: { status: 'PUBLISHED', publishedAt: { gt: now } } }),
     db.post.findMany({ where: { status: 'PUBLISHED', publishedAt: { gt: now } }, orderBy: [{ publishedAt: 'asc' }, { id: 'asc' }], take: 6, select: { id: true, title: true, cover: true, publishedAt: true } }),
-    db.post.findMany({ where: { status: 'PUBLISHED', publishedAt: { gt: now, lt: calendarEnd } }, orderBy: [{ publishedAt: 'asc' }, { id: 'asc' }], take: EDITORIAL_SCHEDULE_LIMIT + 1, select: { id: true, title: true, cover: true, excerpt: true, content: true, publishedAt: true, categoryId: true, _count: { select: { categories: true } } } }),
+    db.post.findMany({ where: { status: 'PUBLISHED', publishedAt: { gt: now, lt: calendarEnd } }, orderBy: [{ publishedAt: 'asc' }, { id: 'asc' }], take: EDITORIAL_SCHEDULE_LIMIT + 1, select: { id: true, slug: true, title: true, cover: true, excerpt: true, content: true, publishedAt: true, categoryId: true, _count: { select: { categories: true } } } }),
     db.post.count({ where: { status: 'PENDING' } }),
     db.postEditProposal.count(),
     db.post.count({ where: { status: 'PUBLISHED', publishedAt: { gt: now, lt: calendarEnd } } }),
@@ -141,13 +142,14 @@ export async function journalDashboard(now = new Date()) {
     commentCursor = rows[rows.length - 1].id
   }
   const boundedScheduledPosts = scheduledPosts.slice(0, EDITORIAL_SCHEDULE_LIMIT)
-  const scheduledByDay = new Map(calendarDays.map((day, index) => [day, { day, count: scheduledDayCounts[index], posts: [] as { id: number; title: string; cover: string; at: string; issues: { key: JournalHealth; label: string }[] }[] }]))
-  const scheduledQuality: { id: number; title: string; at: string; issues: { key: JournalHealth; label: string }[] }[] = []
+  const checklist = await publicationChecklist(boundedScheduledPosts.map(post => ({ ...post, path: `/blog/${post.slug}`, kind: 'post' })))
+  const scheduledByDay = new Map(calendarDays.map((day, index) => [day, { day, count: scheduledDayCounts[index], posts: [] as { id: number; title: string; cover: string; at: string; issues: { key: string; label: string }[] }[] }]))
+  const scheduledQuality: { id: number; title: string; at: string; issues: { key: string; label: string }[] }[] = []
   for (const post of boundedScheduledPosts) {
     const day = tehranDay(post.publishedAt)
     const group = scheduledByDay.get(day)
     if (!group) continue
-    const issues = postIssues({ cover: post.cover, excerpt: post.excerpt, content: post.content, categories: post._count.categories + (post.categoryId ? 1 : 0) }).map((key) => ({ key, label: JOURNAL_HEALTH[key] }))
+    const issues = [...postIssues({ cover: post.cover, excerpt: post.excerpt, content: post.content, categories: post._count.categories + (post.categoryId ? 1 : 0) }).map((key) => ({ key, label: JOURNAL_HEALTH[key] })), ...(checklist.get(post.id) ?? [])]
     group.posts.push({
       id: post.id,
       title: post.title,

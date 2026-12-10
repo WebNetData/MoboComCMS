@@ -1,6 +1,7 @@
 'use client'
 
 import { formatCurrency, BASE_CURRENCY } from '@/shared/money/client'
+import { currentStoreCampaign } from '@/modules/analytics/ui/store-campaign'
 import { walletDisplayBalance } from '@/modules/wallet/domain/units'
 import { newIdempotencyKey } from '@/shared/security/idempotency'
 
@@ -73,7 +74,7 @@ export async function startCheckout(payload: CheckoutPayload): Promise<CheckoutR
     res = await fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, checkoutCampaign: currentStoreCampaign() }),
     })
   } catch (error) {
     // Keep the key: the server may have committed before the connection died.

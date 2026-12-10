@@ -1336,6 +1336,7 @@
     "20270525120000_ai_invocation_human_feedback",
     "20270526120000_repository_platform_subscription",
     "20270527120000_repository_platform_commerce",
-    "20270528120000_ai_invocation_budget"
+    "20270528120000_ai_invocation_budget",
+    "20270529120000_store_checkout_campaign"
   ]
 }

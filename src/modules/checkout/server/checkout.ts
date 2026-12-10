@@ -114,6 +114,7 @@ export interface CheckoutCommand {
   siteUrl: string
   channel?: 'web' | 'telegram'
   checkoutDevice?: StoreCheckoutDevice | null
+  checkoutCampaign?: string | null
   surface?: 'dashboard' | 'cloud'
 }
 
@@ -645,6 +646,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
         planId,
         productId,
         checkoutDevice: orderLines.length && command.channel === 'web' ? command.checkoutDevice ?? null : null,
+        checkoutCampaign: orderLines.length && command.channel === 'web' ? command.checkoutCampaign ?? null : null,
         totalAmount: amount,
         totalMinor: amountMinor,
         currency,

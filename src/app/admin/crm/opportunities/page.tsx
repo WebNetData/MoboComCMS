@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useSearchParams } from '@/platform/routing/navigation'
 import { CRM_TITLE } from '@/modules/livechat/domain/crm-desk'
+import { OPPORTUNITY_SALE_LABEL } from '@/modules/livechat/domain/crm-opportunities'
 import { fa } from '../../store/shared'
 import OpportunityDetail from './OpportunityDetail'
 import OpportunityForm from './OpportunityForm'
@@ -43,10 +44,11 @@ function SalesDesk() {
   const stage = params.get('stage') || ''
   const stale = params.get('stale') === '1'
   const awaitingQuotation = params.get('awaitingQuotation') === '1'
+  const paidDecision = params.get('paidDecision') === '1'
   const owner = params.get('owner') || 'mine'
   const page = params.get('page') || ''
   const sourceKey = hasSource ? `${source}:${sourceId}` : ''
-  const key = `${userId || ''}:${stage}:${owner}:${page}:${stale}:${awaitingQuotation}:${reload}`
+  const key = `${userId || ''}:${stage}:${owner}:${page}:${stale}:${awaitingQuotation}:${paidDecision}:${reload}`
   const current = result?.key === key ? result : null
   const data = current?.data
   const filterOptions = data ?? result?.data
@@ -55,6 +57,7 @@ function SalesDesk() {
   if (stage) listQuery.set('stage', stage)
   if (stale) listQuery.set('stale', '1')
   if (awaitingQuotation) listQuery.set('awaitingQuotation', '1')
+  if (paidDecision) listQuery.set('paidDecision', '1')
   listQuery.set('owner', owner)
   if (page) listQuery.set('page', page)
   const listRequest = listQuery.toString()
@@ -136,7 +139,7 @@ function SalesDesk() {
       <h2 id="sales-report-heading">گزارش فرصت‌ها</h2>
       {!current && <p role="status">در حال دریافت فرصت‌ها…</p>}
       {current?.error && <p role="alert">{current.error} <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReload(value => value + 1)}>تلاش دوباره</button>{' '}
-        {awaitingQuotation && <Link className="sa-link" href={href(query, { awaitingQuotation: '', page: '' })}>بازگشت به تابلوی فرصت‌ها</Link>}
+        {(awaitingQuotation || paidDecision) && <Link className="sa-link" href={href(query, { awaitingQuotation: '', paidDecision: '', page: '' })}>بازگشت به تابلوی فرصت‌ها</Link>}
       </p>}
       {data && <dl className={styles.summary}>
         {stageEntries.map(([value, label]) => <div key={value}><dt>{label}</dt><dd>{fa(data.stats.counts[value] || 0)}</dd></div>)}
@@ -159,14 +162,18 @@ function SalesDesk() {
         <label>مرحله<select className="input" aria-label="فیلتر مرحله" value={stage} onChange={event => changeFilter({ stage: event.target.value })}><option value="">همهٔ مراحل</option>{stageEntries.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {filterOptions.canManage && <label>مسئول<select className="input" aria-label="فیلتر مسئول" value={owner} onChange={event => changeFilter({ owner: event.target.value === 'mine' ? '' : event.target.value })}><option value="mine">فرصت‌های من</option><option value="all">همهٔ مسئولان</option><option value="unassigned">بدون مسئول</option>{filterOptions.staff.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label>}
         <button className="btn btn-ghost" type="button" aria-pressed={stale} onClick={() => changeFilter({ stale: stale ? '' : '1' })}>فرصت‌های راکد</button>
-        {filterOptions.commerce && <button className="btn btn-ghost" type="button" aria-pressed={awaitingQuotation} onClick={() => changeFilter({ awaitingQuotation: awaitingQuotation ? '' : '1' })}>پیش‌فاکتورهای قابل پیگیری</button>}
+        {filterOptions.commerce && <>
+          <button className="btn btn-ghost" type="button" aria-pressed={awaitingQuotation} onClick={() => changeFilter({ awaitingQuotation: awaitingQuotation ? '' : '1', paidDecision: '' })}>پیش‌فاکتورهای قابل پیگیری</button>
+          <button className="btn btn-ghost" type="button" aria-pressed={paidDecision} onClick={() => changeFilter({ paidDecision: paidDecision ? '' : '1', awaitingQuotation: '' })}>فروش‌های نیازمند تصمیم</button>
+        </>}
         {userId && <Link className="sa-link" href={href(query, { userId: '', create: '' })}>نمایش همهٔ مشتریان</Link>}
       </div>
     )}
     {data && <>
       <section aria-labelledby="sales-board-heading"><h2 id="sales-board-heading">تابلوی فرصت‌ها</h2>
         {awaitingQuotation && !data.rows.length && <p className={styles.muted}>فرصتی با پیش‌فاکتور قابل پیگیری در این فیلتر وجود ندارد.</p>}
-        <div className={styles.stages}>{stageEntries.filter(([value]) => (!stage || value === stage) && (!awaitingQuotation || data.stats.counts[value] > 0)).map(([value, label]) => {
+        {paidDecision && !data.rows.length && <p className={styles.muted}>فروش پرداخت‌شده‌ای برای تعیین نتیجه در این فیلتر وجود ندارد.</p>}
+        <div className={styles.stages}>{stageEntries.filter(([value]) => (!stage || value === stage) && (!(awaitingQuotation || paidDecision) || data.stats.counts[value] > 0)).map(([value, label]) => {
           const items = data.rows.filter(row => row.stage === value)
           return <section className={styles.stage} key={value} aria-labelledby={`stage-${value}`}>
             <h3 id={`stage-${value}`}>{label}<span>{fa(data.stats.counts[value] || 0)}</span></h3>
@@ -174,6 +181,11 @@ function SalesDesk() {
               <button type="button" onClick={() => { setCreating(false); openDetail(row.id) }}>{row.title}</button>
               <Link className="sa-link" href={`/admin/crm/${row.userId}`}>{row.userName || `مشتری ${fa(row.userId)}`}</Link>
               <span>{formatAmount(row.amountMinor, row.currency)}</span>
+              {row.sale && <small>
+                {row.sale.orderId ? <Link className="sa-link" href={`/admin/store/orders/${row.sale.orderId}`}>{OPPORTUNITY_SALE_LABEL[row.sale.state]}</Link> : OPPORTUNITY_SALE_LABEL[row.sale.state]}
+                {' · '}<time dateTime={row.sale.recordedAt}>{new Date(row.sale.recordedAt).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' })}</time>
+                {row.sale.needsDecision && <> · تعیین نتیجه در CRM</>}
+              </small>}
               <small>{row.assigneeName || 'بدون مسئول'}</small>
             </li>)}</ul> : <p className={styles.muted}>در این صفحه فرصتی نیست.</p>}
           </section>

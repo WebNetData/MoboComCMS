@@ -1,5 +1,5 @@
 import { currencyScale, minorToDecimal } from '@/shared/money'
-import { type OpportunityStage } from '@/modules/livechat/domain/crm-opportunities'
+import { type OpportunitySale, type OpportunityStage } from '@/modules/livechat/domain/crm-opportunities'
 
 export { OPPORTUNITY_STAGE as STAGES } from '@/modules/livechat/domain/crm-opportunities'
 export type Stage = OpportunityStage
@@ -11,6 +11,7 @@ export type Opportunity = {
   amountMinor: string; currency: Currency; targetDay: string | null
   assigneeId: number | null; assigneeName: string; updatedAt: string; stageChangedAt: string
   closedAt: string | null; version: number; mayEdit: boolean
+  sale?: OpportunitySale | null
 }
 export type Summary = {
   rows: Opportunity[]; staff: Staff[]; canManage: boolean; ownId: number; page: number; pageCount: number

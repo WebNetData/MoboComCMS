@@ -30,6 +30,7 @@ const mocks={
  '@/platform/http/rate-limit':{clientIp:headers=>headers.get('x-forwarded-for')||'127.0.0.1',rateLimitHit:()=>({ok:true})},
  '@/platform/observability/logger':{logEvent:(...args)=>logs.push(args)},
  '@/modules/identity/server/admin-guard':{},'@/modules/analytics/server/dashboard':{},
+ '@/modules/identity/server/access':{},
 };
 const cache=new Map();function load(file){
  const full=path.resolve(file.endsWith('.ts')?file:file+'.ts');if(cache.has(full))return cache.get(full).exports;

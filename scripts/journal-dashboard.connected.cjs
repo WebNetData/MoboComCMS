@@ -30,6 +30,8 @@ async function main() {
   const { journalDashboard } = load('src/modules/journal/server/admin.ts', {
     '@/platform/database/prisma': { db },
     '@/modules/settings/server': { readJsonSetting: async () => null, writeJsonSetting: async () => {} },
+    '@/modules/site/server/seo': { siteBase: async () => 'https://journal.invalid' },
+    '@/extensions/server/modules': { isModuleEnabled: async () => true },
   })
   const actual = await journalDashboard(now)
   const liveWhere = { status: 'PUBLISHED', publishedAt: { lte: now } }

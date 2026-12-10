@@ -6,7 +6,7 @@ import { OPEN_OPPORTUNITY_STAGES, OPPORTUNITY_STAGES, isClosedOpportunity, isOpp
 import { ChatError } from '../../domain/livechat'
 import { authorizeOpportunitySource } from '../crm-opportunity-source'
 import { crmFollowUpCustomer, followUpAssignees, mayManageFollowUps } from '../crm-follow-ups'
-import { awaitingQuotationWhere, canReadOpportunityCommerce, opportunityCommerceReport } from './quotation-report'
+import { awaitingQuotationWhere, canReadOpportunityCommerce, opportunityCommerceReport, opportunitySales, paidDecisionWhere } from './quotation-report'
 
 const pageSize = 25
 const staleWhere = (now: Date) => ({
@@ -67,12 +67,13 @@ export async function listOpportunities(actor: AuthedUser, filter: OpportunityFi
   const owner = filter.owner ?? (canManage ? 'all' : 'mine')
   if (!canManage && owner !== 'mine') throw new ChatError('برای مشاهدهٔ فرصت‌های همکاران دسترسی ندارید', 403)
   const canReadCommerce = await canReadOpportunityCommerce(actor, db)
-  if (filter.awaitingQuotation && !canReadCommerce) throw new ChatError('دسترسی به پیگیری پیش‌فاکتورها مجاز نیست', 403)
+  if ((filter.awaitingQuotation || filter.paidDecision) && !canReadCommerce) throw new ChatError('دسترسی به پیگیری فروش مجاز نیست', 403)
   const staff = canManage ? await followUpAssignees() : []
   if (typeof owner === 'number' && !staff.some(person => person.id === owner)) throw new ChatError('مسئول انتخاب‌شده معتبر نیست')
+  const requirements = [...(filter.awaitingQuotation ? [awaitingQuotationWhere(now)] : []), ...(filter.paidDecision ? [paidDecisionWhere()] : [])]
   const where: Prisma.CrmOpportunityWhereInput = {
     ...opportunityScope(actor, owner), ...(filter.userId ? { userId: filter.userId } : {}),
-    ...(filter.awaitingQuotation ? { AND: [awaitingQuotationWhere(now)] } : {}),
+    ...(requirements.length ? { AND: requirements } : {}),
   }
   const stats = await salesSummary(where, now)
   const itemsWhere: Prisma.CrmOpportunityWhereInput = {
@@ -86,8 +87,11 @@ export async function listOpportunities(actor: AuthedUser, filter: OpportunityFi
     where: itemsWhere, include: relations, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     skip: (page - 1) * pageSize, take: pageSize,
   }) : []
-  const commerce = canReadCommerce ? await opportunityCommerceReport(where) : null
-  return { rows: rows.map(row => present(row, actor)), staff, canManage, ownId: actor.id, page, pageCount, stats, commerce }
+  const [commerce, sales] = await Promise.all([
+    canReadCommerce ? opportunityCommerceReport(where) : null,
+    canReadCommerce ? opportunitySales(rows, now) : null,
+  ])
+  return { rows: rows.map(row => ({ ...present(row, actor), ...(sales ? { sale: sales.get(row.id) ?? null } : {}) })), staff, canManage, ownId: actor.id, page, pageCount, stats, commerce }
 }
 
 export async function previewOpportunitySource(req: NextRequest, actor: AuthedUser, source: OpportunitySource) {

@@ -1,3 +1,9 @@
+## Commercial operations — 2026-12-10
+
+Campaign sales reporting, CRM sale outcomes, Store and Support attention,
+and editorial checks share the existing owners. See [the
+handoff](../docs/agent/handoffs/COMMERCIAL_OPERATIONS.md) for semantics and upgrade.
+
 ## Commercial AI readiness — 2026-12-10
 
 Four extensions to the existing AI, Livechat, Site and Journal owners cover

@@ -8,7 +8,7 @@ import { richTextToPlain, sanitizeMessage } from '@/shared/content/sanitize'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { auditAdmin } from '@/platform/audit/server'
 import { HELD_BY_ANOTHER, allowedDepartmentSlugs, canHandleTicket, heldByAnother, managesTickets } from '@/modules/support/server/department-access'
-import { ticketSlaState } from '@/modules/support/domain/ticket-operations'
+import { firstResponseAttentionEnd, ticketSlaAttention, ticketSlaState } from '@/modules/support/domain/ticket-operations'
 import { parsePermissions } from '@/modules/identity/rbac'
 import { canHandleDepartment } from '@/modules/support/domain/department-config'
 import { TICKET_CHANGED, ticketWorkflowSelect, ticketWorkflowWhere } from '@/modules/support/server/ticket-workflow'
@@ -28,10 +28,13 @@ export async function GET(req: NextRequest) {
       departments: person.roleId == null ? null : departments.filter(department => canHandleDepartment({ role: 'ADMIN', roleId: person.roleId, permissions: parsePermissions(person.roleRef?.permissions || '') }, department)).map(department => department.slug),
     })))
   }
+  const now = new Date()
+  const attention = req.nextUrl.searchParams.get('sla') === 'attention'
   const [tickets, departments] = await Promise.all([db.ticket.findMany({
-    where: allowed === null ? undefined : { department: { in: allowed } },
+    where: { ...(allowed === null ? {} : { department: { in: allowed } }),
+      ...(attention ? { firstResponseAt: null, status: { not: 'CLOSED' }, slaDueAt: { lte: firstResponseAttentionEnd(now) } } : {}) },
     include: { user: { select: { email: true, name: true } }, messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
-    orderBy: { updatedAt: 'desc' },
+    orderBy: attention ? [{ slaDueAt: 'asc' }, { id: 'asc' }] : { updatedAt: 'desc' },
     take: 200,
   }), db.ticketDepartment.findMany({ select: { slug: true, nameFa: true, nameEn: true } })])
   const names = new Map(departments.map(d => [d.slug, { fa: d.nameFa, en: d.nameEn }]))
@@ -43,7 +46,8 @@ export async function GET(req: NextRequest) {
       priority: t.priority,
       assignedToId: t.assignedToId,
       slaDueAt: t.slaDueAt,
-      sla: ticketSlaState(t),
+      sla: ticketSlaState(t, now),
+      slaAttention: ticketSlaAttention(t, now),
       department: t.department,
       departmentName: names.get(t.department) || { fa: t.department, en: t.department },
       subscriptionId: t.subscriptionId,
