@@ -48,8 +48,8 @@ async function run({ make, get, request, money, note, licenseId }) {
   const other = await get('yearly', '/api/repo/mine')
   assert.ok(other.licenses.every(license => license.id !== licenseId))
   const after = money()
-  assert.equal(after.settlementHash, before.settlementHash)
-  assert.equal(after.hostedDeliveryAudits, before.hostedDeliveryAudits + 1)
+  assert.equal(after.settlementHash, before.settlementHash, 'delivery must preserve settlement data')
+  assert.equal(after.hostedDeliveryAudits, before.hostedDeliveryAudits + 1, 'one repository delivery audit is required')
   note('hosted-delivery-actual-activation-operator-and-customer', { activationStatus: 200, confirmationStatus: 200, settlementUnchanged: true, auditCount: 1 })
 }
 
