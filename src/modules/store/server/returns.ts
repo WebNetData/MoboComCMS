@@ -267,33 +267,48 @@ export const RETURN_TABS = [
   { key: 'all', label: 'همه' },
 ] as const
 
-function tabWhere(tab: string): Prisma.ReturnRequestWhereInput {
+function tabStatuses(tab: string): string[] | undefined {
   switch (tab) {
-    case 'open': return { status: 'REQUESTED' }
-    case 'approved': return { status: 'APPROVED' }
-    case 'refunded': return { status: 'REFUNDED' }
-    case 'closed': return { status: { in: ['REJECTED', 'WITHDRAWN'] } }
-    default: return {}
+    case 'open': return ['REQUESTED']
+    case 'approved': return ['APPROVED']
+    case 'refunded': return ['REFUNDED']
+    case 'closed': return ['REJECTED', 'WITHDRAWN']
+    default: return undefined
   }
 }
 
-export async function adminReturns(input: { tab?: string; q?: string; page?: number }) {
+export async function adminReturns(input: { tab?: string; q?: string; page?: number; kind?: string; age?: string; sort?: string }, now = new Date()) {
   const tab = RETURN_TABS.some((item) => item.key === input.tab) ? String(input.tab) : 'open'
   const q = String(input.q || '').trim().slice(0, 80)
-  const page = Math.max(1, Math.min(1000, Math.floor(Number(input.page) || 1)))
   const id = Number(q.replace(/^#|^RMA-/i, ''))
-  const where: Prisma.ReturnRequestWhereInput = { AND: [tabWhere(tab), q ? { OR: [
-    { number: { contains: q.toUpperCase() } },
-    ...(Number.isSafeInteger(id) && id > 0 ? [{ orderId: id }, { id }] : []),
-  ] } : {}] }
-  const [rows, total, counts] = await Promise.all([
-    db.returnRequest.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 25, take: 25, include: { order: { select: { id: true, customerName: true, customerPhone: true, user: { select: { name: true, email: true, phone: true } } } } } }),
-    db.returnRequest.count({ where }),
-    Promise.all(RETURN_TABS.map((item) => db.returnRequest.count({ where: tabWhere(item.key) }))),
-  ])
+  const filters: Prisma.ReturnRequestWhereInput = {}
+  if (q) filters.OR = [
+    { number: { contains: q.toUpperCase().replace(/[\\%_]/g, '\\$&') } },
+    ...(/^(?:#|RMA-)?\d+$/i.test(q) && Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? [{ orderId: id }, { id }] : []),
+  ]
+  if (input.kind === 'CANCEL' || input.kind === 'RETURN') filters.kind = input.kind
+  const boundary = new Date(now.getTime() - 172_800_000)
+  if (input.age === 'recent') filters.createdAt = { gte: boundary }
+  if (input.age === 'older') filters.createdAt = { lt: boundary }
+  const groups = await db.returnRequest.groupBy({ by: ['status'], where: filters, _count: true })
+  const counts = Object.fromEntries(RETURN_TABS.map(({ key }) => {
+    const statuses = tabStatuses(key)
+    return [key, groups.reduce((sum, group) => sum + (!statuses || statuses.includes(group.status) ? group._count : 0), 0)]
+  }))
+  const total = counts[tab] ?? 0
+  const pages = Math.max(1, Math.ceil(total / 25))
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(input.page) || 1)))
+  const direction = input.sort === 'oldest' ? 'asc' : 'desc'
+  const statuses = tabStatuses(tab)
+  const rows = await db.returnRequest.findMany({
+    where: { ...filters, ...(statuses ? { status: { in: statuses } } : {}) },
+    orderBy: [{ createdAt: direction }, { id: direction }],
+    skip: (page - 1) * 25,
+    take: 25,
+    include: { order: { select: { id: true, customerName: true, customerPhone: true, user: { select: { name: true, email: true, phone: true } } } } },
+  })
   return {
-    tab, q, page, pages: Math.max(1, Math.ceil(total / 25)),
-    counts: Object.fromEntries(RETURN_TABS.map((item, index) => [item.key, counts[index]])),
+    tab, q, page, pages, total, counts,
     rows: rows.map((row) => ({ ...requestView(row), orderId: row.orderId, customer: row.order.user, customerName: row.order.customerName, customerPhone: row.order.customerPhone })),
   }
 }

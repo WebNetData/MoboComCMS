@@ -350,7 +350,9 @@ export async function GET_inventory(req: NextRequest) {
   const g = await catalogAdmin(req)
   if ('response' in g) return g.response
   const params = req.nextUrl.searchParams
-  return ok(await inventoryList({ q: params.get('q') || '', filter: params.get('filter') || '', page: Number(params.get('page')) || 1 }))
+  return ok(await inventoryList({
+    q: params.get('q') || '', filter: params.get('filter') || '', page: Number(params.get('page')) || 1, productStatus: params.get('productStatus') || '',
+  }))
 }
 
 /** POST /api/admin/store/inventory { items: [{ productId, variantId?, stock, lowStockAt? }] } */

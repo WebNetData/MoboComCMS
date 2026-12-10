@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import SectionSettingsHistoryLink from '@/components/admin/SectionSettingsHistoryLink'
+import { ContentAudit, type AuditFindings } from './ContentAudit'
 
 type Config = {
   titleTemplate: string; homeTitle: string; description: string; keywords: string[]; brandLatin: string; ogImage: string; logo: string
@@ -9,16 +10,8 @@ type Config = {
   indexNow: { enabled: boolean; key: string }; allowAiCrawlers: boolean
 }
 type Check = { id: string; ok: boolean; severity: 'error' | 'warning' | 'info'; fa: string; hint: string }
-type Issue = { severity: 'error' | 'warning'; code: string; kind: string; title: string; path: string }
 type LogEntry = { at: string; count: number; status: number; urls: string[]; error?: string }
-type Audit = { base: string; score: number; checks: Check[]; issues: Issue[]; totals: { items: number; errors: number; warnings: number }; log: LogEntry[] }
-
-const ISSUE_LABEL: Record<string, string> = {
-  'description-missing': 'بدون توضیح (meta description)', 'description-short': 'توضیح کوتاه‌تر از ۵۰ حرف', 'description-long': 'توضیح بلندتر از ۱۷۰ حرف',
-  'image-missing': 'بدون تصویر شاخص', 'thin-content': 'متن کم (زیر ۱۲۰ کلمه)', 'title-long': 'عنوان بلندتر از ۷۰ حرف', 'title-duplicate': 'عنوان تکراری',
-}
-const KIND_LABEL: Record<string, string> = { post: 'مجله', product: 'محصول', software: 'نرم‌افزار', page: 'صفحه', game: 'بازی', cinema: 'فیلم/سریال' }
-const EDIT_LINK: Record<string, string> = { post: '/admin/posts', product: '/admin/products', software: '/admin/software/titles', page: '/admin/pages', game: '/admin/games', cinema: '/admin/cinema/titles' }
+type Audit = AuditFindings & { base: string; score: number; checks: Check[]; totals: { items: number; errors: number; warnings: number }; log: LogEntry[] }
 
 /** SEO center: readiness score, settings, instant indexing and a content audit. */
 export default function AdminSeoPage() {
@@ -26,12 +19,11 @@ export default function AdminSeoPage() {
   const [audit, setAudit] = useState<Audit | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
-  const [filter, setFilter] = useState('')
   const revision = useRef('')
   const load = useCallback(async () => {
-    const response = await fetch('/api/admin/seo', { cache: 'no-store' })
-    const data = await response.json().catch(() => null)
-    if (!response.ok) { setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true }); return }
+    const response = await fetch('/api/admin/seo', { cache: 'no-store' }).catch(() => null)
+    const data = await response?.json().catch(() => null)
+    if (!response?.ok || !data?.audit) { setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true }); return }
     setConfig(data.config); setAudit(data.audit); revision.current = data.settingsRevision || ''
   }, [])
   useEffect(() => { void load() }, [load])
@@ -46,11 +38,9 @@ export default function AdminSeoPage() {
     await load()
     return data
   }
-  if (!config || !audit) return <div className="xm-page" dir="rtl"><div className="tb-empty">{message?.text || 'در حال بارگذاری…'}</div></div>
+  if (!config || !audit) return <div className="xm-page" dir="rtl"><div className="tb-empty" role={message ? 'alert' : 'status'}>{message?.text || 'در حال بارگذاری…'}{message && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setMessage(null); void load() }}>تلاش دوباره</button>}</div></div>
   const set = <K extends keyof Config>(key: K, value: Config[K]) => setConfig({ ...config, [key]: value })
   const tone = audit.score >= 85 ? 'is-good' : audit.score >= 60 ? 'is-mid' : 'is-bad'
-  const shown = audit.issues.filter((issue) => !filter || issue.code === filter)
-  const codes = [...new Set(audit.issues.map((issue) => issue.code))]
 
   return <div className="xm-page seo-page" dir="rtl">
     <header className="tb-hero"><div><span className="tb-eyebrow">سئو</span><h1>مرکز سئو</h1><p>تنظیمات موتورهای جست‌وجو و دستیارهای هوش مصنوعی، ایندکس فوری با IndexNow و بررسی محتوای سایت.</p><div className="xm-head-actions"><SectionSettingsHistoryLink section="seo" /></div></div></header>
@@ -99,10 +89,6 @@ export default function AdminSeoPage() {
 
     {audit.log.length > 0 && <section className="xm-section"><h2>آخرین ارسال‌های IndexNow</h2><div className="card"><table className="table"><thead><tr><th>زمان</th><th>تعداد</th><th>نتیجه</th></tr></thead><tbody>{audit.log.map((entry, index) => <tr key={index}><td>{new Date(entry.at).toLocaleString('fa-IR')}</td><td>{entry.count.toLocaleString('fa-IR')}</td><td>{entry.status >= 200 && entry.status < 300 ? <span className="badge badge-green">موفق ({entry.status})</span> : <span className="badge badge-red" title={entry.error}>{entry.status || 'خطا'}</span>}</td></tr>)}</tbody></table></div></section>}
 
-    <section className="xm-section">
-      <h2>بررسی محتوا</h2>
-      <nav className="md-chips seo-filter"><button type="button" className={!filter ? 'is-active' : ''} onClick={() => setFilter('')}>همه ({audit.issues.length.toLocaleString('fa-IR')})</button>{codes.map((code) => <button type="button" key={code} className={filter === code ? 'is-active' : ''} onClick={() => setFilter(code)}>{ISSUE_LABEL[code] || code} ({audit.issues.filter((i) => i.code === code).length.toLocaleString('fa-IR')})</button>)}</nav>
-      {shown.length ? <div className="card table-wrap"><table className="table"><thead><tr><th>مورد</th><th>بخش</th><th>مشکل</th><th /></tr></thead><tbody>{shown.slice(0, 150).map((issue, index) => <tr key={`${issue.path}-${issue.code}-${index}`}><td><a href={issue.path} target="_blank" rel="noreferrer">{issue.title}</a></td><td>{KIND_LABEL[issue.kind] || issue.kind}</td><td><span className={`badge ${issue.severity === 'error' ? 'badge-red' : 'badge-amber'}`}>{ISSUE_LABEL[issue.code] || issue.code}</span></td><td><a className="btn btn-ghost btn-sm" href={EDIT_LINK[issue.kind] || '/admin'}>ویرایش</a></td></tr>)}</tbody></table></div> : <div className="tb-empty">مشکلی پیدا نشد 🎉</div>}
-    </section>
+    <ContentAudit initial={audit} />
   </div>
 }

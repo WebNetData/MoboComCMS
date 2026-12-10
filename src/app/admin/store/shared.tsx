@@ -3,7 +3,7 @@
 import { useControlNavigation } from '@/components/admin/navigation/ControlNavigation'
 import Link from '@/components/AppLink'
 import { usePathname } from '@/platform/routing/navigation'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { iranianUnit } from '@/shared/money/format'
 
 // Shared pieces of the store admin: section tabs, JSON loader, money and
@@ -74,17 +74,34 @@ export function useJson<T>(url: string | null) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const active = useRef<{ url: string | null; request?: AbortController }>({ url: null })
   const reload = useCallback(async () => {
-    if (!url) return
+    if (!url || active.current.url !== url) return
+    active.current.request?.abort()
+    const request = new AbortController()
+    active.current.request = request
     setLoading(true)
     try {
-      const response = await fetch(url, { cache: 'no-store' })
+      const response = await fetch(url, { cache: 'no-store', signal: request.signal })
       const body = await response.json().catch(() => null)
-      if (!response.ok) { setError(String(body?.error || 'بارگذاری انجام نشد')); return }
+      if (request.signal.aborted) return
+      if (!response.ok || !body) { setError(String(body?.error || 'بارگذاری انجام نشد')); return }
       setError(''); setData(body as T)
-    } catch { setError('ارتباط با سرور برقرار نشد') } finally { setLoading(false) }
+    } catch {
+      if (!request.signal.aborted) setError('ارتباط با سرور برقرار نشد')
+    } finally {
+      if (!request.signal.aborted) setLoading(false)
+    }
   }, [url])
-  useEffect(() => { void reload() }, [reload])
+  useEffect(() => {
+    active.current.url = url
+    if (url) void reload()
+    else setLoading(false)
+    return () => {
+      active.current.request?.abort()
+      active.current = { url: null }
+    }
+  }, [reload, url])
   return { data, error, loading, reload, setData }
 }
 

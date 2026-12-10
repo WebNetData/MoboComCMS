@@ -94,7 +94,10 @@ export async function POST_favorite(req: NextRequest) {
 export async function GET_admin(req: NextRequest) {
   const g = await adminGuard(req, 'reviews', ['reviews.moderate'])
   if ('response' in g) return g.response
-  return ok(await reviewQueue(req.nextUrl.searchParams.get('status') || 'PENDING', Math.max(1, Number(req.nextUrl.searchParams.get('page')) || 1)))
+  const params = req.nextUrl.searchParams
+  return ok(await reviewQueue(params.get('status') || 'PENDING', Number(params.get('page')) || 1, {
+    kind: params.get('kind') || '', q: params.get('q') || '', rating: Number(params.get('rating')), sort: params.get('sort') || '',
+  }))
 }
 
 /** POST /api/admin/reviews { id, action: approve | reject | delete } */
