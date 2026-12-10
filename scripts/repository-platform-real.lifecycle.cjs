@@ -16,6 +16,23 @@ function save(s){
  }
 }
 function phase(s,name){s.phase=name;save(s);console.log(JSON.stringify({phase:name,nonce:s.nonce}))}
+function verifyRestoredState(s){
+ const {migrationCount:previous,...original}=s.before
+ const {migrationCount:current,...restored}=s.after
+ assert.deepEqual(restored,original,'original data or configuration changed; never automatically restore customer data')
+ if(previous===current)return
+ assert(s.backupVerified&&current>previous,'only backed-up startup migrations may advance the restored schema')
+ const files=h.git('diff','--name-status',s.originalSourceHead,s.sourceCommit,'--','prisma/migrations/').split(/\r?\n/)
+ const pattern=/^A\tprisma\/migrations\/([0-9]+_[a-z0-9_]+)\/migration\.sql$/
+ assert(files.every(file=>pattern.test(file)),'startup migration changes may only add migration directories')
+ const namesAt=ref=>h.git('ls-tree','-d','--name-only',ref,'prisma/migrations/').split(/\r?\n/).map(file=>path.posix.basename(file)).sort()
+ const priorNames=namesAt(s.originalSourceHead), reviewedNames=namesAt(s.sourceCommit)
+ assert.equal(priorNames.length,previous)
+ assert.equal(reviewedNames.length,current)
+ assert.deepEqual(h.appliedMigrations().sort(),reviewedNames,'applied schema differs from the reviewed checkout')
+ s.addedMigrations=files.map(file=>file.match(pattern)[1])
+ assert.equal(s.addedMigrations.length,current-previous)
+}
 async function restore(s){
  phase(s,'restoring-original-site');h.assertMeta(s.originalMeta,true)
  h.cleanRuntimeSource(s.originalMeta.runtimeSource)
@@ -25,7 +42,7 @@ async function restore(s){
  h.docker('restart','mobocom-app');await h.waitReady('original-site-restored')
  s.restoredProcesses=h.proveProcesses(s.originalMeta.databaseUrlHash,'/app')
  h.assertMeta(s.originalMeta);s.after=h.audit()
- assert.deepEqual(s.after,s.before,'original database changed; never automatically restore customer data')
+ verifyRestoredState(s)
  assert.equal(s.after.salesEnabled,false)
  s.restored=true;phase(s,'original-site-verified')
 }

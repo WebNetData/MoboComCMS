@@ -24,6 +24,10 @@ function info({allowStopped=false}={}){
 }
 function assertMeta(expected,allowStopped=false){const now=info({allowStopped}).meta;assert.equal(now.id,expected.id);assert.equal(now.postgresId,expected.postgresId);assert.equal(now.configurationHash,expected.configurationHash);return now}
 function sql(text){return run(['docker','exec','-i','mobocom-postgres','sh','-c','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'],{input:text})}
+function appliedMigrations(){
+ const input='SELECT COALESCE(json_agg(migration_name ORDER BY migration_name), \'[]\') FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL;'
+ return JSON.parse(run(['docker','exec','-i','mobocom-postgres','sh','-c','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1'],{input}))
+}
 function audit(){
  docker('cp',path.join(__dirname,'host-audit.cjs'),'mobocom-app:/tmp/mobocom-platform-original-audit.cjs')
  return JSON.parse(docker('exec','--user','node','mobocom-app','node','/tmp/mobocom-platform-original-audit.cjs'))
@@ -73,4 +77,4 @@ function overlay(source,head,workspace,output){
   return commit
  }finally{if(fs.existsSync(index))fs.unlinkSync(index)}
 }
-module.exports={fs,path,cp,crypto,assert,project,sharedRoot,secrets,hash,redacted,run,git,docker,sql,info,assertMeta,audit,processProof,proveProcesses,waitReady,backup,ownedNames,cleanRuntimeSource,overlay}
+module.exports={fs,path,cp,crypto,assert,project,sharedRoot,secrets,hash,redacted,run,git,docker,sql,appliedMigrations,info,assertMeta,audit,processProof,proveProcesses,waitReady,backup,ownedNames,cleanRuntimeSource,overlay}
