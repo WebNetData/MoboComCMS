@@ -1,3 +1,7 @@
+## Commercial discovery operations — 2026-12-10
+
+Ads placements and advertisers, Cinema people and Music artists now have focused lookup, filtering and stable navigation in their existing Admin desks. [Scope and local evidence](../docs/specs/commercial-growth/DISCOVERY_OPERATIONS.md).
+
 ## Commercial editorial operations — 2026-12-10
 
 Collections, prompt templates, studio profiles and Cinema link vocabulary

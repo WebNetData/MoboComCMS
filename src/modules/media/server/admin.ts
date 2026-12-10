@@ -32,6 +32,8 @@ import type { Taxonomy } from '@/modules/taxonomy/domain/taxonomy'
 import { bulkSameOrigin, readBulkInput } from '@/modules/content/server/bulk'
 import { publicPathFor, queueIndexNow } from '@/modules/seo/server/indexnow'
 import { adminPageParams, adminPageSlice } from '@/modules/content/domain/admin-pagination'
+import { latinDigits } from '@/shared/text/digits'
+import { live, liveTrack } from '@/modules/media/server/queries/core'
 import { scheduleTrackRelease } from '@/modules/music/server/release-notifications'
 import { schedulePeoplePublication } from '@/modules/cinema/server/people-notifications'
 import { scheduleEpisodeAirings, type AiringEpisode } from '@/modules/cinema/server/episode-notifications'
@@ -612,13 +614,26 @@ export async function GET(req: NextRequest) {
     software: ['title', 'titleEn', 'slug'],
     'vip-plans': ['name', 'nameEn', 'slug'],
   }
-  const asked = Number.isSafeInteger(one) && one > 0 ? { id: one } : pageInfo?.query ? { OR: searchFields[type].map((field) => ({ [field]: { contains: pageInfo.query, mode: 'insensitive' } })) } : undefined
+  const artistPage = type === 'music-artists' && pageInfo
+  const rawArtistId = artistPage ? latinDigits(artistPage.query).replace(/^#/, '') : ''
+  const artistId = /^\d+$/.test(rawArtistId) && Number(rawArtistId) > 0 && Number(rawArtistId) <= 2_147_483_647 ? Number(rawArtistId) : null
+  const asked = Number.isSafeInteger(one) && one > 0 ? { id: one }
+    : artistId ? { id: artistId }
+    : pageInfo?.query ? { OR: searchFields[type].map(field => ({ [field]: { contains: artistPage ? pageInfo.query.replace(/[\\%_]/g, '\\$&') : pageInfo.query, mode: 'insensitive' } })) } : undefined
   let artistFilter:Record<string,unknown> = {}
   if(type==='music-artists')try{artistFilter=artistProfileFilter(req.nextUrl.searchParams.get('profileFilter')||'')}catch(error){return failure(error)}
-  const where = own ? { ...(asked || {}), ...own } : type==='music-artists'?{...(asked||{}),...artistFilter,...(one > 0 ? {} : { mergedIntoId: null })}:asked
+  const works = artistPage ? req.nextUrl.searchParams.get('works') : null
+  const track = { ...liveTrack(), access: 'PUBLIC' }, album = { ...live(), access: 'PUBLIC' }
+  const directWorks = [{ tracks: { some: track } }, { albums: { some: album } }]
+  const workFilter = works === 'direct' ? { OR: directWorks }
+    : works === 'contributor' ? { credits: { some: { track } }, NOT: directWorks } : undefined
+  const where = own ? { ...(asked || {}), ...own }
+    : type === 'music-artists' ? { ...asked, ...artistFilter, ...(workFilter && { AND: [workFilter] }), ...(one > 0 ? {} : { mergedIntoId: null }) }
+      : asked
   const total = pageInfo ? await resource.delegate(db).count({ where }) as number : 0
   const slice = pageInfo ? adminPageSlice(total, pageInfo.page, pageInfo.size) : null
-  const orderBy = Array.isArray(resource.orderBy) || 'id' in resource.orderBy ? resource.orderBy : [resource.orderBy, { id: 'desc' as const }]
+  const orderBy = artistPage && req.nextUrl.searchParams.get('sort') === 'updated' ? [{ updatedAt: 'desc' }, { id: 'desc' }]
+    : Array.isArray(resource.orderBy) || 'id' in resource.orderBy ? resource.orderBy : [resource.orderBy, { id: 'desc' as const }]
   // Authors may read shared artist names, but not other authors' unpublished work titles.
   const related = type==='music-artists' && Number.isSafeInteger(one) && one>0 ? {tracks:{where:caller.authorId?{createdById:caller.authorId}:undefined,take:30,orderBy:{id:'desc'},select:{id:true,title:true,slug:true,status:true}},albums:{where:caller.authorId?{createdById:caller.authorId}:undefined,take:30,orderBy:{id:'desc'},select:{id:true,title:true,slug:true,status:true}}} : {}
   const rows = await resource.delegate(db).findMany({ ...(where ? { where } : {}), orderBy, include: {...resource.include,...related}, skip: slice?.skip ?? offset, ...(slice ? slice.take ? { take: slice.take } : {} : { take: 1000 }) })

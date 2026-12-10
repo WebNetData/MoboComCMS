@@ -4,7 +4,7 @@ import Link from '@/components/AppLink'
 import { usePathname } from '@/platform/routing/navigation'
 import { useId, useState, type ReactNode } from 'react'
 
-export { Notice, fa, faDate, send, useJson } from '../store/shared'
+export { Notice, Pager, fa, faDate, send, useJson } from '../store/shared'
 
 const TABS = [
   { href: '/admin/ads', label: 'داشبورد', exact: true },

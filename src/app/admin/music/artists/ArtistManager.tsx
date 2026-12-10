@@ -14,17 +14,20 @@ import styles from '@/components/admin/ProfileManager.module.css'
 export default function ArtistManager({initialId,initialFilter}:{initialId:number|null;initialFilter:string}) {
   const [selected,setSelected]=useState<number|'new'|null>(initialId)
   const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[filter,setFilter]=useState(initialFilter)
+  const [works,setWorks]=useState(''),[sort,setSort]=useState('')
   const [page,setPage]=useState(1),[size,setSize]=useState<AdminPageSize>(20),[revision,setRevision]=useState(0),[saved,setSaved]=useState(false)
-  const url=ARTISTS_API+'&'+new URLSearchParams({paged:'1',q:search,profileFilter:filter,page:String(page),limit:String(size)})
+  const url=ARTISTS_API+'&'+new URLSearchParams({paged:'1',q:search,profileFilter:filter,works,sort,page:String(page),limit:String(size)})
   function open(id:number|'new'){setSelected(id);setSaved(false)}
   return <div className={`${styles.page} ${styles.music}`}><MusicShell title="خواننده‌ها و هنرمندان" actions={<button type="button" className="btn btn-primary" disabled={selected!==null} onClick={()=>open('new')}>＋ هنرمند جدید</button>}>
     <div className={styles.intro}><div><span>چهره‌های موسیقی</span><h2>همهٔ هنرمندان، در یک کتابخانه</h2><p>عکس، کاور و زندگی‌نامه را مدیریت کنید؛ آهنگ‌ها، آلبوم‌ها و نشانی هنرمند حفظ می‌شوند.</p></div><Link href="/music/artists" className="btn btn-ghost">فهرست عمومی هنرمندان ↗</Link></div>
     {saved&&<Notice tone="ok">پروفایل هنرمند ذخیره شد.</Notice>}
     {selected!==null&&<ArtistLoader key={selected} id={selected} onClose={()=>setSelected(null)} onSelect={setSelected} onSaved={()=>{setSaved(true);setRevision(v=>v+1)}}/>}
     <section className="sa-card" aria-label="فهرست هنرمندان">
-      <form className={styles.filters} onSubmit={e=>{e.preventDefault();setSearch(query.trim());setPage(1)}}>
-        <div><label htmlFor="artist-search">جست‌وجوی خواننده</label><div className={styles.search}><input id="artist-search" name="q" className="input" value={query} maxLength={150} onChange={e=>setQuery(e.target.value)} placeholder="نام، نام لاتین یا نشانی…" autoComplete="off"/><button type="submit" className="btn btn-ghost">جست‌وجو</button></div></div>
-        <div><label htmlFor="artist-filter">وضعیت پروفایل</label><select id="artist-filter" className="select" value={filter} onChange={e=>{setFilter(e.target.value);setPage(1)}}><option value="">همهٔ هنرمندان</option><option value="missing-image">بدون عکس پروفایل</option><option value="featured">هنرمندان ویژه</option><option value="unlinked">بدون آهنگ و آلبوم</option></select></div>
+      <form className={`${styles.filters} ${styles.discoveryFilters}`} role="search" aria-label="فیلترهای هنرمندان موسیقی" onSubmit={e=>{e.preventDefault();setSearch(query.trim());setPage(1)}}>
+        <div><label htmlFor="artist-search">نام، نشانی یا شناسهٔ هنرمند</label><div className={styles.search}><input id="artist-search" name="q" type="search" className="input" value={query} maxLength={150} onChange={e=>setQuery(e.target.value)} autoComplete="off"/><button type="submit" className="btn btn-secondary">جست‌وجو</button></div></div>
+        <div><label htmlFor="artist-filter">وضعیت پروفایل</label><select id="artist-filter" className="select" value={filter} onChange={e=>{setFilter(e.target.value);setPage(1)}}><option value="">همهٔ هنرمندان</option><option value="missing-image">بدون عکس پروفایل</option><option value="missing-cover">بدون کاور</option><option value="missing-bio">بدون زندگی‌نامه</option><option value="featured">هنرمندان ویژه</option><option value="unlinked">بدون آهنگ و آلبوم</option></select></div>
+        <div><label htmlFor="artist-works">ارتباط با آثار عمومی</label><select id="artist-works" className="select" value={works} onChange={e=>{setWorks(e.target.value);setPage(1)}}><option value="">همه</option><option value="direct">صاحب اثر</option><option value="contributor">فقط همکار</option></select></div>
+        <div><label htmlFor="artist-sort">ترتیب هنرمندان</label><select id="artist-sort" className="select" value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}}><option value="">ترتیب پیش‌فرض</option><option value="updated">آخرین ویرایش</option></select></div>
       </form>
       <ArtistList key={url+':'+revision} url={url} size={size} selected={selected} onEdit={open} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/>
     </section>
