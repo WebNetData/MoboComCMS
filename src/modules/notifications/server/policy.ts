@@ -5,6 +5,7 @@ import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { createSectionSettingsHistory, type SectionSettingsContext } from '@/modules/settings/server/section-history'
 import { EMAIL_EVENTS } from '@/modules/mail/domain/mail'
 import { CINEMA_FOLLOW_KIND, CINEMA_FOLLOW_PREFIXES, cinemaFollowDeliveryEnabled, DIGEST_LIST, JOURNAL_NOTICE_KINDS, digestDay, digestText, digestWindow, normalizeNotificationPolicy, retentionCutoffs, summarizeReceipts, type NotificationPolicy } from '@/modules/notifications/domain/policy'
+import { STAFF_COMMERCIAL_NOTICES, STORE_DELIVERY_FEEDBACK } from '@/modules/notifications/domain/commercial-notices'
 
 // Retention of inbox notices, the daily summary email and delivery receipts. The inbox itself (creating a
 // notice and its three channel jobs) stays in inbox.ts; receipts are read from those jobs, not stored again.
@@ -40,10 +41,10 @@ export async function pruneNotifications(limit = 2000, now = new Date()) {
 }
 
 // Dedicated emails are excluded even when their recipients also receive a digest.
-const emailedKinds = EMAIL_EVENTS.map((event) => event.id)
+const digestExcludedKinds = [...EMAIL_EVENTS.map((event) => event.id), ...STAFF_COMMERCIAL_NOTICES, STORE_DELIVERY_FEEDBACK]
 async function digestNoticeVisibility(): Promise<Prisma.UserNotificationWhereInput> {
   const state = await getPublicExtensionRuntime({ setting: db.setting })
-  const kind = { notIn: state.journal?.enabled ? emailedKinds : [...emailedKinds, ...JOURNAL_NOTICE_KINDS] }
+  const kind = { notIn: state.journal?.enabled ? digestExcludedKinds : [...digestExcludedKinds, ...JOURNAL_NOTICE_KINDS] }
   if (cinemaFollowDeliveryEnabled(state)) return { kind }
 
   return { kind, NOT: {

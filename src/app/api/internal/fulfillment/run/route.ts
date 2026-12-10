@@ -4,6 +4,7 @@ import { err, ok } from '@/platform/http/response'
 import { env } from '@/platform/config/env'
 import { requestIdFrom } from '@/platform/observability/logger'
 import { runFulfillmentWorker } from '@/modules/fulfillment/server/worker'
+import { runExternalNotice, storeNoticeJob } from '@/modules/notifications/server/commercial-notice-jobs'
 
 export const runtime = 'nodejs'
 export const maxDuration = 120
@@ -25,5 +26,6 @@ export async function POST(req: NextRequest) {
   if (!authorized(req)) return err('unauthorized', 401, { code: 'UNAUTHORIZED' })
   const rawLimit = Number(req.nextUrl.searchParams.get('limit') || 20)
   const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.floor(rawLimit))) : 20
-  return ok(await runFulfillmentWorker(limit, requestIdFrom(req.headers)))
+  const storeNotices = await runExternalNotice(storeNoticeJob)
+  return ok({ ...await runFulfillmentWorker(limit, requestIdFrom(req.headers)), storeNotices })
 }

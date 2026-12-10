@@ -1,3 +1,10 @@
+## Commercial operations follow-through — 2026-12-10
+
+The existing dashboard desk loads independently and the current cron routes
+share their commercial notice leases with the internal scheduler. The
+[commercial growth spec](../docs/specs/commercial-growth/SPEC.md) lists the
+follow-through work on campaign reports, demand, product sales and feedback.
+
 ## Commercial growth — 2026-12-10
 
 The Store, Ads, CRM, Support, Analytics and Site workflows share their existing

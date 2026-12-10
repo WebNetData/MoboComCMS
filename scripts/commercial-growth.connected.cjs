@@ -10,8 +10,51 @@ const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db },
 })
 const stamp = 'growth-' + randomUUID().slice(0, 8)
+const searchTitle = 'search-' + randomUUID().slice(0, 8).replace(/\d/g, 'x')
 const now = new Date()
 const day = 86_400_000
+const noticeLeaseKeys = ['lease.jobs.store-operations-notices', 'lease.jobs.support-response-notices']
+
+async function checkNoticeCron(origin) {
+  const loadRoute = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db },
+    '@/modules/fulfillment/server/worker': { runFulfillmentWorker: async limit => ({ payments: limit }) },
+    '@/modules/content/server/jobs': { runEngagementJobs: async options => ({ indexed: options.full }) },
+  })
+  const savedSecret = process.env.INTERNAL_JOBS_SECRET
+  const secret = randomUUID()
+  process.env.INTERNAL_JOBS_SECRET = secret
+  try {
+    const fulfill = loadRoute('src/app/api/internal/fulfillment/run/route.ts').POST
+    const engage = loadRoute('src/app/api/internal/engage/run/route.ts').POST
+    const fulfillUrl = origin + '/api/internal/fulfillment/run?limit=7'
+    const engageUrl = origin + '/api/internal/engage/run'
+    const request = (url, token) => new NextRequest(url, { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {} })
+    assert.equal((await fulfill(request(fulfillUrl))).status, 401)
+    assert.equal((await engage(request(engageUrl, 'incorrect'))).status, 401)
+    assert.equal(await db.setting.count({ where: { key: { in: noticeLeaseKeys } } }), 0)
+
+    const responses = await Promise.all([fulfill(request(fulfillUrl, secret)), fulfill(request(fulfillUrl, secret))])
+    assert.ok(responses.every(response => response.status === 200))
+    const receipts = await Promise.all(responses.map(response => response.json()))
+    assert.ok(receipts.every(result => result.payments === 7))
+    assert.deepEqual(receipts.map(result => result.storeNotices.status).sort(), ['completed', 'leased'])
+    assert.deepEqual(receipts.find(result => result.storeNotices.status === 'completed').storeNotices.result, { staff: 1, feedback: 1 })
+
+    // The scheduler already owning this exact lease keeps cron out of its slot.
+    const { acquireLease } = loadRoute('src/modules/settings/server.ts')
+    assert.equal(await acquireLease('jobs.support-response-notices', 295_000), true)
+    const skipped = await (await engage(request(engageUrl, secret))).json()
+    assert.deepEqual(skipped, { indexed: true, supportNotices: { status: 'leased' } })
+    await db.setting.update({ where: { key: noticeLeaseKeys[1] }, data: { value: new Date(0).toISOString() } })
+    const next = await (await engage(request(engageUrl, secret))).json()
+    assert.deepEqual(next, { indexed: true, supportNotices: { status: 'completed', result: 1 } })
+  } finally {
+    if (savedSecret === undefined) delete process.env.INTERNAL_JOBS_SECRET
+    else process.env.INTERNAL_JOBS_SECRET = savedSecret
+    await db.setting.deleteMany({ where: { key: { in: noticeLeaseKeys } } })
+  }
+}
 
 async function main() {
   const { taggedAdLink, adCampaignTag } = load('src/modules/analytics/domain/store-campaign.ts')
@@ -51,6 +94,14 @@ async function main() {
     await assert.rejects(() => ads.saveCampaignSpend({ id: campaign.id, date: utc, currency: 'IRT', amount: '700', expected: null }, { req, actor }, now), { status: 409 })
     const campaignReport = await ads.campaignPerformance(campaign.id, now)
     assert.deepEqual([campaignReport.placementOrders, campaignReport.linkOrders, campaignReport.rows[0].netMinor, campaignReport.rows[0].spendMinor], [1, 1, '1800', '300'])
+    await db.adStatDaily.create({ data: { campaignId: campaign.id, creativeId: campaign.id, placementKey: stamp, day: utc, impressions: 12, clicks: 4 } })
+    const weekly = await ads.campaignPerformance(campaign.id, now, 7)
+    assert.deepEqual(weekly.daily, [{ day: utc, impressions: 12, clicks: 4 }])
+    assert.equal(weekly.days, 7)
+    assert.match(ads.performanceCsv(weekly), /"IRT",2,1800,300,1/)
+    await ads.saveCampaignSpend({ id: campaign.id, date: utc, currency: 'IRT', amount: null, expected: '300' }, { req, actor }, now)
+    assert.equal((await ads.campaignPerformance(campaign.id, now)).rows[0].spendMinor, null)
+    await assert.rejects(() => ads.saveCampaignSpend({ id: campaign.id, date: utc, currency: 'IRT', amount: null, expected: '300' }, { req, actor }, now), { status: 409 })
     const { productMargins, storeDailySales } = load('src/modules/store/server/sales-ledger-report.ts')
     const from = new Date(+now - day)
     const margin = (await productMargins(from, now)).rows.find(row => row.productId === product.id)
@@ -59,6 +110,11 @@ async function main() {
     await db.orderLine.create({ data: { orderId: held.id, name: secondProduct.name, productId: secondProduct.id, line: 1, totalMinor: 50n, unitCostMinor: null, currency: 'IRT', sellerStatus: 'CANCELLED' } })
     const mixed = (await productMargins(from, now)).rows.find(row => row.productId === null)
     assert.deepEqual([mixed.orders, mixed.net, mixed.contribution], [1, '100', null])
+    const filteredMargins = await productMargins(from, now, { query: String(product.id), currency: 'IRT', sort: 'net', page: 1 })
+    assert.deepEqual(filteredMargins.rows.map(row => row.productId), [product.id])
+    assert.equal((await productMargins(from, now, { query: stamp, currency: 'USD', sort: 'unknown', page: 2 })).rows.length, 0)
+    const { productMarginCsv } = load('src/modules/store/server/sales-ledger-report.ts')
+    assert.match(productMarginCsv({ ...filteredMargins, rows: [{ ...filteredMargins.rows[0], name: '=3+4' }] }), /"'=3\+4"/)
     const { reviewStoreDeliveryAttention } = load('src/modules/fulfillment/server/store-attention.ts')
     const reviewed = await reviewStoreDeliveryAttention(req, actor, stalled.id, new Date(+now - 2 * day), 'Synthetic internal finding')
     assert.equal((await db.orderEvent.findUniqueOrThrow({ where: { id: reviewed.eventId } })).visible, false)
@@ -66,15 +122,27 @@ async function main() {
 
     const { runSupportResponseNotices } = load('src/modules/support/server/response-notices.ts')
     const { runStoreNotices } = load('src/modules/fulfillment/server/store-notices.ts')
-    assert.deepEqual(await runStoreNotices(now), { staff: 1, feedback: 1 })
+    const alreadyRated = await order('rated', 100n, null, 'DELIVERED', now, new Date(+now - 2 * day))
+    const line = await db.orderLine.findFirstOrThrow({ where: { orderId: alreadyRated.id } })
+    await db.orderLineQualityEvaluation.create({ data: { lineId: line.id, userId: buyer.id, rating: 5 } })
+    await checkNoticeCron(origin)
     assert.deepEqual(await runStoreNotices(now), { staff: 0, feedback: 0 })
-    assert.equal(await runSupportResponseNotices(now), 1)
+    assert.equal(await runSupportResponseNotices(now), 0)
     assert.equal(await runSupportResponseNotices(new Date(+now + 60 * 60_000)), 1)
     assert.equal(await runSupportResponseNotices(new Date(+now + 60 * 60_000)), 0)
     assert.equal(await db.userNotification.count({ where: { userId: buyer.id, kind: 'STORE_DELIVERY_FEEDBACK', href: `/dashboard/orders/${delivered.id}`, deliveryChannels: '-' } }), 1)
+    assert.equal(await db.userNotification.count({ where: { userId: buyer.id, kind: 'STORE_DELIVERY_FEEDBACK', href: `/dashboard/orders/${alreadyRated.id}` } }), 0)
     assert.equal(await db.userNotification.count({ where: { userId: staff.id, href: `/admin/tickets/${ticket.id}`, deliveryChannels: '-' } }), 2)
+    const inbox = load('src/modules/notifications/server/http/inbox/route.ts').GET
+    const inboxRequest = new NextRequest(origin + '/api/inbox?unread=1', { headers: { 'x-fixture-user': String(buyer.id) } })
+    const unreadCount = () => inbox(inboxRequest).then(response => response.json()).then(data => data.unread)
+    assert.equal(await unreadCount(), 1)
+    await db.userNotification.updateMany({ where: { userId: buyer.id }, data: { expiresAt: new Date(+now - 1) } })
+    assert.equal(await unreadCount(), 0)
+    await db.userNotification.updateMany({ where: { userId: buyer.id }, data: { expiresAt: new Date(+now + day) } })
     await db.ticket.update({ where: { id: ticket.id }, data: { status: 'CLOSED' } })
     await db.user.update({ where: { id: buyer.id }, data: { marketingOptIn: false } })
+    assert.equal(await unreadCount(), 0)
     assert.deepEqual(await runStoreNotices(now), { staff: 0, feedback: 0 })
 
     const opportunity = await db.crmOpportunity.create({ data: { userId: buyer.id, assigneeId: staff.id, stage: 'PROPOSAL', title: stamp } })
@@ -96,14 +164,24 @@ async function main() {
 
     const demand = await db.contentDemand.create({ data: { section: 'store', title: stamp, normalizedTitle: stamp,
       supporters: { create: { userId: buyer.id, note: 'private fixture' } } } })
-    await db.analyticsDimension.createMany({ data: [{ day: followUpDay, dim: 'search-empty', value: stamp, count: 4 },
+    await db.analyticsDimension.createMany({ data: [{ day: followUpDay, dim: 'search-empty', value: searchTitle, count: 4 },
       { day: followUpDay, dim: 'search-empty', value: 'private@example.invalid', count: 4 }] })
     const { demandPriority } = load('src/modules/analytics/server/demand-priority.ts')
     const priority = await demandPriority(req, 7, now)
     assert.deepEqual(priority.requests.find(row => row.id === demand.id), { id: demand.id, section: 'store', title: stamp, count: 1 })
-    assert.ok(priority.searches.some(row => row.value === stamp) && !JSON.stringify(priority).includes('private'))
+    assert.ok(priority.searches.some(row => row.value === searchTitle) && !JSON.stringify(priority).includes('private'))
     const buyerRequest = new NextRequest(origin + '/api/admin/analytics', { headers: { 'x-fixture-user': String(buyer.id) } })
     assert.equal((await demandPriority(buyerRequest, 7, now)).canViewRequests, false)
+    const demands = load('src/modules/support/server/demand/http.ts').GET
+    const demandRequest = (query, user) => new NextRequest(origin + '/api/support/requests?admin=1&' + query, {
+      headers: { 'x-fixture-user': String(user.id) },
+    })
+    assert.ok((await (await demands(demandRequest('sections=1', staff))).json()).sections.includes('store'))
+    assert.deepEqual((await (await demands(demandRequest('sections=1', buyer))).json()).sections, [])
+    const found = await (await demands(demandRequest(`section=store&status=OPEN&q=${stamp}&sort=supporters&id=${demand.id}`, staff))).json()
+    assert.deepEqual(found.requests.map(row => row.id), [demand.id])
+    assert.deepEqual((await (await demands(demandRequest('section=store&status=DECLINED', staff))).json()).requests, [])
+    assert.equal((await demands(demandRequest('section=store&status=unrecognized', staff))).status, 422)
     const { adminWorkdesk } = load('src/modules/reporting/server/workdesk.ts')
     const workdesk = await adminWorkdesk(req)
     assert.ok(['sales', 'delivery', 'response', 'journal'].every(key => workdesk.some(queue => queue.key === key && queue.available)))
@@ -112,8 +190,9 @@ async function main() {
     await db.userNotification.deleteMany({ where: { userId: { in: [staff.id, buyer.id] } } })
     await db.contentDemandSupporter.deleteMany({ where: { userId: buyer.id } })
     await db.contentDemand.deleteMany({ where: { normalizedTitle: stamp } })
-    await db.analyticsDimension.deleteMany({ where: { value: { in: [stamp, 'private@example.invalid'] } } })
+    await db.analyticsDimension.deleteMany({ where: { value: { in: [searchTitle, 'private@example.invalid'] } } })
     await db.setting.deleteMany({ where: { key: 'ads.performance.v1.' + campaign.id } })
+    await db.adStatDaily.deleteMany({ where: { campaignId: campaign.id } })
     await db.adCampaign.deleteMany({ where: { id: campaign.id } })
     await db.ticket.deleteMany({ where: { userId: buyer.id } })
     await db.crmFollowUp.deleteMany({ where: { userId: buyer.id } })
@@ -123,6 +202,7 @@ async function main() {
     await db.storeQuotation.deleteMany({ where: { userId: buyer.id } })
     await db.shipment.deleteMany({ where: { orderId: { in: orders } } })
     await db.invoice.deleteMany({ where: { orderId: { in: orders } } })
+    await db.orderLineQualityEvaluation.deleteMany({ where: { line: { orderId: { in: orders } } } })
     await db.order.deleteMany({ where: { id: { in: orders } } })
     await db.product.deleteMany({ where: { id: { in: [product.id, secondProduct.id] } } })
     await db.user.deleteMany({ where: { id: { in: [staff.id, buyer.id] } } })

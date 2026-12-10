@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import StatusBadge from '@/components/StatusBadge'
 import { useI18n } from '@/i18n/LocaleProvider'
@@ -19,27 +19,47 @@ export default function AdminDashboard() {
   const [data, setData] = useState<any>(null)
   const [fin, setFin] = useState<any>(null)
   const [failed, setFailed] = useState(false)
+  const [reload, setReload] = useState(0)
   // Business figures are for those who hold dashboard.view; a section manager gets the map of their own areas.
   const [limited, setLimited] = useState(false)
   const { groups } = useControlNavigation()
   const canGo = (href: string) => groups.some(group => group.items.some(item => item.href === href))
 
-  const load = useCallback(async () => {
-    setFailed(false)
-    try {
-      const [statsRes, finRes] = await Promise.all([fetch('/api/admin/stats'), fetch('/api/admin/finance?months=6')])
-      if (statsRes.ok) setData(await statsRes.json())
-      else if (statsRes.status === 403) setLimited(true)
-      else setFailed(true)
-      if (finRes.ok) setFin(await finRes.json())
-    } catch {
-      setFailed(true)
-    }
-  }, [])
-
   useEffect(() => {
-    load()
-  }, [load])
+    const controller = new AbortController()
+    const { signal } = controller
+    void fetch('/api/admin/stats', { signal }).then(async response => {
+      if (response.status === 403) {
+        if (!signal.aborted) { setLimited(true); setData(null) }
+        return
+      }
+      if (!response.ok) throw new Error('Overview unavailable')
+      const next = await response.json()
+      if (!signal.aborted) { setLimited(false); setData(next) }
+    }).catch(() => { if (!signal.aborted) setFailed(true) })
+    void fetch('/api/admin/finance?months=6', { signal }).then(async response => {
+      const next = response.ok ? await response.json() : null
+      if (!signal.aborted) setFin(next)
+    }).catch(() => { if (!signal.aborted) setFin(null) })
+    return () => controller.abort()
+  }, [reload])
+
+  const shell = (overview: ReactNode) => <div className="ao-rise">
+    <header className="ao-hero">
+      <div>
+        <h1>{t.dashboard}</h1>
+        <p>{limited
+          ? (isFa ? 'بخش‌هایی که مدیریت آن‌ها با شماست' : 'The sections you manage')
+          : (isFa ? 'نمای کلی کسب‌وکار: فروش، سفارش‌ها و پشتیبانی' : 'Business at a glance: sales, orders and support')}</p>
+      </div>
+      {data && !failed && !limited && <div className="ao-hero-actions">
+        {canGo('/admin/analytics') && <Link href="/admin/analytics" className="btn btn-ghost">{isFa ? 'آمار بازدید و فروش' : 'Analytics'}</Link>}
+        {canGo('/admin/invoices') && <Link href="/admin/invoices" className="btn btn-primary">{t.addInvoice}</Link>}
+      </div>}
+    </header>
+    <DailyWorkdesk />
+    {overview}
+  </div>
 
   const money = (n: number, currency = fin?.currency || BASE_CURRENCY) => formatCurrency(n, currency, isFa ? 'fa-IR' : 'en-US')
   const fmtDate = (d: string) => new Date(d).toLocaleDateString(isFa ? 'fa-IR' : 'en-US')
@@ -49,16 +69,13 @@ export default function AdminDashboard() {
   const monthName = (bucket: string) => new Intl.DateTimeFormat(isFa ? 'fa-IR-u-ca-gregory' : 'en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(`${bucket}-15T00:00:00Z`))
 
   if (failed) {
-    return (
- <div className="ao-rise">
- <DailyWorkdesk />
+    return shell(
       <div className="card admin-load-error">
         <p>{isFa ? 'خطا در دریافت آمار داشبورد.' : 'Failed to load dashboard stats.'}</p>
-        <button type="button" className="btn btn-primary" onClick={() => load()}>
+        <button type="button" className="btn btn-primary" onClick={() => { setFailed(false); setReload(value => value + 1) }}>
           {isFa ? 'تلاش مجدد' : 'Retry'}
         </button>
       </div>
- </div>
     )
   }
 
@@ -76,14 +93,12 @@ export default function AdminDashboard() {
     </article>)}</div>
   </section>
 
-  if (limited) return <div className="ao-rise">
-    <header className="ao-hero"><div><h1>{t.dashboard}</h1><p>{isFa ? 'بخش‌هایی که مدیریت آن‌ها با شماست' : 'The sections you manage'}</p></div></header>
- <DailyWorkdesk />
+  if (limited) return shell(<>
     {areaMap}
     <AdminPromptOverview />
-  </div>
+  </>)
 
-  if (!data) return <p className="muted">{t.loading}</p>
+  if (!data) return shell(<p className="muted" role="status">{t.loading}</p>)
 
   const s = data.stats
   const unpaid = fin ? fin.summary.unpaidAmount : 0
@@ -106,21 +121,8 @@ export default function AdminDashboard() {
 
   const maxMonth = fin ? Math.max(1, ...fin.byMonth.map((m: any) => Math.max(m.revenue, m.expenses))) : 1
 
-  return (
-    <div className="ao-rise">
-      <header className="ao-hero">
-        <div>
-          <h1>{t.dashboard}</h1>
-          <p>{isFa ? 'نمای کلی کسب‌وکار: فروش، سفارش‌ها و پشتیبانی' : 'Business at a glance: sales, orders and support'}</p>
-        </div>
-        <div className="ao-hero-actions">
-          {canGo('/admin/analytics') && <Link href="/admin/analytics" className="btn btn-ghost">{isFa ? 'آمار بازدید و فروش' : 'Analytics'}</Link>}
-          {canGo('/admin/invoices') && <Link href="/admin/invoices" className="btn btn-primary">{t.addInvoice}</Link>}
-        </div>
-      </header>
-
- <DailyWorkdesk />
-
+  return shell(
+    <>
       <section className="card admin-attention mb-8" aria-label={isFa ? 'نیازمند توجه' : 'Needs attention'}>
         <div className="admin-attention-head">
           <h2 className="font-bold">{isFa ? 'نیازمند توجه' : 'Needs attention'}</h2>
@@ -256,6 +258,6 @@ export default function AdminDashboard() {
           </tbody>
         </table>
       </div>
-    </div>
+    </>
   )
 }

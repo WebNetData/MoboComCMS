@@ -15,6 +15,8 @@ import { requestOtp, verifyOtp, SmsError } from '@/modules/sms/server/sms'
 import { MarketingError } from '@/modules/store/domain/marketing'
 import { readCounterSale } from '@/modules/store/domain/counter-sales'
 import { storeSalesReport } from '@/modules/store/server/reports'
+import { readProductMarginFilter } from '@/modules/store/domain/product-margin-filter'
+import { productMarginCsv } from '@/modules/store/server/sales-ledger-report'
 import { FormsError } from '@/modules/forms/domain/forms'
 import { linkRepairOrder, repairForInvoice } from '@/modules/forms/server/repair-invoice'
 
@@ -57,7 +59,15 @@ export async function GET_counter(req: NextRequest) {
     // The repair the counter is about to invoice: who, which device, and any earlier invoice.
     if(params.has('repair'))return reply({repair:await repairForInvoice(Number(params.get('repair')),await repairActor(req,guard.admin.id))})
     if(params.has('labels')){const id=Number(params.get('product'));if(params.has('product')&&(!Number.isSafeInteger(id)||id<=0||id>2_147_483_647))throw new StoreError('محصول معتبر نیست');return reply({labels:await productLabels(params.get('q')||'',id||undefined)})}
-    if(params.has('report'))return reply(await storeSalesReport(Number(params.get('days')||30)))
+    if (report) {
+      const filter = readProductMarginFilter(params)
+      if (!filter) throw new StoreError('فیلتر گزارش کالا معتبر نیست', 422)
+      const result = await storeSalesReport(Number(params.get('days') || 30), new Date(), filter)
+      if (params.get('report') === 'product-csv') return new Response(productMarginCsv(result.products), { headers: {
+        'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="store-product-margin.csv"', 'cache-control': 'private, no-store',
+      } })
+      return reply(result)
+    }
     if(params.has('registers'))return reply({sessions:await registerSessions(guard.admin.id)})
     // Where a register stands, for a cashier who does not manage stock (same rows as the stock API's list).
     if(params.has('registerLocations'))return reply({locations:(await listLocations()).map(row=>({id:row.id,name:row.name,kind:row.kind,active:row.active}))})
