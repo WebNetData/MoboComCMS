@@ -1,3 +1,9 @@
+## Commercial desk workflows — 2026-12-10
+
+Store, Support, CRM, and Page publishing expose 20 follow-through improvements
+in their existing desks. The [desk workflow notes](../docs/specs/commercial-growth/DESK_WORKFLOWS.md)
+record the behaviors and verification.
+
 ## Commercial operations follow-through — 2026-12-10
 
 The existing dashboard desk loads independently and the current cron routes

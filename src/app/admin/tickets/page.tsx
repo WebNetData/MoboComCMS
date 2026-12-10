@@ -2,7 +2,7 @@
 import LinkedStoreFollowup from '@/components/support/LinkedStoreFollowup'
 import type { StoreFollowupContext } from '@/modules/store/domain/followup-links'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import RichEditor from '@/components/RichEditor'
 import StatusBadge from '@/components/TicketStatusBadge'
 import { useI18n } from '@/i18n/LocaleProvider'
@@ -12,11 +12,14 @@ import TicketSubscriptionContext from '@/components/TicketSubscriptionContext'
 import TicketPayContext, { type TicketPayContextView } from '@/components/TicketPayContext'
 import StaffNewTicket from '@/components/support/StaffNewTicket'
 import { TicketAttachmentList, TicketAttachmentPicker, ticketFormBody, type TicketAttachmentView } from '@/components/TicketAttachments'
+import type { SlaOwner, SlaWindow } from '@/modules/support/domain/sla-desk'
 
 type TicketRow = { id: number; subject: string; status: string; priority: string; department: string; departmentName: { fa: string; en: string }; subscriptionId: number | null; productId: number | null; user: string; userName: string; lastMessage: string; updatedAt: string; assignedToId: number | null; slaDueAt: string | null; sla: string; slaAttention?: 'DUE_SOON' | 'BREACHED' | null }
 type Followup = { linkedFollowup?: boolean; storeFollowup?: StoreFollowupContext | null }
 type Detail = Followup & TicketRow & { userAvatar?: string; payContext?: TicketPayContextView | null; serviceContext: { key: string; label: string } | null; device: string | null; issueType: string | null; subscriptionUsername: string; subscriptionLink: string; firstResponseAt: string | null; customFields: Record<string, string | boolean>; departmentFields: TicketField[]; messages: { id: number; fromAdmin: boolean; internal: boolean; body: string; createdAt: string; attachments: TicketAttachmentView[] }[] }
 type Staff = { id: number; name: string; departments: string[] | null }
+type DeadlinePage = { rows: TicketRow[]; page: number; total: number; hasMore: boolean; overdueCount: number; soonCount: number;
+  departments: [string, TicketRow['departmentName']][] }
 
 export default function AdminTicketsPage() {
   const { locale } = useI18n()
@@ -28,7 +31,13 @@ export default function AdminTicketsPage() {
   const [departmentFilter, setDepartmentFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [slaAttention, setSlaAttention] = useState<boolean | null>(null)
+  const [windowFilter, setWindowFilter] = useState<SlaWindow>('attention')
+  const [ownerFilter, setOwnerFilter] = useState<SlaOwner>('all')
+  const [slaPage, setSlaPage] = useState(1)
+  const [deadline, setDeadline] = useState<DeadlinePage | null>(null)
+  const generation = useRef(0)
   const [query, setQuery] = useState('')
+  const [settledQuery, setSettledQuery] = useState('')
   const [reply, setReply] = useState('')
   const [replyFiles, setReplyFiles] = useState<File[]>([])
   const [closeAfterReply, setCloseAfterReply] = useState(false)
@@ -39,17 +48,30 @@ export default function AdminTicketsPage() {
   const [error, setError] = useState('')
   const [opportunitySourceId, setOpportunitySourceId] = useState<number | null>(null)
   const date = (value: string) => new Date(value).toLocaleString(fa ? 'fa-IR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  const listUrl = slaAttention ? '/api/admin/tickets?' + new URLSearchParams({
+    view: 'sla-desk', window: windowFilter, owner: ownerFilter, department: departmentFilter, status: statusFilter, q: settledQuery, page: String(slaPage),
+  }) : '/api/admin/tickets'
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledQuery(query), 250)
+    return () => clearTimeout(timer)
+  }, [query])
 
   const load = useCallback(async (signal?: AbortSignal) => {
     if (slaAttention === null) return
+    const requestId = ++generation.current
+    const current = () => !signal?.aborted && requestId === generation.current
+    setLoading(true)
     try {
-      const response = await fetch(slaAttention ? '/api/admin/tickets?sla=attention' : '/api/admin/tickets', { cache: 'no-store', signal })
+      const response = await fetch(listUrl, { cache: 'no-store', signal })
       if (!response.ok) throw Error()
-      const rows = await response.json()
-      if (!signal?.aborted) setTickets(rows)
-    } catch { if (!signal?.aborted) setError(fa ? 'دریافت تیکت‌ها ممکن نشد.' : 'Could not load tickets.') }
-    finally { if (!signal?.aborted) setLoading(false) }
-  }, [fa, slaAttention])
+      const payload = await response.json()
+      if (current()) {
+        setDeadline(slaAttention ? payload as DeadlinePage : null)
+        setTickets(slaAttention ? (payload as DeadlinePage).rows : payload as TicketRow[])
+      }
+    } catch { if (current()) setError(fa ? 'دریافت تیکت‌ها ممکن نشد.' : 'Could not load tickets.') }
+    finally { if (current()) setLoading(false) }
+  }, [fa, slaAttention, listUrl])
 
   useEffect(() => {
     const request = new AbortController()
@@ -117,8 +139,8 @@ export default function AdminTicketsPage() {
     finally { setBusy(false) }
   }
 
-  const departments = useMemo(() => [...new Map(tickets.map(ticket => [ticket.department, ticket.departmentName])).entries()], [tickets])
-  const filtered = useMemo(() => tickets.filter(ticket => (departmentFilter === 'ALL' || ticket.department === departmentFilter) && (statusFilter === 'ALL' || ticket.status === statusFilter) && (!query.trim() || `${ticket.id} ${ticket.subject} ${ticket.user} ${ticket.userName}`.toLowerCase().includes(query.trim().toLowerCase()))), [tickets, departmentFilter, statusFilter, query])
+  const departments = useMemo(() => slaAttention && deadline ? deadline.departments : [...new Map(tickets.map(ticket => [ticket.department, ticket.departmentName])).entries()], [tickets, slaAttention, deadline])
+  const filtered = useMemo(() => slaAttention ? (loading ? [] : tickets) : tickets.filter(ticket => (departmentFilter === 'ALL' || ticket.department === departmentFilter) && (statusFilter === 'ALL' || ticket.status === statusFilter) && (!query.trim() || `${ticket.id} ${ticket.subject} ${ticket.user} ${ticket.userName}`.toLowerCase().includes(query.trim().toLowerCase()))), [tickets, departmentFilter, statusFilter, query, slaAttention, loading])
   const slaLabel = (ticket: TicketRow) => {
     if (ticket.slaAttention === 'BREACHED') return L('First response overdue', 'مهلت پاسخ اولیه گذشته')
     if (ticket.slaAttention === 'DUE_SOON') return L('First response due within 2 hours', 'کمتر از دو ساعت تا مهلت پاسخ اولیه')
@@ -131,14 +153,32 @@ export default function AdminTicketsPage() {
 
   return <section className="ticket-ops">
     <header className="ticket-ops-header"><div><span className="ticket-eyebrow">پشتیبانی</span><h1>{L('Ticket desk', 'میز پشتیبانی')}</h1><p>{L('A focused workspace for requests, teams, and customer conversations.', 'فضایی منظم برای درخواست‌ها، تیم‌ها و گفت‌وگو با کاربران.')}</p></div><div className="ticket-ops-metrics"><div><strong>{openCount}</strong><span>{L('Needs response', 'نیازمند پاسخ')}</span></div><div><strong>{pendingCount}</strong><span>{L('Answered', 'پاسخ داده شده')}</span></div></div></header>
-    <div className="ticket-ops-toolbar"><div className="ticket-ops-filters"><select className="input" value={departmentFilter} onChange={e => setDepartmentFilter(e.target.value)} aria-label={L('Department', 'دپارتمان')}><option value="ALL">{L('All departments', 'همهٔ دپارتمان‌ها')}</option>{departments.map(([slug, name]) => <option key={slug} value={slug}>{fa ? name.fa : name.en}</option>)}</select><select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label={L('Status', 'وضعیت')}><option value="ALL">{L('All statuses', 'همهٔ وضعیت‌ها')}</option><option value="OPEN">{L('Awaiting reply', 'در انتظار پاسخ')}</option><option value="PENDING">{L('Answered', 'پاسخ داده شده')}</option><option value="CLOSED">{L('Closed', 'بسته')}</option></select></div><input className="input" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={L('Search ticket or customer…', 'جست‌وجوی تیکت یا کاربر…')} aria-label={L('Search tickets', 'جست‌وجوی تیکت‌ها')} /></div>
+    <div className="ticket-ops-toolbar"><div className="ticket-ops-filters"><select className="input" value={departmentFilter} onChange={e => { setDepartmentFilter(e.target.value); setSlaPage(1) }} aria-label={L('Department', 'دپارتمان')}><option value="ALL">{L('All departments', 'همهٔ دپارتمان‌ها')}</option>{departments.map(([slug, name]) => <option key={slug} value={slug}>{fa ? name.fa : name.en}</option>)}</select><select className="input" value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setSlaPage(1) }} aria-label={L('Status', 'وضعیت')}><option value="ALL">{L('All statuses', 'همهٔ وضعیت‌ها')}</option><option value="OPEN">{L('Awaiting reply', 'در انتظار پاسخ')}</option><option value="PENDING">{L('Answered', 'پاسخ داده شده')}</option><option value="CLOSED">{L('Closed', 'بسته')}</option></select></div><input className="input" type="search" value={query} maxLength={100} onChange={e => { setQuery(e.target.value); setSlaPage(1) }} placeholder={L('Search ticket or customer…', 'جست‌وجوی تیکت یا کاربر…')} aria-label={L('Search tickets', 'جست‌وجوی تیکت‌ها')} /></div>
     <StaffNewTicket departments={departments} fa={fa} onCreated={() => { void load() }} />
     <button className="btn btn-ghost mb-3" type="button" aria-pressed={slaAttention === true} onClick={() => {
       setLoading(true)
       setTickets([])
       setError('')
+      setDeadline(null)
+      setSlaPage(1)
       setSlaAttention(value => !value)
     }}>{L('Response deadlines needing attention', 'مهلت‌های پاسخ نیازمند رسیدگی')}</button>
+    {slaAttention && <section aria-label={L('First response deadline filters', 'فیلترهای مهلت پاسخ نخست')} className="ticket-ops-toolbar" aria-busy={loading}>
+      <label>{L('Deadline', 'بازهٔ مهلت')}<select className="input" value={windowFilter} onChange={event => {
+        const value = event.target.value
+        if (value === 'attention' || value === 'overdue' || value === 'soon') { setWindowFilter(value); setSlaPage(1) }
+      }}><option value="attention">{L('All requiring attention', 'همهٔ موارد نیازمند رسیدگی')}</option><option value="overdue">{L('Overdue', 'عقب‌افتاده')}</option><option value="soon">{L('Due within two hours', 'تا دو ساعت آینده')}</option></select></label>
+      <label>{L('Ticket assignee', 'مسئول تیکت')}<select className="input" value={ownerFilter} onChange={event => {
+        const value = event.target.value
+        if (value === 'all' || value === 'mine' || value === 'unassigned') { setOwnerFilter(value); setSlaPage(1) }
+      }}><option value="all">{L('All assignees', 'همهٔ مسئولان')}</option><option value="mine">{L('My tickets', 'تیکت‌های من')}</option><option value="unassigned">{L('Unassigned', 'بدون مسئول')}</option></select></label>
+      {deadline && !loading && <p role="status">{L('Overdue', 'عقب‌افتاده')} {deadline.overdueCount.toLocaleString(fa ? 'fa-IR' : 'en-US')} · {L('Due within two hours', 'تا دو ساعت آینده')} {deadline.soonCount.toLocaleString(fa ? 'fa-IR' : 'en-US')}</p>}
+      {deadline && (deadline.page > 1 || deadline.hasMore) && <nav aria-label={L('Deadline pages', 'صفحه‌های مهلت پاسخ')} className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-ghost" disabled={loading || deadline.page <= 1} onClick={() => setSlaPage(deadline.page - 1)}>{L('Previous', 'صفحهٔ قبل')}</button>
+        <span>{deadline.page.toLocaleString(fa ? 'fa-IR' : 'en-US')}</span>
+        <button type="button" className="btn btn-ghost" disabled={loading || !deadline.hasMore || deadline.page >= 1000} onClick={() => setSlaPage(deadline.page + 1)}>{L('Next', 'صفحهٔ بعد')}</button>
+      </nav>}
+    </section>}
     {error && <p className="ticket-alert" role="alert">{error}</p>}
     <div className="ticket-ops-workspace"><aside className="ticket-ops-inbox"><div className="ticket-ops-pane-title"><strong>{L('Inbox', 'صندوق تیکت‌ها')}</strong><span>{filtered.length}</span></div><div className="ticket-ops-inbox-list">{loading && <p className="ticket-empty">{L('Loading…', 'در حال دریافت…')}</p>}{!loading && filtered.length === 0 && <p className="ticket-empty">{L('No tickets found.', 'تیکتی پیدا نشد.')}</p>}{filtered.map(ticket => <button type="button" key={ticket.id} className={`ticket-ops-row ${selected === ticket.id ? 'is-active' : ''}`} onClick={() => void open(ticket.id)}><div className="ticket-ops-row-top"><span>#{ticket.id} · {fa ? ticket.departmentName.fa : ticket.departmentName.en}</span><StatusBadge value={ticket.status} /></div><strong>{ticket.subject}</strong><small>{ticket.userName || ticket.user} · {date(ticket.updatedAt)}</small><p>{ticket.lastMessage}</p><span className={`ticket-sla ${ticket.slaAttention === 'BREACHED' ? 'is-breached' : ''}`}>{slaLabel(ticket)}</span></button>)}</div></aside>
       <div className="ticket-ops-detail">{selected && !detail ? <div className="ticket-welcome">{L('Loading conversation…', 'در حال دریافت گفتگو…')}</div> : detail ? <><header className="ticket-ops-detail-head"><div><span className="ticket-eyebrow">#{detail.id} · {fa ? detail.departmentName.fa : detail.departmentName.en}</span><h2>{detail.subject}</h2><p>{detail.userName || detail.user} · {date(detail.updatedAt)}</p></div><div className="ticket-ops-actions"><StatusBadge value={detail.status} />{!detail.linkedFollowup && detail.status !== 'OPEN' && <button type="button" disabled={busy} onClick={() => void setStatus('OPEN')}>{L('Reopen', 'باز کردن')}</button>}{!detail.linkedFollowup && detail.status !== 'CLOSED' && <button type="button" disabled={busy} onClick={() => void setStatus('CLOSED')}>{L('Close', 'بستن')}</button>}</div></header>

@@ -4,8 +4,8 @@ import { Suspense, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useSearchParams } from '@/platform/routing/navigation'
 import { CRM_TITLE } from '@/modules/livechat/domain/crm-desk'
-import { OPPORTUNITY_SALE_LABEL } from '@/modules/livechat/domain/crm-opportunities'
-import { fa } from '../../store/shared'
+import { OPPORTUNITY_CURRENCIES, OPPORTUNITY_DEADLINES, OPPORTUNITY_SALE_LABEL } from '@/modules/livechat/domain/crm-opportunities'
+import { fa, faDate } from '../../store/shared'
 import OpportunityDetail from './OpportunityDetail'
 import OpportunityForm from './OpportunityForm'
 import { formatAmount, STAGES, type Preview, type Stage, type Summary } from './types'
@@ -47,11 +47,11 @@ function SalesDesk() {
   const paidDecision = params.get('paidDecision') === '1'
   const owner = params.get('owner') || 'mine'
   const page = params.get('page') || ''
+  const search = params.get('q') || ''
+  const currency = params.get('currency') || ''
+  const deadline = params.get('deadline') || ''
+  const sort = params.get('sort') || ''
   const sourceKey = hasSource ? `${source}:${sourceId}` : ''
-  const key = `${userId || ''}:${stage}:${owner}:${page}:${stale}:${awaitingQuotation}:${paidDecision}:${reload}`
-  const current = result?.key === key ? result : null
-  const data = current?.data
-  const filterOptions = data ?? result?.data
   const listQuery = new URLSearchParams()
   if (userId) listQuery.set('userId', String(userId))
   if (stage) listQuery.set('stage', stage)
@@ -60,7 +60,15 @@ function SalesDesk() {
   if (paidDecision) listQuery.set('paidDecision', '1')
   listQuery.set('owner', owner)
   if (page) listQuery.set('page', page)
+  if (search) listQuery.set('q', search)
+  if (currency) listQuery.set('currency', currency)
+  if (deadline) listQuery.set('deadline', deadline)
+  if (sort) listQuery.set('sort', sort)
   const listRequest = listQuery.toString()
+  const key = `${listRequest}:${reload}`
+  const current = result?.key === key ? result : null
+  const data = current?.data
+  const filterOptions = data ?? result?.data
 
   useEffect(() => {
     const controller = new AbortController()
@@ -159,6 +167,22 @@ function SalesDesk() {
     </section>}
     {filterOptions && (
       <div className={styles.toolbar}>
+        <form className={styles.actions} key={search} onSubmit={event => {
+          event.preventDefault()
+          changeFilter({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() })
+        }}>
+          <label>عنوان یا شناسهٔ فرصت<input className="input" type="search" name="q" maxLength={100} defaultValue={search} /></label>
+          <button type="submit" className="btn btn-ghost">جست‌وجوی فرصت</button>
+        </form>
+        <label>ارز فرصت<select className="input" value={currency} onChange={event => changeFilter({ currency: event.target.value })}>
+          <option value="">همهٔ ارزها</option>{OPPORTUNITY_CURRENCIES.map(code => <option key={code}>{code}</option>)}
+        </select></label>
+        <label>موعد فرصت‌های باز<select className="input" value={deadline} onChange={event => changeFilter({ deadline: event.target.value })}>
+          <option value="">همهٔ موعدها</option>{Object.entries(OPPORTUNITY_DEADLINES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        <label>ترتیب فرصت‌ها<select className="input" value={sort} onChange={event => changeFilter({ sort: event.target.value })}>
+          <option value="">آخرین تغییر</option><option value="target">نزدیک‌ترین موعد</option>
+        </select></label>
         <label>مرحله<select className="input" aria-label="فیلتر مرحله" value={stage} onChange={event => changeFilter({ stage: event.target.value })}><option value="">همهٔ مراحل</option>{stageEntries.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {filterOptions.canManage && <label>مسئول<select className="input" aria-label="فیلتر مسئول" value={owner} onChange={event => changeFilter({ owner: event.target.value === 'mine' ? '' : event.target.value })}><option value="mine">فرصت‌های من</option><option value="all">همهٔ مسئولان</option><option value="unassigned">بدون مسئول</option>{filterOptions.staff.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label>}
         <button className="btn btn-ghost" type="button" aria-pressed={stale} onClick={() => changeFilter({ stale: stale ? '' : '1' })}>فرصت‌های راکد</button>
@@ -181,6 +205,7 @@ function SalesDesk() {
               <button type="button" onClick={() => { setCreating(false); openDetail(row.id) }}>{row.title}</button>
               <Link className="sa-link" href={`/admin/crm/${row.userId}`}>{row.userName || `مشتری ${fa(row.userId)}`}</Link>
               <span>{formatAmount(row.amountMinor, row.currency)}</span>
+              {row.targetDay && <small>موعد <time dateTime={row.targetDay}>{faDate(row.targetDay)}</time></small>}
               {row.sale && <small>
                 {row.sale.orderId ? <Link className="sa-link" href={`/admin/store/orders/${row.sale.orderId}`}>{OPPORTUNITY_SALE_LABEL[row.sale.state]}</Link> : OPPORTUNITY_SALE_LABEL[row.sale.state]}
                 {' · '}<time dateTime={row.sale.recordedAt}>{new Date(row.sale.recordedAt).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' })}</time>

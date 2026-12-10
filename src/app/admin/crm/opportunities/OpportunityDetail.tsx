@@ -19,6 +19,12 @@ export default function OpportunityDetail({ id, close, changed }: { id: number; 
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const refreshing = loadedRevision !== reload
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(new URL(`/admin/crm/opportunities?id=${id}`, window.location.origin).href)
+      setNotice('لینک داخلی فرصت کپی شد.')
+    } catch { setError('کپی لینک ممکن نشد.') }
+  }
   useEffect(() => {
     const controller = new AbortController()
     async function load() {
@@ -65,7 +71,10 @@ export default function OpportunityDetail({ id, close, changed }: { id: number; 
     })
   }
   return <section className={styles.panel} aria-labelledby="opportunity-detail-title" aria-busy={refreshing}>
-    <div className={styles.heading}><h2 id="opportunity-detail-title">جزئیات فرصت</h2><button className="btn btn-ghost" type="button" onClick={close}>بستن جزئیات</button></div>
+    <div className={styles.heading}><h2 id="opportunity-detail-title">جزئیات فرصت</h2>
+      <div className={styles.actions}>{data && <button className="btn btn-ghost" type="button" onClick={() => void copyLink()}>کپی لینک فرصت</button>}
+        <button className="btn btn-ghost" type="button" onClick={close}>بستن جزئیات</button></div>
+    </div>
     {error && <p role="alert">{error} <button className="btn btn-ghost btn-sm" type="button" disabled={refreshing} onClick={() => { setError(''); setReload(value => value + 1) }}>تازه‌سازی</button></p>}
     {notice && <p role="status">{notice}</p>}
     {!data && !error && <p role="status">در حال دریافت فرصت…</p>}
