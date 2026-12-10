@@ -1,5 +1,9 @@
 # Visual site studio — 2026-11-07
 
+## MoboCom Unified parent theme — 2026-12-11
+
+The generated Unified theme catalog offers `mobocom-unified` from the existing Site Studio. The MoboCom homepage renderer shares its sections through a typed hero composition. The option uses the existing theme settings, child palettes and Section assignments. [Usage and verification](../../specs/section-theme-assignments/MOBOCOM_UNIFIED.md).
+
 ## PR369 check repair after the owner's main merge
 
 Owner requested repair of failed Checks on head `6490d420` (main `d7d4a23a`

@@ -1545,6 +1545,11 @@ html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme
 html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) {
   background: var(--bg);
 }
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell {
+  --acc-radius: var(--mu-radius);
+  --acc-line: var(--mu-keyline);
+  --acc-ground: var(--mu-wash);
+}
 html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell .side,
 html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) .side {
   background: linear-gradient(150deg, var(--card) 0%, var(--mu-wash) 100%);
@@ -1560,11 +1565,19 @@ html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) .side
   box-shadow: inset 0 0 0 1px var(--mu-keyline);
   border-radius: var(--mu-radius-small);
 }
-html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell .dash-card,
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .member-shell :is(.dash-card, .ud-card, .ud-hero),
 html[data-design="mobocom-unified"] .admin-shell:not([data-section-theme]) .sa-card {
   border-color: var(--mu-keyline);
   border-radius: var(--mu-radius);
   box-shadow: var(--mu-elevation);
+}
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud-hero-cover[style*="--ud-seed"] {
+  background: radial-gradient(ellipse at 86% 60%, color-mix(in srgb, var(--primary) 30%, var(--card)), transparent 58%),
+    linear-gradient(130deg, var(--card), var(--mu-wash));
+}
+html[data-design="mobocom-unified"] .account-theme-scope:not([data-section-theme]) .ud-quick > a > span {
+  color: var(--accent-ink);
+  background: var(--mu-wash);
 }
 html[data-design="mobocom-unified"] [data-section-theme-target="cloud"]:not([data-section-theme]) > div[dir="rtl"] {
   --cloud-accent: var(--primary);
