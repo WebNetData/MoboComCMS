@@ -74,6 +74,9 @@ async function main(){
    const fundingInvoices=await db.invoice.findMany({orderBy:{id:'asc'}}),fundingPayments=await db.payment.findMany({orderBy:{id:'asc'}}),topups=await db.walletTx.findMany({where:{type:'TOPUP'},orderBy:{id:'asc'}})
    const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v)).digest('hex')
    const data={receipts:rows.map(r=>({id:r.id,userId:r.userId,requestId:r.requestId,operation:r.operation,months:r.months,priceMinor:r.priceMinor.toString(),walletTxId:r.walletTxId,licenseId:r.licenseId,entitlementUntil:r.entitlementUntil.toISOString(),expectedUntil:r.expectedUntil?.toISOString()??null})),licenses:licenses.map(l=>({id:l.id,userId:l.userId,source:l.source,paidMinor:l.paidMinor.toString(),keyHash:l.keyHash,entitlementUntil:l.entitlementUntil?.toISOString(),subscriptionMonths:l.subscriptionMonths,status:l.status})),purchases:transactions.map(t=>({id:t.id,userId:t.userId,amountMinor:t.amountMinor.toString(),currency:t.currency,status:t.status,type:t.type})),accounts:accounts.map(a=>({userId:a.userId,currency:a.currency,balanceMinor:a.balanceMinor.toString()})),financialHash:hash({rows,licenses,transactions,accounts,fundingInvoices,fundingPayments,topups}),auditCount:await db.auditLog.count()}
+   const licenseTerms=licenses.map(({hostedDeliveredAt,hostedDeliveredSite,...terms})=>terms)
+   data.settlementHash=hash({rows,licenseTerms,transactions,accounts,fundingInvoices,fundingPayments,topups})
+   data.hostedDeliveryAudits=await db.auditLog.count({where:{action:'platform.delivery'}})
    console.log(JSON.stringify(data));return
   }
   throw Error('unsupported owned fixture action')

@@ -126,6 +126,7 @@ async function run({auth,fixture,output}){
   });s=money();assert.equal(account(s,'poor'),'0');assert(!s.licenses.some(l=>l.userId===auth.poor.id));note('annual-buy-and-financial-rejection-guards',{priceToman:'80000000',walletDebitIRR:'800000000'})
   await require('./repository-platform-real/customer-history.cjs').run({make,get,request,unchanged,auth,first:first.receipt,renew:renew.receipt,year:year.receipt,note})
   await require('./repository-platform-real/license-state.cjs').verifyRefresh({make,unchanged,note,output})
+  await require('./repository-platform-real/hosted-delivery.cjs').run({make,get,request,money,note,licenseId:first.receipt.licenseId})
   await require('./repository-platform-real/license-state.cjs').verifyRelease({make,fixture,unchanged,note,output})
   const params=new URLSearchParams({view:'platform-purchases',userId:String(auth.monthly.id),licenseId:String(first.receipt.licenseId),requestId:first.command.requestId,operation:'BUY'})
   const check=(userId,requestId)=>adminApi+'?'+new URLSearchParams({view:'platform-purchase-check',userId:String(userId),requestId})
