@@ -33,6 +33,8 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams
   try {
     switch (q.get('view')) {
+      case 'platform-refund-access': return privateHistoryResponse({ allowed: Boolean(await requirePerm(req, 'finance.manage')) })
+      case 'platform-refund': return privateHistoryResponse({ review: await previewPlatformRefund(idOf(q.get('receiptId')), idOf(q.get('ticketId')), { req, actor: guard.admin }) })
       case 'upload-recovery': return ok(await previewUploadRecovery(idOf(q.get('releaseId')), { req, actor: guard.admin }))
       case 'archives': return ok(await inspectRepositoryArchives({ limit: q.has('limit') ? Number(q.get('limit')) : undefined, afterReleaseId: q.has('afterReleaseId') ? Number(q.get('afterReleaseId')) : undefined, afterFileId: q.get('afterFileId') || '', verifyHashes: q.get('verifyHashes') === 'true' }, { req, actor: guard.admin }))
       case 'purchase-recovery': return ok(await previewPurchaseRecovery(idOf(q.get('paymentId')), { req, actor: guard.admin }))
@@ -40,8 +42,6 @@ export async function GET(req: NextRequest) {
       case 'licenses': return privateHistoryResponse({ ...(await listLicenses({ q: q.get('q') || '', productId: idOf(q.get('productId')), status: q.get('status') || '', page: Number(q.get('page')) || 1 })), canRecoverPurchases: Boolean(await requirePerm(req, 'finance.manage')) })
       case 'platform-purchases': return privateHistoryResponse(await listPlatformPurchases({ page: q.get('page'), userId: q.get('userId'), licenseId: q.get('licenseId'), requestId: q.get('requestId'), operation: q.get('operation') }, { req, actor: guard.admin }))
       case 'platform-purchase-check': return privateHistoryResponse(await checkPlatformPurchase({ userId: q.get('userId'), requestId: q.get('requestId') }, { req, actor: guard.admin }))
-      case 'platform-refund-access': return privateHistoryResponse({ allowed: Boolean(await requirePerm(req, 'finance.manage')) })
-      case 'platform-refund': return privateHistoryResponse({ review: await previewPlatformRefund(idOf(q.get('receiptId')), idOf(q.get('ticketId')), { req, actor: guard.admin }) })
       case 'platform-pricing': return ok(await readPlatformPricing())
       case 'settings': return ok({ settings: await getVendorConfig() })
       default: return ok({ stats: await repositoryStats(), settings: await getVendorConfig() })

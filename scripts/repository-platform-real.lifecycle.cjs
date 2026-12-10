@@ -88,7 +88,7 @@ async function main(){
   h.docker('restart','mobocom-app');await h.waitReady('owned-server')
   s.ownedProcesses=h.proveProcesses(h.hash(config.databaseUrl),s.workspace,true);save(s)
   phase(s,'real-browser-execution')
-  const fixture=action=>JSON.parse(prep.command(config,'fixture',action))
+  const fixture=action=>JSON.parse(action==='prepare-platform-refund-browser' ? prep.command(config,action) : prep.command(config,'fixture',action))
   s.browser=await require('./repository-platform-real.browser.cjs').run({auth,fixture,output,hostedDeliveryOnly,refundOnly})
   assert.equal(s.browser.status,'passed');save(s);success=true
   // Deliberately enter the failure cleanup path AFTER all browser assertions passed.
