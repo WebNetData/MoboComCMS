@@ -50,6 +50,10 @@ production release/merge/deployment remain separate.
 
 [Executed evidence](../../specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
 
+## Hosted subscription renewal notice — 2026-12-11
+
+Repository sends one inbox warning and expiry notice per purchased period through the existing scheduler. [Scope and executed verification](../../specs/core-magazine-commercial/RENEWAL_NOTICES.md).
+
 ## Account license state reliability — 2026-12-09
 
 Owner continued commercial readiness after merged PR578/main61d13137.

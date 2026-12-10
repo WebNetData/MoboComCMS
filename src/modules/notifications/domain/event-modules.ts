@@ -9,6 +9,7 @@ const OWNERS: Readonly<Record<string, string>> = {
   CRM_BIRTHDAY: 'automation', CRM_OFFER: 'automation', CRM_WINBACK: 'automation',
   CRM_QUOTATION_REMINDER: 'livechat', STORE_QUOTATION: 'store',
   SUBSCRIPTION_EXPIRING: 'vpn', SUBSCRIPTION_EXPIRED: 'vpn', SUBSCRIPTION_READY: 'vpn', SUBSCRIPTION_RENEWED: 'vpn',
+  REPOSITORY_PLATFORM_EXPIRING: 'repository', REPOSITORY_PLATFORM_EXPIRED: 'repository',
   MARKETPLACE: 'marketplace', MEMBERSHIP: 'membership', LIVECHAT: 'livechat', CONTENT_PURCHASE: 'paywall', ADS: 'ads', HOSTING: 'hosting',
   PRODUCT_PRICE_DROP: 'store',
   ORDER_STATUS: 'store', STORE_RECEIPT: 'store', STORE_PICKUP_READY: 'store',

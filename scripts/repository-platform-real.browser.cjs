@@ -95,6 +95,15 @@ async function run({auth,fixture,output,hostedDeliveryOnly=false}){
    assert.equal((await get('monthly',api+'?requestId='+purchase.receipt.requestId)).receipt.id,purchase.receipt.id)
    note('pilot-browser-real-sale-and-pause',{publicSaleOff:true,selectedBuyerOnly:true,receiptSurvivesPause:true,desktopAndMobile:true})
    await require('./repository-platform-real/hosted-delivery.cjs').run({make,get,request,money,note,licenseId:purchase.receipt.licenseId})
+   assert.equal(fixture('run-platform-renewal-warning').deliveredOrExisting,1)
+   const inbox=await make('monthly',{width:390,height:844})
+   try{
+    await inbox.p.goto('/dashboard/notifications')
+    await expect(inbox.p.getByRole('link',{name:'اشتراک پایهٔ موبوکام رو به پایان است',exact:true})).toHaveAttribute('href','/dashboard/licenses')
+   }finally{await inbox.close()}
+   const otherInbox=await get('yearly','/api/inbox')
+   assert(!otherInbox.notifications.some(item=>item.kind==='REPOSITORY_PLATFORM_EXPIRING'))
+   note('repository-renewal-notice-in-real-owner-inbox',{ownerOnly:true,href:'/dashboard/licenses',viewportWidth:390})
    assert.equal(postRequests.length,1)
    assert.deepEqual(pageErrors,[])
    return {status:'passed',businessAPI:'real HTTP (no business response fixtures)',observations,pageErrors:0,providerCalls:0}
