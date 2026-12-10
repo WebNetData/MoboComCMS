@@ -4,16 +4,16 @@ import { useState } from 'react'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
 import SharedSelection from './SharedSelection'
 import Link from '@/components/AppLink'
-import { StoreShell, Notice, send, useJson, faDate } from '../shared'
-import { formatMoney } from '@/shared/money'
+import { StoreShell, Notice, send, useJson } from '../shared'
+import QuotationDesk, { type QuotationList, type QuotationRow } from './QuotationDesk'
 import { latinDigits } from '@/shared/text/digits'
 import type { CounterProduct, CounterCustomer } from '@/modules/store/domain/counter-sales'
 
 type Row = { productId: number; variantId: number | null; quantity: number; name: string }
-type Quote = { id: number; title: string; customer: { name: string; phone: string }; status: string; currency: string; subtotalMinor: string; discountMinor: string; expiresAt: string; updatedAt: string; href: string; counterHref: string; orderId: number | null; invoiceNumber: string }
-const statuses: Record<string, string> = { OPEN: 'باز', CANCELLED: 'لغوشده', CONVERTED: 'متصل به سفارش' }
 export default function QuotationsPage() {
-  const list = useJson<{ quotations: Quote[] }>('/api/admin/store/quotations')
+  const [listFilter, setListFilter] = useState('')
+  const [listPage, setListPage] = useState(1)
+  const list = useJson<QuotationList>(`/api/admin/store/quotations?view=desk&page=${listPage}&${listFilter}`)
   const [customerQuery, setCustomerQuery] = useState(''), [productQuery, setProductQuery] = useState('')
   const customers = useJson<{ customers: CounterCustomer[] }>(customerQuery.trim().length >= 2 ? `/api/admin/store/quotations?options=1&q=${encodeURIComponent(customerQuery)}` : null)
   const products = useJson<{ products: CounterProduct[] }>(`/api/admin/store/quotations?options=1&q=${encodeURIComponent(productQuery)}`)
@@ -40,7 +40,7 @@ export default function QuotationsPage() {
       setHref(result.data.href); setRows([]); await list.reload()
     } finally { setBusy(false) }
   }
-  async function cancel(row: Quote) {
+  async function cancel(row: QuotationRow) {
     if (busy) return
     setBusy(true); setError('')
     try { const result = await send('/api/admin/store/quotations', 'POST', { action: 'cancel', id: row.id, updatedAt: row.updatedAt }); if (!result.ok) setError(result.error); else await list.reload() } finally { setBusy(false) }
@@ -65,6 +65,7 @@ export default function QuotationsPage() {
       </fieldset></form>
       {error && <Notice tone="error">{error}</Notice>}{href && <p role="status">پیشنهاد ثبت شد. <Link href={href}>مشاهده و اشتراک‌گذاری لینک پیش‌فاکتور</Link></p>}
     </section>
-    <section className="sa-card"><header className="sa-card-head"><h2>پیشنهادهای اخیر</h2><button className="btn btn-ghost" type="button" onClick={() => void list.reload()}>به‌روزرسانی</button></header>{list.error && <Notice tone="error">{list.error}</Notice>}{!list.data ? <p role="status">در حال دریافت…</p> : !list.data.quotations.length ? <p>هنوز پیشنهادی ثبت نشده است.</p> : <div className="sa-table-wrap"><table className="sa-table"><thead><tr><th>پیشنهاد و مشتری</th><th>مبلغ کالاها پس از تخفیف</th><th>اعتبار و وضعیت</th><th>اقدام</th></tr></thead><tbody>{list.data.quotations.map(row => <tr key={row.id}><td><Link href={row.href}>{row.title} #{row.id.toLocaleString('fa-IR')}</Link><p>{row.customer.name} · {row.customer.phone}</p></td><td>{formatMoney(BigInt(row.subtotalMinor) - BigInt(row.discountMinor), row.currency, 'fa-IR')}</td><td>{faDate(row.expiresAt, true)} · {statuses[row.status] || row.status}</td><td>{row.orderId ? <Link href={`/admin/store/orders/${row.orderId}`}>سفارش متصل</Link> : row.status === 'OPEN' && <><Link href={row.counterHref}>فروش حضوری از پیشنهاد</Link><button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void cancel(row)}>لغو پیشنهاد</button></>}</td></tr>)}</tbody></table></div>}</section>
+    <QuotationDesk data={list.data} busy={list.loading || busy} error={list.error} reload={() => void list.reload()}
+      apply={filters => { setListPage(1); setListFilter(filters.toString()) }} navigate={setListPage} cancel={row => void cancel(row)} />
   </StoreShell>
 }

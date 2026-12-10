@@ -112,9 +112,31 @@ async function main() {
     assert.equal(publicationPreviewImage('https://outside.invalid/og.png', 'https://commercial.invalid/p/sample'), null)
     assert.equal(publicationPreviewImage('/api/media/covers/sample.svg', 'https://commercial.invalid/p/sample'), null)
     assert.equal(publicationFindingGroup('image-alt'), 'images')
+    const category = await db.postCategory.create({ data: { name: stamp, slug: stamp } })
+    const soonAt = new Date(+now + day)
+    const near = await db.post.create({ data: { slug: stamp, title: '=1+2', content: 'synthetic editorial body', status: 'PUBLISHED',
+      publishedAt: soonAt, authorId: staff.id, categoryId: category.id } })
+    const far = await db.post.create({ data: { slug: stamp + '-later', title: stamp, content: '', status: 'PUBLISHED',
+      publishedAt: new Date(+now + 18 * day), authorId: staff.id, categoryId: category.id } })
+    await db.post.create({ data: { slug: stamp + '-draft', title: 'discard from agenda', content: 'synthetic private draft',
+      status: 'DRAFT', publishedAt: soonAt, authorId: staff.id, categoryId: category.id } })
+    const { editorialSchedule, editorialScheduleCsv } = load('src/modules/journal/server/editorial-schedule.ts')
+    const baseFilters = { days: 7, page: 1, category: category.id, author: staff.id }
+    const agenda = await editorialSchedule(now, baseFilters)
+    assert.deepEqual(agenda.days.flatMap(day => day.posts.map(row => row.id)), [near.id])
+    assert.equal(agenda.scheduledCount, 1)
+    assert.deepEqual((await editorialSchedule(now, { ...baseFilters, days: 30 })).days.flatMap(day => day.posts.map(row => row.id)), [near.id, far.id])
+    const soonDay = load('src/shared/time/day.ts').tehranDay(soonAt)
+    assert.equal((await editorialSchedule(now, { ...baseFilters, day: soonDay })).scheduledCount, 1)
+    assert.equal((await editorialSchedule(now, { ...baseFilters, author: user.id })).scheduledCount, 0)
+    const agendaCsv = editorialScheduleCsv(agenda)
+    assert.match(agendaCsv, /"'=1\+2"/)
+    assert.doesNotMatch(agendaCsv, /synthetic editorial body|synthetic private draft/)
     console.log('Commercial operations: exact campaign net and currencies, CRM financial scope and unchanged stage, evidence, scoped SLA and page checklist passed')
   } finally {
     await db.page.deleteMany({ where: { slug: { startsWith: stamp } } })
+    await db.post.deleteMany({ where: { slug: { startsWith: stamp } } })
+    await db.postCategory.deleteMany({ where: { slug: stamp } })
     await db.ticket.deleteMany({ where: { userId: user.id } })
     await db.storeQuotation.deleteMany({ where: { token: stamp } })
     await db.returnRequest.deleteMany({ where: { orderId: { in: orderIds } } })

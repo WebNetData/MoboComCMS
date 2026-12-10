@@ -2,13 +2,22 @@ import { Prisma } from '@prisma/client'
 import { STORE_CHECKOUT_DEVICES, STORE_FUNNEL_STAGES, storeFunnelDimension, type StoreFunnelInput, type StoreFunnelProduct, type StoreFunnelReport } from '@/modules/analytics/domain/store-funnel'
 import { db } from '@/platform/database/prisma'
 import { lastDays } from '@/shared/time/day'
+import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
+import { reportCsv } from '@/shared/text/report-csv'
 
 const PAGE_SIZE = 25
-type CountRow = Omit<StoreFunnelProduct, 'views' | 'cartAdds' | 'reviews' | 'paidInvoices'> & {
+type CountRow = {
+  productId: number | null
+  name: string | null
   views: bigint
   cartAdds: bigint
   reviews: bigint
   paidInvoices: bigint
+  totalProducts: bigint
+  totalViews: string
+  totalCartAdds: string
+  totalReviews: string
+  totalPaidInvoices: string
 }
 
 /** Counts one online paid invoice per distinct purchased product, by actual paid day. */
@@ -23,6 +32,7 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
     : input.device === 'unknown' ? Prisma.sql`AND o."checkoutDevice" IS NULL`
       : Prisma.sql`AND o."checkoutDevice" = ${input.device}`
   const match = input.query ? Prisma.sql`WHERE lower(p.name) LIKE lower(${`%${input.query.replace(/[!%_]/g, character => '!' + character)}%`}) ESCAPE '!'` : Prisma.empty
+  const rank = { views: Prisma.sql`r.views`, cartAdds: Prisma.sql`r."cartAdds"`, reviews: Prisma.sql`r.reviews`, paidInvoices: Prisma.sql`r."paidInvoices"` }[input.rank ?? 'views']
 
   const rows = await db.$queryRaw<CountRow[]>(Prisma.sql`
     WITH events AS (
@@ -46,7 +56,7 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
       SELECT id, "productId" FROM paidInvoices WHERE "productId" IS NOT NULL
     ), paid AS (
       SELECT "productId", 'paid' AS stage, CAST(COUNT(*) AS BIGINT) AS count FROM paidProducts GROUP BY "productId"
-    )
+    ), report AS (
     SELECT p.id AS "productId", p.name,
       CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'view'), 0) AS BIGINT) AS views,
       CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'cart'), 0) AS BIGINT) AS "cartAdds",
@@ -56,12 +66,33 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
       JOIN "Product" p ON p.id = m."productId"
     ${match}
     GROUP BY p.id, p.name
-    ORDER BY views DESC, "paidInvoices" DESC, "cartAdds" DESC, reviews DESC, p.id
-    LIMIT ${PAGE_SIZE + 1} OFFSET ${(input.page - 1) * PAGE_SIZE}
+    ), totals AS (
+      SELECT COUNT(*) AS "totalProducts", COALESCE(SUM(views), 0)::text AS "totalViews",
+        COALESCE(SUM("cartAdds"), 0)::text AS "totalCartAdds", COALESCE(SUM(reviews), 0)::text AS "totalReviews",
+        COALESCE(SUM("paidInvoices"), 0)::text AS "totalPaidInvoices" FROM report
+    )
+    SELECT r.*, totals.* FROM totals LEFT JOIN LATERAL (
+      SELECT * FROM report r ORDER BY ${rank} DESC, r.views DESC, r."paidInvoices" DESC, r."cartAdds" DESC, r.reviews DESC, r."productId"
+      LIMIT ${PAGE_SIZE + 1} OFFSET ${(input.page - 1) * PAGE_SIZE}
+    ) r ON true
+    ORDER BY ${rank} DESC, r.views DESC, r."paidInvoices" DESC, r."cartAdds" DESC, r.reviews DESC, r."productId"
   `)
-  const products = rows.slice(0, PAGE_SIZE).map(row => ({
-    productId: row.productId, name: row.name,
-    views: Number(row.views), cartAdds: Number(row.cartAdds), reviews: Number(row.reviews), paidInvoices: Number(row.paidInvoices),
-  }))
-  return { ...input, days, products, hasMore: rows.length > PAGE_SIZE && input.page < 100 }
+  const products: StoreFunnelProduct[] = rows.slice(0, PAGE_SIZE).flatMap(row => row.productId !== null && row.name !== null ? [{
+    productId: row.productId, name: row.name, views: Number(row.views), cartAdds: Number(row.cartAdds),
+    reviews: Number(row.reviews), paidInvoices: Number(row.paidInvoices),
+  }] : [])
+  const totals = rows[0]
+  const publicProducts = products.length ? await db.product.findMany({ where: {
+    ...publicProductWhere, id: { in: products.map(row => row.productId) }, access: 'PUBLIC',
+  }, select: { id: true, slug: true } }) : []
+  return { ...input, days, products, hasMore: rows.length > PAGE_SIZE && input.page < 100,
+    publicLinks: Object.fromEntries(publicProducts.map(row => [row.id, '/products/' + encodeURIComponent(row.slug)])),
+    totals: { products: Number(totals?.totalProducts ?? 0), views: Number(totals?.totalViews ?? 0), cartAdds: Number(totals?.totalCartAdds ?? 0),
+      reviews: Number(totals?.totalReviews ?? 0), paidInvoices: Number(totals?.totalPaidInvoices ?? 0) },
+  }
+}
+
+export function storeFunnelCsv(report: StoreFunnelReport) {
+  return reportCsv(['product_id', 'product', 'views', 'cart_additions', 'checkout_reviews', 'product_invoice_pairs'],
+    report.products.map(row => [row.productId, row.name, row.views, row.cartAdds, row.reviews, row.paidInvoices]))
 }

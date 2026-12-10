@@ -26,19 +26,22 @@ export async function followUpAssignees() {
   return staff.filter(eligible).map(row => ({ id: row.id, name: row.name || `همکار ${row.id}` }))
 }
 
-export async function listFollowUps(userId: number, actor: AuthedUser): Promise<FollowUpList> {
+export async function listFollowUps(userId: number, actor: AuthedUser, focusId?: number): Promise<FollowUpList> {
   const customer = await db.user.findFirst({ where: customerWhere(userId), select: { id: true } })
   if (!customer) throw new ChatError('مشتری پیدا نشد', 404)
   const manager = mayManageFollowUps(actor)
   const where = { userId, user: customerWhere(userId) }
   const include = { assignee: { select: { name: true } } } as const
-  const [open, closed, staff] = await Promise.all([
+  const [open, closed, staff, focused] = await Promise.all([
     db.crmFollowUp.findMany({ where: { ...where, status: 'OPEN' }, orderBy: [{ dueDay: 'asc' }, { id: 'asc' }], include, take: 51 }),
     db.crmFollowUp.findMany({ where: { ...where, status: { not: 'OPEN' } }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], include, take: 21 }),
     manager ? followUpAssignees() : [],
+    focusId ? db.crmFollowUp.findFirst({ where: { ...where, id: focusId, ...(manager ? {} : { assigneeId: actor.id }) }, include }) : null,
   ])
+  const rows = [...open.slice(0, 50), ...closed.slice(0, 20)]
+  if (focused && !rows.some(row => row.id === focused.id)) rows.push(focused)
   return {
-    rows: await Promise.all([...open.slice(0, 50), ...closed.slice(0, 20)].map(async row => {
+    rows: await Promise.all(rows.map(async row => {
       const contextual = row.sourceKind !== null
       const source = contextual ? await followUpSource(userId, row.sourceKind, row.sourceId, actor) : undefined
       return {

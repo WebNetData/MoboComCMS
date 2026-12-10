@@ -1,3 +1,9 @@
+## Commercial pipeline and publishing — 2026-12-10
+
+Store quotations, CRM follow-ups, funnel analytics and Journal scheduling now
+share the existing data and authorization with 20 staff-facing improvements.
+See the [commercial pipeline spec](../docs/specs/commercial-growth/PIPELINE.md).
+
 ## Commercial desk workflows — 2026-12-10
 
 Store, Support, CRM, and Page publishing expose 20 follow-through improvements

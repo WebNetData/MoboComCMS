@@ -13,6 +13,7 @@ import { counterProducts, counterCustomers } from '@/modules/store/server/counte
 import { executeCheckout } from '@/modules/checkout/server/checkout'
 import { storeCheckoutCampaign, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
 import { readQuotationLines } from '@/modules/store/server/quotations/read'
+import { readQuotationDeskFilter } from '@/modules/store/domain/quotation-desk'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } })
 const failure = (error: unknown) => { if (error instanceof StoreError || error instanceof ShippingError) return reply({ error: error.message, code: error.code }, error.status); throw error }
@@ -30,7 +31,10 @@ export async function GET_admin(req: NextRequest) {
     const products = (await Promise.all(readQuotationLines(row.lines).map(line => counterProducts('', line.productId)))).flat()
     return reply({ preview, customer: row.customer, products })
   }
-  return reply({ quotations: await listQuotations() })
+  const desk = params.get('view') === 'desk'
+  const filter = desk ? readQuotationDeskFilter(params) : undefined
+  if (filter === null) return reply({ error: 'فیلتر پیش‌فاکتور معتبر نیست' }, 422)
+  return reply(await listQuotations(filter))
 }
 export async function POST_admin(req: NextRequest) {
   const g = await adminGuard(req, 'store', ['orders.manage']); if ('response' in g) return g.response

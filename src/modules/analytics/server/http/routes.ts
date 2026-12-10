@@ -5,7 +5,7 @@ import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { recordPageview, recordStoreFunnelEvent } from '@/modules/analytics/server/collect'
 import { analyticsDashboard } from '@/modules/analytics/server/dashboard'
 import { storeFunnelInput } from '@/modules/analytics/domain/store-funnel'
-import { storeFunnelReport } from '@/modules/analytics/server/store-funnel-report'
+import { storeFunnelCsv, storeFunnelReport } from '@/modules/analytics/server/store-funnel-report'
 import { isModuleEnabled, moduleGuard } from '@/extensions/server/modules'
 import { logEvent } from '@/platform/observability/logger'
 import { currentAdminHasPermission } from '@/modules/identity/server/access'
@@ -33,7 +33,8 @@ export async function POST_collect(req: NextRequest) {
 
 /** GET /api/admin/analytics?days=30 */
 export async function GET_admin(req: NextRequest) {
-  const detail = req.nextUrl.searchParams.get('funnel') === '1'
+  const funnel = req.nextUrl.searchParams.get('funnel')
+  const detail = funnel === '1' || funnel === 'csv'
   const campaigns = req.nextUrl.searchParams.get('campaigns') === '1'
   const g = await adminGuard(req, 'analytics', detail || campaigns ? ['analytics.view'] : ['analytics.view', 'dashboard.view'])
   if ('response' in g) return g.response
@@ -52,7 +53,11 @@ export async function GET_admin(req: NextRequest) {
     if (off) return off
     const input = storeFunnelInput(req.nextUrl.searchParams)
     if (!input) return err('فیلترهای گزارش معتبر نیست')
-    return Response.json(await storeFunnelReport(days || 30, input), { headers: { 'cache-control': 'private, no-store' } })
+    const report = await storeFunnelReport(days || 30, input)
+    if (funnel === 'csv') return new Response(storeFunnelCsv(report), { headers: {
+      'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="store-funnel-page.csv"', 'cache-control': 'private, no-store',
+    } })
+    return Response.json(report, { headers: { 'cache-control': 'private, no-store' } })
   }
   const canView = currentAdminHasPermission(g.admin, 'analytics.view')
   const canViewStoreFunnel = canView && await isModuleEnabled('store')

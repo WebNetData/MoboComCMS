@@ -4,6 +4,8 @@ import { db } from '@/platform/database/prisma'
 import { StoreError } from '@/modules/store/domain/store'
 import { latinDigits } from '@/shared/text/digits'
 import { toMinor } from '@/shared/money'
+import { containsLiteral } from '@/shared/text/search'
+import type { QuotationDeskFilter } from '@/modules/store/domain/quotation-desk'
 import { quotationPrice, readQuotationLines } from './read'
 
 type Tx = Prisma.TransactionClient
@@ -33,7 +35,29 @@ export async function cancelQuotation(id: number, updatedAt: string, authorize: 
   if (!Number.isFinite(version.getTime())) throw new StoreError('نسخهٔ پیشنهاد معتبر نیست')
   return db.$transaction(async tx => { await authorize(tx); const changed = await tx.storeQuotation.updateMany({ where: { id, status: 'OPEN', orderId: null, updatedAt: version }, data: { status: 'CANCELLED' } }); if (changed.count !== 1) throw new StoreError('پیشنهاد تغییر کرده یا به سفارش تبدیل شده است', 409); await audit(tx, id) })
 }
-export async function listQuotations() {
-  const rows = await db.storeQuotation.findMany({ orderBy: { createdAt: 'desc' }, take: 50, include: { customer: { select: { name: true, phone: true } }, order: { select: { id: true, status: true, invoice: { select: { number: true } } } } } })
-  return rows.map(row => ({ id: row.id, title: row.title, customer: row.customer, status: row.status, currency: row.currency, subtotalMinor: row.subtotalMinor.toString(), discountMinor: row.discountMinor.toString(), expiresAt: row.expiresAt.toISOString(), updatedAt: row.updatedAt.toISOString(), href: `/quote/${row.token}`, counterHref: `/admin/store/counter?quotation=${row.id}`, orderId: row.orderId, invoiceNumber: row.order?.invoice?.number || '' }))
+export async function listQuotations(filter?: QuotationDeskFilter, now = new Date()) {
+  const where: Prisma.StoreQuotationWhereInput[] = []
+  if (filter?.query) where.push({ OR: [{ title: { contains: containsLiteral(filter.query), mode: 'insensitive' } }, ...(filter.id ? [{ id: filter.id }] : [])] })
+  if (filter?.status === 'OPEN' || filter?.expiring) where.push({ status: 'OPEN', orderId: null, expiresAt: { gt: now } })
+  if (filter?.status === 'EXPIRED') where.push({ status: 'OPEN', orderId: null, expiresAt: { lte: now } })
+  if (filter?.status === 'CONVERTED' || filter?.status === 'CANCELLED') where.push({ status: filter.status })
+  if (filter?.expiring) where.push({ expiresAt: { lte: new Date(now.getTime() + 48 * 3_600_000) } })
+  const size = filter ? 25 : 50
+  const rows = await db.storeQuotation.findMany({ where: { AND: where }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    skip: filter ? (filter.page - 1) * size : undefined, take: filter ? size + 1 : size,
+    include: { customer: { select: { name: true, phone: true } },
+      order: { select: { invoice: { select: { number: true, status: true } } } } },
+  })
+  const quotations = rows.slice(0, size).map(row => {
+    const active = row.status === 'OPEN' && !row.orderId && row.expiresAt > now
+    return {
+      id: row.id, title: row.title, customer: row.customer, status: row.status, currency: row.currency,
+      subtotalMinor: row.subtotalMinor.toString(), discountMinor: row.discountMinor.toString(), expiresAt: row.expiresAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
+      href: !filter || active ? `/quote/${row.token}` : '', counterHref: !filter || active ? `/admin/store/counter?quotation=${row.id}` : '',
+      orderId: row.orderId, invoiceNumber: row.order?.invoice?.number || '',
+      ...(filter ? { effectiveStatus: row.status === 'OPEN' && !row.orderId && !active ? 'EXPIRED' : row.status,
+        invoiceStatus: row.order?.invoice?.status ?? null } : {}),
+    }
+  })
+  return { quotations, ...(filter ? { page: filter.page, hasMore: rows.length > size } : {}) }
 }

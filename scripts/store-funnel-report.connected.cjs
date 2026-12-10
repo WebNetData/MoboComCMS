@@ -172,6 +172,15 @@ async function main() {
   assert.deepEqual((await report('unknown')).map(row => [row.productId, row.paidInvoices]), [[A.id, 1], [B.id, 1]])
   assert.equal((await report('all', stamp + ' ALPHA')).length, 1)
   assert.equal((await report('all', '%%')).length, 0)
+  const ranked = await storeFunnelReport(7, { query: stamp, device: 'mobile', page: 1, rank: 'paidInvoices' })
+  assert.deepEqual(ranked.totals, { products: 2, views: 1, cartAdds: 3, reviews: 2, paidInvoices: 2 })
+  assert.match(ranked.publicLinks[A.id], /^\/products\//)
+  const next = await storeFunnelReport(7, { query: stamp, device: 'mobile', page: 2, rank: 'paidInvoices' })
+  assert.deepEqual(next.products, [])
+  assert.deepEqual(next.totals, ranked.totals)
+  const csv = await analytics.GET_admin(request('/api/admin/analytics?funnel=csv&days=7&device=mobile&q=' + stamp, { user: analyst }))
+  assert.match(csv.headers.get('content-type'), /text\/csv/)
+  assert.match(await csv.text(), /product_invoice_pairs/)
   assert(!JSON.stringify(await report('all')).includes('synthetic-secret-report-canary'))
 
   const retention = await db.order.create({ data: {

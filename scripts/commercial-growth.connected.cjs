@@ -155,6 +155,19 @@ async function main() {
     const opportunity = await db.crmOpportunity.create({ data: { userId: buyer.id, assigneeId: staff.id, stage: 'PROPOSAL', title: stamp } })
     await db.storeQuotation.create({ data: { userId: buyer.id, createdById: staff.id, title: stamp, token: stamp, subtotalMinor: 1000n, currency: 'IRT',
       orderId: stalled.id, expiresAt: new Date(+now + day), convertedAt: now, status: 'CONVERTED', lines: '[{}]', crmLink: { create: { opportunityId: opportunity.id, sharedAt: now } } } })
+    const expired = await db.storeQuotation.create({ data: { userId: buyer.id, createdById: staff.id, title: stamp + '-elapsed', token: stamp + '-elapsed',
+      subtotalMinor: 1000n, currency: 'IRT', expiresAt: now, lines: JSON.stringify([{ productId: product.id, quantity: 1 }]) } })
+    await db.storeQuotation.create({ data: { userId: buyer.id, createdById: staff.id, title: stamp + '-48h', token: stamp + '-48h',
+      subtotalMinor: 1000n, currency: 'IRT', expiresAt: new Date(+now + 2 * day), lines: JSON.stringify([{ productId: product.id, quantity: 1 }]) } })
+    const { listQuotations } = load('src/modules/store/server/quotations/commands.ts')
+    const { readQuotationDeskFilter } = load('src/modules/store/domain/quotation-desk.ts')
+    const quotationDesk = query => listQuotations(readQuotationDeskFilter(new URLSearchParams(query)), now)
+    const elapsed = await quotationDesk(`status=EXPIRED&q=%23${expired.id}`)
+    assert.deepEqual(elapsed.quotations.map(row => [row.id, row.status, row.effectiveStatus, row.href]), [[expired.id, 'OPEN', 'EXPIRED', '']])
+    assert.deepEqual((await quotationDesk(`q=${stamp}&status=CONVERTED`)).quotations.map(row => [row.orderId, row.invoiceStatus]), [[stalled.id, 'PAID']])
+    assert.deepEqual((await quotationDesk(`q=${stamp}&expiry=soon`)).quotations.map(row => row.title), [stamp + '-48h'])
+    assert.equal((await quotationDesk(`q=${stamp}&page=2`)).quotations.length, 0)
+    assert.equal((await db.storeQuotation.findUniqueOrThrow({ where: { id: expired.id } })).status, 'OPEN')
     const { updateOpportunity } = load('src/modules/livechat/server/crm-opportunities/write.ts')
     const followUpDay = load('src/shared/time/day.ts').tehranDay(now)
     const { listOpportunities } = load('src/modules/livechat/server/crm-opportunities/read.ts')
@@ -174,6 +187,15 @@ async function main() {
     await assert.rejects(() => updateOpportunity(req, actor, request), { status: 409 })
     assert.equal((await db.crmOpportunity.findUniqueOrThrow({ where: { id: opportunity.id } })).stage, 'WON')
     assert.equal(await db.crmFollowUp.count({ where: { userId: buyer.id, sourceKind: 'order', sourceId: stalled.id, dueDay: followUpDay } }), 1)
+    const task = await db.crmFollowUp.findFirstOrThrow({ where: { userId: buyer.id, sourceKind: 'order' } })
+    const closed = await db.crmFollowUp.create({ data: { userId: buyer.id, assigneeId: staff.id, title: stamp + '-hidden-search-title', dueDay: tomorrow, status: 'DONE' } })
+    const { listFollowUpQueue } = load('src/modules/livechat/server/crm-follow-up-queue.ts')
+    const { followUpQueueQuery } = load('src/modules/livechat/domain/crm-follow-up-queue.ts')
+    const queueRequest = query => listFollowUpQueue(actor, followUpQueueQuery(new URLSearchParams(query)))
+    assert.deepEqual((await queueRequest(`q=%23${task.id}&from=${followUpDay}&to=${followUpDay}`)).items.map(row => row.id), [task.id])
+    assert.deepEqual((await queueRequest(`q=%23${closed.id}&status=DONE&sort=recent`)).items.map(row => [row.id, row.status]), [[closed.id, 'DONE']])
+    assert.equal((await queueRequest(`q=${closed.title}&status=DONE`)).items.length, 0)
+    assert.equal((await queueRequest(`q=%23${task.id}&from=${tomorrow}`)).items.length, 0)
 
     const { builderPublicationHtml } = load('src/modules/site/server/builder-publication.ts')
     const markup = builderPublicationHtml({ mode: 'builder', sections: [{ columns: [{ widgets: [
