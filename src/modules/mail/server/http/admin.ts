@@ -12,8 +12,12 @@ import { getSmtp, mailLog, previewNotification, publicSmtp, saveSmtp, sendMail, 
 /** GET /api/admin/email  |  ?view=log&status=&page=  |  ?view=preview */
 export async function GET(req: NextRequest) {
   if (!await requirePerm(req, 'settings.manage')) return err('forbidden', 403)
-  const view = req.nextUrl.searchParams.get('view')
-  if (view === 'log') return ok(await mailLog({ page: req.nextUrl.searchParams.get('page'), status: req.nextUrl.searchParams.get('status') }))
+  const params = req.nextUrl.searchParams
+  const view = params.get('view')
+  if (view === 'log') return ok(await mailLog({
+    page: params.get('page'), status: params.get('status'), desk: params.get('desk') === '1',
+    q: params.get('q') || '', kind: params.get('kind') || '', days: Number(params.get('days')), sort: params.get('sort') || '',
+  }))
   if (view === 'preview') {
     const email = await previewNotification()
     return new Response(email.html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'Cache-Control': 'no-store' } })

@@ -1,5 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer'
 import { db } from '@/platform/database/prisma'
+import { Prisma } from '@prisma/client'
+import { latinDigits } from '@/shared/text/digits'
 import { logEvent } from '@/platform/observability/logger'
 import { getSettings, readJsonSetting, writeJsonSetting } from '@/modules/settings/server'
 import { decryptPanelCredential, encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
@@ -118,18 +120,49 @@ export async function verifySmtp(): Promise<{ ok: boolean; error?: string }> {
   }
 }
 
-export async function mailLog(input: { page?: unknown; status?: unknown }) {
-  const page = Math.max(1, Math.floor(Number(input.page) || 1))
-  const where = input.status === 'FAILED' || input.status === 'SENT' ? { status: String(input.status) } : {}
-  const since = new Date(Date.now() - 30 * 86_400_000)
-  const [rows, total, sent30, failed30, sent24] = await Promise.all([
-    db.mailLog.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * 30, take: 30 }),
-    db.mailLog.count({ where }),
+const mailLogSources = {
+  notification: { source: { startsWith: 'notify:' } },
+  newsletter: { OR: [{ source: { startsWith: 'newsletter:' } }, { source: 'newsletter-confirm' }] },
+  test: { source: { in: ['test', 'newsletter-test'] } },
+  account: { source: { in: ['password-reset', 'password-changed'] } },
+} satisfies Record<string, Prisma.MailLogWhereInput>
+
+export async function mailLog(input: { page?: unknown; status?: unknown; desk?: boolean; q?: string; kind?: string; days?: number; sort?: string }, now = new Date()) {
+  const requested = Math.max(1, Math.trunc(Number(input.page)) || 1)
+  const filters: Prisma.MailLogWhereInput = {}
+  const kind = input.kind
+  if (kind === 'other') filters.NOT = { OR: Object.values(mailLogSources) }
+  else if (kind && Object.hasOwn(mailLogSources, kind)) filters.AND = [mailLogSources[kind as keyof typeof mailLogSources]]
+  if (input.days && [1, 7, 30].includes(input.days)) filters.createdAt = { gte: new Date(+now - input.days * 86_400_000), lte: now }
+  const q = input.q?.trim().slice(0, 100)
+  if (q) {
+    const digits = latinDigits(q).replace(/^#/, ''), id = Number(digits)
+    filters.OR = [{ subject: { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' } }]
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) filters.OR.push({ id })
+  }
+  const status = input.status === 'FAILED' || input.status === 'SENT' ? input.status : undefined
+  const direction = input.sort === 'oldest' ? 'asc' : 'desc'
+  const since = new Date(+now - 30 * 86_400_000)
+  const [report, sent30, failed30, sent24] = await Promise.all([
+    db.$transaction(async tx => {
+      const where = { ...filters, status }
+      const total = await tx.mailLog.count({ where })
+      const pages = Math.max(1, Math.ceil(total / 30))
+      const page = Math.min(requested, pages)
+      const rows = await tx.mailLog.findMany({
+        where, orderBy: input.desk ? [{ createdAt: direction }, { id: direction }] : { id: 'desc' },
+        skip: (page - 1) * 30, take: 30,
+      })
+      if (!input.desk) return { rows, total, page, pages }
+      const groups = await tx.mailLog.groupBy({ where: filters, by: ['status'], _count: { _all: true } })
+      const counts = Object.fromEntries(groups.map(group => [group.status, group._count._all]))
+      return { rows, total, page, pages, counts }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }),
     db.mailLog.count({ where: { status: 'SENT', createdAt: { gte: since } } }),
     db.mailLog.count({ where: { status: 'FAILED', createdAt: { gte: since } } }),
     sentLast24h(),
   ])
-  return { rows, total, page, pages: Math.max(1, Math.ceil(total / 30)), sent30, failed30, sent24 }
+  return { ...report, sent30, failed30, sent24 }
 }
 
 async function brand() {

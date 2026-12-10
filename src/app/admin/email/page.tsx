@@ -1,15 +1,16 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Notice, Pager, fa, faDate } from '../store/shared'
+import { Notice, Pager, fa, faDate, useJson } from '../store/shared'
 import { useExtensions } from '@/extensions/client/ExtensionProvider'
 import { notificationOffered } from '@/modules/notifications/domain/event-modules'
+import { MAIL_LOG_KINDS } from '@/modules/mail/domain/mail'
 
 type Smtp = {
   enabled: boolean; mode: 'local' | 'smtp'; host: string; port: number; security: 'tls' | 'starttls' | 'none'; user: string; hasPassword: boolean
   fromName: string; fromEmail: string; replyTo: string; dailyLimit: number; notifyUsers: boolean; events: Record<string, boolean>; gmail: boolean
 }
-type Log = { rows: { id: number; toAddress: string; subject: string; status: string; error: string; source: string; createdAt: string }[]; page: number; pages: number; sent30: number; failed30: number; sent24: number }
+type Log = { rows: { id: number; toAddress: string; subject: string; status: string; error: string; source: string; createdAt: string }[]; page: number; pages: number; total: number; counts: Record<string, number>; sent30: number; failed30: number; sent24: number }
 type Tone = { tone: 'ok' | 'error'; text: string } | null
 
 const EVENTS: [string, string][] = [
@@ -18,7 +19,13 @@ const EVENTS: [string, string][] = [
   ['TICKET_REPLY', 'پاسخ تیکت پشتیبانی'], ['SUBSCRIPTION_EXPIRING', 'نزدیک شدن پایان اشتراک'], ['SUBSCRIPTION_EXPIRED', 'پایان اشتراک'],
   ['SUBSCRIPTION_READY', 'فعال شدن سرویس'], ['SUBSCRIPTION_RENEWED', 'تمدید سرویس'],
 ]
-const SOURCE = (source: string) => source === 'test' ? 'آزمایشی' : source.startsWith('notify:') ? (EVENTS.find(([id]) => id === source.slice(7))?.[1] || 'اطلاع‌رسانی') : 'سایت'
+function sourceLabel(source: string) {
+  if (source.startsWith('notify:')) return EVENTS.find(([id]) => id === source.slice(7))?.[1] || MAIL_LOG_KINDS.notification
+  if (source === 'test' || source === 'newsletter-test') return MAIL_LOG_KINDS.test
+  if (source.startsWith('newsletter:') || source === 'newsletter-confirm') return MAIL_LOG_KINDS.newsletter
+  if (source === 'password-reset' || source === 'password-changed') return MAIL_LOG_KINDS.account
+  return MAIL_LOG_KINDS.other
+}
 
 async function call<T>(body: unknown): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
   const response = await fetch('/api/admin/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
@@ -50,9 +57,10 @@ export default function EmailPage() {
   const [notice, setNotice] = useState<Tone>(null)
   const [busy, setBusy] = useState('')
   const [to, setTo] = useState('')
-  const [log, setLog] = useState<Log | null>(null)
-  const [logFilter, setLogFilter] = useState('')
-  const [logPage, setLogPage] = useState(1)
+  const [logSearch, setLogSearch] = useState('')
+  const [logFilters, setLogFilters] = useState({ q: '', status: '', kind: '', days: '', sort: '', page: '1' })
+  const filterLog = (patch: Partial<typeof logFilters>) => setLogFilters(current => ({ ...current, page: '1', ...patch }))
+  const { data: log, loading: logLoading, error: logError, reload: loadLog } = useJson<Log>(`/api/admin/email?${new URLSearchParams({ view: 'log', desk: '1', ...logFilters })}`)
   const [preview, setPreview] = useState(false)
 
   const load = useCallback(async () => {
@@ -61,12 +69,7 @@ export default function EmailPage() {
     if (!response?.ok) { setError(data?.error || 'دریافت تنظیمات انجام نشد'); return }
     setSmtp(data.smtp); setForm({ ...data.smtp, password: '' })
   }, [])
-  const loadLog = useCallback(async () => {
-    const response = await fetch(`/api/admin/email?view=log&status=${logFilter}&page=${logPage}`, { cache: 'no-store' }).catch(() => null)
-    if (response?.ok) setLog(await response.json())
-  }, [logFilter, logPage])
   useEffect(() => { void load() }, [load])
-  useEffect(() => { void loadLog() }, [loadLog])
 
   if (error) return <div className="sa" dir="rtl"><Notice tone="error">{error}</Notice></div>
   if (!form || !smtp) return <div className="sa" dir="rtl"><div className="sa-skeleton" /></div>
@@ -153,13 +156,23 @@ export default function EmailPage() {
     <section className="sa-card sa-table-wrap">
       <header className="sa-card-head"><h2>ایمیل‌های ارسال‌شده</h2><div className="sa-head-actions">
         {log && <small>۳۰ روز: {fa(log.sent30)} موفق · {fa(log.failed30)} ناموفق</small>}
-        <select className="select" value={logFilter} onChange={(e) => { setLogFilter(e.target.value); setLogPage(1) }} aria-label="وضعیت"><option value="">همه</option><option value="SENT">موفق</option><option value="FAILED">ناموفق</option></select>
       </div></header>
-      {log && <table className="data sa-table"><thead><tr><th>گیرنده</th><th>موضوع</th><th>نوع</th><th>وضعیت</th><th>زمان</th></tr></thead><tbody>
-        {log.rows.map((row) => <tr key={row.id}><td dir="ltr"><small>{row.toAddress}</small></td><td>{row.subject}{row.error && <small className="sa-sub em-error">{row.error}</small>}</td><td><small>{SOURCE(row.source)}</small></td><td><span className={`sa-state ${row.status === 'SENT' ? 'is-ok' : 'is-bad'}`}>{row.status === 'SENT' ? 'ارسال شد' : 'ناموفق'}</span></td><td><small>{faDate(row.createdAt, true)}</small></td></tr>)}
-        {!log.rows.length && <tr><td colSpan={5} className="sa-empty">هنوز ایمیلی ارسال نشده است.</td></tr>}
+      <form className="sa-toolbar" role="search" aria-label="فیلترهای گزارش ایمیل" onSubmit={event => { event.preventDefault(); filterLog({ q: logSearch.trim() }) }}>
+        <label className="sa-field"><span>موضوع یا شناسهٔ ایمیل</span><input type="search" className="input" maxLength={100} value={logSearch} onChange={event => setLogSearch(event.target.value)} /></label>
+        <button type="submit" className="btn btn-primary">جست‌وجو</button>
+        <label className="sa-field"><span>نوع ایمیل</span><select className="select" value={logFilters.kind} onChange={event => filterLog({ kind: event.target.value })}><option value="">همه</option>{Object.entries(MAIL_LOG_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="sa-field"><span>وضعیت ارسال</span><select className="select" value={logFilters.status} onChange={event => filterLog({ status: event.target.value })}><option value="">همه</option><option value="SENT">موفق</option><option value="FAILED">ناموفق</option></select></label>
+        <label className="sa-field"><span>زمان ثبت ایمیل</span><select className="select" value={logFilters.days} onChange={event => filterLog({ days: event.target.value })}><option value="">همهٔ زمان‌ها</option><option value="1">۲۴ ساعت اخیر</option><option value="7">۷ روز اخیر</option><option value="30">۳۰ روز اخیر</option></select></label>
+        <label className="sa-field"><span>ترتیب ایمیل‌ها</span><select className="select" value={logFilters.sort} onChange={event => filterLog({ sort: event.target.value })}><option value="">جدیدترین</option><option value="oldest">قدیمی‌ترین</option></select></label>
+      </form>
+      {logError && <Notice tone="error">{logError}</Notice>}
+      {logLoading && <p className="sa-sub" role="status">در حال دریافت گزارش…</p>}
+      {log && !logLoading && !logError && <p className="sa-sub" role="status">{fa(log.total)} نتیجه · {fa(log.counts.SENT || 0)} موفق · {fa(log.counts.FAILED || 0)} ناموفق</p>}
+      {log && !logLoading && !logError && <table className="data sa-table"><thead><tr><th>گیرنده</th><th>موضوع</th><th>نوع</th><th>وضعیت</th><th>زمان</th></tr></thead><tbody>
+        {log.rows.map((row) => <tr key={row.id}><td dir="ltr"><small>{row.toAddress}</small></td><td>{row.subject}{row.error && <small className="sa-sub em-error">{row.error}</small>}</td><td><small>{sourceLabel(row.source)}</small></td><td><span className={`sa-state ${row.status === 'SENT' ? 'is-ok' : 'is-bad'}`}>{row.status === 'SENT' ? 'ارسال شد' : 'ناموفق'}</span></td><td><small>{faDate(row.createdAt, true)}</small></td></tr>)}
+        {!log.rows.length && <tr><td colSpan={5} className="sa-empty">ایمیلی با این فیلترها پیدا نشد.</td></tr>}
       </tbody></table>}
-      {log && <Pager page={log.page} pages={log.pages} onPage={setLogPage} />}
+      {log && !logLoading && !logError && <Pager page={log.page} pages={log.pages} onPage={page => filterLog({ page: String(page) })} />}
     </section>
   </div>
 }

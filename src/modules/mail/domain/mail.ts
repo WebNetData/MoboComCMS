@@ -4,6 +4,8 @@
 
 import { absoluteUrl, emailDocument, type EmailIcon } from '@/modules/mail/domain/email-layout'
 
+export const MAIL_LOG_KINDS = { notification: 'اطلاع‌رسانی', newsletter: 'خبرنامه', test: 'آزمایشی', account: 'حساب کاربری', other: 'سایر' } as const
+
 export type SmtpSecurity = 'tls' | 'starttls' | 'none'
 
 export type SmtpSettings = {

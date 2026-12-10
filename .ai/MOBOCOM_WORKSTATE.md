@@ -1,3 +1,8 @@
+## Commercial admin operations — 2026-12-10
+
+The activity audit, product feedback, version history and email log have
+focused lookup, filtering and result navigation. See the [admin operations spec](../docs/specs/commercial-growth/ADMIN_OPERATIONS.md).
+
 ## Commercial customer operations — 2026-12-10
 
 The shipment desk, Store pickup, expert inbox and community moderation queue

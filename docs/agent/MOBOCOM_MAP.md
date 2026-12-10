@@ -657,6 +657,9 @@ Keep this file concise. Record only durable architecture facts that prevent repe
 
 ## Modules
 
+Identity audit, Catalog feedback, Content history and Mail history own
+the [commercial admin operations](../specs/commercial-growth/ADMIN_OPERATIONS.md).
+
 The shipment desk, pickup queue, expert inbox and community report queue
 extend their existing owners. See [commercial customer operations](../specs/commercial-growth/CUSTOMER_OPERATIONS.md).
 

@@ -4,24 +4,49 @@ import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import { auditAdmin } from '@/platform/audit/server'
 import { completeOwnerCase, reopenOwnerCase } from '@/modules/moderation/server/cases'
+import { Prisma } from '@prisma/client'
+import { latinDigits } from '@/shared/text/digits'
 
 export async function GET(req: NextRequest) {
   if (!await requirePerm(req, 'cms.products')) return err('forbidden', 403)
-  const kind = req.nextUrl.searchParams.get('kind') || 'review'
-  const status = req.nextUrl.searchParams.get('status') || 'PENDING'
+  const params = req.nextUrl.searchParams
+  const kind = params.get('kind') || 'review'
+  const status = params.get('status') || 'PENDING'
   if (!['review', 'question'].includes(kind) || !['PENDING', 'APPROVED', 'REJECTED', 'ALL'].includes(status)) return err('invalid filter')
-  const pageRaw = Number(req.nextUrl.searchParams.get('page') || 1)
-  const page = Number.isSafeInteger(pageRaw) ? Math.min(1000, Math.max(1, pageRaw)) : 1
-  const where = status === 'ALL' ? {} : { status }
+  const requested = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const q = params.get('q')?.trim().slice(0, 100) || ''
+  const slug = params.get('product')?.trim().slice(0, 160)
+  const rating = Number(params.get('rating'))
+  const answer = params.get('answer')
+  const direction = params.get('sort') === 'oldest' ? 'asc' : 'desc'
+  const base = {
+    status: status === 'ALL' ? undefined : status,
+    product: slug ? { is: { slug: { equals: slug, mode: Prisma.QueryMode.insensitive } } } : undefined,
+  }
+  const digits = latinDigits(q).replace(/^#/, '')
+  const id = Number(digits)
+  const isId = /^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647
+  const text = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: Prisma.QueryMode.insensitive }
+  const reviewWhere: Prisma.ProductReviewWhereInput = {
+    ...base, rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : undefined,
+    OR: q ? [{ body: text }, { title: text }, ...(isId ? [{ id }] : [])] : undefined,
+  }
+  const questionWhere: Prisma.ProductQuestionWhereInput = {
+    ...base, answer: answer === 'yes' ? { not: '' } : answer === 'no' ? '' : undefined,
+    OR: q ? [{ body: text }, { answer: text }, ...(isId ? [{ id }] : [])] : undefined,
+  }
   const include = { product: { select: { name: true, slug: true } }, user: { select: { name: true, email: true } } }
-  const [total, rows] = kind === 'review' ? await Promise.all([
-    db.productReview.count({ where }),
-    db.productReview.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 30, take: 30, include }),
-  ]) : await Promise.all([
-    db.productQuestion.count({ where }),
-    db.productQuestion.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 30, take: 30, include }),
-  ])
-  return ok({ items: rows, total, page, pages: Math.max(1, Math.ceil(total / 30)) })
+  return ok(await db.$transaction(async tx => {
+    const total = kind === 'review' ? await tx.productReview.count({ where: reviewWhere }) : await tx.productQuestion.count({ where: questionWhere })
+    const pages = Math.max(1, Math.ceil(total / 30))
+    const page = Math.min(pages, requested)
+    const list = {
+      orderBy: [{ createdAt: direction }, { id: direction }], skip: (page - 1) * 30, take: 30, include,
+    } satisfies Pick<Prisma.ProductReviewFindManyArgs, 'orderBy' | 'skip' | 'take' | 'include'>
+    const items = kind === 'review' ? await tx.productReview.findMany({ ...list, where: reviewWhere })
+      : await tx.productQuestion.findMany({ ...list, where: questionWhere })
+    return { items, total, page, pages }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }))
 }
 
 export async function PATCH(req: NextRequest) {
