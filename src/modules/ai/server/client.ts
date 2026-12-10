@@ -15,6 +15,7 @@ import { AiError } from './error'
 import { credentialPoolReady, generateWithCredentialPool } from './credentials'
 import { providerJson } from './provider-json'
 import { bounded, cachedAnswer, rememberAnswer, reserveAiBudget, usagePolicy } from './usage'
+import { aiRouteEvidence } from './route-evidence'
 export { AiError } from './error'
 
 const KEY = 'ai.config.v1'
@@ -105,8 +106,8 @@ async function generateApiUncached(prompt: Prompt, settings: AiConfig, options: 
   const observed = await observeAi({ purpose: options.purpose, provider: settings.provider, model }, async (attempt, usage) => {
     const combined = (signal?: AbortSignal) => AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(signal ? [signal] : []), ...(options.signal ? [options.signal] : [])])
     let reported: AiUsage | undefined
-    const call = async (key: string, signal?: AbortSignal) => {
-      attempt()
+    const call = async (key: string, signal?: AbortSignal, evidence = aiRouteEvidence(settings)) => {
+      attempt(evidence)
       const reply = settings.provider === 'anthropic'
         ? await claude(key, model, prompt, options.support === true, combined(signal), promptCache)
         : await openAiCompatible(effectiveBaseUrl(settings), key, model, prompt, settings.provider, combined(signal))

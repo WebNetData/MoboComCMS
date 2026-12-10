@@ -7,6 +7,7 @@ import { generateWithCredentialPool } from './credentials'
 import { providerJson } from './provider-json'
 import { AiError } from './error'
 import { reserveAiBudget } from './usage'
+import { aiRouteEvidence } from './route-evidence'
 
 /** Explicit compatible image protocol. URLs are never followed; only bounded inline bytes. */
 export async function generateImageApi(prompt: string, config: AiConfig, ratio: string, signal?: AbortSignal) {
@@ -14,8 +15,8 @@ export async function generateImageApi(prompt: string, config: AiConfig, ratio: 
   // Images are the costliest requests: the daily ceiling of «production-image» applies before anything is sent.
   const reservation = await reserveAiBudget('production-image', { provider: config.provider, model: config.model, kind: 'image' }, null, signal)
   const observed = await observeAi({ purpose: 'production-image', provider: config.provider, model: config.model, kind: 'image' }, async (attempt, usage) => {
-    const request = async (key: string, pooledSignal?: AbortSignal) => {
-      attempt()
+    const request = async (key: string, pooledSignal?: AbortSignal, evidence = aiRouteEvidence(config)) => {
+      attempt(evidence)
       const gptImage=/^(gpt-image-|chatgpt-image-)/.test(config.model)
       let response: Response, data
       try {

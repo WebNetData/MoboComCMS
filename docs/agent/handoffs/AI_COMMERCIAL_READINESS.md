@@ -59,3 +59,8 @@ scheduled list. Scoped axe and overflow checks passed. Synthetic records were
 removed. React Doctor scanned four affected presentation components with zero
 errors and ten advisory warnings in the routing and budget panels. External
 model quality and production provider readiness still require live acceptance.
+## Current API configuration evidence — 2026-12-10
+
+The routing panel shows completed provider attempts for the selected purpose and its current effective API configuration. The matching value identifies the configured provider, requested model, destination and single credential envelope or enabled key pool. It is an internal keyed digest and is excluded from Admin responses. Image API attempts use the same matching rules. Personal ChatGPT and Economy retain their separate diagnostics.
+
+Observations from before the additive migration remain in monitoring. The routing panel has no current evidence until a real attempt matches it. Cache hits, denied budgets and other skips do not count as attempts. Changing endpoint or credentials invalidates the displayed match. The panel performs no provider calls.
