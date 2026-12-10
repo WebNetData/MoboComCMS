@@ -1,3 +1,7 @@
+## Advertiser desk read verification — 2026-12-10
+
+The advertiser desk keeps the legacy campaign and spent projections. The connected synthetic fixture compared both responses with a total above 2^53 minor units and verified the stored amounts and statuses after the reads. [Scope and local evidence](../../specs/commercial-growth/DISCOVERY_OPERATIONS.md).
+
 ## Paid-order pickup desk — 2026-12-10
 
 The pickup desk filters and counts only orders in the actor's current Store

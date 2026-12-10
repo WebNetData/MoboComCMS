@@ -33,6 +33,8 @@ export function artistExpectedUpdate(input:Record<string,unknown>) {
 export function artistProfileFilter(filter:string) {
   if (!filter) return {}
   if (filter==='missing-image') return {image:''}
+  if (filter==='missing-cover') return {cover:''}
+  if (filter==='missing-bio') return {bio:''}
   if (filter==='featured') return {featured:true}
   if (filter==='unlinked') return {albums:{none:{}},tracks:{none:{}}}
   throw new ArtistProfileError('فیلتر خواننده معتبر نیست')

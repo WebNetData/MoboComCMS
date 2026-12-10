@@ -1,4 +1,6 @@
 import { db } from '@/platform/database/prisma'
+import type { Prisma } from '@prisma/client'
+import { latinDigits } from '@/shared/text/digits'
 import { formatMoney } from '@/shared/money'
 import { moveWallet, walletBalance } from '@/modules/wallet/server/wallet'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
@@ -202,13 +204,46 @@ export async function deleteCreative(campaignId: number, id: number) {
 
 // ------------------------------------------------------------------ advertisers & packages
 
-export async function listAdvertisers(q = '') {
-  const rows = await db.advertiser.findMany({ where: q ? { OR: [{ name: { contains: q } }, { company: { contains: q } }, { email: { contains: q } }] } : {}, orderBy: { updatedAt: 'desc' }, take: 200, include: { campaigns: { select: { status: true, impressions: true, clicks: true, paidMinor: true } } } })
-  return rows.map((row) => ({
+const advertiserInclude = { campaigns: { select: { status: true, impressions: true, clicks: true, paidMinor: true } } } as const
+function advertiserView(row: Prisma.AdvertiserGetPayload<{ include: typeof advertiserInclude }>) {
+  return {
     id: row.id, userId: row.userId, name: row.name, company: row.company, email: row.email, phone: row.phone, website: row.website, notes: row.notes, status: row.status,
     campaigns: row.campaigns.length, active: row.campaigns.filter((c) => c.status === 'ACTIVE').length, impressions: row.campaigns.reduce((sum, c) => sum + c.impressions, 0),
     clicks: row.campaigns.reduce((sum, c) => sum + c.clicks, 0), spent: money(row.campaigns.reduce((sum, c) => sum + c.paidMinor, 0n)),
-  }))
+  }
+}
+
+export async function listAdvertisers(q = '') {
+  const rows = await db.advertiser.findMany({ where: q ? { OR: [{ name: { contains: q } }, { company: { contains: q } }, { email: { contains: q } }] } : {}, orderBy: { updatedAt: 'desc' }, take: 200, include: advertiserInclude })
+  return rows.map(advertiserView)
+}
+
+export async function advertiserDesk(params: URLSearchParams) {
+  const where: Prisma.AdvertiserWhereInput = {}
+  const q = params.get('q')?.trim().slice(0, 120)
+  if (q) {
+    const digits = latinDigits(q).replace(/^#/, ''), id = Number(digits)
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) where.id = id
+    else {
+      const literal = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const }
+      where.OR = [{ name: literal }, { company: literal }, { email: literal }]
+    }
+  }
+  const status = params.get('status'), account = params.get('account'), campaign = params.get('campaign')
+  if (status === 'ACTIVE' || status === 'BLOCKED') where.status = status
+  if (account === 'linked' || account === 'unlinked') where.userId = account === 'linked' ? { not: null } : null
+  if (campaign === 'active') where.campaigns = { some: { status: 'ACTIVE' } }
+  if (campaign === 'any') where.campaigns = { some: {} }
+  if (campaign === 'none') where.campaigns = { none: {} }
+  const requested = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const size = 25
+  return db.$transaction(async tx => {
+    const total = await tx.advertiser.count({ where })
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(requested, pages)
+    const rows = await tx.advertiser.findMany({ where, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * size, take: size, include: advertiserInclude })
+    return { advertisers: rows.map(advertiserView), total, page, pages }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
 const clean = (value: unknown, max: number) => String(value ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, max)

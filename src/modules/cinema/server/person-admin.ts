@@ -3,18 +3,48 @@ import { db } from '@/platform/database/prisma'
 import { adminPageParams, adminPageSlice } from '@/modules/content/domain/admin-pagination'
 import { normalizePersonName } from '@/modules/cinema/domain/people'
 import { personProfileInput, PersonProfileError } from '@/modules/cinema/domain/person-profile'
+import { latinDigits } from '@/shared/text/digits'
 
 const profile = { id:true, name:true, nameEn:true, imdbId:true, normalizedName:true, bio:true, image:true, imageLocked:true, profileVersion:true, mergedIntoId:true } as const
+const publicCreditTitle = () => ({ status: 'PUBLISHED', publishedAt: { lte: new Date() }, audienceGroups: '' })
 export async function adminPeople(params: URLSearchParams) {
   let pagination: ReturnType<typeof adminPageParams>
   try { pagination=adminPageParams(params) } catch { throw new PersonProfileError('جست‌وجو یا صفحه‌بندی معتبر نیست') }
   const {size,page,query}=pagination,role=params.get('role') || ''
   if (role && !['CAST','DIRECTOR','PRODUCER','uncredited'].includes(role)) throw new PersonProfileError('نوع عوامل معتبر نیست')
-  const q=normalizePersonName(query)
-  const where: Prisma.CinemaPersonWhereInput={mergedIntoId:null,...(q?{OR:[{normalizedName:{contains:q}},{displayNameKey:{contains:q}},{normalizedNameEn:{contains:q}},{aliases:{some:{OR:[{normalizedName:{contains:q}},{displayNameKey:{contains:q}}]}}}]}:{}),...(role==='uncredited'?{credits:{none:{}}}:role?{credits:{some:{role}}}:{})}
-  const total=await db.cinemaPerson.count({where}),slice=adminPageSlice(total,page,size)
-  const rows=await db.cinemaPerson.findMany({where,skip:slice.skip,take:slice.take,orderBy:{id:'desc'},select:{id:true,name:true,nameEn:true,image:true,imageLocked:true,credits:{select:{role:true}},_count:{select:{credits:{where:{title:{status:'PUBLISHED',publishedAt:{lte:new Date()}}}}}}}})
-  return {people:rows.map(({credits,_count,...person})=>({...person,roles:[...new Set(credits.map(c=>c.role))],creditCount:credits.length,publicCredits:_count.credits})),total,page:slice.page,pages:slice.pages,limit:size}
+  const rawId = latinDigits(query).replace(/^#/, '')
+  const id = Number(rawId), q = normalizePersonName(query)
+  const exact: Prisma.CinemaPersonWhereInput | undefined =
+    /^\d+$/.test(rawId) && id > 0 && id <= 2_147_483_647 ? { OR: [{ id }, { aliases: { some: { id } } }] }
+      : /^nm\d{7,12}$/.test(q) ? { OR: [{ imdbId: q }, { aliases: { some: { imdbId: q } } }] } : undefined
+  const matchingNames = { OR: [{ normalizedName: { contains: q } }, { displayNameKey: { contains: q } }, { normalizedNameEn: { contains: q } }] }
+  const where: Prisma.CinemaPersonWhereInput = {
+    mergedIntoId: null,
+    ...(q ? exact ?? { OR: [...matchingNames.OR, { aliases: { some: matchingNames } }] } : {}),
+    ...(role === 'uncredited' ? { credits: { none: {} } } : role ? { credits: { some: { role } } } : {}),
+  }
+  const info = params.get('info'), photo = params.get('photo'), credits = params.get('credits')
+  if (info === 'image' || info === 'bio') where[info] = ''
+  if (photo === 'locked' || photo === 'open') where.imageLocked = photo === 'locked'
+  const publicTitle = publicCreditTitle()
+  if (credits === 'public') where.AND = [{ credits: { some: { title: publicTitle } } }]
+  if (credits === 'none-public') where.AND = [{ credits: { none: { title: publicTitle } } }]
+  const orderBy: Prisma.CinemaPersonOrderByWithRelationInput[] = params.get('sort') === 'credits'
+    ? [{ credits: { _count: 'desc' } }, { id: 'desc' }] : [{ id: 'desc' }]
+  return db.$transaction(async tx => {
+    const total = await tx.cinemaPerson.count({ where })
+    const slice = adminPageSlice(total, page, size)
+    const rows = await tx.cinemaPerson.findMany({
+      where, skip: slice.skip, take: slice.take, orderBy,
+      select: { id: true, name: true, nameEn: true, image: true, imageLocked: true, credits: { select: { role: true } },
+        _count: { select: { credits: { where: { title: publicTitle } } } },
+      },
+    })
+    const people = rows.map(({ credits, _count, ...person }) => ({
+      ...person, roles: [...new Set(credits.map(credit => credit.role))], creditCount: credits.length, publicCredits: _count.credits,
+    }))
+    return { people, total, page: slice.page, pages: slice.pages, limit: size }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 /**
  * The title form's people picker: canonical profiles whose name (or a merged alias) contains the query, the most
@@ -44,7 +74,7 @@ export async function suggestPeople(params: URLSearchParams, authorId: number | 
 export async function adminPerson(id: number) {
   const person=await db.cinemaPerson.findUnique({where:{id},select:{...profile,credits:{orderBy:{id:'asc'},take:101,select:{id:true,role:true,character:true,title:{select:{id:true,title:true,slug:true,status:true,publishedAt:true,kind:true}}}}}})
   if (!person) throw new PersonProfileError('پروفایل پیدا نشد',404)
-  const publicCredits=await db.cinemaCredit.count({where:{personId:id,title:{status:'PUBLISHED',publishedAt:{lte:new Date()}}}})
+  const publicCredits=await db.cinemaCredit.count({where:{personId:id,title:publicCreditTitle()}})
   return {...person,credits:person.credits.slice(0,100),moreCredits:person.credits.length>100,publicCredits}
 }
 /** HTTP guard owns authority; atomic audit callback and version claim share this transaction. */

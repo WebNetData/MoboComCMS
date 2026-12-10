@@ -10,7 +10,7 @@ import { campaignPerformance, performanceCsv, saveCampaignSpend } from '@/module
 import { isCampaignPeriod } from '@/modules/ads/domain/performance'
 import { flushAdStats, getAdsConfig, saveAdsConfig } from '@/modules/ads/server/serving'
 import {
-  adsOverview, campaignCsv, deleteCampaign, deleteCreative, deletePackage, deletePlacement, getCampaign, listAdvertisers, listCampaigns, listPackages, listPlacements,
+  advertiserDesk, adsOverview, campaignCsv, deleteCampaign, deleteCreative, deletePackage, deletePlacement, getCampaign, listAdvertisers, listCampaigns, listPackages, listPlacements,
   saveAdvertiser, saveCampaign, saveCreative, savePackage, savePlacement, setCampaignStatus,
 } from '@/modules/ads/server/manage'
 
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
         return Response.json(report, { headers: { 'cache-control': 'private, no-store' } })
       }
       case 'placements': return ok({ placements: await listPlacements() })
-      case 'advertisers': return ok({ advertisers: await listAdvertisers(q.get('q') || '') })
+      case 'advertisers': return ok(q.get('desk') === '1' ? await advertiserDesk(q) : { advertisers: await listAdvertisers(q.get('q') || '') })
       case 'packages': return ok({ packages: await listPackages(), placements: (await listPlacements()).map((p) => ({ key: p.key, name: p.name, width: p.width, height: p.height })) })
       case 'settings': return ok({ settings: await getAdsConfig() })
       case 'csv': {
