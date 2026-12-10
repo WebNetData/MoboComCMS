@@ -1,3 +1,13 @@
+## Commercial service quality — 2026-12-10
+
+Continued from merged PR #591 in `commercial-service-quality-20261210`.
+Twenty changes across Store returns and inventory, review moderation and SEO
+are recorded in the [service quality spec](../docs/specs/commercial-growth/SERVICE_QUALITY.md).
+The new check and four existing suites passed on fresh disposable PostgreSQL
+as a non-root user. TypeScript, architecture, source and security checks passed.
+The existing `mobocom-local / mobocom-app` was updated on port 3000. All four
+panels passed Edge at 1440 px light and 390 px dark, with eight scoped axe checks.
+
 ## Commercial pipeline and publishing — 2026-12-10
 
 Store quotations, CRM follow-ups, funnel analytics and Journal scheduling now

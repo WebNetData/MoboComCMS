@@ -13,8 +13,14 @@ const guard = (req: NextRequest) => requirePerm(req, 'settings.manage')
 
 export async function GET(req: NextRequest) {
   if (!await guard(req)) return err('forbidden', 403)
-  const [config, audit] = await Promise.all([getSeoConfig(), runSeoAudit()])
-  return ok({ config, audit, settingsRevision: sectionSettingsRevision(config) })
+  const params = req.nextUrl.searchParams
+  try {
+    if (params.get('view') === 'issues') return ok({ audit: await runSeoAudit(params) })
+    const [config, audit] = await Promise.all([getSeoConfig(), runSeoAudit(params)])
+    return ok({ config, audit, settingsRevision: sectionSettingsRevision(config) })
+  } catch {
+    return err('بررسی محتوای سئو انجام نشد. دوباره تلاش کنید.', 500)
+  }
 }
 
 export async function PUT(req: NextRequest) {

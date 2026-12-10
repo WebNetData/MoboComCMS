@@ -80,12 +80,15 @@ export async function GET_return_photo(req: NextRequest, { params }: { params: P
 
 const returnsAdmin = (req: NextRequest) => adminGuard(req, 'store', ['orders.manage'])
 
-/** GET /api/admin/store/returns?tab=&q=&page= — the queue, its tabs and the return policy settings. */
+/** GET /api/admin/store/returns — filtered queue, status counts and return policy settings. */
 export async function GET_returns(req: NextRequest) {
   const g = await returnsAdmin(req)
   if ('response' in g) return g.response
   const params = req.nextUrl.searchParams
-  const [list, settings] = await Promise.all([adminReturns({ tab: params.get('tab') || 'open', q: params.get('q') || '', page: Number(params.get('page')) || 1 }), getReturnSettings()])
+  const [list, settings] = await Promise.all([adminReturns({
+    tab: params.get('tab') || 'open', q: params.get('q') || '', page: Number(params.get('page')) || 1,
+    kind: params.get('kind') || '', age: params.get('age') || '', sort: params.get('sort') || '',
+  }), getReturnSettings()])
   return ok({ ...list, tabs: RETURN_TABS, settings, settingsRevision: sectionSettingsRevision(settings) })
 }
 

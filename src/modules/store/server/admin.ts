@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { plainText } from '@/shared/text/plain'
 import { db } from '@/platform/database/prisma'
 import { contentChanged } from '@/modules/content/server/events'
@@ -268,26 +268,53 @@ export async function bulkProducts(input: { ids: unknown; action: unknown; value
 
 // ------------------------------------------------------------------ inventory
 
-export async function inventoryList(input: { q?: string; filter?: string; page?: number }) {
+export async function inventoryList(input: { q?: string; filter?: string; page?: number; productStatus?: string }) {
   const settings = await getStoreSettings()
-  const page = Math.max(1, Math.floor(Number(input.page) || 1))
   const size = 40
-  const and: Prisma.ProductWhereInput[] = [{ kind: { in: ['PHYSICAL', 'VIRTUAL'] } }]
+  const clauses = [Prisma.sql`p.kind IN ('PHYSICAL', 'VIRTUAL')`]
+  if (input.productStatus === 'active') clauses.push(Prisma.sql`p.active`)
+  if (input.productStatus === 'inactive') clauses.push(Prisma.sql`NOT p.active`)
   const q = String(input.q || '').trim().slice(0, 80)
-  if (q) and.push({ OR: [{ name: { contains: q } }, { sku: { contains: q } }, { variants: { some: { sku: { contains: q } } } }] })
-  if (input.filter === 'low') and.push({ OR: [{ stock: { gt: 0, lte: Math.max(1, settings.lowStockDefault) } }, { variants: { some: { active: true, stock: { gt: 0, lte: Math.max(1, settings.lowStockDefault) } } } }] })
-  if (input.filter === 'out') and.push({ OR: [{ stock: 0 }, { variants: { some: { active: true, stock: 0 } } }] })
-  if (input.filter === 'tracked') and.push({ OR: [{ stock: { gte: 0 } }, { variants: { some: { stock: { gte: 0 } } } }] })
-  const where = { AND: and }
-  const [rows, total, held] = await Promise.all([
-    db.product.findMany({ where, orderBy: [{ stock: 'asc' }, { name: 'asc' }], skip: (page - 1) * size, take: size, select: { id: true, name: true, image: true, sku: true, stock: true, lowStockAt: true, active: true, variants: { where: { active: true }, select: { id: true, name: true, sku: true, stock: true } } } }),
-    db.product.count({ where }),
-    db.inventoryReservation.groupBy({ by: ['productId'], where: { status: 'HELD' }, _sum: { quantity: true } }),
-  ])
-  const heldBy = new Map(held.map((row) => [row.productId, row._sum.quantity || 0]))
-  // Location-tracked items are edited per stock location; the list shows their site count read-only.
-  const tracked = await db.locationStock.findMany({ where: { productId: { in: rows.map((row) => row.id) } }, distinct: ['itemKey'], select: { itemKey: true } })
-  return { page, pages: Math.max(1, Math.ceil(total / size)), total, lowStockDefault: settings.lowStockDefault, items: rows.map((row) => ({ ...row, held: heldBy.get(row.id) || 0 })), tracked: tracked.map((row) => row.itemKey) }
+  const hasVariant = (match: Prisma.Sql) => Prisma.sql`EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = p.id AND v.active AND (${match}))`
+  if (q) {
+    const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`
+    clauses.push(Prisma.sql`(p.name ILIKE ${pattern} OR p.sku ILIKE ${pattern} OR ${hasVariant(Prisma.sql`v.name ILIKE ${pattern} OR v.sku ILIKE ${pattern}`)})`)
+  }
+  const threshold = Prisma.sql`COALESCE(NULLIF(p."lowStockAt", 0), ${settings.lowStockDefault})`
+  switch (input.filter) {
+    case 'low': clauses.push(Prisma.sql`(p.stock BETWEEN 1 AND ${threshold} OR ${hasVariant(Prisma.sql`v.stock BETWEEN 1 AND ${threshold}`)})`); break
+    case 'out': clauses.push(Prisma.sql`(p.stock = 0 OR ${hasVariant(Prisma.sql`v.stock = 0`)})`); break
+    case 'tracked': clauses.push(Prisma.sql`(p.stock >= 0 OR ${hasVariant(Prisma.sql`v.stock >= 0`)})`); break
+    case 'unlimited': clauses.push(Prisma.sql`(p.stock < 0 OR ${hasVariant(Prisma.sql`v.stock < 0`)})`); break
+  }
+  const matchingProducts = Prisma.sql`FROM "Product" p WHERE ${Prisma.join(clauses, ' AND ')}`
+  return db.$transaction(async (tx) => {
+    const [{ count }] = await tx.$queryRaw<{ count: bigint }[]>`SELECT COUNT(*) AS count ${matchingProducts}`
+    const total = Number(count)
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.floor(Number(input.page) || 1)))
+    const matches = await tx.$queryRaw<{ id: number }[]>`SELECT p.id ${matchingProducts} ORDER BY p.stock, p.name, p.id LIMIT ${size} OFFSET ${(page - 1) * size}`
+    const ids = matches.map(({ id }) => id)
+    const [rows, held, tracked] = ids.length ? await Promise.all([
+      tx.product.findMany({ where: { id: { in: ids } }, orderBy: [{ stock: 'asc' }, { name: 'asc' }, { id: 'asc' }], select: { id: true, name: true, image: true, sku: true, stock: true, lowStockAt: true, active: true, variants: { where: { active: true }, orderBy: { id: 'asc' }, select: { id: true, name: true, sku: true, stock: true } } } }),
+      tx.inventoryReservation.groupBy({ by: ['productId', 'variantId'], where: { productId: { in: ids }, status: 'HELD' }, _sum: { quantity: true } }),
+      tx.locationStock.findMany({ where: { productId: { in: ids } }, distinct: ['itemKey'], select: { itemKey: true } }),
+    ]) : [[], [], []]
+    const totalsByProduct = new Map<number, number>()
+    const reservationsByItem = new Map<string, number>()
+    for (const row of held) {
+      const quantity = row._sum.quantity || 0
+      totalsByProduct.set(row.productId, (totalsByProduct.get(row.productId) || 0) + quantity)
+      reservationsByItem.set(`${row.productId}:${row.variantId ?? 0}`, quantity)
+    }
+    const items = rows.map((row) => ({
+      ...row,
+      held: totalsByProduct.get(row.id) || 0,
+      heldDirect: reservationsByItem.get(`${row.id}:0`) || 0,
+      variants: row.variants.map((variant) => ({ ...variant, held: reservationsByItem.get(`${row.id}:${variant.id}`) || 0 })),
+    }))
+    return { page, pages, total, lowStockDefault: settings.lowStockDefault, items, tracked: tracked.map((row) => row.itemKey) }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }
 
 /**

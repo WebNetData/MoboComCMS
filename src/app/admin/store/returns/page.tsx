@@ -12,7 +12,7 @@ type Row = {
   lines: { name: string; quantity: number; image: string }[]; customerName?: string; customerPhone?: string; customer: { name: string; email: string; phone: string } | null
 }
 type Settings = { enabled: boolean; windowDays: number; cancelBefore: 'PROCESSING' | 'PACKED' | 'SHIPPED'; autoRefundCancel: boolean; requirePhotos: boolean; codeReturnDays: number; policy: string }
-type List = { tab: string; page: number; pages: number; counts: Record<string, number>; tabs: { key: string; label: string }[]; rows: Row[]; settings: Settings; settingsRevision?: string }
+type List = { tab: string; page: number; pages: number; total: number; counts: Record<string, number>; tabs: { key: string; label: string }[]; rows: Row[]; settings: Settings; settingsRevision?: string }
 
 function SettingsCard({ initial, initialRevision }: { initial: Settings; initialRevision: string }) {
   const [settings, setSettings] = useState(initial)
@@ -52,21 +52,31 @@ function Returns() {
   const tab = params.get('tab') || 'open'
   const page = Number(params.get('page')) || 1
   const q = params.get('q') || ''
+  const kind = params.get('kind') || ''
+  const age = params.get('age') || ''
+  const sort = params.get('sort') || ''
   const [search, setSearch] = useState(q)
   useEffect(() => setSearch(q), [q])
-  const { data, error, loading } = useJson<List>(`/api/admin/store/returns?${new URLSearchParams({ tab, page: String(page), ...(q ? { q } : {}) })}`)
+  const filters = { tab, q, kind, age, sort }
+  const { data, error, loading } = useJson<List>(`/api/admin/store/returns?${new URLSearchParams({ ...filters, page: String(page) })}`)
   const go = (patch: Record<string, string | number>) => {
-    const next = new URLSearchParams({ tab, ...(q ? { q } : {}) })
+    const next = new URLSearchParams(Object.entries(filters).filter(([, value]) => value))
     for (const [key, value] of Object.entries(patch)) if (value) next.set(key, String(value)); else next.delete(key)
     if (!('page' in patch)) next.delete('page')
     router.push(`/admin/store/returns?${next}`)
   }
   return <StoreShell title="لغو و مرجوعی">
-    <nav className="sa-subtabs" aria-label="وضعیت درخواست">{(data?.tabs || []).map((item) => <button key={item.key} type="button" className={item.key === tab ? 'is-active' : ''} aria-pressed={item.key === tab} onClick={() => go({ tab: item.key })}>{item.label}{data?.counts[item.key] && item.key !== 'all' ? <span className="num">{fa(data.counts[item.key])}</span> : null}</button>)}</nav>
+    <nav className="sa-subtabs" aria-label="وضعیت درخواست">{(data?.tabs || []).map((item) => <button key={item.key} type="button" className={item.key === data?.tab ? 'is-active' : ''} aria-pressed={item.key === data?.tab} onClick={() => go({ tab: item.key })}>{item.label}<span className="num">{fa(data?.counts[item.key] ?? 0)}</span></button>)}</nav>
     <form className="sa-toolbar" role="search" onSubmit={(event) => { event.preventDefault(); go({ q: search.trim() }) }}>
       <input className="input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="شمارهٔ درخواست (RMA-…) یا شمارهٔ سفارش" aria-label="جست‌وجوی درخواست" />
       <button className="btn btn-primary" type="submit">جست‌وجو</button>
     </form>
+    <div className="sa-toolbar" role="group" aria-label="فیلترهای درخواست">
+      <label className="sa-field"><span>نوع درخواست</span><select className="select" value={kind} onChange={(event) => go({ kind: event.target.value })}><option value="">همه</option><option value="RETURN">مرجوعی</option><option value="CANCEL">لغو</option></select></label>
+      <label className="sa-field"><span>زمان ثبت</span><select className="select" value={age} onChange={(event) => go({ age: event.target.value })}><option value="">همهٔ زمان‌ها</option><option value="recent">۴۸ ساعت اخیر</option><option value="older">پیش از ۴۸ ساعت اخیر</option></select></label>
+      <label className="sa-field"><span>ترتیب</span><select className="select" value={sort} onChange={(event) => go({ sort: event.target.value })}><option value="">جدیدترین</option><option value="oldest">قدیمی‌ترین</option></select></label>
+      {data && <small className="sa-sub" role="status">{fa(data.total)} درخواست</small>}
+    </div>
     {error && <Notice tone="error">{error}</Notice>}
     <div className="sa-cols rt-cols">
       <div>

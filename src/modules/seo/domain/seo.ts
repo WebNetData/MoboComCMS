@@ -105,7 +105,11 @@ export function auditContent(items: AuditItem[]): AuditIssue[] {
     if (item.words > 0 && item.words < 120 && (item.kind === 'post' || item.kind === 'page')) push('warning', 'thin-content')
     if (item.title.length > 70) push('warning', 'title-long')
     const key = item.title.trim().toLowerCase()
-    if (key) titles.set(key, [...(titles.get(key) || []), item])
+    if (key) {
+      const group = titles.get(key)
+      if (group) group.push(item)
+      else titles.set(key, [item])
+    }
   }
   for (const group of titles.values()) if (group.length > 1) for (const item of group) issues.push({ severity: 'warning', code: 'title-duplicate', kind: item.kind, title: item.title, path: item.path })
   return issues

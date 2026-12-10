@@ -1,3 +1,10 @@
+## Store returns queue verification — 2026-12-10
+
+The staff queue adds read-only filters, counts and pagination under
+`orders.manage`. The connected suite verified that filtering preserved return
+and order states. The existing PostgreSQL inspection suite passed refund,
+exchange, custody and replay checks. [Evidence](../../specs/commercial-growth/SERVICE_QUALITY.md).
+
 ## Wallet-funded subscription PR 580 closeout — 2026-12-10
 
 Local acceptance passed for the wallet-funded checkout. Independent Qwen QA found no demonstrated blocker in the reviewed source. Semgrep 1.180.0 exited 0 with zero findings and errors over the 11 byte-matched inputs. The existing browser and PostgreSQL evidence applies to the same executable source. Original Docker data and sales-off settings were verified again. The owner retains merge control. Live bank and public sale remain outside this acceptance. [Evidence](../../specs/core-magazine-commercial/funded-checkout-validation-2026-12-09.json).
