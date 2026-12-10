@@ -4,7 +4,7 @@ Connected PostgreSQL verified multi-currency cart estimates, gift and loyalty hi
 
 ## Commercial shipping readiness — 2026-12-10
 
-Connected PostgreSQL verification covers carrier and rule selection, area readiness, public physical product eligibility and exact simulator totals. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).
+Connected PostgreSQL verification covers carrier and rule selection, area readiness, public physical product eligibility and exact simulator totals. The Store launch card distinguishes saved carrier mode, active-method count and unavailable configuration. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).
 
 ## Commercial service delivery — 2026-12-10
 

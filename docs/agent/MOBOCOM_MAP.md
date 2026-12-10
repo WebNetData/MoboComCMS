@@ -4,7 +4,7 @@ The Store marketing page uses the existing stock alerts, carts, gift cards and l
 
 ## Commercial shipping readiness — 2026-12-10
 
-Shipping settings and basket simulation continue through their existing owners with focused read controls and localized input. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).
+Shipping settings and basket simulation continue through their existing owners with focused read controls and localized input. The Store launch card reads the saved carrier mode and links to that simulator. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).
 
 ## Commercial service delivery — 2026-12-10
 
