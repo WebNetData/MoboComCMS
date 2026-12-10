@@ -586,6 +586,10 @@ Content PDF2026-11-05: FUNCTIONAL — eight native Persian designs for registere
 
 # CAPABILITY_LEDGER.md
 
+The December 10 [content operations slice](../specs/commercial-growth/CONTENT_OPERATIONS.md)
+adds scoped filters and matching totals to magazine moderation, import history,
+warehouse movements and form webhook history.
+
 The December 10 [campaign workflows slice](../specs/commercial-growth/CAMPAIGN_WORKFLOWS.md)
 adds admin filtering for popup schedules, discount codes, delivery failures
 and content taxonomy without changing their public paths.

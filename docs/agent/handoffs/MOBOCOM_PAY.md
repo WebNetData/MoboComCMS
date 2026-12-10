@@ -1,3 +1,11 @@
+## Stock ledger and form webhook reports — 2026-12-10
+
+The existing stock ledger and form webhook history add read-side filters,
+result counts and pages. Tests preserved product/variant scope, quantity,
+payment event visibility and secret-free payload projections. The connected
+stock and forms delivery regressions passed.
+[Scope and evidence](../../specs/commercial-growth/CONTENT_OPERATIONS.md).
+
 ## Discount admin filters — 2026-12-10
 
 The existing discount listing reports configured channel and nominal validity

@@ -2,6 +2,11 @@ CRM engagement2026-11-07: continue [the scoped CRM handoff](CRM_ENGAGEMENT.md) f
 
 # Form builder, held work and platform safety — continue existing work
 
+The December 10 [webhook history continuation](../../specs/commercial-growth/CONTENT_OPERATIONS.md)
+adds exact event, HTTP result and time filters with matching totals. The report
+uses the existing form scope and safe projection. Connected delivery checks
+passed.
+
 ## Durable Form webhook delivery — 2026-11-27
 
 Authoritative checkout `.mobocom/forms-webhook-delivery`, branch

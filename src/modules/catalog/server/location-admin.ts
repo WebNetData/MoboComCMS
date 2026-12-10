@@ -1,7 +1,8 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { LocationError, recomputeOnline, transferStock, itemKey } from '@/modules/catalog/server/locations'
 import { lockProduct } from '@/modules/catalog/server/code-stock'
+import { latinDigits } from '@/shared/text/digits'
 
 // Admin reads and settings for stock locations (owner: catalog/server/locations for every quantity change).
 
@@ -78,11 +79,35 @@ export async function locationStockView(input: { q?: unknown; locationId?: unkno
 }
 
 /** The ledger of one item (newest first). */
-export async function itemLedger(productId: unknown, variantId: unknown) {
+export async function itemLedger(productId: unknown, variantId: unknown, filters?: URLSearchParams) {
   const pid = positiveId(productId, 'کالا'), vid = variantId ? positiveId(variantId, 'گونه') : null
-  const rows = await db.stockMovement.findMany({ where: { productId: pid, variantId: vid }, orderBy: { id: 'desc' }, take: 60, include: { location: { select: { name: true } } } })
-  const actors = await db.user.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.actorId).filter((id): id is number => !!id))] } }, select: { id: true, name: true } })
-  return rows.map((row) => ({ id: row.id, location: row.location.name, delta: row.delta, balance: row.balance, reason: row.reason, orderId: row.orderId, refType: row.refType, refId: row.refId, note: row.note, actor: actors.find((actor) => actor.id === row.actorId)?.name || '', createdAt: row.createdAt.toISOString() }))
+  const where: Prisma.StockMovementWhereInput = { productId: pid, variantId: vid }
+  const location = filters?.get('location')
+  if (location) where.locationId = positiveId(location, 'محل')
+  const reason = filters?.get('reason')
+  if (reason && /^[A-Z_]{1,24}$/.test(reason)) where.reason = reason
+  if (filters?.get('direction') === 'in') where.delta = { gt: 0 }
+  if (filters?.get('direction') === 'out') where.delta = { lt: 0 }
+  const order = latinDigits(filters?.get('order')).trim().replace(/^#/, '')
+  if (order) {
+    if (!/^\d+$/.test(order) || Number(order) > 2_147_483_647) throw new LocationError('شمارهٔ سفارش معتبر نیست')
+    where.orderId = positiveId(order, 'سفارش')
+  }
+  return db.$transaction(async (tx) => {
+    const size = filters ? 30 : 60
+    const total = filters ? await tx.stockMovement.count({ where }) : 0
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(filters?.get('page'))) || 1))
+    const rows = await tx.stockMovement.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size, include: { location: { select: { name: true } } } })
+    const actorIds = [...new Set(rows.flatMap(({ actorId }) => actorId ? [actorId] : []))]
+    const actors = new Map((await tx.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })).map(({ id, name }) => [id, name]))
+    const movements = rows.map((row) => ({
+      id: row.id, location: row.location.name, delta: row.delta, balance: row.balance, reason: row.reason,
+      orderId: row.orderId, refType: row.refType, refId: row.refId, note: row.note,
+      actor: row.actorId ? actors.get(row.actorId) || '' : '', createdAt: row.createdAt.toISOString(),
+    }))
+    return { movements, ...(filters ? { total, page, pages } : {}) }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }
 
 export async function transferItem(input: Record<string, unknown>, actorId: number | null, audit: Audit = noAudit) {

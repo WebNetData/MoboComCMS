@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Notice, Pager, fa, faDate } from '../store/shared'
+import { Notice, Pager, fa, faDate, useJson as useAdminJson } from '../store/shared'
 import { JobReport, Messages, Stats, StatusChip, post } from './report'
 import {
   ACTION_LABEL, type Analysis, type Attribute, type Destination, type DryRun, type FieldDef, type Finding, type Job, type OptionDef, type Policy, type PreviewCard, type Settings, type Template,
@@ -557,7 +557,10 @@ function History({ destinations, onOpen }: { destinations: Destination[]; onOpen
   const [page, setPage] = useState(1)
   const [adapter, setAdapter] = useState('')
   const [status, setStatus] = useState('')
-  const list = useJson<{ jobs: Job[]; pages: number; total: number }>(`/api/admin/imports?view=jobs&page=${page}&adapter=${adapter}&status=${status}`)
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({ q: '', days: '', attention: '', sort: '' })
+  const filter = (patch: Partial<typeof filters>) => { setFilters(current => ({ ...current, ...patch })); setPage(1) }
+  const list = useAdminJson<{ jobs: Job[]; page: number; pages: number; total: number }>(`/api/admin/imports?${new URLSearchParams({ view: 'jobs', ...filters, adapter, status, page: String(page) })}`)
   const [notice, setNotice] = useState('')
   async function remove(job: Job) {
     if (!window.confirm(`ورود اطلاعات #${job.id} و تاریخچهٔ رکوردهایش حذف شود؟ رکوردهای واردشده در سایت باقی می‌مانند.`)) return
@@ -566,24 +569,31 @@ function History({ destinations, onOpen }: { destinations: Destination[]; onOpen
     void list.reload()
   }
   const name = (id: string) => destinations.find((d) => d.id === id)?.label || id
-  return <section className="sa-card sa-table-wrap">
+  return <section className="sa-card" aria-label="تاریخچهٔ ورود داده" aria-busy={list.loading}>
     <div className="sa-card-head"><h3>تاریخچه{list.data ? ` (${fa(list.data.total)})` : ''}</h3>
       <div className="imp-actions">
         <select className="select" aria-label="مقصد" value={adapter} onChange={(e) => { setAdapter(e.target.value); setPage(1) }}><option value="">همهٔ مقصدها</option>{destinations.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select>
         <select className="select" aria-label="وضعیت" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="">همهٔ وضعیت‌ها</option>{['DRAFT', 'QUEUED', 'RUNNING', 'PAUSED', 'DONE', 'DONE_WITH_ERRORS', 'FAILED', 'CANCELLED', 'ROLLED_BACK'].map((s) => <option key={s} value={s}>{s}</option>)}</select>
       </div></div>
+    <form className="sa-toolbar" role="search" aria-label="فیلترهای ورود داده" onSubmit={(event) => { event.preventDefault(); filter({ q: search.trim() }) }}>
+      <label className="sa-field"><span>نام فایل یا شناسهٔ ورود</span><input type="search" className="input" maxLength={120} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      <button type="submit" className="btn btn-primary">جست‌وجو</button>
+      <label className="sa-field"><span>زمان ثبت ورود</span><select className="select" value={filters.days} onChange={(event) => filter({ days: event.target.value })}><option value="">همهٔ زمان‌ها</option><option value="1">۲۴ ساعت اخیر</option><option value="7">۷ روز اخیر</option><option value="30">۳۰ روز اخیر</option></select></label>
+      <label className="sa-field"><span>ترتیب ورودها</span><select className="select" value={filters.sort} onChange={(event) => filter({ sort: event.target.value })}><option value="">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="updated">آخرین تغییر</option></select></label>
+      <label className="sa-check"><input type="checkbox" checked={filters.attention === '1'} onChange={(event) => filter({ attention: event.target.checked ? '1' : '' })} />فقط ناموفق یا پایان‌یافته با خطا</label>
+    </form>
     {notice && <Notice tone="error">{notice}</Notice>}
     {list.error && <Notice tone="error">{list.error}</Notice>}
-    {!list.data ? <div className="sa-skeleton" style={{ height: 160 }} /> : !list.data.jobs.length ? <p className="sa-empty">هنوز ورودی انجام نشده است.</p> :
-      <table className="data sa-table"><thead><tr><th>#</th><th>مقصد</th><th>فایل</th><th>وضعیت</th><th>پیشرفت</th><th>نتیجه</th><th>تاریخ</th><th /></tr></thead>
+    {!list.data ? <div className="sa-skeleton" style={{ height: 160 }} /> : !list.data.jobs.length ? <p className="sa-empty">ورودی با این فیلترها پیدا نشد.</p> :
+      <div className="sa-table-wrap" tabIndex={0} role="region" aria-label="فهرست ورودهای منطبق"><table className="data sa-table"><thead><tr><th>#</th><th>مقصد</th><th>فایل</th><th>وضعیت</th><th>پیشرفت</th><th>نتیجه</th><th>تاریخ</th><th>عملیات</th></tr></thead>
         <tbody>{list.data.jobs.map((job) => <tr key={job.id}>
           <td className="num">{fa(job.id)}</td><td>{name(job.adapter)}</td><td dir="auto">{job.fileName}</td><td><StatusChip status={job.status} /></td>
           <td className="num">{fa(job.stats.processed || 0)} / {fa(job.total)}</td>
           <td className="num">{fa(job.stats.created || 0)} ساخت · {fa(job.stats.updated || 0)} به‌روز · {fa(job.stats.failed || 0)} خطا</td>
           <td>{faDate(job.createdAt, true)}</td>
           <td className="sp-row-actions"><button type="button" className="sa-link" onClick={() => onOpen(job.id)}>گزارش</button>{!['QUEUED', 'RUNNING', 'ROLLING_BACK'].includes(job.status) && <button type="button" className="sa-link is-danger" onClick={() => remove(job)}>حذف</button>}</td>
-        </tr>)}</tbody></table>}
-    {list.data && <Pager page={page} pages={list.data.pages} onPage={setPage} />}
+        </tr>)}</tbody></table></div>}
+    {list.data && <Pager page={list.data.page} pages={list.data.pages} onPage={setPage} />}
   </section>
 }
 

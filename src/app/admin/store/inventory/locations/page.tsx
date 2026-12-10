@@ -62,11 +62,31 @@ function Transfer({ locations, onDone }: { locations: Location[]; onDone: () => 
   </section>
 }
 
-function Ledger({ item }: { item: Item }) {
-  const { data, error } = useJson<{ movements: Movement[] }>(`/api/admin/store/stock?ledger=1&product=${item.productId}${item.variantId ? `&variant=${item.variantId}` : ''}`)
-  if (error) return <Notice tone="error">{error}</Notice>
-  if (!data) return <p className="sa-hint" role="status">در حال دریافت گردش…</p>
-  return <table><thead><tr><th>زمان</th><th>محل</th><th>شرح</th><th>تغییر</th><th>مانده</th><th>کاربر</th></tr></thead><tbody>{data.movements.map((row) => <tr key={row.id}><td>{faDate(row.createdAt, true)}</td><td>{row.location}</td><td>{REASON[row.reason] || row.reason}{row.orderId ? ` · سفارش ${row.orderId.toLocaleString('fa-IR', { useGrouping: false })}` : ''}{row.note ? ` · ${row.note}` : ''}</td><td className={`st-delta ${row.delta > 0 ? 'is-in' : row.delta < 0 ? 'is-out' : ''}`}><bdi dir="ltr">{row.delta > 0 ? '+' : ''}{fa(row.delta)}</bdi></td><td>{fa(row.balance)}</td><td>{row.actor || '—'}</td></tr>)}</tbody></table>
+function Ledger({ item, locations }: { item: Item; locations: Location[] }) {
+  const [order, setOrder] = useState('')
+  const [filters, setFilters] = useState({ order: '', location: '', reason: '', direction: '', page: '1' })
+  const query = new URLSearchParams({ ledger: '1', product: String(item.productId), ...filters, ...(item.variantId ? { variant: String(item.variantId) } : {}) })
+  const { data, error, loading } = useJson<{ movements: Movement[]; page: number; pages: number; total: number }>(`/api/admin/store/stock?${query}`)
+  const filter = (patch: Partial<typeof filters>) => setFilters(current => ({ ...current, page: '1', ...patch }))
+  return <section aria-label={`گردش ${item.name}`}>
+    <form className="sa-toolbar" role="search" aria-label="فیلترهای گردش موجودی" onSubmit={(event) => { event.preventDefault(); filter({ order: order.trim() }) }}>
+      <label className="sa-field"><span>شمارهٔ سفارش</span><input type="search" inputMode="numeric" className="input" maxLength={14} value={order} onChange={(event) => setOrder(event.target.value)} /></label>
+      <button type="submit" className="btn btn-primary btn-sm">جست‌وجو</button>
+      <label className="sa-field"><span>محل گردش</span><select className="select" value={filters.location} onChange={(event) => filter({ location: event.target.value })}><option value="">همه</option>{locations.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+      <label className="sa-field"><span>دلیل گردش</span><select className="select" value={filters.reason} onChange={(event) => filter({ reason: event.target.value })}><option value="">همه</option>{Object.entries(REASON).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label className="sa-field"><span>جهت تغییر</span><select className="select" value={filters.direction} onChange={(event) => filter({ direction: event.target.value })}><option value="">همه</option><option value="in">افزایش</option><option value="out">کاهش</option></select></label>
+      {data && !error && <small className="sa-sub" role="status">{fa(data.total)} گردش</small>}
+    </form>
+    {error && <Notice tone="error">{error}</Notice>}
+    {loading && !data && <p className="sa-hint" role="status">در حال دریافت گردش…</p>}
+    {data && !error && <div aria-busy={loading}>
+      {data.movements.length ? <table>
+        <thead><tr><th scope="col">زمان</th><th scope="col">محل</th><th scope="col">شرح</th><th scope="col">تغییر</th><th scope="col">مانده</th><th scope="col">کاربر</th></tr></thead>
+        <tbody>{data.movements.map((row) => <tr key={row.id}><td>{faDate(row.createdAt, true)}</td><td>{row.location}</td><td>{REASON[row.reason] || row.reason}{row.orderId ? ` · سفارش ${row.orderId.toLocaleString('fa-IR', { useGrouping: false })}` : ''}{row.note ? ` · ${row.note}` : ''}</td><td className={`st-delta ${row.delta > 0 ? 'is-in' : row.delta < 0 ? 'is-out' : ''}`}><bdi dir="ltr">{row.delta > 0 ? '+' : ''}{fa(row.delta)}</bdi></td><td>{fa(row.balance)}</td><td>{row.actor || '—'}</td></tr>)}</tbody>
+      </table> : <p className="sa-hint">گردشی با این فیلترها پیدا نشد.</p>}
+      <Pager page={data.page} pages={data.pages} onPage={(page) => filter({ page: String(page) })} />
+    </div>}
+  </section>
 }
 
 export default function StockLocations() {
@@ -123,7 +143,7 @@ export default function StockLocations() {
               <td className="is-num">{manager ? <input className="input st-cell cd-num" type="number" min={0} aria-label={`حاشیهٔ آنلاین ${item.name}`} value={reserves[item.productId] ?? item.reserve} onChange={(event) => setReserves({ ...reserves, [item.productId]: Math.max(0, Math.floor(Number(event.target.value) || 0)) })} /> : fa(item.reserve)}</td>
               <td><button type="button" className="btn btn-ghost btn-sm" aria-expanded={open === item.key} onClick={() => setOpen(open === item.key ? '' : item.key)}>گردش</button></td>
             </tr>
-            {open === item.key && <tr className="st-ledger"><td colSpan={columns.length + 5}><Ledger item={item} /></td></tr>}
+            {open === item.key && <tr className="st-ledger"><td colSpan={columns.length + 5}><Ledger item={item} locations={locations || []} /></td></tr>}
           </Fragment>)}</tbody>
         </table>
       </div>

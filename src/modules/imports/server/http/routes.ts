@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     if (['job','records','export'].includes(q.get('view') || '')) await service.requireJobAccess(q.get('id'), g.admin)
     switch (q.get('view') || 'destinations') {
       case 'destinations': return ok(await service.destinations(g.admin))
-      case 'jobs': return ok(await service.jobList({ adapter: q.get('adapter'), status: q.get('status'), page: q.get('page') }))
+      case 'jobs': return ok(await service.jobList(q, g.admin))
       case 'job': return ok(service.jobView(await service.getJob(q.get('id'))))
       case 'records': return ok(await service.records(await service.getJob(q.get('id')), { status: q.get('status'), page: q.get('page') }))
       case 'templates': return ok({ templates: await service.templateList(q.get('adapter')) })

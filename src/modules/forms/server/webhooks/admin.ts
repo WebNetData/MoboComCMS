@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
@@ -31,22 +32,34 @@ function canReplay(row: ReplayCandidate, targets: ReturnType<typeof endpoints>, 
     !!row.expiresAt && row.expiresAt > now && !!matchingEndpoint(targets, row.endpointKey, row.event)
 }
 
-export async function listFormWebhookDeliveries(formId: number, filter: { status?: WebhookStatus; before?: number } = {}) {
-  const [form, rows] = await Promise.all([
-    db.siteForm.findUnique({ where: { id: formId } }),
-    db.formWebhookDelivery.findMany({
-      where: { formId, status: filter.status, ...(filter.before ? { id: { lt: filter.before } } : {}) },
+export async function listFormWebhookDeliveries(
+  formId: number,
+  filter: { status?: WebhookStatus; before?: number; event?: string; eventId?: string; response?: string; days?: number } = {},
+  now = new Date(),
+) {
+  const where: Prisma.FormWebhookDeliveryWhereInput = { formId, status: filter.status, event: filter.event, eventId: filter.eventId }
+  if (filter.response === 'none') where.httpStatus = null
+  else if (filter.response && /^[2-5]xx$/.test(filter.response)) {
+    const code = Number(filter.response[0]) * 100
+    where.httpStatus = { gte: code, lt: code + 100 }
+  }
+  if (filter.days) where.createdAt = { gte: new Date(+now - filter.days * 86_400_000), lte: now }
+  const { form, total, rows } = await db.$transaction(async (tx) => {
+    const form = await tx.siteForm.findUnique({ where: { id: formId } })
+    if (!form) throw new FormsError('فرم پیدا نشد', 404)
+    const total = await tx.formWebhookDelivery.count({ where })
+    const rows = await tx.formWebhookDelivery.findMany({
+      where: { ...where, ...(filter.before ? { id: { lt: filter.before } } : {}) },
       orderBy: { id: 'desc' }, take: PAGE_SIZE + 1,
       select: {
         id: true, eventId: true, event: true, endpointKey: true, host: true, status: true, failure: true, attempts: true,
         httpStatus: true, durationMs: true, createdAt: true, updatedAt: true, nextAttemptAt: true, expiresAt: true,
         submission: { select: { status: true } },
       },
-    }),
-  ])
-  if (!form) throw new FormsError('فرم پیدا نشد', 404)
+    })
+    return { form, total, rows }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
   const targets = endpoints(parseForm(form))
-  const now = new Date()
   const page = rows.slice(0, PAGE_SIZE)
   return {
     rows: page.map(row => ({
@@ -55,7 +68,7 @@ export async function listFormWebhookDeliveries(formId: number, filter: { status
       detail: FAILURE_DETAIL[row.failure] ?? '', createdAt: row.createdAt, updatedAt: row.updatedAt,
       nextAttemptAt: row.status === 'IN_FLIGHT' ? null : row.nextAttemptAt, replayable: canReplay(row, targets, now),
     })),
-    targets: targets.map(({ index, host, enabled }) => ({ index, host, enabled })),
+    total, targets: targets.map(({ index, host, enabled }) => ({ index, host, enabled })),
     nextBefore: rows.length > PAGE_SIZE ? page[PAGE_SIZE - 1].id : null,
   }
 }

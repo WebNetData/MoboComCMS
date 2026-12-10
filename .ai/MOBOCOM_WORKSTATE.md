@@ -1,3 +1,13 @@
+## Commercial content operations — 2026-12-10
+
+Continued from merged PR #594 in `commercial-content-operations-20261210`.
+Twenty changes across magazine comments, import history, stock movements and
+form webhook history are recorded in the [content operations spec](../docs/specs/commercial-growth/CONTENT_OPERATIONS.md).
+Five connected PostgreSQL suites and TypeScript, architecture, source and
+security checks passed. The original Docker app recovered and was updated on
+port 3000. All four panels passed Edge at 1440 px light and 390 px dark
+with eight passing scoped axe scans.
+
 ## Commercial campaign workflows — 2026-12-10
 
 Continued from merged PR #593 in `commercial-campaign-workflows-20261210`.

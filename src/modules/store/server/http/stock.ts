@@ -27,7 +27,10 @@ export async function GET_stock(req: NextRequest) {
   try {
     if (p.has('locations')) return reply({ locations: await listLocations(), manager: !!await requirePerm(req, 'cms.products') })
     if (p.has('view')) return reply(await locationStockView({ q: p.get('q'), locationId: p.get('location'), page: p.get('page'), filter: p.get('filter') }))
-    if (p.has('ledger')) return reply({ movements: await itemLedger(p.get('product'), p.get('variant')) })
+    if (p.has('ledger')) {
+      const filtered = ['location', 'reason', 'direction', 'order', 'page'].some((key) => p.has(key))
+      return reply(await itemLedger(p.get('product'), p.get('variant'), filtered ? p : undefined))
+    }
     if (p.has('receipts')) return reply(await listReceipts(Number(p.get('page')) || 1))
     if (p.has('receipt')) return reply({ receipt: await receiptDetail(p.get('receipt')) })
     if (p.has('counts')) return reply({ counts: await listCounts() })

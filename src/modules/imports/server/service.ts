@@ -1,4 +1,5 @@
 import type { OptionDef } from '@/modules/imports/server/registry'
+import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { STAT_LABELS, toCsv } from '@/modules/imports/domain/report'
 import { LIMITS, type ImportSettings, type Message } from '@/modules/imports/domain/types'
@@ -9,6 +10,7 @@ import {
 import { existingFieldChoices, fieldSelection, fieldLookup } from '@/modules/imports/server/field-choices'
 import { listImporters } from '@/modules/imports/server/registry'
 import { authorizedImportActor } from '@/modules/imports/server/authority'
+import { latinDigits } from '@/shared/text/digits'
 
 /**
  * What the admin wizard and history pages call. Every function takes
@@ -163,16 +165,35 @@ export async function removeJob(job: Job) {
   await db.importJob.delete({ where: { id: job.id } })
 }
 
-export async function jobList(input: { adapter?: unknown; status?: unknown; page?: unknown }) {
-  const page = Math.max(1, Math.min(10_000, Number(input.page) || 1))
-  const where: Record<string, unknown> = {}
-  if (typeof input.adapter === 'string' && input.adapter) where.adapter = input.adapter.slice(0, 40)
-  if (typeof input.status === 'string' && input.status) where.status = input.status.slice(0, 20)
-  const [rows, total] = await Promise.all([
-    db.importJob.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * 25, take: 25 }),
-    db.importJob.count({ where }),
-  ])
-  return { jobs: rows.map((job) => { const v = jobView(job); return { ...v, dryRun: undefined, settings: undefined } }), total, page, pages: Math.max(1, Math.ceil(total / 25)) }
+export async function jobList(params: URLSearchParams, actor: Actor, now = new Date()) {
+  const adapterId = params.get('adapter')
+  const candidates = listImporters().filter((adapter) => !adapterId || adapter.id === adapterId)
+  const permitted = await Promise.all(candidates.map(async (adapter) => (
+    !adapter.permissions?.length || await authorizedImportActor(actor.id, now, adapter.id) ? adapter.id : null
+  )))
+  const where: Prisma.ImportJobWhereInput = { adapter: { in: permitted.filter((id): id is string => id !== null) } }
+  const status = params.get('status')
+  if (status) where.status = status.slice(0, 24)
+  if (params.get('attention') === '1') where.AND = { status: { in: ['FAILED', 'DONE_WITH_ERRORS'] } }
+  const q = (params.get('q') || '').trim().slice(0, 120)
+  if (q) {
+    const digits = latinDigits(q).replace(/^#/, '')
+    const id = Number(digits)
+    where.OR = [{ fileName: { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' } }]
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) where.OR.push({ id })
+  }
+  const days = Number(params.get('days'))
+  if ([1, 7, 30].includes(days)) where.createdAt = { gte: new Date(+now - days * 86_400_000), lte: now }
+  const orderBy: Prisma.ImportJobOrderByWithRelationInput[] = [{ id: params.get('sort') === 'oldest' ? 'asc' : 'desc' }]
+  if (params.get('sort') === 'updated') orderBy.unshift({ updatedAt: 'desc' })
+  return db.$transaction(async (tx) => {
+    const size = 25
+    const total = await tx.importJob.count({ where })
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
+    const rows = await tx.importJob.findMany({ where, orderBy, skip: (page - 1) * size, take: size })
+    return { jobs: rows.map((job) => ({ ...jobView(job), dryRun: undefined, settings: undefined })), total, page, pages }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
 }
 
 const RECORD_STATUSES = ['OK', 'WARNING', 'FAILED', 'ROLLED_BACK', 'ROLLBACK_CONFLICT']

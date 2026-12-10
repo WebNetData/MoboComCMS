@@ -21,7 +21,7 @@ type Delivery = {
   replayable: boolean
 }
 type Target = { index: number; host: string; enabled: boolean }
-type View = { rows: Delivery[]; targets: Target[]; nextBefore: number | null }
+type View = { rows: Delivery[]; targets: Target[]; nextBefore: number | null; total: number }
 
 const STATUS: Record<Status, string> = {
   PENDING: 'در انتظار ارسال', RETRY: 'در انتظار تلاش دوباره', IN_FLIGHT: 'در حال ارسال',
@@ -46,6 +46,8 @@ function ReplayForm({ busy, row, cancel, submit }: { busy: boolean; row: Deliver
 
 export default function WebhookDeliveries({ formId, dirty }: { formId: number; dirty: boolean }) {
   const [status, setStatus] = useState('')
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({ event: '', eventId: '', days: '', response: '' })
   const [cursors, setCursors] = useState<(number | null)[]>([null])
   const [refresh, setRefresh] = useState(0)
   const [view, setView] = useState<View | null>(null)
@@ -56,10 +58,15 @@ export default function WebhookDeliveries({ formId, dirty }: { formId: number; d
   const [busy, setBusy] = useState(false)
   const [replayId, setReplayId] = useState<number | null>(null)
   const before = cursors[cursors.length - 1]
+  const filter = (patch: Partial<typeof filters>) => {
+    setFilters(current => ({ ...current, ...patch }))
+    setCursors([null])
+    setReplayId(null)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ formId: String(formId) })
+    const params = new URLSearchParams({ formId: String(formId), ...filters })
     if (status) params.set('status', status)
     if (before !== null) params.set('before', String(before))
     setLoading(true)
@@ -76,7 +83,7 @@ export default function WebhookDeliveries({ formId, dirty }: { formId: number; d
       .catch((failure: unknown) => { if (!controller.signal.aborted) { setView(null); setError(failure instanceof Error ? failure.message : 'دریافت تاریخچه ممکن نشد') } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [formId, status, before, refresh, dirty])
+  }, [formId, status, before, refresh, dirty, filters])
 
   async function command(body: Record<string, unknown>) {
     setBusy(true)
@@ -117,13 +124,18 @@ export default function WebhookDeliveries({ formId, dirty }: { formId: number; d
 
     <section className="sa-card" aria-labelledby="webhook-history-title" aria-busy={loading}>
       <header className="sa-card-head"><h2 id="webhook-history-title">تاریخچهٔ ارسال‌ها</h2><button type="button" className="btn btn-ghost btn-sm" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>تازه‌سازی</button></header>
-      <label className="sa-field"><span>وضعیت</span><select className="input" value={status} onChange={(event) => { setStatus(event.target.value); setCursors([null]); setReplayId(null) }}>
-        <option value="">همهٔ وضعیت‌ها</option>
-        {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
+      <form className="sa-toolbar" role="search" aria-label="فیلترهای تاریخچهٔ وب‌هوک" onSubmit={(event) => { event.preventDefault(); filter({ eventId: search.trim() }) }}>
+        <label className="sa-field"><span>شناسهٔ دقیق رویداد</span><input type="search" dir="ltr" className="input" maxLength={36} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <button type="submit" className="btn btn-primary btn-sm">جست‌وجو</button>
+        <label className="sa-field"><span>وضعیت ارسال</span><select className="select" value={status} onChange={(event) => { setStatus(event.target.value); setCursors([null]); setReplayId(null) }}><option value="">همه</option>{Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="sa-field"><span>نوع رویداد وب‌هوک</span><select className="select" value={filters.event} onChange={(event) => filter({ event: event.target.value })}><option value="">همه</option>{Object.entries(EVENT).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="sa-field"><span>گروه پاسخ HTTP</span><select className="select" value={filters.response} onChange={(event) => filter({ response: event.target.value })}><option value="">همه</option><option value="none">بدون پاسخ ثبت‌شده</option>{['2xx', '3xx', '4xx', '5xx'].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label className="sa-field"><span>زمان ثبت ارسال</span><select className="select" value={filters.days} onChange={(event) => filter({ days: event.target.value })}><option value="">همه</option><option value="1">۲۴ ساعت اخیر</option><option value="7">۷ روز اخیر</option><option value="30">۳۰ روز اخیر</option></select></label>
+        {view && !loading && <small className="sa-sub" role="status">{fa(view.total)} ارسال</small>}
+      </form>
       {notice && <p className="sa-notice is-ok" role="status">{notice}</p>}
       {error && <p className="sa-notice is-error" role="alert">{error}</p>}
-      {loading ? <p role="status">در حال دریافت تاریخچه…</p> : view && !view.rows.length ? <p className="sa-hint">ارسالی با این وضعیت پیدا نشد.</p> : null}
+      {loading ? <p role="status">در حال دریافت تاریخچه…</p> : view && !view.rows.length ? <p className="sa-hint">ارسالی با این فیلترها پیدا نشد.</p> : null}
       {!loading && view?.rows.map((row) => <article className={`fa-item ${styles.delivery}`} key={row.id}>
         <div className={styles.rowHead}><h3>{EVENT[row.event]} · {STATUS[row.status]}</h3><span dir="ltr">{row.host}</span></div>
         <dl className={styles.details}>
