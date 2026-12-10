@@ -1,11 +1,12 @@
 import { db } from '@/platform/database/prisma'
+import { Prisma } from '@prisma/client'
 import { listUserTemplates } from '@/modules/site/server/builder'
 import { logEvent } from '@/platform/observability/logger'
 import type { AuthedUser } from '@/modules/identity/server/access'
 import { sectionsOf, SITE_SECTIONS } from '@/modules/identity/domain/sections'
 import { ALL_PERMISSIONS } from '@/modules/identity/rbac'
 import { siteGroupCatalog, siteGroupsOf } from '@/modules/account/server/site-groups'
-import { isDue, isLive, matchesAudience, normalizePopup, parseIds, type PopupViewer, type ServedPopup } from '@/modules/popups/domain/popups'
+import { POPUP_AUDIENCES, isDue, isLive, matchesAudience, normalizePopup, parseIds, type PopupViewer, type ServedPopup } from '@/modules/popups/domain/popups'
 import { popupPresentation } from '@/modules/popups/domain/campaigns'
 
 type Row = Awaited<ReturnType<typeof db.sitePopup.findMany>>[number]
@@ -84,20 +85,44 @@ export async function builderPopupDesign(user: AuthedUser | null, id: number, no
 
 // ------------------------------------------------------------------ admin
 
-export async function adminPopups() {
-  const [rows, totals, groups, templates] = await Promise.all([
-    db.sitePopup.findMany({ orderBy: [{ updatedAt: 'desc' }] }),
-    db.sitePopupSeen.groupBy({ by: ['popupId'], _sum: { views: true }, _count: { _all: true } }),
+export async function adminPopups(filters?: URLSearchParams, now = new Date()) {
+  const where: Prisma.SitePopupWhereInput = {}
+  const q = filters?.get('q')?.trim().slice(0, 120).replace(/[\\%_]/g, '\\$&')
+  if (q) where.title = { contains: q, mode: 'insensitive' }
+  const audience = filters?.get('audience')
+  if (audience && POPUP_AUDIENCES.some((option) => option.id === audience)) where.audience = audience
+  const timing = filters?.get('timing')
+  const unexpired = { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }
+  if (timing === 'DRAFT' || timing === 'PAUSED') where.status = timing
+  if (timing === 'SCHEDULED') Object.assign(where, { status: 'ACTIVE', startsAt: { gt: now }, AND: [unexpired] })
+  if (timing === 'LIVE') Object.assign(where, { status: 'ACTIVE', AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, unexpired] })
+  if (timing === 'ENDED') Object.assign(where, { status: 'ACTIVE', endsAt: { lte: now } })
+  const orderBy: Prisma.SitePopupOrderByWithRelationInput[] = [{ updatedAt: 'desc' }, { id: 'desc' }]
+  if (filters?.get('sort') === 'priority') orderBy.unshift({ priority: 'desc' })
+  const [report, groups, templates] = await Promise.all([
+    db.$transaction(async (tx) => {
+      const size = 25
+      const total = await tx.sitePopup.count({ where })
+      const pages = Math.max(1, Math.ceil(total / size))
+      const page = Math.min(pages, Math.max(1, Math.trunc(Number(filters?.get('page'))) || 1))
+      const rows = await tx.sitePopup.findMany({ where, orderBy, ...(filters ? { skip: (page - 1) * size, take: size } : {}) })
+      const totals = await tx.sitePopupSeen.groupBy({
+        by: ['popupId'], where: { popupId: { in: rows.map((row) => row.id) } }, _sum: { views: true }, _count: { _all: true },
+      })
+      return { rows, totals, page, pages, total }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }),
     siteGroupCatalog(),
     listUserTemplates().catch(() => []),
   ])
-  const sum = new Map(totals.map((row) => [row.popupId, row]))
+  const sum = new Map(report.totals.map((row) => [row.popupId, row]))
   return {
     groups, sections: SITE_SECTIONS.map((section) => ({ id: section.id, label: section.label })),
     templates: templates.map((template) => ({ id: template.id, name: template.name })),
-    popups: rows.map((row) => ({
+    ...(filters ? { page: report.page, pages: report.pages, total: report.total } : {}),
+    popups: report.rows.map((row) => ({
       ...row, presentation: popupPresentation(row.presentation), groupIds: parseIds<string>(row.groupIds), sections: parseIds<string>(row.sections),
       memberViews: sum.get(row.id)?._sum.views ?? 0, people: sum.get(row.id)?._count._all ?? 0,
+      ...(filters ? { timing: row.status !== 'ACTIVE' ? row.status : isLive(row, now) ? 'LIVE' : row.endsAt && row.endsAt <= now ? 'ENDED' : 'SCHEDULED' } : {}),
     })),
   }
 }

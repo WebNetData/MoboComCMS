@@ -1,3 +1,11 @@
+## Discount admin filters — 2026-12-10
+
+The existing discount listing reports configured channel and nominal validity
+using stored fields. The connected checkout and omnichannel checks passed
+channel eligibility, shared coupon capacity, amount conversion and reservation
+compatibility. Checkout and settlement actions stay with their existing owners.
+[Scope and evidence](../../specs/commercial-growth/CAMPAIGN_WORKFLOWS.md).
+
 ## Store returns queue verification — 2026-12-10
 
 The staff queue adds read-only filters, counts and pagination under

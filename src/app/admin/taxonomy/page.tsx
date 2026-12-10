@@ -4,6 +4,7 @@ import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from '@/platform/routing/navigation'
 import { LEGACY_SOURCES, TAXONOMIES, TAXONOMY_INFO, descendants, flatten, isTaxonomy, type Taxonomy } from '@/modules/taxonomy/domain/taxonomy'
 import { TERM_FACETS } from '@/modules/taxonomy/domain/projection'
+import { filterAdminTree } from '@/modules/taxonomy/domain/admin-tree'
 
 type Node = {
   facet: string; id: number; parentId: number | null; slug: string; name: string; sortOrder: number; description: string; icon: string; image: string
@@ -18,16 +19,19 @@ function TaxonomyManager() {
   const router = useRouter()
   const taxonomy: Taxonomy = isTaxonomy(params.get('tax')) ? (params.get('tax') as Taxonomy) : 'software'
   const [tree, setTree] = useState<Node[] | null>(null)
+  const [filters, setFilters] = useState({ q: '', menu: '', seo: false, empty: false })
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const flat = useMemo(() => (tree ? flatten(tree) : []), [tree])
+  const visible = useMemo(() => filterAdminTree(tree || [], filters), [tree, filters])
   const api = `/api/admin/taxonomy?tax=${taxonomy}`
 
   const call = useCallback(async (init: RequestInit & { url?: string }, success?: string) => {
     setBusy(true); setMessage(null)
     const response = await fetch(init.url || api, { cache: 'no-store', ...init, headers: { 'Content-Type': 'application/json' } }).catch(() => null)
     const body = await response?.json().catch(() => null)
+    if (init.signal?.aborted) return null
     setBusy(false)
     if (!response?.ok) { setMessage({ text: body?.error || 'انجام نشد؛ دوباره تلاش کنید', error: true }); return null }
     if (body?.tree) setTree(body.tree)
@@ -35,7 +39,12 @@ function TaxonomyManager() {
     return body
   }, [api])
 
-  useEffect(() => { setTree(null); setDraft(null); void call({ method: 'GET' }) }, [call])
+  useEffect(() => {
+    const controller = new AbortController()
+    setTree(null); setDraft(null)
+    void call({ method: 'GET', signal: controller.signal })
+    return () => controller.abort()
+  }, [call])
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
@@ -77,6 +86,7 @@ function TaxonomyManager() {
         <bdi className="tx-slug" dir="auto">{node.slug}</bdi>
         <span className="tx-count" title="محتوای منتشرشده (با زیردسته‌ها)">{node.count.toLocaleString('fa-IR')}</span>
         {!node.inMenu && <span className="tx-flag">خارج از منو</span>}
+        {!visible.matchedIds.has(node.id) && <span className="tx-flag">مسیر دسته</span>}
         <span className="tx-actions">
           <button type="button" className="tx-icon" aria-label={`بالا بردن ${node.name}`} disabled={busy || index === 0} onClick={() => void move(node, -1)}>↑</button>
           <button type="button" className="tx-icon" aria-label={`پایین بردن ${node.name}`} disabled={busy || index === siblings.length - 1} onClick={() => void move(node, 1)}>↓</button>
@@ -105,8 +115,15 @@ function TaxonomyManager() {
             <button type="button" className="sh-btn sh-btn-ghost" disabled={busy} onClick={() => void call({ method: 'POST', body: JSON.stringify({ action: 'recount' }) }, 'شمارش به‌روز شد')}>شمارش دوباره</button>
           </div>
         </header>
-        {tree === null ? <div className="sh-skeleton" aria-busy="true" /> : tree.length ? <ul className="tx-tree">{tree.map(row)}</ul> : <div className="sh-empty is-compact">
-          <p>هنوز دسته‌ای برای {info.item} ساخته نشده. دستهٔ اصلی بسازید یا با «ساخت از اطلاعات فعلی» درخت را از داده‌های موجود بسازید.</p>
+        <div className="sa-toolbar" role="group" aria-label="فیلترهای دسته‌بندی">
+          <label className="sa-field"><span>نام یا نامک دسته</span><input type="search" className="input" maxLength={100} value={filters.q} onChange={(event) => setFilters({ ...filters, q: event.target.value })} /></label>
+          <label className="sa-field"><span>نمایش در منو</span><select className="select" value={filters.menu} onChange={(event) => setFilters({ ...filters, menu: event.target.value })}><option value="">همه</option><option value="visible">در منو</option><option value="hidden">خارج از منو</option></select></label>
+          <label className="sa-check"><input type="checkbox" checked={filters.seo} onChange={(event) => setFilters({ ...filters, seo: event.target.checked })} />عنوان یا توضیح سئو ناقص</label>
+          <label className="sa-check"><input type="checkbox" checked={filters.empty} onChange={(event) => setFilters({ ...filters, empty: event.target.checked })} />بدون محتوای منتشرشده</label>
+          {tree && <small className="sa-sub" role="status">{visible.matchedIds.size.toLocaleString('fa-IR')} دسته</small>}
+        </div>
+        {tree === null ? <div className="sh-skeleton" aria-busy={!message} /> : visible.tree.length ? <ul className="tx-tree">{visible.tree.map(row)}</ul> : <div className="sh-empty is-compact">
+          <p>{tree.length ? 'دسته‌ای با این فیلترها پیدا نشد.' : `هنوز دسته‌ای برای ${info.item} ساخته نشده است.`}</p>
         </div>}
       </section>
 

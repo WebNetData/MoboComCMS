@@ -657,6 +657,9 @@ Keep this file concise. Record only durable architecture facts that prevent repe
 
 ## Modules
 
+The admin popup, discount, notification failure and taxonomy views extend their
+existing owners. See [commercial campaign workflows](../specs/commercial-growth/CAMPAIGN_WORKFLOWS.md).
+
 The Store purchase and brand queues, Mail campaign queue, and Media library
 retain their owners and have locally verified query workflows described in
 [commercial catalog operations](../specs/commercial-growth/CATALOG_OPERATIONS.md).
