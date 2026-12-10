@@ -43,6 +43,11 @@ async function main(){
    const provider=require('./repository-platform-real/mellat-fixture.cjs').readState(c)
    console.log(JSON.stringify({users:Object.fromEntries(Object.entries(state.users).map(([k,v])=>[k,v.id])),invoices,topups,payments,accounts,provider,adminCredits:await db.walletTx.count({where:{type:'ADMIN_CREDIT'}})},(_,v)=>typeof v==='bigint'?v.toString():v));return
   }
+  if(action==='credit-hosted-delivery-test-wallet'){
+   assert.equal(await db.walletTx.count(),0,'unused owned database required')
+   const credit=await wallet.moveWallet({userId:state.users.monthly.id,currency:'IRT',amount:'16000000',type:'ADMIN_CREDIT',idempotencyKey:'owned-hosted-delivery-'+c.nonce})
+   assert(credit.ok);console.log(JSON.stringify({syntheticCreditToman:'16000000'}));return
+  }
   if(action==='bind-monthly-site'||action==='monthly-site-state'){
    const license=await db.repoLicense.findFirst({where:{userId:state.users.monthly.id,product:{slug:'mobocom-core-magazine'}}})
    assert(license);const site='license-state.example.invalid',where={licenseId_site:{licenseId:license.id,site}}
