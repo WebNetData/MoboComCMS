@@ -6,6 +6,8 @@ Shipping settings and basket simulation continue through their existing owners w
 
 The Site services view uses the existing Forms and Store projections. Download triage adds bounded read views to the existing reports and health routes. [Scope and local evidence](../specs/commercial-growth/SERVICE_DELIVERY.md).
 
+Store feed settings and saved product previews continue through the existing Store feed owner. [Scope and local evidence](../specs/commercial-growth/FEED_READINESS.md).
+
 ## Commercial discovery operations — 2026-12-10
 
 The existing Ads, Cinema and Music owners serve four Admin desks with focused lookup and filtering. [Scope and local evidence](../specs/commercial-growth/DISCOVERY_OPERATIONS.md).

@@ -93,6 +93,7 @@ const CHECKS = [
   'commercial-growth',
   'commercial-service-quality',
   'commercial-service-delivery',
+  'commercial-feed-readiness',
   'commercial-catalog-operations',
   'commercial-campaign-workflows',
   'commercial-content-operations',
