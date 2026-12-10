@@ -13,13 +13,13 @@ export default function UnifiedHero({ section, site, locale, data }: HomeProps) 
   const featured = data.showcase.find(item => item.kind === 'cinema' && item.image && live(item.href))
     ?? data.showcase.find(item => item.kind !== 'forum' && (item.image || item.cover) && live(item.href))
   const artwork = featured && (featured.image || featured.cover)
-  const title = T(section.title).split('\n').map(line => line.trim()).filter(Boolean)
+  const [title, ...detail] = T(section.title).split('\n').map(line => line.trim()).filter(Boolean)
 
   return <section className="mu-hero mb-container" id={section.id} aria-labelledby={`${section.id}-title`}>
     <div className="mu-lead">
       <div className="mu-intro">
         {T(section.eyebrow) && <p className="mu-eyebrow"><span aria-hidden="true" />{T(section.eyebrow)}</p>}
-        <h1 id={`${section.id}-title`}>{title.map((line, index) => <span key={index}>{line}</span>)}</h1>
+        <h1 id={`${section.id}-title`}>{title || site.brand}{detail.length > 0 && <span>{detail.join('\n')}</span>}</h1>
         {T(section.description) && <p className="mu-description">{T(section.description)}</p>}
         {live('/search') && <form className="mu-search mbx-search" action="/search" role="search" aria-label={L('جست‌وجو در موبوکام', 'Search MoboCom')}>
           <Icon name="search" size={21} />

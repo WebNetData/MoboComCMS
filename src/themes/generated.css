@@ -1432,8 +1432,25 @@ html[data-design="mobocom-unified"] .mb-navbar-inner { column-gap: 6px; }
 html[data-design="mobocom-unified"] .mb-nav-entry { border-radius: var(--mu-radius-small); }
 html[data-design="mobocom-unified"] .mb-nav-entry[aria-current="page"] { background: var(--mu-wash); }
 
-.mu-hero {
-  padding-block: clamp(24px, 4vw, 58px) clamp(36px, 6vw, 86px);
+.mu-home #main-content .mu-hero {
+  padding-block: clamp(10px, 2.4vw, 34px) clamp(28px, 4vw, 64px);
+  color: var(--text);
+  background: transparent;
+}
+
+.mu-home .mb-home[data-presentation="universe"] {
+  --muv-accent: var(--accent-ink);
+  padding-block-start: 16px;
+}
+
+html[data-theme="dark"] .mu-home .mb-home[data-presentation="universe"] {
+  --bg: var(--site-bg);
+  --card: var(--site-surface);
+  --bg-soft: var(--site-surface);
+  --text: var(--site-text);
+  --muted: var(--site-muted);
+  --border: var(--site-border);
+  --accent-ink: var(--site-accent-ink, var(--primary));
 }
 
 .mu-lead {
@@ -1467,8 +1484,7 @@ html[data-design="mobocom-unified"] .mb-nav-entry[aria-current="page"] { backgro
 .mu-eyebrow { display: flex; align-items: center; gap: .55rem; margin-block: 0 16px; color: var(--accent-ink); font-size: .86rem; font-weight: 750; }
 .mu-eyebrow > span { inline-size: 8px; block-size: 8px; flex: none; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 4px var(--mu-wash); }
 .mu-intro h1 { margin: 0; color: var(--text); font-size: clamp(2.15rem, 4.4vw, 4.5rem); font-weight: 900; line-height: 1.29; overflow-wrap: anywhere; text-wrap: balance; }
-.mu-intro h1 span { display: block; }
-.mu-intro h1 span + span { color: var(--accent-ink); }
+.mu-intro h1 span { display: block; color: var(--accent-ink); white-space: pre-line; }
 .mu-description { max-inline-size: 47ch; margin-block: 20px 24px; color: var(--muted); font-size: clamp(.95rem, 1.45vw, 1.14rem); line-height: 1.9; }
 
 .mu-intro .mu-search {
