@@ -1,26 +1,46 @@
 import { NextRequest } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { err, ok } from '@/platform/http/response'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { auditAdmin } from '@/platform/audit/server'
 import { queueCommentNotification } from '@/modules/journal/server/comment-notification-intents'
 import { completeOwnerCase, reopenOwnerCase } from '@/modules/moderation/server/cases'
+import { latinDigits } from '@/shared/text/digits'
 
 export async function GET(req: NextRequest) {
   const guard = await adminGuard(req, 'journal', ['cms.posts'])
   if ('response' in guard) return guard.response
-  const status = req.nextUrl.searchParams.get('status') || 'PENDING'
+  const params = req.nextUrl.searchParams
+  const status = params.get('status') || 'PENDING'
   if (!['PENDING', 'APPROVED', 'REJECTED', 'ALL'].includes(status)) return err('invalid status')
-  const requested = Number(req.nextUrl.searchParams.get('page') || 1)
-  const page = Number.isSafeInteger(requested) ? Math.min(1000, Math.max(1, requested)) : 1
   // Placeholders of comments their authors deleted hold no text and are not moderated.
-  const where = status === 'ALL' ? { status: { not: 'DELETED' } } : { status }
-  const [total, comments] = await Promise.all([db.postComment.count({ where }), db.postComment.findMany({
-    where,
-    orderBy: { createdAt: 'desc' }, skip: (page - 1) * 30, take: 30,
-    include: { post: { select: { slug: true, title: true, titleEn: true } }, user: { select: { name: true, email: true } } },
-  })])
-  return ok({ comments: comments.map(({ id, body, status, createdAt, post, user, parentId }) => ({ id, body, status, createdAt, post, user, parentId })), total, page, pages: Math.max(1, Math.ceil(total / 30)) })
+  const where: Prisma.PostCommentWhereInput = status === 'ALL' ? { status: { not: 'DELETED' } } : { status }
+  const literal = (value: string) => ({ contains: value.replace(/[\\%_]/g, '\\$&'), mode: Prisma.QueryMode.insensitive })
+  const q = (params.get('q') || '').trim().slice(0, 100)
+  if (q) {
+    const digits = latinDigits(q).replace(/^#/, '')
+    const id = Number(digits)
+    where.OR = [{ body: literal(q) }]
+    if (/^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647) where.OR.push({ id })
+  }
+  const article = (params.get('article') || '').trim().slice(0, 100)
+  if (article) where.post = { OR: [{ title: literal(article) }, { titleEn: literal(article) }, { slug: literal(article) }] }
+  if (params.get('thread') === 'root') where.parentId = null
+  if (params.get('thread') === 'reply') where.parentId = { not: null }
+  const direction = params.get('sort') === 'oldest' ? 'asc' : 'desc'
+  const result = await db.$transaction(async (tx) => {
+    const size = 30
+    const total = await tx.postComment.count({ where })
+    const pages = Math.max(1, Math.ceil(total / size))
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
+    const comments = await tx.postComment.findMany({
+      where, orderBy: [{ createdAt: direction }, { id: direction }], skip: (page - 1) * size, take: size,
+      select: { id: true, body: true, status: true, createdAt: true, parentId: true, post: { select: { slug: true, title: true, titleEn: true } }, user: { select: { name: true, email: true } } },
+    })
+    return { comments, total, page, pages }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
+  return ok(result)
 }
 
 export async function PATCH(req: NextRequest) {

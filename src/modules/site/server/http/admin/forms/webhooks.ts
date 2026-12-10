@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { moduleGuard } from '@/extensions/server/modules'
 import { requirePerm } from '@/modules/identity/server/access'
-import { FormsError } from '@/modules/forms/domain/forms'
+import { FormsError, WEBHOOK_EVENTS } from '@/modules/forms/domain/forms'
 import { listFormWebhookDeliveries, replayFormWebhook, testFormWebhook, WEBHOOK_STATUSES } from '@/modules/forms/server/webhooks'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { err, ok } from '@/platform/http/response'
@@ -17,8 +17,14 @@ export async function GET(req: NextRequest) {
   const formId = Number(query.get('formId'))
   const before = query.has('before') ? Number(query.get('before')) : undefined
   const status = WEBHOOK_STATUSES.find(value => value === query.get('status'))
+  const event = query.get('event') || undefined
+  const eventId = query.get('eventId')?.trim().toLowerCase() || undefined
+  const response = query.get('response') || undefined
+  const days = Number(query.get('days')) || undefined
   if (!isId(formId) || (before !== undefined && !isId(before)) || (query.has('status') && !status)) return err('فیلتر تاریخچهٔ ارسال معتبر نیست')
-  try { return ok(await listFormWebhookDeliveries(formId, { status, before })) } catch (error) { return failure(error) }
+  if (event && ![...WEBHOOK_EVENTS, 'test'].includes(event) || eventId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(eventId)
+    || response && !['2xx', '3xx', '4xx', '5xx', 'none'].includes(response) || query.get('days') && ![1, 7, 30].includes(days ?? 0)) return err('فیلتر تاریخچهٔ ارسال معتبر نیست')
+  try { return ok(await listFormWebhookDeliveries(formId, { status, before, event, eventId, response, days })) } catch (error) { return failure(error) }
 }
 
 export async function POST(req: NextRequest) {
