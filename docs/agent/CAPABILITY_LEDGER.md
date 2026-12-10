@@ -1,3 +1,7 @@
+## Commercial shipping readiness — 2026-12-10
+
+Connected PostgreSQL verification covers carrier and rule selection, area readiness, public physical product eligibility and exact simulator totals. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).
+
 ## Commercial service delivery — 2026-12-10
 
 Connected PostgreSQL verification covers store and form service scope, download report aggregation, observation filters and the absence of probes or jobs on the observation read. [Scope and local evidence](../specs/commercial-growth/SERVICE_DELIVERY.md).

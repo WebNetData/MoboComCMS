@@ -1,3 +1,7 @@
+## Commercial shipping readiness — 2026-12-10
+
+Carrier, area and free-rule controls are read-side views of the shipping settings draft. The basket simulator sends validated numeric input to the existing calculation. [Scope and local evidence](../../specs/commercial-growth/SHIPPING_READINESS.md).
+
 ## Delivery areas and independent packages — 2026-12-02
 
 Owner authorized the full shipping pack and complements. Authoritative checkout:

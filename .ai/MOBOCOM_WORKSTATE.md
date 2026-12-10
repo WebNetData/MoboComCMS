@@ -1,3 +1,7 @@
+## Commercial shipping readiness — 2026-12-10
+
+The existing shipping settings page exposes controls for carriers, delivery areas and free-shipping rules. The basket simulator has localized lookup and validation. [Scope and local evidence](../docs/specs/commercial-growth/SHIPPING_READINESS.md).
+
 ## Commercial service delivery — 2026-12-10
 
 The existing Forms and Store service desks have independent filters. The download report and health desks query stored rows with scoped filters and bounded pages. [Scope and local evidence](../docs/specs/commercial-growth/SERVICE_DELIVERY.md).

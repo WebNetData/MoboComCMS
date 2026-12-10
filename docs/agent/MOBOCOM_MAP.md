@@ -1,3 +1,7 @@
+## Commercial shipping readiness — 2026-12-10
+
+Shipping settings and basket simulation continue through their existing owners with focused read controls and localized input. [Scope and local evidence](../specs/commercial-growth/SHIPPING_READINESS.md).
+
 ## Commercial service delivery — 2026-12-10
 
 The Site services view uses the existing Forms and Store projections. Download triage adds bounded read views to the existing reports and health routes. [Scope and local evidence](../specs/commercial-growth/SERVICE_DELIVERY.md).
