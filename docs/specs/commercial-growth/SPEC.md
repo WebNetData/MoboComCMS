@@ -1,0 +1,57 @@
+# Commercial growth and daily operations
+
+1. Ads owns its campaign ID and counted clicks. Placements and shared links use
+   `mobocom-ads:c<ID>` and `mobocom-ads-link:c<ID>` respectively. Analytics reuses paid invoice cohorts and exact net.
+   Approved staff record spend by UTC day and currency separately from
+   advertising receipts. Missing inputs remain unknown.
+2. The campaign detail builds same-site UTM URLs from the existing campaign ID.
+3. Fulfillment scans stalled paid Store orders and alerts the current eligible
+   staff owner. The existing private order timeline records reviewed outcomes.
+4. Support scans unanswered initial-response deadlines and escalates overdue
+   tickets to an eligible manager using protected inbox notices.
+5. CRM verifies the linked settled sale at disposition time, retains its
+   existing versioned stage transition and can add a linked follow-up.
+6. Store uses confirmed delivery and current consent for a bounded, deduplicated
+   inbox invitation. Refunded, returning, open-ticket and ineligible accounts
+   are excluded.
+7. Store reports exact by-product net for attributable direct-order facts, with
+   known stock and shipment costs, unknown lines and unallocated amounts shown.
+8. Analytics and Support show aggregate search gaps alongside scoped open
+   demand. They remain different signals and expose no supporter identity.
+9. Site inspects stored Builder blocks and shows effective share metadata,
+   under the existing Page authorization and without fetching remote targets.
+10. Reporting extends the current workdesk with today’s sales, fulfillment,
+    response deadlines and editorial schedule, each with canonical permission.
+
+Acceptance includes denied permissions, disabled modules, empty states,
+separate currencies, exact refund arithmetic, stale claims, no duplicate
+notices, and real Admin navigation in the existing local Docker application.
+
+## Operation and rollback
+
+- The ad report uses 30 UTC days. Each spend amount is an audited daily
+  record for one campaign currency. Placement order-to-click rate excludes
+  purchases tagged with shared links. Costs apply only where recorded.
+- The product report subtracts settled reversals from the invoice cohort.
+  Delivery costs use recorded carrier costs in the same currency. For
+  multi-product orders, the report displays the unallocated totals. Where
+  tax and refunds cannot be disentangled or costs are incomplete, contribution
+  is unknown.
+- The existing background scheduler checks Store and Support every five
+  minutes when it owns background work. Notices use the inbox and create no
+  SMS, email, or push deliveries. Delivery invitations require current
+  marketing consent, a confirmed delivery between one and fourteen days old,
+  and no linked open ticket or active/settled return.
+- The CRM migration widens the follow-up context constraint to accept Store
+  order references and validates existing rows. Code can roll back with the
+  wider constraint retained. The change needs no new Prisma fields.
+
+## Executed verification
+
+- Ten connected suites passed in disposable PostgreSQL without a project
+  environment file. A focused rerun covered mixed carts including a canceled
+  line, current consent, notification deduplication, and the CRM constraint.
+- TypeScript, source, architecture, security, audit, schema parity, and money
+  checks passed. The scoped page checklist passed axe in Edge.
+- The existing local application applied the constraint after a PostgreSQL
+  backup, synchronized 32 source paths, and passed readiness on port 3000.

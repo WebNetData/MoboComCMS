@@ -3,6 +3,10 @@ import { err, ok } from '@/platform/http/response'
 import { auditAdmin } from '@/platform/audit/server'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { AdsError } from '@/modules/ads/domain/ads'
+import { currentAdminHasPermission } from '@/modules/identity/server/access'
+import { isModuleEnabled } from '@/extensions/server/modules'
+import { originIsThisSite } from '@/platform/http/origin-policy'
+import { campaignPerformance, saveCampaignSpend } from '@/modules/ads/server/performance'
 import { flushAdStats, getAdsConfig, saveAdsConfig } from '@/modules/ads/server/serving'
 import {
   adsOverview, campaignCsv, deleteCampaign, deleteCreative, deletePackage, deletePlacement, getCampaign, listAdvertisers, listCampaigns, listPackages, listPlacements,
@@ -10,6 +14,7 @@ import {
 } from '@/modules/ads/server/manage'
 
 const PERMS = ['ads.manage', 'settings.manage']
+const canReadPerformance = (actor: Parameters<typeof currentAdminHasPermission>[0]) => currentAdminHasPermission(actor, 'analytics.view') && currentAdminHasPermission(actor, 'orders.manage')
 const idOf = (value: unknown) => { const id = Number(value); return Number.isSafeInteger(id) && id > 0 ? id : 0 }
 const failure = (error: unknown) => {
   if (error instanceof AdsError) return err(error.message, error.status, error.meta)
@@ -25,6 +30,11 @@ export async function GET(req: NextRequest) {
     switch (q.get('view') || 'overview') {
       case 'campaigns': return ok(await listCampaigns({ status: q.get('status') || '', q: q.get('q') || '', advertiserId: idOf(q.get('advertiserId')), page: Number(q.get('page')) || 1 }))
       case 'campaign': return ok(await getCampaign(idOf(q.get('id'))))
+      case 'performance': {
+        if (!canReadPerformance(guard.admin)) return err('دسترسی گزارش فروش لازم است', 403)
+        if (!await isModuleEnabled('analytics') || !await isModuleEnabled('store')) return err('تحلیل یا فروشگاه غیرفعال است', 404)
+        return Response.json(await campaignPerformance(idOf(q.get('id'))), { headers: { 'cache-control': 'private, no-store' } })
+      }
       case 'placements': return ok({ placements: await listPlacements() })
       case 'advertisers': return ok({ advertisers: await listAdvertisers(q.get('q') || '') })
       case 'packages': return ok({ packages: await listPackages(), placements: (await listPlacements()).map((p) => ({ key: p.key, name: p.name, width: p.width, height: p.height })) })
@@ -51,6 +61,12 @@ export async function POST(req: NextRequest) {
   const audit = (action: string, targetId: string | number, metadata: Record<string, unknown> = {}) => auditAdmin({ req, actor: guard.admin, action: `ads.${action}`, targetType: 'ads', targetId: String(targetId), metadata })
   try {
     switch (op) {
+      case 'campaign.spend': {
+        if (!originIsThisSite(req.headers.get('origin'), req.nextUrl.host)) return err('درخواست باید از همین سایت باشد', 403)
+        if (!canReadPerformance(guard.admin)) return err('دسترسی گزارش فروش لازم است', 403)
+        if (!await isModuleEnabled('analytics') || !await isModuleEnabled('store')) return err('تحلیل یا فروشگاه غیرفعال است', 404)
+        return ok(await saveCampaignSpend(body, { actor: guard.admin, req }))
+      }
       case 'campaign.save': {
         const saved = await saveCampaign(body, idOf(body.id) || undefined)
         await audit('campaign.save', saved.id, { name: saved.name })

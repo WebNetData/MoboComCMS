@@ -308,7 +308,7 @@ export async function recordImpression(token: string, userAgent: string): Promis
 }
 
 /** A click: counted once per visitor and banner in the dedupe window; the visitor is always sent on. */
-export async function recordClick(token: string, visitor: string, userAgent: string): Promise<string | null> {
+export async function recordClick(token: string, visitor: string, userAgent: string, attributionOrigin?: string): Promise<string | null> {
   const payload = verifyToken(token)
   if (!payload) return null
   const creative = await creativeOf(payload.c)
@@ -317,6 +317,10 @@ export async function recordClick(token: string, visitor: string, userAgent: str
     const config = await getAdsConfig()
     const store = await kv()
     if (await store.lock(`promo:click:${visitor}:${creative.id}`, config.clickDedupeMinutes * 60_000).catch(() => true)) bump(dayOf(new Date()), creative.campaignId, creative.id, payload.p, 'clk')
+  }
+  if (attributionOrigin && !isBot(userAgent)) {
+    const { taggedAdLink } = await import('@/modules/analytics/domain/store-campaign')
+    return taggedAdLink(creative.linkUrl, attributionOrigin, creative.campaignId, true) ?? creative.linkUrl
   }
   return creative.linkUrl
 }

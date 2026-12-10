@@ -2,7 +2,7 @@ export const FOLLOW_UP_STATUS = {
   OPEN: 'در انتظار پیگیری', DONE: 'انجام شد', CANCELLED: 'لغو شد',
 } as const
 export type FollowUpStatus = keyof typeof FOLLOW_UP_STATUS
-export const followUpSourceLabels = { payment: 'پرداخت', ticket: 'تیکت', repair: 'خدمات و تعمیرات', hosting: 'سرویس ابری' } as const
+export const followUpSourceLabels = { order: 'سفارش', payment: 'پرداخت', ticket: 'تیکت', repair: 'خدمات و تعمیرات', hosting: 'سرویس ابری' } as const
 export type FollowUpSourceKind = keyof typeof followUpSourceLabels
 export type FollowUpSource = { kind: FollowUpSourceKind; id: number }
 export type FollowUpSourceView = FollowUpSource & { href: string }

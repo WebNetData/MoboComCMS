@@ -24,10 +24,15 @@ export default function PagePublicationChecklist() {
     <h2 className="font-bold" id="page-publish-checklist">بازبینی پیش از انتشار صفحه</h2>
     <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void load()}>{busy ? 'در حال بررسی…' : 'بررسی پیش‌نویس‌ها'}</button>
     {error && <p role="alert">نتیجهٔ بازبینی در دسترس نیست.</p>}
-    {report && <><p className="muted text-sm">کنترل سئو، لینک و رسانه روی متنِ ذخیره‌شدهٔ صفحه انجام می‌شود.</p>
-      {report.rows.length ? <ul className="sa-rows">{report.rows.map(row => <li key={row.id}><Link href={`/admin/pages?edit=${row.id}`}>
+    {report && <>{report.rows.length ? <ul className="sa-rows">{report.rows.map(row => <li key={row.id}><Link href={`/admin/pages?edit=${row.id}`}>
         <span className="sa-grow"><b>{row.title}</b><small>{row.issues.length ? row.issues.map(issue => issue.label).join('، ') : 'در این بررسی موردی ثبت نشد.'}</small></span><span className="sa-link">بازبینی</span>
-      </Link></li>)}</ul> : <p>صفحهٔ پیش‌نویس وجود ندارد.</p>}
+      </Link><details className="py-2">
+        <summary>پیش‌نمایش اشتراک‌گذاری</summary>
+        <p><strong>{row.share.title}</strong></p><p>{row.share.description}</p>
+        <p className="break-all" dir="ltr">{row.share.canonical}</p>
+        {row.share.image && <p className="break-all">تصویر اشتراک‌گذاری <bdi dir="ltr">{row.share.image}</bdi></p>}
+        {row.builderDraft && <small>پیوندها و تصاویر پیش‌نویس صفحه‌ساز بررسی شدند. پیش‌نمایش اشتراک‌گذاری از طراحی ثبت‌شده برای انتشار استفاده می‌کند.</small>}
+      </details></li>)}</ul> : <p>صفحهٔ پیش‌نویس وجود ندارد.</p>}
       {report.hasMore && <small>۳۰ پیش‌نویس با تازه‌ترین تغییر نمایش داده شده‌اند.</small>}
     </>}
   </section>

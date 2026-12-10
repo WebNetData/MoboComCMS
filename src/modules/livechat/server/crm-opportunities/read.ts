@@ -127,7 +127,7 @@ export async function opportunityDetails(req: NextRequest, actor: AuthedUser, id
     include: relations,
   })
   if (!row) throw new ChatError('فرصت فروش پیدا نشد', 404)
-  const [staff, history, source, followUps] = await Promise.all([
+  const [staff, history, source, followUps, sales] = await Promise.all([
     canManage ? followUpAssignees() : [],
     db.crmOpportunityTransition.findMany({
       where: { opportunityId: id }, orderBy: { id: 'desc' }, take: 50,
@@ -139,9 +139,10 @@ export async function opportunityDetails(req: NextRequest, actor: AuthedUser, id
       orderBy: [{ status: 'desc' }, { dueDay: 'asc' }, { id: 'asc' }],
       select: { id: true, title: true, dueDay: true, status: true, assignee: { select: { name: true } } },
     }),
+    canReadOpportunityCommerce(actor, db).then(allowed => allowed ? opportunitySales([row], new Date()) : null),
   ])
   return {
-    row: present(row, actor), staff, canManage, source,
+    row: { ...present(row, actor), ...(sales ? { sale: sales.get(id) ?? null } : {}) }, staff, canManage, source,
     history: history.map(({ actor, ...change }) => ({ ...change, actorName: actor?.name || '' })),
     followUps: followUps.map(({ assignee, ...task }) => ({ ...task, assigneeName: assignee?.name || '' })),
   }

@@ -1,3 +1,9 @@
+## Commercial growth — 2026-12-10
+
+The Store, Ads, CRM, Support, Analytics and Site workflows share their existing
+records with the operations desk. Keep rollout, accounting coverage, and scoped
+verification in the [commercial growth spec](../docs/specs/commercial-growth/SPEC.md).
+
 ## Commercial operations — 2026-12-10
 
 Campaign sales reporting, CRM sale outcomes, Store and Support attention,

@@ -82,6 +82,18 @@ export default function OpportunityDetail({ id, close, changed }: { id: number; 
       {data.row.mayEdit && !editing && <p><button className="btn btn-ghost" type="button" disabled={busy || refreshing} onClick={() => setEditing(true)}>ویرایش فرصت و مرحله</button></p>}
       {data.row.mayEdit && editing && <OpportunityForm key={data.row.version} detail={data} staff={data.staff} canManage={data.canManage} ownId={data.row.assigneeId || 0} busy={busy} cancel={() => setEditing(false)} save={body => command('/api/admin/crm/opportunities', 'PATCH', body)} />}
       <OpportunityQuotations opportunityId={data.row.id} version={data.row.version} mayEdit={data.row.mayEdit} changed={changed} />
+      {data.row.mayEdit && data.row.sale?.needsDecision && data.row.sale.orderId && <form className={styles.form} onSubmit={event => {
+        event.preventDefault()
+        const fields = new FormData(event.currentTarget)
+        void command('/api/admin/crm/opportunities', 'PATCH', { id: data.row.id, version: data.row.version, paidResolution: true,
+          reason: fields.get('reason'), followUpDay: fields.get('followUpDay') || undefined })
+      }}>
+        <h3>ثبت نتیجهٔ فرصت پرداخت‌شده</h3>
+        <Link className="sa-link" href={`/admin/store/orders/${data.row.sale.orderId}`}>مشاهدهٔ سفارش #{data.row.sale.orderId}</Link>
+        <label className={styles.field}>دلیل بستن فرصت<input className="input" name="reason" required minLength={5} maxLength={300} /></label>
+        <div className={styles.field}><span>موعد پیگیری پس از خرید (اختیاری)</span><JalaliDateInput name="followUpDay" aria-label="موعد پیگیری پس از خرید" /></div>
+        <button className="btn btn-primary" type="submit" disabled={busy || refreshing}>بستن فرصت به‌عنوان فروش انجام‌شده</button>
+      </form>}
       <h3>پیگیری‌های فرصت</h3>
       {data.followUps.length ? <ul className={styles.history}>{data.followUps.map(task => <li key={task.id}><strong>{task.title}</strong><small>{faDate(task.dueDay)} · {task.assigneeName || 'بدون مسئول'} · {task.status === 'OPEN' ? 'باز' : task.status === 'DONE' ? 'انجام‌شده' : 'لغوشده'}</small></li>)}</ul> : <p className={styles.muted}>پیگیری‌ای برای این فرصت ثبت نشده است.</p>}
       <p><Link className="sa-link" href={`/admin/crm/${data.row.userId}#follow-ups-heading`}>همهٔ پیگیری‌های مشتری</Link></p>

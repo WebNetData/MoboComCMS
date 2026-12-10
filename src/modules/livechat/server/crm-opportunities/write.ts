@@ -3,12 +3,15 @@ import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import type { AuthedUser } from '@/modules/identity/server/access'
-import { validFollowUpId } from '../../domain/crm-follow-ups'
+import { validFollowUpDay, validFollowUpId } from '../../domain/crm-follow-ups'
 import { isClosedOpportunity, isOpportunityStage, opportunityAmount, opportunitySource, opportunityTargetDay, opportunityTitle } from '../../domain/crm-opportunities'
 import { ChatError } from '../../domain/livechat'
 import { assigneeFor, crmFollowUpCustomer, mayManageFollowUps } from '../crm-follow-ups'
 import { authorizeOpportunitySource } from '../crm-opportunity-source'
 import { currentOpportunityActor, lockOpportunityUsers } from './access'
+import { canReadOpportunityCommerce, opportunitySales } from './quotation-report'
+import { originIsThisSite } from '@/platform/http/origin-policy'
+import { tehranDay } from '@/shared/time/day'
 
 function sourceOf(value: unknown) {
   if (value === undefined) return undefined
@@ -65,6 +68,8 @@ export async function createOpportunity(req: NextRequest, actor: AuthedUser, inp
 
 export async function updateOpportunity(req: NextRequest, actor: AuthedUser, input: Record<string, unknown>) {
   const { id, version } = input
+  const paidResolution = input.paidResolution === true
+  if (paidResolution && !originIsThisSite(req.headers.get('origin'), req.nextUrl.host)) throw new ChatError('درخواست باید از همین سایت باشد', 403)
   if (!validFollowUpId(id) || !validFollowUpId(version)) throw new ChatError('شناسه یا نسخهٔ فرصت معتبر نیست')
   return db.$transaction(async tx => {
     const row = await tx.crmOpportunity.findFirst({
@@ -78,11 +83,21 @@ export async function updateOpportunity(req: NextRequest, actor: AuthedUser, inp
     if (row.assigneeId !== current.id && !mayManageFollowUps(current)) throw new ChatError('فرصت فروش پیدا نشد', 404)
     if (row.version !== version || isClosedOpportunity(row.stage)) throw new ChatError('فرصت بسته شده یا تغییر کرده است. صفحه را تازه کنید', 409)
 
-    const stage = input.stage ?? row.stage
+    const stage = paidResolution ? 'WON' : input.stage ?? row.stage
     if (!isOpportunityStage(stage)) throw new ChatError('مرحلهٔ فرصت معتبر نیست')
     const moved = stage !== row.stage
     const closing = moved && isClosedOpportunity(stage)
     const reason = typeof input.reason === 'string' ? input.reason.trim() : ''
+    let paidOrderId: number | null = null
+    const followUpDay = input.followUpDay
+    if (paidResolution) {
+      if (reason.length < 5 || reason.length > 300) throw new ChatError('دلیل بستن فرصت را در ۵ تا ۳۰۰ نویسه ثبت کنید')
+      if (followUpDay && (!validFollowUpDay(followUpDay) || followUpDay < tehranDay())) throw new ChatError('موعد پیگیری باید امروز یا پس از آن باشد')
+      if (!await canReadOpportunityCommerce(current, tx)) throw new ChatError('دسترسی بررسی سفارش تغییر کرده است', 403)
+      const sale = (await opportunitySales([row], new Date(), tx)).get(id)
+      if (!sale?.needsDecision || !sale.orderId) throw new ChatError('یک سفارش پرداخت‌شدهٔ قطعی برای این فرصت پیدا نشد', 409)
+      paidOrderId = sale.orderId
+    }
     if (moved && (reason.length > 300 || (stage === 'LOST' && reason.length < 5))) throw new ChatError('برای از دست رفتن فرصت، دلیل را در ۵ تا ۳۰۰ نویسه ثبت کنید')
     const fields: Prisma.CrmOpportunityUncheckedUpdateManyInput = {}
     if (input.title !== undefined) fields.title = opportunityTitle(input.title)
@@ -109,10 +124,16 @@ export async function updateOpportunity(req: NextRequest, actor: AuthedUser, inp
     if (closing) {
       await tx.crmFollowUp.updateMany({ where: { opportunityId: id, userId: row.userId, status: 'OPEN' }, data: { status: 'CANCELLED', version: { increment: 1 } } })
     }
+    if (paidOrderId && validFollowUpDay(followUpDay)) {
+      const task = await tx.crmFollowUp.create({ data: {
+        userId: row.userId, assigneeId: current.id, createdById: current.id, title: 'پیگیری پس از خرید', dueDay: followUpDay, sourceKind: 'order', sourceId: paidOrderId,
+      }, select: { id: true } })
+      await auditAdminStrict({ req, actor: current, action: 'crm.follow_up.create', targetType: 'user', targetId: row.userId, metadata: { followUpId: task.id, assigneeId: current.id, opportunityId: id } }, tx)
+    }
     await auditAdminStrict({
       req, actor: current, action: 'crm.opportunity.update', targetType: 'user', targetId: row.userId,
-      metadata: { opportunityId: id, stage, assigneeId, version: version + 1 },
+      metadata: { opportunityId: id, stage, assigneeId, version: version + 1, ...(paidOrderId ? { paidOrderId } : {}) },
     }, tx)
     return { id, version: version + 1 }
-  })
+  }, paidResolution ? { isolationLevel: 'Serializable' } : undefined)
 }
