@@ -6,6 +6,7 @@ import Link from '@/components/AppLink'
 import PlatformPurchase from './PlatformPurchase'
 import PlatformHistory from './PlatformHistory'
 import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
+import { isHostedDeliveryView, type HostedDeliveryView } from '@/modules/repository/domain/hosted-delivery'
 
 type License = {
   id: number
@@ -16,6 +17,7 @@ type License = {
   siteLimit: number
   updatesUntil: string
   createdAt: string
+  hostedDelivery?: HostedDeliveryView | null
   sites: { site: string; active: boolean }[]
 }
 
@@ -31,6 +33,7 @@ const isLicense = (value: unknown): value is License => {
   if (license.status !== 'ACTIVE' && license.status !== 'REVOKED') return false
   if (!Number.isInteger(license.siteLimit) || (license.siteLimit as number) < 0 || (license.siteLimit as number) > MAX_INT32) return false
   if (!isCanonicalISO(license.createdAt) || (license.updatesUntil !== '' && !isCanonicalISO(license.updatesUntil))) return false
+  if (license.hostedDelivery != null && !isHostedDeliveryView(license.hostedDelivery)) return false
   return Array.isArray(license.sites) && license.sites.every((site) => {
     if (!site || typeof site !== 'object') return false
     const item = site as Record<string, unknown>
@@ -126,6 +129,12 @@ function AccountLicenses() {
       <div className="pr-actions"><code dir="ltr" style={{ overflowWrap: 'anywhere' }}>{l.key}</code><button type="button" className="btn btn-ghost btn-sm" onClick={() => void copy(l.key)}>{copied === l.key ? 'کپی شد ✓' : 'کپی'}</button>
         {l.status === 'ACTIVE' && l.slug !== PLATFORM_PRODUCT_SLUG && <a className="btn btn-ghost btn-sm" href={`/api/repo/mine/download?license=${l.id}`}>دانلود آخرین نسخه (zip)</a>}</div>
       <p className="sa-hint">{l.slug === PLATFORM_PRODUCT_SLUG ? 'این اشتراک مجوز استفادهٔ یک سایت است؛ فایل نصب هسته از فروشگاه افزونه‌ها ارائه نمی‌شود.' : 'در پنل مدیریت سایتتان: «مخزن افزونه و قالب» ← وارد کردن کلید ← نصب.'}</p>
+      {l.hostedDelivery && <div>
+        <h3>تحویل سایت میزبانی‌شده</h3>
+        {l.hostedDelivery.delivered ? <p>آخرین تحویل <bdi>{l.hostedDelivery.delivered.site}</bdi> · {date(l.hostedDelivery.delivered.at)}</p> : <p>در انتظار ثبت تحویل توسط موبوکام</p>}
+        {l.hostedDelivery.delivered && l.hostedDelivery.activeSite !== l.hostedDelivery.delivered.site && <p>دامنهٔ فعال با آخرین تحویل مطابقت ندارد. برای پیگیری با پشتیبانی تماس بگیرید.</p>}
+        <Link href="/dashboard/tickets" className="btn btn-ghost btn-sm">پیگیری تحویل در پشتیبانی</Link>
+      </div>}
       <ul className="pr-campaigns">{l.sites.filter((s) => s.active).map((s) => <li key={s.site} className="pr-campaign"><span dir="ltr">{s.site}</span><button type="button" className="btn btn-ghost btn-sm" disabled={releasing} onClick={() => void release(l, s.site)}>برداشتن از این سایت</button></li>)}
         {!l.sites.some((s) => s.active) && <li className="pr-empty">روی هیچ سایتی فعال نیست ({l.siteLimit ? `${l.siteLimit.toLocaleString('fa-IR')} سایت مجاز` : 'نامحدود'}).</li>}</ul>
     </section>)}

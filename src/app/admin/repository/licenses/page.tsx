@@ -4,9 +4,11 @@ import { useRef, useState } from 'react'
 import { Notice, RepoShell, fa, faDate, send, useJson } from '../shared'
 import PurchaseRecovery from './PurchaseRecovery'
 import PlatformSubscription, { PlatformRenewal } from './PlatformSubscription'
+import HostedDelivery from './HostedDelivery'
+import type { HostedDeliveryView } from '@/modules/repository/domain/hosted-delivery'
 import { PLATFORM_PRODUCT_SLUG, isPlatformMonths } from '@/modules/repository/domain/platform-plan'
 
-type License = { id: number; key: string; product: string; slug: string; email: string; source: string; status: string; siteLimit: number; paid: string; note: string; createdAt: string; updatesUntil: string; subscriptionMonths?: number; entitlementUntil?: string; sites: { site: string; active: boolean; lastSeenAt: string; coreVersion: string }[] }
+type License = { id: number; key: string; product: string; slug: string; email: string; source: string; status: string; siteLimit: number; paid: string; note: string; createdAt: string; updatesUntil: string; subscriptionMonths?: number; entitlementUntil?: string; hostedDelivery?: HostedDeliveryView | null; sites: { site: string; active: boolean; lastSeenAt: string; coreVersion: string }[] }
 type List = { rows: License[]; total: number; page: number; pages: number; canRecoverPurchases?: boolean }
 
 export default function LicensesPage() {
@@ -76,7 +78,7 @@ export default function LicensesPage() {
           <td><div className="sa-row-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (l.status === 'ACTIVE' ? window.confirm(platform ? 'اشتراک باطل شود؟ داده‌ها و نصب سایت حذف نمی‌شوند.' : 'لایسنس باطل شود؟ سایت‌ها در بررسی بعدی بسته را غیرفعال می‌کنند.') : true) void op({ op: 'license.status', id: l.id, status: l.status === 'ACTIVE' ? 'REVOKED' : 'ACTIVE' }, l.status === 'ACTIVE' ? 'باطل شد.' : 'دوباره فعال شد.') }}>{l.status === 'ACTIVE' ? 'ابطال' : 'فعال‌سازی'}</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => { const days = Number(window.prompt('چند روز تمدید شود؟', '365')); if (days > 0) void op({ op: 'license.extend', id: l.id, days }, platform ? 'مهلت به‌روزرسانی تمدید شد.' : 'تمدید شد.') }}>{platform ? 'تمدید به‌روزرسانی' : 'تمدید'}</button>
             {hasTerm && <PlatformRenewal key={`${l.id}:${l.entitlementUntil}:${l.status}`} row={l} reload={refreshPlatform} onNotice={(tone, text) => setNotice({ tone, text })} />}
-          </div></td>
+          </div>{l.hostedDelivery && <HostedDelivery key={JSON.stringify([l.id, l.entitlementUntil, l.hostedDelivery])} id={l.id} view={l.hostedDelivery} refresh={refreshPlatform} />}</td>
         </tr> })}
         {data && !data.rows.length && <tr><td colSpan={6} className="sa-empty">لایسنسی پیدا نشد.</td></tr>}
       </tbody></table>

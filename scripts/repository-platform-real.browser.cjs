@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium,expect:baseExpect,request:apiRequest}=require('@playwright/test')
 const expect=baseExpect.configure({timeout:45000})
 const base='http://localhost:3000',api='/api/repo/platform',adminApi='/api/admin/repository'
-async function run({auth,fixture,output}){
+async function run({auth,fixture,output,hostedDeliveryOnly=false}){
  const browser=await chromium.launch({headless:true,args:['--no-proxy-server']})
  const observations=[],screenshots=[],contexts=new Set(),pageErrors=[],postRequests=[],diagnostics=[]
  const note=(name,detail={})=>{observations.push({name,...detail});fs.writeFileSync(path.join(output,'browser-progress.json'),JSON.stringify({observations,screenshots,pageErrors},null,2));console.log('REAL_E2E '+name)}
@@ -71,6 +71,18 @@ async function run({auth,fixture,output}){
  const noSecrets=value=>{const raw=JSON.stringify(value);for(const field of ['keyHash','keyEncrypted','passwordHash','email','idempotencyKey','description','note'])assert(!raw.includes('"'+field+'"'),'private field leaked: '+field)}
  try{
   const initial=await get('monthly',api);assert.equal(initial.available,false);assert.equal(initial.pricing.monthlyMinor,'8000000');assert.equal(initial.pricing.yearlyMinor,'80000000')
+  if(hostedDeliveryOnly){
+   fixture('credit-hosted-delivery-test-wallet')
+   await pricing(true)
+   const customer=await make('monthly')
+   let purchase
+   try{await customer.p.goto('/dashboard/licenses');purchase=await buy(customer,1)}finally{await customer.close()}
+   assert.equal(account(money(),'monthly'),'80000000')
+   await require('./repository-platform-real/hosted-delivery.cjs').run({make,get,request,money,note,licenseId:purchase.receipt.licenseId})
+   assert.equal(postRequests.length,1)
+   assert.deepEqual(pageErrors,[])
+   return {status:'passed',businessAPI:'real HTTP (no business response fixtures)',observations,pageErrors:0,providerCalls:0}
+  }
   await require('./repository-platform-real/customer-onboarding.cjs').saleOff({make,widget,unchanged,note})
   await require('./repository-platform-real/wallet-funding.cjs').runFunding({make,fixture,note,output})
   const month=await make('monthly')
@@ -126,6 +138,7 @@ async function run({auth,fixture,output}){
   });s=money();assert.equal(account(s,'poor'),'0');assert(!s.licenses.some(l=>l.userId===auth.poor.id));note('annual-buy-and-financial-rejection-guards',{priceToman:'80000000',walletDebitIRR:'800000000'})
   await require('./repository-platform-real/customer-history.cjs').run({make,get,request,unchanged,auth,first:first.receipt,renew:renew.receipt,year:year.receipt,note})
   await require('./repository-platform-real/license-state.cjs').verifyRefresh({make,unchanged,note,output})
+  await require('./repository-platform-real/hosted-delivery.cjs').run({make,get,request,money,note,licenseId:first.receipt.licenseId})
   await require('./repository-platform-real/license-state.cjs').verifyRelease({make,fixture,unchanged,note,output})
   const params=new URLSearchParams({view:'platform-purchases',userId:String(auth.monthly.id),licenseId:String(first.receipt.licenseId),requestId:first.command.requestId,operation:'BUY'})
   const check=(userId,requestId)=>adminApi+'?'+new URLSearchParams({view:'platform-purchase-check',userId:String(userId),requestId})

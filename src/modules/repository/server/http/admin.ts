@@ -2,13 +2,14 @@ import type { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { requirePerm } from '@/modules/identity/server/access'
+import { originIsThisSite } from '@/platform/http/origin-policy'
 import { PACKAGE_LIMITS } from '@/modules/packages/domain/format'
 import { PackageAuthorityError } from '@/modules/packages/server/store'
 import { RepoError } from '@/modules/repository/domain/repository'
 import { readPlatformPricing, savePlatformPricing, listPlatformPurchases, checkPlatformPurchase } from '@/modules/repository/server/platform-commerce'
 import { PLATFORM_PRODUCT_SLUG } from '@/modules/repository/domain/platform-plan'
 import {
-  deleteProduct, extendLicense, getVendorConfig, grantLicense, grantPlatformSubscription, inspectRepositoryArchives, listLicenses, listProducts, previewPurchaseRecovery, recoverPurchase, previewUploadRecovery, recoverUpload, releaseSite, renewPlatformSubscription, repositoryStats, saveProduct, saveVendorConfig, setLicenseStatus, setReleasePublished, uploadRelease,
+  confirmHostedDelivery, deleteProduct, extendLicense, getVendorConfig, grantLicense, grantPlatformSubscription, inspectRepositoryArchives, listLicenses, listProducts, previewPurchaseRecovery, recoverPurchase, previewUploadRecovery, recoverUpload, releaseSite, renewPlatformSubscription, repositoryStats, saveProduct, saveVendorConfig, setLicenseStatus, setReleasePublished, uploadRelease,
 } from '@/modules/repository/server/vendor'
 import { fetchRepositoryMeta, connectRepository, disconnectRepository, activateRepositoryLicense, deactivateRepositoryLicense, browseCatalog, getClientConfig, installFromRepository, refreshRepositoryLicenses, defaultRepositoryUrl } from '@/modules/repository/server/client'
 
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
       case 'archives': return ok(await inspectRepositoryArchives({ limit: q.has('limit') ? Number(q.get('limit')) : undefined, afterReleaseId: q.has('afterReleaseId') ? Number(q.get('afterReleaseId')) : undefined, afterFileId: q.get('afterFileId') || '', verifyHashes: q.get('verifyHashes') === 'true' }, { req, actor: guard.admin }))
       case 'purchase-recovery': return ok(await previewPurchaseRecovery(idOf(q.get('paymentId')), { req, actor: guard.admin }))
       case 'products': return ok({ products: await listProducts() })
-      case 'licenses': return ok({ ...(await listLicenses({ q: q.get('q') || '', productId: idOf(q.get('productId')), status: q.get('status') || '', page: Number(q.get('page')) || 1 })), canRecoverPurchases: Boolean(await requirePerm(req, 'finance.manage')) })
+      case 'licenses': return privateHistoryResponse({ ...(await listLicenses({ q: q.get('q') || '', productId: idOf(q.get('productId')), status: q.get('status') || '', page: Number(q.get('page')) || 1 })), canRecoverPurchases: Boolean(await requirePerm(req, 'finance.manage')) })
       case 'platform-purchases': return privateHistoryResponse(await listPlatformPurchases({ page: q.get('page'), userId: q.get('userId'), licenseId: q.get('licenseId'), requestId: q.get('requestId'), operation: q.get('operation') }, { req, actor: guard.admin }))
       case 'platform-purchase-check': return privateHistoryResponse(await checkPlatformPurchase({ userId: q.get('userId'), requestId: q.get('requestId') }, { req, actor: guard.admin }))
       case 'platform-pricing': return ok(await readPlatformPricing())
@@ -62,6 +63,12 @@ export async function POST(req: NextRequest) {
       case 'platform.pricing': return ok(await savePlatformPricing({ pricing: body.pricing, version: body.version }, { req, actor: guard.admin }))
       case 'platform.grant': return ok(await grantPlatformSubscription({ userId: typeof body.userId === 'number' ? body.userId : 0, months: body.months, note: body.note }, { req, actor: guard.admin }))
       case 'platform.renew': return ok(await renewPlatformSubscription(typeof body.id === 'number' ? idOf(body.id) : 0, body.entitlementUntil, { req, actor: guard.admin }))
+      case 'platform.deliver': {
+        const origin = req.headers.get('origin')
+        if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)
+        const result = await confirmHostedDelivery(typeof body.id === 'number' ? body.id : 0, body.site, body.activeAt, body.previousDeliveryAt, { req, actor: guard.admin })
+        return privateHistoryResponse({ delivery: result })
+      }
       case 'license.status': { await setLicenseStatus(idOf(body.id), body.status === 'REVOKED' ? 'REVOKED' : 'ACTIVE', { req, actor: guard.admin }); return ok({ ok: true }) }
       case 'license.extend': { await extendLicense(idOf(body.id), Number(body.days), { req, actor: guard.admin }); return ok({ ok: true }) }
       case 'license.site': { await releaseSite(idOf(body.id), String(body.site || ''), undefined, { req, actor: guard.admin }); return ok({ ok: true }) }
