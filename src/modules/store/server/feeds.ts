@@ -6,19 +6,21 @@ import { toPublicPath } from '@/shared/routing/aliases'
 import { richTextToPlain } from '@/shared/content/sanitize'
 import { attributeFieldsForCategory, parseJson } from '@/modules/catalog/server/product-config'
 import { unitPrice } from '@/modules/store/server/pricing'
-import { normalizeFeeds, toToman, type FeedProduct, type FeedSettings } from '@/modules/store/domain/feeds'
+import { isFeedToken, normalizeFeeds, toToman, type FeedProduct, type FeedSettings } from '@/modules/store/domain/feeds'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 
 // Product feeds for Torob, Emalls and a generic XML feed (see domain/feeds.ts).
 
 const KEY = 'store.feeds.v1'
 export const getFeedSettings = async () => normalizeFeeds(await readJsonSetting(KEY))
+export class FeedSettingsError extends Error {}
 export async function saveFeedSettings(input: unknown) {
-  const previous = await getFeedSettings()
-  const raw = input && typeof input === 'object' ? { ...(input as Record<string, unknown>) } : {}
-  // An empty token field keeps the stored one; "-" clears it.
-  if (raw.emallsToken === '') raw.emallsToken = previous.emallsToken
-  if (raw.emallsToken === '-') raw.emallsToken = ''
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new FeedSettingsError('تنظیمات خوراک معتبر نیست')
+  const raw = { ...(input as Record<string, unknown>) }
+  if (raw.emallsToken !== undefined && typeof raw.emallsToken !== 'string') throw new FeedSettingsError('قالب رمز ایمالز معتبر نیست')
+  const token = (raw.emallsToken ?? '').trim()
+  if (token && token !== '-' && !isFeedToken(token)) throw new FeedSettingsError('رمز ایمالز باید ۸ تا ۶۴ حرف لاتین، عدد، خط تیره یا زیرخط باشد')
+  raw.emallsToken = token === '-' ? '' : token || (await getFeedSettings()).emallsToken
   const next = normalizeFeeds(raw)
   await writeJsonSetting(KEY, next)
   return next
@@ -98,14 +100,16 @@ export async function shopInfo() {
 /** Admin overview: feed addresses and a sample of what the sites will see. */
 export async function feedOverview() {
   const settings = await getFeedSettings()
-  const base = await siteBase()
-  const sample = await feedProducts({ ...settings, includeOutOfStock: true }, 1)
-  const eligible = await db.product.count({ where: await where({ ...settings, includeOutOfStock: true }) })
-  const skippedCurrency = await db.product.count({ where: { ...publicProductWhere, access: 'PUBLIC', currency: { notIn: ['IRT', 'IRR', 'TMN'] } } })
+  const [base, page, skippedCurrency] = await Promise.all([
+    siteBase(), feedProducts(settings, 1),
+    db.product.count({ where: { ...publicProductWhere, access: 'PUBLIC', currency: { notIn: ['IRT', 'IRR', 'TMN'] } } }),
+  ])
+  const preview = page.products.map(({ id, title, price, oldPrice, available, category, url, image }) => ({ id, title, price, oldPrice, available, category, url, image }))
   return {
     settings: { ...settings, emallsToken: settings.emallsToken ? '••••' : '', hasEmallsToken: !!settings.emallsToken },
     urls: { torob: `${base}/api/feeds/torob`, emalls: `${base}/api/feeds/emalls${settings.emallsToken ? '?token=…' : ''}`, xml: `${base}/api/feeds/products.xml` },
-    eligible, skippedCurrency,
-    sample: sample.products.slice(0, 12).map((product) => ({ id: product.id, title: product.title, price: product.price, oldPrice: product.oldPrice, available: product.available, category: product.category, url: product.url, image: product.image })),
+    eligible: page.total, skippedCurrency,
+    sample: preview.slice(0, 12),
+    preview: { rows: preview, inspected: Math.min(page.total, PER_PAGE), candidates: page.total },
   }
 }

@@ -1,12 +1,13 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
-import { ok } from '@/platform/http/response'
+import { err, ok } from '@/platform/http/response'
+import { originIsThisSite } from '@/platform/http/origin-policy'
 import { auditAdmin } from '@/platform/audit/server'
 import { moduleGuard } from '@/extensions/server/modules'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { emallsPage, torobPage, xmlFeed } from '@/modules/store/domain/feeds'
-import { PER_PAGE, feedOverview, feedProducts, getFeedSettings, saveFeedSettings, shopInfo } from '@/modules/store/server/feeds'
+import { FeedSettingsError, PER_PAGE, feedOverview, feedProducts, getFeedSettings, saveFeedSettings, shopInfo } from '@/modules/store/server/feeds'
 
 const headers = { 'Cache-Control': 'public, max-age=600', 'X-Robots-Tag': 'noindex' }
 const notFound = () => NextResponse.json({ error: 'feed disabled' }, { status: 404 })
@@ -78,10 +79,17 @@ export async function GET_adminFeeds(req: NextRequest) {
 }
 
 export async function PUT_adminFeeds(req: NextRequest) {
+  const origin = req.headers.get('origin')
+  if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('درخواست باید از همین سایت ارسال شود', 403)
   const guard = await feedAdmin(req)
   if ('response' in guard) return guard.response
   const body = (await req.json().catch(() => null)) || {}
-  const saved = await saveFeedSettings(body.settings)
+  let saved: Awaited<ReturnType<typeof saveFeedSettings>>
+  try { saved = await saveFeedSettings(body.settings) }
+  catch (error) {
+    if (error instanceof FeedSettingsError) return err(error.message)
+    throw error
+  }
   await auditAdmin({ req, actor: guard.admin, action: 'store.feeds', targetType: 'feeds', targetId: '', metadata: { torob: saved.torob, emalls: saved.emalls, xml: saved.xml } })
   return ok(await feedOverview())
 }

@@ -2,6 +2,8 @@
 
 Connected PostgreSQL verification covers store and form service scope, download report aggregation, observation filters and the absence of probes or jobs on the observation read. [Scope and local evidence](../specs/commercial-growth/SERVICE_DELIVERY.md).
 
+The Store feed preview was verified against the canonical product projection on PostgreSQL and with local browser interactions. [Scope and local evidence](../specs/commercial-growth/FEED_READINESS.md).
+
 ## Commercial discovery operations — 2026-12-10
 
 Verified the four desk read paths with connected PostgreSQL, including exact advertiser amounts, canonical Cinema profile resolution, and public Music credit classification. [Scope and local evidence](../specs/commercial-growth/DISCOVERY_OPERATIONS.md).

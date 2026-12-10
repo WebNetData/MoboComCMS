@@ -26,6 +26,10 @@
   It reads only local database records and does not fetch link targets. Page
   builder-generated content falls outside the saved editorial body check.
 
+## Product feed preview — 2026-12-10
+
+The Store feed panel uses the saved feed projection, with sample coverage, filters and a separate settings draft. [Scope and local evidence](../../specs/commercial-growth/FEED_READINESS.md).
+
 ## Upgrade
 
 The additive `20270529120000_store_checkout_campaign` migration adds a nullable

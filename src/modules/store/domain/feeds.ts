@@ -20,6 +20,7 @@ export type FeedSettings = {
 }
 
 export const DEFAULT_FEEDS: FeedSettings = { torob: false, emalls: false, xml: false, includeOutOfStock: true, excludeCategories: [], emallsToken: '', titleSuffix: '' }
+export const isFeedToken = (value: string) => /^[A-Za-z0-9_-]{8,64}$/.test(value)
 
 export function normalizeFeeds(input: unknown): FeedSettings {
   const raw = input && typeof input === 'object' ? input as Record<string, unknown> : {}
@@ -28,7 +29,7 @@ export function normalizeFeeds(input: unknown): FeedSettings {
   return {
     torob: bool('torob', false), emalls: bool('emalls', false), xml: bool('xml', false), includeOutOfStock: bool('includeOutOfStock', true),
     excludeCategories: [...new Set((Array.isArray(raw.excludeCategories) ? raw.excludeCategories : String(raw.excludeCategories ?? '').split(/[\s,،]+/)).map((slug) => String(slug).trim().toLowerCase()).filter((slug) => /^[a-z0-9؀-ۿ_-]{1,80}$/.test(slug)))].slice(0, 100),
-    emallsToken: /^[A-Za-z0-9_-]{8,64}$/.test(token) ? token : '',
+    emallsToken: isFeedToken(token) ? token : '',
     titleSuffix: String(raw.titleSuffix ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40),
   }
 }
