@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname } from '@/platform/routing/navigation'
 import {
   Link, localizeMenu, ThemeIcon, ThemeLangControls, ThemeNavigationBranch, ThemePluginOutlet, ThemeSiteSearch,
@@ -16,10 +16,12 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
   const { data: session } = useThemeSession()
   const path = usePathname()
   const drawer = useRef<HTMLDialogElement>(null)
+  const [ready, setReady] = useState(false)
   const store = useThemeModuleEnabled('store')
   const favorites = useThemeModuleEnabled('reviews')
   const fa = locale === 'fa'
   const close = () => drawer.current?.close()
+  useEffect(() => { setReady(true) }, [])
   const links: PublicMenuLink[] = [
     ...localizeMenu(site.navigation, locale),
     ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: fa ? page.title : page.titleEn || page.title })),
@@ -57,13 +59,13 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
           <Link className="m9-icon-action m9-account" href={session?.user ? '/dashboard' : '/login'} aria-label={fa ? 'حساب کاربری' : 'Account'}><ThemeIcon name="user" size={19} /></Link>
           {favorites && <Link className="m9-icon-action m9-favorites" href="/favorites" aria-label={fa ? 'علاقه‌مندی‌ها' : 'Favorites'}><ThemeIcon name="heart" size={19} /></Link>}
           {store && <CartPreview locale={locale} />}
-          <button type="button" className="m9-icon-action m9-menu-open" aria-label={fa ? 'باز کردن منو' : 'Open menu'} aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}><ThemeIcon name="menu" size={20} /></button>
+          <button type="button" className="m9-icon-action m9-menu-open" disabled={!ready} aria-label={fa ? 'باز کردن منو' : 'Open menu'} aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}><ThemeIcon name="menu" size={20} /></button>
         </div>
       </div>
     </header>
     <dialog ref={drawer} className="m9-drawer m9-menu" aria-labelledby="m9-menu-title" onClick={event => { if (event.target === event.currentTarget) close() }}>
       <div className="m9-drawer-inner">
-        <div className="m9-drawer-head"><h2 id="m9-menu-title">{fa ? 'منوی موبوکام' : 'MoboCom menu'}</h2><form method="dialog"><button className="m9-icon-action" aria-label={fa ? 'بستن منو' : 'Close menu'}><ThemeIcon name="close" size={18} /></button></form></div>
+        <div className="m9-drawer-head"><h2 id="m9-menu-title">{fa ? 'منوی موبوکام' : 'MoboCom menu'}</h2><form method="dialog"><button type="submit" className="m9-icon-action" aria-label={fa ? 'بستن منو' : 'Close menu'}><ThemeIcon name="close" size={18} /></button></form></div>
         <nav className="m9-drawer-body m9-menu-links" aria-label={fa ? 'ناوبری موبایل' : 'Mobile navigation'}>{links.map(link => menuItem(link, true))}
           {favorites && <Link href="/favorites" onClick={close}>{fa ? 'علاقه‌مندی‌ها' : 'Favorites'}</Link>}
         </nav>

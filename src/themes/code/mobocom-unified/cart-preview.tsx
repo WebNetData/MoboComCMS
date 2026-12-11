@@ -38,7 +38,7 @@ export default function CartPreview({ locale }: { locale: string }) {
     </button>
     <dialog ref={drawer} className="m9-drawer m9-cart" aria-labelledby="m9-cart-title" onClick={event => { if (event.target === event.currentTarget) drawer.current?.close() }}>
       <div className="m9-drawer-inner">
-        <div className="m9-drawer-head"><h2 id="m9-cart-title">{label}</h2><form method="dialog"><button className="m9-icon-action" aria-label={fa ? 'بستن سبد' : 'Close cart'}><ThemeIcon name="close" size={18} /></button></form></div>
+        <div className="m9-drawer-head"><h2 id="m9-cart-title">{label}</h2><form method="dialog"><button type="submit" className="m9-icon-action" aria-label={fa ? 'بستن سبد' : 'Close cart'}><ThemeIcon name="close" size={18} /></button></form></div>
         <div className="m9-drawer-body">
           {error ? <p role="status">{error}</p> : !cart ? <p role="status">{fa ? 'در حال دریافت سبد…' : 'Loading cart…'}</p>
             : cart.lines.length ? <ul className="m9-cart-items">{cart.lines.map(line => <li key={line.id}>
