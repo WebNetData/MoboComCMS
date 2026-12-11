@@ -10,13 +10,15 @@ import Icon from '@/components/site/Icon'
 import MemberPromptShelf from '@/components/prompts/MemberPromptShelf'
 import type { MemberPromptWorkspace } from '@/modules/prompts/server/prompts'
 import { useMemberLibraryRevision } from '@/components/engage/MemberLibrarySync'
+import CommandOverview from './command-overview'
+import { useAccountCommandTheme } from './use-account-command-theme'
 
 // Account home: profile banner with completeness, quick actions, 12-week
 // activity, orders & wallet, inbox, community, games and favorites — each
 // widget only when its module is on.
 
-type Overview = {
-  modules: Record<'store' | 'community' | 'games' | 'forum' | 'membership' | 'reviews' | 'vpn', boolean>
+export type AccountOverview = {
+  modules: Record<'store' | 'paywall' | 'community' | 'games' | 'forum' | 'membership' | 'reviews' | 'vpn', boolean>
   user: { name: string; email: string; joinedAt: string; avatarColor: string }
   profile: { username: string; avatar: string; cover: string; headline: string; verified: boolean; followers: number; following: number; posts: number; percent: number; missing: { key: string; label: string; href: string }[] }
   vip: { endsAt: string; daysLeft: number } | null
@@ -60,7 +62,8 @@ function Avatar({ src, name, color, size = 40 }: { src: string; name: string; co
 
 export default function DashboardHome({ children }: { children?: ReactNode }) {
   const revision = useMemberLibraryRevision()
-  const [data, setData] = useState<Overview | null>(null)
+  const [data, setData] = useState<AccountOverview | null>(null)
+  const command = useAccountCommandTheme()
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
@@ -69,6 +72,7 @@ export default function DashboardHome({ children }: { children?: ReactNode }) {
   }, [revision])
   if (error) return <div className="card" role="alert"><p className="error-text">{error}</p></div>
   if (!data) return <div className="ud" aria-busy="true"><div className="ud-skeleton is-hero" /><div className="ud-cols"><div className="ud-skeleton" /><div className="ud-skeleton" /></div></div>
+  if (command && !children) return <CommandOverview data={data} />
   const { profile: p, modules: m } = data
   const money = (n: number, currency: string) => formatCurrency(n, currency, 'fa-IR')
   const quick = [
