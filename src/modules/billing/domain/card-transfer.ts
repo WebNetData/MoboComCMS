@@ -99,14 +99,20 @@ export interface BankAccountInput {
   sortOrder: number
 }
 
-/** Validates an admin bank account: at least one of card, Sheba or account number, all checksummed. */
+/** Validates an admin bank account, including the card and Sheba checksums when supplied. */
 export function normalizeBankAccount(input: Record<string, unknown>): BankAccountInput {
   const cardNumber = cleanCard(input.cardNumber)
   const sheba = cleanSheba(input.sheba)
   const collectionUse = input.collectionUse === undefined ? 'GENERAL' : input.collectionUse
   if (collectionUse !== 'GENERAL' && collectionUse !== 'MOBOCOM_PAY') throw new TransferError('کاربرد حساب معتبر نیست')
-  const accountNumber = latinDigits(input.accountNumber).replace(/[^\d.-]/g, '').slice(0, 30)
-  if (collectionUse === 'MOBOCOM_PAY' && !/^\d{13}$/.test(accountNumber)) throw new TransferError('حساب اختصاصی به شماره حساب دقیق ۱۳رقمی نیاز دارد')
+  const rawAccountNumber = latinDigits(input.accountNumber)
+  const accountNumber = collectionUse === 'MOBOCOM_PAY'
+    ? rawAccountNumber.replace(/[\s.-]/g, '')
+    : rawAccountNumber.replace(/[^\d.-]/g, '').slice(0, 30)
+  const unsafeNumber = typeof input.accountNumber === 'number' && !Number.isSafeInteger(input.accountNumber)
+  if (collectionUse === 'MOBOCOM_PAY' && (unsafeNumber || !/^\d{1,30}$/.test(accountNumber))) {
+    throw new TransferError('شماره حساب اختصاصی باید بین ۱ تا ۳۰ رقم باشد')
+  }
   if (String(input.cardNumber || '').trim() && !luhnValid(cardNumber)) throw new TransferError('شماره کارت معتبر نیست (۱۶ رقم)')
   if (String(input.sheba || '').trim() && !validSheba(sheba)) throw new TransferError('شماره شبا معتبر نیست (IR و ۲۴ رقم)')
   if (!cardNumber && !sheba && !accountNumber) throw new TransferError('حداقل یکی از شماره کارت، شبا یا شماره حساب را وارد کنید')

@@ -73,6 +73,7 @@ async function main() { try {
   assert.equal((await prepare(a)).txnId, qa.txnId)
   const request = new NextRequest('https://mobocom.invalid/pay/bank/' + qa.txnId)
   assert.equal((await baleCheckout(qa.txnId, request)).bank, null)
+  assert.equal((await baleCheckout(qa.txnId, request)).merchantName, undefined)
   assert.ok((await changeBaleCheckout(qa.txnId, request, 'accept')).bank)
   const quote = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: qa.txnId } })
   await assert.rejects(prisma.payBaleCollection.update({ where: { id: quote.id }, data: { collectedRial: quote.collectedRial + 10n } }))
@@ -263,6 +264,10 @@ async function main() { try {
   const oldWinner = await prisma.invoice.findUniqueOrThrow({ where: { id: renewedInvoice.id }, select: paymentInvoiceFields })
   assert.equal(oldWinner.baleCollections[0].settlementMethod, 'REVIEWED_NOTICE')
   assert.equal(oldWinner.baleCollections[0].paidCollectedRial, old.collectedRial, 'paid original quote outranks the newer unpaid renewal')
+  const closedRenewal = await baleCheckout(renewed.id, renewalReq)
+  assert.equal(closedRenewal.status, 'PAID')
+  assert.equal(closedRenewal.invoicePaidElsewhere, true)
+  assert.equal(closedRenewal.bank, null)
   assert.equal((await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: renewed.id } })).status, 'PENDING')
   // The immutable Pay deadline is not the automatic quote deadline. A scoped ticket may
   // renew its already-linked automatic invoice and keep an uploaded receipt under review.
@@ -341,6 +346,7 @@ async function main() { try {
   assert.equal((await settleInvoiceManually({ invoiceId: payInvoice.id, raw: { source: 'test' } })).status, 409)
   await changeBaleCheckout(oldPayQuote.txnId, payRequest, 'accept')
   const renewedPay = await baleCheckout(oldPayQuote.txnId, payRequest)
+  assert.equal(renewedPay.merchantName, payMerchant.name)
   assert.equal(Date.parse(renewedPay.expiresAt), merchantPayment.expiresAt.getTime())
   const beforeExpiry = now
   now = merchantPayment.expiresAt.getTime() + 1000
@@ -617,7 +623,21 @@ async function main() { try {
   await assert.rejects(prisma.payTransferReview.updateMany({ where: { noticeId: evidence.id }, data: { note: 'tampered', version: { increment: 1 } } }))
   detail = await operations.transferReviewDetail(admin, evidence.id); assert.ok(detail.history.some(h => h.note === 'Synthetic reviewed decision'))
   const from = await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: evidence.id } })
-  async function deskNotice(number, amount, sentAt = new Date(now)) { return prisma.payBaleNotice.create({ data: { ...from, id: randomUUID(), sourceEventId: createHash('sha256').update('desk-event-'+number).digest('hex'), messageId: String(1000000+number), payloadHash: createHash('sha256').update('desk-'+number).digest('hex'), bankFingerprint: null, duplicateOfId: null, amountMinor: amount, sourceSentAt: sentAt, receivedAt: new Date(now) } }) }
+  async function deskNotice(number, amount, sentAt = new Date(now), receivedAt = new Date(now)) { return prisma.payBaleNotice.create({ data: { ...from, id: randomUUID(), sourceEventId: createHash('sha256').update('desk-event-'+number).digest('hex'), messageId: String(1000000+number), payloadHash: createHash('sha256').update('desk-'+number).digest('hex'), bankFingerprint: null, duplicateOfId: null, amountMinor: amount, sourceSentAt: sentAt, receivedAt } }) }
+  for (const [number, kind] of [[517, 'received-at-expiry'], [518, 'source-at-expiry'], [519, 'received-before-acceptance']]) {
+    const inv = await invoice(19000000 + number * 10000)
+    const q = await prepare(inv)
+    await changeBaleCheckout(q.txnId, new NextRequest('https://mobocom.invalid/pay/bank/' + q.txnId), 'accept')
+    const row = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: q.txnId } })
+    const sentAt = kind === 'source-at-expiry' ? row.expiresAt : row.acceptedAt
+    const receivedAt = kind === 'received-at-expiry' ? row.expiresAt
+      : kind === 'source-at-expiry' ? new Date(row.expiresAt.getTime() - 1) : new Date(row.acceptedAt.getTime() - 1)
+    const event = await deskNotice(number, row.collectedRial, sentAt, receivedAt)
+    const result = await pay.matchBaleNotice(event.id)
+    assert.equal(result.financialApproval, false, kind)
+    assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: inv.id } })).status, 'UNPAID')
+    assert.equal(await prisma.payment.count({ where: { invoiceId: inv.id, status: 'CONFIRMED' } }), 0)
+  }
   for (const [number, amount] of [[510,3200000n],[511,3400000n]]) {
     const inv = await invoice(3300000 + number * 10000), q = await prepare(inv), row = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: q.txnId } }), n = await deskNotice(number, amount)
     assert.equal((await operations.transferReviewSearch(admin,n.id,inv.number)).items.length,1)

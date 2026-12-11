@@ -7,12 +7,24 @@ const { NextRequest } = require('next/server')
   const h = await require('./pay-center.fixture.cjs')('gateway-access')
   const { db, pay, actors, merchant, terminal, gateway, stamp, cleanup } = h
   const access = h.load('src/modules/billing/server/pay/gateway-access.ts')
+  const { saveBankAccount } = h.load('src/modules/billing/server/card-transfer.ts')
   const { encryptPanelCredential } = h.load('src/modules/providers/server/panel-credentials.ts')
   const catalog = [gateway]
   const ref = g => `db:${g.id}`
   const admin = actors[0], owner = actors[2], otherOwner = actors[3]
   let secondTerminal
+  const bankFixtures = []
   try {
+    for (const [input, expected] of [['۰۰۱۲۳۴', '001234'], ['٠٠١٢٣-٤٥٦٧٨.٩٠١٢٣٤', '0012345678901234']]) {
+      const details = { bankName: stamp, holderName: 'Synthetic account holder', accountNumber: input }
+      const saved = await saveBankAccount({ ...details, collectionUse: 'MOBOCOM_PAY', dedicatedConfirmed: true })
+      bankFixtures.push(saved.id)
+      assert.equal(saved.accountNumber, expected)
+      const edited = await saveBankAccount({ ...details, id: saved.id, note: 'Updated synthetic note' })
+      assert.equal(edited.accountNumber, expected)
+      assert.equal(edited.collectionUse, 'MOBOCOM_PAY')
+      await assert.rejects(saveBankAccount({ ...details, id: saved.id, accountNumber: expected + '0' }), error => error.status === 409)
+    }
     catalog.push(await db.gateway.create({ data: { name: stamp + '-manual', provider: 'MANUAL', active: true, fiat: 'IRR', instructions: 'Synthetic instructions' } }))
     catalog.push(await db.gateway.create({ data: { name: stamp + '-inactive', provider: 'MANUAL', active: false, fiat: 'IRR', instructions: 'Synthetic inactive instructions' } }))
     const frenzy = await db.gateway.create({ data: {
@@ -24,10 +36,14 @@ const { NextRequest } = require('next/server')
     secondTerminal = await pay.createTerminal(owner, { name: 'Scoped terminal', channelType: 'PAYMENT_LINK' })
 
     const legacy = await access.terminalGatewayOptions(owner, terminal.id)
+    assert.equal(legacy.availability, 'READY')
     assert.deepEqual(legacy.items.filter(x => catalog.some(gateway => ref(gateway) === x.ref)).map(x => x.ref),
       [ref(catalog[0]), ref(catalog[1]), ref(frenzy)], 'legacy empty policies inherit ready fixture gateways')
     assert.ok((await access.terminalGatewayOptions(owner, terminal.id, '1000000')).items.some(x => x.ref === ref(frenzy)))
     assert.ok(!(await access.terminalGatewayOptions(owner, terminal.id, '1000001')).items.some(x => x.ref === ref(frenzy)))
+    await db.payTerminal.update({ where: { id: secondTerminal.id }, data: { active: false } })
+    assert.equal((await access.terminalGatewayOptions(owner, secondTerminal.id)).availability, 'TERMINAL_INACTIVE')
+    await db.payTerminal.update({ where: { id: secondTerminal.id }, data: { active: true } })
     const gatewayAdmin = h.load('src/modules/billing/server/http/admin/gateways/route.ts')
     const adminList = await gatewayAdmin.GET(admin.req)
     assert.equal(adminList.status, 200)
@@ -123,7 +139,9 @@ const { NextRequest } = require('next/server')
       version: narrowed.terminals.find(x => x.id === terminal.id).policy.version, note: 'Pause new attempts', confirmed: true,
     })
     assert.deepEqual(paused.terminals.find(x => x.id === terminal.id).effectiveRefs, [])
-    assert.deepEqual((await access.terminalGatewayOptions(owner, terminal.id)).items, [])
+    const disabled = await access.terminalGatewayOptions(owner, terminal.id)
+    assert.deepEqual(disabled.items, [])
+    assert.equal(disabled.availability, 'POLICY_DISABLED')
     const started = await pay.checkoutView(first.id, req)
     assert.deepEqual(started.gateways, [])
     assert.equal(started.selectedGateway.gatewayRef, ref(catalog[1]))
@@ -149,6 +167,7 @@ const { NextRequest } = require('next/server')
     }, randomUUID()), e => e.status === 503 && e.code === 'PAY_NOT_READY')
 
     await h.setPolicy({ incomingEnabled: false })
+    assert.equal((await access.terminalGatewayOptions(owner, secondTerminal.id)).availability, 'INCOMING_DISABLED')
     await assert.rejects(pay.createPayPayment(owner, {
       terminalId: secondTerminal.id, externalId: stamp + '-paused', amountRial: '1000000',
     }, randomUUID()), e => e.status === 503 && e.code === 'PAY_NOT_READY')
@@ -156,6 +175,7 @@ const { NextRequest } = require('next/server')
   } finally {
     try { await cleanup() }
     finally {
+      await db.bankAccount.deleteMany({ where: { id: { in: bankFixtures } } })
       if (catalog.length > 1) await db.gateway.deleteMany({ where: { id: { in: catalog.slice(1).map(g => g.id) } } })
       await db.$disconnect()
     }

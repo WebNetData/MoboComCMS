@@ -685,7 +685,8 @@ paths:
         server calculates the gross charge from current merchant fee terms, returning only methods
         compatible with that amount, provider precision, and configured payout account. Catalog refs
         are opaque and can be passed unchanged as gatewayRef when creating a v2 payment. Availability
-        is a snapshot; payment creation validates the ref again.
+        is a snapshot; payment creation validates the ref again. The availability field
+        describes an empty list or a ready catalog for the owning merchant and terminal.
       parameters:
         - name: id
           in: path
@@ -1050,7 +1051,21 @@ components:
     QuoteResponse: { type: object, required: [ok, data], properties: { ok: { type: boolean, enum: [true] }, data: { $ref: '#/components/schemas/Quote' } } }
     SettlementResponse: { type: object, required: [ok, data], properties: { ok: { type: boolean, enum: [true] }, data: { $ref: '#/components/schemas/Settlement' } } }
     TerminalListResponse: { type: object, required: [ok, data], properties: { ok: { type: boolean, enum: [true] }, data: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Terminal' } } } } } }
-    TerminalGatewayListResponse: { type: object, required: [ok, data], properties: { ok: { type: boolean, enum: [true] }, data: { type: object, required: [terminalId, currency, items], properties: { terminalId: { type: string }, currency: { type: string, enum: [IRR] }, items: { type: array, items: { $ref: '#/components/schemas/TerminalGateway' } } } } } }
+    TerminalGatewayListResponse:
+      type: object
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [terminalId, currency, items]
+          properties:
+            terminalId: { type: string }
+            currency: { type: string, enum: [IRR] }
+            items: { type: array, items: { $ref: '#/components/schemas/TerminalGateway' } }
+            availability:
+              type: string
+              enum: [READY, INCOMING_DISABLED, TERMINAL_INACTIVE, POLICY_DISABLED, NO_AVAILABLE_METHOD]
     TerminalGateway: { type: object, required: [ref, id, name, provider, manual, isDefault], properties: { ref: { type: string, description: "Opaque selection ref returned by the catalog." }, id: { type: string }, name: { type: string }, provider: { type: string }, manual: { type: boolean }, automatic: { type: boolean, description: Present when automatic capability is known. }, isDefault: { type: boolean } } }
     PaymentListResponse: { type: object, required: [ok, data], properties: { ok: { type: boolean, enum: [true] }, data: { type: object, required: [items, page, pages, total], properties: { items: { type: array, items: { $ref: '#/components/schemas/Payment' } }, page: { type: integer }, pages: { type: integer }, total: { type: integer } } } } }
     SettlementListResponse: { type: object, required: [ok, data], properties: { ok: { type: boolean, enum: [true] }, data: { type: object, required: [items, page, pages, total], properties: { items: { type: array, items: { $ref: '#/components/schemas/Settlement' } }, page: { type: integer }, pages: { type: integer }, total: { type: integer } } } } }

@@ -123,7 +123,13 @@ export default function BankAccountsPage() {
       <label className="studio-field"><span>شماره شبا</span><input className="input" dir="ltr" value={form.sheba} onChange={(e) => setForm({ ...form, sheba: e.target.value })} placeholder="IR00 0000 0000 0000 0000 0000 00" /></label>
       <label className="studio-field"><span>نام صاحب حساب</span><input className="input" value={form.holderName} onChange={(e) => setForm({ ...form, holderName: e.target.value })} required minLength={3} /></label>
       <label className="studio-field"><span>نام بانک (خالی = تشخیص خودکار از کارت/شبا)</span><input className="input" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} placeholder="ملت" /></label>
-      <label className="studio-field"><span>شماره حساب {form.collectionUse === 'MOBOCOM_PAY' ? '(۱۳ رقم)' : '(اختیاری)'}</span><input className="input" dir="ltr" inputMode="numeric" required={enteringDedicated} value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />{form.collectionUse === 'MOBOCOM_PAY' && <small className="muted">شماره حساب اختصاصی را با ۱۳ رقم لاتین وارد کنید.</small>}</label>
+      <label className="studio-field">
+        <span>شماره حساب {form.collectionUse === 'MOBOCOM_PAY' ? '' : '(اختیاری)'}</span>
+        <input className="input" dir="ltr" inputMode="numeric" required={form.collectionUse === 'MOBOCOM_PAY'}
+          aria-describedby={form.collectionUse === 'MOBOCOM_PAY' ? 'pay-bank-number-hint' : undefined}
+          value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
+        {form.collectionUse === 'MOBOCOM_PAY' && <small className="muted" id="pay-bank-number-hint">شمارهٔ اعلام‌شدهٔ بانک را با ۱ تا ۳۰ رقم وارد کنید. صفرهای اول را نگه دارید.</small>}
+      </label>
       <label className="studio-field"><span>ترتیب نمایش</span><input className="input" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} /></label>
       <label className="studio-field seo-wide"><span>توضیح برای مشتری (اختیاری)</span><input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="مثلاً: واریز پایا حداکثر تا پایان روز کاری بعد تأیید می‌شود" /></label>
       <label className="studio-switch seo-wide"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />حساب برای دریافت‌های جدید فعال باشد</label>

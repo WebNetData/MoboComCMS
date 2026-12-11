@@ -7,6 +7,7 @@ import { Field } from "../shared";
 import s from "../Pay.module.css";
 import BotIntegration from "./bot-integration";
 import CheckoutBrand from "./checkout-brand";
+import TerminalGateways from './terminal-gateways';
 export default function Terminals({
   data,
   busy,
@@ -61,6 +62,7 @@ export default function Terminals({
               </button>
  </div>
             </div>
+            {active && <TerminalGateways key={`${terminal.id}:${terminal.active}`} id={terminal.id} />}
             {active && terminal.checkoutBrand && <CheckoutBrand id={terminal.id} initial={terminal.checkoutBrand} />}
             </div>
           ))

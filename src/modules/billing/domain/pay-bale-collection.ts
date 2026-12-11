@@ -62,5 +62,7 @@ export interface BaleCheckout {
   bank: { bankName: string; holderName: string; cardNumber: string; accountNumber: string; iban: string } | null
   returnUrl: string
   payCheckoutUrl: string | null
+  merchantName?: string
+  invoicePaidElsewhere?: boolean
   reviewReason: string
 }

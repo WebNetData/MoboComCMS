@@ -20,14 +20,26 @@ export default function BankCheckout({ id }: { id: string }) {
   const refresh = useCallback(() => setRevision(value => value + 1), [])
   useEffect(() => {
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined
+    let consecutiveFailures = 0
+    let waiting = true
+    function schedule(delay: number) {
+      if (document.visibilityState === 'visible') timer = setTimeout(load, delay)
+    }
     async function load() {
       const current = generation.current
       try {
         const row = await api<BaleCheckout>(`/api/payment/mobocom-pay/collections/${encodeURIComponent(id)}`, { signal: controller.signal, cache: 'no-store' })
         if (controller.signal.aborted || current !== generation.current) return
         setOffset(new Date(row.serverTime).getTime() - Date.now()); setData(row); setError('')
-        if (['PENDING', 'UNDER_REVIEW'].includes(row.status) && document.visibilityState === 'visible') timer = setTimeout(load, 3000)
-      } catch (reason) { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'دریافت وضعیت انجام نشد') }
+        consecutiveFailures = 0
+        waiting = ['PENDING', 'UNDER_REVIEW'].includes(row.status)
+        if (waiting) schedule(3000)
+      } catch (reason) {
+        if (controller.signal.aborted || current !== generation.current) return
+        setError(reason instanceof Error ? reason.message : 'دریافت وضعیت انجام نشد')
+        consecutiveFailures++
+        if (waiting && consecutiveFailures <= 3) schedule(2000 * consecutiveFailures)
+      }
     }
     function visible() { if (document.visibilityState === 'visible') { clearTimeout(timer); refresh() } else clearTimeout(timer) }
     void load(); document.addEventListener('visibilitychange', visible)

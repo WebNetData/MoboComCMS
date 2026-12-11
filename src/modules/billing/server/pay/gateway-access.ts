@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { PayError } from '@/modules/billing/domain/pay'
-import { gatewayPolicyInput, storedGatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
+import { gatewayPolicyInput, storedGatewayPolicy, type TerminalGatewayAvailability, type TerminalGatewayView } from '@/modules/billing/domain/pay-gateway-access'
 import { merchantFeeTerms, paymentAmounts } from '@/modules/billing/domain/pay-policy'
 import { checkoutGatewayRef, listCheckoutGateways } from '@/modules/billing/server/gateways'
 import { eligiblePayGateways } from './gateway-options'
@@ -19,16 +19,19 @@ function policyId(value: unknown): string {
 export function terminalGatewayOptions(actor: PayActor, id: string, amountRial?: string) {
   assertPayTerminal(actor, id)
   const terminalId = policyId(id)
-  return payTransaction(async tx => {
+  return payTransaction(async (tx): Promise<TerminalGatewayView> => {
     const { settings } = await payContext(actor, tx)
     const merchant = await tx.payMerchant.findUnique({ where: { userId: actor.id } })
     if (!merchant || merchant.status !== 'ACTIVE') throw new PayError('پذیرندهٔ فعال لازم است', 403, 'PAY_MERCHANT_INACTIVE')
     const terminal = await tx.payTerminal.findFirst({ where: { id: terminalId, merchantId: merchant.id, archivedAt: null } })
     if (!terminal) throw new PayError('پایانه پیدا نشد', 404, 'PAY_TERMINAL_NOT_FOUND')
     const totalMinor = amountRial === undefined ? undefined : paymentAmounts(amountRial, settings, merchantFeeTerms(settings, merchant)).totalMinor
-    const items = terminal.active && settings.incomingEnabled ? eligiblePayGateways(await listCheckoutGateways('IRR', tx, undefined, 'pay', terminal.bankAccountId),
-      { merchant, terminal }, { totalMinor, creditCurrency: merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds)) }) : []
-    return { terminalId, currency: 'IRR' as const, items }
+    const policyDisabled = [merchant, terminal].some(target => storedGatewayPolicy(target.gatewayPolicy).mode === 'DISABLED')
+    const blocked: TerminalGatewayAvailability | null = !settings.incomingEnabled ? 'INCOMING_DISABLED'
+      : !terminal.active ? 'TERMINAL_INACTIVE' : policyDisabled ? 'POLICY_DISABLED' : null
+    const items = blocked ? [] : eligiblePayGateways(await listCheckoutGateways('IRR', tx, undefined, 'pay', terminal.bankAccountId),
+      { merchant, terminal }, { totalMinor, creditCurrency: merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds)) })
+    return { terminalId, currency: 'IRR', items, availability: blocked ?? (items.length ? 'READY' : 'NO_AVAILABLE_METHOD') }
   })
 }
 
