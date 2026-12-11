@@ -1,27 +1,39 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import type { ShellGroup } from '@/components/shell/ShellNav'
+
+export type AccountSearchHandle = { show: () => void }
 
 type Props = {
   groups: ShellGroup[]
   current?: string
   ltr: boolean
   menuOpen: boolean
+  ref?: Ref<AccountSearchHandle>
 }
 
-const pinned = ['/dashboard', '/dashboard/orders', '/dashboard/wallet', '/dashboard/tickets']
+const pinned = [
+  ['/dashboard', 'خانه', 'Home', 'grid'],
+  ['/dashboard/orders', 'سفارش', 'Orders', 'bag'],
+  ['/dashboard/purchases', 'دیجیتال', 'Digital', 'key'],
+  ['/dashboard/wallet', 'کیف پول', 'Wallet', 'wallet'],
+  ['/dashboard/tickets', 'تیکت', 'Tickets', 'lifebuoy'],
+] as const
 
-export default function AccountCommandNavigation({ groups, current, ltr, menuOpen }: Props) {
+export default function AccountCommandNavigation({ groups, current, ltr, menuOpen, ref }: Props) {
   const [query, setQuery] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const searchField = useRef<HTMLInputElement>(null)
   const title = useId()
   const L = (fa: string, en: string) => ltr ? en : fa
   const links = groups.flatMap(group => group.items.map(item => ({ ...item, category: group.flat ? '' : group.title })))
-  const shortcuts = pinned.flatMap(href => links.find(item => item.href === href) ?? [])
+  const shortcuts = pinned.flatMap(([href, fa, en, icon]) => {
+    const item = links.find(link => link.href === href)
+    return item ? [{ ...item, icon, dockLabel: L(fa, en) }] : []
+  })
   const search = normalize(query)
   const results = (search ? links.filter(item => normalize(`${item.label} ${item.category}`).includes(search)) : shortcuts).slice(0, 10)
   function show() {
@@ -30,14 +42,14 @@ export default function AccountCommandNavigation({ groups, current, ltr, menuOpe
     dialog.current.showModal()
     searchField.current?.focus()
   }
+  useImperativeHandle(ref, () => ({ show }))
 
   return <div className="acmd-navigation">
     <button className="acmd-find" type="button" aria-haspopup="dialog" onClick={show}><Icon name="search" size={18} /><span>{L('جست‌وجو در حساب', 'Find an account page')}</span></button>
     {!menuOpen && <nav className="acmd-dock" aria-label={L('میان‌برهای پیشخوان', 'Dashboard shortcuts')}>
       {shortcuts.map(item => <Link key={item.href} href={item.href} aria-current={current === item.href ? 'page' : undefined}>
-        <Icon name={item.icon || 'grid'} size={19} /><span>{item.label}</span>
+        <Icon name={item.icon} size={19} /><span>{item.dockLabel}</span>
       </Link>)}
-      <button type="button" aria-haspopup="dialog" onClick={show}><Icon name="search" size={19} /><span>{L('جست‌وجو', 'Search')}</span></button>
     </nav>}
     <dialog ref={dialog} className="acmd-dialog" aria-labelledby={title} onKeyDown={event => {
       if (event.key !== 'Escape' || event.nativeEvent.isComposing) return

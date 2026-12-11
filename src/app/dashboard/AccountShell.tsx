@@ -17,7 +17,7 @@ import BrandLockup from '@/components/site/SiteLogo'
 import NotificationCount from '@/components/NotificationCount'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import ShellNav, { useShellGroups, type ShellGroup } from '@/components/shell/ShellNav'
-import AccountCommandNavigation from './AccountCommandNavigation'
+import AccountCommandNavigation, { type AccountSearchHandle } from './AccountCommandNavigation'
 import AccountCommandSidebar from './AccountCommandSidebar'
 import { useAccountCommandTheme } from './use-account-command-theme'
 
@@ -47,6 +47,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
   const [commandOpen, setCommandOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const commandDialog = useRef<HTMLDialogElement>(null)
+  const accountSearch = useRef<AccountSearchHandle>(null)
   const commandTheme = useAccountCommandTheme()
   const groupsState = useShellGroups('mobocom.account.menu')
 
@@ -221,6 +222,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
             <BrandLockup />
           </Link>
           <div className="flex items-center gap-2">
+            {commandTheme && <button className="icon-btn ac-mobile-search" type="button" aria-haspopup="dialog" aria-label={L('جست‌وجو در حساب', 'Find an account page')} onClick={() => accountSearch.current?.show()}><Icon name="search" size={20} /></button>}
             <ThemeLangControls locale={locale} theme={theme} />
             <button ref={menuButton} className="icon-btn" aria-label={commandTheme || !open ? L('باز کردن منو', 'Open menu') : L('بستن منو', 'Close menu')} aria-haspopup={commandTheme ? 'dialog' : undefined} aria-expanded={commandTheme ? commandOpen : open} aria-controls="dashboard-mobile-navigation" onClick={toggleMenu}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d={open && !commandTheme ? 'M6 6l12 12M6 18 18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg></button>
           </div>
@@ -240,7 +242,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
             {current && current.href !== '/dashboard' && <>{current.group && <><span aria-hidden="true">/</span><span className="dash-crumb-group">{current.group}</span></>}<span aria-hidden="true">/</span><b aria-current="page">{current.label}</b></>}
           </nav>
           <div className="dash-top-actions">
-            <AccountCommandNavigation groups={NAV_GROUPS} current={current?.href} ltr={locale !== 'fa'} menuOpen={commandOpen} />
+            <AccountCommandNavigation ref={accountSearch} groups={NAV_GROUPS} current={current?.href} ltr={locale !== 'fa'} menuOpen={commandOpen} />
             <Link href="/dashboard/wallet" className="ac17-top-wallet"><Icon name="wallet" size={18} />{L('کیف پول', 'Wallet')}</Link>
             <Link href="/" className="dash-top-link"><Icon name="globe" size={17} /> {locale === 'fa' ? 'مشاهدهٔ سایت' : 'View site'}</Link>
             <ThemeLangControls locale={locale} theme={theme} />

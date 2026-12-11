@@ -6,7 +6,7 @@ import type { ShellGroup, ShellItem } from '@/components/shell/ShellNav'
 const primary = [
   ['/dashboard', 'خلاصهٔ حساب', 'Account at a glance', 'grid'],
   ['/dashboard/orders', 'پیگیری خریدها', 'Track your purchases', 'bag'],
-  ['/dashboard/purchases', 'دسترسی به محتوای خریداری‌شده', 'Access purchased content', 'key'],
+  ['/dashboard/purchases', 'محتوای خریداری‌شده', 'Your purchased content', 'key'],
   ['/dashboard/wallet', 'موجودی و تراکنش‌ها', 'Balance and transactions', 'wallet'],
   ['/dashboard/tickets', 'ثبت و پیگیری درخواست‌ها', 'Open and track tickets', 'lifebuoy'],
   ['/dashboard/library', 'علاقه‌مندی‌ها و ذخیره‌شده‌ها', 'Favorites and saved items', 'heart'],
@@ -33,7 +33,9 @@ export default function AccountCommandSidebar({ groups, current, ltr, brand, nam
   const links = groups.flatMap(group => group.items)
   const featured = primary.flatMap(([href, fa, en, icon]) => {
     const item = links.find(link => link.href === href)
-    return item ? [{ ...item, icon, subtitle: L(fa, en) }] : []
+    if (!item) return []
+    const label = href === '/dashboard/purchases' ? L('محصولات دیجیتال', 'Digital products') : item.label
+    return [{ ...item, icon, label, subtitle: L(fa, en) }]
   })
   const settings = links.find(item => item.href === profilePath)
   const featuredPaths = new Set(featured.map(item => item.href).concat(profilePath))
