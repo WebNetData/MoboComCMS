@@ -1,3 +1,7 @@
+## MoboCom Unified parent theme — 2026-12-11
+
+The bundled library offers the public MoboCom Unified parent theme based on the owner's document (9).html. It owns its header, home and footer. [Design contract and local evidence](../docs/specs/section-theme-assignments/MOBOCOM_UNIFIED.md).
+
 ## Hosted subscription pilot — 2026-12-11
 
 Repository gates new paid orders on the selected Identity accounts while preserving private receipts, explicit renewal and the public-off setting. [Contract and executed checks](../docs/specs/core-magazine-commercial/PILOT.md).

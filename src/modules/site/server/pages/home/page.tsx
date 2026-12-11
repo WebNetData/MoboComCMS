@@ -14,6 +14,8 @@ import { resolvePlacedPage } from '@/modules/site/server/theme-templates'
 import { PluginOutlet } from '@/plugins/registry'
 import type { RenderContext } from '@/modules/site/domain/theme-templates'
 import { safeJsonLd } from '@/shared/seo/json-ld'
+import { codeThemeServers } from '@/themes/generated/server-registry'
+import { resolveCodeThemeId } from '@/themes/runtime'
 
 const CONTEXT: RenderContext = { route: 'home' }
 
@@ -42,7 +44,7 @@ export default async function HomeView({ preview }: { preview?: BuilderPreview }
   return <>
     {faq.length > 0 && <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd(faq)) }}/>}
     <ThemeHeader context={CONTEXT} choice={builderDoc?.layout?.header} theme={theme} locale={locale} navPages={navPages} preview={preview}/>
-    <SectionBarSlot section="home" />
+    {(builderDoc || codeThemeServers[resolveCodeThemeId(site)]?.homeSectionBar !== false) && <SectionBarSlot section="home" />}
     {main}
     <ThemeFooter context={CONTEXT} choice={builderDoc?.layout?.footer} locale={locale} navPages={navPages} preview={preview}/>
   </>

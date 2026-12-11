@@ -1,0 +1,33 @@
+{
+  "id": "mobocom-unified",
+  "name": "MoboCom Unified",
+  "description": "قالب مادر سایت عمومی موبوکام با سربرگ، صفحهٔ نخست و پابرگ اختصاصی",
+  "version": "1.0.0",
+  "kind": "theme",
+  "apiVersion": 1,
+  "capabilities": ["ui"],
+  "design": {
+    "id": "mobocom-unified",
+    "name": "موبوکام یکپارچه",
+    "description": "قالب سایت برگرفته از نمونهٔ شمارهٔ ۹ با ناوبری، صفحهٔ اول و فوتر مستقل و امکان ساخت قالب فرزند",
+    "version": "1.0.0",
+    "radius": 20,
+    "colors": {
+      "background": "#070B14",
+      "surface": "#0E1524",
+      "accent": "#41BAFF",
+      "text": "#F3F7FC",
+      "muted": "#A4B0C4",
+      "border": "#29344A"
+    },
+    "lightColors": {
+      "background": "#F3F6FC",
+      "surface": "#FFFFFF",
+      "accent": "#167CE9",
+      "text": "#0E1420",
+      "muted": "#4A5668",
+      "border": "#E3EAF4"
+    }
+  },
+  "requiresCore": "^1.0.0"
+}

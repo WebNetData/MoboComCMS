@@ -13,6 +13,12 @@ export { default as Link } from '@/platform/routing/Link'
 export { default as ThemeLiveSearch } from '@/components/search/LiveSearchInput'
 export { default as ThemeNavigationBranch } from '@/components/site/NavigationBranch'
 export { default as ThemeNavigationIcon } from '@/components/site/NavigationIcon'
+export { default as ThemeIcon } from '@/components/site/Icon'
+export { default as ThemeNewsletterForm } from '@/components/newsletter/NewsletterForm'
+export { useModuleEnabled as useThemeModuleEnabled } from '@/extensions/client/ExtensionProvider'
+export { loadCart as loadThemeCart, CART_EVENT as THEME_CART_EVENT, type Cart as ThemeCart } from '@/modules/store/ui/cart-client'
+export { formatAmount as themeClientAmount } from '@/shared/money/format'
+export { contactSocialHref as themeContactSocialHref } from '@/modules/site/domain/company-contact'
 export { localizeMenu, flattenMenu, DEFAULT_FOOTER_ACCOUNT, type PublicMenuLink } from '@/modules/site/config/menus'
 
 /** Trust seals (eNamad, Samandehi, …) configured in the admin; renders nothing when none are set. */

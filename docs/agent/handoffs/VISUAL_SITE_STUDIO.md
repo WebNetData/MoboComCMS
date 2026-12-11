@@ -1,5 +1,9 @@
 # Visual site studio — 2026-11-07
 
+## MoboCom Unified parent theme — 2026-12-11
+
+The generated Unified theme catalog offers `mobocom-unified` from Site Studio. The owner's document (9).html provides the header, homepage and footer layouts. The theme follows the current data owners, settings and child palettes. [Usage and verification](../../specs/section-theme-assignments/MOBOCOM_UNIFIED.md).
+
 ## PR369 check repair after the owner's main merge
 
 Owner requested repair of failed Checks on head `6490d420` (main `d7d4a23a`
