@@ -39,7 +39,12 @@ export default function AccountCommandNavigation({ groups, current, ltr, menuOpe
       </Link>)}
       <button type="button" aria-haspopup="dialog" onClick={show}><Icon name="search" size={19} /><span>{L('جست‌وجو', 'Search')}</span></button>
     </nav>}
-    <dialog ref={dialog} className="acmd-dialog" aria-labelledby={title}>
+    <dialog ref={dialog} className="acmd-dialog" aria-labelledby={title} onKeyDown={event => {
+      if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+      event.preventDefault()
+      event.stopPropagation()
+      dialog.current?.close()
+    }}>
       <header><h2 id={title}>{L('جست‌وجو در حساب', 'Find an account page')}</h2><form method="dialog"><button type="submit" className="icon-btn" aria-label={L('بستن جست‌وجو', 'Close search')}><Icon name="close" size={18} /></button></form></header>
       <input ref={searchField} type="search" className="input" maxLength={100} value={query} onChange={event => setQuery(event.target.value)} aria-label={L('نام صفحه', 'Page name')} placeholder={L('مثلاً کیف پول یا سفارش‌ها', 'For example, wallet or orders')} />
       {results.length ? <ul>{results.map(item => <li key={item.href}><Link href={item.href} onClick={() => dialog.current?.close()}>
