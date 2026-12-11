@@ -45,7 +45,6 @@ export function restoreBankAccount(id: number, audit: Pick<AdminAuditInput, 'req
 }
 
 export async function saveBankAccount(input: Record<string, unknown>, audit?: Pick<AdminAuditInput, 'req' | 'actor'>) {
-  const data = normalizeBankAccount(input)
   const id = Number(input.id)
   if (Number.isSafeInteger(id) && id > 0) {
     for (let attempt = 0; ; attempt++) {
@@ -55,7 +54,7 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
           const previous = await tx.bankAccount.findUnique({ where: { id } })
           if (!previous) throw new TransferError('حساب بانکی پیدا نشد', 404)
           if (previous.archivedAt) throw new TransferError('این حساب بایگانی شده است؛ ابتدا آن را از بخش حساب‌های بایگانی‌شده برگردانید.', 409)
-          if (input.collectionUse === undefined) data.collectionUse = previous.collectionUse as typeof data.collectionUse
+          const data = normalizeBankAccount({ ...input, collectionUse: input.collectionUse === undefined ? previous.collectionUse : input.collectionUse })
           const purposeChanged = data.collectionUse !== previous.collectionUse
           if (purposeChanged && data.collectionUse === 'MOBOCOM_PAY' && input.dedicatedConfirmed !== true)
             throw new TransferError('اختصاصی بودن حساب را صریحاً تأیید کنید', 422)
@@ -75,6 +74,7 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
       }
     }
   }
+  const data = normalizeBankAccount(input)
   if (data.collectionUse === 'MOBOCOM_PAY' && input.dedicatedConfirmed !== true) throw new TransferError('اختصاصی بودن حساب را صریحاً تأیید کنید', 422)
   return db.bankAccount.create({ data })
 }

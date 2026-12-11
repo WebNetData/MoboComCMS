@@ -6,6 +6,14 @@ export type GatewayAmountLimit = { ref: string; minRial: string; maxRial: string
 export type GatewayPolicy = { mode: 'INHERIT' | 'ALLOWLIST' | 'DISABLED'; refs: string[]; version: number; amountLimits?: GatewayAmountLimit[] }
 export type PayGatewayOption = { ref: string; id: number | null; name: string; provider: string; manual: boolean; isDefault: boolean; automatic?: boolean }
 
+export type TerminalGatewayAvailability = 'READY' | 'INCOMING_DISABLED' | 'TERMINAL_INACTIVE' | 'POLICY_DISABLED' | 'NO_AVAILABLE_METHOD'
+export type TerminalGatewayView = {
+  terminalId: string
+  currency: 'IRR'
+  items: PayGatewayOption[]
+  availability: TerminalGatewayAvailability
+}
+
 export function gatewayPolicyInput(input: Record<string, unknown>): GatewayPolicy {
   const { mode, refs, version } = input
   if ((mode !== 'INHERIT' && mode !== 'ALLOWLIST' && mode !== 'DISABLED') ||

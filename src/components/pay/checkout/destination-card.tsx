@@ -10,11 +10,14 @@ function CopyValue({ label, value, onCopy, caption = 'کپی' }: { label: string
   </button>
 }
 
-export function TransferAmount({ value, onCopy }: { value: string; onCopy?: (label: string, value: string) => void }) {
+export function TransferAmount({ value, onCopy, preferredUnit = 'rial' }: { value: string; onCopy?: (label: string, value: string) => void; preferredUnit?: 'toman' | 'rial' }) {
   const rial = BigInt(value)
   const toman = (rial / 10n).toLocaleString('fa-IR') + (rial % 10n ? '٫' + (rial % 10n).toLocaleString('fa-IR') : '')
   return <div className={styles.amount}>
-    <div><span>مبلغ دقیق واریز</span><strong>{money(value)}</strong><small>{toman} تومان</small></div>
+    <div><span>مبلغ دقیق واریز</span>
+      <strong>{preferredUnit === 'toman' ? `${toman} تومان` : money(value)}</strong>
+      <small>{preferredUnit === 'toman' ? money(value) : `${toman} تومان`}</small>
+    </div>
     {onCopy && <CopyValue label="مبلغ ریالی" value={value} onCopy={onCopy} caption="کپی ریال" />}
   </div>
 }

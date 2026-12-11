@@ -83,7 +83,10 @@ export function baleCheckout(id: string, req: NextRequest): Promise<BaleCheckout
       receipt: row.receipt ? { id: row.receipt.id, status: row.receipt.status, createdAt: row.receipt.createdAt.toISOString() } : null,
       bank: status === 'PENDING' && ready && row.acceptedAt && now >= start ? bank : null,
       returnUrl: row.invoice.payCollection ? `/pay/${row.invoice.payCollection.id}` : `/invoice/${encodeURIComponent(row.invoice.number)}`,
-      payCheckoutUrl: row.invoice.payCollection ? `/pay/${row.invoice.payCollection.id}` : null, reviewReason: row.reviewReason }
+      payCheckoutUrl: row.invoice.payCollection ? `/pay/${row.invoice.payCollection.id}` : null,
+      ...(row.invoice.payCollection ? { merchantName: row.invoice.payCollection.merchant.name } : {}),
+      ...(status === 'PAID' && row.status !== 'PAID' ? { invoicePaidElsewhere: true } : {}),
+      reviewReason: row.reviewReason }
   })
 }
 export async function changeBaleCheckout(id: string, req: NextRequest, action: unknown) {

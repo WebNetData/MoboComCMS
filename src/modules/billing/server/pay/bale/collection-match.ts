@@ -29,9 +29,10 @@ export async function matchBaleNotice(id: string) {
     }
     if (invoice.status !== 'UNPAID') return review('INVOICE_ALREADY_SETTLED')
     // Text bank dates/account numbers never determine eligibility. Protocol/device receipt metadata does.
-    if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom)
+    if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.receivedAt < row.acceptedAt || notice.receivedAt < row.validFrom ||
+      notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom)
       return { financialApproval: false, code: 'NOTICE_BEFORE_PAYMENT_WINDOW', collectionId: row.id, collectionStatus: row.status }
-    if (row.status === 'EXPIRED' || notice.receivedAt > row.expiresAt) {
+    if (row.status === 'EXPIRED' || notice.receivedAt >= row.expiresAt || notice.sourceSentAt >= row.expiresAt) {
       // Keep an existing receipt, or the late receipt option for an accepted Rial quote, actionable.
       if (row.status === 'UNDER_REVIEW' || (row.status === 'PENDING' && invoice.payCollection?.creditCurrency === 'IRR')) {
         return { financialApproval: false, reviewRequired: true, code: 'LATE_TRANSFER', collectionId: row.id, collectionStatus: row.status }

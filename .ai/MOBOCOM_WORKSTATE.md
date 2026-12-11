@@ -1,3 +1,13 @@
+## Direct MoboCom and merchant bank checkout — 2026-12-11
+
+The two bank-checkout views use the same financial owner with distinct invoice and merchant presentation. The matcher excludes both authenticated source and server receipt times at the exact expiry boundary, and rejects evidence received before acceptance. Local Chromium, scoped axe and the full Pay PostgreSQL suite passed. [Evidence, rollout limits and rollback](../docs/agent/handoffs/MOBOCOM_PAY.md#direct-mobocom-and-merchant-bank-checkout--2026-12-11).
+
+## Bank account registration, merchant gateways and Prompt Master — 2026-12-11
+
+Branch `fix/pay-account-and-prompt-preview` from `b5e5eee5`. Dedicated bank account registration supports variable length and preserves significant zeros. The merchant terminals panel displays the live result of the existing gateway eligibility owner. [Pay verification and next work](../docs/agent/handoffs/MOBOCOM_PAY.md#bank-account-registration-and-merchant-terminal-readiness--2026-12-11).
+
+Prompt Master uses an explicit viewport-centred modal so the global CSS margin reset does not offset its native dialog. The original component measured a 15 px horizontal deviation at 390 px in the local browser before the fix. Chromium then checked both axes within 2 px at 390 px RTL and 1440 px LTR, Escape and focus restoration. No schema or provider changes.
+
 ## Extension authoring and multilingual publishing — 2026-12-11
 
 The archive workflow at `/admin/translations` lists public Pages and Journal posts by target language, title and cursor, with separate generation and persisted review views. A run generates up to five missing drafts, including legacy content that converts through the existing block editor. It invokes only the existing economy transport, with no route to the ordinary configured Gemini or another paid fallback. Existing drafts and published rows are excluded from generation. Guests see and discover only explicitly published editions. The initial local readiness check reported that the economy transport is not ready. Connected PostgreSQL verification used a fresh migrated non-superuser database and synthetic inference. It verified legacy picks, scoped access, blocking when economy is unavailable, skipping existing drafts, persisted review, sitemap entry after publishing, and forcing the free OpenRouter model despite a differently configured default model.

@@ -17,6 +17,16 @@ const card = load('src/modules/billing/domain/card-transfer.ts')
 const sms = load('src/modules/sms/domain/sms.ts')
 const ippanel = load('src/modules/sms/server/ippanel.ts')
 
+test('dedicated bank account numbers follow the bank format without a fixed 13-digit length', () => {
+  const account = { collectionUse: 'MOBOCOM_PAY', bankName: 'بانک نمونه', holderName: 'دارنده آزمایشی' }
+  for (const [input, expected] of [['۰۰۱۲۳', '00123'], ['۰۰۱۲۳۴', '001234'], ['٠٠١٢٣-٤٥٦٧٨.٩٠١٢٣٤', '0012345678901234'], ['2'.repeat(30), '2'.repeat(30)]]) {
+    assert.equal(card.normalizeBankAccount({ ...account, accountNumber: input }).accountNumber, expected)
+  }
+  for (const input of ['', '1234', '۰۰۰۰۰', '0'.repeat(30), ['12345'], 'abc123456', '1'.repeat(31), Number.MAX_SAFE_INTEGER + 2]) {
+    assert.throws(() => card.normalizeBankAccount({ ...account, accountNumber: input }), /شماره حساب/)
+  }
+})
+
 test('ordinary IPPanel templates send exactly mapped provider variables and preserve legacy settings', () => {
   const def = sms.smsEvent('FORM_STAGE'), vars = { name: 'نمونه', form: 'تعمیر', stage: 'پذیرش', message: 'پذیرش شد', link: 'https://example.com', brand: 'موبوکام' }
   assert.deepEqual(sms.eventPatternParams(def, { params: { firstname: 'name', tracking: 'link' } }, vars), { firstname: 'نمونه', tracking: 'https://example.com' })

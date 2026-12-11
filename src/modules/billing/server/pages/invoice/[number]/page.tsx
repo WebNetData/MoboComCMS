@@ -217,7 +217,7 @@ export default async function InvoicePage({ params: paramsPromise, surface = 'pu
                 </p>
               )}
               {hostedPayUrl && (
-                <a href={hostedPayUrl} className="btn btn-primary mb-3">{automaticTransfer ? receiptHeld ? 'پیگیری نتیجهٔ بررسی' : 'ادامهٔ پرداخت کارت به کارت' : invoice.gateway?.provider === 'FRENZYEX' ? (isFa ? 'پرداخت با درگاه پرداخت ارزی ریالی' : 'Pay via Currency / Rial Gateway') : t.payWithCrypto} →</a>
+                <a href={hostedPayUrl} className="btn btn-primary mb-3">{automaticTransfer ? receiptHeld ? 'پیگیری نتیجهٔ بررسی' : 'مشاهدهٔ مبلغ دقیق و پرداخت بانکی' : invoice.gateway?.provider === 'FRENZYEX' ? (isFa ? 'پرداخت با درگاه پرداخت ارزی ریالی' : 'Pay via Currency / Rial Gateway') : t.payWithCrypto} →</a>
               )}
               {cardTransfer && transfer && bankAccounts.length > 0 && (
                 <CardTransferBox
