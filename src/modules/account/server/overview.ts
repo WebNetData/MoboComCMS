@@ -115,7 +115,7 @@ export async function accountOverview(userId: number, now = new Date()) {
   const unreadMessages = on('forum') ? await db.forumConversationUser.findMany({ where: { userId, left: false, archived: false }, select: { lastRead: true, conversation: { select: { postCount: true } } } }).then((rows) => rows.filter((row) => row.conversation.postCount > row.lastRead).length).catch(() => 0) : 0
 
   return {
-    modules: { store: on('store'), community: on('community'), games: on('games'), forum: on('forum'), membership: on('membership'), reviews: on('reviews'), vpn: on('vpn') },
+    modules: { store: on('store'), paywall: on('paywall'), community: on('community'), games: on('games'), forum: on('forum'), membership: on('membership'), reviews: on('reviews'), vpn: on('vpn') },
     user: { name: user.name || profile.username, email: user.email, joinedAt: user.createdAt.toISOString(), avatarColor: user.avatarColor },
     profile: { username: profile.username, avatar: profile.avatar, cover: profile.cover, headline: profile.headline, verified: profile.verified, followers: profile.followerCount, following: profile.followingCount, posts: profile.postCount, percent: Math.round((done / checks.length) * 100), missing: checks.filter((check) => !check.done) },
     vip: membership ? { endsAt: membership.endsAt.toISOString(), daysLeft: Math.max(0, Math.ceil((membership.endsAt.getTime() - now.getTime()) / DAY)) } : null,

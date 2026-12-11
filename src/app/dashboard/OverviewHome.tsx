@@ -2,7 +2,7 @@
 
 import { DashboardDesignProvider } from './design-parts'
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import Link from '@/components/AppLink'
 import VpnHome from './VpnHome'
 import { BASE_CURRENCY, formatCurrency } from '@/shared/money/client'
@@ -10,13 +10,14 @@ import Icon from '@/components/site/Icon'
 import MemberPromptShelf from '@/components/prompts/MemberPromptShelf'
 import type { MemberPromptWorkspace } from '@/modules/prompts/server/prompts'
 import { useMemberLibraryRevision } from '@/components/engage/MemberLibrarySync'
+import CommandOverview from './command-overview'
 
 // Account home: profile banner with completeness, quick actions, 12-week
 // activity, orders & wallet, inbox, community, games and favorites — each
 // widget only when its module is on.
 
-type Overview = {
-  modules: Record<'store' | 'community' | 'games' | 'forum' | 'membership' | 'reviews' | 'vpn', boolean>
+export type AccountOverview = {
+  modules: Record<'store' | 'paywall' | 'community' | 'games' | 'forum' | 'membership' | 'reviews' | 'vpn', boolean>
   user: { name: string; email: string; joinedAt: string; avatarColor: string }
   profile: { username: string; avatar: string; cover: string; headline: string; verified: boolean; followers: number; following: number; posts: number; percent: number; missing: { key: string; label: string; href: string }[] }
   vip: { endsAt: string; daysLeft: number } | null
@@ -58,9 +59,20 @@ function Avatar({ src, name, color, size = 40 }: { src: string; name: string; co
   return src ? <img className="ud-avatar" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} /> : <span className="ud-avatar" style={{ width: size, height: size, background: color, fontSize: size * 0.42 }} aria-hidden="true">{name.slice(0, 1)}</span>
 }
 
+const accountScope = () => document.querySelector<HTMLElement>('[data-section-theme-target="account"]')
+function observeAccountTheme(onChange: () => void) {
+  const scope = accountScope()
+  if (!scope) return () => {}
+  const observer = new MutationObserver(onChange)
+  observer.observe(scope, { attributes: true, attributeFilter: ['data-section-theme'] })
+  return () => observer.disconnect()
+}
+const selectedCommandTheme = () => accountScope()?.dataset.sectionTheme === 'account-command'
+
 export default function DashboardHome({ children }: { children?: ReactNode }) {
   const revision = useMemberLibraryRevision()
-  const [data, setData] = useState<Overview | null>(null)
+  const [data, setData] = useState<AccountOverview | null>(null)
+  const command = useSyncExternalStore(observeAccountTheme, selectedCommandTheme, () => false)
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
@@ -69,6 +81,7 @@ export default function DashboardHome({ children }: { children?: ReactNode }) {
   }, [revision])
   if (error) return <div className="card" role="alert"><p className="error-text">{error}</p></div>
   if (!data) return <div className="ud" aria-busy="true"><div className="ud-skeleton is-hero" /><div className="ud-cols"><div className="ud-skeleton" /><div className="ud-skeleton" /></div></div>
+  if (command && !children) return <CommandOverview data={data} />
   const { profile: p, modules: m } = data
   const money = (n: number, currency: string) => formatCurrency(n, currency, 'fa-IR')
   const quick = [
@@ -112,7 +125,7 @@ export default function DashboardHome({ children }: { children?: ReactNode }) {
       </div>}
     </section>
 
-    <nav data-dashboard-part="shortcuts" className="ud-quick" aria-label="دسترسی سریع"><h2 className="acmd-quick-title">دسترسی سریع</h2>{quick.map((q) => <Link key={q.href} href={q.href}><span><Icon name={q.icon} size={18} /></span>{q.label}</Link>)}</nav>
+    <nav data-dashboard-part="shortcuts" className="ud-quick" aria-label="دسترسی سریع">{quick.map((q) => <Link key={q.href} href={q.href}><span><Icon name={q.icon} size={18} /></span>{q.label}</Link>)}</nav>
 
     <div className="ud-kpis" data-dashboard-part="metrics">
       <Link href="/dashboard/wallet" className="ud-kpi is-wallet">

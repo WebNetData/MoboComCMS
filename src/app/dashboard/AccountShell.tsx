@@ -170,6 +170,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
         <Link href="/" className="side-brand">
           <BrandLockup />
         </Link>
+        <div className="ac17-side-context"><Icon name="shield" size={18} /><span><b>{L('حساب کاربری', 'Member account')}</b><small>{L('مدیریت سفارش‌ها و خدمات', 'Manage orders and services')}</small></span></div>
 
         <nav className="side-nav" aria-label={t.myPanel}>{navLinks}</nav>
 
@@ -199,11 +200,13 @@ export default function AccountShell({ children }: { children: React.ReactNode }
 
         <header className="dash-top">
           <nav className="dash-crumbs" aria-label={locale === 'fa' ? 'مسیر صفحه' : 'Breadcrumb'}>
+            <span className="ac17-context-icon" aria-hidden="true"><Icon name={current?.icon || 'grid'} size={21} /></span>
             <Link href="/dashboard">{locale === 'fa' ? 'حساب کاربری' : 'Account'}</Link>
             {current && current.href !== '/dashboard' && <>{current.group && <><span aria-hidden="true">/</span><span className="dash-crumb-group">{current.group}</span></>}<span aria-hidden="true">/</span><b aria-current="page">{current.label}</b></>}
           </nav>
           <div className="dash-top-actions">
             <AccountCommandNavigation groups={NAV_GROUPS} current={current?.href} ltr={locale !== 'fa'} menuOpen={open} />
+            <Link href="/dashboard/wallet" className="ac17-top-wallet"><Icon name="wallet" size={18} />{L('کیف پول', 'Wallet')}</Link>
             <Link href="/" className="dash-top-link"><Icon name="globe" size={17} /> {locale === 'fa' ? 'مشاهدهٔ سایت' : 'View site'}</Link>
             <ThemeLangControls locale={locale} theme={theme} />
             <Link href="/dashboard/notifications" className="dash-top-icon"><span className="sr-only">{locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}</span><Icon name="bell" size={19} /><NotificationCount /></Link>
