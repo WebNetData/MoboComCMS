@@ -1,0 +1,29 @@
+{
+  "id": "journal-indigo",
+  "name": "نیلی تحریریه",
+  "nameEn": "Editorial indigo",
+  "version": "1.0.0",
+  "kind": "theme",
+  "runtime": "declarative",
+  "requiresCore": "^1.7.40",
+  "design": {
+    "sectionTarget": "journal",
+    "radius": 12,
+    "colors": {
+      "background": "#111827",
+      "surface": "#1e293b",
+      "accent": "#bbc7ff",
+      "text": "#f8fafc",
+      "muted": "#c3cce0",
+      "border": "#566888"
+    },
+    "lightColors": {
+      "background": "#f4f6fc",
+      "surface": "#ffffff",
+      "accent": "#344e88",
+      "text": "#142241",
+      "muted": "#455671",
+      "border": "#b0bcd1"
+    }
+  }
+}

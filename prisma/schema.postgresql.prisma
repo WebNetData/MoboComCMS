@@ -1124,6 +1124,7 @@ model AuditLog {
 
 // ============ CMS ============
 model Page {
+  translations ContentTranslation[]
   id        Int      @id @default(autoincrement())
   slug      String   @unique
   title     String
@@ -1139,6 +1140,45 @@ model Page {
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
+}
+
+model ContentTranslation {
+  id                 Int       @id @default(autoincrement())
+  kind               String
+  locale             String
+  pageId             Int?
+  postId             Int?
+  page               Page?     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  post               Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  slug               String    @default("")
+  title              String    @default("")
+  summary            String    @default("")
+  document           String    @default("")
+  liveSlug           String    @default("")
+  liveTitle          String    @default("")
+  liveSummary        String    @default("")
+  liveDocument       String    @default("")
+  publishedAt        DateTime?
+  publicationUpdated DateTime?
+  reviewedSource     String    @default("")
+  updatedAt          DateTime  @updatedAt
+  paths              ContentTranslationPath[]
+
+  @@unique([pageId, locale])
+  @@unique([postId, locale])
+  @@unique([id, kind, locale])
+  @@index([locale, kind, publishedAt])
+}
+
+model ContentTranslationPath {
+  kind          String
+  locale        String
+  slug          String
+  translationId Int
+  translation   ContentTranslation @relation(fields: [translationId, kind, locale], references: [id, kind, locale], onDelete: Cascade)
+
+  @@id([kind, locale, slug])
+  @@index([translationId, kind, locale])
 }
 
 model PostCategory {
@@ -1157,6 +1197,7 @@ model PostCategory {
 }
 
 model Post {
+  translations ContentTranslation[]
   contentDemands ContentDemand[]
 
   /// Site group keys that may see this item, as JSON; empty for everyone.

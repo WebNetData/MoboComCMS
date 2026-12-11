@@ -1,0 +1,97 @@
+import type { Metadata } from 'next'
+import Link from '@/components/AppLink'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { headers } from 'next/headers'
+import PublicationLanguages from '@/components/site/PublicationLanguages'
+import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
+import { getServerTheme } from '@/i18n/server'
+import { languageName, languageTag } from '@/i18n/language-direction'
+import type { TranslationKind, TranslationLocale } from '@/modules/content/domain/publication-locales'
+import { listLocalizedPublications, readLocalizedPublication } from '@/modules/content/server/translations/public'
+import { journalTranslationsOpen } from '@/modules/content/server/translations/source'
+import { publicBlocksHtml } from '@/modules/editor/server/documents'
+import { articleJsonLd, pageMeta, siteBase } from '@/modules/site/server/seo'
+import { safeJsonLd } from '@/shared/seo/json-ld'
+import { loadRouteAliases } from '@/modules/site/server/routes'
+
+const missing: Metadata = { title: 'Page not found', robots: { index: false, follow: false } }
+const context = { route: 'page' } as const
+
+async function entryFor(kind: TranslationKind, locale: TranslationLocale, slug: string) {
+  await loadRouteAliases()
+  return readLocalizedPublication(kind, locale, slug)
+}
+
+export async function localizedMetadata(kind: TranslationKind, locale: TranslationLocale, slug: string): Promise<Metadata> {
+  const entry = await entryFor(kind, locale, slug)
+  if (!entry) return missing
+  return pageMeta({
+    locale: 'en', contentLanguage: locale, path: entry.path, languagePaths: entry.alternates,
+    title: entry.title, description: entry.summary || undefined, type: kind === 'posts' ? 'article' : 'website',
+    image: entry.cover || undefined, publishedTime: entry.publishedAt.toISOString(), modifiedTime: entry.updatedAt.toISOString(),
+  })
+}
+
+export async function LocalizedPublication({ kind, locale, slug }: { kind: TranslationKind; locale: TranslationLocale; slug: string }) {
+  const entry = await entryFor(kind, locale, slug)
+  if (!entry) notFound()
+  if (entry.redirect) permanentRedirect(entry.path)
+  const [theme, html, base, requestHeaders] = await Promise.all([
+    getServerTheme(),
+    publicBlocksHtml({ id: entry.id, editorFormat: 'blocks-v1', contentDocument: entry.document }),
+    siteBase(), headers(),
+  ])
+  const structured = kind === 'posts'
+    ? articleJsonLd({ base, title: entry.title, description: entry.summary,
+      image: entry.cover ? new URL(entry.cover, base).href : undefined, url: new URL(entry.path, base).href,
+      published: entry.publishedAt.toISOString(), modified: entry.updatedAt.toISOString(), language: languageTag(locale) })
+    : null
+  return <>
+    <ThemeHeader context={context} theme={theme} locale="en" />
+    <main>
+      <header className="container page-main">
+        <p><Link href={`/${locale}`}>Home</Link>{kind === 'posts' && <> · <Link href={`/${locale}/blog`}>Magazine</Link></>}</p>
+        <h1>{entry.title}</h1>
+        {entry.summary && <p className="muted">{entry.summary}</p>}
+      </header>
+      <PublicationLanguages paths={entry.alternates || { fa: entry.defaultPath }} current={locale} />
+      <article className="container mcb-document page-main" dangerouslySetInnerHTML={{ __html: html || '' }} />
+      {structured && <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(structured) }} />}
+    </main>
+    <ThemeFooter context={context} locale="en" />
+  </>
+}
+
+export async function publicationIndexMetadata(locale: TranslationLocale, postsOnly = false): Promise<Metadata> {
+  const entries = await listLocalizedPublications(locale, postsOnly ? 'posts' : undefined)
+  if (!entries.length) return missing
+  return pageMeta({
+    locale: 'en', contentLanguage: locale, path: postsOnly ? `/${locale}/blog` : `/${locale}`,
+    title: indexTitle(locale, postsOnly),
+    description: entries[0].summary || undefined,
+  })
+}
+
+export async function PublicationIndex({ locale, postsOnly = false }: { locale: TranslationLocale; postsOnly?: boolean }) {
+  if (postsOnly && !await journalTranslationsOpen()) notFound()
+  const [theme, entries] = await Promise.all([getServerTheme(), listLocalizedPublications(locale, postsOnly ? 'posts' : undefined)])
+  if (!entries.length) notFound()
+  return <>
+    <ThemeHeader context={context} theme={theme} locale="en" />
+    <main className="container page-main">
+      <header>
+        <h1>{indexTitle(locale, postsOnly)}</h1>
+        <p>{postsOnly ? <Link href={`/${locale}`}>{languageName(locale)}</Link> : <a href="/" lang="fa" hrefLang="fa">فارسی</a>}</p>
+      </header>
+      <ul className="prose">
+        {entries.map(entry => <li key={entry.path}><Link href={entry.path}>{entry.title}</Link>{entry.summary && <p>{entry.summary}</p>}</li>)}
+      </ul>
+    </main>
+    <ThemeFooter context={context} locale="en" />
+  </>
+}
+
+function indexTitle(locale: TranslationLocale, postsOnly: boolean) {
+  const name = postsOnly ? 'MoboCom Magazine' : 'MoboCom'
+  return `${name} · ${languageName(locale)}`
+}

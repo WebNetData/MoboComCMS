@@ -3,8 +3,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 import type { PluginClientModule, PluginProps } from '../types'
 import { LanguageFlag, NATIVE_NAMES, PERSIAN_NAMES } from './flags'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
-import { isPublicTranslationPath, isRtlLanguage, offeredTranslationLanguages } from '@/i18n/translation'
-import { usePathname } from '@/platform/routing/navigation'
+import { isRtlLanguage, offeredTranslationLanguages } from '@/i18n/translation'
 
 // Google Translate website widget, driven by its own `googtrans` cookie:
 // choosing a language sets the cookie and reloads, and the widget script is
@@ -56,7 +55,7 @@ function loadWidget(languages: string[]) {
   script.id = 'mc-translate-script'
   script.src = 'https://translate.google.com/translate_a/element.js?cb=mcTranslateInit'
   script.async = true
-  const sourceLanguage = document.documentElement.lang || SOURCE
+  const sourceLanguage = document.documentElement.dataset.sourceLanguage || SOURCE
   let settled = false
   const fail = () => {
     if (settled) return
@@ -88,8 +87,7 @@ function loadWidget(languages: string[]) {
 /** The languages offered, the one in use, the browser's language to suggest, and choosing one. */
 function useTranslation(settings: PluginProps['settings']) {
   const { scope, target } = useTranslationDocument()
-  const pathname = usePathname()
-  const available = (scope === 'public' || scope === 'guest') && isPublicTranslationPath(pathname)
+  const available = scope === 'public'
   const languages = available ? offeredTranslationLanguages(settings.languages) : []
   const [suggestion, setSuggestion] = useState('')
   const [failed, setFailed] = useState(false)

@@ -14,3 +14,5 @@ npm run dev
 
 Then choose it in **Admin → Homepage, appearance & menus → Themes**. Omit `client.tsx` or `home.tsx` to keep the default
 renderer for that part. A theme must not import Prisma, `@/app/*` or `*/server/*` modules (`npm run arch:check`).
+
+For panel import, run `npm run package:zip -- examples/themes/sample-editorial` from the repository root and upload the ZIP in `/admin/extensions`. After source review, build and deployment, select the theme in `/admin/studio?tab=themes`. [Code package workflow](../../../docs/CODE-PACKAGES.md)

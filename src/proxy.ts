@@ -11,6 +11,7 @@ import { requireUser } from '@/modules/identity/server/access'
 import { loadMaintenance, maintenanceBases } from '@/modules/site/server/maintenance'
 import { maintenanceResponse } from '@/modules/site/server/maintenance-response'
 import { maintenanceDecision, openDuringSiteMaintenance, runsSection, sectionOfPath, type MaintenanceSectionId } from '@/modules/site/domain/maintenance'
+import { localizedRequest, PUBLICATION_LOCALE_HEADER } from '@/modules/content/domain/publication-locales'
 import { loadSectionAccess, sectionLock } from '@/modules/account/server/section-access'
 import { opensDuringMaintenance } from '@/modules/account/server/maintenance-access'
 import { sectionLoginPath, sectionOfApi } from '@/modules/account/domain/section-access'
@@ -78,6 +79,7 @@ export async function proxy(req: NextRequest) {
   const incoming = req.headers.get('x-request-id')?.trim() || ''
   const requestId = REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID()
   const headers = new Headers(req.headers)
+  headers.delete(PUBLICATION_LOCALE_HEADER)
   headers.delete(RECOVERY_LOGIN_HEADER)
   headers.delete(STUDIO_PREVIEW_HEADER)
   const studioPreview = isStudioPreviewRequest(req.method, req.nextUrl.searchParams, req.headers, req.headers.get('host') || req.nextUrl.host)
@@ -190,8 +192,14 @@ export async function proxy(req: NextRequest) {
   let canonicalPath = req.nextUrl.pathname
   let redirected = false
   if ((req.method === 'GET' || req.method === 'HEAD') && !NOT_ALIASED.test(req.nextUrl.pathname)) {
-    const decision = hostRoute?.kind === 'rewrite' ? { kind: 'rewrite' as const, path: hostRoute.path } : await resolvePublicRoute(req.nextUrl.pathname)
-    if (decision?.kind === 'rewrite') canonicalPath = decision.path
+    const publication = localizedRequest(req.nextUrl.pathname)
+    const decision = publication
+      ? 'rewrite' in publication && publication.rewrite ? { kind: 'rewrite' as const, path: publication.rewrite } : null
+      : hostRoute?.kind === 'rewrite' ? { kind: 'rewrite' as const, path: hostRoute.path } : await resolvePublicRoute(req.nextUrl.pathname)
+    if (publication) {
+      canonicalPath = publication.guardPath
+      headers.set(PUBLICATION_LOCALE_HEADER, publication.locale)
+    } else if (decision?.kind === 'rewrite') canonicalPath = decision.path
     else if (decision) redirected = true
 
     // A section in maintenance shows its notice to everybody but the people who run it. Asked under the section's own
@@ -234,7 +242,8 @@ export async function proxy(req: NextRequest) {
         return notice
       }
     }
-    if (!redirected && !headers.has('x-maintenance-preview') && !headers.has('x-site-maintenance')) {
+    if (!publication && /^\/(?:p\/[^/]+|blog(?:\/[^/]+)?)$/.test(canonicalPath)) headers.set(PUBLICATION_LOCALE_HEADER, 'fa')
+    if (!publication && !redirected && !headers.has('x-maintenance-preview') && !headers.has('x-site-maintenance')) {
       const privateRequest = req.headers.has('authorization') || req.nextUrl.searchParams.get('chat') === '1'
       const scope = translationRequestScope(canonicalPath, req.headers.get('cookie') || '', privateRequest)
       headers.set(TRANSLATION_SCOPE_HEADER, scope)
@@ -246,7 +255,7 @@ export async function proxy(req: NextRequest) {
     }
   }
   // Guests get public pages from the page cache (see Optimization in the admin); everything else goes on.
-  if (!studioPreview && !hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
+  if (!localizedRequest(req.nextUrl.pathname) && !studioPreview && !hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
     const cached = await pageCacheHandle({
       request: req, canonicalPath, publicPath: req.nextUrl.pathname,
       // The raw address: Next strips `?_rsc=` (client-side navigation) from nextUrl, and those requests must never be cached.

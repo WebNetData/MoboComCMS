@@ -1,4 +1,5 @@
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
+import { isTranslationLocale, PUBLICATION_LOCALE_HEADER } from '@/modules/content/domain/publication-locales'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/modules/identity/auth'
 import { getUserLocale } from '@/modules/notifications/server/telegram-locale'
@@ -6,6 +7,8 @@ import { offeredLocale, fixedLocale } from '@/i18n/policy'
 import type { Locale } from './dictionaries'
 
 export async function getServerLocale(): Promise<Locale> {
+  const publication = await getPublicationLocale()
+  if (publication) return publication === 'fa' ? 'fa' : 'en'
   const fixed = fixedLocale()
   if (fixed) return fixed
   const c = await cookies()
@@ -20,6 +23,16 @@ export async function getServerLocale(): Promise<Locale> {
     // Public pages still honour the visitor's cookie during a database outage.
   }
   return cookieLocale
+}
+
+export async function getPublicationLocale() {
+  const value = (await headers()).get(PUBLICATION_LOCALE_HEADER)
+  return value === 'fa' || isTranslationLocale(value) ? value : null
+}
+
+export async function getTranslatedPublicationLocale() {
+  const locale = await getPublicationLocale()
+  return isTranslationLocale(locale) ? locale : 'en'
 }
 
 export async function getServerTheme(): Promise<'light' | 'dark'> {

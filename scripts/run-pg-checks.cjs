@@ -210,6 +210,7 @@ const CHECKS = [
   'package-command',
   'package-authority',
   'package-crud',
+  'content-translation',
   'package-editor-drafts',
   'section-package',
   'package-source',

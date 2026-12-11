@@ -79,8 +79,8 @@ export async function packageIds() { return (await readIndex()).ids }
 export async function loadPackage(id: string, reader?: Prisma.TransactionClient): Promise<StoredPackage | null> { return loadPackageFrom(id, reader, !!reader) }
 
 function reservedIds() {
-  // 'source' and 'editor' are admin route segments next to the package ids.
-  return new Set([...extensionCatalog.map(item => item.id), ...bundledThemeCatalog.map(entry => entry.theme.id), 'source', 'editor'])
+  // These names belong to fixed admin routes.
+  return new Set([...extensionCatalog.map(item => item.id), ...bundledThemeCatalog.map(entry => entry.theme.id), 'source', 'editor', 'developer'])
 }
 /** A code package may carry the id of a built-in plugin/theme of the same kind: applying it edits that source. */
 export function builtinKind(id: string): 'plugin' | 'theme' | 'module' | null {

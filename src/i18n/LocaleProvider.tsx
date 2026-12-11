@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import { type Locale, type Dict } from './dictionaries'
 import { dict, dirOf } from './config'
 
@@ -12,8 +12,9 @@ interface LocaleCtx {
 
 const Ctx = createContext<LocaleCtx>({ locale: 'en', dir: 'ltr', t: dict('en') })
 
-export function LocaleProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
-  return <Ctx.Provider value={{ locale, dir: dirOf(locale), t: dict(locale) }}>{children}</Ctx.Provider>
+export function LocaleProvider({ locale, direction, children }: { locale: Locale; direction?: 'ltr' | 'rtl'; children: React.ReactNode }) {
+  const value = useMemo(() => ({ locale, dir: direction || dirOf(locale), t: dict(locale) }), [locale, direction])
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
 export function useI18n() {

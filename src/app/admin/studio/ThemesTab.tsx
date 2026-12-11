@@ -90,6 +90,7 @@ export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeI
   }
 
   return <div className="tm-tab">
+    <div className="sa-row"><Link className="btn btn-ghost btn-sm" href="/admin/extensions/developer#developer-samples-title">راهنما و نمونه‌های ساخت قالب</Link></div>
     {created && config.themeId === created.id && savedThemeId !== created.id && <div ref={feedback} tabIndex={-1} role="status" className="tm-status is-pending">قالب «{created.name}» به پیش‌نویس اضافه شد.</div>}
     <div className={`tm-status${pending ? ' is-pending' : ''}`} role="status">
       <Icon name={pending ? 'sparkles' : 'check'} size={18} />

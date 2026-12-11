@@ -1,5 +1,7 @@
 import { toPublicPath, contentPath } from '@/platform/routing/aliases'
 import { loadRouteAliases, publicRouteAliases } from '@/modules/site/server/routes'
+import { listLocalizedPublications } from '@/modules/content/server/translations/public'
+import { publicationAlternates, translatedLocales } from '@/modules/content/domain/publication-locales'
 import type { MetadataRoute } from 'next'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
@@ -118,5 +120,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const closed = await closedSectionPlugins()
   const limitedPaths = MAINTENANCE_SECTIONS.filter(section => closed.has(section.plugin)).flatMap(section => bases[section.id])
   const open = (entry: MetadataRoute.Sitemap[number]) => { try { const path = new URL(entry.url).pathname; return !(runtime && pathDisabled(path, runtime)) && !(maintenance && pathClosed(path, maintenance, bases)) && !limitedPaths.some(base => path === base || path.startsWith(base + '/')) } catch { return false } }
-  return entries.filter(open).map(publish)
+  const original = entries.filter(open).map(publish)
+  const localized = await listLocalizedPublications(undefined, undefined, 4000)
+  const pairs = new Map<string, Record<string, string>>()
+  const absolute = (path: string) => new URL(path, base).href
+  for (const entry of localized) {
+    const key = absolute(entry.defaultPath)
+    pairs.set(key, { ...pairs.get(key), [entry.locale]: absolute(entry.path) })
+  }
+  const alternatesFor = (path: string) => {
+    const canonical = absolute(path)
+    const languages = publicationAlternates(canonical, pairs.get(canonical) || {})
+    return languages ? { languages } : undefined
+  }
+  for (const locale of translatedLocales) {
+    if (localized.some(entry => entry.locale === locale)) original.push({ url: absolute(`/${locale}`) })
+    if (localized.some(entry => entry.locale === locale && entry.kind === 'posts')) original.push({ url: absolute(`/${locale}/blog`) })
+  }
+  return [
+    ...original.map(entry => {
+      const alternates = alternatesFor(entry.url)
+      return alternates ? { ...entry, alternates } : entry
+    }),
+    ...localized.map(entry => ({ url: absolute(entry.path), lastModified: entry.updatedAt, alternates: alternatesFor(entry.defaultPath) })),
+  ]
 }
