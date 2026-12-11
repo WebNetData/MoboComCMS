@@ -4,6 +4,24 @@ import Icon from '@/components/site/Icon'
 import type { ShellGroup, ShellItem } from '@/components/shell/ShellNav'
 
 const profilePath = '/dashboard/profile'
+const servicePaths = new Set([
+  '/dashboard/content-requests',
+  '/dashboard/requests',
+  '/dashboard/addresses',
+  '/dashboard/service-destinations',
+  '/dashboard/gift-cards',
+  '/dashboard/club',
+])
+
+function commandMenuGroups(groups: ShellGroup[], servicesTitle: string): ShellGroup[] {
+  return groups.flatMap(group => {
+    if (group.id !== 'shopping') return [group]
+    return [
+      { ...group, items: group.items.filter(item => !servicePaths.has(item.href)) },
+      { id: 'services', title: servicesTitle, icon: 'layers', items: group.items.filter(item => servicePaths.has(item.href)) },
+    ]
+  }).filter(group => group.items.length > 0)
+}
 
 type Props = {
   groups: ShellGroup[]
@@ -25,6 +43,7 @@ export default function AccountCommandSidebar({ groups, current, choice, onToggl
   const nav = useRef<HTMLElement>(null)
   const navId = useId()
   const L = (fa: string, en: string) => ltr ? en : fa
+  const menu = commandMenuGroups(groups, L('خدمات و درخواست‌ها', 'Services & requests'))
 
   useEffect(() => {
     const column = nav.current
@@ -57,7 +76,7 @@ export default function AccountCommandSidebar({ groups, current, choice, onToggl
       <span><b>{L('وارد حساب شده‌اید', 'Signed in')}</b><small>{L('مدیریت خریدها و خدمات شما', 'Manage your purchases and services')}</small></span>
     </div>
     <nav ref={nav} className="ac-sidebar-nav" aria-label={L('منوی حساب کاربری', 'Account navigation')}>
-      {groups.filter(group => group.items.length > 0).map(group => {
+      {menu.map(group => {
         const active = group.items.some(item => item.href === current)
         const open = choice[group.id] ?? active
         const id = `${navId}-${group.id}`
