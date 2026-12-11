@@ -4,7 +4,7 @@ function wrap(client){return new Proxy(client,{get(target,key){if(key==='$transa
 const db=wrap(prisma),load=require('./connected-source-loader.cjs')({
  '@/platform/database/prisma':{db},'@/platform/observability/logger':{logEvent:()=>{},requestIdFrom:()=>stamp},
  '@/platform/cache/kv':{cached:async(_key,_ttl,work)=>work(),invalidate:async()=>{}},
- '@/extensions/server/modules':{isModuleEnabled:async()=>true,getModuleStates:async()=>({}),getModuleSettings:async()=>({})},
+ '@/extensions/server/modules':{moduleGuard:async()=>null,isModuleEnabled:async()=>true,getModuleStates:async()=>({}),getModuleSettings:async()=>({})},
  '@/modules/identity/server/access':{requirePerm:async()=>actor},
  '@/modules/journal/server/comment-notification-intents':{queueCommentNotification:async()=>{}},
  '@/modules/store/server/marketing':{awardReviewBonus:async()=>{}},

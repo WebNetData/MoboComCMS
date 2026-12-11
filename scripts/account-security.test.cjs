@@ -314,6 +314,7 @@ test('the magazine permission is named only where the magazine is guarded', () =
     'src/modules/identity/domain/staff-roles.ts',
     'src/modules/ai/server/http/admin.ts', 'src/modules/content/server/http/history.ts', 'src/modules/editor/server/documents.ts', 'src/modules/editor/server/document-validation.ts', 'src/modules/editor/server/http/documents.ts', 'src/modules/downloads/server/http/files.ts', 'src/modules/identity/domain/sections.ts', 'src/modules/identity/rbac.ts', 'src/modules/journal/server/body-proposals.ts', 'src/modules/journal/server/http/routes.ts', 'src/modules/journal/server/review-bulk.ts', 'src/modules/journal/server/review.ts',
     'src/modules/mail/server/http/newsletter.ts', 'src/modules/moderation/domain/queue.ts', 'src/modules/paywall/server/http/paywall.ts', 'src/modules/site/server/builder.ts',
+    'src/modules/reporting/server/workdesk.ts',
     'src/modules/site/server/http/admin/builder/post-template/route.ts', 'src/modules/site/server/http/admin/cms/route.ts', 'src/modules/site/server/http/admin/comments/route.ts',
     'src/modules/site/server/http/builder/post-template.ts', 'src/modules/site/server/http/builder/targets.ts', 'src/modules/site/server/http/theme/templates.ts', 'src/modules/site/server/pages/blog/[slug]/page.tsx', 'src/plugins/journal/manifest.json',
     // The magazine's managed list (post formats): managed with the magazine's own permission.
@@ -327,7 +328,8 @@ test('the magazine permission is named only where the magazine is guarded', () =
   assert.match(read('src/modules/paywall/server/http/paywall.ts'), /post: \['cms\.posts'\], software: \['software\.manage'\], game: \['games\.manage'\]/)
   assert.match(read('src/modules/site/server/http/builder/targets.ts'), /kind === 'post' \? 'cms\.posts' : kind === 'product' \? 'cms\.products' : 'cms\.pages'/)
   assert.match(read('src/modules/moderation/domain/queue.ts'), /key: 'item-reviews', module: 'reviews', permissions: \['reviews\.moderate'\]/)
-  assert.match(read('src/modules/ai/server/management.ts'), /editorial\('journal', 'مجله', '\/admin\/posts', 'cms\.posts', reader => reader\.post\.count\(/)
+  assert.match(read('src/modules/reporting/server/workdesk.ts'), /adminGuard\(req, 'journal', \['cms\.posts'\]\)/)
+  assert.match(read('src/modules/ai/server/management.ts'), /id: 'journal', label: 'مجله', href: '\/admin\/posts', permissions: \['cms\.posts'\], module: 'journal',[\s\S]*?reader\.post\.count\(/)
 })
 
 test('roles that held the magazine permission keep what it used to open', () => {

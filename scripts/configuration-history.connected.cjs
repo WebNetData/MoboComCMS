@@ -68,7 +68,7 @@ async function main() {
   assert.equal(restoredUnified.config.themeId, originalTheme.config.themeId)
   assert.ok(!restoredUnified.config.themes.some(theme => theme.id === child.id))
   console.log('Unified child uses registered code parent, independent tokens, revision claims and history rollback.')
-  assert.deepEqual(originalTheme.sectionThemeTargets.account.map(theme => theme.id), ['account-indigo'])
+    assert.deepEqual(originalTheme.sectionThemeTargets.account.map(theme => theme.id), ['account-indigo', 'account-command'])
   assert.deepEqual(originalTheme.sectionThemeTargets.cloud.map(theme => theme.id), ['cloud-harbor'])
   assert.deepEqual(originalTheme.sectionThemeTargets['pay-merchant'].map(theme => theme.id), ['pay-merchant-lapis'])
   assert.deepEqual(originalTheme.sectionThemeTargets.admin.map(theme => theme.id), ['admin-graphite'])

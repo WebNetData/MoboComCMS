@@ -1230,7 +1230,7 @@ test('ticket desk scopes lists and status edits to assigned departments', async 
   }
   const route = load('src/modules/support/server/http/admin/tickets/route.ts', { '@/platform/database/prisma': { db }, '@/modules/identity/server/access': { requirePerm: async () => ({ role: 'ADMIN', roleId: 4, permissions: ['tickets.handle'] }) }, '@/modules/identity/rbac': { parsePermissions: value => value.split(',') } })
   assert.equal((await route.GET(new NextRequest('http://localhost/api/admin/tickets'))).status, 200)
-  assert.deepEqual(listWhere.department.in, ['SALES'])
+  assert.deepEqual(listWhere.AND, [{ department: { in: ['SALES'] } }])
   const response = await route.PATCH(new NextRequest('http://localhost/api/admin/tickets', { method: 'PATCH', body: JSON.stringify({ id: 1, status: 'CLOSED' }) }))
   assert.equal(response.status, 403)
   assert.equal(updates, 0)

@@ -87,6 +87,7 @@ test('only trusted targeted section themes resolve and global collisions fall ba
     if (name === '@/platform/extensions/contracts') return { EXTENSION_API_VERSION: 1, assertUniqueExtensionIds: entries => assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length) }
     if (name === '@/themes/generated/catalog') return { codeThemeDesigns: [] }
     if (name === '@/modules/site/config/types') return load('src/modules/site/config/types.ts')
+    if (name === './section/account-command') return load('src/themes/section/account-command.ts')
     throw new Error(name)
   })
   const runtime = compile('src/themes/runtime.ts', name => { if (name === './registry') return registry; throw new Error(name) })
@@ -94,6 +95,8 @@ test('only trusted targeted section themes resolve and global collisions fall ba
   assert.equal(section.id, 'businesses-editorial')
   assert.equal(runtime.resolveSectionTheme({ sectionThemes: { businesses: 'retired-theme' } }, 'businesses'), undefined)
   assert.equal(runtime.resolveSectionTheme({ sectionThemes: { account: 'account-indigo' } }, 'account').id, 'account-indigo')
+  assert.equal(runtime.resolveSectionTheme({ sectionThemes: { account: 'account-command' } }, 'account').id, 'account-command')
+  assert.equal(runtime.resolveSectionTheme({ sectionThemes: { businesses: 'account-command' } }, 'businesses'), undefined)
   assert.equal(runtime.resolveSectionTheme({ sectionThemes: { businesses: 'account-indigo' } }, 'businesses'), undefined)
   assert.equal(runtime.resolveSectionTheme({ sectionThemes: { account: 'businesses-editorial' } }, 'account'), undefined)
   assert.equal(runtime.resolveSectionTheme({ sectionThemes: { cloud: 'cloud-harbor' } }, 'cloud').id, 'cloud-harbor')
@@ -181,7 +184,7 @@ test('only trusted targeted section themes resolve and global collisions fall ba
   assert.deepEqual(registry.sectionThemeTargets.journal.map(theme => theme.id), ['journal-amber'])
   assert.equal(registry.isSectionThemeId('journal-amber'), true)
   assert.equal(runtime.resolveCodeThemeId({ themeId: 'journal-amber', themes: [] }), registry.bundledThemes[0].id)
-  assert.deepEqual(registry.sectionThemeTargets.account.map(theme => theme.id), ['account-indigo'])
+  assert.deepEqual(registry.sectionThemeTargets.account.map(theme => theme.id), ['account-indigo', 'account-command'])
   assert.equal(registry.isSectionThemeId('account-indigo'), true)
   assert.equal(registry.bundledThemes.some(theme => theme.id === section.id), false)
   assert.equal(runtime.resolveUnifiedTheme({ themeId: section.id, themes: [section] }).id, registry.bundledThemes[0].id)

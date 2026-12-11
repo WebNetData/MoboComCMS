@@ -36,7 +36,7 @@ async function main() {
     const included = scheduled.find((post) => post.id === current.id)
     assert.ok(included, 'the near scheduled post is listed')
     assert(calendar.days.find(day => day.day === '2030-06-02').posts.some(post => post.id === current.id), 'calendar grouping follows Tehran midnight rather than UTC')
-    assert.deepEqual(included.issues.map((issue) => issue.key), ['cover', 'excerpt', 'category', 'short'], 'attention uses the existing factual quality rules')
+    assert.deepEqual(included.issues.map((issue) => issue.key), ['cover', 'excerpt', 'category', 'short', 'description-missing'], 'attention uses the shared factual quality rules')
     assert.ok(!scheduled.some((post) => post.id === beyond.id), 'posts beyond the fourteen-day window are excluded')
     assert.ok(calendar.quality.some((post) => post.id === current.id), 'the quality attention list links the same scheduled item')
     assert.deepEqual(await db.post.findUniqueOrThrow({ where: { id: current.id }, select: { status: true, publishedAt: true } }), { status: 'PUBLISHED', publishedAt: withinWindow }, 'reading the calendar does not publish or alter a scheduled item')

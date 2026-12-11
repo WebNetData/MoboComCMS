@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import JalaliDateInput from '@/components/date/JalaliDateInput'
 import { minorToDecimal, formatMoney, normalizeCurrency } from '@/shared/money'
 import { taggedAdLink } from '@/modules/analytics/domain/store-campaign'
 import type { campaignPerformance } from '@/modules/ads/server/performance'
@@ -79,7 +80,7 @@ export default function CampaignPerformance({ campaignId }: { campaignId: number
       <p className="muted text-sm">بازده و هزینهٔ هر خرید بر پایهٔ فروش منتسب و هزینه‌های ثبت‌شده‌اند. روزهای بدون هزینهٔ ثبت‌شده در مبلغ هزینه منظور نمی‌شوند.</p>
       {report.rows.map(row => <p key={row.currency}><bdi>{row.currency}</bdi> · خالص فروش {money(row.netMinor, row.currency)} · هزینهٔ ثبت‌شده {money(row.spendMinor, row.currency)} ({fa.format(row.spendDays)} روز) · هزینهٔ هر خرید {money(row.costPerOrderMinor, row.currency)} · بازده {row.roas100 === null ? 'نامشخص' : `${fa.format(Number(row.roas100) / 100)}×`}</p>)}
       <form className="sa-cols" onSubmit={save}>
-        <label className="sa-field">روز هزینه<input className="input" type="date" min={report.from} max={report.until} value={date} onChange={event => { setDate(event.target.value); setAmount('') }} required /></label>
+        <div className="sa-field"><span>روز هزینه</span><JalaliDateInput aria-label="روز هزینه" min={report.from} max={report.until} value={date} onChange={value => { setDate(value); setAmount('') }} required /></div>
         <label className="sa-field">ارز<select className="input" value={currency} onChange={event => { setCurrency(event.target.value); setAmount('') }}>{['IRT', 'IRR', 'USD', 'EUR'].map(code => <option key={code}>{code}</option>)}</select></label>
         <label className="sa-field">مبلغ ثبت‌شده برای روز<input className="input" dir="ltr" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} placeholder={stored ? minorToDecimal(BigInt(stored.amountMinor), normalizeCurrency(currency)) : ''} required /></label>
         <button type="submit" className="btn btn-primary" disabled={busy}>ذخیرهٔ هزینهٔ روز</button>

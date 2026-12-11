@@ -1328,19 +1328,55 @@
           "sha256": "7d4e3128725dd5968f6630774663b21b093d651f0a4f3a239bb187b3671881ae"
         }
       ]
+    },
+    "1.7.40": {
+      "migrations": [
+        {
+          "name": "20270523120000_repository_section_palette",
+          "sha256": "3c8a1e3f3ac7dbfc8bdacbe29f3c2e9738e1efab494a531a9f41a0a1a6973611"
+        },
+        {
+          "name": "20270524120000_package_editor_drafts",
+          "sha256": "bc6f65660140d67101e47ddbc70c85ab2fe4a849862e56475a820049955d88c8"
+        },
+        {
+          "name": "20270525120000_ai_invocation_human_feedback",
+          "sha256": "2deb2f1cc68b37f6303963e78696e2d07b0397069a68d0120bd1448515870932"
+        },
+        {
+          "name": "20270526120000_repository_platform_subscription",
+          "sha256": "965e6e794e4ee4cbce40edcd656cbfe281ac8391450a144400e14c80d4af1387"
+        },
+        {
+          "name": "20270527120000_repository_platform_commerce",
+          "sha256": "040b01f9e7b7980de2a1d1ff1f4ed67d2938ee2c82a856ea8ad85b3fe864b01e"
+        },
+        {
+          "name": "20270528120000_ai_invocation_budget",
+          "sha256": "0998ab4cd8218b6fea8d90f7cd487054faaa01f6c3f47a56f09e15ea2ad42359"
+        },
+        {
+          "name": "20270529120000_store_checkout_campaign",
+          "sha256": "734c2f5bf110e64c061d27c7880c944194834d7770a92561a7a48e880777220e"
+        },
+        {
+          "name": "20270530120000_crm_order_follow_up",
+          "sha256": "949dad83ddfe19065dfb1ef11eac565afc56ca6224dcffcbb761203a52281b6d"
+        },
+        {
+          "name": "20270531120000_ai_route_evidence",
+          "sha256": "0f10a3fedb1c9a48cdb89975b566dd20f7b77015a140134f35d942155fd2597b"
+        },
+        {
+          "name": "20270601120000_repository_hosted_delivery",
+          "sha256": "a1a7c6830b8e2577053465aea94ad3282e6f2f1e827437e5c74d130503e494cd"
+        },
+        {
+          "name": "20270602120000_repository_hosted_refund",
+          "sha256": "d61e813c053971c79fe9fc3f19b0d0230bddd8f8ae000c0c973e83f7f40c802c"
+        }
+      ]
     }
   },
-  "unreleased": [
-    "20270523120000_repository_section_palette",
-    "20270524120000_package_editor_drafts",
-    "20270525120000_ai_invocation_human_feedback",
-    "20270526120000_repository_platform_subscription",
-    "20270527120000_repository_platform_commerce",
-    "20270528120000_ai_invocation_budget",
-    "20270529120000_store_checkout_campaign",
-    "20270530120000_crm_order_follow_up",
-    "20270531120000_ai_route_evidence",
-    "20270601120000_repository_hosted_delivery",
-    "20270602120000_repository_hosted_refund"
-  ]
+  "unreleased": []
 }

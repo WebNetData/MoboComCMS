@@ -15,7 +15,7 @@ function route({replayed = false, failed = false, empty = false, staleClear = fa
       cartView: async () => {throw Error('Unexpected view after failed clear')},
     },
     '@/modules/store/server/marketing': {markCartRecovered: async () => {recovered++}},
-    '@/modules/analytics/server/store-funnel-collection': {storeCheckoutDevice: async () => null},
+    '@/modules/analytics/server/store-funnel-collection': {storeCheckoutDevice: async () => null, storeCheckoutCampaign: () => null},
     '@/modules/checkout/server/checkout': {executeCheckout: async () => {executions++; return failed ? {ok: false, status: 409, code: 'DENIED', message: 'denied'} : {ok: true, data: {orderId: 21, ...(replayed ? {replayed: true} : {})}}}},
   }
   const mod = {exports: {}}

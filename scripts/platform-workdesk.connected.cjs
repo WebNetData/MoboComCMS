@@ -37,7 +37,7 @@ async function main() {
     const handler = await user('handler', 'forms.handle,tickets.handle,store.orders.handle')
     const colleague = await user('colleague', 'forms.handle,tickets.handle,store.orders.handle')
     const manager = await user('manager', 'cms.pages,forms.handle,tickets.handle,tickets.departments.manage,orders.manage')
-    const wrongSection = await user('magazine-only', 'cms.posts')
+    const journalOnly = await user('magazine-only', 'cms.posts')
 
     const form = await db.siteForm.create({ data: { slug: `${stamp}-form`, title: 'Fixture repair', published: true, settings: JSON.stringify({ handlers: [handler.id] }) } })
     formIds.push(form.id)
@@ -72,9 +72,9 @@ async function main() {
     assert(extended.items.some(item => item.id === String(custom.id)))
     assert(!JSON.stringify(extended).includes('private-'), 'summary never reads or projects form answers and locks')
 
-    viewer = wrongSection
-    const denied = await workdesk.adminWorkdesk(req)
-    assert.ok(denied.every((queue) => !queue.available), 'unrelated section permission exposes no queue')
+    viewer = journalOnly
+    const journalScoped = await workdesk.adminWorkdesk(req)
+    assert.deepEqual(journalScoped.filter(queue => queue.available).map(queue => queue.key), ['journal'], 'Magazine permission exposes only the Journal queue')
 
     viewer = manager
     const managed = await workdesk.adminWorkdesk(req)

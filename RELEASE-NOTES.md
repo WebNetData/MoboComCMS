@@ -1,3 +1,12 @@
+## 1.7.40 — Public and account themes, commerce operations, and AI controls (2026-12-11)
+
+- Adds optional public and account themes. The public theme includes dedicated site chrome. The account theme includes grouped desktop and mobile navigation, account search, and activity from the existing account API.
+- Extends store and CRM operations for campaigns, follow-ups, catalog, shipping and delivery, and adds operator workflows for hosted subscriptions, renewals, and refund review.
+- Expands AI readiness review, invocation budgets, human feedback, and per-route evidence.
+- Records 11 PostgreSQL migrations covering theme palettes, package drafts, AI feedback and budgets, checkout campaigns, CRM follow-up, and subscription and hosted-delivery records.
+
+[Operator notes](docs/releases/1.7.40.md).
+
 ## 1.7.39 — Store fulfillment, delivery and payment review (2026-12-04)
 
 Store adds expert conversations with protected input exchange, a purchased

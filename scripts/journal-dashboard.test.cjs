@@ -1,25 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
 
-function load(file, mocks = {}, cache = new Map()) {
-  const absolute = path.resolve(__dirname, '..', file)
-  if (cache.has(absolute)) return cache.get(absolute).exports
-  const mod = { exports: {} }; cache.set(absolute, mod)
-  const code = ts.transpileModule(fs.readFileSync(absolute, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
-  const localRequire = name => {
-    if (Object.hasOwn(mocks, name)) return mocks[name]
-    if (name.startsWith('@/') || name.startsWith('.')) {
-      const base = name.startsWith('@/') ? path.resolve(__dirname, '../src', name.slice(2)) : path.resolve(path.dirname(absolute), name)
-      for (const suffix of ['.ts', '/index.ts']) if (fs.existsSync(base + suffix)) return load(path.relative(path.resolve(__dirname, '..'), base + suffix), mocks, cache)
-    }
-    return require(name)
-  }
-  new Function('require', 'module', 'exports', code)(localRequire, mod, mod.exports)
-  return mod.exports
-}
+const load = (file, mocks) => require('./connected-source-loader.cjs')(mocks)(file)
 
 test('Journal dashboard scans live posts and recent comments in bounded pages', async () => {
   const now = new Date('2026-10-01T12:00:00Z')
@@ -32,9 +14,20 @@ test('Journal dashboard scans live posts and recent comments in bounded pages', 
   const comments = Array.from({ length: 501 }, (_, index) => ({ id: index + 1, createdAt: new Date('2026-09-30T12:00:00Z') }))
   const postCursors = []
   const commentCursors = []
+  const scheduled = { id: 502, slug: 'scheduled', title: 'Scheduled', cover: '', excerpt: '', content: 'short',
+    categoryId: null, _count: { categories: 0 }, publishedAt: new Date('2026-10-02T12:00:00Z') }
   const db = {
     post: {
+      groupBy: async ({ where }) => {
+        assert.equal(where.status, 'PUBLISHED')
+        return []
+      },
       count: async ({ where }) => {
+        if (where.AND) {
+          const [calendar, day] = where.AND
+          assert.equal(calendar.AND[0].status, 'PUBLISHED')
+          return Number(scheduled.publishedAt >= day.publishedAt.gte && scheduled.publishedAt < day.publishedAt.lt)
+        }
         // Drafts are drafts only (the dashboard's link opens exactly those); articles waiting for review are counted apart.
         if (where.status === 'DRAFT' || where.status === 'PENDING') return 1
         assert.equal(where.status, 'PUBLISHED')
@@ -42,7 +35,7 @@ test('Journal dashboard scans live posts and recent comments in bounded pages', 
         return 1
       },
       findMany: async ({ where, take }) => {
-        if (where.publishedAt?.gt) return [{ id: 502, title: 'Scheduled', cover: '', excerpt: '', content: 'short', categoryId: null, _count: { categories: 0 }, publishedAt: new Date('2026-10-02T12:00:00Z') }]
+        if (where.publishedAt?.gt || where.AND?.[0]?.publishedAt?.gt) return [scheduled]
         assert.equal(where.status, 'PUBLISHED')
         assert.equal(where.publishedAt.lte, now)
         assert.ok(take <= 500, 'live posts must be read in bounded pages')
@@ -66,6 +59,7 @@ test('Journal dashboard scans live posts and recent comments in bounded pages', 
   const { journalDashboard } = load('src/modules/journal/server/admin.ts', {
     '@/platform/database/prisma': { db },
     '@/modules/settings/server': { readJsonSetting: async () => null, writeJsonSetting: async () => {} },
+    '@/modules/site/server/publication-checklist': { publicationChecklist: async () => new Map() },
   })
   const data = await journalDashboard(now)
   assert.deepEqual(postCursors, [0, 500])

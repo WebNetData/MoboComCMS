@@ -1,8 +1,5 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
 
 test('journal archive starts at explicit page1, retains filters and never skips initial stories', () => {
   const { journalBrowseUrl, journalPagination } = load('src/modules/journal/domain/pagination.ts')
@@ -31,22 +28,7 @@ test('journal numbered navigation stays bounded, ordered and reachable for large
 })
 const { NextRequest } = require('next/server')
 
-function load(file, mocks = {}, cache = new Map()) {
-  const absolute = path.resolve(__dirname, '..', file)
-  if (cache.has(absolute)) return cache.get(absolute).exports
-  const mod = { exports: {} }; cache.set(absolute, mod)
-  const code = ts.transpileModule(fs.readFileSync(absolute, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
-  const localRequire = name => {
-    if (Object.hasOwn(mocks, name)) return mocks[name]
-    if (name.startsWith('@/') || name.startsWith('.')) {
-      const base = name.startsWith('@/') ? path.resolve(__dirname, '../src', name.slice(2)) : path.resolve(path.dirname(absolute), name)
-      for (const suffix of ['.ts', '/index.ts']) if (fs.existsSync(base + suffix)) return load(path.relative(path.resolve(__dirname, '..'), base + suffix), mocks, cache)
-    }
-    return require(name)
-  }
-  new Function('require', 'module', 'exports', code)(localRequire, mod, mod.exports)
-  return mod.exports
-}
+const load = (file, mocks) => require('./connected-source-loader.cjs')(mocks)(file)
 
 test('publication date accepts an absolute time or an explicit publish-now reset', () => {
   const { publicationDateInput, isLivePost } = load('src/modules/journal/domain/journal.ts')

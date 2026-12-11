@@ -114,12 +114,34 @@ test('a yes or no from the overview is exactly the request the owning admin API 
   // Sources whose decision needs more than a yes or no offer none.
   assert.deepEqual(domain.QUEUE_SOURCES.filter((source) => !source.decisions).map((source) => source.key), ['review-prompts', 'trash-prompts', 'forum-flags', 'business-experiences', 'product-questions', 'community-reports', 'copyright', 'review-posts', 'proposal-posts', 'trash-posts', 'trash-cinema', 'trash-music-tracks', 'trash-music-albums', 'trash-games', 'trash-software'])
   // A business experience is decided by its owner: the general queue leaves it out everywhere, and its own source leads to the owner's page.
-  const reviews = fs.readFileSync(path.resolve(__dirname, '..', 'src/modules/reviews/server/reviews.ts'), 'utf8')
-  assert.match(reviews, /const GENERAL = \{ itemType: \{ not: 'business' \} \}/)
-  assert.equal(reviews.split('...GENERAL').length - 1, 5, 'the list, both of its counts and the overview read the same general queue')
-  assert.match(reviews, /if \(review\.itemType === 'business'\) throw new ReviewError\(/)
   const source = domain.QUEUE_SOURCES.find((item) => item.key === 'business-experiences')
   assert.deepEqual([source.module, source.permissions, source.href], ['businesses', ['businesses.manage'], '/admin/businesses'])
+})
+
+test('the general review list, totals and overview exclude business experiences', async () => {
+  const queries = []
+  const capture = result => async ({ where }) => { queries.push(where); return result }
+  const source = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db: { itemReview: {
+      groupBy: capture([]), count: capture(0), findMany: capture([]),
+      findUnique: async () => ({ itemType: 'business' }),
+    } } },
+    '@/modules/moderation/server/cases': {},
+    '@/modules/reviews/server/profile-merges': {},
+    '@/platform/http/rate-limit': {},
+    '@/platform/observability/logger': {},
+    '@/extensions/server/modules': {},
+    '@/modules/content/server/registry': { itemCards: async () => new Map() },
+    '@/modules/content/server/experience': {},
+    '@/modules/notifications/server/inbox': {},
+    './business-experiences': {},
+  })
+  const { reviewQueue, waitingForModeration, moderateReview } = source('src/modules/reviews/server/reviews.ts')
+  await reviewQueue('ALL')
+  await waitingForModeration()
+  assert.equal(queries.length, 5)
+  for (const where of queries) assert.deepEqual(where.itemType, { not: 'business' })
+  await assert.rejects(moderateReview(1, 'approve'), error => error.status === 403)
 })
 
 test('the admin menu offers the page to everyone who can moderate something', () => {
