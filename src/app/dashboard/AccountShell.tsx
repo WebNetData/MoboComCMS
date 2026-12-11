@@ -2,6 +2,7 @@
 import { sectionNameNow } from '@/shared/site/section-names'
 
 import '../account-design.css'
+import './account-command.css'
 import { useEffect, useRef, useState } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import Link from '@/components/AppLink'
@@ -16,6 +17,7 @@ import BrandLockup from '@/components/site/SiteLogo'
 import NotificationCount from '@/components/NotificationCount'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import ShellNav, { useShellGroups, type ShellGroup } from '@/components/shell/ShellNav'
+import AccountCommandNavigation from './AccountCommandNavigation'
 
 export default function AccountShell({ children }: { children: React.ReactNode }) {
   const site = useSite()
@@ -201,6 +203,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
             {current && current.href !== '/dashboard' && <>{current.group && <><span aria-hidden="true">/</span><span className="dash-crumb-group">{current.group}</span></>}<span aria-hidden="true">/</span><b aria-current="page">{current.label}</b></>}
           </nav>
           <div className="dash-top-actions">
+            <AccountCommandNavigation groups={NAV_GROUPS} current={current?.href} ltr={locale !== 'fa'} menuOpen={open} />
             <Link href="/" className="dash-top-link"><Icon name="globe" size={17} /> {locale === 'fa' ? 'مشاهدهٔ سایت' : 'View site'}</Link>
             <ThemeLangControls locale={locale} theme={theme} />
             <Link href="/dashboard/notifications" className="dash-top-icon"><span className="sr-only">{locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}</span><Icon name="bell" size={19} /><NotificationCount /></Link>

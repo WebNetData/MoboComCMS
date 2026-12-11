@@ -2,6 +2,7 @@ import type { ThemeManifest, ThemeSectionTarget } from '@/modules/site/config/ty
 export { themeSectionTargets } from '@/modules/site/config/types'
 import { EXTENSION_API_VERSION, assertUniqueExtensionIds, type ExtensionManifest } from '@/platform/extensions/contracts'
 import { codeThemeDesigns } from '@/themes/generated/catalog'
+import { accountCommandTheme } from './section/account-command'
 
 /** Register independently maintained bundled themes here. */
 const unifiedRegistrations: ThemeManifest[] = [
@@ -24,6 +25,7 @@ export const bundledThemeCatalog = [
     colors: { background: '#101426', surface: '#1A2038', accent: '#B3BEFF', text: '#F3F5FF', muted: '#B8C2E2', border: '#485578' },
     lightColors: { background: '#F5F7FF', surface: '#FFFFFF', accent: '#3D4FC4', text: '#1B2444', muted: '#535F7E', border: '#C3CAE1' },
   } },
+  { scope: 'section' as const, section: 'account' as const, theme: accountCommandTheme },
   { scope: 'section' as const, section: 'cloud' as const, theme: {
     id: 'cloud-harbor', name: 'بندر ابری', description: 'قالب ویژهٔ پنل ابری', version: '1.0.0', radius: 16,
     colors: { background: '#0B1C20', surface: '#142C30', accent: '#87DED2', text: '#F1FAF9', muted: '#B3CDCA', border: '#426761' },
