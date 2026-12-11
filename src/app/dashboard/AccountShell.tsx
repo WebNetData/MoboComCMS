@@ -50,6 +50,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
   const accountSearch = useRef<AccountSearchHandle>(null)
   const commandTheme = useAccountCommandTheme()
   const groupsState = useShellGroups('mobocom.account.menu')
+  const commandGroupsState = useShellGroups('mobocom.account.command.menu')
 
   useEffect(() => {
     if (!open || commandTheme) return
@@ -179,6 +180,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
   const navLinks = <ShellNav groups={[...NAV_GROUPS, shortcuts]} isOn={(href, exact) => !OUTSIDE.includes(href) && isOn(href, exact)} choice={groupsState.choice} onToggle={groupsState.toggle} onNavigate={() => setOpen(false)} openByDefault itemIcons shown={open} />
   const commandMenu = {
     groups: [...NAV_GROUPS, shortcuts], current: current?.href, ltr: locale !== 'fa',
+    choice: commandGroupsState.choice, onToggle: commandGroupsState.toggle,
     brand: site.brand, name: displayName, initial, avatar: session.user?.image,
     logoutLabel: t.logout, onLogout: () => { void signOut({ callbackUrl: '/' }) },
   }

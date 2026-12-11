@@ -1,21 +1,15 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useId, useRef } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import type { ShellGroup, ShellItem } from '@/components/shell/ShellNav'
 
-const primary = [
-  ['/dashboard', 'خلاصهٔ حساب', 'Account at a glance', 'grid'],
-  ['/dashboard/orders', 'پیگیری خریدها', 'Track your purchases', 'bag'],
-  ['/dashboard/purchases', 'محتوای خریداری‌شده', 'Your purchased content', 'key'],
-  ['/dashboard/wallet', 'موجودی و تراکنش‌ها', 'Balance and transactions', 'wallet'],
-  ['/dashboard/tickets', 'ثبت و پیگیری درخواست‌ها', 'Open and track tickets', 'lifebuoy'],
-  ['/dashboard/library', 'علاقه‌مندی‌ها و ذخیره‌شده‌ها', 'Favorites and saved items', 'heart'],
-] as const
 const profilePath = '/dashboard/profile'
 
 type Props = {
   groups: ShellGroup[]
   current?: string
+  choice: Readonly<Record<string, boolean>>
+  onToggle: (id: string, open: boolean) => void
   ltr: boolean
   brand: string
   name: string
@@ -27,37 +21,25 @@ type Props = {
   visible?: boolean
 }
 
-export default function AccountCommandSidebar({ groups, current, ltr, brand, name, initial, avatar, logoutLabel, onLogout, onClose, visible = true }: Props) {
+export default function AccountCommandSidebar({ groups, current, choice, onToggle, ltr, brand, name, initial, avatar, logoutLabel, onLogout, onClose, visible = true }: Props) {
   const nav = useRef<HTMLElement>(null)
+  const navId = useId()
   const L = (fa: string, en: string) => ltr ? en : fa
-  const links = groups.flatMap(group => group.items)
-  const featured = primary.flatMap(([href, fa, en, icon]) => {
-    const item = links.find(link => link.href === href)
-    if (!item) return []
-    const label = href === '/dashboard/purchases' ? L('محصولات دیجیتال', 'Digital products') : item.label
-    return [{ ...item, icon, label, subtitle: L(fa, en) }]
-  })
-  const settings = links.find(item => item.href === profilePath)
-  const featuredPaths = new Set(featured.map(item => item.href).concat(profilePath))
-  const more = groups.flatMap(group => {
-    const items = group.items.filter(item => !featuredPaths.has(item.href))
-    return items.length ? [{ ...group, items }] : []
-  })
-  const moreActive = more.some(group => group.items.some(item => item.href === current))
 
   useEffect(() => {
     const column = nav.current
     const active = column?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!visible || !column || !active) return
+    if (!visible || !column || !active?.getClientRects().length) return
     const frame = column.getBoundingClientRect()
     const row = active.getBoundingClientRect()
     if (row.top < frame.top || row.bottom > frame.bottom) column.scrollTop += row.top - frame.top - 10
-  }, [current, visible])
+  }, [current, visible, choice])
 
-  function row(item: ShellItem, subtitle?: string) {
-    return <Link key={item.href} href={item.href} className="ac-menu-row" aria-current={current === item.href ? 'page' : undefined} onClick={onClose}>
-      <span className="ac-menu-icon"><Icon name={item.icon} size={19} /></span>
-      <span className="ac-menu-label"><b>{item.label}</b>{subtitle && <small>{subtitle}</small>}</span>
+  function row(item: ShellItem, nested = false) {
+    const label = item.href === '/dashboard/purchases' ? L('محصولات دیجیتال', 'Digital products') : item.label
+    return <Link href={item.href} className="ac-menu-row" aria-current={current === item.href ? 'page' : undefined} onClick={onClose}>
+      <span className="ac-menu-icon"><Icon name={item.icon} size={nested ? 16 : 19} /></span>
+      <b className="ac-menu-label">{label}</b>
       {item.badge}
     </Link>
   }
@@ -75,14 +57,23 @@ export default function AccountCommandSidebar({ groups, current, ltr, brand, nam
       <span><b>{L('وارد حساب شده‌اید', 'Signed in')}</b><small>{L('مدیریت خریدها و خدمات شما', 'Manage your purchases and services')}</small></span>
     </div>
     <nav ref={nav} className="ac-sidebar-nav" aria-label={L('منوی حساب کاربری', 'Account navigation')}>
-      <p className="ac-sidebar-label">{L('مدیریت حساب', 'Manage account')}</p>
-      {featured.map(item => row(item, item.subtitle))}
-      <p className="ac-sidebar-label">{L('تنظیمات', 'Settings')}</p>
-      {settings && row(settings, L('پروفایل و امنیت حساب', 'Profile and account security'))}
-      {more.length > 0 && <details className="ac-sidebar-more" open={moreActive || undefined}>
-        <summary className="ac-menu-row"><span className="ac-menu-icon"><Icon name="layers" size={19} /></span><span className="ac-menu-label"><b>{L('امکانات بیشتر', 'More account pages')}</b></span><Icon name="chevron" size={16} className="ac-more-arrow" /></summary>
-        {more.map(group => <div key={group.id} className="ac-more-group"><p className="ac-sidebar-label">{group.title}</p>{group.items.map(item => row(item))}</div>)}
-      </details>}
+      {groups.filter(group => group.items.length > 0).map(group => {
+        const active = group.items.some(item => item.href === current)
+        const open = choice[group.id] ?? active
+        const id = `${navId}-${group.id}`
+        return <Fragment key={group.id}>
+          {group.caption && <p className="ac-sidebar-label">{group.caption}</p>}
+          {group.flat ? row(group.items[0]) : <div className="ac-menu-group" data-current={active || undefined}>
+            <button type="button" className="ac-menu-row ac-menu-toggle" aria-expanded={open} aria-controls={id} onClick={() => onToggle(group.id, !open)}>
+              <span className="ac-menu-icon"><Icon name={group.icon} size={19} /></span>
+              <b className="ac-menu-label">{group.title}</b><Icon name="chevron" size={16} className="ac-menu-chevron" />
+            </button>
+            <ul id={id} className="ac-menu-children" hidden={!open}>
+              {group.items.map(item => <li key={item.href}>{row(item, true)}</li>)}
+            </ul>
+          </div>}
+        </Fragment>
+      })}
     </nav>
     <footer className="ac-sidebar-profile">
       <Link href={profilePath} className="ac-profile-link" onClick={onClose}>
