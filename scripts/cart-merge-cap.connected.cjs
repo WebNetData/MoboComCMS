@@ -5,6 +5,10 @@ const baseline = process.env.CART_MERGE_BASELINE
 let user, legacyUser
 // CART_MERGE_BASELINE=<git ref> runs the cart service of that revision to reproduce the old behaviour.
 const source = file => baseline && file === 'src/modules/store/server/cart.ts' ? execFileSync('git', ['show', `${baseline}:${file}`], {encoding: 'utf8'}) : fs.readFileSync(file, 'utf8')
+function resolveSource(base, cache) {
+ if (base.endsWith('.json')) return JSON.parse(fs.readFileSync(base, 'utf8'))
+ return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)
+}
 function load(file, cache = new Map()) {
  if (cache.has(file)) return cache.get(file).exports
  const mod = {exports: {}}; cache.set(file, mod)
@@ -18,11 +22,10 @@ function load(file, cache = new Map()) {
   if (name === '@/modules/membership/server/rules') return {ruleRefusal: async () => null}
   if (name === '@/modules/shipping/server/shipping') return {getDeliverySettings: async () => ({})}
   if (name === '@/modules/shipping/server/carriers') return {getCarrierSettings: async () => ({enabled: false})}
-  if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)}
+  if (name.startsWith('@/')) return resolveSource(`src/${name.slice(2)}`, cache)
   if (name.startsWith('.')) {
    const base = path.join(path.dirname(file), name).split(path.sep).join('/')
-   if (base.endsWith('.json')) return JSON.parse(fs.readFileSync(base, 'utf8'))
-   return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)
+   return resolveSource(base, cache)
   }
   return require(name)
  }, mod, mod.exports)
