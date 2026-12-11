@@ -1,0 +1,22 @@
+{
+  "id": "journal-indigo-child",
+  "name": "نیلی تحریریه با حاشیهٔ ملایم",
+  "nameEn": "Editorial indigo soft borders",
+  "version": "1.0.0",
+  "kind": "theme",
+  "runtime": "declarative",
+  "requiresCore": "^1.7.40",
+  "design": {
+    "sectionTarget": "journal",
+    "sectionParent": "journal-indigo",
+    "overrides": {
+      "radius": 18,
+      "colors": {
+        "border": "#697b9a"
+      },
+      "lightColors": {
+        "border": "#c3cde0"
+      }
+    }
+  }
+}

@@ -62,7 +62,9 @@ import { LocaleProvider } from '@/i18n/LocaleProvider'
 import LocaleSetter from '@/i18n/LocaleSetter'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import { dirOf } from '@/i18n/config'
+import { languageTag } from '@/i18n/language-direction'
 import { deviceLocaleBootstrap } from '@/i18n/device-locale'
+import { isTranslationLocale, PUBLICATION_LOCALE_HEADER } from '@/modules/content/domain/publication-locales'
 import { cookies, headers } from 'next/headers'
 import TranslationDocument from '@/i18n/TranslationDocument'
 import { offeredTranslationLanguages, translatedDirection, translationTarget, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
@@ -203,11 +205,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The site-wide music player keeps playing across page navigations while the music module is on.
   const musicOn = !studioPreview && !pathDisabled('/music', extensions)
   const translation = extensions['google-translate']
-  const scope = !studioPreview && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
+  const publicationLanguage = requestHeaders.get(PUBLICATION_LOCALE_HEADER)
+  const storedLanguage = isTranslationLocale(publicationLanguage) ? publicationLanguage : null
+  const scope = !studioPreview && !storedLanguage && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
   const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
   const requestedTarget = translationTarget(translationCookie)
   const target = offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
   const translated = scope === 'public' && target ? translatedDirection(translationCookie) : null
+  const documentLanguage = languageTag(storedLanguage || (translated && target) || locale)
+  const direction = dirOf(documentLanguage)
   const design = resolveUnifiedTheme(site)
   const fonts = { ...defaultSiteFonts(locale), ...(site.fonts || {}) }
   const light = design.lightColors
@@ -227,9 +233,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (design.extends === 'orbital') Object.assign(tokens, { '--orbital-blue': design.colors.accent, '--hp-radius': `${design.radius}px`, ...(theme === 'dark' ? { '--orbital-bg': design.colors.background, '--orbital-surface': design.colors.surface, '--orbital-text': design.colors.text, '--orbital-muted': design.colors.muted, '--orbital-border': design.colors.border } : {}) })
 
   return (
-    <html lang={locale} translate={scope === 'public' ? undefined : 'no'} dir={translated || dirOf(locale)} data-translated={translated || undefined} data-theme={theme} data-design={resolveCodeThemeId(site)} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
+    <html lang={documentLanguage} translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={resolveCodeThemeId(site)} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
       <head>
-        {locales.length > 1 && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
+        {locales.length > 1 && !requestHeaders.has(PUBLICATION_LOCALE_HEADER) && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
         {site.customCss?.trim() ? <style data-site-custom dangerouslySetInnerHTML={{ __html: safeCustomCss(site.customCss) }} /> : null}
       </head>
@@ -245,8 +251,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {!studioPreview && <WebVitals />}
         {!studioPreview && packages?.css && <AppearanceRuntimeProbe scope="package-layer" />}
         <AutomaticLinks initialPolicy={forwarderPolicy} />
-        <RouteAliasProvider map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale}><TranslationDocument scope={scope} target={target}>
-          <LocaleSetter locale={locale} theme={theme} />
+      <RouteAliasProvider map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target}>
+        <LocaleSetter locale={locale} theme={theme} documentLanguage={documentLanguage} />
           <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
             {musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}
             {!studioPreview && <><SiteUtilityControls /><PwaClient /><CompareTray /><FormEmbeds /><SitePopups />{siteCode.length > 0 && <SiteCode snippets={siteCode} />}</>}

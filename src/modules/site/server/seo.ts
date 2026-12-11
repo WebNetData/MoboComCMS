@@ -58,6 +58,8 @@ export async function getSiteSeo(locale: Locale = 'en'): Promise<SiteSeo> {
 }
 
 export interface PageMetaInput {
+  contentLanguage?: string
+  languagePaths?: Record<string, string>
   title: string
   description?: string
   path?: string
@@ -83,7 +85,12 @@ export async function pageMeta(input: PageMetaInput): Promise<Metadata> {
     description,
     keywords: input.keywords,
     metadataBase: new URL(seo.base),
-    alternates: seo.bilingual ? { canonical: url, languages: { fa: url, en: url, 'x-default': url } } : { canonical: url },
+    alternates: {
+      canonical: url,
+      ...(input.languagePaths && !input.noIndex ? { languages: Object.fromEntries(
+        Object.entries(input.languagePaths).map(([code, path]) => [code, new URL(path, seo.base).href]),
+      ) } : {}),
+    },
     robots: input.noIndex ? { index: false, follow: false } : { index: true, follow: true },
     openGraph: {
       type: input.type === 'article' ? 'article' : 'website',
@@ -91,7 +98,7 @@ export async function pageMeta(input: PageMetaInput): Promise<Metadata> {
       title: input.title,
       description,
       siteName: seo.name,
-      locale: locale === 'fa' ? 'fa_IR' : 'en_US',
+      locale: input.contentLanguage ? openGraphLanguage(input.contentLanguage) : locale === 'fa' ? 'fa_IR' : 'en_US',
       images: [{ url: image, width: 1200, height: 630, alt: input.title }],
       ...(input.publishedTime ? { publishedTime: input.publishedTime, modifiedTime: input.modifiedTime || input.publishedTime } : {}),
     },
@@ -103,6 +110,11 @@ export async function pageMeta(input: PageMetaInput): Promise<Metadata> {
       ...(seo.twitter ? { site: seo.twitter } : {}),
     },
   }
+}
+
+function openGraphLanguage(language: string) {
+  const locale = new Intl.Locale(language).maximize()
+  return locale.region ? `${locale.language}_${locale.region}` : locale.language
 }
 
 /** Organization + WebSite graph with a sitelinks search box. */
@@ -165,6 +177,7 @@ export function articleJsonLd(input: {
   modified?: string
   author?: string
   section?: string
+  language?: string
 }) {
   return {
     '@context': 'https://schema.org',
@@ -177,6 +190,7 @@ export function articleJsonLd(input: {
     author: { '@type': 'Person', name: input.author || 'MoboComCMS' },
     publisher: { '@type': 'Organization', name: 'MoboComCMS' },
     articleSection: input.section,
+    inLanguage: input.language,
     mainEntityOfPage: { '@type': 'WebPage', '@id': input.url },
   }
 }

@@ -5,6 +5,8 @@ import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { getSiteSeo } from '@/modules/site/server/seo'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { buildLlmsTxt, buildRss, metaDescription, type LlmsSection } from '@/modules/seo/domain/seo'
+import { listLocalizedPublications } from '@/modules/content/server/translations/public'
+import { languageName } from '@/i18n/language-direction'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 
 const live = () => ({ status: 'PUBLISHED', publishedAt: { lte: new Date() }, audienceGroups: '' })
@@ -35,12 +37,13 @@ export async function llmsTxt(): Promise<string> {
   await loadRouteAliases()
   const [seo, on] = await Promise.all([getSiteSeo('fa'), enabledModules()])
   const url = (path: string) => `${seo.base}${toPublicPath(path)}`
-  const [posts, products, software, pages, boards] = await Promise.all([
+  const [posts, products, software, pages, boards, translations] = await Promise.all([
     on('journal') ? db.post.findMany({ where: { ...live(), access: 'PUBLIC' }, orderBy: { publishedAt: 'desc' }, take: 25, select: { slug: true, title: true, excerpt: true } }).catch(() => []) : [],
     on('store') ? db.product.findMany({ where: publicProductWhere, orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }], take: 25, select: { slug: true, name: true, description: true } }).catch(() => []) : [],
     on('software') ? db.softwareTitle.findMany({ where: live(), orderBy: { downloads: 'desc' }, take: 20, select: { slug: true, title: true, summary: true } }).catch(() => []) : [],
     db.page.findMany({ where: { status: 'PUBLISHED' }, orderBy: { sortOrder: 'asc' }, take: 20, select: { slug: true, title: true } }).catch(() => []),
     on('forum') ? db.forumCategory.findMany({ where: { access: 'PUBLIC' }, orderBy: { sortOrder: 'asc' }, select: { slug: true, title: true, description: true } }).catch(() => []) : [],
+    listLocalizedPublications(undefined, undefined, 40),
   ])
   const sectionLinks = ([['store', '/products', 'فروشگاه', 'کالای فیزیکی و محصولات مجازی'], ['journal', '/blog', 'مجله', 'خبر، آموزش و بررسی'], ['music', '/music', 'موزیک', 'آلبوم، آهنگ و پلی‌لیست'], ['cinema', '/cinema', 'فیلم و سریال', 'معرفی و دانلود'], ['games', '/games', 'بازی', 'نقد، سیستم مورد نیاز و دانلود'], ['software', '/software', 'دانلود نرم‌افزار', 'ویندوز، مک، لینوکس، اندروید و iOS'], ['forum', '/forum', 'تالار گفتمان', 'پرسش و پاسخ کاربران'], ['membership', '/vip', 'اشتراک ویژه', 'تخفیف فروشگاه و محتوای اختصاصی']] as const)
     .filter(([id]) => on(id)).map(([, path, title, note]) => ({ title, url: url(path), note }))
@@ -51,11 +54,17 @@ export async function llmsTxt(): Promise<string> {
     { title: 'نرم‌افزارها', links: software.map((item) => ({ title: item.title, url: url(`/software/${item.slug}`), note: metaDescription(item.summary, 140) })) },
     { title: 'انجمن‌های تالار گفتمان', links: boards.map((item) => ({ title: item.title, url: url(`/forum/c/${item.slug}`), note: item.description })) },
     { title: 'صفحه‌های اطلاعاتی', links: pages.map((item) => ({ title: item.title, url: url(`/p/${item.slug}`) })) },
+    ...[...new Set(translations.map(item => item.locale))].map(locale => ({
+      title: languageName(locale), links: [
+        { title: `MoboCom · ${languageName(locale)}`, url: url(`/${locale}`) },
+        ...translations.filter(item => item.locale === locale).map(item => ({ title: item.title, url: url(item.path), note: item.summary })),
+      ],
+    })),
   ]
   return buildLlmsTxt({
     name: seo.name,
     summary: seo.description,
-    details: [`زبان سایت فارسی است. نقشهٔ کامل صفحه‌ها: ${url('/sitemap.xml')} — خبرخوان: ${url('/feed.xml')}`],
+    details: [`زبان اصلی سایت فارسی است. نقشهٔ کامل صفحه‌ها: ${url('/sitemap.xml')} — خبرخوان: ${url('/feed.xml')}`],
     sections,
   })
 }

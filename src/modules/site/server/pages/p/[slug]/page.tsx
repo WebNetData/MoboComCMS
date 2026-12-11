@@ -20,6 +20,11 @@ import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { editableFor, isPreview, resolveBuilderDoc, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import { safeJsonLd } from '@/shared/seo/json-ld'
+import PublicationLanguages from '@/components/site/PublicationLanguages'
+import { translationLinks } from '@/modules/content/server/translations/public'
+import { publicationAlternates } from '@/modules/content/domain/publication-locales'
+import { contentPath } from '@/shared/routing/aliases'
+import { loadRouteAliases } from '@/modules/site/server/routes'
 import { publicBlocksHtml as pageBlocksHtml } from '@/modules/editor/server/documents'
 import { withTextDirections } from '@/modules/editor/domain/rich-text'
 import AboutTemplate from '@/components/site/company/AboutTemplate'
@@ -42,8 +47,10 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   const locale = await getServerLocale()
   const isFa = locale === 'fa'
   const title = isFa ? page.title : page.titleEn || page.title
-  const layout = await getPageLayout(page.id)
+  await loadRouteAliases()
+  const [layout, translations] = await Promise.all([getPageLayout(page.id), translationLinks('pages', page.id)])
   return pageMeta({
+    languagePaths: publicationAlternates(contentPath('page', page.slug), translations),
     title,
     description: await pageDescription(page, locale, layout.companyPanel),
     path: `/p/${page.slug}`,
@@ -82,6 +89,7 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
   const template = layout.companyPanel
   const templateBody = blocks ?? (content ? withTextDirections(content) : '')
   const related = template === 'legal' ? await legalDocuments(page.id) : []
+  const translations = isPreview(preview) ? {} : await translationLinks('pages', page.id)
   const hasLegacy = template === 'none' && (!!content || !!attachedForm?.published)
   return (
     <>
@@ -89,6 +97,7 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
       {/* Browsers hide the nonce attribute after parsing; its .nonce property still matches CSP. */}
       <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(crumbsLd) }} />
       <main>
+        <PublicationLanguages paths={translations} current="fa" />
         {template === 'about' && <AboutTemplate title={title} body={templateBody} />}
         {template === 'contact' && <ContactTemplate title={title} body={templateBody} form={attachedForm?.published ? publicForm(parseForm(attachedForm)) : null} />}
         {template === 'legal' && <LegalTemplate title={title} body={templateBody} updatedAt={page.updatedAt} related={related} />}

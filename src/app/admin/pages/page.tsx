@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from '@/components/AppLink'
 import { useRouter } from '@/platform/routing/navigation'
 import AdminCrud, { type FieldDef } from '../cms/AdminCrud'
 import { useI18n } from '@/i18n/LocaleProvider'
@@ -82,8 +83,10 @@ export default function AdminPagesPage() {
       type="pages"
       fields={fields}
       titleKey="title"
+      renderEditorExtra={(_form, _setForm, id) => id ? <Link className="btn btn-ghost" href={`/admin/pages/translations/${id}`}>{fa ? 'ترجمه‌ها' : 'Translations'}</Link> : null}
       headerActions={
         <span style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
+          <Link className="btn btn-ghost" href="/admin/translations">{fa ? 'ترجمهٔ گروهی' : 'Batch translation'}</Link>
           {createError && <span className="error-text">{createError}</span>}
           {/* Every way to start a page, in one menu: the page builder (drag and drop, empty or from a whole-page template)
               or a design template (the page form opens with it chosen; a full load, so the form opens). */}

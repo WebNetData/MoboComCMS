@@ -8,6 +8,8 @@ import '@wordpress/components/build-style/style.css'
 import '@wordpress/block-editor/build-style/style.css'
 import './editor.css'
 import Link from '@/components/AppLink'
+import { directionOfLanguage } from '@/i18n/language-direction'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 import { engineName, fromEngineBlocks, toEngineBlocks } from '@/modules/editor/adapters/gutenberg/convert'
 import { createRegistry } from '@/modules/editor/domain/core-blocks'
 import { registryFromDescriptors, type BlockDescriptor } from '@/modules/editor/domain/descriptors'
@@ -21,14 +23,18 @@ import DocumentProposalPreview from './DocumentProposalPreview'
 export type EditorEntity = 'pages' | 'posts'
 const NOUN: Record<EditorEntity, { one: string; list: string; path: string; form: string }> = { pages: { one: 'صفحه', list: 'صفحه‌ها', path: '/p/', form: '/admin/pages' }, posts: { one: 'نوشته', list: 'نوشته‌های مجله', path: '/blog/', form: '/admin/posts' } }
 
-type Loaded = { blockDefinitions?: BlockDescriptor[]; id: number; slug: string; title: string; status: string; editorFormat: string; updatedAt: string; document: MoboComDocument; unsupported: Array<{ type: string }>; legacyHtml: string; enabled: boolean; canManagePatterns: boolean; editingMode?: 'live' | 'proposal' | 'preview'; proposalAt?: string | null; proposalStale?: boolean; liveHtml?: string; previewHtml?: string; startTemplate?: { id: number; title: string; document: MoboComDocument } | null }
+type Loaded = { publicPath?: string | null; blockDefinitions?: BlockDescriptor[]; id: number; slug: string; title: string; status: string; editorFormat: string; updatedAt: string; document: MoboComDocument; unsupported: Array<{ type: string }>; legacyHtml: string; enabled: boolean; canManagePatterns: boolean; editingMode?: 'live' | 'proposal' | 'preview'; proposalAt?: string | null; proposalStale?: boolean; liveHtml?: string; previewHtml?: string; startTemplate?: { id: number; title: string; document: MoboComDocument } | null }
 type SaveState = { kind: 'clean' } | { kind: 'dirty' } | { kind: 'saving' } | { kind: 'saved'; at: number } | { kind: 'error'; message: string; issues?: DocumentIssue[] } | { kind: 'conflict' }
 
 const AUTOSAVE_MS = 4000
 const STATE_TEXT: Record<SaveState['kind'], string> = { clean: 'بدون تغییر', dirty: 'تغییر ذخیره‌نشده', saving: 'در حال ذخیره…', saved: 'ذخیره شد', error: 'ذخیره نشد', conflict: 'صفحه در جای دیگری تغییر کرده است' }
 
-export default function BlockEditorApp({ entity, itemId }: { entity: EditorEntity; itemId: number }) {
-  const noun = NOUN[entity], endpoint = `/api/admin/editor/${entity}/${itemId}`
+export default function BlockEditorApp({ entity, itemId, locale }: { entity: EditorEntity; itemId: number; locale?: TranslationLocale }) {
+  const noun = NOUN[entity]
+  const editorEndpoint = `/api/admin/editor/${entity}/${itemId}`
+  const endpoint = locale ? `/api/admin/content-translations/${entity}/${itemId}/${locale}` : editorEndpoint
+  const back = locale ? `/admin/${entity}/translations/${itemId}?locale=${locale}` : noun.form
+  const direction = locale ? directionOfLanguage(locale) : 'rtl'
   const [registry, setRegistry] = useState(() => createRegistry())
   const [page, setPage] = useState<Loaded | null>(null)
   const [failure, setFailure] = useState('')
@@ -49,7 +55,7 @@ export default function BlockEditorApp({ entity, itemId }: { entity: EditorEntit
     setPage(null)
     let alive = true
     const preview = new URLSearchParams(window.location.search).get('proposal') === '1'
-    fetch(endpoint + (preview ? '?proposal=1' : ''), { cache: 'no-store' }).then(async (response) => {
+    fetch(endpoint + (locale ? '?editor=1' : preview ? '?proposal=1' : ''), { cache: 'no-store' }).then(async (response) => {
       const body = await response.json().catch(() => null)
       if (!alive) return
       if (!response.ok) return setFailure(body?.error || `خطا ${response.status}`)
@@ -66,7 +72,7 @@ export default function BlockEditorApp({ entity, itemId }: { entity: EditorEntit
       setRegistry(loadedRegistry); setPage(body); setBlocks(live)
     }).catch(() => alive && setFailure('ارتباط با سرور برقرار نشد'))
     return () => { alive = false }
-  }, [endpoint])
+  }, [endpoint, locale])
 
   const save = useCallback(async () => {
     // One save at a time; a change made while one is on its way is saved right after it, from the version that save returns.
@@ -122,15 +128,15 @@ export default function BlockEditorApp({ entity, itemId }: { entity: EditorEntit
   if (page.editingMode === 'preview') return <DocumentProposalPreview title={page.title} itemId={itemId} liveHtml={page.liveHtml || ''} previewHtml={page.previewHtml || ''} stale={!!page.proposalStale} />
 
   return (
-    <EditorEntityContext.Provider value={entity}><ModulePreviewContext.Provider value={`${endpoint}/preview`}><ShortcutProvider className="mc-editor" dir="rtl">
+    <EditorEntityContext.Provider value={entity}><ModulePreviewContext.Provider value={`${editorEndpoint}/preview`}><ShortcutProvider className="mc-editor" dir={direction}>
       <SlotFillProvider>
-        <BlockEditorProvider value={blocks} onInput={(next) => change(next, false)} onChange={(next) => change(next, true)} settings={{ allowedBlockTypes: registry.list().map(definition => engineName(definition.type)), hasFixedToolbar: true, isRTL: true, bodyPlaceholder: 'یک بلوک اضافه کنید', codeEditingEnabled: false, canLockBlocks: page.canManagePatterns, __experimentalBlockPatterns: [], __experimentalBlockPatternCategories: [] }}>
+        <BlockEditorProvider value={blocks} onInput={(next) => change(next, false)} onChange={(next) => change(next, true)} settings={{ allowedBlockTypes: registry.list().map(definition => engineName(definition.type)), hasFixedToolbar: true, isRTL: direction === 'rtl', bodyPlaceholder: 'یک بلوک اضافه کنید', codeEditingEnabled: false, canLockBlocks: page.canManagePatterns, __experimentalBlockPatterns: [], __experimentalBlockPatternCategories: [] }}>
           <div className="mc-editor-top">
           <header className="mc-editor-bar">
-            <div className="mc-editor-heading"><Link href={noun.form} className="mc-editor-back">بازگشت به {noun.list}</Link><h1 className="mc-editor-title">{page.title}</h1><p>{page.editingMode === 'proposal' ? 'ویرایش پیشنهادی برای بررسی سردبیر' : 'فضای نوشتن و چیدمان محتوا'}</p></div>
+            <div className="mc-editor-heading"><Link href={back} className="mc-editor-back">{locale ? 'بازگشت به انتشار ترجمه' : `بازگشت به ${noun.list}`}</Link><h1 className="mc-editor-title">{page.title}</h1><p>{page.editingMode === 'proposal' ? 'ویرایش پیشنهادی برای بررسی سردبیر' : 'فضای نوشتن و چیدمان محتوا'}</p></div>
             <div className="mc-editor-actions">
             <span className={`mc-editor-state is-${state.kind}`} role="status" aria-live="polite">{state.kind === 'saved' && page.editingMode === 'proposal' ? 'پیشنهاد ارسال شد' : STATE_TEXT[state.kind]}{state.kind === 'error' ? `: ${state.message}` : ''}</span>
-            <a className="mc-editor-tool" href={`${noun.path}${page.slug}`} target="_blank" rel="noreferrer">دیدن {noun.one}</a>
+            {(!locale || page.publicPath) && <a className="mc-editor-tool" href={page.publicPath || `${noun.path}${page.slug}`} target="_blank" rel="noreferrer">دیدن {noun.one}</a>}
             <button type="button" className="mc-editor-save" onClick={() => void save()} disabled={!page.enabled || !!page.proposalStale || state.kind === 'saving' || state.kind === 'conflict'}>{page.editingMode === 'proposal' ? 'ارسال پیشنهاد متن' : converted?.dropped ? 'تأیید تبدیل و ذخیره' : 'ذخیره'}</button>
             </div>
           </header>
@@ -147,7 +153,7 @@ export default function BlockEditorApp({ entity, itemId }: { entity: EditorEntit
           {/* The tools of the selected block: move, duplicate, remove. Fixed here, so they never cover what is being written. */}
           <div className="mc-editor-blocktools" aria-label="ابزار بلوک انتخاب‌شده"><BlockToolbar hideDragHandle /></div>
           </div>
-          {page.enabled && <PatternLibrary entity={entity} registry={registry} canManage={page.canManagePatterns} current={() => latest.current} apply={(inserted, replace) => change(replace ? inserted : [...latest.current, ...inserted], true)} />}
+          {page.enabled && !locale && <PatternLibrary entity={entity} registry={registry} canManage={page.canManagePatterns} current={() => latest.current} apply={(inserted, replace) => change(replace ? inserted : [...latest.current, ...inserted], true)} />}
           {!page.enabled ? <p className="mc-editor-notice" role="alert">افزونهٔ ویرایشگر بلوکی غیرفعال است؛ می‌توانید بچینید، ولی ذخیره نمی‌شود. از صفحهٔ افزونه‌ها فعالش کنید.</p> : null}
           {page.editingMode === 'proposal' && <p className={`mc-editor-notice${page.proposalStale ? ' is-error' : ''}`} role={page.proposalStale ? 'alert' : 'note'}>{page.proposalStale ? 'نسخهٔ منتشرشده بعد از این پیشنهاد تغییر کرده است. متن پیشنهادی شما محفوظ است؛ سردبیر باید آن را برگرداند تا از نسخهٔ جدید شروع کنید.' : page.proposalAt ? 'پیشنهاد در انتظار بررسی باز شده است. تغییرات جدید فقط با زدن «ارسال پیشنهاد متن» ثبت می‌شوند؛ مقالهٔ منتشرشده تغییر نمی‌کند.' : 'متن را ویرایش و برای سردبیر ارسال کنید. تا تأیید او، نسخهٔ منتشرشده حفظ می‌شود.'}</p>}
           {started ? <p className="mc-editor-notice" role="status">این {noun.one} از قالب «{started}»، قالب پیش‌فرض نقش شما، شروع شده است. تا ذخیره نکنید چیزی ثبت نمی‌شود. <button type="button" className="mc-editor-tool" onClick={() => { setStarted(null); change([], true) }}>شروع از صفحهٔ خالی</button></p> : null}

@@ -1,0 +1,46 @@
+.form {
+  margin-block: var(--sds-size-space-500, 20px);
+  max-inline-size: 52rem;
+}
+
+.fields {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--sds-size-space-400, 16px);
+}
+
+.field,
+.content {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sds-size-space-200, 8px);
+  margin-block: var(--sds-size-space-400, 16px);
+}
+
+.preview,
+.history {
+  margin-block: var(--sds-size-space-400, 16px);
+}
+
+.batchList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-inline-size: 52rem;
+}
+
+.batchList li {
+  display: grid;
+  gap: var(--sds-size-space-200, 8px);
+  border-block-start: 1px solid var(--sds-color-border-default-default, currentColor);
+  padding-block: var(--sds-size-space-300, 12px);
+}

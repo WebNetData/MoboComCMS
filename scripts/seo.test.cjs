@@ -11,6 +11,44 @@ function load(relative) {
   return mod.exports
 }
 const seo = load('src/modules/seo/domain/seo.ts')
+const loadSource = require('./connected-source-loader.cjs')()
+const publication = loadSource('src/modules/content/domain/publication-locales.ts')
+const { directionOfLanguage } = loadSource('src/i18n/language-direction.ts')
+const { translationRequestScope, translatedDirection, translationDocumentNavigation } = loadSource('src/i18n/translation.ts')
+
+test('publication paths reserve language prefixes without exposing private route aliases', () => {
+  assert.deepEqual(publication.localizedRequest('/en'), { locale: 'en', guardPath: '/' })
+  assert.deepEqual(publication.localizedRequest('/en/p/buying-guide'), { locale: 'en', guardPath: '/p' })
+  assert.deepEqual(publication.localizedRequest('/en/blog/review'), { locale: 'en', guardPath: '/blog' })
+  assert.deepEqual(publication.localizedRequest('/fr/p/guide'), { locale: 'fr', guardPath: '/p', rewrite: '/en/p/guide' })
+  assert.deepEqual(publication.localizedRequest('/ar/blog'), { locale: 'ar', guardPath: '/blog', rewrite: '/en/blog' })
+  assert.deepEqual(publication.localizedRequest('/zh-cn'), { locale: 'zh-cn', guardPath: '/', rewrite: '/en' })
+  for (const route of ['/en/admin', '/fr/api/settings', '/ar/p/a/b', '/en/checkout', '/fa/p/a', '/eng/blog']) {
+    assert.equal(publication.localizedRequest(route), null, route)
+  }
+  assert.equal(publication.translationSlug('  Café-&-Tea  '), null)
+  assert.equal(publication.translationSlug('../admin'), null)
+  assert.equal(publication.translationSlug('  Cafe\u0301-Guide  '), 'café-guide')
+  assert.equal(publication.localizedPath('en', 'pages', 'café-guide'), '/en/p/caf%C3%A9-guide')
+  assert.equal(publication.publicationAlternates('/p/a', {}), undefined)
+  assert.deepEqual(publication.publicationAlternates('/p/a', { en: '/en/p/b' }), { fa: '/p/a', en: '/en/p/b', 'x-default': '/p/a' })
+  assert.equal(publication.publicationAlternates('/p/a', { 'zh-cn': '/zh-cn/p/b' })['zh-CN'], '/zh-cn/p/b')
+})
+
+test('active language and script determine page direction without opening private routes to translation', () => {
+  for (const code of ['en', 'fr', 'zh-CN', 'az-Latn', 'fa-Latn']) assert.equal(directionOfLanguage(code), 'ltr', code)
+  for (const code of ['fa', 'ar', 'he', 'ur', 'ckb', 'az-Arab']) assert.equal(directionOfLanguage(code), 'rtl', code)
+  assert.equal(translatedDirection('/fa/es'), 'ltr')
+  assert.equal(translatedDirection('%2Ffa%2Faz-Arab'), 'rtl')
+  assert.equal(translationRequestScope('/p/guide', ''), 'public')
+  assert.equal(translationRequestScope('/p/guide', 'next-auth.session-token=fixture'), 'private')
+  assert.equal(translationRequestScope('/admin/pages', ''), 'guest')
+  assert.equal(translationDocumentNavigation('', 'https://site.test/ar/p/guide', '/fr/p/guide'), true)
+  assert.equal(translationDocumentNavigation('', 'https://site.test/fr/p/guide', '/'), true)
+  assert.equal(translationDocumentNavigation('', 'https://site.test/fr/p/guide', '/fr/blog'), false)
+  assert.equal(translationDocumentNavigation('fr', 'https://site.test/p/guide', '/p/other'), true)
+  assert.equal(translationDocumentNavigation('fr', 'https://site.test/p/guide', 'https://other.test'), false)
+})
 
 test('SEO settings are normalized: templates, tokens, URLs and IndexNow keys', () => {
   const config = seo.normalizeSeoConfig({

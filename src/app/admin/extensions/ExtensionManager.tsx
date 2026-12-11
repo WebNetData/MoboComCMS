@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useI18n } from '@/i18n/LocaleProvider'
+import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import PackageManager from './PackageManager'
 import BuiltinExtensionCard from './BuiltinExtensionCard'
@@ -97,6 +98,7 @@ export default function ExtensionManager({ embedded = false }: { embedded?: bool
       <div className="xm-overview-copy">
         <span className="xm-eyebrow">{L('Platform capabilities', 'قابلیت‌های پلتفرم')}</span>
         <h1>{L('Modules & extensions', 'ماژول‌ها و افزونه‌ها')}</h1>
+        <Link className="btn btn-ghost btn-sm" href="/admin/extensions/developer">{L('Developer guides & samples', 'راهنما و نمونه‌های توسعه')}</Link>
         <p>{L('Configure your site’s capabilities. Turning a capability off keeps its data.', 'قابلیت‌های سایت را مدیریت کنید؛ با غیرفعال‌سازی، داده‌ها حفظ می‌شوند.')}</p>
         {!loading && !loadError && <div className="xm-overview-counts"><span><strong>{count(rows.length)}</strong> {L('installed', 'نصب‌شده')}</span><span><i aria-hidden="true"/>{count(enabled)} {L('active', 'فعال')}</span><span>{count(rows.length - enabled)} {L('inactive', 'غیرفعال')}</span></div>}
       </div>

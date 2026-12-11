@@ -107,3 +107,5 @@ if (checkOnly) {
 } else console.log(`Generated registries for ${plugins.length} plugin(s) and ${themes.length} code theme(s).`)
 
 if (!checkOnly) execFileSync(process.execPath, [path.join(root, 'scripts/generate-ai-knowledge.cjs')], { cwd: root, stdio: 'inherit' })
+const developerKit = path.join(root, 'scripts/generate-extension-developer-kit.mjs')
+if (fs.existsSync(developerKit)) execFileSync(process.execPath, [developerKit, ...(checkOnly ? ['--check'] : [])], { cwd: root, stdio: 'inherit' })

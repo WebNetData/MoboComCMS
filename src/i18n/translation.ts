@@ -1,9 +1,10 @@
 // The page translated by the Google Translate widget (plugin `google-translate`), read from its own `googtrans`
 // cookie (`/fa/<target>`). Pure: the root layout reads it on the server, the plugin in the browser.
 
-/** Languages written right to left among those the widget offers (and their relatives). */
-const RTL_TARGETS = new Set(['fa', 'ar', 'he', 'iw', 'ur', 'ps', 'sd', 'ckb', 'ug', 'yi', 'dv'])
-const TARGET = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/
+import { directionOfLanguage } from './language-direction'
+import { isTranslationLocale } from './publication-languages'
+
+const TARGET = /^[a-z]{2,3}(?:-[A-Za-z]{4})?(?:-[A-Za-z]{2}|-\d{3})?$/
 
 /** The language the page is translated into, or '' while it reads in its own language. */
 export function translationTarget(cookie: string | undefined | null): string {
@@ -13,12 +14,12 @@ export function translationTarget(cookie: string | undefined | null): string {
   return TARGET.test(target) && target !== 'fa' ? target : ''
 }
 
-export const isRtlLanguage = (code: string) => RTL_TARGETS.has(code.split('-')[0].toLowerCase())
+export const isRtlLanguage = (code: string) => directionOfLanguage(code) === 'rtl'
 
 /** The page's direction while translated: a left-to-right language turns the whole site left to right. */
 export function translatedDirection(cookie: string | undefined | null): 'ltr' | 'rtl' | null {
   const target = translationTarget(cookie)
-  return target ? (isRtlLanguage(target) ? 'rtl' : 'ltr') : null
+  return target ? directionOfLanguage(target) : null
 }
 
 export const TRANSLATION_SCOPE_HEADER = 'x-mobocom-translation-scope'
@@ -31,7 +32,7 @@ const PUBLIC_TRANSLATION_PAGES = new Set([
   '/forum', '/forum/categories', '/forum/leaderboard', '/forum/search', '/search',
 ])
 const PUBLIC_TRANSLATION_DETAIL = [
-  /^\/(?:blog|cinema|games|software|products)\/[^/]+$/,
+  /^\/(?:p|blog|cinema|games|software|products)\/[^/]+$/,
   /^\/music\/(?:album|artist|playlist|track)\/[^/]+$/,
   /^\/forum\/(?:c|t|tag)\/[^/]+$/,
   /^\/(?:cinema|games|music|software)\/category\/[^/]+(?:\/[^/]+)*$/,
@@ -58,10 +59,12 @@ export function offeredTranslationLanguages(configured: unknown) {
 // Keep Google's translated DOM out of React route transitions. A fresh
 // document also lets the server re-evaluate the translation boundary.
 export function translationDocumentNavigation(target: string, currentHref: string, href: string) {
-  if (!target) return false
   const current = new URL(currentHref)
   let destination: URL
   try { destination = new URL(href, current) } catch { return false }
   if (destination.origin !== current.origin || destination.protocol !== current.protocol) return false
+  const activeLocale = current.pathname.split('/')[1]
+  const nextLocale = destination.pathname.split('/')[1]
+  if (!target && !(activeLocale !== nextLocale && (isTranslationLocale(activeLocale) || isTranslationLocale(nextLocale)))) return false
   return !destination.hash || destination.pathname !== current.pathname || destination.search !== current.search
 }

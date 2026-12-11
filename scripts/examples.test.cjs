@@ -20,6 +20,34 @@ const contracts = load('src/platform/extensions/contracts.ts')
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 const json = (file) => JSON.parse(read(file))
 
+test('panel tutorial archives fit the package contract', (t) => {
+  const { normalizeEntries, PACKAGE_LIMITS, parseManifest, validPackagePath } = load('src/modules/packages/domain/format.ts')
+  const { readZip } = load('src/modules/packages/domain/zip.ts')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mobocom-tutorial-archives-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const samples = [
+    ['docs/packages/examples/promo-banner', 'promo-banner', 'plugin', 'declarative'],
+    ['docs/packages/examples/ocean-theme', 'ocean', 'theme', 'declarative'],
+    ['docs/packages/examples/journal-indigo', 'journal-indigo', 'theme', 'declarative'],
+    ['docs/packages/examples/journal-indigo-child', 'journal-indigo-child', 'theme', 'declarative'],
+    ['docs/packages/examples/hello-code', 'hello-code', 'plugin', 'code'],
+    ['examples/themes/sample-editorial', 'sample-editorial', 'theme', 'code'],
+  ]
+
+  for (const [source, id, kind, runtime] of samples) {
+    const archive = path.join(dir, `${id}.zip`)
+    const packed = spawnSync(process.execPath, ['scripts/pack-package.mjs', source, archive], { cwd: root, encoding: 'utf8' })
+    assert.equal(packed.status, 0, packed.stderr)
+    const data = fs.readFileSync(archive)
+    assert.ok(data.length <= PACKAGE_LIMITS.uploadBytes, id)
+    const entries = normalizeEntries(readZip(data, PACKAGE_LIMITS))
+    for (const name of entries.keys()) assert.ok(validPackagePath(name, runtime), `${id}: ${name}`)
+    const manifest = parseManifest(JSON.parse(entries.get('manifest.json').toString('utf8')), new Set(entries.keys()))
+    assert.deepEqual({ id: manifest.id, kind: manifest.kind, runtime: manifest.runtime }, { id, kind, runtime })
+    if (runtime === 'code') contracts.assertValidExtensionManifest(manifest)
+  }
+})
+
 test('the examples have valid manifests that match their folders', () => {
   const plugin = json('examples/plugins/sample-feedback/manifest.json')
   const theme = json('examples/themes/sample-editorial/manifest.json')

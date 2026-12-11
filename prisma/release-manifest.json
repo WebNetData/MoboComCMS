@@ -1378,5 +1378,7 @@
       ]
     }
   },
-  "unreleased": []
+  "unreleased": [
+    "20270603120000_content_translation_publication"
+  ]
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from '@/components/AppLink'
 import AdminCrud, { type FieldDef, type ListFilter } from '../cms/AdminCrud'
 import { JournalShell } from '../journal/shared'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
@@ -88,6 +89,7 @@ export default function AdminPostsPage() {
       fields={postFields(t, locale, cats, { mine, authorReview })}
       filters={postFilters(locale, cats, vipOn)}
       thumbnailKey="cover"
+      headerActions={!mine && <Link className="btn btn-ghost" href="/admin/translations?kind=posts">{say(locale)('ترجمهٔ گروهی', 'Batch translation')}</Link>}
       aside={[S.publish, S.cats, S.cover]}
       onListMeta={onListMeta}
       onSaved={onSaved}
@@ -95,6 +97,7 @@ export default function AdminPostsPage() {
       renderAsideExtra={(form, editId) => {
         if (mine) return authorReview && editId && form.status === 'PUBLISHED' ? <PostProposalNotice proposal={form.proposal} /> : null
         return <>
+          {editId && <Link className="btn btn-ghost" href={`/admin/posts/translations/${editId}`}>{say(locale)('ترجمه‌ها', 'Translations')}</Link>}
           <PostStylePanel key={`style-${editId ?? 'new'}`} postId={editId} slug={form.slug} live={form.status === 'PUBLISHED'} onPending={(id) => { pendingStyle.current = id }} />
           {editId && form.status === 'PENDING' && <PostReviewPanel key={`review-${editId}`} id={editId} />}
           {editId && form.proposal?.changes && <PostProposalPanel key={`proposal-${editId}-${form.proposal.at}`} id={editId} proposal={form.proposal} live={form} categoryName={categoryName} />}

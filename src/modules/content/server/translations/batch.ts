@@ -1,0 +1,45 @@
+import type { NextRequest } from 'next/server'
+import { freeGenerationReady } from '@/modules/ai/server/generation'
+import { isModuleEnabled } from '@/extensions/server/modules'
+import { requirePerm } from '@/modules/identity/server/access'
+import { db } from '@/platform/database/prisma'
+import { err } from '@/platform/http/response'
+import { isTranslationKind, isTranslationLocale } from '../../domain/publication-locales'
+import { translationPermission } from './commands'
+import { generationSourceDigest, journalTranslationsOpen, postFields, sourceFields, translationSourceIsPublic } from './source'
+
+export async function GET(req: NextRequest) {
+  const search = req.nextUrl.searchParams
+  const kind = search.get('kind'), locale = search.get('locale')
+  const after = Number(search.get('after') || '0')
+  const query = (search.get('q') || '').trim().slice(0, 120)
+  const review = search.get('view') === 'review'
+  if (!isTranslationKind(kind) || !isTranslationLocale(locale) || !Number.isSafeInteger(after) || after < 0 || after > 2147483647) {
+    return err('زبان، نوع محتوا یا صفحهٔ درخواست معتبر نیست.', 400)
+  }
+  if (!await requirePerm(req, translationPermission(kind))) return err('دسترسی مجاز نیست.', 403)
+  if (kind === 'posts' && !await journalTranslationsOpen()) return err('مجله در دسترس نیست.', 404)
+
+  const where = {
+    id: { gt: after }, status: 'PUBLISHED',
+    translations: review ? { some: { locale, publishedAt: null, document: { not: '' } } } : { none: { locale } },
+    ...(query ? { title: { contains: query, mode: 'insensitive' as const } } : {}),
+  }
+  const orderBy = { id: 'asc' as const }
+  const take = 21
+  const candidates = kind === 'pages'
+    ? await db.page.findMany({ where, orderBy, take, select: sourceFields })
+    : await db.post.findMany({
+      where: { ...where, access: 'PUBLIC', audienceGroups: '', publishedAt: { lte: new Date() } },
+      orderBy, take, select: postFields,
+    })
+  const page = candidates.slice(0, 20)
+  const items = (await Promise.all(page.map(async source => await translationSourceIsPublic(source) ? {
+    id: source.id, title: source.title, legacy: source.editorFormat !== 'blocks-v1',
+    sourceVersion: generationSourceDigest(source),
+  } : null))).filter(item => item !== null)
+  const freeReady = !review && await isModuleEnabled('ai-assistant') && await freeGenerationReady().catch(() => false)
+  return Response.json({ items, freeReady, nextAfter: candidates.length === take ? page.at(-1)?.id : null }, {
+    headers: { 'cache-control': 'private, no-store' },
+  })
+}

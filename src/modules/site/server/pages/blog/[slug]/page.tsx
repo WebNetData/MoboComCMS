@@ -48,6 +48,11 @@ import { pictureOf } from '@/modules/identity/domain/picture'
 import { sized, srcSet } from '@/shared/media/image'
 import { opensAudience } from '@/modules/account/server/item-audience'
 import { hasRule, ruleRefusal } from '@/modules/membership/server/rules'
+import PublicationLanguages from '@/components/site/PublicationLanguages'
+import { translationLinks } from '@/modules/content/server/translations/public'
+import { publicationAlternates } from '@/modules/content/domain/publication-locales'
+import { contentPath as publishedContentPath } from '@/shared/routing/aliases'
+import { loadRouteAliases as loadPublicationRoutes } from '@/modules/site/server/routes'
 import { PostFormatLead } from '@/components/journal/PostFormat'
 import { factsFor } from '@/modules/journal/domain/formats'
 import { incrementPostViews } from '@/modules/journal/server/views'
@@ -70,7 +75,10 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   // A description is read by everyone and by search engines: for gated text it comes from the part anyone may read.
   const gated = post.access === 'MEMBERS' || await isPaid([{ ownerType: 'post', ownerId: post.id }]) || await hasRule([{ ownerType: 'post', ownerId: post.id }])
   const excerpt = richTextToPlain(isFa ? post.excerpt : post.excerptEn || post.excerpt, 160) || richTextToPlain(gated ? teaserHtml(body) : body, 160)
+  await loadPublicationRoutes()
+  const translations = gated ? {} : await translationLinks('posts', post.id)
   return pageMeta({
+    languagePaths: publicationAlternates(publishedContentPath('post', post.slug), translations),
     title,
     description: excerpt,
     path: `/blog/${post.slug}`,
@@ -110,6 +118,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
   // builder layout is skipped so premium blocks never render for non-members.
   // Paid articles (paywall module) work the same way: a teaser and the buy box until bought.
   const paid = !isPreview(preview) && await isPaid([{ ownerType: 'post', ownerId: post.id }])
+  const translations = isPreview(preview) ? {} : await translationLinks('posts', post.id)
   const ruled = !isPreview(preview) && await hasRule([{ ownerType: 'post', ownerId: post.id }])
   const viewer = (post.access === 'MEMBERS' || paid || ruled) && !isPreview(preview) ? await getViewer() : null
   const refusal = ruled ? await ruleRefusal(viewer?.userId, [{ ownerType: 'post', ownerId: post.id }]) : null
@@ -199,6 +208,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
         ))}
       </div>
       <h1>{title}</h1>
+      <PublicationLanguages paths={translations} current="fa" />
       {lead && <p className="journal-post-lead">{lead}</p>}
       <ItemActionBar item={{ type: 'post', id: post.id }} title={title} image={post.cover} />
       <div className="journal-post-meta">
