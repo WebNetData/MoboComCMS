@@ -1,3 +1,7 @@
+## MoboCom Nova parent theme — 2026-12-11
+
+Branch `feat/mobocom-nova` from `dcd2e9a5` adds the selectable Nova parent theme. The homepage uses the owner's demo layout and existing public data. The header uses the saved menu tree, including searchable megamenus, mobile groups and the existing per-section bars. Local Edge and scoped axe checks ran against the existing Docker and PostgreSQL installation. The regular menu and theme were restored. [Configuration, verification and rollback](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md).
+
 ## Direct MoboCom and merchant bank checkout — 2026-12-11
 
 The two bank-checkout views use the same financial owner with distinct invoice and merchant presentation. The matcher excludes both authenticated source and server receipt times at the exact expiry boundary, and rejects evidence received before acceptance. Local Chromium, scoped axe and the full Pay PostgreSQL suite passed. [Evidence, rollout limits and rollback](../docs/agent/handoffs/MOBOCOM_PAY.md#direct-mobocom-and-merchant-bank-checkout--2026-12-11).

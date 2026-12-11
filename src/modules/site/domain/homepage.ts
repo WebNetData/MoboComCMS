@@ -36,6 +36,7 @@ export interface LandingProduct {
   price: number
   currency: string
   image: string
+  kind?: 'PHYSICAL' | 'VIRTUAL'
   category: LandingCategory | null
   /** Struck-through list price when on sale (0 = no discount). */
   listPrice?: number

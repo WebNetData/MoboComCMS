@@ -1,0 +1,33 @@
+{
+  "id": "mobocom-nova",
+  "name": "MoboCom Nova",
+  "description": "قالب مادر سایت عمومی موبوکام با سربرگ، صفحهٔ نخست و پابرگ اختصاصی",
+  "version": "1.0.0",
+  "kind": "theme",
+  "apiVersion": 1,
+  "capabilities": ["ui"],
+  "design": {
+    "id": "mobocom-nova",
+    "name": "MoboCom Nova",
+    "description": "ناوبری یکپارچه، صفحهٔ نخست ماژولار و رنگ‌بندی روشن و تاریک با پشتیبانی از قالب فرزند",
+    "version": "1.0.0",
+    "radius": 22,
+    "colors": {
+      "background": "#070d1c",
+      "surface": "#101c36",
+      "accent": "#41baff",
+      "text": "#f3f6fb",
+      "muted": "#b9c3d3",
+      "border": "#293952"
+    },
+    "lightColors": {
+      "background": "#ffffff",
+      "surface": "#ffffff",
+      "accent": "#167ce9",
+      "text": "#111111",
+      "muted": "#4a5568",
+      "border": "#d2e3f6"
+    }
+  },
+  "requiresCore": "^1.0.0"
+}
