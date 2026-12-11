@@ -7,9 +7,11 @@ export default function CartPreview({ locale }: { locale: string }) {
   const [cart, setCart] = useState<ThemeCart | null>(null)
   const [count, setCount] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [ready, setReady] = useState(false)
   const fa = locale === 'fa'
   const label = fa ? 'سبد خرید' : 'Shopping cart'
   useEffect(() => {
+    setReady(true)
     const changed = (event: Event) => setCount((event as CustomEvent<{ count: number }>).detail.count)
     window.addEventListener(THEME_CART_EVENT, changed)
     return () => { request.current += 1; window.removeEventListener(THEME_CART_EVENT, changed) }
@@ -31,7 +33,7 @@ export default function CartPreview({ locale }: { locale: string }) {
   }
 
   return <>
-    <button className="m9-icon-action" type="button" aria-label={count ? `${label}، ${count.toLocaleString(locale)}` : label} aria-haspopup="dialog" onClick={open}>
+    <button className="m9-icon-action" type="button" disabled={!ready} aria-label={count ? `${label}، ${count.toLocaleString(locale)}` : label} aria-haspopup="dialog" onClick={open}>
       <ThemeIcon name="cart" size={20} />{count !== null && <span className="m9-count" aria-hidden="true">{count.toLocaleString(locale)}</span>}
     </button>
     <dialog ref={drawer} className="m9-drawer m9-cart" aria-labelledby="m9-cart-title" onClick={event => { if (event.target === event.currentTarget) drawer.current?.close() }}>

@@ -2,8 +2,9 @@ import type { ReactNode } from 'react'
 import { Link, ThemeIcon } from '@/themes/sdk/client'
 import { themeFormatAmount, themeImage, ThemePlanCards, ThemePublicForm } from '@/themes/sdk/server'
 import type { ThemeHomeProps, ThemeServerModule } from '@/themes/types'
-import { discoveryLinks, homeLive, homeText, type HomeProps } from '../mobocom/home/discovery'
+import { homeLive, homeText, type HomeProps } from '../mobocom/home/discovery'
 import Hero from './hero'
+import { catalogLinks } from './catalog-links'
 
 const media = { cinema: 'film', music: 'music', games: 'gamepad', software: 'download', forum: 'chat' }
 
@@ -33,7 +34,7 @@ function HomeSection({ section, site, locale, data }: HomeProps) {
     case 'hero':
       return <Hero section={section} site={site} locale={locale} data={data} />
     case 'services': {
-      const links = discoveryLinks({ ...site, sections: [section] }, data, locale)
+      const links = catalogLinks({ site: { ...site, sections: [section] }, data, locale })
       return links.length ? frame(<div className="m9-grid m9-five">{links.map(link => <Link key={link.href} className="m9-category" href={link.href}>
         <span className="m9-tile-icon"><ThemeIcon name={link.icon || 'grid'} size={25} /></span>
         <b>{link.title}</b>{link.text && <small>{link.text}</small>}
@@ -46,6 +47,7 @@ function HomeSection({ section, site, locale, data }: HomeProps) {
           {product.category && <small>{fa ? product.category.name : product.category.nameEn || product.category.name}</small>}
           <h3>{fa ? product.name : product.nameEn || product.name}</h3>
           <strong>{themeFormatAmount(product.price, product.currency, locale)}</strong>
+          {product.listPrice && product.listPrice > product.price ? <del className="m9-list-price">{themeFormatAmount(product.listPrice, product.currency, locale)}</del> : null}
         </div>
       </Link>)}</div>, '/products') : null
     case 'showcase': {
@@ -53,10 +55,18 @@ function HomeSection({ section, site, locale, data }: HomeProps) {
       const kinds = Object.keys(media) as (keyof typeof media)[]
       const lead = kinds.flatMap(kind => items.find(item => item.kind === kind) || [])
       const chosen = [...lead, ...items.filter(item => !lead.includes(item))].slice(0, 5)
-      return chosen.length ? frame(<div className="m9-grid m9-five">{chosen.map(item => <Link className="m9-card m9-media-card" key={item.href} href={item.href}>
+      const cloud = catalogLinks({ site, data, locale }).find(link => link.href === '/cloud')
+      const cloudAlreadyPlaced = site.sections.some(item => item.enabled && item.kind === 'cta' && item.action.href === '/cloud')
+      return <>
+        {chosen.length > 0 && frame(<div className="m9-grid m9-five">{chosen.map(item => <Link className="m9-card m9-media-card" key={item.href} href={item.href}>
         <Cover src={item.cover || item.image || ''} icon={media[item.kind]} />
         <div className="m9-card-body"><h3>{item.title}</h3>{item.meta && <small>{item.meta}</small>}</div>
-      </Link>)}</div>, '/cinema') : null
+        </Link>)}</div>, '/cinema')}
+        {cloud && !cloudAlreadyPlaced && <section className="m9-cta" aria-label={cloud.title}>
+          <div><span className="m9-pill"><ThemeIcon name="cloud" size={17} />{cloud.title}</span><h2>{fa ? 'سرور ابری، میزبانی وب و دامنه' : 'Cloud servers, web hosting and domains'}</h2></div>
+          <Link className="m9-button m9-hero-bright" href={cloud.href}>{fa ? 'مشاهدهٔ سرویس‌های ابری' : 'Explore cloud services'}<ThemeIcon name="arrow" size={18} /></Link>
+        </section>}
+      </>
     }
     case 'posts':
       return live('/blog') && data.posts.length > 0 ? frame(<div className="m9-grid m9-three">{data.posts.slice(0, 3).map(post => <Link className="m9-card" key={post.id} href={`/blog/${post.slug}`}>

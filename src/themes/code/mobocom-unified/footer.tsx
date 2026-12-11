@@ -31,6 +31,7 @@ export default function Footer({ navPages }: ThemeFooterProps) {
     ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: fa ? page.title : page.titleEn || page.title })),
   ])
   const contact = site.contact
+  const intro = site.sections.find(section => section.enabled && section.kind === 'hero')?.description ?? site.copyright
   const socials = networks.flatMap(([network, icon, persian, english]) => {
     const value = contact?.[network]
     return value ? [{ href: themeContactSocialHref(network, value), icon, label: fa ? persian : english }] : []
@@ -43,7 +44,7 @@ export default function Footer({ navPages }: ThemeFooterProps) {
         <div className="m9-footer-columns">
           <section className="m9-footer-brand">
             <Brand footer />
-            <p>{site.copyright[locale] || site.copyright.fa}</p>
+            <p>{intro[locale] || intro.fa}</p>
             {(socials.length > 0 || contact?.email) && <div className="m9-socials">
               {socials.map(link => <a key={link.href} href={link.href} aria-label={link.label}><ThemeIcon name={link.icon} size={17} /></a>)}
               {contact?.email && <a href={`mailto:${contact.email}`} aria-label={fa ? 'ایمیل' : 'Email'}><ThemeIcon name="mail" size={17} /></a>}

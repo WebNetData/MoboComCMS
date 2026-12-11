@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
 import { Link, ThemeIcon, ThemeSiteSearch } from '@/themes/sdk/client'
 import { themeFormatAmount } from '@/themes/sdk/server'
-import { discoveryLinks, homeLive, homeText, type HomeProps } from '../mobocom/home/discovery'
+import { homeLive, homeText, type HomeProps } from '../mobocom/home/discovery'
+import { catalogLinks } from './catalog-links'
 
 export default function Hero({ section, site, locale, data }: HomeProps) {
   const text = (value: Parameters<typeof homeText>[0]) => homeText(value, locale)
@@ -14,7 +15,7 @@ export default function Hero({ section, site, locale, data }: HomeProps) {
     text: themeFormatAmount(product.price, product.currency, locale),
     icon: 'bag',
   }))
-  const links = discoveryLinks(site, data, locale)
+  const links = catalogLinks({ site, data, locale })
   const cloud = links.find(link => link.href === '/cloud')
   const cards = [...highlights, ...(cloud ? [cloud] : []), ...links.filter(link => link.href !== '/cloud')]
     .filter(card => live(card.href)).slice(0, 3)

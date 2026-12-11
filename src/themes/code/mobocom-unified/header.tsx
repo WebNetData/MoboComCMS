@@ -32,7 +32,14 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
   </ThemeNavigationBranch>
 
   return <>
-    <a className="m9-skip" href="#main-content">{fa ? 'رفتن به محتوای اصلی' : 'Skip to content'}</a>
+    <a className="m9-skip" href="#main-content" onClick={event => {
+      const main = document.querySelector<HTMLElement>('#main-content, main')
+      if (!main) return
+      event.preventDefault()
+      if (!main.hasAttribute('tabindex')) main.tabIndex = -1
+      main.focus()
+      main.scrollIntoView({ block: 'start' })
+    }}>{fa ? 'رفتن به محتوای اصلی' : 'Skip to content'}</a>
     <div className="m9-announcement"><ThemePluginOutlet slot="site.before-header" site={site} locale={locale} /></div>
     <header className="m9-site-head">
       <div className="m9-wrap m9-head-inner">
