@@ -1,5 +1,5 @@
 // Actual owner services on PostgreSQL or SQLite; isolated rows, no .env or pre-existing data.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript-api');
+const assert=require('node:assert/strict');
 const {PrismaClient}=require('@prisma/client'),prisma=new PrismaClient(),seed=`insert-compat-${Date.now()}`;
 process.env.STORE_DELIVERY_KEY ||= 'ab'.repeat(32);
 let product; const users=[],cursor=new Map();
@@ -15,18 +15,7 @@ const mocks={
  '@/modules/notifications/server/inbox':{createInboxEvent:async()=>{}},
  '@/modules/store/server/orders':{transitionOrder:async()=>{}},
 };
-const cache=new Map();
-function load(file){
- const full=path.resolve(file.endsWith('.ts')?file:fs.existsSync(file+'.ts')?file+'.ts':path.join(file,'index.ts'));
- if(cache.has(full))return cache.get(full).exports;
- const mod={exports:{}};cache.set(full,mod);
- new Function('require','module','exports',ts.transpileModule(fs.readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(name=>{
-  if(Object.hasOwn(mocks,name))return mocks[name];
-  if(name.startsWith('@/'))return load('src/'+name.slice(2));
-  if(name.startsWith('.'))return load(path.resolve(path.dirname(full),name));
-  return require(name);
- },mod,mod.exports);return mod.exports;
-}
+const load=require('./connected-source-loader.cjs')(mocks);
 async function main(){
  product=await prisma.product.create({data:{slug:seed,name:seed,kind:'VIRTUAL',digitalMode:'CODES',stock:0,price:1000,priceMinor:1000n,currency:'IRT',approval:'APPROVED'}});
  const codes=load('src/modules/store/server/digital-codes.ts');

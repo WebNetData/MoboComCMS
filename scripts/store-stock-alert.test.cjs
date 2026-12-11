@@ -1,16 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
-
-function load(relative, mocks = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '..', relative), 'utf8')
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', compiled)((name) => Object.hasOwn(mocks, name) ? mocks[name] : (name.startsWith('@/modules/store/server/marketing/') || name.startsWith('@/modules/mail/domain/')) ? load('src/' + name.slice(2) + '.ts', mocks) : require(name), loaded, loaded.exports)
-  return loaded.exports
-}
+const load = (file, mocks) => require('./connected-source-loader.cjs')(mocks)(file)
 
 test('stock alert retries until the deduplicated inbox event and alert marker persist', async () => {
   const alert = { id: 11, userId: 7, productId: 3, variantId: 2, createdAt: new Date('2026-09-01'), notifiedAt: null }

@@ -1,31 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
 
-function load(file, mocks = {}, cache = new Map()) {
-  const absolute = path.resolve(__dirname, '..', file)
-  if (cache.has(absolute)) return cache.get(absolute).exports
-  const mod = { exports: {} }; cache.set(absolute, mod)
-  const code = ts.transpileModule(fs.readFileSync(absolute, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
-  const localRequire = name => {
-    if (Object.hasOwn(mocks, name)) return mocks[name]
-    if (name.startsWith('@/') || name.startsWith('.')) {
-      const base = name.startsWith('@/') ? path.resolve(__dirname, '../src', name.slice(2)) : path.resolve(path.dirname(absolute), name)
-      for (const suffix of ['.json', '.ts', '/index.ts']) {
-        const candidate = base + suffix
-        if (fs.existsSync(candidate)) {
-          if (suffix === '.json') return require(candidate)
-          return load(path.relative(path.resolve(__dirname, '..'), candidate), mocks, cache)
-        }
-      }
-    }
-    return require(name)
-  }
-  new Function('require', 'module', 'exports', code)(localRequire, mod, mod.exports)
-  return mod.exports
-}
+const load = (file, mocks) => require('./connected-source-loader.cjs')(mocks)(file)
 
 const key = (type, id) => `${type}:${id}`
 const card = (type, id, title) => ({ type, id, title, titleEn: `English ${title}`, url: `/${type}/${id}`, image: '' })

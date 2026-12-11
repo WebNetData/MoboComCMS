@@ -76,15 +76,7 @@ function analyticsFixture() {
     '@/modules/identity/server/admin-guard': {}, '@/modules/analytics/server/dashboard': {},
     '@/modules/analytics/domain/analytics': an,
   }
-  const modules = new Map()
-  function service(relative) {
-    const file = path.resolve(__dirname, '..', relative)
-    if (modules.has(file)) return modules.get(file).exports
-    const mod = { exports: {} }; modules.set(file, mod)
-    const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-    new Function('require', 'module', 'exports', source)(name => Object.hasOwn(mocks, name) ? mocks[name] : name.startsWith('@/') ? service('src/' + name.slice(2) + '.ts') : require(name), mod, mod.exports)
-    return mod.exports
-  }
+  const service = require('./connected-source-loader.cjs')(mocks)
   return { logs, service }
 }
 

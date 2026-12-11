@@ -11,7 +11,7 @@ function fixture(replies, cartReply = {cart: {count: 7}}, storageDenied = false)
   return new Response(JSON.stringify(reply.body), {status: reply.status})
  }
  const mod = {exports: {}}
- new Function('require', 'module', 'exports', 'fetch', 'sessionStorage', 'window', 'CustomEvent', ts.transpileModule(fs.readFileSync('src/modules/store/ui/cart-client.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(() => ({newIdempotencyKey: () => `test-checkout-${++issued}`}), mod, mod.exports, fetch, session, {dispatchEvent: event => events.push(event.detail)}, class {constructor(name, input) {this.detail = input.detail}})
+ new Function('require', 'module', 'exports', 'fetch', 'sessionStorage', 'window', 'CustomEvent', ts.transpileModule(fs.readFileSync('src/modules/store/ui/cart-client.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => name === '@/modules/analytics/ui/store-campaign' ? {currentStoreCampaign: () => null} : {newIdempotencyKey: () => `test-checkout-${++issued}`}, mod, mod.exports, fetch, session, {dispatchEvent: event => events.push(event.detail)}, class {constructor(name, input) {this.detail = input.detail}})
  return {checkout: () => mod.exports.checkoutCart({}), keys, events, store}
 }
 const tick = () => new Promise(resolve => setImmediate(resolve))
@@ -22,7 +22,7 @@ function directCheckoutFixture(replies, storageDenied = false) {
  const session = storageDenied ? {getItem:denied,setItem:denied,removeItem:denied} : {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key)}
  const fetch = async (_url, input) => { keys.push(input.headers['Idempotency-Key']); const reply = replies.shift(); if (reply instanceof Error) throw reply; return new Response(JSON.stringify(reply.body), {status: reply.status}) }
  const mod = {exports: {}}
- new Function('require', 'module', 'exports', 'fetch', 'sessionStorage', ts.transpileModule(fs.readFileSync('src/modules/checkout/ui/client.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => name === '@/shared/security/idempotency' ? {newIdempotencyKey: () => `direct-checkout-${++issued}`} : {BASE_CURRENCY:'IRT'}, mod, mod.exports, fetch, session)
+ new Function('require', 'module', 'exports', 'fetch', 'sessionStorage', ts.transpileModule(fs.readFileSync('src/modules/checkout/ui/client.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => name === '@/shared/security/idempotency' ? {newIdempotencyKey: () => `direct-checkout-${++issued}`} : name === '@/modules/analytics/ui/store-campaign' ? {currentStoreCampaign: () => null} : {BASE_CURRENCY:'IRT'}, mod, mod.exports, fetch, session)
  return {checkout: () => mod.exports.startCheckout({productId: 7, expectedReview:'a'.repeat(64)}), keys, store}
 }
 
