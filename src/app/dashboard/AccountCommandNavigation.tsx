@@ -17,6 +17,7 @@ const pinned = ['/dashboard', '/dashboard/orders', '/dashboard/wallet', '/dashbo
 export default function AccountCommandNavigation({ groups, current, ltr, menuOpen }: Props) {
   const [query, setQuery] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
+  const searchField = useRef<HTMLInputElement>(null)
   const title = useId()
   const L = (fa: string, en: string) => ltr ? en : fa
   const links = groups.flatMap(group => group.items.map(item => ({ ...item, category: group.flat ? '' : group.title })))
@@ -24,8 +25,10 @@ export default function AccountCommandNavigation({ groups, current, ltr, menuOpe
   const search = normalize(query)
   const results = (search ? links.filter(item => normalize(`${item.label} ${item.category}`).includes(search)) : shortcuts).slice(0, 10)
   function show() {
+    if (!dialog.current || dialog.current.open) return
     setQuery('')
-    if (!dialog.current?.open) dialog.current?.showModal()
+    dialog.current.showModal()
+    searchField.current?.focus()
   }
 
   return <div className="acmd-navigation">
@@ -38,7 +41,7 @@ export default function AccountCommandNavigation({ groups, current, ltr, menuOpe
     </nav>}
     <dialog ref={dialog} className="acmd-dialog" aria-labelledby={title}>
       <header><h2 id={title}>{L('جست‌وجو در حساب', 'Find an account page')}</h2><form method="dialog"><button type="submit" className="icon-btn" aria-label={L('بستن جست‌وجو', 'Close search')}><Icon name="close" size={18} /></button></form></header>
-      <input type="search" className="input" autoFocus maxLength={100} value={query} onChange={event => setQuery(event.target.value)} aria-label={L('نام صفحه', 'Page name')} placeholder={L('مثلاً کیف پول یا سفارش‌ها', 'For example, wallet or orders')} />
+      <input ref={searchField} type="search" className="input" maxLength={100} value={query} onChange={event => setQuery(event.target.value)} aria-label={L('نام صفحه', 'Page name')} placeholder={L('مثلاً کیف پول یا سفارش‌ها', 'For example, wallet or orders')} />
       {results.length ? <ul>{results.map(item => <li key={item.href}><Link href={item.href} onClick={() => dialog.current?.close()}>
         <span className="acmd-result-icon"><Icon name={item.icon || 'grid'} size={19} /></span>
         <span>{item.label}{item.category && <small>{item.category}</small>}</span><Icon name="arrow" size={17} />

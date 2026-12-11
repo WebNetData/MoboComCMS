@@ -113,6 +113,7 @@ html[data-design] .account-theme-scope[data-section-theme="account-command"] .me
 }
 .account-theme-scope[data-section-theme="account-command"] .member-shell .ud-hero-cover[style*="--ud-seed"] {
   height: 63px;
+  border: 0;
   background: repeating-linear-gradient(130deg, transparent 0 25px, #97d8ff1b 25px 26px);
   mask-image: none;
 }
