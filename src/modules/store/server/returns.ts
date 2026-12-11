@@ -57,11 +57,15 @@ const minorOf = (value: unknown) => { try { return BigInt(String(value ?? '0')) 
 const plain = (value: unknown, max: number) => String(value ?? '').replace(/[<>]/g, '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, max)
 
 
-function requestView(row: { refundMethod?: string; id: number; number: string; kind: string; status: string; reason: string; description: string; photos: string; lines: string; requestedMinor: bigint; refundMinor: bigint; currency: string; adminNote: string; createdAt: Date; decidedAt: Date | null; refundedAt: Date | null; restocked: boolean }, order?: LoadedOrder) {
+function requestView(row: { refundMethod?: string; resolution?: string; inspectionStatus?: string; replacementOrder?: { id: number; userId: number | null; status: string } | null; id: number; number: string; kind: string; status: string; reason: string; description: string; photos: string; lines: string; requestedMinor: bigint; refundMinor: bigint; currency: string; adminNote: string; createdAt: Date; decidedAt: Date | null; refundedAt: Date | null; restocked: boolean }, order?: LoadedOrder) {
   const currency = normalizeCurrency(row.currency, 'IRT')
   const choices = parseJson<LineChoice[]>(row.lines, [])
   return {
     refundMethod: row.refundMethod || 'WALLET',
+    resolution: row.resolution === 'EXCHANGE' ? 'EXCHANGE' as const : 'REFUND' as const,
+    inspectionStatus: row.inspectionStatus || 'NOT_REQUIRED',
+    replacement: row.replacementOrder && order?.userId && row.replacementOrder.userId === order.userId
+      ? { id: row.replacementOrder.id, status: row.replacementOrder.status } : null,
     id: row.id, number: row.number, kind: row.kind as ReturnKind, kindLabel: RETURN_KIND_LABEL[row.kind as ReturnKind] || row.kind,
     status: row.status as ReturnStatus, statusLabel: row.status === 'REFUNDED' ? row.refundMethod === 'CASH' ? 'وجه نقد برگشت داده شد' : row.refundMethod === 'CARD' ? 'وجه به کارت برگشت داده شد' : 'مبلغ به کیف پول برگشت' : RETURN_STATUS_LABEL[row.status as ReturnStatus] || row.status,
     reason: row.reason, reasonLabel: reasonLabel(row.reason), description: row.description,
@@ -185,6 +189,11 @@ export async function createReturnRequest(req: NextRequest, userId: number, orde
     ? order.lines.map((line) => ({ line: line.line, quantity: line.quantity }))
     : normalizeChoices(parseJson(field('lines'), []), book.lines.map((line) => ({ ...line, returnedQuantity: line.quantity - (units.get(line.line) || 0) })))
   if (!choices.length) throw new StoreError('کالا و تعداد مرجوعی را انتخاب کنید')
+  const resolution = field('resolution') || 'REFUND'
+  if (resolution !== 'REFUND' && (resolution !== 'EXCHANGE' || kind !== 'RETURN' ||
+    !choices.every(choice => order.lines.some(line => line.line === choice.line && line.kind === 'PHYSICAL')))) {
+    throw new StoreError('درخواست تعویض فقط برای کالای فیزیکی در دسترس است')
+  }
   // The reason has to fit what is going back: codes, shipped goods, or both.
   const going = { physical: choices.some((choice) => !held.has(choice.line)), codes: choices.some((choice) => held.has(choice.line)) }
   const reason = (kind === 'CANCEL' ? reasonsFor(kind) : reasonsForGoods(kind, going)).find((item) => item.key === field('reason'))
@@ -215,7 +224,7 @@ export async function createReturnRequest(req: NextRequest, userId: number, orde
       if (kind === 'RETURN' && JSON.stringify(normalizeChoices(choices, latest.lines.map(line => ({ ...line, returnedQuantity: line.quantity - (currentUnits.get(line.line) || 0) })))) !== JSON.stringify(choices)) throw new StoreError('تعداد قابل مرجوعی تغییر کرده است؛ سفارش را تازه کنید', 409)
       if (requestedMinor > latest.remaining) throw new StoreError('مبلغ قابل بازپرداخت تغییر کرده است؛ سفارش را تازه کنید', 409)
       const created = await tx.returnRequest.create({ data: {
-        number: `tmp-${randomUUID()}`, orderId, userId, kind, reason: reason.key, description, photos: JSON.stringify(saved),
+        number: `tmp-${randomUUID()}`, orderId, userId, kind, resolution, reason: reason.key, description, photos: JSON.stringify(saved),
         lines: JSON.stringify(choices), requestedMinor, currency: order.currency,
       } })
       const number = returnNumber(created.id)
@@ -315,7 +324,7 @@ export async function adminReturns(input: { tab?: string; q?: string; page?: num
 
 export async function adminReturn(id: number) {
   const row = await db.returnRequest.findUnique({ where: { id }, include: {
-    replacementOrder: { select: { totalMinor: true, invoice: { select: { number: true } }, lines: { select: { name: true, variantName: true, quantity: true } } } },
+    replacementOrder: { select: { id: true, status: true, userId: true, totalMinor: true, invoice: { select: { number: true } }, lines: { select: { name: true, variantName: true, quantity: true } } } },
     custodyResolutions: { orderBy: { segmentIndex: 'asc' }, include: { formSubmission: { select: { id: true, stage: true, status: true, form: { select: { title: true, slug: true } } } }, destination: { select: { id: true, name: true } } } },
   } })
   if (!row) return null

@@ -166,7 +166,8 @@ test('the shop home shows its two halves — shipped goods and products delivere
   assert.match(catalog, /if \(path\.has\(node\.id\)\) return new Set\(\)/, 'a loop in the category tree cannot hang the page')
   // Since 2026-10-27 a product may sit in further categories; a branch counts each product once.
   assert.match(catalog, /function branchSets\(members: Map<number, Set<number>>\)/)
-  assert.match(catalog, /if \(found\) where\.AND = \[inCategories\(subtreeIds\(found\.node\)\)\]/, 'a listing finds products by main and further categories')
+  assert.match(catalog, /categoryIds = found \? subtreeIds\(found\.node\)/, 'a listing includes the category subtree')
+  assert.match(catalog, /if \(categoryIds\) where\.AND = \[inCategories\(categoryIds\)\]/, 'a listing finds products by main and further categories')
   // Every link of a half keeps the shopper inside that half.
   assert.match(front, /base = `\/products\?kind=\$\{division\.kind\}`/)
   assert.match(front, /href=\{`\$\{base\}&category=\$\{encodeURIComponent\(category\.slug\)\}`\}/)

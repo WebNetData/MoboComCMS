@@ -7,24 +7,50 @@ import { addOrderNote } from '@/modules/store/server/orders'
 import { StoreError } from '@/modules/store/domain/store'
 import { Prisma } from '@prisma/client'
 import { DELIVERY_ATTENTION_STAGES, type DeliveryAttentionFilter } from '../domain/store-attention'
+import { FAILED_ATTEMPT, REDELIVERY_EVENTS } from '@/modules/shipping/domain/redelivery'
 
 const LIMIT = 30
 const DAY = 86_400_000
 const REVIEW_PREFIX = 'نتیجهٔ پیگیری تحویل — '
 const REVIEW_ACTION = 'fulfillment.store_attention.review'
-export type StoreAttentionReason = 'JOB_FAILED' | 'STOCK_RELEASED' | 'AWAITING_CARRIER' | 'CARRIER_EXCEPTION' | 'PREPARATION_PENDING' | 'NO_CONFIRMED_REASON'
+export type StoreAttentionReason = 'JOB_FAILED' | 'STOCK_RELEASED' | 'AWAITING_CARRIER' | 'CARRIER_EXCEPTION' | 'DELIVERY_FAILED' | 'PREPARATION_PENDING' | 'NO_CONFIRMED_REASON'
 
 export const deliveryAttentionWhere = (now: Date): Prisma.ProductDeliveryWhereInput => ({
-  status: { in: [...DELIVERY_ATTENTION_STAGES] }, updatedAt: { lte: new Date(now.getTime() - DAY) },
+  status: { in: [...DELIVERY_ATTENTION_STAGES] },
+  updatedAt: { lte: new Date(now.getTime() - DAY) },
   order: { status: 'PAID', saleSource: 'ONLINE', invoice: { is: { status: 'PAID' } } },
 })
+
+async function exceptionOrderIds(client: Prisma.TransactionClient, orderId?: number) {
+  const rows = await client.$queryRaw<{ orderId: number }[]>`
+    SELECT s."orderId" FROM "Shipment" s JOIN "Order" o ON o.id = s."orderId"
+    JOIN "Invoice" i ON i."orderId" = o.id
+    WHERE o.status = 'PAID' AND o."saleSource" = 'ONLINE' AND i.status = 'PAID'
+      AND (${orderId ?? 0} = 0 OR s."orderId" = ${orderId ?? 0})
+      AND (s.status = 'RETURNED' OR EXISTS (
+        SELECT 1 FROM "ShipmentParcel" p LEFT JOIN LATERAL (
+          SELECT status FROM "ShipmentEvent" e
+          WHERE e."shipmentId" = s.id AND e."parcelId" = p.id AND e.status IN (${Prisma.join(REDELIVERY_EVENTS)})
+          ORDER BY e.id DESC LIMIT 1
+        ) last ON p.status = 'OUT_FOR_DELIVERY'
+        WHERE p."shipmentId" = s.id AND (p.status = 'RETURNED' OR last.status = ${FAILED_ATTEMPT})
+      ))
+    ORDER BY s."updatedAt" ASC, s."orderId" LIMIT 500
+  `
+  return rows.map(row => row.orderId)
+}
+
+function attentionQueueWhere(now: Date, exceptionIds: number[]): Prisma.ProductDeliveryWhereInput {
+  return { OR: [deliveryAttentionWhere(now), { orderId: { in: exceptionIds } }] }
+}
 
 export async function reviewStoreDeliveryAttention(req: NextRequest, actor: AuthedUser, orderId: number, stageAt: Date, outcome: string) {
   const stage = await addOrderNote({ orderId, actorId: actor.id, visible: false, note: REVIEW_PREFIX + outcome,
     beforeWrite: async tx => {
       const current = await requirePerm(req, 'orders.manage', tx)
       if (current?.id !== actor.id || !await isModuleEnabled('store', tx)) throw new StoreError('دسترسی پیگیری تغییر کرده است', 403)
-      const row = await tx.productDelivery.findFirst({ where: { AND: [deliveryAttentionWhere(new Date()), { orderId, updatedAt: stageAt }] }, select: { orderId: true } })
+      const where = attentionQueueWhere(new Date(), await exceptionOrderIds(tx, orderId))
+      const row = await tx.productDelivery.findFirst({ where: { AND: [where, { orderId, updatedAt: stageAt }] }, select: { orderId: true } })
       if (!row) throw new StoreError('وضعیت تحویل تغییر کرده است. گزارش را تازه کنید.', 409)
     },
     commit: async (tx, event) => {
@@ -40,8 +66,9 @@ export async function listStoreDeliveryAttention(now = new Date(), filter: Deliv
   if (!await isModuleEnabled('store')) return { rows: [], hasMore: false, page }
   const assignedTo = filter.owner === 'mine' ? actorId : filter.owner === 'unassigned' ? null : undefined
   if (filter.owner === 'mine' && !actorId) return { rows: [], hasMore: false, page }
+  const where = attentionQueueWhere(now, await exceptionOrderIds(db, filter.orderId))
   const rows = await db.productDelivery.findMany({
-    where: { AND: [deliveryAttentionWhere(now), { orderId: filter.orderId, status: filter.stage,
+    where: { AND: [where, { orderId: filter.orderId, status: filter.stage,
       ...(assignedTo !== undefined ? { order: { assigneeId: assignedTo } } : {}) }] },
     orderBy: [{ updatedAt: 'asc' }, { orderId: 'asc' }], skip: (page - 1) * LIMIT, take: LIMIT + 1,
     select: { orderId: true, status: true, updatedAt: true, scheduledDate: true,
@@ -52,7 +79,8 @@ export async function listStoreDeliveryAttention(now = new Date(), filter: Deliv
   const orderIds = selected.map(row => row.orderId)
   const [inventory, shipments, jobs, reviews] = await Promise.all([
     db.inventoryReservation.findMany({ where: { orderId: { in: orderIds }, finite: true }, select: { orderId: true, status: true, expiresAt: true } }),
-    db.shipment.findMany({ where: { orderId: { in: orderIds } }, select: { orderId: true, status: true, updatedAt: true, packages: { select: { status: true } } } }),
+    db.shipment.findMany({ where: { orderId: { in: orderIds } }, select: { orderId: true, status: true, updatedAt: true, packages: { select: { id: true, status: true } },
+      events: { where: { status: { in: [...REDELIVERY_EVENTS] } }, orderBy: { id: 'desc' }, distinct: ['parcelId'], select: { parcelId: true, status: true, retryDay: true } } } }),
     db.fulfillmentJob.findMany({ where: { orderId: { in: orderIds }, kind: 'DELIVER_PRODUCT' }, orderBy: { id: 'desc' }, distinct: ['orderId'], select: { orderId: true, status: true, updatedAt: true } }),
     db.$queryRaw<{ orderId: number; note: string; createdAt: Date; stageAt: string }[]>`
       SELECT DISTINCT ON (e."orderId") e."orderId", e.note, e."createdAt",
@@ -76,7 +104,8 @@ export async function listStoreDeliveryAttention(now = new Date(), filter: Deliv
     const parcels: Record<string, number> = {}
     for (const parcel of shipment?.packages ?? []) parcels[parcel.status] = (parcels[parcel.status] ?? 0) + 1
     const job = jobs.find(item => item.orderId === row.orderId)
-    const reason: StoreAttentionReason = job?.status === 'FAILED' ? 'JOB_FAILED'
+    const failed = shipment?.events.find(event => event.status === FAILED_ATTEMPT && shipment.packages.some(parcel => parcel.id === event.parcelId && parcel.status === 'OUT_FOR_DELIVERY'))
+    const reason: StoreAttentionReason = failed ? 'DELIVERY_FAILED' : job?.status === 'FAILED' ? 'JOB_FAILED'
       : parcels.RETURNED || parcels.CANCELLED || shipment?.status === 'RETURNED' || shipment?.status === 'CANCELLED' ? 'CARRIER_EXCEPTION'
       : stock.EXPIRED || stock.RELEASED ? 'STOCK_RELEASED'
       : parcels.READY || shipment?.status === 'READY' ? 'AWAITING_CARRIER'

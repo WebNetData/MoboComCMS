@@ -16,7 +16,7 @@ export function loadOrder(orderId: number, userId?: number, client: Prisma.Trans
       lines: { orderBy: { line: 'asc' }, include: { product: { select: { slug: true } } } },
       productDelivery: { select: { status: true, deliveredAt: true } },
       invoice: { select: { id: true, number: true, status: true } },
-      returns: { orderBy: { createdAt: 'desc' } },
+      returns: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { replacementOrder: { select: { id: true, userId: true, status: true } } } },
       payments: { where: storeAdjustmentPayment, select: { amountMinor: true } },
       user: { select: { id: true, name: true, email: true, phone: true } },
     },

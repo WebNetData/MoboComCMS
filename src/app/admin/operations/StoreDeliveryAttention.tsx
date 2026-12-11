@@ -13,6 +13,7 @@ const reasons: Record<StoreAttentionReason, [string, string]> = {
   STOCK_RELEASED: ['رزرو موجودی آزاد یا منقضی شده', 'Stock reservation released or expired'],
   AWAITING_CARRIER: ['منتظر تحویل به مرسوله‌رسان', 'Awaiting carrier handoff'],
   CARRIER_EXCEPTION: ['مرسوله لغو یا مرجوع شده', 'Shipment canceled or returned'],
+  DELIVERY_FAILED: ['تلاش تحویل ناموفق؛ زمان مراجعهٔ دوباره ثبت نشده', 'Failed delivery awaiting a new attempt'],
   PREPARATION_PENDING: ['آماده‌سازی کامل نشده', 'Preparation incomplete'],
   NO_CONFIRMED_REASON: ['علت مشخصی ثبت نشده', 'No reason confirmed'],
 }
@@ -78,7 +79,7 @@ export default function StoreDeliveryAttention({ report, fa }: { report: Attenti
   }
   return <section className="card mb-6" aria-labelledby="store-delivery-attention" aria-busy={busy}>
     <h2 className="font-bold" id="store-delivery-attention">{L('پیگیری سفارش‌های بدون تغییر اخیر', 'Store orders awaiting attention')}</h2>
-    <p className="muted text-sm mb-3">{L('سفارش‌های آنلاین پرداخت‌شده که وضعیت تحویلشان ۲۴ ساعت به‌روزرسانی نشده است.', 'Paid online orders with no delivery update for 24 hours.')}</p>
+    <p className="muted text-sm mb-3">{L('سفارش‌های آنلاین پرداخت‌شده با توقف بیش از ۲۴ ساعت، تلاش ناموفق یا بستهٔ برگشتی.', 'Paid online orders with a 24-hour delay, failed delivery or returned parcel.')}</p>
     <form className="sa-cols mb-3" onSubmit={apply}>
       <label className="sa-field">{L('شمارهٔ سفارش', 'Order number')}<input className="input" type="search" inputMode="numeric" name="order" maxLength={10} /></label>
       <label className="sa-field">{L('مرحلهٔ تحویل', 'Delivery stage')}<select className="input" name="stage"><option value="">{L('همهٔ مراحل', 'All stages')}</option>

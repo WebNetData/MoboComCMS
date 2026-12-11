@@ -6,6 +6,7 @@ import { useSearchParams } from '@/platform/routing/navigation'
 import { formatMoney } from '@/shared/money'
 import { StoreShell, Notice, Pager, send, useJson, faDate } from '../../shared'
 import { ItemPicker, StockNav, useLocations, uuid, type PickedItem } from '../StockKit'
+import SupplyPlanning from './SupplyPlanning'
 import '../../desk.css'
 
 type DraftLine = PickedItem & { quantity: number; unitCost: string }
@@ -53,6 +54,8 @@ function PurchaseView({ id, onClose, onChanged }: { id: number; onClose: () => v
 
 function Purchases() {
   const params = useSearchParams(), productParam = params.get('product'), variantParam = params.get('variant')
+  const requestedUnits = Number(params.get('quantity'))
+  const seedQuantity = Number.isSafeInteger(requestedUnits) && requestedUnits >= 1 ? Math.min(requestedUnits, 1_000_000) : 1
   const { locations, error: locationError } = useLocations()
   const [locationId, setLocationId] = useState(0), [supplier, setSupplier] = useState(''), [expectedAt, setExpectedAt] = useState(''), [note, setNote] = useState(''), [lines, setLines] = useState<DraftLine[]>([])
   const [busy, setBusy] = useState(false), [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null), [page, setPage] = useState(1), [attempt, setAttempt] = useState(0), [showing, setShowing] = useState(0)
@@ -69,8 +72,8 @@ function Purchases() {
     const key = `${item.productId}:${item.variantId || 0}`
     if (seeded.current === key) return
     seeded.current = key
-    setLines(rows => { const at = rows.findIndex(row => row.productId === item.productId && row.variantId === item.variantId); return at >= 0 ? rows : [{ ...item, quantity: 1, unitCost: '' }, ...rows] })
-  }, [seed.data])
+    setLines(rows => { const at = rows.findIndex(row => row.productId === item.productId && row.variantId === item.variantId); return at >= 0 ? rows : [{ ...item, quantity: seedQuantity, unitCost: '' }, ...rows] })
+  }, [seed.data, seedQuantity])
   const changed = () => { requestKey.current = '' }
   function add(item: PickedItem) { changed(); setLines(rows => { const at = rows.findIndex(row => row.productId === item.productId && row.variantId === item.variantId); return at >= 0 ? rows.map((row, i) => i === at ? { ...row, quantity: row.quantity + 1 } : row) : [{ ...item, quantity: 1, unitCost: '' }, ...rows] }) }
   const patch = (index: number, part: Partial<DraftLine>) => { changed(); setLines(rows => rows.map((row, i) => i === index ? { ...row, ...part } : row)) }
@@ -84,6 +87,7 @@ function Purchases() {
   }
   return <StoreShell title="خرید و تأمین کالا">
     <StockNav />
+    <SupplyPlanning />
     {locationError && <Notice tone="error">{locationError}</Notice>}
     {seed.error && <Notice tone="error">{seed.error}</Notice>}
     <section className="sa-card st-form" aria-labelledby="st-purchase-create"><h2 id="st-purchase-create" className="sa-sub-title">سفارش خرید تازه</h2>

@@ -120,9 +120,21 @@ export async function validateDelivery(date: unknown, slotId: unknown) {
  * capacity there so two simultaneous buyers cannot both take the last place.
  */
 export async function bookDelivery(tx: Tx, orderId: number, date: string, slotId: string) {
+  await claimDeliverySlot(tx, date, slotId)
+  await tx.deliveryBooking.create({ data: { orderId, date, slotId } })
+}
+
+async function claimDeliverySlot(tx: Tx, date: string, slotId: string) {
   if (/^postgres/.test(process.env.DATABASE_URL || '')) await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('store-delivery-slot'), hashtext(${date + ':' + slotId}))`
   const settings = await getDeliverySettings()
   const now = new Date()
-  assertSlot(buildSchedule(settings, now, await bookedCounts(tx, tehranParts(now).day)), date, slotId)
-  await tx.deliveryBooking.create({ data: { orderId, date, slotId } })
+  return assertSlot(buildSchedule(settings, now, await bookedCounts(tx, tehranParts(now).day)), date, slotId)
+}
+
+export async function moveDeliveryBooking(tx: Tx, orderId: number, previous: { date: string; slotId: string }, date: string, slotId: string) {
+  if (date === previous.date && slotId === previous.slotId) throw new ShippingError('بازهٔ دیگری انتخاب کنید', 400)
+  const slot = await claimDeliverySlot(tx, date, slotId)
+  const updated = await tx.deliveryBooking.updateMany({ where: { orderId, ...previous }, data: { date, slotId } })
+  if (updated.count !== 1) throw new ShippingError('زمان ارسال تغییر کرده است. سفارش را تازه کنید.', 409)
+  return slot
 }

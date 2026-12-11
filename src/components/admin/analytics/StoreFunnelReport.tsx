@@ -14,7 +14,10 @@ const DEVICE_LABELS: Record<StoreFunnelDevice, string> = {
 }
 const STAGES = [
   ['views', 'بازدید محصول'],
+  ['variants', 'انتخاب طرح'],
   ['cartAdds', 'افزودن به سبد'],
+  ['addresses', 'نشانی بررسی‌شده برای ارسال'],
+  ['shippingChoices', 'روش ارسال تأییدشده در بازبینی'],
   ['reviews', 'بازبینی نهایی'],
   ['paidInvoices', 'فاکتور پرداخت‌شده'],
 ] as const
@@ -66,7 +69,7 @@ export default function StoreFunnelReport({ days }: { days: number }) {
       <h2 id="store-funnel-detail-title">مراحل خرید به تفکیک محصول</h2>
       <span>{formatNumber.format(days)} روز اخیر</span>
     </header>
-    <p className={styles.details}>بازدید، افزودن و بازبینی شمار رویدادهای ثبت‌شده‌اند. فاکتور آنلاین برای هر محصول داخل آن یک‌بار شمرده می‌شود. برای خریدهای قدیمی یا بدون دستگاه ثبت‌شده، گزینهٔ «نامشخص» را انتخاب کنید.</p>
+    <p className={styles.details}>مراحل خرید شمار رویدادهای ثبت‌شده‌اند. آمار نشانی و روش ارسال از سفارش‌های دارای نرخ‌گیری و انتخاب شرکت حمل می‌آید. فاکتور آنلاین برای هر محصول داخل آن یک‌بار شمرده می‌شود. برای خریدهای قدیمی یا بدون دستگاه ثبت‌شده، گزینهٔ «نامشخص» را انتخاب کنید.</p>
     <div className={styles.filters}>
       <form className={styles.search} onSubmit={search}>
         <label>
@@ -102,10 +105,16 @@ export default function StoreFunnelReport({ days }: { days: number }) {
           <div><dt>کالا</dt><dd>{formatNumber.format(data.totals.products)}</dd></div>
           {STAGES.map(([key, label]) => <div key={key}><dt>{key === 'paidInvoices' ? 'جفت فاکتور و کالا' : label}</dt><dd>{formatNumber.format(data.totals[key])}</dd></div>)}
         </dl>
-        <p className={styles.details}>نسبت جفت فاکتور–کالا به بازدید ثبت‌شده{' '}
-          <strong>{data.totals.views ? formatRatio.format(data.totals.paidInvoices / data.totals.views) : 'دادهٔ کافی نیست'}</strong>.
-          {' '}این نسبت از دو مجموع مستقل به دست می‌آید و مسیر خرید یک بازدیدکننده را دنبال نمی‌کند.
-        </p>
+        <h3>نسبت رویدادهای مراحل خرید</h3>
+        <dl className={styles.stages}>
+          {([
+            ['افزودن به سبد نسبت به بازدید', data.totals.cartAdds, data.totals.views],
+            ['انتخاب روش حمل نسبت به بررسی نشانی', data.totals.shippingChoices, data.totals.addresses],
+            ['بازبینی نسبت به افزودن به سبد', data.totals.reviews, data.totals.cartAdds],
+            ['فاکتور پرداخت‌شده نسبت به بازبینی', data.totals.paidInvoices, data.totals.reviews],
+          ] as const).map(([label, after, before]) => <div key={label}><dt>{label}</dt><dd>{before ? formatRatio.format(after / before) : 'دادهٔ کافی نیست'}</dd></div>)}
+        </dl>
+        <p className={styles.details}>این نسبت‌ها شمار رویدادهای مستقل را مقایسه می‌کنند. با تکرار یک مرحله یا خرید مستقیم، نسبت می‌تواند از ۱۰۰٪ بیشتر شود.</p>
         {data.products.length > 0 && <a className="sa-link" href={`/api/admin/analytics?funnel=csv&${filters}`}>دریافت CSV این صفحهٔ مراحل خرید</a>}
       </>}
       {data && (data.products.length === 0

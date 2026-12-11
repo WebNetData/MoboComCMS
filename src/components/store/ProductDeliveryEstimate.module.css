@@ -1,0 +1,29 @@
+.estimate {
+  margin-block: .75rem;
+  padding-block: .75rem;
+  border-block-start: 1px solid var(--border, currentColor);
+  font-size: .875rem;
+}
+.estimate summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.estimate form, .estimate ul, .estimate li, .estimate form > div {
+  display: grid;
+  gap: .375rem;
+}
+.estimate form, .estimate p, .estimate ul {
+  margin-block: .75rem 0;
+}
+.estimate ul {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.estimate li {
+  padding-block: .5rem;
+  border-block-start: 1px solid var(--border, currentColor);
+}
+.estimate input, .estimate select {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+}

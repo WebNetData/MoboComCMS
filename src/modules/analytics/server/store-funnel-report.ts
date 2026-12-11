@@ -10,12 +10,18 @@ type CountRow = {
   productId: number | null
   name: string | null
   views: bigint
+  variants: bigint
   cartAdds: bigint
+  addresses: bigint
+  shippingChoices: bigint
   reviews: bigint
   paidInvoices: bigint
   totalProducts: bigint
   totalViews: string
+  totalVariants: string
   totalCartAdds: string
+  totalAddresses: string
+  totalShippingChoices: string
   totalReviews: string
   totalPaidInvoices: string
 }
@@ -37,7 +43,7 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
   const rows = await db.$queryRaw<CountRow[]>(Prisma.sql`
     WITH events AS (
       SELECT CAST(a.value AS BIGINT) AS "productId",
-        CASE WHEN a.dim LIKE '%:view' THEN 'view' WHEN a.dim LIKE '%:cart' THEN 'cart' ELSE 'review' END AS stage,
+        split_part(a.dim, ':', 3) AS stage,
         CAST(SUM(a.count) AS BIGINT) AS count
       FROM "AnalyticsDimension" a
       WHERE ${eventFilter} AND a.day IN (${Prisma.join(range)})
@@ -59,7 +65,10 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
     ), report AS (
     SELECT p.id AS "productId", p.name,
       CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'view'), 0) AS BIGINT) AS views,
+      CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'variant'), 0) AS BIGINT) AS variants,
       CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'cart'), 0) AS BIGINT) AS "cartAdds",
+      CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'address'), 0) AS BIGINT) AS addresses,
+      CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'shipping'), 0) AS BIGINT) AS "shippingChoices",
       CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'review'), 0) AS BIGINT) AS reviews,
       CAST(COALESCE(SUM(m.count) FILTER (WHERE m.stage = 'paid'), 0) AS BIGINT) AS "paidInvoices"
     FROM (SELECT * FROM events UNION ALL SELECT * FROM paid) m
@@ -69,6 +78,8 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
     ), totals AS (
       SELECT COUNT(*) AS "totalProducts", COALESCE(SUM(views), 0)::text AS "totalViews",
         COALESCE(SUM("cartAdds"), 0)::text AS "totalCartAdds", COALESCE(SUM(reviews), 0)::text AS "totalReviews",
+        COALESCE(SUM(variants), 0)::text AS "totalVariants", COALESCE(SUM(addresses), 0)::text AS "totalAddresses",
+        COALESCE(SUM("shippingChoices"), 0)::text AS "totalShippingChoices",
         COALESCE(SUM("paidInvoices"), 0)::text AS "totalPaidInvoices" FROM report
     )
     SELECT r.*, totals.* FROM totals LEFT JOIN LATERAL (
@@ -79,6 +90,7 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
   `)
   const products: StoreFunnelProduct[] = rows.slice(0, PAGE_SIZE).flatMap(row => row.productId !== null && row.name !== null ? [{
     productId: row.productId, name: row.name, views: Number(row.views), cartAdds: Number(row.cartAdds),
+    variants: Number(row.variants), addresses: Number(row.addresses), shippingChoices: Number(row.shippingChoices),
     reviews: Number(row.reviews), paidInvoices: Number(row.paidInvoices),
   }] : [])
   const totals = rows[0]
@@ -88,11 +100,12 @@ export async function storeFunnelReport(days: number, input: StoreFunnelInput, n
   return { ...input, days, products, hasMore: rows.length > PAGE_SIZE && input.page < 100,
     publicLinks: Object.fromEntries(publicProducts.map(row => [row.id, '/products/' + encodeURIComponent(row.slug)])),
     totals: { products: Number(totals?.totalProducts ?? 0), views: Number(totals?.totalViews ?? 0), cartAdds: Number(totals?.totalCartAdds ?? 0),
+      variants: Number(totals?.totalVariants ?? 0), addresses: Number(totals?.totalAddresses ?? 0), shippingChoices: Number(totals?.totalShippingChoices ?? 0),
       reviews: Number(totals?.totalReviews ?? 0), paidInvoices: Number(totals?.totalPaidInvoices ?? 0) },
   }
 }
 
 export function storeFunnelCsv(report: StoreFunnelReport) {
-  return reportCsv(['product_id', 'product', 'views', 'cart_additions', 'checkout_reviews', 'product_invoice_pairs'],
-    report.products.map(row => [row.productId, row.name, row.views, row.cartAdds, row.reviews, row.paidInvoices]))
+  return reportCsv(['product_id', 'product', 'views', 'cart_additions', 'checkout_reviews', 'product_invoice_pairs', 'variant_selections', 'addresses_quoted', 'shipping_choices'],
+    report.products.map(row => [row.productId, row.name, row.views, row.cartAdds, row.reviews, row.paidInvoices, row.variants, row.addresses, row.shippingChoices]))
 }

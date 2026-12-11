@@ -164,16 +164,17 @@ async function main() {
     assert.equal(response.headers.get('cache-control'), 'private, no-store')
     return data.products
   }
+  const newStages = { variants: 0, addresses: 0, shippingChoices: 0 }
   assert.deepEqual(await report('mobile'), [
-    { productId: A.id, name: A.name, views: 1, cartAdds: 2, reviews: 1, paidInvoices: 1 },
-    { productId: B.id, name: B.name, views: 0, cartAdds: 1, reviews: 1, paidInvoices: 1 },
+    { productId: A.id, name: A.name, views: 1, cartAdds: 2, reviews: 1, paidInvoices: 1, ...newStages },
+    { productId: B.id, name: B.name, views: 0, cartAdds: 1, reviews: 1, paidInvoices: 1, ...newStages },
   ])
-  assert.deepEqual(await report('desktop'), [{ productId: A.id, name: A.name, views: 1, cartAdds: 0, reviews: 0, paidInvoices: 0 }])
+  assert.deepEqual(await report('desktop'), [{ productId: A.id, name: A.name, views: 1, cartAdds: 0, reviews: 0, paidInvoices: 0, ...newStages }])
   assert.deepEqual((await report('unknown')).map(row => [row.productId, row.paidInvoices]), [[A.id, 1], [B.id, 1]])
   assert.equal((await report('all', stamp + ' ALPHA')).length, 1)
   assert.equal((await report('all', '%%')).length, 0)
   const ranked = await storeFunnelReport(7, { query: stamp, device: 'mobile', page: 1, rank: 'paidInvoices' })
-  assert.deepEqual(ranked.totals, { products: 2, views: 1, cartAdds: 3, reviews: 2, paidInvoices: 2 })
+  assert.deepEqual(ranked.totals, { products: 2, views: 1, cartAdds: 3, reviews: 2, paidInvoices: 2, ...newStages })
   assert.match(ranked.publicLinks[A.id], /^\/products\//)
   const next = await storeFunnelReport(7, { query: stamp, device: 'mobile', page: 2, rank: 'paidInvoices' })
   assert.deepEqual(next.products, [])

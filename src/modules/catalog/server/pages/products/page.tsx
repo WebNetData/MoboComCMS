@@ -184,6 +184,7 @@ async function Listing({ query }: { query: ShopQuery }) {
   const unit = iranianUnit(result.currency, 'fa-IR')
   const chips: { label: string; href: string }[] = []
   if (query.q) chips.push({ label: `«${query.q}»`, href: shopQueryString(query, { q: '' }) })
+  if (query.model) chips.push({ label: `سازگار با ${query.model}`, href: shopQueryString(query, { model: '' }) })
   if (node) chips.push({ label: node.name, href: shopQueryString(query, { category: '' }) })
   for (const slug of query.brands) chips.push({ label: result.brands.find((brand) => brand.slug === slug)?.name || slug, href: shopQueryString(query, { brands: query.brands.filter((item) => item !== slug) }) })
   if (query.min) chips.push({ label: `از ${fa(query.min)} ${unit}`, href: shopQueryString(query, { min: 0 }) })
@@ -240,6 +241,8 @@ async function Listing({ query }: { query: ShopQuery }) {
         <div className="sx-filter-content">
         <form action="/products" method="get" id="sx-filter-form">
           {query.q && <input type="hidden" name="q" value={query.q} />}
+          <label htmlFor="shop-compatible-model">مدل دقیق دستگاه</label>
+          <input className="input" id="shop-compatible-model" name="model" defaultValue={query.model} maxLength={120} dir="auto" />
           {query.category && <input type="hidden" name="category" value={query.category} />}
           {query.sort !== 'newest' && <input type="hidden" name="sort" value={query.sort} />}
           <details className="sx-facet" open>

@@ -38,6 +38,8 @@ import { BuyerActionPanel, BuyerActionSummary, DownloadCompletionReport } from '
 import { DepositStatus } from '@/components/store/DepositStatus'
 import { storeDepositSummary } from '@/modules/store/server/deposit-plan'
 import ServicesPanel from '@/components/store/expert-operations/ServicesPanel'
+import { customerReturnInfo } from '@/modules/store/server/returns'
+import { customerOrderJourney } from '@/modules/store/domain/customer-order-journey'
 
 const fa = (value: number) => value.toLocaleString('fa-IR')
 /** «۳ ساعت پیش» from a moment, at the largest unit that is at least one. */
@@ -148,17 +150,17 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
   const user = await userId(`${base}/${idParam}`)
   const order = Number.isSafeInteger(id) && id > 0 ? await customerOrder(user, id) : null
   if (!order) notFound()
-  const shipment = await orderShipment(order.id, user).catch(() => null)
+  const hasPhysical = order.lines.some(line => line.kind === 'PHYSICAL')
   // Codes delivered by the product's own pool are the buyer's as soon as the order is paid; a specialist's hand
   // delivery shows its progress while open and its details once delivered.
-  const mixedCart = order.lines.some(line => line.kind === 'PHYSICAL') && order.lines.some(line => line.kind === 'VIRTUAL')
+  const mixedCart = hasPhysical && order.lines.some(line => line.kind === 'VIRTUAL')
   const canAccessStore = !await buyerStoreAccess(user)
   const showStoreActions = order.invoiceStatus === 'PAID' && canAccessStore
   const hasVirtualLine = order.lines.some(line => line.kind === 'VIRTUAL' && line.lineId > 0)
   const deliveries = mixedCart || showStoreActions && hasVirtualLine
     ? customerOrderLineDeliveries(user, order.id, false).catch(() => undefined)
     : Promise.resolve(undefined)
-  const [codes, handoff, serviceOrders, ownedLineDeliveries, actionOrders, report, qualityLines, deposit] = await Promise.all([
+  const [codes, handoff, serviceOrders, ownedLineDeliveries, actionOrders, report, qualityLines, deposit, shipment, returns] = await Promise.all([
     buyerCodes(user, order.id).catch(() => []), buyerDelivery(user, order.id).catch(() => null),
     customerStoreServiceOrders(user, order.id),
     deliveries,
@@ -166,7 +168,10 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
     showStoreActions ? serviceCompletionReport(user, order.id) : null,
     canAccessStore && order.lines.some(line => line.lineId > 0) ? deliveries.then(rows => buyerFulfillmentQuality(user, order.id, rows)) : [],
     storeDepositSummary(order.id, user),
+    orderShipment(order.id, user).catch(() => null),
+    hasPhysical && order.state.key !== 'UNPAID' ? customerReturnInfo(user, order.id).catch(() => null) : null,
   ])
+  const journey = hasPhysical ? customerOrderJourney({ payment: order.paymentStatus, fulfilment: order.fulfilment, shipment: shipment ?? undefined, pickup: order.pickup?.status, returns: returns ?? undefined }) : null
   const lineDeliveries = ownedLineDeliveries ?? []
   const actions = actionOrders?.get(order.id) || []
   const tracker = serviceOrders[0]?.tracker
@@ -185,6 +190,11 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
       <div><Link href={base} className="sx-link"><StoreIcon name="chevron" size={15} />سفارش‌ها</Link><h1>جزئیات سفارش <span className="num">{fa(order.id)}</span></h1></div>
       <span className={`sx-state is-${order.state.tone}`}>{physicalDeliveredVirtualPending ? 'تحویل بخشی از سفارش' : order.state.label}</span>
     </header>
+    {journey && <section className="sx-my-card" aria-labelledby="order-journey-title">
+      <h2 id="order-journey-title"><StoreIcon name="truck" size={17} />پیگیری سفارش فیزیکی</h2>
+      <dl className="sx-my-kv">{journey.steps.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.status}</dd></div>)}</dl>
+      <p>{journey.next} {journey.action && <a className="sx-link" href={journey.action}>{journey.actionLabel}</a>}</p>
+    </section>}
     <BuyerActionPanel actions={actions} />
     {physicalDeliveredVirtualPending && <p className="sx-alert is-warn" role="status">مرسولهٔ کالای فیزیکی تحویل شده است؛ آماده‌سازی کالای مجازی این سفارش جداگانه ادامه دارد.</p>}
     <dl className="sx-my-facts">
@@ -194,12 +204,12 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
       {order.trackingCode && <div><dt>کد رهگیری مرسوله</dt><dd className="num" dir="ltr">{order.trackingCode}</dd></div>}
     </dl>
     {order.gift && <section className="sx-my-card"><h2>سفارش هدیه</h2><p>برای {order.gift.recipient}{order.gift.wrap ? ' · با بسته‌بندی هدیه' : ''}</p>{order.gift.message && <p dir="auto">{order.gift.message}</p>}{order.invoiceStatus === 'PAID' && <Link className="sx-link" href={`/dashboard/orders/${order.id}/gift`}>مشاهده و چاپ رسید هدیه بدون قیمت</Link>}</section>}
-    {order.pickup&&<section className="sx-my-card"><h2>تحویل از فروشگاه</h2><p>{order.pickup.status==='READY'?'سفارش آمادهٔ مراجعه است':order.pickup.status==='COLLECTED'?'سفارش از فروشگاه تحویل گرفته شد':'پس از آماده‌شدن سفارش پیامک ارسال می‌شود'}</p>{order.pickup.code&&<p>کد تحویل: <strong dir="ltr">{order.pickup.code}</strong></p>}</section>}
-    {deposit ? <DepositStatus deposit={deposit} /> : order.paymentUrl && <div className="sx-alert is-warn"><span>این سفارش هنوز پرداخت نشده است.</span><a href={order.paymentUrl} className="sx-btn is-primary">پرداخت سفارش</a></div>}
+    {order.pickup&&<section id="order-pickup" className="sx-my-card"><h2>تحویل از فروشگاه</h2><p>{order.pickup.status==='READY'?'سفارش آمادهٔ مراجعه است':order.pickup.status==='COLLECTED'?'سفارش از فروشگاه تحویل گرفته شد':'پس از آماده‌شدن سفارش پیامک ارسال می‌شود'}</p>{order.pickup.code&&<p>کد تحویل: <strong dir="ltr">{order.pickup.code}</strong></p>}</section>}
+    {(deposit || order.paymentUrl || hasPhysical && order.state.key === 'UNPAID') && <div id="order-payment">{deposit ? <DepositStatus deposit={deposit} /> : <div className="sx-alert is-warn"><span>این سفارش هنوز پرداخت نشده است.</span>{order.paymentUrl && <a href={order.paymentUrl} className="sx-btn is-primary">پرداخت سفارش</a>}</div>}</div>}
     <ReorderPanel orderId={order.id} />
     <DeliveryChangePanel orderId={order.id} />
     {showStoreActions && order.lines.some(line => line.kind === 'PHYSICAL') && <ShipmentConsolidationPanel orderId={order.id} base={base} />}
-    {!closed && step >= 0 && <ol className="sx-track" aria-label="مراحل سفارش">{TRACKING_STEPS.map((item, index) => <li key={item.status} className={index < step ? 'is-done' : index === step ? 'is-current' : ''} aria-current={index === step ? 'step' : undefined}>
+    {!hasPhysical && !closed && step >= 0 && <ol className="sx-track" aria-label="مراحل سفارش">{TRACKING_STEPS.map((item, index) => <li key={item.status} className={index < step ? 'is-done' : index === step ? 'is-current' : ''} aria-current={index === step ? 'step' : undefined}>
       <span className="sx-track-dot">{index < step ? <StoreIcon name="check" size={14} /> : fa(index + 1)}</span><b>{item.label}</b>
     </li>)}</ol>}
     {pendingHandoff && <HandoffCard delivery={pendingHandoff} tracker={tracker} />}
@@ -251,7 +261,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
       </section>
       <aside className="sx-my-side">
         {order.address && <section className="sx-my-card"><h2><StoreIcon name="pin" size={17} />آدرس تحویل</h2><p>{order.address.address}</p><dl className="sx-my-kv"><div><dt>گیرنده</dt><dd>{order.address.recipient}</dd></div><div><dt>موبایل</dt><dd className="num" dir="ltr">{order.address.phone}</dd></div>{order.address.postalCode && <div><dt>کد پستی</dt><dd className="num">{order.address.postalCode}</dd></div>}</dl></section>}
-        {shipment && shipment.status !== 'CANCELLED' && <section className="sx-my-card">
+        {shipment && shipment.status !== 'CANCELLED' && <section id="order-shipment" className="sx-my-card">
           <h2><StoreIcon name="truck" size={17} />ارسال مرسوله</h2>
           <dl className="sx-my-kv">
             <div><dt>شرکت حمل</dt><dd>{shipment.carrierName}</dd></div>
@@ -260,6 +270,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
             {shipment.trackingCode && <div><dt>کد رهگیری</dt><dd dir="ltr">{shipment.trackingUrl ? <a href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="sx-link">{shipment.trackingCode} ↗</a> : shipment.trackingCode}</dd></div>}
           </dl>
           <ShipmentPackages packages={(shipment as typeof shipment & { packages?: ShipmentPackageView[] }).packages || []} />
+          {shipment.packages.some(parcel => parcel.status === 'RETURNED' || parcel.status === 'OUT_FOR_DELIVERY' && parcel.attempt?.reason) && <Link className="sx-link" href={`/dashboard/tickets?order=${order.id}`}>هماهنگی مراجعهٔ دوباره یا دریافت کالا با پشتیبانی</Link>}
         </section>}
         {order.schedule && <section className="sx-my-card"><h2><StoreIcon name="calendar" size={17} />زمان ارسال</h2><p>{persianDay(order.schedule.date)}{order.schedule.slot && ` · ساعت ${order.schedule.slot}`}</p></section>}
         <section className="sx-my-card">
@@ -275,7 +286,7 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders' }: {
         </section>
       </aside>
     </div>
-    {order.state.key !== 'UNPAID' && <ReturnPanel orderId={order.id} />}
+    {order.state.key !== 'UNPAID' && <div id="order-returns"><ReturnPanel orderId={order.id} initial={returns} base={base} /></div>}
     {order.state.key !== 'UNPAID' && <RateSellers orderId={order.id} />}
     {order.events.length > 0 && <section className="sx-my-card">
       <h2><StoreIcon name="clock" size={17} />تاریخچهٔ سفارش</h2>

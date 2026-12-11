@@ -127,6 +127,7 @@ export type ShopSort = (typeof SHOP_SORTS)[number]['key']
 
 export type ShopQuery = {
   q: string
+  model?: string
   category: string
   brands: string[]
   /** Price bounds in the shop's display unit (e.g. toman); 0 = open. */
@@ -169,6 +170,7 @@ export function parseShopQuery(params: Params): ShopQuery {
   if (min && max && min > max) [min, max] = [max, min]
   return {
     q: first(params.q).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80),
+    model: first(params.model).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 120) || undefined,
     category: slugLike(first(params.category)),
     brands: [...new Set(brands)].slice(0, 20),
     min,
@@ -194,6 +196,7 @@ export function shopQueryString(query: ShopQuery, patch: Partial<ShopQuery> = {}
   const next = { ...query, page: 1, ...patch }
   const params = new URLSearchParams()
   if (next.q) params.set('q', next.q)
+  if (next.model) params.set('model', next.model)
   if (next.category) params.set('category', next.category)
   if (next.brands.length) params.set('brand', next.brands.join(','))
   if (next.min) params.set('min', String(next.min))
@@ -213,7 +216,7 @@ export function shopQueryString(query: ShopQuery, patch: Partial<ShopQuery> = {}
 
 /** True when anything narrows the listing (the shop landing shows only without filters). */
 export const isFiltered = (query: ShopQuery) =>
-  Boolean(query.q || query.category || query.brands.length || query.min || query.max || query.available || query.discounted || query.kind || query.rating || query.instant || query.files || Object.keys(query.specs).length || query.sort !== 'newest' || query.page > 1)
+  Boolean(query.q || query.model || query.category || query.brands.length || query.min || query.max || query.available || query.discounted || query.kind || query.rating || query.instant || query.files || Object.keys(query.specs).length || query.sort !== 'newest' || query.page > 1)
 
 /** Only the store half is chosen (?kind=…): that half's own front page, not a listing. */
 /** The file store's own front: «files» alone (with or without the digital half). */

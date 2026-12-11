@@ -195,16 +195,20 @@ export function articleJsonLd(input: {
   }
 }
 
-export function productJsonLd(input: { name: string; description: string; price: number; currency?: string; brand?: string; image?: string; url: string; inStock?: boolean; rating?: number; reviewCount?: number }) {
-  const currency = normalizeCurrency(input.currency || 'USD')
-  const amount = toMinor(String(input.price), currency)
+export function productJsonLd(input: { name: string; description: string; priceMinor: bigint; currency: string; sku?: string; condition?: string; brand?: string; image?: string; path: string; base: string; available: boolean; preorder: boolean; rating?: number; reviewCount?: number }) {
+  const currency = normalizeCurrency(input.currency)
   // Toman is an internal display currency; structured offers use the ISO rial.
-  const offerCurrency = currency === 'IRT' ? 'IRR' : currency
-  const offerAmount = currency === 'IRT' ? amount * 10n : amount
+  const toman = currency === 'IRT' || currency === 'TMN'
+  const offerCurrency = toman ? 'IRR' : currency
+  const offerAmount = toman ? input.priceMinor * 10n : input.priceMinor
+  const url = `${input.base}${toPublicPath(input.path)}`
+  const condition = ({ NEW: 'NewCondition', USED: 'UsedCondition', OPEN_BOX: 'UsedCondition', REFURBISHED: 'RefurbishedCondition' } as Record<string, string>)[input.condition || '']
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: input.name,
+    url,
+    sku: input.sku || undefined,
     description: input.description,
     image: input.image ? [input.image] : undefined,
     brand: input.brand ? { '@type': 'Brand', name: input.brand } : undefined,
@@ -213,8 +217,9 @@ export function productJsonLd(input: { name: string; description: string; price:
       '@type': 'Offer',
       price: minorToDecimal(offerAmount, offerCurrency),
       priceCurrency: offerCurrency,
-      availability: input.inStock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-      url: input.url,
+      availability: `https://schema.org/${input.available ? input.preorder ? 'PreOrder' : 'InStock' : 'OutOfStock'}`,
+      itemCondition: condition ? `https://schema.org/${condition}` : undefined,
+      url,
     },
   }
 }

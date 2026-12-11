@@ -25,6 +25,7 @@ import PreorderNotice from '@/components/store/PreorderNotice'
 import type { PreorderTerms } from '@/modules/store/domain/purchase-info'
 import type { ServiceCapacity } from '@/modules/store/domain/expert-operations'
 import ServiceCapacityNotice from '@/components/store/ServiceCapacityNotice'
+import ProductDeliveryEstimate from '@/components/store/ProductDeliveryEstimate'
 
 export type BuyVariant = { id: number; name: string; attributes: Record<string, string>; price: number; listPrice: number; memberPrice: number; stock: number; limit: number; image?: string; salePauseNotice?: string }
 
@@ -50,6 +51,9 @@ export type BuyBoxProps = {
   lowStockAt: number
   saleEndsAt: string | null
   variants: BuyVariant[]
+  initialVariantId?: number | null
+  deliveryEstimate?: boolean
+  stock?: number
   /** Attribute keys that define the variants, with labels and whether they are colours. */
   axes: { key: string; label: string; color: boolean }[]
   vip: { enabled: boolean; member: boolean; access: string; giftDays: number }
@@ -127,15 +131,14 @@ function StockAlert({ productId, variantId, slug }: { productId: number; variant
  * and — for digital products — instant purchase.
  */
 export default function BuyBox(props: BuyBoxProps) {
-  return <ProductBuyBox key={props.productId} {...props} />
+  return <ProductBuyBox key={`${props.productId}:${props.initialVariantId ?? 'default'}`} {...props} />
 }
 
 function ProductBuyBox(props: BuyBoxProps) {
   const site = useSite()
   const router = useRouter()
   const { status } = useSession()
-  // Preselect the first in-stock variant, like Digikala.
-  const [variantId, setVariantId] = useState<number | null>(() => (props.variants.find(variant => variant.limit > 0 && !variant.salePauseNotice) || props.variants.find(variant => variant.limit > 0))?.id ?? null)
+  const [variantId, setVariantId] = useState<number | null>(() => props.initialVariantId ?? (props.variants.find(variant => variant.limit > 0 && !variant.salePauseNotice) || props.variants.find(variant => variant.limit > 0) || props.variants[0])?.id ?? null)
   const [quantity, setQuantity] = useState(1)
   const [busy, setBusy] = useState<'' | 'cart' | 'buy'>('')
   const [added, setAdded] = useState(false)
@@ -162,6 +165,13 @@ function ProductBuyBox(props: BuyBoxProps) {
   }, [accountAttempt, accountAdded, added, busy])
 
   const variant = props.variants.find((row) => row.id === variantId) || null
+  function chooseVariant(id: number) {
+    if (id !== variantId && props.surface !== 'dashboard') {
+      void fetch('/api/analytics/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ e: 'store.variant', product: props.productId }), keepalive: true }).catch(() => {})
+    }
+    setVariantId(id); setQuantity(1); setAdded(false)
+  }
   const salePause = props.salePauseNotice || variant?.salePauseNotice || ''
   const variantImage = variant?.image || ''
   useEffect(() => {
@@ -175,7 +185,9 @@ function ProductBuyBox(props: BuyBoxProps) {
   const discount = listPrice > price ? Math.floor(((listPrice - price) / listPrice) * 100) : 0
   const vipPrice = props.vip.enabled && memberPrice > 0 && memberPrice < price ? memberPrice : 0
   const membersOnly = props.vip.enabled && props.vip.access === 'MEMBERS' && !props.vip.member
-  const stockLeft = variant ? variant.stock : -1
+  const stockLeft = variant && variant.stock >= 0
+    ? props.stock != null && props.stock >= 0 ? Math.min(variant.stock, props.stock) : variant.stock
+    : props.stock ?? -1
   const toman = props.currency === 'IRR' ? price / 10 : props.currency === 'IRT' || props.currency === 'TMN' ? price : 0
   const clubPoints = props.club && toman > 0 ? Math.floor(Math.floor(toman / props.club.earnStepToman) * props.club.earnPoints) : 0
   const installmentsNote = toman > 0 ? (props.installments || []).filter((row) => row.count >= 2).map((row) => ({ ...row, each: Math.ceil(toman / row.count) })) : []
@@ -216,7 +228,7 @@ function ProductBuyBox(props: BuyBoxProps) {
   const pick = (key: string, value: string) => {
     if (accountLocked) return
     const next = variantOption(props.variants, variant, key, value).selected
-    if (next) { setVariantId(next.id); setQuantity(1); setAdded(false) }
+    if (next) chooseVariant(next.id)
   }
 
   async function sendAccount(attempt: AccountAttempt) {
@@ -310,7 +322,7 @@ function ProductBuyBox(props: BuyBoxProps) {
     })}
     {!axes.length && props.variants.length > 0 && <fieldset className="sx-axis" disabled={accountLocked}>
       <legend>نوع کالا: <b>{variant?.name || 'انتخاب کنید'}</b></legend>
-      <div className="sx-options">{props.variants.map((row) => <button key={row.id} type="button" aria-pressed={row.id === variantId} className={`sx-option${row.id === variantId ? ' is-selected' : ''}${row.limit > 0 ? '' : ' is-out'}`} onClick={() => { setVariantId(row.id); setQuantity(1); setAdded(false) }}>{row.name}{row.salePauseNotice ? ' · فروش متوقف' : ''}</button>)}</div>
+      <div className="sx-options">{props.variants.map((row) => <button key={row.id} type="button" aria-pressed={row.id === variantId} className={`sx-option${row.id === variantId ? ' is-selected' : ''}${row.limit > 0 ? '' : ' is-out'}`} onClick={() => chooseVariant(row.id)}>{row.name}{row.salePauseNotice ? ' · فروش متوقف' : ''}</button>)}</div>
     </fieldset>}
 
     <div className="sx-buy-card">
@@ -321,6 +333,8 @@ function ProductBuyBox(props: BuyBoxProps) {
         {props.warranty && <li><StoreIcon name="shield" size={18} /><span>{props.warranty}</span></li>}
         <li>{props.kind === 'PHYSICAL' ? <StoreIcon name="truck" size={18} /> : <StoreIcon name="bolt" size={18} />}<span>{props.kind === 'PHYSICAL' ? props.shipping : props.instant ? 'تحویل آنی پس از پرداخت در حساب کاربری' : 'تحویل دیجیتال در حساب کاربری پس از تأیید سفارش'}</span></li>
       </ul>
+      {props.kind === 'PHYSICAL' && <p aria-live="polite">{salePause || props.orderPauseNotice ? 'فعلاً قابل سفارش نیست' : available ? props.preorder ? 'قابل پیش‌سفارش' : 'موجود و قابل سفارش' : 'ناموجود'}</p>}
+      {props.deliveryEstimate && available && !salePause && !props.orderPauseNotice && <ProductDeliveryEstimate key={variantId ?? 'base'} productId={props.productId} variantId={variantId} />}
 
       {available && open && !salePause && <div className="sx-open">
         <label className="sx-open-amount"><span>مبلغی که باید پرداخت شود</span>

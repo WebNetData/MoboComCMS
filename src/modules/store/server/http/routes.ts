@@ -73,7 +73,7 @@ export async function POST_cart(req: NextRequest) {
   const body = (await req.json().catch(() => null)) || {}
   try {
     if (body.bundleId !== undefined && (body.productId !== undefined || body.variantId !== undefined || body.quantity !== undefined)) throw new StoreError('یک کالا یا یک بسته را انتخاب کنید')
-    const added = body.bundleId === undefined ? await addToCart(who, body) : await addProductBundle(who, body.bundleId)
+    const added = body.bundleId === undefined ? await addToCart(who, body) : await addProductBundle(who, body.bundleId, body.bundleSelection)
     const view = await cartView({ ...who, token: added.token })
     if (added.productIds.length) await Promise.all([
       recordStoreFunnelEvent('cart', req.headers).catch(() => false),

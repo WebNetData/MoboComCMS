@@ -7,7 +7,17 @@ test('stock alert retries until the deduplicated inbox event and alert marker pe
   const product = { id: 3, slug: 'retry-product', name: 'Retry product', active: true, approval: 'PENDING', stock: 5, variants: [{ id: 2, name: 'Red', stock: 2 }], _count: { variants: 1 } }
   let inboxFailures = 1, markerFailures = 1, inboxCalls = 0
   const inboxKeys = new Set()
+  let queue = Promise.resolve()
   const db = {
+    $queryRaw: async () => [],
+    $transaction: operation => {
+      const task = queue.then(async () => {
+        const before = alert.notifiedAt
+        try { return await operation(db) } catch (error) { alert.notifiedAt = before; throw error }
+      })
+      queue = task.catch(() => {})
+      return task
+    },
     product: { findUnique: async () => product },
     stockAlert: {
       findMany: async () => alert.notifiedAt ? [] : [alert],
@@ -36,6 +46,7 @@ test('stock alert retries until the deduplicated inbox event and alert marker pe
     '@/modules/billing/server/store-adjustments': {},
     '@/modules/providers/server/panel-credentials': {},
     '@/modules/store/server/cart': {},
+    '@/modules/store/server/catalog': { getStoreSettings: async () => ({ ordersPaused: false }) },
     '@/shared/money': {},
     '@/modules/store/domain/marketing': domain,
   })
@@ -47,7 +58,7 @@ test('stock alert retries until the deduplicated inbox event and alert marker pe
   assert.equal((await service.runStockAlerts()).sent, 0)
   assert.equal(alert.notifiedAt, null)
   assert.equal((await service.runStockAlerts()).sent, 0)
-  assert.equal(inboxKeys.size, 1)
+  assert.equal(inboxKeys.size, 0)
   assert.equal(alert.notifiedAt, null)
   assert.equal((await service.runStockAlerts()).sent, 1)
   assert.equal(inboxKeys.size, 1)

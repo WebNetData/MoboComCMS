@@ -10,6 +10,10 @@ import { readJsonSetting, createSectionSettingsHistory, type SectionSettingsCont
 import { richTextToPlain } from '@/shared/content/sanitize'
 import { minorToNumber } from '@/shared/money'
 import { unitPrice } from '@/modules/store/server/pricing'
+import { publicProductOffer } from '@/modules/store/server/public-offer'
+import { destinationPauseNotice } from '@/modules/store/server/order-acceptance'
+import { catalogSearchIds } from '@/modules/store/server/catalog-search'
+import { normalizeDeviceModel } from '@/modules/catalog/domain/device-compatibility'
 import { publicProductRelationshipIds } from '@/modules/catalog/server/product-relationships'
 import { parseJson, type AttributeField } from '@/modules/catalog/server/product-config'
 import { inCategories } from '@/modules/catalog/server/product-categories'
@@ -72,7 +76,7 @@ export type ProductCard = {
 const CARD_INCLUDE = {
   brand: { select: { name: true, slug: true } },
   category: { select: { name: true, slug: true } },
-  variants: { where: { active: true }, select: { id: true, price: true, priceMinor: true, memberPriceMinor: true, compareAtMinor: true, stock: true, attributes: true } },
+  variants: { orderBy: { id: 'asc' }, select: { id: true, active: true, price: true, priceMinor: true, memberPriceMinor: true, compareAtMinor: true, stock: true, attributes: true } },
 } satisfies Prisma.ProductInclude
 
 type CardRow = Prisma.ProductGetPayload<{ include: typeof CARD_INCLUDE }>
@@ -83,16 +87,12 @@ async function ratings(ids: number[]) {
   return new Map(rows.map((row) => [row.productId, { rating: Math.round((row._avg.rating || 0) * 10) / 10, count: row._count.rating }]))
 }
 
-function toCard(row: CardRow, rating: { rating: number; count: number } | undefined, lowStockDefault: number, now: Date): ProductCard {
-  // The cheapest purchasable option is the card price.
-  const options = row.variants.length
-    ? row.variants.map((variant) => unitPrice(row, variant, false, now))
-    : [unitPrice(row, null, false, now)]
-  const best = options.reduce((low, option) => (option.unitMinor < low.unitMinor ? option : low))
-  const variantStock = row.variants.length ? (row.variants.some((variant) => variant.stock < 0) ? -1 : row.variants.reduce((sum, variant) => sum + Math.max(0, variant.stock), 0)) : -1
-  const inStock = row.stock !== 0 && (!row.variants.length || row.variants.some((variant) => variant.stock !== 0))
-  const stock = sellableStock(row.stock, variantStock)
-  const threshold = row.lowStockAt || lowStockDefault
+function toCard(row: CardRow, rating: { rating: number; count: number } | undefined, settings: StoreSettings, now: Date): ProductCard {
+  const offer = publicProductOffer(row, settings.ordersPaused, now)
+  const best = offer ?? unitPrice(row, null, false, now)
+  const inStock = offer?.available ?? false
+  const stock = sellableStock(row.stock, row.variants.find(variant => variant.id === offer?.variantId)?.stock ?? -1)
+  const threshold = row.lowStockAt || settings.lowStockDefault
   return {
     id: row.id, slug: row.slug, name: row.name, image: row.image, brand: row.brand?.name || '', category: row.category?.name || '', kind: row.kind, instant: deliversInstantly(row),
     price: minorToNumber(best.unitMinor, best.currency), listPrice: best.listMinor ? minorToNumber(best.listMinor, best.currency) : 0,
@@ -108,7 +108,7 @@ function toCard(row: CardRow, rating: { rating: number; count: number } | undefi
 async function cards(rows: CardRow[]) {
   const [rated, settings] = await Promise.all([ratings(rows.map((row) => row.id)), getStoreSettings()])
   const now = new Date()
-  return rows.map((row) => toCard(row, rated.get(row.id), settings.lowStockDefault, now))
+  return rows.map((row) => toCard(row, rated.get(row.id), settings, now))
 }
 
 export async function productCards(where: Prisma.ProductWhereInput, orderBy: Prisma.ProductOrderByWithRelationInput[] = [{ id: 'desc' }], take = 12) {
@@ -249,12 +249,19 @@ const LISTING_CAP = 2000
 export async function shopListing(query: ShopQuery, pageSize = 24) {
   const tree = await categoryTree()
   const found = query.category ? findCategory(tree, query.category) : null
-  const where: Prisma.ProductWhereInput = { active: true, approval: 'APPROVED', ...(await audienceClause('product')) }
+  const audience = await audienceClause('product')
+  const where: Prisma.ProductWhereInput = { active: true, approval: 'APPROVED', ...audience }
+  const categoryIds = found ? subtreeIds(found.node) : undefined
   // A product is found under its main category and under the further ones ticked for it.
-  if (found) where.AND = [inCategories(subtreeIds(found.node))]
+  if (categoryIds) where.AND = [inCategories(categoryIds)]
   if (query.kind) where.kind = query.kind
   if (query.files) { where.kind = 'VIRTUAL'; where.digitalMode = 'FILES'; where.files = { some: { active: true } } }
-  if (query.q) where.OR = [{ name: { contains: query.q } }, { nameEn: { contains: query.q } }, { sku: { contains: query.q } }, { shortDescription: { contains: query.q } }, { brand: { name: { contains: query.q } } }]
+  if (query.model) where.deviceCompatibility = { some: { normalizedModel: normalizeDeviceModel(query.model), status: 'COMPATIBLE' } }
+  const search = query.q ? await catalogSearchIds(query.q, {
+    audience: typeof audience.audienceGroups === 'string' ? [audience.audienceGroups] : audience.audienceGroups.in,
+    kind: query.files ? 'VIRTUAL' : query.kind || undefined, categoryIds, files: query.files === true,
+  }) : null
+  if (search) where.id = { in: search.ids }
   const brandFilter: Prisma.ProductWhereInput = query.brands.length ? { brand: { slug: { in: query.brands } } } : {}
 
   // Brand facet counts ignore the brand filter itself (so choosing one brand still lists the others).
@@ -262,24 +269,43 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
     db.product.findMany({ where: { ...where, ...brandFilter }, include: CARD_INCLUDE, take: LISTING_CAP, orderBy: { id: 'desc' } }),
     db.product.groupBy({ by: ['brandId'], where: { ...where, brandId: { not: null } }, _count: { _all: true } }),
   ])
-  const all = await cards(rows)
+  const [all, fields] = await Promise.all([cards(rows), specFields(rows)])
   const priceBounds = all.length ? { min: Math.min(...all.map((card) => card.price)), max: Math.max(...all.map((card) => card.price)) } : { min: 0, max: 0 }
-  // What a product offers per specification: its own value plus every value of its active variants (colour, size…).
-  const specsOf = new Map(rows.map((row) => [row.id, offeredSpecs(row)]))
-  const offers = (card: ProductCard, key: string, values: string[]) => { const have = specsOf.get(card.id)?.get(key); return !!have && values.some((value) => have.has(value)) }
+  const now = new Date()
+  const specsOf = new Map(rows.map(row => {
+    const variants = row.variants.filter(variant => variant.active)
+    return [row.id, {
+      product: readSpecs(row.specifications),
+      variants: variants.map(variant => ({ values: readSpecs(variant.attributes), available: variant.stock !== 0 && !destinationPauseNotice(row, variant.id, now.getTime()) })),
+      offered: offeredSpecs({ ...row, variants }),
+    }] as const
+  }))
+  const matches = (card: ProductCard, skip: string, available: boolean, facet?: [string, string]) => {
+    const specs = specsOf.get(card.id)
+    if (!specs) return false
+    const tests = Object.entries(query.specs).filter(([key]) => skip !== `spec:${key}`)
+    if (facet) tests.push([facet[0], [facet[1]]])
+    const variantTests: [string, string[]][] = []
+    for (const [key, values] of tests) {
+      if (specs.variants.some(variant => Object.hasOwn(variant.values, key))) variantTests.push([key, values])
+      else if (!values.includes(specs.product[key])) return false
+    }
+    return !variantTests.length || specs.variants.some(variant => (!available || variant.available) && variantTests.every(([key, values]) => values.includes(variant.values[key])))
+  }
   // Every filter but one (the facet being counted sees the others, not itself).
-  const keep = (card: ProductCard, skip = '') =>
+  const keep = (card: ProductCard, skip = '', facet?: [string, string]) =>
     (skip === 'price' || ((!query.min || card.price >= query.min) && (!query.max || card.price <= query.max)))
     && (skip === 'available' || !query.available || card.inStock)
     && (skip === 'discounted' || !query.discounted || card.discount > 0)
     && (skip === 'rating' || !query.rating || card.rating >= query.rating)
     && (skip === 'instant' || !query.instant || card.instant)
-    && Object.entries(query.specs).every(([key, values]) => skip === `spec:${key}` || offers(card, key, values))
+    && matches(card, skip, skip !== 'available' && query.available, facet)
   const list = all.filter((card) => keep(card))
-  const fields = await specFields(rows)
   const specFacets = fields.map((field) => {
     const counts = new Map<string, number>()
-    for (const card of all) if (keep(card, `spec:${field.key}`)) for (const value of specsOf.get(card.id)?.get(field.key) || []) counts.set(value, (counts.get(value) || 0) + 1)
+    for (const card of all) for (const value of specsOf.get(card.id)?.offered.get(field.key) || []) {
+      if (keep(card, `spec:${field.key}`, [field.key, value])) counts.set(value, (counts.get(value) || 0) + 1)
+    }
     const order = (value: string) => { const at = field.options.indexOf(value); return at < 0 ? 999 : at }
     const values = [...new Set([...counts.keys(), ...(query.specs[field.key] || [])])].map((value) => ({ value, count: counts.get(value) || 0 })).sort((a, b) => order(a.value) - order(b.value) || b.count - a.count || a.value.localeCompare(b.value, 'fa'))
     // A colour field, or a choice whose every value is a known colour name, is drawn with dots.
@@ -287,7 +313,7 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
   }).filter((facet) => facet.values.length > 1 || (query.specs[facet.key]?.length ?? 0) > 0)
   const counted = (skip: string, test: (card: ProductCard) => boolean) => all.filter((card) => keep(card, skip) && test(card)).length
   const toggles = {
-    available: counted('available', (card) => card.inStock),
+    available: counted('available', (card) => card.inStock && matches(card, '', true)),
     discounted: counted('discounted', (card) => card.discount > 0),
     instant: counted('instant', (card) => card.instant),
     rating4: counted('rating', (card) => card.rating >= 4),
@@ -322,7 +348,7 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
     total,
     page,
     pages,
-    capped: rows.length >= LISTING_CAP,
+    capped: rows.length >= LISTING_CAP || !!search?.capped,
     priceBounds,
     priceSteps,
     priceRange,
@@ -335,11 +361,11 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
 }
 
 /** A product's own specification values and those of its active variants, per key. */
-function offeredSpecs(row: { specifications: string; variants: { attributes: string }[] }) {
+function offeredSpecs(row: { specifications: string; variants: { attributes: string; active: boolean }[] }) {
   const out = new Map<string, Set<string>>()
   const add = (key: string, value: string) => { if (!out.has(key)) out.set(key, new Set()); out.get(key)!.add(value) }
   for (const [key, value] of Object.entries(readSpecs(row.specifications))) add(key, value)
-  for (const variant of row.variants) for (const [key, value] of Object.entries(readSpecs(variant.attributes))) add(key, value)
+  for (const variant of row.variants) if (variant.active) for (const [key, value] of Object.entries(readSpecs(variant.attributes))) add(key, value)
   return out
 }
 
@@ -355,7 +381,7 @@ function readSpecs(value: string | null | undefined): Record<string, string> {
  * The specification fields the listed products can be narrowed by: the choice fields (and colours) of the
  * attribute groups their categories use (own or nearest ancestor's), and text fields that repeat a few values.
  */
-async function specFields(rows: { categoryId: number | null; specifications: string; variants: { attributes: string }[] }[]): Promise<AttributeField[]> {
+async function specFields(rows: { categoryId: number | null; specifications: string; variants: { attributes: string; active: boolean }[] }[]): Promise<AttributeField[]> {
   const ids = [...new Set(rows.map((row) => row.categoryId).filter((id): id is number => !!id))]
   if (!ids.length) return []
   const categories = await db.productCategory.findMany({ select: { id: true, parentId: true, attributeGroupId: true } }).catch(() => [])

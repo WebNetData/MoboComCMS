@@ -64,7 +64,7 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
   const errorRef = useRef<HTMLDivElement>(null)
   const byCarrier = !!cart.shippingByAddress
   const address = addresses?.find((a) => a.id === addressId) || null
-  const quoteContext = JSON.stringify([address?.province || '', address?.city || '', address?.lat ?? null, address?.lng ?? null, cart.itemsTotal, cart.currency, code.trim(), cart.lines.map((line) => [line.id, line.quantity, line.kind, line.lineTotal])])
+  const quoteContext = JSON.stringify([address?.province || '', address?.city || '', address?.lat ?? null, address?.lng ?? null, cart.itemsTotal, cart.currency, cart.bundleOffer?.amountMinor, code.trim(), cart.lines.map((line) => [line.id, line.quantity, line.kind, line.lineTotal])])
   const { carriers, error: carrierError, retry: retryCarriers } = useCarrierQuotes(addressId, physical && byCarrier && !addressRefreshing && !addressError, quoteContext, quotation?.token || '', code.trim())
   const [carrierId, setCarrierId] = useState('')
 
@@ -83,11 +83,13 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
   const carrier = carriers?.options.find((o): o is Extract<CarrierOption, { ok: true }> => o.ok && o.carrierId === carrierId) || null
   const needsSchedule = delivery.enabled && (!byCarrier || !!carrier?.scheduled)
   const shippingFee = pickup ? 0 : byCarrier ? carrier?.fee || 0 : cart.shipping
+  const awaitingShipping = physical && byCarrier && (!address || addressRefreshing || !!addressError || !!carrierError || !carrier)
   const day = days.find((d) => d.date === date) || null
   const slot = day?.slots.find((s) => s.id === slotId && s.available) || null
-  const quotedItemsTotal = physical && byCarrier ? carriers?.itemsTotal ?? cart.itemsTotal : cart.itemsTotal
+  const bundleOffer = !quotation && !code.trim() ? cart.bundleOffer : undefined
+  const itemsWithBundle = cart.itemsTotal - (bundleOffer?.discount ?? 0)
+  const quotedItemsTotal = physical && byCarrier ? carriers?.itemsTotal ?? itemsWithBundle : itemsWithBundle
   const total = quotedItemsTotal + shippingFee
-  const covered = balance >= total
 
   const missing = useMemo(() => {
     if (quotation && !quotationReviewed) return 'قیمت و شرایط فعلی پیش‌فاکتور را تأیید کنید'
@@ -241,7 +243,7 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
                   {day.slots.map((s) => <label key={s.id} className={`sh-slot${s.id === slotId ? ' is-selected' : ''}${s.available ? '' : ' is-full'}`}>
                     <input type="radio" name="slot" value={s.id} checked={s.id === slotId} disabled={!s.available} onChange={() => setSlotId(s.id)} />
                     <span className="sh-slot-time">ساعت {s.label}</span>
-                    <span className="sh-slot-note">{!s.available ? 'ظرفیت تکمیل' : s.remaining > 0 && s.remaining <= 3 ? `${s.remaining.toLocaleString('fa-IR')} ظرفیت باقی‌مانده` : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : 'ارسال رایگان'}</span>
+                    <span className="sh-slot-note">{!s.available ? 'ظرفیت تکمیل' : s.remaining > 0 && s.remaining <= 3 ? `${s.remaining.toLocaleString('fa-IR')} ظرفیت باقی‌مانده` : awaitingShipping ? 'هزینه پس از انتخاب روش ارسال' : carrier?.collect ? 'کرایه هنگام تحویل' : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : 'ارسال رایگان'}</span>
                   </label>)}
                 </div>}
               </>}
@@ -268,10 +270,11 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
         <dl className="sh-totals">
           <div><dt>قیمت کالاها</dt><dd><Amount value={cart.listTotal} currency={cart.currency} /></dd></div>
           {cart.saving > 0 && <div className="sx-save-row"><dt>{quotation ? 'تخفیف فروشنده' : 'سود شما'}</dt><dd>−<Amount value={cart.saving} currency={cart.currency} /></dd></div>}
-          {!quotation && physical && byCarrier && (carriers?.discount ?? 0) > 0 && <div className="sx-save-row"><dt>تخفیف کد خرید</dt><dd>−<Amount value={carriers?.discount || 0} currency={cart.currency} /></dd></div>}
-          {physical && <div><dt>هزینهٔ ارسال{carrier && <small className="sh-muted"> ({carrier.name})</small>}</dt><dd>{byCarrier && !carrier ? <span className="sh-muted">—</span> : carrier?.collect ? <span className="sh-collect">کرایهٔ حمل هنگام تحویل پرداخت می‌شود{shippingFee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات اکنون: <Amount value={shippingFee} currency={cart.currency} /></small>}</span> : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}</dd></div>}
-          {balance > 0 && <div><dt>از کیف پول</dt><dd>−<Amount value={Math.min(balance, total)} currency={cart.currency} /></dd></div>}
-          <div className="sh-total"><dt>مبلغ قابل پرداخت</dt><dd><Amount value={Math.max(0, total - balance)} currency={cart.currency} /></dd></div>
+          {bundleOffer && <div className="sx-save-row"><dt>تخفیف {bundleOffer.name}</dt><dd>−<Amount value={bundleOffer.discount} currency={cart.currency} /></dd></div>}
+          {!quotation && !!code.trim() && physical && byCarrier && (carriers?.discount ?? 0) > 0 && <div className="sx-save-row"><dt>تخفیف کد خرید</dt><dd>−<Amount value={carriers?.discount || 0} currency={cart.currency} /></dd></div>}
+          {physical && <div><dt>هزینهٔ ارسال{carrier && !awaitingShipping && <small className="sh-muted"> ({carrier.name})</small>}</dt><dd>{awaitingShipping ? <span className="sh-muted">{!address ? 'پس از انتخاب نشانی' : 'پس از دریافت و انتخاب روش ارسال'}</span> : carrier?.collect ? <span className="sh-collect">کرایهٔ حمل هنگام تحویل پرداخت می‌شود{shippingFee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات اکنون: <Amount value={shippingFee} currency={cart.currency} /></small>}</span> : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}</dd></div>}
+          {balance > 0 && !awaitingShipping && <div><dt>از کیف پول</dt><dd>−<Amount value={Math.min(balance, total)} currency={cart.currency} /></dd></div>}
+          <div className="sh-total"><dt>{carrier?.collect && !awaitingShipping ? 'قابل پرداخت اکنون' : 'مبلغ قابل پرداخت'}</dt><dd aria-live="polite">{awaitingShipping ? <span className="sh-muted">پس از مشخص‌شدن هزینهٔ ارسال</span> : <Amount value={Math.max(0, total - balance)} currency={cart.currency} />}</dd></div>
         </dl>
         <div className="sx-code">
           {!quotation && (!codeOpen ? <button type="button" className="sh-link" onClick={() => setCodeOpen(true)}><StoreIcon name="percent" size={15} />کد تخفیف دارید؟</button>

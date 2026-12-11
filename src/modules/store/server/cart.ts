@@ -166,6 +166,7 @@ export type CartView = {
   itemsTotal: number
   listTotal: number
   saving: number
+  bundleOffer?: { name: string; discount: number; amountMinor: string }
   shipping: number
   total: number
   hasPhysical: boolean
@@ -208,6 +209,7 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnl
   let itemsMinor = 0n
   let listMinor = 0n
   let physicalMinor = 0n
+  const bundleLines: BundlePriceLine[] = []
   let blocked = false
   // A typed foreign amount is priced now, with the current rate (checkout prices it once more).
   const openPrices = new Map<number, { unitMinor: bigint } | { issue: string }>()
@@ -250,6 +252,7 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnl
       itemsMinor += lineMinor
       listMinor += (price.listMinor || price.unitMinor) * BigInt(quantity)
       if (product.kind === 'PHYSICAL') physicalMinor += lineMinor
+      bundleLines.push({ productId: product.id, variantId: variant?.id ?? null, quantity, kind: product.kind, totalMinor: lineMinor })
     }
     let attributes: Record<string, string> = {}
     try { attributes = variant ? JSON.parse(variant.attributes || '{}') : {} } catch { attributes = {} }
@@ -268,13 +271,15 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnl
   })
   // With carriers on, the fee depends on the address and carrier chosen at checkout.
   const carrierSettings = physicalMinor > 0n ? await getCarrierSettings() : null
+  const bundle = blocked ? null : await bundleDiscount(bundleLines)
+  const bundleMinor = bundle?.amount ?? 0n
   const byAddress = !!carrierSettings?.enabled
   // What the shopper can be told while filling the cart: "X more and shipping is free in our city".
   const freeShipping = byAddress && carrierSettings ? freeShippingOffers(carrierSettings, new Date()).flatMap((offer) => {
     const minor = rialToMinor(offer.minRial, currency)
     return minor === null ? [] : [{ id: offer.id, label: offer.label, place: offer.place, min: minorToNumber(minor, currency) }]
   }) : []
-  const shippingMinor = physicalMinor > 0n && !byAddress && !(await tierStanding(owner.userId))?.freeShipping ? shippingFeeMinor(await getDeliverySettings(), currency, physicalMinor) : 0n
+  const shippingMinor = physicalMinor > 0n && !byAddress && !(await tierStanding(owner.userId))?.freeShipping ? shippingFeeMinor(await getDeliverySettings(), currency, physicalMinor - bundleMinor) : 0n
   return {
     // The browser keeps the guest token while lines wait, so they can still move.
     token: waiting && guestToken ? guestToken : cart.token,
@@ -285,7 +290,8 @@ async function readCart(owner: CartOwner, snapshot?: CartLineSnapshot[], readOnl
     listTotal: minorToNumber(listMinor, currency),
     saving: minorToNumber(listMinor - itemsMinor, currency),
     shipping: minorToNumber(shippingMinor, currency),
-    total: minorToNumber(itemsMinor + shippingMinor, currency),
+    total: minorToNumber(itemsMinor + shippingMinor - bundleMinor, currency),
+    ...(bundle ? { bundleOffer: { name: bundle.name, discount: minorToNumber(bundle.amount, currency), amountMinor: bundle.amount.toString() } } : {}),
     hasPhysical: lines.some((line) => line.kind === 'PHYSICAL' && !line.issue),
     shippingByAddress: byAddress,
     ...(freeShipping.length ? { freeShipping } : {}),
@@ -499,3 +505,4 @@ export async function pruneCarts(now = new Date()) {
   const owned = await db.cart.deleteMany({ where: { userId: { not: null }, updatedAt: { lt: new Date(now.getTime() - 180 * day) } } })
   return guests.count + owned.count
 }
+import { bundleDiscount, type BundlePriceLine } from '@/modules/store/server/bundle-discount'

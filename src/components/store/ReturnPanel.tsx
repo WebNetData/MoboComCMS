@@ -5,15 +5,17 @@ import { useRouter } from '@/platform/routing/navigation'
 import { StoreIcon } from '@/components/store/StoreIcons'
 import { reasonsForGoods } from '@/modules/store/domain/returns'
 import { Money } from '@/components/store/Storefront'
+import Link from '@/components/AppLink'
 
 type Reason = { key: string; label: string; photos: boolean }
 type Line = { line: number; name: string; variantName: string; image: string; kind: string; quantity: number; returnable: number; code: boolean; off: string; unitRefund: number }
 type Request = {
   refundMethod?: string; id: number; number: string; kind: 'CANCEL' | 'RETURN'; kindLabel: string; status: string; statusLabel: string; reasonLabel: string; description: string
-  photos: string[]; lines: { line: number; quantity: number; name: string }[]; requested: number; refund: number; currency: string; adminNote: string; createdAt: string
+  photos: string[]; lines: { line: number; quantity: number; name: string }[]; requested: number; refund: number; currency: string; adminNote: string; createdAt: string | Date
+  resolution?: 'REFUND' | 'EXCHANGE'; inspectionStatus?: string; replacement?: { id: number; status: string } | null
 }
 type Info = {
-  eligibility: { cancel: boolean; return: boolean; reason: string; returnUntil: string | null }
+  eligibility: { cancel: boolean; return: boolean; reason: string; returnUntil: string | Date | null }
   policy: string; windowDays: number; requirePhotos: boolean; autoRefundCancel: boolean
   reasons: { CANCEL: Reason[]; RETURN: Reason[] }; cancelRefund: number; currency: string; lines: Line[]; requests: Request[]
 }
@@ -21,13 +23,14 @@ type Info = {
 const TONE: Record<string, string> = { REQUESTED: 'is-warn', APPROVED: 'is-info', REFUNDED: 'is-ok', REJECTED: 'is-bad', WITHDRAWN: '' }
 const fa = (value: number) => value.toLocaleString('fa-IR')
 const dateFormat = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Tehran' })
-const persian = (value: string) => dateFormat.format(new Date(value))
+const persian = (value: string | Date) => dateFormat.format(new Date(value))
 
 /** Cancel (before shipping) or return (after delivery) from the order page, with the request history. */
-export default function ReturnPanel({ orderId }: { orderId: number }) {
+export default function ReturnPanel({ orderId, initial = null, base = '/dashboard/orders' }: { orderId: number; initial?: Info | null; base?: '/dashboard/orders' | '/miniapp/orders' }) {
   const router = useRouter()
-  const [info, setInfo] = useState<Info | null>(null)
+  const [info, setInfo] = useState<Info | null>(initial)
   const [mode, setMode] = useState<'' | 'CANCEL' | 'RETURN'>('')
+  const [resolution, setResolution] = useState<'REFUND' | 'EXCHANGE'>('REFUND')
   const [reason, setReason] = useState('')
   const [description, setDescription] = useState('')
   const [chosen, setChosen] = useState<Record<number, number>>({})
@@ -48,19 +51,26 @@ export default function ReturnPanel({ orderId }: { orderId: number }) {
     } catch { if (!signal?.aborted) setLoadError('اطلاعات لغو و مرجوعی دریافت نشد؛ دوباره تلاش کنید.') }
     finally { if (!signal?.aborted) setLoading(false) }
   }, [orderId])
-  useEffect(() => { const controller = new AbortController(); setInfo(null); void load(controller.signal); return () => controller.abort() }, [load])
+  useEffect(() => {
+    if (initial) { setInfo(initial); return }
+    const controller = new AbortController()
+    setInfo(null)
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [initial, load])
   const [previews, setPreviews] = useState<string[]>([])
   useEffect(() => { const urls = photos.map(file => URL.createObjectURL(file)); setPreviews(urls); return () => urls.forEach(url => URL.revokeObjectURL(url)) }, [photos])
 
   if (!info) return <section className="sx-my-card rp" aria-label="لغو و مرجوعی">{loadError ? <><p role="alert">{loadError}</p><button type="button" className="sx-btn" disabled={loading} onClick={() => void load()}>دریافت دوباره</button></> : <p role="status">در حال دریافت اطلاعات لغو و مرجوعی…</p>}</section>
   const selectedLines = info.lines.filter(line => (chosen[line.line] || 0) > 0)
+  const exchangeAvailable = mode === 'RETURN' && selectedLines.length > 0 && selectedLines.every(line => line.kind === 'PHYSICAL')
   const allowedReasons = new Set(reasonsForGoods('RETURN', { physical: selectedLines.some(line => line.kind === 'PHYSICAL' && !line.code), codes: selectedLines.some(line => line.code) }).map(item => item.key as string))
   const reasons = mode ? info.reasons[mode].filter(item => mode !== 'RETURN' || allowedReasons.has(item.key)) : []
   const selectedReason = reasons.find((item) => item.key === reason)
   const estimate = mode === 'CANCEL' ? info.cancelRefund : info.lines.reduce((sum, line) => sum + line.unitRefund * (chosen[line.line] || 0), 0)
   const needsPhotos = mode === 'RETURN' && info.requirePhotos && !!selectedReason?.photos
   const start = (kind: 'CANCEL' | 'RETURN') => {
-    setMode(kind); setReason(''); setDescription(''); setPhotos([]); setError(''); setDone('')
+    setMode(kind); setResolution('REFUND'); setReason(''); setDescription(''); setPhotos([]); setError(''); setDone('')
     setChosen(kind === 'RETURN' && info.lines.filter((line) => line.returnable > 0).length === 1 ? { [info.lines.find((line) => line.returnable > 0)!.line]: 1 } : {})
   }
 
@@ -73,6 +83,7 @@ export default function ReturnPanel({ orderId }: { orderId: number }) {
     setBusy(true); setError('')
     const form = new FormData()
     form.set('kind', mode); form.set('reason', reason); form.set('description', description)
+    if (exchangeAvailable) form.set('resolution', resolution)
     form.set('lines', JSON.stringify(Object.entries(chosen).filter(([, quantity]) => quantity > 0).map(([line, quantity]) => ({ line: Number(line), quantity }))))
     for (const file of photos) form.append('photos', file)
     const response = await fetch(`/api/store/orders/${orderId}/returns`, { method: 'POST', body: form }).catch(() => null)
@@ -107,6 +118,12 @@ export default function ReturnPanel({ orderId }: { orderId: number }) {
       {item.status === 'REFUNDED' ? <p className="rp-refund"><StoreIcon name="check" size={14} /><Money amount={item.refund} currency={item.currency} /> {item.refundMethod === 'CASH' ? 'به‌صورت نقدی برگشت داده شد.' : item.refundMethod === 'CARD' ? 'به کارت برگشت داده شد.' : 'به کیف پول شما واریز شد.'}</p>
         : item.status !== 'REJECTED' && item.status !== 'WITHDRAWN' && <p className="rp-muted">مبلغ قابل بازپرداخت: <Money amount={item.requested} currency={item.currency} /></p>}
       {item.adminNote && <p className="rp-note"><b>پیام فروشگاه:</b> {item.adminNote}</p>}
+      {item.kind === 'RETURN' && <ul aria-label="مراحل مرجوعی">
+        <li>ثبت درخواست · {persian(item.createdAt)}</li>
+        {item.inspectionStatus === 'PENDING' && <li>کالا دریافت شد و در انتظار بررسی است</li>}
+        {item.inspectionStatus === 'DISPOSED' && <li>بررسی کالای برگشتی تکمیل شد</li>}
+        {item.resolution === 'EXCHANGE' && <li>{item.replacement ? <Link className="sx-link" href={`${base}/${item.replacement.id}`}>پیگیری سفارش جایگزین {fa(item.replacement.id)}</Link> : 'درخواست مشتری: تعویض کالا'}</li>}
+      </ul>}
       {item.status === 'REQUESTED' && <button type="button" className="rp-link" disabled={busy || loading} onClick={() => void withdraw(item.id)}>لغو این درخواست</button>}
     </li>)}</ul>}
 
@@ -138,6 +155,10 @@ export default function ReturnPanel({ orderId }: { orderId: number }) {
           </div>
         })}
       </fieldset>}
+
+      {exchangeAvailable && <label className="rp-field"><span>درخواست شما</span><select className="input" value={resolution} onChange={event => setResolution(event.target.value === 'EXCHANGE' ? 'EXCHANGE' : 'REFUND')}>
+        <option value="REFUND">بازپرداخت</option><option value="EXCHANGE">تعویض در صورت تأیید فروشگاه</option>
+      </select></label>}
 
       <fieldset className="rp-reasons"><legend>دلیل</legend>
         {reasons.map((item) => <label key={item.key} className={reason === item.key ? 'is-on' : ''}><input type="radio" name="reason" value={item.key} checked={reason === item.key} onChange={() => setReason(item.key)} />{item.label}</label>)}

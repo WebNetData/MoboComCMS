@@ -12,10 +12,11 @@ import { StoreIcon } from '@/components/store/StoreIcons'
 import { Crumbs, ProductRail, TrustStrip } from '@/components/store/Storefront'
 import { categoryTree, countProductView, findCategory, getStoreSettings, relatedProducts } from '@/modules/store/server/catalog'
 import { unitPrice } from '@/modules/store/server/pricing'
+import { publicProductOffer } from '@/modules/store/server/public-offer'
+import { getReturnSettings } from '@/modules/store/server/returns'
 import { lineLimit } from '@/modules/store/domain/store'
 import { destinationPauseNotice, orderPauseMessage } from '@/modules/store/server/order-acceptance'
 import { serviceCapacity } from '@/modules/store/server/expert-operations'
-import { getDeliverySettings } from '@/modules/shipping/server/shipping'
 import { ItemActionBar } from '@/components/engage/Engagement'
 import ProductTabs from '@/components/ProductTabs'
 import ProductBundles from '@/components/store/ProductBundles'
@@ -59,8 +60,12 @@ import { independentAccountsAllowed } from '@/modules/store/domain/account-lines
 
 async function loadProduct(slug: string, preview = false) {
   if (!await isStoreEnabled() && !preview) return null
-  return db.product.findUnique({ where: { slug }, include: { category: true, brand: true, variants: { orderBy: { id: 'asc' } } } }).catch(() => null)
+  return db.product.findUnique({ where: { slug }, include: { category: true, brand: true, variants: { orderBy: { id: 'asc' } }, _count: { select: { files: { where: { active: true } } } } } }).catch(() => null)
 }
+
+const hasPublicOffer = (product: NonNullable<Awaited<ReturnType<typeof loadProduct>>>) =>
+  product.access === 'PUBLIC' && !product.audienceGroups && product.pricingMode === 'FIXED' && !product.openAmount
+  && (product.digitalMode !== 'FILES' || product._count.files > 0)
 
 export async function generateMetadata({ params: paramsPromise }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const params = await contentRouteParams(paramsPromise)
@@ -74,22 +79,21 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   const isFa = locale === 'fa'
   const name = isFa ? product.name : product.nameEn || product.name
   const raw = isFa ? product.description : product.descriptionEn || product.description
-  const activeVariants = product.variants.filter(variant => variant.active)
-  const publicPrices = activeVariants.length ? activeVariants.map(variant => unitPrice(product, variant, false)) : [unitPrice(product, null, false)]
-  const displayPrice = Math.min(...publicPrices.map(price => minorToNumber(price.unitMinor, price.currency)))
+  const display = hasPublicOffer(product)
+    ? publicProductOffer(product, (await getStoreSettings()).ordersPaused) : undefined
   return pageMeta({
     title: product.seoTitle || name,
-    description: product.seoDescription || product.shortDescription.slice(0, 160) || richTextToPlain(raw, 160) || `${name} — ${formatAmount(displayPrice, product.currency, isFa ? 'fa-IR' : 'en-US')}`,
+    description: product.seoDescription || product.shortDescription.slice(0, 160) || richTextToPlain(raw, 160) || (display?.available && display.unitMinor > 0n ? `${name} · ${formatAmount(minorToNumber(display.unitMinor, display.currency), display.currency, isFa ? 'fa-IR' : 'en-US')}` : name),
     path: `/products/${product.slug}`,
     image: product.image || undefined,
     type: 'product',
-    noIndex: !!product.audienceGroups,
+    noIndex: !!product.audienceGroups || product.access !== 'PUBLIC',
     locale,
     keywords: [name, isFa ? 'خرید' : 'buy', product.brand?.name || '', product.category?.name || ''].filter(Boolean),
   })
 }
 
-export default async function ProductPage({ params: paramsPromise, preview, surface = 'public' }: { params: Promise<{ slug: string }>; preview?: BuilderPreview; surface?: CheckoutSurface }) {
+export default async function ProductPage({ params: paramsPromise, preview, surface = 'public', selectedVariantId }: { params: Promise<{ slug: string }>; preview?: BuilderPreview; surface?: CheckoutSurface; selectedVariantId?: number }) {
   const params = await contentRouteParams(paramsPromise)
   if (!isPreview(preview) && await isStoreEnabled()) {
     const canonical = await resolveCanonicalAliasSlug('product', params.slug)
@@ -146,20 +150,22 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
   const asOf = Date.now()
   const purchaseInfo = readPurchaseInfo(product.purchaseInfo)
   const productPause = destinationPauseNotice(product, null, asOf) || preorderIssue(purchaseInfo.preorder, new Date(asOf))
-  const productLd = productJsonLd({
+  const [viewer, vipOn, storeSettings, related, checkoutGateways, loyalty, returns] = await Promise.all([getViewer(), isModuleEnabled('membership'), getStoreSettings(), relatedProducts(product), listCheckoutGateways(product.currency).catch(() => []), getLoyaltySettings(), product.kind === 'PHYSICAL' && product.sellerId === null ? getReturnSettings() : null])
+  const offer = publicProductOffer(product, storeSettings.ordersPaused, new Date(asOf))
+  const productLd = offer && offer.unitMinor > 0n && hasPublicOffer(product) && !isPreview(preview) ? productJsonLd({
     name,
     description: richTextToPlain(html, 300),
-    price: Math.min(...(activeVariants.length ? activeVariants.map(variant => unitPrice(product, variant, false)) : [unitPrice(product, null, false)]).map(price => minorToNumber(price.unitMinor, price.currency))),
-    currency: product.currency,
+    priceMinor: offer.unitMinor,
+    currency: offer.currency,
+    sku: product.variants.find(variant => variant.id === offer.variantId)?.sku || product.sku,
+    condition: product.kind === 'PHYSICAL' ? product.condition : undefined,
     brand: product.brand?.name,
     image: product.image || undefined,
-    url: `${base}/products/${product.slug}`,
-    inStock: inStock && !productPause && (!activeVariants.length || activeVariants.some(variant => variant.stock !== 0 && !destinationPauseNotice(product, variant.id, asOf))),
+    base, path: `/products/${product.slug}`, available: offer.available, preorder: offer.preorder,
     rating: reviewScore._avg.rating || 0,
     reviewCount,
-  })
+  }) : null
 
-  const [viewer, vipOn, storeSettings, related, deliverySettings, checkoutGateways, loyalty] = await Promise.all([getViewer(), isModuleEnabled('membership'), getStoreSettings(), relatedProducts(product), getDeliverySettings(), listCheckoutGateways(product.currency).catch(() => []), getLoyaltySettings()])
   const installments = checkoutGateways.filter((gateway) => isInstallmentGateway(gateway.provider)).map((gateway) => ({ label: customerGatewayLabel(gateway), count: installmentConfig(gateway.config).installments }))
   const purchaseGuides = await publishedPageLinks(storeSettings.purchaseGuidePageIds)
   if (!isPreview(preview)) countProductView(product.id)
@@ -179,7 +185,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
       stock: variant.stock, limit: product.stock === 0 ? 0 : lineLimit(product.stock, variant.stock, product.maxPerOrder), image: variant.image || undefined,
     }
   })
-  const shippingNote = deliverySettings.enabled ? 'ارسال با انتخاب روز و ساعت تحویل' : 'ارسال توسط فروشگاه'
+  const shippingNote = isFa ? 'روش و هزینهٔ ارسال بر اساس مقصد' : 'Delivery method and cost depend on the destination'
   const galleryNode = <ProductGallery images={[product.image, ...parseJson<string[]>(product.gallery, [])]} alt={name} productId={product.id} />
   const conditionNode = product.kind === 'PHYSICAL' ? <section className="sx-pinfo-specs" aria-labelledby="product-condition-title"><h2 id="product-condition-title">{isFa ? 'وضعیت و سلامت کالا' : 'Condition and item health'}</h2><ul><li><span>{isFa ? 'وضعیت' : 'Condition'}</span><b>{conditionLabels[product.condition] || product.condition}</b></li>{product.condition !== 'NEW' && product.conditionGrade && <li><span>{isFa ? 'درجهٔ ظاهری' : 'Grade'}</span><b>{product.conditionGrade}</b></li>}</ul>{product.condition !== 'NEW' && product.conditionNotes && <p>{product.conditionNotes}</p>}{product.condition !== 'NEW' && product.healthReport && <p>{product.healthReport}</p>}</section> : null
   const infoNode = (
@@ -227,7 +233,8 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         vipFree={vipOn && vipQuote.unitMinor === 0n}
         limit={lineLimit(product.stock, null, product.maxPerOrder)} inStock={inStock && (product.digitalMode !== 'FILES' || !!fileAccess?.files.length)} lowStockAt={product.lowStockAt || storeSettings.lowStockDefault}
         saleEndsAt={product.saleEndsAt && regular.listMinor ? product.saleEndsAt.toISOString() : null}
-        variants={buyVariants} axes={variantAxes}
+        variants={buyVariants} axes={variantAxes} initialVariantId={activeVariants.find(variant => variant.id === selectedVariantId)?.id ?? (!viewer.userId ? offer?.variantId : undefined)}
+        stock={product.stock} deliveryEstimate={!isPreview(preview) && product.kind === 'PHYSICAL' && product.sellerId === null && product.access === 'PUBLIC' && !product.audienceGroups && product.pricingMode === 'FIXED' && !product.openAmount}
         vip={{ enabled: vipOn, member: viewer.member, access: product.access, giftDays: vipOn ? product.vipGiftDays : 0 }}
         warranty={product.warranty} badges={storeSettings.servicePromises.map(item => item.title)} shipping={shippingNote}
         orderPauseNotice={orderPauseMessage(storeSettings)} salePauseNotice={productPause}
@@ -236,6 +243,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         orderFields={readOrderFields(product.orderFields)}
         open={product.openAmount ? { currencies: openCurrenciesOf(product), min: product.openMinMinor > 0n ? (Number(product.openMinMinor) / 100).toString() : '', max: product.openMaxMinor > 0n ? (Number(product.openMaxMinor) / 100).toString() : '' } : null}
       />
+      {returns?.enabled && returns.policy && <details className="sx-pinfo-specs"><summary>{isFa ? 'شرایط مرجوعی' : 'Return policy'}</summary><p>{isFa ? `ثبت درخواست تا ${returns.windowDays.toLocaleString('fa-IR')} روز پس از تحویل، مطابق شرایط فروشگاه.` : `You can request a return within ${returns.windowDays} days of delivery, subject to the store policy.`}</p><p>{returns.policy}</p></details>}
       {seller && <SellerCard seller={seller} />}
     </aside>
   )
@@ -266,7 +274,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
   const chromeDoc = layoutDoc || builderDoc
   const breadcrumbsNode = <Crumbs items={[...trail, { label: name }]} />
   const ldNodes = <>
-    <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(productLd) }} />
+    {productLd && <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(productLd) }} />}
     <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbs) }} />
   </>
   return (

@@ -30,6 +30,7 @@ test('bundle public reads stop before definition lookup when module, rollout or 
    '@/modules/membership/server/membership':{opensMembersOnly:async(_userId,member)=>!!member},'@/modules/store/domain/store':load('src/modules/store/domain/store.ts'),
    '@/modules/store/server/catalog':{getStoreSettings:async()=>({showProductBundles:state!=='paused'})},
    '@/modules/store/server/cart':{},'@/modules/store/server/pricing':{},'@/shared/money':{},
+   '@/modules/store/server/bundle-discount':{},
    '@/modules/account/server/user-groups':{groupDeal:async()=>({percent:0,prices:new Map()})},
    '@/modules/account/server/item-audience':{userOpensAudience:async raw=>!raw},
   })
