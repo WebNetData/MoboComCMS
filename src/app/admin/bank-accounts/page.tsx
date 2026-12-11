@@ -128,7 +128,7 @@ export default function BankAccountsPage() {
         <input className="input" dir="ltr" inputMode="numeric" required={form.collectionUse === 'MOBOCOM_PAY'}
           aria-describedby={form.collectionUse === 'MOBOCOM_PAY' ? 'pay-bank-number-hint' : undefined}
           value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
-        {form.collectionUse === 'MOBOCOM_PAY' && <small className="muted" id="pay-bank-number-hint">شمارهٔ اعلام‌شدهٔ بانک را با ۱ تا ۳۰ رقم وارد کنید. صفرهای اول را نگه دارید.</small>}
+        {form.collectionUse === 'MOBOCOM_PAY' && <small className="muted" id="pay-bank-number-hint">شمارهٔ اعلام‌شدهٔ بانک را با ۵ تا ۳۰ رقم وارد کنید. صفرهای اول را نگه دارید.</small>}
       </label>
       <label className="studio-field"><span>ترتیب نمایش</span><input className="input" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} /></label>
       <label className="studio-field seo-wide"><span>توضیح برای مشتری (اختیاری)</span><input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} placeholder="مثلاً: واریز پایا حداکثر تا پایان روز کاری بعد تأیید می‌شود" /></label>

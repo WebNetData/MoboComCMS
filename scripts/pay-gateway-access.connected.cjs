@@ -15,6 +15,10 @@ const { NextRequest } = require('next/server')
   let secondTerminal
   const bankFixtures = []
   try {
+    for (const accountNumber of ['1234', '۰۰۰۰۰']) {
+      await assert.rejects(saveBankAccount({ bankName: stamp, holderName: 'Synthetic account holder', accountNumber,
+        collectionUse: 'MOBOCOM_PAY', dedicatedConfirmed: true }), error => error.status === 400)
+    }
     for (const [input, expected] of [['۰۰۱۲۳۴', '001234'], ['٠٠١٢٣-٤٥٦٧٨.٩٠١٢٣٤', '0012345678901234']]) {
       const details = { bankName: stamp, holderName: 'Synthetic account holder', accountNumber: input }
       const saved = await saveBankAccount({ ...details, collectionUse: 'MOBOCOM_PAY', dedicatedConfirmed: true })

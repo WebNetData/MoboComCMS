@@ -8,7 +8,7 @@ Local Chromium at 390 px and 1440 px with simulated checkout responses confirmed
 
 ## Bank account registration and merchant terminal readiness — 2026-12-11
 
-On `fix/pay-account-and-prompt-preview` from `b5e5eee5`, Billing removes the fixed 13-digit admission rule for dedicated accounts. The write owner accepts 1–30 digits, normalizes Persian/Arabic digits and common separators, preserves leading zeros, rejects oversized/unsafe numeric input, and validates using the persisted purpose during edits. Existing identity locks on dedicated bank accounts still apply. The MELLI notice grammar and SMS attribution retain their bank-specific contracts.
+On `fix/pay-account-and-prompt-preview` from `b5e5eee5`, Billing replaces the fixed 13-digit admission rule with the SMS account matcher's existing 5–30 digit range and rejects all-zero identifiers. The write owner normalizes Persian/Arabic digits and common separators, preserves leading zeros, rejects malformed or unsafe numeric input, and validates using the persisted purpose during edits. Existing identity locks on dedicated bank accounts still apply. Account registration is distinct from readiness, which still checks the authorized destination and verified SMS source. The MELLI notice grammar and SMS attribution retain their bank-specific contracts.
 
 The merchant terminal panel calls the existing authenticated gateway catalog lazily. The additive `availability` field identifies which receiving switch or policy blocks an empty list. Payment creation and the catalog still share the canonical gateway eligibility policy. Credentials, bank settings and write permissions are unchanged.
 

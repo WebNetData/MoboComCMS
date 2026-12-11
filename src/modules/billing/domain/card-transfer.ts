@@ -109,9 +109,9 @@ export function normalizeBankAccount(input: Record<string, unknown>): BankAccoun
   const accountNumber = collectionUse === 'MOBOCOM_PAY'
     ? rawAccountNumber.replace(/[\s.-]/g, '')
     : rawAccountNumber.replace(/[^\d.-]/g, '').slice(0, 30)
-  const unsafeNumber = typeof input.accountNumber === 'number' && !Number.isSafeInteger(input.accountNumber)
-  if (collectionUse === 'MOBOCOM_PAY' && (unsafeNumber || !/^\d{1,30}$/.test(accountNumber))) {
-    throw new TransferError('شماره حساب اختصاصی باید بین ۱ تا ۳۰ رقم باشد')
+  const identifier = typeof input.accountNumber === 'string' || (typeof input.accountNumber === 'number' && Number.isSafeInteger(input.accountNumber))
+  if (collectionUse === 'MOBOCOM_PAY' && (!identifier || !/^\d{5,30}$/.test(accountNumber) || /^0+$/.test(accountNumber))) {
+    throw new TransferError('شماره حساب اختصاصی باید ۵ تا ۳۰ رقم و دارای حداقل یک رقم غیرصفر باشد')
   }
   if (String(input.cardNumber || '').trim() && !luhnValid(cardNumber)) throw new TransferError('شماره کارت معتبر نیست (۱۶ رقم)')
   if (String(input.sheba || '').trim() && !validSheba(sheba)) throw new TransferError('شماره شبا معتبر نیست (IR و ۲۴ رقم)')
