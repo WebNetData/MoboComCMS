@@ -18,6 +18,8 @@ import NotificationCount from '@/components/NotificationCount'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import ShellNav, { useShellGroups, type ShellGroup } from '@/components/shell/ShellNav'
 import AccountCommandNavigation from './AccountCommandNavigation'
+import AccountCommandSidebar from './AccountCommandSidebar'
+import { useAccountCommandTheme } from './use-account-command-theme'
 
 export default function AccountShell({ children }: { children: React.ReactNode }) {
   const site = useSite()
@@ -42,11 +44,14 @@ export default function AccountShell({ children }: { children: React.ReactNode }
   const marketplaceOn = useModuleEnabled('marketplace')
   const theme = getCookie('theme') || 'dark'
   const [open, setOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
+  const commandDialog = useRef<HTMLDialogElement>(null)
+  const commandTheme = useAccountCommandTheme()
   const groupsState = useShellGroups('mobocom.account.menu')
 
   useEffect(() => {
-    if (!open) return
+    if (!open || commandTheme) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -56,7 +61,15 @@ export default function AccountShell({ children }: { children: React.ReactNode }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open])
+  }, [open, commandTheme])
+
+  useEffect(() => {
+    if (!commandTheme || !commandOpen) return
+    const mobile = window.matchMedia('(max-width: 1020px)')
+    const closeOnDesktop = () => { if (!mobile.matches) commandDialog.current?.close() }
+    mobile.addEventListener('change', closeOnDesktop)
+    return () => mobile.removeEventListener('change', closeOnDesktop)
+  }, [commandTheme, commandOpen])
 
   useEffect(() => {
     if (status !== 'authenticated' || !storeOn) return
@@ -163,15 +176,31 @@ export default function AccountShell({ children }: { children: React.ReactNode }
     ...(vpnOn ? [{ href: '/plans', label: t.browsePlans, icon: 'globe' }] : storeOn ? [{ href: '/products', label: L('فروشگاه', 'Shop'), icon: 'bag' }] : []),
   ] }
   const navLinks = <ShellNav groups={[...NAV_GROUPS, shortcuts]} isOn={(href, exact) => !OUTSIDE.includes(href) && isOn(href, exact)} choice={groupsState.choice} onToggle={groupsState.toggle} onNavigate={() => setOpen(false)} openByDefault itemIcons shown={open} />
+  const commandMenu = {
+    groups: [...NAV_GROUPS, shortcuts], current: current?.href, ltr: locale !== 'fa',
+    brand: site.brand, name: displayName, initial, avatar: session.user?.image,
+    logoutLabel: t.logout, onLogout: () => { void signOut({ callbackUrl: '/' }) },
+  }
+  const closeCommandMenu = () => commandDialog.current?.close()
+
+  function toggleMenu() {
+    if (!commandTheme) {
+      setOpen(value => !value)
+      return
+    }
+    const dialog = commandDialog.current
+    if (!dialog || dialog.open) return
+    dialog.showModal()
+    dialog.querySelector<HTMLElement>('[data-menu-close]')?.focus()
+    setCommandOpen(true)
+  }
 
   return (
     <div className="app-shell user-shell member-shell">
-      <aside className="side">
+      {commandTheme ? <aside className="ac-sidebar ac-sidebar-desktop"><AccountCommandSidebar {...commandMenu} /></aside> : <aside className="side">
         <Link href="/" className="side-brand">
           <BrandLockup />
         </Link>
-        <div className="ac17-side-context"><Icon name="shield" size={18} /><span><b>{L('حساب کاربری', 'Member account')}</b><small>{L('مدیریت سفارش‌ها و خدمات', 'Manage orders and services')}</small></span></div>
-
         <nav className="side-nav" aria-label={t.myPanel}>{navLinks}</nav>
 
         <div className="side-foot ws-foot">
@@ -184,7 +213,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
           </Link>
           <button type="button" onClick={() => signOut({ callbackUrl: '/' })} className="ws-out" aria-label={t.logout} title={t.logout}><Icon name="logout" size={18} /></button>
         </div>
-      </aside>
+      </aside>}
 
       <div className="flex-1 min-w-0">
         <div className="mobile-bar">
@@ -193,10 +222,16 @@ export default function AccountShell({ children }: { children: React.ReactNode }
           </Link>
           <div className="flex items-center gap-2">
             <ThemeLangControls locale={locale} theme={theme} />
-            <button ref={menuButton} className="icon-btn" aria-label={locale === 'fa' ? (open ? 'بستن منو' : 'باز کردن منو') : (open ? 'Close menu' : 'Open menu')} aria-expanded={open} aria-controls="dashboard-mobile-navigation" onClick={() => setOpen((v) => !v)}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M6 6l12 12M6 18 18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg></button>
+            <button ref={menuButton} className="icon-btn" aria-label={commandTheme || !open ? L('باز کردن منو', 'Open menu') : L('بستن منو', 'Close menu')} aria-haspopup={commandTheme ? 'dialog' : undefined} aria-expanded={commandTheme ? commandOpen : open} aria-controls="dashboard-mobile-navigation" onClick={toggleMenu}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d={open && !commandTheme ? 'M6 6l12 12M6 18 18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg></button>
           </div>
         </div>
-        <nav id="dashboard-mobile-navigation" className="mobile-drawer" hidden={!open} aria-label={t.myPanel}>{navLinks}<button onClick={() => signOut({ callbackUrl: '/' })} className="side-link mobile-logout">{t.logout}</button></nav>
+        {commandTheme ? <dialog id="dashboard-mobile-navigation" ref={commandDialog} className="ac-sidebar ac-sidebar-dialog" aria-label={L('منوی حساب کاربری', 'Account menu')} onClose={() => setCommandOpen(false)} onClick={event => {
+          if (event.target !== event.currentTarget) return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) closeCommandMenu()
+        }}>
+          <AccountCommandSidebar {...commandMenu} onClose={closeCommandMenu} visible={commandOpen} />
+        </dialog> : <nav id="dashboard-mobile-navigation" className="mobile-drawer" hidden={!open} aria-label={t.myPanel}>{navLinks}<button onClick={() => signOut({ callbackUrl: '/' })} className="side-link mobile-logout">{t.logout}</button></nav>}
 
         <header className="dash-top">
           <nav className="dash-crumbs" aria-label={locale === 'fa' ? 'مسیر صفحه' : 'Breadcrumb'}>
@@ -205,7 +240,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
             {current && current.href !== '/dashboard' && <>{current.group && <><span aria-hidden="true">/</span><span className="dash-crumb-group">{current.group}</span></>}<span aria-hidden="true">/</span><b aria-current="page">{current.label}</b></>}
           </nav>
           <div className="dash-top-actions">
-            <AccountCommandNavigation groups={NAV_GROUPS} current={current?.href} ltr={locale !== 'fa'} menuOpen={open} />
+            <AccountCommandNavigation groups={NAV_GROUPS} current={current?.href} ltr={locale !== 'fa'} menuOpen={commandOpen} />
             <Link href="/dashboard/wallet" className="ac17-top-wallet"><Icon name="wallet" size={18} />{L('کیف پول', 'Wallet')}</Link>
             <Link href="/" className="dash-top-link"><Icon name="globe" size={17} /> {locale === 'fa' ? 'مشاهدهٔ سایت' : 'View site'}</Link>
             <ThemeLangControls locale={locale} theme={theme} />

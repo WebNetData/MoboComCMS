@@ -1,5 +1,5 @@
 /* The account command theme is selected through Studio's Account section. */
-.acmd-navigation, .ac17-side-context, .ac17-context-icon, .ac17-top-wallet { display: none; }
+.acmd-navigation, .ac17-context-icon, .ac17-top-wallet { display: none; }
 
 [data-section-theme-target="account"][data-section-theme="account-command"] .member-shell {
   --acc-radius: var(--site-radius);
@@ -9,28 +9,177 @@
   --acmd-hero: radial-gradient(ellipse at 16% 26%, #1b4e83, transparent 58%), linear-gradient(125deg, #14274f, #0a1428 80%);
   --acmd-elevation: 0 16px 38px -28px color-mix(in srgb, var(--text) 45%, transparent);
   --acmd-radius: min(28px, calc(var(--acc-radius) + 2px));
+  --ac-nav-text: #f0f7ff;
+  --ac-nav-muted: #a9bed6;
+  --ac-nav-edge: #8caee833;
+  --ac-nav-mint: #83f1db;
+  --ac-nav-surface: #12243a;
+  --ac-nav-dark: #091525;
 }
-.account-theme-scope[data-section-theme="account-command"] .member-shell > .side {
-  background: linear-gradient(165deg, var(--acmd-soft), transparent 36%), var(--card);
-  border-inline-end-color: var(--acmd-frame);
-}
-.account-theme-scope[data-section-theme="account-command"] .member-shell .ws-caption { font-weight: 720; }
-.account-theme-scope[data-section-theme="account-command"] :is(.ac17-side-context, .ac17-top-wallet) { display: flex; align-items: center; gap: 9px; }
-.account-theme-scope[data-section-theme="account-command"] .ac17-side-context {
-  margin: 12px 12px 2px; padding: 10px 12px; color: var(--text); background: var(--acmd-soft); border: 1px solid var(--acmd-frame); border-radius: 14px; font-size: .79rem;
-}
-.ac17-side-context small { display: block; color: var(--muted); font-size: .7rem; }
-.account-theme-scope[data-section-theme="account-command"] .ac17-top-wallet { padding: 8px; border-radius: 12px; font-size: .82rem; color: var(--accent-ink); background: var(--acmd-soft); }
+.account-theme-scope[data-section-theme="account-command"] .ac17-top-wallet { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 12px; font-size: .82rem; color: var(--accent-ink); background: var(--acmd-soft); }
 .account-theme-scope[data-section-theme="account-command"] .ac17-context-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--accent-ink); background: var(--acmd-soft); }
-.account-theme-scope[data-section-theme="account-command"] .member-shell .ws-tile {
-  background: var(--acmd-soft);
-  border: 0;
-  color: var(--accent-ink);
+
+.ac-sidebar {
+  box-sizing: border-box;
+  padding: clamp(12px, 1.15vw, 16px);
+  gap: 12px;
+  overflow: hidden;
+  color: var(--ac-nav-text);
+  border: 1px solid var(--ac-nav-edge);
+  background:
+    radial-gradient(300px 240px at right top, #2377b35c, transparent 74%),
+    radial-gradient(230px 190px at left bottom, #51419b46, transparent 74%),
+    linear-gradient(165deg, #10243d, var(--ac-nav-dark) 60%, #0c1930);
 }
-html[data-design] .account-theme-scope[data-section-theme="account-command"] .member-shell.app-shell :is(.ws-item, .ws-flat).side-link-active {
-  color: var(--accent-ink);
-  box-shadow: inset 0 0 0 1px var(--acmd-frame);
+[dir="ltr"] .ac-sidebar {
+  background:
+    radial-gradient(300px 240px at left top, #2377b35c, transparent 74%),
+    radial-gradient(230px 190px at right bottom, #51419b46, transparent 74%),
+    linear-gradient(165deg, #10243d, var(--ac-nav-dark) 60%, #0c1930);
 }
+.ac-sidebar-desktop {
+  position: sticky;
+  inset-block-start: 16px;
+  align-self: flex-start;
+  flex: 0 0 clamp(224px, 19.5vw, 264px);
+  block-size: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  margin: 16px 0;
+  margin-inline-start: 16px;
+  border-radius: 30px;
+  box-shadow: 0 26px 56px -28px #081536b3;
+}
+.ac-sidebar :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--ac-nav-mint);
+  outline-offset: -2px;
+}
+.ac-sidebar-header, .ac-sidebar-brand, .ac-sidebar-session, .ac-sidebar-profile, .ac-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+}
+.ac-sidebar-header { padding: 2px; justify-content: space-between; gap: 3px; }
+.ac-sidebar-brand, .ac-profile-link { color: var(--ac-nav-text); text-decoration: none; border-radius: 12px; }
+.ac-sidebar-brand:hover, .ac-profile-link:hover { color: var(--ac-nav-mint); }
+.ac-brand-mark, .ac-profile-avatar, .ac-menu-icon, .ac-sidebar-button { display: grid; place-items: center; flex: none; }
+.ac-brand-mark {
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 16px;
+  border: 1px solid var(--ac-nav-edge);
+  background: #d3ecff14;
+}
+.ac-brand-mark img { border-radius: 11px; }
+.ac-sidebar-header b { display: block; font-size: .98rem; line-height: 1.6; }
+.ac-sidebar small { display: block; color: var(--ac-nav-muted); font-size: .71rem; line-height: 1.65; }
+.ac-sidebar-session, .ac-sidebar-profile {
+  flex: none;
+  padding: 9px 10px;
+  border: 1px solid var(--ac-nav-edge);
+  border-radius: 16px;
+  background: #d3ecff0b;
+}
+.ac-sidebar-session b { display: block; font-size: .77rem; }
+.ac-session-dot {
+  flex: 0 0 8px;
+  block-size: 8px;
+  margin-inline: 5px;
+  border-radius: 50%;
+  background: var(--ac-nav-mint);
+  box-shadow: 0 0 0 4px #83f1db24;
+}
+.ac-sidebar-nav {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #537396 transparent;
+}
+.ac-sidebar-label {
+  margin: 8px 10px 4px;
+  color: var(--ac-nav-muted);
+  font-size: .72rem;
+  font-weight: 760;
+}
+.ac-sidebar-label:first-child { margin-block-start: 1px; }
+.ac-menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  margin-block-end: 3px;
+  padding: 5px 8px;
+  border-radius: 14px;
+  color: #d6e5f7;
+  text-decoration: none;
+}
+.ac-menu-row:hover { background: #d3ecff10; color: var(--ac-nav-text); }
+.ac-menu-row[aria-current="page"] {
+  color: var(--ac-nav-text);
+  background: linear-gradient(100deg, #2a5a85, #1a304a);
+  box-shadow: inset 0 0 0 1px var(--ac-nav-edge);
+}
+.ac-menu-row[aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 12px;
+  inline-size: 3px;
+  border-radius: 3px;
+  background: var(--ac-nav-mint);
+}
+.ac-menu-icon { inline-size: 34px; block-size: 34px; border-radius: 11px; background: #d3ecff12; }
+.ac-menu-row[aria-current="page"] .ac-menu-icon { background: linear-gradient(135deg, var(--ac-nav-mint), #71cfff); color: #08283b; }
+.ac-menu-label { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.ac-menu-label b { display: block; font-size: .82rem; line-height: 1.45; }
+.ac-sidebar-more > summary { cursor: pointer; list-style: none; }
+.ac-sidebar-more > summary::-webkit-details-marker { display: none; }
+.ac-sidebar-more[open] .ac-more-arrow { transform: rotate(180deg); }
+.ac-more-group { margin: 2px 6px 8px; padding-inline-start: 5px; border-inline-start: 1px solid var(--ac-nav-edge); }
+.ac-sidebar-profile { justify-content: space-between; }
+.ac-profile-link { flex: 1; min-block-size: 44px; }
+.ac-profile-avatar {
+  inline-size: 38px;
+  block-size: 38px;
+  overflow: hidden;
+  border-radius: 13px;
+  color: white;
+  background: linear-gradient(135deg, #175dc7, #6744aa);
+  font-size: .9rem;
+  font-weight: 800;
+}
+.ac-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ac-profile-link b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ac-sidebar-button {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--ac-nav-edge);
+  border-radius: 12px;
+  background: #d3ecff0b;
+  color: var(--ac-nav-text);
+  cursor: pointer;
+}
+.ac-sidebar-button:hover { color: var(--ac-nav-mint); background: #d3ecff16; }
+.ac-sidebar-dialog {
+  position: fixed;
+  inset: 0;
+  inset-inline-end: auto;
+  margin: 0;
+  inline-size: min(300px, calc(100vw - 24px));
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  border-radius: 0;
+  padding-block-end: max(12px, env(safe-area-inset-bottom));
+}
+.ac-sidebar-dialog[open] { display: flex; flex-direction: column; }
+.ac-sidebar-dialog::backdrop { background: #040e20b8; }
+body:has(.ac-sidebar-dialog:modal) { overflow: hidden; }
 html[data-design] .account-theme-scope[data-section-theme="account-command"] .member-shell .dash-top {
   margin: 14px clamp(14px, 2.4vw, 36px) 0;
   padding: 8px 14px;
@@ -209,7 +358,12 @@ html[data-design] .account-theme-scope[data-section-theme="account-command"] .me
   .ac17-metrics { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1020px) {
+  .ac-sidebar-desktop { display: none; }
+  html[data-design] .account-theme-scope[data-section-theme="account-command"] .member-shell .mobile-bar {
+    display: flex;
+    min-height: 60px;
+  }
   html[data-design] .account-theme-scope[data-section-theme="account-command"] .member-shell .dash-top,
   .account-theme-scope[data-section-theme="account-command"] .dash-top-actions { display: contents; }
   .account-theme-scope[data-section-theme="account-command"] .dash-top :is(.dash-crumbs, .acmd-find),
@@ -223,9 +377,9 @@ html[data-design] .account-theme-scope[data-section-theme="account-command"] .me
     display: flex;
     gap: 3px;
     padding: 5px;
-    border: 1px solid var(--acmd-frame);
-    border-radius: 18px;
-    background: var(--card);
+    border: 1px solid var(--ac-nav-edge);
+    border-radius: 20px;
+    background: var(--ac-nav-dark);
     box-shadow: var(--acmd-elevation);
   }
   .acmd-dock > :is(a, button) {
@@ -239,7 +393,7 @@ html[data-design] .account-theme-scope[data-section-theme="account-command"] .me
     padding: 3px;
     border: 0;
     border-radius: 12px;
-    color: var(--muted);
+    color: var(--ac-nav-muted);
     background: transparent;
     font: inherit;
     font-size: .67rem;
@@ -249,6 +403,7 @@ html[data-design] .account-theme-scope[data-section-theme="account-command"] .me
     overflow-wrap: anywhere;
     cursor: pointer;
   }
-  .acmd-dock [aria-current] { color: var(--accent-ink); background: var(--acmd-soft); font-weight: 760; }
+  .acmd-dock [aria-current] { color: var(--ac-nav-mint); background: var(--ac-nav-surface); font-weight: 760; }
+  .account-theme-scope[data-section-theme="account-command"] .acmd-dock :is(a, button):focus-visible { outline-color: var(--ac-nav-mint); }
   body:has(.mu-player, .pwa-chip[data-placement="ready"], .dash-savebar, .wl-foot, dialog:modal, [role="dialog"][aria-modal="true"]) .acmd-dock { visibility: hidden; }
 }

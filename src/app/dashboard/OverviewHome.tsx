@@ -2,7 +2,7 @@
 
 import { DashboardDesignProvider } from './design-parts'
 import type { ReactNode } from 'react'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import VpnHome from './VpnHome'
 import { BASE_CURRENCY, formatCurrency } from '@/shared/money/client'
@@ -11,6 +11,7 @@ import MemberPromptShelf from '@/components/prompts/MemberPromptShelf'
 import type { MemberPromptWorkspace } from '@/modules/prompts/server/prompts'
 import { useMemberLibraryRevision } from '@/components/engage/MemberLibrarySync'
 import CommandOverview from './command-overview'
+import { useAccountCommandTheme } from './use-account-command-theme'
 
 // Account home: profile banner with completeness, quick actions, 12-week
 // activity, orders & wallet, inbox, community, games and favorites — each
@@ -59,20 +60,10 @@ function Avatar({ src, name, color, size = 40 }: { src: string; name: string; co
   return src ? <img className="ud-avatar" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} /> : <span className="ud-avatar" style={{ width: size, height: size, background: color, fontSize: size * 0.42 }} aria-hidden="true">{name.slice(0, 1)}</span>
 }
 
-const accountScope = () => document.querySelector<HTMLElement>('[data-section-theme-target="account"]')
-function observeAccountTheme(onChange: () => void) {
-  const scope = accountScope()
-  if (!scope) return () => {}
-  const observer = new MutationObserver(onChange)
-  observer.observe(scope, { attributes: true, attributeFilter: ['data-section-theme'] })
-  return () => observer.disconnect()
-}
-const selectedCommandTheme = () => accountScope()?.dataset.sectionTheme === 'account-command'
-
 export default function DashboardHome({ children }: { children?: ReactNode }) {
   const revision = useMemberLibraryRevision()
   const [data, setData] = useState<AccountOverview | null>(null)
-  const command = useSyncExternalStore(observeAccountTheme, selectedCommandTheme, () => false)
+  const command = useAccountCommandTheme()
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
