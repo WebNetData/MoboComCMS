@@ -15,12 +15,14 @@ import { quotationByToken, quotationPreview } from '@/modules/store/server/quota
 import { StoreError } from '@/modules/store/domain/store'
 import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { originIsThisSite } from '@/platform/http/origin-policy'
-import { rateLimitStrict } from '@/platform/http/rate-limit'
+import { clientIp, rateLimitHit, rateLimitStrict } from '@/platform/http/rate-limit'
 import { RevisionError } from '@/modules/content/server/revisions'
 import { promotionCode, promotionDiscount } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
 import { simulateShippingPurchase, simulatorProducts } from '@/modules/shipping/server/purchase-simulator'
+import { estimateProductDelivery } from '@/modules/shipping/server/product-estimate'
 import { recordRedelivery } from '@/modules/shipping/server/carriers'
+import { recordStoreProductStages } from '@/modules/analytics/server/store-funnel-collection'
 
 const privateOk = (value: unknown, status = 200) => { const response = ok(value, status); response.headers.set('Cache-Control', 'private, no-store'); return response }
 function failure(error: unknown) {
@@ -35,6 +37,20 @@ const positiveId = (value: unknown) => { const id = Number(value); return Number
 type IdContext = { params: Promise<{ id: string }> }
 const sameOrigin = (req: NextRequest) => !!req.headers.get('origin') && originIsThisSite(req.headers.get('origin'), req.headers.get('host') || req.nextUrl.host)
 const shipAdmin = (req: NextRequest) => adminGuard(req, 'store', ['orders.manage'])
+
+export async function GET_productEstimate(req: NextRequest) {
+  const off = await moduleGuard('store'); if (off) return off
+  if (!rateLimitHit(`shipping:estimate:${clientIp(req.headers)}`, 30).ok) return err('کمی بعد تلاش کنید', 429)
+  const query = req.nextUrl.searchParams
+  const variant = query.get('variant')
+  if (variant !== null && !positiveId(variant)) return err('گزینهٔ کالا معتبر نیست', 400)
+  try {
+    return privateOk(await estimateProductDelivery({
+      id: positiveId(query.get('product')), variantId: positiveId(variant) || null,
+      province: query.get('province')?.trim() || '', city: query.get('city')?.trim() || '',
+    }))
+  } catch (error) { return failure(error) }
+}
 
 export async function GET_simulatorProducts(req: NextRequest) {
   const guard = await shipAdmin(req); if ('response' in guard) return guard.response
@@ -72,6 +88,7 @@ export async function GET_quotes(req: NextRequest) {
     const subtotal = lines.reduce((sum, line) => sum + line.totalMinor, 0n)
     let discountMinor = token ? subtotal - toMinor(cart.itemsTotal, currency) : 0n
     const code = promotionCode(req.nextUrl.searchParams.get('discountCode'))
+    if (!token && !code && 'bundleOffer' in cart && cart.bundleOffer) discountMinor = BigInt(cart.bundleOffer.amountMinor)
     if (code) {
       if (token || !/^[A-Z0-9_-]{3,32}$/.test(code) || cart.lines.some(line => 'openAmount' in line && line.openAmount)) return err('کد تخفیف برای این سبد قابل استفاده نیست', 409)
       const promotion = await db.promotion.findUnique({ where: { code } })
@@ -83,6 +100,7 @@ export async function GET_quotes(req: NextRequest) {
     }
     const physical = cart.lines.filter(line => line.kind === 'PHYSICAL')
     const priced = physical.length ? await quoteOptions({ memberFree: (await tierStanding(user.id))?.freeShipping, lines: physical.map(line => ({ productId: line.productId, quantity: line.quantity })), dest: address, itemMinor: physicalShippingSubtotal(lines, discountMinor), currency }) : { enabled: false, weightGrams: 0, options: [], revision: '' }
+    if (physical.length) await recordStoreProductStages('address', req.headers, physical.map(line => line.productId))
     return privateOk({ ...priced, currency, discountMinor: discountMinor.toString(), discount: minorToNumber(discountMinor, currency), itemsTotal: minorToNumber(subtotal - discountMinor, currency), options: priced.options.map(item => item.ok ? { ...item, feeMinor: item.feeMinor.toString() } : item) })
   } catch (error) { return failure(error) }
 }

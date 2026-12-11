@@ -99,7 +99,8 @@ export default function CartPage({ initial, note, surface = 'public' }: { surfac
       <dl>
         <div><dt>قیمت کالاها <span className="num">({fa(cart.count)})</span></dt><dd><Amount value={cart.listTotal} currency={cart.currency} /></dd></div>
         {cart.saving > 0 && <div className="is-save"><dt>سود شما از خرید</dt><dd><Amount value={cart.saving} currency={cart.currency} /></dd></div>}
-        <div className="is-total"><dt>جمع سبد خرید</dt><dd><Amount value={cart.itemsTotal} currency={cart.currency} /></dd></div>
+        {cart.bundleOffer && <div className="is-save"><dt>تخفیف {cart.bundleOffer.name}</dt><dd>−<Amount value={cart.bundleOffer.discount} currency={cart.currency} /></dd></div>}
+        <div className="is-total"><dt>جمع سبد خرید</dt><dd><Amount value={cart.itemsTotal - (cart.bundleOffer?.discount ?? 0)} currency={cart.currency} /></dd></div>
       </dl>
       {cart.hasPhysical && cart.freeShipping?.length ? <FreeShippingProgress offers={cart.freeShipping} total={cart.lines.filter(line => line.kind === 'PHYSICAL').reduce((sum, line) => sum + line.lineTotal, 0)} currency={cart.currency} /> : null}
       {cart.hasPhysical && <p className="sx-cart-hint"><StoreIcon name="truck" size={16} />{cart.shippingByAddress ? 'هزینهٔ ارسال بر اساس شهر، وزن و روش ارسال (پست، تیپاکس، پیک…) در مرحلهٔ بعد محاسبه می‌شود' : cart.shipping > 0 ? <>هزینهٔ ارسال: <Amount value={cart.shipping} currency={cart.currency} /> (در مرحلهٔ بعد محاسبه می‌شود)</> : 'ارسال این سفارش رایگان است'}</p>}
@@ -110,7 +111,7 @@ export default function CartPage({ initial, note, surface = 'public' }: { surfac
     </aside>
 
     <div className="sx-cart-sticky" aria-hidden={false}>
-      <div><small>جمع سبد خرید</small><Amount value={cart.itemsTotal} currency={cart.currency} /></div>
+      <div><small>جمع سبد خرید</small><Amount value={cart.itemsTotal - (cart.bundleOffer?.discount ?? 0)} currency={cart.currency} /></div>
       <button type="button" className="sx-btn is-primary" onClick={proceed} disabled={cart.blocked || busy !== null || status === 'loading'} aria-busy={status === 'loading'}>تکمیل سفارش</button>
     </div>
   </div>

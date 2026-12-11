@@ -1450,6 +1450,7 @@ model Product {
 
 /// Named fixed component selections; Store remains the pricing/cart/order owner.
 model ProductBundle {
+  discountBps Int @default(0)
   id Int @id @default(autoincrement())
   productId Int
   name String
@@ -1464,6 +1465,7 @@ model ProductBundle {
 }
 
 model ProductBundleComponent {
+  selectable Boolean @default(false)
   id Int @id @default(autoincrement())
   bundleId Int
   productId Int?
@@ -4279,6 +4281,7 @@ model PasswordReset {
 /// Customer cancellation (before shipping) or return (after delivery) of a store order; refunds go to the wallet.
 model ReturnRequest {
   custodyResolutions ReturnCustodyResolution[]
+  resolution String @default("REFUND")
 
   replacementOrderId Int? @unique
   replacementOrder Order? @relation("ExchangeReplacement", fields: [replacementOrderId], references: [id], onDelete: SetNull)

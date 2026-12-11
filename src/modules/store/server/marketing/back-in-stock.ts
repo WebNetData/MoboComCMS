@@ -1,11 +1,17 @@
 import { db } from '@/platform/database/prisma'
+import type { Prisma } from '@prisma/client'
 import { logEvent } from '@/platform/observability/logger'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { MarketingError, stockAlertAvailable } from '@/modules/store/domain/marketing'
 import { positive } from '@/modules/store/server/marketing/core'
+import { userOpensAudience } from '@/modules/account/server/item-audience'
+import { getStoreSettings } from '@/modules/store/server/catalog'
+import { sellableStock } from '@/modules/store/domain/store'
 
-async function productAvailability(productId: number, variantId: number) {
-  const product = await db.product.findUnique({ where: { id: productId }, include: {
+const NOTICE_ROUND_MS = 24 * 60 * 60 * 1000
+
+async function productAvailability(productId: number, variantId: number, tx: Prisma.TransactionClient = db) {
+  const product = await tx.product.findUnique({ where: { id: productId }, include: {
     variants: { where: { active: true }, select: { id: true, name: true, stock: true } },
     _count: { select: { variants: true } },
   } })
@@ -23,7 +29,7 @@ export async function stockAlertStatus(userId: number, productIdInput: unknown, 
 export async function subscribeStockAlert(userId: number, productIdInput: unknown, variantIdInput: unknown) {
   const productId = positive(productIdInput), variantId = positive(variantIdInput)
   const state = productId ? await productAvailability(productId, variantId) : null
-  if (!state || !state.product.active || state.product.approval !== 'APPROVED') throw new MarketingError('کالا پیدا نشد', 404)
+  if (!state || !state.product.active || state.product.approval !== 'APPROVED' || !await userOpensAudience(state.product.audienceGroups, 'product', userId)) throw new MarketingError('کالا پیدا نشد', 404)
   if (variantId && !state.variant) throw new MarketingError('نوع انتخاب‌شده پیدا نشد', 404)
   if (state.available && (!variantId || state.variant!.stock !== 0)) throw new MarketingError('این کالا هم‌اکنون موجود است', 409, 'IN_STOCK')
   if (await db.stockAlert.count({ where: { userId, notifiedAt: null } }) >= 100) throw new MarketingError('بیش از ۱۰۰ درخواست فعال دارید', 429)
@@ -36,33 +42,51 @@ export async function unsubscribeStockAlert(userId: number, productIdInput: unkn
   return { subscribed: false }
 }
 
-/** Tells everyone waiting for a product (or variant) that is back in stock. */
+/** Send each scarce restock to the oldest eligible requests in rounds. */
 export async function runStockAlerts(limit = 300) {
+  if ((await getStoreSettings()).ordersPaused) return { sent: 0 }
   const pending = await db.stockAlert.findMany({ where: { notifiedAt: null }, orderBy: { id: 'asc' }, take: 2000, select: { productId: true, variantId: true } })
   const keys = [...new Map(pending.map((row) => [`${row.productId}:${row.variantId}`, row])).values()]
+  const since = new Date(Date.now() - NOTICE_ROUND_MS)
   let sent = 0
   for (const key of keys) {
     if (sent >= limit) break
-    const state = await productAvailability(key.productId, key.variantId)
-    if (!state?.available) continue
-    const waiting = await db.stockAlert.findMany({ where: { productId: key.productId, variantId: key.variantId, notifiedAt: null }, orderBy: { id: 'asc' }, take: limit - sent })
-    for (const alert of waiting) {
-      const name = `${state.product.name}${state.variant ? ` (${state.variant.name})` : ''}`
-      try {
-        await createInboxEvent({
-          userId: alert.userId, kind: 'STOCK_BACK', dedupeKey: `stock-back:${alert.id}:${alert.createdAt.getTime()}`,
-          titleFa: `«${name}» موجود شد`, titleEn: `${name} is back in stock`,
-          bodyFa: 'کالایی که منتظرش بودید دوباره موجود شد؛ موجودی ممکن است محدود باشد.', bodyEn: 'The item you were waiting for is back in stock.',
-          href: `/products/${encodeURIComponent(state.product.slug)}`,
-        })
-        const marked = await db.stockAlert.updateMany({ where: { id: alert.id, createdAt: alert.createdAt, notifiedAt: null }, data: { notifiedAt: new Date() } })
-        sent += marked.count
-      } catch (error) {
-        logEvent('warn', 'store.stock_alert_delivery_failed', { alertId: alert.id, error: String(error) })
-      }
-    }
+    try { sent += await notifyStockRound(key, since, limit - sent) }
+    catch (error) { logEvent('warn', 'store.stock_alert_delivery_failed', { productId: key.productId, error: String(error) }) }
   }
   return { sent }
+}
+
+async function notifyStockRound(key: { productId: number; variantId: number }, since: Date, limit: number) {
+  return db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('store-stock-notice'), ${key.productId}::int)`
+    const state = await productAvailability(key.productId, key.variantId, tx)
+    if (!state?.available) return 0
+    const remaining = async (stock: number, variantId?: number) => stock < 0 ? limit : Math.max(0, stock - await tx.stockAlert.count({
+      where: { productId: key.productId, variantId, notifiedAt: { gte: since } },
+    }))
+    const active = state.product.variants
+    const variantStock = !active.length || active.some(variant => variant.stock < 0) ? -1 : active.reduce((sum, variant) => sum + variant.stock, 0)
+    const budget = Math.min(limit, 40, await remaining(sellableStock(state.product.stock, variantStock)), await remaining(state.variant?.stock ?? -1, key.variantId))
+    if (!budget) return 0
+    const waiting = await tx.stockAlert.findMany({ where: { ...key, notifiedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: budget + 30 })
+    let sent = 0
+    for (const alert of waiting) {
+      if (sent === budget) break
+      if (state.product.audienceGroups && !await userOpensAudience(state.product.audienceGroups, 'product', alert.userId)) continue
+      const marked = await tx.stockAlert.updateMany({ where: { id: alert.id, createdAt: alert.createdAt, notifiedAt: null }, data: { notifiedAt: new Date() } })
+      if (!marked.count) continue
+      const name = `${state.product.name}${state.variant ? ` (${state.variant.name})` : ''}`
+      await createInboxEvent({
+        userId: alert.userId, kind: 'STOCK_BACK', dedupeKey: `stock-back:${alert.id}:${alert.createdAt.getTime()}`,
+        titleFa: `«${name}» موجود شد`, titleEn: `${name} is back in stock`,
+        bodyFa: 'کالایی که منتظرش بودید دوباره موجود شد؛ موجودی ممکن است محدود باشد.', bodyEn: 'The item you were waiting for is back in stock.',
+        href: `/products/${encodeURIComponent(state.product.slug)}${state.variant ? `?variant=${state.variant.id}` : ''}`,
+      }, tx)
+      sent++
+    }
+    return sent
+  }, { timeout: 20_000 })
 }
 
 export async function adminStockAlerts() {

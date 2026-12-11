@@ -192,6 +192,7 @@ export async function customerOrder(userId: number, orderId: number) {
   const warranties = await (await import('@/modules/store/server/warranties')).customerWarrantyDevicesForOrder(userId, orderId)
   return {
     ...view,
+    paymentStatus: order.status,
     lines: view.lines.map(line => ({
       ...line,
       warranties: warranties.filter(device => device.orderLineId === line.lineId).map(device => ({

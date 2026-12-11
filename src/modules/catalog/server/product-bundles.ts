@@ -9,8 +9,8 @@ export async function replaceProductBundles(tx: Prisma.TransactionClient, produc
   const existing = await tx.productBundle.findMany({ where: { productId }, include: { components: true } })
   const owned = new Map(existing.map(bundle => [bundle.id, bundle]))
   if (definitions.some(bundle => bundle.id !== undefined && !owned.has(bundle.id))) throw Error('Bundle does not belong to this product')
-  const known = new Set(existing.flatMap(bundle => bundle.components.map(component => `${bundle.id}:${component.productId}:${component.variantKey}`)))
-  const fresh = definitions.flatMap(bundle => bundle.components.filter(component => !known.has(`${bundle.id}:${component.productId}:${component.variantId || 0}`)))
+  const known = new Set(existing.flatMap(bundle => bundle.components.map(component => `${bundle.id}:${component.productId}:${component.variantKey}:${component.selectable}`)))
+  const fresh = definitions.flatMap(bundle => bundle.components.filter(component => bundle.discountBps || !known.has(`${bundle.id}:${component.productId}:${component.variantId || 0}:${!!component.selectable}`)))
   if (fresh.length) {
     if (!await isStoreEnabled()) throw Error('Store is unavailable')
     const ids = [...new Set(fresh.map(component => component.productId))]
@@ -20,18 +20,21 @@ export async function replaceProductBundles(tx: Prisma.TransactionClient, produc
       const product = byId.get(component.productId)
       // Editors may compose their own unpublished anchor without exposing it.
       if (!product || (product.id !== productId && !isPublicProduct(product))) throw Error('Bundle public product not found')
+      if ((component.selectable || definitions.some(bundle => bundle.discountBps && bundle.components.includes(component))) &&
+          (product.kind !== 'PHYSICAL' || product.sellerId !== null || product.openAmount || product.pricingMode !== 'FIXED')) throw Error('Bundle choices and discounts require fixed-price physical items from the store')
+      if (component.selectable && !product.variants.length) throw Error('Select a product with active variants')
       if (component.variantId ? !product.variants.some(variant => variant.id === component.variantId) : product.variants.length > 0) throw Error('Select an active bundle product variant')
     }
   }
   const kept = definitions.flatMap(bundle => bundle.id === undefined ? [] : [bundle.id])
   await tx.productBundle.deleteMany({ where: { productId, id: { notIn: kept } } })
   for (const [position, definition] of definitions.entries()) {
-    const data = { name: definition.name, nameEn: definition.nameEn, active: definition.active, position }
+    const data = { name: definition.name, nameEn: definition.nameEn, active: definition.active, discountBps: definition.discountBps ?? 0, position }
     const bundle = definition.id === undefined
       ? await tx.productBundle.create({ data: { ...data, productId } })
       : await tx.productBundle.update({ where: { id: definition.id }, data })
     await tx.productBundleComponent.deleteMany({ where: { bundleId: bundle.id } })
-    await tx.productBundleComponent.createMany({ data: definition.components.map((component, position) => ({ bundleId: bundle.id, productId: component.productId, variantKey: component.variantId || 0, quantity: component.quantity, position })) })
+    await tx.productBundleComponent.createMany({ data: definition.components.map((component, position) => ({ bundleId: bundle.id, productId: component.productId, variantKey: component.variantId || 0, quantity: component.quantity, selectable: !!component.selectable, position })) })
   }
 }
 

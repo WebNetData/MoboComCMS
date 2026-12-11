@@ -11,6 +11,7 @@ export function settledStoreInvoices(since: Date, now: Date, tag?: string) {
       AND o."checkoutCampaign" IS NOT NULL AND (${tag} = '' OR o."checkoutCampaign" = ${tag})`
   return Prisma.sql`
     SELECT o.id AS "orderId", o."checkoutCampaign" AS campaign, i.currency, i."totalMinor" AS gross, i."taxMinor" AS tax,
+      i.id AS "invoiceId", i.number AS invoice, i."paidAt", i."discountMinor", i."walletAppliedMinor",
       CASE WHEN i.status = 'REFUNDED' THEN i."totalMinor" ELSE COALESCE(r.amount, 0) + COALESCE(p.amount, 0) END AS refund,
       COALESCE(r.restocked, false) AS restocked
     FROM "Invoice" i JOIN "Order" o ON o.id = i."orderId"

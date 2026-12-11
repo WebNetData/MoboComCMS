@@ -17,6 +17,7 @@ export type CartLine = {
 export type Cart = {
   token: string; lines: CartLine[]; count: number; currency: string; itemsTotal: number; listTotal: number; saving: number
   shipping: number; total: number; hasPhysical: boolean; blocked: boolean; shippingByAddress?: boolean; waiting?: number; overLimit?: number
+  bundleOffer?: { name: string; discount: number; amountMinor: string }
   /** Open free-shipping offers: the minimum in the cart's currency and the place it applies to. */
   freeShipping?: { id: string; label: string; place: string; min: number }[]
 }
@@ -48,7 +49,7 @@ export const loadCart = () => call('GET')
 /** `extra`: what the product asks its buyer (answers by field key) and a typed foreign amount. */
 export type CartExtra = { inputs?: Record<string, string>; openAmount?: { amount: string; currency: string }; separateAccount?: boolean; requestKey?: string }
 export const addToCart = (productId: number, variantId: number | null, quantity = 1, extra?: CartExtra) => call('POST', { productId, variantId, quantity, ...extra })
-export const addBundleToCart = (bundleId: number) => call('POST', { bundleId })
+export const addBundleToCart = (bundleId: number, bundleSelection?: Record<number, number>) => call('POST', { bundleId, bundleSelection })
 export const setLineQuantity = (lineId: number, quantity: number) => call('PATCH', { lineId, quantity })
 export const emptyCart = () => call('DELETE')
 

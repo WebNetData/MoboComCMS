@@ -82,3 +82,36 @@ CSV encoding, filtered demand and product totals. In the local browser the
 workdesk rendered with the dashboard statistics request held open and stayed
 mounted when that request failed. The campaign, demand and Store controls also
 passed in the desktop browser against their local APIs.
+
+## Store customer journey
+
+- The storefront shows stock for the current variant. A public physical product
+  can quote a single unit by province and city using Shipping's tariff rules.
+  Delivery appointments and the amount payable use the address and basket in
+  checkout. A collect carrier identifies the freight due at delivery and any
+  service fees due at purchase.
+- Store search normalizes Persian letters, joiners and digits and matches
+  English names, brands and product SKUs. Category facets count matching
+  combinations on an individual active variant. An availability filter
+  requires that variant to be purchasable. Comparison shows regular prices,
+  active variant options and condition and warranty facts.
+- The default public variant, Product structured data and partner feeds use
+  the same regular online offer. An in-stock variant takes precedence over a
+  cheaper sold-out one. Public offers exclude restricted and variable-price
+  products. The page labels preorders and shows the configured return policy.
+  Torob and Emalls feeds skip preorders and keep their current availability and
+  currency formats.
+- The customer's physical order page uses the existing payment, fulfillment,
+  parcel, pickup and returns records. It shows partial delivery and the next
+  action, including a link to the pickup code, shipment, payment or return.
+
+The change uses the current database schema. Reverting the source changes
+restores the previous storefront, feeds and order view.
+
+Verification ran on a disposable PostgreSQL database owned by a non-superuser.
+The customer-journey, feed, shipping simulator and shipping checkout suites
+passed. The checkout suite covers ownership, stale tariffs, exact totals and
+replay. Edge verified the product variants, exact structured price, destination
+quote, bilingual search, comparison, split shipment and checkout summary on the
+existing local application. The estimate and tracking panels passed scoped axe
+checks at 390 px and 1440 px, and the checkout summary passed at 390 px.

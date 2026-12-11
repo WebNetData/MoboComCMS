@@ -15,6 +15,7 @@ type Request = {
 type View = Request & {
   exchange?: { replacementOrderId: number | null; refundMinor: string; replacementTotalMinor: string | null; replacementInvoice: string; replacementLines: { name: string; variantName: string; quantity: number }[] } | null
   refundMethod?: string;
+  resolution?: 'REFUND' | 'EXCHANGE';
   order: { customerName?: string; customerPhone?: string; id: number; status: string; fulfilment: string; deliveredAt: string | null; total: number; refunded: number; remaining: number; invoiceNumber: string; customer: { id: number; name: string; email: string; phone: string } | null }
   history: Request[]
 }
@@ -52,6 +53,7 @@ export default function ReturnDetailPage() {
           <header className="sa-card-head"><h2>درخواست مشتری</h2><span className={`sa-state ${RETURN_TONE[data.status] || ''}`}>{data.statusLabel}</span></header>
           <dl className="rt-facts">
             <div><dt>نوع</dt><dd>{data.kindLabel}</dd></div>
+            {data.kind === 'RETURN' && <div><dt>انتخاب مشتری</dt><dd>{data.resolution === 'EXCHANGE' ? 'تعویض در صورت تأیید' : 'بازپرداخت'}</dd></div>}
             <div><dt>دلیل</dt><dd>{data.reasonLabel}</dd></div>
             <div><dt>ثبت</dt><dd>{faDate(data.createdAt, true)}</dd></div>
             <div><dt>مبلغ درخواستی</dt><dd><Money value={data.requested} currency={data.currency} /></dd></div>

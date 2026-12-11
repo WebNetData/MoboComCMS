@@ -5,6 +5,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { LocationError } from '@/modules/catalog/server/locations'
 import { cancelPurchase, createPurchase, listPurchases, purchasableItem, purchaseDetail, receivePurchase } from '@/modules/catalog/server/purchasing'
+import { planStockPurchases } from '@/modules/catalog/server/supply-planning'
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } })
 const failure = (error: unknown) => {
@@ -18,6 +19,7 @@ export async function GET_purchases(req: NextRequest) {
   if ('response' in guard) return guard.response
   try {
     const params = req.nextUrl.searchParams
+    if (params.get('view') === 'supply') return reply(await planStockPurchases(params.get('leadDays')))
     if (params.has('product')) return reply({ item: await purchasableItem(params.get('product'), params.get('variant')) })
     if (params.has('purchase')) return reply(await purchaseDetail(params.get('purchase')))
     return reply(await listPurchases(Number(params.get('page')) || 1, {

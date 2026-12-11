@@ -5,6 +5,7 @@ import type { StoreCheckoutDevice } from '@/modules/analytics/domain/store-funne
 import { validateGiftOrder } from '@/modules/store/domain/gift-order'
 import { getStoreSettings } from '@/modules/store/server/catalog'
 import { assertDestinationSalesOpen, assertStoreAcceptsOrders, destinationPauseNotice } from '@/modules/store/server/order-acceptance'
+import { bundleDiscount } from '@/modules/store/server/bundle-discount'
 import { db } from '@/platform/database/prisma'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { isPublishedProduct } from '@/modules/catalog/domain/product-publication'
@@ -422,6 +423,14 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   if (quotation) { amountMinor -= discountMinor; amount = legacyNumber(amountMinor, currency) }
   let promotion: Awaited<ReturnType<typeof db.promotion.findUnique>> = null
   const code = promotionCode(command.discountCode)
+  const canBundle = !code && !quotation && !!cartLines && orderLines.length > 1
+  const bundle = canBundle ? await bundleDiscount(orderLines) : null
+  if (bundle) {
+    discountMinor = bundle.amount
+    amountMinor -= discountMinor
+    amount = legacyNumber(amountMinor, currency)
+    meta = { ...meta, bundleId: bundle.id, bundleName: bundle.name }
+  }
   // A typed foreign amount is money passed on, not a margin: a discount code does not cut into it.
   if (code && formSubmissionId) return fail(409, 'PROMOTION_NOT_APPLICABLE', 'کد تخفیف روی پرداخت فرم اعمال نمی‌شود')
   if (code && (hostingProductId || hostingRenewServiceId || hostingAddon || domainOrder || domainRenew)) return fail(409, 'PROMOTION_NOT_APPLICABLE', 'کد تخفیف فعلاً روی میزبانی و سرور اعمال نمی‌شود')
@@ -622,6 +631,10 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       if (productId) await assertStoreAcceptsOrders(tx)
       if (command.lines) await assertAccountCheckoutLines(tx, command.userId, command.lines, { claim: true })
       await assertDestinationSalesOpen(tx, orderLines)
+      if (canBundle) {
+        const fresh = await bundleDiscount(orderLines, tx)
+        if (fresh?.id !== bundle?.id || fresh?.amount !== bundle?.amount) throw new StoreError('شرایط تخفیف بسته تغییر کرد. سفارش را دوباره بررسی کنید.', 409, 'REVIEW_CHANGED')
+      }
       if (deposit) {
         if (!gateway?.id) throw new StoreError('روش پرداخت ماندهٔ این سفارش آماده نیست', 409, 'DEPOSIT_GATEWAY_UNAVAILABLE')
         await tx.$queryRaw`SELECT id FROM "Gateway" WHERE id = ${gateway.id} FOR UPDATE`

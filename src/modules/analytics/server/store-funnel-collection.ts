@@ -32,11 +32,18 @@ function collectionFailed(stage: StoreFunnelStage, error: unknown) {
   logEvent('error', 'analytics.collection_failed', { phase: `store-funnel-${stage}`, errorName: error instanceof Error ? error.name : 'unknown' })
 }
 
-export async function recordStoreProductStages(stage: 'cart' | 'review', headers: Headers, productIds: readonly number[]) {
+export async function recordStoreProductStages(stage: Exclude<StoreFunnelStage, 'view'>, headers: Headers, productIds: readonly number[]) {
+  if (headers.get('dnt') === '1' || headers.get('sec-gpc') === '1') return
   try {
     const device = await storeCheckoutDevice(headers)
     if (device) await bumpStoreProducts(tehranDay(), device, stage, productIds)
   } catch (error) { collectionFailed(stage, error) }
+}
+
+export async function recordStoreVariant(headers: Headers, productId: unknown) {
+  if (typeof productId !== 'number' || !Number.isSafeInteger(productId) || productId <= 0 || productId > 2147483647) return
+  if (!await db.product.findFirst({ where: { id: productId, ...publicProductWhere, access: 'PUBLIC', variants: { some: { active: true } } }, select: { id: true } })) return
+  await recordStoreProductStages('variant', headers, [productId])
 }
 
 export async function storeCheckoutCampaign(value: unknown, headers: Headers): Promise<string | null> {

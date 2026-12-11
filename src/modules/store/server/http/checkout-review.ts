@@ -46,7 +46,11 @@ export async function POST_review(req: NextRequest) {
     }
     const result = await previewStoreCheckout(command, previewGuestToken)
     if (!result.ok) return reply({ error: result.message, code: result.code }, result.status)
-    await recordStoreProductStages('review', req.headers, command.lines?.map(line => line.productId) ?? [command.productId!])
+    const productIds = command.lines?.map(line => line.productId) ?? [command.productId!]
+    await Promise.all([
+      recordStoreProductStages('review', req.headers, productIds),
+      command.carrierId ? recordStoreProductStages('shipping', req.headers, productIds) : undefined,
+    ])
     return reply({ review: result.data })
   } catch (error) {
     if (req.signal.aborted) return reply({ error: 'بازبینی بسته شد' }, 499)

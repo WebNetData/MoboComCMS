@@ -15,6 +15,7 @@ import { requestOtp, verifyOtp, SmsError } from '@/modules/sms/server/sms'
 import { MarketingError } from '@/modules/store/domain/marketing'
 import { readCounterSale } from '@/modules/store/domain/counter-sales'
 import { storeSalesReport } from '@/modules/store/server/reports'
+import { orderContributionReport } from '@/modules/store/server/order-contribution'
 import { readProductMarginFilter } from '@/modules/store/domain/product-margin-filter'
 import { productMarginCsv } from '@/modules/store/server/sales-ledger-report'
 import { FormsError } from '@/modules/forms/domain/forms'
@@ -60,6 +61,9 @@ export async function GET_counter(req: NextRequest) {
     if(params.has('repair'))return reply({repair:await repairForInvoice(Number(params.get('repair')),await repairActor(req,guard.admin.id))})
     if(params.has('labels')){const id=Number(params.get('product'));if(params.has('product')&&(!Number.isSafeInteger(id)||id<=0||id>2_147_483_647))throw new StoreError('محصول معتبر نیست');return reply({labels:await productLabels(params.get('q')||'',id||undefined)})}
     if (report) {
+      if (params.get('report') === 'order-contribution') return reply(await orderContributionReport(
+        Number(params.get('days') || 30), Number(params.get('page') || 1), Number(params.get('order') || 0),
+      ))
       const filter = readProductMarginFilter(params)
       if (!filter) throw new StoreError('فیلتر گزارش کالا معتبر نیست', 422)
       const result = await storeSalesReport(Number(params.get('days') || 30), new Date(), filter)

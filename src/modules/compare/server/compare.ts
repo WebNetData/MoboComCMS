@@ -10,6 +10,8 @@ import { attributeFieldsForCategory, parseJson } from '@/modules/catalog/server/
 import { deliversInstantly } from '@/modules/store/domain/digital-codes'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
+import { getStoreSettings } from '@/modules/store/server/catalog'
+import { publicProductOffer } from '@/modules/store/server/public-offer'
 
 /**
  * Side-by-side comparison of up to four items of one type. Each row is a label
@@ -118,21 +120,26 @@ export async function compareItems(refs: ItemRef[]): Promise<Comparison | null> 
       ...dimensionRows,
     )
   } else if (type === 'product') {
-    const products = await db.product.findMany({ where: { id: { in: ids }, ...publicProductWhere }, include: { category: { select: { name: true } }, variants: { where: { active: true }, select: { priceMinor: true } } } })
+    const [products, settings] = await Promise.all([
+      db.product.findMany({ where: { id: { in: ids }, ...publicProductWhere }, include: { category: { select: { name: true } }, variants: { orderBy: { id: 'asc' } } } }),
+      getStoreSettings(),
+    ])
     const map = new Map(products.map((r) => [r.id, r]))
     const p = ids.map((id) => map.get(id))
     const reviews = await db.productReview.groupBy({ by: ['productId'], where: { productId: { in: ids }, status: 'APPROVED' }, _avg: { rating: true }, _count: true })
     const reviewOf = (id: number) => reviews.find((r) => r.productId === id)
-    const priceMinor = (r: (typeof products)[number] | undefined) => (r ? (r.variants.length ? r.variants.reduce((min, v) => (v.priceMinor < min ? v.priceMinor : min), r.variants[0].priceMinor) : r.priceMinor) : null)
-    const sameCurrency = new Set(p.map((r) => r?.currency)).size === 1
+    const now = new Date()
+    const offers = p.map(product => product && publicProductOffer(product, settings.ordersPaused, now))
+    const fixed = p.map((product, index) => product?.pricingMode === 'FIXED' && !product.openAmount ? offers[index] : undefined)
+    const sameCurrency = new Set(fixed.flatMap(offer => offer?.available ? [offer.currency] : [])).size === 1
     rows.push(
       {
         label: 'قیمت', better: sameCurrency ? 'low' : undefined,
-        values: p.map((r) => { const minor = priceMinor(r); return r && minor !== null ? `${r.variants.length > 1 ? 'از ' : ''}${formatMoney(minor, normalizeCurrency(r.currency), 'fa-IR')}` : '—' }),
-        numbers: sameCurrency ? p.map((r) => { const minor = priceMinor(r); return minor === null ? null : Number(minor) }) : undefined,
+        values: fixed.map((offer, index) => offer ? `${(p[index]?.variants.filter(variant => variant.active).length ?? 0) > 1 && offer.available ? 'از ' : ''}${formatMoney(offer.unitMinor, offer.currency, 'fa-IR')}` : '—'),
+        numbers: sameCurrency ? fixed.map(offer => offer?.available && offer.unitMinor <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(offer.unitMinor) : null) : undefined,
       },
       row('قیمت ویژهٔ VIP', p.map((r) => (r && r.memberPriceMinor > 0n ? formatMoney(r.memberPriceMinor, normalizeCurrency(r.currency), 'fa-IR') : ''))),
-      row('موجودی', p.map((r) => (!r ? '' : r.kind !== 'PHYSICAL' ? (deliversInstantly(r) ? 'تحویل آنی' : r.digitalMode === 'CODES' ? 'ناموجود' : 'تحویل دیجیتال') : r.stock > 0 ? `${fa(r.stock)} عدد` : 'ناموجود'))),
+      row('موجودی', p.map((product, index) => !product ? '' : !offers[index]?.available ? 'فعلاً قابل سفارش نیست' : offers[index]?.preorder ? 'پیش‌سفارش' : product.kind === 'PHYSICAL' ? 'موجود' : deliversInstantly(product) ? 'تحویل آنی' : 'تحویل دیجیتال')),
       row('نوع', p.map((r) => (r?.kind === 'PHYSICAL' ? 'کالای فیزیکی' : r ? 'محصول دیجیتال' : ''))), row('دسته', p.map((r) => r?.category?.name)),
       row('وضعیت کالا', p.map(r => r?.kind === 'PHYSICAL' ? ({ NEW: 'نو', OPEN_BOX: 'جعبه‌باز', USED: 'کارکرده', REFURBISHED: 'بازسازی‌شده' } as Record<string, string>)[r.condition] || '' : ''), { group: 'وضعیت و ضمانت' }),
       row('درجهٔ ظاهری', p.map(r => r?.kind === 'PHYSICAL' && r.condition !== 'NEW' ? r.conditionGrade : ''), { group: 'وضعیت و ضمانت' }),
@@ -144,10 +151,11 @@ export async function compareItems(refs: ItemRef[]): Promise<Comparison | null> 
       numeric('علاقه‌مندی', ids.map((id) => rating(id)?.favorites || 0), 'high'),
     )
     // Specification rows: union of the attribute fields of every compared category.
-    const fields = new Map<string, string>()
-    for (const product of p) if (product) for (const field of await attributeFieldsForCategory(product.categoryId).catch(() => [])) if (!fields.has(field.key)) fields.set(field.key, field.label)
+    const fields = new Map<string, { label: string; variant: boolean }>()
+    for (const product of p) if (product) for (const field of await attributeFieldsForCategory(product.categoryId).catch(() => [])) if (!fields.has(field.key)) fields.set(field.key, field)
     const specs = p.map((r) => parseJson<Record<string, string>>(r?.specifications, {}))
-    for (const [key, label] of fields) rows.push({ ...row(label, specs.map((spec) => spec[key])), group: 'مشخصات' })
+    const variants = p.map(product => product?.variants.filter(variant => variant.active).map(variant => parseJson<Record<string, string>>(variant.attributes, {})) ?? [])
+    for (const [key, field] of fields) rows.push({ ...row(field.label, specs.map((spec, index) => field.variant ? [...new Set(variants[index].map(value => value[key]).filter(Boolean))].join('، ') : spec[key])), group: field.variant ? 'گزینه‌های محصول' : 'مشخصات' })
   }
 
   return {

@@ -11,14 +11,21 @@ import { logEvent } from '@/platform/observability/logger'
 import { currentAdminHasPermission } from '@/modules/identity/server/access'
 import { storeCampaignReport } from '@/modules/analytics/server/store-campaign-report'
 import { demandPriority } from '@/modules/analytics/server/demand-priority'
+import { recordStoreVariant, storeCheckoutDevice } from '@/modules/analytics/server/store-funnel-collection'
 
 /** POST /api/analytics/collect — text/plain JSON { p: path, r: referrer, u: utm_source } from sendBeacon. */
 export async function POST_collect(req: NextRequest) {
   if (!rateLimitHit(`analytics:${clientIp(req.headers)}`, 120, 60_000).ok) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   const text = (await req.text().catch(() => '')).slice(0, 2000)
-  let body: { p?: unknown; r?: unknown; u?: unknown; e?: unknown } = {}
+  let body: { p?: unknown; r?: unknown; u?: unknown; e?: unknown; product?: unknown } = {}
   try { body = JSON.parse(text) } catch { return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } }) }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+  if (body.e === 'store.variant') {
+    if (await storeCheckoutDevice(req.headers)) await recordStoreVariant(req.headers, body.product).catch(error => {
+      logEvent('error', 'analytics.collection_failed', { phase: 'store-variant', errorName: error instanceof Error ? error.name : 'unknown' })
+    })
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+  }
   if (body.e === 'store.cart' || body.e === 'store.checkout') {
     await recordStoreFunnelEvent(body.e === 'store.cart' ? 'cart' : 'checkout', req.headers).catch(error => {
       logEvent('error', 'analytics.collection_failed', { phase: 'store-funnel', errorName: error instanceof Error ? error.name : 'unknown' })

@@ -8,6 +8,11 @@ type Filter = 'all' | CatalogQualityIssue
 const ISSUE_LABEL: Record<CatalogQualityIssue, string> = {
   photo: 'عکس محصول ثبت نشده', specifications: 'مشخصات ناقص است', price: 'قیمت معتبر ندارد',
   variants: 'گونه‌های الزامی ثبت نشده‌اند', health: 'گزارش سلامت کالای کارکرده یا بازسازی‌شده ثبت نشده', warranty: 'وضعیت ضمانت ثبت نشده',
+  variantPhoto: 'حداقل یک طرح فعال تصویر اختصاصی ندارد', variantPrice: 'حداقل یک طرح فعال قیمت معتبر ندارد', feed: 'تصویر اصلی برای خوراک فروشگاه ثبت نشده',
+}
+const sections: Record<CatalogQualityIssue, string> = {
+  photo: 'media', specifications: 'attributes', price: 'pricing', variants: 'attributes',
+  health: 'inventory', warranty: 'inventory', variantPhoto: 'attributes', variantPrice: 'attributes', feed: 'media',
 }
 const PAGE_SIZE = 50
 
@@ -56,14 +61,14 @@ export default function ProductQualityPanel() {
     <p className="muted">موارد ناقص را بازبینی و دستی اصلاح کنید؛ هیچ تغییری به‌صورت خودکار انجام نمی‌شود. فیلتر روی موارد بارگذاری‌شده اعمال می‌شود.</p>
     <p><Link className="sa-link" href="/admin/store/products">اصلاح گروهی قیمت، دسته و برند در مدیریت محصولات</Link></p>
     <div className="sa-grid" role="group" aria-label="فیلترهای تکمیل اطلاعات">
-      {(['all', 'photo', 'specifications', 'price', 'variants', 'health', 'warranty'] as const).map(key => <button key={key} type="button" className={`btn ${filter === key ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === 'all' ? 'همهٔ موارد' : ISSUE_LABEL[key]}</button>)}
+      {(['all', ...Object.keys(ISSUE_LABEL)] as Filter[]).map(key => <button key={key} type="button" className={`btn ${filter === key ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === 'all' ? 'همهٔ موارد' : ISSUE_LABEL[key]}</button>)}
     </div>
     {loading && <p role="status" className="muted">در حال بررسی محصولات…</p>}
     {!loading && !error && total === 0 && <p role="status" className="muted">هنوز محصولی برای بررسی ثبت نشده است.</p>}
     {error && <div role="alert"><p>دریافت گزارش کیفیت انجام نشد.</p><button type="button" className="btn btn-secondary" onClick={() => nextAfter !== null && rows.length ? void loadMore() : setAttempt(value => value + 1)}>تلاش دوباره</button></div>}
     {!loading && rows.length > 0 && <p role="status" className="muted">{rows.length.toLocaleString('fa-IR')} محصول از {total.toLocaleString('fa-IR')} محصول بارگذاری شده است.</p>}
     {!loading && rows.length > 0 && !visible.length && <p role="status" className="muted">در موارد بارگذاری‌شده موردی برای این فیلتر پیدا نشد.</p>}
-    {visible.length > 0 && <ul className="sa-list">{visible.map(row => <li key={row.id}><div className="sa-card-head"><div className="sa-grow"><b>{row.name}</b><small dir="ltr">{row.slug}</small></div><Link className="btn btn-secondary" href={row.editHref}>ویرایش</Link></div><ul>{row.issues.map(issue => <li key={issue}>{ISSUE_LABEL[issue]}</li>)}</ul></li>)}</ul>}
+    {visible.length > 0 && <ul className="sa-list">{visible.map(row => <li key={row.id}><div className="sa-card-head"><div className="sa-grow"><b>{row.name}</b><small dir="ltr">{row.slug}</small></div><Link className="btn btn-secondary" href={row.editHref}>ویرایش</Link></div><ul>{row.issues.map(issue => <li key={issue}><Link className="sa-link" href={`${row.editHref}#sa-${sections[issue]}`}>{ISSUE_LABEL[issue]}</Link></li>)}</ul></li>)}</ul>}
     {nextAfter !== null && !loading && <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? 'در حال بارگذاری…' : `بارگذاری ${PAGE_SIZE} محصول دیگر`}</button>}
     {!loading && nextAfter === null && rows.length > 0 && <small className="muted">همهٔ {total.toLocaleString('fa-IR')} محصول تا شناسهٔ {throughId?.toLocaleString('fa-IR')} بررسی شدند.</small>}
   </section>

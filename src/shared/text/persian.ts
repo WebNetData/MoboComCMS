@@ -12,6 +12,7 @@ const CHAR_MAP: Record<string, string> = {
   'ي': 'ی', 'ى': 'ی', 'ئ': 'ی', 'ك': 'ک', 'ة': 'ه', 'ۀ': 'ه', 'ؤ': 'و',
   'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا',
 }
+export const PERSIAN_SEARCH_LETTERS = { from: Object.keys(CHAR_MAP).join(''), to: Object.values(CHAR_MAP).join('') }
 
 // Harakat, tanween, shadda, sukun, superscript alef and tatweel.
 const DIACRITICS = /[ً-ٰٟـ]/g

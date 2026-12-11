@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import Link from '@/components/AppLink'
 
 type Result = { recorded: boolean; status: 'COMPATIBLE' | 'INCOMPATIBLE' | 'CONDITIONAL' | null; note: string; deviceModel?: string }
 
@@ -34,5 +35,6 @@ export default function DeviceCompatibilityLookup({ slug, isFa }: { slug: string
       <p><b>{result.status === 'COMPATIBLE' ? (fa ? 'سازگار' : 'Compatible') : result.status === 'INCOMPATIBLE' ? (fa ? 'ناسازگار' : 'Incompatible') : (fa ? 'سازگار با شرط' : 'Conditional')}</b>{result.deviceModel && ` · ${result.deviceModel}`}</p>
       {result.note && <p>{result.note}</p>}
     </div>}
+    {result && <p><Link className="sx-link" href={`/products?kind=PHYSICAL&model=${encodeURIComponent(model.trim())}`}>{fa ? 'دیدن همهٔ کالاهای تأییدشده برای این مدل' : 'Find products verified for this model'}</Link></p>}
   </section>
 }

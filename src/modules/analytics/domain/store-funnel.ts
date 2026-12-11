@@ -4,7 +4,7 @@ export const STORE_FUNNEL_DIMENSION = 'store-funnel-products'
 
 export type StoreCheckoutDevice = Agent['device']
 export type StoreFunnelDevice = 'all' | 'unknown' | StoreCheckoutDevice
-export type StoreFunnelStage = 'view' | 'cart' | 'review'
+export type StoreFunnelStage = 'view' | 'variant' | 'cart' | 'address' | 'shipping' | 'review'
 export const STORE_FUNNEL_RANKS = { views: 'بازدید', cartAdds: 'افزودن به سبد', reviews: 'بازبینی نهایی', paidInvoices: 'فاکتور پرداخت‌شده' } as const
 export type StoreFunnelRank = keyof typeof STORE_FUNNEL_RANKS
 export type StoreFunnelInput = { device: StoreFunnelDevice; query: string; page: number; rank?: StoreFunnelRank }
@@ -12,7 +12,10 @@ export type StoreFunnelProduct = {
   productId: number
   name: string
   views: number
+  variants: number
   cartAdds: number
+  addresses: number
+  shippingChoices: number
   reviews: number
   paidInvoices: number
 }
@@ -23,7 +26,7 @@ export type StoreFunnelReport = StoreFunnelInput & { days: number; products: Sto
 
 export const STORE_FUNNEL_DEVICES: readonly StoreFunnelDevice[] = ['all', 'desktop', 'mobile', 'tablet', 'unknown']
 export const STORE_CHECKOUT_DEVICES: readonly StoreCheckoutDevice[] = ['desktop', 'mobile', 'tablet']
-export const STORE_FUNNEL_STAGES: readonly StoreFunnelStage[] = ['view', 'cart', 'review']
+export const STORE_FUNNEL_STAGES: readonly StoreFunnelStage[] = ['view', 'variant', 'cart', 'address', 'shipping', 'review']
 
 export function storeFunnelDimension(stage: StoreFunnelStage, device: StoreCheckoutDevice) {
   return `${STORE_FUNNEL_DIMENSION}:${device}:${stage}`
