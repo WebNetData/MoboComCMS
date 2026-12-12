@@ -1,3 +1,12 @@
+## 1.7.42 — Nova, Cloud navigation and payment accounts (2026-12-12)
+
+- Nova adds a magazine layout, nine illustrated section backgrounds and an adjustable page width. Menus, Persian search, sorting, music controls and image previews have been updated.
+- One optional Cloud hostname serves the overview, hosting, servers and domains. Existing main-site links and private account routes remain available.
+- Platform administrators can manage SMS confirmation per account and assign a destination card per merchant terminal. Removing an account preserves financial history.
+- Includes two PostgreSQL migrations for bank account controls and removal. Review outstanding receipts and assigned cards before removing an account.
+
+[Operator notes](docs/releases/1.7.42.md).
+
 ## 1.7.41 — Nova, multilingual publishing and store improvements (2026-12-12)
 
 - Adds MoboCom Nova with new section layouts, navigation, searchable mega menus and a responsive reading frame.
