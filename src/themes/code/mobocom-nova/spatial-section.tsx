@@ -22,31 +22,36 @@ export default function SpatialSectionLayout({ section, fa, artwork, children, h
   const art = artwork?.src && <img src={themeImage(artwork.src, 720)} srcSet={themeImageSet(artwork.src, 720)}
     sizes="(max-width: 700px) 87vw, 520px" alt="" width={720} height={500} fetchPriority="high" />
   const Heading = replacesHeading ? 'h1' : 'p'
+  const destinations: { href: string; label: string }[] = space.links.map(link => ({
+    href: link[2], label: action?.href === link[2] ? action.label : link[language],
+  }))
+  if (action && !destinations.some(link => link.href === action.href)) destinations.unshift(action)
   return <div className="nova-space" data-nova-space={section}>
-    <header className="nova-space-stage">
+    <header className="nova-pavilion" data-has-art={!!art}>
       <SpatialLight />
-      <div className="nova-space-copy">
-        <Link className="nova-space-location" href={space.path}>
+      <div className="nova-pavilion-copy">
+        <Link className="nova-pavilion-location" href={space.path}>
           <Icon name={space.icon} size={19} /><span>{label}</span>
         </Link>
-        <Heading className="nova-space-title">{heading || space.headline[language]}</Heading>
+        <Heading className="nova-pavilion-title">{heading || space.headline[language]}</Heading>
         {description && <p className="nova-space-description">{description}</p>}
         {feature && <div className="nova-space-feature">{feature}</div>}
-        <nav className="nova-space-dock" aria-label={fa ? 'مسیرهای اصلی ' + label : label + ' destinations'}>
-          {action && <Link href={action.href}>{action.label}<Icon name="arrow" size={14} /></Link>}
-          {space.links.map(link => <Link key={link[2]} href={link[2]}>{link[language]}<Icon name="arrow" size={14} /></Link>)}
-        </nav>
       </div>
-      <div className="nova-space-art">
-        <div className="nova-space-plane" aria-hidden="true"><div className="nova-space-plane-inner" /><div className="nova-space-signal"><i /><i /><i /></div></div>
-        {art && <div className="nova-space-artwork">
-          <span className="nova-space-art-fallback" aria-hidden="true"><Icon name={space.icon} size={72} /></span>
+      <nav className="nova-pavilion-dock" aria-label={fa ? 'مسیرهای اصلی ' + label : label + ' destinations'}>
+        {destinations.map(({ href, label }) => <Link key={href} href={href} className={action?.href === href ? 'nova-pavilion-action' : undefined}>
+          <span>{label}</span><Icon name="arrow" className="nova-directional" size={16} />
+        </Link>)}
+      </nav>
+      <div className="nova-pavilion-view">
+        <div className="nova-pavilion-art">
+          <span className="nova-pavilion-emblem" aria-hidden="true"><Icon name={space.icon} size={72} /></span>
           {art}
-        </div>}
-        {!art && !stats?.length && <span className="nova-space-emblem" aria-hidden="true"><Icon name={space.icon} size={82} /></span>}
-        {stats?.length ? <dl className="nova-space-stats">{stats.map(stat => <div key={stat.label}><dt>{stat.label}</dt><dd>{stat.value}</dd></div>)}</dl> : null}
-        {artTitle && artwork?.href && <Link href={artwork.href} className="nova-space-art-link"><span dir="auto">{artTitle}</span><Icon name="arrow" size={16} /></Link>}
+        </div>
+        {artTitle && artwork?.href && <Link href={artwork.href} className="nova-pavilion-caption">
+          <span dir="auto">{artTitle}</span><Icon name="arrow" className="nova-directional" size={16} />
+        </Link>}
       </div>
+      {stats?.length ? <dl className="nova-pavilion-stats">{stats.map(stat => <div key={stat.label}><dt>{stat.label}</dt><dd>{stat.value}</dd></div>)}</dl> : null}
     </header>
     <div className="nova-space-content">{contentIntro}{children}</div>
   </div>

@@ -44,9 +44,9 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
       main.scrollIntoView({ block: 'start' })
     }}>{fa ? 'رفتن به محتوای اصلی' : 'Skip to content'}</a>
     <div className="demo-announcement"><ThemePluginOutlet slot="site.before-header" site={site} locale={locale} /></div>
-    <header className="nova-masthead nova-command">
-      <div className="nova-command-identity"><Brand /></div>
+    <header className="nova-masthead nova-command nova-orbit">
       <div className="nova-masthead-row">
+        <div className="nova-orbit-brand"><Brand /></div>
         {search && <div className="nova-header-search"><ThemeSiteSearch className="kbd" floating /></div>}
         <div className="nova-header-actions">
           <div className="nova-desktop-preferences"><ThemeLangControls locale={locale} theme={theme} compact /></div>

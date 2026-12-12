@@ -49,9 +49,9 @@ function Entertainment({ section, site, locale, data }: SectionProps) {
   return cards.length ? <section className="sec ent" id="fun" aria-labelledby="fun-title"><div className="glow" aria-hidden="true" /><div className="container">
     <Heading id="fun" section={section} locale={locale}
       action={visible('/cinema', data) ? <Arrow href="/cinema">{locale === 'fa' ? 'همهٔ سرگرمی‌ها' : 'Explore entertainment'}</Arrow> : undefined} />
-    <div className="ent-grid">{cards.map(card => <Link href={card.href} className={`ecard demo-${card.color}`} data-nova-pointer="spot" key={card.href}>
+    <div className="ent-grid">{cards.map(card => <Link href={card.href} className={`ecard demo-${card.color}`} data-nova-destination={card.href} key={card.href}>
       <span className="emoji" aria-hidden="true"><ThemeIcon name={card.icon} size={32} /></span>
-      {card.kind === 'music' && <div className="eq" aria-hidden="true"><span /><span /><span /><span /></div>}
+      <ThemeIcon name="arrow" className="nova-directional" size={18} />
       <h3>{card.label}</h3>{card.detail && <p>{card.detail}</p>}
       {card.total && <span className="cnt">{card.total.value.toLocaleString(locale)} {card.total.label}</span>}
     </Link>)}</div>
@@ -70,8 +70,7 @@ function Steps({ section, site, data, locale }: SectionProps) {
   const process = steps ? steps.items.map(item => ({ title: text(item.title, locale), detail: text(item.text, locale), href: visible(item.href, data) ? item.href : '' })) : buying
   return <section className="sec" id={section.id} aria-labelledby={`${section.id}-title`}><div className="container">
     <Heading id={section.id} section={section} locale={locale} />
-    <div className="why">{section.items.map((item, index) => <article className="wcard" key={item.title.fa}>
-      <span className="num" aria-hidden="true" data-number={(index + 1).toLocaleString(locale, { minimumIntegerDigits: 2 })} />
+    <div className="why">{section.items.map(item => <article className="wcard" key={item.title.fa}>
       <div className="wi"><ThemeIcon name={item.icon} size={26} /></div><h3>{text(item.title, locale)}</h3><p>{text(item.text, locale)}</p>
     </article>)}</div>
     {process.length > 0 && <div className="steps">{process.map((item, index) => <div className="step" key={item.title}>
