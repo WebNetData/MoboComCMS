@@ -112,6 +112,59 @@ animation frame per update. The field stops when idle, outside the
 viewport, or in a hidden tab. Touch and reduced-motion visitors see the
 static background and can use the same controls.
 
+## Interior frame and glass
+
+The public frame uses the demo's 1240px maximum and 92% fluid width.
+The masthead, footer, section navigation and single-post shell share it.
+The default journal text fills the reading area beside the desktop
+action rail and uses the full article frame on mobile. Custom article
+builders retain their selected block widths
+inside the enclosing Nova frame. Media and storefront templates keep
+their own layouts and use the shared frame wherever they need a full row.
+
+The masthead, section bars and article breadcrumb catch a pointer-led
+edge reflection. Supported browsers can apply an SVG displacement map to
+the small navigation rim. Background diffusion is confined to the chrome.
+Reduced motion removes the moving highlight, and reduced transparency or
+increased contrast selects an opaque surface. [Liquid Glass design guide](https://liquidglassdesign.com/what-is-liquid-glass).
+
+On the existing Docker and PostgreSQL development installation, Edge
+measured the previous article at 1800px on a 1920px screen. The current
+article frame and chrome are 1240px and the text uses 1144px. On a
+390px screen the frame and text both measure approximately 359px. The eight public section
+landings and their navigation matched the frame. Browser checks also
+covered the reflective edge, reduced motion, increased contrast, both
+palettes, left-to-right header use and scoped axe checks. Nova was already
+active in the local database before the checks.
+
+## Liquid Glass finish and search
+
+The public theme shares a glass rim, tinted highlights and surface depth
+across the navigation, homepage showcase, section cards, actions and footer.
+Line icons replace the homepage's decorative emoji. Reading and search
+results keep dense, legible surfaces within the same palette.
+
+Nova opens global search in a native viewport dialog from the shared
+search component. The search field, scrollable suggestions and full results
+action use the same search service. A closed or superseded request cannot
+replace a newer query. Touch layouts keep the field near the top of the
+viewport and keyboard users can select a result without leaving the field.
+
+Local Edge checked the search sheet at 1440 × 900 and 320 × 570, including
+keyboard scrolling, focus, selection, dismissal, empty suggestions and
+network-error feedback. The long-list fixture kept the full results
+control in view. The local search endpoint returned six suggestions for
+a router query. Scoped axe checks covered the sheet, masthead, footer,
+membership panel and three homepage section groups. The standalone
+support control moves below the footer on short mobile viewports.
+The final article pass measured the outer footer against the masthead,
+section bar and article frame at 1920px and 390px. Its content has separate
+internal padding. The section surfaces use a shared rim and highlight
+with tints drawn from each section. Store filters, music queues and
+track details, cinema controls, game covers, software releases, journal
+cards, forum widgets, and the Prompt Master studio and library each apply
+that material to their own layouts.
+
 ## Verification
 
 The generated extension catalog, render registries and styles matched

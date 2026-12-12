@@ -8,9 +8,9 @@ import SettingsImpact from '@/components/pay/admin/settings-impact'
 import ReceivingSetupGuide from '@/components/pay/admin/receiving-setup-guide'
 
 type CollectionUse = 'GENERAL' | 'MOBOCOM_PAY'
-type Account = { id: number; bankName: string; holderName: string; cardNumber: string; sheba: string; accountNumber: string; note: string; active: boolean; sortOrder: number; approvedCount: number; approvedMinor: string; collectionUse?: CollectionUse }
+type Account = { id: number; bankName: string; holderName: string; cardNumber: string; sheba: string; accountNumber: string; note: string; active: boolean; sortOrder: number; approvedCount: number; approvedMinor: string; collectionUse?: CollectionUse; updatedAt: string }
 type ArchivedAccount = Pick<Account, 'id' | 'bankName' | 'holderName'> & { suffix: string }
-const EMPTY = { id: 0, bankName: '', holderName: '', cardNumber: '', sheba: '', accountNumber: '', note: '', active: true, sortOrder: 0, collectionUse: 'GENERAL' as CollectionUse, originalUse: 'GENERAL' as CollectionUse, dedicatedConfirmed: false }
+const EMPTY = { id: 0, revision: '', bankName: '', holderName: '', cardNumber: '', sheba: '', accountNumber: '', note: '', active: true, sortOrder: 0, collectionUse: 'GENERAL' as CollectionUse, originalUse: 'GENERAL' as CollectionUse, dedicatedConfirmed: false }
 const card = (value: string) => value.replace(/(\d{4})(?=\d)/g, '$1 ')
 const archivedAnchor = 'archived-bank-accounts'
 
@@ -25,7 +25,11 @@ export default function BankAccountsPage() {
   const purposeChanged = form.collectionUse !== form.originalUse
   const enteringDedicated = form.collectionUse === 'MOBOCOM_PAY' && (!form.id || purposeChanged)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
+  const [message, setMessage] = useState<{ text: string; error: boolean; code?: string } | null>(null)
+  const editing = accounts.find(account => account.id === form.id)
+  const identityEdited = editing && (editing.cardNumber !== form.cardNumber || editing.sheba !== form.sheba || editing.accountNumber !== form.accountNumber)
+  const canCorrect = canDrain && editing && identityEdited && !purposeChanged &&
+    (editing.collectionUse === 'MOBOCOM_PAY' || message?.code === 'PAY_BANK_ACCOUNT_IDENTITY_LOCKED')
 
   const load = useCallback(async () => {
     const response = await fetch('/api/admin/bank-accounts', { cache: 'no-store' }).catch(() => null)
@@ -41,17 +45,24 @@ export default function BankAccountsPage() {
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
+    if (busy) return
+    const correction = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'correction'
+    if (correction && (!canCorrect || !window.confirm('حساب قبلی بایگانی و حساب اصلاح‌شده به‌صورت غیرفعال افزوده شود؟ پرداخت‌ها و رسیدهای قبلی در پروندهٔ حساب بایگانی‌شده می‌مانند.'))) return
     setBusy(true); setMessage(null)
-    const { collectionUse, originalUse, dedicatedConfirmed, ...fields } = form
-    const payload = form.id && originalUse === collectionUse ? fields : { ...fields, collectionUse, ...(enteringDedicated && dedicatedConfirmed ? { dedicatedConfirmed: true } : {}) }
+    const { collectionUse, originalUse, dedicatedConfirmed, revision, ...fields } = form
+    const payload = correction ? { ...fields, replaceIdentity: true, revision }
+      : form.id && originalUse === collectionUse ? fields : { ...fields, collectionUse, ...(enteringDedicated && dedicatedConfirmed ? { dedicatedConfirmed: true } : {}) }
     const response = await fetch('/api/admin/bank-accounts', { method: form.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => null)
     const data = await response?.json().catch(() => null)
     setBusy(false)
     if (!response?.ok) {
-      setMessage({ text: data?.error || 'ذخیره نشد', error: true })
+      setMessage({ text: data?.error || 'ذخیره نشد', error: true, code: data?.code })
       return
     }
-    setMessage({ text: form.id ? 'حساب به‌روز شد' : 'حساب اضافه شد', error: false })
+    if (correction) setShowArchived(true)
+    const text = correction ? 'حساب اصلاح‌شده به‌صورت غیرفعال ثبت شد. حساب قبلی در بایگانی است. برای دریافت جدید، حساب تازه و اتصال پیامک آن را در تنظیمات درگاه انتخاب کنید.'
+      : form.id ? 'حساب به‌روز شد' : 'حساب اضافه شد'
+    setMessage({ text, error: false })
     setForm(EMPTY)
     void load()
   }
@@ -74,13 +85,14 @@ export default function BankAccountsPage() {
     } finally { setBusy(false) }
   }
 
-  async function remove(account: Account) {
+  async function remove(account: Pick<Account, 'id' | 'bankName' | 'holderName'>, mode: 'legacy' | 'archive' | 'permanent') {
     if (busy) return
-    const detail = canDrain ? '\nاگر پرداخت یا رسیدی در جریان باشد، سوابق حفظ می‌شوند و رسیدها در پنل قابل بررسی‌اند.' : ''
-    if (!window.confirm(`حساب بانک ${account.bankName} (${account.holderName}) از فهرست دریافت حذف شود؟${detail}`)) return
+    const action = mode === 'archive' ? 'بایگانی' : mode === 'permanent' ? 'برای همیشه حذف' : 'از فهرست دریافت حذف'
+    const detail = mode === 'archive' ? '\nدریافت جدید و اتصال پیامک این حساب غیرفعال می‌شود. سوابق و رسیدها در پروندهٔ حساب باقی می‌مانند.' : ''
+    if (!window.confirm(`حساب بانک ${account.bankName} (${account.holderName}) ${action} شود؟${detail}`)) return
     setBusy(true); setMessage(null)
     try {
-      const response = await fetch(`/api/admin/bank-accounts?id=${account.id}${canDrain ? '&mode=retire' : ''}`, { method: 'DELETE' })
+      const response = await fetch(`/api/admin/bank-accounts?id=${account.id}${mode === 'legacy' ? '' : '&mode=' + mode}`, { method: 'DELETE' })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
         setMessage({ text: data?.error || 'حذف حساب انجام نشد', error: true })
@@ -106,7 +118,7 @@ export default function BankAccountsPage() {
     <header className="tb-hero"><div><span className="tb-eyebrow">دریافت بانکی</span><h1>حساب‌های مقصد دریافت</h1><p>مشخصات بانکی را اینجا ثبت کنید. انتخاب حساب برای پرداخت و تنظیم تأیید خودکار در مراحل بعد انجام می‌شود.</p></div></header>
     <ReceivingSetupGuide current="account" payEnabled={payEnabled} />
     {message && !message.error && <div className="xm-notice" role="status">{message.text}</div>}
-    <form className="card seo-form" onSubmit={save}>
+    <form id="bank-account-editor" className="card seo-form" onSubmit={save}>
       <h2 className="seo-wide">{form.id ? 'ویرایش مشخصات حساب' : 'ثبت حساب مقصد'}</h2>
       <label className="studio-field seo-wide"><span>کاربرد حساب</span><select className="input" aria-describedby="bank-purpose-help" value={form.collectionUse} onChange={(e) => setForm({ ...form, collectionUse: e.target.value as CollectionUse, dedicatedConfirmed: false })}><option value="GENERAL">عمومی؛ دریافت دستی و پرداخت پذیرندگان</option><option value="MOBOCOM_PAY">اختصاصی؛ دریافت خودکار موبوکام‌پی</option></select></label>
       <div id="bank-purpose-help" className={`seo-wide ${styles.purposeHelp}`}>
@@ -136,7 +148,12 @@ export default function BankAccountsPage() {
       <p className="muted seo-wide">نمایش به مشتری به کاربرد حساب و تنظیمات درگاه و پایانه بستگی دارد. فعال بودن حساب، اتصال پیامک یا تأیید خودکار را تضمین نمی‌کند.</p>
       {form.id > 0 && purposeChanged && <div className="seo-wide"><SettingsImpact url={'/api/admin/bank-accounts?' + new URLSearchParams({ impact: String(form.id), purpose: form.collectionUse })} /></div>}
       {message?.error && <div className="xm-notice is-error seo-wide" role="alert">{message.text}</div>}
-      <div className="seo-actions seo-wide"><button type="submit" className="btn btn-primary" disabled={busy}>{form.id ? 'ذخیرهٔ تغییرات' : 'افزودن حساب'}</button>{form.id > 0 && <button type="button" className="btn btn-ghost" onClick={() => setForm(EMPTY)}>انصراف</button>}</div>
+      {canCorrect && <p className="muted seo-wide">اصلاح شناسهٔ بانکی، یک حساب غیرفعال با شماره‌های جدید ثبت می‌کند. سپس می‌توانید اتصال پیامک و مسیر دریافت را برای حساب تازه تنظیم کنید.</p>}
+      <div className="seo-actions seo-wide">
+        <button type="submit" className="btn btn-primary" disabled={busy}>{form.id ? 'ذخیرهٔ تغییرات' : 'افزودن حساب'}</button>
+        {canCorrect && <button type="submit" value="correction" className="btn btn-ghost" disabled={busy}>ثبت نسخهٔ اصلاح‌شده</button>}
+        {form.id > 0 && <button type="button" className="btn btn-ghost" onClick={() => setForm(EMPTY)}>انصراف</button>}
+      </div>
     </form>
     <div className="table-wrap card"><table className="table"><caption className={styles.caption}>حساب‌های ثبت‌شده؛ برای تنظیم پیامک هر حساب از «اتصال پیامک» استفاده کنید</caption><thead><tr><th>بانک و کاربرد</th><th>صاحب حساب</th><th>کارت / شبا</th><th>رسید تأییدشده</th><th>دریافت جدید</th><th>مدیریت</th></tr></thead><tbody>
       {accounts.map((account) => <tr key={account.id}>
@@ -145,7 +162,17 @@ export default function BankAccountsPage() {
         <td dir="ltr" className="num">{account.cardNumber ? card(account.cardNumber) : ''}{account.sheba && <><br /><small className="muted">{account.sheba}</small></>}</td>
         <td className="num">{account.approvedCount.toLocaleString('fa-IR')}</td>
         <td>{account.active ? <span className="badge badge-green">فعال</span> : <span className="badge">غیرفعال</span>}</td>
-        <td className="fr-admin-row-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm({ id: account.id, bankName: account.bankName, holderName: account.holderName, cardNumber: account.cardNumber, sheba: account.sheba, accountNumber: account.accountNumber, note: account.note, active: account.active, sortOrder: account.sortOrder, collectionUse: account.collectionUse ?? 'GENERAL', originalUse: account.collectionUse ?? 'GENERAL', dedicatedConfirmed: false })}>ویرایش</button>{payEnabled && <Link className="btn btn-ghost btn-sm" href={`/admin/mobocom-pay/settings?bankAccountId=${account.id}#pay-sms-sources`}>اتصال پیامک</Link>}<button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void remove(account)}>حذف</button></td>
+        <td className="fr-admin-row-actions">
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => {
+            const { id, updatedAt, bankName, holderName, cardNumber, sheba, accountNumber, note, active, sortOrder, collectionUse = 'GENERAL' } = account
+            setMessage(null)
+            setForm({ id, revision: updatedAt, bankName, holderName, cardNumber, sheba, accountNumber, note, active, sortOrder, collectionUse, originalUse: collectionUse, dedicatedConfirmed: false })
+            document.getElementById('bank-account-editor')?.scrollIntoView({ block: 'start' })
+          }}>ویرایش</button>
+          {payEnabled && <Link className="btn btn-ghost btn-sm" href={`/admin/mobocom-pay/settings?bankAccountId=${account.id}#pay-sms-sources`}>اتصال پیامک</Link>}
+          {canDrain && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void remove(account, 'archive')}>بایگانی</button>}
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void remove(account, canDrain ? 'permanent' : 'legacy')}>حذف</button>
+        </td>
       </tr>)}
       {!accounts.length && <tr><td colSpan={6} className="muted">هنوز حسابی ثبت نشده است؛ تا وقتی حساب فعالی نباشد، کارت به کارت در صفحهٔ پرداخت نمایش داده نمی‌شود.</td></tr>}
     </tbody></table></div>
@@ -157,7 +184,10 @@ export default function BankAccountsPage() {
         <div className={styles.identity}><strong>{account.bankName}</strong><span className="muted">{account.holderName}</span>
           {account.suffix && <small className="muted">پایان شناسه <bdi>{account.suffix}</bdi></small>}
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" aria-label={`بازگردانی حساب ${account.bankName} ${account.suffix}`.trim()} disabled={busy} onClick={() => void restore(account)}>بازگردانی حساب</button>
+        <div className="fr-admin-row-actions">
+          <button type="button" className="btn btn-ghost btn-sm" aria-label={`بازگردانی حساب ${account.bankName} ${account.suffix}`.trim()} disabled={busy} onClick={() => void restore(account)}>بازگردانی حساب</button>
+          {canDrain && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void remove(account, 'permanent')}>حذف حساب</button>}
+        </div>
       </li>)}</ul>
     </details>}
   </div>

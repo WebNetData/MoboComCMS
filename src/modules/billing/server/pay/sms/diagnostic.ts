@@ -7,6 +7,7 @@ import type { Prisma } from '@prisma/client'
 import { payTransaction, type PayActor } from '../context'
 import { matchesFrozenSms } from '../bale/collection-context'
 import { collectionSourceActor } from '../bale/collection-proof'
+import { smsPaymentWindow } from '../bale/collection-eligibility'
 import { sourceOperator } from './admin'
 import { decodeForwardedSms } from './forwarder'
 import { authenticatePaySms, inspectPaySmsMessage, type SmsInput } from './intake'
@@ -100,16 +101,11 @@ export function diagnosePayForwarder(actor: PayActor, value: Record<string, unkn
         return result(saved.code)
       }
       const now = new Date()
-      const observedAt = saved?.sourceSentAt || now
-      const receivedAt = saved?.receivedAt || now
       const basis = saved ? 'FIRST_RECEIPT' : 'SIMULATED_NOW'
-      if (!quote.acceptedAt || receivedAt < quote.createdAt || observedAt < quote.acceptedAt || observedAt < quote.validFrom) {
+      const windowIssue = smsPaymentWindow(quote, saved ?? { sourceSentAt: now, receivedAt: now })
+      if (windowIssue) {
         checks.TIME = { status: 'FAIL', basis }
-        return result('NOTICE_BEFORE_PAYMENT_WINDOW')
-      }
-      if (quote.status === 'EXPIRED' || quote.expiresAt < receivedAt) {
-        checks.TIME = { status: 'FAIL', basis }
-        return result('LATE_TRANSFER')
+        return result(windowIssue)
       }
       checks.TIME = { status: 'PASS', basis }
       if (invoiceState.status !== 'UNPAID' || !['PENDING','UNDER_REVIEW'].includes(quote.status)) {

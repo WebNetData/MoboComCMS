@@ -15,6 +15,8 @@ import { invoiceDueMinor } from '@/modules/billing/server/billing'
 import { settleInvoiceManually } from '@/modules/billing/server/settle'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { normalizeBankAccount, normalizeReceipt, TransferError } from '@/modules/billing/domain/card-transfer'
+import { autoTransferConfig } from '@/modules/billing/domain/auto-transfer'
+import { PayError } from '@/modules/billing/domain/pay'
 
 // Card-to-card / bank transfer payments. The customer uploads a receipt on the
 // invoice page; staff approve it (which settles the invoice through the same
@@ -59,9 +61,11 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
           if (purposeChanged && data.collectionUse === 'MOBOCOM_PAY' && input.dedicatedConfirmed !== true)
             throw new TransferError('اختصاصی بودن حساب را صریحاً تأیید کنید', 422)
           const identityChanged = previous.cardNumber !== data.cardNumber || previous.sheba !== data.sheba || previous.accountNumber !== data.accountNumber
-          if (identityChanged && previous.collectionUse === 'MOBOCOM_PAY') throw new TransferError('شماره‌های حساب اختصاصی قابل تغییر نیستند؛ برای مقصد متفاوت، حساب جداگانه ثبت کنید.', 409)
+          if (identityChanged && previous.collectionUse === 'MOBOCOM_PAY')
+            throw new TransferError('برای اصلاح شماره‌های حساب اختصاصی، نسخهٔ اصلاح‌شدهٔ حساب را ثبت کنید.', 409, 'PAY_BANK_ACCOUNT_IDENTITY_LOCKED')
           if (identityChanged &&
-            ((purposeChanged && await tx.paymentReceipt.count({ where: { bankAccountId: id } })) || await tx.payPayment.count({ where: { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] } }) || await tx.paySmsSource.count({ where: { bankAccountId: id } }) || await tx.payBankEvent.count({ where: { bankAccountId: id } }) || await tx.payBaleNotice.count({ where: { bankAccountId: id } }) || await tx.payBaleCollection.count({ where: { bankAccountId: id } }))) throw new TransferError('این حساب سابقهٔ دریافت موبوکام‌پی دارد؛ برای شمارهٔ جدید حساب دیگری بسازید', 409)
+            (await tx.paymentReceipt.count({ where: { bankAccountId: id } }) || await tx.payPayment.count({ where: { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] } }) || await tx.paySmsSource.count({ where: { bankAccountId: id } }) || await tx.payBankEvent.count({ where: { bankAccountId: id } }) || await tx.payBaleNotice.count({ where: { bankAccountId: id } }) || await tx.payBaleCollection.count({ where: { bankAccountId: id } })))
+            throw new TransferError('این حساب سابقهٔ دریافت دارد. برای اصلاح شماره‌ها نسخهٔ اصلاح‌شدهٔ حساب را ثبت کنید.', 409, 'PAY_BANK_ACCOUNT_IDENTITY_LOCKED')
           const updated = await tx.bankAccount.update({ where: { id }, data })
           if (purposeChanged && audit) await auditAdminStrict({
             ...audit, action: 'bank_account.change_purpose', targetType: 'BankAccount', targetId: id,
@@ -79,11 +83,17 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
   return db.bankAccount.create({ data })
 }
 
-export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req' | 'actor'>, allowDrain = false) {
-  return payTransaction(async tx => {
+type BankRemoval = 'legacy' | 'retire' | 'archive' | 'permanent'
+
+export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req' | 'actor'>, mode: BankRemoval | boolean = 'legacy') {
+  const action = typeof mode === 'boolean' ? mode ? 'retire' : 'legacy' : mode
+  return payTransaction(tx => retireBankAccountInTransaction(tx, id, action, audit))
+}
+
+async function retireBankAccountInTransaction(tx: Prisma.TransactionClient, id: number, mode: BankRemoval, audit?: Pick<AdminAuditInput, 'req' | 'actor'>) {
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id = ${id} FOR UPDATE`)
     const account = await tx.bankAccount.findUnique({ where: { id }, select: { active: true, archivedAt: true } })
-    if (!account || account.archivedAt) return { id, deactivated: Boolean(account), archived: Boolean(account) }
+    if (!account || account.archivedAt && mode !== 'permanent') return { id, deactivated: Boolean(account), archived: Boolean(account) }
 
     const now = new Date()
     const destination = { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] }
@@ -101,10 +111,10 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
       }),
     ])
     const pendingWork = Boolean(pendingReceipt || openPayment || openCollection)
-    if (pendingWork && !allowDrain) {
+    if (pendingWork && mode === 'legacy') {
       throw new TransferError('ابتدا پرداخت‌ها یا رسیدهای باز این حساب را تکمیل کنید، سپس حساب را حذف کنید', 409, 'PAY_BANK_ACCOUNT_IN_USE')
     }
-    const [receipts, payments, assignedPayments, events, notices, collections, sources, terminals, pay] = await Promise.all([
+    const [receipts, payments, assignedPayments, events, notices, collections, sources, terminals, resolutions, replacements, gateways, pay] = await Promise.all([
       tx.paymentReceipt.count({ where: { bankAccountId: id } }),
       tx.payPayment.count({ where: { bankAccountId: id } }),
       tx.payPayment.count({ where: { assignedBankAccountId: id } }),
@@ -113,11 +123,23 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
       tx.payBaleCollection.count({ where: { bankAccountId: id } }),
       tx.paySmsSource.count({ where: { bankAccountId: id } }),
       tx.payTerminal.count({ where: { bankAccountId: id } }),
+      tx.payWalletResolution.count({ where: { bankAccountId: id } }),
+      tx.payBankReplacementSchedule.count({ where: { OR: [{ fromBankId: id }, { toBankId: id }] } }),
+      tx.gateway.findMany({ where: { provider: { in: ['CARD_TRANSFER', 'MOBOCOM_PAY'] } }, select: { config: true } }),
       paySettings.read(tx),
     ])
     const pinned = Boolean(assignedPayments || notices || collections || sources || terminals)
-    const deactivated = pinned || Boolean(receipts || payments || events || pay.bankAccountIds.includes(id))
-    const archived = pinned || allowDrain && deactivated
+    const gatewayPinned = gateways.some(({ config }) => {
+      try { return autoTransferConfig(config).autoBankAccountId === id }
+      catch (error) {
+        if (error instanceof PayError) return false
+        throw error
+      }
+    })
+    const deactivated = pinned || Boolean(receipts || payments || events || resolutions || replacements || gatewayPinned || pay.bankAccountIds.includes(id))
+    if (mode === 'permanent' && deactivated)
+      throw new TransferError('این حساب به سوابق یا تنظیمات دریافت متصل است. برای خروج از فهرست دریافت، آن را بایگانی کنید.', 409, 'PAY_BANK_ACCOUNT_IN_USE')
+    const archived = mode === 'archive' || pinned || mode === 'retire' && deactivated
     if (!archived && deactivated && !account.active) return { id, deactivated, archived }
     if (archived) {
       // Keep pinned payments and configuration references. A replacement account
@@ -127,7 +149,7 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
     } else if (deactivated) {
       await tx.bankAccount.updateMany({ where: { id, active: true }, data: { active: false } })
     } else {
-      await tx.bankAccount.deleteMany({ where: { id, archivedAt: null } })
+      await tx.bankAccount.deleteMany({ where: { id } })
     }
     if (audit) await auditAdminStrict({
       ...audit, action: archived ? 'bank_account.archive' : deactivated ? 'bank_account.deactivate' : 'bank_account.delete',
@@ -135,6 +157,21 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
       metadata: { pinnedTerminals: terminals, pendingWork },
     }, tx)
     return { id, deactivated, archived, pendingWork, pinnedTerminals: terminals }
+}
+
+export function registerCorrectedBankAccount(id: number, input: Record<string, unknown>, audit: Pick<AdminAuditInput, 'req' | 'actor'>) {
+  return payTransaction(async tx => {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id = ${id} FOR UPDATE`)
+    const previous = await tx.bankAccount.findUnique({ where: { id } })
+    if (!previous || previous.archivedAt || previous.updatedAt.toISOString() !== input.revision)
+      throw new TransferError('این حساب تغییر کرده است. آخرین نسخه را از فهرست باز کنید.', 409, 'PAY_BANK_ACCOUNT_STALE')
+    const data = normalizeBankAccount({ ...input, collectionUse: previous.collectionUse, active: false })
+    if (data.cardNumber === previous.cardNumber && data.sheba === previous.sheba && data.accountNumber === previous.accountNumber)
+      throw new TransferError('برای ثبت نسخهٔ اصلاح‌شده، دست‌کم یکی از شناسه‌های بانکی را تغییر دهید.', 422)
+    const { pendingWork, pinnedTerminals } = await retireBankAccountInTransaction(tx, id, 'archive', audit)
+    const account = await tx.bankAccount.create({ data })
+    await auditAdminStrict({ ...audit, action: 'bank_account.register_correction', targetType: 'BankAccount', targetId: account.id, metadata: { replacedAccountId: id } }, tx)
+    return { account, replacedAccountId: id, pendingWork, pinnedTerminals }
   })
 }
 

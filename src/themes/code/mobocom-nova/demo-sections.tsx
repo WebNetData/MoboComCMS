@@ -6,12 +6,12 @@ import ProductsReference from './products-reference'
 import { mediaNames, serviceLinks, text, visible, type SectionProps } from './content'
 
 const serviceStyle = [
-  ['/products', '🛍️', 'big'], ['/music', '🎧', ''], ['/cinema', '🎬', ''],
-  ['/prompts', '✨', 'wide'], ['/forum', '💬', ''], ['/blog', '📰', ''],
+  ['/products', 'bag', 'big'], ['/music', 'music', ''], ['/cinema', 'film', ''],
+  ['/prompts', 'sparkles', 'wide'], ['/forum', 'chat', ''], ['/blog', 'book', ''],
 ] as const
 const entertainment = [
-  ['music', '🎧', 'music'], ['cinema', '🎬', 'cinema'],
-  ['games', '🎮', 'games'], ['software', '💻', 'software'],
+  ['music', 'music', 'music'], ['cinema', 'film', 'cinema'],
+  ['games', 'gamepad', 'games'], ['software', 'code', 'software'],
 ] as const
 
 export function Heading({ section, locale, action, id }: Pick<SectionProps, 'section' | 'locale'> & { action?: ReactNode; id: string }) {
@@ -38,8 +38,8 @@ function ServiceCards({ section, site, data, locale }: SectionProps) {
         action={visible('/products', data) ? <Arrow href="/products">{locale === 'fa' ? 'دنیای موبوکام را کشف کن' : 'Explore MoboCom'}</Arrow> : undefined} />
       <div className="bento">{selected.map(item => <Link className={`tile ${item.wide}`} data-nova-pointer="spot" key={item.href} href={item.href}>
         {item.wide === 'big' && <div className="rings" aria-hidden="true" />}
-        <span className="go" aria-hidden="true">↖</span>
-        <div className="ico" aria-hidden="true">{item.glyph}</div>
+        <span className="go" aria-hidden="true"><ThemeIcon name="arrow" className="nova-tile-arrow" size={16} /></span>
+        <div className="ico" aria-hidden="true"><ThemeIcon name={item.glyph} size={28} /></div>
         <div><h3>{text(item.title, locale)}</h3><p>{text(item.text, locale)}</p></div>
       </Link>)}</div>
     </div>
@@ -60,7 +60,7 @@ function Entertainment({ section, site, locale, data }: SectionProps) {
     <Heading id="fun" section={section} locale={locale}
       action={visible('/cinema', data) ? <Arrow href="/cinema">{locale === 'fa' ? 'همهٔ سرگرمی‌ها' : 'Explore entertainment'}</Arrow> : undefined} />
     <div className="ent-grid">{cards.map(card => <Link href={card.href} className={`ecard demo-${card.color}`} data-nova-pointer="spot" key={card.href}>
-      <span className="emoji" aria-hidden="true">{card.icon}</span>
+      <span className="emoji" aria-hidden="true"><ThemeIcon name={card.icon} size={32} /></span>
       {card.kind === 'music' && <div className="eq" aria-hidden="true"><span /><span /><span /><span /></div>}
       <h3>{card.label}</h3>{card.detail && <p>{card.detail}</p>}
       {card.total && <span className="cnt">{card.total.value.toLocaleString(locale)} {card.total.label}</span>}

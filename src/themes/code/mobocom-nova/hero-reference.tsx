@@ -5,7 +5,7 @@ import DemoMotion from './demo-motion'
 import Image from './image'
 import { text, visible, type SectionProps } from './content'
 
-const statIcons = { products: '📦', music: '🎧', cinema: '🎬', games: '🎮', software: '💻', forum: '💬', members: '🧩' }
+const statIcons = { products: 'bag', music: 'music', cinema: 'film', games: 'gamepad', software: 'code', forum: 'chat', members: 'users' }
 const tagLinks = [
   ['/products?kind=VIRTUAL', 'محصولات مجازی', 'Digital products'],
   ['/products?kind=PHYSICAL', 'کالای فیزیکی', 'Physical goods'],
@@ -51,8 +51,8 @@ export default function HeroReference({ section, site, locale, data }: SectionPr
           </div>
         </div>
         <div className="visual" data-nova-pointer="stack">
-          <div className="orbit o1" aria-hidden="true">{['🎮', '🎬', '🎧', '💻'].map(item => <span className="planet" key={item}>{item}</span>)}</div>
-          <div className="orbit o2" aria-hidden="true">{['🎁', '🤖'].map(item => <span className="planet" key={item}>{item}</span>)}</div>
+          <div className="orbit o1" aria-hidden="true">{['gamepad', 'film', 'music', 'code'].map(icon => <span className="planet" key={icon}><ThemeIcon name={icon} /></span>)}</div>
+          <div className="orbit o2" aria-hidden="true">{['gift', 'sparkles'].map(icon => <span className="planet" key={icon}><ThemeIcon name={icon} /></span>)}</div>
           <div className="stack">
             <div className="hcard back back2" aria-hidden="true" /><div className="hcard back" aria-hidden="true" />
             {product ? <Link className="hcard demo-product-hero" href={`/products/${product.slug}`}>
@@ -72,7 +72,7 @@ export default function HeroReference({ section, site, locale, data }: SectionPr
       </div>
       {stats.length > 0 && <div className="container"><div className="stats">
         {stats.map(stat => <Link className="stat" key={stat.key} href={stat.href}>
-          <i aria-hidden="true">{statIcons[stat.key as keyof typeof statIcons] || '◆'}</i><div><b>{stat.value.toLocaleString(locale)}</b><span>{stat.label}</span></div>
+          <i aria-hidden="true"><ThemeIcon name={statIcons[stat.key as keyof typeof statIcons] || 'grid'} /></i><div><b>{stat.value.toLocaleString(locale)}</b><span>{stat.label}</span></div>
         </Link>)}
       </div></div>}
     </section>

@@ -59,6 +59,10 @@ test('invalid SMS diagnostics contain only bounded distinct control code points'
 })
 test('Mehr Iran SMS accepts an unpadded hour and keeps clock values bounded', () => {
   const preset = smsBankPresets.find(item => item.bankCode === 'bankmehriran')
+  const reportedShape = '123456789012345678   123,450+ 1405/9/21-7:01 مانده:111,222,333'
+  assert.deepEqual(parseSmsTemplate(preset, reportedShape), {
+    ok: true, notice: { accountNumber: '123456789012345678', amountRial: '123450', date: '1405/9/21', time: '7:01', kind: 'SMS_TRANSFER', direction: 'CREDIT' },
+  })
   const message = time => `123456789012345678  \n123,450+\n1405/9/10-${time}\nمانده:987,650`
   for (const time of ['0:31', '00:31', '9:05', '09:05', '12:34', '23:45', '23:59']) {
     assert.deepEqual(parseSmsTemplate(preset, message(time)), {
