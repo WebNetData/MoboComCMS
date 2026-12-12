@@ -47,7 +47,6 @@ export default function SectionLayout(props: ThemeSectionProps) {
       </>
       case 'store': return <>
         <div>{title}{nav}</div>
-        <div className="nv-bags" aria-hidden="true"><i /><i /><i><Icon name="bag" size={48} /></i></div>
       </>
       case 'journal': return <>
         <div className="nv-edition">{title}{nav}</div>

@@ -1,10 +1,11 @@
 'use client'
 
 import NextLink from 'next/link'
-import { forwardRef, type ComponentProps, type MouseEvent } from 'react'
+import { forwardRef, useContext, type ComponentProps, type MouseEvent } from 'react'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
 import { translationDocumentNavigation } from '@/i18n/translation'
-import { toPublicPath } from '@/platform/routing/aliases'
+import { EntryLinks } from './entry-links'
+import { entryLink, toPublicPath } from '@/platform/routing/aliases'
 
 type Props = ComponentProps<typeof NextLink>
 
@@ -15,7 +16,17 @@ type Props = ComponentProps<typeof NextLink>
  */
 const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, onClick, prefetch, ...rest }, ref) {
   const { target } = useTranslationDocument()
-  const mapped = typeof href === 'string' ? toPublicPath(href) : href && typeof href === 'object' && typeof href.pathname === 'string' ? { ...href, pathname: toPublicPath(href.pathname) } : href
+  const entries = useContext(EntryLinks)
+  const path = typeof href === 'string' ? href : !href.protocol && !href.host && !href.hostname ? href.pathname : null
+  const entry = path && !rest.as ? entryLink(path, entries) : undefined
+  let mapped = href
+  if (typeof href === 'string') mapped = entry ?? toPublicPath(href)
+  else if (path) {
+    if (entry) {
+      const url = new URL(entry)
+      mapped = { ...href, protocol: url.protocol, hostname: url.hostname, pathname: url.pathname }
+    } else mapped = { ...href, pathname: toPublicPath(path) }
+  }
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event)
     const link = event.currentTarget
@@ -26,7 +37,7 @@ const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, onClick,
     if (rest.replace) window.location.replace(link.href)
     else window.location.assign(link.href)
   }
-  return <NextLink ref={ref} href={mapped} {...rest} prefetch={target ? false : prefetch} onClick={navigate} />
+  return <NextLink ref={ref} href={mapped} {...rest} prefetch={entry || target ? false : prefetch} onClick={navigate} />
 })
 
 export default Link

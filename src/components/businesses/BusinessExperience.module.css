@@ -210,3 +210,49 @@ img.reviewerAvatar { object-fit: cover; }
 @media (max-width: 1100px) { .columns { grid-template-columns: minmax(0,1fr) 320px; } .summaryPanel { grid-template-columns: 1fr; } }
 @media (max-width: 960px) { .columns, .directoryHero { grid-template-columns: minmax(0,1fr); } .aside { grid-template-columns: minmax(0,1fr); } .heroGuide { max-width: none; } .summaryPanel { grid-template-columns: 1fr 1fr; } .search { max-width: none; grid-template-columns: minmax(0,1fr) auto; } .search button { justify-self: stretch; } }
 @media (max-width: 600px) { .faq { grid-template-columns: 1fr; gap: 24px; } .summaryPanel, .search { grid-template-columns: 1fr; } .requestBox > summary, .requestContent { padding: 20px; } .reviewHead { flex-wrap: wrap; } .topNav { font-size: .75rem; gap: 12px; } .topNav a { text-align: end; } .filters button { width: 100%; } .hero h1 { letter-spacing: normal; } .heroGuide { padding: 20px; } .directoryHero { padding: 24px 20px; } .guideHeading { gap: 12px; } .guideIcon { width: 48px; height: 48px; border-radius: 14px; } .guideItems a { gap: 12px; } .guideItems strong { font-size: .85rem; } .filterPanel { padding: 20px; } .filterPanel .filterIcon { display: none; } .filterPanel .filters { gap: 16px; } .filterPanel .filters label { flex-basis: 100%; } .filterPanel select { min-width: 0; } .resetFilters { margin-inline-start: 0; } .heroLinks { gap: 8px 16px; } .profileIdentity { align-items: start; } .profileHero { padding-bottom: 0; } .profileNav { gap: 8px 20px; } .actions { width: 100%; } .actions :global(.btn) { flex: 1 1 auto; } .resultsSection { margin-top: 32px; } .resultsNote { display: none; } }
+
+/* Inherit the active Nova frame on the directory, profile and activity pages. */
+:global(html[data-design="mobocom-nova"]) .page {
+  width:var(--nv-frame); max-width:100%; margin-inline:auto; padding-inline:0; font-family:var(--nv-type);
+  --business-muted:var(--nv-sub);
+}
+:global(html[data-design="mobocom-nova"]) .page .hero {
+  background:radial-gradient(ellipse at 10% 12%,color-mix(in srgb,var(--nv-sun) 22%,transparent),transparent 44%),
+    linear-gradient(119deg,color-mix(in srgb,var(--nv-accent) 15%,var(--card)),var(--card) 75%);
+  border:1px solid var(--nv-line); border-radius:26px;
+}
+:global(html[data-design="mobocom-nova"]) .page .hero h1 {
+  font-family:inherit; line-height:1.45; letter-spacing:normal; text-wrap:balance;
+}
+:global(html[data-design="mobocom-nova"]) .page :is(.heroGuide,.filterPanel,.card,.panel,.requestBox) {
+  border-radius:20px; border:1px solid var(--nv-line); box-shadow:0 14px 36px -24px #12102733; background:var(--card);
+}
+:global(html[data-design="mobocom-nova"]) .page :is(.heroLinks a,.topNav a,.eyebrow,.guideIcon) { color:var(--nv-accent); }
+:global(html[data-design="mobocom-nova"]) .page .card:is(:hover,:focus-within) { border-color:var(--nv-accent); box-shadow:var(--nv-depth); }
+:global(html[data-design="mobocom-nova"]) .page .search button { background:var(--nv-sun); border-color:transparent; border-radius:14px; color:#24152f; }
+@media (min-width:1050px) {
+  :global(html[data-design="mobocom-nova"]) .page .directoryHero { gap:28px; padding:clamp(26px,3vw,48px); }
+  :global(html[data-design="mobocom-nova"]) .page .grid { grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); }
+}
+
+:global(html[data-design="mobocom-nova"]) .page .heroGuide {
+  position:relative; overflow:clip; padding-block-start:clamp(155px,14vw,230px);
+}
+:global(html[data-design="mobocom-nova"]) .page .heroGuide::before {
+  content:""; position:absolute; inset:0 0 auto; height:clamp(140px,13vw,214px);
+  background:var(--nv-landscape) center 36% / cover no-repeat;
+  mask-image:linear-gradient(black 72%,transparent);
+}
+:global(html[data-design="mobocom-nova"]) .page .profileHero {
+  background:linear-gradient(90deg,color-mix(in srgb,var(--card) 86%,transparent),var(--card) 75%),var(--nv-landscape) left center / cover;
+}
+@media (max-width:850px) {
+  :global(html[data-design="mobocom-nova"]) .page .directoryHero { padding-block-start:clamp(150px,38vw,260px); }
+  :global(html[data-design="mobocom-nova"]) .page .directoryHero::before {
+    content:""; position:absolute; inset:0 0 auto; height:clamp(142px,37vw,248px);
+    background:var(--nv-landscape) center 40% / cover no-repeat;
+    mask-image:linear-gradient(black 68%,transparent);
+  }
+  :global(html[data-design="mobocom-nova"]) .page .heroGuide { padding-block-start:20px; }
+  :global(html[data-design="mobocom-nova"]) .page .heroGuide::before { content:none; }
+}

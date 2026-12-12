@@ -21,6 +21,31 @@ export function checkSectionHosts(input: unknown, sections: HostSection[], origi
   }
   return result
 }
+/** Only these public catalogue entries share the Cloud host. Never prefix-match the private workspace. */
+export const CLOUD_ENTRIES = [
+  { base: '/cloud', path: '/', label: 'ابر موبوکام' },
+  { base: '/hosting', path: '/hosting', label: 'هاست' },
+  { base: '/servers', path: '/servers', label: 'سرور' },
+  { base: '/domains', path: '/domains', label: 'دامنه' },
+] as const
+
+/** Use only the validated first-party host. Absolute links work from the main site and every entry host. */
+export function cloudEntryLinks(hosts: SectionHosts, aliases: Record<string, string>, origin: string, requestHost?: string | null) {
+  const links: Record<string, string> = {}
+  const host = hosts['/cloud']
+  const main = mainSiteOrigin(origin)
+  if (!host || !main) return links
+  const cloud = new URL(main).protocol + '//' + host
+  // The site logo and home links must leave the Cloud overview, even though both addresses use "/".
+  if (requestHost?.toLowerCase().split(':')[0] === host) links['/'] = main + '/'
+  for (const { base, path } of CLOUD_ENTRIES) {
+    const url = cloud + path
+    links[base] = url
+    if (aliases[base]) links[aliases[base]] = url
+  }
+  return links
+}
+
 const under = (path: string, base: string) => path === base || path.startsWith(base + '/')
 /** Static assets and public API requests retain existing route/origin/auth guards. */
 export function sectionHostRoute(input: { host: string; path: string; hosts: SectionHosts; sections: HostSection[]; aliases: Record<string, string>; origin: string }) {
@@ -34,6 +59,20 @@ export function sectionHostRoute(input: { host: string; path: string; hosts: Sec
   if (under(input.path, '/cloud/dashboard') || under(input.path, cloudBase + '/dashboard')) return { kind: 'redirect' as const, path: input.path.replace(cloudBase + '/dashboard','/cloud/dashboard'), origin: main, base, module: section.module }
   if (/^\/(admin|dashboard|login|register|welcome|reset-password|forgot-password|checkout|invoice)(\/|$)/.test(input.path) || /^\/(pay\/merchant|api\/auth)(\/|$)/.test(input.path)) return { kind: 'redirect' as const, path: input.path, origin: main, base, module: section.module }
   if (/^\/(api|_next|dl|files|uploads)(\/|$)/.test(input.path) || /\.[a-z0-9]{1,8}$/i.test(input.path)) return { kind: 'pass' as const, base, module: section.module }
+  if (section.module === 'hosting' && input.hosts['/cloud']) {
+    const entry = CLOUD_ENTRIES.find(item => input.path === item.path || input.path === item.base || input.path === input.aliases[item.base])
+    if (entry && input.sections.some(s => s.module === 'hosting' && s.base === entry.base)) {
+      // Bookmarked child hosts still work after an administrator connects the shared host.
+      const legacy = base !== '/cloud'
+      const path = legacy && input.path === '/' ? base : entry.path
+      if (legacy || input.path !== path) return {
+        kind: 'redirect' as const, path, origin: legacy ? new URL(main).protocol + '//' + input.hosts['/cloud'] : null, base, module: section.module,
+      }
+      // A custom main-site alias must not bounce a fixed Cloud URL back through the alias.
+      if (entry.base !== path || (input.aliases[entry.base] && input.aliases[entry.base] !== path))
+        return { kind: 'rewrite' as const, path: entry.base, base, module: section.module }
+    }
+  }
   if (input.path === '/') return { kind: 'rewrite' as const, path: base, base, module: section.module }
   const primary = input.aliases[base] || base
   if (input.path === base || input.path === primary) return { kind: 'redirect' as const, path: '/', origin: null, base, module: section.module }

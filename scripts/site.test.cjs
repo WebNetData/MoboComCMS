@@ -331,3 +331,12 @@ test('member orders and invoices: one quiet document system, scoped so the mini 
   assert.doesNotMatch(transfer, /#4338ca|#7c3aed|#1e1b4b|236,72,153|backdrop-filter/)
   assert.match(transfer, /\.ct-card\{[^}]*background:linear-gradient\(140deg,#2a2e36/)
 })
+
+test('Nova frame accepts optional bounded integer pixel widths and rejects malformed settings', () => {
+  for (const novaWidth of [undefined, 1024, 1216, 1483, 1920]) {
+    assert.equal(validateSite({ ...defaultSite, novaWidth }), true)
+  }
+  for (const novaWidth of [null, 1023, 1921, 1200.5, '1360', '1200px', false, Infinity, NaN]) {
+    assert.equal(validateSite({ ...defaultSite, novaWidth }), false)
+  }
+})

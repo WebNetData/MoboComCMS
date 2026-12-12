@@ -78,11 +78,6 @@ export function BranchDeck({ link, path, fa }: { link: PublicMenuLink; path: str
   const links = link.children ?? []
   return <MenuSearch links={links} path={path} fa={fa}>
     <div className="nova-branch-workspace" data-nova-destination={link.href}>
-      <aside className="nova-branch-identity" aria-label={link.label}>
-        <ThemeNavigationIcon name={link.icon || 'layers'} size={36} />
-        <span>{link.label}</span>
-        {link.description && <p>{link.description}</p>}
-      </aside>
       <div className="nova-branch-links" style={{ '--nova-menu-columns': link.menuColumns ?? 3 } as CSSProperties}>
         <MenuColumns links={links} path={path} />
       </div>

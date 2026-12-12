@@ -19,7 +19,7 @@ const link = (value: SiteLink): object => ({ ...pick(value, ['id', 'href', 'icon
 export function sitePresentation(value: SiteConfig) {
   return {
     ...(value.contact ? { contact: normalizeCompanyContact(value.contact) } : {}),
-    ...pick(value, ['identity', 'version', 'brand', 'logo', 'wordmark', 'wordmarkDark', 'wordmarkHeight', 'customCss', 'automaticPageLinks', 'themeId']),
+    ...pick(value, ['identity', 'version', 'brand', 'logo', 'wordmark', 'wordmarkDark', 'wordmarkHeight', 'novaWidth', 'customCss', 'automaticPageLinks', 'themeId']),
     ...(value.sectionThemes ? { sectionThemes: pick(value.sectionThemes, themeSectionTargets) } : {}),
     ...(value.fonts ? { fonts: pick(value.fonts, ['body', 'heading']) } : {}),
     tagline: local(value.tagline), copyright: local(value.copyright),

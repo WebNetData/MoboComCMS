@@ -21,3 +21,18 @@ export interface ThemeSectionProps {
   children?: ReactNode
 }
 export interface ThemeServerModule { Home?: ComponentType<ThemeHomeProps>; homeSectionBar?: false }
+
+/** Journal projections are resolved by the host, including content visibility and admin ordering. */
+export interface ThemeJournalProps {
+  fa: boolean
+  section: string
+  title: string
+  total: number
+  search: ReactNode
+  empty: string
+  home?: import('@/components/journal/LionaHome').LionaData
+  order: import('@/components/journal/LionaHome').LionaSection[]
+  stories: import('@/components/journal/LionaHome').LionaStory[]
+  topics: { href: string; label: string; active: boolean }[]
+  pagination?: ReactNode
+}

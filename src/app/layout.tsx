@@ -79,7 +79,7 @@ import { siteLocales } from '@/i18n/policy'
 import { applyTitleTemplate } from '@/modules/seo/domain/seo'
 import { getSiteSeo, organizationJsonLd } from '@/modules/site/server/seo'
 import { getPublicSiteConfig, getSiteConfig } from '@/modules/site/config/store'
-import { defaultSiteFonts } from '@/modules/site/config/types'
+import { defaultSiteFonts, novaFrame } from '@/modules/site/config/types'
 import { safeCustomCss } from '@/modules/site/config/validation'
 import SiteProvider from '@/components/site/SiteProvider'
 import ExtensionProvider from '@/extensions/client/ExtensionProvider'
@@ -101,7 +101,8 @@ import RouteAliasProvider from '@/platform/routing/RouteAliasProvider'
 import SectionNamesProvider from '@/components/site/SectionNamesProvider'
 import { getSectionNames } from '@/modules/site/server/section-names'
 import { setRouteAliases } from '@/platform/routing/aliases'
-import { loadRoutingState, publicRouteAliases } from '@/modules/site/server/routes'
+import { cloudEntryLinks } from '@/modules/site/domain/section-hosts'
+import { loadSectionHosts, sectionHostsOrigin, loadRoutingState, publicRouteAliases } from '@/modules/site/server/routes'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import WebVitals from '@/components/site/WebVitals'
 import AppearanceRuntimeProbe from '@/components/site/AppearanceRuntimeProbe'
@@ -193,7 +194,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const previewed = requestHeaders.get('x-maintenance-preview')
   const siteClosed = requestHeaders.get('x-site-maintenance') === '1'
   const previewSection = isMaintenanceSection(previewed) ? MAINTENANCE_SECTIONS.find((item) => item.id === previewed) : null
-  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy] = await Promise.all([organizationJsonLd(locale), getPublicSiteConfig(), getPublicExtensionRuntime(), getRenderPackageRuntime(locale), loadRoutingState(), getAutomaticForwarderPolicy()])
+  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy, entryHosts] = await Promise.all([organizationJsonLd(locale), getPublicSiteConfig(), getPublicExtensionRuntime(), getRenderPackageRuntime(locale), loadRoutingState(), getAutomaticForwarderPolicy(), loadSectionHosts().catch(() => null)])
   const lowDataEnabled = (await cookies()).get('mobocom-low-data')?.value === '1'
   const sectionNames = await getSectionNames().catch(() => ({}))
   const routeAliases = publicRouteAliases(routing.aliases)
@@ -202,6 +203,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Pages of enabled uploaded packages that ask for it join the main menu.
   const locales = siteLocales()
   const site = { ...siteConfig, locales, footerYear: new Date().getUTCFullYear().toLocaleString(locale, { useGrouping: false }), navigation: publicPayNavigation([...siteConfig.navigation.filter(link => !pathDisabled(link.href, extensions)), ...(packages?.nav || [])], process.env.NEXTAUTH_URL), footer: publicPayNavigation(siteConfig.footer.filter(link => !pathDisabled(link.href, extensions)), process.env.NEXTAUTH_URL) }
+  const entries = entryHosts && !studioPreview && !pathDisabled('/cloud', extensions)
+    ? cloudEntryLinks(entryHosts.hosts, routing.aliases, sectionHostsOrigin(), requestHeaders.get('host')) : undefined
   // The site-wide music player keeps playing across page navigations while the music module is on.
   const musicOn = !studioPreview && !pathDisabled('/music', extensions)
   const translation = extensions['google-translate']
@@ -222,8 +225,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     '--site-on-accent': readableInk(design.colors.accent), '--site-accent-ink': textShade(design.colors.accent, [design.colors.background, design.colors.surface]),
     ...(light ? { '--site-light-on-accent': readableInk(light.accent), '--site-light-accent-ink': textShade(light.accent, [light.background, light.surface]) } : {}),
   }
+  const designId = resolveCodeThemeId(site)
   const tokens = {
     ...inks,
+    ...(designId === 'mobocom-nova' ? { '--nv-max': (site.novaWidth ?? novaFrame.initial) + 'px' } : {}),
     '--site-bg': design.colors.background, '--site-surface': design.colors.surface, '--site-accent': design.colors.accent, '--site-text': design.colors.text, '--site-muted': design.colors.muted, '--site-border': design.colors.border, '--site-radius': `${design.radius}px`,
     '--site-font-body': fonts.body, '--site-font-heading': fonts.heading,
     ...(light ? {
@@ -233,7 +238,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (design.extends === 'orbital') Object.assign(tokens, { '--orbital-blue': design.colors.accent, '--hp-radius': `${design.radius}px`, ...(theme === 'dark' ? { '--orbital-bg': design.colors.background, '--orbital-surface': design.colors.surface, '--orbital-text': design.colors.text, '--orbital-muted': design.colors.muted, '--orbital-border': design.colors.border } : {}) })
 
   return (
-    <html lang={documentLanguage} translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={resolveCodeThemeId(site)} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
+    <html lang={documentLanguage} translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={designId} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
       <head>
         {locales.length > 1 && !requestHeaders.has(PUBLICATION_LOCALE_HEADER) && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
@@ -251,7 +256,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {!studioPreview && <WebVitals />}
         {!studioPreview && packages?.css && <AppearanceRuntimeProbe scope="package-layer" />}
         <AutomaticLinks initialPolicy={forwarderPolicy} />
-      <RouteAliasProvider map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target}>
+      <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target}>
         <LocaleSetter locale={locale} theme={theme} documentLanguage={documentLanguage} />
           <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
             {musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}

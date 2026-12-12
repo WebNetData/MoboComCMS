@@ -83,9 +83,12 @@
 .videoPoster img { width:100%; height:auto; display:block; }.videoPoster span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:10px; font:inherit; font-size:.95rem; text-shadow:0 2px 8px #000; }.videoPoster svg { background:#182e44; padding:15px; box-sizing:content-box; border-radius:50%; border:1px solid #739fae; }
 .zoomDialog {
   position: fixed;
-  inset: 0;
-  margin: auto;
-  width: fit-content;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  width: max-content;
   height: fit-content;
   padding: 14px;
   border: 1px solid var(--border);
@@ -96,7 +99,7 @@
   color: var(--text);
 }
 .zoomDialog::backdrop { background:#080c18db; }
-.zoomDialog img { max-inline-size:calc(100vw - 60px); max-block-size:calc(94dvh - 82px); object-fit:contain; display:block; }
+.zoomDialog img { margin-inline:auto; inline-size:auto; block-size:auto; max-inline-size:calc(100vw - 60px); max-block-size:calc(94dvh - 82px); object-fit:contain; display:block; }
 .closeZoom { display:flex; align-items:center; justify-content:center; width:44px; height:44px; border:0; border-radius:9px; background:var(--bg-soft); color:var(--text); font-size:1.8rem; margin-block-end:8px; cursor:pointer; }
 .failedMedia { display:grid; place-items:center; min-height:350px; padding:30px; color:var(--pm-muted); }.failedMedia button { min-height:44px; padding:9px 15px; border-radius:9px; border:1px solid var(--border); background:var(--card); color:var(--text); }
 .webScene { overflow:hidden; width:100%; min-height:450px; font-family:Arial,sans-serif; position:relative; box-sizing:border-box; }

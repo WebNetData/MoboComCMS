@@ -19,7 +19,9 @@ import { getJournalSettings } from '@/modules/journal/server/admin'
 import { livePostWhere } from '@/modules/journal/domain/journal'
 import { railOrder } from '@/shared/section-layout'
 import LiveSearchInput from '@/components/search/LiveSearchInput'
-import ThemeSectionComposition from '@/components/site/ThemeSectionComposition'
+import { getPublicSiteConfig } from '@/modules/site/config/store'
+import { resolveCodeThemeId } from '@/themes/runtime'
+import { resolveJournalLayout } from '@/themes/section-compositions'
 import { Icon } from '@/components/media/PortalIcons'
 import JournalPagination from '@/components/journal/JournalPagination'
 import JournalThemeScope from '@/components/journal/JournalThemeScope'
@@ -81,10 +83,11 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
   }
   const browseUrl = (cat = category, page = 1) => journalBrowseUrl({ category: cat, query, page, archive: true })
   const include = { category: true, categories: { include: { category: true } }, author: { select: { name: true, telegramPhoto: true, userProfile: { select: { avatar: true } } } } } as const
-  const [cats, listed, pool] = await Promise.all([
+  const [cats, listed, pool, Journal] = await Promise.all([
     db.postCategory.findMany({ orderBy: { name: 'asc' } }),
     isLanding ? Promise.resolve([]) : db.post.findMany({ where, take: pageSize, skip, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], include }),
     isLanding ? db.post.findMany({ where: livePostWhere(now), take: 60, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], include }) : Promise.resolve([]),
+    getPublicSiteConfig().then(site => resolveJournalLayout(resolveCodeThemeId(site))),
   ])
   type Story = typeof pool[number]
 
@@ -125,6 +128,13 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
     <button type="submit" aria-label={isFa ? 'جست‌وجو' : 'Search'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
   </form>
 
+  const journalProps = {
+    fa: isFa, section, total, search: searchForm, empty: t.noPosts, order: railOrder(settings.rails),
+    topics: [
+      { href: browseUrl('', 1), label: t.allCategories, active: !category },
+      ...ordered.map(c => ({ href: browseUrl(c.slug, 1), label: isFa ? c.name : c.nameEn || c.name, active: c.slug === category })),
+    ],
+  }
   let body: React.ReactNode
   if (isLanding) {
     const stories = pool.map(story)
@@ -172,9 +182,12 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
       panel: busiest[2] ? { category: busiest[2], stories: panelStories } : null,
       social: editorPicks.length >= 4 ? editorPicks : [...editorPicks, ...(pool.filter((post) => post.featured).length >= 4 ? pool.filter((post) => post.featured).map(story) : byViews).filter((entry) => !editorPicks.some((pick) => pick.id === entry.id))].slice(0, 4),
     }
-    body = stories.length ? <><LionaHome data={data} search={searchForm} order={railOrder(settings.rails)} /><section className="container lh-section"><div className="lh-archive-entry"><div><span className="lh-eyebrow">{isFa ? 'ادامهٔ خواندن' : 'Keep reading'}</span><h2>{isFa ? 'همهٔ نوشته‌ها، یک‌جا' : 'Every story, in one place'}</h2><p>{isFa ? `${total.toLocaleString('fa-IR')} مطلب در آرشیو مجله؛ از تازه‌ترین‌ها تا نوشته‌های قدیمی‌تر.` : `${total.toLocaleString('en-US')} stories in the journal archive.`}</p></div><Link href="/blog?page=1" className="lh-btn">{isFa ? 'مشاهدهٔ همهٔ مطالب' : 'Browse all stories'}<Icon name="arrow" size={18} /></Link></div></section></> : <div className="container lh-section"><div className="journal-empty"><p>{t.noPosts}</p></div></div>
+    body = Journal ? <Journal {...journalProps} title={section} stories={stories} home={data} /> : stories.length ? <><LionaHome data={data} search={searchForm} order={railOrder(settings.rails)} /><section className="container lh-section"><div className="lh-archive-entry"><div><span className="lh-eyebrow">{isFa ? 'ادامهٔ خواندن' : 'Keep reading'}</span><h2>{isFa ? 'همهٔ نوشته‌ها، یک‌جا' : 'Every story, in one place'}</h2><p>{isFa ? `${total.toLocaleString('fa-IR')} مطلب در آرشیو مجله؛ از تازه‌ترین‌ها تا نوشته‌های قدیمی‌تر.` : `${total.toLocaleString('en-US')} stories in the journal archive.`}</p></div><Link href="/blog?page=1" className="lh-btn">{isFa ? 'مشاهدهٔ همهٔ مطالب' : 'Browse all stories'}<Icon name="arrow" size={18} /></Link></div></section></> : <div className="container lh-section"><div className="journal-empty"><p>{t.noPosts}</p></div></div>
   } else {
-    body = <div className="container lh-section lh-listing" id="journal-results">
+    const listingTitle = currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || currentCategory.name) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : (isFa ? 'همهٔ مطالب مجله' : 'All stories')
+    body = Journal ? <Journal {...journalProps} title={listingTitle} stories={listed.map(story)}
+      pagination={total > 0 && <JournalPagination {...pagination} total={total} category={category} query={query} isFa={isFa} />} />
+      : <div className="container lh-section lh-listing" id="journal-results">
       <header className="lh-list-head">
         <nav className="lh-crumbs" aria-label={isFa ? 'مسیر صفحه' : 'Breadcrumb'}>
           <ol>
@@ -182,7 +195,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
             {currentCategory && <><li className="lh-crumb-separator" aria-hidden="true"><Icon name="arrow" size={13}/></li><li><span aria-current="page">{isFa ? currentCategory.name : currentCategory.nameEn || currentCategory.name}</span></li></>}
           </ol>
         </nav>
-        <h1>{currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || currentCategory.name) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : (isFa ? 'همهٔ مطالب مجله' : 'All stories')}</h1>
+        <h1>{listingTitle}</h1>
         <span>{total.toLocaleString(isFa ? 'fa-IR' : 'en-US')} {isFa ? 'مطلب' : 'stories'}</span>
       </header>
       <div className="lh-toolbar is-inline">
@@ -209,10 +222,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
       />
       <SectionBarSlot section="blog" />
       <JournalThemeScope appearance={theme}>
-        <main className="journal-page journal-lh">{isLanding ? <ThemeSectionComposition section="journal" fa={isFa}
-          artwork={pool[0] ? { src: pool[0].cover || FALLBACK, title: isFa ? pool[0].title : pool[0].titleEn || pool[0].title, href: `/blog/${pool[0].slug}` } : undefined}>
-          {body}
-        </ThemeSectionComposition> : body}</main>
+        <main className={Journal ? 'journal-page' : 'journal-page journal-lh'}>{body}</main>
       </JournalThemeScope>
       <ThemeFooter context={chromeContext} locale={locale} navPages={navPages} preview={preview} />
     </>
