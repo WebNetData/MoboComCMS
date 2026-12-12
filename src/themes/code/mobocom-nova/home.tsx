@@ -1,20 +1,16 @@
 import type { ThemeHomeProps, ThemeServerModule } from '@/themes/types'
-import DemoSection from './demo-sections'
-import WorldHero from './world-hero'
+import Collection from './demo-sections'
+import Horizon from './world-hero'
 
 function Home(props: ThemeHomeProps) {
-  const sections = props.site.sections.filter(section => section.enabled)
-  const hero = sections.find(section => section.kind === 'hero')
-  const seen = new Set<string>()
-  return <main className="nova-demo nova-demo-home nova-world-home" id="main-content" data-testid="nova-home">
-    {hero ? <WorldHero section={hero} {...props} /> : <h1 className="container demo-home-title">{props.site.brand}</h1>}
-    {sections.map(section => {
-      if (section.kind === 'hero') return null
-      if (['services', 'products', 'showcase', 'posts', 'faq'].includes(section.kind)) {
-        if (seen.has(section.kind)) return null
-        seen.add(section.kind)
-      }
-      return <DemoSection key={section.id} section={section} {...props} />
+  const sections = props.site.sections.filter(item => item.enabled)
+  const hero = sections.find(item => item.kind === 'hero')
+  const singletons = new Set(['hero', 'services', 'posts', 'products', 'showcase', 'faq'])
+  return <main className="nv-home" id="main-content" data-testid="nova-home">
+    {hero ? <Horizon {...props} section={hero} /> : <h1 className="nv-width">{props.site.brand}</h1>}
+    {sections.map((section, index) => {
+      if (section.kind === 'hero' || singletons.has(section.kind) && sections.findIndex(item => item.kind === section.kind) !== index) return null
+      return <Collection key={section.id} {...props} section={section} />
     })}
   </main>
 }

@@ -8,10 +8,7 @@ import MenuSearch, { MenuEntryLabel } from './menu-search'
 type Props = { links: PublicMenuLink[]; path: string; fa: boolean }
 
 export default function MenuDirectory({ links, path, fa }: Props) {
-  const [selected, setSelected] = useState<number | null>(() => {
-    const index = links.findIndex(link => link.children?.length && currentFor(path, link.href))
-    return index < 0 ? null : index
-  })
+  const [selected, setSelected] = useState<number | null>(null)
   const rail = useRef<HTMLUListElement>(null)
   const heading = useId()
   const content = useId()
@@ -29,7 +26,7 @@ export default function MenuDirectory({ links, path, fa }: Props) {
         <li><button type="button" aria-controls={content} aria-pressed={!active} onClick={() => setSelected(null)}>
           <ThemeIcon name="grid" size={17} /><span>{allLabel}</span>
         </button></li>
-        {links.map((link, index) => !!link.children?.length && <li key={link.id || index}>
+        {links.map((link, index) => !!link.children?.length && <li key={link.id || [link.href, link.label].join('|')}>
           <button type="button" data-group-index={index} aria-controls={content} aria-pressed={selected === index} onClick={() => setSelected(index)}>
             <span className="nova-rail-icon" aria-hidden="true"><ThemeNavigationIcon name={link.icon || 'layers'} size={17} /></span>
             <span>{link.label}</span>
@@ -57,7 +54,7 @@ export default function MenuDirectory({ links, path, fa }: Props) {
             {links.map((link, index) => {
               const label = fa ? `زیرمنوی ${link.label}` : `${link.label} submenu`
               if (link.href === '#' && !link.children?.length) return null
-              return <li key={link.id || index} data-nova-destination={link.href}>
+              return <li key={link.id || [link.href, link.label].join('|')} data-nova-destination={link.href}>
                 {link.href === '#'
                   ? <button className="nova-directory-entry" type="button" onClick={() => openGroup(index)}><MenuEntryLabel link={link} /><ThemeIcon name="chevron" size={14} className="nova-menu-next" /></button>
                   : <>
@@ -95,7 +92,7 @@ export function BranchDeck({ link, path, fa }: { link: PublicMenuLink; path: str
 
 function MenuColumns({ links, path, nested = false }: { links: PublicMenuLink[]; path: string; nested?: boolean }) {
   return <ul className={nested ? 'nova-directory-nested' : 'nova-directory-columns'}>
-    {links.map((link, index) => <li key={link.id || index}>
+    {links.map(link => <li key={link.id || [link.href, link.label].join('|')}>
       {link.href === '#'
         ? <div className="nova-directory-entry"><MenuEntryLabel link={link} /></div>
         : <Link className="nova-directory-entry" href={link.href} aria-current={currentFor(path, link.href)}><MenuEntryLabel link={link} /></Link>}
