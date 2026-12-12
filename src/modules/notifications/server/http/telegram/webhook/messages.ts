@@ -128,7 +128,7 @@ export async function walletMessage(userId: number, locale: BotLocale) {
 
 export function welcomeText(linked: boolean, locale: BotLocale) {
   return [
-    botText(locale, '✦  <b>MoboCom</b>  ·  My account', '✦  <b>موبوکام</b>  ·  حساب من'),
+    botText(locale, '✦  Welcome to <b>MoboCom</b>  ·  My account', '✦  به <b>موبوکام</b> خوش آمدید  ·  حساب من'),
     '',
     linked
       ? botText(locale, 'Track orders, browse your library or check for replies from support.', 'سفارش‌هایتان را پیگیری کنید، به کتابخانه بروید یا پاسخ پشتیبانی را ببینید.')
