@@ -4,6 +4,7 @@ import { auditSystemStrict } from '@/platform/audit/server'
 import { payTransaction } from '../context'
 import { settleTransferCollection } from './collection-settle'
 import { collectionSourceActor } from './collection-proof'
+import { smsPaymentWindow } from './collection-eligibility'
 
 /** Only immutable, authenticated source facts and the globally reserved amount select a quote. */
 export async function matchBaleNotice(id: string) {
@@ -28,16 +29,15 @@ export async function matchBaleNotice(id: string) {
       return { financialApproval: false, reviewRequired: true, code: reason, collectionId: row.id, collectionStatus: 'REVIEW' }
     }
     if (invoice.status !== 'UNPAID') return review('INVOICE_ALREADY_SETTLED')
-    // Text bank dates/account numbers never determine eligibility. Protocol/device receipt metadata does.
-    if (!row.acceptedAt || notice.receivedAt < row.createdAt || notice.receivedAt < row.acceptedAt || notice.receivedAt < row.validFrom ||
-      notice.sourceSentAt < row.acceptedAt || notice.sourceSentAt < row.validFrom)
-      return { financialApproval: false, code: 'NOTICE_BEFORE_PAYMENT_WINDOW', collectionId: row.id, collectionStatus: row.status }
-    if (row.status === 'EXPIRED' || notice.receivedAt >= row.expiresAt || notice.sourceSentAt >= row.expiresAt) {
+    const windowIssue = smsPaymentWindow(row, notice)
+    if (windowIssue === 'NOTICE_BEFORE_PAYMENT_WINDOW')
+      return { financialApproval: false, code: windowIssue, collectionId: row.id, collectionStatus: row.status }
+    if (windowIssue === 'LATE_TRANSFER') {
       // Keep an existing receipt, or the late receipt option for an accepted Rial quote, actionable.
       if (row.status === 'UNDER_REVIEW' || (row.status === 'PENDING' && invoice.payCollection?.creditCurrency === 'IRR')) {
-        return { financialApproval: false, reviewRequired: true, code: 'LATE_TRANSFER', collectionId: row.id, collectionStatus: row.status }
+        return { financialApproval: false, reviewRequired: true, code: windowIssue, collectionId: row.id, collectionStatus: row.status }
       }
-      return review('LATE_TRANSFER')
+      return review(windowIssue)
     }
     return settleTransferCollection(tx, row, { method: 'AUTO', noticeId: notice.id, actor })
   })

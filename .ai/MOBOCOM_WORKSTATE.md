@@ -1,3 +1,23 @@
+## Bank account edit, correction and archive — 2026-12-12
+
+The local bank accounts screen gives full-access staff explicit archive and guarded deletion. A corrected identity is registered as a new inactive account in the same transaction that archives the old row and revokes its SMS source version. PostgreSQL verified a concurrent correction, conflict rollback, unchanged historical receipts and successful five-digit registration after the targeted migration. [Lifecycle and verification](../docs/agent/handoffs/MOBOCOM_PAY.md#bank-account-correction-and-archive--2026-12-12).
+
+## MoboCom Nova section surfaces and reading width — 2026-12-12
+
+The local Nova checkout extends Liquid Glass to the public sections and the Prompt Master library. Edge checked all eight section landings in the shared frame at 1920px and 390px. Default journal text measured 1144px beside the desktop rail and approximately 359px on mobile. [Design and verification](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#interior-frame-and-glass).
+
+## Mehr Iran SMS rejection investigation — 2026-12-12
+
+The owner reported two `SMS_FORWARDER_NO_UNIQUE_MATCH` notices on the live source. The supplied shape and saved template match in current source, and a synthetic copy passed the connected Forwarder HTTP and exact-once settlement tests. The diagnostic now uses the matcher’s exact expiry boundary. [Evidence and remaining incident checks](../docs/agent/handoffs/MOBOCOM_PAY.md#mehr-iran-sms-rejection-investigation--2026-12-12).
+
+## MoboCom Nova search and Liquid Glass redesign — 2026-12-12
+
+The local `feat/mobocom-nova-liquid-glass` worktree adds a viewport search sheet, a unified glass finish for the public home and section chrome, and updated footer and card styling. The shared search service still supplies suggestions and full results. [Theme contract and verification](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#liquid-glass-finish-and-search).
+
+## MoboCom Nova interior frame and glass — 2026-12-12
+
+Branch `feat/mobocom-nova-liquid-glass` continues merged PR #618 from `21849001`. Nova uses the demo's 1240px frame for the masthead, footers, eight public section bars and journal detail pages. The default article text fits a 760px reading column. The navigation glass uses local palette tokens, bounded pointer reflection and an opaque accessibility mode. [Design, verification and rollback](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#interior-frame-and-glass).
+
 ## MoboCom Nova parent theme — 2026-12-11
 
 Branch `feat/mobocom-nova` from `dcd2e9a5` adds the selectable Nova parent theme. The homepage uses the owner's demo layout and existing public data. The header uses the saved menu tree, including searchable megamenus, mobile groups and the existing per-section bars. Local Edge and scoped axe checks ran against the existing Docker and PostgreSQL installation. The regular menu and theme were restored. [Configuration, verification and rollback](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md).

@@ -8,7 +8,7 @@ import { requirePerm } from '@/modules/identity/server/access'
 import { bankSettingsImpact } from '@/modules/billing/server/pay/settings-impact'
 import { PayError } from '@/modules/billing/domain/pay'
 import { TransferError } from '@/modules/billing/domain/card-transfer'
-import { listArchivedBankAccounts, listBankAccounts, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount } from '@/modules/billing/server/card-transfer'
+import { listArchivedBankAccounts, listBankAccounts, registerCorrectedBankAccount, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount } from '@/modules/billing/server/card-transfer'
 
 const fail = (error: unknown) => error instanceof TransferError ? err(error.message, error.status) : err(error instanceof Error ? error.message : 'failed', 400)
 
@@ -57,6 +57,12 @@ export async function SAVE_account(req: NextRequest) {
       if (req.method !== 'PATCH' || !Number.isSafeInteger(body.id) || body.id <= 0) return err('شناسه حساب بایگانی‌شده معتبر نیست')
       return ok(await restoreBankAccount(body.id, { req, actor: admin }))
     }
+    if (body.replaceIdentity === true) {
+      if (!actorHasFullAccess(admin)) return err('اصلاح شناسهٔ حساب به دسترسی کامل نیاز دارد', 403)
+      if (req.method !== 'PATCH' || !Number.isSafeInteger(body.id) || body.id <= 0 || body.id > 2147483647 || typeof body.revision !== 'string')
+        return err('شناسه یا نسخهٔ حساب بانکی معتبر نیست', 422)
+      return ok(await registerCorrectedBankAccount(body.id, body, { req, actor: admin }))
+    }
     const account = await saveBankAccount(body, { req, actor: admin })
     await auditAdmin({ req, actor: admin, action: 'bank_account.save', targetType: 'BankAccount', targetId: account.id, metadata: { bankName: account.bankName, active: account.active } })
     return ok({ account })
@@ -81,10 +87,10 @@ export async function DELETE_account(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get('id'))
   if (!Number.isSafeInteger(id) || id <= 0) return err('invalid id')
   const mode = req.nextUrl.searchParams.get('mode')
-  if (mode !== null && mode !== 'retire') return err('روش حذف معتبر نیست', 422)
-  if (mode === 'retire' && !actorHasFullAccess(admin)) return err('حذف از دریافت‌های جدید هنگام وجود پرداخت باز به دسترسی مدیر کل نیاز دارد', 403)
+  if (mode !== null && mode !== 'retire' && mode !== 'archive' && mode !== 'permanent') return err('روش حذف معتبر نیست', 422)
+  if (mode !== null && !actorHasFullAccess(admin)) return err('مدیریت چرخهٔ حساب به دسترسی کامل نیاز دارد', 403)
   try {
-    return ok(await retireBankAccount(id, { req, actor: admin }, mode === 'retire'))
+    return ok(await retireBankAccount(id, { req, actor: admin }, mode ?? 'legacy'))
   } catch (error) {
     return error instanceof TransferError ? err(error.message, error.status, error.code ? { code: error.code } : undefined)
       : err('حذف حساب بانکی انجام نشد؛ دوباره تلاش کنید', 500)

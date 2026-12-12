@@ -1380,6 +1380,7 @@
   },
   "unreleased": [
     "20270603120000_content_translation_publication",
-    "20270604120000_store_order_customer_options"
+    "20270604120000_store_order_customer_options",
+    "20270605120000_bank_account_five_digit_minimum"
   ]
 }

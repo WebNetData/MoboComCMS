@@ -19,7 +19,7 @@ async function main() {
     bankName: stamp, holderName: 'Synthetic receiving account',
     accountNumber: '59001', cardNumber: '7777777777777771', collectionUse: 'GENERAL', active: true,
   } })
-  let dedicatedId, purposeInvoiceId, evidenceInvoiceId, registrationId, renamedId, bridgeId, otherBankId
+  let dedicatedId, purposeInvoiceId, evidenceInvoiceId, registrationId, renamedId, bridgeId, otherBankId, correctedId
   try {
     const dedicated = {
       bankName: stamp, holderName: 'Synthetic dedicated account', accountNumber: '9100090008201', cardNumber: '8888888888888888',
@@ -177,10 +177,47 @@ async function main() {
     assert.equal((await removed.json()).archived, false)
     assert.equal(await db.bankAccount.count({ where: { id: registrationId } }), 0)
     assert.equal((await save(admin, { id: dedicatedId, restore: true }, 'PATCH')).status, 200)
+    const restoredBank = await db.bankAccount.findUniqueOrThrow({ where: { id: dedicatedId } })
+    const removeAs = (actor, id, mode) => DELETE_account(request(actor, `/api/admin/bank-accounts?id=${id}&mode=${mode}`, 'DELETE'))
+    assert.equal((await removeAs(merchant, dedicatedId, 'archive')).status, 403)
+    assert.equal((await removeAs(admin, dedicatedId, 'permanent')).status, 409)
+    const correction = { ...dedicated, id: dedicatedId, accountNumber: '۰۰۱۲۳۴۵۶۷۸۹۰۱۲۳۴۵۶', revision: restoredBank.updatedAt.toISOString(), replaceIdentity: true }
+    assert.equal((await save(merchant, correction, 'PATCH')).status, 403)
+    assert.equal((await save(admin, { ...correction, revision: new Date(0).toISOString() }, 'PATCH')).status, 409)
+    const invalidCorrection = await save(admin, { ...correction, accountNumber: '1234' }, 'PATCH')
+    assert.equal(invalidCorrection.status, 400)
+    assert.match((await invalidCorrection.json()).error, /شماره حساب/)
+    const duplicateCorrection = await save(admin, { ...correction, accountNumber: otherBank.accountNumber }, 'PATCH')
+    assert.equal(duplicateCorrection.status, 409)
+    assert.equal((await duplicateCorrection.json()).code, 'PAY_BANK_ACCOUNT_IDENTITY_CONFLICT')
+    assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: dedicatedId } })).archivedAt, null)
+    const corrections = await Promise.all([save(admin, correction, 'PATCH'), save(admin, correction, 'PATCH')])
+    assert.deepEqual(corrections.map(response => response.status).sort(), [200, 409])
+    const corrected = (await corrections.find(response => response.ok).json()).account
+    correctedId = corrected.id
+    assert.equal(corrected.active, false)
+    assert.equal(corrected.accountNumber, '001234567890123456')
+    assert.equal(corrected.cardNumber, restoredBank.cardNumber)
+    assert.equal(await db.paySmsSource.count({ where: { bankAccountId: correctedId } }), 0)
+    const historicalBank = await db.bankAccount.findUniqueOrThrow({ where: { id: dedicatedId } })
+    assert.ok(historicalBank.archivedAt)
+    assert.equal(historicalBank.accountNumber, restoredBank.accountNumber)
+    assert.deepEqual(await db.paymentReceipt.findUniqueOrThrow({ where: { id: historicReceipt.id } }), historicReceipt)
+    assert.deepEqual(await db.paymentReceipt.findUniqueOrThrow({ where: { id: openReceipt.id } }), openReceipt)
+    assert.equal((await removeAs(admin, dedicatedId, 'permanent')).status, 409)
+    const short = await save(admin, { ...dedicated, cardNumber: '', accountNumber: '۰۰۱۲۳' })
+    assert.equal(short.status, 200, await short.clone().text())
+    const shortAccount = (await short.json()).account
+    registrationId = shortAccount.id
+    assert.equal(shortAccount.accountNumber, '00123')
+    assert.equal((await removeAs(admin, registrationId, 'archive')).status, 200)
+    assert.ok((await db.bankAccount.findUniqueOrThrow({ where: { id: registrationId } })).archivedAt)
+    assert.equal((await removeAs(admin, registrationId, 'permanent')).status, 200)
+    assert.equal(await db.bankAccount.count({ where: { id: registrationId } }), 0)
     console.log('Verified full-admin drain, bank re-registration and cross-lifecycle duplicate protection.')
     console.log('Verified account archive is authorized, repeatable, and removes the account from new receiving options.')
   } finally {
-    await db.bankAccount.deleteMany({ where: { id: { in: [registrationId, renamedId, bridgeId, otherBankId].filter(Boolean) } } })
+    await db.bankAccount.deleteMany({ where: { id: { in: [registrationId, renamedId, bridgeId, otherBankId, correctedId].filter(Boolean) } } })
     if (evidenceInvoiceId) {
       await db.paymentReceipt.deleteMany({ where: { invoiceId: evidenceInvoiceId } })
       await db.payPayment.deleteMany({ where: { invoiceId: evidenceInvoiceId } })

@@ -7,5 +7,5 @@ import { getServerTheme } from '@/i18n/server'
 
 export default async function PromptLayout({ children }: { children: ReactNode }) {
   await requireModule('prompt-master')
-  return <><SiteHeader theme={await getServerTheme()} /><SectionBarSlot section="prompts" />{children}<SiteFooter /></>
+  return <><SiteHeader theme={await getServerTheme()} /><SectionBarSlot section="prompts" /><div data-public-section="prompts">{children}</div><SiteFooter /></>
 }

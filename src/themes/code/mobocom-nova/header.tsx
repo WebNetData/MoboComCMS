@@ -8,6 +8,7 @@ import type { ThemeHeaderProps } from '@/themes/types'
 import Brand from './brand'
 import Cart from './cart'
 import Drawer from './drawer'
+import GlassMotion from './glass-motion'
 import { HeaderNavItem, headerMenu } from './header-menu'
 import MenuDirectory from './menu-directory'
 import MenuSearch from './menu-search'
@@ -33,6 +34,7 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
   const directory: PublicMenuLink = { href: '#', label: fa ? 'منوی سایت' : 'Site menu', icon: 'grid', menuDisplay: 'mega' }
 
   return <div className="nova-demo nova-demo-header" data-testid="nova-header">
+    <GlassMotion />
     <a className="nova-skip" href="#main-content" onClick={event => {
       const main = document.querySelector<HTMLElement>('#main-content, main')
       if (!main) return
@@ -45,7 +47,7 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
     <header className="nova-masthead">
       <div className="nova-masthead-row">
         <Brand />
-        {search && <div className="nova-header-search"><ThemeSiteSearch className="kbd" /></div>}
+        {search && <div className="nova-header-search"><ThemeSiteSearch className="kbd" floating /></div>}
         <div className="nova-header-actions">
           <div className="nova-desktop-preferences"><ThemeLangControls locale={locale} theme={theme} compact /></div>
           <ThemePluginOutlet slot="site.header-actions" site={site} locale={locale} />
