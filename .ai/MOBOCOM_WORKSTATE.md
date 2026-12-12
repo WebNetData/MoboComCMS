@@ -1,3 +1,7 @@
+## Nova public theme redesign — 2026-12-12
+
+Branch feat/nova-atelier in .mobocom/nova-atelier tracks the new Nova homepage, original landscape, header, directory, footer, section compositions and reading frame. Synced to the existing local mobocom-app with PostgreSQL. [Theme guide, verification and rollback](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md). Local demo image gaps and the changing article view count are recorded there. No schema or payment changes.
+
 ## Merchant destination cards and account removal — 2026-12-12
 
 Branch fix/pay-merchant-cards in .mobocom/pay-merchant-cards owns the terminal card picker, manual routing, grouped Pay settings and non-restorable removal with preserved financial history. The local app and database include the incremental change. [Checks, operational impact and rollback](../docs/agent/handoffs/MOBOCOM_PAY.md#merchant-destination-cards-and-account-removal--2026-12-12).

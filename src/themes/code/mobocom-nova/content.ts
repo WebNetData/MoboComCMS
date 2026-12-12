@@ -11,7 +11,7 @@ export function visible(href: string, data: ThemeHomeProps['data']) {
 }
 
 export function serviceLinks(section: Section, site: ThemeHomeProps['site'], data: ThemeHomeProps['data']) {
-  const preferred = new Set(['/products', '/music', '/cinema', '/prompts', '/forum', '/blog'])
+  const preferred = new Set(['/products', '/music', '/cinema', '/prompts', '/forum', '/blog', '/games', '/software'])
   const configured = section.items
   const supplemental = site.navigation.flatMap(link => {
     if (link.enabled === false || !preferred.has(link.href) || configured.some(item => item.href === link.href)) return []

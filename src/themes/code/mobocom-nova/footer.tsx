@@ -35,27 +35,27 @@ export default function Footer({ navPages }: ThemeFooterProps) {
   const shop = store ? storeLinks.map(([href, persian, english]) => ({ href, label: fa ? persian : english })) : []
   const intro = site.sections.find(section => section.enabled && section.kind === 'hero')?.description ?? site.copyright
 
-  return <div className="nova-demo">
+  return <div className="nv-end">
     <ThemePluginOutlet slot="site.before-footer" site={site} locale={locale} />
-    <footer className="nova-ref-footer nova-footer-terminal nova-colophon" data-testid="site-footer">
-      <div className="container">
-        <div className="nova-footer-overview">
-          <div className="nova-footer-signature"><Brand footer /><p>{intro[locale] || intro.fa}</p></div>
-          <div className="nova-footer-index">
-            <List title={fa ? 'فروشگاه' : 'Store'} links={shop} icon="bag" />
-            <List title={fa ? 'سرگرمی' : 'Entertainment'} links={media} icon="film" />
-            <List title={fa ? 'راهنما و پیوندها' : 'Resources'} links={resources} icon="layers" />
-          </div>
+    <footer className="nv-footer" data-testid="site-footer">
+      <div className="nv-width">
+        <div className="nv-signature">
+          <div><Brand footer /><p>{intro[locale] || intro.fa}</p></div>
+          <ThemeNewsletterForm compact />
         </div>
-        <div className="nova-footer-subscribe"><ThemeNewsletterForm compact /></div>
-        <div className="nova-footer-bottom">
-          <div className="nova-footer-legal"><span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} {site.brand}</span><span>{site.copyright[locale] || site.copyright.fa}</span></div>
-          <ThemeTrustSeals className="demo-seals" />
-          <a className="nova-footer-top" href="#">{fa ? 'ابتدای صفحه' : 'Back to top'}<ThemeIcon name="chevron" size={16} /></a>
+        <div className="nv-sitemap">
+          <List title={fa ? 'فروشگاه' : 'Store'} links={shop} icon="bag" />
+          <List title={fa ? 'سرگرمی' : 'Entertainment'} links={media} icon="film" />
+          <List title={fa ? 'راهنما و پیوندها' : 'Resources'} links={resources} icon="layers" />
+          <ThemeTrustSeals className="nv-seals" />
+        </div>
+        <div className="nv-legal">
+          <span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} {site.brand} · {site.copyright[locale] || site.copyright.fa}</span>
+          {help && <Link href="/dashboard/tickets"><ThemeIcon name="chat" size={18} />{fa ? 'پشتیبانی' : 'Support'}</Link>}
+          <a href="#">{fa ? 'ابتدای صفحه' : 'Back to top'} ↑</a>
         </div>
       </div>
     </footer>
-    {help && <Link className="demo-support" href="/dashboard/tickets" aria-label={fa ? 'پشتیبانی' : 'Support'}><ThemeIcon name="chat" size={25} /></Link>}
     <ThemePluginOutlet slot="site.after-footer" site={site} locale={locale} />
   </div>
 }
