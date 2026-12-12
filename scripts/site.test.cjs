@@ -251,7 +251,9 @@ test('the translation cookie decides the page direction', () => {
   assert.match(layout, /scope === 'public' \|\| scope === 'guest' \? \(await cookies\(\)\)\.get\('googtrans'\)\?\.value : undefined/)
   assert.match(layout, /scope === 'public' && target \? translatedDirection\(translationCookie\) : null/)
   assert.match(layout, /translate=\{scope === 'public' \? undefined : 'no'\}/)
-  assert.match(layout, /dir=\{translated \|\| dirOf\(locale\)\} data-translated=\{translated \|\| undefined\}/)
+  assert.match(layout, /const documentLanguage = languageTag\(storedLanguage \|\| \(translated && target\) \|\| locale\)/)
+  assert.match(layout, /const direction = dirOf\(documentLanguage\)/)
+  assert.match(layout, /<html lang=\{documentLanguage\}[^\n]*dir=\{direction\}[^\n]*data-translated=\{translated \|\| undefined\}/)
   const css = fs.readFileSync(path.resolve(__dirname, '../src/app/studio.css'), 'utf8')
   assert.match(css, /html\[data-translated=ltr\].*\[dir=rtl\].*\[translate=no\].*\{direction:ltr\}/)
   assert.match(css, /\.mc-translate\{position:fixed;bottom:24px;inset-inline-end:24px/)
@@ -262,12 +264,12 @@ test('the translation cookie decides the page direction', () => {
 
 test('translation scope excludes private pages and signed-in documents', () => {
   const { offeredTranslationLanguages, translationRequestScope } = load('src/i18n/translation.ts')
-  for (const route of ['/', '/blog/published', '/cinema/browse', '/music/album/album', '/forum/t/42', '/products']) {
+  for (const route of ['/', '/p/guide', '/blog/published', '/cinema/browse', '/music/album/album', '/forum/t/42', '/products']) {
     assert.equal(translationRequestScope(route, 'theme=dark; googtrans=/fa/en'), 'public', route)
     assert.equal(translationRequestScope(route, 'theme=dark; __Secure-next-auth.session-token.0=session'), 'private', route)
   }
   for (const route of ['/dashboard', '/admin', '/cloud/dashboard', '/pay/merchant', '/forum/messages/1',
-    '/cinema/history', '/music/my-playlists', '/checkout', '/invoice/123', '/login', '/receipt/store/token', '/p/form']) {
+    '/cinema/history', '/music/my-playlists', '/checkout', '/invoice/123', '/login', '/receipt/store/token', '/dashboard/order/forms/example']) {
     assert.equal(translationRequestScope(route, 'googtrans=/fa/en'), 'guest', route)
   }
   assert.equal(translationRequestScope('/blog', 'mc_preview=1'), 'private')

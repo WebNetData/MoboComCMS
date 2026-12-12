@@ -1376,11 +1376,23 @@
           "sha256": "d61e813c053971c79fe9fc3f19b0d0230bddd8f8ae000c0c973e83f7f40c802c"
         }
       ]
+    },
+    "1.7.41": {
+      "migrations": [
+        {
+          "name": "20270603120000_content_translation_publication",
+          "sha256": "afc980e0ca51deb8ecc9a852c8a313ced94b7377e2e84a4989d3aafd93a94b6e"
+        },
+        {
+          "name": "20270604120000_store_order_customer_options",
+          "sha256": "8a51fab4ca5cbcbcd100ca0a6dcd2bd7e10643a9c772a1ac681e9e14db35f86d"
+        },
+        {
+          "name": "20270605120000_bank_account_five_digit_minimum",
+          "sha256": "fb4baa16a20df723a0a98f50240002bd5dac20790b8aed4cc6c30fd35438148e"
+        }
+      ]
     }
   },
-  "unreleased": [
-    "20270603120000_content_translation_publication",
-    "20270604120000_store_order_customer_options",
-    "20270605120000_bank_account_five_digit_minimum"
-  ]
+  "unreleased": []
 }
