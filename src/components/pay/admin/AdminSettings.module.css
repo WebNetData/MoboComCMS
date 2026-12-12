@@ -144,3 +144,14 @@
   .title { align-items: start; }
   .saveBar button { inline-size: 100%; }
 }
+
+.fold {
+  scroll-margin-block-start:110px;
+  min-inline-size:0;
+  border:1px solid var(--sds-color-border-default-default);
+  border-radius:12px;
+  background:var(--sds-color-background-default-default);
+}
+.fold > summary { cursor:pointer; padding:16px 20px; font-weight:600; }
+.fold > summary:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.fold[open] > summary { border-block-end:1px solid var(--sds-color-border-default-default); }

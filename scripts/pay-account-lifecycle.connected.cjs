@@ -218,6 +218,20 @@ async function main() {
     assert.deepEqual(await db.paymentReceipt.findUniqueOrThrow({ where: { id: historicReceipt.id } }), historicReceipt)
     assert.deepEqual(await db.paymentReceipt.findUniqueOrThrow({ where: { id: openReceipt.id } }), openReceipt)
     assert.equal((await removeAs(admin, dedicatedId, 'permanent')).status, 409)
+    assert.equal((await removeAs(merchant, dedicatedId, 'remove')).status, 403)
+    for (const result of await Promise.all([removeAs(admin, dedicatedId, 'remove'), removeAs(admin, dedicatedId, 'remove')])) {
+      assert.equal(result.status, 200)
+      assert.equal((await result.json()).removed, true)
+    }
+    const afterRemoval = await (await GET_accounts(request(admin, '/api/admin/bank-accounts'))).json()
+    assert.equal([...afterRemoval.accounts, ...afterRemoval.archivedAccounts].some(item => item.id === dedicatedId), false)
+    assert.equal((await save(admin, { id: dedicatedId, restore: true }, 'PATCH')).status, 409)
+    await assert.rejects(db.bankAccount.update({ where: { id: dedicatedId }, data: { archivedAt: null, active: true } }))
+    assert.deepEqual(await db.paymentReceipt.findUniqueOrThrow({ where: { id: historicReceipt.id } }), historicReceipt)
+    assert.deepEqual(await db.paymentReceipt.findUniqueOrThrow({ where: { id: openReceipt.id } }), openReceipt)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: admin.id, action: 'bank_account.remove', targetId: String(dedicatedId) } }), 1)
+    assert.equal((await removeAs(admin, correctedId, 'remove')).status, 200)
+    assert.ok((await db.bankAccount.findUniqueOrThrow({ where: { id: correctedId } })).removedAt)
     const short = await save(admin, { ...dedicated, cardNumber: '', accountNumber: '۰۰۱۲۳' })
     assert.equal(short.status, 200, await short.clone().text())
     const shortAccount = (await short.json()).account

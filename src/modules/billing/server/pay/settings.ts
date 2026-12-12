@@ -25,8 +25,13 @@ export function setSharedReceivingAccount(id: number, included: boolean, audit: 
     if (before.bankAccountIds.includes(id) === included) return { id, included }
     if (included && !await tx.bankAccount.count({ where: { id, archivedAt: null, active: true } }))
       throw new TransferError('برای فهرست مشترک یک حساب مقصد فعال انتخاب کنید', 409)
-    if (included && before.bankAccountIds.length >= 20) throw new TransferError('فهرست مشترک حداکثر ۲۰ حساب می‌پذیرد', 409)
-    const bankAccountIds = included ? [...before.bankAccountIds, id] : before.bankAccountIds.filter(accountId => accountId !== id)
+    // Never empty a restricted pool implicitly. Reclaim removed slots on explicit replacement.
+    const removed = included ? await tx.bankAccount.findMany({
+      where: { id: { in: before.bankAccountIds }, removedAt: { not: null } }, select: { id: true },
+    }) : []
+    const retained = before.bankAccountIds.filter(accountId => !removed.some(row => row.id === accountId))
+    if (included && retained.length >= 20) throw new TransferError('فهرست مشترک حداکثر ۲۰ حساب می‌پذیرد', 409)
+    const bankAccountIds = included ? [...retained, id] : before.bankAccountIds.filter(accountId => accountId !== id)
     stored.bankAccountIds = bankAccountIds
     await recordRevision({
       entityType: 'settings-mobocom-pay', entityId: 1, actor: audit.actor, client: tx, strict: true,

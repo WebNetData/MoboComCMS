@@ -52,7 +52,7 @@ export async function createPayPayment(actor: PayActor, input: Record<string, un
       where: { id: terminalId, merchantId: merchant.id, active: true },
     })
     if (!terminal) throw new PayError('پایانهٔ فعال پیدا نشد', 404)
-    const bank = await payCollectionBank(tx, settings.bankAccountIds)
+    const bank = await payCollectionBank(tx, settings.bankAccountIds, terminal.bankAccountId)
     const catalog = await listCheckoutGateways('IRR', tx, undefined, 'pay', terminal.bankAccountId)
     const methods = eligiblePayGateways(catalog, { merchant, terminal }, {
       totalMinor: amounts.totalMinor, creditCurrency: merchant.creditCurrency, requestedGatewayRef: gatewayRef, hasBankAccount: Boolean(bank),

@@ -30,7 +30,7 @@ export function terminalGatewayOptions(actor: PayActor, id: string, amountRial?:
     const blocked: TerminalGatewayAvailability | null = !settings.incomingEnabled ? 'INCOMING_DISABLED'
       : !terminal.active ? 'TERMINAL_INACTIVE' : policyDisabled ? 'POLICY_DISABLED' : null
     const items = blocked ? [] : eligiblePayGateways(await listCheckoutGateways('IRR', tx, undefined, 'pay', terminal.bankAccountId),
-      { merchant, terminal }, { totalMinor, creditCurrency: merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds)) })
+      { merchant, terminal }, { totalMinor, creditCurrency: merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds, terminal.bankAccountId)) })
     return { terminalId, currency: 'IRR', items, availability: blocked ?? (items.length ? 'READY' : 'NO_AVAILABLE_METHOD') }
   })
 }
@@ -47,7 +47,6 @@ async function adminGatewayView(tx: Prisma.TransactionClient, merchant: Awaited<
   catalog: Awaited<ReturnType<typeof listCheckoutGateways>>) {
   const terminals = await tx.payTerminal.findMany({ where: { merchantId: merchant.id, archivedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
   const settings = await paySettings.read(tx)
-  const facts = { creditCurrency: merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds)) }
   const names = new Map(catalog.map(gateway => [checkoutGatewayRef(gateway), gateway.name.trim()]))
   return {
     catalog: eligiblePayGateways(catalog).map(item => ({ ...item, name: names.get(item.ref) || item.name })),
@@ -56,7 +55,7 @@ async function adminGatewayView(tx: Prisma.TransactionClient, merchant: Awaited<
       id: terminal.id, name: terminal.name, active: terminal.active, policy: storedGatewayPolicy(terminal.gatewayPolicy),
       effectiveRefs: settings.incomingEnabled && merchant.status === 'ACTIVE' && terminal.active
         ? eligiblePayGateways(terminal.bankAccountId ? await listCheckoutGateways('IRR', tx, undefined, 'pay', terminal.bankAccountId) : catalog,
-          { merchant, terminal }, facts).map(item => item.ref) : [],
+          { merchant, terminal }, { creditCurrency: merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds, terminal.bankAccountId)) }).map(item => item.ref) : [],
     }))),
   }
 }

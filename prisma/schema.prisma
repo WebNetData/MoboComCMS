@@ -3221,6 +3221,7 @@ model BankAccount {
   assignedPayPayments PayPayment[] @relation("PayAssignedBankAccount")
   payTerminals PayTerminal[]
   archivedAt DateTime?
+  removedAt DateTime?
   payEvents PayBankEvent[]
   id            Int              @id @default(autoincrement())
   bankName      String

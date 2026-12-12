@@ -74,6 +74,16 @@ const EMPTY = {
 
 export default function AdminGatewaysPage() {
   const search = useSearchParams()
+  const payEnabled = useModuleEnabled('mobocom-pay')
+  const [managePay, setManagePay] = useState(false)
+  useEffect(() => {
+    if (!payEnabled) return
+    const controller = new AbortController()
+    fetch('/api/me', { signal: controller.signal }).then(response => response.ok ? response.json() : null)
+      .then(me => { if (!controller.signal.aborted) setManagePay(me?.role === 'ADMIN' && (me.roleId == null || me.permissions?.includes('mobocom-pay.manage'))) })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [payEnabled])
   const accounts = search.get('view') === 'accounts'
   const requested = Number(search.get('bankAccountId'))
   const bankAccountId = Number.isSafeInteger(requested) && requested > 0 ? requested : undefined
@@ -81,6 +91,10 @@ export default function AdminGatewaysPage() {
     <nav className={setupStyles.platformNav} aria-label="مدیریت درگاه‌های پلتفرم">
       <Link aria-current={!accounts ? 'page' : undefined} href="/admin/gateways" className={`btn ${accounts ? 'btn-ghost' : 'btn-primary'}`}>درگاه‌های پلتفرم</Link>
       <Link aria-current={accounts ? 'page' : undefined} href="/admin/gateways?view=accounts" className={`btn ${accounts ? 'btn-primary' : 'btn-ghost'}`}>حساب‌ها و تأیید خودکار</Link>
+      {payEnabled && managePay && <>
+        <Link className="btn btn-ghost" href="/admin/mobocom-pay/merchants">پذیرندگان و کارت مقصد</Link>
+        <Link className="btn btn-ghost" href="/admin/mobocom-pay/settings">کارمزد و تسویه</Link>
+      </>}
     </nav>
     {accounts ? <PlatformBankAccounts key={bankAccountId ?? 'accounts'} initialSmsAccount={bankAccountId} /> : <GatewayList />}
   </>
@@ -349,7 +363,10 @@ function GatewayList() {
  <p className="muted text-sm">اجازهٔ تأیید خودکار و آمادگی پیامک هر کارت در بخش «حساب‌ها و تأیید خودکار» مدیریت می‌شود.</p>
  {!form.autoVerify && <p className="muted text-sm">{form.provider === 'MOBOCOM_PAY' ? 'درگاه موبوکام‌پی برای ثبت به تأیید خودکار نیاز دارد. برای دریافت دستی، نوع «کارت به کارت / انتقال بانکی» را انتخاب کنید.' : 'با خاموش بودن این گزینه، رسید پرداخت دستی بررسی می‌شود.'}</p>}
  {form.autoVerify && <>
- <label className="label-field"><span className="label">حساب مقصد این درگاه</span><select className="select" aria-describedby="gateway-destination-help" value={form.autoBankAccountId ?? ''} onChange={(e) => setForm({ ...form, autoBankAccountId: e.target.value ? Number(e.target.value) : null })}><option value="">فهرست مشترک حساب‌ها</option>{bankAccounts.filter(a => a.active || a.id === form.autoBankAccountId).map(a => <option key={a.id} value={a.id} disabled={!a.active}>{a.bankName} · {a.holderName} · {a.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی' : 'عمومی'} · شناسه {a.id}{!a.active && ' (غیرفعال)'}</option>)}</select></label>
+ <label className="label-field"><span className="label">حساب مقصد این درگاه</span><select className="select" aria-describedby="gateway-destination-help" value={form.autoBankAccountId ?? ''} onChange={(e) => setForm({ ...form, autoBankAccountId: e.target.value ? Number(e.target.value) : null })}><option value="">فهرست مشترک حساب‌ها</option>
+ {form.autoBankAccountId && !bankAccounts.some(account => account.id === form.autoBankAccountId) &&
+  <option disabled value={form.autoBankAccountId}>حساب قبلی در دسترس نیست. مقصد جدید انتخاب کنید.</option>}
+ {bankAccounts.filter(a => a.active || a.id === form.autoBankAccountId).map(a => <option key={a.id} value={a.id} disabled={!a.active}>{a.bankName} · {a.holderName} · {a.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی' : 'عمومی'} · شناسه {a.id}{!a.active && ' (غیرفعال)'}</option>)}</select></label>
  <p id="gateway-destination-help" className="muted">یک حساب ثابت انتخاب کنید یا دریافت را به فهرست مشترک بسپارید. فاکتورهای عادی سایت برای دریافت خودکار از حساب اختصاصی استفاده می‌کنند. پرداخت پذیرنده می‌تواند به حساب عمومی هم واریز شود.</p>
  <Link href={`/admin/gateways?view=accounts${form.autoBankAccountId ? `&bankAccountId=${form.autoBankAccountId}` : ''}`} className="btn btn-ghost">باز کردن حساب‌های مقصد</Link>
  {!payEnabled && <p className="muted">موبوکام‌پی غیرفعال است؛ مسیر تأیید پیامکی در دسترس نیست.</p>}
@@ -438,7 +455,7 @@ function GatewayList() {
                 <div><dt>آمادگی فاکتور عادی سایت</dt><dd>{!g.active ? 'درگاه غیرفعال است' : g.usable ? 'قابل ارائه طبق بررسی سرور' : 'تنظیمات کامل نیست'}</dd></div>
               </dl>
               <p className="muted text-sm">برای پذیرندگان، دسترسی درگاه و مقصد پایانه هم بررسی می‌شود. آزمون تنظیمات به معنی دریافت پیام یا تأیید مالی نیست.</p>
-              {payEnabled ? <Link className="btn btn-ghost" href="/admin/mobocom-pay/settings#pay-sms-sources">بررسی اتصال پیامک حساب</Link> : <p className="muted text-sm">موبوکام‌پی غیرفعال است؛ مسیر تأیید پیامکی در دسترس نیست.</p>}
+              {payEnabled ? <Link className="btn btn-ghost" href="/admin/gateways?view=accounts">بررسی اتصال پیامک حساب</Link> : <p className="muted text-sm">موبوکام‌پی غیرفعال است؛ مسیر تأیید پیامکی در دسترس نیست.</p>}
             </> : <><div className="credential-row">
               <span className="muted text-xs">{t.apiKey}</span>
               {g.hasApiKey ? <code dir="ltr">{g.apiKeyMasked}</code> : <span className="muted">{t.notSet}</span>}

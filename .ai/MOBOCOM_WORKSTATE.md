@@ -1,3 +1,7 @@
+## Merchant destination cards and account removal — 2026-12-12
+
+Branch fix/pay-merchant-cards in .mobocom/pay-merchant-cards owns the terminal card picker, manual routing, grouped Pay settings and non-restorable removal with preserved financial history. The local app and database include the incremental change. [Checks, operational impact and rollback](../docs/agent/handoffs/MOBOCOM_PAY.md#merchant-destination-cards-and-account-removal--2026-12-12).
+
 ## MoboCom Nova gallery and section redesign — 2026-12-12
 
 The `feat/nova-spatial-world` worktree develops a new Nova homepage gallery, glass masthead, searchable sidebar mega menu, footer and eight section pavilions. It also brings the public detail surfaces into the shared Nova frame. The existing public data and route owners supply the content. [Design and verification](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#gallery-redesign-verification).

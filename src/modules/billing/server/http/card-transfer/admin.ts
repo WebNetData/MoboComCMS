@@ -100,7 +100,7 @@ export async function DELETE_account(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get('id'))
   if (!Number.isSafeInteger(id) || id <= 0) return err('invalid id')
   const mode = req.nextUrl.searchParams.get('mode')
-  if (mode !== null && mode !== 'retire' && mode !== 'archive' && mode !== 'permanent') return err('روش حذف معتبر نیست', 422)
+  if (mode !== null && mode !== 'retire' && mode !== 'archive' && mode !== 'remove' && mode !== 'permanent') return err('روش حذف معتبر نیست', 422)
   if (mode !== null && !actorHasFullAccess(admin)) return err('مدیریت چرخهٔ حساب به دسترسی کامل نیاز دارد', 403)
   try {
     return ok(await retireBankAccount(id, { req, actor: admin }, mode ?? 'legacy'))

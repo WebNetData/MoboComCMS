@@ -1394,5 +1394,5 @@
       ]
     }
   },
-  "unreleased": ["20270606120000_bank_account_sms_control"]
+  "unreleased": ["20270606120000_bank_account_sms_control", "20270607120000_bank_account_removal"]
 }

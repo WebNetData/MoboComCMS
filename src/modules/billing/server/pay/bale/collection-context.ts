@@ -115,33 +115,37 @@ export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewa
 export async function terminalBankAccounts(tx: Prisma.TransactionClient, bankAccountId?: number, retainedIds: number[] = []) {
   const settings = await paySettings.read(tx)
   const banks = await tx.bankAccount.findMany({
-    where: { OR: [{ archivedAt: null }, { id: { in: retainedIds } }], ...(bankAccountId === undefined ? {} : { id: bankAccountId }) },
-    select: { id: true, bankName: true, holderName: true, cardNumber: true, active: true, archivedAt: true },
+    where: { removedAt: null, OR: [{ archivedAt: null }, { id: { in: retainedIds } }], ...(bankAccountId === undefined ? {} : { id: bankAccountId }) },
+    select: { id: true, bankName: true, holderName: true, cardNumber: true, active: true, archivedAt: true, collectionUse: true },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   })
   const gateways = await tx.gateway.findMany({
     where: { active: true, provider: { in: ['MOBOCOM_PAY','CARD_TRANSFER'] } },
-    select: { id: true, config: true },
+    select: { id: true, config: true, provider: true },
   })
   const scopes = gateways.flatMap(gateway => {
     try {
       const config = autoTransferConfig(gateway.config)
+      if (!config.autoVerify && gateway.provider === 'CARD_TRANSFER')
+        return [{ id: gateway.id, manual: true, accounts: settings.bankAccountIds }]
       return config.autoVerify && config.autoDisplay.cardNumber
-        ? [{ id: gateway.id, accounts: config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds }] : []
+        ? [{ id: gateway.id, manual: false, accounts: config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds }] : []
     } catch (error) {
       if (error instanceof PayError) return []
       throw error
     }
   })
-  return Promise.all(banks.map(async ({ id, bankName, holderName, cardNumber, active, archivedAt }) => {
-    const matching = scopes.filter(scope => scope.accounts.includes(id))
+  return Promise.all(banks.map(async ({ id, bankName, holderName, cardNumber, active, archivedAt, collectionUse }) => {
+    const matching = scopes.filter(scope => scope.manual
+      ? collectionUse === 'GENERAL' && (!scope.accounts.length || scope.accounts.includes(id))
+      : scope.accounts.includes(id))
     let reason = archivedAt ? 'حساب بایگانی شده است؛ مقصد دیگری انتخاب کنید'
       : !active ? 'حساب غیرفعال است' : !cardNumber ? 'شماره کارت ثبت نشده است'
       : !matching.length ? 'یک درگاه فعال با این حساب و نمایش شماره کارت لازم است' : ''
     const gatewayRefs: { ref: string }[] = []
     if (!reason) {
       for (const gateway of matching) {
-        if (await baleGatewayReady(tx, gateway.id, settings, 'pay', id)) gatewayRefs.push({ ref: `db:${gateway.id}` })
+        if (gateway.manual || await baleGatewayReady(tx, gateway.id, settings, 'pay', id)) gatewayRefs.push({ ref: `db:${gateway.id}` })
       }
       if (!gatewayRefs.length) reason = 'سیاست دریافت خودکار یا منبع پیامک معتبر و تأییدشده آماده نیست'
     }

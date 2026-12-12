@@ -314,7 +314,7 @@ export async function adminPayOverview(actor: PayActor) {
       ? await tx.payBankEvent.findMany({ orderBy: { createdAt: 'desc' }, take: 100 })
       : []
     const bankAccounts = manages ? await tx.bankAccount.findMany({
-      where: { OR: [{ archivedAt: null }, { id: { in: settings.bankAccountIds } }] }, orderBy: { id: 'asc' }, take: 200,
+      where: { removedAt: null, OR: [{ archivedAt: null }, { id: { in: settings.bankAccountIds } }] }, orderBy: { id: 'asc' }, take: 200,
     }) : []
     const [requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts, openRefunds] = await Promise.all([
       tx.paySettlement.count({ where: { status: 'REQUESTED' } }),
