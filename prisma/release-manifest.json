@@ -1392,7 +1392,19 @@
           "sha256": "fb4baa16a20df723a0a98f50240002bd5dac20790b8aed4cc6c30fd35438148e"
         }
       ]
+    },
+    "1.7.42": {
+      "migrations": [
+        {
+          "name": "20270606120000_bank_account_sms_control",
+          "sha256": "e91ce23c0b480d1dcf78dd2db35ee57d5be892b24cf09f39f56cc3520d8546dc"
+        },
+        {
+          "name": "20270607120000_bank_account_removal",
+          "sha256": "3fb687f4d1c90682eab4e8c91a65cdff3fd76f79aa17f0482a45b74d19236050"
+        }
+      ]
     }
   },
-  "unreleased": ["20270606120000_bank_account_sms_control", "20270607120000_bank_account_removal"]
+  "unreleased": []
 }
