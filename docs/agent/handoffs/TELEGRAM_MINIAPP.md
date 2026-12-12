@@ -1,5 +1,21 @@
 # Telegram Mini App — continuation
 
+## 2026-12-12 · Storefront and private Telegram navigation
+
+Continue in `.mobocom/bank-sms-patterns` on `fix/bank-sms-patterns`, based on v1.7.42. The earlier branch below is historical.
+
+- Mini App home uses the current overview for a balance visibility toggle, wallet and payment actions, order tracking and counters. Hide only affects this screen while mounted. Explore searches permitted sections, product/category names, posts, media and forum highlights with Persian and Arabic spelling and digit normalization. No additional content source, private cache or saved query. Studio sections remain available outside a search.
+- The main private Telegram webhook now has bilingual /menu, /status, /orders and /support commands and inline activity, refresh, language and back actions. The account module owns shared counts. No arbitrary routes, callback account IDs or order details. Shared auth, linking, subscriptions and checkout are unchanged. During an authorized rollout, use the existing Telegram install operation to refresh Telegram's registered command lists. No live bot call was made.
+- The storefront purchase surface groups terms, seller, price, quantity and actions without changing the order contract. Public product listings now use pageMeta for canonical, social and image metadata, with section overrides and filtered noindex. The two Telegram authentication entrypoints are noindex and no-referrer. No schema or URL changes.
+
+Verification ran on synthetic data and local public pages
+
+- 104/104 node tests across seo, site, store, store-variant-selection, store-customer-journey and navigation. TypeScript, architecture, money UI, security and production build including runtime traces passed. React Doctor flagged complexity, index keys and existing fetch/Intl patterns. Its maintainability pass was incomplete.
+- Isolated PostgreSQL checks passed for miniapp-feed, telegram-authority, seo-entities, store-checkout-review and store-account-lines on a non-superuser test database. The bot transport was stubbed. Verified blocked and group requests, healthy bilingual menus, shortcuts and activity updates. No external callbacks.
+- Real Edge with fixture responses and rendered components at 320, 390 and 720 pixels covered RTL/LTR, dark/light, scoped axe, balance reveal/hide, order routing, search, empty-state reset, quantity limits and overflow. Local mobocom-app received the 20 changed UI/server files with the BuyBox delta applied to its older Git base. Localhost returned 352 unique sitemap URLs with no tested private routes. Checked robots, listing variants, known/unknown categories, filtered results, login return, Mini App and a real local product with matching canonical/OG URL and Product JSON-LD. No real Telegram session, production indexing or external share preview was tested.
+
+Rollback by reverting the relevant files and registering the prior command list if it was changed during rollout.
+
 Current2026-11-04: continue Claude's three pending files on `feat/miniapp-platform-2026-11-04`, base `5bdc7c93`. The checkout is authoritative; older root and unrelated `.serena/` / `public/demo/` work are preserved. Owner merges/deploys; this task does not authorize deployment or workflow dispatch.
 
 ## Existing owners and delivered scope

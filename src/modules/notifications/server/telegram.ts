@@ -128,6 +128,10 @@ export async function installBot(baseUrl: string): Promise<{ ok: boolean; steps:
   const cmds = await bot('setMyCommands', {
     commands: [
       { command: 'start', description: 'Start / My account' },
+      { command: 'menu', description: 'Quick actions' },
+      { command: 'status', description: 'Orders, alerts and support' },
+      { command: 'orders', description: 'Track orders' },
+      { command: 'support', description: 'Tickets and replies' },
       { command: 'me', description: 'Account summary' },
       { command: 'sub', description: 'Subscription links' },
       { command: 'plans', description: 'Plans and purchase' },
@@ -138,12 +142,16 @@ export async function installBot(baseUrl: string): Promise<{ ok: boolean; steps:
       { command: 'help', description: 'Help' },
     ],
   }, cfg)
-  steps.push({ step: 'setMyCommands', ok: cmds.ok, detail: cmds.ok ? '9 commands' : cmds.description || 'failed' })
+  steps.push({ step: 'setMyCommands', ok: cmds.ok, detail: cmds.ok ? '13 commands' : cmds.description || 'failed' })
 
   const faCommands = await bot('setMyCommands', {
     language_code: 'fa',
     commands: [
       { command: 'start', description: 'شروع / حساب من' },
+      { command: 'menu', description: 'منوی دسترسی سریع' },
+      { command: 'status', description: 'وضعیت سفارش‌ها، اعلان‌ها و پشتیبانی' },
+      { command: 'orders', description: 'پیگیری سفارش‌ها' },
+      { command: 'support', description: 'تیکت‌ها و پاسخ‌ها' },
       { command: 'me', description: 'خلاصهٔ حساب' },
       { command: 'sub', description: 'لینک‌های اشتراک' },
       { command: 'plans', description: 'طرح‌ها و خرید' },
@@ -154,7 +162,7 @@ export async function installBot(baseUrl: string): Promise<{ ok: boolean; steps:
       { command: 'help', description: 'راهنما' },
     ],
   }, cfg)
-  steps.push({ step: 'setMyCommands/fa', ok: faCommands.ok, detail: faCommands.ok ? '9 commands' : faCommands.description || 'failed' })
+  steps.push({ step: 'setMyCommands/fa', ok: faCommands.ok, detail: faCommands.ok ? '13 commands' : faCommands.description || 'failed' })
 
   return { ok: steps.every((s) => s.ok), steps }
 }

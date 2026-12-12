@@ -1,5 +1,6 @@
 // Telegram webhook public address; shared presentation is private to this owner.
 import crypto from 'crypto'
+import { activityText, botMenu } from './menu'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { subscriptionAction } from '@/modules/subscriptions/server/submanage'
@@ -129,7 +130,25 @@ export async function POST(req: NextRequest) {
             await send(languagePrompt, languageKeyboard)
             break
           }
-          await send(welcomeText(true, locale), [await miniAppButton(L('📱 My account', '📱 حساب من'))])
+          await send(welcomeText(true, locale), await botMenu(locale))
+          break
+        }
+        case '/menu':
+        case '/status':
+        case '/orders':
+        case '/support': {
+          if (!linked) {
+            await send(L('Connect your website account using /link first.', 'ابتدا با /link حساب سایت خود را متصل کنید.'))
+            break
+          }
+          if (command === '/orders' || command === '/support') {
+            const orders = command === '/orders'
+            const label = orders ? L('📦 Track orders', '📦 پیگیری سفارش‌ها') : L('💬 My tickets', '💬 تیکت‌های من')
+            await send(orders ? L('Check delivery and order details.', 'وضعیت تحویل و جزئیات سفارش را ببینید.') : L('Open a ticket or read replies.', 'تیکت جدید ثبت کنید یا پاسخ‌ها را بخوانید.'),
+              [await miniAppButton(label, orders ? '/miniapp/orders' : '/miniapp/support')])
+          } else if (command === '/status') {
+            await send(await activityText(linked.id, locale), await botMenu(locale, 'activity'))
+          } else await send(welcomeText(true, locale), await botMenu(locale))
           break
         }
         case '/link': {
@@ -189,6 +208,10 @@ export async function POST(req: NextRequest) {
           await send(
             [
               L('Bot guide:', 'راهنمای ربات:'),
+              L('/menu — quick actions', '/menu — منوی دسترسی سریع'),
+              L('/status — orders, alerts and support', '/status — وضعیت سفارش، اعلان و پشتیبانی'),
+              L('/orders — track orders', '/orders — پیگیری سفارش‌ها'),
+              L('/support — tickets and replies', '/support — تیکت‌ها و پاسخ‌ها'),
               L('/me — account and subscription summary', '/me — خلاصهٔ حساب و اشتراک‌ها'),
               L('/sub — subscription links for your clients', '/sub — لینک‌های اشتراک'),
               L('/plans or /buy — browse plans and buy in the bot', '/plans یا /buy — مشاهده و خرید طرح‌ها'),
@@ -236,7 +259,7 @@ export async function POST(req: NextRequest) {
         if (!account) { await answer(L('Your account is not active.', 'حساب شما فعال نیست.')); return NextResponse.json({ ok: true }) }
         await setBotLocale(telegramId, selected)
         await answer(botText(selected, 'Language saved', 'زبان ذخیره شد'))
-        await edit(welcomeText(Boolean(account), selected), [await miniAppButton(botText(selected, '📱 My account', '📱 حساب من'))])
+        await edit(welcomeText(Boolean(account), selected), await botMenu(selected))
         return NextResponse.json({ ok: true })
       }
       if (!savedLocale) {
@@ -245,7 +268,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true })
       }
 
-      if (scope === 'plans' && action === 'list') {
+      if (data === 'desk:home' || data === 'desk:activity' || data === 'desk:language') {
+        if (!linked) {
+          await answer(L('Connect your account with /link.', 'حساب خود را با /link متصل کنید.'))
+          return NextResponse.json({ ok: true })
+        }
+        await answer(L('Checking…', 'در حال بررسی…'))
+        if (data === 'desk:language') await edit(languagePrompt, languageKeyboard)
+        else if (data === 'desk:home') await edit(welcomeText(true, locale), await botMenu(locale))
+        else await edit(await activityText(linked.id, locale), await botMenu(locale, 'activity'))
+      } else if (scope === 'plans' && action === 'list') {
         await answer(L('Plans', 'طرح‌ها'))
         const list = await plansMessage(locale)
         await edit(list.text, list.keyboard)

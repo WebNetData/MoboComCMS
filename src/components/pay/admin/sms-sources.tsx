@@ -7,6 +7,7 @@ import s from '../Pay.module.css'
 import SmsForwarderGuide from './sms-forwarder-guide'
 import SmsForwarderTest from './sms-forwarder-test'
 import { parseSmsAmount } from '@/modules/billing/domain/pay-sms-template'
+import { smsFormatHints } from '../sms-labels'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import d from './AdminSettings.module.css'
@@ -20,6 +21,10 @@ type SavedSource = Pick<Source, 'id' | 'bankCode'> & { format: Format }
 type Bank = { id: number; title?: string; bankName: string; active: boolean; collectionUse: string; cardNumber?: string }
 const blank: Template = { bankCode: '', sender: '', creditTemplate: '', debitTemplate: '', unit: 'IRR', calendar: 'JALALI' }
 
+const bankNames: Record<string, string> = {
+  bankmellat: 'ملت', bankmehriran: 'مهر ایران', bankmeli: 'ملی ایران', bankrefah: 'رفاه کارگران',
+}
+
 function SmsTemplateTest({ template }: { template: Template }) {
   const [sample, setSample] = useState('')
   const [checked, setChecked] = useState(false)
@@ -31,7 +36,7 @@ function SmsTemplateTest({ template }: { template: Template }) {
     <div><button type="button" className={s.secondary} disabled={!sample.trim()} onClick={() => setChecked(true)}>بررسی قالب</button></div>
     {result && <p className={s.notice} role="status">{result.ok
       ? result.direction === 'CREDIT' ? `واریز شناسایی شد · ${money(result.amountRial)}` : 'برداشت شناسایی شد'
-      : 'متن با قالب واریز یا برداشت مطابقت ندارد. واحد مبلغ، قالب و کد بانک را بررسی کنید.'}</p>}
+      : smsFormatHints[result.code] ?? 'متن با قالب واریز یا برداشت مطابقت ندارد. واحد مبلغ، قالب و کد بانک را بررسی کنید.'}</p>}
   </details>
 }
 
@@ -141,7 +146,15 @@ export default function SmsSources({ bankAccounts, savedAccountIds = [], account
       {bankAccounts.some(account => String(account.id) === bankAccountId && account.collectionUse === 'GENERAL') && <p className={s.muted}>شمارهٔ حساب بانکی را در رکورد همین کارت ثبت کنید. قالب واریز کارت عمومی باید از <code>{'{account}'}</code> برای تشخیص حساب استفاده کند.</p>}
       </fieldset>
       <fieldset className={d.group}><legend>قالب پیام بانکی</legend>
-      <Field label="نمونهٔ قالب"><select value="" onChange={e => { if (e.target.value) { const p = presets[Number(e.target.value)]; if (p) setTemplate({ ...p }) } }}><option value="">انتخاب نمونه</option>{presets.map((p, i) => <option key={p.bankCode} value={i}>{p.bankCode}</option>)}</select></Field>
+      <Field label="نمونهٔ قالب"><select value={presets.find(p => p.bankCode === template.bankCode && p.creditTemplate === template.creditTemplate && !template.debitTemplate && p.unit === template.unit && p.calendar === template.calendar)?.bankCode ?? ''} onChange={event => {
+        const preset = presets.find(p => p.bankCode === event.target.value)
+        if (preset) { setTemplate({ ...preset }); setVerified(false); setActive(false) }
+      }}>
+        <option value="" disabled>انتخاب نمونه</option>
+        {presets.map(p => <option key={p.bankCode} value={p.bankCode}>{bankNames[p.bankCode] ?? p.bankCode} · {p.bankCode}</option>)}
+      </select></Field>
+      <p className={s.muted}>با انتخاب نمونه، قالب و فرستنده جایگزین می‌شوند. پس از آزمون، تأیید و پردازش را دوباره انتخاب کنید.</p>
+      {template.bankCode === 'bankrefah' && <p className={s.notice}>نمونهٔ رفاه آزمایشی است. پیش از فعال‌سازی، متن یک واریز واقعی همین حساب را در «آزمون قالب پیامک» بررسی کنید و مبلغ را با پیام بانک تطبیق دهید.</p>}
       {([['bankCode', 'شناسهٔ بانک'], ['sender', 'فرستندهٔ دقیق'], ['creditTemplate', 'قالب واریز'], ['debitTemplate', 'قالب برداشت (اختیاری)']] as const).map(([key, title]) => <Field key={key} label={title}><input required={key !== 'debitTemplate'} value={template[key]} onChange={e => setTemplate({ ...template, [key]: e.target.value })} /></Field>)}
       <p className={s.muted}>در قالب از {'{amount}'} و در صورت نیاز {'{account}'}، {'{reference}'}، {'{date}'}، {'{time}'} و {'{ignore}'} استفاده کنید. نمونه‌ها پیش از فعال‌سازی باید بررسی شوند.</p>
       <div className={d.fields}>

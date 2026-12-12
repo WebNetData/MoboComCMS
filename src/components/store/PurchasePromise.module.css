@@ -1,6 +1,16 @@
-.card { display: grid; gap: 10px; padding: 14px; margin-block-end: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface, var(--card)); color: var(--text); }
-.card h2 { margin: 0; font-size: 1rem; line-height: 1.5; }
-.card ul { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; color: var(--muted); line-height: 1.7; }
+.card { display: grid; gap: 10px; color: var(--sx-text,var(--text)); font-size: .875rem; overflow-wrap: anywhere; }
+.card h2 { display:flex; align-items:center; gap:9px; margin:0; font-size:1rem; line-height:1.55; }
+.card h2 svg { color:var(--sx-accent); flex:none; }
+.card ul { display:grid; gap:6px; margin:0; list-style:none; padding:0; color:var(--sx-muted,var(--muted)); line-height:1.8; }
+.card ul li { display:flex; gap:10px; }
+.card ul li::before { content:''; width:6px; height:6px; flex:none; border-radius:50%; margin: .7em 7px 0; background:var(--sx-accent); }
+.card .terms { border:0; border-radius:15px; padding:12px 14px; background:var(--sx-subtle); }
+.card .terms dl { gap:0; }
+.card .terms dl div { padding-block:6px; font-size:.84rem; }
+.card .terms dl div + div { border-block-start:1px solid var(--sx-line); }
+.card .terms dl div:last-child { padding-block-end:0; }
+.card .terms h3 { font-size:.84rem; }
+.card .terms dd { font-weight:750; }
 .format, .detail, .copy { display: grid; gap: 3px; margin: 0; line-height: 1.65; }
 .format { grid-template-columns: 1fr auto; align-items: center; }
 .format span, .detail span, .copy span { color: var(--muted); }

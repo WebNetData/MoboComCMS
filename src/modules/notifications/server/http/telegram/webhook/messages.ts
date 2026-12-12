@@ -128,12 +128,12 @@ export async function walletMessage(userId: number, locale: BotLocale) {
 
 export function welcomeText(linked: boolean, locale: BotLocale) {
   return [
-    botText(locale, '👋 Welcome to <b>MoboComCMS</b>.', '👋 به <b>MoboComCMS</b> خوش آمدید.'),
+    botText(locale, '✦  <b>MoboCom</b>  ·  My account', '✦  <b>موبوکام</b>  ·  حساب من'),
     '',
     linked
-      ? botText(locale, 'Your website account is linked to this Telegram account. Everything is available here.', 'حساب سایت شما به این حساب تلگرام متصل است و می‌توانید همه‌چیز را از همین‌جا مدیریت کنید.')
+      ? botText(locale, 'Track orders, browse your library or check for replies from support.', 'سفارش‌هایتان را پیگیری کنید، به کتابخانه بروید یا پاسخ پشتیبانی را ببینید.')
       : botText(locale, 'Use /link to connect your website account, or sign in to the website directly with Telegram.', 'برای اتصال حساب سایت از /link استفاده کنید یا با تلگرام مستقیماً وارد سایت شوید.'),
     '',
-    botText(locale, 'Commands: /me account · /sub subscription link · /plans or /buy purchase · /wallet balance · /link website connection · /language change language · /help guide', 'دستورها: /me حساب · /sub لینک اشتراک · /plans یا /buy خرید · /wallet موجودی · /link اتصال به سایت · /language تغییر زبان · /help راهنما'),
+    botText(locale, 'Activity /status   ·   Menu /menu   ·   Help /help', 'وضعیت حساب /status   ·   منو /menu   ·   راهنما /help'),
   ].join('\n')
 }

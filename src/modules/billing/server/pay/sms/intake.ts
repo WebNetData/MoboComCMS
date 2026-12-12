@@ -62,8 +62,8 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
     }
     // Exact legacy identity wins, including old rejected notices. Safe presentation-only
     // variants may also find an accepted canonical Forwarder record before reparsing.
-    const canonicalText = canonicalSmsBankText(message)
-    const canonicalIdentity = mode === 'FORWARDER_V1' ? canonicalForwardedSmsIdentity(source.id, source.bankCode, message) : null
+    const canonicalText = canonicalSmsBankText(message, template)
+    const canonicalIdentity = mode === 'FORWARDER_V1' ? canonicalForwardedSmsIdentity(source.id, source.bankCode, message, template) : null
     const canonicalDigest = canonicalIdentity === null ? null : hash(canonicalIdentity)
     const canonicalMessageId = canonicalDigest ? 'forwarder:' + canonicalDigest : messageId
     const canonicalEventId = hash(`${source.id}:${canonicalMessageId}`)

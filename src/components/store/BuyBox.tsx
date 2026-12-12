@@ -297,10 +297,13 @@ function ProductBuyBox(props: BuyBoxProps) {
     } finally { setBusy('') }
   }
 
-  const quantityPicker = limit > 1 && !open && <div className="sx-qty" role="group" aria-label="تعداد">
+  const quantityPicker = limit > 1 && !open && <div className="sx-count-row" role="group" aria-label="تعداد">
+    <span>تعداد</span>
+    <div className="sx-qty">
     <button type="button" onClick={() => setQuantity((q) => Math.min(limit, q + 1))} disabled={accountLocked || quantity >= limit} aria-label="افزایش تعداد"><StoreIcon name="plus" size={16} /></button>
     <output className="num" aria-live="polite">{fa(quantity)}</output>
     <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={accountLocked || quantity <= 1} aria-label="کاهش تعداد"><StoreIcon name="minus" size={16} /></button>
+    </div>
   </div>
 
   return <div className="sx-buy">
@@ -357,6 +360,7 @@ function ProductBuyBox(props: BuyBoxProps) {
       </div>}
 
       {available && !open && <div className="sx-buy-price">
+        <span className="sx-price-caption">{limit > 1 ? 'قیمت واحد' : 'قیمت محصول'}</span>
         {discount > 0 && <div className="sx-price-was"><s className="num">{Math.round(listPrice).toLocaleString('fa-IR')}</s><span className="sx-off">{fa(discount)}٪</span></div>}
         {props.fileAccess?.reason === 'free' ? <strong>رایگان برای حساب شما</strong> : <Amount value={price} currency={props.currency} className="is-large" />}
         {props.vipFree && !props.vip.member && <div className="sx-buy-vip">دریافت رایگان با عضویت VIP <Link href="/vip">مشاهدهٔ عضویت</Link></div>}
@@ -411,8 +415,8 @@ function ProductBuyBox(props: BuyBoxProps) {
             </div>
           : <div className="sx-buy-actions">
               {quantityPicker}
-              <button type="button" className="sx-btn is-primary is-block is-large" disabled={!!busy || status === 'loading'} onClick={() => void addCart()}>{busy === 'cart' ? 'در حال افزودن…' : props.preorder ? 'افزودن پیش‌سفارش به سبد' : 'افزودن به سبد خرید'}</button>
-              {props.kind !== 'PHYSICAL' && !props.preorder && !open && !(props.orderFields || []).length && <button type="button" className="sx-btn is-block" disabled={!!busy || status === 'loading' || !!props.orderPauseNotice} onClick={() => void buyNow()}>{busy === 'buy' ? 'در حال انتقال…' : 'خرید فوری'}</button>}
+              <button type="button" className="sx-btn is-primary is-block is-large" disabled={!!busy || status === 'loading'} onClick={() => void addCart()}><StoreIcon name="cart" size={19} />{busy === 'cart' ? 'در حال افزودن…' : props.preorder ? 'افزودن پیش‌سفارش به سبد' : 'افزودن به سبد خرید'}</button>
+              {props.kind !== 'PHYSICAL' && !props.preorder && !open && !(props.orderFields || []).length && <button type="button" className="sx-btn is-block" disabled={!!busy || status === 'loading' || !!props.orderPauseNotice} onClick={() => void buyNow()}><StoreIcon name="bolt" size={18} />{busy === 'buy' ? 'در حال انتقال…' : 'خرید فوری'}</button>}
             </div>)}
       {message && <p className="sx-buy-msg" role="alert">{message}</p>}
       {error && <CheckoutError code={error.code} message={error.message} needed={error.needed} currency={error.currency || props.currency} />}

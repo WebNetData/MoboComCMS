@@ -5,10 +5,12 @@ import Link from '@/components/AppLink'
 import type { PaySmsDiagnosticResult, PaySmsDiagnosticStep } from '@/modules/billing/domain/pay-sms-diagnostic'
 import { api, json, money } from '../client'
 import { ErrorNotice, Field } from '../shared'
+import { smsFormatHints } from '../sms-labels'
 import s from '../Pay.module.css'
 import styles from './SmsForwarderTest.module.css'
 
 const messages: Record<string, string> = {
+  ...smsFormatHints,
   BANK_AUTOMATIC_OFF: 'تأیید خودکار حساب مقصد خاموش است.',
   ACCOUNT_MISMATCH: 'شمارهٔ حساب پیام با مقصد منبع برابر نیست یا بین چند حساب مشترک است.',
   NO_UNIQUE_MATCH: 'پیام با الگوی ثبت‌شده برابر نیست.',
@@ -64,6 +66,7 @@ const stepActions: Record<PaySmsDiagnosticStep['id'], string> = {
 }
 
 function nextAction(result: PaySmsDiagnosticResult) {
+  if (Object.hasOwn(smsFormatHints, result.code)) return 'پس از اصلاح، بدنهٔ واقعی ارسال را فقط در همین آزمون بررسی کنید.'
   if (result.code === 'DEBIT') return 'برای آزمون تطبیق فاکتور، پیام واریز را وارد کنید.'
   if (result.code === 'ALREADY_RECEIVED') return 'نتیجهٔ ثبت‌شدهٔ پیام را در پایش بانکی بررسی کنید.'
   const failed = result.steps?.find(step => step.status === 'FAIL')

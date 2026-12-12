@@ -261,6 +261,7 @@ module.exports = async function forwarderScenarios(h) {
     return (await response.json()).data
   }
   for (const [message, code] of [
+    ['{msg}', 'SMS_FORWARDER_UNRESOLVED_PLACEHOLDER'],
     [mehrMessage('7777777777777'), 'SMS_FORWARDER_ACCOUNT_MISMATCH'],
     ['\u202a' + mehrMessage('7777777777777') + '\u202c', 'SMS_FORWARDER_ACCOUNT_MISMATCH'],
     [mehrMessage(bank.accountNumber, '24:31'), 'SMS_FORWARDER_NO_UNIQUE_MATCH'],
@@ -341,6 +342,8 @@ module.exports = async function forwarderScenarios(h) {
   const morningResult = await mehrHttp(morningText)
   assert.equal(morningResult.financialApproval, true)
   assert.equal((await mehrHttp(morningText)).id, morningResult.id)
+  const escapedMorning = 'بانک مهر ایران\\n' + morningText.replace('   ', '\\r\\n').replace('مانده:', 'مانده : ')
+  assert.equal((await mehrHttp(escapedMorning)).id, morningResult.id)
   await once(morning)
   clock.set(clock.now() + 1000)
   const unmatched = await mehrHttp(mehrMessage(bank.accountNumber, '23:46', '987,111'))
@@ -378,6 +381,35 @@ module.exports = async function forwarderScenarios(h) {
     assert.equal(configChangedRetry.id, overnightNotice.id); assert.equal(configChangedRetry.duplicate, true)
     assert.equal((await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: overnightNotice.id } })).receivedAt.getTime(), overnightNotice.receivedAt.getTime())
   } finally { await saveSmsSource(admin, { ...settings, id: currentMehr.id, version: changedMehr.source.version, template: mehrTemplate }) }
+  const presets = (await smsSources(admin)).presets
+  for (const [bankCode, base, form] of [
+    ['bankmellat', 31010000, 'حساب{account}\nواریز{amount}\nمانده25,617,142\n05/09/21-12:39'],
+    ['bankmeli', 31020000, 'بانک ملی ایران\nانتقالی:{amount}+\nحساب:{account}\nمانده:100\n0921-12:39'],
+    ['bankrefah', 31030000, 'بانک رفاه\nحساب:{account}\nواریز:{amount}\nمانده:100\n05/09/21-12:39'],
+  ]) {
+    const saved = await saveSmsSource(admin, { ...settings, label: 'Synthetic ' + bankCode, template: presets.find(p => p.bankCode === bankCode) })
+    const sourceId = saved.source.id
+    sources.push(sourceId)
+    const target = await quote(base)
+    const originalText = form.replace('{account}', bank.accountNumber).replace('{amount}', target.row.collectedRial.toLocaleString('en-US'))
+    const bodyFor = sms => JSON.stringify({ sms, bank: bankCode, token: saved.secret })
+    const post = async sms => {
+      const request = new NextRequest('https://mobocom.invalid/api/payment/mobocom-pay/sms-forwarder/' + sourceId, {
+        method: 'POST', headers: { origin: 'https://mobocom.invalid', 'content-type': 'application/json' }, body: bodyFor(sms),
+      })
+      const reply = await load('src/modules/billing/server/http/pay-sms.ts').POST_smsForwarder(request, { params: Promise.resolve({ id: sourceId }) })
+      assert.equal(reply.status, 200)
+      return (await reply.json()).data
+    }
+    const escaped = originalText.replaceAll('\n', '\\n').replace(bank.accountNumber, '\u200e' + bank.accountNumber)
+    assert.equal((await post(escaped.replace(bank.accountNumber, '7777777777777'))).code, 'SMS_FORWARDER_ACCOUNT_MISMATCH')
+    assert.equal((await post(escaped + '\\nبرداشت')).financialApproval, false)
+    assert.equal((await diagnosePayForwarder(admin, { sourceId, payload: bodyFor(escaped) })).code, 'EXACT_CANDIDATE')
+    const first = await post(escaped)
+    assert.equal(first.financialApproval, true, bankCode)
+    assert.equal((await post(originalText)).id, first.id)
+    await once(target)
+  }
   await require('./pay-sms-heartbeat.scenarios.cjs')(h)
   const { setBankAccountSms } = load('src/modules/billing/server/card-transfer.ts')
   const off = await quote(20100000)

@@ -40,7 +40,7 @@ function load(relative) {
     if (name === '@/modules/notifications/server/telegram') return {
       telegramConfig: async () => ({ ready: true, webhookSecret: stamp }),
       bot: async (method, payload) => { sent.push({ method, payload }); return { ok: true }; },
-      miniAppButton: async text => [{ text, url: 'https://example.invalid/miniapp' }],
+      miniAppButton: async (text, path = '/miniapp') => [{ text, web_app: { url: 'https://example.invalid' + path } }],
       telegramWebLinkToken: async () => { ticketCalls++; return stamp; }, verifyLinkToken: async () => { ticketCalls++; return null; },
     };
     if (name === '@/modules/notifications/server/telegram-locale') return {
@@ -102,6 +102,12 @@ async function main() {
   const send = (update, secret = stamp) => webhook.POST(new NextRequest('http://localhost:3000/api/telegram/webhook', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify(update) }));
   const counts = () => [privateReads, checkoutCalls, subscriptionCalls, localeWrites, ticketCalls];
   const startCounts = counts();
+  for (const command of ['/menu','/orders','/status','/support']) {
+    await send(message(command)); assert.equal(sent.at(-1).payload.reply_markup, undefined)
+  }
+  for (const key of ['desk:activity','desk:home','desk:language']) {
+    await send(callback(key)); assert.equal(sent.at(-1).method, 'answerCallbackQuery')
+  }
   for (const text of ['/start', '/start link_owned', '/link', '/me', '/sub', '/wallet']) assert.equal((await send(message(text))).status, 200);
   for (const data of ['lang:en', 'plan:view:1', 'buy:wallet:1', 'buy:gateway:1', 'subs:list', 'sub:disable:1']) assert.equal((await send(callback(data))).status, 200);
   assert.deepEqual(counts(), startCounts, 'no denied private/payment/subscription/locale/ticket delegate');
@@ -113,7 +119,26 @@ async function main() {
   await revoke(source, one.id); assert.equal(await identity.userForTelegram(tg(source)), null, 'other overlapping GLOBAL survives');
   await revoke(source, two.id); assert.equal((await identity.userForTelegram(tg(source))).id, source.id);
   await send(message('/wallet')); assert(privateReads > startCounts[0], 'healthy account reaches existing private delegate');
+  await send(message('/menu'))
+  const buttons = sent.at(-1).payload.reply_markup.inline_keyboard.flat()
+  assert.ok(buttons.some(b => b.callback_data === 'desk:activity'))
+  assert.ok(buttons.some(b => b.web_app?.url === 'https://example.invalid/miniapp/library'))
+  for (const key of ['orders','support']) {
+    await send(message('/' + key))
+    assert.equal(sent.at(-1).payload.reply_markup.inline_keyboard[0][0].web_app.url, 'https://example.invalid/miniapp/' + key)
+  }
+  await send(message('/status'))
+  assert.match(sent.at(-1).payload.text, /اعلان خوانده‌نشده/)
+  const sentBeforeGroup = sent.length
+  const groupUpdate = callback('desk:activity')
+  groupUpdate.callback_query.message.chat.type = 'group'
+  await send(groupUpdate); assert.equal(sent.length, sentBeforeGroup)
   await send(callback('lang:en')); assert.equal(localeWrites, 1);
+  await send(callback('desk:activity'))
+  assert.equal(sent.at(-1).method, 'editMessageText')
+  assert.match(sent.at(-1).payload.text, /Unread alerts/)
+  assert.ok(!sent.at(-1).payload.text.includes(source.email))
+  await send(callback('desk:home')); assert.match(sent.at(-1).payload.text, /My account/)
   const targetRestriction = await issue(target); before = await snapshot([source.id, target.id]);
   assert.equal((await identity.attachTelegramToUser(target.id, tg(source))).code, 'DISABLED'); assert.deepEqual(await snapshot([source.id, target.id]), before); await revoke(target, targetRestriction.id);
   await prisma.user.update({ where: { id: source.id }, data: { status: 'BANNED' } }); before = await snapshot([source.id, target.id]);

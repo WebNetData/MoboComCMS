@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { PayError } from '@/modules/billing/domain/pay'
-import { invalidSmsCodePoints } from '@/modules/billing/domain/pay-sms-template'
+import { invalidSmsCodePoints, type SmsTemplateConfig } from '@/modules/billing/domain/pay-sms-template'
 import { canonicalForwardedSmsIdentity } from '@/modules/billing/domain/pay-sms-source'
 import { paySmsDiagnosticStepIds, type PaySmsDiagnosticResult, type PaySmsDiagnosticStep, type PaySmsDiagnosticStepId } from '@/modules/billing/domain/pay-sms-diagnostic'
 import type { Prisma } from '@prisma/client'
@@ -14,7 +14,7 @@ import { authenticatePaySms, inspectPaySmsMessage, type SmsInput } from './intak
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
-async function savedForwarderNotice(tx: Prisma.TransactionClient, input: SmsInput, bankCode: string) {
+async function savedForwarderNotice(tx: Prisma.TransactionClient, input: SmsInput, template: SmsTemplateConfig) {
   const { id: smsSourceId, messageId, message, payloadHash } = input
   const sourceEventId = hash(smsSourceId + ':' + messageId)
   const exact = await tx.payBaleNotice.findFirst({ where: { smsSourceId, sourceEventId } })
@@ -22,7 +22,7 @@ async function savedForwarderNotice(tx: Prisma.TransactionClient, input: SmsInpu
     if (exact.payloadHash !== payloadHash) throw new PayError('شناسهٔ پیام تکراری با محتوای متفاوت است', 409)
     return exact
   }
-  const canonical = canonicalForwardedSmsIdentity(smsSourceId, bankCode, message)
+  const canonical = canonicalForwardedSmsIdentity(smsSourceId, template.bankCode, message, template)
   if (canonical === null) return null
   const digest = hash(canonical)
   const canonicalEventId = hash(smsSourceId + ':forwarder:' + digest)
@@ -77,7 +77,7 @@ export function diagnosePayForwarder(actor: PayActor, value: Record<string, unkn
       if (parsed.notice.direction !== 'CREDIT') return outcome('TEMPLATE', 'DEBIT', amountRial)
       stage = 'MATCH'
       checking = 'MATCH'
-      const saved = await savedForwarderNotice(tx, input, source.bankCode)
+      const saved = await savedForwarderNotice(tx, input, template)
       const quote = await tx.payBaleCollection.findUnique({ where: { collectedRial: BigInt(amountRial) } })
       const result = (code: string) => outcome('MATCH', code, amountRial)
       if (!quote || quote.bankAccountId !== source.bankAccountId) {

@@ -340,3 +340,14 @@ test('Nova frame accepts optional bounded integer pixel widths and rejects malfo
     assert.equal(validateSite({ ...defaultSite, novaWidth }), false)
   }
 })
+test('mini app searches the permitted feed across Persian letters, numbers, product categories and posts', () => {
+  const { searchMiniApp } = require('./connected-source-loader.cjs')()('src/modules/site/domain/miniapp-search.ts')
+  const feed = { sections: [{ label: 'بازی' }], products: [{ name: 'اشتراک ۱۲ ماهه', category: 'موسیقی' }],
+    posts: [{ title: 'راهنما', excerpt: 'نرم‌افزار' }], showcase: [{ title: 'فیلم', meta: 'کمدی' }] }
+  assert.equal(searchMiniApp(feed, '  '), feed)
+  assert.equal(searchMiniApp(feed, 'موسيقي 12').products.length, 1)
+  assert.equal(searchMiniApp(feed, 'نرم افزار').posts.length, 1)
+  assert.equal(searchMiniApp(feed, 'كمدي').showcase.length, 1)
+  assert.equal(searchMiniApp(feed, 'بازي').sections.length, 1)
+  assert.deepEqual(searchMiniApp(feed, 'غایب'), { sections: [], products: [], posts: [], showcase: [] })
+})

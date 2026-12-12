@@ -11,6 +11,42 @@ function load(relative) {
   return mod.exports
 }
 const seo = load('src/modules/seo/domain/seo.ts')
+test('Telegram private entrypoints keep robots metadata and crawler exclusions', () => {
+  for (const [prefix, file] of [['/miniapp','miniapp/layout'], ['/login','login/telegram/callback/layout'], ['/telegram/connect','telegram/connect/page']]) {
+    assert.ok(seo.PRIVATE_PATHS.includes(prefix))
+    assert.match(fs.readFileSync(path.resolve(__dirname, '../src/app/' + file + '.tsx'), 'utf8'), /robots: \{ index: false, follow: false/)
+  }
+})
+test('store social metadata follows the canonical listing, category, filters and section settings', async () => {
+  let enabled = true
+  const { generateMetadata } = require('./connected-source-loader.cjs')({
+    '@/modules/catalog/server/pages/products/page': {},
+    '@/modules/catalog/server/storefront': { isStoreEnabled: async () => enabled },
+    '@/modules/catalog/server/seo': { productCategoryName: async slug => slug === 'books' ? 'کتاب' : null },
+    '@/i18n/server': { getServerLocale: async () => 'fa' },
+    '@/modules/site/server/seo': { pageMeta: async ({title,description,path}) => ({
+      title, description, alternates:{canonical:path},openGraph:{url:path,title,description},twitter:{title,description},
+    }) },
+    '@/modules/site/server/section-seo': { withSectionSeo: async (_,meta) => ({...meta,openGraph:{...meta.openGraph,title:'Custom'},description:'Owner copy'}) },
+  })('src/app/products/page.tsx')
+  const meta = params => generateMetadata({searchParams:Promise.resolve(params)})
+  const home = await meta({})
+  assert.equal(home.twitter.title, 'Custom')
+  assert.equal(home.twitter.description, 'Owner copy')
+  for (const [query, path] of [[{category:'books'},'/products?category=books'],[{kind:'virtual'},'/products?kind=VIRTUAL']]) {
+    const result = await meta(query)
+    assert.equal(result.alternates.canonical,path)
+    assert.equal(result.openGraph.url,path)
+    assert.equal(result.twitter.title,result.title)
+  }
+  for (const query of [{category:'missing'}, {q:'test'}, {category:'books',sort:'price'}]) {
+    const result = await meta(query)
+    assert.equal(result.alternates.canonical,'/products')
+    assert.deepEqual(result.robots,{index:false,follow:true})
+  }
+  enabled = false
+  assert.deepEqual((await meta({})).robots,{index:false,follow:false})
+})
 const loadSource = require('./connected-source-loader.cjs')()
 const publication = loadSource('src/modules/content/domain/publication-locales.ts')
 const { directionOfLanguage } = loadSource('src/i18n/language-direction.ts')
