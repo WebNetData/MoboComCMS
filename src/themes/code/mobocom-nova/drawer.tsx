@@ -12,6 +12,11 @@ export default function Drawer({ dialog, title, close, end, children }: {
 }) {
   const id = useId()
   return <dialog ref={dialog} className="nova-drawer" data-side={end ? 'end' : 'start'} aria-labelledby={id}
+    onKeyDown={event => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      event.currentTarget.close()
+    }}
     onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
     <div className="nova-drawer-inner">
       <header className="nova-drawer-head">

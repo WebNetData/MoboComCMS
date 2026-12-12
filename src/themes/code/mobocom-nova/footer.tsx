@@ -13,10 +13,10 @@ const storeLinks = [
   ['/cart', 'سبد خرید', 'Shopping cart'],
 ] as const
 
-function List({ title, links }: { title: string; links: PublicMenuLink[] }) {
-  return links.length > 0 && <div><h5>{title}</h5><ul>{links.map(link =>
+function List({ title, links, icon }: { title: string; links: PublicMenuLink[]; icon: string }) {
+  return links.length > 0 && <section className="nova-footer-panel"><h3><ThemeIcon name={icon} size={19} />{title}</h3><ul>{links.map(link =>
     <li key={link.href}><Link href={link.href}>{link.label}</Link></li>
-  )}</ul></div>
+  )}</ul></section>
 }
 
 export default function Footer({ navPages }: ThemeFooterProps) {
@@ -26,28 +26,33 @@ export default function Footer({ navPages }: ThemeFooterProps) {
   const help = useThemeModuleEnabled('support')
   const fa = locale === 'fa'
   const links = localizeMenu(site.footerExplore ?? site.navigation, locale)
-  const media = links.filter(link => entertainment.has(link.href))
+  const media = [...new Map(links.filter(link => entertainment.has(link.href)).map(link => [link.href, link])).values()]
   const resources = [...new Map([
-    ...links.filter(link => ['/blog', '/forum'].includes(link.href)),
+    ...links.filter(link => ['/blog', '/forum', '/prompts'].includes(link.href)),
     ...flattenMenu(localizeMenu(site.footer, locale)),
     ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: fa ? page.title : page.titleEn || page.title })),
-  ].map(link => [link.href, link])).values()]
+  ].filter(link => link.href !== '#').map(link => [link.href, link])).values()]
   const shop = store ? storeLinks.map(([href, persian, english]) => ({ href, label: fa ? persian : english })) : []
   const intro = site.sections.find(section => section.enabled && section.kind === 'hero')?.description ?? site.copyright
 
   return <div className="nova-demo">
     <ThemePluginOutlet slot="site.before-footer" site={site} locale={locale} />
-    <footer className="nova-ref-footer" data-testid="site-footer">
-      <div className="big-word" aria-hidden="true">MOBOCOM</div>
+    <footer className="nova-ref-footer nova-footer-terminal" data-testid="site-footer">
       <div className="container">
-        <div className="fgrid">
-          <div className="demo-footer-brand"><Brand footer /><p>{intro[locale] || intro.fa}</p><div className="demo-news"><ThemeNewsletterForm compact /></div></div>
-          <List title={fa ? 'فروشگاه' : 'Store'} links={shop} />
-          <List title={fa ? 'سرگرمی' : 'Entertainment'} links={media} />
-          <List title={site.brand} links={resources} />
+        <div className="nova-footer-overview">
+          <div className="nova-footer-signature"><Brand footer /><p>{intro[locale] || intro.fa}</p></div>
+          <div className="nova-footer-subscribe"><ThemeNewsletterForm compact /></div>
         </div>
-        <ThemeTrustSeals className="demo-seals" />
-        <div className="copy"><span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} {site.brand}</span><span>{site.copyright[locale] || site.copyright.fa}</span></div>
+        <div className="nova-footer-index">
+          <List title={fa ? 'فروشگاه' : 'Store'} links={shop} icon="bag" />
+          <List title={fa ? 'سرگرمی' : 'Entertainment'} links={media} icon="film" />
+          <List title={fa ? 'راهنما و پیوندها' : 'Resources'} links={resources} icon="layers" />
+        </div>
+        <div className="nova-footer-bottom">
+          <div className="nova-footer-legal"><span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} {site.brand}</span><span>{site.copyright[locale] || site.copyright.fa}</span></div>
+          <ThemeTrustSeals className="demo-seals" />
+          <a className="nova-footer-top" href="#">{fa ? 'ابتدای صفحه' : 'Back to top'}<ThemeIcon name="chevron" size={16} /></a>
+        </div>
       </div>
     </footer>
     {help && <Link className="demo-support" href="/dashboard/tickets" aria-label={fa ? 'پشتیبانی' : 'Support'}><ThemeIcon name="chat" size={25} /></Link>}

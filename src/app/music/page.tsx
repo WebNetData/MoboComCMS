@@ -83,10 +83,16 @@ export default async function MusicHomePage() {
     vipStrip: () => !viewer.member && <VipStrip fa={fa} kind="music" />,
   }
 
-  return (
-    <MediaShell section="music" active="home" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}>
-      {!(order.includes('hero') && lead) && <h1 className="sr-only">{fa ? 'موزیک' : 'Music'}</h1>}
-      {order.includes('hero') && lead ? (
+  const featured = order.includes('hero') ? lead : undefined
+  const queueTitle = fa ? 'ادامهٔ پیشنهادها' : 'More picks'
+  const queue = featured && hero.length > 1 ? <ol className="mu-hero-queue" aria-label={queueTitle} data-title={queueTitle}>
+    {heroSource.slice(1, 5).map((track, i) => <li key={track.id}>
+      <PlayButton tracks={hero} index={i + 1} />
+      {track.cover ? <img src={sized(track.cover, 120)} alt="" /> : <span className="mu-noart">♪</span>}
+      <Link href={contentPath('track', track.slug, { artist: track.artist.slug })}><b>{fa ? track.title : track.titleEn || track.title}</b><small>{fa ? track.artist.name : track.artist.nameEn || track.artist.name}</small></Link>
+    </li>)}
+  </ol> : null
+  const fallbackIntro = featured ? (
         <section className="mu-hero">
           <div className="mu-hero-bg" style={lead.cover ? { backgroundImage: `url("${lead.cover.replace(/"/g, '%22')}")` } : undefined} aria-hidden="true" />
           <div className="container mu-hero-inner">
@@ -107,21 +113,27 @@ export default async function MusicHomePage() {
             <div className="mu-hero-cover">
               {lead.cover ? <img src={lead.cover} alt="" /> : <span className="mu-noart">♪</span>}
             </div>
-            {hero.length > 1 && (
-              <ol className="mu-hero-queue" aria-label={fa ? 'ادامهٔ پیشنهادها' : 'More picks'} data-title={fa ? 'ادامهٔ پیشنهادها' : 'More picks'}>
-                {heroSource.slice(1, 5).map((track, i) => (
-                  <li key={track.id}>
-                    <PlayButton tracks={hero} index={i + 1} />
-                    {track.cover ? <img src={sized(track.cover, 120)} alt="" /> : <span className="mu-noart">♪</span>}
-                    <Link href={contentPath('track', track.slug, { artist: track.artist.slug })}><b>{fa ? track.title : track.titleEn || track.title}</b><small>{fa ? track.artist.name : track.artist.nameEn || track.artist.name}</small></Link>
-                  </li>
-                ))}
-              </ol>
-            )}
+            {queue}
           </div>
         </section>
-      ) : null}
+      ) : <h1 className="sr-only">{fa ? 'موزیک' : 'Music'}</h1>
 
+  const trackHref = featured && contentPath('track', featured.slug, { artist: featured.artist.slug })
+  return (
+    <MediaShell section="music" active="home" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}
+      composition={{
+        section: 'music', replacesHeading: true, fallbackIntro,
+        artwork: featured ? { src: featured.cover } : undefined,
+        heading: featured ? fa ? featured.title : featured.titleEn || featured.title : undefined,
+        feature: featured && trackHref ? <>
+          <Link href={`/music/artist/${featured.artist.slug}`}>{fa ? featured.artist.name : featured.artist.nameEn || featured.artist.name}</Link>
+          <div className="mu-hero-actions">
+            <PlayButton tracks={hero} index={0} variant="big" label={fa ? 'پخش آهنگ' : 'Play now'} />
+            <Link href={trackHref} className="btn btn-ghost">{fa ? 'متن و دانلود' : 'Lyrics & download'}</Link>
+          </div>
+        </> : undefined,
+        contentIntro: queue ? <section className="container nova-listening-queue" aria-label={queueTitle}>{queue}</section> : undefined,
+      }}>
       <div className="container md-body">
         {empty && <EmptyState fa={fa} icon="music" title={fa ? 'بخش موزیک آماده است' : 'Music is ready'} text={fa ? 'به‌زودی آهنگ‌ها و آلبوم‌های تازه اینجا منتشر می‌شوند.' : 'Fresh songs and albums are coming soon.'} />}
         {order.filter((key) => key !== 'hero').map((key) => <Fragment key={key}>{blocks[key]()}</Fragment>)}

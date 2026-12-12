@@ -50,7 +50,7 @@ export default async function SoftwareHomePage() {
     vipStrip: () => !viewer.member && <VipStrip fa kind="software" />,
   }
   return (
-    <MediaShell section="software">
+    <MediaShell section="software" composition={{ section: 'software' }}>
       {order.includes('stats') && <SoftwareStatsStrip stats={chrome.stats} />}
       {order.includes('tiles') && <div className="container sp-top"><CategoryTiles tiles={chrome.tiles} /></div>}
       <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa terms={chrome.terms} suggestions={chrome.suggestions} promo={chrome.promo} />}>

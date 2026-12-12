@@ -10,7 +10,7 @@ import Cart from './cart'
 import Drawer from './drawer'
 import GlassMotion from './glass-motion'
 import { HeaderNavItem, headerMenu } from './header-menu'
-import MenuDirectory from './menu-directory'
+import MenuDirectory, { BranchDeck } from './menu-directory'
 import MenuSearch from './menu-search'
 
 export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
@@ -44,9 +44,9 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
       main.scrollIntoView({ block: 'start' })
     }}>{fa ? 'رفتن به محتوای اصلی' : 'Skip to content'}</a>
     <div className="demo-announcement"><ThemePluginOutlet slot="site.before-header" site={site} locale={locale} /></div>
-    <header className="nova-masthead">
+    <header className="nova-masthead nova-command">
+      <div className="nova-command-identity"><Brand /></div>
       <div className="nova-masthead-row">
-        <Brand />
         {search && <div className="nova-header-search"><ThemeSiteSearch className="kbd" floating /></div>}
         <div className="nova-header-actions">
           <div className="nova-desktop-preferences"><ThemeLangControls locale={locale} theme={theme} compact /></div>
@@ -65,7 +65,10 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
             <ThemeNavigationBranch link={directory} panelClassName="nova-section-directory"
               panelContent={<MenuDirectory links={entries} path={path} fa={fa} />} />
           </li>
-          {shortcuts.map((link, index) => <li key={link.id || index}><HeaderNavItem link={link} path={path} /></li>)}
+          {shortcuts.map((link, index) => <li key={link.id || index} data-nova-destination={link.href}>
+            <HeaderNavItem link={link} path={path}
+              panel={link.menuDisplay === 'mega' && link.children?.length ? <BranchDeck link={link} path={path} fa={fa} /> : undefined} />
+          </li>)}
         </ul>
       </nav>}
     </header>

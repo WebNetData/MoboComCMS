@@ -8,6 +8,7 @@ import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import { resolvePlacedPage } from '@/modules/site/server/theme-templates'
 import type { ReactNode } from 'react'
+import ThemeSectionComposition from '@/components/site/ThemeSectionComposition'
 import ThemeFrame from '@/components/content/builder/ThemeFrame'
 import { editableFor, isPreview, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { db } from '@/platform/database/prisma'
@@ -64,7 +65,7 @@ export default async function ProductsPage({ searchParams: searchParamsPromise, 
     <SectionBarSlot section="shop" searchValue={query.q} />
     <StoreThemeScope appearance={theme}>
       <main className="sx-page">
-        {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing />}
+        {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing fa={locale === 'fa'} />}
       </main>
     </StoreThemeScope>
     <ThemeFooter context={SHOP_CONTEXT} locale={locale} navPages={navPages} preview={preview} />
@@ -85,7 +86,7 @@ const STORE_NAME = { VIRTUAL: 'فروشگاه دیجیتال', PHYSICAL: 'فرو
 const unique = (cards: ProductCard[]) => cards.filter((card, index, all) => all.findIndex((other) => other.id === card.id) === index)
 
 /** The shop's front: two doors (digital and physical), then what is worth seeing across both. */
-async function Landing() {
+async function Landing({ fa }: { fa: boolean }) {
   const [home, divisions] = await Promise.all([shopHome(), shopDivisions()])
   const physical = divisions.find((division) => division.kind === 'PHYSICAL'), virtual = divisions.find((division) => division.kind === 'VIRTUAL')
   const grid = home.categories.filter((node) => node.total > 0).map((node) => ({ slug: node.slug, name: node.name, image: node.image, total: node.total, children: node.children.filter((child) => child.total > 0).map((child) => ({ slug: child.slug, name: child.name })) }))
@@ -94,10 +95,10 @@ async function Landing() {
   return <div className="container sx-landing">
     <OrderPauseNotice message={orderPauseMessage(home.settings)} />
     {home.settings.slides.length > 0 && <StoreSlider slides={home.settings.slides} />}
-    <header className="sx-gate-head">
+    <ThemeSectionComposition section="store" fa={fa} replacesHeading fallbackIntro={<header className="sx-gate-head">
       <h1>فروشگاه موبوکام</h1>
       <p>دو فروشگاه در یک جا: محصولات دیجیتال با تحویل آنلاین، و کالای فیزیکی با ارسال به سراسر کشور.</p>
-    </header>
+    </header>}>
     <StoreDoors divisions={divisions} />
     <FileStoreDoor settings={home.settings} />
     <QuickRoutes />
@@ -114,6 +115,7 @@ async function Landing() {
     <ProductRail title="پربازدیدترین‌ها" icon="grid" products={home.popular.filter((card) => card.views > 0).length >= 4 ? home.popular : []} more="/products?sort=views" />
     {empty && <div className="sx-empty"><StoreIcon name="store" size={42} /><b>هنوز کالایی منتشر نشده است</b><small>کالاها را از بخش مدیریت فروشگاه اضافه کنید.</small></div>}
     <TrustStrip items={home.settings.servicePromises} />
+    </ThemeSectionComposition>
   </div>
 }
 

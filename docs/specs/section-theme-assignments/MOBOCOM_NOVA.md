@@ -1,10 +1,11 @@
 # MoboCom Nova
 
-Nova is a built-in parent theme for the public site. Its home renderer
-keeps the supplied HTML demo's floating navigation, orbit hero,
-statistics strip, bento directory, product rail, entertainment band,
-magazine cards, FAQ, and footer. The theme uses the public Header, Home
-and Footer extension points.
+Nova is a built-in parent theme for the public site. Its shared shell
+pairs a glass brand panel with separate controls and navigation.
+The homepage opens with a spatial stage, a globe, real highlights from
+different sections, and live site counts. A directory of destination cards
+uses the site's configured links and descriptions. The theme uses the
+public Header, Home and Footer extension points.
 
 Products, product kinds and prices come from the landing data, as do
 magazine cards, recent entertainment titles and public counts. Menu
@@ -19,6 +20,49 @@ uses a screening stage, Games pairs gameplay artwork with controls,
 Software emphasizes updates and downloads, Magazine uses an editorial
 layout, Forum gives priority to categories and conversations, and
 Prompt Master keeps the editor and its reference library together.
+
+## Spatial section compositions
+
+Nova registers a lazy server-rendered composition selected by the
+existing code theme resolver. The normal landing view passes its current content and
+local links to this composition. Other global themes use the original
+heading and body. A page selected by the builder still follows its
+existing placement rule.
+
+The store presents its shopping destinations on a glass control strip.
+The magazine pairs an editorial feature with a skewed frame, music
+places cover art on a circular surface, cinema uses a widescreen stage,
+and games uses layered cover artwork. Software gives releases and
+publishers separate entry points. The forum presents its real activity
+counts alongside discussion controls. Prompt Master opens into the
+studio and keeps the library and history visible. The content, controls,
+URLs and existing resource owners serve each composition.
+
+Spatial lighting responds to a fine pointer within the stage and stops
+when the pointer leaves. A bounded reflective edge uses Nova's existing
+filter when supported. Mobile stacks the content and visual planes in
+document order. Reduced motion stops the light. Increased contrast and
+reduced transparency select a solid control surface. The shared reading
+frame keeps the 1240px maximum.
+
+References include [Spatial Design](https://ruleskill.com/skills/sickn33/spatial-design)
+and the [Liquid Glass design guide](https://liquidglassdesign.com/what-is-liquid-glass).
+
+Local Edge checked the eight section landings at 390px and 1440px. Scoped
+accessibility checks passed for the store, forum and Prompt Master. A
+mouse movement on the desktop storefront activated the spatial light.
+The shared shell checks covered the desktop mega menu, mobile drawer,
+navigation search, nested store categories, Escape and focus restoration.
+Scoped accessibility checks passed for the desktop menu and footer.
+TypeScript, architecture, source checks, scoped React Doctor and
+all 29 navigation tests passed against the worktree. The combined
+site and navigation run passed 50 of 52 assertions. The two failures
+are in the unchanged translation direction and scope checks. The
+active theme was verified against local PostgreSQL.
+
+The magazine article check measured a 1144px reading area within the
+1240px frame at a 1920px viewport. At 390px, the article text filled the
+358.8px frame. The desktop footer link returned the view to the top.
 
 ## Enable Nova
 
@@ -55,10 +99,18 @@ their categories, search, overflow and visibility from **Admin → Menus**
 Persian copy uses the locally bundled Vazirmatn. Left-to-right pages
 prefer the bundled Inter with Vazirmatn available for Persian glyphs.
 
-The desktop header centers global search above the shortcuts. The mega
-menu places its own search in the title bar and highlights the current
-page and selected group. On mobile, search stays visible while the menu
-list scrolls, with appearance and account controls in the drawer footer.
+The desktop header places global search in the controls panel above the
+shortcuts. The full mega menu has a horizontal group selector and a search
+field in its title bar. Shortcut mega menus give their group a dedicated
+panel and use the column count from the menu editor. On mobile, search
+stays visible while the menu scrolls. A section's own bar puts all its
+categories and quick links behind a single disclosure, with each category
+expandable inside it.
+
+The footer groups the main store, entertainment, and resource links into
+three panels. Links explicitly saved in the footer menu can include
+descendants. Its other panels hold the site identity, newsletter, trust
+seals and a link back to the top of the page.
 
 ## Create a child
 
