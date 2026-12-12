@@ -14,7 +14,10 @@ const mocks={
  '@/components/content/builder/ThemeChrome':{ThemeHeader:'ThemeHeader',ThemeFooter:'ThemeFooter'},
  '@/modules/site/server/builder-preview':{resolveBuilderDoc:async()=>null,isPreview:()=>false,editableFor:()=>false},
  '@/modules/site/server/theme-templates':{resolvePlacedPage:async()=>null},
- '@/extensions/server/modules':{requireModule:async id=>assert.equal(id,'journal')},
+ '@/extensions/server/modules':{
+  isModuleEnabled:(...args)=>load('src/extensions/server/modules.ts').isModuleEnabled(...args),
+  requireModule:async id=>assert.equal(id,'journal'),
+ },
  '@/components/site/SectionBarSlot':'SectionBarSlot','@/components/search/LiveSearchInput':'LiveSearchInput',
  '@/modules/journal/server/admin':{getJournalSettings:async()=>({...load('src/modules/journal/domain/journal.ts').DEFAULT_JOURNAL_SETTINGS,pageSize})},
 }

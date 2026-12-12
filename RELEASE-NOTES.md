@@ -1,3 +1,12 @@
+## 1.7.43 — Bank SMS, storefront, Telegram and SEO (2026-12-12)
+
+- Recognize additional presentation variants of Mellat, Mehr Iran and Melli deposits. Check the provisional Refah template against your bank before enabling it. Matching still requires the correct receiving account and exact amount.
+- Group purchase terms, seller, price, quantity and checkout controls in a single product panel.
+- Search the Mini App feed, hide the balance and track orders. Use /menu, /status, /orders and /support in the main Telegram bot.
+- Align shop canonical and social metadata. Exclude Telegram authentication pages from indexing.
+
+No new migrations since 1.7.42. [Operator notes](docs/releases/1.7.43.md).
+
 ## 1.7.42 — Nova, Cloud navigation and payment accounts (2026-12-12)
 
 - Nova adds a magazine layout, nine illustrated section backgrounds and an adjustable page width. Menus, Persian search, sorting, music controls and image previews have been updated.
