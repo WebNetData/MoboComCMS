@@ -80,9 +80,11 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
     if (await tx.payBaleNotice.count({ where: { smsSourceId: source.id, receivedAt: { gte: new Date(now.getTime() - 86400000) } } }) >= 10000) throw new PayError('سقف روزانهٔ پیامک پر شده است', 429)
     if (mode === 'EXTENDED_V1' && input.sender?.trim().toLowerCase() !== template.sender.trim().toLowerCase()) throw new PayError('فرستندهٔ پیامک مطابقت ندارد', 403)
     const parsed = await inspectPaySmsMessage(tx, source, template, message)
-    const credit = parsed.ok && parsed.notice.direction === 'CREDIT'
-    const code = mode === 'FORWARDER_V1' ? 'SMS_FORWARDER_' + (credit ? 'CREDIT' : parsed.ok ? 'DEBIT' : parsed.code) : credit ? 'SMS_CREDIT' : parsed.ok ? 'SMS_DEBIT' : parsed.code
-    const bankFingerprint = credit && source.bankAccount.collectionUse === 'GENERAL'
+    const deposit = parsed.ok && parsed.notice.direction === 'CREDIT'
+    const paused = deposit && source.bankAccount.smsAutoVerify === false
+    const credit = deposit && !paused
+    const code = paused ? 'BANK_AUTOMATIC_OFF' : mode === 'FORWARDER_V1' ? 'SMS_FORWARDER_' + (credit ? 'CREDIT' : parsed.ok ? 'DEBIT' : parsed.code) : credit ? 'SMS_CREDIT' : parsed.ok ? 'SMS_DEBIT' : parsed.code
+    const bankFingerprint = deposit && source.bankAccount.collectionUse === 'GENERAL'
       ? hash(`pay-account-sms:${source.bankAccountId}:${canonicalText}`) : null
     if (bankFingerprint) {
       const duplicate = await tx.payBaleNotice.findUnique({ where: { bankFingerprint } })

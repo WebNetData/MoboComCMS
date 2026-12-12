@@ -11,6 +11,7 @@ import d from './ReceivingReadiness.module.css'
 const titles: Record<ReceivingReadinessCheck['id'], string> = { POLICY: 'سیاست مشترک', GATEWAY: 'درگاه', ACCOUNT: 'حساب مقصد', SOURCE: 'منبع پیامک', TERMINAL: 'پذیرنده و پایانه' }
 const states: Record<ReceivingReadinessCheck['status'], string> = { PASS: 'برقرار', BLOCKED: 'نیاز به اصلاح', INFO: 'اطلاع', NOT_RUN: 'بررسی نشد' }
 const sourceMessages: Record<string, string> = {
+  BANK_AUTOMATIC_OFF: 'تأیید خودکار برای این حساب خاموش است',
   SOURCE_CONFIGURED: 'تنظیمات این منبع با حساب و کاربرد انتخاب‌شده سازگار است', SOURCE_INACTIVE: 'منبع غیرفعال است',
   SOURCE_NOT_VERIFIED: 'بررسی قالب و فیلتر هنوز تأیید نشده است', SOURCE_CONFIG_INVALID: 'قالب یا کلید امن منبع معتبر نیست',
   SOURCE_OWNER_UNAVAILABLE: 'مالک منبع مجوز یا دسترسی لازم را ندارد', SOURCE_ACCOUNT_REQUIRED: 'شماره حساب معتبر و جای‌نگهدار حساب در قالب لازم است', SOURCE_ACCOUNT_MISMATCH: 'حساب منبع با مقصد برابر نیست',
@@ -48,7 +49,7 @@ export default function ReceivingReadiness() {
       {!result.gateways.length && <p className={d.note}>درگاه دریافت بانکی ثبت نشده است. <Link href="/admin/gateways">ثبت درگاه</Link></p>}
       {result.outcome && <div className={d.outcome} data-ready={result.outcome.automaticConfigured} role="status"><strong>{result.outcome.automaticConfigured ? 'پیکربندی تأیید پیامکی آماده است' : result.outcome.manualFallback ? 'دریافت با بررسی دستی' : 'تنظیمات نیاز به اصلاح دارد'}</strong><p>{result.outcome.message}</p></div>}
       <ol className={d.checks} role="list" aria-label="زنجیرهٔ آمادگی دریافت">{result.checks.map(check => <li key={check.id} data-status={check.status}><div><h3>{titles[check.id]}</h3><span>{states[check.status]}</span></div><p>{check.message}</p><Link href={check.href}>بررسی تنظیمات {titles[check.id]}</Link></li>)}</ol>
-      {!!result.sources.length && <details className={d.sources}><summary>وضعیت منابع پیامک همین حساب</summary><ul role="list">{result.sources.map(source => <li key={source.id}><strong>{source.label}</strong><p>{sourceMessages[source.code] ?? 'بررسی این منبع کامل نیست'}</p>{source.canEdit ? <Link href={`/admin/mobocom-pay/settings?bankAccountId=${result.selection.bankAccountId}#pay-sms-sources`}>باز کردن اتصال این حساب</Link> : <span>ویرایش با مالک منبع یا مدیر کل است</span>}</li>)}</ul></details>}
+      {!!result.sources.length && <details className={d.sources}><summary>وضعیت منابع پیامک همین حساب</summary><ul role="list">{result.sources.map(source => <li key={source.id}><strong>{source.label}</strong><p>{sourceMessages[source.code] ?? 'بررسی این منبع کامل نیست'}</p>{source.canEdit ? <Link href={`/admin/gateways?view=accounts&bankAccountId=${result.selection.bankAccountId}`}>باز کردن اتصال این حساب</Link> : <span>ویرایش با مالک منبع یا مدیر کل است</span>}</li>)}</ul></details>}
       {Object.values(result.truncated).some(Boolean) && <p className={d.note}>بخشی از فهرست طولانی خلاصه شده است: ۱۰۰ درگاه و ۱۰۰ پایانه به‌همراه مورد انتخاب‌شده، حداکثر ۲۰۰ حساب و ۲۰ نمونهٔ منبع نمایش داده می‌شود. نتیجهٔ آمادگی از قواعد سرور به دست می‌آید.</p>}
       {result.outcome && <Link className={s.secondary} href="/admin/mobocom-pay/operations">بررسی دریافت واقعی پیامک و نتیجهٔ مالی</Link>}
     </>}

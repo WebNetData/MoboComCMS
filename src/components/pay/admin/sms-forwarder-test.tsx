@@ -9,6 +9,7 @@ import s from '../Pay.module.css'
 import styles from './SmsForwarderTest.module.css'
 
 const messages: Record<string, string> = {
+  BANK_AUTOMATIC_OFF: 'تأیید خودکار حساب مقصد خاموش است.',
   ACCOUNT_MISMATCH: 'شمارهٔ حساب پیام با مقصد منبع برابر نیست یا بین چند حساب مشترک است.',
   NO_UNIQUE_MATCH: 'پیام با الگوی ثبت‌شده برابر نیست.',
   INVALID_AMOUNT: 'مبلغ از متن قابل خواندن نیست.',

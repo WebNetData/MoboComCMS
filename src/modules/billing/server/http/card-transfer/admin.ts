@@ -6,9 +6,10 @@ import { auditAdmin } from '@/platform/audit/server'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { requirePerm } from '@/modules/identity/server/access'
 import { bankSettingsImpact } from '@/modules/billing/server/pay/settings-impact'
+import { paySettings, setSharedReceivingAccount } from '@/modules/billing/server/pay/settings'
 import { PayError } from '@/modules/billing/domain/pay'
 import { TransferError } from '@/modules/billing/domain/card-transfer'
-import { listArchivedBankAccounts, listBankAccounts, registerCorrectedBankAccount, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount } from '@/modules/billing/server/card-transfer'
+import { listArchivedBankAccounts, listBankAccounts, registerCorrectedBankAccount, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount, setBankAccountSms } from '@/modules/billing/server/card-transfer'
 
 const fail = (error: unknown) => error instanceof TransferError ? err(error.message, error.status) : err(error instanceof Error ? error.message : 'failed', 400)
 
@@ -31,12 +32,15 @@ export async function GET_accounts(req: NextRequest) {
       throw error
     }
   }
-  const [accounts, archived, usage] = await Promise.all([
+  const [accounts, archived, usage, payAdmin] = await Promise.all([
     listBankAccounts(),
     listArchivedBankAccounts(),
     db.paymentReceipt.groupBy({ by: ['bankAccountId'], where: { status: 'APPROVED' }, _count: { _all: true }, _sum: { amountMinor: true } }),
+    requirePerm(req, 'mobocom-pay.manage'),
   ])
-  return ok({ canDrain: actorHasFullAccess(admin), archivedAccounts: archived.map(({ id, bankName, holderName, cardNumber, accountNumber, sheba }) => ({
+  const canManageSms = payAdmin?.id === admin.id
+  const sharedAccountIds = canManageSms ? (await paySettings.read()).bankAccountIds : []
+  return ok({ canDrain: actorHasFullAccess(admin), canManageSms, sharedAccountIds, archivedAccounts: archived.map(({ id, bankName, holderName, cardNumber, accountNumber, sheba }) => ({
     id, bankName, holderName,
     suffix: (cardNumber || accountNumber || sheba).replace(/\D/g, '').slice(-4),
   })), accounts: accounts.map((account) => {
@@ -53,6 +57,15 @@ export async function SAVE_account(req: NextRequest) {
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body)) return err('اطلاعات حساب معتبر نیست')
   try {
+    if (Object.hasOwn(body, 'receivingRule')) {
+      if ((await requirePerm(req, 'mobocom-pay.manage'))?.id !== admin.id)
+        return err('تغییر روش دریافت حساب به مجوز مدیریت موبوکام‌پی نیاز دارد', 403)
+      if (req.method !== 'PATCH' || Object.keys(body).length !== 3 || !Number.isSafeInteger(body.id) || body.id <= 0 ||
+          body.id > 2147483647 || typeof body.enabled !== 'boolean' || !['sms', 'shared'].includes(body.receivingRule))
+        return err('درخواست تنظیم روش دریافت حساب معتبر نیست', 422)
+      const update = body.receivingRule === 'sms' ? setBankAccountSms : setSharedReceivingAccount
+      return ok(await update(body.id, body.enabled, { req, actor: admin }))
+    }
     if (body.restore === true) {
       if (req.method !== 'PATCH' || !Number.isSafeInteger(body.id) || body.id <= 0) return err('شناسه حساب بایگانی‌شده معتبر نیست')
       return ok(await restoreBankAccount(body.id, { req, actor: admin }))

@@ -20,9 +20,10 @@ export function collectionDisplayReady(bank: { cardNumber: string; accountNumber
 
 /** The checkout candidate selector and read-only setup view share these exact rules. */
 export async function inspectCollectionSmsSource(tx: Prisma.TransactionClient, source: PaySmsSource,
-  bank: { id: number; accountNumber: string }, needsAccount: boolean) {
+  bank: { id: number; accountNumber: string; smsAutoVerify: boolean }, needsAccount: boolean) {
   const denied = (code: string) => ({ code, owner: null })
   if (source.bankAccountId !== bank.id) return denied('SOURCE_ACCOUNT_MISMATCH')
+  if (bank.smsAutoVerify === false) return denied('BANK_AUTOMATIC_OFF')
   if (!source.active) return denied('SOURCE_INACTIVE')
   if (!source.verified) return denied('SOURCE_NOT_VERIFIED')
   if (!smsCredentialsReady(source)) return denied('SOURCE_CONFIG_INVALID')

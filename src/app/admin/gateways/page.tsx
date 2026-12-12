@@ -1,10 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { transferDisplayDefaults, type TransferDisplay } from '@/modules/billing/domain/auto-transfer'
-import ReceivingSetupGuide from '@/components/pay/admin/receiving-setup-guide'
+import PlatformBankAccounts from '@/components/pay/admin/platform-bank-accounts'
 import setupStyles from '@/components/pay/admin/ReceivingSetup.module.css'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 
@@ -72,6 +73,20 @@ const EMPTY = {
 }
 
 export default function AdminGatewaysPage() {
+  const search = useSearchParams()
+  const accounts = search.get('view') === 'accounts'
+  const requested = Number(search.get('bankAccountId'))
+  const bankAccountId = Number.isSafeInteger(requested) && requested > 0 ? requested : undefined
+  return <>
+    <nav className={setupStyles.platformNav} aria-label="مدیریت درگاه‌های پلتفرم">
+      <Link aria-current={!accounts ? 'page' : undefined} href="/admin/gateways" className={`btn ${accounts ? 'btn-ghost' : 'btn-primary'}`}>درگاه‌های پلتفرم</Link>
+      <Link aria-current={accounts ? 'page' : undefined} href="/admin/gateways?view=accounts" className={`btn ${accounts ? 'btn-primary' : 'btn-ghost'}`}>حساب‌ها و تأیید خودکار</Link>
+    </nav>
+    {accounts ? <PlatformBankAccounts key={bankAccountId ?? 'accounts'} initialSmsAccount={bankAccountId} /> : <GatewayList />}
+  </>
+}
+
+function GatewayList() {
   const payEnabled = useModuleEnabled('mobocom-pay')
   const { t, locale } = useI18n()
   const isFa = locale === 'fa'
@@ -238,8 +253,6 @@ export default function AdminGatewaysPage() {
         </div>
       </div>
 
-      <ReceivingSetupGuide current="gateway" payEnabled={payEnabled} />
-
       {loadError && <div className="card mb-6" role="alert"><p>{loadError}</p><button type="button" className="btn btn-ghost" onClick={() => void load()} disabled={loading || working}>تلاش دوباره</button></div>}
       {loading && <p role="status" aria-busy="true">در حال دریافت درگاه‌ها…</p>}
       {!loading && !loadError && !gateways.length && <p className="card mb-6">هنوز درگاهی ثبت نشده است؛ برای دریافت وجه آنلاین، روش پرداخت موردنظر را اضافه و تنظیم کنید.</p>}
@@ -331,14 +344,14 @@ export default function AdminGatewaysPage() {
             </div>
           )}
  {['CARD_TRANSFER','MOBOCOM_PAY'].includes(form.provider) && <fieldset className={`grid-column-span-3 ${setupStyles.transferGroup}`}>
- <legend>روش تأیید و حساب مقصد این درگاه</legend>
- <label className="flex items-center gap-2 panel-toggle"><input type="checkbox" checked={form.autoVerify} onChange={(e) => setForm({ ...form, autoVerify: e.target.checked })} /> تأیید خودکار با پیامک بانکی</label>
- <p className="muted text-sm">این تنظیم برای پرداخت‌های سایت و پذیرندگانی که به همین درگاه دسترسی دارند اعمال می‌شود. تأیید خودکار به منبع پیامک فعال و تأییدشدهٔ حساب مقصد نیاز دارد.</p>
+ <legend>مسیر دریافت این درگاه</legend>
+ <label className="flex items-center gap-2 panel-toggle"><input type="checkbox" checked={form.autoVerify} onChange={(e) => setForm({ ...form, autoVerify: e.target.checked })} /> استفاده از تطبیق پیامکی در این درگاه</label>
+ <p className="muted text-sm">اجازهٔ تأیید خودکار و آمادگی پیامک هر کارت در بخش «حساب‌ها و تأیید خودکار» مدیریت می‌شود.</p>
  {!form.autoVerify && <p className="muted text-sm">{form.provider === 'MOBOCOM_PAY' ? 'درگاه موبوکام‌پی برای ثبت به تأیید خودکار نیاز دارد. برای دریافت دستی، نوع «کارت به کارت / انتقال بانکی» را انتخاب کنید.' : 'با خاموش بودن این گزینه، رسید پرداخت دستی بررسی می‌شود.'}</p>}
  {form.autoVerify && <>
- <label className="label-field"><span className="label">حساب مقصد این درگاه</span><select className="select" aria-describedby="gateway-destination-help" value={form.autoBankAccountId ?? ''} onChange={(e) => setForm({ ...form, autoBankAccountId: e.target.value ? Number(e.target.value) : null })}><option value="">فهرست مشترک حساب‌ها در تنظیمات موبوکام‌پی</option>{bankAccounts.filter(a => a.active || a.id === form.autoBankAccountId).map(a => <option key={a.id} value={a.id} disabled={!a.active}>{a.bankName} · {a.holderName} · {a.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی' : 'عمومی'} · شناسه {a.id}{!a.active && ' (غیرفعال)'}</option>)}</select></label>
- <p id="gateway-destination-help" className="muted">انتخاب یک حساب یعنی مقصد ثابت این درگاه. گزینهٔ فهرست مشترک یعنی استفاده از حساب‌های انتخاب‌شده در تنظیمات موبوکام‌پی؛ برای هر مقصد، منبع پیامک جدا ثبت کنید. برای فاکتورهای عادی سایت، مقصد خودکار باید اختصاصی باشد. در پرداخت پذیرندگان، حساب عمومی هم پشتیبانی می‌شود.</p>
- <div className="flex gap-2 flex-wrap"><Link href="/admin/bank-accounts" className="btn btn-ghost">ثبت یا ویرایش حساب</Link>{payEnabled && <><Link href="/admin/mobocom-pay/settings#pay-receive-settings" className="btn btn-ghost">انتخاب فهرست مشترک</Link><Link href="/admin/mobocom-pay/settings#pay-sms-sources" className="btn btn-ghost">اتصال پیامک حساب</Link></>}</div>
+ <label className="label-field"><span className="label">حساب مقصد این درگاه</span><select className="select" aria-describedby="gateway-destination-help" value={form.autoBankAccountId ?? ''} onChange={(e) => setForm({ ...form, autoBankAccountId: e.target.value ? Number(e.target.value) : null })}><option value="">فهرست مشترک حساب‌ها</option>{bankAccounts.filter(a => a.active || a.id === form.autoBankAccountId).map(a => <option key={a.id} value={a.id} disabled={!a.active}>{a.bankName} · {a.holderName} · {a.collectionUse === 'MOBOCOM_PAY' ? 'اختصاصی' : 'عمومی'} · شناسه {a.id}{!a.active && ' (غیرفعال)'}</option>)}</select></label>
+ <p id="gateway-destination-help" className="muted">یک حساب ثابت انتخاب کنید یا دریافت را به فهرست مشترک بسپارید. فاکتورهای عادی سایت برای دریافت خودکار از حساب اختصاصی استفاده می‌کنند. پرداخت پذیرنده می‌تواند به حساب عمومی هم واریز شود.</p>
+ <Link href={`/admin/gateways?view=accounts${form.autoBankAccountId ? `&bankAccountId=${form.autoBankAccountId}` : ''}`} className="btn btn-ghost">باز کردن حساب‌های مقصد</Link>
  {!payEnabled && <p className="muted">موبوکام‌پی غیرفعال است؛ مسیر تأیید پیامکی در دسترس نیست.</p>}
  <fieldset className={setupStyles.transferGroup}><legend>اطلاعات مقصد در صفحهٔ پرداخت</legend><p className="muted text-sm">مبلغ همیشه نمایش داده می‌شود. فقط مبلغ و شماره کارت دکمهٔ کپی دارند. حداقل یک شمارهٔ مقصد را انتخاب کنید.</p>
  {([['cardNumber','شماره کارت'],['bankName','نام بانک'],['holderName','نام صاحب حساب'],['accountNumber','شماره حساب'],['iban','شماره شبا']] as const).map(([key,label]) => <label key={key} className="flex items-center gap-2 panel-toggle"><input type="checkbox" checked={form.autoDisplay[key]} onChange={event => setForm({ ...form, autoDisplay: { ...form.autoDisplay, [key]: event.target.checked } })} />{label}</label>)}

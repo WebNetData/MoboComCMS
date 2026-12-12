@@ -85,6 +85,22 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
 
 type BankRemoval = 'legacy' | 'retire' | 'archive' | 'permanent'
 
+export function setBankAccountSms(id: number, enabled: boolean, audit: Pick<AdminAuditInput, 'req' | 'actor'>) {
+  return payTransaction(async tx => {
+    const changed = await tx.bankAccount.updateMany({
+      where: { id, archivedAt: null, smsAutoVerify: !enabled },
+      data: { smsAutoVerify: enabled },
+    })
+    const account = await tx.bankAccount.findFirst({ where: { id, archivedAt: null } })
+    if (!account) throw new TransferError('حساب در فهرست دریافت پیدا نشد', 404)
+    if (changed.count) await auditAdminStrict({
+      ...audit, action: 'bank_account.sms_automatic', targetType: 'BankAccount', targetId: id,
+      metadata: { enabled },
+    }, tx)
+    return { id, smsAutoVerify: account.smsAutoVerify }
+  })
+}
+
 export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req' | 'actor'>, mode: BankRemoval | boolean = 'legacy') {
   const action = typeof mode === 'boolean' ? mode ? 'retire' : 'legacy' : mode
   return payTransaction(tx => retireBankAccountInTransaction(tx, id, action, audit))
@@ -139,7 +155,7 @@ async function retireBankAccountInTransaction(tx: Prisma.TransactionClient, id: 
     const deactivated = pinned || Boolean(receipts || payments || events || resolutions || replacements || gatewayPinned || pay.bankAccountIds.includes(id))
     if (mode === 'permanent' && deactivated)
       throw new TransferError('این حساب به سوابق یا تنظیمات دریافت متصل است. برای خروج از فهرست دریافت، آن را بایگانی کنید.', 409, 'PAY_BANK_ACCOUNT_IN_USE')
-    const archived = mode === 'archive' || pinned || mode === 'retire' && deactivated
+    const archived = mode === 'archive' || pinned || mode === 'retire' && (deactivated || pendingWork)
     if (!archived && deactivated && !account.active) return { id, deactivated, archived }
     if (archived) {
       // Keep pinned payments and configuration references. A replacement account

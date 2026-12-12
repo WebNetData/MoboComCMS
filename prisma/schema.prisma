@@ -3215,6 +3215,7 @@ model MediaLinkSubtitle {
 }
 /// Bank accounts shown to customers for card-to-card and bank transfers.
 model BankAccount {
+  smsAutoVerify Boolean @default(true)
   payWalletResolutions PayWalletResolution[]
   payPayments PayPayment[] @relation("PayManualBankAccount")
   assignedPayPayments PayPayment[] @relation("PayAssignedBankAccount")

@@ -1,3 +1,15 @@
+## Platform bank account controls — 2026-12-12
+
+The platform gateways screen has one account workspace for bank identity, receiving status, shared gateway pool membership, SMS authorization, connection and testing. The original account URL still opens it. Staff who administer Pay without access to gateways retain their existing settings tools. The merchant uses the platform gateway catalog and its existing access rules. Existing fixed terminal destinations remain adjustable under a legacy disclosure.
+
+The account-level switch uses `BankAccount.smsAutoVerify`. The additive migration defaults existing rows to true so existing source and gateway configurations retain their behavior. The normal quote and proof paths both check the switch. An otherwise valid deposit received while paused is recorded without match work and stays ineligible on replay. Receipt review remains available. The switch leaves source tokens and versions intact. Shared pool changes use the existing settings record and are audited. Both changes require the gateway and Pay management permissions.
+
+The main remove action uses the existing drain operation. It deletes an unreferenced row and archives a referenced one, disabling new receiving and its SMS sources while keeping payments and receipts. Explicit archive, restore as inactive, and guarded permanent deletion remain available. No existing financial history is rewritten. To roll back source, retain the compatible additive column and review its stored account settings before re-enabling automatic intake through older code.
+
+The complete 22-case connected Pay suite and historical Pay upgrade passed against isolated PostgreSQL as the application role. The new assertions cover authorization, repeat toggles, settings pool persistence, no credit while paused, no retroactive credit on replay, and archived dependencies. TypeScript, repository architecture/security/source checks, schema parity, migration inventory and scoped React Doctor passed. The existing localhost app received the 28-file overlay after parity checks and a private pg_dump archive was created and inspected with pg_restore --list before applying the one migration.
+
+Edge on localhost verified account registration, persisted SMS toggling, the embedded source panel, archive, inactive restore, deletion and scoped navigation axe at 1440px and 390px. The synthetic administrator and account were removed. The reconciliation of the earlier live Mellat rejection is outside this settings change.
+
 ## Bank account correction and archive — 2026-12-12
 
 The bank accounts screen preserves the existing edit and restore operations. Full-access staff can explicitly archive a destination or permanently delete one without receiving or historical references. Deletion checks the bank's receipts, payment and wallet records, SMS and collection records, terminals, replacement schedules, and current gateway and Pay settings. The legacy delete API retains its existing default or retire behavior. New commands use the same permission and Origin guards and record strict audit events without account numbers.

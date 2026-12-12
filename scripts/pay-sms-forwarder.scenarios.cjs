@@ -379,5 +379,23 @@ module.exports = async function forwarderScenarios(h) {
     assert.equal((await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: overnightNotice.id } })).receivedAt.getTime(), overnightNotice.receivedAt.getTime())
   } finally { await saveSmsSource(admin, { ...settings, id: currentMehr.id, version: changedMehr.source.version, template: mehrTemplate }) }
   await require('./pay-sms-heartbeat.scenarios.cjs')(h)
+  const { setBankAccountSms } = load('src/modules/billing/server/card-transfer.ts')
+  const off = await quote(20100000)
+  await setBankAccountSms(bank.id, false, { actor: admin, req: admin.req })
+  try {
+    const { baleGatewayReady } = load('src/modules/billing/server/pay/bale/collection-context.ts')
+    assert.equal(await baleGatewayReady(undefined, gateway.id), false)
+    assert.equal((await probe(body(off.row.collectedRial))).code, 'BANK_AUTOMATIC_OFF')
+    const stopped = await receive(body(off.row.collectedRial))
+    assert.equal(stopped.financialApproval, false)
+    assert.equal(stopped.code, 'BANK_AUTOMATIC_OFF')
+    assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: off.inv.id } })).status, 'UNPAID')
+    assert.equal(await prisma.walletTx.count({ where: { invoiceId: off.inv.id } }), 0)
+  } finally { await setBankAccountSms(bank.id, true, { actor: admin, req: admin.req }) }
+  const replay = await receive(body(off.row.collectedRial))
+  assert.equal(replay.duplicate, true)
+  assert.equal(replay.financialApproval, false)
+  assert.equal(replay.code, 'BANK_AUTOMATIC_OFF')
+  assert.equal(await prisma.walletTx.count({ where: { invoiceId: off.inv.id } }), 0)
   return { sourceId: created.source.id, token: created.secret, bank: template.bankCode }
 }

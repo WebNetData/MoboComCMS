@@ -79,7 +79,19 @@ async function main() {
       label: 'Synthetic verified SMS source', bankAccountId: bank.id,
       template, verified: true, active: true, format: 'FORWARDER_V1',
     })
-    const remove = actor => DELETE_account(request(actor, '/api/admin/bank-accounts?id=' + bank.id, 'DELETE'))
+    const bankRule = (actor, receivingRule, enabled) => save(actor, { id: bank.id, receivingRule, enabled }, 'PATCH')
+    assert.equal((await bankRule(merchant, 'sms', false)).status, 403)
+    assert.equal((await bankRule(admin, 'sms', 'false')).status, 422)
+    assert.equal((await bankRule(admin, 'sms', false)).status, 200)
+    assert.equal((await bankRule(admin, 'sms', false)).status, 200)
+    assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: bank.id } })).smsAutoVerify, false)
+    assert.equal((await db.paySmsSource.findUniqueOrThrow({ where: { id: source.id } })).version, source.version)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: admin.id, action: 'bank_account.sms_automatic', targetId: String(bank.id) } }), 1)
+    assert.equal((await bankRule(admin, 'sms', true)).status, 200)
+    assert.equal((await bankRule(admin, 'shared', true)).status, 200)
+    assert.ok((await (await GET_accounts(request(admin, '/api/admin/bank-accounts'))).json()).sharedAccountIds.includes(bank.id))
+    assert.equal((await bankRule(admin, 'shared', false)).status, 200)
+    const remove = actor => DELETE_account(request(actor, '/api/admin/bank-accounts?id=' + bank.id + '&mode=retire', 'DELETE'))
     assert.equal((await remove(merchant)).status, 403)
     const missingOriginHeaders = new Headers(admin.req.headers)
     missingOriginHeaders.delete('origin')
@@ -94,6 +106,7 @@ async function main() {
     }
     assert.equal((await db.bankAccount.findUniqueOrThrow({ where: { id: bank.id } })).active, false)
     assert.equal((await db.paySmsSource.findUniqueOrThrow({ where: { id: source.id } })).active, false)
+    assert.equal((await bankRule(admin, 'sms', true)).status, 404)
     assert.equal((await remove(admin)).status, 200)
     const accounts = await GET_accounts(request(admin, '/api/admin/bank-accounts'))
     assert.equal(accounts.status, 200)

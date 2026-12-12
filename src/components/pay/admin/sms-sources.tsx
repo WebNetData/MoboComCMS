@@ -35,7 +35,7 @@ function SmsTemplateTest({ template }: { template: Template }) {
   </details>
 }
 
-export default function SmsSources({ bankAccounts, savedAccountIds, accountFilter }: { bankAccounts: Bank[]; savedAccountIds: number[]; accountFilter: string | null }) {
+export default function SmsSources({ bankAccounts, savedAccountIds = [], accountFilter, embedded = false }: { bankAccounts: Bank[]; savedAccountIds?: number[]; accountFilter: string | null; embedded?: boolean }) {
   const [items, setItems] = useState<Source[]>([]), [presets, setPresets] = useState<Template[]>([]), [selected, setSelected] = useState<Source | null>(null)
   const [label, setLabel] = useState(''), [bankAccountId, setBankAccountId] = useState(''), [template, setTemplate] = useState<Template>(blank), [verified, setVerified] = useState(false), [active, setActive] = useState(false)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [setup, setSetup] = useState<{ source: SavedSource; secret: string } | null>(null)
@@ -100,8 +100,8 @@ export default function SmsSources({ bankAccounts, savedAccountIds, accountFilte
     <div className={d.title}><span className={d.icon}><Icon name="phone" size={19} /></span><div><h2 id="sms-sources-title">اتصال پیامک به حساب مقصد</h2><p>هر منبع، اتصال یک گوشی یا فرستنده به یک حساب بانکی مشخص است. منابع پیامک جدا از تنظیمات مشترک بالا ذخیره می‌شوند.</p></div></div>
     <ErrorNotice error={error} />
     {error && <button type="button" className={s.secondary} disabled={busy} onClick={() => void load()}>تازه‌کردن فهرست منابع</button>}
-    {accountFilter && <p className={s.notice}>نمایش اتصال‌های حساب با شناسهٔ <bdi>{accountFilter}</bdi>. <Link href="/admin/mobocom-pay/settings#pay-sms-sources">نمایش همهٔ حساب‌ها</Link></p>}
-    {loaded && <SmsAccountConnections banks={accountFilter ? bankAccounts.filter(bank => String(bank.id) === accountFilter) : bankAccounts} sources={items} truncated={truncated} savedAccountIds={savedAccountIds} />}
+    {!embedded && accountFilter && <p className={s.notice}>نمایش اتصال‌های حساب با شناسهٔ <bdi>{accountFilter}</bdi>. <Link href="/admin/mobocom-pay/settings#pay-sms-sources">نمایش همهٔ حساب‌ها</Link></p>}
+    {!embedded && loaded && <SmsAccountConnections banks={accountFilter ? bankAccounts.filter(bank => String(bank.id) === accountFilter) : bankAccounts} sources={items} truncated={truncated} savedAccountIds={savedAccountIds} />}
     {setup && <div className={`${s.notice} ${s.stack}`}>
       <p role="status">توکن و بدنه فقط این بار نمایش داده می‌شوند؛ پیش از خروج آن‌ها را در تنظیمات امن برنامه ثبت کنید</p>
       <Field label="کد بانک"><input dir="ltr" readOnly value={setup.source.bankCode} /></Field>
