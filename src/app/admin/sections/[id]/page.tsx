@@ -2,6 +2,7 @@
 
 import { useParams } from '@/platform/routing/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import CloudAddress from './CloudAddress'
 import Link from '@/components/AppLink'
 import { Notice, send, useJson } from '../../store/shared'
 import type { Definition, Section } from '../shared'
@@ -25,6 +26,7 @@ export default function SectionSettingsPage() {
   const { data, error, reload } = useJson<{ section: Section }>(`/api/admin/sections?id=${encodeURIComponent(id)}`)
   const [addresses, setAddresses] = useState<Record<string, string>>({})
   const [hostnames, setHostnames] = useState<Record<string, string>>({})
+  const [savedCloud, setSavedCloud] = useState('')
   const routingRevision = useRef('')
   const [settings, setSettings] = useState<Record<string, unknown>>({})
   const [enabled, setEnabled] = useState(true)
@@ -36,6 +38,7 @@ export default function SectionSettingsPage() {
     if (!section) return
     setAddresses(Object.fromEntries(section.bases.map((row) => [row.base, (row.alias || '').replace(/^\//, '')])))
     setHostnames(Object.fromEntries(section.bases.map((row) => [row.base, row.hostname || ''])))
+    setSavedCloud(section.bases.find(row => row.base === '/cloud')?.hostname || '')
     routingRevision.current = section.routingRevision
     setSettings(section.settings)
     setEnabled(section.enabled)
@@ -50,7 +53,7 @@ export default function SectionSettingsPage() {
   async function save() {
     if (!section) return
     setBusy(true); setMessage(null)
-    const response = await send<{ section: Section }>('/api/admin/sections', 'POST', { id: section.id, enabled, settings, addresses, names })
+    const response = await send<{ section: Section }>('/api/admin/sections', 'POST', { id: section.id, enabled, settings, addresses: section.id === 'hosting' ? undefined : addresses, names })
     setBusy(false)
     if (!response.ok) { setMessage({ tone: 'error', text: response.error }); return }
     routingRevision.current = response.data.section.routingRevision
@@ -62,10 +65,15 @@ export default function SectionSettingsPage() {
   async function saveHosts() {
     if (!section) return
     setBusy(true); setMessage(null)
-    const response = await send<{ section: Section }>('/api/admin/sections', 'POST', { id: section.id, hostnames, hostsRevision: routingRevision.current })
+    const response = await send<{ section: Section }>('/api/admin/sections', 'POST', { id: section.id, hostnames: section.id === 'hosting' ? { '/cloud': hostnames['/cloud'] || '' } : hostnames, hostsRevision: routingRevision.current })
     setBusy(false)
     if (!response.ok) { setMessage({ tone: 'error', text: response.error }); return }
     routingRevision.current = response.data.section.routingRevision
+    if (section.id === 'hosting') {
+      setSavedCloud(response.data.section.bases.find(row => row.base === '/cloud')?.hostname || '')
+      setMessage({ tone: 'ok', text: 'آدرس ابر موبوکام ذخیره شد.' })
+      return
+    }
     setMessage({ tone: 'ok', text: 'ساب‌دامنه‌ها ذخیره شدند؛ دسترسی به DNS و گواهی SSL را پیش از استفاده بررسی کنید' })
   }
 
@@ -88,7 +96,9 @@ export default function SectionSettingsPage() {
           </div>
           {(names.fa || names.en) && <button type="button" className="sa-link" onClick={() => setNames({ fa: '', en: '' })}>بازگشت به نام پیش‌فرض ({section.defaultName})</button>}
         </section>
-        {section.bases.length > 0 && <section className="sa-card">
+        {section.id === 'hosting' && <CloudAddress value={hostnames['/cloud'] || ''} saved={savedCloud} busy={busy} invalid={invalidHost}
+          onChange={value => setHostnames({ '/cloud': value })} onSave={() => void saveHosts()} />}
+        {section.id !== 'hosting' && section.bases.length > 0 && <section className="sa-card">
           <header className="sa-card-head"><h2>آدرس بخش</h2><small>مثلاً <bdi dir="ltr">/game</bdi> به‌جای <bdi dir="ltr">/games</bdi></small></header>
           <p className="sa-hint">آدرس فعلی روی دامنهٔ اصلی حفظ می‌شود؛ ورود، حساب و مدیریت از دامنهٔ اصلی انجام می‌شود. پیش از استفاده DNS و SSL و میزبانی همین سایت را در <Link href="/admin/server/domains" className="sa-link">مدیریت دامنه‌ها</Link> تنظیم کنید.</p>
           {section.bases.map((row) => {
@@ -104,7 +114,7 @@ export default function SectionSettingsPage() {
             </div>
           })}
         </section>}
-        {section.bases.length > 0 && <section className="sa-card">
+        {section.id !== 'hosting' && section.bases.length > 0 && <section className="sa-card">
           <header className="sa-card-head"><h2>ساب‌دامنه‌های بخش</h2><small>ذخیرهٔ مستقل از سایر تنظیمات</small></header>
           <p className="sa-hint">نام کامل زیردامنهٔ همین سایت را وارد کنید. خالی گذاشتن هر مورد، دسترسی آن زیردامنه را غیرفعال می‌کند.</p>
           {section.bases.map((row) => {

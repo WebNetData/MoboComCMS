@@ -21,6 +21,7 @@ const put=(key,value)=>db.setting.upsert({where:{key},create:{key,value},update:
  assert.equal((await api.POST(request({id:'hosting',hostnames:{'/cloud':'changed.mobocom.invalid'},hostsRevision:state.revision},'https://evil.invalid'))).status,403)
  assert.equal((await api.POST(request({id:'hosting',hostnames:{'/blog':'wrong.mobocom.invalid'},hostsRevision:state.revision}))).status,422)
  assert.equal((await api.POST(request({id:'hosting',hostnames:{'/cloud':'changed.mobocom.invalid'},hostsRevision:state.revision,addresses:{'/cloud':'admin'}}))).status,422);assert.deepEqual(await routing.loadSectionHosts(),state)
+ assert.equal((await api.POST(request({id:'hosting',hostnames:{'/domains':'domains.mobocom.invalid'},hostsRevision:state.revision}))).status,422)
  const res=await api.POST(request({id:'hosting',hostnames:{'/cloud':'cloud.mobocom.invalid'},hostsRevision:state.revision}));assert.equal(res.status,200,await res.clone().text());assert((await res.json()).section.bases.some(b=>b.base==='/cloud'&&b.hostname==='cloud.mobocom.invalid'))
  let moduleOn=true,maintenance={},cacheCalls=0;const pLoad=require('./connected-source-loader.cjs')({
   '@/modules/site/server/routes':routing,
@@ -32,13 +33,34 @@ const put=(key,value)=>db.setting.upsert({where:{key},create:{key,value},update:
   '@/modules/identity/server/access':{requireUser:async()=>null},
  });const proxy=pLoad('src/proxy.ts').proxy,req=(path,host='cloud.mobocom.invalid',headers={})=>new NextRequest('https://'+host+path,{headers:{host,...headers}})
  let r=await proxy(req('/?source=entry'));assert.equal(new URL(r.headers.get('x-middleware-rewrite')).pathname,'/cloud');assert.equal(new URL(r.headers.get('x-middleware-rewrite')).search,'?source=entry');assert.equal(r.headers.get('x-robots-tag'),'noindex, follow');assert(!r.headers.has('set-cookie'));assert.equal(cacheCalls,0)
+ for(const path of ['/hosting','/servers','/domains']) {
+  r=await proxy(req(path+'?source=cloud'))
+  assert.equal(r.status,200);assert.equal(r.headers.get('location'),null);assert.equal(r.headers.get('x-robots-tag'),'noindex, follow')
+ }
+ assert.equal(cacheCalls,0)
  r=await proxy(req('/dashboard/cloud?from=section'));assert.equal(r.headers.get('location'),'https://mobocom.invalid/dashboard/cloud?from=section');assert.equal(r.status,307)
  r=await proxy(req('/pay/merchant/terminals'));assert.equal(r.headers.get('location'),'https://mobocom.invalid/pay/merchant/terminals')
  r=await proxy(req('/api/auth/session'));assert.equal(r.headers.get('location'),'https://mobocom.invalid/api/auth/session')
  r=await proxy(new NextRequest('https://cloud.mobocom.invalid/api/auth/callback/credentials',{method:'POST',headers:{host:'cloud.mobocom.invalid',origin:'https://cloud.mobocom.invalid'}}));assert.equal(r.status,403);assert.equal(r.headers.get('location'),null);assert.equal(r.headers.get('set-cookie'),null)
  r=await proxy(req('/cloud?x=1'));assert.equal(r.headers.get('location'),'https://cloud.mobocom.invalid/?x=1')
  r=await proxy(req('/','mobocom.invalid',{'x-forwarded-host':'cloud.mobocom.invalid'}));assert.equal(r.headers.get('x-middleware-rewrite'),null);assert.equal(cacheCalls,1)
- moduleOn=false;r=await proxy(req('/'));assert.equal(r.status,404);moduleOn=true
- maintenance={hosting:{enabled:true,title:'Closed',message:'Synthetic',mode:'update'}};r=await proxy(req('/'));assert.equal(r.status,503);assert.equal(new URL(r.headers.get('x-middleware-rewrite')).pathname,'/maintenance')
+ moduleOn=false;r=await proxy(req('/domains'));assert.equal(r.status,404);r=await proxy(req('/'));assert.equal(r.status,404);moduleOn=true
+ maintenance={hosting:{enabled:true,title:'Closed',message:'Synthetic',mode:'update'}}
+ // The proxy now fetches /maintenance internally and returns its document with status 503.
+ const previousFetch=global.fetch
+ try {
+  let requested
+  global.fetch=async url=>{requested=new URL(url);return new Response('maintenance fixture',{headers:{'content-type':'text/html','content-security-policy':"script-src 'nonce-abcdefghijklmnopqrstuv'"}})}
+  for(const path of ['/','/hosting','/servers','/domains']) {
+   requested=null
+   r=await proxy(req(path))
+   assert.equal(r.status,503)
+   assert.equal(requested.pathname,'/maintenance')
+   assert.equal(requested.searchParams.get('section'),'hosting')
+   assert.equal(r.headers.get('retry-after'),'3600')
+   assert.equal(r.headers.get('x-robots-tag'),'noindex')
+   assert.equal(await r.text(),'maintenance fixture')
+  }
+ } finally {global.fetch=previousFetch}
  console.log('Section hosts PASS: strict first-party config, current permissions, CAS race/audit rollback, owner-scoped API, root rewrite/private redirect/query, main path+forwarded-host isolation, module-off/maintenance/cache/cookie boundaries')
 }finally{for(const[k,row]of before)if(row)await put(k,row.value);else await db.setting.deleteMany({where:{key:k}});await db.auditLog.deleteMany({where:{actorUserId:{in:ids}}});await db.user.deleteMany({where:{id:{in:ids}}});await db.role.deleteMany({where:{id:{in:roles}}});access.clearAdminPolicyCache();await db.$disconnect()}})().catch(e=>{console.error(e.stack);process.exitCode=1})

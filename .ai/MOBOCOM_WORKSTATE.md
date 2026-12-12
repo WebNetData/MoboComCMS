@@ -1,3 +1,20 @@
+## Nova controls and shared Cloud address — 2026-12-12
+
+Continuing in `.mobocom/nova-atelier` on `feat/nova-journal-controls`.
+Nova aligns section menu icons and labels, uses warm sorting states and
+follows the locale for empty site search. Hosting has one public host field
+and keeps the plural service paths. [Routing and rollback](../docs/agent/handoffs/CLOUD_PUBLIC_NAVIGATION.md).
+The local app was synced. 204 focused tests, TypeScript, architecture and
+the isolated PostgreSQL section-host suite passed. No live settings changed.
+
+## Nova section artwork and controls — 2026-12-12
+
+Continuing feat/nova-journal-controls in .mobocom/nova-atelier. Nine local scene assets, shared navbar hover, playback state and failed game screenshot handling are synced to mobocom-app. [Checks and rollback](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#section-artwork-and-controls-2026-12-12). No deployment or settings changes.
+
+## Nova magazine, width control and navigation — 2026-12-12
+
+Branch feat/nova-journal-controls in .mobocom/nova-atelier follows merged #627. It owns the journal layout, optional site presentation width, section and header menus, business frame and centered prompt sample dialog. [Checks and usage](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#frame-and-magazine-verification-2026-12-12). The existing local app is synced. No schema changes or settings publication.
+
 ## Nova public theme redesign — 2026-12-12
 
 Branch feat/nova-atelier in .mobocom/nova-atelier tracks the new Nova homepage, original landscape, header, directory, footer, section compositions and reading frame. Synced to the existing local mobocom-app with PostgreSQL. [Theme guide, verification and rollback](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md). Local demo image gaps and the changing article view count are recorded there. No schema or payment changes.

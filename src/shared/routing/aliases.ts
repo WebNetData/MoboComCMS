@@ -43,6 +43,15 @@ export function toPublicPath(path: string, map: RouteAliases = getRouteAliases()
   return presentContentPath(path, getPermalinks(), map)
 }
 
+/** Entry host routing applies to links only. Keep metadata, API calls and private paths on their canonical origin. */
+export function entryLink(path: string, entries: Record<string, string>): string | undefined {
+  if (!path.startsWith('/') || path.startsWith('//')) return
+  const cut = path.search(/[?#]/)
+  const base = (cut < 0 ? path : path.slice(0, cut)).replace(/\/$/, '') || '/'
+  const url = entries[base]
+  return url ? url + (cut < 0 ? '' : path.slice(cut)) : undefined
+}
+
 /** Inverse of toPublicPath: "/game/elden" → "/games/elden". */
 export function toInternalPath(path: string, map: RouteAliases = getRouteAliases()): string {
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return path

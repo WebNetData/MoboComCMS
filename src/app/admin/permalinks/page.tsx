@@ -7,7 +7,7 @@ import { PERMALINK_TYPES, normalizePermalinks, permalinkPath, validatePermalinks
 import styles from './permalinks.module.css'
 import { validateAliases } from '@/platform/routing/aliases'
 
-type State = { aliases: Record<string, string>; permalinks: PermalinkConfig; revision: string; sections: { base: string; name: string; alias: string }[] }
+type State = { aliases: Record<string, string>; permalinks: PermalinkConfig; revision: string; sections: { module: string; base: string; name: string; alias: string }[] }
 const DEFAULTS = Object.fromEntries(PERMALINK_TYPES.map(type => [type.key, type.template])) as Record<PermalinkType, string>
 
 export default function PermalinksPage() {
@@ -59,7 +59,7 @@ export default function PermalinksPage() {
         const id = 'permalink-' + type.key
         return <section className={styles.card} key={type.key}><header><h2>{type.name}</h2><small>{state.permalinks.history[type.key]?.length || 0} الگوی قبلی محفوظ</small></header><label htmlFor={id}>الگوی آدرس</label><input id={id} dir="ltr" className="input" value={templates[type.key]} maxLength={180} onChange={event => setTemplates(current => ({ ...current, [type.key]: event.target.value }))} aria-describedby={id + '-preview'} /><div className={styles.preview} id={id + '-preview'}><span>پیش‌نمایش</span><bdi dir="ltr">{origin}{permalinkPath(type.key, type.sample, { artist: 'komeil-nasri' }, draft, previewAliases)}</bdi></div><button type="button" className={styles.reset} onClick={() => setTemplates(current => ({ ...current, [type.key]: type.template }))}>الگوی پیش‌فرض</button></section>
       })}</fieldset>
-      <section className={styles.card}><header><h2>نام مسیر بخش‌ها</h2><small>همان تنظیمات مشترک بخش‌های سایت</small></header><div className={styles.bases}>{state.sections.map(section => <label key={section.base}><span>{section.name} <bdi dir="ltr">{section.base}</bdi></span><input className="input" dir="ltr" disabled={busy} value={aliases[section.base] || ''} placeholder={section.base} onChange={event => setAliases(current => ({ ...current, [section.base]: event.target.value }))} /></label>)}</div></section>
+      <section className={styles.card}><header><h2>نام مسیر بخش‌ها</h2><small>همان تنظیمات مشترک بخش‌های سایت</small></header><div className={styles.bases}>{state.sections.filter(section => section.module !== 'hosting' || section.base === '/cloud').map(section => <label key={section.base}><span>{section.name} <bdi dir="ltr">{section.base}</bdi></span><input className="input" dir="ltr" disabled={busy} value={aliases[section.base] || ''} placeholder={section.base} onChange={event => setAliases(current => ({ ...current, [section.base]: event.target.value }))} /></label>)}</div></section>
     </>}
   </div>
 }

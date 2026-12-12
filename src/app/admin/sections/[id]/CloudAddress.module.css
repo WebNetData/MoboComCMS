@@ -1,0 +1,5 @@
+.routes { display:grid; gap:0; margin:12px 0 20px; border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+.routes > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 16px; padding:12px 16px; }
+.routes > div + div { border-block-start:1px solid var(--border); }
+.routes dt { font-weight:700; }
+.routes dd { margin:0; overflow-wrap:anywhere; font-size:.9rem; }

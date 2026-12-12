@@ -10,8 +10,8 @@ const dir = path.join(__dirname, '../src/themes/code/mobocom-nova')
 const source = name => fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('\r\n', '\n')
 
 // Keep server data and URLs in the test. Only substitute the host's UI primitives.
-function loadSection() {
-  const { outputText } = ts.transpileModule(source('spatial-section.tsx'), {
+function loadSection(filename = 'spatial-section.tsx') {
+  const { outputText } = ts.transpileModule(source(filename), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 },
   })
   const exports = {}
@@ -61,4 +61,68 @@ test('Nova ships its generated stylesheet and both independent landscape layers'
     const bytes = fs.readFileSync(path.join(__dirname, '../public', url))
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP')
   }
+})
+
+const Journal = loadSection('journal.tsx')
+const lead = { id: 1, title: 'Editorial choice', slug: 'chosen', cover: '/cover.webp', minutes: 3, date: 'Today' }
+const next = { ...lead, id: 2, title: 'Second story', slug: 'second' }
+const base = { fa: false, section: 'Magazine', title: 'Magazine', total: 2, search: h('form', { action: '/blog' }), empty: 'No matches', stories: [lead, next], topics: [] }
+
+test('Nova journal honors section order, disabled rails, editor picks and small pools', () => {
+  const home = { hero: lead, heroList: [lead, next], categories: [{ id: 5, name: 'Books', count: 2, href: '/blog?category=books' }], social: [next] }
+  const html = renderToStaticMarkup(h(Journal, { ...base, home, order: ['categories', 'hero'] }))
+  assert.ok(html.indexOf('Books') >= 0 && html.indexOf('Books') < html.indexOf('Editorial choice'))
+  assert.equal((html.match(/href="\/blog\/chosen"/g) || []).length, 1)
+  assert.equal((html.match(/<h1>/g) || []).length, 1)
+  assert.ok(html.includes('Second story'))
+  assert.ok(!html.includes('Editors’ picks'))
+  assert.ok(html.includes('href="/blog?page=1"'))
+})
+
+test('Nova journal keeps archive filters, host pagination and empty search state', () => {
+  const html = renderToStaticMarkup(h(Journal, { ...base, topics: [{ label: 'Art', active: true, href: '/blog?category=art' }], pagination: h('nav', null, 'Next archive page') }))
+  assert.ok(html.includes('aria-current="page"'))
+  assert.ok(html.includes('Next archive page'))
+  assert.ok(html.includes('action="/blog"'))
+  assert.ok(html.includes('/blog/second'))
+  const empty = renderToStaticMarkup(h(Journal, { ...base, stories: [], total: 0 }))
+  assert.ok(empty.includes('No matches'))
+  assert.ok(!empty.includes('nj-story'))
+})
+
+test('Nova ships a distinct local WebP scene per section', () => {
+  const css = source('theme.css')
+  const scenes = new Set()
+  for (const section of ['games', 'journal', 'cinema', 'music', 'software', 'forum', 'store', 'prompts', 'business']) {
+    const url = '/images/nova/' + section + '.webp'
+    assert.ok(css.includes('url("' + url + '")'), section)
+    const image = fs.readFileSync(path.join(__dirname, '../public', url))
+    assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+    scenes.add(image.toString('base64'))
+  }
+  assert.equal(scenes.size, 9)
+})
+
+test('the large play control keeps its custom label only when the track is not playing', () => {
+  const { outputText } = ts.transpileModule(source('../../../components/media/PlayButton.tsx'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 },
+  })
+  const exports = {}
+  const track = { id: 'one', title: 'آهنگ نمونه' }
+  const player = { current: track, playing: false }
+  const host = {
+    './MusicPlayer': { usePlayer: () => player },
+    '@/i18n/LocaleProvider': { useI18n: () => ({ locale: 'fa' }) },
+  }
+  new Function('require', 'exports', outputText)(name => name.startsWith('react/') ? require(name) : host[name] || {}, exports)
+  const check = action => {
+    const html = renderToStaticMarkup(h(exports.PlayButton, { variant: 'big', label: 'پخش آهنگ', tracks: [track] }))
+    assert.ok(html.includes('aria-label="' + action + ' — ' + track.title + '"'))
+    assert.ok(html.includes('<b>' + action + '</b>'))
+  }
+  check('پخش آهنگ')
+  player.playing = true
+  check('توقف')
+  player.current = { id: 'another' }
+  check('پخش آهنگ')
 })

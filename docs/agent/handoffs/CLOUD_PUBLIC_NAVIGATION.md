@@ -1,4 +1,32 @@
-# Public Cloud navigation and1.7.14 — 2026-11-10
+# Shared Cloud address — 2026-12-12
+
+On `feat/nova-journal-controls`, open `/admin/sections/hosting` and set
+one first-party hostname after DNS and TLS point to the existing site.
+For `cloud.mobocom.net`, the public catalogue uses the root, `/hosting`,
+`/servers` and `/domains`. Clearing the field restores main-site links.
+The existing section-host setting, permission, origin, revision and audit
+checks own this change. Existing service host records are retained for
+bookmarks. When the shared host is configured those hosts redirect their
+landing pages to the corresponding Cloud address.
+
+The site module supplies the public entry addresses to the existing Link
+provider. Only exact catalogue links and their configured aliases use them.
+The logo on Cloud returns to the main site. Authentication and the customer
+workspace keep their main-site routing. Main-site canonical URLs, the
+noindex policy on entry hosts and existing internal paths are unchanged.
+Do not delete the Hosting manifest routes or migrate stored menu entries.
+
+Local checks covered a disposable PostgreSQL database with
+`scripts/section-hosts.connected.cjs`, routing units, and a browser fixture
+using the settings page and Link provider with synthetic settings. The
+fixture verified input validation, preview at 390 and 1240px, save and
+clear payloads, and Cloud, home, private and API link targets. The connected
+test checks the actual maintenance document request, section, status and
+retry headers. No live DNS, certificate or production settings were changed.
+Clear the shared host before reverting code if a return to the original
+main-site navigation is needed. No database migration is required.
+
+## Public Cloud navigation and1.7.14 — 2026-11-10
 
 From owner-merged PR403/main102616f6. SiteConfig/SiteLink, the existing
 NavigationBranch and theme headers remain the owners. Hosting retains module,

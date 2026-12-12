@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react'
 import Link from '@/components/AppLink'
 import CoverField from '../cms/CoverField'
-import { defaultSiteFonts, local, type SiteConfig, type ThemeColors, type ThemeManifest } from '@/modules/site/config/types'
+import { novaFrame, defaultSiteFonts, local, type SiteConfig, type ThemeColors, type ThemeManifest } from '@/modules/site/config/types'
 import { TextEditor, LinkEditor } from './fields'
 import CompanyContactFields from './CompanyContactFields'
 
@@ -27,6 +27,7 @@ export default function DesignTab({ config, themes, change, setUploading, export
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const all = [...themes, ...config.themes]
+  const width = config.novaWidth ?? novaFrame.initial
   const base = all.find(t => t.id === config.themeId) || all[0]
   const light = base.lightColors || LIGHT_FALLBACK
   const lang = typeof document !== 'undefined' ? document.documentElement.lang : 'fa'
@@ -50,6 +51,7 @@ export default function DesignTab({ config, themes, change, setUploading, export
         tokens: {
           '--site-bg': base.colors.background, '--site-surface': base.colors.surface, '--site-accent': base.colors.accent,
           '--site-text': base.colors.text, '--site-muted': base.colors.muted, '--site-border': base.colors.border,
+          '--nv-max': width + 'px',
           '--site-radius': `${base.radius}px`,
           '--site-light-bg': light.background, '--site-light-surface': light.surface, '--site-light-accent': light.accent,
           '--site-light-text': light.text, '--site-light-muted': light.muted, '--site-light-border': light.border,
@@ -74,6 +76,22 @@ export default function DesignTab({ config, themes, change, setUploading, export
 
   return <div className="studio-design">
     <div className="studio-design-controls">
+      {(base.extends || base.id) === 'mobocom-nova' && <section className="card studio-editor">
+        <div className="studio-item-head">
+          <h2><label htmlFor="nova-width">حداکثر عرض قالب Nova</label></h2>
+          <output htmlFor="nova-width" dir="ltr" className="studio-radius-value num">{width} px</output>
+        </div>
+        <input id="nova-width" type="range" min={novaFrame.min} max={novaFrame.max} value={width}
+          style={{ width: '100%', minHeight: 44 }} dir="ltr" aria-describedby="nova-width-help"
+          onChange={event => change({ ...config, novaWidth: event.target.valueAsNumber })} />
+        <p id="nova-width-help" className="studio-help">عرض هدر، محتوا و فوتر را از ۱۰۲۴ تا ۱۹۲۰ پیکسل تنظیم کنید. در صفحه‌های کوچک، عرض متناسب با نمایشگر کم می‌شود.</p>
+        <div className="studio-radius-row">
+          {[novaFrame.initial, 1440, 1680].map(size => <button key={size} type="button" className="btn btn-ghost"
+            aria-pressed={width === size} onClick={() => change({ ...config, novaWidth: size })}>
+            {size === novaFrame.initial ? 'پیش‌فرض' : size.toLocaleString('fa-IR', { useGrouping: false })}
+          </button>)}
+        </div>
+      </section>}
       <CompanyContactFields value={config.contact} onChange={contact => change({ ...config, contact })} />
       <section className="card studio-editor">
         <div className="studio-item-head"><h2>رنگ‌ها</h2><span className="studio-help">{base.name}</span></div>

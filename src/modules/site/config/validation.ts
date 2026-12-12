@@ -1,6 +1,6 @@
 import { validSiteIdentity } from '../domain/site-identity'
 import type { SiteConfig, ThemeManifest } from './types'
-import { themeSectionTargets } from './types'
+import { themeSectionTargets, novaFrame } from './types'
 import { MENU_DEPTH, MENU_ITEMS } from './menus'
 import { validCompanyContact } from '../domain/company-contact'
 
@@ -46,6 +46,7 @@ export function validateSite(v: unknown): v is SiteConfig {
   if (v.logo !== undefined && v.logo !== '' && !safeHref(v.logo)) return false
   if ([v.wordmark, v.wordmarkDark].some((value) => value !== undefined && value !== '' && (typeof value !== 'string' || !safeHref(value)))) return false
   if (v.wordmarkHeight !== undefined && !(Number.isInteger(v.wordmarkHeight) && v.wordmarkHeight >= 24 && v.wordmarkHeight <= 72)) return false
+  if (v.novaWidth !== undefined && (!Number.isInteger(v.novaWidth) || v.novaWidth < novaFrame.min || v.novaWidth > novaFrame.max)) return false
   if (v.fonts !== undefined && !validateFonts(v.fonts)) return false
   if (v.customCss !== undefined && !validateCustomCss(v.customCss)) return false
   if (v.copy !== undefined && (!record(v.copy) || Object.keys(v.copy).length > 300 || !Object.entries(v.copy).every(([key, value]) => key.length <= 300 && localized(value)))) return false

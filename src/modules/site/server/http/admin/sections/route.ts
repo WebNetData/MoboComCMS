@@ -53,6 +53,9 @@ export async function POST(req: NextRequest) {
       if (!body.hostnames || typeof body.hostnames !== 'object' || Array.isArray(body.hostnames)) return err('تنظیم ساب‌دامنه معتبر نیست', 422)
       const own = new Set(section.bases.map(row => row.base))
       if (Object.keys(body.hostnames).some(base => !own.has(base))) return err('ساب‌دامنه متعلق به این بخش نیست', 422)
+      if (id === 'hosting' && Object.entries(body.hostnames).some(([base, value]) =>
+        base !== '/cloud' && value !== '' && value !== section.bases.find(item => item.base === base)?.hostname))
+        return err('برای هاست، سرور و دامنه فقط زیردامنهٔ ابر را تنظیم کنید', 422)
       await saveSectionHosts(body.hostnames as Record<string, unknown>, { req, actor: admin, expected: typeof body.hostsRevision === 'string' ? body.hostsRevision : '' })
       return ok({ section: (await sections()).find(row => row.id === id) })
     }

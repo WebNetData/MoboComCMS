@@ -8,6 +8,14 @@ import { usePlayer } from './MusicPlayer'
 import type { PlayerTrack } from './player-types'
 import TrackActions from './TrackActions'
 
+function PlaybackIcon({ playing, large }: { playing: boolean; large: boolean }) {
+  if (!large) return playing ? '❚❚' : '▶'
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+    {playing ? <path d="M5 5a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zm9 0a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2z" />
+      : <path d="M5 5.2a2 2 0 0 1 3-1.73l12 6.8a2 2 0 0 1 0 3.46l-12 6.8a2 2 0 0 1-3-1.73z" />}
+  </svg>
+}
+
 /** Play / pause control bound to the site-wide player. */
 export function PlayButton({ tracks, index = 0, variant = 'round', label }: { tracks: PlayerTrack[]; index?: number; variant?: 'round' | 'big' | 'overlay'; label?: string }) {
   const player = usePlayer()
@@ -18,10 +26,12 @@ export function PlayButton({ tracks, index = 0, variant = 'round', label }: { tr
   const active = player.current?.id === track.id
   const playing = active && player.playing
   const text = playing ? (fa ? 'توقف' : 'Pause') : (fa ? 'پخش' : 'Play')
+  const large = variant === 'big'
+  const action = large && !playing && label ? label : text
   return (
-    <button type="button" className={`mu-pb mu-pb-${variant}${active ? ' is-active' : ''}${playing ? ' is-playing' : ''}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); player.play(tracks, index) }} aria-label={variant === 'big' ? `${label || text} — ${track.title}` : `${text} ${track.title}`}>
-      <span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>
-      {variant === 'big' && <b>{label || text}</b>}
+    <button type="button" className={`mu-pb mu-pb-${variant}${active ? ' is-active' : ''}${playing ? ' is-playing' : ''}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); player.play(tracks, index) }} aria-label={`${action}${large ? ' — ' : ' '}${track.title}`}>
+      <span aria-hidden="true"><PlaybackIcon playing={playing} large={large} /></span>
+      {large && <b>{action}</b>}
     </button>
   )
 }

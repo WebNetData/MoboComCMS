@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { ThemeSectionProps } from './types'
+import type { ThemeSectionProps, ThemeJournalProps } from './types'
 
 const compositions: Partial<Record<string, () => Promise<{ default: ComponentType<ThemeSectionProps> }>>> = {
   'mobocom-nova': () => import('./code/mobocom-nova/spatial-section'),
@@ -7,4 +7,12 @@ const compositions: Partial<Record<string, () => Promise<{ default: ComponentTyp
 
 export async function resolveSectionComposition(themeId: string) {
   return (await compositions[themeId]?.())?.default
+}
+
+const journals: Partial<Record<string, () => Promise<{ default: ComponentType<ThemeJournalProps> }>>> = {
+  'mobocom-nova': () => import('./code/mobocom-nova/journal'),
+}
+
+export async function resolveJournalLayout(themeId: string) {
+  return (await journals[themeId]?.())?.default
 }

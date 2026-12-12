@@ -58,8 +58,10 @@ stay in the normal reading direction.
 The existing section-composition registry resolves the active theme.
 The host supplies the heading contract, optional lead, intro and content.
 Nova preserves module-owned controls, search, filters, actions and data.
-Only the public Nova frame uses the 1216px maximum, with narrower gutters
-on mobile. Rebuild the generated registry after theme CSS edits.
+The public Nova frame defaults to 1216px and shrinks to 92% of the viewport
+on smaller displays. The frame width also applies to business directories,
+profiles and activity. The homepage copy uses the frame as its reference,
+so wide screens leave space for the landscape without squeezing the heading. Rebuild the generated registry after theme CSS edits.
 
 | Section | Layout |
 | --- | --- |
@@ -71,6 +73,27 @@ on mobile. Rebuild the generated registry after theme CSS edits.
 | Software | Layered icon, publisher links and release list |
 | Forum | Topic action, counters and category groups |
 | Prompt Master | Layered print, shortcuts and studio workspace |
+
+## Set the width
+
+With Nova or a Nova child selected, open **Site Studio → Design and colors**
+(`/admin/studio`). Use **حداکثر عرض قالب Nova** to choose 1024–1920 CSS
+pixels, or select a preset. The slider supports single-pixel steps with
+the arrow keys. The preview iframe shows changes before publishing.
+Use **پیش‌فرض** for 1216px. Publish to save the selection in the existing
+site configuration and its presentation history. Switching themes keeps
+the setting dormant. Old documents can omit `novaWidth`.
+
+## Magazine
+
+The journal host selects the Nova edition via the existing composition
+registry. It supplies published stories, editorial selections, rail order,
+category URLs, search and pagination. Nova renders its own front page,
+archive, categories, empty states and search results. The section search
+covers the front page when available. Filtered lists keep their query
+and category controls. The default article uses a split cover with the
+existing text size, navigation, access checks and article content.
+Published Builder layouts and explicit post styles retain precedence.
 
 ## Create a child
 
@@ -111,7 +134,58 @@ uses the platform's semantic palette, logical directions and reduced
 motion preference. [Theme authoring](../../THEMES.md) covers the trusted
 source and package workflow.
 
-## Local verification, 2026-12-12
+## Navigation and search verification, 2026-12-12
+
+The section menu aligns text, icons and quick links on a shared flex row.
+Sorting uses a warm selection and a lighter hover. The empty site search
+follows the interface direction and typed queries follow their text direction.
+Edge checked the local celebrities page at 1240px light and 390px dark.
+Measured icon centers matched their link centers with a 9px gap. The
+Persian search opened RTL, switched to LTR for Latin text and returned to
+RTL on clear. No horizontal overflow or axe violations in the sorting
+control were found. Some demo portraits were unavailable locally.
+
+## Section artwork and controls, 2026-12-12
+
+Nova selects a local WebP scene per public section in theme.css. Games,
+magazine, cinema, music, software, forum, store, Prompt Master and businesses
+each have their own image under public/images/nova. Keep section navigation
+and copy in HTML. Update the source stylesheet and regenerate the extension
+registry after changing scene routes. The business directory moves its skyline
+above the title on small screens. Failed game screenshots are omitted in Nova
+without changing the game's link or stored media.
+
+Edge on localhost with PostgreSQL checked all nine openings in light mode at
+1440px and dark mode at 390px. No horizontal overflow or axe violations in
+the checked opening regions. The journal category stayed open when moving
+between the link and its arrow. Both children had transparent backgrounds
+inside the single highlighted surface. The shared player changed the label
+and accessible name on play and pause with a synthetic silent WAV and a
+stubbed history endpoint. A simulated screenshot failure hid the empty game
+gallery and left the detail link visible.
+
+TypeScript, architecture and 203 tests passed across the Nova, site,
+navigation, media admin, content controls, music dashboard and music
+discovery suites. React Doctor found no blocking errors across the three
+affected components. Existing suggestions concern the carousel timer and
+locale formatting in TrackList. Revert the presentation changes together
+with their generated CSS and scene files to roll back. No migration needed.
+
+## Frame and magazine verification, 2026-12-12
+
+On `feat/nova-journal-controls`, TypeScript, architecture and 193 tests
+passed across Nova, site, navigation, media admin and content controls.
+React Doctor scanned five React files with no blocking errors.
+Edge on the local PostgreSQL app checked the article column, archive,
+category, empty search and magazine front at 390 and 1440px. The heading
+fit on two lines at 1920px with 1024, 1216 and 1650px frame settings.
+The Prompt Master dialog centered at 390, 1440 and 1920px and returned
+focus after Escape. The business directory and a public profile were
+checked locally. An isolated Edge fixture used the actual DesignTab
+and PreviewBridge with synthetic settings to exercise keyboard adjustment,
+preview updates and reset. No live admin publish or rollback was performed.
+
+## Original redesign verification, 2026-12-12
 
 The branch `feat/nova-atelier` uses the existing development site with
 PostgreSQL and Nova enabled. Run `node --test scripts/nova-theme.test.cjs scripts/navigation.test.cjs scripts/site.test.cjs`

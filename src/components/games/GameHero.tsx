@@ -40,7 +40,7 @@ export default function GameHero({ slides }: { slides: HeroSlide[] }) {
       </Link>
       <div className="gx-hero-panel" aria-live="polite">
         <h2><Link href={`/games/${slide.slug}`}>{slide.title}</Link></h2>
-        {shots.length > 0 && <div className={`gx-hero-shots is-${Math.min(shots.length, 4)}`}>{shots.slice(0, 4).map((src) => <img key={src} src={src} alt="" loading="lazy" />)}</div>}
+        {shots.length > 0 && <div className={`gx-hero-shots is-${Math.min(shots.length, 4)}`}>{shots.slice(0, 4).map((src) => <img key={src} src={src} alt="" loading="lazy" onError={event => { event.currentTarget.dataset.unavailable = 'true' }} />)}</div>}
         {slide.summary && <p>{slide.summary}</p>}
         <div className="gx-hero-meta">
           {slide.score !== null && <span className="gx-score">{slide.score.toLocaleString('fa-IR')}</span>}

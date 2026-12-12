@@ -44,6 +44,39 @@ test('optional section hosts are explicit unique first-party aliases and retain 
   assert.equal(route('/','mobocom.net'),null);assert.equal(route('/','evil.net'),null);assert.equal(route('/','cloud.mobocom.net@evil.net'),null)
 })
 
+
+test('one Cloud host keeps plural service paths, old Cloud links and private URLs separate', () => {
+  const { cloudEntryLinks, sectionHostRoute, checkSectionHosts } = load('src/modules/site/domain/section-hosts')
+  const { entryLink } = load('src/shared/routing/aliases')
+  const origin = 'https://mobocom.net'
+  const host = 'cloud.mobocom.net'
+  const sections = ['/cloud', '/hosting', '/servers', '/domains'].map(base => ({ base, module: 'hosting' }))
+  const hosts = checkSectionHosts({ '/cloud': host, '/servers': 'old.mobocom.net' }, sections, origin)
+  const aliases = { '/cloud': '/infra', '/domains': '/names' }
+  const link = path => entryLink(path, cloudEntryLinks(hosts, aliases, origin))
+  const route = (path, name = host) => sectionHostRoute({ host: name, path, hosts, sections, aliases, origin })
+  for (const path of ['/hosting', '/servers', '/domains']) {
+    assert.equal(link(path + '?a=1#plans'), 'https://' + host + path + '?a=1#plans')
+    assert.equal(route(path).kind, path === '/domains' ? 'rewrite' : 'pass')
+  }
+  assert.equal(link('/names'), 'https://' + host + '/domains')
+  assert.equal(route('/names').path, '/domains')
+  assert.equal(route('/domains').path, '/domains')
+  assert.equal(link('/cloud'), 'https://' + host + '/')
+  assert.equal(link('/'), undefined)
+  const onCloud = cloudEntryLinks(hosts, aliases, origin, host + ':443')
+  assert.equal(entryLink('/', onCloud), origin + '/')
+  assert.equal(entryLink('/?ref=cloud', onCloud), origin + '/?ref=cloud')
+  assert.equal(entryLink('/cloud', onCloud), 'https://' + host + '/')
+  assert.equal(route('/', 'old.mobocom.net').origin, 'https://' + host)
+  assert.equal(route('/', 'old.mobocom.net').path, '/servers')
+  for (const path of ['/cloud/dashboard', '/infra/dashboard', '/dashboard/cloud', '/api/hosting', '/domain', '//other.net/cloud', '/hosting-other', '/servers/private'])
+    assert.equal(link(path), undefined)
+  assert.equal(route('/cloud/dashboard/orders').origin, origin)
+  assert.equal(route('/infra/dashboard/orders').path, '/cloud/dashboard/orders')
+  assert.deepEqual(cloudEntryLinks({}, aliases, origin), {})
+})
+
 test('cloud menu supplies valid public and member destinations through the shared mega menu', () => {
   const site = load('src/modules/site/config/defaults').defaultSite
   const cloud = site.navigation.filter(link => link.href === '/cloud')

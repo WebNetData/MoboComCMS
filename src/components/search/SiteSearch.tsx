@@ -134,7 +134,7 @@ export default function SiteSearch({ className = '', floating = false }: { class
           <div className="ss-field">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
             <input
-              ref={input} type="search" dir="auto" value={query} onChange={(e) => {
+              ref={input} type="search" dir={query.trim() ? 'auto' : dir} value={query} onChange={(e) => {
                 const next = e.target.value
                 setQuery(next)
                 setResults([])

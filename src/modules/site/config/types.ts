@@ -30,6 +30,7 @@ export type SiteConfig = {
   wordmarkDark?: string
   /** Height of the wide logo in the site header, in pixels (24–72). */
   wordmarkHeight?: number
+  novaWidth?: number
   fonts?: SiteFonts
   customCss?: string
   version: 1; brand: string; tagline: LocalText; announcement: { enabled: boolean; text: LocalText; link: SiteLink }
@@ -44,3 +45,5 @@ export const defaultSiteFonts = (locale: string): SiteFonts => ({
   body: locale === 'fa' ? "'Vazirmatn',var(--sds-typography-family-sans)" : 'var(--sds-typography-family-sans)',
   heading: locale === 'fa' ? "'Vazirmatn',var(--sds-typography-family-sans)" : 'var(--sds-typography-family-sans)',
 })
+
+export const novaFrame = { min: 1024, max: 1920, initial: 1216 } as const
