@@ -327,6 +327,7 @@ export async function adminPayOverview(actor: PayActor) {
       workQueue: { requestedSettlements, approvedSettlements, pendingMerchants, pendingReceipts, openRefunds },
       permissions: {
         manage: manages,
+        managePlatformGateways: manages && Boolean(await requirePerm(actor.req, 'gateways.manage', tx)),
         searchPayerPhone: Boolean(admin && !actor.machine && admin.id === actor.id && actorHasFullAccess(admin)),
         manageReceiptRetention: Boolean(admin && !actor.machine && admin.id === actor.id && actorHasFullAccess(admin)),
         settle: Boolean(await requirePerm(actor.req, 'mobocom-pay.settle', tx)),

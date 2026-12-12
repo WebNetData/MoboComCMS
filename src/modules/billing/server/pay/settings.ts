@@ -1,4 +1,7 @@
-import { createSectionSettingsHistory } from '@/modules/settings/server'
+import { createSectionSettingsHistory, updateJsonSetting } from '@/modules/settings/server'
+import { auditAdminStrict, type AdminAuditInput } from '@/platform/audit/server'
+import { recordRevision } from '@/modules/content/server/revisions'
+import { TransferError } from '@/modules/billing/domain/card-transfer'
 import { normalizePaySettings } from '@/modules/billing/domain/pay-policy'
 
 export const paySettingsStorageId = 'billing.mobocom-pay.v1'
@@ -15,6 +18,24 @@ export const paySettings = createSectionSettingsHistory(
     receiptRetentionDays: value.receiptRetentionDays,
   }),
 )
+
+export function setSharedReceivingAccount(id: number, included: boolean, audit: Pick<AdminAuditInput, 'req' | 'actor'>) {
+  return updateJsonSetting(paySettingsStorageId, async (stored, tx) => {
+    const before = normalizePaySettings(stored)
+    if (before.bankAccountIds.includes(id) === included) return { id, included }
+    if (included && !await tx.bankAccount.count({ where: { id, archivedAt: null, active: true } }))
+      throw new TransferError('برای فهرست مشترک یک حساب مقصد فعال انتخاب کنید', 409)
+    if (included && before.bankAccountIds.length >= 20) throw new TransferError('فهرست مشترک حداکثر ۲۰ حساب می‌پذیرد', 409)
+    const bankAccountIds = included ? [...before.bankAccountIds, id] : before.bankAccountIds.filter(accountId => accountId !== id)
+    stored.bankAccountIds = bankAccountIds
+    await recordRevision({
+      entityType: 'settings-mobocom-pay', entityId: 1, actor: audit.actor, client: tx, strict: true,
+      before: { value: JSON.stringify(before) }, after: { value: JSON.stringify({ ...before, bankAccountIds }) },
+    })
+    await auditAdminStrict({ ...audit, action: 'mobocom-pay.settings', targetType: 'setting', targetId: paySettingsStorageId, metadata: { bankAccountId: id, included } }, tx)
+    return { id, included }
+  })
+}
 export function bankFeedReady(providerId: string) {
   return Boolean(
     providerId &&

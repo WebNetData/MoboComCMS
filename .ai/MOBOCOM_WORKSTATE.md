@@ -1,3 +1,7 @@
+## Platform gateway receiving controls — 2026-12-12
+
+The `fix/platform-bank-account-controls` worktree consolidates platform bank accounts under the gateway screen, with one control for per-account SMS authorization and an inline source editor. The primary removal archives referenced accounts and deletes unused accounts. Isolated PostgreSQL covered account rules, preserved history and replay; the existing local app received the additive migration. [Payment handoff and evidence](../docs/agent/handoffs/MOBOCOM_PAY.md#platform-bank-account-controls--2026-12-12).
+
 ## MoboCom Nova shared navigation and spatial homepage — 2026-12-12
 
 The `feat/mobocom-nova-spatial` worktree adds a three-part header, searchable group and shortcut mega menus, expandable mobile section navigation, a spatial homepage with live section highlights, and a footer with dedicated link panels. The existing site configuration and public theme extension points supply the contents. Local Edge verified navigation and the shared shell at 390px and 1440px, and the desktop storefront activated spatial lighting on pointer movement. The theme is active on the existing local PostgreSQL-backed app. [Theme design and verification](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md).

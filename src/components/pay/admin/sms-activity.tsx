@@ -21,23 +21,25 @@ export default function SmsActivity({ messages }: { messages: TransferSmsMessage
     <p className={s.muted}>حداکثر ۵ پیام در ۲۴ ساعت اخیر، با تنظیمات فعلی منبع. نتیجه، وضعیت فعلی سوابق است؛ پاسخ اولیهٔ ارسال را بازسازی نمی‌کند.</p>
     {!messages.length && <p className={s.emptyState}>پیامی در این بازه برای تنظیمات فعلی ثبت نشده است.</p>}
     <ol className={o.smsMessages} aria-label="پیام‌های اخیر منبع">
-      {messages.map(message => <li key={message.id}>
+      {messages.map(message => {
+        const paused = message.code === 'BANK_AUTOMATIC_OFF'
+        return <li key={message.id}>
         <div className={s.row}>
-          <strong>{outcomes[message.outcome].title}</strong>
+          <strong>{paused ? 'تأیید خودکار حساب خاموش بود' : outcomes[message.outcome].title}</strong>
           <time dateTime={message.receivedAt}>{date(message.receivedAt)}</time>
         </div>
         <dl className={o.facts}>
           <div><dt>مبلغ خوانده‌شده</dt><dd>{message.amountRial === null ? 'خوانده نشد' : money(message.amountRial)}</dd></div>
           {message.invoiceNumber && <div><dt>فاکتور</dt><dd><bdi>{message.invoiceNumber}</bdi></dd></div>}
-          <div><dt>نتیجهٔ تحلیل متن</dt><dd>{message.outcome === 'REJECTED' ? smsRejectionLabel(message.code) : message.outcome === 'DEBIT' ? 'برداشت شناسایی شد' : message.outcome === 'UNRESOLVED' ? 'نامشخص' : 'واریز شناسایی شد'}</dd></div>
+          <div><dt>نتیجهٔ تحلیل متن</dt><dd>{message.outcome === 'REJECTED' ? smsRejectionLabel(message.code) : message.outcome === 'DEBIT' ? 'برداشت شناسایی شد' : message.outcome === 'UNRESOLVED' && !paused ? 'نامشخص' : 'واریز شناسایی شد'}</dd></div>
           <div><dt>کد تحلیل</dt><dd><code dir="ltr">{message.code}</code></dd></div>
         </dl>
-        <p>{outcomes[message.outcome].detail}</p>
+        <p>{paused ? 'برای تعیین تکلیف واریز، رسید را بررسی کنید.' : outcomes[message.outcome].detail}</p>
         {message.code.replace(/^SMS_FORWARDER_/, '') === 'INVALID_MESSAGE' && <p className={o.smsCharacters}>
           {message.invalidCodePoints.length ? <>نویسه‌های ردشده: <bdi>{message.invalidCodePoints.join(' · ')}</bdi></> : 'کد نویسهٔ نامعتبر برای این پیام ثبت نشده است؛ پیام‌های قدیمی‌تر ممکن است این جزئیات را نداشته باشند.'}
         </p>}
         <p className={s.muted}>شناسهٔ پیام: <bdi className={o.smsId}>{message.id}</bdi></p>
-      </li>)}
+      </li>})}
     </ol>
   </details>
 }

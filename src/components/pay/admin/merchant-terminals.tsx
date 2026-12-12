@@ -97,7 +97,10 @@ export default function MerchantTerminals({ terminals, bankAccounts, disabled, a
       <div className={s.actions}>
         <button className={s.secondary} type="button" disabled={disabled} onClick={() => void action({ action: 'terminal', terminalId: terminal.id, active: !terminal.active })}>{terminal.active ? 'توقف پایانه' : 'فعال‌سازی پایانه'}</button>
       </div>
-      <div><TerminalAccountForm key={terminal.bankAccountId ?? 'default'} terminal={terminal} bankAccounts={bankAccounts} disabled={disabled} save={action} /></div>
+      {terminal.bankAccountId !== null && <details className={o.disclosure}>
+        <summary>حساب ثابت قبلی این پایانه</summary>
+        <TerminalAccountForm key={terminal.bankAccountId} terminal={terminal} bankAccounts={bankAccounts} disabled={disabled} save={action} />
+      </details>}
       <details className={o.disclosure}><summary>ویرایش پایانه</summary><TerminalForm terminal={terminal} disabled={disabled} save={action} /></details>
       {terminal.bot && <div><p>اتصال ربات {terminal.bot.active ? 'فعال است' : 'متوقف است'}</p>
         <button className={s.secondary} type="button" disabled={disabled || !terminal.bot.active} onClick={() => void action({ action: 'revoke-bot', terminalId: terminal.id, botVersion: terminal.bot!.version })}>توقف اتصال و کلید ربات</button>

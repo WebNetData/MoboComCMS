@@ -21,7 +21,12 @@ export async function matchBaleNotice(id: string) {
     if (row.receiptAmountRial !== null && row.receiptAmountRial !== row.collectedRial && row.receiptId &&
       await tx.paymentReceipt.count({ where: { id: row.receiptId, reportedAmountMinor: { not: null } } }))
       return { financialApproval: false, reviewRequired: true, code: 'REPORTED_AMOUNT_REVIEW', collectionId: row.id, collectionStatus: row.status }
-    const { actor, invoice } = await collectionSourceActor(tx, row, notice)
+    const authority = await collectionSourceActor(tx, row, notice).catch(error => {
+      if (error instanceof PayError && error.code === 'BANK_AUTOMATIC_OFF') return null
+      throw error
+    })
+    if (!authority) return { financialApproval: false, code: 'BANK_AUTOMATIC_OFF', collectionId: row.id, collectionStatus: row.status }
+    const { actor, invoice } = authority
     const review = async (reason: string) => {
       const claim = await tx.payBaleCollection.updateMany({ where: { id: row.id, status: row.status, principalPaymentId: null }, data: { status: 'REVIEW', activeInvoiceId: null, noticeId: notice.id, reviewReason: reason } })
       if (claim.count !== 1) throw new PayError('درخواست هم‌زمان تغییر کرد', 409)

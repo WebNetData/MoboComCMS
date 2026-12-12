@@ -70,14 +70,14 @@ export default function Settings({
     <ReceivingSetupGuide current="sms" />
     <ReceivingReadiness />
     <section className={`${layout.panel} ${d.index}`} aria-labelledby="pay-settings-index">
-      <div className={d.title}><span className={d.icon}><Icon name="sliders" size={19} /></span><div><h2 id="pay-settings-index">تنظیمات مشترک موبوکام‌پی</h2><p>فهرست حساب‌ها و سیاست مبلغ یکتا را اینجا ذخیره کنید. مقصد ثابت هر درگاه در صفحهٔ درگاه‌ها و اتصال هر حساب در منابع پیامک ذخیره می‌شود.</p></div></div>
+      <div className={d.title}><span className={d.icon}><Icon name="sliders" size={19} /></span><div><h2 id="pay-settings-index">تنظیمات مشترک موبوکام‌پی</h2><p>سیاست مبلغ یکتا، کارمزد و تسویه را اینجا مدیریت کنید.</p></div></div>
       <div className={layout.guideIndex}>
         <a className={layout.guideLink} href="#pay-receive-settings">دریافت و کارمزد</a>
         <a className={layout.guideLink} href="#pay-sms-policy">تنظیمات مبلغ یکتا</a>
         <a className={layout.guideLink} href="#pay-receipt-retention">نگهداری رسیدها</a>
         <a className={layout.guideLink} href="#pay-settlement-settings">مسیرهای تسویه</a>
         <a className={layout.guideLink} href="#pay-fx-readiness">نرخ تتر و منبع نرخ</a>
-        <a className={layout.guideLink} href="#pay-sms-sources">منابع پیامک</a>
+        <Link className={layout.guideLink} href="/admin/gateways?view=accounts">حساب‌ها و تأیید خودکار</Link>
         <a className={layout.guideLink} href="#pay-admin-guide">راهنمای مدیریت</a>
       </div>
     </section>
@@ -102,11 +102,13 @@ export default function Settings({
         />
       </Field>
       </div>
-      <fieldset className={d.group}>
+      {!data.permissions.managePlatformGateways && <details className={d.group}>
+        <summary>فهرست مشترک حساب‌ها</summary>
+      <fieldset>
         <legend>فهرست مشترک حساب‌های مقصد</legend>
         <p className={s.muted}>درگاهی که مقصدش «فهرست مشترک» است از این انتخاب‌ها استفاده می‌کند. حساب ثابتِ خود درگاه این فهرست را جایگزین می‌کند؛ کارت تعیین‌شده برای پایانه هم باید با سیاست درگاه سازگار باشد.</p>
         <p className={s.muted}>برای هر حساب، منبع پیامک جدا لازم است. حساب عمومی در پرداخت پذیرندگان قابل استفاده است؛ دریافت خودکار فاکتور عادی سایت به حساب اختصاصی نیاز دارد. تغییر انتخاب‌ها تا «ذخیره تنظیمات» اعمال نمی‌شود.</p>
-        <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/bank-accounts">ثبت یا ویرایش حساب مقصد</Link><Link className={layout.guideLink} href="/admin/gateways">انتخاب مقصد هر درگاه</Link></div>
+        <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/gateways?view=accounts">باز کردن حساب‌های پلتفرم</Link></div>
         {!data.bankAccounts.length && <p className={s.muted}>برای انتخاب مقصد، ابتدا یک کارت یا حساب بانکی ثبت کنید.</p>}
         <div className={d.accountGrid}>
         {data.bankAccounts.map((a) => (
@@ -128,6 +130,7 @@ export default function Settings({
         ))}
         </div>
       </fieldset>
+      </details>}
       <fieldset className={d.group}>
         <legend>مهلت فاکتورهای موبوکام‌پی</legend>
         <Field label="مهلت پرداخت هر فاکتور (دقیقه)"><input type="number" dir="ltr" min={5} max={120} list="pay-invoice-minutes" value={settings.paymentMinutes} onChange={event => { if (event.target.value) update({ paymentMinutes: Number(event.target.value) }) }} required /></Field>
@@ -165,7 +168,7 @@ export default function Settings({
  <div className={d.title}><span className={d.icon}><Icon name="phone" size={19} /></span><div><h2 id="pay-sms-policy-title">تنظیمات مبلغ یکتا</h2><p>فعال‌سازی تأیید پیامکی از صفحهٔ درگاه‌ها انجام می‌شود</p></div></div>
  <label className={s.check}><input type="checkbox" checked={settings.bale.enabled} onChange={(e) => update({ bale: { ...settings.bale, enabled: e.target.checked } })} /> مبلغ یکتا برای کارت‌به‌کارت دستی پذیرندگان</label>
  <p className={s.muted}>درگاه دارای تأیید خودکار، مبلغ یکتا را برای تطبیق حساب مقصد، مبلغ و زمان واریز به‌کار می‌برد. اگر پیامک تطبیق پیدا نکند، رسید برای بررسی دستی قابل ثبت است.</p>
- <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/gateways">تنظیم تأیید پیامکی و مقصد درگاه</Link><a className={layout.guideLink} href="#pay-sms-sources">مدیریت منبع پیامک</a></div>
+ <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/gateways?view=accounts">حساب‌ها، اتصال پیامک و تأیید خودکار</Link></div>
  <details className={feeStyle.progressive}>
  <summary>بازهٔ مبلغ تشخیص و تنظیمات سایر فاکتورهای سایت</summary>
  <div className={d.fields}>
@@ -266,11 +269,16 @@ export default function Settings({
       </form>
     </section>
     <section id="pay-sms-sources" className={d.sourceSection} aria-label="پیکربندی منابع دریافت">
+      {data.permissions.managePlatformGateways ? <Link className={layout.guideLink}
+        href={'/admin/gateways?' + new URLSearchParams({ view: 'accounts', ...(search.get('bankAccountId') && { bankAccountId: search.get('bankAccountId')! }) })}>
+        اتصال، آزمون و تأیید خودکار حساب‌های پلتفرم
+      </Link> : <>
       <div className={layout.guideIndex}>
         <Link className={layout.guideLink} href="/admin/gateways">تنظیم حساب مقصد</Link>
         <a className={layout.guideLink} href="#sms-forwarder-guide-title">راهنمای SMS Forwarder</a>
       </div>
       <SmsSources key={search.get('bankAccountId') ?? 'all'} accountFilter={search.get('bankAccountId')} bankAccounts={data.bankAccounts} savedAccountIds={data.settings.bankAccountIds} />
+      </>}
     </section>
     <OperatorGuide />
     </div>
