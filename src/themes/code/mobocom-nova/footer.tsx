@@ -37,17 +37,17 @@ export default function Footer({ navPages }: ThemeFooterProps) {
 
   return <div className="nova-demo">
     <ThemePluginOutlet slot="site.before-footer" site={site} locale={locale} />
-    <footer className="nova-ref-footer nova-footer-terminal" data-testid="site-footer">
+    <footer className="nova-ref-footer nova-footer-terminal nova-colophon" data-testid="site-footer">
       <div className="container">
         <div className="nova-footer-overview">
           <div className="nova-footer-signature"><Brand footer /><p>{intro[locale] || intro.fa}</p></div>
-          <div className="nova-footer-subscribe"><ThemeNewsletterForm compact /></div>
+          <div className="nova-footer-index">
+            <List title={fa ? 'فروشگاه' : 'Store'} links={shop} icon="bag" />
+            <List title={fa ? 'سرگرمی' : 'Entertainment'} links={media} icon="film" />
+            <List title={fa ? 'راهنما و پیوندها' : 'Resources'} links={resources} icon="layers" />
+          </div>
         </div>
-        <div className="nova-footer-index">
-          <List title={fa ? 'فروشگاه' : 'Store'} links={shop} icon="bag" />
-          <List title={fa ? 'سرگرمی' : 'Entertainment'} links={media} icon="film" />
-          <List title={fa ? 'راهنما و پیوندها' : 'Resources'} links={resources} icon="layers" />
-        </div>
+        <div className="nova-footer-subscribe"><ThemeNewsletterForm compact /></div>
         <div className="nova-footer-bottom">
           <div className="nova-footer-legal"><span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} {site.brand}</span><span>{site.copyright[locale] || site.copyright.fa}</span></div>
           <ThemeTrustSeals className="demo-seals" />

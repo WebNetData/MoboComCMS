@@ -1,3 +1,7 @@
+## MoboCom Nova gallery and section redesign — 2026-12-12
+
+The `feat/nova-spatial-world` worktree develops a new Nova homepage gallery, glass masthead, searchable sidebar mega menu, footer and eight section pavilions. It also brings the public detail surfaces into the shared Nova frame. The existing public data and route owners supply the content. [Design and verification](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#gallery-redesign-verification).
+
 ## Platform gateway receiving controls — 2026-12-12
 
 The `fix/platform-bank-account-controls` worktree consolidates platform bank accounts under the gateway screen, with one control for per-account SMS authorization and an inline source editor. The primary removal archives referenced accounts and deletes unused accounts. Isolated PostgreSQL covered account rules, preserved history and replay; the existing local app received the additive migration. [Payment handoff and evidence](../docs/agent/handoffs/MOBOCOM_PAY.md#platform-bank-account-controls--2026-12-12).
