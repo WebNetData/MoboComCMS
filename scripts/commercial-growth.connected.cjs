@@ -139,7 +139,10 @@ async function main() {
     assert.equal(await runSupportResponseNotices(new Date(+now + 60 * 60_000)), 0)
     assert.equal(await db.userNotification.count({ where: { userId: buyer.id, kind: 'STORE_DELIVERY_FEEDBACK', href: `/dashboard/orders/${delivered.id}`, deliveryChannels: '-' } }), 1)
     assert.equal(await db.userNotification.count({ where: { userId: buyer.id, kind: 'STORE_DELIVERY_FEEDBACK', href: `/dashboard/orders/${alreadyRated.id}` } }), 0)
-    assert.equal(await db.userNotification.count({ where: { userId: staff.id, href: `/admin/tickets/${ticket.id}`, deliveryChannels: '-' } }), 2)
+    const responseNotices = { kind: 'SUPPORT_RESPONSE_ATTENTION', href: `/admin/tickets/${ticket.id}`, deliveryChannels: '-' }
+    const noticeKey = `support-first-response:${ticket.id}:${ticket.slaDueAt.getTime()}`
+    assert.equal(await db.userNotification.count({ where: { ...responseNotices, userId: staff.id, dedupeKey: `${noticeKey}:due` } }), 1)
+    assert.equal(await db.userNotification.count({ where: { ...responseNotices, dedupeKey: `${noticeKey}:breached` } }), 1)
     const inbox = load('src/modules/notifications/server/http/inbox/route.ts').GET
     const inboxRequest = new NextRequest(origin + '/api/inbox?unread=1', { headers: { 'x-fixture-user': String(buyer.id) } })
     const unreadCount = () => inbox(inboxRequest).then(response => response.json()).then(data => data.unread)
@@ -228,6 +231,7 @@ async function main() {
     assert.ok(['sales', 'delivery', 'response', 'journal'].every(key => workdesk.some(queue => queue.key === key && queue.available)))
     console.log('Commercial growth: campaign cohorts and spend CAS, net and unknown costs, staff and buyer notices, timeline, verified CRM sale, builder inspection, scoped demand and workdesk passed')
   } finally {
+    await db.userNotification.deleteMany({ where: { kind: 'SUPPORT_RESPONSE_ATTENTION', href: `/admin/tickets/${ticket.id}` } })
     await db.userNotification.deleteMany({ where: { userId: { in: [staff.id, buyer.id] } } })
     await db.contentDemandSupporter.deleteMany({ where: { userId: buyer.id } })
     await db.contentDemand.deleteMany({ where: { normalizedTitle: stamp } })

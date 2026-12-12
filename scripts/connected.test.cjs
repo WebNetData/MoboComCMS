@@ -180,7 +180,7 @@ test('signed-in website renders the shared account language across devices',asyn
   let accountLocale='fa'
   const server=load('src/i18n/server.ts',{
     './config':{normalizeLocale:(value,fallback)=>value==='en'||value==='fa'?value:fallback},
-    'next/headers':{cookies:async()=>({get:()=>({value:'en'})})},
+    'next/headers':{headers:async()=>new Headers(),cookies:async()=>({get:()=>({value:'en'})})},
     'next-auth':{getServerSession:async()=>({user:{id:'7'}})},
     '@/modules/identity/auth':{authOptions:{}},
     '@/modules/notifications/server/telegram-locale':{getUserLocale:async()=>accountLocale},

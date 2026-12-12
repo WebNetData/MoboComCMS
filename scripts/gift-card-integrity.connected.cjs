@@ -1,7 +1,7 @@
 // Real PostgreSQL gift cards and wallet; settings, the inbox and code encryption are test doubles.
 // GIFT_CARD_BASELINE=<git ref> runs the marketing service of that revision to show the faults there;
 // GIFT_CARD_SKIP=purchase,redeem leaves out the earlier sections so a later fault can be seen on that revision too.
-const assert = require('node:assert/strict'), fs = require('node:fs'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
 const prisma = new PrismaClient(), seed = `gift-integrity-${Date.now()}`, baseline = process.env.GIFT_CARD_BASELINE
 // `blind`: the "already bought?" lookup finds nothing, as for a second request that passed it before the first one stored its card.
 // `stale`: a card read by id returns this older snapshot, as for a moderator's page read just before the card was redeemed.
@@ -23,16 +23,21 @@ const mocks = {
  '@/modules/store/server/cart': {},
 }
 const cache = new Map()
-function load(file) {
+function loadBaseline(file) {
  if (cache.has(file)) return cache.get(file).exports
  const mod = {exports: {}}; cache.set(file, mod)
- new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
+ new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true}}).outputText)(name => {
   if (Object.hasOwn(mocks, name)) return mocks[name]
-  if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts')}
+  if (name.startsWith('@/') || name.startsWith('.')) {
+   const base = name.startsWith('@/') ? `src/${name.slice(2)}` : path.join(path.dirname(file), name)
+   if (base.endsWith('.json')) return JSON.parse(fs.readFileSync(base, 'utf8'))
+   return loadBaseline(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts')
+  }
   return require(name)
  }, mod, mod.exports)
  return mod.exports
 }
+const load = baseline ? loadBaseline : require('./connected-source-loader.cjs')(mocks)
 const skip = name => (process.env.GIFT_CARD_SKIP || '').split(',').includes(name)
 const refuses = (promise, code) => assert.rejects(promise, error => error.code === code || error.status === code)
 async function main() {

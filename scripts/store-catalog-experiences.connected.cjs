@@ -27,7 +27,7 @@ const {snapshotOf}=load('src/modules/content/domain/revisions.ts');
  assert.equal((await lookupDeviceCompatibility(stamp,'مدل کی 12')).status,'CONDITIONAL','revision restores device evidence with condition');
  await assert.rejects(db.$transaction(tx=>replaceDeviceCompatibility(tx,product.id,[{deviceModel:'model',status:'COMPATIBLE'},{deviceModel:'MODEL',status:'INCOMPATIBLE'}])));
  const quality=await readCatalogQuality(product.id-1,product.id);
- assert.deepEqual(quality.rows[0].issues.sort(),['health','photo','warranty']);assert.equal(quality.rows.length,1);assert.equal(quality.nextAfter,null);
+ assert.deepEqual(quality.rows[0].issues.sort(),['feed','health','photo','warranty']);assert.equal(quality.rows.length,1);assert.equal(quality.nextAfter,null);
  await db.product.update({where:{id:product.id},data:{healthReport:'آزمایش شد',warranty:'هفت روز',image:'/test.png'}});
  assert.deepEqual((await readCatalogQuality(product.id-1,product.id)).rows[0].issues,[]);
  const compareLoad=require('./connected-source-loader.cjs')({
