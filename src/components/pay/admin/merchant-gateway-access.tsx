@@ -21,7 +21,7 @@ type AccessView = {
 const modeNames: Record<Mode, string> = { INHERIT: 'استفاده از تنظیمات پذیرنده', ALLOWLIST: 'محدودکردن به درگاه‌های منتخب', DISABLED: 'توقف پذیرش پرداخت تازه' }
 const reasonMin = 3
 
-export default function MerchantGatewayAccess({ merchantId, disabled = false }: { merchantId: string; disabled?: boolean }) {
+export default function MerchantGatewayAccess({ merchantId, disabled = false, onSaved }: { merchantId: string; disabled?: boolean; onSaved?: () => void }) {
   const [view, setView] = useState<AccessView | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -58,6 +58,7 @@ export default function MerchantGatewayAccess({ merchantId, disabled = false }: 
       }))
       setView(result); setDrafts(current => { const next = { ...current }; delete next[key]; return next })
       setFeedback('سیاست دسترسی ذخیره شد و وضعیت جاری بازخوانی شد.')
+      onSaved?.()
     } catch (e) { setError(e instanceof Error ? e.message : 'ذخیرهٔ سیاست دسترسی ناموفق بود') }
     finally { setBusy(false) }
   }
@@ -84,11 +85,11 @@ export default function MerchantGatewayAccess({ merchantId, disabled = false }: 
       <div className={o.gatewayHeading}><div><h4>{title}</h4>{typeof active === 'boolean' && <p className={s.muted}>{active ? 'پایانه فعال است.' : 'پایانه متوقف است؛ سیاست برای پرداخت‌های تازه پس از فعال‌سازی اعمال می‌شود.'}</p>}</div></div>
       <Field label="سیاست درگاه">
         <select value={draft.mode} disabled={disabledForm} onChange={e => edit(key, policy, { mode: e.target.value as Mode })}>
-          {(Object.keys(modeNames) as Mode[]).map(mode => <option key={mode} value={mode}>{modeNames[mode]}</option>)}
+          {(Object.keys(modeNames) as Mode[]).map(mode => <option key={mode} value={mode}>{mode === 'INHERIT' && !terminalId ? 'استفاده از درگاه‌های پلتفرم' : modeNames[mode]}</option>)}
         </select>
       </Field>
       <p className={`${s.muted} ${o.gatewayHelp}`}>
-        {draft.mode === 'INHERIT' ? 'پایانه از ترتیب پذیرنده استفاده می‌کند. ترتیب پیش‌فرض پذیرنده از کاتالوگ می‌آید.' : draft.mode === 'ALLOWLIST' ? 'اولین درگاه آماده در این فهرست، روش پیشنهادی صفحهٔ پرداخت است.' : 'ساخت پرداخت تازه و شروع پرداخت‌های در انتظار متوقف می‌شود. پیگیری تراکنش‌های شروع‌شده ادامه دارد.'}
+        {draft.mode === 'INHERIT' ? (terminalId ? 'این پایانه از درگاه‌ها و ترتیب انتخابی پذیرنده استفاده می‌کند.' : 'درگاه‌های فعال و سازگار پلتفرم به ترتیب اولویت در اختیار این پذیرنده هستند.') : draft.mode === 'ALLOWLIST' ? 'اولین درگاه آماده در این فهرست، روش پیشنهادی صفحهٔ پرداخت است.' : 'ساخت پرداخت تازه و شروع پرداخت‌های در انتظار متوقف می‌شود. پیگیری تراکنش‌های شروع‌شده ادامه دارد.'}
       </p>
       {draft.mode === 'ALLOWLIST' && <div className={o.gatewayChoices}>
         <fieldset disabled={disabledForm} className={o.gatewayFieldset}><legend>درگاه‌های مجاز</legend>
@@ -129,19 +130,19 @@ export default function MerchantGatewayAccess({ merchantId, disabled = false }: 
       <div className={o.gatewaySave}>
         <Field label="دلیل تغییر"><textarea rows={2} minLength={reasonMin} maxLength={300} required value={draft.note} disabled={disabledForm} onChange={e => edit(key, policy, { note: e.target.value })} /></Field>
         <label className={s.check}><input type="checkbox" checked={draft.confirmed} disabled={disabledForm} onChange={e => edit(key, policy, { confirmed: e.target.checked })} />اثر این سیاست بر درخواست‌های پرداخت تازه را بررسی و تأیید می‌کنم.</label>
-        <button type="button" className={s.button} disabled={disabledForm || !unsaved || draft.note.trim().length < reasonMin || !draft.confirmed || (draft.mode === 'ALLOWLIST' && draft.refs.length === 0)} onClick={() => void save(terminalId, policy, draft, key)}>ذخیرهٔ سیاست</button>
+        <button type="button" className={s.button} disabled={disabledForm || !unsaved || draft.note.trim().length < reasonMin || !draft.confirmed || (draft.mode === 'ALLOWLIST' && draft.refs.length === 0)} onClick={() => void save(terminalId, policy, draft, key)}>ذخیرهٔ دسترسی</button>
       </div>
     </section>
   }
 
   return <section className={`${s.stack} ${o.gatewayAccess}`} aria-labelledby="merchant-gateway-access-title" aria-busy={loading || busy}>
     <div className={s.row}><h3 id="merchant-gateway-access-title">دسترسی درگاه‌های پرداخت</h3><button type="button" className={s.secondary} disabled={loading || busy} onClick={() => setReload(value => value + 1)}>بازخوانی</button></div>
-    <p className={s.muted}>سیاست پذیرنده سقف دسترسی همهٔ پایانه‌های اوست. هر پایانه می‌تواند فهرست را محدودتر کند.</p>
+    <p className={s.muted}>ابتدا درگاه‌های مجاز پذیرنده را انتخاب کنید. اگر پایانه‌ای به محدودیت بیشتری نیاز دارد، تنظیمات همان پایانه را باز کنید.</p>
     <ErrorNotice error={error} />{feedback && <p className={s.notice} role="status">{feedback}</p>}{loading && <p role="status">در حال دریافت فهرست درگاه‌ها…</p>}
     {!loading && view && <>
       <div className={o.gatewayCatalog}><strong>درگاه‌های فعال پلتفرم</strong><span>{view.catalog.length.toLocaleString('fa-IR')} درگاه · {view.catalog.filter(g => g.manual).length.toLocaleString('fa-IR')} دستی · {view.catalog.filter(g => g.automatic).length.toLocaleString('fa-IR')} خودکار</span></div>
-      {renderPolicy('سیاست پیش‌فرض پذیرنده', view.merchant.policy, 'merchant')}
-      {view.terminals.map(terminal => renderPolicy(`پایانه: ${terminal.name}`, terminal.policy, `terminal:${terminal.id}`, terminal.id, terminal.active, terminal.effectiveRefs))}
+      {renderPolicy('درگاه‌های پذیرنده', view.merchant.policy, 'merchant')}
+      {view.terminals.map(terminal => <details className={o.disclosure} key={terminal.id}><summary>دسترسی پایانهٔ {terminal.name}</summary>{renderPolicy(`پایانه: ${terminal.name}`, terminal.policy, `terminal:${terminal.id}`, terminal.id, terminal.active, terminal.effectiveRefs)}</details>)}
       {!view.terminals.length && <p className={s.muted}>برای این پذیرنده پایانه‌ای ثبت نشده است.</p>}
     </>}
   </section>

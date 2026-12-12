@@ -861,6 +861,24 @@ async function main() { try {
     return { ...saved, account }
   }))
   await put(keys[1], JSON.stringify({ ...botPaymentSettings, bankAccountIds: [generalBank.id, secondGeneralBank.id], bale: { ...botPaymentSettings.bale, minAdjustmentRial: '10', maxAdjustmentRial: '100' } }))
+  const updateAssignment = async (actor, bankAccountId, terminalId = payTerminal.id) =>
+    pay.manageMerchant(actor, {
+      id: payMerchant.id, version: (await prisma.payMerchant.findUniqueOrThrow({ where: { id: payMerchant.id } })).version,
+      action: 'terminal-account', terminalId, bankAccountId, note: 'Synthetic destination assignment',
+    })
+  // A manual gateway must honor the selected card, even when it sorts last.
+  await updateAssignment(admin, secondGeneralBank.id)
+  const manualRequest = { terminalId: payTerminal.id, amountRial: '19200000', gatewayRef: 'db:' + generalGateway.id }
+  const pinned = await pay.createPayPayment(merchantActor, { ...manualRequest, externalId: stamp + '-manual-card' }, randomUUID())
+  merchantPayments.push(pinned.id)
+  await prisma.bankAccount.update({ where: { id: secondGeneralBank.id }, data: { active: false } })
+  await assert.rejects(pay.createPayPayment(merchantActor, { ...manualRequest, externalId: stamp + '-disabled-card' }, randomUUID()),
+    error => error.code === 'PAY_GATEWAY_NOT_AVAILABLE')
+  await prisma.bankAccount.update({ where: { id: secondGeneralBank.id }, data: { active: true } })
+  await updateAssignment(admin, generalBank.id)
+  assert.equal((await prisma.payPayment.findUniqueOrThrow({ where: { id: pinned.id } })).bankAccountId, secondGeneralBank.id)
+  await load('src/modules/billing/server/pay/payment-lifecycle.ts').changeMerchantPaymentLifecycle(merchantActor, pinned.id, 'cancel')
+  await updateAssignment(admin, null)
   await prisma.gateway.update({ where: { id: generalGateway.id }, data: { config: gatewayConfig(null) } })
   const { baleCollectionContext } = load('src/modules/billing/server/pay/bale/collection-context.ts')
   const destinations = await prisma.$transaction(async tx => {
@@ -873,11 +891,6 @@ async function main() { try {
   })
   assert.deepEqual(destinations, [generalBank.id, secondGeneralBank.id].sort())
   const assignedBank = secondGeneralBank
-  const updateAssignment = async (actor, bankAccountId, terminalId = payTerminal.id) =>
-    pay.manageMerchant(actor, {
-      id: payMerchant.id, version: (await prisma.payMerchant.findUniqueOrThrow({ where: { id: payMerchant.id } })).version,
-      action: 'terminal-account', terminalId, bankAccountId, note: 'Synthetic destination assignment',
-    })
   const viewBefore = await pay.merchantAdminDetail(admin, payMerchant.id)
   assert.equal(viewBefore.bankAccounts.find(item => item.id === assignedBank.id).eligible, true)
   assert.equal(viewBefore.bankAccounts.find(item => item.id === assignedBank.id).cardLast4, assignedBank.cardNumber.slice(-4))
@@ -1141,6 +1154,30 @@ async function main() { try {
   assert.equal((await settingsCall('PATCH', 'settings', unusable, false)).status, 403)
   assert.equal((await settingsCall('PATCH', 'settings', unusable)).status, 409)
   assert.equal(JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })).value).incomingEnabled, false)
+  // Removing a live destination keeps the pending order and historical credit.
+  await put(keys[1], JSON.stringify(liveSettings.settings))
+  await updateAssignment(admin, generalBank.id)
+  const openCard = await pay.createPayPayment(merchantActor, { ...manualRequest, externalId: stamp + '-pending-removal' }, randomUUID())
+  merchantPayments.push(openCard.id)
+  const beforeRemoval = await prisma.payPayment.findUniqueOrThrow({ where: { id: openCard.id } })
+  assert.equal(beforeRemoval.bankAccountId, generalBank.id)
+  const removed = await DELETE_account(new NextRequest('https://mobocom.invalid/api/admin/bank-accounts?id=' + generalBank.id + '&mode=remove',
+    { method: 'DELETE', headers: admin.req.headers }))
+  assert.equal(removed.status, 200, await removed.clone().text())
+  const removal = await removed.json()
+  assert.equal(removal.removed, true)
+  assert.equal(removal.pendingWork, true)
+  assert.ok(removal.pinnedTerminals >= 1)
+  assert.deepEqual(await prisma.payPayment.findUniqueOrThrow({ where: { id: openCard.id } }), beforeRemoval)
+  assert.equal(await prisma.paySmsSource.count({ where: { bankAccountId: generalBank.id, active: true } }), 0)
+  const afterRemoval = await pay.merchantAdminDetail(admin, payMerchant.id)
+  assert.equal(afterRemoval.bankAccounts.some(item => item.id === generalBank.id), false)
+  assert.equal(afterRemoval.terminals.find(item => item.id === payTerminal.id).bankAccountId, generalBank.id)
+  await assert.rejects(updateAssignment(admin, generalBank.id), error => error.code === 'PAY_BANK_ACCOUNT_NOT_ELIGIBLE')
+  await assert.rejects(pay.createPayPayment(merchantActor, { ...manualRequest, externalId: stamp + '-removed' }, randomUUID()),
+    error => error.code === 'PAY_GATEWAY_NOT_AVAILABLE')
+  await updateAssignment(admin, null)
+  assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + automatic.id } }), 1)
   await put(keys[2],'{"enabled":false,"settings":{}}'); await assert.rejects(operations.transferMonitor(admin),status(404)); await assert.rejects(command(overNotice.id,'dismiss',1),status(404)); await put(keys[2],'{"enabled":true,"settings":{}}')
   console.log('Bale collection + operations desk assertions passed: exact-once receipts/auto/reviewer race, late admission, mismatch refusal, version/module/source denial, pool and latency projections')
 } finally {

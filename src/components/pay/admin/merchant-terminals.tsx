@@ -1,5 +1,6 @@
 'use client'
 
+import Link from '@/components/AppLink'
 import { useState, type FormEvent } from 'react'
 import type { PayChannelType } from '@/modules/billing/domain/pay'
 import { PAY_CHANNEL_LABELS } from '@/modules/billing/domain/pay-channels'
@@ -63,18 +64,19 @@ function TerminalAccountForm({ terminal, bankAccounts, disabled, save }: {
   }
 
   return <form className={o.terminalAccount} onSubmit={submit}>
-    <Field label="کارت مقصد پایانه">
-      <select value={selected} onChange={event => setSelected(event.target.value)}>
-        <option value="">از تنظیمات درگاه استفاده شود</option>
+    <Field label="کارت مقصد کارت‌به‌کارت">
+      <select disabled={disabled} value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">انتخاب خودکار از حساب‌های درگاه</option>
         {selected && !account && <option value={selected} disabled>کارت انتخاب‌شده در دسترس نیست</option>}
         {options.map(item => <option key={item.id} value={item.id} disabled={!item.eligible}>
           {[item.bankName, item.holderName, item.cardLast4 && 'پایان ' + item.cardLast4, !item.eligible && item.reason].filter(Boolean).join(' · ')}
         </option>)}
       </select>
     </Field>
-    <p className={s.muted}>تغییر کارت برای پرداخت‌های جدید اعمال می‌شود. کارت باید در تنظیمات درگاه مجاز باشد. اگر پیامک کارت عمومی در دسترس نباشد، رسید برای بررسی دستی می‌ماند. حساب اختصاصی به منبع پیامک تأییدشده نیاز دارد.</p>
+    <p className={s.muted}>تغییر مقصد فقط برای پرداخت‌های جدید است. برای شمارهٔ جدید، کارت را در حساب‌های پلتفرم ثبت کنید و سپس «بازخوانی پروندهٔ پذیرنده» را بزنید.</p>
+    <Link href="/admin/gateways?view=accounts" target="_blank" rel="noopener noreferrer">افزودن یا ویرایش کارت در پنجرهٔ جدید</Link>
     {unavailable && <p className={o.gatewayWarning} role="status">{account?.reason || 'کارت قبلی در دسترس نیست. کارت دیگری یا تنظیمات درگاه را انتخاب کنید.'}</p>}
-    {!options.some(item => item.eligible) && <p className={s.muted}>در حال حاضر کارت آماده‌ای برای تخصیص وجود ندارد.</p>}
+    {!options.some(item => item.eligible) && <p className={s.muted}>کارتی برای این پایانه آماده نیست. فعال بودن کارت، عضویت در فهرست درگاه و بخش «درگاه‌های مجاز» را بررسی کنید.</p>}
     {selected !== original && !unavailable && <SettingsImpact url={'/api/admin/mobocom-pay/settings-impact?' + new URLSearchParams({ kind: 'terminal', id: terminal.id, next: selected })} />}
     <button type="submit" className={s.button} disabled={disabled || unavailable || selected === original}>ذخیرهٔ کارت مقصد</button>
   </form>
@@ -94,13 +96,11 @@ export default function MerchantTerminals({ terminals, bankAccounts, disabled, a
     {terminals.map(terminal => <article className={o.panel} key={terminal.id}>
       <div className={s.row}><h4>{terminal.name}</h4><Badge value={terminal.active ? 'ACTIVE' : 'SUSPENDED'} /></div>
       <p className={o.sub}>{PAY_CHANNEL_LABELS[terminal.channelType]}</p>
+      <TerminalAccountForm key={terminal.bankAccountId} terminal={terminal} bankAccounts={bankAccounts} disabled={disabled} save={action} />
+      <details className={o.disclosure}><summary>وضعیت، مشخصات و حذف پایانه</summary>
       <div className={s.actions}>
         <button className={s.secondary} type="button" disabled={disabled} onClick={() => void action({ action: 'terminal', terminalId: terminal.id, active: !terminal.active })}>{terminal.active ? 'توقف پایانه' : 'فعال‌سازی پایانه'}</button>
       </div>
-      {terminal.bankAccountId !== null && <details className={o.disclosure}>
-        <summary>حساب ثابت قبلی این پایانه</summary>
-        <TerminalAccountForm key={terminal.bankAccountId} terminal={terminal} bankAccounts={bankAccounts} disabled={disabled} save={action} />
-      </details>}
       <details className={o.disclosure}><summary>ویرایش پایانه</summary><TerminalForm terminal={terminal} disabled={disabled} save={action} /></details>
       {terminal.bot && <div><p>اتصال ربات {terminal.bot.active ? 'فعال است' : 'متوقف است'}</p>
         <button className={s.secondary} type="button" disabled={disabled || !terminal.bot.active} onClick={() => void action({ action: 'revoke-bot', terminalId: terminal.id, botVersion: terminal.bot!.version })}>توقف اتصال و کلید ربات</button>
@@ -109,6 +109,7 @@ export default function MerchantTerminals({ terminals, bankAccounts, disabled, a
         <summary>حذف از فهرست پایانه‌ها</summary>
         <p className={s.muted}>پایانه بسته می‌شود و سوابق مالی آن برای گزارش و پیگیری باقی می‌ماند.</p>
         <button className={s.secondary} type="button" disabled={disabled} onClick={() => void action({ action: 'terminal-delete', terminalId: terminal.id })}>تأیید حذف پایانه</button>
+      </details>
       </details>
     </article>)}
   </section>

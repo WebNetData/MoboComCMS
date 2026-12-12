@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
   const admin = await requirePerm(req, 'gateways.manage' as Permission)
   if (!admin) return err('forbidden', 403)
   const rows = await db.gateway.findMany({ orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }, { id: 'asc' }] })
-  return ok({ providers: PROVIDERS, gateways: await Promise.all(rows.map(sanitize)), bankAccounts: await db.bankAccount.findMany({ select: { id:true,bankName:true,holderName:true,collectionUse:true,active:true },orderBy:{id:'asc'} }) })
+  return ok({ providers: PROVIDERS, gateways: await Promise.all(rows.map(sanitize)), bankAccounts: await db.bankAccount.findMany({ where: { removedAt: null }, select: { id:true,bankName:true,holderName:true,collectionUse:true,active:true },orderBy:{id:'asc'} }) })
 }
 
 async function handlePOST(req: NextRequest) {

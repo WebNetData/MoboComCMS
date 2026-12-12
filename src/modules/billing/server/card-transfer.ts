@@ -32,14 +32,14 @@ export const listBankAccounts = (activeOnly = false) =>
   db.bankAccount.findMany({ where: { archivedAt: null, ...(activeOnly && { active: true, collectionUse: 'GENERAL' }) }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
 
 export const listArchivedBankAccounts = () => db.bankAccount.findMany({
-  where: { archivedAt: { not: null } },
+  where: { removedAt: null, archivedAt: { not: null } },
   select: { id: true, bankName: true, holderName: true, cardNumber: true, accountNumber: true, sheba: true },
   orderBy: [{ archivedAt: 'desc' }, { id: 'desc' }],
 })
 
 export function restoreBankAccount(id: number, audit: Pick<AdminAuditInput, 'req' | 'actor'>) {
   return payTransaction(async tx => {
-    const restored = await tx.bankAccount.updateMany({ where: { id, archivedAt: { not: null }, active: false }, data: { archivedAt: null } })
+    const restored = await tx.bankAccount.updateMany({ where: { id, removedAt: null, archivedAt: { not: null }, active: false }, data: { archivedAt: null } })
     if (restored.count !== 1) throw new TransferError('حساب بایگانی‌شده پیدا نشد؛ فهرست را به‌روز کنید.', 409)
     await auditAdminStrict({ ...audit, action: 'bank_account.restore', targetType: 'BankAccount', targetId: id, metadata: {} }, tx)
     return { id }
@@ -55,6 +55,8 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
           await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id = ${id} FOR UPDATE`)
           const previous = await tx.bankAccount.findUnique({ where: { id } })
           if (!previous) throw new TransferError('حساب بانکی پیدا نشد', 404)
+          if (input.revision !== undefined && previous.updatedAt.toISOString() !== input.revision)
+            throw new TransferError('حساب تغییر کرده است. آخرین نسخه را باز کنید.', 409, 'PAY_BANK_ACCOUNT_STALE')
           if (previous.archivedAt) throw new TransferError('این حساب بایگانی شده است؛ ابتدا آن را از بخش حساب‌های بایگانی‌شده برگردانید.', 409)
           const data = normalizeBankAccount({ ...input, collectionUse: input.collectionUse === undefined ? previous.collectionUse : input.collectionUse })
           const purposeChanged = data.collectionUse !== previous.collectionUse
@@ -64,7 +66,10 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
           if (identityChanged && previous.collectionUse === 'MOBOCOM_PAY')
             throw new TransferError('برای اصلاح شماره‌های حساب اختصاصی، نسخهٔ اصلاح‌شدهٔ حساب را ثبت کنید.', 409, 'PAY_BANK_ACCOUNT_IDENTITY_LOCKED')
           if (identityChanged &&
-            (await tx.paymentReceipt.count({ where: { bankAccountId: id } }) || await tx.payPayment.count({ where: { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] } }) || await tx.paySmsSource.count({ where: { bankAccountId: id } }) || await tx.payBankEvent.count({ where: { bankAccountId: id } }) || await tx.payBaleNotice.count({ where: { bankAccountId: id } }) || await tx.payBaleCollection.count({ where: { bankAccountId: id } })))
+            (await tx.payTerminal.count({ where: { bankAccountId: id } }) ||
+              await tx.payWalletResolution.count({ where: { bankAccountId: id } }) ||
+              await tx.payBankReplacementSchedule.count({ where: { OR: [{ fromBankId: id }, { toBankId: id }] } }) ||
+              await tx.paymentReceipt.count({ where: { bankAccountId: id } }) || await tx.payPayment.count({ where: { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] } }) || await tx.paySmsSource.count({ where: { bankAccountId: id } }) || await tx.payBankEvent.count({ where: { bankAccountId: id } }) || await tx.payBaleNotice.count({ where: { bankAccountId: id } }) || await tx.payBaleCollection.count({ where: { bankAccountId: id } })))
             throw new TransferError('این حساب سابقهٔ دریافت دارد. برای اصلاح شماره‌ها نسخهٔ اصلاح‌شدهٔ حساب را ثبت کنید.', 409, 'PAY_BANK_ACCOUNT_IDENTITY_LOCKED')
           const updated = await tx.bankAccount.update({ where: { id }, data })
           if (purposeChanged && audit) await auditAdminStrict({
@@ -83,7 +88,7 @@ export async function saveBankAccount(input: Record<string, unknown>, audit?: Pi
   return db.bankAccount.create({ data })
 }
 
-type BankRemoval = 'legacy' | 'retire' | 'archive' | 'permanent'
+type BankRemoval = 'legacy' | 'retire' | 'archive' | 'permanent' | 'remove'
 
 export function setBankAccountSms(id: number, enabled: boolean, audit: Pick<AdminAuditInput, 'req' | 'actor'>) {
   return payTransaction(async tx => {
@@ -108,8 +113,9 @@ export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req
 
 async function retireBankAccountInTransaction(tx: Prisma.TransactionClient, id: number, mode: BankRemoval, audit?: Pick<AdminAuditInput, 'req' | 'actor'>) {
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "BankAccount" WHERE id = ${id} FOR UPDATE`)
-    const account = await tx.bankAccount.findUnique({ where: { id }, select: { active: true, archivedAt: true } })
-    if (!account || account.archivedAt && mode !== 'permanent') return { id, deactivated: Boolean(account), archived: Boolean(account) }
+    const account = await tx.bankAccount.findUnique({ where: { id }, select: { active: true, archivedAt: true, removedAt: true } })
+    if (account?.removedAt) return { id, removed: true, deactivated: true, archived: false }
+    if (!account || account.archivedAt && mode !== 'permanent' && mode !== 'remove') return { id, deactivated: Boolean(account), archived: Boolean(account) }
 
     const now = new Date()
     const destination = { OR: [{ bankAccountId: id }, { assignedBankAccountId: id }] }
@@ -129,6 +135,20 @@ async function retireBankAccountInTransaction(tx: Prisma.TransactionClient, id: 
     const pendingWork = Boolean(pendingReceipt || openPayment || openCollection)
     if (pendingWork && mode === 'legacy') {
       throw new TransferError('ابتدا پرداخت‌ها یا رسیدهای باز این حساب را تکمیل کنید، سپس حساب را حذف کنید', 409, 'PAY_BANK_ACCOUNT_IN_USE')
+    }
+    if (mode === 'remove') {
+      // Financial records and pinned destinations retain their original foreign keys.
+      const pinnedTerminals = await tx.payTerminal.count({ where: { bankAccountId: id, archivedAt: null } })
+      await tx.bankAccount.updateMany({
+        where: { id, removedAt: null },
+        data: { active: false, archivedAt: account.archivedAt ?? now, removedAt: now, smsAutoVerify: false },
+      })
+      await tx.paySmsSource.updateMany({ where: { bankAccountId: id, active: true }, data: { active: false, version: { increment: 1 } } })
+      if (audit) await auditAdminStrict({
+        ...audit, action: 'bank_account.remove', targetType: 'BankAccount', targetId: id,
+        metadata: { pinnedTerminals, pendingWork },
+      }, tx)
+      return { id, removed: true, archived: false, deactivated: true, pendingWork, pinnedTerminals }
     }
     const [receipts, payments, assignedPayments, events, notices, collections, sources, terminals, resolutions, replacements, gateways, pay] = await Promise.all([
       tx.paymentReceipt.count({ where: { bankAccountId: id } }),

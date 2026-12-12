@@ -66,9 +66,9 @@ export async function receivingReadiness(actor: PayActor, input: { gatewayId: st
     check('POLICY', automatic || settings.bale.enabled ? 'PASS' : 'INFO', automatic ? 'مبلغ یکتا از تنظیم تأیید خودکار درگاه اعمال می‌شود.' : settings.bale.enabled ? 'مبلغ یکتا برای بررسی دستی پذیرندگان فعال است.' : 'این درگاه از بررسی دستی استفاده می‌کند.', settingsUrl + '#pay-sms-policy')
     check('GATEWAY', !gateway.active || automatic && !config.autoVerify ? 'BLOCKED' : config.autoVerify ? 'PASS' : 'INFO', !gateway.active ? 'درگاه غیرفعال است.' : config.autoVerify ? 'تأیید پیامکی برای همین درگاه فعال است.' : automatic ? 'این نوع درگاه به فعال بودن تأیید خودکار نیاز دارد.' : 'این درگاه روی بررسی دستی رسید تنظیم شده است.', '/admin/gateways')
     const ids = config.autoBankAccountId ? [config.autoBankAccountId] : settings.bankAccountIds
-    const manualBank = automatic ? null : await payCollectionBank(tx, terminal ? settings.bankAccountIds : [])
+    const manualBank = automatic ? null : await payCollectionBank(tx, terminal ? settings.bankAccountIds : [], terminal?.bankAccountId)
     const accountRows = automatic ? await tx.bankAccount.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, removedAt: null },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: 201,
     }) : manualBank ? [manualBank] : []
     const rows = accountRows.slice(0, 200)
@@ -116,7 +116,7 @@ export async function receivingReadiness(actor: PayActor, input: { gatewayId: st
       check('TERMINAL', terminalReady ? 'PASS' : 'BLOCKED', reason || 'پذیرنده، پایانه و مجوز این درگاه فعال‌اند. محدودیت مبلغ در خود پرداخت بررسی می‌شود.', !settings.incomingEnabled ? settingsUrl + '#pay-receive-settings' : merchantsUrl)
     } else check('TERMINAL', 'INFO', 'فاکتور عادی سایت انتخاب شده است؛ تنظیمات پذیرنده و پایانه در این حالت دخالت ندارند.', merchantsUrl)
     const catalog = await listCheckoutGateways('IRR', tx, settings, terminal ? 'pay' : 'site', terminal?.bankAccountId)
-    const available = terminal ? eligiblePayGateways(catalog, { merchant: terminal.merchant, terminal }, { creditCurrency: terminal.merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds)) }) : eligiblePayGateways(catalog)
+    const available = terminal ? eligiblePayGateways(catalog, { merchant: terminal.merchant, terminal }, { creditCurrency: terminal.merchant.creditCurrency, hasBankAccount: Boolean(await payCollectionBank(tx, settings.bankAccountIds, terminal.bankAccountId)) }) : eligiblePayGateways(catalog)
     const checkoutAvailable = Boolean(bankReady && terminalReady && available.some(item => item.ref === `db:${gateway.id}`) && (!automatic || context))
     const manualFallback = Boolean(checkoutAvailable && !automaticConfigured)
     result.outcome = {

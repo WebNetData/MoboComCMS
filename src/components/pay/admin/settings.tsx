@@ -42,11 +42,21 @@ export default function Settings({
   const search = useSearchParams();
   const selectedAccounts = new Set(settings.bankAccountIds);
   useEffect(() => {
-    const target = location.hash.slice(1);
-    if (target.startsWith("pay-") || target === "sms-forwarder-guide-title") {
-      document.getElementById(target)?.scrollIntoView();
+    function reveal() {
+      const id = location.hash.slice(1)
+      if (!id.startsWith('pay-') && id !== 'sms-forwarder-guide-title') return
+      const target = document.getElementById(id)
+      let group = target?.closest('details')
+      while (group) {
+        group.open = true
+        group = group.parentElement?.closest('details')
+      }
+      target?.scrollIntoView()
     }
-  }, []);
+    reveal()
+    window.addEventListener('hashchange', reveal)
+    return () => window.removeEventListener('hashchange', reveal)
+  }, [])
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFeeError("");
@@ -67,8 +77,6 @@ export default function Settings({
   }
   return (
     <div className={d.workspace}>
-    <ReceivingSetupGuide current="sms" />
-    <ReceivingReadiness />
     <section className={`${layout.panel} ${d.index}`} aria-labelledby="pay-settings-index">
       <div className={d.title}><span className={d.icon}><Icon name="sliders" size={19} /></span><div><h2 id="pay-settings-index">تنظیمات مشترک موبوکام‌پی</h2><p>سیاست مبلغ یکتا، کارمزد و تسویه را اینجا مدیریت کنید.</p></div></div>
       <div className={layout.guideIndex}>
@@ -77,15 +85,25 @@ export default function Settings({
         <a className={layout.guideLink} href="#pay-receipt-retention">نگهداری رسیدها</a>
         <a className={layout.guideLink} href="#pay-settlement-settings">مسیرهای تسویه</a>
         <a className={layout.guideLink} href="#pay-fx-readiness">نرخ تتر و منبع نرخ</a>
-        <Link className={layout.guideLink} href="/admin/gateways?view=accounts">حساب‌ها و تأیید خودکار</Link>
+        <Link className={layout.guideLink} href="/admin/mobocom-pay/merchants">کارت مقصد هر پذیرنده</Link>
+        {data.permissions.managePlatformGateways && <Link className={layout.guideLink} href="/admin/gateways?view=accounts">حساب‌ها و تأیید خودکار</Link>}
+        <a className={layout.guideLink} href="#pay-setup-check">بررسی آمادگی دریافت</a>
         <a className={layout.guideLink} href="#pay-admin-guide">راهنمای مدیریت</a>
       </div>
     </section>
-    <FxReadiness key={data.settingsRevision} />
+    <details className={d.fold} id="pay-setup-check">
+      <summary>راهنمای راه‌اندازی و بررسی آمادگی دریافت</summary>
+      <ReceivingSetupGuide current="sms" />
+      <ReceivingReadiness />
+    </details>
     <section aria-label="تنظیمات دریافت و تسویه">
-      <form className={d.workspace} key={data.settingsRevision} onSubmit={save} onChange={() => setFeeError("")}>
+      <form className={d.workspace} key={data.settingsRevision}
+        onInvalidCapture={event => {
+          let group = (event.target as Element).closest('details')
+          while (group) { group.open = true; group = group.parentElement?.closest('details') ?? null }
+        }} onSubmit={save} onChange={() => setFeeError("")}>
       <section id="pay-receive-settings" className={`${s.card} ${d.section}`} aria-labelledby="pay-receive-title">
-      <div className={d.title}><span className={d.icon}><Icon name="bank" size={19} /></span><div><h2 id="pay-receive-title">دریافت و کارمزد</h2><p>حساب‌های مقصد، مهلت فاکتور و حدود مبالغ را تعیین کنید.</p></div></div>
+      <div className={d.title}><span className={d.icon}><Icon name="bank" size={19} /></span><div><h2 id="pay-receive-title">دریافت و کارمزد</h2><p>مهلت فاکتور، سقف مبلغ و کارمزد پیش‌فرض پذیرندگان را تعیین کنید.</p></div></div>
       <div className={d.fields}>
       <label className={`${s.check} ${d.toggle}`}>
         <input
@@ -108,7 +126,6 @@ export default function Settings({
         <legend>فهرست مشترک حساب‌های مقصد</legend>
         <p className={s.muted}>درگاهی که مقصدش «فهرست مشترک» است از این انتخاب‌ها استفاده می‌کند. حساب ثابتِ خود درگاه این فهرست را جایگزین می‌کند؛ کارت تعیین‌شده برای پایانه هم باید با سیاست درگاه سازگار باشد.</p>
         <p className={s.muted}>برای هر حساب، منبع پیامک جدا لازم است. حساب عمومی در پرداخت پذیرندگان قابل استفاده است؛ دریافت خودکار فاکتور عادی سایت به حساب اختصاصی نیاز دارد. تغییر انتخاب‌ها تا «ذخیره تنظیمات» اعمال نمی‌شود.</p>
-        <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/gateways?view=accounts">باز کردن حساب‌های پلتفرم</Link></div>
         {!data.bankAccounts.length && <p className={s.muted}>برای انتخاب مقصد، ابتدا یک کارت یا حساب بانکی ثبت کنید.</p>}
         <div className={d.accountGrid}>
         {data.bankAccounts.map((a) => (
@@ -164,11 +181,13 @@ export default function Settings({
         ))}
       </div>
       </section>
- <section id="pay-sms-policy" className={`${s.card} ${d.section}`} aria-labelledby="pay-sms-policy-title">
+ <details id="pay-sms-policy" className={d.fold}>
+        <summary>مبلغ یکتا برای کارت‌به‌کارت</summary>
+        <section className={`${s.card} ${d.section}`} aria-labelledby="pay-sms-policy-title">
  <div className={d.title}><span className={d.icon}><Icon name="phone" size={19} /></span><div><h2 id="pay-sms-policy-title">تنظیمات مبلغ یکتا</h2><p>فعال‌سازی تأیید پیامکی از صفحهٔ درگاه‌ها انجام می‌شود</p></div></div>
  <label className={s.check}><input type="checkbox" checked={settings.bale.enabled} onChange={(e) => update({ bale: { ...settings.bale, enabled: e.target.checked } })} /> مبلغ یکتا برای کارت‌به‌کارت دستی پذیرندگان</label>
  <p className={s.muted}>درگاه دارای تأیید خودکار، مبلغ یکتا را برای تطبیق حساب مقصد، مبلغ و زمان واریز به‌کار می‌برد. اگر پیامک تطبیق پیدا نکند، رسید برای بررسی دستی قابل ثبت است.</p>
- <div className={layout.guideIndex}><Link className={layout.guideLink} href="/admin/gateways?view=accounts">حساب‌ها، اتصال پیامک و تأیید خودکار</Link></div>
+
  <details className={feeStyle.progressive}>
  <summary>بازهٔ مبلغ تشخیص و تنظیمات سایر فاکتورهای سایت</summary>
  <div className={d.fields}>
@@ -179,7 +198,10 @@ export default function Settings({
  <p className={s.muted}>حدها باید مضرب ۱۰ ریال باشند. اگر مبلغ فاکتور مضرب ۱۰ نباشد، تا ۹ ریال گردکردن جداگانه در مبلغ نهایی لحاظ می‌شود.</p>
  </details>
  </section>
-      <section id="pay-receipt-retention" className={`${s.card} ${d.section}`} aria-labelledby="pay-receipt-retention-title">
+      </details>
+      <details id="pay-receipt-retention" className={d.fold}>
+        <summary>نگهداری تصویر رسیدها</summary>
+        <section className={`${s.card} ${d.section}`} aria-labelledby="pay-receipt-retention-title">
         <div className={d.title}>
           <span className={d.icon}><Icon name="image" size={19} /></span>
           <div><h2 id="pay-receipt-retention-title">نگهداری تصویر رسیدها</h2><p>مدت نگهداری تصویر رسید پس از پایان بررسی را تعیین کنید.</p></div>
@@ -194,7 +216,10 @@ export default function Settings({
         <p id="pay-receipt-retention-help" className={s.muted}>پیش‌فرض ۹۰ روز است. صفر پاکسازی خودکار را خاموش می‌کند. رسیدهای در انتظار بررسی و سابقهٔ مالی حفظ می‌شوند.</p>
         {data.permissions.manageReceiptRetention && <ReceiptRetentionStatus key={data.settingsRevision} revision={data.settingsRevision} />}
       </section>
-      <section id="pay-settlement-settings" className={`${s.card} ${d.section}`} aria-labelledby="pay-settlement-settings-title">
+      </details>
+      <details id="pay-settlement-settings" className={d.fold}>
+        <summary>تسویه و کارمزد مسیرها</summary>
+        <section className={`${s.card} ${d.section}`} aria-labelledby="pay-settlement-settings-title">
       <div className={d.title}><span className={d.icon}><Icon name="wallet" size={19} /></span><div><h2 id="pay-settlement-settings-title">مسیرهای تسویه</h2><p>سیاست تأیید، اعتبار نرخ و کارمزد هر مسیر را مدیریت کنید.</p></div></div>
       <div className={d.fields}>
       <div>
@@ -254,6 +279,7 @@ export default function Settings({
       ))}
       </div>
       </section>
+      </details>
       <div className={d.saveBar}>
         <button
           type="submit"
@@ -274,13 +300,13 @@ export default function Settings({
         اتصال، آزمون و تأیید خودکار حساب‌های پلتفرم
       </Link> : <>
       <div className={layout.guideIndex}>
-        <Link className={layout.guideLink} href="/admin/gateways">تنظیم حساب مقصد</Link>
         <a className={layout.guideLink} href="#sms-forwarder-guide-title">راهنمای SMS Forwarder</a>
       </div>
       <SmsSources key={search.get('bankAccountId') ?? 'all'} accountFilter={search.get('bankAccountId')} bankAccounts={data.bankAccounts} savedAccountIds={data.settings.bankAccountIds} />
       </>}
     </section>
-    <OperatorGuide />
+    <details className={d.fold}><summary>نرخ تتر و منبع نرخ</summary><FxReadiness key={data.settingsRevision} /></details>
+    <details className={d.fold}><summary>راهنمای مدیریت</summary><OperatorGuide /></details>
     </div>
   );
 }

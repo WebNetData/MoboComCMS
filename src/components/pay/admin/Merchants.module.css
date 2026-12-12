@@ -146,3 +146,20 @@
 @media(max-width:680px) { .fields,.facts { grid-template-columns:minmax(0,1fr); } .panel { padding:16px; } }
 @media(max-width:560px) { .gatewayAccess { padding:14px; } .gatewayPolicy { padding:14px; } .gatewayOrder li { grid-template-columns:28px minmax(0,1fr); } .gatewayReorder { grid-column:1/-1; justify-content:flex-start; } }
 @media(max-width:560px) { .terminalKeys { padding:14px; } .terminalKeyTerminal { padding:14px; } .terminalKeyCard { padding:12px; } .oneTimeSecret { padding:14px; } }
+
+.areas { display:flex; flex-wrap:wrap; gap:8px; }
+.areas button, .terminalAccount a { min-height:44px; }
+.terminalAccount a { display:inline-flex; align-items:center; justify-self:start; text-decoration:underline; }
+.terminalAccount select, .detail > div { max-width:100%; min-width:0; }
+.detailBar h2 { scroll-margin-block-start:110px; }
+.confirm { width:min(440px, calc(100% - 32px)); max-height:90dvh; margin:auto; padding:24px;
+  color:var(--sds-color-text-default-default); background:var(--sds-color-background-default-default);
+  border:1px solid var(--sds-color-border-default-default); border-radius:16px; overflow-wrap:anywhere; }
+.confirm::backdrop { background:rgb(0 0 0 / 55%); }
+.confirm :is(h3,p) { margin:0; }
+@media(max-width:560px) {
+  .areas { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .areas button { white-space:normal; padding-inline:6px; }
+  .areas button:first-child { grid-column:1/-1; }
+  .terminalAccount { padding:10px; }
+}
