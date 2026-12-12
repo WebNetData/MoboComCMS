@@ -1,6 +1,7 @@
 // Real PostgreSQL customer-club awards; settings and the inbox are isolated.
 // The run uses a clock far in the future, so orders that already exist in the database are out of its window.
-const assert = require('node:assert/strict'), fs = require('node:fs'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), {PrismaClient} = require('@prisma/client')
+const marketingSource = require('./connected-marketing-source.cjs')
 const prisma = new PrismaClient(), seed = `loyalty-awards-${Date.now()}`, now = new Date('2100-01-01T12:00:00Z'), placed = new Date('2100-01-01T09:00:00Z')
 const baseline = process.env.LOYALTY_AWARDS_BASELINE
 const state = {failAccountFor: 0}, inbox = []
@@ -8,7 +9,6 @@ const state = {failAccountFor: 0}, inbox = []
 const account = new Proxy(prisma.loyaltyAccount, {get(target, key) {return key === 'findUnique' ? async args => {if (args.where.userId === state.failAccountFor) throw new Error('account unavailable'); return target.findUnique(args)} : target[key]}})
 const db = new Proxy(prisma, {get(target, key) {return key === 'loyaltyAccount' ? account : typeof target[key] === 'function' ? target[key].bind(target) : target[key]}})
 // LOYALTY_AWARDS_BASELINE=<git ref> runs the marketing service of that revision to reproduce the old behaviour.
-const source = file => baseline && file === 'src/modules/store/server/marketing.ts' ? execFileSync('git', ['show', `${baseline}:${file}`], {encoding: 'utf8'}) : fs.readFileSync(file, 'utf8')
 const mocks = {
  '@/platform/database/prisma': {db},
  '@/platform/config/env': {authSecret: 'test-only'},
@@ -17,16 +17,7 @@ const mocks = {
  '@/modules/notifications/server/inbox': {createInboxEvent: async event => {if (!inbox.some(row => row.dedupeKey === event.dedupeKey)) inbox.push(event); return event}},
  '@/modules/wallet/server/wallet': {}, '@/modules/providers/server/panel-credentials': {}, '@/modules/store/server/cart': {},
 }
-function load(file, cache = new Map()) {
- if (cache.has(file)) return cache.get(file).exports
- const mod = {exports: {}}; cache.set(file, mod)
- new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
-  if (Object.hasOwn(mocks, name)) return mocks[name]
-  if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)}
-  return require(name)
- }, mod, mod.exports)
- return mod.exports
-}
+const load = marketingSource(mocks, baseline)
 let product, orders = 0
 const customer = async name => prisma.user.create({data: {email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only'}})
 const paid = (userId, totalMinor = 250_000n, status = 'PAID') => prisma.order.create({data: {userId, idempotencyKey: `${seed}-${orders++}`, totalAmount: Number(totalMinor), totalMinor, currency: 'IRT', productId: product.id, status, createdAt: placed, updatedAt: placed}})
