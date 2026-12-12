@@ -129,6 +129,7 @@ export async function getLandingData(): Promise<LandingData> {
       price: product.price,
       currency: product.currency,
       image: product.image,
+      kind: product.kind === 'PHYSICAL' ? 'PHYSICAL' : 'VIRTUAL',
       category: product.category ? { name: product.category.name, nameEn: product.category.nameEn } : null,
       listPrice: product.compareAtMinor > 0n && (!product.saleEndsAt || product.saleEndsAt > new Date()) ? legacyNumber(product.compareAtMinor, normalizeCurrency(product.currency)) : 0,
     })),

@@ -7,6 +7,9 @@
 
 /* The disclosure button beside a link: quiet until hovered or open. */
 .toggle, .close { display: grid; place-items: center; flex-shrink: 0; padding: 0; background: transparent; color: inherit; border: 1px solid transparent; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.standalone { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding-inline: 10px; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.standalone > svg:last-child { transition: transform .15s ease; }
+.standalone[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
 .toggle { width: 26px; height: 30px; border-radius: 9px; opacity: .75; }
 .toggle svg { transition: transform .15s ease; }
 .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -20,7 +23,7 @@
 .branch:not(.inline) > .heading:hover > a:not([aria-current="page"]) ~ .toggle, .branch[data-open]:not(.inline) > .heading > a:not([aria-current="page"]) ~ .toggle { color: var(--primary); opacity: 1; }
 /* While its panel is open, the tab reads as the one in use. */
 .branch[data-open]:not(.inline) > .heading > a:not([aria-current="page"]) { color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, transparent); }
-.toggle:focus-visible, .close:focus-visible, .panel a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.toggle:focus-visible, .standalone:focus-visible, .close:focus-visible, .panel a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .panel { color: var(--text); text-align: start; font-family: inherit; font-size: 14px; line-height: 1.7; }
 .panel[hidden] { display: none; }
@@ -86,7 +89,9 @@
 .inlinePanel .itemLink { min-height: 42px; padding: 7px 8px; }
 .inlinePanel .icon { width: 30px; height: 30px; border-radius: 8px; }
 .inline > .heading > .toggle { margin-inline-start: auto; width: 34px; height: 34px; opacity: 1; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.inline > .heading > .standalone { inline-size: 100%; text-align: start; }
+.inline > .heading > .standalone > span:not([aria-hidden="true"]) { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 1000px) { .mega .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .mega .columns { grid-template-columns: minmax(0, 1fr); padding: 10px; } .panelHead { padding: 14px; } .viewAll { padding: 6px 10px; } .itemLink { padding: 8px; gap: 9px; } }
-@media (prefers-reduced-motion: reduce) { .toggle, .close, .toggle svg, .itemLink, .viewAll { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .toggle, .close, .toggle svg, .standalone svg, .itemLink, .viewAll { transition: none; } }

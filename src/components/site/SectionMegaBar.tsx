@@ -169,7 +169,7 @@ export default function SectionMegaBar({ bar, searchValue, extra }: { bar: Secti
 
   const openItem = bar.items.find((item) => item.key === open) || null
 
-  return <div ref={root} className="mm-bar-wrap" onBlur={(event) => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(null) }}>
+  return <div ref={root} className="mm-bar-wrap" data-mega-section={bar.section} onBlur={(event) => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(null) }}>
     <div className="container mm-bar">
       <nav ref={nav} className={`mm-bar-nav${fit ? ' is-fitted' : ''}`} aria-label={`منوی ${bar.title}`}>
         {bar.showHome !== false && <Link href={bar.home} className={`mm-bar-home${pathname === bar.home && activeKey === null ? ' is-active' : ''}`} aria-current={pathname === bar.home && activeKey === null ? 'page' : undefined}>{bar.homeIcon === undefined ? <HomeIcon /> : <NavigationIcon name={bar.homeIcon} />}<span>{bar.homeLabel || `خانهٔ ${bar.title}`}</span></Link>}
