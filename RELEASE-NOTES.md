@@ -1,3 +1,12 @@
+## 1.7.41 — Nova, multilingual publishing and store improvements (2026-12-12)
+
+- Adds MoboCom Nova with new section layouts, navigation, searchable mega menus and a responsive reading frame.
+- Adds developer guides and sample theme and plugin packages. Published page and magazine translations have localized URLs.
+- Extends storefront discovery and order workflows. Dedicated bank accounts support corrections and archiving while retaining payment records.
+- Records three PostgreSQL migrations covering published translations, customer order options and the minimum dedicated bank account length.
+
+[Operator notes](docs/releases/1.7.41.md).
+
 ## 1.7.40 — Public and account themes, commerce operations, and AI controls (2026-12-11)
 
 - Adds optional public and account themes. The public theme includes dedicated site chrome. The account theme includes grouped desktop and mobile navigation, account search, and activity from the existing account API.
