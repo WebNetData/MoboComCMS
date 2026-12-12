@@ -10,6 +10,8 @@ import type { MegaSection } from '@/modules/navigation/domain/megamenu'
 import LiveSearchInput from '@/components/search/LiveSearchInput'
 import PromoSlot from '@/components/promo/PromoSlot'
 import MediaThemeScope from '@/components/media/MediaThemeScope'
+import ThemeSectionComposition from '@/components/site/ThemeSectionComposition'
+import type { ThemeSectionProps } from '@/themes/types'
 
 const BAR_SECTIONS: readonly MegaSection[] = ['music', 'cinema', 'games', 'software', 'forum', 'celebrities']
 // Sections that carry the site's promotion placements above and below their content.
@@ -22,13 +24,14 @@ export type SectionNavItem = { href: string; label: string; key: string }
  * footer (a template targeting the section wins), plus the section's own menu bar: its main
  * categories with mega panels (falls back to the simple sub-menu when the bar is off).
  */
-export default async function MediaShell({ section, active, nav, children, search, design }: { design?: SurfaceDesign; section: 'music' | 'cinema' | 'games' | 'vip' | 'software' | 'forum' | 'search' | 'compare' | 'favorites' | 'copyright' | 'community' | 'celebrities'; active?: string; nav?: SectionNavItem[]; children: ReactNode; search?: { action: string; placeholder: string; value?: string } }) {
+export default async function MediaShell({ section, active, nav, children, search, design, composition }: { design?: SurfaceDesign; section: 'music' | 'cinema' | 'games' | 'vip' | 'software' | 'forum' | 'search' | 'compare' | 'favorites' | 'copyright' | 'community' | 'celebrities'; active?: string; nav?: SectionNavItem[]; children: ReactNode; search?: { action: string; placeholder: string; value?: string }; composition?: Omit<ThemeSectionProps, 'children' | 'fa'> & { fallbackIntro?: ReactNode } }) {
   const barSection: MegaSection | null = (BAR_SECTIONS as readonly string[]).includes(section) ? (section as MegaSection) : null
   const [locale, theme, navPages, bar] = await Promise.all([getServerLocale(), getServerTheme(), getPublicNavigationPages(), barSection ? getSectionBar(barSection).catch(() => null) : null])
   const context = { route: 'section' as const, sectionSlug: section }
   const content = <>
     {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-top" />}
-    {design ? <DesignSurface design={design} locale={locale}>{children}</DesignSurface> : children}
+    {design ? <DesignSurface design={design} locale={locale}>{children}</DesignSurface>
+      : composition ? <ThemeSectionComposition {...composition} fa={locale === 'fa'}>{children}</ThemeSectionComposition> : children}
     {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-bottom" />}
   </>
   return (

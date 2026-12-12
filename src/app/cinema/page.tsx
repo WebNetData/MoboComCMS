@@ -71,7 +71,8 @@ export default async function CinemaHomePage() {
   const order = railOrder(settings.rails)
 
   return (
-    <MediaShell section="cinema" active="home" nav={cinemaNav(fa)} search={{ action: '/cinema/browse', placeholder: fa ? 'نام فیلم، سریال یا کارگردان…' : 'Film, series or director…' }}>
+    <MediaShell section="cinema" active="home" nav={cinemaNav(fa)} search={{ action: '/cinema/browse', placeholder: fa ? 'نام فیلم، سریال یا کارگردان…' : 'Film, series or director…' }}
+      composition={{ section: 'cinema', artwork: order.includes('hero') && slides[0] ? { src: slides[0].backdrop, title: slides[0].title, href: `/cinema/${slides[0].slug}` } : undefined }}>
       {!(order.includes('hero') && slides.length) && <h1 className="sr-only">{fa ? 'فیلم و سریال' : 'Films and series'}</h1>}
       {order.includes('hero') && <CinemaHero slides={slides} fa={fa} />}
       <div className="container md-body">

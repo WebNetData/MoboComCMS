@@ -8,7 +8,10 @@ import MenuSearch, { MenuEntryLabel } from './menu-search'
 type Props = { links: PublicMenuLink[]; path: string; fa: boolean }
 
 export default function MenuDirectory({ links, path, fa }: Props) {
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<number | null>(() => {
+    const index = links.findIndex(link => link.children?.length && currentFor(path, link.href))
+    return index < 0 ? null : index
+  })
   const rail = useRef<HTMLUListElement>(null)
   const heading = useId()
   const content = useId()
@@ -54,7 +57,7 @@ export default function MenuDirectory({ links, path, fa }: Props) {
             {links.map((link, index) => {
               const label = fa ? `زیرمنوی ${link.label}` : `${link.label} submenu`
               if (link.href === '#' && !link.children?.length) return null
-              return <li key={link.id || index}>
+              return <li key={link.id || index} data-nova-destination={link.href}>
                 {link.href === '#'
                   ? <button className="nova-directory-entry" type="button" onClick={() => openGroup(index)}><MenuEntryLabel link={link} /><ThemeIcon name="chevron" size={14} className="nova-menu-next" /></button>
                   : <>
@@ -70,6 +73,22 @@ export default function MenuDirectory({ links, path, fa }: Props) {
           </ul>
         </>}
       </section>
+    </div>
+  </MenuSearch>
+}
+
+export function BranchDeck({ link, path, fa }: { link: PublicMenuLink; path: string; fa: boolean }) {
+  const links = link.children ?? []
+  return <MenuSearch links={links} path={path} fa={fa}>
+    <div className="nova-branch-workspace" data-nova-destination={link.href}>
+      <aside className="nova-branch-identity" aria-label={link.label}>
+        <ThemeNavigationIcon name={link.icon || 'layers'} size={36} />
+        <span>{link.label}</span>
+        {link.description && <p>{link.description}</p>}
+      </aside>
+      <div className="nova-branch-links" style={{ '--nova-menu-columns': link.menuColumns ?? 3 } as CSSProperties}>
+        <MenuColumns links={links} path={path} />
+      </div>
     </div>
   </MenuSearch>
 }

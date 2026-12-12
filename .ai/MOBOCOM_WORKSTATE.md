@@ -1,3 +1,11 @@
+## MoboCom Nova shared navigation and spatial homepage — 2026-12-12
+
+The `feat/mobocom-nova-spatial` worktree adds a three-part header, searchable group and shortcut mega menus, expandable mobile section navigation, a spatial homepage with live section highlights, and a footer with dedicated link panels. The existing site configuration and public theme extension points supply the contents. Local Edge verified navigation and the shared shell at 390px and 1440px, and the desktop storefront activated spatial lighting on pointer movement. The theme is active on the existing local PostgreSQL-backed app. [Theme design and verification](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md).
+
+## Nova spatial section compositions — 2026-12-12
+
+The `feat/mobocom-nova-spatial` worktree continues merged PR #619 from `503de0bc`. The built-in theme now owns the spatial composition for eight public section landings through its server registry. Builder placement and other themes retain their existing renderers. [Design and verification](../docs/specs/section-theme-assignments/MOBOCOM_NOVA.md#spatial-section-compositions).
+
 ## Bank account edit, correction and archive — 2026-12-12
 
 The local bank accounts screen gives full-access staff explicit archive and guarded deletion. A corrected identity is registered as a new inactive account in the same transaction that archives the old row and revokes its SMS source version. PostgreSQL verified a concurrent correction, conflict rollback, unchanged historical receipts and successful five-digit registration after the targeted migration. [Lifecycle and verification](../docs/agent/handoffs/MOBOCOM_PAY.md#bank-account-correction-and-archive--2026-12-12).

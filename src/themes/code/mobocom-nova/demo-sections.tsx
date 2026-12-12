@@ -1,14 +1,10 @@
 import type { ReactNode } from 'react'
-import { Link, ThemeIcon } from '@/themes/sdk/client'
+import { Link, ThemeIcon, ThemeNavigationIcon } from '@/themes/sdk/client'
 import { themeImage, ThemePlanCards, ThemePublicForm } from '@/themes/sdk/server'
 import Image from './image'
 import ProductsReference from './products-reference'
 import { mediaNames, serviceLinks, text, visible, type SectionProps } from './content'
 
-const serviceStyle = [
-  ['/products', 'bag', 'big'], ['/music', 'music', ''], ['/cinema', 'film', ''],
-  ['/prompts', 'sparkles', 'wide'], ['/forum', 'chat', ''], ['/blog', 'book', ''],
-] as const
 const entertainment = [
   ['music', 'music', 'music'], ['cinema', 'film', 'cinema'],
   ['games', 'gamepad', 'games'], ['software', 'code', 'software'],
@@ -28,19 +24,13 @@ function Arrow({ href, children }: { href: string; children: ReactNode }) {
 
 function ServiceCards({ section, site, data, locale }: SectionProps) {
   const links = serviceLinks(section, site, data)
-  const selected = serviceStyle.flatMap(([href, icon, wide]) => {
-    const link = links.find(item => item.href === href)
-    return link ? [{ ...link, glyph: icon, wide }] : []
-  })
-  return selected.length > 0 ? <section className="sec" id="world" aria-labelledby="world-title">
+  return links.length > 0 ? <section className="sec" id="world" aria-labelledby="world-title">
     <div className="container">
-      <Heading id="world" section={section} locale={locale}
-        action={visible('/products', data) ? <Arrow href="/products">{locale === 'fa' ? 'دنیای موبوکام را کشف کن' : 'Explore MoboCom'}</Arrow> : undefined} />
-      <div className="bento">{selected.map(item => <Link className={`tile ${item.wide}`} data-nova-pointer="spot" key={item.href} href={item.href}>
-        {item.wide === 'big' && <div className="rings" aria-hidden="true" />}
-        <span className="go" aria-hidden="true"><ThemeIcon name="arrow" className="nova-tile-arrow" size={16} /></span>
-        <div className="ico" aria-hidden="true"><ThemeIcon name={item.glyph} size={28} /></div>
+      <Heading id="world" section={section} locale={locale} />
+      <div className="nova-world-index">{links.map(item => <Link className="nova-world-card" data-nova-destination={item.href} key={item.href} href={item.href}>
+        <span className="nova-world-glyph" aria-hidden="true"><ThemeNavigationIcon name={item.icon || 'layers'} size={30} /></span>
         <div><h3>{text(item.title, locale)}</h3><p>{text(item.text, locale)}</p></div>
+        <ThemeIcon name="arrow" className="nova-directional" size={17} />
       </Link>)}</div>
     </div>
   </section> : null

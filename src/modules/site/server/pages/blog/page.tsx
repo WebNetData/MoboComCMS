@@ -19,6 +19,7 @@ import { getJournalSettings } from '@/modules/journal/server/admin'
 import { livePostWhere } from '@/modules/journal/domain/journal'
 import { railOrder } from '@/shared/section-layout'
 import LiveSearchInput from '@/components/search/LiveSearchInput'
+import ThemeSectionComposition from '@/components/site/ThemeSectionComposition'
 import { Icon } from '@/components/media/PortalIcons'
 import JournalPagination from '@/components/journal/JournalPagination'
 import JournalThemeScope from '@/components/journal/JournalThemeScope'
@@ -208,7 +209,10 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
       />
       <SectionBarSlot section="blog" />
       <JournalThemeScope appearance={theme}>
-        <main className="journal-page journal-lh">{body}</main>
+        <main className="journal-page journal-lh">{isLanding ? <ThemeSectionComposition section="journal" fa={isFa}
+          artwork={pool[0] ? { src: pool[0].cover || FALLBACK, title: isFa ? pool[0].title : pool[0].titleEn || pool[0].title, href: `/blog/${pool[0].slug}` } : undefined}>
+          {body}
+        </ThemeSectionComposition> : body}</main>
       </JournalThemeScope>
       <ThemeFooter context={chromeContext} locale={locale} navPages={navPages} preview={preview} />
     </>

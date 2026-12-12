@@ -55,7 +55,7 @@ export default async function GamesHomePage() {
     news: <PostsBlock posts={home.news} popularPosts={data.popular} />,
   }
   return (
-    <MediaShell section="games">
+    <MediaShell section="games" composition={{ section: 'games', artwork: slides[0] ? { src: slides[0].backdrop || slides[0].cover, title: slides[0].title, href: `/games/${slides[0].slug}` } : undefined }}>
       <h1 className="sr-only">بازی</h1>
       <GameHero slides={slides} />
       <nav className="container" aria-label="سازندگان و ناشران بازی"><Link className="btn btn-ghost" href="/studios">سازندگان و ناشران بازی و نرم‌افزار ←</Link></nav>

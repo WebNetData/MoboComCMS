@@ -5,12 +5,17 @@ import ForumRow, { ForumRowsHead } from '@/components/forum/ForumRow'
 import ForumShell from '@/components/forum/ForumShell'
 import { Avatar, TimeAgo, compact, num } from '@/components/forum/shared'
 import { profileAddress } from '@/modules/identity/domain/profile-address'
+import ThemeSectionComposition from '@/components/site/ThemeSectionComposition'
 
 /** The forum's front page in the manner of a board index: sections of forums with their last post, and what is happening beside them. */
 export default async function BoardIndex({ viewer }: { viewer: Viewer }) {
   const board = await boardIndex(viewer)
   return <ForumShell viewer={viewer} active="home" wide>
-    <header className="fb-hero">
+    <ThemeSectionComposition section="forum" fa replacesHeading
+      action={{ href: viewer.userId ? '/forum/new' : '/login?next=/forum/new', label: 'موضوع تازه' }}
+      stats={[{ label: 'موضوع', value: num(board.stats.threads) }, { label: 'پیام', value: num(board.stats.posts) },
+        { label: 'عضو فعال', value: num(board.stats.members) }, { label: 'آنلاین', value: num(board.stats.online) }]}
+      fallbackIntro={<header className="fb-hero">
       <div>
         <span className="fb-hero-eyebrow">انجمن</span>
         <h1>تالار گفتمان</h1>
@@ -26,7 +31,7 @@ export default async function BoardIndex({ viewer }: { viewer: Viewer }) {
         <Link href={viewer.userId ? '/forum/new' : '/login?next=/forum/new'} className="btn btn-primary">+ موضوع تازه</Link>
         <Link href="/forum/latest" className="btn btn-ghost">همهٔ موضوع‌ها</Link>
       </div>
-    </header>
+    </header>}>
 
     <div className="fb-layout">
       <div className="fb-sections">
@@ -92,5 +97,6 @@ export default async function BoardIndex({ viewer }: { viewer: Viewer }) {
         </section>
       </aside>
     </div>
+    </ThemeSectionComposition>
   </ForumShell>
 }

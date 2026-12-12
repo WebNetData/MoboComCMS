@@ -1,4 +1,5 @@
 import { Link, ThemeNavigationIcon, ThemeNavigationBranch, type PublicMenuLink } from '@/themes/sdk/client'
+import type { ReactNode } from 'react'
 
 const destinations: Record<string, { icon: string; fa: string; en: string }> = {
   '/products': { icon: 'bag', fa: 'محصولات و خدمات دیجیتال', en: 'Digital products and services' },
@@ -43,13 +44,14 @@ export function currentFor(path: string, href: string): 'page' | 'location' | un
   return undefined
 }
 
-export function HeaderNavItem({ link, path, inline, close }: {
+export function HeaderNavItem({ link, path, inline, close, panel }: {
   link: PublicMenuLink
   path: string
   inline?: boolean
   close?: () => void
+  panel?: ReactNode
 }) {
-  return <ThemeNavigationBranch link={link} inline={inline} onNavigate={close}>
+  return <ThemeNavigationBranch link={link} inline={inline} onNavigate={close} panelClassName={panel ? 'nova-branch-deck' : undefined} panelContent={panel}>
     {link.href === '#' ? (link.children?.length ? null : <span className="nova-nav-label">{link.label}</span>)
       : <Link className="nova-nav-link" href={link.href} title={inline ? undefined : link.label} aria-current={currentFor(path, link.href)} onClick={close}>
         {link.icon && <span className="nova-nav-icon" aria-hidden="true"><ThemeNavigationIcon name={link.icon} size={17} /></span>}
