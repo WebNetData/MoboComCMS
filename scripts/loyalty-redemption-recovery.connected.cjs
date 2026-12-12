@@ -1,6 +1,7 @@
 // Real PostgreSQL customer-club ledger and wallet. The recovery only sees this script's members; settings and the inbox are test doubles.
 // LOYALTY_REVERSAL_BASELINE=<git ref> runs the marketing service of that revision for the refund-reversal part, to show the fault there.
-const assert = require('node:assert/strict'), fs = require('node:fs'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), {PrismaClient} = require('@prisma/client')
+const marketingSource = require('./connected-marketing-source.cjs')
 const prisma = new PrismaClient(), seed = `loyalty-redeem-${Date.now()}`, baseline = process.env.LOYALTY_REVERSAL_BASELINE
 const state = {ids: [], pointValueToman: 10, failWalletFor: 0, gate: null}
 // `gate`: a reader of one order's entries is held after its read until a second reader has read too (or 400 ms pass), the state two
@@ -20,19 +21,13 @@ const mocksFor = db => ({
 /** The marketing service on its own connection. */
 function instance(client = new PrismaClient()) {
  if (!clients.includes(client)) clients.push(client)
- const mocks = mocksFor(wrap(client)), cache = new Map()
- return file => load(file, mocks, cache)
-}
-function load(file, mocks, cache) {
- if (cache.has(file)) return cache.get(file).exports
- const mod = {exports: {}}; cache.set(file, mod)
- new Function('require', 'module', 'exports', ts.transpileModule(baseline && file === 'src/modules/store/server/marketing.ts' ? execFileSync('git', ['show', `${baseline}:${file}`], {encoding: 'utf8', maxBuffer: 1 << 26}) : fs.readFileSync(file, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
-  if (name === '@/modules/wallet/server/wallet') {const real = load('src/modules/wallet/server/wallet.ts', mocks, cache); return {...real, moveWallet: async input => input.userId === state.failWalletFor ? {ok: false, message: 'wallet unavailable'} : real.moveWallet(input)}}
-  if (Object.hasOwn(mocks, name)) return mocks[name]
-  if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', mocks, cache)}
-  return require(name)
- }, mod, mod.exports)
- return mod.exports
+ const mocks = mocksFor(wrap(client))
+ const load = marketingSource(mocks, baseline)
+ const real = load('src/modules/wallet/server/wallet.ts')
+ mocks['@/modules/wallet/server/wallet'] = {
+  ...real, moveWallet: async input => input.userId === state.failWalletFor ? {ok: false, message: 'wallet unavailable'} : real.moveWallet(input),
+ }
+ return load
 }
 const minutes = n => new Date(Date.now() - n * 60_000)
 // --- refunds take back an order's points: never more than it earned, however the refunds arrive

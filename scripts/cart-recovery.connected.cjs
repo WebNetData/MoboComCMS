@@ -1,12 +1,12 @@
 // Real PostgreSQL abandoned-cart reminders; settings, inbox and cart pricing are isolated.
 // The run uses a clock far in the future, so carts that already exist in the database are out of its window.
-const assert = require('node:assert/strict'), fs = require('node:fs'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), {PrismaClient} = require('@prisma/client')
+const marketingSource = require('./connected-marketing-source.cjs')
 const db = new PrismaClient(), seed = `cart-recovery-${Date.now()}`, now = new Date('2100-01-01T12:00:00Z')
 const baseline = process.env.CART_RECOVERY_BASELINE
 const settings = {enabled: true, steps: [{afterHours: 1, message: 'first'}, {afterHours: 24, message: 'second', couponCode: 'BACK10'}], minValueToman: 0, maxAgeDays: 7}
 const inbox = [], state = {failInboxFor: 0, failViewFor: 0}
 // CART_RECOVERY_BASELINE=<git ref> runs the marketing service of that revision to reproduce the old behaviour.
-const source = file => baseline && file === 'src/modules/store/server/marketing.ts' ? execFileSync('git', ['show', `${baseline}:${file}`], {encoding: 'utf8'}) : fs.readFileSync(file, 'utf8')
 const mocks = {
  '@/platform/database/prisma': {db},
  '@/platform/config/env': {authSecret: 'test-only'},
@@ -24,16 +24,7 @@ const mocks = {
   return {currency: 'IRT', itemsTotal: rows.reduce((sum, row) => sum + row.product.price * row.quantity, 0), lines: rows.map(row => ({name: row.product.name, issue: ''}))}
  }},
 }
-function load(file, cache = new Map()) {
- if (cache.has(file)) return cache.get(file).exports
- const mod = {exports: {}}; cache.set(file, mod)
- new Function('require', 'module', 'exports', ts.transpileModule(source(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
-  if (Object.hasOwn(mocks, name)) return mocks[name]
-  if (name.startsWith('@/')) {const base = `src/${name.slice(2)}`; return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '/index.ts', cache)}
-  return require(name)
- }, mod, mod.exports)
- return mod.exports
-}
+const load = marketingSource(mocks, baseline)
 const hoursAgo = hours => new Date(now.getTime() - hours * 3_600_000)
 let product
 async function abandoned(name, hours, reminderCount = 0) {
