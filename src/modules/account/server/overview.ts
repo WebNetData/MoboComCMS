@@ -1,4 +1,5 @@
 import { db } from '@/platform/database/prisma'
+import { openSupportTickets, pendingDeliveries, unreadAlerts } from './activity-counts'
 import { getModuleStates } from '@/extensions/server/modules'
 import { legacyNumber, normalizeCurrency } from '@/shared/money'
 import { invoiceSubject } from '@/modules/billing/domain/invoice-subject'
@@ -35,8 +36,8 @@ export async function accountOverview(userId: number, now = new Date()) {
     db.walletAccount.findMany({ where: { userId }, select: { currency: true, balanceMinor: true } }),
     db.invoice.findMany({ where: { userId, status: 'UNPAID' }, select: { totalMinor: true, walletAppliedMinor: true, currency: true } }),
     db.userNotification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, titleFa: true, bodyFa: true, href: true, readAt: true, createdAt: true, kind: true } }),
-    db.userNotification.count({ where: { userId, readAt: null } }),
-    db.ticket.count({ where: { userId, status: { in: ['OPEN', 'PENDING'] } } }).catch(() => 0),
+    unreadAlerts(userId),
+    openSupportTickets(userId).catch(() => 0),
   ])
   if (!user) return null
 
@@ -66,7 +67,7 @@ export async function accountOverview(userId: number, now = new Date()) {
 
   // Orders (store workflow when the store is on; any order otherwise)
   const orders = await db.order.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 4, select: { id: true, meta: true, status: true, createdAt: true, currency: true, totalMinor: true, productDelivery: { select: { status: true } }, lines: { select: { name: true, image: true }, take: 3 }, product: { select: { name: true, image: true } }, plan: { select: { name: true } } } }).catch(() => [])
-  const inProgress = await db.order.count({ where: { userId, status: 'PAID', productDelivery: { status: { in: ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED'] } } } }).catch(() => 0)
+  const inProgress = await pendingDeliveries(userId).catch(() => 0)
 
   // Community
   const community = on('community') ? await (async () => {

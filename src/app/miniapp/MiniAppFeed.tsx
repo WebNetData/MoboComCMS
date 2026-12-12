@@ -18,7 +18,8 @@ export { miniAppHref } from '@/modules/site/domain/miniapp-navigation'
 export default function MiniAppFeedView({ explore = false }: { explore?: boolean }) {
   const { data: feed, loading, error, retry } = useMiniAppResource<MiniAppFeed>('/api/public/miniapp-feed')
   if (loading || error || !feed) return <MiniAppReadState error={error} retry={retry} />
-  return <>{feed.discover && <MiniAppDiscover data={feed.discover} explore={explore} />}<div className="tg-feed">{feed.sections.map(section => <FeedSection key={section.id} section={section}/>)}</div></>
+  const sections = <div className="tg-feed">{feed.sections.map(section => <FeedSection key={section.id} section={section}/>)}</div>
+  return feed.discover ? <MiniAppDiscover data={feed.discover} explore={explore}>{sections}</MiniAppDiscover> : sections
 }
 
 function FeedSection({ section }: { section: MiniAppFeedSection }) {

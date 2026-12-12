@@ -1,3 +1,11 @@
+## Store purchase surface, Telegram and SEO — 2026-12-12
+
+Same checkout and branch as the SMS work below. See [Telegram Mini App handoff](../docs/agent/handoffs/TELEGRAM_MINIAPP.md) for the buyer panel, Mini App account and search, main bot navigation, metadata, local preview, test evidence and rollout limitations. The production build passed locally. No publication or deployment.
+
+## Bank SMS parsing — 2026-12-12
+
+Continue in `.mobocom/bank-sms-patterns` on `fix/bank-sms-patterns` from `5f4d7a9a`. Mellat, Mehr Iran and Melli formatting, provisional Refah, replay parity and admin diagnostics are covered in [the Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md). Synthetic checks passed including 83 Node tests, 22 connected Pay checks, upgrade and isolated Edge. The actual failed wire body and a verified Refah shape remain unavailable. Local preview only.
+
 ## Nova controls and shared Cloud address — 2026-12-12
 
 Continuing in `.mobocom/nova-atelier` on `feat/nova-journal-controls`.

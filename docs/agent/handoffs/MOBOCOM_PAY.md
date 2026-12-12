@@ -1,3 +1,24 @@
+## Combined storefront and Telegram verification — 2026-12-12
+
+The new BuyBox quantity wrapper and icons preserve the same limit, disabled state, add-to-cart and direct checkout handlers. Account activity counts are read-only and use the authenticated user. Telegram inline navigation has no checkout callbacks. See [the Telegram handoff](TELEGRAM_MINIAPP.md) for private chat, SEO and browser evidence. The final combined source passed all 22 connected Pay checks and the separate historical pay-center-upgrade check in isolated PostgreSQL after the production build. No live payment or deployment.
+
+## SMS Forwarder bank formatting — 2026-12-12
+
+Branch `fix/bank-sms-patterns` starts at `5f4d7a9a`. The 19:40 Mellat rejection happened before matching. The supplied Mellat, Mehr Iran and Melli layouts all parsed on that baseline with ordinary line breaks. With literal escaped line breaks or direction marks beside the lines, all three returned `NO_UNIQUE_MATCH`. The original received body was unavailable. These reproductions document possible causes, not a reconstruction of that request. Only synthetic identifiers appear in tests.
+
+The shared parser recognizes bounded, full-message variants for the saved IRR/Jalali presets without a custom debit template. Preserve exact custom rules, both Melli transfer spellings, leading account zeros, the credit indicators, balance boundaries, source authentication and unique account checks. A tentative Refah example needs verification against a bank sample before activation. A preset change in the editor clears processing and verification until the operator rechecks them. No configuration or database migration.
+
+Review pass covered the raw identity lookup before parsing, equivalent Forwarder identities in diagnosis and intake, and the receiving account fingerprint. The existing matcher, permanent amount reservation, invoice window and settlement writes are unchanged. Replaying a previously rejected event must not reopen it. New fixed error labels distinguish literal placeholders, encoded text, absent labels and joined fields without capturing a body. For any further mismatch, compare the actual forwarded field with the phone text privately. Review prior rejections manually using bank evidence. Replace previously disclosed source credentials and update the phone configuration.
+
+Executed locally on the changed tree
+
+- `node --test scripts/payments-sms.test.cjs scripts/payments-mellat.test.cjs scripts/pay-routing.test.cjs scripts/pay-bot.test.cjs` passed 83/83 on isolated Linux Node 22, including both TLS tests skipped on Windows.
+- PostgreSQL 17 with a non-superuser on an isolated network passed `npm run deploy:migrate`, `npm run test:pg -- pay-bale-collection`, all 22 checks in `npm run test:pay` and `npm run test:pg -- pay-center-upgrade` on a separate database. Synthetic HTTP requests cover all four presets, wrong accounts, additional text, exact candidate checks, replay, one wallet credit and existing race tests.
+- TypeScript with the local generated client and `scripts/check-{architecture,money-schema,money-ui,security}.mjs` passed. React Doctor scoped to the two changed TSX files reported complexity and default-array warnings in SmsSources and incomplete maintainability coverage.
+- Edge with the actual admin components and fixture API responses passed preset selection, amount preview, Refah warning, placeholder diagnostics and payload clearing. Scoped axe checks and select bounds passed at 390 and 1280 px. The local mobocom-app overlay used just these changes over its older known Git versions, verified by hashes and four parser checks. No live SMS, real funds, production changes or signed-in end-to-end administration test.
+
+Rollback by reverting the source changes and disabling unverified sources. Preserve all notice and settlement rows.
+
 ## Merchant destination cards and account removal — 2026-12-12
 
 The merchant detail view starts with terminals. Each terminal can inherit platform routing or select an eligible card. The same gateway allowlists and shared account pool apply to manual transfers. The payment keeps its original bank reference. An unavailable pinned card blocks that transfer method until the operator explicitly switches or clears it. Legacy automatic-only destinations without a card retain their existing separate manual route while active. Manager confirmation and the audit note are collected together.

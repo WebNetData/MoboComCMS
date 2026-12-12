@@ -1,6 +1,7 @@
 import type { AccountTerms, PurchaseInfo, PurchaseProductContext } from '@/modules/store/domain/purchase-info'
 import { activationGuidesForPurchase, inferPurchaseIncludes } from '@/modules/store/domain/purchase-info'
 import styles from './PurchasePromise.module.css'
+import { StoreIcon } from './StoreIcons'
 
 const labels = {
   FILE: ['فایل دیجیتال', 'Digital files'], ACCOUNT: ['حساب کاربری', 'Account'], CODE: ['کد دیجیتال', 'Digital code'],
@@ -67,7 +68,7 @@ export default function PurchasePromise({ info, product, isFa = true }: { info: 
   const format = info.format === 'AUTO' ? null : labels[info.format]
   const title = isFa ? 'چه چیزی دریافت می‌کنید؟' : 'What will you receive?'
   return <section className={styles.card} aria-labelledby="purchase-promise-title" dir={isFa ? 'rtl' : 'ltr'}>
-    <h2 id="purchase-promise-title">{title}</h2>
+    <h2 id="purchase-promise-title"><StoreIcon name="box" size={20} />{title}</h2>
     {format && <p className={styles.format}><span>{isFa ? 'نوع دریافت' : 'Delivery type'}</span><b>{format[isFa ? 0 : 1]}</b></p>}
     {includes.length > 0 && <ul>{includes.map((item, index) => <li key={`${index}:${item}`}>{item}</li>)}</ul>}
     {info.preparationHours > 0 && <p className={styles.detail}><b>{isFa ? 'زمان آماده‌سازی' : 'Preparation time'}</b><span>{isFa ? `حداکثرِ اعلام‌شده ${info.preparationHours.toLocaleString('fa-IR')} ساعت` : `Stated estimate: ${info.preparationHours.toLocaleString('en-US')} hours`}</span></p>}

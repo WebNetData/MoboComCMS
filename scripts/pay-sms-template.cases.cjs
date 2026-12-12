@@ -129,3 +129,60 @@ test('forwarded SMS identity normalizes text while isolating sources, banks and 
   assert.equal(fromEnvelope(envelope), fromEnvelope({ ...envelope, token: 'second', time: 'new', version: 2 }))
   assert.deepEqual(JSON.parse(identity).slice(0, 3), ['SMS_FORWARDER_V1', 'source-a', 'bank-a'])
 })
+test('bank preset formatting survives the Forwarder JSON boundary with one stable identity', () => {
+  const { decodeForwardedSms } = require('./connected-source-loader.cjs')()('src/modules/billing/server/pay/sms/forwarder.ts')
+  const examples = [
+    ['bankmellat', 'حساب0012345678 واریز790,450 مانده25,617,142 05/09/21-12:39',
+      'بانک ملت\\r\\nحساب: \u200e0012345678\\nواريز: ۷۹۰٬۴۵۰ ریال\\nمانده:25,617,142\\n05/09/21 - 12:39'],
+    ['bankmehriran', '0012345678 790,450+ 1405/9/21-7:01 مانده:0',
+      'بانک قرض الحسنه مهر ایران\n0012345678\\n790,450 +\u200f 1405/9/21 - 7:01 مانده : 0'],
+    ['bankmeli', 'بانک ملی ایران انتقالی:790,450+ حساب:0012345678 مانده:999 0921-12:39',
+      'بانك ملي ايران\\nانتقالي : 790,450 +\\nحساب : 0012345678\\nمانده : 999\\n0921 - 12:39'],
+    ['bankrefah', 'بانک رفاه حساب:0012345678 واریز:790,450 مانده:999 05/09/21-12:39',
+      'بانک رفاه کارگران\nحساب: 0012345678\nواریز: 790,450 ریال\nمانده: 999\n05/09/21 - 12:39'],
+  ]
+  for (const [bank, plain, styled] of examples) {
+    const preset = smsBankPresets.find(item => item.bankCode === bank)
+    assert.ok(preset, bank)
+    const expected = parseSmsTemplate(preset, plain)
+    assert.equal(expected.ok, true, bank)
+    assert.equal(expected.notice.amountRial, '790450')
+    assert.equal(expected.notice.accountNumber, '0012345678')
+    const wire = decodeForwardedSms('fixture', Buffer.from(JSON.stringify({ bank, sms: styled, token: 'fixture' })))
+    assert.deepEqual(parseSmsTemplate(preset, wire.message), expected, bank)
+    assert.equal(canonicalForwardedSmsIdentity('fixture', bank, styled, preset), forwardedSmsIdentity('fixture', bank, plain), bank)
+    assert.deepEqual(parseSmsTemplate(preset, plain.replaceAll(' ', '\\n')), expected)
+    assert.equal(parseSmsTemplate({ ...preset, creditTemplate: 'X ' + preset.creditTemplate }, styled).ok, false)
+    for (const bad of [styled + '\n' + plain, 'رمز ' + styled, styled + ' برداشت', plain.replace('790,450', '79\u200e0450'),
+      plain.replace('790,450', '790\\n450'), plain.replace('790,450', '79,0450'), plain.replace('790,450', '790,450-'),
+      plain.replace('790,450', '790,450 تومان'), plain.replace('790,450', '0'), plain.replace('مانده', 'برداشت'),
+      plain.replace('0012345678', '0012 345678'), plain.replace('790,450', '790,450 123'), plain.replace(/-\d+:/, '-25:')]) {
+      assert.equal(parseSmsTemplate(preset, bad).ok, false, bank)
+    }
+  }
+})
+test('unsubstituted sms is distinguished from a bank pattern mismatch', () => {
+  assert.deepEqual(parseSmsAmount(smsBankPresets[0], '{msg}'), { ok: false, code: 'UNRESOLVED_PLACEHOLDER' })
+  assert.deepEqual(parseSmsAmount(smsBankPresets[0], '%D8%AD%D8%B3'), { ok: false, code: 'ENCODED_SMS' })
+  assert.deepEqual(parseSmsAmount(smsBankPresets[0], 'حساب12345 واریز100'), { ok: false, code: 'BALANCE_LABEL_MISSING' })
+  assert.deepEqual(parseSmsAmount(smsBankPresets[0], 'حساب12345واریز100مانده99905/09/21-19:40'), { ok: false, code: 'JOINED_FIELDS' })
+  for (const suffix of ['999 05/13/30-19:40', '999 05/09/31-19:40', '9,99 05/09/21-19:40'])
+    assert.equal(parseSmsAmount(smsBankPresets[0], 'حساب12345 واریز100 مانده' + suffix).ok, false)
+})
+test('reported shapes keep exact account, amount, date and time after transport formatting', () => {
+  for (const [bankCode, text, accountNumber, amountRial, date, time] of [
+    ['bankmellat', 'حساب0012345678\nواریز662,270\nمانده47,111,222\n05/09/21-19:40', '0012345678', '662270', '05/09/21', '19:40'],
+    ['bankmehriran', '123456789012345678  \n2,000,000+\n1405/9/21-16:31\nمانده:117,000,000', '123456789012345678', '2000000', '1405/9/21', '16:31'],
+    ['bankmeli', 'بانك ملي ايران\nانتقال:2,000,000+\nحساب:00123\nمانده:143,111,222\n0910-21:57', '00123', '2000000', '0910', '21:57'],
+  ]) {
+    const preset = smsBankPresets.find(p => p.bankCode === bankCode)
+    for (const split of ['\n', '\r\n', '\\r\\n', '\\n', '<br />', '\u200f\n\u200e']) {
+      const variant = text.replaceAll('\n', split)
+      assert.deepEqual(parseSmsTemplate(preset, variant), { ok: true, notice: { accountNumber, amountRial, date, time, direction: 'CREDIT', kind: 'SMS_TRANSFER' } })
+      assert.equal(canonicalForwardedSmsIdentity('src', bankCode, variant, preset), forwardedSmsIdentity('src', bankCode, text))
+    }
+    const escaped = text.replaceAll('\n', '\\n')
+    for (const override of [{ debitTemplate: 'برداشت {amount}' }, { unit: 'IRT' }, { calendar: 'GREGORIAN' }])
+      assert.equal(parseSmsTemplate({ ...preset, ...override }, escaped).ok, false)
+  }
+})

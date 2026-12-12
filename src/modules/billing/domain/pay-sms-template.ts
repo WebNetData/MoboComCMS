@@ -1,4 +1,6 @@
 import { latinDigits } from '@/shared/text/digits'
+import { alternateMelliTemplate, presetBankText, unmatchedSmsCode } from './pay-sms-presets'
+export { smsBankPresets } from './pay-sms-presets'
 
 export type SmsTemplateConfig = { bankCode: string; sender: string; creditTemplate: string; debitTemplate: string; unit: 'IRR' | 'IRT'; calendar: 'JALALI' | 'GREGORIAN' }
 type Token = 'amount' | 'account' | 'reference' | 'date' | 'time' | 'ignore'
@@ -29,10 +31,12 @@ function withoutLtrFormatting(value: string): string | null {
   return openedAt === -1 ? output : null
 }
 /** Parse/fingerprint normalization is separate from the immutable legacy Forwarder wire identity. */
-export function canonicalSmsBankText(text: string): string | null {
+export function canonicalSmsBankText(text: string, template?: SmsTemplateConfig): string | null {
   if (typeof text !== 'string' || text.length > 4096) return null
   const plain = withoutLtrFormatting(text)
-  return plain === null || forbiddenSmsCharacter.test(plain) ? null : normalized(plain)
+  if (plain === null || forbiddenSmsCharacter.test(plain)) return null
+  const message = normalized(plain)
+  return template ? presetBankText(template, message) ?? message : message
 }
 /** Bounded diagnostic facts only; never return the message or its financial fields. */
 export function invalidSmsCodePoints(text: string): string[] {
@@ -64,15 +68,6 @@ export function normalizeSmsTemplate(input: unknown): SmsTemplateConfig {
   return { bankCode: value.bankCode, sender: value.sender, creditTemplate, debitTemplate, unit: value.unit, calendar: value.calendar }
 }
 
-const preset = (bankCode: string, creditTemplate: string): SmsTemplateConfig => ({ bankCode, sender: bankCode, creditTemplate, debitTemplate: '', unit: 'IRR', calendar: 'JALALI' })
-const melliCreditTemplate = 'بانک ملی ایران انتقالی:{amount}+ حساب:{account} مانده:{ignore} {date}-{time}'
-const melliLegacyCreditTemplate = 'بانک ملی ایران انتقال:{amount}+ حساب:{account} مانده:{ignore} {date}-{time}'
-export const smsBankPresets: SmsTemplateConfig[] = [
-  preset('bankmellat', 'حساب{account} واریز{amount} مانده{ignore} {date}-{time}'),
-  preset('bankmehriran', '{account} {amount}+ {date}-{time} مانده:{ignore}'),
-  preset('bankmeli', melliCreditTemplate),
-]
-
 function match(template: string, message: string): Partial<Record<Token, string>> | null {
   const order: Token[] = [], pieces = template.split(/(\{(?:amount|account|reference|date|time|ignore)\})/g)
   const pattern = pieces.map(piece => {
@@ -88,16 +83,14 @@ type SmsNotice = { amountRial: string; accountNumber?: string; transferReference
 export function parseSmsTemplate(config: SmsTemplateConfig, text: string): { ok: true; notice: SmsNotice } | { ok: false; code: string } {
   let checked: SmsTemplateConfig
   try { checked = normalizeSmsTemplate(config) } catch { return { ok: false, code: 'INVALID_CONFIG' } }
-  const message = canonicalSmsBankText(text)
-  if (message === null) return { ok: false, code: 'INVALID_MESSAGE' }
-  const configuredPreset = checked.bankCode === 'bankmeli' &&
-    (checked.creditTemplate === melliCreditTemplate || checked.creditTemplate === melliLegacyCreditTemplate)
-  // Both spellings occur in this bank format. Keep existing saved presets
-  // working without broadening any administrator-defined template.
-  const alternate = checked.creditTemplate === melliCreditTemplate ? melliLegacyCreditTemplate : melliCreditTemplate
-  const credit = match(checked.creditTemplate, message) ?? (configuredPreset ? match(alternate, message) : null)
+  const plain = canonicalSmsBankText(text)
+  if (plain === null) return { ok: false, code: 'INVALID_MESSAGE' }
+  const message = presetBankText(checked, plain)
+  if (message === null) return { ok: false, code: unmatchedSmsCode(checked, plain) }
+  const alternate = alternateMelliTemplate(checked)
+  const credit = match(checked.creditTemplate, message) ?? (alternate ? match(alternate, message) : null)
   const debit = checked.debitTemplate ? match(checked.debitTemplate, message) : null
-  if (!!credit === !!debit) return { ok: false, code: 'NO_UNIQUE_MATCH' }
+  if (!!credit === !!debit) return { ok: false, code: credit ? 'NO_UNIQUE_MATCH' : unmatchedSmsCode(checked, message) }
   const value = (credit || debit)!, raw = value.amount!
   if (!/^(?:[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+|[1-9][0-9]{0,2}(?:٬[0-9]{3})+)$/.test(raw)) return { ok: false, code: 'INVALID_AMOUNT' }
   const amount = BigInt(raw.replace(/[,٬]/g, '')) * (checked.unit === 'IRT' ? 10n : 1n)
