@@ -1407,6 +1407,9 @@
     },
     "1.7.43": {
       "migrations": []
+    },
+    "1.7.44": {
+      "migrations": []
     }
   },
   "unreleased": []
