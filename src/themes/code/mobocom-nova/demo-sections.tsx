@@ -109,11 +109,11 @@ export default function Collection({ section, site, data, locale }: SectionProps
     case 'posts':
       return visible('/blog', data) && data.posts.length > 0 ? <section className="nv-slice" id="mag" aria-labelledby="mag-title"><div className="nv-width">
         <Heading id="mag" section={section} locale={locale} action={<Arrow href="/blog">{fa ? 'همهٔ مطالب مجله' : 'All magazine articles'}</Arrow>} />
-        <div className="nv-journal">{data.posts.slice(0, 5).map((post, index) => <Link className="nv-story" key={post.id} href={`/blog/${post.slug}`}>
+        <div className="nv-journal">{data.posts.slice(0, 5).map((post, index) => <Link className="nv-story" key={post.id} href={post.translatedPath || `/blog/${post.slug}`} translate={post.translatedPath ? 'no' : undefined}>
           <div className="nv-cover"><Image src={themeImage(post.cover, index ? 240 : 720)} icon="book" /></div>
           <div className="mbody">
             {post.category && <small>{fa ? post.category.name : post.category.nameEn || post.category.name}</small>}
-            <h3>{fa ? post.title : post.titleEn || post.title}</h3><p>{fa ? post.excerpt : post.excerptEn || post.excerpt}</p>
+            <h3>{fa ? post.title : post.titleEn || post.title}</h3><p>{fa ? post.excerpt : post.translatedPath ? post.excerptEn : post.excerptEn || post.excerpt}</p>
             <div className="rt"><time dateTime={post.publishedAt.toISOString()}>{post.publishedAt.toLocaleDateString(locale)}</time></div>
           </div>
         </Link>)}</div>

@@ -34,6 +34,14 @@ export function useLanguageLinks() {
   }, [pathname, article, edition])
 }
 
+export function writeTranslation(target: string) {
+  const value = target ? `/fa/${target}` : ''
+  const expires = target ? '' : ';expires=Thu, 01 Jan 1970 00:00:00 GMT'
+  const host = window.location.hostname
+  // Google reads the cookie on the host and on the parent domain; clear/set both.
+  for (const domain of ['', `;domain=${host}`, host.includes('.') ? `;domain=.${host.split('.').slice(-2).join('.')}` : '']) document.cookie = `googtrans=${value};path=/${domain}${expires}`
+}
+
 export function goToLanguage(path: string) {
   if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return
   const url = new URL(path, location.origin)

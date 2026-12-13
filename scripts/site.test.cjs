@@ -275,6 +275,7 @@ test('translation scope excludes private pages and signed-in documents', () => {
   assert.equal(translationRequestScope('/blog', 'mc_preview=1'), 'private')
   assert.equal(translationRequestScope('/blog', '', true), 'private')
   assert.deepEqual(offeredTranslationLanguages('fa,en, en,zh-CN,not valid'), ['en', 'zh-CN'])
+  assert.deepEqual(offeredTranslationLanguages('FA، EN, en,ar,zh-cn, zh-CN'), ['en', 'ar', 'zh-CN'])
 })
 
 test('active translation uses a new document for internal navigation only', () => {

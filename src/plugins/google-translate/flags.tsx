@@ -31,6 +31,15 @@ function UnionJack({ id }: { id: string }) {
 }
 
 const FLAGS: Record<string, (id: string) => ReactNode> = {
+  uk: () => rows(['#0057b7', '#ffdd00']),
+  pl: () => rows(['#fff', '#dc143c']),
+  id: () => rows(['#e70011', '#fff']),
+  sv: () => <><rect width={W} height={H} fill="#006aa7"/><path d="M11 0v20M0 10h30" stroke="#fecc02" strokeWidth="3.5"/></>,
+  bn: () => <><rect width={W} height={H} fill="#006a4e"/><circle cx="13.5" cy="10" r="6" fill="#f42a41"/></>,
+  he: () => <><rect width={W} height={H} fill="white"/><path d="M0 3h30M0 17h30" stroke="#0038b8" strokeWidth="2"/><path d="M15 5l4.3 7.5h-8.6ZM15 15l4.3-7.5h-8.6Z" fill="none" stroke="#0038b8"/></>,
+  'zh-TW': () => <><rect width={W} height={H} fill="#fe0000"/><rect width="15" height="10" fill="#000095"/><circle cx="7.5" cy="5" r="2.5" fill="#fff"/></>,
+  ps: () => columns(['#000', '#d32011', '#007a36']),
+  ckb: () => <>{rows(['#ed2024','#fff','#278e43'])}<circle cx="15" cy="10" r="3" fill="#ffbf00"/></>,
   // Persian: Iran — green, white, red, the emblem in the middle and the bands' edges marked
   fa: () => <>{rows(['#239f40', '#fff', '#da0000'])}<path d="M15 7.4c-.9.8-1.4 1.6-1.4 2.6 0 1 .6 1.9 1.4 2.4.8-.5 1.4-1.4 1.4-2.4 0-1-.5-1.8-1.4-2.6Zm-2.2 1c-.6.5-.9 1.1-.9 1.7 0 1.1.9 2 2.2 2.3m3.1-4c.6.5.9 1.1.9 1.7 0 1.1-.9 2-2.2 2.3" fill="none" stroke="#da0000" strokeWidth=".7" strokeLinecap="round" /><path d="M0 6.4h30M0 13.6h30" stroke="#fff" strokeWidth=".5" strokeDasharray="1 .8" opacity=".9" /></>,
   en: (id) => <UnionJack id={id} />,
@@ -54,6 +63,7 @@ const FLAGS: Record<string, (id: string) => ReactNode> = {
 
 /** Native name of each language the widget offers (the menu's main label). */
 export const NATIVE_NAMES: Record<string, string> = {
+  uk: 'Українська', pl: 'Polski', id: 'Bahasa Indonesia', sv: 'Svenska', bn: 'বাংলা', he: 'עברית', ckb: 'کوردیی ناوەندی', 'zh-TW': '繁體中文',
   fa: 'فارسی', en: 'English', ar: 'العربية', tr: 'Türkçe', de: 'Deutsch', fr: 'Français', ru: 'Русский', es: 'Español', it: 'Italiano',
   'zh-CN': '中文', hi: 'हिन्दी', ur: 'اردو', az: 'Azərbaycan', ja: '日本語', ko: '한국어', pt: 'Português', nl: 'Nederlands', ku: 'Kurdî', ps: 'پښتو', tg: 'Тоҷикӣ',
 }
@@ -66,7 +76,7 @@ export const PERSIAN_NAMES: Record<string, string> = {
 /** A language's flag, or its code in a badge where a flag would not fit it. Decorative: the name beside it says which. */
 export function LanguageFlag({ code, className }: { code: string; className?: string }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const draw = FLAGS[code]
+  const draw = FLAGS[code] || FLAGS[Intl.getCanonicalLocales(code)[0]] || FLAGS[code.split('-')[0]]
   if (!draw) return <span className={`${className || ''} mc-flag-badge`} aria-hidden="true">{code.split('-')[0].slice(0, 2).toUpperCase()}</span>
   return <svg className={className} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">{draw(`f${id}`)}</svg>
 }

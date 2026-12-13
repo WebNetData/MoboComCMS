@@ -9,6 +9,7 @@
   "apiVersion": 1,
   "capabilities": ["ui", "settings"],
   "settings": [
+    { "key": "translate_gaps", "label": "پیشنهاد ترجمهٔ متن‌های بدون نسخهٔ انگلیسی برای مهمانان", "labelEn": "Offer translation of missing English text to guests", "type": "boolean", "public": true, "default": true },
     { "key": "languages", "label": "زبان‌ها (کد، با کاما)", "labelEn": "Languages (codes, comma separated)", "type": "text", "public": true, "default": "en,ar,tr,de,fr,ru,es,it,zh-CN,hi,ur,az", "description": "کدهای زبان گوگل، مثلاً en,ar,tr", "descriptionEn": "Google language codes, e.g. en,ar,tr" },
     { "key": "suggest", "label": "پیشنهاد خودکار به مرورگرهای غیرفارسی", "labelEn": "Suggest to non-Persian browsers", "type": "boolean", "public": true, "default": true }
   ],

@@ -18,6 +18,7 @@ async function publicProjection(row: Candidate) {
   const source = row.kind === 'pages' ? row.page : row.post
   if (!source || (row.kind === 'posts' && !await journalOpen()) || !await translationSourceIsPublic(source)) return null
   return {
+    sourceId: source.id,
     kind: row.kind, locale: row.locale, title: row.liveTitle, summary: row.liveSummary,
     slug: row.liveSlug, path: localizedPath(row.locale, row.kind, row.liveSlug),
     defaultPath: contentPath(row.kind === 'pages' ? 'page' : 'post', source.slug),
@@ -39,6 +40,19 @@ export const readLocalizedPublication = cache(async (kind: TranslationKind, loca
   const translations = await translationLinks(kind, row.translation.page?.id ?? row.translation.post!.id)
   return { ...entry, alternates: publicationAlternates(entry.defaultPath, { ...translations, [locale]: entry.path }),
     document: row.translation.liveDocument, id: row.translation.id, redirect: input !== entry.slug }
+})
+
+/** Match by source id, including featured stories older than the index window. */
+export const englishStoryCards = cache(async (ids: number[]) => {
+  const cards = new Map<number, { title: string; summary: string; path: string }>()
+  if (!ids.length) return cards
+  const rows = await db.contentTranslation.findMany({
+    where: { postId: { in: ids }, kind: 'posts', locale: 'en', publishedAt: { not: null } }, select: projection,
+  }).catch(() => [])
+  for (const entry of await Promise.all(rows.map(publicProjection))) {
+    if (entry) cards.set(entry.sourceId, { title: entry.title, summary: entry.summary, path: entry.path })
+  }
+  return cards
 })
 
 export const translationLinks = cache(async (kind: TranslationKind, id: number): Promise<Record<string, string>> => {

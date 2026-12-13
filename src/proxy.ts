@@ -255,7 +255,10 @@ export async function proxy(req: NextRequest) {
       }
     }
     if (!publication && /^\/(?:p\/[^/]+|blog(?:\/[^/]+)?)$/.test(canonicalPath)) headers.set(PUBLICATION_LOCALE_HEADER, 'fa')
-    if (!publication && !englishView && !redirected && !headers.has('x-maintenance-preview') && !headers.has('x-site-maintenance')) {
+    // Only shared English views can contain untranslated public source text.
+    // A published article or page is always served without the browser translator.
+    const sharedView = !publication || req.nextUrl.pathname === '/en' || req.nextUrl.pathname === '/en/blog'
+    if (sharedView && !redirected && !headers.has('x-maintenance-preview') && !headers.has('x-site-maintenance')) {
       const privateRequest = req.headers.has('authorization') || req.nextUrl.searchParams.get('chat') === '1'
       const scope = translationRequestScope(canonicalPath, req.headers.get('cookie') || '', privateRequest)
       headers.set(TRANSLATION_SCOPE_HEADER, scope)

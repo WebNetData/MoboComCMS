@@ -1,3 +1,4 @@
+import { englishLabel } from '../../../i18n/navigation-labels'
 import { local, translate, type SiteConfig, type SiteLink } from './types'
 
 export const MENU_DEPTH = 5
@@ -16,7 +17,8 @@ export function filterMenu(links: SiteLink[], allowed: (link: SiteLink) => boole
 }
 
 export function localizeMenu(links: SiteLink[], locale: string): PublicMenuLink[] {
-  return links.filter(link => link.enabled !== false).map(link => ({ id: link.id, href: link.href, label: translate(link.label, locale), ...(link.icon !== undefined ? { icon: link.icon } : {}), ...(link.menuDisplay ? { menuDisplay: link.menuDisplay } : {}), ...(link.menuColumns ? { menuColumns: link.menuColumns } : {}), ...(link.description ? { description: translate(link.description, locale) } : {}), ...(link.children ? { children: localizeMenu(link.children, locale) } : {}) }))
+  const caption = (text: SiteLink['label']) => locale === 'en' && !text.en?.trim() ? englishLabel(text.fa) : translate(text, locale)
+  return links.filter(link => link.enabled !== false).map(link => ({ id: link.id, href: link.href, label: caption(link.label), ...(link.icon !== undefined ? { icon: link.icon } : {}), ...(link.menuDisplay ? { menuDisplay: link.menuDisplay } : {}), ...(link.menuColumns ? { menuColumns: link.menuColumns } : {}), ...(link.description ? { description: caption(link.description) } : {}), ...(link.children ? { children: localizeMenu(link.children, locale) } : {}) }))
 }
 
 export function flattenMenu(links: PublicMenuLink[]): PublicMenuLink[] {

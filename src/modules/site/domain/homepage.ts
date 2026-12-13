@@ -17,6 +17,7 @@ export interface LandingCategory {
 }
 
 export interface LandingPost {
+  translatedPath?: string
   id: number
   slug: string
   title: string

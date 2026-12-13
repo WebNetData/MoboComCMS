@@ -215,10 +215,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const editions = storedLanguage ? await listLocalizedPublications(storedLanguage) : []
   const languageLinks = Object.fromEntries(editions.map(item => [item.defaultPath, item.path]))
   if (storedLanguage === 'en' || editions.some(item => item.kind === 'posts')) languageLinks[toPublicPath('/blog')] = '/' + storedLanguage + '/blog'
-  const scope = !studioPreview && !storedLanguage && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
+  const scope = !studioPreview && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
   const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
   const requestedTarget = translationTarget(translationCookie)
-  const target = offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
+  const allowWidget = !storedLanguage || (storedLanguage === requestedTarget && translation?.settings.translate_gaps !== false)
+  const target = allowWidget && offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
   const translated = scope === 'public' && target ? translatedDirection(translationCookie) : null
   const documentLanguage = languageTag(storedLanguage || (translated && target) || locale)
   const direction = dirOf(documentLanguage)

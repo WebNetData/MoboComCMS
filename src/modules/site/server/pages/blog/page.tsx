@@ -1,3 +1,4 @@
+import { englishLabel } from '@/i18n/navigation-labels'
 import Link from '@/components/AppLink'
 import { sectionName } from '@/modules/site/server/section-seo'
 import SiteHeader from '@/components/SiteHeader'
@@ -108,7 +109,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
   const categoryOf = (c: { id: number; name: string; nameEn: string; slug: string }): LionaCategory => {
     const root = rootOf(c.id) || c
     const index = Math.max(0, ordered.findIndex((r) => r.id === root.id))
-    return { id: c.id, name: isFa ? c.name : c.nameEn || c.name, slug: c.slug, color: CATEGORY_COLORS[index % CATEGORY_COLORS.length], count: rootCounts.get(c.id) || 0, href: browseUrl(c.slug, 1) }
+    return { id: c.id, name: isFa ? c.name : c.nameEn || englishLabel(c.name), slug: c.slug, color: CATEGORY_COLORS[index % CATEGORY_COLORS.length], count: rootCounts.get(c.id) || 0, href: browseUrl(c.slug, 1) }
   }
   const fmt = (d: Date) => new Date(d).toLocaleDateString(isFa ? 'fa-IR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })
   const story = (post: Story): LionaStory => {
@@ -132,7 +133,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
     fa: isFa, section, total, search: searchForm, empty: t.noPosts, order: railOrder(settings.rails),
     topics: [
       { href: browseUrl('', 1), label: t.allCategories, active: !category },
-      ...ordered.map(c => ({ href: browseUrl(c.slug, 1), label: isFa ? c.name : c.nameEn || c.name, active: c.slug === category })),
+      ...ordered.map(c => ({ href: browseUrl(c.slug, 1), label: isFa ? c.name : c.nameEn || englishLabel(c.name), active: c.slug === category })),
     ],
   }
   let body: React.ReactNode
@@ -184,7 +185,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
     }
     body = Journal ? <Journal {...journalProps} title={section} stories={stories} home={data} /> : stories.length ? <><LionaHome data={data} search={searchForm} order={railOrder(settings.rails)} /><section className="container lh-section"><div className="lh-archive-entry"><div><span className="lh-eyebrow">{isFa ? 'ادامهٔ خواندن' : 'Keep reading'}</span><h2>{isFa ? 'همهٔ نوشته‌ها، یک‌جا' : 'Every story, in one place'}</h2><p>{isFa ? `${total.toLocaleString('fa-IR')} مطلب در آرشیو مجله؛ از تازه‌ترین‌ها تا نوشته‌های قدیمی‌تر.` : `${total.toLocaleString('en-US')} stories in the journal archive.`}</p></div><Link href="/blog?page=1" className="lh-btn">{isFa ? 'مشاهدهٔ همهٔ مطالب' : 'Browse all stories'}<Icon name="arrow" size={18} /></Link></div></section></> : <div className="container lh-section"><div className="journal-empty"><p>{t.noPosts}</p></div></div>
   } else {
-    const listingTitle = currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || currentCategory.name) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : (isFa ? 'همهٔ مطالب مجله' : 'All stories')
+    const listingTitle = currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || englishLabel(currentCategory.name)) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : (isFa ? 'همهٔ مطالب مجله' : 'All stories')
     body = Journal ? <Journal {...journalProps} title={listingTitle} stories={listed.map(story)}
       pagination={total > 0 && <JournalPagination {...pagination} total={total} category={category} query={query} isFa={isFa} />} />
       : <div className="container lh-section lh-listing" id="journal-results">
@@ -192,7 +193,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
         <nav className="lh-crumbs" aria-label={isFa ? 'مسیر صفحه' : 'Breadcrumb'}>
           <ol>
             <li><Link href="/blog"><Icon name="grid" size={16}/><span>{section}</span></Link></li>
-            {currentCategory && <><li className="lh-crumb-separator" aria-hidden="true"><Icon name="arrow" size={13}/></li><li><span aria-current="page">{isFa ? currentCategory.name : currentCategory.nameEn || currentCategory.name}</span></li></>}
+            {currentCategory && <><li className="lh-crumb-separator" aria-hidden="true"><Icon name="arrow" size={13}/></li><li><span aria-current="page">{isFa ? currentCategory.name : currentCategory.nameEn || englishLabel(currentCategory.name)}</span></li></>}
           </ol>
         </nav>
         <h1>{listingTitle}</h1>
@@ -201,7 +202,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
       <div className="lh-toolbar is-inline">
         <nav className="lh-chips is-small" aria-label={isFa ? 'موضوعات مجله' : 'Journal topics'}>
           <Link href={browseUrl('', 1)} className={!category ? 'is-active' : ''}>{t.allCategories}</Link>
-          {ordered.map((c) => <Link key={c.id} href={browseUrl(c.slug, 1)} className={category === c.slug ? 'is-active' : ''} style={{ '--lh-c': categoryOf(c).color } as React.CSSProperties}>{isFa ? c.name : c.nameEn || c.name}</Link>)}
+          {ordered.map((c) => <Link key={c.id} href={browseUrl(c.slug, 1)} className={category === c.slug ? 'is-active' : ''} style={{ '--lh-c': categoryOf(c).color } as React.CSSProperties}>{isFa ? c.name : c.nameEn || englishLabel(c.name)}</Link>)}
         </nav>
         {searchForm}
       </div>
@@ -210,7 +211,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
     </div>
     const ancestry: number[] = []
     for (let node = currentCategory; node && !ancestry.includes(node.id); node = cats.find((c) => c.id === node!.parentId)) ancestry.push(node.id)
-    const heading = currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || currentCategory.name) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : section
+    const heading = currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || englishLabel(currentCategory.name)) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : section
     body = <ThemeFrame type="archive" locale={isFa ? 'fa' : 'en'} context={{ route: 'archive', archiveOf: 'posts', archiveCategoryIds: ancestry }} values={{ title: heading, excerpt: `${total.toLocaleString(isFa ? 'fa-IR' : 'en-US')} ${isFa ? 'مطلب' : 'stories'}`, url: browseUrl(category, 1) }}>{body}</ThemeFrame>
   }
 

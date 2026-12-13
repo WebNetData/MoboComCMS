@@ -192,12 +192,23 @@ test('every section name is managed in one place and shown everywhere', () => {
   assert.match(read('src/app/maintenance/page.tsx'), /sectionDisplayName\(entry\.plugin/)
 })
 
+test('English captions use saved translations, then the built-in label at each depth', () => {
+  const { localizeMenu } = loadSource('src/modules/site/config/menus.ts')
+  const items = [{ label: { fa: 'مجله', en: 'Editorial' }, href: '/blog', children: [
+    { href: '/blog?category=news', label: { fa: 'اخبار', en: '' }, description: { fa: 'تازه‌ترین مطالب', en: '' } },
+    { href: '/blog?category=hidden', label: { fa: 'آموزش', en: '' }, enabled: false },
+  ] }]
+  const [menu] = localizeMenu(items, 'en')
+  assert.equal(menu.label, 'Editorial')
+  assert.equal(menu.children.length, 1)
+  assert.equal(menu.children[0].label, 'News')
+  assert.equal(menu.children[0].description, 'Latest stories')
+  assert.equal(localizeMenu(items, 'fa')[0].children[0].label, 'اخبار')
+})
+
 test('menus and the cloud pages follow a renamed section without changing the saved menu', () => {
   const fs = require('node:fs'), path = require('node:path'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
-  const ts = require('typescript-api'), mod = { exports: {} }
-  const out = ts.transpileModule(read('src/modules/site/config/menus.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  new Function('exports', 'module', 'require', out)(mod.exports, mod, (n) => n === './types' ? { local: (fa, en) => ({ fa, en }), translate: (t) => t.fa } : require(n))
-  const { withSectionMenuNames: rename } = mod.exports
+  const { withSectionMenuNames: rename } = loadSource('src/modules/site/config/menus.ts')
   const L = (fa, en) => ({ fa, en })
   const site = { navigation: [{ href: '/cloud', label: L('موبوکام کلاد', 'MoboCom Cloud'), children: [{ href: '/dashboard/cloud', label: L('پنل موبوکام کلاد', 'Cloud dashboard') }, { href: '/domains', label: L('دامنه', 'Domains') }] }, { href: '/games', label: L('دنیای بازی', 'Games') }], footer: [{ href: '/hosting', label: L('موبوکام کلاد', 'MoboCom Cloud') }] }
   const sections = [{ id: 'hosting', bases: ['/cloud', '/hosting', '/servers', '/domains'], defaults: { fa: ['موبوکام کلاد'], en: ['MoboCom Cloud'] } }, { id: 'games', bases: ['/games'], defaults: { fa: ['گیم', 'بازی'], en: ['Games'] } }]

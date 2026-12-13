@@ -264,12 +264,16 @@ async function main() {
     assert.ok(await db.auditLog.count({ where: { targetType: 'content-translations', targetId: String(version.id), action: 'content.translation.publish' } }) === 2)
 
     let postVersion = await send('posts', article, journal, 'PATCH', draft, 201)
+    assert.equal((await published.englishStoryCards([article.id])).size, 0)
     postVersion = await send('posts', article, journal, 'PUT', { updatedAt: postVersion.updatedAt, document: document('English article') }, 200)
     await send('posts', article, journal, 'PATCH', { action: 'publish', updatedAt: postVersion.updatedAt, sourceVersion: postVersion.sourceVersion }, 200)
     assert.match((await published.readLocalizedPublication('posts', 'en', value)).document, /English article/)
+    assert.deepEqual((await published.englishStoryCards([article.id])).get(article.id),
+      { title: draft.title, summary: draft.summary, path: '/en/blog/' + value })
     await db.post.update({ where: { id: article.id }, data: { audienceGroups: '["restricted"]' } })
     assert.equal(await published.readLocalizedPublication('posts', 'en', value), null)
     assert.deepEqual(await published.listLocalizedPublications('en', 'posts'), [])
+    assert.equal((await published.englishStoryCards([article.id])).size, 0)
     assert.ok(!(await batchList('/api/admin/content-translations/batch?kind=posts&locale=es', journal)).items.some(item => item.id === article.id))
 
     assert.equal((await kits.GET(request('/api/admin/extension-developer/ocean'), kitContext('ocean'))).status, 403)

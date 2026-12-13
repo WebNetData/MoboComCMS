@@ -4,6 +4,13 @@
    its Persian name. Where a header carries it, the floating language button is not shown.
    ============================================================ */
 body:has(.mc-lang) .mc-translate { display: none; }
+.mc-lang-settings { grid-column: 1 / -1; min-inline-size: 0; border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
+.mc-lang-settings legend { padding-inline: 5px; font-weight: 700; }
+.mc-lang-settings p { margin-block: 0 12px; color: var(--muted); font-size: .85rem; }
+.mc-lang-settings > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,165px),1fr)); gap: 6px; }
+.mc-lang-settings > div > label { display: flex; align-items: center; gap: 9px; padding-inline: 10px; min-height: 44px; cursor: pointer; border: 1px solid var(--border); border-radius: 10px; }
+.mc-lang-settings label:has(input:checked) { background: color-mix(in srgb,var(--primary) 8%,transparent); }
+.mc-lang-settings input { width: 16px; height: 16px; accent-color: var(--primary); }
 .mc-lang-auto {
   display: block; inline-size: 100%; padding: 10px 8px; margin-block-start: 8px;
   background: transparent; border: 0; border-block-start: 1px solid var(--border);
@@ -11,15 +18,6 @@ body:has(.mc-lang) .mc-translate { display: none; }
 }
 .mc-lang-auto:is(:hover,:focus-visible) { text-decoration: underline; }
 
-.mc-native-choice {
-  position: relative; display: inline-flex; align-items: center; justify-content: center;
-  min-block-size: 40px; min-inline-size: 56px; padding-inline: 10px; gap: 5px;
-  border: 1px solid var(--border); border-radius: 999px;
-  background: var(--card); color: var(--text); font-size: .81rem; font-weight: 750;
-}
-.mc-native-choice:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
-.mc-native-choice select { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; min-width: 0; opacity: 0; cursor: pointer; }
-.mc-native-choice option { background: Canvas; color: CanvasText; }
 .mc-editions { padding-block: clamp(2rem, 5vw, 4rem); }
 .mc-editions ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap: 1.5rem; padding: 0; list-style: none; }
 .mc-editions li { border-block-start: 1px solid var(--border); padding-block-start: 1rem; overflow-wrap: break-word; }
@@ -39,64 +37,71 @@ html[dir="ltr"] .nv-header .nv-user { white-space: nowrap; }
 html[dir="ltr"] .nv-district .cn-hero-shade {
   background: linear-gradient(to top,#10091d 0%,#1e102e88 50%,transparent 100%),linear-gradient(to right,#120b1fa8,transparent 85%);
 }
-html[data-design="mobocom-nova"] .nv-tools .mc-native-choice {
-  background: #ffffff0b; color: #f3f0ff; border-color: #ffffff35;
+html[data-design="mobocom-nova"] .nv-tools .mc-lang-button {
+  background: #ffffff0b; color: #f5f4ff; border-color: #ffffff29;
 }
-@media (max-width: 740px) {
-  html[data-design="mobocom-nova"] .nv-tools .nv-prefs:has(.mc-native-choice) { display: flex; }
-  html[data-design="mobocom-nova"] .nv-tools .nv-prefs .preference-control { display: none; }
-  .mc-native-choice { min-block-size: 44px; min-inline-size: 44px; padding-inline: 6px; gap: 2px; }
+html[data-design="mobocom-nova"] .nv-tools .mc-lang-button:is(:hover,[aria-expanded=true]) {
+  border-color: #fbbf958c; background: #fbbf9514;
 }
-
+html[data-design="mobocom-nova"] .nv-tools .nv-prefs:has(.mc-lang) { display: flex; }
 .mc-lang { position: relative; display: inline-flex; flex: none; }
 .mc-lang-button {
-  display: inline-flex; align-items: center; gap: 7px;
-  min-height: 40px; padding: 0 10px 0 8px;
-  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent); border-radius: 999px;
-  background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--text);
-  font: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; cursor: pointer;
-  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+  display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+  min-height: 40px; padding-inline: 11px; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--card); color: var(--text); font: inherit; font-size: 13px;
+  font-weight: 650; cursor: pointer; transition: background .16s, border-color .16s;
 }
-.mc-lang-button:hover, .mc-lang-button[aria-expanded="true"] { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: var(--card); box-shadow: 0 8px 22px -14px color-mix(in srgb, var(--primary) 70%, transparent); }
-.mc-lang-button:focus-visible, .mc-lang-option:focus-visible, .mc-lang-suggest button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.mc-lang-flag { width: 24px; height: 16px; border-radius: 4px; box-shadow: 0 0 0 1px rgb(0 0 0 / .12), 0 2px 6px -2px rgb(0 0 0 / .35); overflow: hidden; }
-.mc-lang-code { direction: ltr; font-variant-numeric: tabular-nums; }
-.mc-lang-caret { color: var(--muted); transition: transform .2s ease; }
-.mc-lang-button[aria-expanded="true"] .mc-lang-caret { transform: rotate(180deg); }
-
+.mc-lang-button:hover { border-color: var(--primary); }
+.mc-lang :is(button,input):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.mc-lang-flag,.mc-lang-option-flag {
+  flex: none; width: 24px; height: 16px; border-radius: 4px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .1),0 2px 6px -2px rgb(0 0 0 / .25);
+}
+.mc-lang-code { white-space: nowrap; overflow: hidden; max-inline-size: 8em; text-overflow: ellipsis; }
+.mc-lang-caret { opacity: .8; transition: transform .18s ease; }
+.mc-lang-button[aria-expanded=true] .mc-lang-caret { transform: rotate(180deg); }
 .mc-lang-panel {
-  max-block-size: calc(100dvh - 130px); overflow: auto; overscroll-behavior: contain;
-  position: absolute; inset-block-start: calc(100% + 14px); inset-inline-end: 0; z-index: 60;
-  width: min(440px, calc(100vw - 24px)); padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 22px;
-  /* Solid: a blur behind it does not reach through the header's own glass, so the page would show through. */
-  background: var(--site-surface, var(--card));
-  box-shadow: 0 30px 70px -24px rgb(15 23 42 / .35), 0 0 0 1px rgb(255 255 255 / .04);
-  animation: mc-lang-in .18s ease-out both;
+  box-sizing: border-box; position: fixed; inset: auto; margin: 0; width: min(320px, calc(100vw - 24px));
+  padding: 12px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 21px;
+  box-shadow: 0 16px 54px -12px #080f2b44, inset 0 1px 0 #ffffff17;
+  overflow: auto; overscroll-behavior: contain; text-align: start; font: inherit;
+  --lang-soft: color-mix(in srgb, currentColor 6%, transparent);
+  --lang-active: color-mix(in srgb, var(--primary) 12%, transparent);
 }
-html[data-theme="light"] :is(.mc-lang-panel, .mc-lang-suggest) { background: var(--site-light-surface, #fff); }
-html[data-theme="light"] .mc-lang-suggest::before { background: var(--site-light-surface, #fff); }
-html[data-theme="dark"] .mc-lang-panel { box-shadow: 0 30px 70px -20px #000, 0 0 0 1px rgb(255 255 255 / .05); }
-@keyframes mc-lang-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
-.mc-lang-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 8px 10px; border-block-end: 1px solid color-mix(in srgb, var(--border) 70%, transparent); margin-block-end: 8px; }
-.mc-lang-head b { font-size: 14px; }
-.mc-lang-head span { color: var(--muted); font-size: 12px; direction: ltr; }
-.mc-lang-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; max-height: min(420px, calc(100dvh - 180px)); overflow: auto; overscroll-behavior: contain; }
+.mc-lang-panel:popover-open { display: flex; flex-direction: column; animation: mc-lang-in .16s ease-out both; }
+.mc-lang-panel > :not(.mc-lang-list) { flex-shrink: 0; }
+html[data-theme=light] .mc-lang-panel { background: var(--site-light-surface, white); color: var(--text); }
+html[data-theme=dark] .mc-lang-panel { background: var(--site-dark-surface, #131c30); color: #f6f7fb; }
+@keyframes mc-lang-in { from { opacity: 0; transform: translateY(-5px); } }
+.mc-lang-head { display: flex; align-items: center; justify-content: space-between; padding-inline: 6px; margin-block-end: 8px; font-size: 14px; }
+.mc-lang-head button { display: grid; place-items: center; width: 32px; height: 32px; cursor: pointer; background: var(--lang-soft); color: inherit; border: none; border-radius: 50%; }
+.mc-lang-panel input[type=search] {
+  box-sizing: border-box; width: 100%; margin-block-end: 8px; background: var(--lang-soft);
+  height: 42px; border-radius: 12px; border: 1px solid transparent; padding-inline: 12px;
+  color: inherit; font: inherit; font-size: 13px; text-align: start;
+}
+.mc-lang-list { display: grid; gap: 3px; min-height: 96px; max-height: min(326px,42dvh); padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mc-lang-list:empty { display: none; }
 .mc-lang-option {
-  position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px;
-  border: 1px solid transparent; border-radius: 14px; background: transparent; color: var(--text);
-  font: inherit; text-align: start; cursor: pointer; transition: background .16s ease, border-color .16s ease;
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding-inline: 12px;
+  border: 1px solid transparent; border-radius: 12px; background: transparent; color: inherit;
+  font: inherit; font-size: 14px; font-weight: 600; text-align: start; cursor: pointer; transition: background .16s;
 }
-.mc-lang-option:hover { background: var(--mb-soft, color-mix(in srgb, var(--primary) 8%, transparent)); }
-.mc-lang-option[aria-selected="true"] { border-color: color-mix(in srgb, var(--primary) 40%, transparent); background: color-mix(in srgb, var(--primary) 10%, transparent); }
-.mc-lang-option-flag { flex: none; width: 30px; height: 20px; border-radius: 4px; box-shadow: 0 0 0 1px rgb(0 0 0 / .12), 0 2px 6px -2px rgb(0 0 0 / .3); overflow: hidden; }
-.mc-lang-names { display: grid; gap: 1px; min-width: 0; }
-.mc-lang-names b { overflow: hidden; font-size: 13.5px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-.mc-lang-names small { color: var(--muted); font-size: 11.5px; }
-.mc-lang-check { margin-inline-start: auto; flex: none; color: var(--accent-ink, var(--primary)); }
-.mc-lang-note { margin: 8px 8px 2px; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
-/* A language without a fitting flag: its code in a soft badge of the same size. */
-.mc-flag-badge { display: inline-grid; place-items: center; background: color-mix(in srgb, var(--primary) 16%, var(--card)); color: var(--accent-ink, var(--primary)); font-size: 9.5px; font-weight: 900; letter-spacing: .02em; }
+.mc-lang-option:hover { background: var(--lang-soft); }
+.mc-lang-option[aria-selected=true] { background: var(--lang-active); border-color: color-mix(in srgb,var(--primary) 21%,transparent); }
+.mc-lang-option small { margin-inline-start: auto; font-size: 11px; font-weight: 450; opacity: .8; }
+.mc-lang-check { flex: none; margin-inline-start: auto; }
+.mc-lang-note,.mc-lang-fill { margin: 8px 4px 2px; font-size: 12px; line-height: 1.65; white-space: normal; }
+.mc-lang-note { opacity: .8; }
+.mc-lang-fill { display: flex; gap: 9px; align-items: center; padding-block-start: 10px; border-block-start: 1px solid var(--border); cursor: pointer; }
+.mc-lang-fill input { flex: none; width: 17px; height: 17px; accent-color: var(--primary); }
+.mc-flag-badge { display: inline-grid; place-items: center; background: var(--lang-soft); font-size: 10px; }
+@media (max-width: 760px) {
+  html[data-design="mobocom-nova"] .nv-tools .nv-prefs .preference-control { display: none; }
+  .mc-lang-code { display: none; }
+  .mc-lang-button { min-width: 44px; min-height: 44px; padding-inline: 7px; gap: 4px; }
+}
+@media (max-width: 375px) { .mc-lang-caret { display: none; } }
 
 .mc-lang-suggest {
   position: absolute; inset-block-start: calc(100% + 14px); inset-inline-end: 0; z-index: 59;
@@ -114,14 +119,10 @@ html[data-theme="dark"] .mc-lang-panel { box-shadow: 0 30px 70px -20px #000, 0 0
 .mc-lang-no:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
 
 @media (max-width: 620px) {
-  .mc-lang-button { gap: 5px; min-height: 44px; padding: 0 8px; }
-  .mc-lang-code { display: none; }
-  .mc-lang-panel, .mc-lang-suggest { position: fixed; inset-block-start: 74px; inset-inline: 12px; width: auto; max-width: none; }
+  .mc-lang-suggest { position: fixed; inset-block-start: 74px; inset-inline: 12px; width: auto; max-width: none; }
   .mc-lang-suggest::before { content: none; }
 }
-@media (max-width: 520px) {
-  .mc-lang-list { grid-template-columns: minmax(0, 1fr); }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .mc-lang-panel, .mc-lang-suggest { animation: none; }
   .mc-lang-caret, .mc-lang-yes { transition: none; }

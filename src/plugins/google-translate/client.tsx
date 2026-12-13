@@ -1,11 +1,11 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { PluginClientModule, PluginProps } from '../types'
-import { LanguageFlag, NATIVE_NAMES, PERSIAN_NAMES } from './flags'
+import { LanguageFlag, NATIVE_NAMES } from './flags'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
 import { isRtlLanguage, offeredTranslationLanguages } from '@/i18n/translation'
-import { goToLanguage, useLanguageLinks } from '@/i18n/use-language-links'
-import { languageName } from '@/i18n/language-direction'
+import { goToLanguage, useLanguageLinks, writeTranslation } from '@/i18n/use-language-links'
+import { LanguageMenu } from '@/extensions/sdk/language'
 
 // Google Translate website widget, driven by its own `googtrans` cookie:
 // choosing a language sets the cookie and reloads, and the widget script is
@@ -21,13 +21,6 @@ type GoogleWindow = Window & { google?: { translate?: { TranslateElement: new (o
 
 function readCookie(name: string) {
   return document.cookie.split('; ').find(part => part.startsWith(`${name}=`))?.slice(name.length + 1) || ''
-}
-function writeTranslation(target: string) {
-  const value = target ? `/${SOURCE}/${target}` : ''
-  const expires = target ? '' : ';expires=Thu, 01 Jan 1970 00:00:00 GMT'
-  const host = window.location.hostname
-  // Google reads the cookie on the host and on the parent domain; clear/set both.
-  for (const domain of ['', `;domain=${host}`, host.includes('.') ? `;domain=.${host.split('.').slice(-2).join('.')}` : '']) document.cookie = `googtrans=${value};path=/${domain}${expires}`
 }
 
 
@@ -88,14 +81,15 @@ function loadWidget(languages: string[]) {
 
 /** The languages offered, the one in use, the browser's language to suggest, and choosing one. */
 function useTranslation(settings: PluginProps['settings']) {
-  const { scope, target } = useTranslationDocument()
+  const { scope, target, edition } = useTranslationDocument()
   const available = scope === 'public'
   const links = useLanguageLinks()
   const automatic = available ? offeredTranslationLanguages(settings.languages) : []
-  const languages = available ? [...new Set([...Object.keys(links).filter(code => code !== SOURCE), ...automatic])] : []
+  const languages = available ? [...new Set([...Object.keys(links).filter(code => code !== SOURCE),
+    ...automatic.map(code => Object.hasOwn(links, code.toLowerCase()) ? code.toLowerCase() : code)])] : []
   const [suggestion, setSuggestion] = useState('')
   const [failed, setFailed] = useState(false)
-  const active = failed ? '' : target
+  const active = edition || (failed ? '' : target)
   const key = automatic.join(',')
   useEffect(() => {
     const onFailure = () => setFailed(true)
@@ -106,21 +100,26 @@ function useTranslation(settings: PluginProps['settings']) {
   useEffect(() => {
     if (!key) return
     if (target) { loadWidget(key.split(',')); return }
-    if (settings.suggest === false || readCookie(DISMISS)) return
+    if (edition || settings.suggest === false || readCookie(DISMISS)) return
     const browser = (navigator.languages?.[0] || navigator.language || '').trim()
     if (!browser || browser.toLowerCase().startsWith('fa')) return
     const match = key.split(',').find(code => code.toLowerCase() === browser.toLowerCase()) || key.split(',').find(code => code.split('-')[0] === browser.split('-')[0].toLowerCase())
     if (match) setSuggestion(match)
-  }, [target, key, settings.suggest])
-  const choose = useCallback((target: string, useWidget = false) => {
-    if (!useWidget && target && Object.hasOwn(links, target)) {
-      writeTranslation('')
-      goToLanguage(links[target])
+  }, [target, key, settings.suggest, edition])
+  const choose = useCallback((code: string, translateGaps = false) => {
+    const next = code || SOURCE
+    const path = links[next]
+    if (path) {
+      // Only carry the widget into shared English views. The proxy also checks the
+      // request, session, preview and maintenance state on every document.
+      writeTranslation(translateGaps && next === 'en' ? 'en' : '')
+      goToLanguage(path)
       return
     }
-    writeTranslation(target)
-    window.location.reload()
-  }, [links])
+    writeTranslation(next === SOURCE ? '' : next)
+    if (edition && links.fa) goToLanguage(links.fa)
+    else window.location.reload()
+  }, [links, edition])
   const dismiss = () => { document.cookie = `${DISMISS}=1;path=/;max-age=${60 * 60 * 24 * 90};SameSite=Lax`; setSuggestion('') }
   return { languages, active, suggestion, choose, dismiss, failed, links, automatic }
 }
@@ -162,66 +161,42 @@ function GoogleTranslate({ settings }: PluginProps) {
   </div>
 }
 
-/**
- * The language choice in the site header: the flag and code of the language in use; a panel of flags with each
- * language's own name and its Persian name, Persian (the original) first. Arrow keys, Home and End move between
- * languages, Escape closes and returns to the button. A visitor whose browser speaks an offered language is asked
- * once, in a small bubble under the button.
- */
 function HeaderLanguage({ settings }: PluginProps) {
   const { languages, active, suggestion, choose, dismiss, failed, links, automatic } = useTranslation(settings)
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const close = useCallback((refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus() }, [])
-  useDismiss(open, root, close)
-  useEffect(() => {
-    if (open) list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
-  }, [open])
+  const { edition, target } = useTranslationDocument()
+  const gapsAllowed = automatic.includes('en') && !!links.en && settings.translate_gaps !== false
+  const [fill, setFill] = useState(edition ? target === 'en' : true)
   if (!languages.length) return null
   const current = active || SOURCE
-  const all = [SOURCE, ...languages]
-  const move = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const options = [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') || [])]
-    const at = options.indexOf(document.activeElement as HTMLButtonElement)
-    const columns = window.matchMedia('(max-width: 520px)').matches ? 1 : 2
-    const step: Record<string, number> = { ArrowDown: columns, ArrowUp: -columns, ArrowLeft: document.documentElement.dir === 'rtl' ? 1 : -1, ArrowRight: document.documentElement.dir === 'rtl' ? -1 : 1 }
-    let next = -1
-    if (event.key in step) next = Math.min(options.length - 1, Math.max(0, (at < 0 ? 0 : at) + step[event.key]))
-    if (event.key === 'Home') next = 0
-    if (event.key === 'End') next = options.length - 1
-    if (next >= 0) { event.preventDefault(); options[next]?.focus() }
-  }
-
-  return <div className="mc-lang notranslate" translate="no" ref={root}>
-    <button ref={button} type="button" className="mc-lang-button" aria-expanded={open} aria-haspopup="listbox" aria-controls="mc-lang-panel" onClick={() => setOpen(value => !value)}
-      aria-label={`${current.split('-')[0].toUpperCase()} — زبان سایت: ${NATIVE_NAMES[current] || current} (Language)`}>
-      <LanguageFlag code={current} className="mc-lang-flag"/>
-      <span className="mc-lang-code">{current.split('-')[0].toUpperCase()}</span>
-      <svg className="mc-lang-caret" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-    </button>
-    {open && <div className="mc-lang-panel" id="mc-lang-panel">
-      <div className="mc-lang-head"><b>زبان سایت</b><span>Language</span></div>
-      <div ref={list} className="mc-lang-list" role="listbox" aria-label="زبان سایت — Language" onKeyDown={move}>
-        {all.map(code => <button key={code} type="button" role="option" aria-selected={current === code} className="mc-lang-option" lang={code} onClick={() => (code === current && !(failed && code === SOURCE) ? close(true) : choose(code === SOURCE ? '' : code))}>
-          <LanguageFlag code={code} className="mc-lang-option-flag"/>
-          <span className="mc-lang-names"><b dir="auto">{NATIVE_NAMES[code] || languageName(code)}</b><small lang="fa" dir="rtl">{PERSIAN_NAMES[code] || languageName(code, 'fa')}{code !== SOURCE && !links[code] && ' · خودکار'}</small></span>
-          {current === code && <svg className="mc-lang-check" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>}
-        </button>)}
-      </div>
-      {automatic.includes('en') && links.en && <button className="mc-lang-auto" type="button" lang="fa" dir="rtl" onClick={() => choose('en', true)}>
-        ترجمهٔ خودکار همین صفحه به انگلیسی
-      </button>}
-      <p className="mc-lang-note" lang="fa" dir="rtl">گزینه‌های «خودکار» با ترجمهٔ گوگل نمایش داده می‌شوند.</p>
-    </div>}
-    {suggestion && !active && !open && <div className="mc-lang-suggest" role="dialog" aria-label="Translate">
+  const fa = current === SOURCE
+  const translateGaps = gapsAllowed && fill
+  return <LanguageMenu current={current} languages={[SOURCE, ...languages]}
+    automatic={languages.filter(code => !links[code])}
+    choose={code => {
+      if (code !== current || failed || (code === 'en' && translateGaps !== (target === 'en'))) choose(code, translateGaps)
+    }}
+    footer={<>
+      {gapsAllowed && <label className="mc-lang-fill">
+        <input type="checkbox" checked={fill} onChange={event => setFill(event.target.checked)} />
+        {fa ? 'ترجمهٔ متن‌های باقی‌مانده با گوگل در نسخهٔ انگلیسی' : 'Use Google Translate for missing English text'}
+      </label>}
+      {edition === 'en' && (failed || translateGaps !== (target === 'en')) &&
+        <button type="button" className="mc-lang-auto" onClick={() => choose('en', translateGaps)}>{failed ? 'Retry translation' : 'Apply'}</button>}
+      {!edition && automatic.includes('en') && links.en &&
+        <button className="mc-lang-auto" type="button" lang="fa" dir="rtl" onClick={() => {
+          writeTranslation('en')
+          window.location.reload()
+        }}>ترجمهٔ خودکار همین صفحه به انگلیسی</button>}
+      {languages.some(code => !links[code]) && <p className="mc-lang-note">
+        {fa ? 'ترجمهٔ خودکار با Google Translate انجام می‌شود.' : 'Automatic translations by Google Translate.'}
+      </p>}
+    </>}
+    suggestion={suggestion && !active && <div className="mc-lang-suggest" role="dialog" aria-label="Translate">
       <LanguageFlag code={suggestion} className="mc-lang-option-flag"/>
       <span lang="en" dir="ltr">This site is in Persian. Read it in {NATIVE_NAMES[suggestion] || suggestion}?</span>
       <button type="button" className="mc-lang-yes" onClick={() => choose(suggestion)}>Translate</button>
       <button type="button" className="mc-lang-no" onClick={dismiss} aria-label="No thanks">×</button>
-    </div>}
-  </div>
+    </div>} />
 }
 
 export const plugin: PluginClientModule = { ui: [
