@@ -11,6 +11,7 @@ import { kindMeta } from '@/modules/hosting/domain/catalog'
 import type { CloudWorkspaceOverview } from '@/modules/hosting/domain/workspace'
 import { formatMoney } from '@/shared/money'
 import s from './cloud-overview.module.css'
+import CloudIllustration from './cloud-illustration'
 
 const base = '/cloud/dashboard'
 const invoiceStatus: Record<string, string> = { PAID: 'پرداخت‌شده', UNPAID: 'پرداخت‌نشده', PENDING: 'در انتظار پرداخت', VOID: 'باطل‌شده', CANCELLED: 'لغوشده', OVERDUE: 'سررسید گذشته' }
@@ -26,18 +27,13 @@ function OverviewBanner() {
   return <header className={s.hero}>
     <div className={s.heroCopy}>
       <h1>پیشخوان ابری شما</h1>
-      <p className={s.heroDescription}>سرویس‌ها، دامنه‌ها و سررسیدهای تمدید را از همین‌جا پیگیری کنید.</p>
+      <p className={s.heroDescription}>مدیریت سرورها، میزبانی و دامنه‌ها</p>
       <div className={s.heroActions}>
         <Link className={s.primary} href={base + '/new'}><Icon name="plus" size={18} /> ساخت سرویس</Link>
         <Link className={s.secondary} href={base + '/wallet'}><Icon name="wallet" size={17} /> کیف پول</Link>
       </div>
     </div>
-    <div className={s.heroArt} aria-hidden="true">
-      <div className={s.gridPlane} />
-      <div className={s.orbit} />
-      <div className={s.rack}><span /><span /><span /></div>
-      <div className={s.satellite}><Icon name="cloud" size={28} /></div>
-    </div>
+    <CloudIllustration />
   </header>
 }
 
@@ -222,8 +218,12 @@ export default function CloudOverview() {
             <strong>{loading ? '…' : fa(card.rows.length)}</strong>
             {!loading && <span className={s.statFoot}>{fa(card.active)} فعال</span>}
           </span>
-          {!loading && card.rows.length > 0 &&
-            <progress className={s.statMeter} value={card.active} max={card.rows.length} aria-hidden="true" />}
+          {!loading && <svg viewBox="0 0 64 64" className={s.ring} aria-hidden="true">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" strokeOpacity=".14" strokeWidth="5" />
+            {card.active > 0 && <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" pathLength="100"
+              strokeWidth="5" strokeLinecap="round" strokeDasharray={`${card.active * 100 / card.rows.length} 100`} transform="rotate(-90 32 32)" />}
+            <g transform="translate(22 22)"><Icon name={card.icon} size={20} /></g>
+          </svg>}
         </Link>)}
       </section>}
     <div className={s.operations}>

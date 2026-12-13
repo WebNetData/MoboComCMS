@@ -100,12 +100,12 @@
 .drawerHead strong { display: block; font-size: .9375rem; }
 .drawerHead small { display: block; margin-top: 4px; color: var(--merchant-muted); font-size: .75rem; }
 .drawerBody { display: flex; flex-direction: column; flex: 1; gap: 16px; min-height: 0; padding: 16px 16px max(16px,env(safe-area-inset-bottom)); overflow: hidden; }
-.create { display: flex; align-items: center; gap: 8px; min-height: 47px; padding: 7px; margin: 0 0 13px; border: 1px solid #61518e; border-radius: 12px; text-decoration: none; color: #faf6ff; background: #352953; font-weight: 700; font-size: .83rem; }
-.create span { display: grid; place-items: center; inline-size: 29px; block-size: 29px; flex: none; border-radius: 8px; color: #271a47; background: #e1d5ff; }
+.create { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px; margin: 0 0 13px; border: 1px solid #266769; border-radius: 14px; text-decoration: none; color: #f2fffc; background: #103f47; font-weight: 700; font-size: .83rem; }
+.create span { display: grid; place-items: center; inline-size: 30px; block-size: 30px; flex: none; border-radius: 9px; color: #063e40; background: #95f2d5; }
 .create > svg { margin-inline-start: auto; flex: none; }
 @media (hover: hover) {
   .navigation :global(.ws-toggle):hover, .navigation :global(.side-link):not(:global(.side-link-active)):hover, .tools > :is(a,button):hover, .drawerHead button:hover, .account > button:hover { background: var(--sds-color-background-default-secondary); }
-  .create:hover { background: #4a396e; color: #fff; }
+  .create:hover { background: #18565c; color: #fff; }
   .accountIdentity:hover { background: var(--merchant-tint); }
 }
 @media (prefers-reduced-motion: no-preference) {

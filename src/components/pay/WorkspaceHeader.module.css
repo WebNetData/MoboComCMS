@@ -38,27 +38,22 @@
 }
 .merchant h1 { font-weight: 770; }
 .merchant[data-view="overview"] {
-  min-block-size: 190px;
-  overflow: hidden;
-  border-color: var(--sds-color-border-brand-default);
-  color: var(--sds-color-text-brand-on-brand);
-  background: radial-gradient(ellipse at 13% 4%, color-mix(in srgb, var(--sds-color-text-brand-on-brand) 12%, transparent), transparent 64%), var(--sds-color-background-brand-default);
+  --section-ink: var(--merchant-accent);
+  min-block-size: 0;
+  gap: 12px;
+  margin-block-end: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
-.merchant[data-view="overview"]::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  inset: 0;
-  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--sds-color-text-brand-on-brand) 14%, transparent) 0 1px, transparent 1px 26px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--sds-color-text-brand-on-brand) 14%, transparent) 0 1px, transparent 1px 26px);
-  mask-image: radial-gradient(ellipse at 13% 70%, black, transparent 56%);
-}
-.merchant[data-view="overview"] h1 { color: inherit; font-size: clamp(1.75rem, 3.4vw, 2.85rem); }
-.merchant[data-view="overview"] :is(.context,p) { color: color-mix(in srgb, var(--sds-color-text-brand-on-brand) 86%, transparent); }
-.merchant[data-view="overview"] .viewIcon { background: color-mix(in srgb, var(--sds-color-text-brand-on-brand) 18%, var(--sds-color-background-brand-default)); color: var(--sds-color-text-brand-on-brand); }
+.merchant[data-view="overview"] .context { margin-bottom: 2px; font-size: .84rem; }
+.merchant[data-view="overview"] h1 { font-size: clamp(1.35rem, 2vw, 1.8rem); }
+.merchant[data-view="overview"] p { margin-top: 2px; font-size: .8rem; }
+.merchant[data-view="overview"] .viewIcon { border-radius: 16px; }
 @media (max-width: 520px) {
   .merchant { min-block-size: 134px; border-radius: 16px; }
-  .merchant[data-view="overview"] { min-block-size: 164px; }
+  .merchant[data-view="overview"] .actions { justify-content: space-between; }
   .merchant .identity { gap: 11px; align-items: flex-start; }
   .viewIcon { inline-size: 39px; block-size: 39px; border-radius: 10px; }
   .viewIcon svg { inline-size: 19px; block-size: 19px; }

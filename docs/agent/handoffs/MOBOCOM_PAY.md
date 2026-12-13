@@ -1,3 +1,12 @@
+## Merchant overview and receipt exploration — 2026-12-13
+
+`feat/pay-cloud-dashboard` from `66608d18` changes the merchant overview and shell styling. The wallet and daily receipts now share the first row. The visual point, native picker and daily table use the same receipt series. Mouse movement selects a day without mutating receipts. Setup guidance precedes shortcuts when receiving is disabled. Balance, settlement, fee and readiness calculations, routes, access and banking contracts are unchanged.
+
+- PostgreSQL 17 with disposable databases, unprivileged application role and synthetic fixtures passed all 22 `npm run test:pay` checks, including access, settlements, bank replacement, receiving readiness and webhooks.
+- Edge rendered the real shell and overview with stubbed navigation, account, preference controls and API data. Tested RTL at 320, 390, 768, 1120, 1280 and 1440 px, including long asset values and empty receipts. Both desktop themes passed chart boundary/middle selection, keyboard selection and opening the daily table. Mobile drawer opened and closed with Escape at 390 px. Seven scoped axe rules found no violations in the desktop main content. No authenticated end-to-end payment, live account or transfer was exercised.
+- Bounded read-only NexusBridge review via run-cline used qwen3.8-max-thinking-agent for development and QA planning and final interaction review, qwen3.8-max-agent for illustration and QA suggestions. All five exited 0 with run_result, transport only. Review highlighted stale selection, edge mapping and table access. The picker binds the resolved date, and local browser checks covered edges and table access. See ignored var/design/{dplan,art,qplan,designqa,finalreview}.log for the limited input scope and results.
+- See workstate for the full check baseline. Roll back by reverting the presentation commit. No migration or financial reconciliation is necessary.
+
 ## Compare a rejected Forwarder receipt — 2026-12-12
 
 Branch `fix/forwarder-receipt-comparison` from release 1.7.43 (`41f564d8`). Reproduced a Mellat rejection on double-escaped newlines and a successful simulation on clean phone text. The reported simulation used the current time. No matching saved identity was found for that submission. The actual original wire representation is unknown.
