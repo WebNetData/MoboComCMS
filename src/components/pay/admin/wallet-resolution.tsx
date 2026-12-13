@@ -18,11 +18,15 @@ export default function WalletResolution({ receiptId, resolutionMode, reportedRi
   reportedRial?: string; resolutionMode: string; receiptId: number; trackingCode: string; note: string; busy: boolean
   onBusy: (value: boolean) => void; onSaved: (message: string) => void
 }) {
-  const [amount, setAmount] = useState(reportedRial && BigInt(reportedRial) % 10n === 0n ? (BigInt(reportedRial) / 10n).toString() : ''), [error, setError] = useState('')
+  const full = resolutionMode === 'FULL_WALLET'
+  const [rialUnit, setRialUnit] = useState(full)
+  const [amount, setAmount] = useState(full ? '' : reportedRial && BigInt(reportedRial) % 10n === 0n ? (BigInt(reportedRial) / 10n).toString() : ''), [error, setError] = useState('')
   const [preview, setPreview] = useState<{ value: Preview; inputKey: string } | null>(null)
   const [confirmed, setConfirmed] = useState(false), [acceptCurrent, setAcceptCurrent] = useState(false)
   const amountText = latinDigits(amount).trim()
-  const receivedRial = /^[1-9][0-9]{0,17}$/.test(amountText) ? (BigInt(amountText) * 10n).toString() : ''
+  const digits = /^[1-9]\d{0,2}(?:[,٬]\d{3})+$/.test(amountText) ? amountText.replace(/[,٬]/g, '') : amountText
+  const receivedRial = /^[1-9][0-9]{0,17}$/.test(digits) ? (BigInt(digits) * (rialUnit ? 1n : 10n)).toString() : ''
+  const fractional = Boolean(receivedRial && BigInt(receivedRial) % 10n !== 0n)
   const service = resolutionMode === 'SERVICE_SURPLUS'
   const input = { resolutionMode, receiptId, receivedRial, trackingCode: trackingCode.trim(), note: note.trim() }
   const inputKey = JSON.stringify(input)
@@ -32,7 +36,7 @@ export default function WalletResolution({ receiptId, resolutionMode, reportedRi
   async function act(confirm: boolean) {
     if (busy) return
     setError('')
-    if (!receivedRial || !input.trackingCode || input.note.length < 10) { setError('مبلغ واقعی به تومان، شناسهٔ پیگیری و توضیح بررسی با دست‌کم ۱۰ نویسه لازم است.'); return }
+    if (fractional || !receivedRial || !input.trackingCode || input.note.length < 10) { setError('مبلغ واقعی، شناسهٔ پیگیری و توضیح بررسی با دست‌کم ۱۰ نویسه لازم است.'); return }
     if (confirm && (!current || !confirmed || legacy && !acceptCurrent)) return
     onBusy(true)
     try {
@@ -50,11 +54,19 @@ export default function WalletResolution({ receiptId, resolutionMode, reportedRi
   }
 
   return <section className={`${s.stack} ${styles.walletResolution}`} aria-label={`رسیدگی به اختلاف مبلغ رسید ${receiptId}`} aria-busy={busy}>
-    <p className={s.muted}>مبلغ گزارش‌شدهٔ مشتری پیشنهاد اولیه است؛ مبلغ واقعی را فقط پس از تطبیق گردش حساب تأیید کنید.</p>
+    {full ? <p className={s.muted}>کل مبلغ واردشده به کیف پول همین کاربر در ربات پذیرنده می‌رود. کارمزد از سهم پذیرنده کم می‌شود. مبلغ را با گردش حساب بانک تطبیق دهید.</p>
+      : <p className={s.muted}>مبلغ گزارش‌شدهٔ مشتری پیشنهاد اولیه است. مبلغ واقعی را پس از تطبیق گردش حساب تأیید کنید.</p>}
     <p className={s.notice}>{service ? 'پرداخت کامل سرویس و شارژ مازاد دو نتیجهٔ جدا دارند. شارژ مازاد پس از دریافت پاسخ تأیید سفارش از ربات ارسال می‌شود؛ پرداخت به‌تنهایی تحویل سرویس را ثابت نمی‌کند.' : 'این تصمیم خرید سرویس را لغو می‌کند و فقط اعتبار کیف پول می‌سازد. پس از تطبیق گردش حساب، مبلغ واقعی را ثبت کنید.'}</p>
-    <Field label={`مبلغ واقعی واریز رسید ${receiptId} به تومان`}><input inputMode="numeric" value={amount} disabled={busy} onChange={event => { setAmount(event.target.value); setPreview(null); setConfirmed(false); setAcceptCurrent(false) }} /></Field>
+    {full && <Field label="واحد مبلغ واریزی"><select disabled={busy} value={rialUnit ? 'IRR' : 'IRT'} onChange={event => {
+      setRialUnit(event.target.value === 'IRR')
+      setAmount(''); setPreview(null); setConfirmed(false); setAcceptCurrent(false)
+    }}><option value="IRR">ریال</option><option value="IRT">تومان</option></select></Field>}
+    <Field label={`مبلغ واقعی واریز رسید ${receiptId} به ${rialUnit ? 'ریال' : 'تومان'}`}><input inputMode="numeric" value={amount} disabled={busy} onChange={event => { setAmount(event.target.value); setPreview(null); setConfirmed(false); setAcceptCurrent(false) }} /></Field>
+    {full && amount && <p role="status">{!receivedRial ? 'مبلغ را با رقم‌های معتبر بنویسید.' : fractional
+      ? 'کیف پول ربات فقط تومان کامل می‌پذیرد. واحد را بررسی کنید. مبلغ گرد نمی‌شود.'
+      : money(receivedRial) + ' معادل ' + (BigInt(receivedRial) / 10n).toLocaleString('fa-IR') + ' تومان'}</p>}
     <ErrorNotice error={error} />
-    <button type="button" className={s.secondary} disabled={busy || !receivedRial} onClick={() => void act(false)}>بررسی مبلغ و کارمزد شارژ</button>
+    <button type="button" className={s.secondary} disabled={busy || !receivedRial || fractional} onClick={() => void act(false)}>بررسی مبلغ و کارمزد شارژ</button>
     {current && <>
       <dl className={styles.facts}>
         <div><dt>مبلغ اولیهٔ سفارش</dt><dd>{money(current.originalAmountRial)}</dd></div>

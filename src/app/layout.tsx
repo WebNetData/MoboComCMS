@@ -248,7 +248,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (design.extends === 'orbital') Object.assign(tokens, { '--orbital-blue': design.colors.accent, '--hp-radius': `${design.radius}px`, ...(theme === 'dark' ? { '--orbital-bg': design.colors.background, '--orbital-surface': design.colors.surface, '--orbital-text': design.colors.text, '--orbital-muted': design.colors.muted, '--orbital-border': design.colors.border } : {}) })
 
   return (
-    <html lang={documentLanguage} translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={designId} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
+    <html lang={documentLanguage} data-scroll-behavior="smooth" translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={designId} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
       <head>
         {locales.length > 1 && !requestHeaders.has(PUBLICATION_LOCALE_HEADER) && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}

@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
+import { normalizeMobile } from '@/modules/sms/domain/sms'
+import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { requirePerm } from '@/modules/identity/server/access'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { sniffImage } from '@/shared/files/image-type'
@@ -21,7 +23,7 @@ import { reconcileReference } from './reconcile'
 import { collectionProjection, paymentInvoiceFields, paymentView } from './payment-view'
 import { paymentConfirmation, receiptReviewResult } from './confirmation'
 import { approvalReference } from './receipt-reference'
-import { assertOwnPayReceiptReview } from './receipt-review-access'
+import { assertOwnPayReceiptReview, canReviewOwnPayReceipt } from './receipt-review-access'
 import { reportedReceiptAmount } from '@/modules/billing/domain/pay-receipt-amount'
 
 export async function submitPayReceipt(req: NextRequest, id: string) {
@@ -111,6 +113,7 @@ export async function reviewPayReceipt(actor: PayActor, input: Record<string, un
 export async function payReceipts(actor: PayActor, receiptIds?: number[], query?: { status?: string; page: number }) {
   return payTransaction(async tx => {
     await payContext(actor, tx, 'mobocom-pay.manage')
+    const canReadPhone = !actor.machine && await canReviewOwnPayReceipt(tx, actor.req, actor.id)
     const scope = { invoice: { kind: 'PAY_COLLECTION', payCollection: { isNot: null } } } satisfies Prisma.PaymentReceiptWhereInput
     const grouped = query && !receiptIds ? await tx.paymentReceipt.groupBy({ by: ['status'], where: scope, _count: { _all: true } }) : []
     const counts = Object.fromEntries(grouped.map(row => [row.status, row._count._all])) as Record<string, number>
@@ -123,19 +126,27 @@ export async function payReceipts(actor: PayActor, receiptIds?: number[], query?
       skip: query && !receiptIds ? (page - 1) * 25 : undefined, take: receiptIds?.length || (query ? 25 : 100), include: { autoCollection: { select: { receiptAmountRial: true } }, invoice: { include: { ...collectionProjection.select, payCollection: { include: { merchant: true } } } } } })
     const paymentIds = rows.flatMap(r => r.invoice.payCollection ? [r.invoice.payCollection.id] : [])
     const [bots, resolutions] = await Promise.all([
-      tx.payBotDelivery.findMany({ where: { paymentId: { in: paymentIds }, orderType: { in: ['purchase','renewal'] } }, select: { paymentId: true } }),
+      tx.payBotDelivery.findMany({ where: { paymentId: { in: paymentIds }, deliveryAction: 'ORDER', orderType: { in: ['purchase','renewal','balance_increase'] } }, select: { paymentId: true, orderType: true } }),
       tx.payWalletResolution.findMany({ where: { originalPaymentId: { in: paymentIds } }, include: { delivery: { select: { status: true } } } }),
     ])
-    const botPayments = new Set(bots.map(b => b.paymentId)), resolved = new Map(resolutions.map(x => [x.originalPaymentId, x]))
-    return { counts, total, page, pages, items: rows.flatMap(r => {
+    const botPayments = new Map(bots.map(b => [b.paymentId,b.orderType])), resolved = new Map(resolutions.map(x => [x.originalPaymentId, x]))
+    const readIds = new Set<string>()
+    const items = rows.flatMap(r => {
       const row = r.invoice.payCollection
       if (!row) return []
       const view = paymentView({ ...row, invoice: r.invoice })
       const resolution = resolved.get(row.id)
-      const walletFields = { originalAmountRial: row.amountMinor.toString(), canWalletResolve: row.status === 'PENDING' && row.creditCurrency === 'IRR' && botPayments.has(row.id),
+      let payerPhone = ''
+      if (canReadPhone && r.status === 'PENDING' && row.payerVerifiedAt && row.payerPhoneCiphertext) {
+        try { payerPhone = normalizeMobile(decryptPanelCredential(row.payerPhoneCiphertext)) } catch { /* Legacy key unavailable. */ }
+        if (payerPhone) readIds.add(row.id)
+      }
+      const walletFields = { ...(payerPhone && { payerPhone }), botTopUp: botPayments.get(row.id) === 'balance_increase', originalAmountRial: row.amountMinor.toString(), canWalletResolve: row.status === 'PENDING' && row.creditCurrency === 'IRR' && botPayments.has(row.id),
         ...(resolution ? { walletResolution: { resolutionMode: resolution.resolutionMode, settlementPaymentId: resolution.settlementPaymentId, receivedRial: resolution.receivedRial.toString(), customerCreditRial: resolution.customerCreditRial.toString(), merchantCreditRial: resolution.merchantCreditRial.toString(), deliveryStatus: resolution.delivery.status } } : {}) }
       return [{ ...walletFields, id: r.id, hasImage: Boolean(r.image), paymentId: row.id, merchantName: row.merchant.name, externalId: row.externalId, totalRial: view.customerAmountRial || r.amountMinor.toString(), reportedRial: (r.autoCollection?.receiptAmountRial ?? r.reportedAmountMinor ?? r.amountMinor).toString(), status: r.status, trackingCode: r.trackingCode, payerName: r.payerName, phoneLast4: row.payerPhoneLast4, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), paymentStatus: view.status, confirmation: view.confirmation, feeRial: view.feeRial, netRial: view.creditRial, creditAmount: view.creditAmount, creditCurrency: view.creditCurrency, platformFeeRial: view.platformFeeRial }]
-    }) }
+    })
+    if (readIds.size) await payAudit(tx, actor, 'receipt.payer-phone.read', 'review', { paymentIds: [...readIds] })
+    return { counts, total, page, pages, items }
   })
 }
 export async function payReceiptImage(req: NextRequest, receiptId: number, paymentId?: string) {

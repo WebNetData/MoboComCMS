@@ -8,7 +8,7 @@ export function payFeeSnapshot(settings: PaySettings, merchant: Parameters<typeo
     customerFeeShareBps: terms.customerFeeShareBps ?? (terms.feeBearer === 'CUSTOMER' ? 10000 : 0) })
 }
 
-export function walletResolutionAmounts(received: string, snapshot: string) {
+export function walletResolutionAmounts(received: string, snapshot: string, fullCredit = false) {
   const amount = rial(received)
   if (amount % 10n !== 0n) throw new PayError('مبلغ واقعی باید به تومان کامل باشد', 422)
   let terms: PayFeeTerms
@@ -18,7 +18,7 @@ export function walletResolutionAmounts(received: string, snapshot: string) {
   const flat = rial(terms.flatFeeRial, true), cap = rial(terms.feeCapRial, true)
   const calculated = (amount * BigInt(bps) + 9999n) / 10000n + flat
   const contractFee = cap > 0n && calculated > cap ? cap : calculated
-  const customerContractFee = contractFee * BigInt(share) / 10000n
+  const customerContractFee = fullCredit ? 0n : contractFee * BigInt(share) / 10000n
   const roundingRial = (amount - customerContractFee) % 10n
   const feeRial = contractFee + roundingRial, customerFeeRial = customerContractFee + roundingRial
   const merchantCreditRial = amount - feeRial, customerCreditRial = amount - customerFeeRial
@@ -27,14 +27,17 @@ export function walletResolutionAmounts(received: string, snapshot: string) {
     feeBearer: customerFeeRial === 0n ? 'MERCHANT' : customerFeeRial === feeRial ? 'CUSTOMER' : 'SPLIT' }
 }
 
-export const walletResolutionModes = ['UNDERPAID_WALLET', 'SHORTFALL_WALLET', 'OVERPAID_WALLET', 'SERVICE_SURPLUS'] as const
+export const walletResolutionModes = ['UNDERPAID_WALLET', 'SHORTFALL_WALLET', 'OVERPAID_WALLET', 'SERVICE_SURPLUS', 'FULL_WALLET'] as const
 export type WalletResolutionMode = typeof walletResolutionModes[number]
 
 /** Fee is computed once on gross; original service facts are never repriced. */
 export function overpaymentAmounts(received: string, snapshot: string, mode: WalletResolutionMode,
   original: { amountMinor: bigint; totalMinor: bigint; feeMinor: bigint; netMinor: bigint }, adjustment: bigint) {
-  const base = walletResolutionAmounts(received, snapshot)
-  if (mode === 'UNDERPAID_WALLET') return { ...base, serviceAmountRial: 0n, collectionAdjustmentRial: 0n,
+  const full = mode === 'FULL_WALLET'
+  const base = walletResolutionAmounts(received, snapshot, full)
+  if (full && (adjustment < 0n || base.receivedRial === original.totalMinor + adjustment))
+    throw new PayError('این مبلغ با درخواست برابر است. از تأیید عادی استفاده کنید.', 422)
+  if (full || mode === 'UNDERPAID_WALLET') return { ...base, serviceAmountRial: 0n, collectionAdjustmentRial: 0n,
     childTotalRial: base.receivedRial, childFeeRial: base.feeRial, childNetRial: base.merchantCreditRial }
   const shortfall = mode === 'SHORTFALL_WALLET'
   if (adjustment < 0n || (shortfall ? base.receivedRial < original.amountMinor || base.receivedRial >= original.totalMinor + adjustment : base.receivedRial <= original.totalMinor + adjustment))

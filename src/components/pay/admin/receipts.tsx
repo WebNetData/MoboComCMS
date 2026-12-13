@@ -24,6 +24,8 @@ export default function Receipts() {
   const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [reviewError, setReviewError] = useState<{ id: number; text: string } | null>(null)
+  const [paidResults, setPaidResults] = useState<Record<number, ReviewResult>>({})
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [trackingCodes, setTrackingCodes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ export default function Receipts() {
     if (next === filter) return;
     if ((next === "STATEMENT" ? "PENDING" : next) !== status || page !== 1) setQueuePage(null);
     setError("");
+    setPaidResults({})
     setPage(1);
     setFilter(next);
   }
@@ -71,20 +74,23 @@ export default function Receipts() {
   }
   function reload() {
     setError("");
+    setReviewError(null)
     setRefresh(current => current + 1);
   }
   async function review(id: number, action: "approve" | "reject") {
-    const receipt = (filter === "STATEMENT" ? matchedRows : queuePage?.items)?.find(row => row.id === id);
-    if (action === "approve" && receipt && receipt.paymentStatus !== "PAID" && !receipt.trackingCode && !(trackingCodes[id] || "").trim()) {
-      setError("برای تأیید وصول، شناسه پیگیری انتقال را وارد کنید");
-      return;
-    }
+    if (busy) return
+    // The server checks the locked invoice before requiring a transfer reference.
+    setReviewError(null)
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await api<ReviewResult>("/api/admin/mobocom-pay/receipts", json("PATCH", { id, action, note: notes[id] || "", trackingCode: (trackingCodes[id] || "").trim() || undefined }));
+      if (result.alreadyPaid) {
+        setPaidResults(current => ({ ...current, [id]: result }))
+        return
+      }
       setMessage(result.message);
       reload();
-    } catch (e) { setError(e instanceof Error ? e.message : "بررسی ناموفق بود"); }
+    } catch (e) { setReviewError({ id, text: e instanceof Error ? e.message : "بررسی ناموفق بود" }); }
     finally { setBusy(false); }
   }
   const proposals = new Map(statement?.suggestions.map(item => [item.receiptId, item.entry]));
@@ -110,18 +116,22 @@ export default function Receipts() {
     </div>
     {visible && <>
       {visible?.length === 0 && <p className={styles.empty}>رسیدی با این وضعیت یافت نشد.</p>}
-      {visible?.map(r => {
+      {visible?.map(item => {
+        const result = paidResults[item.id]
+        const r: PayReceiptView = result ? { ...item, status: result.status, paymentStatus: 'PAID', confirmation: result.confirmation, canWalletResolve: false } : item
         const alreadyPaid = r.paymentStatus === "PAID";
         const reportedDifference = Boolean(r.canWalletResolve && r.reportedRial && r.reportedRial !== r.totalRial)
-        const defaultMode = reportedDifference ? BigInt(r.reportedRial!) < BigInt(r.totalRial)
-          ? BigInt(r.reportedRial!) < BigInt(r.originalAmountRial ?? r.totalRial) ? 'UNDERPAID_WALLET' : 'SHORTFALL_WALLET'
-          : 'OVERPAID_WALLET' : 'PAYMENT'
+        const defaultMode = reportedDifference ? 'FULL_WALLET' : 'PAYMENT'
         const selectedMode = reviewModes[r.id] || defaultMode
-        const walletMode = r.canWalletResolve && selectedMode !== 'PAYMENT';
+        const walletMode = !alreadyPaid && r.canWalletResolve && selectedMode !== 'PAYMENT';
         const proposal = r.status === "PENDING" && !alreadyPaid ? proposals.get(r.id) : null;
         return <article className={`${s.card} ${styles.receipt}`} key={r.id}>
           <div className={`${s.sectionHead} ${styles.receiptHead}`}><div><h3>{r.merchantName}</h3><p className={s.muted}>سفارش <bdi>{r.externalId}</bdi> · {date(r.createdAt)}</p></div><Badge value={r.status} /></div>
-          {alreadyPaid && <p className={styles.paidNotice}>این پرداخت قبلاً {r.confirmation?.method === "AUTO" ? "به‌صورت خودکار " : ""}تأیید شده است. تأیید رسید فقط بررسی آن را ثبت می‌کند و اعتبار دوباره‌ای ایجاد نمی‌کند.</p>}
+          {result && <div className={styles.paidNotice}>
+            <p role="status"><strong>رسید {r.id.toLocaleString('fa-IR')} · </strong>{result.message}</p>
+            <button type="button" className={s.secondary} disabled={busy} onClick={reload}>به‌روزرسانی صف</button>
+          </div>}
+          {alreadyPaid && !result && <p className={styles.paidNotice}>این پرداخت قبلاً {r.confirmation?.method === "AUTO" ? "به‌صورت خودکار " : ""}تأیید شده است. مبلغ دوباره به کیف پول اضافه نمی‌شود.</p>}
           {r.walletResolution && <div className={s.notice}><strong>{r.walletResolution.resolutionMode === 'SERVICE_SURPLUS' ? 'پرداخت سرویس ثبت شده؛ مازاد به کیف پول مشتری در ربات اختصاص یافته است' : 'خرید سرویس لغو شده؛ مقصد وجه کیف پول مشتری در ربات است'}</strong><p>واریز واقعی: {money(r.walletResolution.receivedRial)} · شارژ مشتری: {money(r.walletResolution.customerCreditRial)} · خالص پذیرنده: {money(r.walletResolution.merchantCreditRial)}</p><p role="status">{r.walletResolution.deliveryStatus === 'SENT' ? 'ربات شارژ همین کیف پول را تأیید کرده است.' : 'ثبت مالی انجام شده؛ شارژ کیف پول هنوز از ربات تأیید قطعی نگرفته است.'}</p><Link href={'/admin/mobocom-pay/payments?payment=' + r.walletResolution.settlementPaymentId}>پروندهٔ مالی و نتیجهٔ شارژ</Link></div>}
           {proposal && <div className={`${s.notice} ${styles.statementMatch}`}>
             <strong>پیشنهاد از گردش حساب</strong>
@@ -133,16 +143,30 @@ export default function Receipts() {
             <div className={styles.details}>
               <dl className={styles.facts}><div><dt>{alreadyPaid ? "مبلغ وصول‌شده" : "مبلغ درخواست پرداخت"}</dt><dd>{money(r.totalRial)}</dd></div>{r.reportedRial != null && <div><dt>مبلغ ثبت‌شده همراه رسید</dt><dd>{money(r.reportedRial)}</dd></div>}{r.feeRial != null && <div><dt>کارمزد قرارداد پرداخت</dt><dd>{money(r.feeRial)}</dd></div>}{r.netRial != null && <div><dt>خالص پذیرنده</dt><dd>{money(r.netRial)}</dd></div>}{r.platformFeeRial != null && <div><dt>کارمزد پلتفرم{!alreadyPaid ? " (برآورد)" : ""}</dt><dd>{money(r.platformFeeRial)}</dd></div>}{r.creditAmount != null && <div><dt>اعتبار پذیرنده</dt><dd><bdi>{r.creditAmount} {r.creditCurrency}</bdi></dd></div>}</dl>
               {r.platformFeeRial != null && <p className={styles.caption}>کارمزد پلتفرم در خالص اعتبار پذیرنده لحاظ نمی‌شود</p>}
-              <dl className={styles.facts}><div><dt>پرداخت‌کننده</dt><dd>{r.payerName}</dd></div><div><dt>شماره تأییدشده</dt><dd>…<bdi>{r.phoneLast4}</bdi></dd></div><div><dt>شناسه پیگیری</dt><dd><bdi>{r.trackingCode || "ثبت نشده"}</bdi></dd></div>{r.confirmation && <><div><dt>روش تأیید پرداخت</dt><dd>{methodLabels[r.confirmation.method]}</dd></div><div><dt>منبع تأیید</dt><dd>{sourceLabels[r.confirmation.source]}</dd></div></>}</dl>
+              <dl className={styles.facts}><div><dt>پرداخت‌کننده</dt><dd>{r.payerName}</dd></div><div><dt>شماره تأییدشده</dt><dd><bdi dir="ltr">{r.payerPhone || (r.phoneLast4 ? '…' + r.phoneLast4 : '—')}</bdi></dd></div><div><dt>شناسه پیگیری</dt><dd><bdi>{r.trackingCode || "ثبت نشده"}</bdi></dd></div>{r.confirmation && <><div><dt>روش تأیید پرداخت</dt><dd>{methodLabels[r.confirmation.method]}</dd></div><div><dt>منبع تأیید</dt><dd>{sourceLabels[r.confirmation.source]}</dd></div></>}</dl>
               {r.adminNote && <p className={styles.caption}>توضیح بررسی: {r.adminNote}</p>}
             </div>
           </div>
           {r.status === "PENDING" && <div className={styles.review}>
             <h4>ثبت نتیجهٔ بررسی</h4>
-            {r.canWalletResolve && <Field label={`نوع تصمیم برای رسید ${r.id}`}><select disabled={busy} value={selectedMode} onChange={event => setReviewModes(current => ({ ...current, [r.id]: event.target.value }))}><option value="PAYMENT">پرداخت کامل سفارش</option><option value="UNDERPAID_WALLET">کمتر از اصل سفارش؛ فقط شارژ کیف پول</option><option value="SHORTFALL_WALLET">کسری کارمزد یا مبلغ یکتا؛ فقط شارژ کیف پول</option><option value="OVERPAID_WALLET">اضافه‌واریزی؛ کل مبلغ به کیف پول، لغو سرویس</option><option value="SERVICE_SURPLUS">اضافه‌واریزی؛ پرداخت سرویس و شارژ مازاد</option></select></Field>}
+            {r.canWalletResolve && <Field label={`نوع تصمیم برای رسید ${r.id}`}>
+              <select disabled={busy} value={selectedMode} onChange={event => setReviewModes(current => ({ ...current, [r.id]: event.target.value }))}>
+                <option value="PAYMENT">تأیید مبلغ دقیق فاکتور</option>
+                <option value="FULL_WALLET">اصلاح مبلغ و شارژ کل واریزی به کیف پول ربات</option>
+                {!r.botTopUp && <optgroup label="سایر روش‌های تسویه طبق قرارداد">
+                  <option value="UNDERPAID_WALLET">کمتر از اصل سفارش، شارژ پس از کارمزد</option>
+                  <option value="SHORTFALL_WALLET">کسری کارمزد یا مبلغ یکتا، شارژ پس از کارمزد</option>
+                  <option value="OVERPAID_WALLET">اضافه‌واریزی، شارژ پس از کارمزد و لغو سرویس</option>
+                  <option value="SERVICE_SURPLUS">پرداخت سرویس و شارژ مازاد</option>
+                </optgroup>}
+              </select>
+            </Field>}
+            {r.canWalletResolve && !walletMode && <button type="button" disabled={busy} className={s.secondary}
+              onClick={() => setReviewModes(current => ({ ...current, [r.id]: 'FULL_WALLET' }))}>واریز کمتر یا بیشتر؟ اصلاح مبلغ</button>}
+            {reviewError?.id === r.id && <p role="alert" className={styles.paidNotice}>{reviewError.text}</p>}
             {!r.trackingCode && !alreadyPaid && <Field label={`شناسه پیگیری انتقال برای رسید ${r.id} (برای تأیید الزامی)`}><input disabled={busy} value={trackingCodes[r.id] || ""} onChange={e => setTrackingCodes({ ...trackingCodes, [r.id]: e.target.value })} dir="auto" /></Field>}
             <Field label={`توضیح بررسی رسید ${r.id}`}><input disabled={busy} value={notes[r.id] || ""} onChange={e => setNotes({ ...notes, [r.id]: e.target.value })} maxLength={300} /></Field>
-            {walletMode && <WalletResolution resolutionMode={selectedMode} reportedRial={r.reportedRial} receiptId={r.id} trackingCode={r.trackingCode || trackingCodes[r.id] || ''} note={notes[r.id] || ''} busy={busy} onBusy={setBusy} onSaved={text => { setMessage(text); reload() }} />}
+            {walletMode && <WalletResolution key={selectedMode} resolutionMode={selectedMode} reportedRial={r.reportedRial} receiptId={r.id} trackingCode={r.trackingCode || trackingCodes[r.id] || ''} note={notes[r.id] || ''} busy={busy} onBusy={setBusy} onSaved={text => { setMessage(text); reload() }} />}
             <div className={s.actions}>{!walletMode && <button type="button" className={s.button} disabled={busy} onClick={() => void review(r.id, "approve")}>{alreadyPaid ? "ثبت بررسی رسید" : "تأیید وصول وجه"}</button>}<button type="button" className={s.secondary} disabled={busy || alreadyPaid || (notes[r.id] || "").trim().length < 3} onClick={() => void review(r.id, "reject")}>رد رسید با دلیل</button></div>
           </div>}
         </article>;

@@ -31,11 +31,11 @@ export default function TransferReviewCase({ selected, onDecided, onOpen }: { se
     setBusy(true); setError(''); setFeedback('')
     try {
       const receipt = action.startsWith('receipt-')
-      await api(`/api/admin/mobocom-pay/${receipt ? 'receipts' : 'transfer-reviews'}`, json('PATCH', receipt ? {
+      const decision = await api<{ message?: string }>(`/api/admin/mobocom-pay/${receipt ? 'receipts' : 'transfer-reviews'}`, json('PATCH', receipt ? {
         id: data.collection?.receipt?.id, action: action === 'receipt-approve' ? 'approve' : 'reject', note,
         ...(action === 'receipt-approve' && data.requiresTrackingCode && { trackingCode: trackingCode.trim() }),
       } : { noticeId: data.notice?.id, version: data.version, action, note, ...(action === 'assign' ? { collectionId: chosen } : {}) }))
-      setFeedback(action === 'confirm' || action === 'receipt-approve' ? 'نتیجه ثبت شد؛ وضعیت مالی از سرور بازخوانی می‌شود.' : 'نتیجهٔ بررسی ثبت شد.'); setAck(false); setNote(''); setTrackingCode(''); setChosen(''); setResults(null); setReload(v => v + 1); onDecided()
+      setFeedback(decision?.message || (action === 'confirm' || action === 'receipt-approve' ? 'نتیجه ثبت شد؛ وضعیت مالی از سرور بازخوانی می‌شود.' : 'نتیجهٔ بررسی ثبت شد.')); setAck(false); setNote(''); setTrackingCode(''); setChosen(''); setResults(null); setReload(v => v + 1); onDecided()
     } catch (e) { setError(e instanceof Error ? e.message : 'تصمیم ثبت نشد') } finally { setBusy(false) }
   }
   const open = data?.status === 'OPEN', receipt = data?.collection?.receipt, validNote = note.trim().length >= 3
@@ -83,7 +83,7 @@ export default function TransferReviewCase({ selected, onDecided, onOpen }: { se
         {(data.canConfirm || data.canReviewReceipt && receipt?.status === 'PENDING') && <label className={s.check}><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />مدرک وصول وجه و مقصد را بررسی کردم و نتیجهٔ مالی را تأیید می‌کنم.</label>}
         <div className={s.actions}>
           {manageNotice && <><button className={s.secondary} type="button" disabled={busy || !validNote || !chosen} onClick={() => void decide('assign')}>ثبت ارتباط با فاکتور</button><button className={s.secondary} type="button" disabled={busy || !validNote} onClick={() => void decide('dismiss')}>بستن بررسی بدون ثبت مالی</button>{data.canConfirm && <button className={s.button} type="button" disabled={busy || !validNote || !ack} onClick={() => void decide('confirm')}>تأیید واریز دقیق و ثبت پرداخت</button>}</>}
-          {data.canReviewReceipt && receipt?.status === 'PENDING' && <button className={s.button} type="button" disabled={busy || !validNote || !ack || data.requiresTrackingCode && !trackingCode.trim()} onClick={() => void decide('receipt-approve')}>{data.collection?.invoiceStatus === 'PAID' ? 'ثبت رسید برای پرداخت قبلاً تأییدشده' : 'تأیید وصول وجه از رسید'}</button>}
+          {data.canReviewReceipt && receipt?.status === 'PENDING' && <button className={s.button} type="button" disabled={busy || !validNote || !ack} onClick={() => void decide('receipt-approve')}>{data.collection?.invoiceStatus === 'PAID' ? 'ثبت رسید برای پرداخت قبلاً تأییدشده' : 'تأیید وصول وجه از رسید'}</button>}
           {data.canRejectReceipt && <button className={s.secondary} type="button" disabled={busy || !validNote} onClick={() => void decide('receipt-reject')}>رد رسید با دلیل</button>}
         </div>
       </section>}

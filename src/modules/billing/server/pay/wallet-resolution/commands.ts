@@ -29,13 +29,13 @@ export function confirmWalletResolution(actor: PayActor, value: Record<string, u
     if (!initial) throw new PayError('رسید پیدا نشد', 404)
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "Invoice" WHERE id=${initial.invoiceId} FOR UPDATE`)
     const prepared = await prepareResolution(tx, actor, input)
-    const { row, receipt, bot, integration, amounts, feePolicyJson, feePolicyOrigin, trackingCode, bankAccountId, userId, callbackUrl } = prepared
+    const { row, receipt, bot, integration, useV1, amounts, feePolicyJson, feePolicyOrigin, trackingCode, bankAccountId, userId, callbackUrl } = prepared
     if (prepared.preview.previewHash !== value.previewHash) throw new PayError('اطلاعات تغییر کرده است؛ پیش‌نمایش را دوباره بررسی کنید.', 409)
     if (feePolicyOrigin === 'CURRENT_REVIEW' && value.acceptCurrentFeePolicy !== true) throw new PayError('پذیرش صریح شرایط فعلی برای درخواست قدیمی لازم است.', 422)
     const service = input.resolutionMode === 'SERVICE_SURPLUS'
     const id = randomBytes(24).toString('base64url'), deliveryId = randomUUID(), now = new Date()
     const invoice = await createInvoiceForOrder({ userId: null, kind: 'PAY_COLLECTION', currency: 'IRR', subtotal: amounts.childTotalRial.toString(),
-      createdBy: actor.id, idempotencyKey: 'pay-wallet-resolution:' + row.id, notes: 'واریز کمتر از سفارش؛ فقط شارژ کیف پول ربات' }, tx)
+      createdBy: actor.id, idempotencyKey: 'pay-wallet-resolution:' + row.id, notes: 'تسویهٔ اختلاف واریز برای کیف پول ربات' }, tx)
     await tx.payPayment.create({ data: {
       id, merchantId: row.merchantId, terminalId: row.terminalId, externalId: 'wallet-resolution.' + row.id,
       idempotencyKey: 'wallet-resolution:' + row.id, fingerprint: requestHash, replacesPaymentId: row.id,
@@ -46,8 +46,8 @@ export function confirmWalletResolution(actor: PayActor, value: Record<string, u
       gatewayAttemptStatus: 'READY', gatewayAttemptProvider: 'MANUAL', gatewayAttemptRef: 'internal-wallet-resolution',
       createdAt: now, expiresAt: new Date(+now + 60_000),
     } })
-    const walletPayload = JSON.stringify({ version: input.resolutionMode === 'UNDERPAID_WALLET' ? 1 : 2, actions: input.resolutionMode === 'UNDERPAID_WALLET' ? 'wallet_credit_v1' : 'wallet_credit_v2',
-      ...(input.resolutionMode === 'UNDERPAID_WALLET' ? {} : { disposition: service ? 'SURPLUS' : 'ALL_WALLET' }), delivery_id: deliveryId, order_id: row.externalId, user_id: userId,
+    const walletPayload = JSON.stringify({ version: useV1 ? 1 : 2, actions: useV1 ? 'wallet_credit_v1' : 'wallet_credit_v2',
+      ...(useV1 ? {} : { disposition: service ? 'SURPLUS' : 'ALL_WALLET' }), delivery_id: deliveryId, order_id: row.externalId, user_id: userId,
       requested_amount_rial: row.amountMinor.toString(), received_amount_rial: input.receivedRial, credit_amount_rial: amounts.customerCreditRial.toString(), currency: 'IRR' })
     parseBotWalletCredit(walletPayload)
     await tx.payBotDelivery.create({ data: { id: deliveryId, paymentId: id, integrationId: integration.id, configVersion: integration.version,
@@ -63,7 +63,7 @@ export function confirmWalletResolution(actor: PayActor, value: Record<string, u
       await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: 'PENDING' }, data: { status: 'APPROVED', reviewedBy: actor.id, reviewedAt: now, trackingCode, adminNote: input.note } }),
       ...(!service ? [await tx.payPayment.updateMany({ where: { id: row.id, status: 'PENDING', walletTxId: null, walletOnlyResolved: false }, data: { status: 'CANCELLED', walletOnlyResolved: true } }),
       await tx.invoice.updateMany({ where: { id: initial.invoiceId, status: 'UNPAID' }, data: { status: 'VOID' } }),
-      await tx.payBotDelivery.updateMany({ where: { id: bot.id, status: 'WAITING', version: bot.version }, data: { status: 'BLOCKED', lastCode: 'UNDERPAID_WALLET_ONLY', version: { increment: 1 } } })] : []),
+      await tx.payBotDelivery.updateMany({ where: { id: bot.id, status: 'WAITING', version: bot.version }, data: { status: 'BLOCKED', lastCode: input.resolutionMode === 'FULL_WALLET' ? 'FULL_WALLET_ONLY' : 'UNDERPAID_WALLET_ONLY', version: { increment: 1 } } })] : []),
     ]
     if (claims.some(claim => claim.count !== 1)) throw new PayError('پرداخت یا رسید هم‌زمان بررسی شده است', 409)
     const quotes = await tx.payBaleCollection.findMany({ where: { invoiceId: initial.invoiceId }, select: { id: true, status: true } })
@@ -84,7 +84,7 @@ export function confirmWalletResolution(actor: PayActor, value: Record<string, u
     const settled = await markInvoicePaid({ invoiceId: invoice.id, provider: 'MANUAL', providerTxnId: trackingCode, amount: amounts.childTotalRial.toString(),
       raw: { source: 'pay-wallet-resolution', originalPaymentId: row.id, receiptId: receipt.id, by: actor.id } }, tx)
     if (!settled.ok || settled.alreadyPaid) throw new PayError('ثبت مالی شارژ کیف پول انجام نشد', 409)
-    await payAudit(tx, actor, 'wallet-resolution.confirm', row.id, { settlementPaymentId: id, receiptId: receipt.id, receivedRial: input.receivedRial,
+    await payAudit(tx, actor, 'wallet-resolution.confirm', row.id, { settlementPaymentId: id, receiptId: receipt.id, resolutionMode: input.resolutionMode, receivedRial: input.receivedRial,
       customerCreditRial: amounts.customerCreditRial.toString(), merchantCreditRial: amounts.merchantCreditRial.toString(), feePolicyOrigin, deliveryId, selfReview: row.merchant.userId === actor.id })
     return { settlementPaymentId: id, deliveryId, customerCreditRial: amounts.customerCreditRial.toString() }
   })

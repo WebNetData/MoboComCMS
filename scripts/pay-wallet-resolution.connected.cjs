@@ -22,9 +22,9 @@ async function main(){
   mode='capability';let saved=await pay.saveBotIntegration(owner,config)
   assert.equal(saved.integration.walletReady,true)
   const billing=load('src/modules/billing/server/billing.ts')
-  async function pending({legacy=false,share=0,automatic=false,uploadAmount}={}){
+  async function pending({legacy=false,share=0,automatic=false,uploadAmount,type='purchase'}={}){
    await db.payMerchant.update({where:{id:merchant.id},data:{feeBps:200,flatFeeMinor:0n,feeCapMinor:0n,customerFeeShareBps:share}})
-   const order='wallet-'+randomUUID(),input={api_key:saved.token,amount:75000,order_id:order,user_id:'123456789',type:'purchase'}
+   const order='wallet-'+randomUUID(),input={api_key:saved.token,amount:75000,order_id:order,user_id:'123456789',type}
    const result=await pay.createBotPayment(new NextRequest('https://mobocom.invalid/api/v1/pay/bot/'+saved.integration.id),saved.integration.id,input)
    let id=new URL(result.url).pathname.split('/').pop(),p=await db.payPayment.findUniqueOrThrow({where:{id}})
    // Insert a legacy-shaped request; never remove a snapshot from a stored row.
@@ -129,6 +129,15 @@ async function main(){
   assert.equal(finalQuote.status,'REVIEW');assert.equal(finalQuote.activeInvoiceId,null)
   for(const field of['dueMinor','principalRial','adjustmentRial','collectedRial','policyRevision'])assert.equal(finalQuote[field],auto.quote[field],'original automatic quote is retained')
   await assert.rejects(pay.reviewPayReceipt(admin,{id:auto.receipt.id,action:'approve',note:'Cannot settle original again',trackingCode:auto.input.trackingCode}),e=>e.status===409)
+  const oldBridge=await pending({type:'balance_increase',share:10000})
+  const fullV1Input={...oldBridge.input,resolutionMode:'FULL_WALLET',receivedRial:'404410'}
+  await assert.rejects(pay.previewWalletResolution(admin,{...fullV1Input,receivedRial:'900000'}),e=>e.code==='BOT_WALLET_V2_REQUIRED')
+  const fullV1Preview=await pay.previewWalletResolution(admin,fullV1Input)
+  const fullV1Result=await pay.confirmWalletResolution(admin,{...fullV1Input,previewHash:fullV1Preview.previewHash,confirmed:true})
+  assert.equal(fullV1Result.customerCreditRial,'404410')
+  mode='credited'
+  await pay.deliverBotPayment({deliveryId:fullV1Result.deliveryId})
+  assert.equal((await db.payBotDelivery.findUniqueOrThrow({where:{id:fullV1Result.deliveryId}})).status,'SENT')
   // V2 overpayment: original paid + surplus child OR cancelled + full-gross child.
   f.setTransport(async(url,raw)=>{
    const body=JSON.parse(raw)
@@ -140,6 +149,58 @@ async function main(){
   const token=saved.token
   const v2=await pay.saveBotIntegration(owner,{...config,version:saved.integration.version,walletProfile:'MIRZA_WALLET_V2',callbackToken:undefined})
   saved={...v2,token}
+  for(const [type,receivedRial] of [['balance_increase','40440'],['purchase','900000'],['renewal','750000']]){
+   const item=await pending({type,share:10000,automatic:type!=='purchase'})
+   const input={...item.input,receivedRial,resolutionMode:'FULL_WALLET'}
+   const card=(await pay.payReceipts(admin,[item.receipt.id])).items[0]
+   assert.equal(card.canWalletResolve,true)
+   assert.equal(card.botTopUp,type==='balance_increase')
+   assert.equal(card.payerPhone,'+989120000000')
+   if(type==='balance_increase'){
+    const limited=f.actors[1]
+    const role=await db.role.create({data:{name:'pay-review-'+randomUUID(),permissions:'mobocom-pay.manage'}})
+    try{
+     await db.user.update({where:{id:limited.id},data:{roleId:role.id}})
+     const masked=(await pay.payReceipts(limited,[item.receipt.id])).items[0]
+     assert.equal(masked.phoneLast4,'0000')
+     assert(!JSON.stringify(masked).includes('+989120000000'))
+     assert.equal(masked.payerPhone,undefined)
+    }finally{
+     await db.user.update({where:{id:limited.id},data:{roleId:null}})
+     await db.role.delete({where:{id:role.id}})
+    }
+   }
+   await assert.rejects(async()=>pay.previewWalletResolution(admin,{...input,userId:'99999',customerCreditRial:'999990'}),e=>e.status===422)
+   await assert.rejects(pay.previewWalletResolution(owner,input),e=>e.status===403)
+   await assert.rejects(pay.previewWalletResolution(admin,{...input,receivedRial:'40441'}),e=>e.status===422)
+   await assert.rejects(pay.previewWalletResolution(admin,{...input,receivedRial:String(item.quote?.collectedRial??item.p.totalMinor)}),e=>e.status===422)
+   if(type==='balance_increase')await assert.rejects(pay.previewWalletResolution(admin,{...input,receivedRial:'900000',resolutionMode:'SERVICE_SURPLUS'}))
+   const preview=await pay.previewWalletResolution(admin,input)
+   assert.equal(preview.customerCreditRial,receivedRial)
+   assert.equal(preview.serviceAmountRial,'0')
+   assert.equal(BigInt(preview.merchantCreditRial)+BigInt(preview.feeRial),BigInt(receivedRial))
+   const body={...input,confirmed:true,previewHash:preview.previewHash}
+   await assert.rejects(pay.confirmWalletResolution(admin,{...body,receivedRial:'920000'}))
+   const [first,second]=await Promise.all([pay.confirmWalletResolution(admin,body),pay.confirmWalletResolution(admin,body)])
+   assert.equal(first.deliveryId,second.deliveryId)
+   assert.equal(first.customerCreditRial,receivedRial)
+   const delivery=await db.payBotDelivery.findUniqueOrThrow({where:{id:first.deliveryId}})
+   const payload=JSON.parse(delivery.walletPayload)
+   assert.equal(payload.user_id,'123456789')
+   assert.equal(payload.credit_amount_rial,receivedRial)
+   assert.equal(payload.disposition,'ALL_WALLET')
+   const sendsBefore=walletSends
+   await pay.deliverBotPayment({deliveryId:first.deliveryId})
+   await pay.deliverBotPayment({deliveryId:second.deliveryId})
+   assert.equal(walletSends,sendsBefore+1)
+   assert.equal(serviceSends,0)
+   assert.equal((await db.payBotDelivery.findUniqueOrThrow({where:{id:first.deliveryId}})).status,'SENT')
+   assert.equal((await pay.payReceipts(admin,[item.receipt.id])).items[0].payerPhone,undefined)
+   assert.equal((await db.payBotDelivery.findUniqueOrThrow({where:{paymentId:item.id}})).status,'BLOCKED')
+   assert.equal((await db.invoice.findUniqueOrThrow({where:{id:item.invoiceId}})).status,'VOID')
+   await assert.rejects(pay.reviewPayReceipt(admin,{id:item.receipt.id,action:'approve',trackingCode:input.trackingCode}))
+   assert.equal(await db.payWalletResolution.count({where:{originalPaymentId:item.id}}),1)
+  }
   for(const resolutionMode of ['OVERPAID_WALLET','SERVICE_SURPLUS'])for(const share of[0,5000,10000]){
    const item=await pending({share,automatic:share===5000}),input={...item.input,receivedRial:'900000',resolutionMode}
    const before=await db.payPayment.findUniqueOrThrow({where:{id:item.id}})
