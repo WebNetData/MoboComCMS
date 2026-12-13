@@ -1,5 +1,8 @@
 'use client'
 
+import AutomaticTranslationDrafts from '@/components/admin/AutomaticTranslationDrafts'
+import type { TranslationLocale } from '@/i18n/publication-languages'
+
 import '../admin-tidy.css'
 import '../admin-areas.css'
 import '../admin-invoice-desk.css'
@@ -54,7 +57,7 @@ interface NavGroup {
 }
 type SectionMenu = { id: string; title: string; titleEn: string; icon: string; area?: string; order?: number; items: { href: string; label: string; labelEn?: string; icon?: string; permissions?: string[]; exact?: boolean; heading?: string }[] }
 
-export default function AdminLayout({ children, sectionTheme }: { children: React.ReactNode; sectionTheme?: ThemeManifest }) {
+export default function AdminLayout({ children, sectionTheme, draftLocales = [] }: { draftLocales?: TranslationLocale[]; children: React.ReactNode; sectionTheme?: ThemeManifest }) {
   const site = useSite()
   const { data: session, status } = useSession()
   const pathname = usePathname()
@@ -370,6 +373,8 @@ export default function AdminLayout({ children, sectionTheme }: { children: Reac
   const appearance = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 
   return (
+    <>
+    {!!draftLocales.length && <AutomaticTranslationDrafts locales={draftLocales} posts={allowed('cms.posts')} pages={allowed('cms.pages')} />}
     <AiPageProvider key={`${s.user?.id || ''}:${pathname}`}>
     <SectionThemeFrame target="admin" theme={sectionTheme} appearance={appearance} className="app-shell admin-shell">
       <div className="ai-workspace-entry"><AiWorkspace canGo={href => controls.some(group => group.items.some(item => item.href === href))} /></div>
@@ -428,5 +433,6 @@ export default function AdminLayout({ children, sectionTheme }: { children: Reac
       </div>
     </SectionThemeFrame>
     </AiPageProvider>
+    </>
   )
 }

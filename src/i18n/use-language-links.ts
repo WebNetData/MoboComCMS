@@ -5,11 +5,11 @@ import { useMemo } from 'react'
 import { toInternalPath, toPublicPath } from '@/platform/routing/aliases'
 import { usePublicationLinks, useTranslationDocument } from './TranslationDocument'
 import { englishInterfacePath } from './site-navigation'
-import { isTranslationLocale } from './publication-languages'
+import { editionPaths, isTranslationLocale } from './publication-languages'
 
 /** The editorial URL (which can use a completely different slug) always wins. */
 export function useLanguageLinks() {
-  const { edition } = useTranslationDocument()
+  const { edition, codes } = useTranslationDocument()
   const pathname = usePathname()
   const article = usePublicationLinks()
   return useMemo(() => {
@@ -18,20 +18,34 @@ export function useLanguageLinks() {
     const prefix = edition && [edition, 'en'].find(code => pathname === '/' + code || pathname.startsWith('/' + code + '/'))
     const base = prefix ? pathname.slice(prefix.length + 1) || '/' : pathname
     const internal = toInternalPath(base)
+    const detail = /^\/(blog|p)\/[^/]+$/.exec(internal)
+    if (detail || article?.path === pathname || base === '/' || internal === '/blog' || englishInterfacePath(internal)) {
+      links.fa = edition && detail ? (detail[1] === 'blog' ? toPublicPath('/blog') : '/') : base
+      Object.assign(links, editionPaths(codes, internal === '/blog' || detail?.[1] === 'blog'))
+    }
     if (base === '/' || englishInterfacePath(internal) || internal === '/blog') {
       links.fa = base === '/blog' ? toPublicPath('/blog') : base
-      links.en = '/en' + (base === '/' ? '' : internal === '/blog' ? '/blog' : base)
+      if (!codes.length || codes.includes('en')) links.en = '/en' + (base === '/' ? '' : internal === '/blog' ? '/blog' : base)
     }
     if (article?.path === pathname) {
       for (const [language, href] of Object.entries(article.links)) {
         const code = language.toLowerCase()
+        if (codes.length && code !== 'fa' && code !== edition && !codes.some(selected => selected === code)) continue
         if (code === 'fa' || (isTranslationLocale(code) && (href === '/' + code || href.startsWith('/' + code + '/')))) links[code] = href
       }
       if (!edition) links.fa = pathname
     }
     if (edition) links[edition] = '/' + edition + (base === '/' ? '' : base)
     return links
-  }, [pathname, article, edition])
+  }, [pathname, article, edition, codes])
+}
+
+export function useIndexFallbacks(links: Record<string, string>) {
+  const pathname = usePathname()
+  const { edition } = useTranslationDocument()
+  const path = edition ? pathname.replace(/^\/[^/]+/, '') || '/' : pathname
+  if (path === '/' || toInternalPath(path) === '/blog') return []
+  return Object.keys(links).filter(code => code !== 'fa' && (links[code] === '/' + code || links[code] === '/' + code + '/blog'))
 }
 
 export function writeTranslation(target: string) {

@@ -124,16 +124,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const localized = await listLocalizedPublications(undefined, undefined, 4000)
   const pairs = new Map<string, Record<string, string>>()
   const absolute = (path: string) => new URL(path, base).href
-  const homes = localized.some(entry => entry.locale === 'en')
-    ? publicationAlternates(absolute('/'), { en: absolute('/en') }) : undefined
+  const blog = absolute(toPublicPath('/blog', aliases))
+  const homes: Record<string, string> = {}
+  const magazines: Record<string, string> = {}
   for (const entry of localized) {
+    homes[entry.locale] = absolute('/' + entry.locale)
+    if (entry.kind === 'posts') magazines[entry.locale] = absolute('/' + entry.locale + '/blog')
     const key = absolute(entry.defaultPath)
     pairs.set(key, { ...pairs.get(key), [entry.locale]: absolute(entry.path) })
   }
   const alternatesFor = (path: string) => {
     const canonical = absolute(path)
-    const languages = canonical === absolute('/') || canonical === absolute('/en')
-      ? homes : publicationAlternates(canonical, pairs.get(canonical) || {})
+    const languages = canonical === absolute('/') || Object.values(homes).includes(canonical)
+      ? publicationAlternates(absolute('/'), homes)
+      : canonical === blog || Object.values(magazines).includes(canonical)
+        ? publicationAlternates(blog, magazines) : publicationAlternates(canonical, pairs.get(canonical) || {})
     return languages ? { languages } : undefined
   }
   for (const locale of translatedLocales) {

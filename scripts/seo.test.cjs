@@ -226,3 +226,12 @@ test('menus and the cloud pages follow a renamed section without changing the sa
   assert.match(read('src/components/hosting/CloudBar.tsx'), /sectionDisplayName\('hosting'/)
   assert.match(read('src/components/hosting/CloudLanding.tsx'), /chرا \{name\}|چرا \{name\}/)
 })
+
+test('edition settings import the saved site languages until the independent list is saved', () => {
+  const { editionLanguages, editionPaths } = loadSource('src/i18n/publication-languages.ts')
+  const previous = 'EN, ar, فا, fa, zh-CN, ar, unsupported'
+  assert.deepEqual(editionLanguages('inherit', previous), ['en', 'ar', 'zh-cn'])
+  assert.deepEqual(editionLanguages('tr،fr', previous), ['tr', 'fr'])
+  assert.deepEqual(editionPaths(editionLanguages('ar,TR'), true), { ar: '/ar/blog', tr: '/tr/blog' })
+  assert.deepEqual(editionPaths(editionLanguages('inherit')), { en: '/en' })
+})

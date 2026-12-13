@@ -1,3 +1,4 @@
+import { publicationAlternates } from '@/modules/content/domain/publication-locales'
 import type { Metadata } from 'next'
 import BlogView from '@/modules/site/server/pages/blog/page'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
@@ -14,7 +15,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   // A category, an archive page and a search are pages of their own (docs: journal listing SEO); the home is the section's.
   const listing = await journalListingMetadata(params)
   if (listing) return shareCard(listing)
-  return withSectionSeo('journal', { title: 'مجله', description: 'تازه‌ترین مقاله‌ها، اخبار، آموزش‌ها و نقدها', alternates: { canonical: toPublicPath('/blog') } })
+  return withSectionSeo('journal', { title: 'مجله', description: 'تازه‌ترین مقاله‌ها، اخبار، آموزش‌ها و نقدها', alternates: { canonical: toPublicPath('/blog'), languages: publicationAlternates(toPublicPath('/blog'), await publishedIndexes(true)) } })
 }
 export default async function BlogRoute({ searchParams }: { searchParams: Promise<{ category?: string; q?: string; page?: string }> }) {
   return <><EditionLinks links={await publishedIndexes(true)} /><BlogView searchParams={searchParams} /></>

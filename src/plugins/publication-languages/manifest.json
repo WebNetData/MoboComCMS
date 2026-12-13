@@ -1,0 +1,18 @@
+{
+  "id": "publication-languages",
+  "name": "نسخه‌های زبانی سایت",
+  "nameEn": "Site language editions",
+  "description": "نشانی‌های مستقل برای برگه‌ها و مقاله‌ها با انتشار پس از بازبینی.",
+  "descriptionEn": "Separate URLs for pages and articles, published after editorial review.",
+  "version": "1.0.0",
+  "kind": "plugin",
+  "category": "content",
+  "apiVersion": 1,
+  "capabilities": ["settings"],
+  "settings": [
+    { "key": "languages", "label": "زبان‌های نسخه‌های مستقل", "labelEn": "Edition languages", "type": "text", "public": true, "default": "inherit" },
+    { "key": "auto_drafts", "label": "تهیهٔ خودکار پیش‌نویس رایگان در زمان باز بودن مدیریت", "labelEn": "Prepare free drafts while Admin is open", "type": "boolean", "default": false }
+  ],
+  "defaultEnabled": true,
+  "requiresCore": "^1.0.0"
+}

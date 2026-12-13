@@ -45,6 +45,7 @@ mocks['@/platform/audit/server'] = {
     return audit.auditAdminStrict(input, tx)
   },
 }
+const editions = load('src/modules/content/server/translations/editions.ts')
 const http = load('src/modules/content/server/translations/http.ts')
 const batch = load('src/modules/content/server/translations/batch.ts')
 const published = load('src/modules/content/server/translations/public.ts')
@@ -72,7 +73,7 @@ const document = message => ({
 async function main() {
   const roleIds = [], users = [], pages = [], posts = []
   async function staff(permission) {
-    const role = await db.role.create({ data: { name: value + permission, permissions: permission } })
+    const role = await db.role.create({ data: { name: value + permission + roleIds.length, permissions: permission } })
     roleIds.push(role.id)
     const user = await db.user.create({ data: { role: 'ADMIN', roleId: role.id, email: value + role.id + '@example.invalid', passwordHash: 'fixture' } })
     users.push(user.id)
@@ -89,6 +90,12 @@ async function main() {
     const body = await response.json()
     assert.equal(response.status, status, JSON.stringify(body))
     return body
+  }
+  const key = 'extension.publication-languages.state.v1'
+  const previous = await db.setting.findUnique({ where: { key } })
+  async function configure(languages, auto_drafts, enabled = true) {
+    const value = JSON.stringify({ enabled, settings: { languages, auto_drafts } })
+    await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
   }
   try {
     const manager = await staff('cms.pages')
@@ -121,7 +128,26 @@ async function main() {
     modelReply = segments => ({ segments: segments.map(({ id, text }) => ({
       id, text: 'Guía de compras ' + (text.match(/⟦\d+⟧/g) || []).join(' '),
     })) })
-    const spanish = await send('pages', page, manager, 'POST', batchBody, 200, 'es')
+    const auto = { ...batchBody, automatic: true }
+    const automatic = batchSearch + '&view=automatic'
+    const operator = await staff('cms.pages')
+    await configure('en,es', false)
+    await batchList(automatic, manager, 403)
+    await send('pages', page, operator, 'POST', auto, 403, 'es')
+    await configure('en,es', true, false)
+    assert.deepEqual(await editions.automaticDraftLocales(), [])
+    await configure('en,es', true)
+    assert.deepEqual(await editions.automaticDraftLocales(), ['en', 'es'])
+    assert.equal((await editions.siteEditions()).widget, false)
+    await batchList(automatic, author, 403)
+    assert.equal((await batchList(automatic)).items[0].id, page.id)
+    await send('pages', page, operator, 'POST', { ...auto, freeBatch: false }, 403, 'es')
+    await configure('en', true)
+    await send('pages', page, operator, 'POST', auto, 403, 'es')
+    assert.equal(freeCalls, 1)
+    await configure('en,es', true)
+    const spanish = await send('pages', page, manager, 'POST', auto, 200, 'es')
+    assert.equal((await published.publishedIndexes()).es, undefined)
     assert.equal(spanish.publishedAt, null)
     assert.equal((await batchList()).items.length, 0)
     assert.deepEqual((await batchList(batchSearch + '&view=review')).items.map(item => item.id), [page.id])
@@ -157,7 +183,11 @@ async function main() {
     const spanishPath = '/es/p/' + encodeURIComponent(spanish.slug)
     assert.ok(!(await sitemap()).some(item => new URL(item.url).pathname === spanishPath))
     await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: spanish.updatedAt, sourceVersion: spanish.sourceVersion }, 200, 'es')
-    assert.ok((await sitemap()).some(item => new URL(item.url).pathname === spanishPath))
+    const bilingual = await sitemap()
+    assert.ok(bilingual.some(item => new URL(item.url).pathname === spanishPath))
+    const spanishHome = bilingual.find(item => new URL(item.url).pathname === '/es')
+    assert.equal(spanishHome.alternates.languages.es, spanishHome.url)
+    assert.deepEqual(spanishHome.alternates, bilingual.find(item => new URL(item.url).pathname === '/').alternates)
     assert.deepEqual((await batchList(batchSearch + '&view=review')).items, [])
 
     await db.page.update({ where: { id: second.id }, data: {
@@ -288,6 +318,8 @@ async function main() {
     assert.equal((await kits.GET(request('/api/admin/extension-developer/missing', 'GET', studio), kitContext('__proto__'))).status, 404)
     console.log('content translations: AI draft, formatting, language paths, version claims, public projections, revisions and developer downloads passed')
   } finally {
+    if (previous) await db.setting.update({ where: { key }, data: { value: previous.value } })
+    else await db.setting.deleteMany({ where: { key } })
     const translations = await db.contentTranslation.findMany({ where: { OR: [{ pageId: { in: pages } }, { postId: { in: posts } }] }, select: { id: true } })
     const ids = translations.map(row => row.id)
     await db.contentRevision.deleteMany({ where: { entityType: 'content-translations', entityId: { in: ids } } })

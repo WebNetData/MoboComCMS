@@ -1,3 +1,4 @@
+import { automaticDraftLocales } from './editions'
 import type { NextRequest } from 'next/server'
 import { freeGenerationReady } from '@/modules/ai/server/generation'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -20,6 +21,9 @@ export async function GET(req: NextRequest) {
   if (!await requirePerm(req, translationPermission(kind))) return err('دسترسی مجاز نیست.', 403)
   if (kind === 'posts' && !await journalTranslationsOpen()) return err('مجله در دسترس نیست.', 404)
 
+  if (search.get('view') === 'automatic' && !(await automaticDraftLocales()).includes(locale)) {
+    return err('تهیهٔ خودکار پیش‌نویس برای این زبان فعال نیست.', 403)
+  }
   const where = {
     id: { gt: after }, status: 'PUBLISHED',
     translations: review ? { some: { locale, publishedAt: null, document: { not: '' } } } : { none: { locale } },
