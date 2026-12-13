@@ -4,6 +4,8 @@ import { withSectionSeo } from '@/modules/site/server/section-seo'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { journalListingMetadata } from '@/modules/journal/server/seo'
 import { shareCard } from '@/modules/site/server/seo'
+import { publishedIndexes } from '@/modules/content/server/translations/public'
+import { EditionLinks } from '@/i18n/TranslationDocument'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,5 +17,5 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return withSectionSeo('journal', { title: 'مجله', description: 'تازه‌ترین مقاله‌ها، اخبار، آموزش‌ها و نقدها', alternates: { canonical: toPublicPath('/blog') } })
 }
 export default async function BlogRoute({ searchParams }: { searchParams: Promise<{ category?: string; q?: string; page?: string }> }) {
-  return <BlogView searchParams={searchParams} />
+  return <><EditionLinks links={await publishedIndexes(true)} /><BlogView searchParams={searchParams} /></>
 }

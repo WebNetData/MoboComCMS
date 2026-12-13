@@ -67,6 +67,8 @@ import { deviceLocaleBootstrap } from '@/i18n/device-locale'
 import { isTranslationLocale, PUBLICATION_LOCALE_HEADER } from '@/modules/content/domain/publication-locales'
 import { cookies, headers } from 'next/headers'
 import TranslationDocument from '@/i18n/TranslationDocument'
+import { listLocalizedPublications } from '@/modules/content/server/translations/public'
+import { toPublicPath } from '@/platform/routing/aliases'
 import { offeredTranslationLanguages, translatedDirection, translationTarget, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
 import { isNonce } from '@/platform/http/csp'
 import { MAINTENANCE_SECTIONS, isMaintenanceSection } from '@/modules/site/domain/maintenance'
@@ -210,10 +212,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const translation = extensions['google-translate']
   const publicationLanguage = requestHeaders.get(PUBLICATION_LOCALE_HEADER)
   const storedLanguage = isTranslationLocale(publicationLanguage) ? publicationLanguage : null
-  const scope = !studioPreview && !storedLanguage && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
+  const editions = storedLanguage ? await listLocalizedPublications(storedLanguage) : []
+  const languageLinks = Object.fromEntries(editions.map(item => [item.defaultPath, item.path]))
+  if (storedLanguage === 'en' || editions.some(item => item.kind === 'posts')) languageLinks[toPublicPath('/blog')] = '/' + storedLanguage + '/blog'
+  const scope = !studioPreview && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
   const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
   const requestedTarget = translationTarget(translationCookie)
-  const target = offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
+  const allowWidget = !storedLanguage || (storedLanguage === requestedTarget && translation?.settings.translate_gaps !== false)
+  const target = allowWidget && offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
   const translated = scope === 'public' && target ? translatedDirection(translationCookie) : null
   const documentLanguage = languageTag(storedLanguage || (translated && target) || locale)
   const direction = dirOf(documentLanguage)
@@ -256,7 +262,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {!studioPreview && <WebVitals />}
         {!studioPreview && packages?.css && <AppearanceRuntimeProbe scope="package-layer" />}
         <AutomaticLinks initialPolicy={forwarderPolicy} />
-      <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target}>
+      <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target} edition={storedLanguage || ''} links={languageLinks}>
         <LocaleSetter locale={locale} theme={theme} documentLanguage={documentLanguage} />
           <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
             {musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}

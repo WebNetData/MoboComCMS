@@ -18,7 +18,8 @@ function Text({ body }: { body: string }) {
   return <>{chatTextParts(body).map((part, index) => part.href ? <a key={index} href={part.href}>{part.text}</a> : <span key={index}>{part.text}</span>)}</>
 }
 
-function LiveChat(_props: PluginProps) {
+function LiveChat({ locale }: PluginProps) {
+  const fa = locale === 'fa'
   const human = useHumanCheck('message')
   const pathname = usePathname()
   const { scope, target } = useTranslationDocument()
@@ -236,9 +237,9 @@ function LiveChat(_props: PluginProps) {
         url.searchParams.set('chat', '1')
         window.location.assign(url.href)
       } else setOpen(true)
-    }} aria-expanded={open} aria-controls={panelId} aria-label={open ? 'بستن گفت‌وگو' : 'گفت‌وگوی آنلاین'}>
-      {open ? <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg> : <><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M5 18.5 3.5 21l.8-4A8 8 0 1 1 7 19.2" /><path d="M8 10h8M8 14h5" /></svg><span>پشتیبانی آنلاین</span></>}
-      {unread > 0 && !open && <i className="lc-badge">{unread.toLocaleString('fa-IR')}</i>}
+    }} aria-expanded={open} aria-controls={panelId} aria-label={fa ? (open ? 'بستن گفت‌وگو' : 'گفت‌وگوی آنلاین') : (open ? 'Close chat' : 'Live chat')}>
+      {open ? <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg> : <><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M5 18.5 3.5 21l.8-4A8 8 0 1 1 7 19.2" /><path d="M8 10h8M8 14h5" /></svg><span>{fa ? 'پشتیبانی آنلاین' : 'Live support'}</span></>}
+      {unread > 0 && !open && <i className="lc-badge">{unread.toLocaleString(locale)}</i>}
     </button>
   </div>
 }

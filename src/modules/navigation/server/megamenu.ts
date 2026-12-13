@@ -8,6 +8,7 @@ import { siteLinkDisabled } from '@/modules/site/config/visibility'
 import { visibleCategories } from '@/modules/forum/server/forum'
 import { viewerFor } from '@/modules/forum/server/community'
 import { isPublicApiEnabled } from '@/modules/public-api/server/availability'
+import { englishBar } from '@/modules/navigation/domain/english-bar'
 import { menuNodes } from '@/modules/navigation/domain/presentation'
 import { additionalSectionSources } from './section-sources'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -64,7 +65,7 @@ async function ownersUnder(taxonomy: Taxonomy, all: { id: number; parentId: numb
   return [...new Set(rows.map((row) => row.ownerId))]
 }
 
-const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig) => Promise<Built>> = {
+const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => Promise<Built>> = {
   ...additionalSectionSources,
   async software(cfg) {
     const { nodes, all } = await taxonomyNodes('software')
@@ -127,24 +128,24 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig) => Promise<Built>> =
     return { nodes, items: await itemsFromTree(nodes, cfg, async () => []), quick: [{ label: 'تازه‌ترین‌ها', href: '/forum/latest' }, { label: 'برترین‌ها', href: '/forum/top' }, { label: 'بی‌پاسخ‌ها', href: '/forum/unanswered' }, { label: 'موضوع جدید', href: '/forum/new' }], searchCategories: [] }
   },
 
-  async shop(cfg) {
-    const categories = await safe(db.productCategory.findMany({ select: { id: true, parentId: true, name: true, slug: true, icon: true, _count: { select: { products: { where: publicProductWhere } } } }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }), [])
-    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: c.name, href: `/products${q({ category: c.slug })}`, count: c._count.products, slug: c.slug, icon: c.icon }))
+  async shop(cfg, locale) {
+    const categories = await safe(db.productCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true, icon: true, _count: { select: { products: { where: publicProductWhere } } } }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }), [])
+    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, href: `/products${q({ category: c.slug })}`, count: c._count.products, slug: c.slug, icon: c.icon }))
     const items = await itemsFromTree(nodes, cfg, async (root) => {
       const ids = descendants(categories, root.id)
-      const rows = await safe(db.product.findMany({ where: { ...publicProductWhere, categoryId: { in: ids }, image: { not: '' } }, orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }], take: cfg.features, select: { name: true, slug: true, image: true } }), [])
-      return rows.map((p) => ({ title: p.name, href: `/products/${p.slug}`, image: p.image, kicker: root.label }))
+      const rows = await safe(db.product.findMany({ where: { ...publicProductWhere, categoryId: { in: ids }, image: { not: '' } }, orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }], take: cfg.features, select: { name: true, nameEn: true, slug: true, image: true } }), [])
+      return rows.map((p) => ({ title: locale === 'en' && p.nameEn || p.name, href: `/products/${p.slug}`, image: p.image, kicker: root.label }))
     })
     return {
       nodes, items,
       quick: [{ label: 'شگفت‌انگیزها', href: '/products?discounted=1&sort=discount' }, { label: 'پرفروش‌ترین‌ها', href: '/products?sort=bestselling' }, { label: 'مقایسهٔ کالا', href: '/compare' }],
-      searchCategories: categories.filter((c) => !c.parentId).map((c) => ({ value: c.slug, label: c.name })),
+      searchCategories: categories.filter((c) => !c.parentId).map((c) => ({ value: c.slug, label: locale === 'en' && c.nameEn || c.name })),
     }
   },
 
-  async blog(cfg) {
-    const categories = await safe(db.postCategory.findMany({ select: { id: true, parentId: true, name: true, slug: true } }), [])
-    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: c.name, href: `/blog${q({ category: c.slug })}`, slug: c.slug }))
+  async blog(cfg, locale) {
+    const categories = await safe(db.postCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true } }), [])
+    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, href: `/blog${q({ category: c.slug })}`, slug: c.slug }))
     return { nodes, items: await itemsFromTree(nodes, cfg, async () => []), quick: [{ label: 'تازه‌ترین مطالب', href: '/blog' }], searchCategories: [] }
   },
 }
@@ -180,7 +181,7 @@ export async function getMegaConfig(fresh = false): Promise<MegaMenuConfig> {
   return stored ? normalizeMegaConfig(stored, defaultMegaConfig()) : defaultMegaConfig()
 }
 
-const cache = new Map<MegaSection, { at: number; revision: string; bar: SectionBar | null }>()
+const cache = new Map<string, { at: number; revision: string; bar: SectionBar | null }>()
 /** Drop cached bars (after menu settings or category changes). */
 export function invalidateSectionBars() { cache.clear() }
 
@@ -200,11 +201,11 @@ export async function saveMegaConfig(input: unknown, options: { revision?: strin
 }
 
 /** Builds one section's bar with the given settings (also used by the admin preview). */
-export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConfig): Promise<SectionBar> {
-  const built = await SOURCES[section](cfg).catch((): Built => ({ items: [], quick: [], searchCategories: [] }))
+export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConfig, locale = 'fa'): Promise<SectionBar> {
+  const built = await SOURCES[section](cfg, locale).catch((): Built => ({ items: [], quick: [], searchCategories: [] }))
   const [runtime, storeOn, apiOn] = await Promise.all([getPublicExtensionRuntime(), isStoreEnabled(), isPublicApiEnabled()])
   const allowed = (href: string) => !siteLinkDisabled(href, runtime) && (storeOn || !/^\/products(?:[/?#]|$)/.test(href)) && (apiOn || !href.startsWith('/dashboard/api'))
-  const custom = localizeMenu(cfg.customItems || [], 'fa')
+  const custom = localizeMenu(cfg.customItems || [], locale)
   let nextId = 0
   const customNodes: Node[] = []
   const visit = (items: typeof custom, parentId: number | null) => { for (const item of items) { if (!allowed(item.href)) continue; const id = ++nextId; customNodes.push({ ...item, id, parentId, slug: '' }); visit(item.children || [], id) } }
@@ -233,17 +234,19 @@ export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConf
 }
 
 /** The menu bar shown inside a section, or null when the section or its bar is off. Cached briefly. */
-export async function getSectionBar(section: MegaSection): Promise<SectionBar | null> {
+export async function getSectionBar(section: MegaSection, locale = 'fa'): Promise<SectionBar | null> {
   // Rendering and route handlers may hold different module instances. Read the
   // setting revision so a saved edit cannot be hidden by another instance's tree.
   const [config, runtime, storeOn, apiOn] = await Promise.all([getMegaConfig(true), getPublicExtensionRuntime(), isStoreEnabled(), isPublicApiEnabled()])
   // Availability can change independently of menu edits (including mirrored storefront flags).
   const revision = createHash('sha256').update(JSON.stringify([megaConfigRevision(config), Object.entries(runtime).map(([id, state]) => [id, state.enabled]), storeOn, apiOn])).digest('hex')
-  const hit = cache.get(section)
+  const key = section + (locale === 'en' ? '/en' : '/fa')
+  const hit = cache.get(key)
   if (hit && hit.revision === revision && Date.now() - hit.at < CACHE_MS) return hit.bar
   const on = config.enabled && config.sections[section].enabled && await isModuleEnabled('mega-menu') && await ENABLED[section]().catch(() => false)
-  const bar = on ? await buildSectionBar(section, config.sections[section]) : null
-  cache.set(section, { at: Date.now(), revision, bar })
+  const built = on ? await buildSectionBar(section, config.sections[section], locale) : null
+  const bar = built && locale === 'en' ? englishBar(built) : built
+  cache.set(key, { at: Date.now(), revision, bar })
   return bar
 }
 

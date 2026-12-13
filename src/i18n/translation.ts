@@ -52,8 +52,11 @@ export function translationRequestScope(path: string, cookies: string, privateRe
 }
 
 export function offeredTranslationLanguages(configured: unknown) {
-  return [...new Set(String(configured || 'en').split(',').map(code => code.trim())
-    .filter(code => TARGET.test(code) && code.toLowerCase() !== 'fa'))]
+  return [...new Set(String(configured || 'en').split(/[,،]/).flatMap(input => {
+    const code = input.trim().toLowerCase()
+    if (!TARGET.test(code) || code === 'fa') return []
+    try { return Intl.getCanonicalLocales(code) } catch { return [] }
+  }))]
 }
 
 // Keep Google's translated DOM out of React route transitions. A fresh

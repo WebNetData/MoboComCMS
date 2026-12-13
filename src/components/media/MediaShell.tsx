@@ -26,7 +26,8 @@ export type SectionNavItem = { href: string; label: string; key: string }
  */
 export default async function MediaShell({ section, active, nav, children, search, design, composition }: { design?: SurfaceDesign; section: 'music' | 'cinema' | 'games' | 'vip' | 'software' | 'forum' | 'search' | 'compare' | 'favorites' | 'copyright' | 'community' | 'celebrities'; active?: string; nav?: SectionNavItem[]; children: ReactNode; search?: { action: string; placeholder: string; value?: string }; composition?: Omit<ThemeSectionProps, 'children' | 'fa'> & { fallbackIntro?: ReactNode } }) {
   const barSection: MegaSection | null = (BAR_SECTIONS as readonly string[]).includes(section) ? (section as MegaSection) : null
-  const [locale, theme, navPages, bar] = await Promise.all([getServerLocale(), getServerTheme(), getPublicNavigationPages(), barSection ? getSectionBar(barSection).catch(() => null) : null])
+  const language = getServerLocale()
+  const [locale, theme, navPages, bar] = await Promise.all([language, getServerTheme(), getPublicNavigationPages(), barSection ? language.then(value => getSectionBar(barSection, value)).catch(() => null) : null])
   const context = { route: 'section' as const, sectionSlug: section }
   const content = <>
     {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-top" />}

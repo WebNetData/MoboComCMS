@@ -51,6 +51,20 @@ const loadSource = require('./connected-source-loader.cjs')()
 const publication = loadSource('src/modules/content/domain/publication-locales.ts')
 const { directionOfLanguage } = loadSource('src/i18n/language-direction.ts')
 const { translationRequestScope, translatedDirection, translationDocumentNavigation } = loadSource('src/i18n/translation.ts')
+const { englishInterfacePath, editionLink } = loadSource('src/i18n/site-navigation.ts')
+test('English UI links stay within public routes and keep published slugs and filters', () => {
+  for (const path of ['/products', '/games/slug', '/music/track/abc', '/prompts/library', '/games/category/a/b']) assert.equal(englishInterfacePath(path), true, path)
+  for (const path of ['/en/admin','/cart','/checkout','/music/history','/cinema/history','/api','/en','/blog','/products//x',
+    '/products\\x','/products/../admin','/products/%2e%2e','/products/%2Fadmin','/products/%252Fadmin','https://example.com/products','//example.com/products']) {
+    assert.equal(englishInterfacePath(path), false, path)
+  }
+  assert.equal(editionLink('en', {}, '/games', '/play?category=abc#list'), '/en/play?category=abc#list')
+  assert.equal(editionLink('ar', { '/p/info': '/ar/p/about' }, '/p/info', '/p/info#top'), '/ar/p/about#top')
+  assert.equal(editionLink('en', {}, '/p/missing', '/p/missing'), '/p/missing')
+  assert.equal(editionLink('en', {}, '/checkout', '/checkout'), '/checkout')
+  assert.equal(editionLink('en', {}, '/en/games', '/en/games'), '/en/games')
+  assert.equal(editionLink('fr', {}, '/', '/'), '/fr')
+})
 
 test('publication paths reserve language prefixes without exposing private route aliases', () => {
   assert.deepEqual(publication.localizedRequest('/en'), { locale: 'en', guardPath: '/' })
@@ -178,12 +192,23 @@ test('every section name is managed in one place and shown everywhere', () => {
   assert.match(read('src/app/maintenance/page.tsx'), /sectionDisplayName\(entry\.plugin/)
 })
 
+test('English captions use saved translations, then the built-in label at each depth', () => {
+  const { localizeMenu } = loadSource('src/modules/site/config/menus.ts')
+  const items = [{ label: { fa: 'مجله', en: 'Editorial' }, href: '/blog', children: [
+    { href: '/blog?category=news', label: { fa: 'اخبار', en: '' }, description: { fa: 'تازه‌ترین مطالب', en: '' } },
+    { href: '/blog?category=hidden', label: { fa: 'آموزش', en: '' }, enabled: false },
+  ] }]
+  const [menu] = localizeMenu(items, 'en')
+  assert.equal(menu.label, 'Editorial')
+  assert.equal(menu.children.length, 1)
+  assert.equal(menu.children[0].label, 'News')
+  assert.equal(menu.children[0].description, 'Latest stories')
+  assert.equal(localizeMenu(items, 'fa')[0].children[0].label, 'اخبار')
+})
+
 test('menus and the cloud pages follow a renamed section without changing the saved menu', () => {
   const fs = require('node:fs'), path = require('node:path'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
-  const ts = require('typescript-api'), mod = { exports: {} }
-  const out = ts.transpileModule(read('src/modules/site/config/menus.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  new Function('exports', 'module', 'require', out)(mod.exports, mod, (n) => n === './types' ? { local: (fa, en) => ({ fa, en }), translate: (t) => t.fa } : require(n))
-  const { withSectionMenuNames: rename } = mod.exports
+  const { withSectionMenuNames: rename } = loadSource('src/modules/site/config/menus.ts')
   const L = (fa, en) => ({ fa, en })
   const site = { navigation: [{ href: '/cloud', label: L('موبوکام کلاد', 'MoboCom Cloud'), children: [{ href: '/dashboard/cloud', label: L('پنل موبوکام کلاد', 'Cloud dashboard') }, { href: '/domains', label: L('دامنه', 'Domains') }] }, { href: '/games', label: L('دنیای بازی', 'Games') }], footer: [{ href: '/hosting', label: L('موبوکام کلاد', 'MoboCom Cloud') }] }
   const sections = [{ id: 'hosting', bases: ['/cloud', '/hosting', '/servers', '/domains'], defaults: { fa: ['موبوکام کلاد'], en: ['MoboCom Cloud'] } }, { id: 'games', bases: ['/games'], defaults: { fa: ['گیم', 'بازی'], en: ['Games'] } }]

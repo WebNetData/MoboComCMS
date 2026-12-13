@@ -16,6 +16,7 @@ import { loadSectionAccess, sectionLock } from '@/modules/account/server/section
 import { opensDuringMaintenance } from '@/modules/account/server/maintenance-access'
 import { sectionLoginPath, sectionOfApi } from '@/modules/account/domain/section-access'
 import { translationRequestScope, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
+import { englishInterfacePath } from '@/i18n/site-navigation'
 import { isRecoveryLogin, RECOVERY_LOGIN_HEADER } from '@/modules/identity/domain/recovery-login'
 import { isStudioPreviewRequest, STUDIO_PREVIEW_HEADER } from '@/modules/site/domain/studio-preview'
 
@@ -190,12 +191,23 @@ export async function proxy(req: NextRequest) {
   // Section addresses chosen by the site owner (/game for /games, /discourse for /forum …).
   let response: Response | null = null
   let canonicalPath = req.nextUrl.pathname
+  let englishView = false
   let redirected = false
   if ((req.method === 'GET' || req.method === 'HEAD') && !NOT_ALIASED.test(req.nextUrl.pathname)) {
     const publication = localizedRequest(req.nextUrl.pathname)
-    const decision = publication
+    let decision = publication
       ? 'rewrite' in publication && publication.rewrite ? { kind: 'rewrite' as const, path: publication.rewrite } : null
       : hostRoute?.kind === 'rewrite' ? { kind: 'rewrite' as const, path: hostRoute.path } : await resolvePublicRoute(req.nextUrl.pathname)
+    if (!publication && !hostRoute && req.nextUrl.pathname.startsWith('/en/')) {
+      const publicPath = req.nextUrl.pathname.slice(3)
+      const resolved = await resolvePublicRoute(publicPath)
+      const internal = resolved?.kind === 'rewrite' ? resolved.path : publicPath
+      if (resolved?.kind !== 'redirect' && englishInterfacePath(internal)) {
+        decision = { kind: 'rewrite', path: internal }
+        englishView = true
+        headers.set(PUBLICATION_LOCALE_HEADER, 'en')
+      }
+    }
     if (publication) {
       canonicalPath = publication.guardPath
       headers.set(PUBLICATION_LOCALE_HEADER, publication.locale)
@@ -243,7 +255,10 @@ export async function proxy(req: NextRequest) {
       }
     }
     if (!publication && /^\/(?:p\/[^/]+|blog(?:\/[^/]+)?)$/.test(canonicalPath)) headers.set(PUBLICATION_LOCALE_HEADER, 'fa')
-    if (!publication && !redirected && !headers.has('x-maintenance-preview') && !headers.has('x-site-maintenance')) {
+    // Only shared English views can contain untranslated public source text.
+    // A published article or page is always served without the browser translator.
+    const sharedView = !publication || req.nextUrl.pathname === '/en' || req.nextUrl.pathname === '/en/blog'
+    if (sharedView && !redirected && !headers.has('x-maintenance-preview') && !headers.has('x-site-maintenance')) {
       const privateRequest = req.headers.has('authorization') || req.nextUrl.searchParams.get('chat') === '1'
       const scope = translationRequestScope(canonicalPath, req.headers.get('cookie') || '', privateRequest)
       headers.set(TRANSLATION_SCOPE_HEADER, scope)
@@ -255,7 +270,7 @@ export async function proxy(req: NextRequest) {
     }
   }
   // Guests get public pages from the page cache (see Optimization in the admin); everything else goes on.
-  if (!localizedRequest(req.nextUrl.pathname) && !studioPreview && !hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
+  if (!englishView && !localizedRequest(req.nextUrl.pathname) && !studioPreview && !hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
     const cached = await pageCacheHandle({
       request: req, canonicalPath, publicPath: req.nextUrl.pathname,
       // The raw address: Next strips `?_rsc=` (client-side navigation) from nextUrl, and those requests must never be cached.
@@ -290,6 +305,8 @@ export async function proxy(req: NextRequest) {
     response.headers.set('x-robots-tag', 'noindex, follow')
     if (hostRoute.module === 'mobocom-pay') response.headers.set('referrer-policy', 'no-referrer')
   }
+  // An English interface alone does not establish an independent content translation.
+  if (englishView) response.headers.set('x-robots-tag', 'noindex, follow')
   return response
 }
 

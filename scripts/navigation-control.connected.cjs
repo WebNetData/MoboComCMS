@@ -103,6 +103,11 @@ async function main() {
     await writer.saveMegaConfig({ sections: { blog: { homeLabel: 'Another process saved this' } } })
     assert.equal((await owner.getSectionBar('blog')).homeLabel, 'Another process saved this', 'a different module instance cannot leave a stale rendered tree')
     const root = await db.postCategory.create({ data: { name: stamp, slug: stamp } }); categories.push(root.id)
+    await db.postCategory.update({ where: { id: root.id }, data: { nameEn: 'English category' } })
+    const english = await owner.buildSectionBar('blog', configured.sections.blog, 'en')
+    assert.equal(english.items.find(item => item.key === 'c' + root.id).label, 'English category')
+    const persian = await owner.buildSectionBar('blog', configured.sections.blog)
+    assert.equal(persian.items.find(item => item.key === 'c' + root.id).label, stamp)
     const child = await db.postCategory.create({ data: { name: stamp + '-child', slug: stamp + '-child', parentId: root.id } }); categories.push(child.id)
     const deep = await db.postCategory.create({ data: { name: stamp + '-deep', slug: stamp + '-deep', parentId: child.id } }); categories.push(deep.id)
     const cfg = { ...configured.sections.blog, links: [{ label: 'hidden quick', href: '/blog?hidden=1', enabled: false }], customItems: [...customItems, link('off', '/music', { children: [link('unrelated child', '/blog')] })], nodeOverrides: { ['c' + root.id]: { icon: '', label: 'Renamed in menu' } } }

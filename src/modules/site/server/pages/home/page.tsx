@@ -9,6 +9,8 @@ import { translate } from '@/modules/site/config/types'
 import { faqJsonLd } from '@/modules/site/server/seo'
 import { getPublicNavigationPages } from '@/modules/site/server/navigation'
 import { getLandingData } from '@/modules/site/server/homepage'
+import { englishStoryCards } from '@/modules/content/server/translations/public'
+import { englishLabel } from '@/i18n/navigation-labels'
 import { editableFor, isPreview, resolveBuilderDoc, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { resolvePlacedPage } from '@/modules/site/server/theme-templates'
 import { PluginOutlet } from '@/plugins/registry'
@@ -23,15 +25,23 @@ const CONTEXT: RenderContext = { route: 'home' }
  * Home page. Order: a published theme page placed as "home" → the home builder
  * document → the default landing page.
  */
-export default async function HomeView({ preview }: { preview?: BuilderPreview }) {
+export default async function HomeView({ preview, editions }: { preview?: BuilderPreview; editions?: React.ReactNode }) {
   const [locale, theme] = await Promise.all([getServerLocale(), getServerTheme()])
-  const [site, navPages, landingData, placed, homeDoc] = await Promise.all([
+  const [site, navPages, sourceData, placed, homeDoc] = await Promise.all([
     getPublicSiteConfig(),
     getPublicNavigationPages(),
     getLandingData(),
     resolvePlacedPage('home'),
     resolveBuilderDoc(preview, 'home'),
   ])
+  const cards = locale === 'en' ? await englishStoryCards(sourceData.posts.map(post => post.id)) : null
+  const landingData = cards ? { ...sourceData, posts: sourceData.posts.map(post => {
+    const card = cards.get(post.id)
+    return {
+      ...post, ...(card && { titleEn: card.title, excerptEn: card.summary, translatedPath: card.path }),
+      category: post.category && { ...post.category, nameEn: post.category.nameEn || englishLabel(post.category.name) },
+    }
+  }) } : sourceData
   // While the home builder document itself is edited, show it even if a theme page is placed.
   const useHomeDoc = !placed || preview?.pageId === 'home'
   const builderDoc = useHomeDoc ? homeDoc : placed.doc
@@ -46,6 +56,7 @@ export default async function HomeView({ preview }: { preview?: BuilderPreview }
     <ThemeHeader context={CONTEXT} choice={builderDoc?.layout?.header} theme={theme} locale={locale} navPages={navPages} preview={preview}/>
     {(builderDoc || codeThemeServers[resolveCodeThemeId(site)]?.homeSectionBar !== false) && <SectionBarSlot section="home" />}
     {main}
+    {editions}
     <ThemeFooter context={CONTEXT} choice={builderDoc?.layout?.footer} locale={locale} navPages={navPages} preview={preview}/>
   </>
 }

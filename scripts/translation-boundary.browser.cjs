@@ -78,7 +78,7 @@ async function providerFailure(browser, report) {
         continue
       }
       setProvider('success')
-      await page.locator('.mc-lang-option[lang="en"]').click()
+      await page.locator('.mc-lang-auto').click()
       await expectPublicTranslation(page)
       assert.equal(attempts.length, 2)
       assert.equal(await page.locator('#mc-translate-script').count(), 1)
@@ -126,7 +126,7 @@ async function navigation(browser, report) {
     await page.keyboard.press('Escape')
     assert.equal(await page.locator('.mc-lang-button:focus').count(), 1)
     await page.locator('.mc-lang-button').click()
-    await page.locator('.mc-lang-option[lang="en"]').click()
+    await page.locator('.mc-lang-auto').click()
     await expectPublicTranslation(page)
     assert.notEqual(await documentId(), original)
     assert.equal(await page.locator('[data-translation-fixture-text]').count(), 1)

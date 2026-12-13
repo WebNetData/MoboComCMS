@@ -3,9 +3,16 @@
 import { setCookieLang, setCookieTheme } from '@/platform/browser/preferences'
 import { useSession } from 'next-auth/react'
 import { useSite } from '@/components/site/SiteProvider'
+import { useTranslationDocument } from '@/i18n/TranslationDocument'
+import { goToLanguage, useLanguageLinks, writeTranslation } from '@/i18n/use-language-links'
+import LanguageMenu from '@/components/site/LanguageMenu'
 
-export default function ThemeLangControls({ locale, theme, compact }: { locale: string; theme: string; compact?: boolean }) {
+export default function ThemeLangControls({ locale, theme }: { locale: string; theme: string; compact?: boolean }) {
   const { status } = useSession()
+  const { edition, scope } = useTranslationDocument()
+  const links = useLanguageLinks()
+  const codes = Object.keys(links)
+  const native = scope !== 'public' && codes.length > 1
   // Single-language sites (SITE_LOCALES=fa) show only the appearance switch.
   const bilingual = (useSite().locales?.length ?? 2) > 1
   async function switchTo(next: 'en' | 'fa') {
@@ -27,18 +34,15 @@ export default function ThemeLangControls({ locale, theme, compact }: { locale: 
 
   return (
     <div className="flex items-center gap-1" role="group" aria-label={locale === 'fa' ? 'زبان و ظاهر' : 'Language and appearance'}>
-      {bilingual && <button
-        type="button"
-        disabled={status === 'loading'}
-        onClick={() => switchTo(locale === 'fa' ? 'en' : 'fa')}
-        className="badge badge-gray preference-control"
-        style={{ minWidth: 40, minHeight: 40, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, fontSize: 11 }}
-        title={locale === 'fa' ? 'Switch to English' : 'تغییر زبان به فارسی'}
-        aria-label={locale === 'fa' ? 'Switch to English' : 'تغییر زبان به فارسی'}
-      >
-        {!compact && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>}
-        <span>{locale === 'fa' ? 'EN' : 'فا'}</span>
-      </button>}
+      {native && <LanguageMenu current={edition || 'fa'} languages={codes}
+        choose={code => {
+          if (code === (edition || 'fa')) return
+          writeTranslation('')
+          goToLanguage(links[code])
+        }} />}
+      {bilingual && !native && !edition && scope !== 'public' && status !== 'loading' &&
+        <LanguageMenu current={locale} languages={['fa', 'en']}
+          choose={code => { if (code !== locale) void switchTo(code === 'en' ? 'en' : 'fa') }} />}
       <button
         type="button"
         onClick={toggleTheme}

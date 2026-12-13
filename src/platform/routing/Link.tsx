@@ -4,6 +4,7 @@ import NextLink from 'next/link'
 import { forwardRef, useContext, type ComponentProps, type MouseEvent } from 'react'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
 import { translationDocumentNavigation } from '@/i18n/translation'
+import { editionLink } from '@/i18n/site-navigation'
 import { EntryLinks } from './entry-links'
 import { entryLink, toPublicPath } from '@/platform/routing/aliases'
 
@@ -15,17 +16,21 @@ type Props = ComponentProps<typeof NextLink>
  * Part of the public platform surface, so plugins and code themes use it too.
  */
 const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, onClick, prefetch, ...rest }, ref) {
-  const { target } = useTranslationDocument()
+  const { target, edition, links } = useTranslationDocument()
   const entries = useContext(EntryLinks)
   const path = typeof href === 'string' ? href : !href.protocol && !href.host && !href.hostname ? href.pathname : null
   const entry = path && !rest.as ? entryLink(path, entries) : undefined
   let mapped = href
-  if (typeof href === 'string') mapped = entry ?? toPublicPath(href)
+  const present = (value: string) => {
+    const url = toPublicPath(value)
+    return rest.download || rest.hrefLang || rest.as ? url : editionLink(edition, links, value, url)
+  }
+  if (typeof href === 'string') mapped = entry ?? present(href)
   else if (path) {
     if (entry) {
       const url = new URL(entry)
       mapped = { ...href, protocol: url.protocol, hostname: url.hostname, pathname: url.pathname }
-    } else mapped = { ...href, pathname: toPublicPath(path) }
+    } else mapped = { ...href, pathname: present(path) }
   }
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event)

@@ -1,3 +1,25 @@
+## Language picker, submenus and story cards — 2026-12-13
+
+Follow-up on `feat/site-language-navigation` above 35214006, PR #631. The header uses one searchable popover with native names, SVG flags and keyboard controls. Automatic language checkboxes use the existing google-translate settings API. Public section caches separate fa and en. The English home reads the current public projection by source id for each story. Opted-in guest translation can fill Persian gaps in shared English views and follow the visitor into a source story. Published article bodies, private documents and authenticated visitors remain outside the widget. See the [operator guide](../docs/specs/multilingual-publication/SPEC.md).
+
+Local evidence
+
+- `npm run check` passed including TypeScript and 1318 + 53 + 4 + 14 tests. Disposable PostgreSQL 17 migrations and content-translation and navigation-control checks passed. Data fixtures covered published, draft and restricted cards and English and Persian category labels. No schema change or data conversion.
+- Edge on app-current showed the English magazine categories and the localized picker in both directions. Search found English and Arabic. Isolated admin component in Edge rendered 25 flags, selected and removed languages, guarded the final selection and fit 375px. Four scoped axe rules passed. No live admin save. React Doctor reported 24 warnings with incomplete maintainability analysis.
+- Final Edge runs passed both scripts/site-language.browser.cjs (5 widths, focus return, native mode without provider) and scripts/site-language-gaps.browser.cjs (guest opted in, /en and a source-only article each initialized the provider once, returning to Persian cleared the cookie). The latter intercepts provider, images and selected auxiliary requests. It verifies integration only. Actual provider availability and translation quality remain unverified.
+- Read-only run-cline manager and worker pairs completed with exit 0 on qwen3.8-max-thinking-agent and qwen3.8-max-agent respectively. Transport only. Local logs in var/lang/navmanager.log, navworker.log, navqa.log and navqaw.log. Temporary Bridge and test databases removed. Local app overlay only. Rollback by reverting the follow-up preserves registered translations and existing language codes.
+
+## Public language navigation — 2026-12-13
+
+Worktree `.mobocom/site-languages`, branch `feat/site-language-navigation` based on `origin/main` at `41f564d8`. [Publication and operator guide](../docs/specs/multilingual-publication/SPEC.md). The language menu uses each article's published equivalents, the English home and allowlisted public sections. Direction follows the document language. Automatic browser translation is a separate choice. Only published equivalents enter the translation sitemap. English interface views of untranslated section data stay noindex. The two interface dictionaries remain fa/en. No schema or provider configuration change. To roll back, revert these code changes and keep publication rows and paths.
+
+Final local evidence
+
+- Isolated PostgreSQL 17 migration and `npm run test:pg -- content-translation` passed. Final `npm run check` passed as a non-root user without .env including TypeScript and suites of 1317, 53, 4 and 14 tests. Temporary test containers removed.
+- Existing mobocom-local app-current on port 3000 received a temporary source overlay with the pending SMS work excluded from replacement. A container restart can restore the old mount. No production changes. Edge `scripts/site-language.browser.cjs` passed fa → en → fa, query and fragment, canonical, home and login links, no external translation and widths 1366/1024/760/390/320. Also checked eight public sections at mobile width, scoped masthead axe checks and 404 for prefixed admin and checkout. Final HTTP check confirmed canonical /blog for the English magazine fallback.
+- React Doctor reported 40 warnings and incomplete maintainability analysis. No signed-in browser flow, live provider request or full translation-boundary browser run. The latter now targets the optional automatic control explicitly.
+- Bounded Bridge reviews through run-cline returned exit 0 and completed run_result for development_manager and qa_manager (qwen3.8-max-thinking-agent), development_worker and qa_worker (qwen3.8-max-agent). Transport only. Execution evidence above was verified locally. Ignored local logs in var/lang include bridge.log, development.log, worker.log, qa.log, qaw.log, check.log and focused.log.
+
 ## Store purchase surface, Telegram and SEO — 2026-12-12
 
 Same checkout and branch as the SMS work below. See [Telegram Mini App handoff](../docs/agent/handoffs/TELEGRAM_MINIAPP.md) for the buyer panel, Mini App account and search, main bot navigation, metadata, local preview, test evidence and rollout limitations. The production build passed locally. No publication or deployment.

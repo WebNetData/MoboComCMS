@@ -1,3 +1,4 @@
+import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
@@ -32,6 +33,7 @@ export default async function SoftwareHomePage() {
   await requireModule('software')
   const landing = await sectionLanding('software')
   if (landing) return landing
+  const fa = (await getServerLocale()) === 'fa'
   const settings = await getSoftwareSettings()
   const [chrome, viewer, latest, newsOn] = await Promise.all([softwarePortalChrome(), getViewer(), softwareShelf(null, settings.shelfSize), isModuleEnabled('journal')])
   const order = railOrder(settings.rails)
@@ -45,17 +47,17 @@ export default async function SoftwareHomePage() {
     stats: () => null,
     tiles: () => null,
     news: () => <NewsBox items={news} />,
-    latest: () => latest.length ? <SoftwareShelf title="جدیدترین نرم‌افزارها" items={latest} more="/software/browse" /> : <EmptyState fa icon="devices" title="بخش نرم‌افزار آماده است" text="به‌زودی نرم‌افزارها اینجا منتشر می‌شوند." />,
-    categoryShelves: () => shelves.map(({ root, items }) => <SoftwareShelf key={root.id} title={`جدیدترین نرم‌افزارهای ${root.name}`} items={items} more={root.path} icon={platformIcon(root.name)} />),
-    vipStrip: () => !viewer.member && <VipStrip fa kind="software" />,
+    latest: () => latest.length ? <SoftwareShelf title={fa ? 'جدیدترین نرم‌افزارها' : 'Latest software'} items={latest} more="/software/browse" /> : <EmptyState fa={fa} icon="devices" title="بخش نرم‌افزار آماده است" text="به‌زودی نرم‌افزارها اینجا منتشر می‌شوند." />,
+    categoryShelves: () => shelves.map(({ root, items }) => <SoftwareShelf key={root.id} title={fa ? `جدیدترین نرم‌افزارهای ${root.name}` : `Latest in ${root.name}`} items={items} more={root.path} icon={platformIcon(root.name)} />),
+    vipStrip: () => !viewer.member && <VipStrip fa={fa} kind="software" />,
   }
   return (
     <MediaShell section="software" composition={{ section: 'software' }}>
       {order.includes('stats') && <SoftwareStatsStrip stats={chrome.stats} />}
       {order.includes('tiles') && <div className="container sp-top"><CategoryTiles tiles={chrome.tiles} /></div>}
-      <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa terms={chrome.terms} suggestions={chrome.suggestions} promo={chrome.promo} />}>
-        <h1 className="sr-only">دانلود نرم‌افزار</h1>
-        <nav className="sp-release-entry" aria-label="کشف نرم‌افزار"><Link href="/software/releases">نسخه‌ها و به‌روزرسانی‌ها ←</Link><Link href="/studios">سازندگان و ناشران ←</Link></nav>
+      <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa={fa} terms={chrome.terms} suggestions={chrome.suggestions} promo={chrome.promo} />}>
+        <h1 className="sr-only">{fa ? 'دانلود نرم‌افزار' : 'Software downloads'}</h1>
+        <nav className="sp-release-entry" aria-label="کشف نرم‌افزار"><Link href="/software/releases">{fa ? 'نسخه‌ها و به‌روزرسانی‌ها ←' : 'Releases and updates →'}</Link><Link href="/studios">{fa ? 'سازندگان و ناشران ←' : 'Developers and publishers →'}</Link></nav>
         {order.filter((key) => key !== 'stats' && key !== 'tiles').map((key) => <Fragment key={key}>{blocks[key]()}</Fragment>)}
       </SoftwareLayout>
     </MediaShell>
