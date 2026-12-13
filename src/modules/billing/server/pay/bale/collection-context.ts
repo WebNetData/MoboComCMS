@@ -30,7 +30,23 @@ export async function smsGatewayAccountIds(tx: Prisma.TransactionClient, sharedA
 }
 
 type MerchantScope = { merchantUserId?: number; bankAccountId?: number | null }
-type Destination = { gatewayConfig?: string; retainedCutover?: boolean; fixedBankAccountId?: number; assignedBankAccountId?: number | null; routingKey?: string }
+type Destination = { gatewayConfig?: string; retainedCutover?: boolean; fixedBankAccountId?: number; assignedBankAccountId?: number | null; routingKey?: string; reserveTurn?: boolean }
+
+/** Only a fresh automatic quote can move the cursor. The caller has locked
+ * the invoice and writes the quote in this same transaction. */
+async function reserveBankTurn(tx: Prisma.TransactionClient, gatewayId: number, pool: { bank: { id: number; sortOrder: number } }[]) {
+  // Serialize even the first allocation where no cursor exists yet. Serializable
+  // callers retry the complete transaction on a stale snapshot.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(1885432167, ${gatewayId}::integer)`
+  const last = await tx.payBankRotation.findUnique({ where: { gatewayId } })
+  const index = last ? pool.findIndex(({ bank }) => bank.sortOrder > last.lastSortOrder ||
+    (bank.sortOrder === last.lastSortOrder && bank.id > last.lastBankAccountId)) : 0
+  const next = index < 0 ? 0 : index
+  const { bank } = pool[next]
+  const position = { lastBankAccountId: bank.id, lastSortOrder: bank.sortOrder }
+  await tx.payBankRotation.upsert({ where: { gatewayId }, create: { gatewayId, ...position }, update: position })
+  return next
+}
 
 export function matchesFrozenSms(row: { sourceTypes: string; sourceBindings: string }, source: { id: string; version: number }) {
   try {
@@ -91,7 +107,9 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
     : candidates
   const pool = automatic.length || !merchant ? automatic : manual
   if (!pool.length) throw new PayError(banks.length && !merchant ? 'منبع پیامک معتبر و تأییدشده برای حساب‌های دریافت آماده نیست' : 'برای کارت‌به‌کارت یک حساب مقصد فعال و قابل نمایش لازم است', 503)
-  const offset = destination.routingKey ? createHash('sha256').update(destination.routingKey).digest().readUInt32BE() % pool.length : 0
+  const offset = destination.reserveTurn && automatic.length > 1
+    ? await reserveBankTurn(tx, gateway.id, automatic)
+    : destination.routingKey ? createHash('sha256').update(destination.routingKey).digest().readUInt32BE() % pool.length : 0
   const choice = pool[offset]
   const owner = choice.owner ?? (merchant?.merchantUserId
     ? await tx.user.findUnique({ where: { id: merchant.merchantUserId }, select: { id: true, email: true } })

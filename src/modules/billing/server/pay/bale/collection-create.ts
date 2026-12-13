@@ -27,7 +27,9 @@ export async function createBaleCollectionInTransaction(tx: Prisma.TransactionCl
   const pay = invoice.payCollection
   const assigned = pay?.assignedBankAccountId && isAutomaticTransfer(gateway) ? pay.assignedBankAccountId : null
   const merchant = pay ? { merchantUserId: pay.merchant.userId, bankAccountId: pay.bankAccountId } : undefined
-  const destination = { routingKey: invoice.number, assignedBankAccountId: assigned }
+  const previous = await tx.payBaleCollection.findUnique({ where: { activeInvoiceId: invoice.id } })
+  const reuse = previous && (previous.status === 'UNDER_REVIEW' || previous.expiresAt > now)
+  const destination = { routingKey: invoice.number, assignedBankAccountId: assigned, reserveTurn: !reuse }
   const context = await baleCollectionContext(tx, gatewayId, undefined, merchant, destination).catch(async error => {
     if (!(error instanceof PayError) || !assigned || !pay || !await bankCutoverAllowed(tx, assigned, pay.createdAt, gatewayId)) throw error
     return baleCollectionContext(tx, gatewayId, undefined, merchant, { ...destination, fixedBankAccountId: assigned, retainedCutover: true })
@@ -43,8 +45,7 @@ export async function createBaleCollectionInTransaction(tx: Prisma.TransactionCl
     pay.merchant.status !== 'ACTIVE' || !pay.terminal.active ||
     !applyPayGatewayAccess([{ ref: `db:${gateway.id}` }], pay, pay.totalMinor).length)) throw new PayError('پرداخت پذیرنده برای این روش مجاز نیست', 409)
   if (await tx.paymentReceipt.count({ where: { invoiceId: invoice.id, status: 'PENDING' } })) throw new PayError('رسید در انتظار بررسی است؛ درخواست تازه صادر نمی‌شود', 409)
-  const previous = await tx.payBaleCollection.findUnique({ where: { activeInvoiceId: invoice.id } })
-  if (previous && (previous.status === 'UNDER_REVIEW' || previous.expiresAt > now)) {
+  if (previous && reuse) {
     if (previous.gatewayId !== gateway.id) throw new PayError('اتصال درخواست قبلی تغییر کرده؛ ابتدا آن را بررسی کنید', 409)
     return previous
   }

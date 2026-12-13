@@ -1,3 +1,53 @@
+## Shared gateway card rotation — 2026-12-13
+
+Branch `feat/pay-card-rotation` from `bd902cfa`, worktree `.mobocom/pay-card-rotation`.
+The old invoice hash could choose the same bank repeatedly. A PostgreSQL test
+first failed the requested ordering (third destination instead of first).
+For a new quote with multiple automatic candidates, collection-create asks
+collection-context to reserve the next eligible (sortOrder, id) in this
+gateway. Invoice lock → transaction advisory lock (1885432167, Gateway.id)
+→ cursor upsert → bank share lock → existing global amount allocator lock
+→ frozen quote. Gateway.id is an Int primary key. Locks and cursor writes use
+one transaction. Pay retries serialization/unique conflicts with a bounded
+budget. A failed transaction rolls back its turn. Contention can still lead
+to a retryable checkout failure. Concurrent response order is not guaranteed.
+Existing active or under-review quotes, eligibility probes, fixed destinations
+and single-candidate requests do not advance the cursor. The existing Date
+comparison, eligibility, manual fallback, frozen source version checks and
+permanent global collectedRial uniqueness are unchanged. A changed eligible
+set can change the next destination. Never route an SMS to another source by
+amount. See docs/MOBOCOM_PAY_SMS_FORWARDER.md for per-account setup.
+
+Deploy additive 20270608120000_pay_bank_rotation and generate the client
+before updating app instances. No backfill. Mixed old/new instances cannot
+guarantee ordering until rollout completes. Roll back the application and
+retain the unused cursor table and all financial records. Gateway deletion
+cascades only its cursor. No public API, permission or interface changes.
+
+Evidence in ignored var/rotation. Baseline and final `npm run test:pay` passed
+22 scenarios each on disposable PostgreSQL 17 as a non-superuser. After the
+first ordering failure a synthetic payment correctly hit the pre-acceptance
+guard. The test now explicitly accepts checkout before sending. Focused
+`npm run test:pg -- pay-bale-collection` passed. Final suite exercises three
+Melli accounts and Mellat, tied ordering, four separate wallet owners,
+four concurrent invoices, eight distinct totals, wrong source, wrong account,
+ambiguous suffix outside the pool, out-of-order receipts, duplicate events,
+one exact wallet credit per owner, rollback, reopening, pinned and paused cards.
+`npm run test:pg -- pay-center-upgrade` passed separately. Verified PostgreSQL
+unique index, cursor FK and cleanup. `npm run check` passed (1,395 tests, zero
+skips, typecheck), 68 targeted tests passed and scoped Semgrep had no findings.
+Bridge planning, worker test suggestion, QA and final review ran read-only
+(qwen3.8-max-thinking-agent and qwen3.8-max-agent, run_result and exit 0).
+Only bounded design/snippets went to review. Transport is not test evidence.
+Rollback, identity ambiguity and lock ordering were checked locally.
+
+Backed up local development DB, applied only this migration and synced the
+two runtime files and schemas to app-current. The previous local context
+matched a2d424e7 exactly. Edge anonymous operations shell returned 200 and
+both API probes 401. Local home and readiness returned 200. No live SMS,
+real money, production configuration or deployment. Phone sender filters,
+account suffix uniqueness and the installed configuration need owner verification.
+
 ## Bank SMS operations and receipt tracing — 2026-12-13
 
 Branch `feat/pay-intelligence`, base `4ffc34d9`, worktree `.mobocom/pay-intelligence`.
