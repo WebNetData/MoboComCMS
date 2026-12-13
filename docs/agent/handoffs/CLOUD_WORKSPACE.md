@@ -1,5 +1,11 @@
 # Dedicated Cloud customer workspace — 2026-11-26
 
+## Overview and renewal layout — 2026-12-13
+
+`feat/pay-cloud-dashboard` from `66608d18` keeps the Cloud customer overview endpoint and navigation contracts. An inline server illustration and active/total rings accompany service counts. The numbers and due labels remain available without graphics. Overdue and upcoming renewals have distinct markers. Motion respects reduced-motion preferences.
+
+`npm run test:pg -- cloud-workspace` passed on isolated PostgreSQL 17. Edge rendered the real overview and shell using synthetic responses for populated, empty and failed loads at six widths from 320 to 1440 px. No horizontal overflow. Tested mobile drawer and Escape, light and dark main content with seven axe rules. Requests to the existing local app without a session returned 307 for /cloud/dashboard. No live provisioning, signed-in billing or upstream provider calls. Roll back by reverting the presentation commit.
+
 The independent Cloud appearance is assigned in Site Studio. The existing
 Hosting guard controls the entry to the themed shell. The same Hosting,
 Identity and service owners remain responsible for workspace data and access.

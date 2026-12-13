@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { PayOverview } from "@/modules/billing/domain/pay";
 import Icon from "@/components/site/Icon";
 import Link from "@/components/AppLink";
@@ -9,9 +10,18 @@ export function Amount({ value }: { value: string }) {
 }
 
 export default function BalanceCard({ data }: { data: PayOverview }) {
+  const paint = useId();
   const usdt = data.assetBalances?.find(x => x.currency === "USDT");
   const isUsdt = data.merchant?.creditCurrency === "USDT";
   return <div className={o.balance}>
+    <svg aria-hidden="true" focusable="false" className={o.silk} viewBox="0 0 480 360" preserveAspectRatio="none">
+      <defs><linearGradient id={paint} x1="0" y1="0" x2="1" y2="0.5">
+        <stop stopColor="#85fbe9"/><stop offset=".43" stopColor="#25dbcf"/><stop offset="1" stopColor="#7ec3ff" stopOpacity="0"/>
+      </linearGradient></defs>
+      <g fill="none" stroke={`url(#${paint})`} strokeWidth=".9">
+        {Array.from({ length: 42 }, (_, i) => <path key={i} d={`M-8 ${54+i*4} C92 ${-4+i*8} 126 ${285-i*5} 222 ${178-i*5} S366 ${9+i*7} 497 100`} />)}
+      </g>
+    </svg>
     <div className={o.balanceHead}><span><Icon name="wallet" size={20} />موجودی قابل تسویه</span><bdi className={o.assetLabel}>{isUsdt ? "USDT" : "IRR"}</bdi></div>
     <div className={o.balanceBody}>
       <strong className={o.balanceValue}>{isUsdt ? <bdi dir="ltr">{usdt?.availableAmount ?? "—"}<small> USDT</small></bdi> : <Amount value={data.stats.availableRial} />}</strong>
