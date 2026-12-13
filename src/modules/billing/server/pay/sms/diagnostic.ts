@@ -35,7 +35,15 @@ async function savedForwarderNotice(tx: Prisma.TransactionClient, input: SmsInpu
 
 /** Dry run with real source authentication and parsing. No notices, jobs or payment writes. */
 export function diagnosePayForwarder(actor: PayActor, value: Record<string, unknown>): Promise<PaySmsDiagnosticResult> {
-  const { sourceId, payload, noticeId } = value
+  const { sourceId, payload, noticeId, mode } = value
+  // Legacy clients omit mode. A requested comparison must never become an
+  // invoice simulation if the notice ID is absent in transit.
+  if (mode !== undefined && mode !== 'COMPARE' && mode !== 'SIMULATE')
+    throw new PayError('نوع آزمون پیامک معتبر نیست', 422)
+  if (mode === 'COMPARE' && noticeId === undefined)
+    throw new PayError('برای مقایسه، شناسهٔ پیام ردشده لازم است', 422)
+  if (mode === 'SIMULATE' && noticeId !== undefined)
+    throw new PayError('برای بررسی پیام ردشده، مقایسهٔ متن را انتخاب کنید', 422)
   if (noticeId !== undefined && (typeof noticeId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(noticeId)))
     throw new PayError('شناسهٔ پیام ردشده معتبر نیست', 422)
   if (typeof sourceId !== 'string' || !/^[a-f0-9-]{36}$/.test(sourceId) || typeof payload !== 'string')

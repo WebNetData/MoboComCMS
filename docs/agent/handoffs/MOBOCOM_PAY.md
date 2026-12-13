@@ -1,3 +1,21 @@
+## Rejected Forwarder messages and receipt comparison — 2026-12-13
+
+`fix/forwarder-language-settings` from v1.7.44. The operator reported 64 rejections, including generic mismatches, additional text and missing credit labels. EXACT_CANDIDATE means an unbound simulation found an eligible invoice without finding a matching saved receipt. It cannot identify the device payload. No production message, credentials or live transfer were used in testing. The cause of the reported deliveries remains unverified.
+
+The monitor now offers a comparison inside a rejected Forwarder row to source operators. The form pins the row and source, clears the payload on submission and reset, and refuses an invoice simulation result. The existing diagnostic API still validates operator permissions, ownership, token, bank, account and rejection status. Only a digest is compared. Use the complete original phone text locally and share only the WIRE code. Historical rejected rows stay rejected.
+
+The four fixed IRR/Jalali presets recognize additional explicit layout markers and date/time spacing. No general decoding, deletion of unknown text or inference of digits. The full anchored parser and canonical fingerprint share the same transformation. For Mellat and Refah, a failed full parse now distinguishes account, amount, balance, timestamp and conflicting markers. Partial matches only classify rejected messages.
+
+- New synthetic regression cases failed on baseline (19 passed, 2 failed). The focused Linux suite passed 76 tests after the change. All 22 connected Pay checks passed twice on separate disposable PostgreSQL databases, including final first delivery, replay and single credit through HTTP for each of the four presets. Pay center upgrade also passed. No provider or production testing.
+- Edge with synthetic data and mocked API responses verified receipt/source binding, read-only hiding, rejection of wrong-mode results, textarea clearing and five diagnostic labels. The live development container was checked anonymously. No shared payment data was modified.
+- Read-only NexusBridge reviews via run-cline used qwen3.8-max-thinking-agent for planning and QA and qwen3.8-max-agent for suggestions. Six calls returned run_result and exit 0, transport only. Bounded reviewers flagged numeric boundaries, replay, and source isolation, covered by local tests. Logs in ignored var/verify. No migration. Revert the change for rollback and keep existing notices and financial history.
+
+### Explicit comparison mode
+
+The operator got EXACT_CANDIDATE a second time. No evidence establishes that an ID was transmitted. The main test form now distinguishes simulation and comparison explicitly. In the authenticated Admin dry run, COMPARE requires a valid rejected notice UUID, SIMULATE excludes a notice ID, and unknown modes are rejected. Clients omitting mode retain the original behavior. The SMS Forwarder webhook remains a separate three-field contract.
+
+The pre-change handler reached transaction processing on a synthetic COMPARE request without an ID. The updated validator returned 422 on all eight tested missing, malformed, conflicting or unknown combinations. Edge fixture tests verified both modes, required ID, clearing stale simulation success, authorized receipt pinning and rejection of an unexpected result. The connected pay-bale-collection scenario passed with both explicit modes and legacy callers. Independent review requested source and validation evidence after a description-only review. A follow-up used bounded code and the observed tests. No change to source ownership, amount matching, time windows or approval rules.
+
 ## Merchant overview and receipt exploration — 2026-12-13
 
 `feat/pay-cloud-dashboard` from `66608d18` changes the merchant overview and shell styling. The wallet and daily receipts now share the first row. The visual point, native picker and daily table use the same receipt series. Mouse movement selects a day without mutating receipts. Setup guidance precedes shortcuts when receiving is disabled. Balance, settlement, fee and readiness calculations, routes, access and banking contracts are unchanged.

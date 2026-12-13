@@ -3,6 +3,7 @@ import { date, money } from '../client'
 import s from '../Pay.module.css'
 import o from './TransferOperations.module.css'
 import { smsRejectionLabel } from '../sms-labels'
+import SmsForwarderTest from './sms-forwarder-test'
 
 const outcomes: Record<TransferSmsMessage['outcome'], { title: string; detail: string }> = {
   REJECTED: { title: 'متن رد شد', detail: 'این پیام به مرحلهٔ تطبیق مالی نرسیده است. قالب و حساب مقصد را در تنظیمات منبع بررسی کنید.' },
@@ -15,7 +16,7 @@ const outcomes: Record<TransferSmsMessage['outcome'], { title: string; detail: s
   UNRESOLVED: { title: 'نتیجهٔ مالی نامشخص', detail: 'از سابقهٔ ذخیره‌شده نمی‌توان تأیید مالی این پیام را نتیجه گرفت.' },
 }
 
-export default function SmsActivity({ messages }: { messages: TransferSmsMessage[] }) {
+export default function SmsActivity({ messages, source }: { messages: TransferSmsMessage[]; source?: { id: string; label: string } }) {
   return <details className={o.smsActivity}>
     <summary>پیام‌های اخیر و نتیجهٔ تطبیق ({messages.length.toLocaleString('fa-IR')})</summary>
     <p className={s.muted}>حداکثر ۵ پیام در ۲۴ ساعت اخیر، با تنظیمات فعلی منبع. نتیجه، وضعیت فعلی سوابق است؛ پاسخ اولیهٔ ارسال را بازسازی نمی‌کند.</p>
@@ -39,6 +40,13 @@ export default function SmsActivity({ messages }: { messages: TransferSmsMessage
           {message.invalidCodePoints.length ? <>نویسه‌های ردشده: <bdi>{message.invalidCodePoints.join(' · ')}</bdi></> : 'کد نویسهٔ نامعتبر برای این پیام ثبت نشده است؛ پیام‌های قدیمی‌تر ممکن است این جزئیات را نداشته باشند.'}
         </p>}
         <p className={s.muted}>شناسهٔ پیام: <bdi className={o.smsId}>{message.id}</bdi></p>
+        {source && message.outcome === 'REJECTED' && message.code.startsWith('SMS_FORWARDER_') && <details
+          onToggle={event => {
+            if (!event.currentTarget.open) event.currentTarget.querySelector('form')?.reset()
+          }}>
+          <summary>مقایسه با همین پیام دریافتی</summary>
+          <SmsForwarderTest sources={[source]} rejectedId={message.id} />
+        </details>}
       </li>})}
     </ol>
   </details>
