@@ -722,6 +722,9 @@ async function main() { try {
     const deniedAlerts = await payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/action-alerts',
       { headers: reviewerActor.req.headers }), { params: Promise.resolve({ resource: 'action-alerts' }) })
     assert.equal(deniedAlerts.status, 403)
+    const deniedLookup = await payAdminHttp(new NextRequest('https://mobocom.invalid/api/admin/mobocom-pay/transfer-operations?noticeId=' + randomUUID(),
+      { headers: reviewerActor.req.headers }), { params: Promise.resolve({ resource: 'transfer-operations' }) })
+    assert.equal(deniedLookup.status, 403)
   } finally { now = beforeAlert }
   async function approveOwnReceipt() {
     const body = JSON.stringify({ id: ownReceipt.receiptId, action: 'approve', trackingCode: ownReference })

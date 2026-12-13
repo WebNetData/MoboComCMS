@@ -1,3 +1,11 @@
+## Pay bank SMS intelligence — 2026-12-13
+
+`feat/pay-intelligence` in `.mobocom/pay-intelligence`, based on `4ffc34d9`.
+See [the Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md) for the read-only
+receipt lookup, replay accounting, rejection alerts, current-version and
+invoice scope, local overlay, executed checks and limitations. No migration
+or deployment. The owner retains merge and production rollout.
+
 ## Forwarder rejections and site language settings — 2026-12-13
 
 Branch `fix/forwarder-language-settings` based on v1.7.44 in `.mobocom/forwarder-language-settings`. See [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md) for parsing, comparison, test evidence and live-message limitations. No migration. Revert this slice to roll back, preserving settings and notices.

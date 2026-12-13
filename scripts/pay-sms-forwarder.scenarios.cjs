@@ -141,7 +141,7 @@ module.exports = async function forwarderScenarios(h) {
   assert.equal((await receive({ ...payload, sms: 'DEBIT 1234567' })).financialApproval, false)
   clock.set(clock.now() + 1000)
   assert.equal((await receive({ ...payload, sms: 'UNKNOWN 1234567' })).financialApproval, false)
-  const monitor = () => load('src/modules/billing/server/pay/transfer-operations/monitor.ts').transferMonitor(admin)
+  const monitor = noticeId => load('src/modules/billing/server/pay/transfer-operations/monitor.ts').transferMonitor(admin, noticeId)
   const readSource = async () => (await monitor()).sources.find(s => s.id === created.source.id)
   const affectedQueue = () => load('src/modules/billing/server/pay/transfer-operations/review-views.ts')
     .transferReviewQueue(admin, new URLSearchParams({ smsSource: created.source.id }))
@@ -151,6 +151,39 @@ module.exports = async function forwarderScenarios(h) {
   assert.ok(Date.parse(observed.lastValidAt) < Date.parse(observed.lastReceivedAt))
   assert.deepEqual(observed.reasons, [{ code: 'SMS_FORWARDER_NO_UNIQUE_MATCH', count: 1 }])
   assert.equal(observed.recentMessages[0].outcome, 'REJECTED')
+  assert.equal(observed.insights.accountId, bank.id)
+  assert.equal(observed.insights.debits, 1)
+  assert.ok(observed.insights.deposits >= 1)
+  assert.equal(observed.insights.confirmed, 1)
+  const exactHttp = await load('src/modules/billing/server/http/pay.ts').payAdminHttp(new NextRequest(
+    'https://mobocom.invalid/api/admin/mobocom-pay/transfer-operations?noticeId=' + stored.id, { headers: admin.req.headers }),
+    { params: Promise.resolve({ resource: 'transfer-operations' }) })
+  assert.equal(exactHttp.status, 200)
+  assert.deepEqual((await exactHttp.json()).data.sources.flatMap(s => s.recentMessages.map(m => m.id)), [stored.id])
+  const limitedRead = await load('src/modules/billing/server/pay/transfer-operations/monitor.ts').transferMonitor(limitedEditor, stored.id)
+  const restricted = limitedRead.sources.find(source => source.id === created.source.id)
+  assert.equal(restricted.insights.confirmed, 0, 'merchant-only staff cannot see wallet approvals')
+  assert.equal(restricted.recentMessages[0].invoiceNumber, null)
+  assert.equal(restricted.recentMessages[0].paidAt, null)
+  assert.equal(restricted.connection.canConfigure, false)
+  assert.equal(observed.recentMessages[0].stage, 'TEXT')
+  assert.equal(observed.recentMessages.find(item => item.id === stored.id).stage, 'POSTED')
+  assert.deepEqual((await monitor(stored.id)).sources.flatMap(s => s.recentMessages.map(m => m.id)), [stored.id])
+  const extraSources = Array.from({ length: 100 }, (_, i) => ({
+    id: 'monitor-cap-' + stored.id + '-' + i, bankAccountId: bank.id, ownerUserId: admin.id, active: false, verified: false,
+    bankCode: 'bankmeli', label: 'Inactive fixture', secretCiphertext: 'encv1:inactive-fixture', templateJson: '{}', createdAt: new Date(clock.now() + 600000),
+  }))
+  await prisma.paySmsSource.createMany({ data: extraSources })
+  try {
+    const capped = await monitor()
+    assert.equal(capped.sourcesTruncated, true)
+    assert.equal(capped.sources.length, 100)
+    assert.ok(!capped.sources.some(item => item.id === created.source.id))
+    assert.deepEqual((await monitor(stored.id)).sources.flatMap(s => s.recentMessages.map(m => m.id)), [stored.id])
+  } finally {
+    await prisma.paySmsSource.deleteMany({ where: { id: { in: extraSources.map(item => item.id) } } })
+  }
+  await assert.rejects(monitor('not-an-id'), e => e.status === 422)
   assert.ok(observed.recentMessages.some(message => message.id === stored.id && message.outcome === 'AUTO_PAID'))
   assert.ok(observed.recentMessages.some(message => message.outcome === 'DEBIT'))
   const affected = await quote(20010000)
@@ -158,9 +191,15 @@ module.exports = async function forwarderScenarios(h) {
   assert.equal((await readSource()).affected, 1)
   assert.ok((await affectedQueue()).receipts.some(row => row.id === affected.row.id))
   assert.equal((await receive(JSON.stringify({ token: created.secret, bank: 'bankmeli', sms: `  CREDIT   ${first.row.collectedRial}  ` }, null, 2))).duplicate, true)
+  const afterReplay = await readSource()
+  assert.equal(afterReplay.insights.duplicates, observed.insights.duplicates + 1)
+  assert.equal(afterReplay.notices, observed.notices)
+  assert.equal(afterReplay.insights.confirmed, observed.insights.confirmed)
   await receiveTimestamped(envelope(710, { amount: first.row.collectedRial.toString(), reference: 'SIMPLEFIRST710' }))
   await saveSmsSource(admin, { id: created.source.id, version: resumed.source.version, label: 'Updated label', bankAccountId: bank.id, template, verified: true, active: true })
   assert.equal((await readSource()).health, 'UNKNOWN')
+  assert.equal((await readSource()).insights.duplicates, 0)
+  assert.deepEqual((await monitor(stored.id)).sources.flatMap(s => s.recentMessages), [])
   assert.deepEqual((await readSource()).recentMessages, [], 'history from an old source version must not appear as current evidence')
   assert.ok((await affectedQueue()).receipts.some(row => row.id === affected.row.id), 'a rotated source cannot prove a receipt frozen to the old version')
   const rotatedDiagnosis = await probe(body(affected.row.collectedRial))
@@ -358,10 +397,14 @@ module.exports = async function forwarderScenarios(h) {
   assert.equal(latest.length, 5, 'history is bounded independently for each source')
   assert.equal(latest[0].id, unmatched.id)
   assert.equal(latest[0].outcome, 'NO_QUOTE')
+  assert.equal(latest[0].stage, 'QUOTE')
   assert.equal(latest[0].invoiceNumber, null)
   const historyTime = clock.now()
   clock.set(historyTime + 86400001)
-  try { assert.deepEqual((await monitor()).sources.find(source => source.id === mehrSource.source.id).recentMessages, [], 'history excludes notices older than 24 hours') }
+  try {
+    assert.deepEqual((await monitor()).sources.find(source => source.id === mehrSource.source.id).recentMessages, [], 'history excludes notices older than 24 hours')
+    assert.deepEqual((await monitor(unmatched.id)).sources.flatMap(s => s.recentMessages), [])
+  }
   finally { clock.set(historyTime) }
   // Persist the pre-fix shape directly: rejected controls had no parsed amount or fingerprint.
   const { createHash, randomUUID } = require('node:crypto')
@@ -456,6 +499,14 @@ module.exports = async function forwarderScenarios(h) {
     assert.equal(accepted.financialApproval, true, bankCode)
     assert.equal((await post(text)).id, accepted.id)
     await once(fresh)
+    // Frozen clock gives these notices equal timestamps. Look up the exact
+    // receipt independently of the five-item history's UUID tie-breaker.
+    const active = (await monitor(accepted.id)).sources.find(s => s.id === sourceId)
+    assert.deepEqual(active.recentMessages.map(m => m.id), [accepted.id])
+    assert.ok(active.insights.duplicates >= 4, bankCode)
+    assert.ok(active.insights.confirmed >= 2, bankCode)
+    assert.equal(active.recentMessages.find(m => m.id === accepted.id).stage, 'POSTED')
+    assert.ok(!JSON.stringify(active.insights).includes(saved.secret))
   }
   await require('./pay-sms-heartbeat.scenarios.cjs')(h)
   const { setBankAccountSms } = load('src/modules/billing/server/card-transfer.ts')
@@ -468,6 +519,10 @@ module.exports = async function forwarderScenarios(h) {
     const stopped = await receive(body(off.row.collectedRial))
     assert.equal(stopped.financialApproval, false)
     assert.equal(stopped.code, 'BANK_AUTOMATIC_OFF')
+    const disabled = (await monitor(stopped.id)).sources.find(s => s.id === created.source.id)
+    assert.equal(disabled.insights.autoEnabled, false)
+    assert.ok(disabled.insights.paused > 0)
+    assert.equal(disabled.recentMessages[0].stage, 'PAUSED')
     assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: off.inv.id } })).status, 'UNPAID')
     assert.equal(await prisma.walletTx.count({ where: { invoiceId: off.inv.id } }), 0)
   } finally { await setBankAccountSms(bank.id, true, { actor: admin, req: admin.req }) }

@@ -54,9 +54,16 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
   const received = await payTransaction(async tx => {
     const { source, owner, template } = await authenticatePaySms(tx, input)
     const instanceId = hash(`${source.id}:${source.version}`), sourceEventId = hash(`${source.id}:${messageId}`)
+    // Attribute retries only to the authenticated incoming version. The original
+    // may belong to another version/source. Never copy its identity or refresh it.
+    const recordRetry = () => auditSystemStrict({
+      actor: owner, action: 'mobocom-pay.sms.duplicate', targetType: 'mobocom-pay', targetId: instanceId,
+      metadata: { sourceId: id, format: mode },
+    }, tx)
     const previous = await tx.payBaleNotice.findFirst({ where: { smsSourceId: source.id, sourceEventId } })
     if (previous) {
       if (previous.payloadHash !== payloadHash) throw new PayError('شناسهٔ پیام تکراری با محتوای متفاوت است', 409)
+      await recordRetry()
       await queueTransferMatch(tx,previous)
       return { received: true as const, id: previous.id, status: previous.status, duplicate: true }
     }
@@ -71,6 +78,7 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
       const equivalent = await tx.payBaleNotice.findFirst({ where: { smsSourceId: source.id, sourceEventId: canonicalEventId } })
       if (equivalent) {
         if (equivalent.payloadHash !== canonicalDigest) throw new PayError('شناسهٔ پیام تکراری با محتوای متفاوت است', 409)
+        await recordRetry()
         await queueTransferMatch(tx, equivalent)
         return { received: true as const, id: equivalent.id, status: equivalent.status, duplicate: true }
       }
@@ -89,6 +97,7 @@ export async function receiveAuthenticatedSms(input: SmsInput) {
     if (bankFingerprint) {
       const duplicate = await tx.payBaleNotice.findUnique({ where: { bankFingerprint } })
       if (duplicate) {
+        await recordRetry()
         await queueTransferMatch(tx, duplicate)
         return { received: true as const, id: duplicate.id, status: duplicate.status, duplicate: true }
       }
