@@ -1,3 +1,74 @@
+## Bank SMS operations and receipt tracing — 2026-12-13
+
+Branch `feat/pay-intelligence`, base `4ffc34d9`, worktree `.mobocom/pay-intelligence`.
+The existing operations page at `/admin/mobocom-pay/operations` shows bank and
+account filters, recent and daily rejection warnings, source-specific evidence,
+and an exact message lookup. The bank name and internal account ID identify
+the account without adding account numbers, message bodies, or credentials.
+Daily and recent windows apply the existing minimum of three rejections and
+50% of unique receipts on active verified sources with active accounts.
+These warnings are evaluated on dashboard reads. No notification sender was added.
+
+The internal GET `/api/admin/mobocom-pay/transfer-operations` accepts an optional
+UUID `noticeId`. The usual five-row history then returns only the selected
+message within the current source version and last 24 hours. Summary and filter
+counts are for the newest 100 sources, with explicit truncation. Exact lookup
+can include an older source. Current account, payment window, invoice, receipt,
+purchase-time requirements and settlement facts explain the displayed stage.
+They cannot reconstruct an old response. Only the matching linked notice on
+an AUTO/PAID collection counts as automatic. The monitor never runs settlement.
+The existing platform staff gate is mobocom-pay.manage. Without invoices.manage,
+invoice projections and automatic counts are limited to PayPayment invoices.
+The existing operator guard still controls comparisons.
+
+Before this change retries reused the original receipt and disappeared from
+monitoring. The authenticated duplicate paths now append a minimal audit event
+keyed by the incoming source version hash. The audit and existing deduplicated
+queue intent use the same serializable transaction with conflict retry. There
+is no copy of the original notice identifier across sources. The decoder,
+financial lock, quote selection and ledger handling are unchanged. Retry counts
+start at rollout and use the database clock of AuditLog. Unique receipts use
+server receivedAt. Earlier duplicates cannot be reconstructed. No migration.
+Rollback is a code revert. Retain all notices, audit events and financial rows.
+
+### Executed checks and limits
+
+- Baseline `npm run test:pay` passed. The new PostgreSQL regression first failed
+  because the monitor lacked account insights. Added coverage for four bank
+  formats, original vs duplicate, disabled automatic verification, a scoped
+  wallet invoice, 403 on lookup, exact lookup through the HTTP handler,
+  expiry, source rotation and lookup beyond the 100-source list. An early test
+  assumed a specific receipt was in a five-row sample despite tied timestamps.
+  Corrected it to request the exact ID. Inactive overflow fixtures use a
+  synthetic ciphertext marker to respect the existing database constraint.
+- Isolated non-superuser PostgreSQL 17 and Node 22. After `npm run deploy:migrate`,
+  `npm run test:pg -- pay-bale-collection` and all 22 `npm run test:pay` checks
+  passed. `npm run test:pg -- pay-center-upgrade` passed in another empty DB.
+- Final `npm run check` passed including TypeScript and 1,395 tests across four
+  suites with zero skips. Compared all 15 changed runtime and test files with
+  the isolated test container and all 12 changed runtime files with app-current
+  by normalized SHA-256. No differences.
+- Local app-current overlays were backed up, verified and synchronized without
+  restarting. The older source mount lacked collection-eligibility.ts. Restored
+  that file from main into the development overlay after confirming it absent.
+  Anonymous Edge on localhost then received 200 for the admin shell and 401
+  for both API variants. Edge on real components with synthetic responses
+  verified filters, exact and absent receipts, actions, RTL and no horizontal
+  overflow at 320 dark, 390 light and 1440 in both themes. Scoped axe WCAG A/AA
+  found no violations. This was not a signed-in end-to-end browser session.
+- Three local Semgrep rules on 11 TS/TSX files found no issues. React Doctor
+  reported no issues on four TSX files after splitting the monitor, with
+  an incomplete maintainability pass. The configured read-only NexusBridge
+  run-cline roles returned completed run_result and exit 0 for planning,
+  worker artifacts and design review (qwen3.8-max-thinking-agent and
+  qwen3.8-max-agent). Transport-only evidence, no delegated execution.
+  Reviewed transaction scope, version isolation, invoice authorization and
+  truncation independently. Corrected proposed boundary examples by checking
+  recent denominators locally. Evidence is under ignored var/pay.
+- No live provider, production data changes or real-money tests. The original
+  rejection cannot be attributed to a specific cause without actual receipt
+  comparison. Do not retry by manually submitting a bank message for credit.
+
 ## Rejected Forwarder messages and receipt comparison — 2026-12-13
 
 `fix/forwarder-language-settings` from v1.7.44. The operator reported 64 rejections, including generic mismatches, additional text and missing credit labels. EXACT_CANDIDATE means an unbound simulation found an eligible invoice without finding a matching saved receipt. It cannot identify the device payload. No production message, credentials or live transfer were used in testing. The cause of the reported deliveries remains unverified.

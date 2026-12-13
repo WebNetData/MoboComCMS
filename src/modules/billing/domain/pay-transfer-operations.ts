@@ -1,4 +1,5 @@
 import type { SmsConnection } from './pay-sms-heartbeat'
+import type { SmsInsights, SmsStage } from './pay-sms-insights'
 /** Same-process Admin contract. Amounts are integer Rial strings; never client money decisions. */
 export type TransferMonitor = {
   asOf: string
@@ -6,10 +7,12 @@ export type TransferMonitor = {
   merchantHealth: { automatic: number; reviewed: number; botUndelivered: number; reviewReasons: { code: string; count: number }[] }
   receiptBacklog: { count: number; olderThanMinutes: number; oldestAt: string | null }
   sources: TransferSourceHealth[]
+  sourcesTruncated?: boolean
   totals: { received: number; paid: number; awaitingReview: number; overdue: number; oldestReviewAt: string | null; p50ConfirmationMs: number | null; p95ConfirmationMs: number | null }
   pools: { principalRial: string; capacity: number; occupied: number; remaining: number; state: 'AVAILABLE' | 'LOW' | 'EXHAUSTED' }[]
 }
 export type TransferSourceHealth = {
+  insights?: SmsInsights
   id: string; label: string; type: 'SMS' | 'BALE'; ready: boolean; observed: boolean
   lastReceivedAt: string | null; lastValidAt: string | null
   lastOutcome: 'VALID' | 'REJECTED' | 'OTHER' | null
@@ -22,6 +25,8 @@ export type TransferSourceHealth = {
 }
 /** Read-only snapshot of saved evidence; never a payment decision or replay of the intake response. */
 export type TransferSmsMessage = {
+  stage?: SmsStage
+  paidAt?: string | null
   id: string; receivedAt: string; amountRial: string | null; code: string
   outcome: 'REJECTED' | 'DEBIT' | 'NO_QUOTE' | 'AUTO_PAID' | 'PAID_ELSEWHERE' | 'REVIEW' | 'PENDING' | 'UNRESOLVED'
   invoiceNumber: string | null

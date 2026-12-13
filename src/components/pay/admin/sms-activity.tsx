@@ -4,6 +4,7 @@ import s from '../Pay.module.css'
 import o from './TransferOperations.module.css'
 import { smsRejectionLabel } from '../sms-labels'
 import SmsForwarderTest from './sms-forwarder-test'
+import { MessagePath } from './sms-insights'
 
 const outcomes: Record<TransferSmsMessage['outcome'], { title: string; detail: string }> = {
   REJECTED: { title: 'متن رد شد', detail: 'این پیام به مرحلهٔ تطبیق مالی نرسیده است. قالب و حساب مقصد را در تنظیمات منبع بررسی کنید.' },
@@ -16,10 +17,10 @@ const outcomes: Record<TransferSmsMessage['outcome'], { title: string; detail: s
   UNRESOLVED: { title: 'نتیجهٔ مالی نامشخص', detail: 'از سابقهٔ ذخیره‌شده نمی‌توان تأیید مالی این پیام را نتیجه گرفت.' },
 }
 
-export default function SmsActivity({ messages, source }: { messages: TransferSmsMessage[]; source?: { id: string; label: string } }) {
-  return <details className={o.smsActivity}>
-    <summary>پیام‌های اخیر و نتیجهٔ تطبیق ({messages.length.toLocaleString('fa-IR')})</summary>
-    <p className={s.muted}>حداکثر ۵ پیام در ۲۴ ساعت اخیر، با تنظیمات فعلی منبع. نتیجه، وضعیت فعلی سوابق است؛ پاسخ اولیهٔ ارسال را بازسازی نمی‌کند.</p>
+export default function SmsActivity({ messages, source, lookup }: { messages: TransferSmsMessage[]; source?: { id: string; label: string }; lookup?: boolean }) {
+  return <details className={o.smsActivity} open={lookup || undefined}>
+    <summary>{lookup ? 'نتیجهٔ پیگیری پیام' : `پیام‌های اخیر و نتیجهٔ تطبیق (${messages.length.toLocaleString('fa-IR')})`}</summary>
+    <p className={s.muted}>{lookup ? 'پیام انتخاب‌شده از ۲۴ ساعت اخیر.' : 'حداکثر ۵ پیام در ۲۴ ساعت اخیر، با تنظیمات فعلی منبع.'} نتیجه وضعیت فعلی سوابق را نشان می‌دهد و ممکن است با پاسخ اولیهٔ ارسال فرق داشته باشد.</p>
     {!messages.length && <p className={s.emptyState}>پیامی در این بازه برای تنظیمات فعلی ثبت نشده است.</p>}
     <ol className={o.smsMessages} aria-label="پیام‌های اخیر منبع">
       {messages.map(message => {
@@ -29,13 +30,13 @@ export default function SmsActivity({ messages, source }: { messages: TransferSm
           <strong>{paused ? 'تأیید خودکار حساب خاموش بود' : outcomes[message.outcome].title}</strong>
           <time dateTime={message.receivedAt}>{date(message.receivedAt)}</time>
         </div>
+        <MessagePath message={message} fallback={paused ? 'برای تعیین تکلیف واریز، رسید را بررسی کنید.' : outcomes[message.outcome].detail} />
         <dl className={o.facts}>
           <div><dt>مبلغ خوانده‌شده</dt><dd>{message.amountRial === null ? 'خوانده نشد' : money(message.amountRial)}</dd></div>
           {message.invoiceNumber && <div><dt>فاکتور</dt><dd><bdi>{message.invoiceNumber}</bdi></dd></div>}
           <div><dt>نتیجهٔ تحلیل متن</dt><dd>{message.outcome === 'REJECTED' ? smsRejectionLabel(message.code) : message.outcome === 'DEBIT' ? 'برداشت شناسایی شد' : message.outcome === 'UNRESOLVED' && !paused ? 'نامشخص' : 'واریز شناسایی شد'}</dd></div>
           <div><dt>کد تحلیل</dt><dd><code dir="ltr">{message.code}</code></dd></div>
         </dl>
-        <p>{paused ? 'برای تعیین تکلیف واریز، رسید را بررسی کنید.' : outcomes[message.outcome].detail}</p>
         {message.code.replace(/^SMS_FORWARDER_/, '') === 'INVALID_MESSAGE' && <p className={o.smsCharacters}>
           {message.invalidCodePoints.length ? <>نویسه‌های ردشده: <bdi>{message.invalidCodePoints.join(' · ')}</bdi></> : 'کد نویسهٔ نامعتبر برای این پیام ثبت نشده است؛ پیام‌های قدیمی‌تر ممکن است این جزئیات را نداشته باشند.'}
         </p>}

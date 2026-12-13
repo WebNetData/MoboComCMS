@@ -24,6 +24,7 @@ export default function OperationalAlerts({ data }: { data: PayOperationalAlerts
           <strong>{item.sourceLabel}</strong>
           <span>{item.received === item.rejected ? 'همهٔ دریافت‌ها رد شده‌اند' : 'بخشی از دریافت‌ها رد شده‌اند'} · {number(item.rejected)} از {number(item.received)}</span>
           <span>آخرین رد: {date(item.lastRejectedAt)}</span>
+          <Link href={`${root}/operations#sms-${item.sourceId}`}>مشاهدهٔ علت‌ها و پیام‌های همین منبع</Link>
           <Link href={`${root}/settings?bankAccountId=${item.bankAccountId}#pay-sms-sources`}>بررسی قالب و اتصال همین حساب</Link>
         </div></li>)}</ul>
         <Count total={rejectedSources.total} shown={rejectedSources.items.length} />

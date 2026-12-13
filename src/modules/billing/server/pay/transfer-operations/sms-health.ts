@@ -5,7 +5,7 @@ import { sourceOwner } from '../bale/access'
 import { smsCredentialsReady } from '../bale/collection-context'
 import { smsAccountDigits } from '../sms/account'
 
-export const smsSourceInclude = { bankAccount: { select: { active: true, collectionUse: true, accountNumber: true } } } as const
+export const smsSourceInclude = { bankAccount: { select: { active: true, collectionUse: true, accountNumber: true, bankName: true, smsAutoVerify: true, archivedAt: true } } } as const
 type SmsSource = Prisma.PaySmsSourceGetPayload<{ include: typeof smsSourceInclude }>
 export const smsWatchMs = 15 * 60_000
 const validNotice = Prisma.sql`("status" = 'ORIGINAL_TRANSFER' OR ("status" = 'IGNORED' AND "direction" = 'DEBIT'))`
@@ -15,19 +15,27 @@ export type SmsObservation = {
   smsSourceId: string | null; instanceId: string; last: Date
   lastValid: Date | null; lastRejected: Date | null
   count: bigint; rejected: bigint; p95: number | null
+  recent: bigint; recentRejected: bigint; deposits: bigint; debits: bigint; paused: bigint
 }
 
 export function smsObservations(tx: Prisma.TransactionClient, since: Date, sourceId?: string) {
+  const recent = new Date(+since + 86_400_000 - smsWatchMs)
   return tx.$queryRaw<SmsObservation[]>(Prisma.sql`
     SELECT "smsSourceId", "instanceId", max("receivedAt") AS last,
       max("receivedAt") FILTER (WHERE ${validNotice}) AS "lastValid",
       max("receivedAt") FILTER (WHERE ${rejectedNotice}) AS "lastRejected",
       count(*) FILTER (WHERE "receivedAt" >= ${since}) AS count,
       count(*) FILTER (WHERE "receivedAt" >= ${since} AND ${rejectedNotice}) AS rejected,
+      count(*) FILTER (WHERE "receivedAt" >= ${recent}) AS recent,
+      count(*) FILTER (WHERE "receivedAt" >= ${recent} AND ${rejectedNotice}) AS "recentRejected",
+      count(*) FILTER (WHERE "receivedAt" >= ${since} AND "direction" = 'CREDIT' AND "status" = 'ORIGINAL_TRANSFER') AS deposits,
+      count(*) FILTER (WHERE "receivedAt" >= ${since} AND "direction" = 'DEBIT' AND "status" = 'IGNORED') AS debits,
+      count(*) FILTER (WHERE "receivedAt" >= ${since} AND "code" = 'BANK_AUTOMATIC_OFF') AS paused,
       percentile_cont(0.95) WITHIN GROUP (ORDER BY GREATEST(0,EXTRACT(EPOCH FROM ("receivedAt"-"sourceSentAt"))*1000))
         FILTER (WHERE "receivedAt" >= ${since} AND ${validNotice} AND "code" NOT LIKE 'SMS_FORWARDER%') AS p95
     FROM "PayBaleNotice"
-    WHERE "sourceType" = 'SMS' ${sourceId ? Prisma.sql`AND "smsSourceId" = ${sourceId}` : Prisma.empty}
+    WHERE "sourceType" = 'SMS' AND "receivedAt" <= ${new Date(+since + 86_400_000)}
+      ${sourceId ? Prisma.sql`AND "smsSourceId" = ${sourceId}` : Prisma.empty}
     GROUP BY "smsSourceId", "instanceId"
   `)
 }
@@ -35,7 +43,7 @@ export function smsObservations(tx: Prisma.TransactionClient, since: Date, sourc
 export function smsRejections(tx: Prisma.TransactionClient, since: Date) {
   return tx.payBaleNotice.groupBy({
     by: ['smsSourceId', 'instanceId', 'code'],
-    where: { sourceType: 'SMS', receivedAt: { gte: since }, status: { in: ['REJECTED', 'CONFLICT'] } },
+    where: { sourceType: 'SMS', receivedAt: { gte: since, lte: new Date(+since + 86_400_000) }, status: { in: ['REJECTED', 'CONFLICT'] } },
     _count: { _all: true },
   })
 }

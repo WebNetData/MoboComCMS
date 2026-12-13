@@ -482,7 +482,7 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         return apiOk(await previewPayStatement(actor, await readJsonObject(req, 65_536)))
       }
     }
-    if (req.method === 'GET' && resource === 'transfer-operations') return apiOk(await transferMonitor(actor))
+    if (req.method === 'GET' && resource === 'transfer-operations') return apiOk(await transferMonitor(actor, req.nextUrl.searchParams.get('noticeId')))
     if (req.method === 'GET' && resource === 'transfer-reviews') {
       const collection = req.nextUrl.searchParams.get('collection')
       if (collection) return apiOk(await transferCollectionReview(actor, collection))

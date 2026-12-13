@@ -10,6 +10,7 @@ import DeskHeader from './desk-header'
 import SmsActivity from './sms-activity'
 import { smsRejectionLabel } from '../sms-labels'
 import SmsHeartbeat from './sms-heartbeat'
+import { SmsDesk, SourceInsights } from './sms-insights'
 
 const n = (value: number) => value.toLocaleString('fa-IR')
 const latency = (value: number | null) => value === null ? 'داده کافی نیست' : `${(value / 1000).toLocaleString('fa-IR', { maximumFractionDigits: 1 })} ثانیه`
@@ -43,9 +44,11 @@ function MerchantHealth({ data }: { data: TransferMonitor['merchantHealth'] }) {
   </section>
 }
 
-function SmsSourceCard({ source, onSaved }: { source: TransferSourceHealth; onSaved: () => void }) {
-  return <article className={o.source}>
+function SmsSourceCard({ source, onSaved, lookup }: { source: TransferSourceHealth; onSaved: () => void; lookup: boolean }) {
+  return <article className={o.source} id={`sms-${source.id}`} tabIndex={-1}>
     <div className={s.row}><h4>{source.label}</h4><span className={s.badge}>{healthLabels[source.health]}</span></div>
+    <SourceInsights source={source} />
+    <SmsActivity lookup={lookup} messages={source.recentMessages} source={source.connection.canConfigure ? { id: source.id, label: source.label } : undefined} />
     <dl className={o.facts}>
       <div><dt>آخرین پیام معتبر</dt><dd>{source.lastValidAt ? date(source.lastValidAt) : 'هنوز ثبت نشده'}</dd></div>
       <div><dt>آخرین دریافت ثبت‌شده</dt><dd>{source.lastReceivedAt ? date(source.lastReceivedAt) : 'هنوز پیامی ثبت نشده'}</dd></div>
@@ -57,7 +60,6 @@ function SmsSourceCard({ source, onSaved }: { source: TransferSourceHealth; onSa
     {source.reasons.length > 0 && <ul aria-label="علت‌های رد پیام در ۲۴ ساعت">
       {source.reasons.map(({ code, count }) => <li key={code}>{smsRejectionLabel(code)} · {n(count)}</li>)}
     </ul>}
-    <SmsActivity messages={source.recentMessages} source={source.connection.canConfigure ? { id: source.id, label: source.label } : undefined} />
     {source.affected > 0 && <Link href={`/admin/mobocom-pay/reconciliation?smsSource=${encodeURIComponent(source.id)}`} className={s.secondary}>
       بررسی دستی رسیدهای وابسته ({n(source.affected)})
     </Link>}
@@ -65,21 +67,45 @@ function SmsSourceCard({ source, onSaved }: { source: TransferSourceHealth; onSa
 }
 
 export default function TransferMonitor() {
+  const [lookup, setLookup] = useState('')
   const [data, setData] = useState<TransferMonitor | null>(null), [reload, setReload] = useState(0), [error, setError] = useState(''), [loading, setLoading] = useState(true)
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setError('')
-    api<TransferMonitor>('/api/admin/mobocom-pay/transfer-operations', { signal: controller.signal }).then(d => { if (!controller.signal.aborted) setData(d) }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'دریافت وضعیت انجام نشد') }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    const query = lookup ? '?noticeId=' + encodeURIComponent(lookup) : ''
+    api<TransferMonitor>('/api/admin/mobocom-pay/transfer-operations' + query, { signal: controller.signal }).then(d => { if (!controller.signal.aborted) setData(d) }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'دریافت وضعیت انجام نشد') }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [reload])
+  }, [reload, lookup])
+  useEffect(() => {
+    if (!data || loading || error || lookup) return
+    const target = location.hash.slice(1)
+    if (data.sources.some(source => target === 'sms-' + source.id)) document.getElementById(target)?.focus()
+  }, [data, loading, error, lookup])
   return <section className={s.stack} aria-busy={loading}>
     <DeskHeader icon="activity" title="وضعیت دریافت‌های بانکی" description={<>۲۴ ساعت اخیر · {data ? `آخرین بازخوانی ${date(data.asOf)}` : 'در انتظار اطلاعات'}</>}>
       <button type="button" className={s.secondary} disabled={loading} onClick={() => setReload(v => v + 1)}>تازه‌سازی پایش</button>
     </DeskHeader>
     <ErrorNotice error={error} />
+    {error && lookup && <button className={s.secondary} type="button" onClick={() => setLookup('')}>بازگشت به همهٔ پیام‌ها</button>}
     {loading && <p role="status">در حال دریافت شاخص‌ها…</p>}
-    {data && !error && !loading && <>
+    {data && !error && !loading && <MonitorDetails data={data} lookup={lookup}
+      onLookup={id => { setData(null); setLookup(id); setReload(v => v + 1) }}
+      onSaved={() => setReload(value => value + 1)} />}
+  </section>
+}
+
+function MonitorDetails({ data, lookup, onLookup, onSaved }: {
+  data: TransferMonitor
+  lookup: string
+  onLookup: (id: string) => void
+  onSaved: () => void
+}) {
+  const alerts = data.sources.filter(source => source.insights?.alert).length
+  return <>
       <MerchantHealth data={data.merchantHealth} />
+      {alerts > 0 && <div className={s.notice} role="status">
+        <a href="#pay-sms-health-title">{n(alerts)} منبع با هشدار رد مکرر پیامک · بررسی علت‌ها</a>
+      </div>}
       <dl className={o.metrics}>
         <div><dt>پیام‌های دریافت‌شده</dt><dd>{n(data.totals.received)}</dd></div>
         <div><dt>پرداخت‌های تأییدشده</dt><dd>{n(data.totals.paid)}</dd></div>
@@ -98,16 +124,17 @@ export default function TransferMonitor() {
       </div>
       <section className={`${s.card} ${s.stack}`} aria-labelledby="pay-sms-health-title">
         <h3 id="pay-sms-health-title">منابع پیامک بانکی</h3>
+        {data.sourcesTruncated && <p className={s.notice}>فهرست و جمع فیلترها برای ۱۰۰ منبع جدید است. پیگیری با شناسه، منابع قدیمی‌تر را هم بررسی می‌کند.</p>}
         <p className={s.notice}>موفقیت ارسال در SMS Forwarder فقط دریافت درخواست را نشان می‌دهد. تأیید پرداخت را از نتیجهٔ تطبیق مالی همان پیام دنبال کنید.</p>
         <p className={s.muted}>احتمال اختلال زمانی نمایش داده می‌شود که ۱۵ دقیقه پیام معتبری ثبت نشده و رسید وابسته در انتظار مانده باشد. آمار مربوط به تنظیمات فعلی هر منبع است.</p>
         {!data.sources.length && <p className={s.emptyState}>منبع پیامکی ثبت نشده است.</p>}
-        <div className={o.sources}>{data.sources.map(source => <SmsSourceCard key={source.id} source={source} onSaved={() => setReload(value => value + 1)} />)}</div>
+        {data.sources.length > 0 && <SmsDesk sources={data.sources} lookup={lookup} onLookup={onLookup}
+          renderSource={source => <SmsSourceCard key={source.id} source={source} lookup={!!lookup} onSaved={onSaved} />} />}
         <Link href="/admin/mobocom-pay/settings" className={s.secondary}>تنظیم منابع تأیید خودکار</Link>
       </section>
       <section className={`${s.card} ${s.stack}`}><h3>ظرفیت مبلغ‌های یکتا</h3><p className={s.muted}>۱۲ مبلغ پایهٔ اخیر؛ رزروها در تمام حساب‌ها دائمی‌اند. انقضا ظرفیت را آزاد نمی‌کند. هشدار از ۱۰٪ ظرفیت باقی‌مانده نمایش داده می‌شود.</p>
         {!data.pools.length && <p className={s.emptyState}>هنوز مبلغی رزرو نشده است.</p>}
         <div className={o.pools}>{data.pools.map(pool => <article className={o.source} key={pool.principalRial}><div className={s.row}><strong>{money(pool.principalRial)}</strong><span className={s.badge} data-state={pool.state}>{pool.state === 'EXHAUSTED' ? 'ظرفیت تمام شده' : pool.state === 'LOW' ? 'ظرفیت رو به اتمام' : 'ظرفیت در دسترس'}</span></div><meter className={o.meter} min={0} max={pool.capacity} low={Math.ceil(pool.capacity * .1)} optimum={pool.capacity} value={pool.remaining} aria-label={`ظرفیت باقی‌مانده برای ${money(pool.principalRial)}`} /><p>{n(pool.remaining)} مبلغ قابل صدور از {n(pool.capacity)} · {n(pool.occupied)} رزرو دائمی</p></article>)}</div>
       </section>
-    </>}
-  </section>
+  </>
 }
