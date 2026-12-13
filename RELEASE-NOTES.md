@@ -1,3 +1,12 @@
+## 1.7.45 — Bank SMS tracing and site language settings (2026-12-13)
+
+- Filter the Pay monitor by bank or account, track a receipt by ID in the last 24 hours, and see the processing stage and next action.
+- Count authenticated retries separately from unique receipts. Surface repeated rejections over 15 minutes or 24 hours.
+- Recognize additional bank message separators and compare a rejected SMS Forwarder receipt directly from its row without replaying a payment.
+- Manage guest translation languages from the dedicated site language settings page.
+
+No new migrations since 1.7.44. [Operator notes](docs/releases/1.7.45.md).
+
 ## 1.7.44 — Languages, bank SMS diagnostics and customer dashboards (2026-12-13)
 
 - Search languages by native name in the header, choose enabled automatic translation languages and navigate published editions in their writing direction. English story cards and submenus use localized content when available.
