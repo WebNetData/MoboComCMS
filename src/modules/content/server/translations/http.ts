@@ -1,3 +1,4 @@
+import { automaticDraftLocales } from './editions'
 import type { NextRequest } from 'next/server'
 import { blockDescriptors } from '@/modules/editor/domain/descriptors'
 import { readDocument } from '@/modules/editor/domain/validate'
@@ -73,7 +74,11 @@ export async function POST(req: NextRequest, context: Context) {
     if (!(await rateLimitStrict(`ai:translation:${actor.id}`, 10, 10 * 60_000)).ok) {
       return err('تعداد درخواست‌های ترجمه زیاد است. چند دقیقه بعد دوباره تلاش کنید.', 429)
     }
-    return ok(await machineTranslation(req, at, actor, await readJsonObject(req, 2 * 1024 * 1024)))
+    const input = await readJsonObject(req, 2 * 1024 * 1024)
+    if (input.automatic === true && (input.freeBatch !== true || !(await automaticDraftLocales()).includes(at.locale))) {
+      return err('تهیهٔ خودکار پیش‌نویس برای این زبان فعال نیست.', 403)
+    }
+    return ok(await machineTranslation(req, at, actor, input))
   } catch (error) { return failure(error) }
 }
 

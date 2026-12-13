@@ -1,0 +1,30 @@
+import type { TranslationLocale } from './publication-languages'
+
+/** Labels for the independent editions, also available without a translation provider. */
+export const editionCopy: Record<TranslationLocale, readonly [home: string, magazine: string, empty: string]> = {
+  en: ['Home', 'Magazine', 'No reviewed translations have been published in this edition yet.'],
+  ar: ['الرئيسية', 'المجلة', 'لم تُنشر أي ترجمات مُراجَعة بهذه اللغة بعد.'],
+  tr: ['Ana sayfa', 'Dergi', 'Bu dilde henüz incelenmiş bir çeviri yayımlanmadı.'],
+  de: ['Startseite', 'Magazin', 'In dieser Sprache wurden noch keine geprüften Übersetzungen veröffentlicht.'],
+  fr: ['Accueil', 'Magazine', 'Aucune traduction révisée n’a encore été publiée dans cette langue.'],
+  es: ['Inicio', 'Revista', 'Todavía no se han publicado traducciones revisadas en este idioma.'],
+  it: ['Home', 'Rivista', 'Non sono ancora state pubblicate traduzioni revisionate in questa lingua.'],
+  pt: ['Início', 'Revista', 'Ainda não foram publicadas traduções revistas neste idioma.'],
+  ru: ['Главная', 'Журнал', 'На этом языке пока нет опубликованных переводов, прошедших проверку.'],
+  uk: ['Головна', 'Журнал', 'Цією мовою ще не опубліковано перевірених перекладів.'],
+  nl: ['Home', 'Tijdschrift', 'Er zijn nog geen gecontroleerde vertalingen in deze taal gepubliceerd.'],
+  sv: ['Startsida', 'Magasin', 'Inga granskade översättningar har publicerats på detta språk ännu.'],
+  pl: ['Strona główna', 'Magazyn', 'Nie opublikowano jeszcze sprawdzonych tłumaczeń w tym języku.'],
+  hi: ['मुखपृष्ठ', 'पत्रिका', 'इस भाषा में अभी तक कोई समीक्षित अनुवाद प्रकाशित नहीं हुआ है।'],
+  ur: ['صفحۂ اول', 'رسالہ', 'اس زبان میں ابھی تک کوئی نظرِ ثانی شدہ ترجمہ شائع نہیں ہوا۔'],
+  bn: ['প্রচ্ছদ', 'সাময়িকী', 'এই ভাষায় এখনও কোনো পর্যালোচিত অনুবাদ প্রকাশিত হয়নি।'],
+  ja: ['ホーム', 'マガジン', 'この言語で確認済みの翻訳はまだ公開されていません。'],
+  ko: ['홈', '매거진', '이 언어로 검토를 마친 번역이 아직 게시되지 않았습니다.'],
+  'zh-cn': ['首页', '杂志', '此语言尚无已发布的审核版译文。'],
+  'zh-tw': ['首頁', '雜誌', '此語言尚無已發佈的審核版譯文。'],
+  az: ['Ana səhifə', 'Jurnal', 'Bu dildə hələ yoxlanılmış tərcümə dərc edilməyib.'],
+  id: ['Beranda', 'Majalah', 'Belum ada terjemahan yang telah ditinjau dan diterbitkan dalam bahasa ini.'],
+  he: ['בית', 'מגזין', 'עדיין לא פורסמו תרגומים שעברו בדיקה בשפה זו.'],
+  ckb: ['سەرەکی', 'گۆڤار', 'هێشتا هیچ وەرگێڕانێکی پێداچوونەوەکراو بەم زمانە بڵاو نەکراوەتەوە.'],
+  ps: ['کورپاڼه', 'مجله', 'تر اوسه په دې ژبه هېڅ کتل شوې ژباړه نه ده خپره شوې.'],
+}

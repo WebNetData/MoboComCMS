@@ -6,6 +6,7 @@ import Icon from '@/components/site/Icon'
 import PackageManager from './PackageManager'
 import BuiltinExtensionCard from './BuiltinExtensionCard'
 import type { ExtensionManifest as Manifest, ExtensionRow } from './extension-types'
+import { editionLanguages } from '@/i18n/publication-languages'
 import { useRouter } from '@/platform/routing/navigation'
 import './extensions.css'
 
@@ -29,7 +30,7 @@ export default function ExtensionManager({ embedded = false, languagesOnly = fal
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
-  const [open, setOpen] = useState(languagesOnly ? 'google-translate' : '')
+  const [open, setOpen] = useState(languagesOnly ? 'publication-languages' : '')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [state, setState] = useState<'' | 'on' | 'off'>('')
@@ -61,6 +62,7 @@ export default function ExtensionManager({ embedded = false, languagesOnly = fal
       setMessage({ text: 'enabled' in patch
         ? (patch.enabled ? L(`${row.manifest.nameEn || row.manifest.name} is on.`, `«${row.manifest.name}» فعال شد.`) : L(`${row.manifest.nameEn || row.manifest.name} is off. Nothing was deleted.`, `«${row.manifest.name}» غیرفعال شد. داده‌ای حذف نشد.`))
         : L('Settings saved.', 'تنظیمات ذخیره شد.'), error: false })
+      if (row.manifest.id === 'publication-languages' && !('enabled' in patch)) router.refresh()
       if ('enabled' in patch) { window.dispatchEvent(new Event('happ:modules-changed')); router.refresh() }
     } catch (error) { setMessage({ text: error instanceof Error ? error.message : L('Could not save.', 'ذخیره ناموفق بود.'), error: true }) }
     finally { setBusy('') }
@@ -94,10 +96,15 @@ export default function ExtensionManager({ embedded = false, languagesOnly = fal
     onToggle={enabled => void toggle(row, enabled)}
     onSettingsToggle={() => setOpen(open === row.manifest.id ? '' : row.manifest.id)}
     onEdit={(key, value) => edit(row.manifest.id, key, value)}
-    onSave={settings => void save(row, { settings })}/>
+    onSave={settings => {
+      if (row.manifest.id === 'publication-languages' && settings.auto_drafts === true) {
+        settings = { ...settings, languages: editionLanguages(row.state.settings.languages, byId.get('google-translate')?.state.settings.languages).join(',') }
+      }
+      void save(row, { settings })
+    }}/>
   const enabled = rows.filter(row => row.state.enabled).length
   const hasFilters = !!(query || category || state)
-  const translation = byId.get('google-translate')
+  const translation = byId.get('publication-languages')
   const feedback = <>
     {message && <div className={`xm-notice${message.error ? ' is-error' : ''}`} role="status">{message.text}</div>}
     {loadError && <div className="xm-load-error"><button type="button" className="btn btn-ghost" disabled={loading} onClick={() => { setLoading(true); setMessage(null); void load() }}>{L('Try again', 'تلاش دوباره')}</button></div>}
@@ -107,15 +114,20 @@ export default function ExtensionManager({ embedded = false, languagesOnly = fal
   if (languagesOnly) return <div className="xm-page extension-manager" dir={fa ? 'rtl' : 'ltr'}>
     <header className="xm-overview-copy">
       <h1 className="h2">{L('Site languages & translation', 'زبان‌ها و ترجمهٔ سایت')}</h1>
-      <p>{L('Automatic translation is for guests on public pages. Check the home page in a private window. Signed-in visitors only see built-in languages and available published translations.',
-        'ترجمهٔ خودکار برای مهمانان در صفحات عمومی فعال می‌شود. برای بررسی، صفحهٔ اصلی را در پنجرهٔ ناشناس باز کنید. پس از ورود فقط زبان‌های داخلی و ترجمه‌های منتشرشدهٔ همان صفحه را می‌بینید.')}</p>
-      <p>{L('For a separate indexed URL, publish the translation from Pages or Posts.', 'برای داشتن نشانی مستقل و قابل ایندکس، ترجمه را در بخش برگه‌ها یا نوشته‌ها منتشر کنید.')}</p>
+      <p>{L('Manage editions for guests and signed-in readers. Only published translations appear in the sitemap.',
+        'زبان‌های مستقل برای مهمانان و کاربران واردشده یکسان‌اند. فقط ترجمه‌های منتشرشده در نقشهٔ سایت و پیوندهای زبان هر مطلب قرار می‌گیرند.')}</p>
+      <div className="flex flex-wrap gap-2">
+        <Link className="btn btn-ghost" href="/admin/translations?kind=posts">{L('Translate articles', 'ترجمهٔ مقاله‌ها')}</Link>
+        <Link className="btn btn-ghost" href="/admin/translations?kind=pages">{L('Translate pages', 'ترجمهٔ برگه‌ها')}</Link>
+        <Link className="btn btn-primary" href="/admin/translations?kind=posts&view=review">{L('Review articles', 'بازبینی مقاله‌ها')}</Link>
+        <Link className="btn btn-primary" href="/admin/translations?kind=pages&view=review">{L('Review pages', 'بازبینی برگه‌ها')}</Link>
+      </div>
     </header>
     {feedback}
     {!loading && !loadError && (translation ? <>
-      {!translation.state.enabled && <p className="xm-notice">{L('Enable Google Translate below to choose guest languages.', 'برای انتخاب زبان‌های مهمانان، ترجمهٔ گوگل را در همین صفحه فعال کنید.')}</p>}
+      {!translation.state.enabled && <p className="xm-notice">{L('Enable site editions to choose languages.', 'برای انتخاب زبان‌ها، نسخه‌های زبانی سایت را فعال کنید.')}</p>}
       {card(translation)}
-    </> : <p role="alert" className="xm-notice is-error">{L('Google Translate is unavailable in this installation.', 'افزونهٔ ترجمهٔ گوگل در این نصب در دسترس نیست.')}</p>)}
+    </> : <p role="alert" className="xm-notice is-error">{L('Site editions are unavailable.', 'افزونهٔ نسخه‌های زبانی سایت در دسترس نیست.')}</p>)}
   </div>
 
   return <div className="xm-page extension-manager" dir={fa ? 'rtl' : 'ltr'}>

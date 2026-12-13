@@ -1,3 +1,4 @@
+import { publicationAlternates } from '@/modules/content/domain/publication-locales'
 import { PublicationIndex, publicationIndexMetadata } from '@/modules/site/server/pages/localized-publication'
 import { getTranslatedPublicationLocale } from '@/i18n/server'
 import { listLocalizedPublications, publishedIndexes } from '@/modules/content/server/translations/public'
@@ -12,10 +13,12 @@ export async function generateMetadata() {
   if (locale !== 'en') return publicationIndexMetadata(locale)
   const [seo, entries] = await Promise.all([getSiteSeo('en'), listLocalizedPublications('en')])
   const canonical = seo.base + '/en'
+  const indexes = await publishedIndexes()
+  const languages = publicationAlternates(seo.base, Object.fromEntries(Object.entries(indexes).map(([code, path]) => [code, seo.base + path])))
   return shareCard({
     title: { absolute: [seo.name, seo.tagline].filter(Boolean).join(' — ') },
     description: seo.description,
-    alternates: { canonical, ...(entries.length ? { languages: { fa: seo.base, en: canonical, 'x-default': seo.base } } : {}) },
+    alternates: { canonical, languages: entries.length ? languages : undefined },
     ...(!entries.length && { robots: { index: false, follow: true } }),
   }, 'en')
 }

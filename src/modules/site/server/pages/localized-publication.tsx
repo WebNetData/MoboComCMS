@@ -1,3 +1,7 @@
+import { editionCopy } from '@/i18n/edition-copy'
+import { siteEditions } from '@/modules/content/server/translations/editions'
+import { publicationAlternates } from '@/modules/content/domain/publication-locales'
+import { toPublicPath } from '@/platform/routing/aliases'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { notFound, permanentRedirect } from 'next/navigation'
@@ -51,7 +55,7 @@ export async function LocalizedPublication({ kind, locale, slug }: { kind: Trans
     <ThemeHeader context={context} theme={theme} locale="en" />
     <main>
       <header className="container page-main">
-        <p><Link href={`/${locale}`}>Home</Link>{kind === 'posts' && <> · <Link href={`/${locale}/blog`}>Magazine</Link></>}</p>
+        <p><Link href={`/${locale}`}>{editionCopy[locale][0]}</Link>{kind === 'posts' && <> · <Link href={`/${locale}/blog`}>{editionCopy[locale][1]}</Link></>}</p>
         <h1>{entry.title}</h1>
         {entry.summary && <p className="muted">{entry.summary}</p>}
       </header>
@@ -65,9 +69,12 @@ export async function LocalizedPublication({ kind, locale, slug }: { kind: Trans
 
 export async function publicationIndexMetadata(locale: TranslationLocale, postsOnly = false): Promise<Metadata> {
   const entries = await listLocalizedPublications(locale, postsOnly ? 'posts' : undefined)
-  if (!entries.length) return missing
+  if (!entries.length) return (await siteEditions()).codes.includes(locale)
+    ? { title: indexTitle(locale, postsOnly), robots: { index: false, follow: true } } : missing
+  await loadRouteAliases()
   return pageMeta({
     locale: 'en', contentLanguage: locale, path: postsOnly ? `/${locale}/blog` : `/${locale}`,
+    languagePaths: publicationAlternates(postsOnly ? toPublicPath('/blog') : '/', await publishedIndexes(postsOnly)),
     title: indexTitle(locale, postsOnly),
     description: entries[0].summary || undefined,
   })
@@ -76,7 +83,8 @@ export async function publicationIndexMetadata(locale: TranslationLocale, postsO
 export async function PublicationIndex({ locale, postsOnly = false }: { locale: TranslationLocale; postsOnly?: boolean }) {
   if (postsOnly && !await journalTranslationsOpen()) notFound()
   const [theme, entries] = await Promise.all([getServerTheme(), listLocalizedPublications(locale, postsOnly ? 'posts' : undefined)])
-  if (!entries.length) notFound()
+  if (!entries.length && !(await siteEditions()).codes.includes(locale)) notFound()
+  await loadRouteAliases()
   return <>
     <EditionLinks links={await publishedIndexes(postsOnly)} />
     <ThemeHeader context={context} theme={theme} locale="en" />
@@ -85,15 +93,18 @@ export async function PublicationIndex({ locale, postsOnly = false }: { locale: 
         <h1>{indexTitle(locale, postsOnly)}</h1>
         <p>{postsOnly ? <Link href={`/${locale}`}>{languageName(locale)}</Link> : <a href="/" lang="fa" hrefLang="fa">فارسی</a>}</p>
       </header>
-      <ul className="prose">
+      {!entries.length ? <section className="prose">
+        <p>{editionCopy[locale][2]}</p>
+        <a href={postsOnly ? toPublicPath('/blog') : '/'} lang="fa" dir="rtl" hrefLang="fa">مشاهدهٔ محتوای اصلی به فارسی</a>
+      </section> : <ul className="prose">
         {entries.map(entry => <li key={entry.path}><Link href={entry.path}>{entry.title}</Link>{entry.summary && <p>{entry.summary}</p>}</li>)}
-      </ul>
+      </ul>}
     </main>
     <ThemeFooter context={context} locale="en" />
   </>
 }
 
 function indexTitle(locale: TranslationLocale, postsOnly: boolean) {
-  const name = postsOnly ? 'MoboCom Magazine' : 'MoboCom'
+  const name = postsOnly ? 'MoboCom ' + editionCopy[locale][1] : 'MoboCom'
   return `${name} · ${languageName(locale)}`
 }

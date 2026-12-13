@@ -4,13 +4,14 @@ import { setCookieLang, setCookieTheme } from '@/platform/browser/preferences'
 import { useSession } from 'next-auth/react'
 import { useSite } from '@/components/site/SiteProvider'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
-import { goToLanguage, useLanguageLinks, writeTranslation } from '@/i18n/use-language-links'
+import { goToLanguage, useIndexFallbacks, useLanguageLinks, writeTranslation } from '@/i18n/use-language-links'
 import LanguageMenu from '@/components/site/LanguageMenu'
 
 export default function ThemeLangControls({ locale, theme }: { locale: string; theme: string; compact?: boolean }) {
   const { status } = useSession()
   const { edition, scope } = useTranslationDocument()
   const links = useLanguageLinks()
+  const indexes = useIndexFallbacks(links)
   const codes = Object.keys(links)
   const native = scope !== 'public' && codes.length > 1
   // Single-language sites (SITE_LOCALES=fa) show only the appearance switch.
@@ -34,7 +35,7 @@ export default function ThemeLangControls({ locale, theme }: { locale: string; t
 
   return (
     <div className="flex items-center gap-1" role="group" aria-label={locale === 'fa' ? 'زبان و ظاهر' : 'Language and appearance'}>
-      {native && <LanguageMenu current={edition || 'fa'} languages={codes}
+      {native && <LanguageMenu indexes={indexes} current={edition || 'fa'} languages={codes}
         choose={code => {
           if (code === (edition || 'fa')) return
           writeTranslation('')

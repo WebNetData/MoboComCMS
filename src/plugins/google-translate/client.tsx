@@ -4,7 +4,7 @@ import type { PluginClientModule, PluginProps } from '../types'
 import { LanguageFlag, NATIVE_NAMES } from './flags'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
 import { isRtlLanguage, offeredTranslationLanguages } from '@/i18n/translation'
-import { goToLanguage, useLanguageLinks, writeTranslation } from '@/i18n/use-language-links'
+import { goToLanguage, useIndexFallbacks, useLanguageLinks, writeTranslation } from '@/i18n/use-language-links'
 import { LanguageMenu } from '@/extensions/sdk/language'
 
 // Google Translate website widget, driven by its own `googtrans` cookie:
@@ -164,13 +164,14 @@ function GoogleTranslate({ settings }: PluginProps) {
 function HeaderLanguage({ settings }: PluginProps) {
   const { languages, active, suggestion, choose, dismiss, failed, links, automatic } = useTranslation(settings)
   const { edition, target } = useTranslationDocument()
+  const indexes = useIndexFallbacks(links)
   const gapsAllowed = automatic.includes('en') && !!links.en && settings.translate_gaps !== false
   const [fill, setFill] = useState(edition ? target === 'en' : true)
   if (!languages.length) return null
   const current = active || SOURCE
   const fa = current === SOURCE
   const translateGaps = gapsAllowed && fill
-  return <LanguageMenu current={current} languages={[SOURCE, ...languages]}
+  return <LanguageMenu indexes={indexes} current={current} languages={[SOURCE, ...languages]}
     automatic={languages.filter(code => !links[code])}
     choose={code => {
       if (code !== current || failed || (code === 'en' && translateGaps !== (target === 'en'))) choose(code, translateGaps)

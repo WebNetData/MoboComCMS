@@ -13,13 +13,13 @@ type List = { items: Item[]; nextAfter: number | null; freeReady: boolean }
 type Result = { status: 'running' | 'done' | 'error'; message: string }
 const batchSize = 5
 
-export default function TranslationBatch({ initialKind }: { initialKind: TranslationKind }) {
+export default function TranslationBatch({ initialKind, initialLocale, initialReview }: { initialKind: TranslationKind; initialLocale: TranslationLocale; initialReview: boolean }) {
   const [kind, setKind] = useState(initialKind)
-  const [locale, setLocale] = useState<TranslationLocale>('en')
+  const [locale, setLocale] = useState<TranslationLocale>(initialLocale)
   const [cursor, setCursor] = useState(0)
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
-  const [review, setReview] = useState(false)
+  const [review, setReview] = useState(initialReview)
   const [refresh, setRefresh] = useState(0)
   const [list, setList] = useState<List | null>(null)
   const [selected, setSelected] = useState<Set<number>>(() => new Set())

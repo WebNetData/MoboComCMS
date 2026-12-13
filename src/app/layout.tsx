@@ -68,6 +68,7 @@ import { isTranslationLocale, PUBLICATION_LOCALE_HEADER } from '@/modules/conten
 import { cookies, headers } from 'next/headers'
 import TranslationDocument from '@/i18n/TranslationDocument'
 import { listLocalizedPublications } from '@/modules/content/server/translations/public'
+import { siteEditions } from '@/modules/content/server/translations/editions'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { offeredTranslationLanguages, translatedDirection, translationTarget, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
 import { isNonce } from '@/platform/http/csp'
@@ -214,8 +215,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const storedLanguage = isTranslationLocale(publicationLanguage) ? publicationLanguage : null
   const editions = storedLanguage ? await listLocalizedPublications(storedLanguage) : []
   const languageLinks = Object.fromEntries(editions.map(item => [item.defaultPath, item.path]))
-  if (storedLanguage === 'en' || editions.some(item => item.kind === 'posts')) languageLinks[toPublicPath('/blog')] = '/' + storedLanguage + '/blog'
-  const scope = !studioPreview && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
+  const editionsConfig = await siteEditions()
+  if (storedLanguage && (storedLanguage === 'en' || editionsConfig.codes.includes(storedLanguage) || editions.some(item => item.kind === 'posts'))) {
+    languageLinks[toPublicPath('/blog')] = '/' + storedLanguage + '/blog'
+  }
+  const scope = !studioPreview && editionsConfig.widget && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
   const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
   const requestedTarget = translationTarget(translationCookie)
   const allowWidget = !storedLanguage || (storedLanguage === requestedTarget && translation?.settings.translate_gaps !== false)
@@ -262,7 +266,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {!studioPreview && <WebVitals />}
         {!studioPreview && packages?.css && <AppearanceRuntimeProbe scope="package-layer" />}
         <AutomaticLinks initialPolicy={forwarderPolicy} />
-      <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target} edition={storedLanguage || ''} links={languageLinks}>
+      <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target} edition={storedLanguage || ''} links={languageLinks} codes={studioPreview ? [] : editionsConfig.codes}>
         <LocaleSetter locale={locale} theme={theme} documentLanguage={documentLanguage} />
           <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
             {musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}

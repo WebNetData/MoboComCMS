@@ -4,10 +4,11 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { languageName } from '@/i18n/language-direction'
 import { LanguageFlag, NATIVE_NAMES, PERSIAN_NAMES } from '@/plugins/google-translate/flags'
 
-const name = (code: string) => NATIVE_NAMES[code] || languageName(code)
+const name = (code: string) => NATIVE_NAMES[code] || NATIVE_NAMES[Intl.getCanonicalLocales(code)[0]] || languageName(code)
 const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
 
 type Props = {
+  indexes?: string[]
   current: string
   languages: string[]
   choose: (code: string) => void
@@ -16,12 +17,13 @@ type Props = {
   suggestion?: ReactNode
 }
 
-export default function LanguageMenu({ current, languages, choose, automatic = [], footer, suggestion }: Props) {
+export default function LanguageMenu({ current, languages, choose, indexes = [], automatic = [], footer, suggestion }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
+  const indexLanguages = new Set(indexes)
   const fa = current === 'fa'
   const title = fa ? 'زبان سایت' : 'Site language'
   const search = languages.length > 6
@@ -100,6 +102,7 @@ export default function LanguageMenu({ current, languages, choose, automatic = [
           onClick={() => { panel.current?.hidePopover(); choose(code) }}>
           <LanguageFlag code={code} className="mc-lang-option-flag" />
           <bdi>{name(code)}</bdi>
+          {indexLanguages.has(code) && <small lang={fa ? 'fa' : 'en'}>{fa ? 'فهرست' : 'Index'}</small>}
           {auto.has(code) && <small lang={fa ? 'fa' : 'en'}>{fa ? 'خودکار' : 'Auto'}</small>}
           {current === code && <svg className="mc-lang-check" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>}
         </button>)}

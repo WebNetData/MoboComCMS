@@ -1,3 +1,4 @@
+import { guestGapTranslation } from '@/modules/content/server/translations/editions'
 import { headers } from 'next/headers'
 import LandingPage from '@/components/site/LandingPage'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
@@ -35,7 +36,8 @@ export default async function HomeView({ preview, editions }: { preview?: Builde
     resolveBuilderDoc(preview, 'home'),
   ])
   const cards = locale === 'en' ? await englishStoryCards(sourceData.posts.map(post => post.id)) : null
-  const landingData = cards ? { ...sourceData, posts: sourceData.posts.map(post => {
+  const onlyPublished = cards && !preview && !(await guestGapTranslation())
+  const landingData = cards ? { ...sourceData, posts: sourceData.posts.filter(post => !onlyPublished || cards.has(post.id)).map(post => {
     const card = cards.get(post.id)
     return {
       ...post, ...(card && { titleEn: card.title, excerptEn: card.summary, translatedPath: card.path }),
