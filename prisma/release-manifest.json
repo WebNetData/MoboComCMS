@@ -1415,5 +1415,7 @@
       "migrations": []
     }
   },
-  "unreleased": []
+  "unreleased": [
+    "20270608120000_pay_bank_rotation"
+  ]
 }

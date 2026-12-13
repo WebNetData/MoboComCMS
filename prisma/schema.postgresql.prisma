@@ -1729,6 +1729,15 @@ model Gateway {
   invoices     Invoice[]
   payments     Payment[]
   baleCollections PayBaleCollection[]
+  bankRotation PayBankRotation?
+}
+
+/// Only a position in the sorted pool, never the payment destination of record.
+model PayBankRotation {
+  gatewayId         Int @id
+  lastSortOrder     Int
+  lastBankAccountId Int
+  gateway           Gateway @relation(fields: [gatewayId], references: [id], onDelete: Cascade)
 }
 
 model Invoice {

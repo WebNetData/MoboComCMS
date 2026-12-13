@@ -30,6 +30,7 @@ const { acquisitionSnapshot } = load('src/modules/billing/server/pay/assets.ts')
 const put = (key, value) => prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } })
 const status = n => error => error.status === n
 const extraSmsSources = []
+const rotationAccounts = []
 let bank, secondBank, gateway, smsGateway, manualGateway, smsSource, secondSmsSource, payMerchant, payTerminal, merchantPayment, savedUsdtRate, rateCaptured = false
 let generalBank, generalGateway, secondGeneralBank
 const secret = 's'.repeat(43)
@@ -1182,6 +1183,7 @@ async function main() { try {
   await updateAssignment(admin, null)
   assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + automatic.id } }), 1)
   await put(keys[2],'{"enabled":false,"settings":{}}'); await assert.rejects(operations.transferMonitor(admin),status(404)); await assert.rejects(command(overNotice.id,'dismiss',1),status(404)); await put(keys[2],'{"enabled":true,"settings":{}}')
+  await require('./pay-card-rotation.scenarios.cjs')({ prisma, load, admin, invoice, prepare, gateway, put, key: keys[1], policy, rotationAccounts, extraSmsSources, users, stamp })
   console.log('Bale collection + operations desk assertions passed: exact-once receipts/auto/reviewer race, late admission, mismatch refusal, version/module/source denial, pool and latency projections')
 } finally {
   const rows = await prisma.payBaleCollection.findMany({ where: { invoiceId: { in: invoices } }, select: { id: true } }); const ids = rows.map(row => row.id)
@@ -1190,7 +1192,7 @@ async function main() { try {
   finally {
     // Extra source rows are removed after all their notices/collections below.
     const receipts = await prisma.paymentReceipt.findMany({ where: { invoiceId: { in: invoices } }, select: { id: true, image: true } })
-    if (bank) { const ids = [bank.id, secondBank?.id, generalBank?.id, secondGeneralBank?.id].filter(Boolean); await prisma.payBaleNotice.deleteMany({ where: { bankAccountId: { in: ids }, duplicateOfId: { not: null } } }); await prisma.payBaleNotice.deleteMany({ where: { bankAccountId: { in: ids } } }) }
+    if (bank) { const ids = [bank.id, secondBank?.id, generalBank?.id, secondGeneralBank?.id, ...rotationAccounts].filter(Boolean); await prisma.payBaleNotice.deleteMany({ where: { bankAccountId: { in: ids }, duplicateOfId: { not: null } } }); await prisma.payBaleNotice.deleteMany({ where: { bankAccountId: { in: ids } } }) }
     await prisma.paymentReceipt.deleteMany({ where: { id: { in: receipts.map(row => row.id) } } }); for (const row of receipts) if (/^[0-9a-f-]{36}\.(png|jpg|webp)$/.test(row.image)) await unlink(join(process.cwd(), 'storage', 'receipts', row.image)).catch(() => {})
     const deliveries = await prisma.payBotDelivery.findMany({ where: { paymentId: { in: merchantPayments } }, select: { id: true } })
     if (deliveries.length) await prisma.backgroundJob.deleteMany({ where: { kind: 'pay.bot-delivery', OR: deliveries.map(({ id }) => ({ payload: { contains: id } })) } })
@@ -1202,6 +1204,7 @@ async function main() { try {
     await prisma.payment.deleteMany({ where: { OR: [{ invoiceId: { in: invoices } }, { providerTxnId: { in: ids }, provider: 'MOBOCOM_PAY_ADJUSTMENT' }] } }); await prisma.walletTx.deleteMany({ where: { OR: [{ invoiceId: { in: invoices } }, { userId: { in: users.map(user => user.id) }, type: 'PAY_CREDIT' }] } }); await prisma.walletAccount.deleteMany({ where: { userId: { in: users.map(user => user.id) } } }); await prisma.invoice.deleteMany({ where: { id: { in: invoices } } }); await prisma.order.deleteMany({ where: { id: { in: orders } } })
     await prisma.auditLog.deleteMany({ where: { actorUserId: { in: users.map(user => user.id) }, OR: [{ action: { startsWith: 'mobocom-pay.' } }, { action: { startsWith: 'bank_account.' } }, { action: 'invoice.markPaid' }, { action: 'order.markPaid' }] } }); await prisma.paySmsSource.deleteMany({ where: { id: { in: extraSmsSources } } }); if (smsSource) await prisma.paySmsSource.deleteMany({ where: { id: smsSource.id } }); if (smsGateway) await prisma.gateway.deleteMany({ where: { id: smsGateway.id } }); if (gateway) await prisma.gateway.deleteMany({ where: { id: gateway.id } }); if (bank) await prisma.bankAccount.deleteMany({ where: { id: bank.id } }); if (secondBank) await prisma.bankAccount.deleteMany({ where: { id: secondBank.id } }); await prisma.user.deleteMany({ where: { id: { in: users.map(user => user.id) } } })
     await prisma.role.deleteMany({where:{id:{in:roles}}})
+    if (rotationAccounts.length) await prisma.bankAccount.deleteMany({ where: { id: { in: rotationAccounts } } })
     if (manualGateway) await prisma.gateway.deleteMany({ where: { id: manualGateway.id } })
     if (generalGateway) await prisma.gateway.deleteMany({ where: { id: generalGateway.id } })
     if (generalBank) await prisma.bankAccount.deleteMany({ where: { id: generalBank.id } })
