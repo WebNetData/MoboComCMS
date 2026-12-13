@@ -1,3 +1,11 @@
+## Forwarder rejections and site language settings — 2026-12-13
+
+Branch `fix/forwarder-language-settings` based on v1.7.44 in `.mobocom/forwarder-language-settings`. See [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md) for parsing, comparison, test evidence and live-message limitations. No migration. Revert this slice to roll back, preserving settings and notices.
+
+Admin → Basic settings → Site languages & translation opens `/admin/languages`, also linked from general settings. It renders the existing Google Translate card directly, with settings.manage, the existing extension API and audit. Visitors can see configured automatic languages on supported public pages while signed out. Signed-in sessions retain the private boundary. Publication and language-specific URLs still belong to editorial translations.
+
+Edge fixtures covered RTL widths 320/375/1280, English, 25 choices, activation, saved selections on reload, last-choice protection, failure and retry. Five scoped axe rules reported no violations on the tested language panel. Anonymous GET of the local extensions API returned 403. No real admin settings were changed. Source hashes checked on mobocom-app with backups. Linux PostgreSQL navigation-control, content-translation and pay-center-upgrade passed. Three scoped Semgrep rules on 11 runtime TS/TSX files found no issues. React Doctor reported eight warnings in shared admin files and incomplete maintainability analysis. No hosted runs, production data changes or deployment.
+
 ## Pay and Cloud dashboard redesign — 2026-12-13
 
 Branch `feat/pay-cloud-dashboard`, base `66608d18`, authoritative checkout `.mobocom/pay-cloud-dashboard`. See MOBOCOM_PAY and CLOUD_WORKSPACE handoffs. Merchant and Cloud customer views only. Ten component and style files backed up where existing and hash-verified in mobocom-local/app-current, including the final two CSS refinements. No restart or shared data writes. Anonymous local requests returned 200 for /pay/merchant and 307 for /cloud/dashboard. Browser evidence in ignored var/design/final{pay,cloud}{320,390,768,1120,1280,1440}.jpg used synthetic data and mocked application dependencies, not authenticated production sessions.

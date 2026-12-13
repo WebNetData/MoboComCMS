@@ -61,6 +61,7 @@ export default function AdminSettingsPage() {
   return (
     <div className="cm-settings">
       <h1 className="h2 mb-6">{t.settingsAdmin}</h1>
+      <Link className="btn btn-primary btn-sm mb-4" href="/admin/languages">{locale === 'fa' ? 'زبان‌ها و ترجمهٔ سایت' : 'Site languages & translation'}</Link>
       <Link className="btn btn-ghost btn-sm mb-4" href="/admin/history?type=settings-general&id=1">تاریخچه و بازگردانی تنظیمات</Link>
       <div className="studio-notice">مدیریت نام برند، رنگ‌ها، منوها و محتوای صفحه اصلی به <Link href="/admin/studio" style={{ textDecoration: 'underline' }}>استودیوی سایت</Link> منتقل شده است.</div>
       <form onSubmit={save} className="card max-w-xl">

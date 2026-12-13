@@ -2,6 +2,39 @@ const { test } = require('node:test'), assert = require('node:assert/strict')
 const { normalizeSmsTemplate, parseSmsTemplate, parseSmsAmount, smsBankPresets, invalidSmsCodePoints, canonicalSmsBankText } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-template.ts')
 const { smsSourceConfig, smsSourceStorage, forwardedSmsIdentity, canonicalForwardedSmsIdentity } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-source.ts')
 const config = { bankCode: 'fixture_bank', sender: 'fixture', creditTemplate: 'CREDIT {amount}', debitTemplate: 'DEBIT {amount}', unit: 'IRT', calendar: 'GREGORIAN' }
+test('fixed bank notices survive escaped line markers and directional spacing around date punctuation', () => {
+  const { decodeForwardedSms } = require('./connected-source-loader.cjs')()('src/modules/billing/server/pay/sms/forwarder.ts')
+  for (const [bank, header, text] of [
+    ['bankmellat', 'بانک ملت:\n', 'حساب0012345678\nواریز125,450\nمانده11,111,111\n05/09/22-12:23'],
+    ['bankmehriran', 'بانک مهر ایران:\n', '0012345678\n125,450+\n1405/9/22-12:23\nمانده:11,111,111'],
+    ['bankmeli', '', 'بانک ملی ایران\nانتقال:125,450+\nحساب:0012345678\nمانده:11,111,111\n0922-12:23'],
+    ['bankrefah', '', 'بانک رفاه\nحساب:0012345678\nواریز:125,450\nمانده:11,111,111\n05/09/22-12:23'],
+  ]) {
+    const preset = smsBankPresets.find(p => p.bankCode === bank)
+    const expected = parseSmsTemplate(preset, text)
+    assert.equal(expected.ok, true)
+    const identity = value => canonicalForwardedSmsIdentity('src', bank, value, preset)
+    const styled = text.replaceAll('/', '\u200e/\u200f').replace('12:23', '12\\u200e:\\u200e23')
+    for (const wire of [header + text, styled, text.replaceAll('\n', '%0D%0A'), text.replaceAll('\n', '&#10;'), text.replaceAll('\n', '\\u2028')]) {
+      const raw = Buffer.from(JSON.stringify({ bank, sms: wire, token: 'fixture' }))
+      const sms = decodeForwardedSms('src', raw).message
+      assert.deepEqual(parseSmsTemplate(preset, sms), expected, bank)
+      assert.equal(identity(sms), identity(text))
+      for (const bad of [sms + ' برداشت', sms + '\n' + sms, 'کد ' + sms, sms.replace('125,450','125%0A450'), sms.replace('00123','001\\u200e23'), sms.replace('125,450','125,450-')]) {
+        assert.equal(parseSmsTemplate(preset, bad).ok, false)
+      }
+    }
+  }
+})
+test('unreadable fields and non-deposit texts stay rejected with bounded reasons', () => {
+  const text = 'حساب0012345678 واریز125,450 مانده11,111,111 05/09/22-12:23'
+  for (const [a,b,code] of [
+    ['0012345678','**5678','ACCOUNT_FORMAT'], ['125,450','125.450','DEPOSIT_FORMAT'],
+    ['11,111,111','11,11','BALANCE_FORMAT'], ['12:23','12:23:00','TIMESTAMP_FORMAT'],
+    ['12:23','25:03','TIMESTAMP_FORMAT'], ['واریز','برداشت','DEPOSIT_LABEL_MISSING'],
+    ['واریز','برداشت واریز','CONFLICTING_MARKERS'], ['واریز','واریز واریز','CONFLICTING_MARKERS'],
+  ]) assert.deepEqual(parseSmsTemplate(smsBankPresets[0], text.replace(a,b)), { ok:false, code })
+})
 test('comparison only recognizes bounded changes to the complete rejected message', () => {
   const { compareRejectedSms } = require('./connected-source-loader.cjs')()('src/modules/billing/server/pay/sms/receipt-comparison.ts')
   const sample = 'حساب0012345678\nواریز125,450\nمانده11,111,111\n05/09/21-23:13'

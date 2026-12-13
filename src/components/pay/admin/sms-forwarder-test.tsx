@@ -28,7 +28,7 @@ const messages: Record<string, string> = {
   INVOICE_ALREADY_SETTLED: 'فاکتور قبلاً تعیین تکلیف شده است. این واریز را دستی بررسی کنید.',
   PAY_PURCHASE_TIME_REQUIRED: 'برای این پرداخت، مدرک زمان اصلی واریز یا بررسی دستی لازم است.',
   RECEIPT_REQUIRED: 'مشتری هنوز رسید را ارسال نکرده است.',
-  EXACT_CANDIDATE: 'نمونه با فاکتور سازگار است. دریافت همسانی برای این منبع پیدا نشد و این آزمون پرداخت را تأیید نمی‌کند.',
+  EXACT_CANDIDATE: 'نمونه با فاکتور سازگار است، اما دریافت همسانی پیدا نشد. برای بررسی متن واقعی، در پایش بانکی کنار همان پیام ردشده «مقایسه با همین پیام دریافتی» را باز کنید. این آزمون پرداختی را تأیید نمی‌کند.',
   WIRE_SAME: 'اثر انگشت نمونه با پیام ردشده یکسان است. الگوی فعال هنگام دریافت و کد رد را بررسی کنید.',
   WIRE_DIFFERENT: 'متن دریافتی با نمونه فرق دارد. بدنهٔ ارسال‌شده را در تاریخچهٔ گوشی با پیام اصلی مقایسه کنید.',
   WIRE_BREAKS: 'شیوهٔ ثبت شکست خط در گوشی فرق داشته است. تنظیمات تبدیل متن و کدگذاری مجدد را بررسی کنید.',
@@ -103,11 +103,13 @@ function DiagnosticResult({ result }: { result: PaySmsDiagnosticResult }) {
   </section>
 }
 
-export default function SmsForwarderTest({ sources }: { sources: { id: string; label: string }[] }) {
+export default function SmsForwarderTest({ sources, rejectedId }: { sources: { id: string; label: string }[]; rejectedId?: string }) {
   const helpId = useId()
   const [result, setResult] = useState<PaySmsDiagnosticResult | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState<'SIMULATE' | 'COMPARE'>('SIMULATE')
+  const compare = rejectedId !== undefined || mode === 'COMPARE'
   if (!sources.length) return null
 
   function clearResult() {
@@ -123,10 +125,16 @@ export default function SmsForwarderTest({ sources }: { sources: { id: string; l
     setBusy(true)
     clearResult()
     try {
-      setResult(await api<PaySmsDiagnosticResult>('/api/admin/mobocom-pay/sms-forwarder-test', json('POST', {
-        sourceId: values.get('sourceId'), payload: values.get('payload'),
-        noticeId: String(values.get('noticeId') ?? '').trim() || undefined,
-      })))
+      const noticeId = compare ? rejectedId ?? String(values.get('noticeId') ?? '').trim() : undefined
+      if (compare && !noticeId) throw new Error('شناسهٔ پیام ردشده را از پایش بانکی وارد کنید.')
+      const response = await api<PaySmsDiagnosticResult>('/api/admin/mobocom-pay/sms-forwarder-test', json('POST', {
+        sourceId: rejectedId ? sources[0].id : values.get('sourceId'), payload: values.get('payload'), noticeId,
+        mode: compare ? 'COMPARE' : 'SIMULATE',
+      }))
+      if (noticeId && response.stage !== 'PAYLOAD' && response.stage !== 'SOURCE' && !response.code.startsWith('WIRE_')) {
+        throw new Error('سرور مقایسهٔ پیام را انجام نداد. نسخهٔ نصب‌شده و شناسهٔ پیام را بررسی کنید.')
+      }
+      setResult(response)
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'آزمون انجام نشد.') }
     finally {
       const payload = form.elements.namedItem('payload')
@@ -135,14 +143,23 @@ export default function SmsForwarderTest({ sources }: { sources: { id: string; l
     }
   }
 
-  return <form className={`${s.card} ${s.stack}`} onSubmit={run} onChange={clearResult} aria-label="آزمون بدنهٔ SMS Forwarder" aria-busy={busy}>
-    <h3>آزمون بدنهٔ SMS Forwarder</h3>
-    <p className={s.muted} id={helpId}>بدنهٔ سه‌فیلدی شامل پیام نمونه، شناسهٔ بانک و توکن منبع را وارد کنید. این بررسی آزمایشی است و پرداختی ثبت یا تأیید نمی‌کند.</p>
-    <Field label="منبع پیامک"><select name="sourceId" disabled={busy} required>{sources.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}</select></Field>
+  const title = rejectedId ? 'مقایسهٔ متن با دریافت ثبت‌شده' : 'آزمون بدنهٔ SMS Forwarder'
+  return <form className={`${s.card} ${s.stack}`} onSubmit={run} onChange={clearResult} onReset={clearResult} aria-label={title} aria-busy={busy}>
+    <h3>{title}</h3>
+    {!rejectedId && <fieldset className={styles.mode} disabled={busy}>
+      <legend>نوع آزمون</legend>
+      <label><input type="radio" name="mode" value="SIMULATE" checked={!compare} onChange={() => setMode('SIMULATE')} />آزمون فاکتور</label>
+      <label><input type="radio" name="mode" value="COMPARE" checked={compare} onChange={() => setMode('COMPARE')} />مقایسهٔ پیام ردشده</label>
+    </fieldset>}
+    <p className={s.muted} id={helpId}>بدنهٔ سه‌فیلدی شامل متن اصلی پیامک با همان خط‌بندی، شناسهٔ بانک و توکن منبع را فقط اینجا وارد کنید. این بررسی پرداختی ثبت یا تأیید نمی‌کند.</p>
+    {rejectedId ? <p>منبع «{sources[0].label}» و شناسهٔ همین پیام انتخاب شده‌اند. فقط متن مقایسه می‌شود.</p> :
+      <Field label="منبع پیامک"><select name="sourceId" disabled={busy} required>{sources.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}</select></Field>}
+    {!rejectedId && compare && <>
+      <Field label="شناسهٔ پیام ردشده"><input name="noticeId" dir="ltr" readOnly={busy} autoComplete="off" required maxLength={36} /></Field>
+      <p className={s.muted}>شناسه را از پایش بانکی کپی کنید. در این حالت فقط متن دریافتی مقایسه می‌شود و فاکتور بررسی نمی‌شود.</p>
+    </>}
     <Field label="بدنهٔ درخواست آزمایشی"><textarea name="payload" dir="ltr" aria-describedby={helpId} autoComplete="off" spellCheck={false} readOnly={busy} required rows={5} maxLength={12000} /></Field>
-    <Field label="شناسهٔ پیام ردشده (اختیاری)"><input name="noticeId" dir="ltr" readOnly={busy} autoComplete="off" maxLength={36} /></Field>
-    <p className={s.muted}>برای مقایسه، شناسه را از پایش بانکی کپی کنید و متن اصلی را با همان خط‌بندی در بدنه بگذارید. با وارد کردن شناسه فقط متن دریافتی مقایسه می‌شود. برای آزمون فاکتور این فیلد را خالی بگذارید.</p>
-    <div><button type="submit" className={s.secondary} disabled={busy}>{busy ? 'در حال آزمایش…' : 'آزمایش اتصال و تطبیق'}</button></div>
+    <div><button type="submit" className={s.secondary} disabled={busy}>{busy ? 'در حال آزمایش…' : compare ? 'مقایسهٔ متن' : 'آزمایش اتصال و تطبیق'}</button></div>
     <ErrorNotice error={error} />
     {result && <DiagnosticResult result={result} />}
   </form>

@@ -57,7 +57,7 @@ function SmsSourceCard({ source, onSaved }: { source: TransferSourceHealth; onSa
     {source.reasons.length > 0 && <ul aria-label="علت‌های رد پیام در ۲۴ ساعت">
       {source.reasons.map(({ code, count }) => <li key={code}>{smsRejectionLabel(code)} · {n(count)}</li>)}
     </ul>}
-    <SmsActivity messages={source.recentMessages} />
+    <SmsActivity messages={source.recentMessages} source={source.connection.canConfigure ? { id: source.id, label: source.label } : undefined} />
     {source.affected > 0 && <Link href={`/admin/mobocom-pay/reconciliation?smsSource=${encodeURIComponent(source.id)}`} className={s.secondary}>
       بررسی دستی رسیدهای وابسته ({n(source.affected)})
     </Link>}

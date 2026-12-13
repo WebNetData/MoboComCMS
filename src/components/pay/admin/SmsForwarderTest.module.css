@@ -1,3 +1,30 @@
+.mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.mode legend { margin-block-end: 8px; font-weight: 600; }
+.mode label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--sds-color-border-default-default);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.mode input { accent-color: var(--pay-accent); }
+.mode label:has(:checked) {
+  border-color: var(--pay-accent);
+  background: color-mix(in srgb, var(--pay-accent) 9%, transparent);
+}
+.mode label:focus-within { outline: 2px solid var(--pay-accent); outline-offset: 3px; }
+
 .result {
   display: grid;
   gap: 12px;

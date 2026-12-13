@@ -299,6 +299,7 @@ export default function AdminLayout({ children, sectionTheme }: { children: Reac
     // System: the site's basic settings, updates and data, health, security, connections, extensions and the server.
     { id: 'settings', area: 'system', order: 10, title: L('تنظیمات پایه', 'Basic settings'), icon: 'sliders', items: [
       { href: '/admin/settings', label: L('تنظیمات عمومی و امکانات', 'General settings & features'), icon: 'sliders', perm: 'settings.manage' },
+      { href: '/admin/languages', label: L('زبان‌ها و ترجمهٔ سایت', 'Site languages & translation'), icon: 'globe', perm: 'settings.manage' },
       { href: '/admin/sections', label: L('همهٔ بخش‌ها و آدرس‌ها', 'All sections & addresses'), icon: 'grid', perm: 'settings.manage', exact: true },
       { href: '/admin/permalinks', label: L('پیوندهای یکتا', 'Permalinks'), icon: 'link', perm: 'settings.manage' },
       { href: '/admin/maintenance', label: L('حالت تعمیر سایت و بخش‌ها', 'Maintenance mode'), icon: 'shield', perm: 'settings.manage' },

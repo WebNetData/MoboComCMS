@@ -19,7 +19,7 @@ const categoryRank = (key?: string) => { const at = CATEGORIES.findIndex((c) => 
 /** Words a module is found by: its names, id, description and public addresses. */
 const haystack = (m: Manifest) => [m.name, m.nameEn, m.id, m.description, m.descriptionEn, ...(m.publicPaths || [])].join(' ').toLowerCase()
 
-export default function ExtensionManager({ embedded = false }: { embedded?: boolean }) {
+export default function ExtensionManager({ embedded = false, languagesOnly = false }: { embedded?: boolean; languagesOnly?: boolean }) {
   const { locale } = useI18n()
   const router = useRouter()
   const fa = locale === 'fa'
@@ -29,7 +29,7 @@ export default function ExtensionManager({ embedded = false }: { embedded?: bool
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
-  const [open, setOpen] = useState<string>('')
+  const [open, setOpen] = useState(languagesOnly ? 'google-translate' : '')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [state, setState] = useState<'' | 'on' | 'off'>('')
@@ -41,7 +41,12 @@ export default function ExtensionManager({ embedded = false }: { embedded?: bool
       const data = await res.json()
       setRows(data.extensions || [])
       setLoadError(false)
-    } catch (error) { setLoadError(true); setMessage({ text: error instanceof Error ? error.message : L('Could not load extensions.', 'دریافت افزونه‌ها ناموفق بود.'), error: true }) }
+      return true
+    } catch (error) {
+      setLoadError(true)
+      setMessage({ text: error instanceof Error ? error.message : L('Could not load extensions.', 'دریافت افزونه‌ها ناموفق بود.'), error: true })
+      return false
+    }
     finally { setLoading(false) }
   }, [L])
   useEffect(() => { void load() }, [load])
@@ -52,7 +57,7 @@ export default function ExtensionManager({ embedded = false }: { embedded?: bool
       const res = await fetch('/api/admin/extensions', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: row.manifest.id, ...patch }) })
       const data = await res.json().catch(() => null)
       if (!res.ok) throw new Error(data?.error || L('Could not save.', 'ذخیره ناموفق بود.'))
-      await load()
+      if (!await load()) return
       setMessage({ text: 'enabled' in patch
         ? (patch.enabled ? L(`${row.manifest.nameEn || row.manifest.name} is on.`, `«${row.manifest.name}» فعال شد.`) : L(`${row.manifest.nameEn || row.manifest.name} is off. Nothing was deleted.`, `«${row.manifest.name}» غیرفعال شد. داده‌ای حذف نشد.`))
         : L('Settings saved.', 'تنظیمات ذخیره شد.'), error: false })
@@ -92,6 +97,26 @@ export default function ExtensionManager({ embedded = false }: { embedded?: bool
     onSave={settings => void save(row, { settings })}/>
   const enabled = rows.filter(row => row.state.enabled).length
   const hasFilters = !!(query || category || state)
+  const translation = byId.get('google-translate')
+  const feedback = <>
+    {message && <div className={`xm-notice${message.error ? ' is-error' : ''}`} role="status">{message.text}</div>}
+    {loadError && <div className="xm-load-error"><button type="button" className="btn btn-ghost" disabled={loading} onClick={() => { setLoading(true); setMessage(null); void load() }}>{L('Try again', 'تلاش دوباره')}</button></div>}
+    {loading && <div className="xm-loading" role="status">{L('Loading capabilities…', 'در حال دریافت قابلیت‌ها…')}</div>}
+  </>
+
+  if (languagesOnly) return <div className="xm-page extension-manager" dir={fa ? 'rtl' : 'ltr'}>
+    <header className="xm-overview-copy">
+      <h1 className="h2">{L('Site languages & translation', 'زبان‌ها و ترجمهٔ سایت')}</h1>
+      <p>{L('Automatic translation is for guests on public pages. Check the home page in a private window. Signed-in visitors only see built-in languages and available published translations.',
+        'ترجمهٔ خودکار برای مهمانان در صفحات عمومی فعال می‌شود. برای بررسی، صفحهٔ اصلی را در پنجرهٔ ناشناس باز کنید. پس از ورود فقط زبان‌های داخلی و ترجمه‌های منتشرشدهٔ همان صفحه را می‌بینید.')}</p>
+      <p>{L('For a separate indexed URL, publish the translation from Pages or Posts.', 'برای داشتن نشانی مستقل و قابل ایندکس، ترجمه را در بخش برگه‌ها یا نوشته‌ها منتشر کنید.')}</p>
+    </header>
+    {feedback}
+    {!loading && !loadError && (translation ? <>
+      {!translation.state.enabled && <p className="xm-notice">{L('Enable Google Translate below to choose guest languages.', 'برای انتخاب زبان‌های مهمانان، ترجمهٔ گوگل را در همین صفحه فعال کنید.')}</p>}
+      {card(translation)}
+    </> : <p role="alert" className="xm-notice is-error">{L('Google Translate is unavailable in this installation.', 'افزونهٔ ترجمهٔ گوگل در این نصب در دسترس نیست.')}</p>)}
+  </div>
 
   return <div className="xm-page extension-manager" dir={fa ? 'rtl' : 'ltr'}>
     {!embedded && <header className="xm-overview">
@@ -104,9 +129,7 @@ export default function ExtensionManager({ embedded = false }: { embedded?: bool
       </div>
       <a href="#uploaded-packages" className="btn btn-ghost xm-upload-link"><Icon name="upload" size={18}/>{L('Install a package', 'نصب بسته')}</a>
     </header>}
-    {message && <div className={`xm-notice${message.error ? ' is-error' : ''}`} role="status">{message.text}</div>}
-    {loadError && <div className="xm-load-error"><button type="button" className="btn btn-ghost" disabled={loading} onClick={() => { setLoading(true); setMessage(null); void load() }}>{L('Try again', 'تلاش دوباره')}</button></div>}
-    {loading && <div className="xm-loading" role="status">{L('Loading capabilities…', 'در حال دریافت قابلیت‌ها…')}</div>}
+    {feedback}
     {!loading && (!loadError || rows.length > 0) && <>
       <search className="xm-toolbar" aria-label={L('Find installed capabilities', 'یافتن قابلیت‌های نصب‌شده')}>
         <div className="xm-toolbar-fields">

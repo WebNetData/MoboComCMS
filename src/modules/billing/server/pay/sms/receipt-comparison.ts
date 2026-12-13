@@ -11,7 +11,8 @@ export function compareRejectedSms(sourceId: string, bank: string, sample: strin
   const lines = sample.trim().split(/\r\n?|\n/)
   if (lines.length > 1 && lines.length <= 16) {
     if (same(lines.join(''))) return 'WIRE_JOINED'
-    for (const sep of ['\\n', '\\r\\n', '\\\\n', '\\\\r\\\\n', '\\u000a', '\\u000A', '\\ ', '<br>', '<br/>', '<br />', '\u200c', '\u200f', '\u200e']) {
+    for (const sep of ['\\n', '\\r\\n', '\\\\n', '\\\\r\\\\n', '\\u000a', '\\u000A', '\\ ', '<br>', '<br/>', '<br />', '\u200c', '\u200f', '\u200e',
+      '%0A', '%0D%0A', '%0a', '%0d%0a', '&#10;', '&#13;&#10;', '\\u2028', '\\u2029', '\\u200e', '\\u200f']) {
       if (same(lines.join(sep))) return 'WIRE_BREAKS'
     }
     for (const sep of [' | ', '|', ' - ', ' + ', '+', '/', ' / ', ', ', ',', ';', '،']) {
