@@ -24,6 +24,10 @@ Final local evidence
 
 Same checkout and branch as the SMS work below. See [Telegram Mini App handoff](../docs/agent/handoffs/TELEGRAM_MINIAPP.md) for the buyer panel, Mini App account and search, main bot navigation, metadata, local preview, test evidence and rollout limitations. The production build passed locally. No publication or deployment.
 
+## Rejected Forwarder receipt comparison — 2026-12-13
+
+Continue in `.mobocom/bank-sms-patterns` on `fix/forwarder-receipt-comparison` from 1.7.43. See [Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md) for reproduction, comparison mode, safety and checks. The actual failed delivery format remains unconfirmed. Compare the original rejected notice before attributing it to a specific encoding. No retroactive credit.
+
 ## Bank SMS parsing — 2026-12-12
 
 Continue in `.mobocom/bank-sms-patterns` on `fix/bank-sms-patterns` from `5f4d7a9a`. Mellat, Mehr Iran and Melli formatting, provisional Refah, replay parity and admin diagnostics are covered in [the Pay handoff](../docs/agent/handoffs/MOBOCOM_PAY.md). Synthetic checks passed including 83 Node tests, 22 connected Pay checks, upgrade and isolated Edge. The actual failed wire body and a verified Refah shape remain unavailable. Local preview only.
