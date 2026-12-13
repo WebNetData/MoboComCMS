@@ -1,3 +1,12 @@
+## 1.7.44 — Languages, bank SMS diagnostics and customer dashboards (2026-12-13)
+
+- Search languages by native name in the header, choose enabled automatic translation languages and navigate published editions in their writing direction. English story cards and submenus use localized content when available.
+- Recognize additional escaped separators in bank messages. Compare a rejected SMS Forwarder notice with a sample without crediting a payment or replaying the notification.
+- Explore daily receipts in the Pay merchant dashboard. See active Cloud services, outstanding renewals and recent activity in the redesigned Cloud dashboard.
+- Refresh the multilingual publication guide in the extension developer kit.
+
+No new migrations since 1.7.43. [Operator notes](docs/releases/1.7.44.md).
+
 ## 1.7.43 — Bank SMS, storefront, Telegram and SEO (2026-12-12)
 
 - Recognize additional presentation variants of Mellat, Mehr Iran and Melli deposits. Check the provisional Refah template against your bank before enabling it. Matching still requires the correct receiving account and exact amount.
