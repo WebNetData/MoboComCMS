@@ -402,12 +402,31 @@ module.exports = async function forwarderScenarios(h) {
       return (await reply.json()).data
     }
     const escaped = originalText.replaceAll('\n', '\\n').replace(bank.accountNumber, '\u200e' + bank.accountNumber)
+    if (bankCode === 'bankmellat') {
+      const bad = await post(originalText.replaceAll('\n', ' | '))
+      assert.equal(bad.financialApproval, false)
+      const compare = (noticeId, sms = originalText) => diagnosePayForwarder(admin, { sourceId, noticeId, payload: bodyFor(sms) })
+      assert.equal((await compare(bad.id)).code, 'WIRE_SEPARATOR')
+      assert.equal((await compare(bad.id, originalText + ' برداشت')).code, 'WIRE_DIFFERENT')
+      assert.equal((await compare(bad.id, originalText.replaceAll('\n', ' | '))).code, 'WIRE_SAME')
+      assert.equal((await compare(overnightNotice.id)).code, 'WIRE_UNAVAILABLE')
+      assert.throws(() => compare('bad-id'), error => error.status === 422)
+      const wrongKey = bodyFor(originalText).replace(saved.secret, 'x'.repeat(43))
+      const denied = await diagnosePayForwarder(admin, { sourceId, noticeId: bad.id, payload: wrongKey })
+      assert.equal(denied.stage, 'SOURCE')
+      assert.equal(denied.steps.find(step => step.id === 'SOURCE').status, 'FAIL')
+      await assert.rejects(diagnosePayForwarder(limitedEditor, { sourceId, noticeId: bad.id, payload: bodyFor(originalText) }), e => e.status === 403)
+      assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: target.inv.id } })).status, 'UNPAID')
+      assert.equal((await prisma.payBaleNotice.findUniqueOrThrow({ where: { id: bad.id } })).status, 'REJECTED')
+    }
     assert.equal((await post(escaped.replace(bank.accountNumber, '7777777777777'))).code, 'SMS_FORWARDER_ACCOUNT_MISMATCH')
     assert.equal((await post(escaped + '\\nبرداشت')).financialApproval, false)
     assert.equal((await diagnosePayForwarder(admin, { sourceId, payload: bodyFor(escaped) })).code, 'EXACT_CANDIDATE')
-    const first = await post(escaped)
+    const first = await post(bankCode === 'bankmellat' ? originalText.replaceAll('\n', '\\\\n') : escaped)
     assert.equal(first.financialApproval, true, bankCode)
+    assert.equal((await diagnosePayForwarder(admin, { sourceId, noticeId: first.id, payload: bodyFor(originalText) })).code, 'WIRE_UNAVAILABLE')
     assert.equal((await post(originalText)).id, first.id)
+    assert.equal((await post(originalText.replaceAll('\n', '\\\\n'))).id, first.id)
     await once(target)
   }
   await require('./pay-sms-heartbeat.scenarios.cjs')(h)

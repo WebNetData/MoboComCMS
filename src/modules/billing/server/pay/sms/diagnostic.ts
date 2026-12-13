@@ -10,6 +10,7 @@ import { collectionSourceActor } from '../bale/collection-proof'
 import { smsPaymentWindow } from '../bale/collection-eligibility'
 import { sourceOperator } from './admin'
 import { decodeForwardedSms } from './forwarder'
+import { compareRejectedSms } from './receipt-comparison'
 import { authenticatePaySms, inspectPaySmsMessage, type SmsInput } from './intake'
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -34,7 +35,9 @@ async function savedForwarderNotice(tx: Prisma.TransactionClient, input: SmsInpu
 
 /** Dry run with real source authentication and parsing. No notices, jobs or payment writes. */
 export function diagnosePayForwarder(actor: PayActor, value: Record<string, unknown>): Promise<PaySmsDiagnosticResult> {
-  const { sourceId, payload } = value
+  const { sourceId, payload, noticeId } = value
+  if (noticeId !== undefined && (typeof noticeId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(noticeId)))
+    throw new PayError('شناسهٔ پیام ردشده معتبر نیست', 422)
   if (typeof sourceId !== 'string' || !/^[a-f0-9-]{36}$/.test(sourceId) || typeof payload !== 'string')
     throw new PayError('منبع و بدنهٔ پیام آزمایشی لازم است', 422)
   return payTransaction(async tx => {
@@ -58,6 +61,21 @@ export function diagnosePayForwarder(actor: PayActor, value: Record<string, unkn
       checking = 'SOURCE'
       const { source, template } = await authenticatePaySms(tx, input)
       checks.SOURCE = { status: 'PASS' }
+      if (noticeId) {
+        // Never substitute a simulated payment for a requested receipt comparison.
+        // Full admins can compare across a key rotation on the same account.
+        const rejected = await tx.payBaleNotice.findFirst({
+          where: {
+            id: noticeId.toLowerCase(), smsSourceId: source.id, bankAccountId: source.bankAccountId,
+            bankCode: source.bankCode, sourceType: 'SMS', status: 'REJECTED',
+            code: { startsWith: 'SMS_FORWARDER_' },
+            ...(!full && { instanceId: hash(source.id + ':' + source.version) }),
+          },
+          select: { payloadHash: true },
+        })
+        const code = rejected ? compareRejectedSms(source.id, source.bankCode, input.message, rejected.payloadHash) : 'WIRE_UNAVAILABLE'
+        return outcome('TEMPLATE', code, null)
+      }
       const parsed = await inspectPaySmsMessage(tx, source, template, input.message)
       if (!parsed.ok) {
         if (parsed.code === 'ACCOUNT_MISMATCH') {

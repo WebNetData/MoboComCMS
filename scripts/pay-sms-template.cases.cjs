@@ -2,6 +2,41 @@ const { test } = require('node:test'), assert = require('node:assert/strict')
 const { normalizeSmsTemplate, parseSmsTemplate, parseSmsAmount, smsBankPresets, invalidSmsCodePoints, canonicalSmsBankText } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-template.ts')
 const { smsSourceConfig, smsSourceStorage, forwardedSmsIdentity, canonicalForwardedSmsIdentity } = require('./connected-source-loader.cjs')()('src/modules/billing/domain/pay-sms-source.ts')
 const config = { bankCode: 'fixture_bank', sender: 'fixture', creditTemplate: 'CREDIT {amount}', debitTemplate: 'DEBIT {amount}', unit: 'IRT', calendar: 'GREGORIAN' }
+test('comparison only recognizes bounded changes to the complete rejected message', () => {
+  const { compareRejectedSms } = require('./connected-source-loader.cjs')()('src/modules/billing/server/pay/sms/receipt-comparison.ts')
+  const sample = 'حساب0012345678\nواریز125,450\nمانده11,111,111\n05/09/21-23:13'
+  const digest = text => require('node:crypto').createHash('sha256').update(forwardedSmsIdentity('src', 'bankmellat', text)).digest('hex')
+  for (const [wire, code] of [
+    [sample.replaceAll('\n', ' '), 'SAME'], [sample.replaceAll('\n', '\\\\n'), 'BREAKS'],
+    [sample.replaceAll('\n', ''), 'JOINED'], [sample.replaceAll('\n', '|'), 'SEPARATOR'],
+    [JSON.stringify(sample), 'QUOTES'], ['{msg}', 'PLACEHOLDER'], [encodeURIComponent(sample), 'ENCODED'],
+    [sample.replace('125', '120'), 'DIFFERENT'], [sample + ' برداشت', 'DIFFERENT'],
+  ]) {
+    assert.equal(compareRejectedSms('src', 'bankmellat', sample, digest(wire)), 'WIRE_' + code)
+    assert.equal(compareRejectedSms('other', 'bankmellat', sample, digest(wire)), 'WIRE_DIFFERENT')
+  }
+})
+test('Mellat rejection distinguishes extra wrapping, separators and trailing text', () => {
+  const text = 'حساب0012345678 واریز125,450 مانده11,111,111 05/09/21-23:13'
+  for (const [wire, code] of [[text.replaceAll(' ', ' | '), 'EXTRA_SEPARATOR'], ['"'+text+'"', 'EXTRA_WRAPPER'], [text+' Sender', 'EXTRA_TEXT'], ['SMS: '+text, 'EXTRA_TEXT']]) {
+    assert.deepEqual(parseSmsAmount(smsBankPresets[0], wire), { ok: false, code })
+  }
+})
+test('Mellat transport separators preserve a complete notice and replay identity, never join digits', () => {
+  const bank = smsBankPresets.find(item => item.bankCode === 'bankmellat')
+  const lines = ['حساب0012345678', 'واریز125,450', 'مانده11,111,111', '05/09/21-23:13']
+  const identity = text => canonicalForwardedSmsIdentity('test', bank.bankCode, text, bank)
+  const original = lines.join('\n')
+  for (const sep of ['\\\\n', '\\\\r\\\\n', '\\u000A', '\\\n', '\u200c', '<br/>']) {
+    const text = lines.join(sep)
+    assert.deepEqual(parseSmsAmount(bank, text), { ok: true, direction: 'CREDIT', amountRial: '125450' }, JSON.stringify(sep))
+    assert.equal(identity(text), identity(original))
+    for (const bad of [text.replace('125', '12' + sep + '5'), text.replace('0012', '00' + sep + '12'), text + sep + 'برداشت', text + sep + original, text.replace('واریز', 'برداشت')]) {
+      assert.equal(parseSmsTemplate(bank, bad).ok, false)
+    }
+    if (sep !== '<br/>') assert.equal(parseSmsAmount({ ...bank, debitTemplate: 'برداشت{amount}' }, text).ok, false)
+  }
+})
 test('synthetic bank shapes normalize digits, Arabic letters and whitespace without returning balance', () => {
   const samples = [
     ['bankmellat', 'حساب۰۰۰۱۲۳۴۵۶ واریز۱,۲۳۴ مانده۹۹۹ ۰۵/۰۹/۰۳-۱۲:۳۴'],

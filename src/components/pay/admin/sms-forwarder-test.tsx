@@ -28,7 +28,16 @@ const messages: Record<string, string> = {
   INVOICE_ALREADY_SETTLED: 'فاکتور قبلاً تعیین تکلیف شده است. این واریز را دستی بررسی کنید.',
   PAY_PURCHASE_TIME_REQUIRED: 'برای این پرداخت، مدرک زمان اصلی واریز یا بررسی دستی لازم است.',
   RECEIPT_REQUIRED: 'مشتری هنوز رسید را ارسال نکرده است.',
-  EXACT_CANDIDATE: 'فاکتور مطابق با حساب و مبلغ، شرایط این آزمون را دارد.',
+  EXACT_CANDIDATE: 'نمونه با فاکتور سازگار است. دریافت همسانی برای این منبع پیدا نشد و این آزمون پرداخت را تأیید نمی‌کند.',
+  WIRE_SAME: 'اثر انگشت نمونه با پیام ردشده یکسان است. الگوی فعال هنگام دریافت و کد رد را بررسی کنید.',
+  WIRE_DIFFERENT: 'متن دریافتی با نمونه فرق دارد. بدنهٔ ارسال‌شده را در تاریخچهٔ گوشی با پیام اصلی مقایسه کنید.',
+  WIRE_BREAKS: 'شیوهٔ ثبت شکست خط در گوشی فرق داشته است. تنظیمات تبدیل متن و کدگذاری مجدد را بررسی کنید.',
+  WIRE_SEPARATOR: 'گوشی بین خط‌ها علامت اضافه فرستاده است. جایگزینی خط‌ها با علامت را خاموش کنید.',
+  WIRE_JOINED: 'گوشی خط‌های پیام را به هم چسبانده است. شکست خط را حفظ کنید یا به فاصله تبدیل کنید.',
+  WIRE_QUOTES: 'خود متن پیام داخل گیومهٔ اضافه ارسال شده است. نقل‌قول اضافه را از مقدار پیام حذف کنید.',
+  WIRE_ENCODED: 'متن به شکل کدگذاری‌شدهٔ URL رسیده است. کدگذاری URL را برای متن پیام خاموش کنید.',
+  WIRE_PLACEHOLDER: 'گوشی خودِ {msg} را فرستاده است. متغیر متن پیامک را در برنامه انتخاب کنید.',
+  WIRE_UNAVAILABLE: 'پیام ردشده‌ای با این شناسه برای منبع و حساب انتخاب‌شده در دسترس نیست.',
 }
 
 const stepLabels: Record<PaySmsDiagnosticStep['id'], string> = {
@@ -116,6 +125,7 @@ export default function SmsForwarderTest({ sources }: { sources: { id: string; l
     try {
       setResult(await api<PaySmsDiagnosticResult>('/api/admin/mobocom-pay/sms-forwarder-test', json('POST', {
         sourceId: values.get('sourceId'), payload: values.get('payload'),
+        noticeId: String(values.get('noticeId') ?? '').trim() || undefined,
       })))
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'آزمون انجام نشد.') }
     finally {
@@ -130,6 +140,8 @@ export default function SmsForwarderTest({ sources }: { sources: { id: string; l
     <p className={s.muted} id={helpId}>بدنهٔ سه‌فیلدی شامل پیام نمونه، شناسهٔ بانک و توکن منبع را وارد کنید. این بررسی آزمایشی است و پرداختی ثبت یا تأیید نمی‌کند.</p>
     <Field label="منبع پیامک"><select name="sourceId" disabled={busy} required>{sources.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}</select></Field>
     <Field label="بدنهٔ درخواست آزمایشی"><textarea name="payload" dir="ltr" aria-describedby={helpId} autoComplete="off" spellCheck={false} readOnly={busy} required rows={5} maxLength={12000} /></Field>
+    <Field label="شناسهٔ پیام ردشده (اختیاری)"><input name="noticeId" dir="ltr" readOnly={busy} autoComplete="off" maxLength={36} /></Field>
+    <p className={s.muted}>برای مقایسه، شناسه را از پایش بانکی کپی کنید و متن اصلی را با همان خط‌بندی در بدنه بگذارید. با وارد کردن شناسه فقط متن دریافتی مقایسه می‌شود. برای آزمون فاکتور این فیلد را خالی بگذارید.</p>
     <div><button type="submit" className={s.secondary} disabled={busy}>{busy ? 'در حال آزمایش…' : 'آزمایش اتصال و تطبیق'}</button></div>
     <ErrorNotice error={error} />
     {result && <DiagnosticResult result={result} />}

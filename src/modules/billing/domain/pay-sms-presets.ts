@@ -45,6 +45,11 @@ export function unmatchedSmsCode(config: SmsTemplateConfig, text: string) {
   if (bank !== mehr && !text.includes('حساب')) return 'ACCOUNT_LABEL_MISSING'
   if ((bank === mellat || bank === refah) && !text.includes('واریز')) return 'DEPOSIT_LABEL_MISSING'
   if ((bank === mellat || bank === refah) && /مانده ?:? ?[\d,٬]+\d{2}\/\d{1,2}\/\d{1,2}-/.test(text)) return 'JOINED_FIELDS'
+  if (bank === mellat) {
+    if (/^["'«]|["'»]$/.test(text)) return 'EXTRA_WRAPPER'
+    if (/[|;،]| (?:[-+/]|,) /.test(text)) return 'EXTRA_SEPARATOR'
+    if (!/^(?:بانک ملت )?حساب/.test(text) || /\d{1,2}:\d\d .+/.test(text)) return 'EXTRA_TEXT'
+  }
   return 'NO_UNIQUE_MATCH'
 }
 
@@ -57,8 +62,10 @@ export function presetBankText(config: SmsTemplateConfig, text: string): string 
   // A custom debit rule must always see the original text. Do not infer units.
   const bank = configuredBank(config)
   if (!bank) return text
-  const plain = text.replace(/\\[rnt]|<[bB][rR] ?\/?>/g, ' ').replace(/\\\//g, '/')
-    .replace(/[\u200e\u200f\u061c\u200b\ufeff]/g, ' ').replace(/ +/g, ' ').trim()
+  // Some phone templates escape JSON line breaks twice. Replace only known
+  // separators, never unescape arbitrary values or remove boundaries in numbers.
+  const plain = text.replace(/\\{1,2}(?:[rnt]|u000[aAdD9])|\\ |<[bB][rR] ?\/?>/g, ' ').replace(/\\\//g, '/')
+    .replace(/[\u200e\u200f\u061c\u200b\u200c\ufeff]/g, ' ').replace(/ +/g, ' ').trim()
   if (bank === mehr) {
     const parts = mehrPattern.exec(plain)
     if (!parts || !validDate(parts[3])) return null
