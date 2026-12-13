@@ -30,7 +30,7 @@
 .inputWrap:focus-within { border-color: var(--primary); }
 .inputWrap input { min-width: 0; width: 100%; min-height: 60px; padding: 12px 0; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 1rem; }
 .inputWrap input::placeholder { color: var(--muted); opacity: 1; }
-.inputWrap input:placeholder-shown { direction: rtl; text-align: start; }
+.inputWrap input:placeholder-shown { direction: inherit; text-align: start; }
 .inputWrap input:focus-visible { outline-offset: 0; }
 .primaryButton, .applyButton { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 12px 28px; border: 1px solid var(--primary); border-radius: 12px; background: var(--primary); color: var(--on-primary); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; }
 .primaryButton svg { transition: transform 160ms ease-out; }

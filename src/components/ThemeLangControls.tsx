@@ -3,9 +3,16 @@
 import { setCookieLang, setCookieTheme } from '@/platform/browser/preferences'
 import { useSession } from 'next-auth/react'
 import { useSite } from '@/components/site/SiteProvider'
+import { useTranslationDocument } from '@/i18n/TranslationDocument'
+import { goToLanguage, useLanguageLinks } from '@/i18n/use-language-links'
+import { languageName } from '@/i18n/language-direction'
 
 export default function ThemeLangControls({ locale, theme, compact }: { locale: string; theme: string; compact?: boolean }) {
   const { status } = useSession()
+  const { edition, scope } = useTranslationDocument()
+  const links = useLanguageLinks()
+  const codes = Object.keys(links)
+  const native = scope !== 'public' && codes.length > 1
   // Single-language sites (SITE_LOCALES=fa) show only the appearance switch.
   const bilingual = (useSite().locales?.length ?? 2) > 1
   async function switchTo(next: 'en' | 'fa') {
@@ -27,7 +34,15 @@ export default function ThemeLangControls({ locale, theme, compact }: { locale: 
 
   return (
     <div className="flex items-center gap-1" role="group" aria-label={locale === 'fa' ? 'زبان و ظاهر' : 'Language and appearance'}>
-      {bilingual && <button
+      {native && <label className="mc-native-choice" translate="no">
+        <span aria-hidden="true">{(edition || 'fa').split('-')[0].toUpperCase()}</span>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
+        <select aria-label={locale === 'fa' ? 'زبان سایت' : 'Site language'} value={edition || 'fa'}
+          onChange={event => goToLanguage(links[event.target.value])}>
+          {codes.map(code => <option key={code} lang={code} dir="auto" value={code}>{languageName(code)}</option>)}
+        </select>
+      </label>}
+      {bilingual && !native && !edition && scope !== 'public' && <button
         type="button"
         disabled={status === 'loading'}
         onClick={() => switchTo(locale === 'fa' ? 'en' : 'fa')}

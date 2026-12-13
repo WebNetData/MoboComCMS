@@ -64,3 +64,28 @@ export const listLocalizedPublications = cache(async (locale?: TranslationLocale
   }
   return output
 })
+
+/** Navigation is based on visible editions, never on a draft or a configured locale alone. */
+export const publishedIndexes = cache(async (postsOnly = false) => {
+  const kind = postsOnly ? 'posts' : undefined
+  const candidates = await db.contentTranslation.findMany({
+    where: { publishedAt: { not: null }, kind, locale: { in: [...translatedLocales] } },
+    distinct: ['locale'], select: { locale: true },
+  }).catch(() => [])
+  const paths: Record<string, string> = {}
+  const available = new Set(candidates.map(item => item.locale))
+  const codes = translatedLocales.filter(code => available.has(code))
+  for (let offset = 0; offset < codes.length; offset += 4) {
+    const batch = codes.slice(offset, offset + 4)
+    const views = await Promise.all(batch.map(async code => {
+      // One visible entry establishes availability. If access rules hide it,
+      // check the same bounded window that the public index would render.
+      const first = await listLocalizedPublications(code, kind, 1)
+      return first.length ? first : listLocalizedPublications(code, kind)
+    }))
+    batch.forEach((code, index) => {
+      if (views[index].length) paths[code] = '/' + code + (postsOnly ? '/blog' : '')
+    })
+  }
+  return paths
+})

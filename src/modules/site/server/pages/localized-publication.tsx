@@ -7,7 +7,8 @@ import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChro
 import { getServerTheme } from '@/i18n/server'
 import { languageName, languageTag } from '@/i18n/language-direction'
 import type { TranslationKind, TranslationLocale } from '@/modules/content/domain/publication-locales'
-import { listLocalizedPublications, readLocalizedPublication } from '@/modules/content/server/translations/public'
+import { listLocalizedPublications, publishedIndexes, readLocalizedPublication } from '@/modules/content/server/translations/public'
+import { EditionLinks } from '@/i18n/TranslationDocument'
 import { journalTranslationsOpen } from '@/modules/content/server/translations/source'
 import { publicBlocksHtml } from '@/modules/editor/server/documents'
 import { articleJsonLd, pageMeta, siteBase } from '@/modules/site/server/seo'
@@ -77,6 +78,7 @@ export async function PublicationIndex({ locale, postsOnly = false }: { locale: 
   const [theme, entries] = await Promise.all([getServerTheme(), listLocalizedPublications(locale, postsOnly ? 'posts' : undefined)])
   if (!entries.length) notFound()
   return <>
+    <EditionLinks links={await publishedIndexes(postsOnly)} />
     <ThemeHeader context={context} theme={theme} locale="en" />
     <main className="container page-main">
       <header>

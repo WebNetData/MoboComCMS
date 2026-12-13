@@ -124,13 +124,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const localized = await listLocalizedPublications(undefined, undefined, 4000)
   const pairs = new Map<string, Record<string, string>>()
   const absolute = (path: string) => new URL(path, base).href
+  const homes = localized.some(entry => entry.locale === 'en')
+    ? publicationAlternates(absolute('/'), { en: absolute('/en') }) : undefined
   for (const entry of localized) {
     const key = absolute(entry.defaultPath)
     pairs.set(key, { ...pairs.get(key), [entry.locale]: absolute(entry.path) })
   }
   const alternatesFor = (path: string) => {
     const canonical = absolute(path)
-    const languages = publicationAlternates(canonical, pairs.get(canonical) || {})
+    const languages = canonical === absolute('/') || canonical === absolute('/en')
+      ? homes : publicationAlternates(canonical, pairs.get(canonical) || {})
     return languages ? { languages } : undefined
   }
   for (const locale of translatedLocales) {

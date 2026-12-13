@@ -1,5 +1,6 @@
 'use client'
 
+import { useI18n } from '@/i18n/LocaleProvider'
 import { usePathname } from '@/platform/routing/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
@@ -43,6 +44,7 @@ export async function enablePush(): Promise<'granted' | 'denied' | 'unsupported'
  * browser notifications. Nothing runs on admin pages.
  */
 export default function PwaClient() {
+  const fa = useI18n().locale === 'fa'
   const pathname = usePathname()
   const pushOn = useModuleEnabled('web-push')
   const analyticsOn = useModuleEnabled('analytics')
@@ -94,24 +96,24 @@ export default function PwaClient() {
   return (
     <>
       {installEvent && !showPush && (
-        <div ref={promptRef} className="pwa-chip" role="dialog" aria-label="نصب اپلیکیشن">
+        <div ref={promptRef} className="pwa-chip" role="dialog" aria-label={fa ? 'نصب اپلیکیشن' : 'Install app'}>
           <span aria-hidden="true">📲</span>
-          <span>موبوکام را مثل اپ روی گوشی نصب کنید</span>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void install()}>نصب</button>
-          <button type="button" className="pwa-x" aria-label="بستن" onClick={() => { write(INSTALL_KEY, '1'); setInstallEvent(null) }}>✕</button>
+          <span>{fa ? 'موبوکام را مثل اپ روی گوشی نصب کنید' : 'Install MoboCom on your device'}</span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => void install()}>{fa ? 'نصب' : 'Install'}</button>
+          <button type="button" className="pwa-x" aria-label={fa ? 'بستن' : 'Close'} onClick={() => { write(INSTALL_KEY, '1'); setInstallEvent(null) }}>✕</button>
         </div>
       )}
       {showPush && (
-        <div ref={promptRef} className="pwa-chip is-push" role="dialog" aria-label="اعلان‌ها">
+        <div ref={promptRef} className="pwa-chip is-push" role="dialog" aria-label={fa ? 'اعلان‌ها' : 'Notifications'}>
           <span aria-hidden="true">🔔</span>
-          <span>{pushState || 'از نسخه‌های جدید، تخفیف‌ها و وضعیت سفارش‌ها باخبر شوید؟'}</span>
+          <span>{pushState || (fa ? 'از نسخه‌های جدید، تخفیف‌ها و وضعیت سفارش‌ها باخبر شوید؟' : 'Get updates on new releases, discounts and orders?')}</span>
           {!pushState && <button type="button" className="btn btn-primary btn-sm" onClick={async () => {
             const result = await enablePush()
             write(PROMPT_KEY, String(Date.now()))
-            setPushState(result === 'granted' ? 'اعلان‌ها فعال شد ✓' : result === 'denied' ? 'اجازهٔ اعلان داده نشد؛ از تنظیمات مرورگر قابل تغییر است.' : 'این مرورگر از اعلان پشتیبانی نمی‌کند.')
+            setPushState(!fa ? (result === 'granted' ? 'Notifications enabled' : result === 'denied' ? 'Notifications are blocked in your browser settings.' : 'This browser does not support notifications.') : result === 'granted' ? 'اعلان‌ها فعال شد ✓' : result === 'denied' ? 'اجازهٔ اعلان داده نشد؛ از تنظیمات مرورگر قابل تغییر است.' : 'این مرورگر از اعلان پشتیبانی نمی‌کند.')
             setTimeout(() => setShowPush(false), 3500)
-          }}>فعال‌سازی</button>}
-          <button type="button" className="pwa-x" aria-label="بعداً" onClick={() => { write(PROMPT_KEY, String(Date.now())); setShowPush(false) }}>✕</button>
+          }}>{fa ? 'فعال‌سازی' : 'Enable'}</button>}
+          <button type="button" className="pwa-x" aria-label={fa ? 'بعداً' : 'Later'} onClick={() => { write(PROMPT_KEY, String(Date.now())); setShowPush(false) }}>✕</button>
         </div>
       )}
     </>

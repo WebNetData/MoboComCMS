@@ -1,3 +1,4 @@
+import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
@@ -36,32 +37,33 @@ export default async function GamesHomePage() {
   const landing = await sectionLanding('games')
   if (landing) return landing
   const [home, viewer, genres] = await Promise.all([gamesHome(), getViewer(), gameGenres()])
+  const fa = (await getServerLocale()) === 'fa'
   const data = home.base
   const slides = data.hero.map((game) => ({ id: game.id, slug: game.slug, title: game.title, summary: game.summary, backdrop: game.backdrop, cover: game.cover, screenshots: game.screenshots, genres: game.genres, score: game.score }))
   const blocks: Record<HomeRail, ReactNode> = {
     platforms: <PlatformCards platforms={data.platforms} counts={data.platformCounts} />,
     genres: <GenreTiles tiles={genres.tiles} />,
-    latest: <GameRail title="جدیدترین بازی‌ها" games={data.latest} more="/games/browse" icon="sparkle" />,
-    editors: <GameRail title="انتخاب سردبیر" games={home.editors} more="/games/browse?pick=editors" icon="trophy" />,
+    latest: <GameRail title={fa ? 'جدیدترین بازی‌ها' : 'New games'} games={data.latest} more="/games/browse" icon="sparkle" />,
+    editors: <GameRail title={fa ? 'انتخاب سردبیر' : 'Editor picks'} games={home.editors} more="/games/browse?pick=editors" icon="trophy" />,
     calendar: <UpcomingList games={home.upcoming} />,
     reviews: <ReviewBand lead={data.reviewed[0]} groups={[
-      { key: 'new', label: 'تازه‌ترین نقدها', games: data.reviewed },
-      { key: 'top', label: 'بیشترین نمره', games: data.topRated },
-      { key: 'popular', label: 'محبوب‌ترین‌ها', games: data.popular },
+      { key: 'new', label: fa ? 'تازه‌ترین نقدها' : 'Latest reviews', games: data.reviewed },
+      { key: 'top', label: fa ? 'بیشترین نمره' : 'Top rated', games: data.topRated },
+      { key: 'popular', label: fa ? 'محبوب‌ترین‌ها' : 'Most popular', games: data.popular },
     ]} />,
-    popular: <GameRail title="محبوب‌ترین‌ها" games={data.popular} more="/games/top" icon="star" />,
+    popular: <GameRail title={fa ? 'محبوب‌ترین‌ها' : 'Most popular'} games={data.popular} more="/games/top" icon="star" />,
     wanted: <WantedRail rows={home.wanted} />,
     franchises: <FranchiseTiles items={home.franchises} />,
     news: <PostsBlock posts={home.news} popularPosts={data.popular} />,
   }
   return (
     <MediaShell section="games" composition={{ section: 'games', artwork: slides[0] ? { src: slides[0].backdrop || slides[0].cover, title: slides[0].title, href: `/games/${slides[0].slug}` } : undefined }}>
-      <h1 className="sr-only">بازی</h1>
+      <h1 className="sr-only">{fa ? 'بازی' : 'Games'}</h1>
       <GameHero slides={slides} />
-      <nav className="container" aria-label="سازندگان و ناشران بازی"><Link className="btn btn-ghost" href="/studios">سازندگان و ناشران بازی و نرم‌افزار ←</Link></nav>
-      {!data.latest.length && <div className="container"><EmptyState fa icon="gamepad" title="بخش بازی آماده است" text="به‌زودی نقد و دانلود بازی‌ها اینجا منتشر می‌شود." /></div>}
+      <nav className="container" aria-label="سازندگان و ناشران بازی"><Link className="btn btn-ghost" href="/studios">{fa ? 'سازندگان و ناشران بازی و نرم‌افزار ←' : 'Developers and publishers →'}</Link></nav>
+      {!data.latest.length && <div className="container"><EmptyState fa={fa} icon="gamepad" title={fa ? 'بخش بازی آماده است' : 'Games'} text={fa ? 'به‌زودی نقد و دانلود بازی‌ها اینجا منتشر می‌شود.' : 'Reviews and downloads are coming soon.'} /></div>}
       {home.settings.rails.filter((rail) => rail.enabled).map((rail) => <div key={rail.key} className="gv-rail-slot">{blocks[rail.key]}</div>)}
-      {!viewer.member && <div className="container gx-vip"><VipStrip fa kind="games" /></div>}
+      {!viewer.member && <div className="container gx-vip"><VipStrip fa={fa} kind="games" /></div>}
     </MediaShell>
   )
 }

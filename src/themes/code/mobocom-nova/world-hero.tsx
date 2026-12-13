@@ -2,6 +2,11 @@ import { Link, ThemeIcon } from '@/themes/sdk/client'
 import { text, visible, type SectionProps } from './content'
 import Nightscape from './nightscape'
 
+const statNames: Record<string, string> = {
+  products: 'Products', games: 'Games', cinema: 'Films & series', music: 'Tracks',
+  software: 'Apps', forum: 'Discussions', members: 'Members',
+}
+
 export default function Horizon({ section, site, locale, data }: SectionProps) {
   const fa = locale === 'fa'
   const action = section.action
@@ -26,7 +31,7 @@ export default function Horizon({ section, site, locale, data }: SectionProps) {
     </Nightscape>
     {!!stats?.length && <ul className="nv-census nv-width" aria-label={fa ? 'آمار موبوکام' : 'MoboCom in numbers'}>
       {stats.map(stat => <li key={stat.key}><Link href={stat.href}>
-        <b>{stat.value.toLocaleString(locale)}</b> {stat.label}
+        <b>{stat.value.toLocaleString(locale)}</b> {fa ? stat.label : statNames[stat.key] || stat.label}
       </Link></li>)}
     </ul>}
     {!!section.items.length && <ul className="nv-benefits nv-width">{section.items.map(item => <li key={item.title.fa || item.title.en}>

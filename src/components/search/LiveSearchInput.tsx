@@ -1,5 +1,7 @@
 'use client'
 
+import { useI18n } from '@/i18n/LocaleProvider'
+
 import Link from '@/components/AppLink'
 import { useRouter } from '@/platform/routing/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -30,6 +32,8 @@ export function searchTypesFor(action: string): string[] {
 export default function LiveSearchInput({ action, name = 'q', defaultValue = '', placeholder, types, className = '', inputClassName = '', maxLength = 120, autoFocus }: {
   action: string; name?: string; defaultValue?: string; placeholder: string; types?: string[]; className?: string; inputClassName?: string; maxLength?: number; autoFocus?: boolean
 }) {
+  const { dir, locale } = useI18n()
+  const fa = locale === 'fa'
   const enabled = useModuleEnabled('search')
   const router = useRouter()
   const listId = useId()
@@ -73,25 +77,25 @@ export default function LiveSearchInput({ action, name = 'q', defaultValue = '',
     else if (event.key === 'Enter' && active >= 0 && results[active]) { event.preventDefault(); setOpen(false); router.push(results[active].url) }
   }
 
-  return <span ref={wrap} className={`ls-wrap ${className}`} dir="rtl">
+  return <span ref={wrap} className={`ls-wrap ${className}`} dir={dir}>
     <input
-      name={name} type="search" dir="rtl" value={query} maxLength={maxLength} placeholder={placeholder} aria-label={placeholder} className={inputClassName}
+      name={name} type="search" dir={query.trim() ? 'auto' : dir} value={query} maxLength={maxLength} placeholder={placeholder} aria-label={placeholder} className={inputClassName}
       autoComplete="off" enterKeyHint="search" autoFocus={autoFocus} role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
       aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
       onChange={(event) => { setQuery(event.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
       onBlur={(event) => { if (!wrap.current?.contains(event.relatedTarget as Node)) setOpen(false) }}
     />
     {showList && <span className="ls-panel">
-      {results.length > 0 ? <ul id={listId} role="listbox" className="ls-list" aria-label="پیشنهادها">
+      {results.length > 0 ? <ul id={listId} role="listbox" className="ls-list" aria-label={fa ? 'پیشنهادها' : 'Suggestions'}>
         {results.map((item, index) => <li key={item.url} id={`${listId}-${index}`} role="option" aria-selected={index === active}>
           <Link href={item.url} className={index === active ? 'is-active' : ''} onMouseEnter={() => setActive(index)} onClick={() => setOpen(false)}>
             {item.image ? <img src={item.image} alt="" loading="lazy" /> : <span className="ls-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>}
             <span className="ls-text"><b>{item.title}</b>{item.subtitle && <small>{item.subtitle}</small>}</span>
-            {!only.includes(',') && only ? null : <span className="ls-type">{TYPE_LABEL[item.type] || item.type}</span>}
+            {!only.includes(',') && only ? null : <span className="ls-type">{fa ? TYPE_LABEL[item.type] || item.type : item.type}</span>}
           </Link>
         </li>)}
-      </ul> : <span className="ls-empty" role="status">چیزی پیدا نشد؛ عبارت دیگری امتحان کنید.</span>}
-      <span className="ls-foot">{loading ? <span role="status">در حال جست‌وجو…</span> : <span />}<button type="submit" className="ls-all">همهٔ نتایج «{query.trim()}» ←</button></span>
+      </ul> : <span className="ls-empty" role="status">{fa ? 'چیزی پیدا نشد؛ عبارت دیگری امتحان کنید.' : 'No results. Try a different search.'}</span>}
+      <span className="ls-foot">{loading ? <span role="status">{fa ? 'در حال جست‌وجو…' : 'Searching…'}</span> : <span />}<button type="submit" className="ls-all">{fa ? 'همهٔ نتایج' : 'All results for'} «<bdi>{query.trim()}</bdi>» {dir === 'rtl' ? '←' : '→'}</button></span>
     </span>}
   </span>
 }

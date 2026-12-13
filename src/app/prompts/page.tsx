@@ -1,3 +1,4 @@
+import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { notFound } from 'next/navigation'
@@ -16,15 +17,16 @@ export const dynamic = 'force-dynamic'
 export const generateMetadata = (): Promise<Metadata> => withSectionSeo('prompt-master', { title: 'پرامپت مستر | موبوکام', description: 'ایده‌تان را به پرامپت دقیق برای متن، تصویر، ویدئو و کدنویسی تبدیل کنید؛ با الگوهای قابل ویرایش و تاریخچهٔ خصوصی.', alternates: { canonical: '/prompts' } })
 
 export default async function PromptsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const fa = (await getServerLocale()) === 'fa'
   const query = await searchParams, slug = typeof query.template === 'string' ? query.template.slice(0,100) : ''
   const [policy, directory, template, viewer] = await Promise.all([studioState(), templateDirectory({}), slug ? templateBySlug(slug) : null, getViewer()])
   if (slug && !template) notFound()
-  if (template?.paywall && !template.paywall.open) return <main className={s.page} dir="rtl"><BuyContent view={template.paywall} loggedIn={!!viewer.userId} next={`/prompts?template=${template.slug}`} noun="پرامپت" /><Link href={`/prompts/templates/${template.slug}`}>مشاهدهٔ نمونه و جزئیات پرامپت</Link></main>
+  if (template?.paywall && !template.paywall.open) return <main className={s.page}><BuyContent view={template.paywall} loggedIn={!!viewer.userId} next={`/prompts?template=${template.slug}`} noun="پرامپت" /><Link href={`/prompts/templates/${template.slug}`}>مشاهدهٔ نمونه و جزئیات پرامپت</Link></main>
   const kind = template && isKind(template.kind) ? template.kind : isKind(query.kind) ? query.kind : 'TEXT'
   const generationId = typeof query.generation === 'string' && /^\d+$/.test(query.generation) ? query.generation : ''
   const featured = directory.templates.slice(0,6), category = (code: string) => policy.categories.find(c => c.code === code)?.name || code
-  return <main className={s.page} dir="rtl" data-testid="prompt-master">
-    <ThemeSectionComposition section="prompts" fa replacesHeading heading={policy.title} description={policy.description}
+  return <main className={s.page} data-testid="prompt-master">
+    <ThemeSectionComposition section="prompts" fa={fa} replacesHeading heading={fa ? policy.title : 'Prompt Master'} description={fa ? policy.description : 'Build a prompt for writing, images, video or code.'}
       artwork={{ src: '/images/prompts/blueprint.webp' }}
       fallbackIntro={<StudioIntro title={policy.title} description={policy.description} templates={featured} />}>
     <PromptStudio key={`${slug}:${kind}:${generationId}`} policy={policy} loggedIn={!!viewer.userId} initialKind={kind} template={template} generationId={generationId} examples={directory.templates.map(entry => ({ title: entry.title, kind: entry.kind, example: entry.example }))} />

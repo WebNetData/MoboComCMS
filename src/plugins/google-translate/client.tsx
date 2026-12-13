@@ -4,6 +4,8 @@ import type { PluginClientModule, PluginProps } from '../types'
 import { LanguageFlag, NATIVE_NAMES, PERSIAN_NAMES } from './flags'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
 import { isRtlLanguage, offeredTranslationLanguages } from '@/i18n/translation'
+import { goToLanguage, useLanguageLinks } from '@/i18n/use-language-links'
+import { languageName } from '@/i18n/language-direction'
 
 // Google Translate website widget, driven by its own `googtrans` cookie:
 // choosing a language sets the cookie and reloads, and the widget script is
@@ -88,11 +90,13 @@ function loadWidget(languages: string[]) {
 function useTranslation(settings: PluginProps['settings']) {
   const { scope, target } = useTranslationDocument()
   const available = scope === 'public'
-  const languages = available ? offeredTranslationLanguages(settings.languages) : []
+  const links = useLanguageLinks()
+  const automatic = available ? offeredTranslationLanguages(settings.languages) : []
+  const languages = available ? [...new Set([...Object.keys(links).filter(code => code !== SOURCE), ...automatic])] : []
   const [suggestion, setSuggestion] = useState('')
   const [failed, setFailed] = useState(false)
   const active = failed ? '' : target
-  const key = languages.join(',')
+  const key = automatic.join(',')
   useEffect(() => {
     const onFailure = () => setFailed(true)
     window.addEventListener(FAILED_EVENT, onFailure)
@@ -108,12 +112,17 @@ function useTranslation(settings: PluginProps['settings']) {
     const match = key.split(',').find(code => code.toLowerCase() === browser.toLowerCase()) || key.split(',').find(code => code.split('-')[0] === browser.split('-')[0].toLowerCase())
     if (match) setSuggestion(match)
   }, [target, key, settings.suggest])
-  const choose = useCallback((target: string) => {
+  const choose = useCallback((target: string, useWidget = false) => {
+    if (!useWidget && target && Object.hasOwn(links, target)) {
+      writeTranslation('')
+      goToLanguage(links[target])
+      return
+    }
     writeTranslation(target)
     window.location.reload()
-  }, [])
+  }, [links])
   const dismiss = () => { document.cookie = `${DISMISS}=1;path=/;max-age=${60 * 60 * 24 * 90};SameSite=Lax`; setSuggestion('') }
-  return { languages, active, suggestion, choose, dismiss, failed }
+  return { languages, active, suggestion, choose, dismiss, failed, links, automatic }
 }
 
 /** Closes a popover on a click outside it or Escape. */
@@ -160,7 +169,7 @@ function GoogleTranslate({ settings }: PluginProps) {
  * once, in a small bubble under the button.
  */
 function HeaderLanguage({ settings }: PluginProps) {
-  const { languages, active, suggestion, choose, dismiss, failed } = useTranslation(settings)
+  const { languages, active, suggestion, choose, dismiss, failed, links, automatic } = useTranslation(settings)
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -197,11 +206,14 @@ function HeaderLanguage({ settings }: PluginProps) {
       <div ref={list} className="mc-lang-list" role="listbox" aria-label="زبان سایت — Language" onKeyDown={move}>
         {all.map(code => <button key={code} type="button" role="option" aria-selected={current === code} className="mc-lang-option" lang={code} onClick={() => (code === current && !(failed && code === SOURCE) ? close(true) : choose(code === SOURCE ? '' : code))}>
           <LanguageFlag code={code} className="mc-lang-option-flag"/>
-          <span className="mc-lang-names"><b>{NATIVE_NAMES[code] || code}</b><small lang="fa">{PERSIAN_NAMES[code] || code}</small></span>
+          <span className="mc-lang-names"><b dir="auto">{NATIVE_NAMES[code] || languageName(code)}</b><small lang="fa" dir="rtl">{PERSIAN_NAMES[code] || languageName(code, 'fa')}{code !== SOURCE && !links[code] && ' · خودکار'}</small></span>
           {current === code && <svg className="mc-lang-check" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>}
         </button>)}
       </div>
-      <p className="mc-lang-note">ترجمهٔ خودکار با Google؛ متن اصلی سایت فارسی است.</p>
+      {automatic.includes('en') && links.en && <button className="mc-lang-auto" type="button" lang="fa" dir="rtl" onClick={() => choose('en', true)}>
+        ترجمهٔ خودکار همین صفحه به انگلیسی
+      </button>}
+      <p className="mc-lang-note" lang="fa" dir="rtl">گزینه‌های «خودکار» با ترجمهٔ گوگل نمایش داده می‌شوند.</p>
     </div>}
     {suggestion && !active && !open && <div className="mc-lang-suggest" role="dialog" aria-label="Translate">
       <LanguageFlag code={suggestion} className="mc-lang-option-flag"/>

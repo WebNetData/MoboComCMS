@@ -23,7 +23,7 @@ const CONTEXT: RenderContext = { route: 'home' }
  * Home page. Order: a published theme page placed as "home" → the home builder
  * document → the default landing page.
  */
-export default async function HomeView({ preview }: { preview?: BuilderPreview }) {
+export default async function HomeView({ preview, editions }: { preview?: BuilderPreview; editions?: React.ReactNode }) {
   const [locale, theme] = await Promise.all([getServerLocale(), getServerTheme()])
   const [site, navPages, landingData, placed, homeDoc] = await Promise.all([
     getPublicSiteConfig(),
@@ -46,6 +46,7 @@ export default async function HomeView({ preview }: { preview?: BuilderPreview }
     <ThemeHeader context={CONTEXT} choice={builderDoc?.layout?.header} theme={theme} locale={locale} navPages={navPages} preview={preview}/>
     {(builderDoc || codeThemeServers[resolveCodeThemeId(site)]?.homeSectionBar !== false) && <SectionBarSlot section="home" />}
     {main}
+    {editions}
     <ThemeFooter context={CONTEXT} choice={builderDoc?.layout?.footer} locale={locale} navPages={navPages} preview={preview}/>
   </>
 }

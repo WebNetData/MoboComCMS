@@ -51,6 +51,20 @@ const loadSource = require('./connected-source-loader.cjs')()
 const publication = loadSource('src/modules/content/domain/publication-locales.ts')
 const { directionOfLanguage } = loadSource('src/i18n/language-direction.ts')
 const { translationRequestScope, translatedDirection, translationDocumentNavigation } = loadSource('src/i18n/translation.ts')
+const { englishInterfacePath, editionLink } = loadSource('src/i18n/site-navigation.ts')
+test('English UI links stay within public routes and keep published slugs and filters', () => {
+  for (const path of ['/products', '/games/slug', '/music/track/abc', '/prompts/library', '/games/category/a/b']) assert.equal(englishInterfacePath(path), true, path)
+  for (const path of ['/en/admin','/cart','/checkout','/music/history','/cinema/history','/api','/en','/blog','/products//x',
+    '/products\\x','/products/../admin','/products/%2e%2e','/products/%2Fadmin','/products/%252Fadmin','https://example.com/products','//example.com/products']) {
+    assert.equal(englishInterfacePath(path), false, path)
+  }
+  assert.equal(editionLink('en', {}, '/games', '/play?category=abc#list'), '/en/play?category=abc#list')
+  assert.equal(editionLink('ar', { '/p/info': '/ar/p/about' }, '/p/info', '/p/info#top'), '/ar/p/about#top')
+  assert.equal(editionLink('en', {}, '/p/missing', '/p/missing'), '/p/missing')
+  assert.equal(editionLink('en', {}, '/checkout', '/checkout'), '/checkout')
+  assert.equal(editionLink('en', {}, '/en/games', '/en/games'), '/en/games')
+  assert.equal(editionLink('fr', {}, '/', '/'), '/fr')
+})
 
 test('publication paths reserve language prefixes without exposing private route aliases', () => {
   assert.deepEqual(publication.localizedRequest('/en'), { locale: 'en', guardPath: '/' })
