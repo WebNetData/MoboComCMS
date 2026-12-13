@@ -273,6 +273,7 @@ export interface PayCheckout {
 export interface PayReceiptView {
   originalAmountRial?: string
   canWalletResolve?: boolean
+  botTopUp?: boolean
   walletResolution?: { resolutionMode?: string; settlementPaymentId: string; receivedRial: string; customerCreditRial: string; merchantCreditRial: string; deliveryStatus: string }
   hasImage: boolean
   reportedRial?: string

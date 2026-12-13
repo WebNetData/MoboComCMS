@@ -1,3 +1,53 @@
+## Receipt review and full bot wallet credit — 2026-12-13
+
+Branch `fix/pay-receipt-review` from `0ff2c84c`. A pending receipt can outlive
+automatic approval. The old form gated rechecking on a tracking number and
+removed the result on refresh. Keep the server's already-paid response on
+the receipt, including the automatic method. Unpaid approvals still require
+the reference. Only eligible human full-access reviewers see a decrypted,
+verified phone for pending review. Audit the read using payment IDs only.
+
+The existing wallet preview/confirm path now supports `FULL_WALLET` for
+purchase, renewal and bot balance requests. Staff enter actual gross in
+rial or toman. The same bot customer receives all of it, the merchant bears
+the fee and receives the net. Block original delivery. Require whole toman,
+positive net, verified recipient, reference, a fresh bound preview, eligible
+unpaid state and a compatible bridge. Exact totals use normal approval.
+V1 supports shortfalls below principal only. Other differences require V2.
+The original resolution modes remain available for eligible orders.
+Migration `20270609120000_pay_full_wallet_receipt` extends the ledger check
+and proof trigger. For rollback stop new full-credit reviews first, retain
+the migration, existing history and delivery idempotency keys. Reconcile
+pending deliveries before reverting app code. Never reissue the original.
+
+Local evidence
+
+- Bridge review and test planning ran serially. Development manager/worker
+  runs 1849d4ec/7714c962 and QA manager/worker a134aee5/3f940e3b used
+  qwen3.8-max-thinking-agent for managers and qwen3.8-max-agent for workers.
+  Exit 0, completed, CLI transport only, task_verified false. Authorization,
+  customer binding and replay checks were verified locally with synthetic data.
+- Eligibility regression failed before the change. All 22 PostgreSQL Pay
+  checks and both pay-center and wallet upgrade checks passed. Rechecked
+  pay-wallet-resolution including phone redaction, preview tampering,
+  concurrent confirmation and mocked delivery replay. Local check stages
+  passed in two runs across a Docker outage, including 1325 site, 53
+  connected, typecheck, 4 backup and 14 billing tests.
+- Backed up development PostgreSQL, checked the archive and applied only
+  this migration. After Docker recovery verified 325 overlay files, rebuilt
+  the local Prisma client and verified localhost HTTP 200. Temporary test
+  containers and network removed. No production tests or live bot credit.
+- Edge component fixture with mocked API at 390 and 1360 px verified stale
+  approval, amount units, preview invalidation and confirmation, with no
+  overflow or axe violations. Authenticated end-to-end review and live bot
+  delivery remain unverified. React Doctor reported four complexity,
+  one sequential await and two anchor warnings.
+- Nova navigation previously scrolled through the footer and settled at
+  Y=27 in the local reproduction. Mark document smooth scrolling for Next
+  route transitions. `scripts/navigation-scroll.browser.cjs` passed on
+  localhost in Edge, with story, magazine and home at Y=0 for 20 frames
+  each. A permanent landing at the bottom was not reproduced locally.
+
 ## Shared gateway card rotation — 2026-12-13
 
 Branch `feat/pay-card-rotation` from `bd902cfa`, worktree `.mobocom/pay-card-rotation`.

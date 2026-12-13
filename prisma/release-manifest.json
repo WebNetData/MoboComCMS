@@ -1416,6 +1416,7 @@
     }
   },
   "unreleased": [
-    "20270608120000_pay_bank_rotation"
+    "20270608120000_pay_bank_rotation",
+    "20270609120000_pay_full_wallet_receipt"
   ]
 }
