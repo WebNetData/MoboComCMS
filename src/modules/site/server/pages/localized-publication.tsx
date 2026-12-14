@@ -50,7 +50,13 @@ export async function LocalizedPublication({ kind, locale, slug }: { kind: Trans
     ? articleJsonLd({ base, title: entry.title, description: entry.summary,
       image: entry.cover ? new URL(entry.cover, base).href : undefined, url: new URL(entry.path, base).href,
       published: entry.publishedAt.toISOString(), modified: entry.updatedAt.toISOString(), language: languageTag(locale) })
-    : null
+    : {
+        '@context': 'https://schema.org', '@type': 'WebPage',
+        name: entry.title, description: entry.summary || undefined,
+        url: new URL(entry.path, base).href, inLanguage: languageTag(locale),
+        datePublished: entry.publishedAt.toISOString(), dateModified: entry.updatedAt.toISOString(),
+        translationOfWork: { '@type': 'WebPage', url: new URL(entry.defaultPath, base).href },
+      }
   return <>
     <ThemeHeader context={context} theme={theme} locale="en" />
     <main>
@@ -85,7 +91,20 @@ export async function PublicationIndex({ locale, postsOnly = false }: { locale: 
   const [theme, entries] = await Promise.all([getServerTheme(), listLocalizedPublications(locale, postsOnly ? 'posts' : undefined)])
   if (!entries.length && !(await siteEditions()).codes.includes(locale)) notFound()
   await loadRouteAliases()
+  const [base, requestHeaders] = await Promise.all([siteBase(), headers()])
+  const collection = {
+    '@context': 'https://schema.org', '@type': 'CollectionPage',
+    url: new URL('/' + locale + (postsOnly ? '/blog' : ''), base).href,
+    name: indexTitle(locale, postsOnly), inLanguage: languageTag(locale),
+    mainEntity: {
+      '@type': 'ItemList', numberOfItems: entries.length,
+      itemListElement: entries.map((entry,index) => ({
+        '@type': 'ListItem', position: index + 1, name: entry.title, url: new URL(entry.path, base).href,
+      })),
+    },
+  }
   return <>
+    {entries.length > 0 && <script nonce={requestHeaders.get('x-nonce') || undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(collection) }} />}
     <EditionLinks links={await publishedIndexes(postsOnly)} />
     <ThemeHeader context={context} theme={theme} locale="en" />
     <main className="container page-main">

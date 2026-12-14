@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n/LocaleProvider'
 import { FOLLOW_UP_QUEUE_PATH } from '@/modules/livechat/domain/crm-follow-up-queue'
 import type { WorkdeskItem as Item, WorkdeskQueue as Queue } from '@/modules/reporting/server/workdesk'
 import { formatMoney } from '@/shared/money'
+import op from './Operations.module.css'
 import styles from './daily-workdesk.module.css'
 
 type Payload = { queues: Queue[] }
@@ -100,6 +101,8 @@ export default function DailyWorkdesk() {
   const { locale } = useI18n()
   const fa = locale === 'fa'
   const [data, setData] = useState<Payload | null>(null)
+  const [filter, setFilter] = useState<'all' | 'open' | 'offline'>('all')
+  const [updated, setUpdated] = useState<Date>()
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(true)
   const request = useRef<AbortController | null>(null)
@@ -113,17 +116,20 @@ export default function DailyWorkdesk() {
       if (!response.ok) throw new Error('workdesk unavailable')
       const next = await response.json() as Payload
       if (!Array.isArray(next?.queues)) throw new Error('workdesk list unavailable')
-      if (!controller.signal.aborted) setData(next)
+      if (!controller.signal.aborted) { setData(next); setUpdated(new Date()) }
     } catch { if (!controller.signal.aborted) setError(true) }
     finally { if (!controller.signal.aborted) setLoading(false) }
   }, [])
   useEffect(() => { void load(); return () => request.current?.abort() }, [load])
   const queues = data?.queues.filter((queue) => queue.available || queue.reason === 'unavailable') || []
+  const open = queues.filter(queue => queue.available && ((queue.count ?? 0) > 0 || queue.items?.length || queue.totals?.length))
+  const offline = queues.filter(queue => !queue.available)
+  const visible = filter === 'all' ? queues : filter === 'open' ? open : offline
   if (!loading && !error && queues.length === 0) return null
 
   return <section className={`card mb-6 ${styles.desk}`} aria-labelledby="daily-workdesk-title">
     <header className={styles.header}>
-      <h2 id="daily-workdesk-title">{fa ? 'کارهای امروز' : 'Today’s work'}</h2>
+      <h2 id="daily-workdesk-title">{fa ? 'مرکز فرماندهی مدیریت' : 'Operations center'}</h2>
       <button type="button" className={`btn btn-ghost ${styles.refresh}`} onClick={() => { if (!loading) void load() }} aria-disabled={loading}>
         <Icon name="activity" size={17} />
         {error ? (fa ? 'تلاش دوباره' : 'Retry') : (fa ? 'به‌روزرسانی' : 'Refresh')}
@@ -135,8 +141,20 @@ export default function DailyWorkdesk() {
     {loading && <p className={styles.queueState} role="status" data-state="loading">
       <Icon name="clock" size={18} />{fa ? 'در حال بارگذاری…' : 'Loading…'}
     </p>}
-    {!loading && !error && queues.length > 0 && <div className={styles.queues}>
-      {queues.map((queue) => <QueueCard queue={queue} lang={fa ? 'fa' : 'en'} key={queue.key} />)}
+    {!loading && !error && queues.length > 0 && <div className={op.panel}>
+      <div className={op.head}><strong>{fa ? 'کارهای امروز' : 'Today’s work'}</strong>
+        {updated && <small>{fa ? 'آخرین دریافت' : 'Refreshed'} <time dateTime={updated.toISOString()}>{updated.toLocaleTimeString(fa ? 'fa-IR' : 'en', {hour:'2-digit', minute:'2-digit'})}</time></small>}
+      </div>
+      <dl className={op.stats}>{[[fa ? 'صف‌های دارای کار' : 'With work',open.length],[fa ? 'صف‌های خالی' : 'Empty',queues.length-open.length-offline.length],[fa ? 'دریافت ناموفق' : 'Unavailable',offline.length]].map(([name,n]) =>
+        <div key={name}><dt>{name}</dt><dd>{n.toLocaleString(fa ? 'fa-IR' : 'en')}</dd></div>)}</dl>
+      <div className={op.controls} role="group" aria-label={fa ? 'نمایش صف‌ها' : 'Filter queues'}>
+        {(['all','open','offline'] as const).map((key,i) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+          {(fa ? ['همهٔ صف‌ها','دارای کار','نیازمند بررسی اتصال'] : ['All queues','With work','Unavailable'])[i]}</button>)}
+      </div>
+      {!visible.length && <p role="status">{fa ? 'صفی با این وضعیت وجود ندارد.' : 'No matching queues.'}</p>}
+    </div>}
+    {!loading && !error && visible.length > 0 && <div className={styles.queues}>
+      {visible.map((queue) => <QueueCard queue={queue} lang={fa ? 'fa' : 'en'} key={queue.key} />)}
     </div>}
   </section>
 }

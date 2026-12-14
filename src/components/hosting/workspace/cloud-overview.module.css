@@ -230,3 +230,16 @@
 @media(max-width:600px) {
   .page { --overview-radius:16px; --overview-gap:13px; }
 }
+
+.plan { margin-block:14px; display:grid; gap:14px; }
+.periods,.budget { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.periods button { font:inherit; font-size:.82rem; font-weight:600; cursor:pointer; min-height:42px; padding:6px 14px; background:var(--cloud-surface); color:var(--cloud-text); border:1px solid var(--cloud-line); border-radius:12px; }
+.periods button[aria-pressed=true] { background:#173a88; color:#fff; border-color:transparent; }
+.periods button:hover { border-color:var(--cloud-accent); }
+.periods button:focus-visible { outline:3px solid var(--cloud-accent); outline-offset:3px; }
+.budget { border:1px solid var(--cloud-line); border-radius:16px; padding:16px; background:linear-gradient(115deg,color-mix(in srgb,var(--cloud-accent) 13%,var(--cloud-surface)),var(--cloud-surface)); gap:16px; }
+.budget div { flex:1 1 240px; }
+.budget small { display:block; color:var(--cloud-muted); margin-top:4px; line-height:1.85; }
+.budget > strong { font-size:1.2rem; overflow-wrap:anywhere; }
+@container (max-width:520px) { .periods button { flex:1 1 42%; padding-inline:6px; } }
+@media(prefers-reduced-motion:no-preference) { .periods button { transition:transform .16s ease; } .periods button:hover { transform:translateY(-2px); } }

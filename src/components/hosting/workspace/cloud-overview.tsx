@@ -143,6 +143,24 @@ function Attention({ loading, items }: { loading: boolean; items: AttentionItem[
 }
 
 function Renewals({ overview, failed, retry }: ReturnType<typeof useOverview>) {
+  const [period, setPeriod] = useState<'all' | 'late' | 'week' | 'unpaid'>('all')
+  const rows = (overview?.renewals ?? []).filter(row => {
+    if (period === 'unpaid') return row.invoice?.status === 'UNPAID'
+    if (period === 'late') return row.overdue
+    if (period === 'week') return !row.overdue && (daysLeft(row.dueAt) ?? Infinity) <= 7
+    return true
+  }).sort((a,b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
+  // Only issued, unpaid invoices count as debt. Do not add estimates or count one invoice twice.
+  const unpaid = new Map<string,bigint>()
+  const seen = new Set<string>()
+  for (const row of rows) {
+    const bill = row.invoice
+    if (!bill || bill.status !== 'UNPAID') continue
+    const key = bill.currency + '/' + bill.number
+    if (seen.has(key)) continue
+    seen.add(key)
+    unpaid.set(bill.currency,(unpaid.get(bill.currency) ?? 0n) + BigInt(bill.amountMinor))
+  }
   return <section className={`${s.panel} ${s.renewals}`} aria-labelledby="cloud-renewals">
     <div className={s.panelHead}>
       <h2 id="cloud-renewals"><Icon name="clock" size={19} />سررسید و تمدید سرویس‌ها</h2>
@@ -152,8 +170,19 @@ function Renewals({ overview, failed, retry }: ReturnType<typeof useOverview>) {
       : !overview ? <p className={s.empty} role="status">در حال دریافت سررسیدها…</p>
       : !overview.renewals.length ? <Empty icon="check">{`تا ${fa(HOSTING_RENEWAL_HORIZON_DAYS)} روز آینده سرویس دوره‌ای نیازمند تمدید ندارید.`}</Empty>
       : <>
+        <div className={s.plan}>
+          <div className={s.periods} role="group" aria-label="بازهٔ تمدید">
+            {(['all','late','week','unpaid'] as const).map((key,index) => <button type="button" key={key}
+              aria-pressed={period===key} onClick={() => setPeriod(key)}>{['همه','سررسید گذشته','۷ روز آینده','فاکتور پرداخت‌نشده'][index]}</button>)}
+          </div>
+          <div className={s.budget} role="status">
+            <div><strong>{fa(rows.length)} سرویس در این فهرست</strong><small>جمع فاکتورهای پرداخت‌نشدهٔ همین انتخاب، بدون برآورد تمدید</small></div>
+            {!unpaid.size ? <span>بدون فاکتور باز</span> : [...unpaid].map(([currency,total]) => <strong key={currency}><bdi>{formatMoney(total,currency,'fa-IR')}</bdi></strong>)}
+          </div>
+        </div>
+        {!rows.length && <p className={s.empty}>در فهرست فعلی موردی با این شرایط نیست.</p>}
         <ul className={s.renewalRows}>
-          {overview.renewals.map(row => {
+          {rows.map(row => {
             const serviceHref = base + '/services/' + row.id
             const invoiceHref = row.invoice ? base + '/invoices/' + encodeURIComponent(row.invoice.number) : null
             const serviceLabelId = `cloud-renewal-label-${row.id}`

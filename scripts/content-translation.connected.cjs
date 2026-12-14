@@ -114,6 +114,8 @@ async function main() {
     }
     await batchList(batchSearch, author, 403)
     await batchList(batchSearch + '&after=-1', manager, 400)
+    const seoList = batchSearch + '&view=published'
+    await batchList(seoList, author, 403)
     const queue = await batchList()
     assert.equal(queue.freeReady, false)
     assert.deepEqual(queue.items.map(item => [item.id, item.legacy]), [[page.id, true]])
@@ -149,6 +151,7 @@ async function main() {
     const spanish = await send('pages', page, manager, 'POST', auto, 200, 'es')
     assert.equal((await published.publishedIndexes()).es, undefined)
     assert.equal(spanish.publishedAt, null)
+    assert.deepEqual((await batchList(seoList)).items, [], 'review drafts must not appear as public URLs')
     assert.equal((await batchList()).items.length, 0)
     assert.deepEqual((await batchList(batchSearch + '&view=review')).items.map(item => item.id), [page.id])
     await send('pages', page, manager, 'POST', batchBody, 409, 'es')
@@ -183,6 +186,11 @@ async function main() {
     const spanishPath = '/es/p/' + encodeURIComponent(spanish.slug)
     assert.ok(!(await sitemap()).some(item => new URL(item.url).pathname === spanishPath))
     await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: spanish.updatedAt, sourceVersion: spanish.sourceVersion }, 200, 'es')
+    const liveSeo = await batchList(seoList)
+    assert.equal(liveSeo.freeReady, false)
+    assert.equal(liveSeo.items[0].publication.path, spanishPath)
+    assert.equal(liveSeo.items[0].publication.sourceChanged, false)
+    assert.equal(liveSeo.items[0].publication.title, spanish.title)
     const bilingual = await sitemap()
     assert.ok(bilingual.some(item => new URL(item.url).pathname === spanishPath))
     const spanishHome = bilingual.find(item => new URL(item.url).pathname === '/es')
