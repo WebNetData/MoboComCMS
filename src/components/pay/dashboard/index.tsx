@@ -44,6 +44,7 @@ export default function Dashboard({ initialView = "overview", initialPayment = "
       null,
     ),
     [revision, setRevision] = useState(0);
+  const [refresh, setRefresh] = useState(0);
   const paymentKey = useRef(""),
     settlementKey = useRef("");
   const load = useCallback(async () => {
@@ -120,8 +121,10 @@ export default function Dashboard({ initialView = "overview", initialPayment = "
           <button
             type="button"
             className={s.secondary}
+            disabled={busy}
             onClick={() => {
               void load();
+              setRefresh(x => x + 1);
               setRevision((x) => x + 1);
             }}
           >
@@ -166,7 +169,7 @@ export default function Dashboard({ initialView = "overview", initialPayment = "
             />
           )}
           {tab === 2 && (
-            <Settlements
+            <Settlements revision={refresh}
               {...{
                 data,
                 active,
@@ -208,7 +211,7 @@ export default function Dashboard({ initialView = "overview", initialPayment = "
             />
           )}
           {tab === 4 && <ApiGuide />}
-          {tab === 5 && <FinancialReport area="merchant" terminals={data.terminals} />}
+          {tab === 5 && <FinancialReport revision={revision} area="merchant" terminals={data.terminals} />}
           {tab === 6 && <BotOperations terminals={data.terminals} revision={revision} />}
           {tab === 7 && <Webhooks terminals={data.terminals} />}
         </>

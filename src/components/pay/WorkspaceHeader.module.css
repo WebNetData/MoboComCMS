@@ -37,23 +37,22 @@
   background: color-mix(in srgb, var(--section-ink) 15%, var(--sds-color-background-default-default));
 }
 .merchant h1 { font-weight: 770; }
-.merchant[data-view="overview"] {
-  --section-ink: var(--merchant-accent);
+.merchant[data-view] {
   min-block-size: 0;
   gap: 12px;
-  margin-block-end: 20px;
+  margin-block-end: 0;
   padding: 0;
   border: none;
   background: transparent;
   box-shadow: none;
 }
-.merchant[data-view="overview"] .context { margin-bottom: 2px; font-size: .84rem; }
-.merchant[data-view="overview"] h1 { font-size: clamp(1.35rem, 2vw, 1.8rem); }
-.merchant[data-view="overview"] p { margin-top: 2px; font-size: .8rem; }
-.merchant[data-view="overview"] .viewIcon { border-radius: 16px; }
+.merchant[data-view] .context { margin-bottom: 2px; font-size: .84rem; }
+.merchant[data-view] h1 { font-size: clamp(1.35rem, 2vw, 1.8rem); }
+.merchant[data-view] p { margin-top: 2px; font-size: .8rem; }
+.merchant[data-view] .viewIcon { border-radius: 16px; }
 @media (max-width: 520px) {
   .merchant { min-block-size: 134px; border-radius: 16px; }
-  .merchant[data-view="overview"] .actions { justify-content: space-between; }
+  .merchant[data-view] .actions { justify-content: space-between; }
   .merchant .identity { gap: 11px; align-items: flex-start; }
   .viewIcon { inline-size: 39px; block-size: 39px; border-radius: 10px; }
   .viewIcon svg { inline-size: 19px; block-size: 19px; }

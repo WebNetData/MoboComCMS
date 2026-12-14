@@ -16,15 +16,15 @@ export default function Overview({ data }: { data: PayOverview }) {
   return <div className={o.overview}>
     <section className={o.summary} aria-label="خلاصه مالی">
       <BalanceCard data={data} />
-      <ReceiptTrend trend={data.stats.trend} paidCount={data.stats.paidCount} hasTerminals={data.terminals.length > 0} />
+      <ReceiptTrend trend={data.stats.trend} paidCount={data.stats.trend.reduce((total, day) => total + day.count, 0)} hasTerminals={data.terminals.length > 0} />
     </section>
     <section aria-label="جزئیات مالی">
       <dl className={o.ledger}>
         {[
           ["در انتظار تسویه", data.stats.pendingSettlementRial, "درخواست‌های در حال بررسی", "clock"],
           ["دریافتی سفارش‌ها", data.stats.grossRial, "مجموع سفارش‌های تأییدشده", "receipt"],
-          ["اعتبار خالص پرداخت‌ها", data.stats.creditedRial ?? data.stats.netRial, "بدون کارمزد و هزینهٔ گرد کردن", "wallet"],
-          ["کارمزدهای پلتفرم", data.stats.platformFeeRial ?? data.stats.feeRial, "سهم پلتفرم؛ خارج از اعتبار شما", "bank"],
+          ["اعتبار خالص پرداخت‌ها", data.stats.creditedRial ?? data.stats.netRial, "پس از کسر هزینه‌ها", "wallet"],
+          ["کارمزدهای پلتفرم", data.stats.platformFeeRial ?? data.stats.feeRial, "سهم پلتفرم از پرداخت‌ها", "bank"],
         ].map(([label, value, hint, icon]) => <div key={label}><dt><Icon name={icon} size={18} />{label}</dt><dd><Amount value={value} /><small>{hint}</small></dd></div>)}
       </dl>
     </section>

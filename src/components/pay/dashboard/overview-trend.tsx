@@ -19,7 +19,7 @@ export default function ReceiptTrend({ trend, paidCount, hasTerminals }: Props) 
   const selectedPoint = points.find(x => x.date === selected?.date);
   const line = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   return <section className={`${s.card} ${o.trend}`} aria-labelledby="merchant-trend-title">
-    <div className={o.sectionHead}><div><h2 id="merchant-trend-title">روند دریافت</h2><p className={o.caption}>ناخالص پرداخت‌های تأییدشده در بازهٔ نمودار</p></div><span className={o.count}><strong>{paidCount.toLocaleString("fa-IR")}</strong> پرداخت موفق</span></div>
+    <div className={o.sectionHead}><div><h2 id="merchant-trend-title">روند دریافت</h2><p className={o.caption}>ناخالص پرداخت‌ها در {trend.length.toLocaleString("fa-IR")} روز نمودار</p></div><span className={o.count}><strong>{paidCount.toLocaleString("fa-IR")}</strong> پرداخت در بازه</span></div>
     {max > 0n && selected ? <>
       <div className={o.chartToolbar}><div className={o.chartStatistic}><span>{day(selected.date)}</span><strong>{money(selected.grossRial)}</strong><small>{selected.count.toLocaleString("fa-IR")} پرداخت موفق در این روز</small></div><label className={o.dayPicker}><span>بررسی روز</span><select value={selected.date} onChange={e => setSelectedDate(e.target.value)}>{trend.map(x => <option key={x.date} value={x.date}>{day(x.date)}</option>)}</select></label></div>
       <div className={o.chart} aria-hidden="true" onPointerMove={event => {

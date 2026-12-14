@@ -1,3 +1,40 @@
+## Merchant dashboard, withdrawals and reports — 2026-12-14
+
+Branch `feat/merchant-dashboard` from `d8eec8f5`. Presentation only. Retain
+the existing portal access checks, balances, rails, quotes, review, submission
+idempotency and CSV endpoints. No database or API changes.
+
+- The original balance and destination sections pushed withdrawal fields
+  below 920 px on desktop. Put the form alongside wallet balances and move
+  saved destinations into a disclosure. Use exact available amount strings.
+  Require an enabled route matching the quote. A disabled default previously
+  let the browser display a different option from the React selection.
+  Show expiry, fee and destination before confirmation.
+- Match the overview chart count to the displayed days. Place the report
+  summary above secondary panels. Tehran date presets retain the selected
+  terminal. Caption and exports reflect the returned range and terminal.
+  Refresh also reloads the settlement center or active report.
+- Scoped Bridge review with public UX context only. Development runs
+  c12ff5a5 and 9dd6560d, QA runs 3711e630 and 72166419, managers on
+  qwen3.8-max-thinking-agent and workers on qwen3.8-max-agent. All four
+  exited 0 with completed run_result, cli_transport_only, task_verified
+  false. Launcher initially failed before dispatch, then the existing
+  Bridge was started. Independent checks below cover the proposed scenarios.
+- Isolated PostgreSQL passed 22 Pay checks. npm run check passed with
+  1325 site, 53 connected, 4 backup and 14 billing tests and typecheck.
+  React Doctor scanned seven files and flagged two complexity warnings,
+  repeated table markup and the form's intentional preventDefault.
+- Run `node scripts/pay-merchant-dashboard.browser.cjs` with esbuild 0.28.2
+  available as a local tool and MOBOCOM_BROWSER_CHANNEL=msedge for Edge.
+  The isolated component test uses intercepted requests, synthetic SDS
+  colors, actual panel CSS and mocked session, auxiliary panels and exports.
+  It verified 320/390/1360 px layouts, chart count, IRR/USDT max, invalid
+  rail and expiry guards, quote reset, one submit and terminal-aware CSV
+  links. Additional dark palette smoke at 1280 px. No axe findings in the
+  tested main regions after correcting wallet heading order. No signed-in
+  live merchant, bank transfer, real CSV contents or provider exercised.
+  Roll back by reverting this UI slice. No financial data changes required.
+
 ## Receipt review and full bot wallet credit — 2026-12-13
 
 Branch `fix/pay-receipt-review` from `0ff2c84c`. A pending receipt can outlive

@@ -31,7 +31,7 @@ const columns = [
   ["creditedRial", "اعتبار ریالی"],
   ["creditedUsdt", "اعتبار تتری"],
 ] as const;
-type Result = { key: number; report: PayFinancialReport } | { key: number; error: string };
+type Result = { key: number; revision: number } & ({ report: PayFinancialReport } | { error: string });
 
 function Breakdown({ report, children }: { report: PayFinancialReport; children: ReactNode }) {
   const [chosen, setChosen] = useState("");
@@ -84,22 +84,23 @@ function Closing({ report }: { report: PayFinancialReport }) {
   </section>;
 }
 
-export default function FinancialReport({ area, terminals = [] }: { area: "admin" | "merchant"; terminals?: PayTerminalView[] }) {
+export default function FinancialReport({ area, terminals = [], revision = 0 }: { revision?: number; area: "admin" | "merchant"; terminals?: PayTerminalView[] }) {
   const [discrepancy, setDiscrepancy] = useState<DiscrepancySelection | null>(null);
   const endpoint = area === "admin" ? "/api/admin/mobocom-pay/reports" : "/api/pay/reports";
   const [request, setRequest] = useState({ key: 0, from: "", to: "", terminalId: "" });
   const [result, setResult] = useState<Result>();
+  const [terminalId, setTerminalId] = useState("");
   const [draft, setDraft] = useState<{ from?: string; to?: string }>({});
   useEffect(() => {
     const controller = new AbortController();
     const query = new URLSearchParams({ from: request.from, to: request.to, terminalId: request.terminalId });
     api<PayFinancialReport>(endpoint + "?" + query, { signal: controller.signal })
-      .then(report => { if (!controller.signal.aborted) setResult({ key: request.key, report }); })
+      .then(report => { if (!controller.signal.aborted) setResult({ revision, key: request.key, report }); })
       .catch(error => {
-        if (!controller.signal.aborted) setResult({ key: request.key, error: error instanceof Error ? error.message : "دریافت گزارش ناموفق بود" });
+        if (!controller.signal.aborted) setResult({ revision, key: request.key, error: error instanceof Error ? error.message : "دریافت گزارش ناموفق بود" });
       });
     return () => controller.abort();
-  }, [endpoint, request]);
+  }, [endpoint, request, revision]);
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -107,20 +108,42 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
     setRequest(previous => ({ key: previous.key + 1, from: String(fields.get("from") ?? ""), to: String(fields.get("to") ?? ""), terminalId: String(fields.get("terminalId") ?? "") }));
   }
 
-  function selectPeriod(from: string, to: string) {
+  function selectPeriod(from: string, to: string, selectedTerminal = "") {
+    setTerminalId(selectedTerminal);
     setDraft({ from, to });
-    setRequest(previous => ({ key: previous.key + 1, from, to, terminalId: "" }));
+    setRequest(previous => ({ key: previous.key + 1, from, to, terminalId: selectedTerminal }));
   }
 
-  const current = result?.key === request.key ? result : undefined;
+  const current = result?.key === request.key && result.revision === revision ? result : undefined;
   const lastReport = result && "report" in result ? result.report : undefined;
   const report = current && "report" in current ? current.report : undefined;
   const exportQuery = report ? new URLSearchParams({ from: report.from, to: report.to, format: "csv" }) : undefined;
   if (report?.terminalId) exportQuery?.set("terminalId", report.terminalId);
+  const diagnostics = <>
+        {exportQuery && <LedgerDiscrepancies key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} area={area} />}
+        {exportQuery && <CheckoutFunnel key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} />}
+  </>;
+  const downloads = exportQuery && <div className={styles.exports}>
+          <a className={layout.guideLink} href={endpoint + "?" + exportQuery} download><Icon name="download" size={18} /> CSV وصول روزانه</a>
+          <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=transactions"} download><Icon name="download" size={18} /> CSV جزئیات تراکنش‌ها (تا ۱۰۰۰ ردیف)</a>
+          <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=refunds"} download><Icon name="download" size={18} /> CSV بازگشت وجه ثبت‌شده</a>
+          {!report?.terminalId && <>
+            <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=closing"} download><Icon name="download" size={18} /> CSV جمع‌بندی بازه</a>
+            <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=settlements"} download><Icon name="download" size={18} /> CSV درخواست‌های تسویه</a>
+          </>}
+        </div>;
   return (
-    <div className={layout.workspace}>
+    <div className={area === "merchant" ? `${layout.workspace} ${styles.merchant}` : layout.workspace}>
       <section className={`${layout.panel} ${styles.control}`} aria-labelledby="pay-report-period">
         <div className={layout.sectionHead}><div><h2 id="pay-report-period">بازهٔ گزارش مالی</h2><p>تقویم شمسی · حداکثر ۹۰ روز · بر مبنای ساعت تهران</p></div></div>
+        {area === "merchant" && <div className={styles.presets} role="group" aria-label="بازه‌های سریع گزارش">
+          {[1, 7, 30, 90].map(count => {
+            const days = lastDays(count);
+            const from = days[0], to = days[days.length - 1];
+            return <button key={count} type="button" aria-pressed={!!report && report.from === from && report.to === to}
+              onClick={() => selectPeriod(from, to, terminalId)}>{count === 1 ? "امروز" : formatCount(count) + " روز اخیر"}</button>;
+          })}
+        </div>}
         <form className={terminals.length ? `${layout.filterForm} ${styles.terminalFilter}` : layout.filterForm} onSubmit={apply}>
           <Field label="از تاریخ">
             <JalaliDateInput aria-label="از تاریخ" name="from" value={draft.from ?? lastReport?.from ?? request.from} onChange={from => setDraft(previous => ({ ...previous, from }))} required />
@@ -129,7 +152,7 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
             <JalaliDateInput aria-label="تا تاریخ" name="to" value={draft.to ?? lastReport?.to ?? request.to} onChange={to => setDraft(previous => ({ ...previous, to }))} required />
           </Field>
           {terminals.length > 0 && <Field label="پایانه">
-            <select name="terminalId" aria-label="پایانه" defaultValue="">
+            <select name="terminalId" aria-label="پایانه" value={terminalId} onChange={event => setTerminalId(event.target.value)}>
               <option value="">همهٔ پایانه‌ها</option>
               {terminals.map(terminal => <option key={terminal.id} value={terminal.id}>{terminal.name}</option>)}
             </select>
@@ -139,29 +162,26 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
         {area === "admin" && <div className={s.actions}>
           <button type="button" className={s.secondary} onClick={() => { const [yesterday] = lastDays(2); selectPeriod(yesterday, yesterday); }}>تطبیق و بستن روز قبل</button>
         </div>}
-        {exportQuery && <div className={styles.exports}>
-          <a className={layout.guideLink} href={endpoint + "?" + exportQuery} download><Icon name="download" size={18} /> CSV وصول روزانه</a>
-          <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=transactions"} download><Icon name="download" size={18} /> CSV جزئیات تراکنش‌ها (تا ۱۰۰۰ ردیف)</a>
-          <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=refunds"} download><Icon name="download" size={18} /> CSV بازگشت وجه ثبت‌شده</a>
-          {!report?.terminalId && <>
-            <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=closing"} download><Icon name="download" size={18} /> CSV جمع‌بندی بازه</a>
-            <a className={layout.guideLink} href={endpoint + "?" + exportQuery + "&section=settlements"} download><Icon name="download" size={18} /> CSV درخواست‌های تسویه</a>
-          </>}
-        </div>}
+        {area === "merchant" && report && <p className={styles.scope} role="status">
+          گزارش و فایل‌ها برای <strong>{report.terminalId ? terminals.find(t => t.id === report.terminalId)?.name ?? report.terminalId : "همهٔ پایانه‌ها"}</strong> از {showDay(report.from)} تا {showDay(report.to)}
+        </p>}
+        {area === "merchant" ? exportQuery && <details className={styles.downloads}>
+          <summary><Icon name="download" size={17} />دریافت فایل‌های CSV این بازه</summary>
+          {downloads}
+        </details> : downloads}
       </section>
       {area === "admin" && <DiscrepancyCases selection={discrepancy} select={setDiscrepancy} />}
-      {area === "merchant" && <ReceivingUsage />}
+
       {!current && <p className={styles.empty} role="status">در حال دریافت گزارش…</p>}
       {current && "error" in current && <ErrorNotice error={current.error} />}
       {report && <>
-        {exportQuery && <LedgerDiscrepancies key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} area={area} />}
-        {exportQuery && <CheckoutFunnel key={exportQuery.toString()} endpoint={endpoint} query={exportQuery.toString()} />}
+        {area === "admin" && diagnostics}
         {report.dailyBank && <DailyBank key={report.dailyBank.day} data={report.dailyBank} onTrack={selection => {
           setDiscrepancy(selection);
           document.getElementById("pay-discrepancy-title")?.focus();
         }} />}
         {area === "admin" && <FinancialPeriod key={report.from + report.to} from={report.from} to={report.to} onSelect={selectPeriod} />}
-        {area === "merchant" && !report.terminalId && <MerchantPeriod key={report.from + report.to} from={report.from} to={report.to} selectRange={selectPeriod} />}
+
         <Breakdown key={report.from + report.to + report.terminalId} report={report}>
           {report.terminalId ? <p className={s.notice}>تسویه به کیف پول پذیرنده تعلق دارد. برای دیدن جمع‌بندی تسویه، «همهٔ پایانه‌ها» را انتخاب کنید.</p> : <Closing report={report} />}
         </Breakdown>
@@ -175,7 +195,12 @@ export default function FinancialReport({ area, terminals = [] }: { area: "admin
           </div> : <p className={styles.empty}>در این بازه درخواست تسویه‌ای ثبت نشده است.</p>}
           </section>
         )}
+        {area === "merchant" && <>
+          {!report.terminalId && <MerchantPeriod key={report.from + report.to} from={report.from} to={report.to} selectRange={selectPeriod} />}
+          {diagnostics}
+        </>}
       </>}
+      {area === "merchant" && <ReceivingUsage />}
       {area === "merchant" && <section className={layout.panel} aria-labelledby="pay-report-exports">
         <div className={layout.sectionHead}><div><h2 id="pay-report-exports">خروجی ردیف‌های پرداخت و تسویه</h2><p>این فایل‌ها مستقل از بازهٔ بالا هستند و هر فایل تا ۱۰۰۰ ردیف دارد.</p></div></div>
         <div className={layout.guideIndex}><a className={layout.guideLink} href="/api/pay/payments?format=csv" download>CSV فهرست پرداخت‌ها</a><a className={layout.guideLink} href="/api/pay/settlements?format=csv" download>CSV فهرست تسویه‌ها</a></div>
