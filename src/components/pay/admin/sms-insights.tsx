@@ -1,3 +1,4 @@
+import SmsConversion from './SmsConversion'
 import { useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import type { TransferSmsMessage, TransferSourceHealth } from '@/modules/billing/domain/pay-transfer-operations'
@@ -108,6 +109,7 @@ export function SmsDesk({ sources, lookup, onLookup, renderSource }: {
         {alertsOnly ? 'نمایش همهٔ منابع' : 'فقط هشدارهای رد'} ({n(alertCount)})
       </button>
     </div>}
+    {!lookup && <SmsConversion sources={group} />}
     {!lookup && group.length > 0 && <p className={s.muted}>جمع بانک یا حساب انتخابی در ۲۴ ساعت · {n(total)} پیام یکتا · {n(rejected)} رد · {n(approved)} تأیید با پیام</p>}
     <p role="status">{lookup ? visible.length ? 'پیام پیدا شد. آمار حساب همچنان برای کل بازه است.' : 'پیامی با این شناسه در نسخهٔ فعلی منابع و بازهٔ ۲۴ ساعت پیدا نشد.' :
       visible.length ? n(visible.length) + ' منبع · هشدارها و رسیدهای معطل در ابتدای فهرست' : 'منبعی با این فیلتر وجود ندارد.'}</p>

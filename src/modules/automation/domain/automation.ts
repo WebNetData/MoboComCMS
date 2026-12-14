@@ -33,6 +33,16 @@ export const TRIGGERS: TriggerDef[] = [
   { id: 'ticket.opened', label: 'تیکت تازه باز شد', group: 'پشتیبانی', kind: 'event', subject: 'ticket', description: 'تیکتی که کاربر باز کرد', fields: [...USER, { key: 'ticket_id', label: 'شمارهٔ تیکت', type: 'number' }, { key: 'department', label: 'دپارتمان', type: 'text' }, { key: 'priority', label: 'اولویت', type: 'choice', options: ['low', 'normal', 'high'] }, { key: 'subject', label: 'موضوع', type: 'text' }] },
   { id: 'ticket.waiting', label: 'تیکت بی‌پاسخ مانده', group: 'پشتیبانی', kind: 'scan', subject: 'ticket', description: 'تیکتی که آخرین پیامش از کاربر است و این‌قدر بی‌پاسخ مانده', fields: [{ key: 'ticket_id', label: 'شمارهٔ تیکت', type: 'number' }, { key: 'department', label: 'دپارتمان', type: 'text' }, { key: 'priority', label: 'اولویت', type: 'choice', options: ['low', 'normal', 'high'] }, { key: 'hours_waiting', label: 'ساعت انتظار', type: 'number' }], wait: { key: 'hours', label: 'پس از چند ساعت', min: 1, max: 720, default: 8 } },
   { id: 'ticket.answered_idle', label: 'کاربر به پاسخ تیکت جواب نداده', group: 'پشتیبانی', kind: 'scan', subject: 'ticket', description: 'تیکتی که پشتیبانی جواب داده و کاربر این‌قدر پاسخی نداده', fields: [{ key: 'ticket_id', label: 'شمارهٔ تیکت', type: 'number' }, { key: 'department', label: 'دپارتمان', type: 'text' }, { key: 'hours_waiting', label: 'ساعت سکوت', type: 'number' }], wait: { key: 'hours', label: 'پس از چند ساعت', min: 1, max: 2160, default: 72 } },
+  { id: 'report.performance', label: 'عملکرد روزانهٔ فروش و بازدید', group: 'گزارش و هشدار', kind: 'schedule', subject: 'site',
+    description: 'دو روز کامل قبلی به وقت تهران. فروش بر اساس سفارش‌های تومانی ایجادشده در روز و پرداخت‌شده تا لحظهٔ گزارش است. افت بدون مبنای معتبر محاسبه نمی‌شود.',
+    fields: [
+      { key:'revenue_drop', label:'افت فروش (درصد)', type:'number' },
+      { key:'views_drop', label:'افت بازدید (درصد)', type:'number' },
+      { key:'failed_payments', label:'تلاش پرداخت ناموفق', type:'number' },
+      { key:'orders', label:'تعداد سفارش‌های تومانی', type:'number' },
+      { key:'revenue', label:'فروش (تومان)', type:'number' },
+      { key:'views', label:'بازدید', type:'number' },
+    ], wait:{key:'hour',label:'ساعت گزارش',min:0,max:23,default:9} },
   { id: 'report.daily', label: 'گزارش روزانه', group: 'گزارش و هشدار', kind: 'schedule', subject: 'site', description: 'هر روز در ساعتی که تعیین می‌کنید (به وقت تهران)', fields: REPORT_FIELDS(), wait: { key: 'hour', label: 'ساعت ارسال', min: 0, max: 23, default: 9 } },
   { id: 'report.weekly', label: 'گزارش هفتگی', group: 'گزارش و هشدار', kind: 'schedule', subject: 'site', description: 'هر شنبه در ساعتی که تعیین می‌کنید', fields: REPORT_FIELDS(), wait: { key: 'hour', label: 'ساعت ارسال', min: 0, max: 23, default: 9 } },
 ]
@@ -44,6 +54,7 @@ export const triggerOf = (id: string) => TRIGGERS.find((trigger) => trigger.id =
 export type ActionDef = { id: string; label: string; needs?: TriggerDef['subject'][]; needsUser?: boolean; fields: Field[] }
 const MESSAGE: Field = { key: 'text', label: 'متن', type: 'text' }
 export const ACTIONS: ActionDef[] = [
+  { id:'telegram_performance',label:'گزارش ثابت به تلگرام خصوصی مدیر ذخیره‌کننده',needs:['site'],fields:[] },
   { id: 'notify_user', label: 'اعلان در حساب کاربر', needsUser: true, fields: [{ key: 'title', label: 'عنوان', type: 'text' }, MESSAGE, { key: 'href', label: 'پیوند (مسیر سایت)', type: 'text' }] },
   { id: 'email_user', label: 'ایمیل به کاربر', needsUser: true, fields: [{ key: 'subject', label: 'موضوع', type: 'text' }, MESSAGE] },
   { id: 'sms_user', label: 'پیامک به کاربر (فقط شمارهٔ تأییدشده و با رضایت)', needsUser: true, fields: [MESSAGE] },
@@ -91,6 +102,9 @@ export function normalizeRule(input: unknown): Rule {
     const row = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
     const def = actionOf(String(row.type || ''))
     if (!def) throw new AutomationError('اقدام ناشناخته است')
+    if ((def.id==='telegram_performance') !== (trigger.id==='report.performance') ||
+        (trigger.id==='report.performance' && (raw.actions as unknown[]).length!==1))
+      throw new AutomationError('گزارش عملکرد فقط یک اقدام ثابت تلگرام دارد')
     if (def.needs && !def.needs.includes(trigger.subject)) throw new AutomationError(`«${def.label}» با رویداد «${trigger.label}» جور نیست`)
     if (def.needsUser && !trigger.fields.some((field) => field.key === 'user_name')) throw new AutomationError(`«${def.label}» کاربری می‌خواهد و رویداد «${trigger.label}» کاربر ندارد`)
     const given = (row.params && typeof row.params === 'object' ? row.params : {}) as Record<string, unknown>
@@ -136,10 +150,21 @@ function checkAction(def: ActionDef, params: Record<string, string>) {
 }
 
 /** Whether the facts of an event meet the rule's conditions. */
-export function conditionsHold(conditions: Condition[], logic: 'all' | 'any', facts: Facts): boolean {
+function reportNumber(value:unknown) {
+  if(value==null) return NaN
+  const raw=String(value).trim().replace(/[۰-۹٠-٩]/g,digit=>String(digit.charCodeAt(0)%16)).replace('٫','.')
+  return /^-?(?:\d+|\d{1,3}(?:[,٬]\d{3})+)(?:\.\d+)?$/.test(raw)?Number(raw.replace(/[,٬]/g,'')):NaN
+}
+
+export function conditionsHold(conditions: Condition[], logic: 'all' | 'any', facts: Facts, trigger?:string): boolean {
   if (!conditions.length) return true
   const test = (condition: Condition) => {
     const have = facts[condition.field]
+    if (trigger?.startsWith('report.') && condition.op !== 'contains') {
+      const a=reportNumber(have), b=reportNumber(condition.value)
+      if(!Number.isFinite(a)||!Number.isFinite(b)) return false
+      return condition.op==='gte'?a>=b:condition.op==='lte'?a<=b:condition.op==='neq'?a!==b:a===b
+    }
     const as = String(have ?? '').trim().toLowerCase(), want = condition.value.trim().toLowerCase()
     switch (condition.op) {
       case 'eq': return as === want
@@ -182,5 +207,11 @@ export const RECIPES: { id: string; name: string; description: string; rule: Omi
   { id: 'ticket-sla', name: 'هشدار تیکت بی‌پاسخ', description: 'تیکتی که ۸ ساعت بی‌پاسخ مانده', rule: { name: 'هشدار تیکت بی‌پاسخ', description: '', enabled: true, trigger: 'ticket.waiting', wait: 8, conditions: [], logic: 'all', cooldownHours: 24, actions: [{ type: 'notify_staff', params: { to: 'support', title: 'تیکت #{ticket_id} ({department}) {hours_waiting} ساعت بی‌پاسخ مانده', text: '' } }] } },
   { id: 'ticket-close', name: 'بستن خودکار تیکت پاسخ‌داده', description: 'اگر کاربر ۷۲ ساعت به پاسخ پشتیبانی جواب ندهد', rule: { name: 'بستن خودکار تیکت', description: '', enabled: true, trigger: 'ticket.answered_idle', wait: 72, conditions: [], logic: 'all', cooldownHours: 0, actions: [{ type: 'close_ticket', params: { text: 'چون پاسخی دریافت نشد، این تیکت بسته شد. هر وقت لازم بود، پاسخ بدهید تا دوباره باز شود.' } }] } },
   { id: 'stock', name: 'هشدار موجودی کم', description: 'به مدیران و شماره‌های مدیر', rule: { name: 'هشدار موجودی کم', description: '', enabled: true, trigger: 'stock.low', wait: 0, conditions: [], logic: 'all', cooldownHours: 24, actions: [{ type: 'notify_staff', params: { to: 'managers', title: 'موجودی «{product_name}» به {stock} رسید', text: '' } }] } },
+  { id:'performance',name:'گزارش روزانهٔ تلگرام',description:'هر روز ساعت ۹ برای تلگرام خصوصی خودم، فقط با فعال‌سازی صریح',rule:{
+    name:'عملکرد روزانه',description:'',trigger:'report.performance',enabled:false,wait:9,conditions:[],logic:'all',cooldownHours:0,actions:[{type:'telegram_performance',params:{}}] } },
+  { id:'performance-alert',name:'هشدار افت فروش یا بازدید',description:'افت دست‌کم ۲۰ درصد یا ۵ پرداخت ناموفق در روز گذشته',rule:{
+    name:'هشدار روزانهٔ عملکرد',description:'',trigger:'report.performance',enabled:false,wait:9,logic:'any',cooldownHours:0,
+    conditions:[{field:'revenue_drop',op:'gte',value:'20'},{field:'views_drop',op:'gte',value:'20'},{field:'failed_payments',op:'gte',value:'5'}],
+    actions:[{type:'telegram_performance',params:{}}] } },
   { id: 'daily', name: 'گزارش روزانه به مدیر', description: 'هر روز ساعت ۹ صبح', rule: { name: 'گزارش روزانه', description: '', enabled: true, trigger: 'report.daily', wait: 9, conditions: [], logic: 'all', cooldownHours: 0, actions: [{ type: 'notify_staff', params: { to: 'managers', title: 'گزارش دیروز: {orders} سفارش، {revenue} تومان فروش', text: '{new_users} کاربر تازه · {form_requests} درخواست فرم · {open_tickets} تیکت باز · {waiting_requests} درخواست منتظر کارشناس' } }] } },
 ]

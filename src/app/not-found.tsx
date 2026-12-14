@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'صفحه پیدا نشد', robots: {
 export default async function NotFound() {
   const fa = (await getServerLocale()) === 'fa'
   const [searchOn, storeOn] = await Promise.all([isModuleEnabled('search'), isModuleEnabled('store')])
-  return <><SiteHeader theme={await getServerTheme()}/><ThemeFrame type="not-found" locale={fa ? 'fa' : 'en'} context={{ route: 'not-found' }} values={{ title: fa ? 'صفحه پیدا نشد' : 'Page not found' }}><SiteFeedback
+  return <><span hidden data-mobocom-missing-page="" /><SiteHeader theme={await getServerTheme()}/><ThemeFrame type="not-found" locale={fa ? 'fa' : 'en'} context={{ route: 'not-found' }} values={{ title: fa ? 'صفحه پیدا نشد' : 'Page not found' }}><SiteFeedback
     label={fa ? '۴۰۴ · صفحه پیدا نشد' : '404 · Page not found'} icon="globe"
     title={fa ? 'این مسیر به جایی نمی‌رسد.' : 'This route leads off the map.'}
     description={fa ? 'ممکن است آدرس تغییر کرده باشد یا این صفحه دیگر منتشر نباشد. از خانه ادامه دهید یا محتوای موردنظر را جست‌وجو کنید.' : 'This page may have moved or is no longer published. Continue from home or search for what you need.'}

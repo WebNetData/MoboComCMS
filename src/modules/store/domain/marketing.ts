@@ -42,6 +42,7 @@ export type LoyaltySettings = {
   pointValueToman: number
   minRedeem: number
   signupBonus: number
+  dailyBonus: number
   reviewBonus: number
   tiers: Tier[]
   /** Orders paid before this moment never earn (set when the club is switched on). */
@@ -55,7 +56,7 @@ export const DEFAULT_TIERS: Tier[] = [
   { id: 'diamond', name: 'الماس', minLifetime: 6000, multiplier: 2, color: '#5b8def', perks: 'امتیاز دوبرابر' },
 ]
 
-export const DEFAULT_LOYALTY: LoyaltySettings = { enabled: false, earnPoints: 1, earnStepToman: 10_000, pointValueToman: 100, minRedeem: 100, signupBonus: 0, reviewBonus: 0, tiers: DEFAULT_TIERS, since: '' }
+export const DEFAULT_LOYALTY: LoyaltySettings = { enabled: false, earnPoints: 1, earnStepToman: 10_000, pointValueToman: 100, minRedeem: 100, signupBonus: 0, dailyBonus: 0, reviewBonus: 0, tiers: DEFAULT_TIERS, since: '' }
 
 export function normalizeLoyalty(input: unknown): LoyaltySettings {
   const raw = input && typeof input === 'object' ? input as Record<string, unknown> : {}
@@ -76,6 +77,7 @@ export function normalizeLoyalty(input: unknown): LoyaltySettings {
     pointValueToman: int(raw.pointValueToman, DEFAULT_LOYALTY.pointValueToman, 0, 1_000_000),
     minRedeem: int(raw.minRedeem, DEFAULT_LOYALTY.minRedeem, 1, 10_000_000),
     signupBonus: int(raw.signupBonus, 0, 0, 100_000),
+    dailyBonus: int(raw.dailyBonus, 0, 0, 1000),
     reviewBonus: int(raw.reviewBonus, 0, 0, 100_000),
     tiers: tiers.length ? tiers : DEFAULT_TIERS,
     since: typeof raw.since === 'string' && !Number.isNaN(Date.parse(raw.since)) ? raw.since : '',
@@ -90,7 +92,7 @@ export function tierFor(settings: LoyaltySettings, lifetime: number): { tier: Ti
 }
 
 /** Points for a paid amount at a tier (whole points, rounded down). */
-export function pointsFor(settings: LoyaltySettings, toman: bigint, multiplier = 1): number {
+export function pointsFor(settings: Pick<LoyaltySettings, 'earnStepToman' | 'earnPoints'>, toman: bigint, multiplier = 1): number {
   if (!settings.earnPoints || toman <= 0n) return 0
   const steps = Number(toman / BigInt(settings.earnStepToman))
   return Math.floor(steps * settings.earnPoints * multiplier)

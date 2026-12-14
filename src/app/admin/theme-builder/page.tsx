@@ -1,5 +1,7 @@
 'use client'
 
+import TemplateProbe from './TemplateProbe'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -140,6 +142,7 @@ export default function ThemeBuilderPage() {
 
     {error && <p role="alert" className="tb-alert">{error}</p>}
 
+    {data && <TemplateProbe templates={templates} postCategories={data.postCategories} productCategories={data.productCategories} fa={fa} />}
     <section className="tb-overview" aria-label={L('What your site uses now', 'وضعیت فعلی سایت')}>
       {overview.map((item) => <div className={`tb-overview-card${item.empty ? ' is-default' : ''}`} key={item.label}>
         <small>{item.label}</small>

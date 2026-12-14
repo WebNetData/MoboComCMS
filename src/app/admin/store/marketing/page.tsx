@@ -1,5 +1,7 @@
 'use client'
 
+import RecoveryPlan from './RecoveryPlan'
+
 import Link from '@/components/AppLink'
 import { useState, type FormEvent } from 'react'
 import { Notice, Pager, StoreShell, fa, faDate, send, useJson } from '../shared'
@@ -119,6 +121,7 @@ function Carts() {
   if (sort === 'oldest') carts.sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
   if (sort === 'items') carts.sort((a, b) => b.items - a.items)
   return <>
+    <RecoveryPlan settings={data.settings} carts={carts} />
     <Kpis items={[['یادآوری ۳۰ روز', fa(data.reminders30)], ['سبدهای بازگشته', fa(data.recovered30), `نرخ بازگشت ${fa(rate)}٪`], ['سفارش پرداخت‌شده', fa(data.recoveredPaid30)], ['فروش بازگردانده', toman(data.recoveredValue30)]]} />
     <div className="sa-cols sa-cols-wide">
       <section className="sa-card sa-table-wrap">
@@ -278,7 +281,7 @@ function Gifts() {
 // ------------------------------------------------------------------ customer club
 
 type TierRow = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
-type LoyaltySettings = { enabled: boolean; earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number; tiers: TierRow[]; since: string }
+type LoyaltySettings = { enabled: boolean; earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number; dailyBonus:number; tiers: TierRow[]; since: string }
 type ClubData = { settings: LoyaltySettings; members: number; outstanding: number; lifetime: number; outstandingValue: number; tiers: (TierRow & { count: number })[]; top: { userId: number; name: string; balance: number; lifetime: number; tier: string }[]; recent: { id: number; userId: number; name: string; points: number; kind: string; note: string; createdAt: string }[]; ledger: { page: number; pages: number; total: number } }
 
 function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: () => void }) {
@@ -307,6 +310,10 @@ function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: 
       <label className="sa-field"><span>هدیهٔ عضویت (امتیاز)</span><input className="input num" type="number" min={0} {...num('signupBonus')} /></label>
       <label className="sa-field"><span>امتیاز نظر تأییدشده</span><input className="input num" type="number" min={0} {...num('reviewBonus')} /></label>
     </div>
+    <label className="sa-field"><span>هدیهٔ بازدید روزانه برای اعضای دارای سابقهٔ امتیاز خرید</span>
+      <input className="input num" type="number" min={0} max={1000} {...num('dailyBonus')} />
+      <small>صفر یعنی خاموش. هر حساب با درخواست خودش یک بار در روز به وقت تهران پاداش می‌گیرد. ارزش هر پاداش {toman(form.dailyBonus*form.pointValueToman)} است.</small>
+    </label>
     <p className="sa-hint">مثال: {fa(form.earnPoints)} امتیاز برای هر {fa(form.earnStepToman)} تومان یعنی خرید ۱ میلیون تومانی = {fa(Math.floor(1_000_000 / Math.max(1, form.earnStepToman)) * form.earnPoints)} امتیاز ≈ {toman(Math.floor(1_000_000 / Math.max(1, form.earnStepToman)) * form.earnPoints * form.pointValueToman)} اعتبار ({fa(Math.round((form.earnPoints * form.pointValueToman / Math.max(1, form.earnStepToman)) * 1000) / 10)}٪ بازگشت).</p>
     <fieldset className="sa-fieldset">
       <legend>سطح‌ها</legend>

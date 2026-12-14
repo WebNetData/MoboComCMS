@@ -1,3 +1,4 @@
+import PersonalShelf from './PersonalShelf'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import Link from '@/components/AppLink'
@@ -84,7 +85,10 @@ export default async function LibraryPage() {
       <header className="ud-card-head"><h2 id="lb-suggestions-title">{fa ? 'پیشنهادهای شما' : 'For you'}</h2><Link href="/dashboard/profile">{fa ? 'تنظیمات' : 'Settings'}</Link></header>
       {!suggestions.available ? <p className="ud-muted">{fa ? 'پیشنهادهای شخصی در حال حاضر از سوی مدیر سایت غیرفعال‌اند.' : 'Personal suggestions are currently disabled by the site administrator.'}</p>
         : !suggestions.enabled ? <p className="ud-muted">{fa ? 'پیشنهادهای شخصی خاموش‌اند. اگر مایلید، در تنظیمات حساب استفاده از علاقه‌مندی‌ها و بازدیدهای اخیر را فعال کنید.' : 'Personal suggestions are off. You can enable use of favorites and recent views in account settings.'}</p>
-        : suggestions.items.length ? <ul className="ulib-items">{suggestions.items.map(({ item, sourceTitle, sourceKind, reason }) => <li key={`${item.type}:${item.id}`}><Link href={item.url}>{item.image ? <img src={item.image} alt="" loading="lazy" /> : <span className="ulib-noart" aria-hidden="true">{ITEM_LABEL[item.type].icon}</span>}<span><b>{item.title}</b><small>{fa ? `${sourceKind === 'listen' ? `چون به «${sourceTitle}» گوش داده‌اید` : `${sourceKind === 'follow' ? 'بر اساس دنبال‌کردن' : sourceKind === 'favorite' ? 'بر اساس علاقه‌مندی به' : sourceKind === 'rated' ? 'چون امتیاز بالایی دادید به' : 'بر اساس بازدید'} «${sourceTitle}»`} · ${reason}` : sourceKind === 'follow' ? `From followed creator “${sourceTitle}”` : sourceKind === 'rated' ? `Because you rated “${sourceTitle}” highly` : sourceKind === 'listen' ? `Because you listen to “${sourceTitle}”` : `Similar to “${sourceTitle}”`}</small></span></Link></li>)}</ul>
+        : suggestions.items.length ? <PersonalShelf fa={fa} entries={suggestions.items.map(({item, sourceTitle, sourceKind, reason})=>({
+            key:item.type+":"+item.id, kind:sourceKind, title:item.title,
+            node:<Link href={item.url}>{item.image ? <img src={item.image} alt="" loading="lazy" /> : <span className="ulib-noart" aria-hidden="true">{ITEM_LABEL[item.type].icon}</span>}<span><b>{item.title}</b><small>{fa ? `${sourceKind === 'listen' ? `چون به «${sourceTitle}» گوش داده‌اید` : `${sourceKind === 'follow' ? 'بر اساس دنبال‌کردن' : sourceKind === 'favorite' ? 'بر اساس علاقه‌مندی به' : sourceKind === 'rated' ? 'چون امتیاز بالایی دادید به' : 'بر اساس بازدید'} «${sourceTitle}»`} · ${reason}` : sourceKind === 'follow' ? `From followed creator “${sourceTitle}”` : sourceKind === 'rated' ? `Because you rated “${sourceTitle}” highly` : sourceKind === 'listen' ? `Because you listen to “${sourceTitle}”` : `Similar to “${sourceTitle}”`}</small></span></Link>,
+          }))} />
           : <p className="ud-muted">{fa ? 'با ذخیره یا دیدن محتوا و دنبال‌کردن هنرمندان یا استودیوها، پیشنهادهای مرتبط اینجا نمایش داده می‌شوند.' : 'Save or view content, or follow artists and studios, to see suggestions here.'}</p>}
     </section>
     {lists.length > 0 && <section className="ud-card" aria-labelledby="lb-lists-title"><header className="ud-card-head"><h2 id="lb-lists-title">{fa ? 'همهٔ فهرست‌های من' : 'All my lists'}</h2></header>

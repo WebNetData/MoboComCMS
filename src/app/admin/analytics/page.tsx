@@ -17,7 +17,7 @@ type Data = {
   storeFunnel: { productPageViews: number; cartEvents: number; checkoutEvents: number; paidInvoices: number }
   summary: { visitors: number; views: number; pagesPerVisit: number; visitorsChange: number | null; viewsChange: number | null; sales: number; salesChange: number | null; revenue: string[]; signups: number; signupsChange: number | null; downloads: number; downloadsChange: number | null; reviews: number; favorites: number; pushSubscribers: number }
   series: Point[]; pages: { path: string; title: string; views: number }[]
-  sources: Top[]; devices: Top[]; browsers: Top[]; os: Top[]; landing: Top[]; searches: Top[]; emptySearches: Top[]
+  sources: Top[]; devices: Top[]; browsers: Top[]; os: Top[]; landing: Top[]; searches: Top[]; emptySearches: Top[]; missingPages?: Top[]
 }
 type Metric = 'visitors' | 'views' | 'sales' | 'signups' | 'downloads'
 
@@ -115,6 +115,7 @@ export default function AdminAnalyticsPage() {
         <TopList title="دستگاه" rows={data.devices} render={(value) => DEVICE[value] || value} />
         <TopList title="مرورگر" rows={data.browsers} />
         <TopList title="سیستم‌عامل" rows={data.os} />
+        <TopList title="صفحه‌های پیدانشده · گزارش مرورگر" rows={data.missingPages ?? []} render={value=><bdi dir="ltr">{value}</bdi>} />
         <TopList title="صفحهٔ ورود" rows={data.landing} render={(value) => <span dir="ltr">{value}</span>} />
         <TopList title="جست‌وجوهای پرتکرار" rows={data.searches} render={(value) => <Link href={`/search?q=${encodeURIComponent(value)}`} target="_blank">{value}</Link>} />
         <section className="card an-list is-warn">

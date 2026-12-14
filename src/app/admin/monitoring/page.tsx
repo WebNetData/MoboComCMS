@@ -1,5 +1,7 @@
 'use client'
 
+import Hotspots from './Hotspots'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Notice, fa } from '../store/shared'
 import Link from '@/components/AppLink'
@@ -119,6 +121,7 @@ export default function Monitoring() {
     {loadError && <Notice tone="error">به‌روزرسانی ناموفق بود؛ اطلاعات زیر مربوط به {clock(data.now)} است. <button type="button" className="sa-link" onClick={() => void load()}>تلاش دوباره</button></Notice>}
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
+    <Hotspots runtime={data.runtime} />
     <section className="sa-card" aria-labelledby="monitoring-actions-title">
       <header className="sa-card-head"><h2 id="monitoring-actions-title">سلامت عملیاتی و اقدام‌های لازم</h2><small className="sa-sub">آخرین دریافت: {clock(data.now)}</small></header>
       <ul className="mo-checks">

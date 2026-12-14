@@ -1,3 +1,4 @@
+import { dailyPerformance, telegramPerformance } from './daily-performance'
 import { automationAvailable, assertAutomationAvailable } from '@/modules/automation/server/availability'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -34,18 +35,23 @@ export function ruleOf(row: { id: number; name: string; description: string; ena
   return { id: row.id, name: row.name, description: row.description, enabled: row.enabled, trigger: row.trigger, wait: row.wait, conditions: parse(row.conditions, []), logic: row.logic === 'any' ? 'any' : 'all', actions: parse(row.actions, []), cooldownHours: row.cooldownHours }
 }
 
-export async function saveRule(input: unknown) {
+export async function saveRule(input: unknown, fullAdminId?:number) {
   await assertAutomationAvailable()
   const rule = normalizeRule(input)
+  if(rule.trigger==='report.performance'){
+    if(!fullAdminId) throw new AutomationError('دسترسی مدیر کامل لازم است',403)
+    rule.actions[0].params={owner:String(fullAdminId)}
+  }
   const data = { name: rule.name, description: rule.description, enabled: rule.enabled, trigger: rule.trigger, wait: rule.wait, conditions: JSON.stringify(rule.conditions), logic: rule.logic, actions: JSON.stringify(rule.actions), cooldownHours: rule.cooldownHours }
-  const row = rule.id ? await db.automationRule.update({ where: { id: rule.id }, data }) : await db.automationRule.create({ data })
+  const row = rule.id ? await db.automationRule.update({ where: { id: rule.id, ...(!fullAdminId ? { trigger: {not:'report.performance'} } : {}) }, data }) : await db.automationRule.create({ data })
   enabledTriggers = null
   return ruleOf(row)
 }
 
-export async function deleteRule(id: number) {
+export async function deleteRule(id: number, fullAdminId?: number) {
   await assertAutomationAvailable()
-  await db.automationRule.delete({ where: { id } }).catch(() => undefined)
+  const result = await db.automationRule.deleteMany({ where: { id, ...(!fullAdminId ? {trigger:{not:'report.performance'}} : {}) } })
+  if (!result.count) throw new AutomationError('قانون پیدا نشد', 404)
   enabledTriggers = null
 }
 
@@ -55,9 +61,9 @@ export async function listRules() {
   return rows.map((row) => ({ ...ruleOf(row), runCount: row.runCount, lastRunAt: row.lastRunAt?.toISOString() || null }))
 }
 
-export async function recentRuns(ruleId?: number, take = 60) {
+export async function recentRuns(ruleId?: number, take = 60, performance = true) {
   await assertAutomationAvailable()
-  const rows = await db.automationRun.findMany({ where: ruleId ? { ruleId } : {}, orderBy: { id: 'desc' }, take, include: { rule: { select: { name: true } } } })
+  const rows = await db.automationRun.findMany({ where: { ...(ruleId ? {ruleId}:{}), ...(!performance?{rule:{trigger:{not:'report.performance'}}}:{}) }, orderBy: { id: 'desc' }, take, include: { rule: { select: { name: true } } } })
   return rows.map((row) => ({ id: row.id, ruleId: row.ruleId, rule: row.rule.name, subject: row.subjectKey, status: row.status, detail: row.detail, at: row.createdAt.toISOString() }))
 }
 
@@ -120,9 +126,22 @@ async function assertEventLease(lease: EventLease, beginEffect = false) {
 async function runRule(rule: Rule, trigger: TriggerDef, subject: Subject, now = new Date(), eventLease?: EventLease): Promise<boolean> {
   if (!await automationAvailable() || !await triggerAvailable(rule.trigger)) return false
   const facts = { ...(await siteFacts()), ...(await userFacts(subject.userId)), ...subject.facts }
-  if (!conditionsHold(rule.conditions, rule.logic, facts)) return false
+  if (!conditionsHold(rule.conditions, rule.logic, facts, rule.trigger)) return false
   const last = await db.automationRun.findFirst({ where: { ruleId: rule.id!, subjectKey: subject.key }, orderBy: { id: 'desc' }, select: { createdAt: true } })
   if (!mayRunAgain(last?.createdAt || null, rule.cooldownHours, trigger.kind, now)) return false
+  if(rule.trigger==='report.performance'){
+    if(eventLease || trigger.kind!=='schedule') return false
+    const current=await db.automationRule.findFirst({
+      where:{id:rule.id!,trigger:rule.trigger,enabled:true,actions:JSON.stringify(rule.actions),conditions:JSON.stringify(rule.conditions),logic:rule.logic,wait:rule.wait},
+      select:{id:true},
+    })
+    if(!current) return false
+    // Reserve before external delivery. A timeout is ambiguous and must never replay.
+    const claim=await db.automationEvent.createMany({data:[{
+      name:rule.trigger,subjectKey:subject.key,dedupeKey:'performance:'+rule.id+':'+subject.key,processedAt:now,
+    }],skipDuplicates:true})
+    if(claim.count!==1) return false
+  }
   const results: string[] = []
   let failed = 0
   for (const [index, action] of rule.actions.entries()) {
@@ -170,6 +189,10 @@ async function runAction(rule: Rule, action: Action, index: number, subject: Sub
   const stamp = `auto:${rule.id}:${subject.key}:${index}:${Date.now().toString(36)}`
   const href = (value: string) => (value && /^\/(?!\/)/.test(value) ? value : '/dashboard')
   switch (action.type) {
+    case 'telegram_performance': {
+      if(rule.trigger!=='report.performance') throw new AutomationError('رویداد گزارش نامعتبر است')
+      return telegramPerformance(p.owner,facts)
+    }
     case 'notify_user': {
       if (!subject.userId) throw new AutomationError('کاربری ندارد')
       await createInboxEvent({ userId: subject.userId, kind: 'AUTOMATION', dedupeKey: stamp, titleFa: say(p.title).slice(0, 200), titleEn: '', bodyFa: say(p.text).slice(0, 500), bodyEn: '', href: href(p.href) })
@@ -353,6 +376,13 @@ async function subjectsFor(rule: Rule, now: Date): Promise<Subject[]> {
       const rows = await db.ticket.findMany({ where: { status: 'PENDING', lastStaffAt: { lt: hoursAgo(wait, now) } }, select: { id: true, userId: true, department: true, lastCustomerAt: true, lastStaffAt: true }, take: 300 })
       return rows.filter((row) => !row.lastCustomerAt || (row.lastStaffAt && row.lastCustomerAt < row.lastStaffAt)).map((row) => ({ key: `ticket:${row.id}:${row.lastStaffAt!.getTime()}`, userId: row.userId, facts: { ticket_id: row.id, department: row.department, hours_waiting: Math.floor((now.getTime() - row.lastStaffAt!.getTime()) / 3_600_000) } }))
     }
+    case 'report.performance': {
+      const clock=tehran(now)
+      if(clock.hour!==wait) return []
+      const key='site:performance:'+clock.day
+      if(await db.automationEvent.findUnique({where:{dedupeKey:'performance:'+rule.id+':'+key},select:{id:true}})) return []
+      return [{key,userId:null,facts:await dailyPerformance(clock.day)}]
+    }
     case 'report.daily':
     case 'report.weekly': {
       const clock = tehran(now)
@@ -448,15 +478,15 @@ export async function previewRule(input: unknown, now = new Date()) {
     const matches = []
     for (const event of recent) {
       const facts = { ...(await siteFacts()), ...(await userFacts(event.userId)), ...parse<Facts>(event.payload, {}) }
-      if (conditionsHold(rule.conditions, rule.logic, facts)) matches.push({ subject: event.subjectKey, facts })
+      if (conditionsHold(rule.conditions, rule.logic, facts, rule.trigger)) matches.push({ subject: event.subjectKey, facts })
     }
     return { kind: trigger.kind, found: matches.length, sample: matches.slice(0, 5), note: recent.length ? '' : 'هنوز رویدادی از این نوع ثبت نشده است (رویدادها از وقتی قانونی برایشان فعال است ثبت می‌شوند).' }
   }
-  const subjects = trigger.kind === 'schedule' ? [{ key: 'site', userId: null, facts: await reportFacts(new Date(now.getTime() - (rule.trigger === 'report.weekly' ? 7 : 1) * 86_400_000), now) }] : await subjectsFor(rule, now)
+  const subjects = rule.trigger==='report.performance' ? [{key:'site',userId:null,facts:await dailyPerformance(tehran(now).day)}] : trigger.kind === 'schedule' ? [{ key: 'site', userId: null, facts: await reportFacts(new Date(now.getTime() - (rule.trigger === 'report.weekly' ? 7 : 1) * 86_400_000), now) }] : await subjectsFor(rule, now)
   const matches = []
   for (const subject of subjects) {
     const facts = { ...(await siteFacts()), ...(await userFacts(subject.userId)), ...subject.facts }
-    if (conditionsHold(rule.conditions, rule.logic, facts)) matches.push({ subject: subject.key, facts })
+    if (conditionsHold(rule.conditions, rule.logic, facts, rule.trigger)) matches.push({ subject: subject.key, facts })
   }
   return { kind: trigger.kind, found: matches.length, sample: matches.slice(0, 5), note: '' }
 }

@@ -86,10 +86,26 @@ async function main() {
     assert.equal((await db.giftCard.findUniqueOrThrow({ where: { id: direct.id } })).status, 'ACTIVE')
     assert.equal((await db.loyaltyAccount.findUniqueOrThrow({ where: { userId } })).balance, 12)
     assert.equal(await db.cartReminder.count({ where: { cartId: cart.id } }), 0)
-    console.log('Marketing desks: scoped stock, multi-currency estimates, stable gift and loyalty filters, balances and states preserved')
+    const settings = { enabled:false, dailyBonus:9 }
+    const clubLoader = require('./connected-source-loader.cjs')({
+      '@/platform/database/prisma': { db },
+      '@/modules/store/server/marketing/core': {getLoyaltySettings:async()=>settings},
+    })
+    const {claimDailyVisit} = clubLoader('src/modules/store/server/marketing/customer-club.ts')
+    await assert.rejects(claimDailyVisit(userId))
+    settings.enabled=true
+    await assert.rejects(claimDailyVisit(userId))
+    await db.loyaltyEntry.create({data:{userId,kind:'EARN_ORDER',points:1,orderId:userId,idempotencyKey:stamp+'-purchase'}})
+    const visits=await Promise.all(Array.from({length:8},()=>claimDailyVisit(userId)))
+    assert.equal(visits.filter(item=>item.claimed).length,1)
+    assert.equal(visits.reduce((sum,item)=>sum+item.points,0),9)
+    assert.equal((await db.loyaltyAccount.findUniqueOrThrow({where:{userId}})).balance,21)
+    assert.equal((await claimDailyVisit(userId)).claimed,false)
+    console.log('Marketing desks: scoped stock, multi-currency estimates, stable gift and loyalty filters, daily bonus concurrency.')
   } finally {
     await db.loyaltyEntry.deleteMany({ where: { idempotencyKey: { startsWith: stamp + '-' } } })
     if (userId) {
+      await db.loyaltyEntry.deleteMany({where:{userId,idempotencyKey:{startsWith:'visit:'+userId+':'}}})
       await db.stockAlert.deleteMany({ where: { userId, productId } })
       await db.loyaltyAccount.deleteMany({ where: { userId } })
       await db.cart.deleteMany({ where: { userId, token: stamp } })

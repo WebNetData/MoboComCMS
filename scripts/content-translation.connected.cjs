@@ -38,9 +38,11 @@ const mocks = {
 const load = require('./connected-source-loader.cjs')(mocks)
 const audit = load('src/platform/audit/server.ts')
 let failPublicationAudit = false
+let failDraftAudit = false
 mocks['@/platform/audit/server'] = {
   ...audit,
   auditAdminStrict(input, tx) {
+    if (failDraftAudit && input.action === 'content.translation.machine') throw new Error('injected draft audit failure')
     if (failPublicationAudit && input.action === 'content.translation.publish') throw new Error('injected audit failure')
     return audit.auditAdminStrict(input, tx)
   },
@@ -115,6 +117,12 @@ async function main() {
     await batchList(batchSearch, author, 403)
     await batchList(batchSearch + '&after=-1', manager, 400)
     const seoList = batchSearch + '&view=published'
+    const coverageList = batchSearch + '&view=coverage'
+    await batchList(coverageList, author, 403)
+    const initial = await batchList(coverageList)
+    assert.equal(initial.total, 1)
+    assert.equal(initial.counts.find(row => row.code === 'es').missing, 1)
+    assert.equal((await batchList(coverageList + '&after=' + page.id)).total, 0)
     await batchList(seoList, author, 403)
     const queue = await batchList()
     assert.equal(queue.freeReady, false)
@@ -148,10 +156,17 @@ async function main() {
     await send('pages', page, operator, 'POST', auto, 403, 'es')
     assert.equal(freeCalls, 1)
     await configure('en,es', true)
+    failDraftAudit = true
+    try {
+      await send('pages', page, manager, 'POST', auto, 500, 'es')
+    } finally { failDraftAudit = false }
+    assert.equal(freeCalls, 2)
     const spanish = await send('pages', page, manager, 'POST', auto, 200, 'es')
+    assert.equal(freeCalls, 2, 'validated batch was reused after rollback')
     assert.equal((await published.publishedIndexes()).es, undefined)
     assert.equal(spanish.publishedAt, null)
     assert.deepEqual((await batchList(seoList)).items, [], 'review drafts must not appear as public URLs')
+    assert.equal((await batchList(coverageList)).counts.find(row => row.code === 'es').unpublished, 1)
     assert.equal((await batchList()).items.length, 0)
     assert.deepEqual((await batchList(batchSearch + '&view=review')).items.map(item => item.id), [page.id])
     await send('pages', page, manager, 'POST', batchBody, 409, 'es')
@@ -187,6 +202,9 @@ async function main() {
     assert.ok(!(await sitemap()).some(item => new URL(item.url).pathname === spanishPath))
     await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: spanish.updatedAt, sourceVersion: spanish.sourceVersion }, 200, 'es')
     const liveSeo = await batchList(seoList)
+    const coverageReport = await batchList(coverageList)
+    assert.equal(coverageReport.counts.find(row => row.code === 'es').live, 1)
+    assert.equal(new Set(coverageReport.counts.map(row => row.code)).size, coverageReport.counts.length)
     assert.equal(liveSeo.freeReady, false)
     assert.equal(liveSeo.items[0].publication.path, spanishPath)
     assert.equal(liveSeo.items[0].publication.sourceChanged, false)

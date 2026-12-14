@@ -1,16 +1,20 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import ClubGoals from './ClubGoals'
+import { latinDigits } from '@/shared/text/digits'
 import Link from '@/components/AppLink'
 
 type Tier = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
 type Club = {
+  daily?: {eligible:boolean;claimed:boolean;points:number}|null
   enabled: boolean; balance: number; lifetime: number; tier: Tier; next: Tier | null; toNext: number; tiers: Tier[]; balanceValue: number
   rules: { earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number }
   history: { id: number; points: number; kind: string; note: string; createdAt: string }[]
 }
 
-const fa = (value: number) => value.toLocaleString('fa-IR')
+const format = new Intl.NumberFormat('fa-IR')
+const fa = (value: number) => format.format(value)
 const KIND: Record<string, string> = { EARN_ORDER: 'خرید', REVERSE_ORDER: 'برگشت خرید', REDEEM: 'تبدیل به اعتبار', ADMIN: 'تنظیم مدیر', BONUS: 'هدیه' }
 
 export default function CustomerClub() {
@@ -25,6 +29,19 @@ export default function CustomerClub() {
     if (response?.ok) { setData(body); setError('') } else setError(body?.error || 'بارگذاری نشد')
   }, [])
   useEffect(() => { void load() }, [load])
+
+  const [dailyMessage,setDailyMessage]=useState('')
+  async function claimVisit() {
+    if(busy) return
+    setBusy(true)
+    try {
+      const response=await fetch('/api/store/club',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'daily'})})
+      const result=await response.json()
+      setDailyMessage(response.ok?(result.claimed?fa(result.points)+' امتیاز ثبت شد.':'پاداش امروز قبلاً ثبت شده است.'):result.error || 'دریافت پاداش ممکن نشد.')
+      if(response.ok) await load()
+    } catch {setDailyMessage('نتیجه مشخص نیست. برای بررسی، صفحه را تازه کنید.')}
+    finally {setBusy(false)}
+  }
 
   async function redeem(event: FormEvent) {
     event.preventDefault()
@@ -55,12 +72,21 @@ export default function CustomerClub() {
       </div>
     </section>
 
+    {data.daily && <section className="card lc-redeem">
+      <h2>مأموریت امروز · بازدید باشگاه</h2>
+      <p>برای اعضای دارای سابقهٔ امتیاز خرید، یک‌بار در روز به وقت تهران</p>
+      <button type="button" className="btn btn-primary" disabled={busy||!data.daily.eligible||data.daily.claimed} onClick={()=>void claimVisit()}>
+        {data.daily.claimed?'پاداش امروز ثبت شد':data.daily.eligible?'دریافت '+fa(data.daily.points)+' امتیاز':'پس از کسب امتیاز خرید فعال می‌شود'}
+      </button>
+      <p role="status">{dailyMessage}</p>
+    </section>}
+    <ClubGoals rules={data.rules} multiplier={data.tier.multiplier} balance={data.balance} toNext={data.toNext} />
     <div className="lc-grid">
       <form className="card lc-redeem" onSubmit={redeem}>
         <h2>تبدیل امتیاز به اعتبار</h2>
         <p className="muted">هر امتیاز = {fa(data.rules.pointValueToman)} تومان · حداقل {fa(data.rules.minRedeem)} امتیاز</p>
         <div className="lc-redeem-row">
-          <input className="input num" inputMode="numeric" value={points} onChange={(e) => setPoints(e.target.value.replace(/[^\d]/g, ''))} placeholder="تعداد امتیاز" aria-label="تعداد امتیاز" />
+          <input className="input num" inputMode="numeric" value={points} onChange={(e) => setPoints(latinDigits(e.target.value).replace(/[^\d]/g, ''))} placeholder="تعداد امتیاز" aria-label="تعداد امتیاز" />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPoints(String(data.balance))} disabled={!data.balance}>همه</button>
         </div>
         {value > 0 && <p className="lc-value">= <b className="num">{fa(value)}</b> تومان اعتبار کیف پول</p>}

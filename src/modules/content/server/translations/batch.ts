@@ -1,3 +1,4 @@
+import { coverage } from './coverage'
 import { automaticDraftLocales } from './editions'
 import type { NextRequest } from 'next/server'
 import { freeGenerationReady } from '@/modules/ai/server/generation'
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest) {
   if (!await requirePerm(req, translationPermission(kind))) return err('دسترسی مجاز نیست.', 403)
   if (kind === 'posts' && !await journalTranslationsOpen()) return err('مجله در دسترس نیست.', 404)
 
+  if (search.get('view') === 'coverage') return coverage(kind, locale, after, query)
   if (search.get('view') === 'automatic' && !(await automaticDraftLocales()).includes(locale)) {
     return err('تهیهٔ خودکار پیش‌نویس برای این زبان فعال نیست.', 403)
   }
