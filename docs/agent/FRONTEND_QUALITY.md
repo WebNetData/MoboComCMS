@@ -82,6 +82,8 @@ trs raw -- node node_modules/react-doctor/dist/cli.js --help
 trs raw -- node node_modules/react-doctor/dist/cli.js src/components/admin/ManageBar.tsx --scope files --no-telemetry --no-supply-chain --blocking error
 ```
 
+For the current large source tree use `trs raw -- node scripts/react-doctor-review.cjs src/components/admin/CatalogEditor.tsx` with Node 22.15+ or 24 and React Doctor 0.9.17. Pass all changed component paths. The tool defaults to `node_modules/react-doctor`. If using an existing installation elsewhere, set `MOBOCOM_REACT_DOCTOR_DIR` to that trusted package directory. Keep the JSON report. The wrapper raises the pinned duplicate-JSX detector's default from 50,000 to 200,000 nodes in memory, without editing the installed package or excluding files. It fails if the detector skips analysis, even when upstream returns exit 0. Verify `complete`, `skippedChecks`, analyzed paths and findings in the report. Review the adapter when changing the CLI version.
+
 Replace the example file with the changed components. `--no-supply-chain` limits this review to code diagnostics; run the repository's security/dependency checks when dependencies change. Record exact command, scope, exit code and findings. Resolve introduced relevant errors and review warnings; do not suppress rules or loosen blocking policy to make a score green. Separate existing unrelated findings with evidence. React Doctor cannot certify aesthetics, server authorization or absence of bugs.
 
 ## Browser acceptance

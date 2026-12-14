@@ -27,7 +27,8 @@ export async function saveLoyaltySettings(input: unknown) {
   const prizes = (input as {prizes?:unknown} | null)?.prizes
   if (prizes===undefined) next.prizes=previous.prizes
   else if (!Array.isArray(prizes) || prizes.length!==next.prizes.length) throw new MarketingError('اطلاعات جایزه معتبر نیست')
-  if (next.prizes.length) {
+  // A new gift range must never prevent an emergency pause of the club.
+  if (next.enabled && next.prizes.length) {
     const gift=await getGiftSettings()
     for (const prize of next.prizes) validGiftAmount(gift,prize.toman)
   }

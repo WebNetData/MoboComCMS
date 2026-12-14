@@ -1,3 +1,4 @@
+import { completedUpgrade } from './upgrade'
 import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
@@ -136,6 +137,8 @@ export async function retryCloudOperation(actorId: number, id: string, version: 
     const row = await tx.hostingOperation.findUniqueOrThrow({ where: { id } })
     if (row.version !== version || row.status !== 'FAILED' || row.code === 'ACCOUNT_ERASED')
       refusal('فقط درخواست ردشدهٔ قطعی قابل تلاش دوباره است')
+    if (row.command === 'SYNC_PLAN' && (!row.orderId || (await completedUpgrade(tx, row.orderId))))
+      refusal('این ارتقا قبلاً انجام شده یا سفارش آن موجود نیست')
     const snap = decode(row.snapshot),
       provider = await tx.hostingProvider.findUniqueOrThrow({ where: { id: row.providerId } }),
       cfg = config(provider.config)

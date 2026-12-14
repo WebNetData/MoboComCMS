@@ -1,3 +1,4 @@
+import { appliedUpgrade, completedUpgrade } from './upgrade'
 import { randomBytes } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
@@ -174,32 +175,18 @@ export async function queueServiceOperation(
           s.product.fulfillment !== 'DRIVER'
         )
           refusal('طرح تأییدشده با اتصال سرویس سازگار نیست')
-        const upgrade = await tx.hostingAction.findFirst({
-          where: {
-            serviceId: s.id,
-            kind: 'UPGRADE',
-            status: 'DONE',
-            actorId: s.userId,
-            idempotencyKey: { startsWith: 'addon:order:' },
-          },
-          orderBy: { createdAt: 'desc' },
-        })
-        const orderId = Number(upgrade?.idempotencyKey?.split(':')[2])
-        const order = Number.isSafeInteger(orderId)
-          ? await tx.order.findFirst({
-              where: { id: orderId, userId: s.userId, status: 'PAID', invoice: { userId: s.userId, status: 'PAID' } },
-            })
-          : null
-        const meta = config(order?.meta || '')
-        if (
-          !order ||
-          meta.kind !== 'hosting-addon' ||
-          meta.addon !== 'UPGRADE' ||
-          Number(meta.serviceId) !== s.id ||
-          Number(meta.toProductId) !== s.productId
-        )
-          refusal('ارتقای پرداخت‌شدهٔ منطبق پیدا نشد')
-        upgradeOrder = order.id
+        upgradeOrder = await appliedUpgrade(tx, s)
+        if (!upgradeOrder) refusal('ارتقای پرداخت‌شدهٔ منطبق پیدا نشد')
+        const done = await completedUpgrade(tx, upgradeOrder)
+        if (done) {
+          const previous = decode(done.snapshot)
+          if (
+            done.serviceId !== s.id || done.providerId !== p.id || previous.ownerId !== s.userId ||
+            previous.binding !== binding(p) || previous.input.resourceId !== s.externalId ||
+            previous.input.plan !== s.product.providerPlan || previous.input.name !== s.hostname
+          ) refusal('این سفارش قبلاً برای مشخصات دیگری اعمال شده است')
+          return done
+        }
       }
     }
     const original = create ? decode(create.snapshot).input : null,

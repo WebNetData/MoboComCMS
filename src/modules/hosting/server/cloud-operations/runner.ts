@@ -1,3 +1,4 @@
+import { appliedUpgrade, completedUpgrade } from './upgrade'
 import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
@@ -49,7 +50,8 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
         service.status === 'ACTIVE' &&
         (row.command !== 'SYNC_PLAN' ||
           (!!order &&
-            Number(config(order.meta).toProductId) === service.productId &&
+            (await appliedUpgrade(tx, service)) === order.id &&
+            !(await completedUpgrade(tx, order.id)) &&
             product?.providerId === row.providerId &&
             product.fulfillment === 'DRIVER' &&
             product.providerPlan === snap.input.plan)))

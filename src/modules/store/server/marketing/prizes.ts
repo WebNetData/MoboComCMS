@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { readJsonSetting } from '@/modules/settings/server'
 import {
+  giftAmountAllowed,
   MarketingError,
   normalizeGift,
   normalizeLoyalty,
@@ -25,18 +26,22 @@ export async function prizeShelf(userId: number, prizes: ClubPrize[]) {
       where: { userId, kind: 'PRIZE', idempotencyKey: { in: prizes.map((p) => prefix(p.id) + userId) } },
       select: { idempotencyKey: true },
     }),
-    readJsonSetting(GIFT_KEY),
+    // Use the same current limits as claimPrize, including after a settings change on another process.
+    readJsonSetting(GIFT_KEY, db),
     ...prizes.map((p) =>
       db.loyaltyEntry.count({ where: { kind: 'PRIZE', idempotencyKey: { startsWith: prefix(p.id) } } }),
     ),
   ] as const)
-  return prizes.map((p, i) => ({
-    ...p,
-    days: normalizeGift(config).validityDays,
-    earned,
-    remaining: Math.max(0, p.stock - counts[i]),
-    claimed: claimed.some((c) => c.idempotencyKey === prefix(p.id) + userId),
-  }))
+  const gift = normalizeGift(config)
+  return prizes
+    .map((p, i) => ({
+      ...p,
+      days: gift.validityDays,
+      earned,
+      remaining: Math.max(0, p.stock - counts[i]),
+      claimed: claimed.some((c) => c.idempotencyKey === prefix(p.id) + userId),
+    }))
+    .filter((p) => p.claimed || giftAmountAllowed(gift, p.toman))
 }
 
 export async function claimPrize(
