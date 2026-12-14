@@ -37,7 +37,19 @@ const cache=new Map();function load(file){
  const full=path.resolve(file.endsWith('.ts')?file:file+'.ts');if(cache.has(full))return cache.get(full).exports;
  const mod={exports:{}};cache.set(full,mod);
  const compiled=ts.transpileModule(fs.readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  new Function('require','module','exports',compiled)(name=>Object.hasOwn(mocks,name)?mocks[name]:name==='@prisma/client'?require(clientModule):name.startsWith('@/')?load('src/'+name.slice(2)):require(name),mod,mod.exports);
+ const resolveModule=name=>{
+  if(Object.hasOwn(mocks,name))return mocks[name];
+  if(name==='@prisma/client')return require(clientModule);
+  if(name.startsWith('@/'))return load('src/'+name.slice(2));
+  if(name.startsWith('./')||name.startsWith('../')){
+   const sibling=path.resolve(path.dirname(full),name);
+   if(fs.existsSync(sibling+'.ts'))return load(sibling+'.ts');
+   if(fs.existsSync(path.join(sibling,'index.ts')))return load(path.join(sibling,'index.ts'));
+   return require(sibling);
+  }
+  return require(name);
+ };
+ new Function('require','module','exports',compiled)(resolveModule,mod,mod.exports);
  return mod.exports;
 }
 function nextDay(label){day=seed+'-'+label;days.push(day);return day;}
