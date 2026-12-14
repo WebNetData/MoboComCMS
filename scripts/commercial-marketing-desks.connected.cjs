@@ -101,6 +101,50 @@ async function main() {
     assert.equal(visits.reduce((sum,item)=>sum+item.points,0),9)
     assert.equal((await db.loyaltyAccount.findUniqueOrThrow({where:{userId}})).balance,21)
     assert.equal((await claimDailyVisit(userId)).claimed,false)
+    const {claimPrize,prizeShelf} = load('src/modules/store/server/marketing/prizes.ts')
+    const prize={id:stamp,name:'Member',points:15,stock:1,toman:50000,purchases:1}
+    const key='store.loyalty.v1'
+    const previous=await db.setting.findUnique({where:{key}})
+    const value=JSON.stringify({enabled:true,prizes:[prize]})
+    await db.setting.upsert({where:{key},create:{key,value},update:{value}})
+    const purchaseKey='prize:'+stamp+':'+userId
+    try {
+      const [item]=await prizeShelf(userId,[prize])
+      assert.equal(item.remaining,1)
+      await assert.rejects(claimPrize(userId,{...item,points:1}))
+      await assert.rejects(claimPrize(userId,{...item,toman:50001}))
+      const broken=require('./connected-source-loader.cjs')({
+        '@/platform/database/prisma':{db},
+        './gift-cards':{issueClubCard:async()=>{throw Error('synthetic issuance failure')}},
+      })('src/modules/store/server/marketing/prizes.ts')
+      await assert.rejects(broken.claimPrize(userId,item),/synthetic issuance failure/)
+      assert.equal((await db.loyaltyAccount.findUniqueOrThrow({where:{userId}})).balance,21)
+      assert.equal(await db.loyaltyEntry.count({where:{idempotencyKey:purchaseKey}}),0)
+      const listening=await db.automationRule.create({data:{name:stamp,trigger:'club.prize',enabled:true}})
+      const won=await Promise.all(Array.from({length:6},()=>claimPrize(userId,item)))
+      assert.equal(won.filter(x=>x.issued).length,1)
+      const award=await db.loyaltyEntry.findUniqueOrThrow({where:{idempotencyKey:purchaseKey}})
+      const event=await db.automationEvent.findUniqueOrThrow({where:{dedupeKey:'club.prize:'+award.id}})
+      assert.equal(event.userId,null)
+      assert.deepEqual(JSON.parse(event.payload),{points:15})
+      await db.automationRule.delete({where:{id:listening.id}})
+      const [after]=await prizeShelf(userId,[prize])
+      assert.equal(after.remaining,0)
+      assert.equal(after.claimed,true)
+      assert.equal((await db.loyaltyAccount.findUniqueOrThrow({where:{userId}})).balance,6)
+      const card=await db.giftCard.findUniqueOrThrow({where:{purchaseKey}})
+      assert.equal(card.amountMinor,50000n)
+      assert.equal(card.purchaserId,userId)
+      assert.equal((await db.loyaltyEntry.findUniqueOrThrow({where:{idempotencyKey:purchaseKey}})).kind,'PRIZE')
+    } finally {
+      if(previous) await db.setting.update({where:{key},data:{value:previous.value}})
+      else await db.setting.deleteMany({where:{key,value}})
+      const award=await db.loyaltyEntry.findUnique({where:{idempotencyKey:purchaseKey}})
+      if(award)await db.automationEvent.deleteMany({where:{dedupeKey:'club.prize:'+award.id}})
+      await db.automationRule.deleteMany({where:{name:stamp,trigger:'club.prize'}})
+      await db.giftCard.deleteMany({where:{purchaseKey}})
+      await db.loyaltyEntry.deleteMany({where:{idempotencyKey:purchaseKey}})
+    }
     console.log('Marketing desks: scoped stock, multi-currency estimates, stable gift and loyalty filters, daily bonus concurrency.')
   } finally {
     await db.loyaltyEntry.deleteMany({ where: { idempotencyKey: { startsWith: stamp + '-' } } })

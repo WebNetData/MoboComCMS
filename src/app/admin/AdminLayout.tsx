@@ -374,7 +374,7 @@ export default function AdminLayout({ children, sectionTheme, draftLocales = [] 
 
   return (
     <>
-    {!!draftLocales.length && <AutomaticTranslationDrafts locales={draftLocales} posts={allowed('cms.posts')} pages={allowed('cms.pages')} />}
+    {!!draftLocales.length && <AutomaticTranslationDrafts catalog={!!me && me.role==='ADMIN' && me.roleId==null} locales={draftLocales} posts={allowed('cms.posts')} pages={allowed('cms.pages')} />}
     <AiPageProvider key={`${s.user?.id || ''}:${pathname}`}>
     <SectionThemeFrame target="admin" theme={sectionTheme} appearance={appearance} className="app-shell admin-shell">
       <div className="ai-workspace-entry"><AiWorkspace canGo={href => controls.some(group => group.items.some(item => item.href === href))} /></div>

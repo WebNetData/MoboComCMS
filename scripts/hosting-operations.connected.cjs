@@ -5,7 +5,7 @@ process.env.PANEL_CREDENTIAL_KEY=crypto.randomBytes(32).toString('hex')
 const mocks={'@/platform/database/prisma':{db},'@/modules/billing/server/billing':{voidOpenInvoice:async()=>{throw Error('Unexpected invoice void')}},'@/extensions/server/modules':{isModuleEnabled:async()=>state.enabled},'@/modules/account/server/section-access':{userOpensSection:async()=>state.allowed},'@/modules/identity/server/authentication-restrictions':{globalAuthenticationDenied:async()=>state.denied},'@/modules/identity/server/access':{resolveCurrentUser:async()=>({id:1}),currentAdminHasPermission:()=>state.staff}}
 const nativeRead=fs.readFileSync;if(process.env.HOSTING_CLOUD_FAULT==='repeat')fs.readFileSync=function(file,...args){const value=nativeRead.call(fs,file,...args);return typeof value==='string'&&String(file).replaceAll('\\','/').endsWith('cloud-operations/runner.ts')?value.replace("attempt.mode === 'write'",'true'):value}
 const load=source(mocks),owner=load('src/modules/hosting/server/cloud-operations.ts'),common=load('src/modules/hosting/server/cloud-operations/common.ts'),registry=load('src/modules/hosting/server/drivers/registry.ts'),credentials=load('src/modules/providers/server/panel-credentials.ts');fs.readFileSync=nativeRead
-function register(driver){registry.registerHostingDriver(driver,c=>({id:driver,capabilities:['create','start','stop','shutdown','reboot','delete','register','renew'],testConnection:async()=>({ok:true}),performOperation:async input=>{state.writes++;if(state.hold)await state.hold;return state.result||{state:'UNKNOWN',code:'SYNTHETIC_LOST_RESPONSE'}},inspectOperation:async input=>{state.reads++;return state.result||{state:'UNKNOWN',code:'SYNTHETIC_PENDING'}}}))}
+function register(driver){registry.registerHostingDriver(driver,c=>({id:driver,staffCapabilities:['snapshots','resize','backups'],capabilities:['create','start','stop','shutdown','reboot','delete','register','renew'],testConnection:async()=>({ok:true}),performOperation:async input=>{state.writes++;if(state.hold)await state.hold;return state.result||{state:'UNKNOWN',code:'SYNTHETIC_LOST_RESPONSE'}},inspectOperation:async input=>{state.reads++;return state.result||{state:'UNKNOWN',code:'SYNTHETIC_PENDING'}}}))}
 const get=id=>db.hostingOperation.findUniqueOrThrow({where:{id}})
 async function paid(user,meta){const order=await db.order.create({data:{userId:user.id,status:'PAID',totalAmount:100,totalMinor:100n,currency:'IRT',meta:JSON.stringify(meta)}});ids.orders.push(order.id);await db.invoice.create({data:{orderId:order.id,userId:user.id,number:prefix+'-'+order.id,status:'PAID',totalMinor:100n,currency:'IRT',paidAt:new Date()}});return order}
 async function main(){
@@ -42,6 +42,30 @@ async function main(){
  await assert.rejects(owner.queueServiceOperation(service.id,'START',{key:'start-0001'}),/تعیین تکلیف/)
  state.result={state:'DONE',code:'SYNTHETIC_STOPPED',data:{powerState:'STOPPED'}};await owner.runCloudOperation({id:stop.id});assert.equal((await db.hostingService.findUniqueOrThrow({where:{id:service.id}})).powerState,'STOPPED')
  await assert.rejects(owner.queueServiceOperation(service.id,'UNSUSPEND',{key:'invalid-state'}),/وضعیت سرویس/)
+ const command={serviceId:active.id,confirm:active.hostname,acceptCost:true,command:'SNAPSHOT',requestKey:'snapshot-1'}
+ await assert.rejects(owner.operateCloudResource(user.id,{...command,acceptCost:false}))
+ await assert.rejects(owner.operateCloudResource(user.id,{...command,confirm:'wrong'}))
+ await assert.rejects(owner.operateCloudResource(user.id,{...command,command:'SYNC_PLAN',plan:'test'}))
+ await assert.rejects(owner.queueServiceOperation(active.id,'SNAPSHOT',{kind:'CUSTOMER',id:user.id,key:'invalid-snapshot'}))
+ const snapshot=await owner.operateCloudResource(user.id,command)
+ assert.equal((await owner.operateCloudResource(user.id,command)).id,snapshot.id)
+ const previousWrites=state.writes
+ state.result={state:'UNKNOWN',code:'NO_REPLY'}
+ await owner.runCloudOperation({id:snapshot.id})
+ await owner.runCloudOperation({id:snapshot.id})
+ assert.equal(state.writes,previousWrites+1)
+ assert.equal((await get(snapshot.id)).status,'UNKNOWN')
+ state.result={state:'DONE',code:'SNAPSHOT_READY'}
+ await owner.runCloudOperation({id:snapshot.id})
+ assert.equal((await get(snapshot.id)).status,'DONE')
+ assert.equal((await db.hostingService.findUniqueOrThrow({where:{id:active.id}})).powerState,'STOPPED')
+ const upgrade=await paid(user,{kind:'hosting-addon',addon:'UPGRADE',toProductId:active.productId,serviceId:active.id})
+ await db.hostingAction.create({data:{actor:'CUSTOMER',actorId:user.id,serviceId:active.id,kind:'UPGRADE',status:'DONE',idempotencyKey:'addon:order:'+upgrade.id}})
+ const plan=await owner.operateCloudResource(user.id,{...command,command:'SYNC_PLAN',plan:'test',requestKey:'paid-plan'})
+ assert.equal(plan.orderId,upgrade.id)
+ await owner.runCloudOperation({id:plan.id})
+ assert.equal((await get(plan.id)).status,'DONE')
+ assert.equal(await db.walletTx.count({where:{userId:user.id}}),0)
  // Off/revocation/config changes are checked at dispatch, after enqueue.
  let rejectedIntent
  for(const kind of ['module','section','global','staff','automation','provider']){

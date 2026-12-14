@@ -1,3 +1,4 @@
+import {skuContribution} from './sku-contribution'
 import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import type { ProductMarginFilter } from '@/modules/store/domain/product-margin-filter'
@@ -36,12 +37,13 @@ export async function storeDailySales(since: Date, now: Date) {
   `
 }
 
-type ProductMarginRow = { productId: number | null; name: string | null; currency: string; orders: number; net: string;
+type ProductMarginRow = { sku?:string;variantId?:number|null; productId: number | null; name: string | null; currency: string; orders: number; net: string;
   knownGoodsCost: string; knownShippingCost: string; unknownGoods: number; unknownShipping: number; contribution: string | null }
 
 const PAGE_SIZE = 50
 
 export async function productMargins(since: Date, now: Date, filter: ProductMarginFilter = { query: '', currency: '', sort: 'orders', page: 1 }) {
+  if(filter.bySku) return skuContribution(settledStoreInvoices(since,now),filter,PAGE_SIZE)
   const order = filter.sort === 'net' ? Prisma.sql`a.currency, SUM(a.gross - a.refund) DESC`
     : filter.sort === 'unknown' ? Prisma.sql`COUNT(*) FILTER (WHERE a."goodsUnknown" OR a."shippingCost" IS NULL) DESC`
     : Prisma.sql`COUNT(*) DESC`
@@ -75,13 +77,13 @@ export async function productMargins(since: Date, now: Date, filter: ProductMarg
     ORDER BY (a."productId" IS NULL) DESC, ${order}, a."productId", a.currency
     LIMIT ${PAGE_SIZE + 1} OFFSET ${(filter.page - 1) * PAGE_SIZE}
   `
-  return { rows: rows.slice(0, PAGE_SIZE), page: filter.page, hasMore: rows.length > PAGE_SIZE }
+  return { bySku:false,rows: rows.slice(0, PAGE_SIZE), page: filter.page, hasMore: rows.length > PAGE_SIZE }
 }
 
 export function productMarginCsv(report: Awaited<ReturnType<typeof productMargins>>) {
-  return reportCsv(['product_id', 'product', 'currency', 'orders', 'net_minor', 'known_goods_minor', 'known_shipping_minor',
+  return reportCsv([...(report.bySku?['variant_id','sku']:[]),'product_id', 'product', 'currency', 'orders', 'net_minor', 'known_goods_minor', 'known_shipping_minor',
     'orders_unknown_goods', 'orders_unknown_shipping', 'contribution_minor'], report.rows.map(row => [
-    row.productId, row.name, row.currency, row.orders, row.net, row.productId === null ? null : row.knownGoodsCost,
+    ...(report.bySku?[row.variantId??null,row.sku??'']:[]),row.productId, row.name, row.currency, row.orders, row.net, row.productId === null ? null : row.knownGoodsCost,
     row.productId === null ? null : row.knownShippingCost, row.unknownGoods, row.unknownShipping, row.contribution,
   ]))
 }

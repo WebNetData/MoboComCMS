@@ -1,3 +1,4 @@
+import { milestoneOwner } from './milestones'
 import { dailyPerformance, telegramPerformance } from './daily-performance'
 import { automationAvailable, assertAutomationAvailable } from '@/modules/automation/server/availability'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -23,7 +24,7 @@ import {
 // enabled rules, each rule run once per subject (or again after its cooldown), every run written down.
 
 const parse = <T,>(value: string, fallback: T): T => { try { return JSON.parse(value) as T } catch { return fallback } }
-const triggerModule = (name: string) => name.startsWith('form.') ? 'forms' : ['cart.abandoned', 'stock.low'].includes(name) ? 'store' : name.startsWith('subscription.') ? 'vpn' : null
+const triggerModule = (name: string) => name.startsWith('form.') ? 'forms' : ['cart.abandoned', 'stock.low'].includes(name) ? 'store' : name.startsWith('subscription.') ? 'vpn' : milestoneOwner(name)
 export async function triggerAvailable(name: string) {
   const owner = triggerModule(name)
   return !owner || await isModuleEnabled(owner, db)

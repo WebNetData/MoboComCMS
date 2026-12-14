@@ -7,7 +7,7 @@ import { requireUser } from '@/modules/identity/server/access'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { MarketingError } from '@/modules/store/domain/marketing'
 import {
-  claimDailyVisit, adjustPoints, adminCartRecovery, adminGiftCards, adminLoyalty, adminStockAlerts, issueGiftCards, loyaltyOverview, myGiftCards, purchaseGiftCard,
+  claimPrize, claimDailyVisit, adjustPoints, adminCartRecovery, adminGiftCards, adminLoyalty, adminStockAlerts, issueGiftCards, loyaltyOverview, myGiftCards, purchaseGiftCard,
   redeemGiftCard, redeemPoints, revealGiftCard, runMarketingJobs, saveGiftSettings, saveLoyaltySettings, saveRecoverySettings, setGiftCardStatus,
   stockAlertStatus, subscribeStockAlert, unsubscribeStockAlert,
 } from '@/modules/store/server/marketing'
@@ -88,11 +88,12 @@ export async function POST_club(req: NextRequest) {
   const who = await customer(req)
   if ('response' in who) return who.response
   const body = (await req.json().catch(() => null)) || {}
-  if (body.op !== 'redeem' && body.op !== 'daily') return err('عملیات نامعتبر است')
+  if (body.op !== 'redeem' && body.op !== 'daily' && body.op !== 'prize') return err('عملیات نامعتبر است')
   const daily = body.op === 'daily'
   const key = daily ? `club-visit:${who.user.id}` : `club-redeem:${who.user.id}`
   if (!(await rateLimitStrict(key, daily ? 6 : 10, 60_000)).ok) return err('کمی صبر کنید', 429)
   try {
+    if(body.op==='prize') return ok(await claimPrize(who.user.id,body))
     return ok(daily ? await claimDailyVisit(who.user.id) : await redeemPoints(who.user.id, body.points))
   } catch (error) { return failure(error) }
 }

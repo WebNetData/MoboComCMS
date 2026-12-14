@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import Link from '@/components/AppLink'
+import Observation from './Observation'
 import AttentionDesk from './AttentionDesk'
 import { HostingShell } from '../shared'
 import { Notice, send, useJson, faDate } from '../../store/shared'
@@ -18,7 +19,15 @@ type Operation = {
 }
 type Data = {
   operations: Operation[]
-  services: { id: number; label: string; hostname: string; status: string; providerId: number | null }[]
+  services: {
+    id: number
+    label: string
+    hostname: string
+    status: string
+    providerId: number | null
+    provider: { driver: string } | null
+    product: { providerPlan: string }
+  }[]
   domainTasks: { id: number; kind: string; detail: string; domain: { id: number; name: string } }[]
 }
 const states: Record<string, string> = {
@@ -41,6 +50,9 @@ const labels: Record<string, string> = {
   STOP: 'خاموش کردن فوری',
   SHUTDOWN: 'خاموش کردن امن',
   REBOOT: 'راه‌اندازی مجدد',
+  SNAPSHOT: 'ساخت تصویر بازیابی',
+  ENABLE_BACKUP: 'فعال‌سازی پشتیبان خودکار',
+  SYNC_PLAN: 'اعمال ارتقای پرداخت‌شده',
 }
 export default function Operations() {
   const { data, error, reload } = useJson<Data>('/api/admin/hosting/operations'),
@@ -51,9 +63,18 @@ export default function Operations() {
     [command, setCommand] = useState('CREATE'),
     [confirm, setConfirm] = useState(''),
     [queueRevision, refreshQueue] = useState(0)
-  const refresh = () => { void reload(); refreshQueue(value => value + 1) }
+  const refresh = () => {
+    void reload()
+    refreshQueue((value) => value + 1)
+  }
+  const [acceptCost, accept] = useState(false)
+  const selected = data?.services.find((row) => row.id === Number(serviceId))
+  const driver = selected?.provider?.driver
+  const maintenance = ['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(command)
   async function act(body: Record<string, unknown>, key: string) {
     setBusy(key)
+    accept(false)
+    setConfirm('')
     setNotice(null)
     const r = await send('/api/admin/hosting/operations', 'POST', body)
     setBusy('')
@@ -101,7 +122,16 @@ export default function Operations() {
         <div className="hx-row">
           <label className="sa-field">
             <span>سرویس</span>
-            <select className="input" value={serviceId} onChange={(e) => setService(e.target.value)}>
+            <select
+              className="input"
+              value={serviceId}
+              onChange={(e) => {
+                setService(e.target.value)
+                setCommand('CREATE')
+                accept(false)
+                setConfirm('')
+              }}
+            >
               <option value="">انتخاب کنید</option>
               {data?.services.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -112,9 +142,22 @@ export default function Operations() {
           </label>
           <label className="sa-field">
             <span>عملیات</span>
-            <select className="input" value={command} onChange={(e) => setCommand(e.target.value)}>
+            <select
+              className="input"
+              value={command}
+              onChange={(e) => {
+                setCommand(e.target.value)
+                accept(false)
+                setConfirm('')
+              }}
+            >
               {Object.entries(labels)
-                .filter(([key]) => !['REGISTER', 'RENEW'].includes(key))
+                .filter(([key]) => {
+                  if (key === 'SNAPSHOT') return driver === 'HETZNER_CLOUD' || driver === 'PROXMOX'
+                  if (key === 'ENABLE_BACKUP') return driver === 'HETZNER_CLOUD'
+                  if (key === 'SYNC_PLAN') return driver === 'CPANEL' || driver === 'HETZNER_CLOUD'
+                  return !['REGISTER', 'RENEW'].includes(key)
+                })
                 .map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}
@@ -123,7 +166,18 @@ export default function Operations() {
             </select>
           </label>
         </div>
-        {['TERMINATE', 'STOP', 'REBOOT'].includes(command) && (
+        {maintenance && (
+          <label className="sa-field">
+            {command === 'SYNC_PLAN' && (
+              <span>طرح مقصد {selected?.product.providerPlan} · سرور Hetzner باید خاموش باشد.</span>
+            )}
+            <span>
+              <input type="checkbox" checked={acceptCost} onChange={(e) => accept(e.target.checked)} /> هزینهٔ احتمالی
+              ارائه‌دهنده و وقفهٔ سرویس را می‌پذیرم.
+            </span>
+          </label>
+        )}
+        {(maintenance || ['TERMINATE', 'STOP', 'REBOOT'].includes(command)) && (
           <label className="sa-field">
             <span>تأیید با نوشتن نام دقیق میزبان</span>
             <input className="input" dir="ltr" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
@@ -135,10 +189,18 @@ export default function Operations() {
         </p>
         <button
           className="btn btn-primary"
-          disabled={!!busy || !serviceId}
+          disabled={!!busy || !serviceId || (maintenance && (!acceptCost || confirm !== selected?.hostname))}
           onClick={() =>
             void act(
-              { op: 'command', serviceId: Number(serviceId), command, confirm, requestKey: crypto.randomUUID() },
+              {
+                op: 'command',
+                serviceId: Number(serviceId),
+                command,
+                confirm,
+                acceptCost,
+                plan: selected?.product.providerPlan,
+                requestKey: crypto.randomUUID(),
+              },
               'command',
             )
           }
@@ -181,6 +243,9 @@ export default function Operations() {
                     </span>
                   </p>
                   <code dir="ltr">{row.id}</code>
+                  {row.status === 'DONE' && ['CREATE', 'REGISTER', 'RENEW'].includes(row.command) && (
+                    <Observation key={row.version} id={row.id} version={row.version} />
+                  )}
                 </div>
                 <div>
                   <span className={'sa-state ' + (row.status === 'DONE' ? 'is-ok' : '')}>{states[row.status]}</span>

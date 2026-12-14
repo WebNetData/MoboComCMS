@@ -6,6 +6,7 @@ import { api, money, date } from '../client'
 import { ErrorNotice } from '../shared'
 import s from '../Pay.module.css'
 import o from './TransferOperations.module.css'
+import CapacityPlanner from './CapacityPlanner'
 import DeskHeader from './desk-header'
 import SmsActivity from './sms-activity'
 import { smsRejectionLabel } from '../sms-labels'
@@ -133,6 +134,7 @@ function MonitorDetails({ data, lookup, onLookup, onSaved }: {
         <Link href="/admin/mobocom-pay/settings" className={s.secondary}>تنظیم منابع تأیید خودکار</Link>
       </section>
       <section className={`${s.card} ${s.stack}`}><h3>ظرفیت مبلغ‌های یکتا</h3><p className={s.muted}>۱۲ مبلغ پایهٔ اخیر؛ رزروها در تمام حساب‌ها دائمی‌اند. انقضا ظرفیت را آزاد نمی‌کند. هشدار از ۱۰٪ ظرفیت باقی‌مانده نمایش داده می‌شود.</p>
+        <CapacityPlanner pools={data.pools} />
         {!data.pools.length && <p className={s.emptyState}>هنوز مبلغی رزرو نشده است.</p>}
         <div className={o.pools}>{data.pools.map(pool => <article className={o.source} key={pool.principalRial}><div className={s.row}><strong>{money(pool.principalRial)}</strong><span className={s.badge} data-state={pool.state}>{pool.state === 'EXHAUSTED' ? 'ظرفیت تمام شده' : pool.state === 'LOW' ? 'ظرفیت رو به اتمام' : 'ظرفیت در دسترس'}</span></div><meter className={o.meter} min={0} max={pool.capacity} low={Math.ceil(pool.capacity * .1)} optimum={pool.capacity} value={pool.remaining} aria-label={`ظرفیت باقی‌مانده برای ${money(pool.principalRial)}`} /><p>{n(pool.remaining)} مبلغ قابل صدور از {n(pool.capacity)} · {n(pool.occupied)} رزرو دائمی</p></article>)}</div>
       </section>

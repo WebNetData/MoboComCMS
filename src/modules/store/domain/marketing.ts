@@ -33,6 +33,22 @@ export function tomanOf(amountMinor: bigint, currency: string): bigint {
 // ------------------------------------------------------------------ customer club
 
 export type Tier = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
+export type ClubPrize = { id:string; name:string; points:number; toman:number; stock:number; purchases:number }
+
+export function clubPrizes(input:unknown): ClubPrize[] {
+  if (!Array.isArray(input) || input.length>20) return []
+  const ids = new Set<string>()
+  return input.filter((p): p is ClubPrize => {
+    if (!p || typeof p.id!=='string' || !/^[a-zA-Z0-9-]{8,64}$/.test(p.id) || ids.has(p.id)
+      || typeof p.name!=='string' || !p.name.trim() || p.name.length>60
+      || ![p.points,p.toman,p.stock,p.purchases].every(Number.isSafeInteger)
+      || p.points<1 || p.points>100_000_000 || p.toman<1000 || p.toman>1_000_000_000
+      || p.stock<1 || p.stock>100_000 || p.purchases<1 || p.purchases>1000) return false
+    ids.add(p.id)
+    return true
+  }).map(({id,name,points,toman,stock,purchases})=>({id,name:name.trim(),points,toman,stock,purchases}))
+}
+
 export type LoyaltySettings = {
   enabled: boolean
   /** Points earned for every `earnStepToman` spent. */
@@ -42,6 +58,7 @@ export type LoyaltySettings = {
   pointValueToman: number
   minRedeem: number
   signupBonus: number
+  prizes: ClubPrize[]
   dailyBonus: number
   reviewBonus: number
   tiers: Tier[]
@@ -56,7 +73,7 @@ export const DEFAULT_TIERS: Tier[] = [
   { id: 'diamond', name: 'الماس', minLifetime: 6000, multiplier: 2, color: '#5b8def', perks: 'امتیاز دوبرابر' },
 ]
 
-export const DEFAULT_LOYALTY: LoyaltySettings = { enabled: false, earnPoints: 1, earnStepToman: 10_000, pointValueToman: 100, minRedeem: 100, signupBonus: 0, dailyBonus: 0, reviewBonus: 0, tiers: DEFAULT_TIERS, since: '' }
+export const DEFAULT_LOYALTY: LoyaltySettings = { enabled: false, earnPoints: 1, earnStepToman: 10_000, pointValueToman: 100, minRedeem: 100, signupBonus: 0, prizes: [], dailyBonus: 0, reviewBonus: 0, tiers: DEFAULT_TIERS, since: '' }
 
 export function normalizeLoyalty(input: unknown): LoyaltySettings {
   const raw = input && typeof input === 'object' ? input as Record<string, unknown> : {}
@@ -77,6 +94,7 @@ export function normalizeLoyalty(input: unknown): LoyaltySettings {
     pointValueToman: int(raw.pointValueToman, DEFAULT_LOYALTY.pointValueToman, 0, 1_000_000),
     minRedeem: int(raw.minRedeem, DEFAULT_LOYALTY.minRedeem, 1, 10_000_000),
     signupBonus: int(raw.signupBonus, 0, 0, 100_000),
+    prizes: clubPrizes(raw.prizes),
     dailyBonus: int(raw.dailyBonus, 0, 0, 1000),
     reviewBonus: int(raw.reviewBonus, 0, 0, 100_000),
     tiers: tiers.length ? tiers : DEFAULT_TIERS,

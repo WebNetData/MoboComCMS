@@ -62,6 +62,17 @@ export async function jokerOperation(
         .find((parts) => parts[0] === i.name),
       expiry = line ? new Date(line[1]) : null
     if (inspect) {
+      if (i.observe) {
+        if (!expiry || !Number.isFinite(expiry.getTime())) return unknown()
+        return {
+          state: 'DONE',
+          code: 'DOMAIN_OBSERVED',
+          reading: {
+            status: expiry.getTime() > Date.now() ? 'registered' : 'expired',
+            expiresAt: expiry.toISOString(),
+          },
+        }
+      }
       const result = await call('result-list', {
         ...(reference ? { procid: reference } : {}),
         objid: i.name,

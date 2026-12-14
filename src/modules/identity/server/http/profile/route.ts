@@ -81,7 +81,12 @@ export async function PATCH(req: NextRequest) {
     data.passwordSetupRequired = false
   }
 
-  const updated = Object.keys(data).length ? await db.user.update({ where: { id: user.id }, data }) : await db.user.findUniqueOrThrow({ where: { id: user.id } })
+  const resetShelf = data.recommendationOptIn===false || data.recommendationListeningOptIn===false
+  const updated = resetShelf ? await db.$transaction(async tx=>{
+    const row=await tx.user.update({where:{id:user.id},data})
+    await tx.setting.deleteMany({where:{key:'recommendations.shelf.'+user.id,...(data.recommendationOptIn===false?{}:{value:'listen'})}})
+    return row
+  }) : Object.keys(data).length ? await db.user.update({ where: { id: user.id }, data }) : await db.user.findUniqueOrThrow({ where: { id: user.id } })
   if (b?.locale) await setUserLocale(user.id, b.locale)
   return ok({ id: updated.id, name: updated.name, phone: updated.phone, phoneVerified: !!updated.phoneVerifiedAt, smsAlerts: updated.smsAlerts, emailAlerts: updated.emailAlerts, pushAlerts: updated.pushAlerts, recommendationOptIn: updated.recommendationOptIn, recommendationListeningOptIn: updated.recommendationListeningOptIn, avatarColor: updated.avatarColor, subscriptionAlerts: updated.subscriptionAlerts, locale: b?.locale || await getUserLocale(user.id) })
 }

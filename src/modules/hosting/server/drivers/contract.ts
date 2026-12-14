@@ -15,6 +15,8 @@ export interface HostingDriver {
   readonly id: string
   /** What this driver can do today; empty while only the connection check exists. */
   readonly capabilities: readonly Capability[]
+  /** Cost-bearing maintenance actions never appear in customer controls. */
+  readonly staffCapabilities?: readonly Capability[]
   testConnection(): Promise<DriverCheck>
 }
 

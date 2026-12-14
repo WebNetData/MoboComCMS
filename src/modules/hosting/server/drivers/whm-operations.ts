@@ -60,6 +60,21 @@ export async function whmOperation(
       if (input.action === 'TERMINATE' && !account) return { state: 'DONE', code: 'WHM_REMOVED' }
       if (!matches) return unknown()
       const suspended = account.suspended === 1 || account.suspended === '1'
+      if (input.observe) {
+        if (user !== input.resourceId || ![0, 1, '0', '1'].includes(account.suspended)) return unknown()
+        return {
+          state: 'DONE',
+          code: 'WHM_OBSERVED',
+          reading: {
+            status: suspended ? 'suspended' : 'active',
+            plan: account.plan,
+            diskUsed: account.diskused,
+            diskLimit: account.disklimit,
+          },
+        }
+      }
+      if (input.action === 'SYNC_PLAN')
+        return input.plan && account.plan === input.plan ? { state: 'DONE', code: 'WHM_PLAN_SYNCED' } : unknown()
       if (input.action === 'CREATE')
         return suspended
           ? unknown()
@@ -100,14 +115,29 @@ export async function whmOperation(
       }
     } else {
       if (!matches) return { state: 'FAILED', code: 'WHM_OWNERSHIP' }
+      if (input.action === 'SYNC_PLAN') {
+        if (!input.plan || !/^[A-Za-z0-9_.-]{1,128}$/.test(input.plan))
+          return { state: 'FAILED', code: 'WHM_PLAN_INVALID' }
+        if (account.plan === input.plan) return { state: 'DONE', code: 'WHM_PLAN_SYNCED' }
+        if (![0, '0'].includes(account.suspended)) return { state: 'FAILED', code: 'WHM_NOT_ACTIVE' }
+      }
       const command = (
-        { SUSPEND: 'suspendacct', UNSUSPEND: 'unsuspendacct', TERMINATE: 'removeacct' } as Record<string, string>
+        {
+          SYNC_PLAN: 'changepackage',
+          SUSPEND: 'suspendacct',
+          UNSUSPEND: 'unsuspendacct',
+          TERMINATE: 'removeacct',
+        } as Record<string, string>
       )[input.action]
       if (!command) return { state: 'FAILED', code: 'WHM_UNSUPPORTED' }
       try {
         await call(
           command,
-          { user, ...(input.action === 'SUSPEND' ? { reason: 'MoboCom service suspension' } : {}) },
+          {
+            user,
+            ...(input.action === 'SYNC_PLAN' ? { pkg: input.plan! } : {}),
+            ...(input.action === 'SUSPEND' ? { reason: 'MoboCom service suspension' } : {}),
+          },
           true,
         )
       } catch {

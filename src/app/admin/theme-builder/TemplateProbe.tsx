@@ -1,5 +1,6 @@
 'use client'
 
+import { BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import { useState } from 'react'
 import {
   conditionsScore,
@@ -19,6 +20,11 @@ type Props = {
   fa: boolean
 }
 const routes = {
+  page:['برگهٔ محتوایی','Page'],
+  section:['بخش اختصاصی','Section'],
+  surface:['حساب و رسانه','Account and media'],
+  archive:['آرشیو','Archive'],
+  other:['مسیرهای دیگر','Other'],
   home: ['خانه', 'Home'],
   blog: ['مجله', 'Journal'],
   shop: ['فروشگاه', 'Store'],
@@ -28,6 +34,7 @@ const routes = {
   'not-found': ['یافت نشد', 'Not found'],
 }
 const bodies: Partial<Record<RenderContext['route'], ThemeTemplateType>> = {
+  archive:'archive',surface:'surface',home:'page',blog:'page',shop:'page',section:'page',
   post: 'single-post',
   product: 'single-product',
   search: 'search',
@@ -40,7 +47,12 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   const [entry, setEntry] = useState('')
   const [productKind, setProductKind] = useState('')
   const labels = (persian: string, english: string) => (fa ? persian : english)
-  const cats = route === 'post' ? postCategories : route === 'product' ? productCategories : []
+  const [surface,setSurface]=useState<BuilderSurface>('dashboard')
+  const [archiveOf,setArchive]=useState<'posts'|'products'>('posts')
+  const [slug,setSlug]=useState('')
+  const cats=route==='archive' ? archiveOf==='posts'?postCategories:productCategories : route==='post'?postCategories:productCategories
+  const sections=templates.filter(item => item.status === 'published' && item.type === 'page' && item.placement?.kind === 'section')
+  const sectionSlug=slug.trim().toLowerCase()
   const ancestors = new Set<number>()
   const byId = new Map(cats.map(item=>[item.id,item]))
   let current = byId.get(Number(category))
@@ -51,6 +63,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   }
   const ctx: RenderContext = {
     route,
+    ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:Number(entry)||undefined}:{}),
     ...(route === 'post'
       ? { postId: Number(entry) || undefined, postCategoryIds: [...ancestors] }
       : route === 'product'
@@ -87,12 +100,26 @@ export default function TemplateProbe({ templates, postCategories, productCatego
             ))}
           </select>
         </label>
-        {(route === 'product' || route === 'post') && (
+        {route==='section' && <label>{labels('نامک بخش','Section slug')}
+          <input list="studio-slugs" dir="ltr" maxLength={80} value={slug} onChange={e=>setSlug(e.target.value)}/>
+          <datalist id="studio-slugs">{sections.map(item=><option key={item.id} value={item.placement.slug||''}/>)}</datalist>
+        </label>}
+        {route==='surface' && <label>{labels('محل نمایش','Surface')}
+          <select value={surface} onChange={e=>{setSurface(e.target.value as BuilderSurface);setEntry('')}}>
+            {BUILDER_SURFACES.map(id=><option key={id} value={id}>{fa?SURFACE_LABELS[id]:id}</option>)}
+          </select>
+        </label>}
+        {route==='archive' && <label>{labels('نوع آرشیو','Archive type')}
+          <select value={archiveOf} onChange={e=>{setArchive(e.target.value==='products'?'products':'posts');setCategory('')}}>
+            <option value="posts">{labels('مجله','Journal')}</option><option value="products">{labels('فروشگاه','Store')}</option>
+          </select>
+        </label>}
+        {(route === 'product' || route === 'post' || route==='archive' || (route==='surface' && !['dashboard','account'].includes(surface))) && (
           <>
-            <label>
+            {route!=='archive' && <label>
               {labels('شناسه', 'ID')}
               <input type="number" min={1} value={entry} onChange={(e) => setEntry(e.target.value)} />
-            </label>
+            </label>}
             {route === 'product' && (
               <label>
                 {labels('نوع کالا', 'Product kind')}
@@ -112,7 +139,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
                 </select>
               </label>
             )}
-            <label>
+            {route!=='surface' && <label>
               {labels('دسته', 'Category')}
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="">{labels('بدون دسته', 'No category')}</option>
@@ -122,14 +149,16 @@ export default function TemplateProbe({ templates, postCategories, productCatego
                   </option>
                 ))}
               </select>
-            </label>
+            </label>}
           </>
         )}
       </div>
       <div className={s.grid} aria-live="polite">
         {types.map((type) => {
-          const chosen = pickTemplate(templates, type, ctx)
-          const others = templates.filter(
+          const candidates=type==='surface'?templates.filter(item=>item.surface===surface):templates
+          const chosen=type==='page'?templates.find(item=>item.type==='page' && item.status==='published' &&
+            item.placement?.kind===route && (route!=='section'||item.placement.slug===sectionSlug)):pickTemplate(candidates,type,ctx)
+          const others = type==='page'?[]:candidates.filter(
             (item) =>
               item.status === 'published' &&
               item.type === type &&

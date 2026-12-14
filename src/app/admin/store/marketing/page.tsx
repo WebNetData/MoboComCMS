@@ -1,5 +1,7 @@
 'use client'
 
+import type { ClubPrize } from '@/modules/store/domain/marketing'
+import { PrizeEditor } from '@/components/store/PrizeShop'
 import RecoveryPlan from './RecoveryPlan'
 
 import Link from '@/components/AppLink'
@@ -281,7 +283,7 @@ function Gifts() {
 // ------------------------------------------------------------------ customer club
 
 type TierRow = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
-type LoyaltySettings = { enabled: boolean; earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number; dailyBonus:number; tiers: TierRow[]; since: string }
+type LoyaltySettings = { prizes:ClubPrize[]; enabled: boolean; earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number; dailyBonus:number; tiers: TierRow[]; since: string }
 type ClubData = { settings: LoyaltySettings; members: number; outstanding: number; lifetime: number; outstandingValue: number; tiers: (TierRow & { count: number })[]; top: { userId: number; name: string; balance: number; lifetime: number; tier: string }[]; recent: { id: number; userId: number; name: string; points: number; kind: string; note: string; createdAt: string }[]; ledger: { page: number; pages: number; total: number } }
 
 function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: () => void }) {
@@ -315,6 +317,7 @@ function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: 
       <small>صفر یعنی خاموش. هر حساب با درخواست خودش یک بار در روز به وقت تهران پاداش می‌گیرد. ارزش هر پاداش {toman(form.dailyBonus*form.pointValueToman)} است.</small>
     </label>
     <p className="sa-hint">مثال: {fa(form.earnPoints)} امتیاز برای هر {fa(form.earnStepToman)} تومان یعنی خرید ۱ میلیون تومانی = {fa(Math.floor(1_000_000 / Math.max(1, form.earnStepToman)) * form.earnPoints)} امتیاز ≈ {toman(Math.floor(1_000_000 / Math.max(1, form.earnStepToman)) * form.earnPoints * form.pointValueToman)} اعتبار ({fa(Math.round((form.earnPoints * form.pointValueToman / Math.max(1, form.earnStepToman)) * 1000) / 10)}٪ بازگشت).</p>
+    <PrizeEditor items={form.prizes ?? []} onChange={prizes=>setForm({...form,prizes})}/>
     <fieldset className="sa-fieldset">
       <legend>سطح‌ها</legend>
       {form.tiers.map((tier, index) => <div key={index} className="sa-tier-row">
@@ -333,7 +336,7 @@ function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: 
   </form>
 }
 
-const KIND: Record<string, string> = { EARN_ORDER: 'خرید', REVERSE_ORDER: 'برگشت', REDEEM: 'تبدیل', ADMIN: 'مدیر', BONUS: 'هدیه' }
+const KIND: Record<string, string> = { EARN_ORDER: 'خرید', REVERSE_ORDER: 'برگشت', PRIZE:'جایزه', REDEEM: 'تبدیل', ADMIN: 'مدیر', BONUS: 'هدیه' }
 
 function Club() {
   const filters = useMarketingFilters({ member: '', kind: '', direction: '', days: '', sort: '' })

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import DemandCalendar from './DemandCalendar'
 import Link from '@/components/AppLink'
 import { normalizePersian } from '@/shared/text/persian'
 import { useControlNavigation } from '@/components/admin/navigation/ControlNavigation'
@@ -47,6 +48,7 @@ export default function DemandExplorer({ searches, requests }: { searches: Searc
       {row.match && <Link href={'/admin/content-requests?section=' + encodeURIComponent(row.match.section) + '&id=' + row.match.id}>
         درخواست مشابه · {row.match.count.toLocaleString('fa-IR')} حامی</Link>}
     </li>)}</ul>
+    {canCreate && visible.length>0 && <DemandCalendar rows={visible}/>}
     {canCreate && visible.length > 0 && <div className={styles.controls}>
       <button type="button" onClick={async () => {
         try {
