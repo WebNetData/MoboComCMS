@@ -1,3 +1,13 @@
+## 1.7.46 — Payments, rewards, catalog translations and cloud operations (2026-12-14)
+
+- Rotate eligible bank destinations while preserving the invoice assignment. Review merchant wallet deposits separately from order delivery.
+- Track SKU contribution, configure club prizes and review the merchant dashboard.
+- Review and publish localized catalog entries with a shared glossary and independent draft state.
+- Monitor cloud resources and prevent repeat dispatch of a completed paid upgrade. Provider tests used simulators only.
+- Improve editorial planning, library preferences, template preview, automation and missing-page reports.
+
+Four migrations since 1.7.45. [Upgrade and rollback notes](docs/releases/1.7.46.md).
+
 ## 1.7.45 — Bank SMS tracing and site language settings (2026-12-13)
 
 - Filter the Pay monitor by bank or account, track a receipt by ID in the last 24 hours, and see the processing stage and next action.
