@@ -5,17 +5,17 @@ import type { PaySettlementCenter } from "@/modules/billing/domain/pay-settlemen
 import { newIdempotencyKey } from "@/shared/security/idempotency";
 import type {
   PayOverview,
-  PayPaymentView,
   PaySettlementView,
   PayQuoteView,
   PayRailId,
 } from "@/modules/billing/domain/pay";
 import { api, json, money, date } from "../client";
 import { Field } from "../shared";
-import { ListControls, Pager, PaymentTable, SettlementTable } from "./tables";
+import { ListControls, Pager, SettlementTable } from "./tables";
 import s from "../Pay.module.css";
-import m from "./Dashboard.module.css";
-import c from "./SettlementCenter.module.css";
+import Icon from "@/components/site/Icon";
+import w from "./Withdrawal.module.css";
+import SavedDestinations from "./saved-destinations";
 import SettlementCalendar from "./settlement-calendar";
 type Page<T> = { items: T[]; page: number; pages: number; total: number };
 function localInput(d: Date) { const n = (v: number) => String(v).padStart(2, '0'); return `${d.getFullYear()}-${n(d.getMonth()+1)}-${n(d.getDate())}T${n(d.getHours())}:${n(d.getMinutes())}` }
@@ -28,6 +28,7 @@ function scheduleUtc(value: string, maxDays: number, now: number | null): string
   return d.toISOString();
 }
 export default function Settlements({
+  revision,
   data,
   active,
   busy,
@@ -51,6 +52,7 @@ export default function Settlements({
   settlements,
   setSettlements,
 }: {
+  revision: number;
   data: PayOverview;
   active: boolean;
   busy: boolean;
@@ -75,15 +77,12 @@ export default function Settlements({
   setSettlements: (x: Page<PaySettlementView> | null) => void;
 }) {
   const [sourceCurrency, setSourceCurrency] = useState<"IRR" | "USDT">("IRR");
+  const [success, setSuccess] = useState(false);
   const [ackNetwork, setAckNetwork] = useState(false);
   const [center, setCenter] = useState<PaySettlementCenter | null>(null);
   const [centerError, setCenterError] = useState("");
   const [profileId, setProfileId] = useState("");
-  const [profileLabel, setProfileLabel] = useState("");
-  const [profileDestination, setProfileDestination] = useState("");
   const [scheduledFor, setScheduledFor] = useState("");
-  const [centerBusy, setCenterBusy] = useState(false);
-  const [names, setNames] = useState<Record<string, string>>({});
   const [clock, setClock] = useState<number | null>(null);
   const centerRequest = useRef<AbortController | null>(null);
   const loadCenter = useCallback(async () => {
@@ -100,26 +99,42 @@ export default function Settlements({
   useEffect(() => {
     void loadCenter();
     return () => centerRequest.current?.abort();
-  }, [loadCenter]);
+  }, [loadCenter, revision]);
   useEffect(() => { setClock(Date.now()); const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer) }, []);
+  const available = center?.balances.find(balance => balance.currency === sourceCurrency)?.availableAmount;
+  const routeEnabled = data.rails.some(route => route.enabled && route.id === rail);
   const profile = center?.destinations.find(x => x.id === profileId && x.active && x.railId === rail);
   const maxDays = Math.min(center?.maxScheduleDays ?? 30, 30);
   const scheduledUtc = scheduledFor ? scheduleUtc(scheduledFor, maxDays, clock) : null;
   const now = clock === null ? null : new Date(clock);
+  const expired = !quote || clock === null || !(Date.parse(quote.expiresAt) > clock);
   const needsNetworkAck = quote?.railId === "USDT_BSC" || quote?.railId === "USDT_ETHEREUM";
   return (
     <>
-      <div className={c.hero}><div><span>مرکز تسویه</span><h2>برنامه‌ریزی و پیگیری انتقال</h2><p>مقصد را بررسی کنید و پیش از ثبت، نرخ و کارمزد را ببینید</p></div>{center && <p>{center.approvalThresholdRial === '0' ? 'تأیید دوم برای درخواست‌های جدید غیرفعال است' : <>آستانهٔ تأیید دوم درخواست‌های جدید: {money(center.approvalThresholdRial)}</>}</p>}</div>
       {centerError && <p role="alert">{centerError}</p>}
-      {!center && !centerError && <p role="status">در حال دریافت مرکز تسویه…</p>}
-      {center && <div className={c.balances}>{center.balances.map(b => <div key={b.currency}><strong>{b.currency}</strong><span>موجودی قابل استفاده: <bdi>{b.availableAmount}</bdi></span><span>رزرو شده: <bdi>{b.reservedAmount}</bdi></span><span>معادل ریالی: {b.equivalentRial != null ? money(b.equivalentRial) : 'در دسترس نیست'}</span><small>وضعیت نرخ: {b.rateStatus === 'CURRENT' ? 'به‌روز' : b.rateStatus === 'STALE' ? 'قدیمی' : 'در دسترس نیست'}{b.rateAt ? ` · ${date(b.rateAt)}` : ''}</small></div>)}</div>}
-      {center && center.destinations.length > 0 && <div className={s.card}><h3>مقصدهای شما</h3>{center.destinations.map(d => <form className={c.destination} key={d.id} onSubmit={e => { e.preventDefault(); setCenterBusy(true); setCenterError(''); void api('/api/pay/settlement-destinations', json('PATCH', { id: d.id, version: d.version, label: names[d.id] ?? d.label })).then(loadCenter).catch(e => setCenterError(e instanceof Error ? e.message : 'تغییر نام ناموفق بود')).finally(() => setCenterBusy(false)) }}><Field label={`نام مقصد ${d.label}`}><input required maxLength={80} value={names[d.id] ?? d.label} onChange={e => setNames({ ...names, [d.id]: e.target.value })} /></Field><button type="submit" className={s.secondary} disabled={centerBusy || !(names[d.id] ?? d.label).trim() || (names[d.id] ?? d.label) === d.label}>ذخیره نام</button></form>)}</div>}
-      {center && <details className={s.card}><summary>مدیریت مقصدهای ذخیره‌شده</summary><p>نشانی و شبکه قابل تغییر نیستند؛ برای مقصد جدید یک پروفایل بسازید</p><form className={s.stack} onSubmit={e => { e.preventDefault(); setCenterBusy(true); void api('/api/pay/settlement-destinations', json('POST', { label: profileLabel, railId: rail, destination: profileDestination })).then(() => { setProfileLabel(''); setProfileDestination(''); return loadCenter() }).catch(e => setCenterError(e instanceof Error ? e.message : 'ثبت مقصد ناموفق بود')).finally(() => setCenterBusy(false)) }}><Field label="نام مقصد"><input required value={profileLabel} onChange={e => setProfileLabel(e.target.value)} /></Field><Field label={`نشانی مقصد برای ${rail}`}><input required dir="ltr" value={profileDestination} onChange={e => setProfileDestination(e.target.value)} /></Field><div><button className={s.secondary} disabled={centerBusy} type="submit">ذخیره مقصد</button></div></form>{center.destinations.map(d => <div className={c.destination} key={d.id}><div><strong>{d.label}</strong><p><bdi>{d.asset} · {d.network} · {d.destination}</bdi></p></div><button type="button" className={s.secondary} disabled={centerBusy} onClick={() => { setCenterBusy(true); void api('/api/pay/settlement-destinations', json('PATCH', { id: d.id, version: d.version, active: !d.active })).then(loadCenter).catch(e => setCenterError(e instanceof Error ? e.message : 'تغییر مقصد ناموفق بود')).finally(() => setCenterBusy(false)) }}>{d.active ? 'غیرفعال کردن' : 'فعال کردن'}</button></div>)}</details>}
+      {success && <p role="status" className={w.success}>درخواست تسویه ثبت شد. نتیجه را در سوابق برداشت پیگیری کنید.</p>}
+      {!data.rails.some(route => route.enabled) && <p role="status" className={s.notice}>در حال حاضر هیچ مسیر تسویه‌ای فعال نیست.</p>}
+      <div className={w.workspace}>
+        <aside className={w.accounts} aria-label="وضعیت کیف پول‌ها">
+          {!center && !centerError && <p role="status">در حال دریافت مرکز تسویه…</p>}
+          {center?.balances.map(b => <section className={w.account} data-selected={sourceCurrency === b.currency} key={b.currency}>
+            <h2><Icon name="wallet" size={19} />موجودی قابل استفاده <bdi>{b.currency}</bdi></h2>
+            <strong><bdi>{b.currency === "IRR" ? money(b.availableAmount) : b.availableAmount + " USDT"}</bdi></strong>
+            <div>رزرو شده <bdi>{b.currency === "IRR" ? money(b.reservedAmount) : b.reservedAmount + " USDT"}</bdi></div>
+            {b.currency !== "IRR" && <><div>معادل ریالی <bdi>{b.equivalentRial != null ? money(b.equivalentRial) : "در دسترس نیست"}</bdi></div>
+            <small>نرخ {b.rateStatus === "CURRENT" ? "به‌روز" : b.rateStatus === "STALE" ? "قدیمی" : "ناموجود"}{b.rateAt && " · " + date(b.rateAt)}</small></>}
+          </section>)}
+          {center && <p>{center.approvalThresholdRial === "0" ? "تأیید دوم برای درخواست‌های جدید غیرفعال است" : <>آستانهٔ تأیید دوم درخواست‌های جدید <bdi>{money(center.approvalThresholdRial)}</bdi></>}</p>}
+        </aside>
       <form
-        className={`${s.card} ${s.stack}`}
+        className={w.form}
+        onChange={() => setSuccess(false)}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!active || busy || (scheduledFor && !scheduledUtc)) return;
+          if (!active || busy || !routeEnabled || !amount.trim() || (scheduledFor && !scheduledUtc)) return;
+          setSuccess(false);
+          setAckNetwork(false);
+          setQuote(null);
           void action(async () => {
             setQuote(
               await api<PayQuoteView>(
@@ -131,8 +146,10 @@ export default function Settlements({
           });
         }}
       >
-        <h2>درخواست تسویه</h2>
-        <div className={`${s.grid} ${m.formGrid}`}>
+        <h2><Icon name="bank" size={22} />برداشت وجه</h2>
+        <fieldset disabled={busy || !active}>
+          <legend>۱. انتخاب کیف پول و مبلغ</legend>
+          <div className={w.fields}>
           <Field label="کیف پول مبدأ"><select value={sourceCurrency} onChange={e => { setSourceCurrency(e.target.value as "IRR" | "USDT"); setAmount(""); setProfileId(""); setDestination(""); setQuote(null); setAckNetwork(false); settlementKey.current = "" }}><option value="IRR">ریال</option><option value="USDT">USDT داخلی</option></select></Field>
           <Field label={sourceCurrency === "IRR" ? "مبلغ به ریال" : "مبلغ USDT"}>
             <input
@@ -147,9 +164,17 @@ export default function Settlements({
               }}
             />
           </Field>
+          </div>
+          {available && <button type="button" className={w.max} disabled={!/[1-9]/.test(available) || !!centerError} onClick={() => {
+            setSuccess(false); setAmount(available); setQuote(null); setAckNetwork(false); settlementKey.current = "";
+          }}>کل موجودی قابل استفاده · <bdi>{sourceCurrency === "IRR" ? money(available) : available + " USDT"}</bdi></button>}
+        </fieldset>
+        <fieldset disabled={busy || !active}>
+          <legend>۲. مسیر و مقصد انتقال</legend>
+          <div className={w.fields}>
           <Field label="مسیر تسویه">
             <select
-              value={rail}
+              value={routeEnabled ? rail : ""}
               onChange={(e) => {
                 setRail(e.target.value as PayRailId);
                 setProfileId("");
@@ -159,6 +184,7 @@ export default function Settlements({
                 settlementKey.current = "";
               }}
             >
+              {!routeEnabled && <option disabled value="">مسیر فعال را انتخاب کنید</option>}
               {data.rails
                 .filter((r) => r.enabled)
                 .map((r) => (
@@ -169,6 +195,7 @@ export default function Settlements({
             </select>
           </Field>
           <Field label="مقصد ذخیره‌شده"><select value={profileId} onChange={e => { const p = center?.destinations.find(x => x.id === e.target.value && x.active && x.railId === rail); setProfileId(e.target.value); setDestination(p?.destination || ""); setQuote(null); setAckNetwork(false); settlementKey.current = "" }}><option value="">ورود دستی مقصد</option>{center?.destinations.filter(x => x.active && x.railId === rail).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>
+          </div>
           <Field label="مقصد">
             <input
               dir="ltr"
@@ -182,41 +209,38 @@ export default function Settlements({
               }}
             />
           </Field>
+        </fieldset>
+        <fieldset disabled={busy || !active}>
+          <legend>۳. زمان برداشت</legend>
           <Field label="زمان تسویه به وقت محلی دستگاه (اختیاری)"><JalaliDateInput withTime disabled={busy || !active} min={now ? localInput(now) : undefined} max={now ? localInput(new Date(now.getTime() + maxDays * 86400000)) : undefined} value={scheduledFor} onChange={value => { setScheduledFor(value); setQuote(null); setAckNetwork(false); settlementKey.current = "" }} invalid={!!scheduledFor && !scheduledUtc} aria-describedby="settlement-schedule-help" /></Field>
-        </div>
-        <div>
-          <button
-            className={s.secondary}
-            disabled={busy || !active || !amount || !rail || (!!scheduledFor && !scheduledUtc)}
-            type="submit"
-          >
+          <p id="settlement-schedule-help">خالی بگذارید تا درخواست بلافاصله برای بررسی ارسال شود. زمان انتخابی به UTC تبدیل می‌شود و حداکثر {maxDays.toLocaleString("fa-IR")} روز آینده است.</p>
+          {scheduledFor && <p role="status">{scheduledUtc ? "مبلغ با ثبت نهایی رزرو می‌شود. بررسی و پرداخت پس از سررسید انجام می‌شود." : "زمانی معتبر در بازهٔ آینده انتخاب کنید."}</p>}
+        </fieldset>
+        <div className={w.submit}>
+          <button className={s.button} disabled={busy || !active || !amount.trim() || !routeEnabled || (!!scheduledFor && !scheduledUtc)} type="submit">
             {quote ? "به‌روزرسانی نرخ" : "دریافت نرخ و کارمزد"}
           </button>
+          <small>پس از تأیید شما و بررسی مدیریت، انتقال انجام می‌شود.</small>
         </div>
-        <p className={s.muted}>
-          با ثبت درخواست زمان‌دار، مبلغ هم‌اکنون با نرخ و کارمزد نمایش‌داده‌شده رزرو می‌شود. بررسی و پرداخت تا زمان سررسید انجام نمی‌شود. انتقال خودکار نیست.
-          کارمزد نمایش‌داده‌شده در نرخ، کارمزد تسویه است. برای USDT مسیر BSC/BEP20 را بررسی کنید. شبکه و مقصد را پیش از ثبت بررسی کنید؛ درخواست پس از بررسی مدیریت پرداخت می‌شود. در نبود نرخ معتبر، دریافت نرخ ممکن نیست.
-        </p>
-        <p id="settlement-schedule-help" className={s.muted}>زمان به وقت محلی دستگاه وارد و به UTC تبدیل می‌شود؛ حداکثر {maxDays.toLocaleString('fa-IR')} روز آینده {scheduledFor && !scheduledUtc && ' — زمان آینده و معتبر در این بازه وارد کنید'}</p>
         {quote && (
-          <div className={s.notice}>
-            <h3>بررسی پیش از ثبت</h3>
-            <p>
-              مبلغ: {money(quote.amountRial)} · کارمزد تسویه:{" "}
-              {money(quote.feeRial)}
-              {quote.sourceAmount && <><br />برداشت از کیف پول: <bdi>{quote.sourceAmount} {quote.sourceCurrency}</bdi></>}
-              {quote.feeAmount && <><br />کارمزد در واحد اصلی: <bdi>{quote.feeAmount} {quote.feeCurrency}</bdi></>}
-              {quote.railId === "USDT_BSC" && <><br />دارایی: Binance-Peg BSC-USD (bridged)</>}
-              <br />
-              نرخ هر واحد {quote.asset}: {money(quote.rateRialPerUnit)}
-              <br />
-              دریافتی: {quote.payoutAmount} {quote.asset} · شبکه:{" "}
-              {quote.network}
-              <br />
-              مقصد: <span className={s.ltr}>{destination || "وارد نشده"}</span>
-              <br />
-              اعتبار تا: {date(quote.expiresAt)}
-            </p>
+          <div className={w.review}>
+            <h3 role="status">بررسی پیش از ثبت</h3>
+            <dl>
+              <div><dt>مبلغ</dt><dd>{money(quote.amountRial)}</dd></div>
+              <div><dt>کارمزد تسویه</dt><dd>{money(quote.feeRial)}</dd></div>
+              {quote.sourceAmount && <div><dt>برداشت از کیف پول</dt><dd><bdi>{quote.sourceAmount} {quote.sourceCurrency}</bdi></dd></div>}
+              {quote.feeAmount && <div><dt>کارمزد در واحد اصلی</dt><dd><bdi>{quote.feeAmount} {quote.feeCurrency}</bdi></dd></div>}
+              {quote.railId === "USDT_BSC" && <div><dt>دارایی</dt><dd>Binance-Peg BSC-USD (bridged)</dd></div>}
+              <div><dt>نرخ هر واحد {quote.asset}</dt><dd>{money(quote.rateRialPerUnit)}</dd></div>
+              <div><dt>شبکه</dt><dd><bdi>{quote.network}</bdi></dd></div>
+              <div><dt>مقصد</dt><dd><bdi>{destination || "وارد نشده"}</bdi></dd></div>
+              <div><dt>اعتبار تا</dt><dd>{date(quote.expiresAt)}</dd></div>
+              <div><dt>مبلغ دریافتی</dt><dd><bdi>{quote.payoutAmount} {quote.asset}</bdi></dd></div>
+            </dl>
+            {expired && <p role="alert">اعتبار نرخ به پایان رسید. نرخ را به‌روزرسانی کنید.</p>}
+            {!routeEnabled || quote.railId !== rail ? <p role="alert">مسیر تسویه تغییر کرده است. دوباره مسیر و نرخ را بررسی کنید.</p> : null}
+            {!!profileId && !profile && <p role="alert">مقصد ذخیره‌شده دیگر فعال نیست. مقصد دیگری انتخاب کنید.</p>}
+            {!destination.trim() && <p>برای ثبت درخواست، مقصد را وارد کنید و دوباره نرخ بگیرید.</p>}
             {needsNetworkAck && <label className={s.check}><input type="checkbox" checked={ackNetwork} onChange={e => setAckNetwork(e.target.checked)} />تأیید می‌کنم مقصد با شبکهٔ {quote.network} سازگار است.</label>}
             <button
               type="button"
@@ -224,11 +248,12 @@ export default function Settlements({
               disabled={
                 busy ||
                 !active ||
-                !destination ||
+                !routeEnabled || quote.railId !== rail ||
+                !destination.trim() ||
                 (!!profileId && !profile) ||
                 (!!scheduledFor && !scheduledUtc) ||
                 (needsNetworkAck && !ackNetwork) ||
-                clock === null || Date.parse(quote.expiresAt) <= clock
+                expired
               }
               onClick={() =>
                 action(async () => {
@@ -248,6 +273,7 @@ export default function Settlements({
                   setProfileId("");
                   setScheduledFor("");
                   setAckNetwork(false);
+                  setSuccess(true);
                   await loadCenter();
                 })
               }
@@ -257,7 +283,10 @@ export default function Settlements({
           </div>
         )}
       </form>
+      </div>
+      {center && <SavedDestinations key={rail} {...{center, loadCenter, setCenterError, rail, routeEnabled}} />}
       {center && <SettlementCalendar calendar={center.calendar} refresh={() => void loadCenter()} />}
+      <h2 className={w.history}>سوابق برداشت</h2>
       <ListControls
         {...{ query, status, page }}
         setQuery={(x) => {

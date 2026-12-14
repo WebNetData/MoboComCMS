@@ -89,7 +89,7 @@
 .account > button { flex: 0 0 44px; padding: 8px; border-color: transparent; color: var(--merchant-muted); background: transparent; }
 .account > button svg { transform: scaleX(-1); }
 .content { grid-area: content; min-width: 0; width: 100%; }
-.content > section { max-width: none; padding: 32px; }
+.content > section { max-width: 1500px; padding: 24px clamp(20px,2vw,32px) 44px; margin-inline:auto; }
 .skip { position: absolute; top: 8px; inset-inline-start: 16px; transform: translateY(-180%); padding: 12px; background: var(--sds-color-background-default-default); color: inherit; z-index: 100; }
 .skip:focus { transform: none; }
 .shell :is(a,button,input,select,textarea,summary):focus-visible, .drawer :is(a,button,input,select,textarea,summary):focus-visible { outline: 2px solid var(--merchant-accent); outline-offset: 3px; }
@@ -100,8 +100,8 @@
 .drawerHead strong { display: block; font-size: .9375rem; }
 .drawerHead small { display: block; margin-top: 4px; color: var(--merchant-muted); font-size: .75rem; }
 .drawerBody { display: flex; flex-direction: column; flex: 1; gap: 16px; min-height: 0; padding: 16px 16px max(16px,env(safe-area-inset-bottom)); overflow: hidden; }
-.create { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px; margin: 0 0 13px; border: 1px solid #266769; border-radius: 14px; text-decoration: none; color: #f2fffc; background: #103f47; font-weight: 700; font-size: .83rem; }
-.create span { display: grid; place-items: center; inline-size: 30px; block-size: 30px; flex: none; border-radius: 9px; color: #063e40; background: #95f2d5; }
+.create { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px; margin: 0 0 13px; border: 1px solid #244689; border-radius: 14px; text-decoration: none; color: #f2fffc; background: #173178; font-weight: 700; font-size: .83rem; }
+.create span { display: grid; place-items: center; inline-size: 30px; block-size: 30px; flex: none; border-radius: 9px; color: #10244f; background: #c2e2ff; }
 .create > svg { margin-inline-start: auto; flex: none; }
 @media (hover: hover) {
   .navigation :global(.ws-toggle):hover, .navigation :global(.side-link):not(:global(.side-link-active)):hover, .tools > :is(a,button):hover, .drawerHead button:hover, .account > button:hover { background: var(--sds-color-background-default-secondary); }
@@ -137,6 +137,21 @@
 @media (max-width: 360px) { .header { padding-inline: 12px; } .mark { display: none; } .content > section { padding-inline: 16px; } }
 
 @media (min-width: 1101px) and (pointer: fine) {
-  .navigation .create { min-block-size: 39px; min-height: 39px; margin-block: 0 7px; padding-block: 4px; font-size: .75rem; }
+  .navigation .create { min-block-size: 46px; min-height: 46px; margin-block: 0 7px; padding-block: 4px; font-size: .75rem; }
   .navigation .create > span { flex: 0 0 26px; inline-size: 26px; block-size: 26px; }
+}
+
+.shell { --merchant-shadow:0 2px 5px #15285704,0 8px 28px -14px #1528571f; }
+.shell .sidebarHeading { min-height:44px; font-size:.95rem; }
+.navigation .create { background:linear-gradient(112deg,#244ec4,#182f73); border-color:#2e50aa; }
+.navigation .create:hover { background:#16389c; }
+.shell .navigation :global(.side-link-active) {
+  background:var(--merchant-tint); box-shadow:inset -3px 0 var(--merchant-accent); border-color:transparent;
+}
+.navigation :global(.side-link-active.ws-item)::before { display:none; }
+.shell :is(button,a,input,select,summary):focus-visible { outline:3px solid color-mix(in srgb,var(--merchant-accent) 80%,var(--sds-color-text-default-default)); outline-offset:3px; }
+.shell .content :is(button,a) { -webkit-tap-highlight-color:transparent; }
+@media(prefers-reduced-motion:no-preference) {
+  .shell .navigation .create > svg { transition:transform .18s ease; }
+  .shell .navigation .create:hover > svg { transform:translateX(-4px); }
 }

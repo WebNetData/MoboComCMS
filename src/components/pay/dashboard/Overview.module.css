@@ -1,18 +1,18 @@
-.overview { --chart-ink: color-mix(in srgb,#00ab94 67%,var(--sds-color-text-default-default)); --muted:color-mix(in srgb,var(--sds-color-text-default-default) 72%,var(--sds-color-background-default-default)); --accent:var(--primary,var(--sds-color-background-brand-default)); display:grid; gap:24px; font-variant-numeric:tabular-nums; }
+.overview { --chart-ink: color-mix(in srgb,#00ab94 67%,var(--sds-color-text-default-default)); --muted:color-mix(in srgb,var(--sds-color-text-default-default) 72%,var(--sds-color-background-default-default)); --accent:var(--primary,var(--sds-color-background-brand-default)); display:grid; gap:18px; font-variant-numeric:tabular-nums; }
 .summary { display:grid; grid-template-columns:minmax(0, .94fr) minmax(0,1.15fr); gap:18px; align-items:start; }
 .balance {
-  --balance-bg: #092737;
+  --balance-bg: #192f76;
   --balance-text: #f8fffe;
   position: relative; isolation:isolate; overflow:hidden; min-width:0;
   display:flex; flex-direction:column; gap:20px; padding:clamp(20px,2.4vw,32px);
   align-self: stretch; border-radius:23px; color:var(--balance-text);
-  background: radial-gradient(ellipse at 4% 19%,#087e8180,transparent 58%),
-    linear-gradient(132deg,#093e47, var(--balance-bg) 58%,color-mix(in srgb,var(--accent) 25%,#071b32));
+  background: radial-gradient(ellipse at 5% 8%,#2d77f0,transparent 55%),
+    linear-gradient(132deg,#284cbb,var(--balance-bg) 60%,#0a1c40);
   box-shadow: inset 0 1px 0 #ffffff31,0 12px 26px -16px #04283880;
 }
 .silk {
-  position:absolute; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; opacity:.72;
-  mask-image:linear-gradient(to right,#000,transparent 76%);
+  position:absolute; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; opacity:.57;
+  mask-image:linear-gradient(to right,#000,transparent 69%);
 }
 .balanceHead,.balanceBody,.balanceOther,.balanceActions { position:relative; }
 .balanceHead,.balanceHead > span { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:.8125rem; }
@@ -36,8 +36,8 @@
 .amount small { font-size:.75rem; font-weight:400; }
 .balanceActions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
 .createLink,.balanceLink { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 12px; border-radius:10px; color:inherit; text-decoration:none; font-size:.75rem; }
-.createLink { background:#74f1d7; color:#073539; font-weight:740; padding-inline:16px; border-radius:13px; font-size:.84rem; }
-.createLink:hover { background:#adfbe9; }
+.createLink { background:#f4f8ff; color:#132c67; font-weight:740; padding-inline:16px; border-radius:13px; font-size:.84rem; }
+.createLink:hover { background:#dcecff; }
 .balanceLink:hover { text-decoration:underline; text-underline-offset:5px; }
 .balanceLink { padding-inline:4px; }
 .balance :is(a):focus-visible { outline:2px solid var(--balance-text); outline-offset:4px; }
@@ -74,7 +74,7 @@
 .chartStatistic strong { font-size:clamp(1.125rem,1.8vw,1.5rem); font-weight:600; overflow-wrap:anywhere; }
 .dayPicker { display:grid; gap:6px; color:var(--muted); font-size:.75rem; flex:none; }
 .dayPicker select { min-height:44px; max-width:140px; border:1px solid var(--sds-color-border-default-default); border-radius:8px; padding:8px 12px; font:inherit; font-size:.75rem; color:var(--sds-color-text-default-default); background:var(--sds-color-background-default-default); }
-.chart { position:relative; height:128px; margin-top:16px; border-bottom:1px solid var(--sds-color-border-default-default); }
+.chart { position:relative; height:112px; margin-top:12px; border-bottom:1px solid var(--sds-color-border-default-default); }
 .guides { position:absolute; inset:12px 0 16px; display:flex; flex-direction:column; justify-content:space-between; }
 .guides span { border-top:1px dashed var(--sds-color-border-default-default); }
 .plot { position:absolute; width:100%; height:100%; inset:0; overflow:visible; }
@@ -88,8 +88,8 @@
 .empty strong { font-size:.9375rem; font-weight:500; }
 .empty p { max-width:32ch; margin:0; color:var(--muted); font-size:.8125rem; }
 .empty a,.textLink { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--sds-color-text-default-default); font-size:.75rem; text-decoration:underline; text-underline-offset:4px; }
-.trendDetails { margin-top:24px; border-top:1px solid var(--sds-color-border-default-default); }
-.trendDetails summary { min-height:44px; padding-block:16px 4px; cursor:pointer; font-size:.75rem; }
+.trendDetails { margin-top:10px; border-top:1px solid var(--sds-color-border-default-default); }
+.trendDetails summary { min-height:38px; padding-block:12px 2px; cursor:pointer; font-size:.75rem; }
 .trendDetails summary svg { display:inline; vertical-align:middle; margin-inline-start:8px; }
 .tableCaption { text-align:start; padding-block:12px; color:var(--muted); font-size:.75rem; }
 .settlements { display:flex; flex-direction:column; }
@@ -192,4 +192,28 @@
   .ledger > div { padding:13px; }
   .overview .balanceValue { font-size:clamp(1.45rem,7vw,2rem); }
   .balanceOther { line-height:1.9; }
+}
+
+.overview .balance { border-radius:var(--merchant-panel-radius); gap:16px; }
+.balance .balanceActions { flex-direction:row-reverse; justify-content:flex-end; }
+.balance .balanceActions > a { font-size:.85rem; font-weight:650; }
+.balance a:focus-visible { outline-color:white; }
+.balanceHead > span { font-weight:650; font-size:.94rem; }
+.balance .balanceBody { gap:2px; }
+.overview .summary .trend { padding:20px; }
+.overview .ledger { border-radius:var(--merchant-panel-radius); }
+.overview .ledger dt { color:var(--sds-color-text-default-default); font-weight:600; }
+.ledger dt svg { width:28px; height:28px; padding:5px; border-radius:9px; background:var(--merchant-tint); }
+.ledger > div:first-child svg { background:#f3a53b1c; }
+.ledger > div:nth-child(3) svg { background:#00af921e; }
+.ledger > div:nth-child(4) svg { background:#9071ff18; }
+.overview .panels { gap:18px; }
+@media(max-width:600px) {
+  .overview,.overview .summary { gap:14px; }
+  .overview .balance { padding:18px; }
+  .balance .balanceActions > a { flex:1 1 auto; font-size:.78rem; }
+  .overview .ledger > div { padding:12px; }
+  .ledger dt { font-size:.74rem; }
+  .ledger dd > small { display:none; }
+  .overview .summary .trend { padding:16px; }
 }
