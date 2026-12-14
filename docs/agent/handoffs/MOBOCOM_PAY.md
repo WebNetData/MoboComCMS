@@ -1,3 +1,7 @@
+## Prize issuance, SKU allocation and capacity estimates — 2026-12-14
+
+See [roadmap integrations](ROADMAP_INTEGRATIONS.md). Review the club and gift locks, lifetime limits, debit, encrypted issue and PRIZE ledger isolation together. The SKU report allocates before filtering and marks uncertain contribution unknown. The browser-only planning calculator divides remaining permanent capacity by an operator-supplied daily volume. It has no network or financial write path. No payment matching or settlement policy changed. Independent review is outstanding and blocks merge and release.
+
 ## SMS ratios and opt-in loyalty changes — 2026-12-14
 
 See [platform growth](PLATFORM_GROWTH.md) on `feat/platform-growth` from `ffaf5021`.

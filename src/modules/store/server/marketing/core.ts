@@ -1,17 +1,17 @@
 import { logEvent } from '@/platform/observability/logger'
 import { readJsonSetting, writeJsonSetting } from '@/modules/settings/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
-import { normalizeGift, normalizeLoyalty, normalizeRecovery } from '@/modules/store/domain/marketing'
+import { MarketingError, validGiftAmount, normalizeGift, normalizeLoyalty, normalizeRecovery } from '@/modules/store/domain/marketing'
 
 // Store marketing: "let me know when it's back", abandoned cart reminders,
 // gift cards and the customer club. The background jobs (runStockAlerts,
 // runCartRecovery, runLoyaltyAwards) run every minute from the job scheduler.
 
-const LOYALTY_KEY = 'store.loyalty.v1'
+export const LOYALTY_KEY = 'store.loyalty.v1'
 
 const RECOVERY_KEY = 'store.cartRecovery.v1'
 
-const GIFT_KEY = 'store.giftCards.v1'
+export const GIFT_KEY = 'store.giftCards.v1'
 
 export const GIFT_CURRENCY = 'IRT'
 
@@ -24,6 +24,13 @@ export const getGiftSettings = async () => normalizeGift(await readJsonSetting(G
 export async function saveLoyaltySettings(input: unknown) {
   const previous = await getLoyaltySettings()
   const next = normalizeLoyalty(input)
+  const prizes = (input as {prizes?:unknown} | null)?.prizes
+  if (prizes===undefined) next.prizes=previous.prizes
+  else if (!Array.isArray(prizes) || prizes.length!==next.prizes.length) throw new MarketingError('اطلاعات جایزه معتبر نیست')
+  if (next.prizes.length) {
+    const gift=await getGiftSettings()
+    for (const prize of next.prizes) validGiftAmount(gift,prize.toman)
+  }
   // Earning starts when the club is first switched on: older orders never earn.
   next.since = previous.since || (next.enabled ? new Date().toISOString() : '')
   await writeJsonSetting(LOYALTY_KEY, next)

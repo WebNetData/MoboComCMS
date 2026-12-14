@@ -9,6 +9,9 @@ export type CloudAction =
   | 'STOP'
   | 'SHUTDOWN'
   | 'REBOOT'
+  | 'SNAPSHOT'
+  | 'ENABLE_BACKUP'
+  | 'SYNC_PLAN'
   | 'REGISTER'
   | 'RENEW'
 export type RegistrarContact = {
@@ -24,7 +27,23 @@ export type RegistrarContact = {
   country: string
 }
 /** Encrypted and persisted by Hosting before an external write. Never a browser DTO. */
+export type ResourceReading = {
+  status:string
+  plan?:string
+  memoryMB?:number
+  cpu?:number
+  uptimeSeconds?:number
+  snapshots?:number
+  automaticBackup?:boolean
+  reverseDns?:string
+  expiresAt?:string
+  diskUsed?:string
+  diskLimit?:string
+  nameservers?:string[]
+}
+
 export type CloudOperationInput = {
+  observe?:boolean
   operationId: string
   action: CloudAction
   namespace: string
@@ -45,6 +64,7 @@ export type CloudOperationInput = {
   state?: Record<string, string | number | boolean | null>
 }
 export type CloudOperationResult = {
+  reading?:ResourceReading
   state: 'DONE' | 'PENDING' | 'NEXT' | 'FAILED' | 'UNKNOWN'
   code: string
   reference?: string

@@ -1,3 +1,4 @@
+import { recordMilestone } from '@/modules/automation/server/milestones'
 import type { HostingOperation, Prisma } from '@prisma/client'
 import { encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { termEnd } from '@/modules/hosting/domain/services'
@@ -44,12 +45,22 @@ export async function applyOperationResult(
         chargedUntil: service.cycle === 'HOURLY' ? now : service.chargedUntil,
       })
     else if (row.command === 'TERMINATE') Object.assign(patch, { status: 'TERMINATED', terminatedAt: now })
+    if (['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(row.command)) {
+      if (service.externalId !== s.input.resourceId || service.hostname !== s.input.name) return false
+      patch.updatedAt = now
+    }
     if (data.powerState) patch.powerState = data.powerState
     const changed = await tx.hostingService.updateMany({
       where: { id: service.id, status: expected, updatedAt: service.updatedAt },
       data: patch,
     })
     if (!changed.count) return false
+    if (['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(row.command))
+      await recordMilestone(tx, {
+        name: 'cloud.maintained',
+        id: row.id,
+        facts: { command: row.command, driver: s.connection.driver },
+      })
     await tx.hostingAction.create({
       data: {
         serviceId: service.id,
@@ -110,7 +121,14 @@ export async function applyOperationResult(
     })
   }
   const title = 'عملیات سرویس ابری تکمیل شد',
-    body = 'نتیجهٔ قطعی سامانه دریافت و وضعیت سرویس شما به‌روز شد.'
+    body =
+      row.command === 'SNAPSHOT'
+        ? 'تصویر بازیابی سرویس ساخته شد.'
+        : row.command === 'ENABLE_BACKUP'
+          ? 'پشتیبان‌گیری خودکار سرویس فعال شد.'
+          : row.command === 'SYNC_PLAN'
+            ? 'طرح ارتقایافته روی سرویس اعمال شد.'
+            : 'نتیجهٔ قطعی سامانه دریافت و وضعیت سرویس شما به‌روز شد.'
   await createInboxEvent(
     {
       userId: s.ownerId,

@@ -35,6 +35,24 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
         order.userId === snap.ownerId &&
         order.invoice?.status === 'PAID' &&
         order.invoice.userId === snap.ownerId)
+    const maintenance = ['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(row.command)
+    const product =
+      service && row.command === 'SYNC_PLAN'
+        ? await tx.hostingProduct.findUnique({ where: { id: service.productId } })
+        : null
+    const sameTarget =
+      !maintenance ||
+      (snap.actor === 'STAFF' &&
+        !!service &&
+        service.hostname === snap.input.name &&
+        service.externalId === snap.input.resourceId &&
+        service.status === 'ACTIVE' &&
+        (row.command !== 'SYNC_PLAN' ||
+          (!!order &&
+            Number(config(order.meta).toProductId) === service.productId &&
+            product?.providerId === row.providerId &&
+            product.fulfillment === 'DRIVER' &&
+            product.providerPlan === snap.input.plan)))
     const staleDue =
       service &&
       snap.actor === 'SYSTEM' &&
@@ -42,6 +60,7 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
       snap.expectedDue !== service.nextDueAt?.toISOString()
     const statusOk =
       paid &&
+      sameTarget &&
       !staleDue &&
       (service
         ? service.userId === snap.ownerId &&

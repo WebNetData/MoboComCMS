@@ -210,6 +210,8 @@ const CHECKS = [
   'package-command',
   'package-authority',
   'package-crud',
+  'roadmap-preferences',
+  'catalog-editions',
   'content-translation',
   'package-editor-drafts',
   'section-package',

@@ -1,3 +1,4 @@
+import { prizeShelf } from './prizes'
 import { tehranDay } from '@/shared/time/day'
 import { randomInt } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
@@ -193,6 +194,7 @@ export async function loyaltyOverview(userId: number) {
   const balance = account?.balance || 0
   const visit=await dailyVisit(userId,settings)
   return {
+    prizes:settings.enabled && settings.prizes?.length ? await prizeShelf(userId,settings.prizes) : [],
     daily:visit?{eligible:visit.eligible,claimed:visit.claimed,points:visit.points}:null,
     enabled: settings.enabled, balance, lifetime: account?.lifetime || 0, tier, next, toNext, tiers: settings.tiers,
     rules: { earnPoints: settings.earnPoints, earnStepToman: settings.earnStepToman, pointValueToman: settings.pointValueToman, minRedeem: settings.minRedeem, signupBonus: settings.signupBonus, reviewBonus: settings.reviewBonus },
@@ -276,7 +278,7 @@ export async function adminLoyalty(filters?: URLSearchParams) {
   const where: Prisma.LoyaltyEntryWhereInput = { points: { not: 0 } }
   const user = filters?.get('member')?.trim(), kind = filters?.get('kind') || '', direction = filters?.get('direction')
   if (user) where.userId = deskId(user)
-  if (['EARN_ORDER', 'REVERSE_ORDER', 'REDEEM', 'ADMIN', 'BONUS'].includes(kind)) where.kind = kind
+  if (['EARN_ORDER', 'REVERSE_ORDER', 'REDEEM', 'PRIZE', 'ADMIN', 'BONUS'].includes(kind)) where.kind = kind
   if (direction === 'positive' || direction === 'negative') where.points = direction === 'positive' ? { gt: 0 } : { lt: 0 }
   const since = deskWindow(filters?.get('days'))
   if (since) where.createdAt = { gte: since }

@@ -11,6 +11,7 @@ const API = 'https://api.hetzner.cloud/v1'
  */
 export class HetznerCloudDriver implements HostingDriver {
   readonly id = 'HETZNER_CLOUD'
+  readonly staffCapabilities = ['snapshots','backups','resize'] as const
   readonly capabilities = ['create','start','stop','shutdown','reboot','delete'] as const
   constructor(private readonly connection: DriverConnection) {}
   performOperation(input:CloudOperationInput){return hetznerOperation(this.connection,input,'',false)}

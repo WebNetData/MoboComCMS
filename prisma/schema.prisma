@@ -1142,6 +1142,29 @@ model Page {
   updatedAt DateTime @default(now()) @updatedAt
 }
 
+// Public item registry subjects. Always re-check visibility and digest before serving.
+model CatalogEdition {
+  type         String
+  itemId       Int
+  locale       String
+  version      Int       @default(1)
+  sourceHash   String
+  title        String
+  summary      String
+  body         String
+  editedBy     Int
+  liveHash     String    @default("")
+  liveTitle    String    @default("")
+  liveSummary  String    @default("")
+  liveBody     String    @default("")
+  publishedBy  Int?
+  publishedAt  DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@id([type, itemId, locale])
+  @@index([locale, publishedAt])
+}
+
 model ContentTranslation {
   id                 Int       @id @default(autoincrement())
   kind               String

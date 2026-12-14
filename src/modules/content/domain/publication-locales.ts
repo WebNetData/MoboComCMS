@@ -25,6 +25,7 @@ export function localizedRequest(path: string) {
   const [, locale, section, ...rest] = path.split('/')
   if (!isTranslationLocale(locale)) return null
   const guardPath = !section && rest.length === 0 ? '/'
+    : section === 'catalog' && rest.length===2 && /^[a-z]+$/.test(rest[0]) && /^[1-9]\d{0,9}$/.test(rest[1]) ? '/'
     : section === 'blog' && rest.length < 2 ? '/blog'
     : section === 'p' && rest.length === 1 && rest[0] ? '/p' : null
   if (guardPath) return {

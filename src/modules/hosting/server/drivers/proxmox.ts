@@ -25,6 +25,7 @@ function validPermissions(value: unknown): boolean {
 
 export class ProxmoxDriver implements HostingDriver {
   readonly id = 'PROXMOX'
+  readonly staffCapabilities = ['snapshots'] as const
   readonly capabilities = ['create','start','stop','shutdown','reboot','delete'] as const
   constructor(private readonly connection: DriverConnection) {}
   performOperation(input:CloudOperationInput){return proxmoxOperation(this.connection,input,'',false)}

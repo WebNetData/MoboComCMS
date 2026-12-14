@@ -4,8 +4,18 @@ import { useState, type ReactNode } from 'react'
 import s from '@/components/Growth.module.css'
 
 type Entry = { key: string; kind: string; title: string; node: ReactNode }
-export default function PersonalShelf({ entries, fa }: { entries: Entry[]; fa: boolean }) {
-  const [kind, setKind] = useState('')
+export default function PersonalShelf({ entries, fa, preferred="" }: { entries: Entry[]; fa: boolean;preferred?:string }) {
+  const [kind, setKind] = useState(entries.some(row=>row.kind===preferred)?preferred:'')
+  const [saved,setSaved]=useState(preferred)
+  const [saving,setSaving]=useState(false)
+  const [message,setMessage]=useState('')
+  async function remember(){
+    setSaving(true)
+    const response=await fetch('/api/account/library/shelf',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind})}).catch(()=>null)
+    if(response?.ok) setSaved(kind)
+    setMessage(response?.ok?(fa?'انتخاب شما در همهٔ دستگاه‌ها ذخیره شد.':'Saved on all devices.'):(fa?'ذخیره نشد. دوباره تلاش کنید.':'Could not save. Try again.'))
+    setSaving(false)
+  }
   const [hidden, setHidden] = useState<string[]>([])
   const reasons: Record<string, string> = fa
     ? {
@@ -35,12 +45,16 @@ export default function PersonalShelf({ entries, fa }: { entries: Entry[]; fa: b
             {reasons[id] ?? (fa ? 'بازدیدها' : 'Recent views')}
           </button>
         ))}
+        {kind!==saved && <button type="button" disabled={saving} onClick={()=>void remember()}>
+          {fa?'ذخیرهٔ فیلتر برای همهٔ دستگاه‌ها':'Save filter on all devices'}
+        </button>}
         {!!hidden.length && (
           <button type="button" onClick={() => setHidden([])}>
             {fa ? 'بازگردانی پنهان‌شده‌ها' : 'Restore hidden'}
           </button>
         )}
       </div>
+      {message && <p role="status">{message}</p>}
       <ul className="ulib-items">
         {visible.map((entry) => (
           <li key={entry.key}>

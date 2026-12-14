@@ -1,12 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { PrizeShop, type PrizeOffer } from './PrizeShop'
 import ClubGoals from './ClubGoals'
 import { latinDigits } from '@/shared/text/digits'
 import Link from '@/components/AppLink'
 
 type Tier = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
 type Club = {
+  prizes:PrizeOffer[]
   daily?: {eligible:boolean;claimed:boolean;points:number}|null
   enabled: boolean; balance: number; lifetime: number; tier: Tier; next: Tier | null; toNext: number; tiers: Tier[]; balanceValue: number
   rules: { earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number }
@@ -15,7 +17,7 @@ type Club = {
 
 const format = new Intl.NumberFormat('fa-IR')
 const fa = (value: number) => format.format(value)
-const KIND: Record<string, string> = { EARN_ORDER: 'خرید', REVERSE_ORDER: 'برگشت خرید', REDEEM: 'تبدیل به اعتبار', ADMIN: 'تنظیم مدیر', BONUS: 'هدیه' }
+const KIND: Record<string, string> = { EARN_ORDER: 'خرید', REVERSE_ORDER: 'برگشت خرید', PRIZE:'جایزه', REDEEM: 'تبدیل به اعتبار', ADMIN: 'تنظیم مدیر', BONUS: 'هدیه' }
 
 export default function CustomerClub() {
   const [data, setData] = useState<Club | null>(null)
@@ -72,6 +74,7 @@ export default function CustomerClub() {
       </div>
     </section>
 
+    <PrizeShop items={data.prizes ?? []} balance={data.balance} onRefresh={load}/>
     {data.daily && <section className="card lc-redeem">
       <h2>مأموریت امروز · بازدید باشگاه</h2>
       <p>برای اعضای دارای سابقهٔ امتیاز خرید، یک‌بار در روز به وقت تهران</p>

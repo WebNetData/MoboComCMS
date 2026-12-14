@@ -28,7 +28,15 @@ export async function operationOverview() {
       where: { status: { in: ['PENDING', 'FAILED', 'ACTIVE', 'SUSPENDED'] } },
       take: 100,
       orderBy: { id: 'desc' },
-      select: { id: true, label: true, hostname: true, status: true, providerId: true },
+      select: {
+        id: true,
+        label: true,
+        hostname: true,
+        status: true,
+        providerId: true,
+        provider: { select: { driver: true } },
+        product: { select: { providerPlan: true } },
+      },
     }),
     db.domainAction.findMany({
       where: { status: 'WAITING' },
@@ -46,14 +54,37 @@ export async function operateCloudResource(actorId: number, input: Record<string
   if (
     !Number.isSafeInteger(id) ||
     id < 1 ||
-    !['CREATE', 'SUSPEND', 'UNSUSPEND', 'TERMINATE', 'START', 'STOP', 'SHUTDOWN', 'REBOOT'].includes(command) ||
+    ![
+      'CREATE',
+      'SUSPEND',
+      'UNSUSPEND',
+      'TERMINATE',
+      'START',
+      'STOP',
+      'SHUTDOWN',
+      'REBOOT',
+      'SNAPSHOT',
+      'ENABLE_BACKUP',
+      'SYNC_PLAN',
+    ].includes(command) ||
     !/^[a-zA-Z0-9._:-]{8,128}$/.test(key)
   )
     refusal('درخواست عملیات معتبر نیست')
   const service = await db.hostingService.findUniqueOrThrow({ where: { id } })
-  if (['TERMINATE', 'STOP', 'REBOOT'].includes(command) && input.confirm !== service.hostname)
+  if (['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(command) && (!service.hostname || input.acceptCost !== true))
+    refusal('هزینه و اثر این عملیات را تأیید کنید')
+  if (
+    ['TERMINATE', 'STOP', 'REBOOT', 'SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(command) &&
+    input.confirm !== service.hostname
+  )
     refusal('برای این عملیات، نام میزبان سرویس را دقیق وارد کنید')
-  return queueServiceOperation(id, command as CloudAction, { id: actorId, kind: 'STAFF', key })
+  return queueServiceOperation(id, command as CloudAction, {
+    id: actorId,
+    kind: 'STAFF',
+    key,
+    confirmedHost: String(input.confirm ?? ''),
+    confirmedPlan: String(input.plan ?? ''),
+  })
 }
 export async function reconcileCloudOperation(actorId: number, id: string, version: number) {
   if (!/^[a-f0-9-]{36}$/.test(id) || !Number.isSafeInteger(version) || version < 1)
@@ -108,6 +139,8 @@ export async function retryCloudOperation(actorId: number, id: string, version: 
     const snap = decode(row.snapshot),
       provider = await tx.hostingProvider.findUniqueOrThrow({ where: { id: row.providerId } }),
       cfg = config(provider.config)
+    if (['SNAPSHOT', 'SYNC_PLAN', 'ENABLE_BACKUP'].includes(row.command) && binding(provider) !== snap.binding)
+      refusal('اتصال اولیه تغییر کرده است. درخواست تازه بسازید.')
     if (
       !provider.active ||
       cfg.autoOperations !== true ||

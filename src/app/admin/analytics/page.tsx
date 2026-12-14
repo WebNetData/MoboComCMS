@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
+import { suggestReplacement } from '@/modules/analytics/domain/editorial-plan'
 import DemandExplorer from '@/components/admin/analytics/DemandExplorer'
 import StoreFunnelReport from '@/components/admin/analytics/StoreFunnelReport'
 import StoreCampaignReport from '@/components/admin/analytics/StoreCampaignReport'
@@ -115,7 +116,12 @@ export default function AdminAnalyticsPage() {
         <TopList title="دستگاه" rows={data.devices} render={(value) => DEVICE[value] || value} />
         <TopList title="مرورگر" rows={data.browsers} />
         <TopList title="سیستم‌عامل" rows={data.os} />
-        <TopList title="صفحه‌های پیدانشده · گزارش مرورگر" rows={data.missingPages ?? []} render={value=><bdi dir="ltr">{value}</bdi>} />
+        <TopList title="صفحه‌های پیدانشده · گزارش مرورگر" rows={data.missingPages ?? []} render={value=>{
+          const replacement=suggestReplacement(value,data.pages)
+          return <span><bdi dir="ltr">{value}</bdi>
+            {replacement && <small>مسیر مشابه برای بررسی <bdi dir="ltr">{replacement}</bdi></small>}
+          </span>
+        }} />
         <TopList title="صفحهٔ ورود" rows={data.landing} render={(value) => <span dir="ltr">{value}</span>} />
         <TopList title="جست‌وجوهای پرتکرار" rows={data.searches} render={(value) => <Link href={`/search?q=${encodeURIComponent(value)}`} target="_blank">{value}</Link>} />
         <section className="card an-list is-warn">

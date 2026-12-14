@@ -1,3 +1,4 @@
+import { observeResource } from './observe'
 import type { NextRequest } from 'next/server'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
@@ -27,8 +28,13 @@ export async function POST(req: NextRequest) {
   if (!(await rateLimitStrict('hosting-operations:' + guard.admin.id, 20, 60000)).ok)
     return err('کمی بعد تلاش کنید', 429)
   try {
-    const body = await readJsonObject(req, 4000),
-      result =
+    const body = await readJsonObject(req, 4000)
+    if(body.op==='observe'){
+      const response=ok(await observeResource(String(body.id),Number(body.version)))
+      response.headers.set('cache-control','private, no-store')
+      return response
+    }
+    const result =
         body.op === 'reconcile'
           ? await reconcileCloudOperation(guard.admin.id, String(body.id), Number(body.version))
           : body.op === 'retry'

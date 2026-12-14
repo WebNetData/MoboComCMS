@@ -1,3 +1,4 @@
+import { catalogList } from './catalog'
 import { cache } from 'react'
 import { db } from '@/platform/database/prisma'
 import { contentPath } from '@/shared/routing/aliases'
@@ -76,7 +77,9 @@ export const listLocalizedPublications = cache(async (locale?: TranslationLocale
     const batch = await Promise.all(rows.slice(offset, offset + 20).map(publicProjection))
     output.push(...batch.filter(entry => entry !== null))
   }
-  return output
+  if(kind) return output
+  const catalog=await catalogList(locale,limit)
+  return [...output,...catalog].sort((a,b)=>b.updatedAt.getTime()-a.updatedAt.getTime()).slice(0,limit)
 })
 
 /** Navigation is based on visible editions, never on a draft or a configured locale alone. */
@@ -88,6 +91,10 @@ export const publishedIndexes = cache(async (postsOnly = false) => {
   }).catch(() => [])
   const paths: Record<string, string> = {}
   const available = new Set(candidates.map(item => item.locale))
+  if(!postsOnly){
+    const editions=await db.catalogEdition.findMany({where:{publishedAt:{not:null}},distinct:['locale'],select:{locale:true}})
+    for(const row of editions) available.add(row.locale)
+  }
   const codes = translatedLocales.filter(code => available.has(code))
   for (let offset = 0; offset < codes.length; offset += 4) {
     const batch = codes.slice(offset, offset + 4)

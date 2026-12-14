@@ -14,17 +14,18 @@ const codeHash = (code: string) => createHmac('sha256', authSecret()).update(`gi
 
 const newCode = () => giftCode((max) => randomInt(max))
 
-async function createCard(data: { toman: number; source: 'ADMIN' | 'PURCHASE'; purchaserId?: number | null; recipientName?: string; recipientEmail?: string; message?: string; note?: string; purchaseKey?: string; expiresAt: Date | null; createdBy?: number | null }): Promise<{ card: Awaited<ReturnType<typeof db.giftCard.create>>; code: string; existed?: boolean }> {
+async function createCard(data: { toman: number; source: 'ADMIN' | 'PURCHASE'; purchaserId?: number | null; recipientName?: string; recipientEmail?: string; message?: string; note?: string; purchaseKey?: string; expiresAt: Date | null; createdBy?: number | null }, tx?: Prisma.TransactionClient): Promise<{ card: Awaited<ReturnType<typeof db.giftCard.create>>; code: string; existed?: boolean }> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = newCode()
     const plain = code.replace(/-/g, '')
     try {
-      const card = await db.giftCard.create({ data: {
+      const card = await (tx ?? db).giftCard.create({ data: {
         codeHash: codeHash(plain), last4: plain.slice(-4), codeEnc: encryptPanelCredential(code), currency: GIFT_CURRENCY, amountMinor: BigInt(data.toman), source: data.source,
         purchaserId: data.purchaserId ?? null, recipientName: data.recipientName || '', recipientEmail: data.recipientEmail || '', message: data.message || '', note: data.note || '', purchaseKey: data.purchaseKey ?? null, expiresAt: data.expiresAt, createdBy: data.createdBy ?? null,
       } })
       return { card, code }
     } catch (error) {
+      if (tx) throw error
       // Another request of the same purchase got there first: its card is the purchase's only card.
       const first = data.purchaseKey ? await db.giftCard.findUnique({ where: { purchaseKey: data.purchaseKey } }) : null
       if (first) return { card: first, code: decryptPanelCredential(first.codeEnc), existed: true }
@@ -32,6 +33,10 @@ async function createCard(data: { toman: number; source: 'ADMIN' | 'PURCHASE'; p
     }
   }
   throw new MarketingError('ساخت کد انجام نشد', 500)
+}
+
+export async function issueClubCard(tx:Prisma.TransactionClient,userId:number,purchaseKey:string,toman:number,days:number,name:string) {
+  await createCard({source:'ADMIN', purchaserId:userId, purchaseKey,toman,expiresAt:expiry(days),note:'جایزه باشگاه • '+name},tx)
 }
 
 const expiry = (days: number) => (days > 0 ? new Date(Date.now() + days * 86_400_000) : null)

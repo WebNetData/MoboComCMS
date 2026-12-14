@@ -23,7 +23,10 @@ import {
   type Snapshot,
 } from './common'
 
-export async function cloudManaged(providerId: number | null, reader: Pick<Prisma.TransactionClient, 'hostingProvider'> = db) {
+export async function cloudManaged(
+  providerId: number | null,
+  reader: Pick<Prisma.TransactionClient, 'hostingProvider'> = db,
+) {
   if (!providerId) return false
   const p = await reader.hostingProvider.findUnique({ where: { id: providerId } })
   return (
@@ -63,7 +66,13 @@ async function provider(tx: Prisma.TransactionClient, id: number) {
 export async function queueServiceOperation(
   serviceId: number,
   action: CloudAction = 'CREATE',
-  actor: { id?: number; kind?: 'SYSTEM' | 'STAFF' | 'CUSTOMER'; key?: string } = {},
+  actor: {
+    id?: number
+    kind?: 'SYSTEM' | 'STAFF' | 'CUSTOMER'
+    key?: string
+    confirmedHost?: string
+    confirmedPlan?: string
+  } = {},
 ) {
   if (!(await isModuleEnabled('hosting'))) refusal('موبوکام کلاد غیرفعال است')
   if (['START', 'STOP', 'SHUTDOWN', 'REBOOT', 'TERMINATE'].includes(action)) {
@@ -81,7 +90,7 @@ export async function queueServiceOperation(
       include: { product: true, user: true },
     })
     if (!s.providerId) refusal('سرویس اتصال خودکار ندارد')
-    if(action==='CREATE'&&s.product.fulfillment!=='DRIVER')refusal('تحویل این محصول با کارشناس است')
+    if (action === 'CREATE' && s.product.fulfillment !== 'DRIVER') refusal('تحویل این محصول با کارشناس است')
     const { p, cfg, connection } = await provider(tx, s.providerId),
       key = action === 'CREATE' ? 'cloud-create:' + s.id : 'cloud-command:' + s.id + ':' + actor.key
     const prior = await tx.hostingOperation.findUnique({ where: { key } })
@@ -112,10 +121,15 @@ export async function queueServiceOperation(
         STOP: 'stop',
         SHUTDOWN: 'shutdown',
         REBOOT: 'reboot',
+        SNAPSHOT: 'snapshots',
+        ENABLE_BACKUP: 'backups',
+        SYNC_PLAN: p.driver === 'CPANEL' ? 'package' : 'resize',
       } as Record<string, string>
     )[action]
-    if (!hostingDriver(connection).capabilities.includes(capability as never))
-      refusal('این فرمان برای اتصال انتخاب‌شده پشتیبانی نمی‌شود')
+    const driver = hostingDriver(connection)
+    const staffOnly = ['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(action)
+    const allowed = staffOnly ? driver.staffCapabilities : driver.capabilities
+    if (!allowed?.includes(capability as never)) refusal('این فرمان برای اتصال انتخاب‌شده پشتیبانی نمی‌شود')
     if (action === 'CREATE' && p.driver === 'CPANEL' && !['SHARED', 'CLOUD_HOSTING'].includes(s.product.kind))
       refusal('ساخت خودکار فقط برای حساب هاست فعال است')
     if (action === 'CREATE' && s.orderId) {
@@ -137,6 +151,57 @@ export async function queueServiceOperation(
             orderBy: { createdAt: 'asc' },
           })
     if (action !== 'CREATE' && !create) refusal('مالکیت سرویس روی سامانه تأیید نشده است')
+    let upgradeOrder: number | null = null
+    if (['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(action)) {
+      if (
+        actor.kind !== 'STAFF' ||
+        !actor.id ||
+        !actor.key ||
+        !s.hostname ||
+        actor.confirmedHost !== s.hostname ||
+        !s.externalId ||
+        s.status !== 'ACTIVE' ||
+        !create ||
+        create.providerId !== p.id ||
+        decode(create.snapshot).binding !== binding(p)
+      )
+        refusal('وضعیت سرویس یا اتصال اولیه تغییر کرده است')
+      if (action === 'SYNC_PLAN') {
+        if (
+          s.product.providerId !== p.id ||
+          !s.product.providerPlan ||
+          s.product.providerPlan !== actor.confirmedPlan ||
+          s.product.fulfillment !== 'DRIVER'
+        )
+          refusal('طرح تأییدشده با اتصال سرویس سازگار نیست')
+        const upgrade = await tx.hostingAction.findFirst({
+          where: {
+            serviceId: s.id,
+            kind: 'UPGRADE',
+            status: 'DONE',
+            actorId: s.userId,
+            idempotencyKey: { startsWith: 'addon:order:' },
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+        const orderId = Number(upgrade?.idempotencyKey?.split(':')[2])
+        const order = Number.isSafeInteger(orderId)
+          ? await tx.order.findFirst({
+              where: { id: orderId, userId: s.userId, status: 'PAID', invoice: { userId: s.userId, status: 'PAID' } },
+            })
+          : null
+        const meta = config(order?.meta || '')
+        if (
+          !order ||
+          meta.kind !== 'hosting-addon' ||
+          meta.addon !== 'UPGRADE' ||
+          Number(meta.serviceId) !== s.id ||
+          Number(meta.toProductId) !== s.productId
+        )
+          refusal('ارتقای پرداخت‌شدهٔ منطبق پیدا نشد')
+        upgradeOrder = order.id
+      }
+    }
     const original = create ? decode(create.snapshot).input : null,
       namespace = original?.namespace || randomBytes(16).toString('hex'),
       id = uid()
@@ -177,7 +242,7 @@ export async function queueServiceOperation(
         key,
         providerId: p.id,
         serviceId: s.id,
-        orderId: action === 'CREATE' ? s.orderId : null,
+        orderId: action === 'CREATE' ? s.orderId : upgradeOrder,
         command: action,
         snapshot: encode(snap),
       },

@@ -54,11 +54,29 @@ export async function proxmoxOperation(
     if (!Array.isArray(all)) return uncertain()
     const vm = all.find((v: Record<string, unknown>) => Number(v.vmid) === vmid),
       own = vm && vm.name === i.resourceName && vm.node === node
+    const snapshot = 'mc' + i.operationId.replace(/-/g, '').slice(0, 28)
     if (inspect) {
       if (i.action === 'TERMINATE' && !vm) return { state: 'DONE', code: 'VM_REMOVED' }
       if (!own) return uncertain()
       const config = await call(prefix + '/config')
       if (config.description !== i.namespace) return uncertain()
+      if (i.observe) {
+        if (String(vmid) !== i.resourceId || typeof vm.status !== 'string') return uncertain()
+        const snapshots = await call(prefix + '/snapshot').catch(() => null)
+        return {
+          state: 'DONE',
+          code: 'VM_OBSERVED',
+          reading: {
+            status: vm.status,
+            cpu: vm.maxcpu,
+            memoryMB: vm.maxmem ? Math.floor(vm.maxmem / 1048576) : undefined,
+            uptimeSeconds: vm.uptime,
+            snapshots: Array.isArray(snapshots)
+              ? snapshots.filter((x) => typeof x?.name === 'string' && x.name !== 'current').length
+              : undefined,
+          },
+        }
+      }
       if (config.lock) return { state: 'PENDING', code: 'VM_LOCKED', reference }
       if (reference) {
         const task = await call(
@@ -66,6 +84,13 @@ export async function proxmoxOperation(
         )
         if (task.status !== 'stopped') return { state: 'PENDING', code: 'VM_TASK_PENDING', reference }
         if (task.exitstatus !== 'OK') return uncertain()
+      }
+      if (i.action === 'SNAPSHOT') {
+        const snapshots = await call(prefix + '/snapshot')
+        return Array.isArray(snapshots) &&
+          snapshots.some((row) => row?.name === snapshot && row?.description === i.operationId)
+          ? { state: 'DONE', code: 'VM_SNAPSHOT_READY' }
+          : uncertain()
       }
       if (i.action === 'CREATE') {
         if (i.stage === 'CLONE')
@@ -107,6 +132,10 @@ export async function proxmoxOperation(
           ipconfig0: 'ip=dhcp',
         }
         if (!i.password) return { state: 'FAILED', code: 'VM_PASSWORD_MISSING' }
+      } else if (i.action === 'SNAPSHOT') {
+        if (config.lock || !/^mc[a-f0-9]{28}$/.test(snapshot)) return { state: 'FAILED', code: 'VM_NOT_READY' }
+        path += '/snapshot'
+        fields = { snapname: snapshot, description: i.operationId, vmstate: '0' }
       } else if (i.action === 'TERMINATE') {
         method = 'DELETE'
         fields = undefined

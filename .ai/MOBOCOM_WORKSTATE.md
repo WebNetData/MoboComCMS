@@ -1,3 +1,7 @@
+## Roadmap integrations — 2026-12-14
+
+[Scope, operator notes, evidence and rollback](../docs/agent/handoffs/ROADMAP_INTEGRATIONS.md) on `feat/roadmap-integrations`. Local development only, simulated providers. Hold merge for independent financial review.
+
 ## Platform growth — 2026-12-14
 
 See [ten platform workflows](../docs/agent/handoffs/PLATFORM_GROWTH.md) on `feat/platform-growth`. Includes the Persian operator guide, evidence and remaining scope. Independent review of the opt-in bonus and daily digest is still required before financial merge.

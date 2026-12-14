@@ -5,8 +5,14 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const app = `
 import {createRoot} from 'react-dom/client'
+import {useState} from 'react'
+import HostingOperations from './src/app/admin/hosting/operations/page'
+import {PrizeEditor,PrizeShop} from './src/components/store/PrizeShop'
+import CatalogEditor from './src/components/admin/CatalogEditor'
+import Observation from './src/app/admin/hosting/operations/Observation'
 import Brief from './src/app/admin/ai/management/DailyBrief'
 import Plan from './src/app/admin/store/marketing/RecoveryPlan'
+import CalendarPlan from './src/components/admin/analytics/DemandCalendar'
 import Goals from './src/components/store/ClubGoals'
 import Coverage from './src/components/admin/EditionCoverage'
 import Sms from './src/components/pay/admin/SmsConversion'
@@ -17,6 +23,18 @@ import Lab from './src/app/admin/automation/FlowLab'
 import Health from './src/app/admin/monitoring/Hotspots'
 import {TRIGGERS,ACTIONS} from './src/modules/automation/domain/automation'
 const stamp=(hours=0)=>new Date(Date.now()+hours*3600000).toISOString()
+import ProductMargin from './src/app/admin/store/reports/ProductMargin'
+import CapacityPlanner from './src/components/pay/admin/CapacityPlanner'
+function Sales(){
+  const [filter,setFilter]=useState({query:'',currency:'',page:1,sort:'orders'})
+  return <ProductMargin filter={filter} setFilter={setFilter} csv="/export" report={{bySku:filter.bySku,page:1,rows:[
+    {productId:7,name:'کالا',sku:'SKU-17',variantId:17,orders:1,currency:'IRR',net:'13000',unknownGoods:1,unknownShipping:1,contribution:null}
+  ]}}/>
+}
+function EditRewards(){
+  const [items,change]=useState([])
+  return <PrizeEditor items={items} onChange={change}/>
+}
 const views=[
   <Brief checkedAt={stamp()} sections={[{id:'store',label:'فروشگاه',state:'attention',href:'/admin/store', signals:[
     {id:'orders',tone:'urgent',label:'معوق',count:4,recommendation:'بررسی سفارش'},
@@ -26,10 +44,17 @@ const views=[
   <Coverage kind="posts" locale="en" query=""/>,
   <Sms sources={[[2,1],[8,2],[0,0]].map(([deposits,confirmed],id)=>({type:'SMS',id:String(id),ready:true,label:'منبع',notices:deposits+1,rejected:1,affected:0,insights:{deposits,confirmed,autoEnabled:true,accountId:id}}))}/>,
   <Shelf fa entries={[{key:'a',title:'مورد اول',kind:'favorite',node:<a href="/a">مورد اول</a>},{key:'b',title:'مورد دوم',kind:'follow',node:<a href="/b">مورد دوم</a>}]}/>,
-  <Probe fa postCategories={[]} productCategories={[]} templates={['all','post-id:22','post-id:22'].map((target,i)=>({id:String(i),type:'header',status:i===2?'draft':'published',conditions:[{mode:'include',target}],name:['عمومی','ویژه','پیش‌نویس'][i]}))}/>,
+  <Probe fa postCategories={[]} productCategories={[]} templates={[{id:'a',type:'surface',surface:'movie',name:'فیلم ویژه',status:'published',conditions:[{mode:'include',target:'entry:4'}]},
+    {id:'b',type:'surface',surface:'game',name:'بازی ویژه',status:'published',conditions:[{mode:'include',target:'entry:4'}]},
+    {id:'c',type:'archive',name:'آرشیو فروش',status:'published',conditions:[{mode:'include',target:'shop'}]},
+    {id:'s',type:'page',name:'صفحهٔ نمونه',status:'published',placement:{kind:'section',slug:'special'},conditions:[]},...['all','post-id:22','post-id:22'].map((target,i)=>({id:String(i),type:'header',status:i===2?'draft':'published',conditions:[{mode:'include',target}],name:['عمومی','ویژه','پیش‌نویس'][i]}))]}/>,
   <Calendar rows={[{id:42,label:'ابر'.repeat(70)+String.fromCharCode(13,10)+'BEGIN:VEVENT',dueAt:stamp(240)},{id:3,label:'past',dueAt:stamp(-48)}]}/>,
   <Lab triggers={TRIGGERS} actions={ACTIONS} rules={[1,2,3].map(id=>({id,enabled:id!==3,name:'قانون '+id,trigger:'order.paid',conditions:[{field:'amount',op:'gte',value:'300'}],logic:'all',actions:[{type:'notify_user'}]}))}/>,
-  <Health runtime={{errors:[{event:'timeout'}],slowQueries:[{model:'Page',action:'find',ms:70},{model:'Page',action:'find',ms:80},{model:'Post',action:'find',ms:50}]}}/>
+  <Health runtime={{errors:[{event:'timeout'}],slowQueries:[{model:'Page',action:'find',ms:70},{model:'Page',action:'find',ms:80},{model:'Post',action:'find',ms:50}]}}/>,
+  <PrizeShop onRefresh={async()=>{}} items={[{name:'کارت طلایی',id:'gold-2026',stock:10,points:200,toman:50000,days:365,remaining:1,purchases:1,earned:2}]} balance={250}/>,
+  <CatalogEditor enabled={['en','ar']} initialLocale="en"/>,
+  <Observation id="fixture" version={1}/>,<HostingOperations/>,<EditRewards/>,<CalendarPlan rows={[{value:'مجله',count:3},{value:'پیشنهاد',count:5}]}/>,
+  <Sales/>, <CapacityPlanner pools={[{principalRial:'700000',remaining:53}]}/>
 ]
 createRoot(document.querySelector('main')).render(views[Number(location.pathname.slice(1))])
 `
@@ -47,6 +72,8 @@ async function run() {
       {
         name: 'links',
         setup(b) {
+          b.onResolve({ filter: /^\.\.\/shared$|AttentionDesk$/ }, args=>args.importer.includes('hosting')?{path:'hosting',namespace:'shell'}:null)
+          b.onLoad({filter:/.*/,namespace:'shell'},()=>({contents:"export const HostingShell='section';export default function Empty(){return null}"}))
           b.onResolve({ filter: /AppLink$|^next\/link$/ }, () => ({ path: 'links', namespace: 'mock' }))
           b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({ contents: "export default 'a'" }))
         },
@@ -67,7 +94,7 @@ async function run() {
           contentType: 'text/html',
           body:
             '<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><title>موبوکام</title><style>@font-face{font-family:V;src:url(/Regular.ttf)}@font-face{font-family:V;src:url(/Bold.ttf);font-weight:600 900}html{font:16px V;--sds-color-text-default-default:#162336;--sds-color-border-default-default:#dbe1ea;--sds-color-background-default-default:#fff;--primary:#215abe}*{box-sizing:border-box}body{margin:0;padding:14px;background:#f4f7fb}main{max-width:1080px;margin:auto}' +
-            css +
+            (url.pathname === '/16' ? fs.readFileSync('src/app/store-admin.css','utf8') : '') + css +
             '</style><main></main></html>',
         })
       if (['/Regular.ttf', '/Bold.ttf'].includes(url.pathname))
@@ -86,12 +113,22 @@ async function run() {
           },
         })
       }
+      if(url.pathname==='/api/account/library/shelf' && req.method()==='PUT' && req.postDataJSON().kind==='favorite') return route.fulfill({json:{kind:'favorite'}})
+      if(url.pathname==='/api/store/club' && req.postDataJSON().op==='prize') return route.fulfill({json:{issued:true}})
+      if(url.pathname==='/api/admin/content-translations/catalog'){
+        const {action}=req.postDataJSON()
+        return route.fulfill({json:action==='generate'?{title:'Title',summary:'Translated'}:{terms:'',items:[{id:2,source:'محصول',original:'نمونه',version:0,title:'',summary:'',body:''}]}})
+      }
+      if(url.pathname==='/api/admin/hosting/operations' && req.method()==='GET')return route.fulfill({json:{operations:[],domainTasks:[],services:[
+        {id:1,label:'Server',hostname:'test.invalid',provider:{driver:'HETZNER_CLOUD'},product:{providerPlan:'small'}},
+        {id:2,label:'Panel',hostname:'panel.invalid',provider:{driver:'CPANEL'},product:{providerPlan:'pro'}}]}})
+      if(url.pathname==='/api/admin/hosting/operations')return route.fulfill({json:{reading:{status:'running',automaticBackup:true},observedAt:new Date().toISOString()}})
       failures.push(req.method() + ' ' + url.pathname)
       return route.abort()
     })
     const btn = (name) => page.getByRole('button', { name, exact: true })
     const text = (value) => page.getByText(value, { exact: true })
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 18; i++) {
       await page.goto('https://fixture.invalid/' + i)
       await page.addScriptTag({ content: bundle.outputFiles.find((file) => file.path.endsWith('.js')).text })
       await page.locator('main > *').first().waitFor()
@@ -120,6 +157,8 @@ async function run() {
       }
       if (i === 5) {
         await btn('علاقه‌مندی‌ها').click()
+        await btn('ذخیرهٔ فیلتر برای همهٔ دستگاه‌ها').click()
+        await expect(page.getByText('انتخاب شما در همهٔ دستگاه‌ها ذخیره شد.')).toBeVisible()
         await expect(text('مورد دوم')).toHaveCount(0)
         await btn('پنهان کردن تا بارگذاری بعدی مورد اول').click()
         await btn('بازگردانی پنهان‌شده‌ها').click()
@@ -130,6 +169,18 @@ async function run() {
         await page.getByRole('spinbutton').fill('22')
         await expect(text('ویژه')).toBeVisible()
         await expect(text('پیش‌نویس')).toHaveCount(0)
+        const route=page.getByRole('combobox',{name:'صفحه',exact:true})
+        await route.selectOption('surface')
+        await page.getByLabel('محل نمایش').selectOption('movie')
+        await page.getByRole('spinbutton').fill('4')
+        await expect(text('فیلم ویژه')).toBeVisible()
+        await expect(text('بازی ویژه')).toHaveCount(0)
+        await route.selectOption('archive')
+        await page.getByLabel('نوع آرشیو').selectOption('products')
+        await expect(text('آرشیو فروش')).toBeVisible()
+        await route.selectOption('section')
+        await page.getByLabel('نامک بخش').fill('special')
+        await expect(text('صفحهٔ نمونه')).toBeVisible()
       }
       if (i === 7) {
         const download = page.waitForEvent('download')
@@ -150,6 +201,63 @@ async function run() {
         await btn('فقط تکراری‌ها').click()
         await expect(text('Post.find')).toHaveCount(0)
         await expect(text('۱۵۰ میلی‌ثانیه')).toBeVisible()
+      }
+      if(i===10){
+        await btn('دریافت با ۲۰۰ امتیاز').click()
+        await btn('تأیید کسر ۲۰۰ امتیاز').click()
+        await expect(page.getByRole('status')).toContainText('آماده است')
+      }
+      if(i===11){
+        await btn('بارگذاری').click()
+        await page.getByLabel('محتوای عمومی',{exact:false}).selectOption('2')
+        await btn('پیشنهاد ترجمهٔ رایگان عنوان و خلاصه').click()
+        await expect(page.getByRole('textbox',{name:'خلاصه',exact:true})).toHaveValue('Translated')
+        await expect(btn('بازبینی کردم، منتشر شود')).toBeDisabled()
+      }
+      if(i===12){
+        await btn('استعلام وضعیت از ارائه‌دهنده').click()
+        await expect(text('running')).toBeVisible()
+      }
+      if(i===13){
+        const service=page.getByRole('combobox',{name:'سرویس',exact:true})
+        const command=page.getByRole('combobox',{name:'عملیات',exact:true})
+        await service.selectOption('1')
+        await command.selectOption('ENABLE_BACKUP')
+        await expect(btn('ثبت عملیات')).toBeDisabled()
+        await page.getByRole('checkbox').check()
+        await expect(btn('ثبت عملیات')).toBeDisabled()
+        await page.getByRole('textbox').fill('test.invalid')
+        await expect(btn('ثبت عملیات')).toBeEnabled()
+        await service.selectOption('2')
+        await expect(command.locator('option[value="ENABLE_BACKUP"]')).toHaveCount(0)
+        await command.selectOption('SYNC_PLAN')
+        await expect(page.getByRole('checkbox')).not.toBeChecked()
+        await expect(btn('ثبت عملیات')).toBeDisabled()
+      }
+      if(i===14){
+        await btn('افزودن جایزه').click()
+        await expect(page.getByRole('spinbutton')).toHaveCount(4)
+        await btn('حذف جایزه').click()
+        await expect(page.getByRole('spinbutton')).toHaveCount(0)
+      }
+      if(i===15){
+        await expect(page.getByRole('link',{name:'دریافت تقویم'})).toHaveAttribute('download','mobocom-editorial.ics')
+        await expect(page.getByRole('listitem')).toHaveCount(2)
+      }
+      if(i===16){
+        await expect(text('SKU-17')).toHaveCount(0)
+        await page.getByLabel('گروه‌بندی').selectOption('sku')
+        await btn('اعمال فیلتر کالا').click()
+        await expect(text('SKU-17')).toBeVisible()
+      }
+      if(i===17){
+        await expect(text('برآورد زمان باقی‌مانده تا تکمیل ظرفیت')).toBeVisible()
+        await page.getByRole('combobox').selectOption('700000')
+        const input=page.getByRole('textbox')
+        await input.fill('۰')
+        await expect(page.getByRole('status')).toHaveText('عدد صحیح مثبت وارد کنید.')
+        await input.fill('۱۰')
+        await expect(page.getByRole('status')).toContainText('۵ روز کامل و ۳ رزرو اضافه')
       }
       await page.evaluate(() => document.fonts.ready)
       await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })

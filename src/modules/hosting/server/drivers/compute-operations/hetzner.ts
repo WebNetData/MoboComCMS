@@ -36,15 +36,43 @@ export async function hetznerOperation(
     const server = i.resourceId
       ? data.server
       : data.servers?.find((s: Record<string, unknown>) => s.name === i.resourceName)
-    const own = server && server.name === i.resourceName && server.labels?.mobocom === i.namespace
+    const own =
+      server &&
+      (!i.resourceId || String(server.id) === i.resourceId) &&
+      server.name === i.resourceName &&
+      server.labels?.mobocom === i.namespace
     if (inspect) {
       if (i.action === 'TERMINATE' && !server) return { state: 'DONE', code: 'SERVER_REMOVED' }
       if (!own) return uncertain()
+      if (i.observe) {
+        if (String(server.id) !== i.resourceId || typeof server.status !== 'string') return uncertain()
+        const plan = server.server_type
+        return {
+          state: 'DONE',
+          code: 'SERVER_OBSERVED',
+          reading: {
+            status: server.status,
+            plan: plan?.name,
+            cpu: plan?.cores,
+            memoryMB: plan?.memory ? plan.memory * 1024 : undefined,
+            automaticBackup:
+              server.backup_window === null ? false : typeof server.backup_window === 'string' ? true : undefined,
+            reverseDns: server.public_net?.ipv4?.dns_ptr,
+          },
+        }
+      }
       if (reference) {
         const action = (await call('/servers/' + server.id + '/actions/' + encodeURIComponent(reference))).action
         if (action?.status === 'error') return uncertain()
         if (action?.status !== 'success') return { state: 'PENDING', code: 'SERVER_TASK_PENDING', reference }
       }
+      if (i.action === 'SNAPSHOT') return reference ? { state: 'DONE', code: 'SERVER_SNAPSHOT_READY' } : uncertain()
+      if (i.action === 'ENABLE_BACKUP')
+        return server.backup_window ? { state: 'DONE', code: 'SERVER_BACKUP_ENABLED' } : uncertain()
+      if (i.action === 'SYNC_PLAN')
+        return i.plan && server.server_type?.name === i.plan
+          ? { state: 'DONE', code: 'SERVER_PLAN_SYNCED' }
+          : uncertain()
       if (i.action === 'CREATE' && ['running', 'off'].includes(server.status))
         return {
           state: 'DONE',
@@ -95,8 +123,27 @@ export async function hetznerOperation(
       }
     }
     if (!own) return { state: 'FAILED', code: 'SERVER_OWNERSHIP' }
+    if (i.action === 'ENABLE_BACKUP' && server.backup_window) return { state: 'DONE', code: 'SERVER_BACKUP_ENABLED' }
+    if (i.action === 'SYNC_PLAN') {
+      if (i.plan && server.server_type?.name === i.plan) return { state: 'DONE', code: 'SERVER_PLAN_SYNCED' }
+      if (!i.plan || server.status !== 'off') return { state: 'FAILED', code: 'SERVER_MUST_BE_OFF' }
+      const targets = await call('/server_types?name=' + encodeURIComponent(i.plan))
+      const target = targets.server_types?.find((row: { name: string }) => row.name === i.plan)
+      const current = server.server_type
+      if (
+        !target ||
+        !current ||
+        !target.architecture ||
+        target.architecture !== current.architecture ||
+        !(target.cores >= current.cores && target.memory >= current.memory && target.disk >= current.disk)
+      )
+        return { state: 'FAILED', code: 'SERVER_PLAN_INCOMPATIBLE' }
+    }
     const command = (
       {
+        SNAPSHOT: 'create_image',
+        ENABLE_BACKUP: 'enable_backup',
+        SYNC_PLAN: 'change_type',
         START: 'poweron',
         UNSUSPEND: 'poweron',
         STOP: 'poweroff',
@@ -110,7 +157,15 @@ export async function hetznerOperation(
         i.action === 'TERMINATE'
           ? await call('/servers/' + server.id, 'DELETE')
           : command
-            ? await call('/servers/' + server.id + '/actions/' + command, 'POST', {})
+            ? await call(
+                '/servers/' + server.id + '/actions/' + command,
+                'POST',
+                i.action === 'SNAPSHOT'
+                  ? { type: 'snapshot', description: 'mobocom-' + i.operationId }
+                  : i.action === 'SYNC_PLAN'
+                    ? { server_type: i.plan, upgrade_disk: false }
+                    : {},
+              )
             : null
       return result?.action?.id
         ? {

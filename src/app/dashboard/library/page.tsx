@@ -1,3 +1,4 @@
+import { shelfPreference } from '@/modules/recommendations/server/shelf'
 import PersonalShelf from './PersonalShelf'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
@@ -49,6 +50,7 @@ export default async function LibraryPage() {
     memberPromptWorkspace(userId),
   ])
   // Every list the member keeps, read one way from the modules that own them.
+  const preferred=suggestions.enabled && suggestions.available && suggestions.items.length?await shelfPreference(userId):''
   const lists = await memberLists(userId).catch(() => [])
   const number = (value: number) => value.toLocaleString(fa ? 'fa-IR' : 'en-US')
   const ownedCollectionIds = new Set(collections.map((item) => item.id))
@@ -85,7 +87,7 @@ export default async function LibraryPage() {
       <header className="ud-card-head"><h2 id="lb-suggestions-title">{fa ? 'پیشنهادهای شما' : 'For you'}</h2><Link href="/dashboard/profile">{fa ? 'تنظیمات' : 'Settings'}</Link></header>
       {!suggestions.available ? <p className="ud-muted">{fa ? 'پیشنهادهای شخصی در حال حاضر از سوی مدیر سایت غیرفعال‌اند.' : 'Personal suggestions are currently disabled by the site administrator.'}</p>
         : !suggestions.enabled ? <p className="ud-muted">{fa ? 'پیشنهادهای شخصی خاموش‌اند. اگر مایلید، در تنظیمات حساب استفاده از علاقه‌مندی‌ها و بازدیدهای اخیر را فعال کنید.' : 'Personal suggestions are off. You can enable use of favorites and recent views in account settings.'}</p>
-        : suggestions.items.length ? <PersonalShelf fa={fa} entries={suggestions.items.map(({item, sourceTitle, sourceKind, reason})=>({
+        : suggestions.items.length ? <PersonalShelf fa={fa} preferred={preferred} entries={suggestions.items.map(({item, sourceTitle, sourceKind, reason})=>({
             key:item.type+":"+item.id, kind:sourceKind, title:item.title,
             node:<Link href={item.url}>{item.image ? <img src={item.image} alt="" loading="lazy" /> : <span className="ulib-noart" aria-hidden="true">{ITEM_LABEL[item.type].icon}</span>}<span><b>{item.title}</b><small>{fa ? `${sourceKind === 'listen' ? `چون به «${sourceTitle}» گوش داده‌اید` : `${sourceKind === 'follow' ? 'بر اساس دنبال‌کردن' : sourceKind === 'favorite' ? 'بر اساس علاقه‌مندی به' : sourceKind === 'rated' ? 'چون امتیاز بالایی دادید به' : 'بر اساس بازدید'} «${sourceTitle}»`} · ${reason}` : sourceKind === 'follow' ? `From followed creator “${sourceTitle}”` : sourceKind === 'rated' ? `Because you rated “${sourceTitle}” highly` : sourceKind === 'listen' ? `Because you listen to “${sourceTitle}”` : `Similar to “${sourceTitle}”`}</small></span></Link>,
           }))} />

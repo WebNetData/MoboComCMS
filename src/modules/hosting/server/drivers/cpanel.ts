@@ -8,6 +8,7 @@ const record=(value:unknown):value is Record<string,unknown>=>Boolean(value)&&ty
 /** WHM reseller and root authentication are explicit; a cPanel token is not a WHM token. */
 export class CpanelDriver implements HostingDriver {
   readonly id='CPANEL'
+  readonly staffCapabilities = ['package'] as const
   readonly capabilities=['create','suspend','unsuspend','terminate'] as const
   constructor(private readonly connection:DriverConnection){}
   performOperation(input:CloudOperationInput){return whmOperation(this.connection,input)}

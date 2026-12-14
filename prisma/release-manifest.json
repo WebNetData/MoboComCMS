@@ -1417,6 +1417,8 @@
   },
   "unreleased": [
     "20270608120000_pay_bank_rotation",
-    "20270609120000_pay_full_wallet_receipt"
+    "20270609120000_pay_full_wallet_receipt",
+    "20270610120000_catalog_editions",
+    "20270611120000_cloud_maintenance_commands"
   ]
 }
