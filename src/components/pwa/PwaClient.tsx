@@ -71,7 +71,7 @@ export default function PwaClient() {
     if (!analyticsOn || isPrivate || !normalizeTrackedPath(pathname)) return
     const params = new URLSearchParams(window.location.search)
     rememberStoreCampaign(params)
-    const payload = JSON.stringify({ p: pathname, r: document.referrer, u: params.get('utm_source') || '' })
+    const payload = JSON.stringify({ p: pathname, r: document.referrer, u: params.get('utm_source') || '', missing: !!document.querySelector('[data-mobocom-missing-page]') })
     const sent = navigator.sendBeacon?.('/api/analytics/collect', new Blob([payload], { type: 'text/plain' }))
     if (!sent) fetch('/api/analytics/collect', { method: 'POST', body: payload, keepalive: true, headers: { 'content-type': 'text/plain' } }).catch(() => undefined)
   }, [analyticsOn, isPrivate, pathname])

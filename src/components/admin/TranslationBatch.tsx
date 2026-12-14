@@ -1,5 +1,6 @@
 'use client'
 
+import EditionCoverage from './EditionCoverage'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { languageName } from '@/i18n/language-direction'
@@ -115,6 +116,7 @@ export default function TranslationBatch({ enabled = [], initialPublished = fals
       <h1 id="translation-batch-title">ترجمهٔ گروهی محتوا</h1>
       <p className="sa-hint">محتوای عمومی، از جمله برگه‌ها و مقاله‌های قدیمی، به پیش‌نویس قابل بازبینی تبدیل می‌شود.</p>
     </div><Link className="btn btn-ghost" href={`/admin/${kind}`}>بازگشت به محتوا</Link></header>
+    {!running && <EditionCoverage key={JSON.stringify([kind,locale,query])} kind={kind} locale={locale} query={query} />}
     <section className={op.panel} data-tone="sea">
       <div className={op.head}><h2>نسخه‌های زبانی سایت</h2><Link href="/admin/languages">مدیریت زبان‌ها</Link></div>
       <div className={op.controls} role="group" aria-label="زبان‌های انتخاب‌شده">

@@ -74,6 +74,10 @@ async function main(){
  const secondHeaders=new Headers(headers);secondHeaders.set('x-forwarded-for','192.0.2.11');
  await collect.recordPageview({...input,headers:secondHeaders});assert.equal(await prisma.analyticsVisitor.count({where:{day}}),2);
  assert.equal((await prisma.analyticsDaily.findUniqueOrThrow({where:{day_path:{day,path:'*'}}})).visitors,14);
+ nextDay('missing')
+ await collect.recordPageview({...input,missing:true,path:'/blog/123456?ignored=yes'})
+ assert.equal((await prisma.analyticsDimension.findUniqueOrThrow({where:{day_dim_value:{day,dim:'missing-page',value:'/blog/:id'}}})).count,1)
+ assert.equal(await collect.recordPageview({...input,missing:true,path:'/dashboard/private'}),false)
  nextDay('rotation');await collect.recordPageview(input);
  assert.notEqual((await prisma.analyticsVisitor.findFirstOrThrow({where:{day}})).hash,first.hash,'daily rotating hash retained');
  nextDay('distinct-concurrent');

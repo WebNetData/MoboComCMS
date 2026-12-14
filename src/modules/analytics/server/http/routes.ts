@@ -17,7 +17,7 @@ import { recordStoreVariant, storeCheckoutDevice } from '@/modules/analytics/ser
 export async function POST_collect(req: NextRequest) {
   if (!rateLimitHit(`analytics:${clientIp(req.headers)}`, 120, 60_000).ok) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   const text = (await req.text().catch(() => '')).slice(0, 2000)
-  let body: { p?: unknown; r?: unknown; u?: unknown; e?: unknown; product?: unknown } = {}
+  let body: { p?: unknown; r?: unknown; u?: unknown; e?: unknown; product?: unknown; missing?: unknown } = {}
   try { body = JSON.parse(text) } catch { return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } }) }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   if (body.e === 'store.variant') {
@@ -32,7 +32,7 @@ export async function POST_collect(req: NextRequest) {
     })
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
-  await recordPageview({ path: body.p, referrer: body.r, utm: body.u, headers: req.headers, host: req.headers.get('host') || '' }).catch(error => {
+  await recordPageview({ path: body.p, missing: body.missing === true, referrer: body.r, utm: body.u, headers: req.headers, host: req.headers.get('host') || '' }).catch(error => {
     logEvent('error', 'analytics.collection_failed', { phase: 'pageview', errorName: error instanceof Error ? error.name : 'unknown' })
   })
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })

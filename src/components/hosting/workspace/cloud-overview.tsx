@@ -1,5 +1,7 @@
 'use client'
 
+import RenewalExport from './RenewalExport'
+
 import { useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -181,6 +183,7 @@ function Renewals({ overview, failed, retry }: ReturnType<typeof useOverview>) {
           </div>
         </div>
         {!rows.length && <p className={s.empty}>در فهرست فعلی موردی با این شرایط نیست.</p>}
+        {!!rows.length && <RenewalExport key={period} rows={rows} />}
         <ul className={s.renewalRows}>
           {rows.map(row => {
             const serviceHref = base + '/services/' + row.id

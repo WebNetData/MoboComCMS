@@ -1,4 +1,6 @@
 import type { NextRequest } from 'next/server'
+import { createHash } from 'node:crypto'
+import { cached } from '@/platform/cache/kv'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { languageName, languageTag } from '@/i18n/language-direction'
 import { AiError, generate, generateWithoutPaidFallback } from '@/modules/ai/server/generation'
@@ -69,9 +71,25 @@ export async function machineTranslation(req: NextRequest, target: TranslationTa
         user: JSON.stringify({ title: source.title, segments: batch.map(promptFragment) }),
         maxTokens: 10_000, json: true,
       }
-      const { text } = grouped ? await generateWithoutPaidFallback(prompt, 'translation', signal)
-        : await generate(prompt, undefined, 'translation', signal)
-      if (!translatedFragments(batch, text)) throw untrustedOutput()
+      if (grouped) {
+        // Only resume a validated free batch for the same source version and exact
+        // editorial context. Do not cache errors, share draft metadata or bypass review.
+        const key = createHash('sha256').update(JSON.stringify([
+          target.kind, target.id, target.locale, sourceVersion, prompt,
+        ])).digest('hex')
+        let applied = false
+        const text = await cached('translation:free:v1:' + key, 6 * 3600_000, async () => {
+          const reply = await generateWithoutPaidFallback(prompt, 'translation', signal)
+          if (!translatedFragments(batch, reply.text)) throw untrustedOutput()
+          applied = true
+          return reply.text
+        })
+        signal.throwIfAborted()
+        if (!applied && (typeof text !== 'string' || !translatedFragments(batch, text))) throw untrustedOutput()
+      } else {
+        const { text } = await generate(prompt, undefined, 'translation', signal)
+        if (!translatedFragments(batch, text)) throw untrustedOutput()
+      }
     }
   } catch (error) {
     if (signal.aborted) throw new TranslationError('زمان ترجمه پایان یافت. دوباره تلاش کنید.', 504)

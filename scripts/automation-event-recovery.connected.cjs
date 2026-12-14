@@ -10,6 +10,8 @@ const keys = []
 let failUser = 0
 let expireId = 0
 const deliveries = []
+const reports = []
+let performanceRule
 const subjectKey = { startsWith: stamp + ':' }
 const scopeEvents = ({ args, query }) => query({ ...args, where: { ...args.where, subjectKey } })
 const dataReader = db.$extends({ query: {
@@ -22,10 +24,11 @@ const dataReader = db.$extends({ query: {
   automationRun: { deleteMany: ({ args, query }) => query({ ...args, where: { ...args.where, rule: { name: stamp } } }) },
 } })
 const load = require('./connected-source-loader.cjs')({
+  '@/modules/notifications/server/telegram': { notifyTelegram: async (target,text) => { reports.push({target,text}); return true } },
   '@/platform/database/prisma': { db: dataReader },
   '@/modules/automation/server/availability': { automationAvailable: async () => true, assertAutomationAvailable: async () => {} },
   '@/extensions/server/modules': { isModuleEnabled: async () => true, moduleGuard: async () => null },
-  '@/modules/identity/server/access': { requirePerm: async (req, permission) => permission === 'automation.manage' && req.headers.get('x-fixture') === 'authorized' ? { id: 1 } : null },
+  '@/modules/identity/server/access': { requirePerm: async (req, permission) => permission === 'automation.manage' && req.headers.get('x-fixture') === 'authorized' ? { id:1,roleId:req.headers.has('x-limited')?42:null } : null },
   '@/platform/observability/logger': { logEvent: () => {} },
   '@/modules/settings/server': { getSettings: async () => ({}) },
   '@/modules/notifications/server/inbox': { createInboxEvent: async input => {
@@ -35,8 +38,8 @@ const load = require('./connected-source-loader.cjs')({
   '@/modules/mail/server/mailer': { sendMail: async () => { throw Error('No provider allowed') } },
   '@/modules/sms/server/sms': { getSmsConfig: async () => ({}), sendSms: async () => { throw Error('No provider allowed') } },
 })
-const { processAutomation } = load('src/modules/automation/server/engine.ts')
-const { GET } = load('src/modules/automation/server/http/admin.ts')
+const { processAutomation, saveRule, previewRule } = load('src/modules/automation/server/engine.ts')
+const { GET, POST } = load('src/modules/automation/server/http/admin.ts')
 const users = []
 let rule
 const get = id => db.automationEvent.findUniqueOrThrow({ where: { id } })
@@ -91,11 +94,41 @@ async function main() {
   assert.equal(recovery.needsReview, 2)
   assert.deepEqual(recovery.recent.map(row => row.id).sort(), [post, expireId].sort())
   assert.deepEqual(Object.keys(recovery.recent[0]).sort(), ['id', 'name', 'needsReviewAt', 'processingError'])
+  const performance = {name:stamp,trigger:'report.performance',wait:9,enabled:true,actions:[{type:'telegram_performance',params:{owner:'3'}}]}
+  await assert.rejects(saveRule(performance))
+  const owner = await db.user.create({data:{email:stamp+'-owner@example.invalid',passwordHash:'!',role:'ADMIN',status:'ACTIVE',telegramId:'101010101'}})
+  users.push(owner.id)
+  performanceRule = await saveRule(performance,owner.id)
+  assert.equal(performanceRule.actions[0].params.owner,String(owner.id))
+  const limited = { 'x-fixture':'authorized', 'x-limited':'1', 'Content-Type':'application/json',Origin:'http://localhost' }
+  const scoped = await (await GET(new NextRequest(url,{headers:limited}))).json()
+  assert.ok(!scoped.rules.some(item=>item.id===performanceRule.id))
+  assert.ok(!scoped.triggers.some(item=>item.id==='report.performance'))
+  for(const payload of [performance,{op:'preview',rule:{...performance,trigger:' report.performance '}},{op:'toggle',id:performanceRule.id},{op:'delete',id:performanceRule.id}]){
+    assert.equal((await POST(new NextRequest(url,{method:'POST',headers:limited,body:JSON.stringify(payload)}))).status,403)
+  }
+  const clock=new Date('2034-01-10T05:30:00.000Z')
+  const sample=await previewRule(performance,clock)
+  assert.equal(sample.sample[0].facts.day,'2034-01-09')
+  assert.equal(sample.sample[0].facts.views_drop,null)
+  assert.equal(reports.length,0)
+  await Promise.all([processAutomation(clock),processAutomation(clock)])
+  await processAutomation(clock)
+  assert.equal(reports.length,1)
+  assert.equal(reports[0].target,'101010101')
+  assert.ok(reports[0].text.includes('2034-01-09'))
+  await db.user.update({where:{id:owner.id},data:{role:'USER'}})
+  await processAutomation(new Date(+clock+86400000))
+  assert.equal(reports.length,1)
   console.log('PostgreSQL engine: recovered untouched work, quarantined possible effects, fenced later actions, retained CRM receipts.')
 }
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   try {
     await db.automationEvent.deleteMany({ where: { id: { in: keys } } })
+    if (performanceRule) {
+      await db.automationEvent.deleteMany({where:{dedupeKey:{startsWith:'performance:'+performanceRule.id+':'}}})
+      await db.automationRule.delete({where:{id:performanceRule.id}})
+    }
     if (rule) await db.automationRule.delete({ where: { id: rule.id } })
     await db.user.deleteMany({ where: { id: { in: users } } })
   } finally { await db.$disconnect() }

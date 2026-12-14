@@ -1,3 +1,7 @@
+## Platform growth — 2026-12-14
+
+See [ten platform workflows](../docs/agent/handoffs/PLATFORM_GROWTH.md) on `feat/platform-growth`. Includes the Persian operator guide, evidence and remaining scope. Independent review of the opt-in bonus and daily digest is still required before financial merge.
+
 ## Platform workspaces — 2026-12-14
 
 See [operations and member workflows](../docs/agent/handoffs/PLATFORM_WORKSPACES.md) for the seven changes on `feat/platform-workspaces`, their limits and executed checks.

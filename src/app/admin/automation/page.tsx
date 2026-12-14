@@ -1,5 +1,8 @@
 'use client'
 
+import { tehranDay } from '@/shared/time/day'
+import FlowLab from './FlowLab'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ActionDef, Condition, Rule, TriggerDef } from '@/modules/automation/domain/automation'
 import { subjectLabel } from '@/modules/automation/domain/automation'
@@ -14,7 +17,7 @@ type Preview = { kind: string; found: number; sample: { subject: string; facts: 
 const fa = (n: number) => n.toLocaleString('fa-IR')
 const when = (iso: string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' }).format(new Date(iso))
 const STATUS: Record<string, string> = { DONE: 'انجام شد', PARTIAL: 'نیمه‌کاره', FAILED: 'ناموفق' }
-const blank = (trigger: string): Rule => ({ name: '', description: '', enabled: true, trigger, wait: 0, conditions: [], logic: 'all', actions: [], cooldownHours: 0 })
+const blank = (trigger: string): Rule => ({ name: '', description: '', enabled: false, trigger, wait: 0, conditions: [], logic: 'all', actions: [], cooldownHours: 0 })
 
 async function call<T>(method: 'GET' | 'POST', body?: unknown, query = ''): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
   const response = await fetch(`/api/admin/automation${query}`, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
@@ -50,10 +53,10 @@ export default function AutomationAdmin() {
   const triggerLabel = (id: string) => data.triggers.find((item) => item.id === id)?.label || id
   const actionLabel = (id: string) => data.actions.find((item) => item.id === id)?.label || id
   const set = (patch: Partial<Rule>) => { setDraft((current) => (current ? { ...current, ...patch } : current)); setPreview(null) }
-  const pickTrigger = (id: string) => { const def = data.triggers.find((item) => item.id === id); set({ trigger: id, wait: def?.wait?.default ?? 0, conditions: [], actions: (draft?.actions || []).filter((action) => { const a = data.actions.find((item) => item.id === action.type); return a && (!a.needs || (def && a.needs.includes(def.subject))) }) }) }
-  const allowed = data.actions.filter((action) => trigger && (!action.needs || action.needs.includes(trigger.subject)) && (!action.needsUser || trigger.fields.some((field) => field.key === 'user_name')))
-  const today = new Date().toISOString().slice(0, 10)
-  const runsToday = data.runs.filter((run) => run.at.slice(0, 10) === today)
+  const pickTrigger = (id: string) => { const def = data.triggers.find((item) => item.id === id); set({ trigger: id, wait: def?.wait?.default ?? 0, conditions: [], actions: (draft?.actions || []).filter((action) => { const a = data.actions.find((item) => item.id === action.type); return a && (a.id==='telegram_performance')===(id==='report.performance') && (!a.needs || (def && a.needs.includes(def.subject))) }) }) }
+  const allowed = trigger?.id==='report.performance' && draft?.actions.length ? [] : data.actions.filter((action) => trigger && (action.id==='telegram_performance')===(trigger.id==='report.performance') && (!action.needs || action.needs.includes(trigger.subject)) && (!action.needsUser || trigger.fields.some((field) => field.key === 'user_name')))
+  const today = tehranDay()
+  const runsToday = data.runs.filter((run) => tehranDay(new Date(run.at)) === today)
 
   async function save() {
     if (!draft) return
@@ -61,7 +64,7 @@ export default function AutomationAdmin() {
     const result = await call<Saved>('POST', draft)
     setBusy(false)
     if (!result.ok) { setNotice({ tone: 'error', text: result.error }); return }
-    setNotice({ tone: 'ok', text: draft.id ? 'قانون به‌روز شد.' : 'قانون ساخته شد و از همین حالا اجرا می‌شود.' }); setDraft(null); setPreview(null); void load()
+    setNotice({ tone: 'ok', text: !draft.enabled ? 'قانون در حالت خاموش ذخیره شد.' : draft.id ? 'قانون به‌روز شد.' : 'قانون فعال شد.' }); setDraft(null); setPreview(null); void load()
   }
   async function tryIt() {
     if (!draft) return
@@ -94,6 +97,7 @@ export default function AutomationAdmin() {
       <div className="am-tile"><b className="num">{fa(data.rules.reduce((sum, rule) => sum + rule.runCount, 0))}</b><span>کل اجراها</span></div>
     </div>
 
+    <FlowLab triggers={data.triggers} rules={data.rules} actions={data.actions} />
     {data.recovery && <RecoveryList recovery={data.recovery} triggers={data.triggers} />}
 
     {draft && <section className="sa-card am-builder" aria-label="سازندهٔ قانون">
@@ -125,6 +129,7 @@ export default function AutomationAdmin() {
 
       <div className="am-step"><span className="am-step-no">۳</span><div>
         <h3>آنگاه…</h3>
+        {trigger?.id==='report.performance' && <p className="sa-hint">با فعال‌سازی، گزارش فقط به تلگرام خصوصی متصل به حساب مدیری که قانون را ذخیره می‌کند می‌رود. نتیجه را در تاریخچهٔ اجرا ببینید.</p>}
         {draft.actions.map((action, index) => { const def = data.actions.find((item) => item.id === action.type); return <div key={index} className="am-action">
           <header><b>{def?.label || action.type}</b><button type="button" className="sa-link is-danger" onClick={() => set({ actions: draft.actions.filter((_, at) => at !== index) })}>حذف</button></header>
           <div className="am-params">{def?.fields.map((field) => <label key={field.key} className={`sa-field${field.key === 'text' ? ' is-wide' : ''}`}><span>{field.label}</span>
@@ -133,7 +138,7 @@ export default function AutomationAdmin() {
               : <input className="input" dir={['url', 'href', 'to', 'percent', 'days', 'secret'].includes(field.key) ? 'ltr' : 'auto'} value={action.params[field.key] || ''} onChange={(e) => set({ actions: draft.actions.map((item, at) => (at === index ? { ...item, params: { ...item.params, [field.key]: e.target.value } } : item)) })} />}
           </label>)}</div>
         </div> })}
-        {draft.actions.length < 8 && <select className="input am-add" value="" aria-label="افزودن اقدام" onChange={(e) => { if (e.target.value) set({ actions: [...draft.actions, { type: e.target.value, params: {} }] }) }}><option value="">+ افزودن اقدام…</option>{allowed.map((action) => <option key={action.id} value={action.id}>{action.label}</option>)}</select>}
+        {draft.actions.length < 8 && allowed.length > 0 && <select className="input am-add" value="" aria-label="افزودن اقدام" onChange={(e) => { if (e.target.value) set({ actions: [...draft.actions, { type: e.target.value, params: {} }] }) }}><option value="">+ افزودن اقدام…</option>{allowed.map((action) => <option key={action.id} value={action.id}>{action.label}</option>)}</select>}
         {trigger && <p className="am-tags">در متن‌ها می‌توانید بنویسید: {[...trigger.fields.map((field) => field.key), 'site'].map((key) => <code key={key} dir="ltr">{`{${key}}`}</code>)}</p>}
       </div></div>
 
@@ -146,7 +151,7 @@ export default function AutomationAdmin() {
     </section>}
 
     {!draft && <section className="am-section" aria-labelledby="am-recipes"><header><h2 id="am-recipes">قالب‌های آماده</h2><small>یکی را بزنید، اعداد و متن‌ها را به سلیقهٔ خودتان تغییر دهید و ذخیره کنید</small></header>
-      <div className="am-recipes">{data.recipes.map((recipe) => <button key={recipe.id} type="button" className="am-recipe" onClick={() => { setDraft({ ...recipe.rule }); setPreview(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+      <div className="am-recipes">{data.recipes.map((recipe) => <button key={recipe.id} type="button" className="am-recipe" onClick={() => { setDraft({ ...recipe.rule, enabled: false }); setPreview(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
         <span className="am-chip">{triggerLabel(recipe.rule.trigger)}</span><b>{recipe.name}</b><small>{recipe.description}</small>
       </button>)}</div></section>}
 

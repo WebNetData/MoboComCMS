@@ -1,5 +1,7 @@
 'use client'
 
+import DailyBrief from './DailyBrief'
+
 import { useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -67,7 +69,7 @@ export default function ManagementPage() {
           </select>
           <time dateTime={report.checkedAt}>آخرین بررسی {time.format(new Date(report.checkedAt))}</time>
         </div>
-        <Recommendations report={{ ...report, sections: displayed }} section={active} key={`${revision}:${active}`} />
+    <Recommendations report={{ ...report, sections: displayed }} section={active} key={`${revision}:${active}`} />
         <ManagementReviewHistory />
         <section className={s.panel} aria-labelledby="management-sections">
           <h2 id="management-sections">وضعیت بخش‌ها</h2>
@@ -116,6 +118,7 @@ function Recommendations({ report, section }: { report: ManagementReport; sectio
       </button>
     </div>
     {error && <p role="alert" className={s.notice}>{error}</p>}
+    <DailyBrief key={analysis?.model || 'summary'} sections={report.sections} checkedAt={report.checkedAt} advice={analysis?.advice} />
     <div role="status" className={s.status}>{analysis && <>تحلیل آماده است <bdi>{analysis.model}</bdi></>}</div>
     {!signals.length ? <p className={s.empty}>{report.sections.every(item => item.state === 'unavailable')
       ? 'داده‌ای برای ارزیابی این بخش‌ها در دسترس نیست.'

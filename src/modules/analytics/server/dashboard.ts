@@ -98,5 +98,6 @@ export async function analyticsDashboard(days = 30) {
     pages: pages.map((row) => ({ path: row.path, title: titles.get(row.path) || '', views: row._sum.views || 0 })),
     sources: dim('source'), devices: dim('device', 5), browsers: dim('browser', 8), os: dim('os', 8), landing: dim('landing', 10),
     searches: dim('search', 15), emptySearches: dim('search-empty', 15),
+    missingPages: dim('missing-page', 15),
   }
 }

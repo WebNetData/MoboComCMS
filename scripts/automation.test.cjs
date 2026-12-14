@@ -14,6 +14,18 @@ function load(relative) {
   return mod.exports
 }
 const a = load('src/modules/automation/domain/automation.ts')
+test('performance alerts compare formatted report metrics without treating missing counts as zero', () => {
+  const condition = [{ field: 'views', op: 'gte', value: '۱۲۳۴' }]
+  assert.ok(a.conditionsHold(condition, 'all', {views:'۱٬۲۳۴'}, 'report.daily'))
+  assert.equal(a.conditionsHold(condition, 'all', {views:'۱٬۲۳۳'}, 'report.daily'), false)
+  assert.equal(a.conditionsHold([{field:'views',op:'lte',value:'0'}], 'all', {views:null}, 'report.performance'), false)
+  const template = a.RECIPES.find(item=>item.id==='performance').rule
+  assert.equal(template.enabled,false)
+  assert.throws(()=>a.normalizeRule({...template, trigger:'report.daily'}))
+  assert.throws(()=>a.normalizeRule({...template, actions:[{type:'webhook',params:{url:'https://fixture.invalid'}}]}))
+  assert.throws(()=>a.normalizeRule({...template, actions:[...template.actions,...template.actions]}))
+  assert.deepEqual(a.normalizeRule({...template,actions:[{type:'telegram_performance',params:{owner:'3'}}]}).actions[0].params,{})
+})
 const rule = (extra = {}) => ({ name: 'R', trigger: 'form.submitted', actions: [{ type: 'notify_user', params: { title: 'سلام {user_name}' } }], ...extra })
 const refuses = (input, pattern) => assert.throws(() => a.normalizeRule(input), (error) => error instanceof a.AutomationError && pattern.test(error.message))
 

@@ -1,3 +1,21 @@
+## SMS ratios and opt-in loyalty changes — 2026-12-14
+
+See [platform growth](PLATFORM_GROWTH.md) on `feat/platform-growth` from `ffaf5021`.
+SMS monitoring divides visible confirmed notices by original credit notices for
+the selected sources. Rejected notices have a separate denominator. No change
+to bank parsing, reconciliation, payment authorization or settlement.
+
+The new daily store bonus is off by default. Use the existing authenticated
+club POST, strict per-user throttling and unique Tehran-day ledger entry. It
+requires a positive historical order earning. PostgreSQL concurrency testing
+verified one bonus and one balance increment from eight simultaneous attempts.
+The daily Telegram digest is an opt-in for full administrators with a linked
+private account. It uses an at-most-once daily receipt and fixed aggregate text.
+Review failed deliveries manually. The 22 isolated Pay checks and the scoped
+Edge fixture tests ran. No live payment or message was sent. Independent QA
+covered the SMS calculation. Additional bonus/digest review failed upstream,
+so keep financial merge and release on hold for that review.
+
 ## Merchant dashboard, withdrawals and reports — 2026-12-14
 
 Branch `feat/merchant-dashboard` from `d8eec8f5`. Presentation only. Retain

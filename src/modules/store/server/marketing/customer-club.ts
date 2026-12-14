@@ -1,3 +1,4 @@
+import { tehranDay } from '@/shared/time/day'
 import { randomInt } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
@@ -165,13 +166,34 @@ export async function awardReviewBonus(userId: number, reviewId: number) {
   if (settings.enabled && settings.reviewBonus) await addPoints(userId, settings.reviewBonus, 'BONUS', `review:${reviewId}`, 'امتیاز ثبت نظر')
 }
 
+// A daily visit is an opt-in bonus, not an automatic side effect of reading the club.
+async function dailyVisit(userId:number, settings:LoyaltySettings) {
+  if(!settings.enabled || !settings.dailyBonus) return null
+  const key='visit:'+userId+':'+tehranDay()
+  const [earned,claimed]=await Promise.all([
+    db.loyaltyEntry.findFirst({where:{userId,kind:'EARN_ORDER',points:{gt:0},orderId:{not:null}},select:{id:true}}),
+    db.loyaltyEntry.findUnique({where:{idempotencyKey:key},select:{id:true}}),
+  ])
+  return {key,eligible:!!earned,claimed:!!claimed,points:settings.dailyBonus}
+}
+
+export async function claimDailyVisit(userId:number) {
+  const visit=await dailyVisit(userId,await getLoyaltySettings())
+  if(!visit?.eligible) throw new MarketingError('پاداش امروز برای این حساب فعال نیست',403)
+  if(visit.claimed) return {claimed:false,points:0}
+  const entry=await addPoints(userId,visit.points,'BONUS',visit.key,'بازدید روزانهٔ باشگاه')
+  return {claimed:!!entry,points:entry?.points??0}
+}
+
 export async function loyaltyOverview(userId: number) {
   const settings = await getLoyaltySettings()
   if (settings.enabled) await signupBonus(settings, userId)
   const { account, tier, next, toNext } = await tierOf(settings, userId)
   const history = await db.loyaltyEntry.findMany({ where: { userId, points: { not: 0 } }, orderBy: { id: 'desc' }, take: 40 })
   const balance = account?.balance || 0
+  const visit=await dailyVisit(userId,settings)
   return {
+    daily:visit?{eligible:visit.eligible,claimed:visit.claimed,points:visit.points}:null,
     enabled: settings.enabled, balance, lifetime: account?.lifetime || 0, tier, next, toNext, tiers: settings.tiers,
     rules: { earnPoints: settings.earnPoints, earnStepToman: settings.earnStepToman, pointValueToman: settings.pointValueToman, minRedeem: settings.minRedeem, signupBonus: settings.signupBonus, reviewBonus: settings.reviewBonus },
     balanceValue: Number(redeemValue(settings, balance)),

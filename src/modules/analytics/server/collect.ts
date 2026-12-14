@@ -1,3 +1,4 @@
+import { redactDiagnosticPath } from '@/shared/diagnostics/redaction'
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'
 import { logEvent } from '@/platform/observability/logger'
@@ -30,7 +31,7 @@ function dimension(day: string, dim: string, value: string, hash?: string) {
 }
 
 /** Records one page view. Returns false when it was ignored (bot, admin page, module off). */
-export async function recordPageview(input: { path: unknown; referrer: unknown; utm?: unknown; headers: Headers; host: string }): Promise<boolean> {
+export async function recordPageview(input: { path: unknown; missing?: boolean; referrer: unknown; utm?: unknown; headers: Headers; host: string }): Promise<boolean> {
   const path = normalizeTrackedPath(input.path)
   const agent = classifyUserAgent(input.headers.get('user-agent') || '')
   if (!path || agent.bot || !await isModuleEnabled('analytics')) return false
@@ -49,10 +50,11 @@ export async function recordPageview(input: { path: unknown; referrer: unknown; 
     dimension(day, 'browser', agent.browser, hash),
     dimension(day, 'os', agent.os, hash),
     dimension(day, 'landing', path, hash),
+    ...(input.missing ? [dimension(day, 'missing-page', redactDiagnosticPath(path))] : []),
     // Ignore only the daily visitor conflict, never an unexpected storage failure.
     db.$executeRaw(Prisma.sql`INSERT INTO "AnalyticsVisitor" ("day", "hash") VALUES (${day}, ${hash}) ON CONFLICT ("day", "hash") DO NOTHING`),
   ])
-  await recordStoreProductView(path, day, agent.device)
+  if (!input.missing) await recordStoreProductView(path, day, agent.device)
   return true
 }
 
