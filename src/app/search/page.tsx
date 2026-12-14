@@ -55,6 +55,9 @@ export default async function SearchPage({ searchParams }: Props) {
   const correction = q && !data.hits.length && data.total === 0 && !hasFacets(data.facets) && !params.cursor && (!params.page || Number(params.page) === 1)
     ? await suggestSearchCorrection(q, data.type)
     : null
+  const words = [...new Set(normalizePersian(q).split(' ').filter(word => word.length >= 2))]
+  const narrowerTerms = words.length > 1 && words.length <= 8 && !hasFacets(data.facets)
+    ? words.filter(word => !/^\d+$/.test(word)).slice(0,4) : []
   const narrowed = facetParams(data.facets)
   const href = (type: string, page = 1) => `/search?q=${encodeURIComponent(q)}${type !== 'all' ? `&type=${type}` : ''}${narrowed ? `&${narrowed}` : ''}${page > 1 ? `&page=${page}` : ''}`
   // The same search with one facet changed (the page starts again from the first).
@@ -141,6 +144,10 @@ export default async function SearchPage({ searchParams }: Props) {
             <span className={styles.emptyIcon}><Icon name="search" size={32} /></span>
             <ContentRequest compact query={q} section={({ product: 'store', title: 'cinema', game: 'games', software: 'software', track: 'music', album: 'music', post: 'magazine', thread: 'forum' } as Record<string, string>)[data.type]} />
             <h2>چیزی برای «<bdi>{q}</bdi>» پیدا نشد</h2>
+            {!!narrowerTerms.length && <nav aria-label="جست‌وجوی بخش‌های عبارت">
+              <p>جست‌وجو با یک واژه از همین عبارت</p>
+              <div className={styles.chips}>{narrowerTerms.map(word => <Link key={word} rel="nofollow" href={`/search?q=${encodeURIComponent(word)}${data.type === 'all' ? '' : '&type=' + data.type}`}>{word}</Link>)}</div>
+            </nav>}
             {correction && <p>منظورتان <Link href={`/search?q=${encodeURIComponent(correction)}${data.type !== 'all' ? `&type=${data.type}` : ''}`}><bdi>{correction}</bdi></Link> بود؟</p>}
             <p>{hasFacets(data.facets) ? <>با این فیلترها نتیجه‌ای نیست. <Link href={facetHref(NO_FACETS)} rel="nofollow">فیلترها را بردارید</Link>.</> : 'املای دیگری امتحان کنید، عبارت کوتاه‌تری بنویسید یا نام انگلیسی را جست‌وجو کنید.'}</p>
             <div className={styles.chips}>{SUGGESTED.map(({ term }) => <Link key={term} href={`/search?q=${encodeURIComponent(term)}`}>{term}</Link>)}</div>

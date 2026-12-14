@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { BASE_CURRENCY, formatCurrency } from '@/shared/money/client'
+import PersonalShortcuts from './PersonalShortcuts'
 import type { AccountOverview } from './OverviewHome'
 
 const numeral = new Intl.NumberFormat('fa-IR')
@@ -102,8 +103,6 @@ export default function CommandOverview({ data }: { data: AccountOverview }) {
     <OverviewHero data={data} />
     <Metrics data={data} />
     <div className="ac17-panels"><Activity activity={data.activity} /><Events inbox={data.inbox} /></div>
-    <nav className="ac17-shortcuts" aria-label="دسترسی سریع">{actions.map(item => item && <Link key={item.href} href={item.href}>
-      <span className="ac17-icon"><Icon name={item.icon} size={20} /></span><span><b>{item.title}</b><small>{item.hint}</small></span><Icon name="arrow" size={16} />
-    </Link>)}</nav>
+    <PersonalShortcuts items={actions.flatMap(item => item ? [{ ...item, label: item.title }] : [])} />
   </div>
 }

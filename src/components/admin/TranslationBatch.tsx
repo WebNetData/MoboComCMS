@@ -6,19 +6,21 @@ import { languageName } from '@/i18n/language-direction'
 import { isTranslationLocale, translatedLocales, type TranslationLocale } from '@/i18n/publication-languages'
 import type { TranslationKind } from '@/modules/content/domain/publication-locales'
 import { prepareLegacyTranslation } from './prepareLegacyTranslation'
+import op from './Operations.module.css'
 import styles from './TranslationManager.module.css'
 
-type Item = { id: number; title: string; legacy: boolean; sourceVersion: string }
+type Item = { id: number; title: string; legacy: boolean; sourceVersion: string; publication?: { title: string; path: string; hasSummary: boolean; sourceChanged: boolean } | null }
 type List = { items: Item[]; nextAfter: number | null; freeReady: boolean }
 type Result = { status: 'running' | 'done' | 'error'; message: string }
 const batchSize = 5
 
-export default function TranslationBatch({ initialKind, initialLocale, initialReview }: { initialKind: TranslationKind; initialLocale: TranslationLocale; initialReview: boolean }) {
+export default function TranslationBatch({ enabled = [], initialPublished = false, initialKind, initialLocale, initialReview }: { enabled?: TranslationLocale[]; initialPublished?: boolean; initialKind: TranslationKind; initialLocale: TranslationLocale; initialReview: boolean }) {
   const [kind, setKind] = useState(initialKind)
   const [locale, setLocale] = useState<TranslationLocale>(initialLocale)
   const [cursor, setCursor] = useState(0)
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
+  const [published, setPublished] = useState(initialPublished)
   const [review, setReview] = useState(initialReview)
   const [refresh, setRefresh] = useState(0)
   const [list, setList] = useState<List | null>(null)
@@ -32,7 +34,7 @@ export default function TranslationBatch({ initialKind, initialLocale, initialRe
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ kind, locale, after: String(cursor), q: query, view: review ? 'review' : 'queue' })
+    const params = new URLSearchParams({ kind, locale, after: String(cursor), q: query, view: published ? 'published' : review ? 'review' : 'queue' })
     fetch('/api/admin/content-translations/batch?' + params, { cache: 'no-store', signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error((await response.json()).error)
       const data: List = await response.json()
@@ -41,7 +43,7 @@ export default function TranslationBatch({ initialKind, initialLocale, initialRe
       if (!controller.signal.aborted) setListError(error instanceof Error ? error.message : 'فهرست دریافت نشد.')
     })
     return () => { controller.abort(); stop.current = true }
-  }, [kind, locale, cursor, query, review, refresh])
+  }, [published, kind, locale, cursor, query, review, refresh])
 
   function reset(next: number) {
     setList(null)
@@ -108,17 +110,31 @@ export default function TranslationBatch({ initialKind, initialLocale, initialRe
     } finally { setRunning(false) }
   }
 
-  return <section className="sa-card" aria-labelledby="translation-batch-title">
+  return <section className={`sa-card ${styles.editions}`} aria-labelledby="translation-batch-title">
     <header className="sa-head"><div>
       <h1 id="translation-batch-title">ترجمهٔ گروهی محتوا</h1>
       <p className="sa-hint">محتوای عمومی، از جمله برگه‌ها و مقاله‌های قدیمی، به پیش‌نویس قابل بازبینی تبدیل می‌شود.</p>
     </div><Link className="btn btn-ghost" href={`/admin/${kind}`}>بازگشت به محتوا</Link></header>
-    <div className={styles.actions} role="group" aria-label="مرحلهٔ ترجمه">
-      <button className="btn btn-ghost" type="button" disabled={running} aria-pressed={!review}
-        onClick={() => { setReview(false); reset(0) }}>در صف ترجمه</button>
+    <section className={op.panel} data-tone="sea">
+      <div className={op.head}><h2>نسخه‌های زبانی سایت</h2><Link href="/admin/languages">مدیریت زبان‌ها</Link></div>
+      <div className={op.controls} role="group" aria-label="زبان‌های انتخاب‌شده">
+        {enabled.map(code => <button key={code} type="button" disabled={running} aria-pressed={code===locale} onClick={() => { setLocale(code); reset(0) }}>
+          {languageName(code,'fa')} <bdi dir="ltr">/{code}</bdi></button>)}
+      </div>
+      {!enabled.includes(locale) && <p>این زبان در فهرست انتخاب‌شدهٔ سایت نیست. تنظیمات زبان‌ها را بررسی کنید.</p>}
+      <div className={op.controls} role="group" aria-label="مرحلهٔ ترجمه">
+      <button className="btn btn-ghost" type="button" disabled={running} aria-pressed={!published && !review}
+        onClick={() => { setPublished(false); setReview(false); reset(0) }}>در صف ترجمه</button>
       <button className="btn btn-ghost" type="button" disabled={running} aria-pressed={review}
-        onClick={() => { setReview(true); reset(0) }}>در صف بازبینی</button>
-    </div>
+        onClick={() => { setPublished(false); setReview(true); reset(0) }}>در صف بازبینی</button>
+        <button type="button" disabled={running} aria-pressed={published} onClick={() => { setPublished(true); setReview(false); reset(0) }}>بررسی سئوی نسخه‌های منتشرشده</button>
+      </div>
+      {published && list && <dl className={op.stats}>
+        <div><dt>منتشرشده در این صفحه</dt><dd>{list.items.length.toLocaleString('fa-IR')}</dd></div>
+        <div><dt>بازبینی متن مبدأ</dt><dd>{list.items.filter(item => item.publication?.sourceChanged).length.toLocaleString('fa-IR')}</dd></div>
+        <div><dt>بدون خلاصهٔ ترجمه‌شده</dt><dd>{list.items.filter(item => !item.publication?.hasSummary).length.toLocaleString('fa-IR')}</dd></div>
+      </dl>}
+    </section>
     <fieldset className={`${styles.fields} ${styles.form}`} disabled={running}>
       <div>
         <label className="label" htmlFor="translation-batch-kind">نوع محتوا</label>
@@ -145,11 +161,11 @@ export default function TranslationBatch({ initialKind, initialLocale, initialRe
         <button className="btn btn-ghost" type="submit" disabled={running}>جست‌وجو</button>
       </div>
     </form>
-    {review ? <p className="sa-hint">معنی متن، اصطلاحات، عنوان و توضیح جست‌وجو را در پیش‌نمایش بررسی کنید. انتشار در صفحهٔ بازبینی هر مورد انجام می‌شود.</p>
+    {published ? <p>نشانی و خلاصهٔ نسخهٔ منتشرشده را بررسی کنید. وضعیت ایندکس موتور جست‌وجو جداگانه بررسی می‌شود.</p> : review ? <p className="sa-hint">معنی متن، اصطلاحات، عنوان و توضیح جست‌وجو را در پیش‌نمایش بررسی کنید. انتشار در صفحهٔ بازبینی هر مورد انجام می‌شود.</p>
       : <p className="sa-hint">هر نوبت تا {batchSize} مورد، با سرویس‌های مجاز در سیاست «انتخاب خودکار کم‌هزینه». <Link href="/admin/ai?tab=settings">تنظیمات هوش مصنوعی</Link></p>}
-    {!review && list && !list.freeReady && <p role="status">برای شروع، سیاست کم‌هزینه و یک سرویس مجاز را در تنظیمات هوش مصنوعی فعال کنید.</p>}
+    {!published && !review && list && !list.freeReady && <p role="status">برای شروع، سیاست کم‌هزینه و یک سرویس مجاز را در تنظیمات هوش مصنوعی فعال کنید.</p>}
     <div className={styles.actions}>
-      {!review && <button className="btn btn-primary" type="button" disabled={running || !list?.freeReady || !eligible.length} onClick={() => void run()}>ساخت پیش‌نویس‌های انتخاب‌شده</button>}
+      {!published && !review && <button className="btn btn-primary" type="button" disabled={running || !list?.freeReady || !eligible.length} onClick={() => void run()}>ساخت پیش‌نویس‌های انتخاب‌شده</button>}
       {running && <button className="btn btn-ghost" type="button" onClick={() => { stop.current = true; setRunMessage('پس از پایان مورد جاری متوقف می‌شود.') }}>توقف پس از مورد جاری</button>}
       <button className="btn btn-ghost" type="button" disabled={running} onClick={() => reset(0)}>تازه‌کردن فهرست</button>
       {list?.nextAfter != null && <button className="btn btn-ghost" type="button" disabled={running}
@@ -158,16 +174,23 @@ export default function TranslationBatch({ initialKind, initialLocale, initialRe
     {runMessage && <p role="status">{runMessage}</p>}
     {listError && <p role="alert" className="error-text">{listError}</p>}
     {!list && !listError && <p role="status">در حال بارگیری…</p>}
-    {list && !list.items.length && <p>{review ? 'ترجمهٔ آمادهٔ بازبینی پیدا نشد.' : 'در این صفحه محتوای عمومیِ بدون ترجمه پیدا نشد.'}</p>}
+    {list && !list.items.length && <p>{published ? 'نسخهٔ منتشرشده‌ای در این صفحه پیدا نشد.' : review ? 'ترجمهٔ آمادهٔ بازبینی پیدا نشد.' : 'در این صفحه محتوای عمومیِ بدون ترجمه پیدا نشد.'}</p>}
     {!!list?.items.length && <ul className={styles.batchList}>
       {list.items.map(item => {
         const status = results[item.id]
         const checked = selected.has(item.id) && status?.status !== 'done'
         return <li key={item.id}>
-          {!review && <label><input type="checkbox" checked={checked} disabled={running || status?.status === 'done' || !checked && eligible.length >= batchSize}
+          {!published && !review && <label><input type="checkbox" checked={checked} disabled={running || status?.status === 'done' || !checked && eligible.length >= batchSize}
             onChange={event => chooseItem(item.id, event.target.checked)} /> {item.title}</label>}
+          {published && <div>
+            <strong dir="auto">{item.publication?.title || item.title}</strong>
+            {item.publication ? <>
+              <p><a href={item.publication.path} target="_blank" rel="noopener noreferrer"><bdi dir="ltr">{decodeURIComponent(item.publication.path)}</bdi></a></p>
+              <small>{item.publication.sourceChanged ? 'متن مبدأ نیاز به بازبینی دارد' : 'مطابق آخرین بازبینی'} · {item.publication.hasSummary ? 'خلاصه دارد' : 'خلاصه را تکمیل کنید'}</small>
+            </> : <p>نشانی انتشار قابل بررسی نیست.</p>}
+          </div>}
           {status && <span role="status">{status.message}</span>}
-          {(review || status?.status === 'done') && <Link href={`/admin/${kind}/translations/${item.id}?locale=${locale}`}>بازبینی ترجمهٔ {item.title}</Link>}
+          {(published || review || status?.status === 'done') && <Link href={`/admin/${kind}/translations/${item.id}?locale=${locale}`}>بازبینی ترجمهٔ {item.title}</Link>}
         </li>
       })}
     </ul>}

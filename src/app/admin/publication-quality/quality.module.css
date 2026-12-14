@@ -71,3 +71,8 @@
 .required { font-weight: 700; }
 .message p { margin: 0 0 .5rem; }
 .pager { justify-content: center; padding-block: .8rem; }
+
+.brief { border-block:1px solid var(--sds-color-border-default-default); margin:14px 0; padding:12px 0; }
+.brief summary { font-weight:650; cursor:pointer; }
+.brief ol { line-height:2; font-size:.85rem; padding-inline-start:22px; }
+.brief ol > li { margin-block:10px; }

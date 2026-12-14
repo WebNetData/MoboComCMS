@@ -5,15 +5,16 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { requirePerm } from '@/modules/identity/server/access'
 import { db } from '@/platform/database/prisma'
 import { err } from '@/platform/http/response'
-import { isTranslationKind, isTranslationLocale } from '../../domain/publication-locales'
+import { isTranslationKind, isTranslationLocale, localizedPath, translationSlug } from '../../domain/publication-locales'
 import { translationPermission } from './commands'
-import { generationSourceDigest, journalTranslationsOpen, postFields, sourceFields, translationSourceIsPublic } from './source'
+import { generationSourceDigest, sourceDigest, journalTranslationsOpen, postFields, sourceFields, translationSourceIsPublic } from './source'
 
 export async function GET(req: NextRequest) {
   const search = req.nextUrl.searchParams
   const kind = search.get('kind'), locale = search.get('locale')
   const after = Number(search.get('after') || '0')
   const query = (search.get('q') || '').trim().slice(0, 120)
+  const audit = search.get('view') === 'published'
   const review = search.get('view') === 'review'
   if (!isTranslationKind(kind) || !isTranslationLocale(locale) || !Number.isSafeInteger(after) || after < 0 || after > 2147483647) {
     return err('زبان، نوع محتوا یا صفحهٔ درخواست معتبر نیست.', 400)
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   }
   const where = {
     id: { gt: after }, status: 'PUBLISHED',
-    translations: review ? { some: { locale, publishedAt: null, document: { not: '' } } } : { none: { locale } },
+    translations: audit ? { some: { locale, publishedAt: { not: null } } } : review ? { some: { locale, publishedAt: null, document: { not: '' } } } : { none: { locale } },
     ...(query ? { title: { contains: query, mode: 'insensitive' as const } } : {}),
   }
   const orderBy = { id: 'asc' as const }
@@ -38,11 +39,25 @@ export async function GET(req: NextRequest) {
       orderBy, take, select: postFields,
     })
   const page = candidates.slice(0, 20)
+  const live = audit && page.length ? await db.contentTranslation.findMany({
+    where: { kind, locale, publishedAt: { not: null }, publicationUpdated: { not: null },
+      ...(kind === 'pages' ? { pageId: { in: page.map(row => row.id) } } : { postId: { in: page.map(row => row.id) } }) },
+    select: { postId: true, pageId: true, liveSlug: true, liveTitle: true, liveSummary: true, reviewedSource: true },
+  }) : []
+  const publication = (id: number, digest: string) => {
+    const entry = live.find(row => (kind === 'posts' ? row.postId : row.pageId) === id)
+    if (!entry || !translationSlug(entry.liveSlug)) return null
+    return {
+      path: localizedPath(locale, kind, entry.liveSlug), title: entry.liveTitle,
+      hasSummary: !!entry.liveSummary.trim(), sourceChanged: digest !== entry.reviewedSource,
+    }
+  }
   const items = (await Promise.all(page.map(async source => await translationSourceIsPublic(source) ? {
     id: source.id, title: source.title, legacy: source.editorFormat !== 'blocks-v1',
     sourceVersion: generationSourceDigest(source),
+    ...(audit ? { publication: publication(source.id, sourceDigest(source)) } : {}),
   } : null))).filter(item => item !== null)
-  const freeReady = !review && await isModuleEnabled('ai-assistant') && await freeGenerationReady().catch(() => false)
+  const freeReady = !audit && !review && await isModuleEnabled('ai-assistant') && await freeGenerationReady().catch(() => false)
   return Response.json({ items, freeReady, nextAfter: candidates.length === take ? page.at(-1)?.id : null }, {
     headers: { 'cache-control': 'private, no-store' },
   })

@@ -57,6 +57,12 @@ export async function storeDashboard(now = new Date()) {
     db.product.count({ where: { active: true, stock: 0 } }),
     db.product.count({ where: { active: true } }),
   ])
+  // Rank only the displayed stock watchlist. Count units, independently of the reporting currency.
+  const paidIds = paid.filter(row => row.paidAt && row.paidAt >= d30 && row.paidAt <= now && row.orderId).map(row => row.orderId!)
+  const movement = lowStock.length && paidIds.length ? await db.orderLine.groupBy({
+    by: ['productId'], where: { orderId: { in: paidIds }, productId: { in: lowStock.map(item => item.id) } },
+    _sum: { quantity: true },
+  }) : []
   const topProducts = topLines.length ? await db.product.findMany({ where: { id: { in: topLines.map((line) => line.productId!) } }, select: { id: true, name: true, image: true, slug: true } }) : []
   return {
     currency,
@@ -80,7 +86,7 @@ export async function storeDashboard(now = new Date()) {
       const product = topProducts.find((row) => row.id === line.productId)
       return { id: line.productId!, name: product?.name || '—', image: product?.image || '', slug: product?.slug || '', quantity: line._sum.quantity || 0, revenue: minorToNumber(line._sum.totalMinor || 0n, currency) }
     }),
-    lowStock,
+    lowStock: lowStock.map(item => ({ ...item, paidUnits30: movement.find(line => line.productId === item.id)?._sum.quantity ?? 0 })),
   }
 }
 

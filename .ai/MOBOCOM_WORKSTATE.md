@@ -1,3 +1,7 @@
+## Platform workspaces — 2026-12-14
+
+See [operations and member workflows](../docs/agent/handoffs/PLATFORM_WORKSPACES.md) for the seven changes on `feat/platform-workspaces`, their limits and executed checks.
+
 ## Pay bank SMS intelligence — 2026-12-13
 
 `feat/pay-intelligence` in `.mobocom/pay-intelligence`, based on `4ffc34d9`.

@@ -10,6 +10,7 @@ import Icon from '@/components/site/Icon'
 import MemberPromptShelf from '@/components/prompts/MemberPromptShelf'
 import type { MemberPromptWorkspace } from '@/modules/prompts/server/prompts'
 import { useMemberLibraryRevision } from '@/components/engage/MemberLibrarySync'
+import PersonalShortcuts from './PersonalShortcuts'
 import CommandOverview from './command-overview'
 import { useAccountCommandTheme } from './use-account-command-theme'
 
@@ -116,7 +117,7 @@ export default function DashboardHome({ children }: { children?: ReactNode }) {
       </div>}
     </section>
 
-    <nav data-dashboard-part="shortcuts" className="ud-quick" aria-label="دسترسی سریع">{quick.map((q) => <Link key={q.href} href={q.href}><span><Icon name={q.icon} size={18} /></span>{q.label}</Link>)}</nav>
+    <div data-dashboard-part="shortcuts"><PersonalShortcuts items={quick} /></div>
 
     <div className="ud-kpis" data-dashboard-part="metrics">
       <Link href="/dashboard/wallet" className="ud-kpi is-wallet">

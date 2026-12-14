@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
+import DemandExplorer from '@/components/admin/analytics/DemandExplorer'
 import StoreFunnelReport from '@/components/admin/analytics/StoreFunnelReport'
 import StoreCampaignReport from '@/components/admin/analytics/StoreCampaignReport'
 import { demandSection } from '@/modules/support/domain/demand'
@@ -68,7 +69,7 @@ export default function AdminAnalyticsPage() {
       {data.demandPriority && <section className="card mb-6" aria-labelledby="demand-priority">
         <h2 id="demand-priority">اولویت‌بندی تقاضا</h2>
         <div className="an-grid">
-          <TopList title="جست‌وجوهای بدون نتیجه با دست‌کم ۳ تکرار در این بازه" rows={data.demandPriority.searches} />
+          <DemandExplorer searches={data.demandPriority.searches} requests={data.demandPriority.canViewRequests ? data.demandPriority.requests : []} />
           {data.demandPriority.canViewRequests && <section className="card an-list">
             <h3>درخواست‌های باز براساس تعداد حامیان</h3>
             {data.demandPriority.requests.length ? <ol>{data.demandPriority.requests.map(row => <li key={row.id}>
