@@ -16,7 +16,34 @@ type Entry = {
   summary: string
   body: string
   live: string
+  published: boolean
+  current: boolean
   stale: boolean
+}
+
+function editionLabel(entry: Entry) {
+  if (entry.stale) return 'نیازمند به‌روزرسانی'
+  if (entry.current) return 'منتشرشده'
+  if (entry.live) return 'پیش‌نویس جدید'
+  return entry.version ? 'پیش‌نویس' : 'بدون ترجمه'
+}
+
+function canPublish(entry: Entry, saved: Entry[] | null) {
+  // Editing produces a new object. Only an unchanged, saved selection can be published.
+  return entry.version > 0 && !entry.current && !entry.stale && saved?.includes(entry)
+}
+
+function PublicationNotice({ entry }: { entry: Entry }) {
+  if (!entry.published) return null
+  if (!entry.live)
+    return (
+      <p>
+        نسخهٔ قبلی با محتوای اصلی هم‌خوان نیست و نمایش داده نمی‌شود. می‌توانید انتشارش را لغو کنید یا نسخهٔ تازه را پس
+        از بازبینی منتشر کنید.
+      </p>
+    )
+  if (entry.current) return null
+  return <p>نسخهٔ قبلی روی سایت است. پیش‌نویس جدید هنوز منتشر نشده است.</p>
 }
 
 export default function CatalogEditor({
@@ -181,8 +208,7 @@ export default function CatalogEditor({
               <option value="">انتخاب کنید</option>
               {items.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.stale ? 'نیازمند به‌روزرسانی' : x.live ? 'منتشرشده' : x.version ? 'پیش‌نویس' : 'بدون ترجمه'} ·{' '}
-                  {x.source}
+                  {editionLabel(x)} · {x.source}
                 </option>
               ))}
             </select>
@@ -193,6 +219,7 @@ export default function CatalogEditor({
         <div className={s.metric}>
           <h3>{entry.source}</h3>
           <p>{entry.original}</p>
+          <PublicationNotice entry={entry} />
           <div className={s.tools}>
             {entry.live && (
               <a className={s.link} href={entry.live}>
@@ -243,12 +270,12 @@ export default function CatalogEditor({
             </button>
             <button
               className={s.primary}
-              disabled={busy || !entry.version || entry.stale || entry !== items?.find((x) => x.id === entry.id)}
+              disabled={busy || !canPublish(entry, items)}
               onClick={() => void run('publish')}
             >
               بازبینی کردم، منتشر شود
             </button>
-            {entry.live && (
+            {entry.published && (
               <button disabled={busy} onClick={() => void run('withdraw')}>
                 لغو انتشار
               </button>

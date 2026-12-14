@@ -61,10 +61,26 @@ async function main(){
  assert.equal((await db.hostingService.findUniqueOrThrow({where:{id:active.id}})).powerState,'STOPPED')
  const upgrade=await paid(user,{kind:'hosting-addon',addon:'UPGRADE',toProductId:active.productId,serviceId:active.id})
  await db.hostingAction.create({data:{actor:'CUSTOMER',actorId:user.id,serviceId:active.id,kind:'UPGRADE',status:'DONE',idempotencyKey:'addon:order:'+upgrade.id}})
+ const stale=await owner.operateCloudResource(user.id,{...command,command:'SYNC_PLAN',plan:'test',requestKey:'stale-plan'})
+ const writesBefore=state.writes
+ const changeUpgrade=status=>db.hostingAction.updateMany({where:{serviceId:active.id,idempotencyKey:'addon:order:'+upgrade.id},data:{status}})
+ await changeUpgrade('WAITING')
+ await owner.runCloudOperation({id:stale.id})
+ const failedPlan=await get(stale.id)
+ assert.equal(failedPlan.status,'FAILED')
+ assert.equal(state.writes,writesBefore,'a withdrawn upgrade cannot dispatch')
+ await changeUpgrade('DONE')
  const plan=await owner.operateCloudResource(user.id,{...command,command:'SYNC_PLAN',plan:'test',requestKey:'paid-plan'})
  assert.equal(plan.orderId,upgrade.id)
  await owner.runCloudOperation({id:plan.id})
  assert.equal((await get(plan.id)).status,'DONE')
+ // The admin UI creates a fresh request key for every click. The paid order is still the same.
+ const repeatedPlan=await owner.operateCloudResource(user.id,{...command,command:'SYNC_PLAN',plan:'test',requestKey:'same-paid-plan'})
+ assert.equal(repeatedPlan.id,plan.id,'one completed maintenance command per paid upgrade')
+ assert.equal(await db.hostingOperation.count({where:{orderId:upgrade.id,command:'SYNC_PLAN',status:'DONE'}}),1)
+ await assert.rejects(load('src/modules/hosting/server/cloud-operations/commands.ts').retryCloudOperation(user.id,stale.id,failedPlan.version))
+ assert.equal(state.writes,writesBefore+1)
+
  assert.equal(await db.walletTx.count({where:{userId:user.id}}),0)
  // Off/revocation/config changes are checked at dispatch, after enqueue.
  let rejectedIntent

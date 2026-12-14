@@ -91,6 +91,14 @@ export async function POST(req: NextRequest) {
           title: row?.title ?? '',
           summary: row?.summary ?? '',
           body: row?.body ?? '',
+          published: !!row?.publishedAt,
+          current:
+            !!row?.publishedAt &&
+            row.liveHash === hash &&
+            row.sourceHash === hash &&
+            row.liveTitle === row.title &&
+            row.liveSummary === row.summary &&
+            row.liveBody === row.body,
           stale: !!row && row.sourceHash !== hash,
           live: row?.publishedAt && row.liveHash === hash ? catalogPath(locale, card) : '',
         }
@@ -172,6 +180,15 @@ export async function POST(req: NextRequest) {
     (!old || old.sourceHash !== sourceHash || old.title !== title || old.summary !== summary || old.body !== body)
   )
     return err('ابتدا نسخه را ذخیره و بازبینی کنید.', 409)
+  if (
+    action === 'publish' &&
+    old?.publishedAt &&
+    old.liveHash === sourceHash &&
+    old.liveTitle === title &&
+    old.liveSummary === summary &&
+    old.liveBody === body
+  )
+    return ok({ saved: true, unchanged: true })
   if (old) {
     const changed = await db.$transaction(async (tx) => {
       const claim = await tx.catalogEdition.updateMany({

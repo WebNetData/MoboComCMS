@@ -204,9 +204,12 @@ export function giftCardState(card: { status: string; expiresAt: Date | null }, 
   return 'ACTIVE'
 }
 
+export const giftAmountAllowed = (settings: GiftSettings, value: number) =>
+  Number.isSafeInteger(value) && value >= settings.minToman && value <= settings.maxToman
+
 export function validGiftAmount(settings: GiftSettings, toman: unknown): number {
   const value = Math.round(Number(toman))
-  if (!Number.isFinite(value) || value < settings.minToman || value > settings.maxToman) throw new MarketingError(`مبلغ کارت هدیه باید بین ${settings.minToman.toLocaleString('fa-IR')} و ${settings.maxToman.toLocaleString('fa-IR')} تومان باشد`)
+  if (!giftAmountAllowed(settings, value)) throw new MarketingError(`مبلغ کارت هدیه باید بین ${settings.minToman.toLocaleString('fa-IR')} و ${settings.maxToman.toLocaleString('fa-IR')} تومان باشد`)
   return value
 }
 

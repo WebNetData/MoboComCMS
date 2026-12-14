@@ -111,6 +111,31 @@ async function main() {
     try {
       const [item]=await prizeShelf(userId,[prize])
       assert.equal(item.remaining,1)
+      // The gift administrator can raise the minimum after the club configured a prize.
+      const giftKey='store.giftCards.v1'
+      const previousGift=await db.setting.findUnique({where:{key:giftKey}})
+      const changedGift=JSON.stringify({minToman:100000})
+      try {
+        await db.setting.upsert({where:{key:giftKey},create:{key:giftKey,value:changedGift},update:{value:changedGift}})
+        await assert.rejects(claimPrize(userId,item))
+        const valid={...prize,id:stamp+'-valid',toman:100000}
+        assert.deepEqual(await prizeShelf(userId,[prize]),[], 'unredeemable prizes must not be offered')
+        assert.deepEqual((await prizeShelf(userId,[prize,valid])).map(row=>row.id),[valid.id])
+        const {saveLoyaltySettings}=load('src/modules/store/server/marketing/core.ts')
+        await load('src/modules/settings/server.ts').invalidateSettingsCache()
+        try {
+          const paused=await saveLoyaltySettings({enabled:false,prizes:[prize]})
+          assert.equal(paused.enabled,false)
+          assert.deepEqual(paused.prizes,[prize])
+          await assert.rejects(saveLoyaltySettings({enabled:true,prizes:[prize]}))
+        } finally {
+          await db.setting.update({where:{key},data:{value}})
+        }
+      } finally {
+        if(previousGift) await db.setting.update({where:{key:giftKey},data:{value:previousGift.value}})
+        else await db.setting.deleteMany({where:{key:giftKey,value:changedGift}})
+        await load('src/modules/settings/server.ts').invalidateSettingsCache()
+      }
       await assert.rejects(claimPrize(userId,{...item,points:1}))
       await assert.rejects(claimPrize(userId,{...item,toman:50001}))
       const broken=require('./connected-source-loader.cjs')({

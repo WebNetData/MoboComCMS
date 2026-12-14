@@ -117,7 +117,7 @@ async function run() {
       if(url.pathname==='/api/store/club' && req.postDataJSON().op==='prize') return route.fulfill({json:{issued:true}})
       if(url.pathname==='/api/admin/content-translations/catalog'){
         const {action}=req.postDataJSON()
-        return route.fulfill({json:action==='generate'?{title:'Title',summary:'Translated'}:{terms:'',items:[{id:2,source:'محصول',original:'نمونه',version:0,title:'',summary:'',body:''}]}})
+        return route.fulfill({json:action==='generate'?{title:'Title',summary:'Translated'}:{terms:'',items:[{id:2,source:'محصول',original:'نمونه',version:0,title:'',summary:'',body:''},{id:3,source:'آرشیو',original:'تغییر',version:2,published:true,stale:true,live:'',title:'old',summary:'description',body:''},{id:4,source:'نسخه',original:'اصلی',version:3,published:true,current:true,live:'/en/catalog/product/4',title:'current',summary:'summary',body:''}]}})
       }
       if(url.pathname==='/api/admin/hosting/operations' && req.method()==='GET')return route.fulfill({json:{operations:[],domainTasks:[],services:[
         {id:1,label:'Server',hostname:'test.invalid',provider:{driver:'HETZNER_CLOUD'},product:{providerPlan:'small'}},
@@ -213,6 +213,13 @@ async function run() {
         await btn('پیشنهاد ترجمهٔ رایگان عنوان و خلاصه').click()
         await expect(page.getByRole('textbox',{name:'خلاصه',exact:true})).toHaveValue('Translated')
         await expect(btn('بازبینی کردم، منتشر شود')).toBeDisabled()
+        const catalog = page.getByLabel('محتوای عمومی',{exact:false})
+        await catalog.selectOption('3')
+        await expect(btn('لغو انتشار')).toBeEnabled()
+        await expect(page.getByRole('link',{name:'نسخهٔ منتشرشده'})).toHaveCount(0)
+        await catalog.selectOption('4')
+        await expect(btn('بازبینی کردم، منتشر شود')).toBeDisabled()
+        await expect(page.getByRole('link',{name:'نسخهٔ منتشرشده'})).toBeVisible()
       }
       if(i===12){
         await btn('استعلام وضعیت از ارائه‌دهنده').click()

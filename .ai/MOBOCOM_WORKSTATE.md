@@ -1,3 +1,7 @@
+## Follow-up to merged #644 — 2026-12-14
+
+See [post-merge regressions](../docs/agent/handoffs/ROADMAP_INTEGRATIONS.md#post-merge-verification) on `fix/roadmap-postmerge` from `2c3ad2d3`. No migrations or live cloud actions. Independent review still outstanding.
+
 ## Roadmap integrations — 2026-12-14
 
 [Scope, operator notes, evidence and rollback](../docs/agent/handoffs/ROADMAP_INTEGRATIONS.md) on `feat/roadmap-integrations`. Local development only, simulated providers. Hold merge for independent financial review.
