@@ -1413,12 +1413,27 @@
     },
     "1.7.45": {
       "migrations": []
+    },
+    "1.7.46": {
+      "migrations": [
+        {
+          "name": "20270608120000_pay_bank_rotation",
+          "sha256": "bf4249bfd52e16f551795da48516a21eb915afe993e38ae11e39aa391b5f1f22"
+        },
+        {
+          "name": "20270609120000_pay_full_wallet_receipt",
+          "sha256": "401a95a15506224784ca330f50bde9f7f4596cf7e088da5fdde9423e4335ffd0"
+        },
+        {
+          "name": "20270610120000_catalog_editions",
+          "sha256": "7d57ae3057e7f14f3bf598c82fa594b2243ac60b608192c7e1d9d03635717acd"
+        },
+        {
+          "name": "20270611120000_cloud_maintenance_commands",
+          "sha256": "4be90f2019057dedc8aab4c2e4ba5c5ea6d3840d03f36d9e67c7ae29c34825bc"
+        }
+      ]
     }
   },
-  "unreleased": [
-    "20270608120000_pay_bank_rotation",
-    "20270609120000_pay_full_wallet_receipt",
-    "20270610120000_catalog_editions",
-    "20270611120000_cloud_maintenance_commands"
-  ]
+  "unreleased": []
 }
