@@ -61,3 +61,9 @@ The Edge component fixture passed after the final refactor in 18 scenarios at wi
 No new migration or data repair. For rollback retain applied rows, issued cards and publication history. Before reverting the code, pause plan synchronization and verify completed orders. Never automatically replay an existing operation.
 
 Independent review is outstanding. The local NexusBridge attempted qwen3.8-max-thinking-agent in read-only mode, with upstream HTTP 502 then 503 circuit_open. QA run 50aa7d27-7783-40aa-aee6-8af8e3c63503 and development run 9a6a98c6-d83e-44ff-9746-8cbf7d64c088 both exited 1 with unsuccessful run_result and task_verified false. No worker or alternate model ran. Hold merge for independent financial review.
+
+## Review infrastructure follow-up
+
+The unmodified React Doctor 0.9.17 JSON for CatalogEditor on `70b99c8a` showed an incomplete scan with the dead-code check skipped (JSX node 50,001). The [review command](../FRONTEND_QUALITY.md) raised only the in-memory JSX node budget. On the same source, `node scripts/react-doctor-review.cjs src/components/admin/CatalogEditor.tsx` returned exit 0, complete true, no skipped checks, no errors and no warnings. The same command with all 20 TSX paths changed since `9bb204fe` returned complete true, no skipped checks, zero errors and 32 warnings on eight other files. Both wrapper tests passed. This supersedes the earlier incomplete scan evidence.
+
+The local review bridge previously mapped upstream 429 to 502 and then opened its circuit. After a local-only correction, 46 bridge and role tests passed. The single read-only retry reported provider quota exhaustion with a 5,764-second retry delay. The initial attempt (4d0cff0c-cb6e-4268-a3c2-30498c4ef6c5) and retry (af4999ba-9643-45b2-a433-17d64b11378c) used the required QA manager model and both returned exit 1, error, zero tokens, task_verified false. No financial approval was provided. Retain the independent review gate.

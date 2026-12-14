@@ -1,3 +1,7 @@
+## Review gate follow-up — 2026-12-14
+
+[Review evidence](ROADMAP_INTEGRATIONS.md#review-infrastructure-follow-up) confirms the UI scan completed. External QA reported a provider quota limit. Independent financial review remains open and required before merge.
+
 ## Post-merge prize and paid upgrade checks — 2026-12-14
 
 See [post-merge verification](ROADMAP_INTEGRATIONS.md#post-merge-verification). A changed gift range could leave a visible but unclaimable offer. Prize listing now reads current limits and preserves claimed entries. Pausing the club remains possible. The claim, card and wallet ledger paths retain their previous transaction boundaries. Paid plan synchronization now rechecks the applied add-on before dispatch and reuses the completed operation per order. Independent review remains required before merge and release.
