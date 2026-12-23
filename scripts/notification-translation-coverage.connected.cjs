@@ -514,6 +514,73 @@ async function main() {
     assert.equal(profileCoverage.total, 8)
     assert.equal(profileCoverage.localized, 4)
     assert.equal(profileCoverage.modules.find(row => row.id === 'forum')?.localized, 4)
+
+    const { reviewApprovalNoticeCopy } = load('src/modules/notifications/domain/review-approval-notice-copy.ts')
+    const reviewName = 'عنوان اصلی $&\nخط دوم'
+    const reviews = ['/games/game', '/software/program', '/cinema/film', '/music/album/album', '/sounds/artist/track',
+      '/custom-music/%D8%A2%D9%87%D9%86%DA%AF'].map((href, index) => fixture('REVIEW_APPROVED', {
+      href, dedupeKey: `review:${81 + index}:approved`, titleFa: 'نظر شما منتشر شد',
+      bodyFa: `نظر شما دربارهٔ «${reviewName}» تأیید و منتشر شد.`,
+    }))
+    const customReviews = [
+      { ...reviews[0], dedupeKey: 'fixture-review-manual' },
+      { ...reviews[1], dedupeKey: 'review:90:approved', href: '//example.invalid/review' },
+      { ...reviews[2], dedupeKey: 'review:91:approved', bodyFa: 'متن دلخواه مدیر' },
+      { ...reviews[3], dedupeKey: 'review:92:approved', bodyFa: reviews[3].bodyFa + '\n' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const notice of reviews) {
+        const copy = reviewApprovalNoticeCopy(notice, locale)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.equal(copy.bodyLang, copy.lang)
+        assert.ok(copy.body.includes(reviewName))
+        assert.notEqual(copy.body, notice.bodyFa)
+      }
+      for (const notice of customReviews) assert.equal(reviewApprovalNoticeCopy(notice, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...reviews, ...customReviews,
+      { ...reviews[0], dedupeKey: 'review:93:approved', expiresAt: new Date(0) }] })
+    const reviewCoverage = await page(admin, { after: profileCoverage.until, until: (await page(admin)).until })
+    assert.equal(reviewCoverage.total, 10)
+    assert.equal(reviewCoverage.localized, 6)
+    assert.equal(reviewCoverage.modules.find(row => row.id === 'reviews')?.localized, 6)
+
+    const { trashDecisionNoticeCopy } = load('src/modules/notifications/domain/trash-decision-notice-copy.ts')
+    const trashName = 'نام اصلی $&\nخط دوم'
+    const trashCases = ['post', 'games', 'software', 'cinema-titles', 'music-albums', 'music-tracks', 'prompts'].flatMap((kind, index) => {
+      const base = ['/admin/posts', '/admin/games/titles', '/admin/software/titles', '/admin/cinema/titles', '/admin/music/library', '/admin/music/library', '/admin/prompts'][index]
+      return ['restored', 'deleted'].map(decision => {
+        const restored = decision === 'restored'
+        return fixture('TRASH_DECISION', {
+          dedupeKey: `trash:${kind}:${index + 1}:1760000000000:${decision}`,
+          href: restored && kind === 'prompts' ? base + '?edit=' + (index + 1) : base,
+          titleFa: restored ? 'درخواست حذف شما پذیرفته نشد' : 'مطلب شما حذف شد',
+          bodyFa: restored ? `«${trashName}» از سطل زباله برگشت و دوباره همان‌طور که بود در دسترس است.` : `درخواست حذف «${trashName}» تأیید و برای همیشه حذف شد.`,
+        })
+      })
+    })
+    const customTrash = [
+      { ...trashCases[0], dedupeKey: 'trash:post:81:1760000000000:deleted' },
+      { ...trashCases[1], dedupeKey: 'trash:post:82:1760000000000:deleted', bodyFa: 'متن سفارشی' },
+      { ...trashCases[12], dedupeKey: 'trash:prompts:83:1760000000000:restored', href: '/admin/prompts?edit=84' },
+      { ...trashCases[2], dedupeKey: 'trash:games:85:1760000000000:restored', href: '/admin/software/titles' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const notice of trashCases) {
+        const copy = trashDecisionNoticeCopy(notice, locale)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.equal(copy.bodyLang, copy.lang)
+        assert.ok(copy.body.includes(trashName))
+        assert.notEqual(copy.body, notice.bodyFa)
+      }
+      for (const notice of customTrash) assert.equal(trashDecisionNoticeCopy(notice, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...trashCases, ...customTrash] })
+    const trashReport = await page(admin, { after: reviewCoverage.until, until: (await page(admin)).until })
+    assert.equal(trashReport.total, 18)
+    assert.equal(trashReport.localized, 14)
+    assert.deepEqual(Object.fromEntries(trashReport.modules.filter(row => row.localized).map(row => [row.id, row.localized])),
+      { journal: 2, games: 2, software: 2, cinema: 2, music: 4, 'prompt-master': 2 })
   } finally {
     await db.user.deleteMany({ where: { id: { in: users } } })
     await db.role.delete({ where: { id: editorRole.id } })

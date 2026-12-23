@@ -11,6 +11,8 @@ import { journalNotice } from '@/modules/notifications/domain/journal-notice-cop
 import { followedNotice } from '@/modules/notifications/domain/followed-notice-copy'
 import { formSubmissionNotice } from '@/modules/notifications/domain/form-submission-notice-copy'
 import { forumPostNotice } from '@/modules/notifications/domain/forum-post-notice-copy'
+import { reviewApprovalNotice } from '@/modules/notifications/domain/review-approval-notice-copy'
+import { trashDecisionNotice } from '@/modules/notifications/domain/trash-decision-notice-copy'
 import { cartReminderNotice } from '@/modules/notifications/domain/cart-reminder-copy'
 import type { NotificationCoverageModule, NotificationTranslationCoverage } from '@/modules/notifications/domain/translation-coverage'
 import { db } from '@/platform/database/prisma'
@@ -21,6 +23,8 @@ const whitespace = ' \t\r\n'
 const followedSections = new Set(['cinema', 'music', 'games', 'studios', 'software'])
 const followedTemplates = Prisma.join(followedNotice.templates.map(template =>
   Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text)`))
+const trashTemplates = Prisma.join(trashDecisionNotice.templates.map(template =>
+  Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text, ${template.bindId}::boolean)`))
 const forumTemplates = Prisma.join(forumPostNotice.templates.map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.binding}::text)`))
 
@@ -38,7 +42,9 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
   const until = ceiling ?? (await db.userNotification.findFirst({ orderBy: { id: 'desc' }, select: { id: true } }))?.id ?? 0
   const rows = await db.$queryRaw<{ kind: string; section: string | null; last: number; total: number; english: number; localized_support: number; localized: number }[]>`
     WITH page AS (
-      SELECT id, kind, "expiresAt", CASE WHEN kind = ${followedNotice.kind} THEN COALESCE(followed.owner, split_part(href, '/', 2)) END AS section,
+      SELECT id, kind, "expiresAt", CASE WHEN kind = ${followedNotice.kind}
+        THEN COALESCE(followed.owner, split_part(href, '/', 2))
+        WHEN kind = ${trashDecisionNotice.kind} THEN trash.owner END AS section,
         TRIM(${whitespace} FROM "titleFa") AS title_fa, TRIM(${whitespace} FROM "titleEn") AS title_en,
         TRIM(${whitespace} FROM "bodyFa") AS body_fa, TRIM(${whitespace} FROM "bodyEn") AS body_en,
         (kind = ${cartReminderNotice.kind} AND href = ${cartReminderNotice.href} AND "titleFa" = ${cartReminderNotice.title}) AS cart_reminder,
@@ -86,11 +92,19 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
         followed.owner IS NOT NULL AS localized_followed,
         (kind = ${formSubmissionNotice.kind} AND "dedupeKey" ~ ${formSubmissionNotice.key}
           AND href ~ ${formSubmissionNotice.path} AND "titleFa" ~ ${formSubmissionNotice.title}) AS localized_form,
+        (kind = ${reviewApprovalNotice.kind} AND "dedupeKey" ~ ${reviewApprovalNotice.key}
+          AND href ~ ${reviewApprovalNotice.path} AND "titleFa" = ${reviewApprovalNotice.title}
+          AND "bodyFa" ~ ${reviewApprovalNotice.body}) AS localized_review,
+        trash.owner IS NOT NULL AS localized_trash,
         forum.notice_kind IS NOT NULL AS localized_forum
       FROM "UserNotification"
       LEFT JOIN (VALUES ${followedTemplates}) AS followed(owner, dedupe_pattern, path_pattern, title_pattern)
         ON kind = ${followedNotice.kind} AND "dedupeKey" ~ followed.dedupe_pattern
         AND href ~ followed.path_pattern AND "titleFa" ~ followed.title_pattern
+      LEFT JOIN (VALUES ${trashTemplates}) AS trash(owner, dedupe_pattern, path_pattern, title, body_pattern, bind_id)
+        ON kind = ${trashDecisionNotice.kind} AND "dedupeKey" ~ trash.dedupe_pattern
+        AND href ~ trash.path_pattern AND "titleFa" = trash.title AND "bodyFa" ~ trash.body_pattern
+        AND (NOT trash.bind_id OR href = '/admin/prompts?edit=' || split_part("dedupeKey", ':', 3))
       LEFT JOIN (VALUES ${forumTemplates}) AS forum(notice_kind, dedupe_pattern, path_pattern, title_pattern, binding)
         ON kind = forum.notice_kind AND "titleFa" ~ forum.title_pattern AND "dedupeKey" ~ forum.dedupe_pattern
         AND href ~ forum.path_pattern
@@ -115,7 +129,7 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
         (body_en = '' AND body_fa = '') OR (body_en <> '' AND body_en <> body_fa)
       ))) THEN 1 ELSE 0 END) AS INT) AS english,
       CAST(SUM(CASE WHEN retained AND localized_support THEN 1 ELSE 0 END) AS INT) AS localized_support,
-      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum) THEN 1 ELSE 0 END) AS INT) AS localized
+      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash) THEN 1 ELSE 0 END) AS INT) AS localized
     FROM report GROUP BY kind, section`
 
   let last = after, total = 0, english = 0, localizedSupport = 0, localized = 0
@@ -125,6 +139,8 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
     if (!row.total) continue
     const owner = notificationModule(row.kind) ?? (row.kind === supportReply.kind || row.kind === supportAttention.kind ? 'support'
       : JOURNAL_NOTICE_KINDS.includes(row.kind) ? 'journal'
+      : row.kind === reviewApprovalNotice.kind ? 'reviews'
+      : row.kind === trashDecisionNotice.kind ? row.section
       : row.section && followedSections.has(row.section) ? row.section : null)
     const id = owner ?? 'other'
     const label = id === 'studios' ? 'استودیوهای سازنده' : owner ? extensionById.get(owner)?.name ?? owner : 'سایر اعلان‌ها'
