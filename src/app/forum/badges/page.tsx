@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { listBadges } from '@/modules/forum/server/people'
@@ -17,6 +18,7 @@ export default async function BadgesPage() {
   const { badges, owned } = await listBadges(viewer)
   return (
     <ForumShell viewer={viewer} active="badges">
+      <CollectionPageMarkup path="/forum/badges" name="نشان‌های تالار" />
       <header className="fx-page-head"><h1>نشان‌ها</h1><p className="fx-muted">با مشارکت در تالار نشان بگیرید؛ نشان‌ها روی پروفایل شما دیده می‌شوند.</p></header>
       {TIERS.map((tier) => {
         const list = badges.filter((badge) => badge.tier === tier.key)

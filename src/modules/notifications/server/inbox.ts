@@ -6,6 +6,7 @@ import { utcColumnValue } from '@/platform/database/utc-column-value'
 import { Prisma } from '@prisma/client'
 import { isMarketingKind } from '@/modules/automation/domain/engagement'
 import { cinemaFollowDeliveryEnabled, englishNoticeText, isCinemaFollowNotice, JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
+import { storeTransactionNoticeCopy } from '@/modules/notifications/domain/store-transaction-notice-copy'
 
 export type InboxEvent = {
   userId: number
@@ -74,18 +75,21 @@ export async function createInboxEvent(event: InboxEvent, client?: Prisma.Transa
 }
 
 async function outgoingCopy(event: {
-  userId: number; titleFa: string; titleEn: string; bodyFa: string; bodyEn: string; kind: string; href: string
+  userId: number; titleFa: string; titleEn: string; bodyFa: string; bodyEn: string; kind: string; href: string; dedupeKey: string
 }) {
   const { userId, titleFa, titleEn, bodyFa, bodyEn } = event
   const persian = { locale: 'fa' as const, title: titleFa, body: bodyFa }
   const cartCopy = event.kind === 'CART_REMINDER'
     ? (await import('@/modules/notifications/domain/cart-reminder-copy')).localizedCartReminder(event, 'en') : undefined
-  if (cartCopy && cartCopy.bodyLang !== 'en') return persian
-  const title = cartCopy?.title ?? englishNoticeText(titleFa, titleEn)
-  const body = cartCopy?.body ?? englishNoticeText(bodyFa, bodyEn)
+  const localized = cartCopy ?? storeTransactionNoticeCopy(event, 'en')
+  if (localized && localized.bodyLang !== 'en') return persian
+  const title = localized?.title ?? englishNoticeText(titleFa, titleEn)
+  const body = localized?.body ?? englishNoticeText(bodyFa, bodyEn)
   if (!title || (bodyFa?.trim() && !body)) return persian
   const { getUserLocale } = await import('@/modules/notifications/server/telegram-locale')
-  return await getUserLocale(userId) === 'en' ? { locale: 'en' as const, title: cartCopy?.title ?? titleEn, body: cartCopy?.body ?? bodyEn } : persian
+  return await getUserLocale(userId) === 'en'
+    ? { locale: 'en' as const, title: localized?.title ?? titleEn, body: localized?.body ?? bodyEn }
+    : persian
 }
 
 /** Queue handler: each channel retries independently without repeating a successful channel. */

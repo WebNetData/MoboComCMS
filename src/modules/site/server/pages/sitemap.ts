@@ -39,6 +39,9 @@ export async function publicSitemapSources() {
     { url: `${base}/blog`, section: 'magazine-index', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/vip`, section: 'membership-index', lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/forum`, section: 'section-directory', lastModified: now, changeFrequency: 'hourly', priority: 0.7 },
+    ...['/forum/badges', '/forum/categories', '/forum/g'].map(path => ({
+      url: base + path, section: 'section-directory' as const, changeFrequency: 'weekly' as const, priority: 0.5,
+    })),
     { url: `${base}/businesses`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.7 },
     { url: `${base}/pay`, section: 'public-service', changeFrequency: 'weekly', priority: 0.7 },
   ]
@@ -145,6 +148,12 @@ export async function publicSitemapSources() {
   // A section in maintenance leaves the sitemap too: its pages answer 503 until it is opened again.
   const maintenance = await loadMaintenance().catch(() => null), bases = maintenanceBases()
   const closed = await closedSectionPlugins()
+  if (runtime?.community?.enabled && !closed.has('community')) {
+    entries.push(
+      { url: base + '/feed', section: 'section-directory', changeFrequency: 'daily', priority: 0.6 },
+      { url: base + '/people', section: 'section-directory', changeFrequency: 'daily', priority: 0.5 },
+    )
+  }
   if (!closed.has('celebrities') && (['cinema', 'music'] as const).some(id => runtime?.[id]?.enabled && !closed.has(id))) {
     entries.push({ url: `${base}/celebrities`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.6 })
   }

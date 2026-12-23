@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { getForumViewer } from '@/modules/forum/server/forum'
@@ -18,6 +19,7 @@ export default async function GroupsPage() {
   const mine = groups.filter((group) => group.membership?.status === 'ACTIVE').length
   return (
     <ForumShell viewer={viewer} active="groups" wide>
+      <CollectionPageMarkup path="/forum/g" name="گروه‌های کاربری" />
       <header className="fm-head">
         <div><h1>گروه‌های کاربری</h1><p className="fx-muted">به گروه‌های هم‌علاقه بپیوندید؛ برخی گروه‌ها نشان ویژه یا دسترسی به انجمن‌های خاص می‌دهند.</p></div>
         {groups.length > 0 && <p className="fg-count"><b>{num(groups.length)}</b> گروه{mine > 0 && <> · عضو <b>{num(mine)}</b> گروه هستید</>}</p>}
