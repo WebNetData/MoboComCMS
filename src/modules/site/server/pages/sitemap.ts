@@ -145,6 +145,12 @@ export async function publicSitemapSources() {
   // A section in maintenance leaves the sitemap too: its pages answer 503 until it is opened again.
   const maintenance = await loadMaintenance().catch(() => null), bases = maintenanceBases()
   const closed = await closedSectionPlugins()
+  if (runtime?.community?.enabled && !closed.has('community')) {
+    entries.push(
+      { url: base + '/feed', section: 'section-directory', changeFrequency: 'daily', priority: 0.6 },
+      { url: base + '/people', section: 'section-directory', changeFrequency: 'daily', priority: 0.5 },
+    )
+  }
   if (!closed.has('celebrities') && (['cinema', 'music'] as const).some(id => runtime?.[id]?.enabled && !closed.has(id))) {
     entries.push({ url: `${base}/celebrities`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.6 })
   }

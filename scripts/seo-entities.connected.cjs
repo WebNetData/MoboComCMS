@@ -57,6 +57,7 @@ function load(file) {
           music: { ...runtime.music, enabled: runtime.music?.enabled !== false && !disabledModules.has('music') },
           games: { ...runtime.games, enabled: runtime.games?.enabled !== false && !disabledModules.has('games') },
           cinema: { ...runtime.cinema, enabled: runtime.cinema?.enabled !== false && !disabledModules.has('cinema') },
+          community: { ...runtime.community, enabled: runtime.community?.enabled !== false && !disabledModules.has('community') },
           software: { ...runtime.software, enabled: runtime.software?.enabled !== false && !disabledModules.has('software') },
           'mobocom-pay': { ...runtime['mobocom-pay'], enabled: !disabledModules.has('mobocom-pay') },
           ...(directoryStoreEnabled === undefined ? {} : { store: { ...runtime.store, enabled: directoryStoreEnabled } }),
@@ -1908,8 +1909,8 @@ async function main() {
     }
     console.log('SEO media landing pages: four canonical paths, disabled module exclusion, persisted rotation and wrap passed')
 
-    const sectionDirectories = ['/businesses', '/celebrities', '/cinema/browse', '/cinema/calendar', '/forum', '/games/browse', '/games/calendar', '/games/franchises',
-      '/games/top', '/music/albums', '/music/browse', '/music/playlists', '/products', '/prompts/library', '/software/browse', '/software/releases']
+    const sectionDirectories = ['/businesses', '/celebrities', '/cinema/browse', '/cinema/calendar', '/feed', '/forum', '/games/browse', '/games/calendar', '/games/franchises',
+      '/games/top', '/music/albums', '/music/browse', '/music/playlists', '/people', '/products', '/prompts/library', '/software/browse', '/software/releases']
     const indexTick = 88 + sectionDirectories.length + 2
     directoryStoreEnabled = true
     try {
@@ -1929,13 +1930,13 @@ async function main() {
         assert.equal((await stored()).progress.originals['section-directory'], path)
       }
       directoryStoreEnabled = false
-      for (const id of ['businesses', 'cinema', 'games', 'music', 'software']) disabledModules.add(id)
+      for (const id of ['businesses', 'cinema', 'community', 'games', 'music', 'software']) disabledModules.add(id)
       assert.deepEqual(await publicDirectories(), ['/forum', '/prompts/library'])
       const report = await tick(88 + expected.length + 1)
       assert.deepEqual(report.rows.filter(row => row.section === 'section-directory').map(row => row.path), ['/forum'])
     } finally {
       directoryStoreEnabled = undefined
-      for (const id of ['businesses', 'cinema', 'games', 'music', 'software']) disabledModules.delete(id)
+      for (const id of ['businesses', 'cinema', 'community', 'games', 'music', 'software']) disabledModules.delete(id)
     }
     console.log('SEO section directories: rotation, persisted cursor, wrap and unavailable sections passed')
 

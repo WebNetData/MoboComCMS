@@ -3,6 +3,7 @@ import { requireModule } from '@/extensions/server/modules'
 import { getViewer } from '@/modules/membership/server/membership'
 import { PeoplePage } from '@/modules/community/server/pages/feed'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Search = { q?: string; sort?: string; page?: string }
@@ -15,5 +16,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function PeopleRoute({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule('community')
   const [viewer, p] = await Promise.all([getViewer(), searchParams])
-  return <PeoplePage viewerId={viewer.userId ?? null} q={p.q} sort={p.sort} page={Number(p.page) || 1} />
+  return <>
+    {!p.q && !p.sort && !p.page && <CollectionPageMarkup path="/people" name="کاربران جامعهٔ موبوکام" />}
+    <PeoplePage viewerId={viewer.userId ?? null} q={p.q} sort={p.sort} page={Number(p.page) || 1} />
+  </>
 }

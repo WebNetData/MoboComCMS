@@ -581,6 +581,73 @@ async function main() {
     assert.equal(trashReport.localized, 14)
     assert.deepEqual(Object.fromEntries(trashReport.modules.filter(row => row.localized).map(row => [row.id, row.localized])),
       { journal: 2, games: 2, software: 2, cinema: 2, music: 4, 'prompt-master': 2 })
+
+    const { entitlementNoticeCopy } = load('src/modules/notifications/domain/entitlement-notice-copy.ts')
+    const stampDate = '2026-12-23T12:00:00.000Z'
+    const accountNotice = (key, titleFa, bodyFa, href = '/vip/account') => fixture('MEMBERSHIP', {
+      dedupeKey: 'membership:' + key, href, titleFa, bodyFa, titleEn: '', bodyEn: '',
+    })
+    const customReason = 'توضیح کارشناس $&\nخط دوم'
+    const tierName = 'سطح طلایی $& {balance}'
+    const contentName = 'نام محتوای اصلی $& {name}'
+    const members = [
+      accountNotice('101', 'اشتراک ویژهٔ شما فعال شد', 'عضویت ویژهٔ شما تا ۱۴۰۵/۱۰/۲ معتبر است.'),
+      accountNotice('102', 'اشتراک ویژه هدیه گرفتید', 'اشتراک ویژهٔ شما مادام‌العمر فعال شد.'),
+      accountNotice('gift:103', 'هدیهٔ شما آماده است', 'کد هدیه را در صفحهٔ اشتراک من ببینید و برای گیرنده بفرستید.'),
+      accountNotice('application:104', 'درخواست عضویت شما ثبت شد', 'پس از تأیید تیم، اشتراک شما فعال می‌شود.'),
+      accountNotice('decision:105', 'درخواست عضویت شما تأیید شد', 'اشتراک شما فعال است.'),
+      accountNotice('decision:106', 'درخواست عضویت شما پذیرفته نشد', ''),
+      accountNotice('decision:107', 'درخواست عضویت شما پذیرفته نشد', customReason),
+      accountNotice('decision:108', 'درخواست عضویت شما پذیرفته نشد', 'مبلغ پرداختی به کیف پول شما برگشت.'),
+      accountNotice('decision:109', 'درخواست عضویت شما پذیرفته نشد', customReason + ' مبلغ پرداختی به کیف پول شما برگشت.'),
+      accountNotice('renew-failed:101:' + stampDate, 'تمدید خودکار انجام نشد', customReason + ' می‌توانید پیش از پایان اشتراک، دستی تمدید کنید.'),
+      accountNotice('expiring:101:3:' + stampDate, 'اشتراک ویژهٔ شما رو به پایان است', '۳ روز تا پایان اشتراک باقی مانده است.'),
+      accountNotice('expiring:102:3:' + stampDate, 'اشتراک ویژهٔ شما رو به پایان است', '۳ روز تا پایان اشتراک باقی مانده است. از کیف پول تمدید می‌شود؛ موجودی را بررسی کنید.'),
+      accountNotice('expired:101:' + stampDate, 'اشتراک ویژهٔ شما تمام شد', 'برای ادامهٔ دسترسی، اشتراک را تمدید کنید.', '/vip'),
+      accountNotice('winback:101:' + stampDate, 'جایتان در اعضای ویژه خالی است', 'هر وقت خواستید می‌توانید اشتراک ویژه را دوباره فعال کنید.', '/vip'),
+    ]
+    const club = [
+      fixture('LOYALTY', { dedupeKey: 'loyalty:order:201', href: '/dashboard/club', titleFa: 'تبریک! به سطح ' + tierName + ' باشگاه مشتریان رسیدید',
+        bodyFa: 'بابت سفارش #201. موجودی امتیاز: ۲٬۰۰۰', titleEn: '', bodyEn: '' }),
+      fixture('LOYALTY', { dedupeKey: 'loyalty:order:202', href: '/dashboard/club', titleFa: '۱٬۰۰۰ امتیاز باشگاه مشتریان گرفتید',
+        bodyFa: 'بابت سفارش #202. موجودی امتیاز: ' + (-50).toLocaleString('fa-IR'), titleEn: '', bodyEn: '' }),
+    ]
+    const purchase = fixture('CONTENT_PURCHASE', { dedupeKey: 'content:order:203', href: '/dashboard/purchases', titleFa: 'خرید «' + contentName + '» انجام شد',
+      bodyFa: 'دسترسی دائمی شما فعال شد؛ همیشه از «خریدهای من» در دسترس است.', titleEn: '', bodyEn: '' })
+    const entitlementCases = [...members, ...club, purchase]
+    const customEntitlements = [
+      { ...members[0], dedupeKey: 'membership:110', href: '/vip' },
+      { ...members[3], dedupeKey: 'membership:application:111', bodyFa: 'متن سفارشی' },
+      { ...club[0], dedupeKey: 'loyalty:order:204' },
+      { ...purchase, dedupeKey: 'content:order:205', href: '//example.invalid/purchases' },
+    ]
+    for (const locale of codes) {
+      const rendered = entitlementCases.map(notice => {
+        const copy = entitlementNoticeCopy(notice, locale)
+        assert.ok(copy, locale + ' ' + notice.dedupeKey)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.notEqual(copy.title, notice.titleFa)
+        return copy
+      })
+      assert.ok(rendered[0].body.includes('۱۴۰۵/۱۰/۲'))
+      assert.equal(rendered[5].body, '')
+      assert.equal(rendered[6].body, customReason)
+      assert.equal(rendered[6].bodyLang, 'fa')
+      assert.ok(rendered[8].body.startsWith(customReason + ' '))
+      assert.ok(rendered[9].body.startsWith(customReason + ' '))
+      assert.notEqual(rendered[10].body, rendered[11].body)
+      assert.ok(rendered[14].title.includes(tierName) && rendered[14].body.includes('201') && rendered[14].body.includes('۲٬۰۰۰'))
+      assert.ok(rendered[15].title.includes('۱٬۰۰۰') && rendered[15].body.includes((-50).toLocaleString('fa-IR')))
+      assert.ok(rendered[16].title.includes(contentName))
+      for (const notice of customEntitlements) assert.equal(entitlementNoticeCopy(notice, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...entitlementCases, ...customEntitlements] })
+    const entitlementReport = await page(admin, { after: trashReport.until, until: (await page(admin)).until })
+    assert.equal(entitlementReport.total, 21)
+    assert.equal(entitlementReport.localized, 17)
+    assert.equal(entitlementReport.english, 17)
+    assert.deepEqual(Object.fromEntries(entitlementReport.modules.filter(row => row.localized).map(row => [row.id, row.localized])),
+      { membership: 14, store: 2, paywall: 1 })
   } finally {
     await db.user.deleteMany({ where: { id: { in: users } } })
     await db.role.delete({ where: { id: editorRole.id } })

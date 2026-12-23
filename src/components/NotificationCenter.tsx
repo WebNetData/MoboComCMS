@@ -19,6 +19,7 @@ import { formSubmissionNoticeCopy } from '@/modules/notifications/domain/form-su
 import { forumPostNoticeCopy } from '@/modules/notifications/domain/forum-post-notice-copy'
 import { reviewApprovalNoticeCopy } from '@/modules/notifications/domain/review-approval-notice-copy'
 import { trashDecisionNoticeCopy } from '@/modules/notifications/domain/trash-decision-notice-copy'
+import { entitlementNoticeCopy } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { languageName } from '@/i18n/language-direction'
 import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 
@@ -162,7 +163,8 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const forumCopy = additionalLanguage ? forumPostNoticeCopy(row, additionalLanguage) : undefined
         const reviewCopy = additionalLanguage ? reviewApprovalNoticeCopy(row, additionalLanguage) : undefined
         const trashCopy = additionalLanguage ? trashDecisionNoticeCopy(row, additionalLanguage) : undefined
-        const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy
+        const entitlementCopy = isTranslationLocale(selectedLanguage) ? entitlementNoticeCopy(row, selectedLanguage) : undefined
+        const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy
         const translated = fixedTitleCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
         const englishTitle = fa ? undefined : englishNoticeText(row.titleFa, row.titleEn)
         const englishBody = fa ? undefined : englishNoticeText(row.bodyFa, row.bodyEn)

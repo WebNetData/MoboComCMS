@@ -4,6 +4,7 @@ import { getViewer } from '@/modules/membership/server/membership'
 import { FeedPage } from '@/modules/community/server/pages/feed'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Search = { mode?: string; tag?: string }
@@ -17,5 +18,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function FeedRoute({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule('community')
   const [viewer, params] = await Promise.all([getViewer(), searchParams])
-  return <FeedPage viewerId={viewer.userId ?? null} mode={params.mode} tag={params.tag} />
+  return <>
+    {!params.tag && !params.mode && <CollectionPageMarkup path="/feed" name="تازه‌ها — جامعهٔ موبوکام" />}
+    <FeedPage viewerId={viewer.userId ?? null} mode={params.mode} tag={params.tag} />
+  </>
 }
