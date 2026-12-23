@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react'
 import Link from '@/components/AppLink'
 import CoverField from '../cms/CoverField'
-import { novaFrame, defaultSiteFonts, local, type SiteConfig, type ThemeColors, type ThemeManifest } from '@/modules/site/config/types'
+import { novaFrame, defaultSiteFonts, isSectionSpacing, local, sectionSpacingScales, type SiteConfig, type ThemeColors, type ThemeManifest } from '@/modules/site/config/types'
 import { TextEditor, LinkEditor } from './fields'
 import CompanyContactFields from './CompanyContactFields'
 
@@ -28,6 +28,7 @@ export default function DesignTab({ config, themes, change, setUploading, export
   const frameRef = useRef<HTMLIFrameElement>(null)
   const all = [...themes, ...config.themes]
   const width = config.novaWidth ?? novaFrame.initial
+  const sectionSpacing = config.sectionSpacing ?? 'standard'
   const base = all.find(t => t.id === config.themeId) || all[0]
   const light = base.lightColors || LIGHT_FALLBACK
   const lang = typeof document !== 'undefined' ? document.documentElement.lang : 'fa'
@@ -52,6 +53,8 @@ export default function DesignTab({ config, themes, change, setUploading, export
           '--site-bg': base.colors.background, '--site-surface': base.colors.surface, '--site-accent': base.colors.accent,
           '--site-text': base.colors.text, '--site-muted': base.colors.muted, '--site-border': base.colors.border,
           '--nv-max': width + 'px',
+          '--site-section-spacing': sectionSpacingScales[sectionSpacing],
+          '--site-font-body-choice': config.fonts?.body?.trim() || 'initial',
           '--site-radius': `${base.radius}px`,
           '--site-light-bg': light.background, '--site-light-surface': light.surface, '--site-light-accent': light.accent,
           '--site-light-text': light.text, '--site-light-muted': light.muted, '--site-light-border': light.border,
@@ -92,6 +95,20 @@ export default function DesignTab({ config, themes, change, setUploading, export
           </button>)}
         </div>
       </section>}
+      <section className="card studio-editor">
+        <h2 className="mb-4">چیدمان صفحهٔ اصلی</h2>
+        <label className="studio-field">
+          <span>فاصلهٔ عمودی بخش‌ها</span>
+          <select className="input" value={sectionSpacing} onChange={event => {
+            const value = event.currentTarget.value
+            if (isSectionSpacing(value)) change({ ...config, sectionSpacing: value })
+          }}>
+            <option value="compact">فشرده</option>
+            <option value="standard">پیش‌فرض قالب</option>
+            <option value="spacious">باز</option>
+          </select>
+        </label>
+      </section>
       <CompanyContactFields value={config.contact} onChange={contact => change({ ...config, contact })} />
       <section className="card studio-editor">
         <div className="studio-item-head"><h2>رنگ‌ها</h2><span className="studio-help">{base.name}</span></div>

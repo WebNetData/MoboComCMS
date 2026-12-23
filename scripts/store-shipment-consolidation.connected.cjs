@@ -110,6 +110,11 @@ async function main() {
   assert.equal(issued.status, 201, JSON.stringify(issued.data))
   assert.equal((await call(shipping.POST_shipments, manager, second, issue)).status, 404)
   const shared = issued.data
+  const notice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `shipping:consolidation:${requestState.id}:issued` } })
+  assert.equal(notice.userId, buyer)
+  assert.equal(notice.titleEn, 'Consolidated waybill ready')
+  assert.equal(notice.bodyEn, 'Shared tracking is available on your orders page.')
+  assert.equal(notice.bodyFa, 'رهگیری مشترک در صفحهٔ سفارش‌ها در دسترس است.')
   assert.equal(shared.orderId, first)
   assert.equal((await orderShipment(second, buyer)).id, shared.id)
   assert.equal(await orderShipment(second, outsider), null)

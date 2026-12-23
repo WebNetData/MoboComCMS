@@ -7,13 +7,14 @@ import { DEVICE_INTAKE_TEMPLATE, normalizeForm, publicForm, type FormDefinition 
 import { formShortcode } from '@/modules/forms/domain/embed'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import Builder from './Builder'
+import FormLocalization from './FormLocalization'
 import Inbox from './Inbox'
 import SettingsPanel from './SettingsPanel'
 import WebhookDeliveries from './WebhookDeliveries'
 import { blankForm, settingsOf, type SavedForm, type Template } from './shared'
 
-type Tab = 'build' | 'settings' | 'preview' | 'inbox' | 'webhooks'
-const TABS: [Tab, string][] = [['build', 'ساخت فرم'], ['settings', 'تنظیمات'], ['preview', 'پیش‌نمایش'], ['inbox', 'پاسخ‌ها'], ['webhooks', 'ارسال‌های وب‌هوک']]
+type Tab = 'build' | 'settings' | 'preview' | 'inbox' | 'webhooks' | 'translation'
+const TABS: [Tab, string][] = [['build', 'ساخت فرم'], ['settings', 'تنظیمات'], ['preview', 'پیش‌نمایش'], ['translation', 'ترجمهٔ فرم'], ['inbox', 'پاسخ‌ها'], ['webhooks', 'ارسال‌های وب‌هوک']]
 const fa = (n: number) => n.toLocaleString('fa-IR')
 
 export default function FormsAdmin() {
@@ -149,6 +150,7 @@ export default function FormsAdmin() {
 
         {tab === 'build' && <Builder form={form} onChange={edit} />}
         {tab === 'settings' && <SettingsPanel form={form} onChange={edit} />}
+        {tab === 'translation' && canBuild && (saved && me ? <FormLocalization key={saved.id + ':' + saved.updatedAt} id={saved.id} actorId={me} slug={saved.slug} dirty={dirty} /> : <p className="sa-hint">ابتدا فرم را ذخیره کنید.</p>)}
         {tab === 'preview' && (problem ? <p className="sa-hint">پیش‌نمایش پس از رفع خطای بالا نمایش داده می‌شود: {problem}</p> : <><p className="sa-hint">پیش‌نمایش زنده؛ شرط‌ها و مرحله‌ها کار می‌کنند اما فرم ارسال نمی‌شود.</p><PublicForm key={JSON.stringify(form)} form={publicForm({ ...form, settings: settingsOf(form) })} preview /></>)}
         {tab === 'inbox' && (form.id ? <Inbox key={form.id} formId={form.id} initialEntryId={entryLink?.formId === form.id ? entryLink.id : null} fields={form.fields} forms={forms} me={me} manager={canBuild} onNotice={say} /> : <p className="sa-hint">ابتدا فرم را ذخیره کنید.</p>)}
         {tab === 'webhooks' && canBuild && saved && <WebhookDeliveries key={saved.id} formId={saved.id} dirty={dirty} />}

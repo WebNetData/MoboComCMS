@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { listingMeta } from '@/modules/seo/domain/seo'
 import { toPublicPath } from '@/platform/routing/aliases'
 import Link from '@/components/AppLink'
@@ -51,6 +52,7 @@ export default async function GamesBrowsePage({ searchParams }: { searchParams: 
     params.developerStudioId || params.publisherStudioId || params.lang || params.mode || params.year || params.pick)
   return (
     <MediaShell section="games" search={{ action: '/games/browse', placeholder: 'جست‌وجوی بازی…', value: params.q }}>
+      <CollectionPageMarkup path={listingMeta('/games/browse', params as Record<string, string | undefined>, ['genre', 'platform', 'page']).canonical} name={heading(params)} />
       <div className="container gx-browse">
         <BrowseFilters action="/games/browse" values={params} facets={{ genres: genres.options, platforms: facets.platforms, developers: facets.developers, publishers: facets.publishers }}>
           <div className="gx-selects">

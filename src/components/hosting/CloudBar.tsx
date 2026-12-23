@@ -3,13 +3,14 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import './cloud.css'
 
-export type CloudTab = 'overview' | 'hosting' | 'servers' | 'domains'
+export type CloudTab = 'overview' | 'hosting' | 'servers' | 'domains' | 'status'
 
 const TABS: { key: CloudTab | 'mine'; href: string; label: string; icon: string }[] = [
   { key: 'overview', href: '/cloud', label: 'نمای کلی', icon: 'cloud' },
   { key: 'hosting', href: '/hosting', label: 'میزبانی وب', icon: 'server' },
   { key: 'servers', href: '/servers', label: 'سرور و ابر', icon: 'cpu' },
   { key: 'domains', href: '/domains', label: 'دامنه', icon: 'globe' },
+  { key: 'status', href: '/cloud/status', label: 'وضعیت سرویس‌ها', icon: 'activity' },
   { key: 'mine', href: '/dashboard/cloud', label: 'سرویس‌های من', icon: 'activity' },
 ]
 

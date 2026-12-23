@@ -6,6 +6,9 @@ import { RevisionError } from '@/modules/content/server/revisions'
 import { sectionSettingsRevision } from '@/modules/settings/server/section-history'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { deliveryFailureQueue, deliveryReceipts, getNotificationPolicy, saveNotificationPolicy } from '@/modules/notifications/server/policy'
+import { notificationTranslationCoverage, readNotificationCoverageCursor } from '@/modules/notifications/server/translation-coverage'
+import { rateLimitStrict } from '@/platform/http/rate-limit'
+import { siteEditions } from '@/modules/content/server/translations/editions'
 
 const guard = (req: NextRequest) => adminGuard(req, null, ['settings.manage'])
 
@@ -14,6 +17,20 @@ export async function GET(req: NextRequest) {
   const g = await guard(req)
   if ('response' in g) return g.response
   const params = req.nextUrl.searchParams
+  if (params.get('view') === 'translation-coverage') {
+    const cursor = readNotificationCoverageCursor(params)
+    if (!cursor) return err('موقعیت گزارش معتبر نیست.', 400)
+    if (!(await rateLimitStrict('notification-translation-coverage:' + g.admin.id, 120, 60_000)).ok) {
+      return err('کمی صبر کنید و بررسی را ادامه دهید.', 429)
+    }
+    const [{ codes }, page] = await Promise.all([siteEditions(), notificationTranslationCoverage(cursor.after, cursor.until)])
+    if (!codes.length) return err('هیچ زبان فعالی برای بررسی وجود ندارد.', 404)
+    const counts = codes.map(code => {
+      const live = code === 'en' ? page.english : page.localized
+      return { code, live, missing: page.total - live, unpublished: 0, incomplete: 0 }
+    })
+    return Response.json({ ...page, counts }, { headers: { 'cache-control': 'private, no-store' } })
+  }
   if (params.get('view') === 'failures') {
     const response = ok(await deliveryFailureQueue(params))
     response.headers.set('Cache-Control', 'private, no-store')

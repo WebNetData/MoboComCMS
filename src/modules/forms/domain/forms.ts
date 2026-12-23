@@ -351,16 +351,62 @@ export function visibleFields(fields: FormField[], answers: Record<string, Answe
 // ------------------------------------------------------------------ answers
 
 export interface Checked { values: Record<string, Answer>; errors: Record<string, string> }
+export const validationSource = {
+  payload: 'اطلاعات فرم معتبر نیست',
+  invalid: 'مقدار {field} معتبر نیست',
+  required: '{field} الزامی است',
+  tooLong: '{field} بیش از حد طولانی است',
+  rowMin: '{field}: دست‌کم {limit} ردیف',
+  rowMax: '{field}: حداکثر {limit} ردیف',
+  file: 'فایل {field} معتبر نیست',
+  fileExpired: 'فایل بارگذاری‌شده معتبر نیست؛ دوباره بارگذاری کنید',
+  itemMax: '{field}: حداکثر {limit} مورد',
+  option: 'گزینه انتخاب‌شده معتبر نیست',
+  optionMin: '{field}: دست‌کم {limit} گزینه انتخاب کنید',
+  lockPattern: '{field}: الگو باید دست‌کم از ۴ نقطهٔ متفاوت بگذرد',
+  lockPin: '{field}: پین باید ۴ تا ۱۶ رقم باشد',
+  lockPassword: '{field}: رمز را بنویسید',
+  email: 'ایمیل معتبر وارد کنید',
+  tel: 'شمارهٔ {field} معتبر نیست',
+  url: 'نشانی {field} معتبر نیست',
+  number: '{field} باید عدد باشد',
+  min: '{field} باید حداقل {limit} باشد',
+  max: '{field} باید حداکثر {limit} باشد',
+  slot: 'نوبت {field} معتبر نیست',
+  date: 'تاریخ {field} معتبر نیست',
+  rating: 'امتیاز {field} معتبر نیست',
+  time: 'ساعت {field} معتبر نیست',
+  mobile: 'شمارهٔ موبایل را به شکل 09xxxxxxxxx وارد کنید',
+  national: 'کد ملی معتبر نیست',
+  fx: 'مبلغ {field} را به عدد و با واحد پول مجاز وارد کنید',
+  fxPositive: 'مبلغ {field} باید بیشتر از صفر باشد',
+  fxMin: '{field}: حداقل {limit} {currency}',
+  fxMax: '{field}: حداکثر {limit} {currency}',
+  textMin: '{field}: دست‌کم {limit} نویسه بنویسید',
+  textMax: '{field}: حداکثر {limit} نویسه',
+} as const
+
+export type ValidationMessage = keyof typeof validationSource
+export type ValidationText = (message: ValidationMessage, field?: Pick<FormField, 'id' | 'label'>, limit?: number, currency?: string) => string
+export const validationTokens = /\{(field|limit|currency)\}/g
+
+export function renderValidationTemplate(template: string, field?: string, limit?: string, currency?: string) {
+  const args = { field: field ?? '', limit: limit ?? '', currency: currency ?? '' }
+  return template.replace(validationTokens, (_, key: keyof typeof args) => args[key])
+}
+
+const defaultValidationText: ValidationText = (message, field, limit, currency) =>
+  renderValidationTemplate(validationSource[message], field?.label, limit?.toLocaleString(currency ? 'en-US' : 'fa-IR'), currency)
 
 /** Checks one answer; returns [cleanValue, error]. */
-function checkOne(f: FormField, input: unknown): [Answer, string] {
-  const label = f.label
+function checkOne(f: FormField, input: unknown, render: ValidationText): [Answer, string] {
+  const message = (key: ValidationMessage, limit?: number, currency?: string) => render(key, f, limit, currency)
   if (f.type === 'checkbox') {
-    if (input !== undefined && typeof input !== 'boolean') return [false, `مقدار ${label} معتبر نیست`]
-    return [input === true, f.required && input !== true ? `${label} الزامی است` : '']
+    if (input !== undefined && typeof input !== 'boolean') return [false, message('invalid')]
+    return [input === true, f.required && input !== true ? message('required') : '']
   }
   if (f.type === 'repeater') {
-    if (input !== undefined && !Array.isArray(input)) return [[], `مقدار ${label} معتبر نیست`]
+    if (input !== undefined && !Array.isArray(input)) return [[], message('invalid')]
     const width = (f.columns || []).length
     const rows: string[] = []
     for (const item of ((input as unknown[] | undefined) ?? []).slice(0, 40)) {
@@ -368,56 +414,56 @@ function checkOne(f: FormField, input: unknown): [Answer, string] {
       while (cells.length < width) cells.push('')
       if (cells.some(Boolean)) rows.push(cells.join(' | '))
     }
-    if (f.required && !rows.length) return [[], `${label} الزامی است`]
-    if (rows.length < (f.min || 0) && (f.required || rows.length)) return [[], `${label}: دست‌کم ${(f.min || 0).toLocaleString('fa-IR')} ردیف`]
-    if (rows.length > (f.max || 10)) return [[], `${label}: حداکثر ${(f.max || 10).toLocaleString('fa-IR')} ردیف`]
+    if (f.required && !rows.length) return [[], message('required')]
+    if (rows.length < (f.min || 0) && (f.required || rows.length)) return [[], message('rowMin', f.min || 0)]
+    if (rows.length > (f.max || 10)) return [[], message('rowMax', f.max || 10)]
     return [rows, '']
   }
   if (f.type === 'checkboxes' || f.type === 'file' || f.type === 'signature') {
-    if (input !== undefined && !Array.isArray(input)) return [[], `مقدار ${label} معتبر نیست`]
+    if (input !== undefined && !Array.isArray(input)) return [[], message('invalid')]
     const list = (input as unknown[] | undefined) ?? []
-    if (list.some((item) => typeof item !== 'string')) return [[], `مقدار ${label} معتبر نیست`]
+    if (list.some((item) => typeof item !== 'string')) return [[], message('invalid')]
     const items = [...new Set(list as string[])]
     const cap = f.type === 'signature' ? 1 : f.type === 'file' ? Math.min(f.max || 1, 5) : f.max || f.options.length
-    if (f.type === 'checkboxes' && items.some((item) => !f.options.includes(item))) return [[], 'گزینه انتخاب‌شده معتبر نیست']
-    if (f.type !== 'checkboxes' && items.some((item) => !UPLOAD_ID.test(item))) return [[], `فایل ${label} معتبر نیست`]
-    if (f.required && !items.length) return [[], `${label} الزامی است`]
-    if (items.length > cap) return [[], `${label}: حداکثر ${cap.toLocaleString('fa-IR')} مورد`]
-    if (f.type === 'checkboxes' && f.min && items.length && items.length < f.min) return [[], `${label}: دست‌کم ${f.min.toLocaleString('fa-IR')} گزینه انتخاب کنید`]
+    if (f.type === 'checkboxes' && items.some((item) => !f.options.includes(item))) return [[], message('option')]
+    if (f.type !== 'checkboxes' && items.some((item) => !UPLOAD_ID.test(item))) return [[], message('file')]
+    if (f.required && !items.length) return [[], message('required')]
+    if (items.length > cap) return [[], message('itemMax', cap)]
+    if (f.type === 'checkboxes' && f.min && items.length && items.length < f.min) return [[], message('optionMin', f.min)]
     return [items, '']
   }
   if (f.type === 'hidden') return [f.value || '', '']
   if (f.type === 'devicelock') {
     const lock = readDeviceLock(String(input ?? ''))
-    if (!input || lock.kind === 'none') return [input ? encodeDeviceLock(lock) : '', f.required && !input ? `${label} الزامی است` : '']
-    const problem = deviceLockProblem(lock)
-    return problem ? ['', `${label}: ${problem}`] : [encodeDeviceLock(lock), '']
+    if (!input || lock.kind === 'none') return [input ? encodeDeviceLock(lock) : '', f.required && !input ? message('required') : '']
+    const problem = deviceLockIssue(lock)
+    return problem ? ['', message(problem)] : [encodeDeviceLock(lock), '']
   }
-  if (input !== undefined && typeof input !== 'string' && typeof input !== 'number') return ['', `مقدار ${label} معتبر نیست`]
+  if (input !== undefined && typeof input !== 'string' && typeof input !== 'number') return ['', message('invalid')]
   // A password is kept exactly as typed.
   let value = f.type === 'secret' ? String(input ?? '').replace(/[\u0000-\u001f\u007f]/g, '') : String(input ?? '').trim()
-  if (f.type === 'secret') return !value.trim() ? ['', f.required ? `${label} الزامی است` : ''] : value.length > 300 ? ['', `${label} بیش از حد طولانی است`] : [value, '']
-  if (f.required && !value) return ['', `${label} الزامی است`]
+  if (f.type === 'secret') return !value.trim() ? ['', f.required ? message('required') : ''] : value.length > 300 ? ['', message('tooLong')] : [value, '']
+  if (f.required && !value) return ['', message('required')]
   if (!value) return ['', '']
-  if (value.length > (f.type === 'textarea' ? 5000 : 500)) return ['', `${label} بیش از حد طولانی است`]
+  if (value.length > (f.type === 'textarea' ? 5000 : 500)) return ['', message('tooLong')]
   switch (f.type) {
     case 'email':
-      if (!isEmail(value)) return ['', 'ایمیل معتبر وارد کنید']
+      if (!isEmail(value)) return ['', message('email')]
       return [value.toLowerCase(), '']
     case 'tel': {
       value = toLatinDigits(value).replace(/[\s()-]/g, '')
-      if (!/^\+?\d{5,18}$/.test(value)) return ['', `شمارهٔ ${label} معتبر نیست`]
+      if (!/^\+?\d{5,18}$/.test(value)) return ['', message('tel')]
       return [value, '']
     }
     case 'url': {
-      try { const url = new URL(value); if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('protocol'); return [url.toString(), ''] } catch { return ['', `نشانی ${label} معتبر نیست`] }
+      try { const url = new URL(value); if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('protocol'); return [url.toString(), ''] } catch { return ['', message('url')] }
     }
     case 'number': {
       const text = toLatinDigits(value).replace(/[,٬\s]/g, '')
       const n = Number(text)
-      if (!/^-?\d+(\.\d+)?$/.test(text) || !Number.isFinite(n)) return ['', `${label} باید عدد باشد`]
-      if (f.min !== undefined && n < f.min) return ['', `${label} باید حداقل ${f.min.toLocaleString('fa-IR')} باشد`]
-      if (f.max && n > f.max) return ['', `${label} باید حداکثر ${f.max.toLocaleString('fa-IR')} باشد`]
+      if (!/^-?\d+(\.\d+)?$/.test(text) || !Number.isFinite(n)) return ['', message('number')]
+      if (f.min !== undefined && n < f.min) return ['', message('min', f.min)]
+      if (f.max && n > f.max) return ['', message('max', f.max)]
       return [String(n), '']
     }
     case 'slot': {
@@ -425,57 +471,57 @@ function checkOne(f: FormField, input: unknown): [Answer, string] {
       const match = /^(\d{4}-\d{2}-\d{2}) (([01]\d|2[0-3]):[0-5]\d)$/.exec(text)
       const day = match ? new Date(`${match[1]}T00:00:00Z`) : null
       const rule = f.slot || DEFAULT_SLOT
-      if (!match || !day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== match[1] || !rule.days.includes(day.getUTCDay()) || !slotTimes(rule).includes(match[2])) return ['', `نوبت ${label} معتبر نیست`]
+      if (!match || !day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== match[1] || !rule.days.includes(day.getUTCDay()) || !slotTimes(rule).includes(match[2])) return ['', message('slot')]
       return [text, '']
     }
     case 'jdate':
     case 'date': {
       const text = toLatinDigits(value)
       const d = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00Z`) : null
-      if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== text) return ['', `تاریخ ${label} معتبر نیست`]
+      if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== text) return ['', message('date')]
       return [text, '']
     }
     case 'rating': {
       const n = Number(toLatinDigits(value))
       const top = Math.min(f.max || 5, 10)
-      if (!Number.isInteger(n) || n < 1 || n > top) return ['', `امتیاز ${label} معتبر نیست`]
+      if (!Number.isInteger(n) || n < 1 || n > top) return ['', message('rating')]
       return [String(n), '']
     }
     case 'time': {
       const text = toLatinDigits(value)
-      return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? [text, ''] : ['', `ساعت ${label} معتبر نیست`]
+      return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? [text, ''] : ['', message('time')]
     }
     case 'slider': {
       const n = Number(toLatinDigits(value))
-      return Number.isInteger(n) && n >= (f.min ?? 0) && n <= (f.max ?? 100) ? [String(n), ''] : ['', `مقدار ${label} معتبر نیست`]
+      return Number.isInteger(n) && n >= (f.min ?? 0) && n <= (f.max ?? 100) ? [String(n), ''] : ['', message('invalid')]
     }
     case 'mobile': {
       const digits = toLatinDigits(value).replace(/[\s()-]/g, '').replace(/^(\+98|0098|98)/, '0')
-      return /^09\d{9}$/.test(digits) ? [digits, ''] : ['', 'شمارهٔ موبایل را به شکل 09xxxxxxxxx وارد کنید']
+      return /^09\d{9}$/.test(digits) ? [digits, ''] : ['', message('mobile')]
     }
     case 'national':
-      return validNationalId(toLatinDigits(value)) ? [toLatinDigits(value), ''] : ['', 'کد ملی معتبر نیست']
+      return validNationalId(toLatinDigits(value)) ? [toLatinDigits(value), ''] : ['', message('national')]
     case 'fxamount': {
       const typed = parseFxAnswer(value)
-      if (!typed || !(f.currencies || ['USD']).includes(typed.currency)) return ['', `مبلغ ${label} را به عدد و با واحد پول مجاز وارد کنید`]
-      if (typed.cents <= 0) return ['', `مبلغ ${label} باید بیشتر از صفر باشد`]
-      if (f.min !== undefined && typed.cents < f.min * 100) return ['', `${label}: حداقل ${f.min.toLocaleString('en-US')} ${typed.currency}`]
-      if (f.max && typed.cents > f.max * 100) return ['', `${label}: حداکثر ${f.max.toLocaleString('en-US')} ${typed.currency}`]
+      if (!typed || !(f.currencies || ['USD']).includes(typed.currency)) return ['', message('fx')]
+      if (typed.cents <= 0) return ['', message('fxPositive')]
+      if (f.min !== undefined && typed.cents < f.min * 100) return ['', message('fxMin', f.min, typed.currency)]
+      if (f.max && typed.cents > f.max * 100) return ['', message('fxMax', f.max, typed.currency)]
       return [`${(typed.cents / 100).toFixed(2)} ${typed.currency}`, '']
     }
     case 'select': case 'radio':
-      return f.options.includes(value) ? [value, ''] : ['', 'گزینه انتخاب‌شده معتبر نیست']
+      return f.options.includes(value) ? [value, ''] : ['', message('option')]
     default: {
-      if (f.min && value.length < f.min) return ['', `${label}: دست‌کم ${f.min.toLocaleString('fa-IR')} نویسه بنویسید`]
-      if (f.max && value.length > f.max) return ['', `${label}: حداکثر ${f.max.toLocaleString('fa-IR')} نویسه`]
+      if (f.min && value.length < f.min) return ['', message('textMin', f.min)]
+      if (f.max && value.length > f.max) return ['', message('textMax', f.max)]
       return [value, '']
     }
   }
 }
 
 /** Validates a submission against a form. Fields hidden by their conditions are neither required nor kept. */
-export function checkSubmission(fields: FormField[], input: unknown): Checked {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new FormsError('اطلاعات فرم معتبر نیست')
+export function checkSubmission(fields: FormField[], input: unknown, render: ValidationText = defaultValidationText): Checked {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new FormsError(render('payload'))
   const raw = input as Record<string, unknown>
   const values: Record<string, Answer> = Object.create(null)
   const errors: Record<string, string> = Object.create(null)
@@ -488,7 +534,7 @@ export function checkSubmission(fields: FormField[], input: unknown): Checked {
       const holds = f.logic === 'any' ? conditions.some((c) => conditionHolds(c, cleaned)) : conditions.every((c) => conditionHolds(c, cleaned))
       if (!holds) continue
     }
-    const [value, error] = checkOne(f, raw[f.id])
+    const [value, error] = checkOne(f, raw[f.id], render)
     if (error) errors[f.id] = error
     else { values[f.id] = value; cleaned[f.id] = value }
   }
@@ -579,12 +625,18 @@ export function publicForm(form: FormDefinition): FormDefinition {
   return { ...form, fields, settings: { ...DEFAULT_SETTINGS, saveDraft: s.saveDraft, quiz: { ...DEFAULT_SETTINGS.quiz, enabled: s.quiz.enabled, showResult: s.quiz.showResult }, steps: s.steps, requireLogin: s.requireLogin, redirectUrl: s.redirectUrl, submitLabel: s.submitLabel, closedMessage: s.closedMessage, opensAt: s.opensAt, closesAt: s.closesAt, payment: { ...s.payment, invoiceTitle: '', invoiceText: '' }, style: s.style } }
 }
 
+function storedFormJson(text: string | undefined, fallback: unknown) {
+  try { return JSON.parse(text || '') } catch { return fallback }
+}
+
+export function parseStoredFormSettings(text: string | undefined): FormSettings {
+  try { return normalizeSettings(storedFormJson(text, {})) } catch { return DEFAULT_SETTINGS }
+}
+
 /** A stored row (JSON columns as text) → definition. Damaged JSON reads as empty rather than crashing pages. */
 export function parseForm(row: { id: number; slug: string; title: string; description: string; fields: string; published: boolean; successText: string; settings?: string }): FormDefinition {
-  const json = (text: string | undefined, fallback: unknown) => { try { return JSON.parse(text || '') } catch { return fallback } }
-  let settings = DEFAULT_SETTINGS
-  try { settings = normalizeSettings(json(row.settings, {})) } catch { /* stored settings predate a rule: use defaults */ }
-  const fields = json(row.fields, []) as FormField[]
+  const settings = parseStoredFormSettings(row.settings)
+  const fields = storedFormJson(row.fields, []) as FormField[]
   return { id: row.id, slug: row.slug, title: row.title, description: row.description, fields: Array.isArray(fields) ? fields.map((f) => ({ ...f, options: Array.isArray(f.options) ? f.options : [] })) : [], published: row.published, successText: row.successText, settings }
 }
 
@@ -670,12 +722,16 @@ export function readDeviceLock(value: string): DeviceLock {
   return { kind: (LOCK_KINDS as readonly string[]).includes(kind) ? kind as LockKind : 'none', pattern: dots.split(',').map(Number).filter((dot) => Number.isInteger(dot) && dot >= 1 && dot <= 9).slice(0, 9), text: rest.join('|').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 64) }
 }
 export const encodeDeviceLock = (lock: DeviceLock) => `${lock.kind}|${lock.kind === 'pattern' || lock.kind === 'mixed' ? lock.pattern.join(',') : ''}|${lock.kind === 'pin' || lock.kind === 'password' || lock.kind === 'mixed' ? lock.text : ''}`
-export function deviceLockProblem(lock: DeviceLock): string {
+function deviceLockIssue(lock: DeviceLock): 'lockPattern' | 'lockPin' | 'lockPassword' | undefined {
   const needsPattern = lock.kind === 'pattern' || lock.kind === 'mixed'
-  if (needsPattern && (lock.pattern.length < 4 || new Set(lock.pattern).size !== lock.pattern.length)) return 'الگو باید دست‌کم از ۴ نقطهٔ متفاوت بگذرد'
-  if (lock.kind === 'pin' && !/^\d{4,16}$/.test(lock.text)) return 'پین باید ۴ تا ۱۶ رقم باشد'
-  if ((lock.kind === 'password' || lock.kind === 'mixed') && !lock.text) return 'رمز را بنویسید'
-  return ''
+  if (needsPattern && (lock.pattern.length < 4 || new Set(lock.pattern).size !== lock.pattern.length)) return 'lockPattern'
+  if (lock.kind === 'pin' && !/^\d{4,16}$/.test(lock.text)) return 'lockPin'
+  if ((lock.kind === 'password' || lock.kind === 'mixed') && !lock.text) return 'lockPassword'
+}
+
+export function deviceLockProblem(lock: DeviceLock): string {
+  const issue = deviceLockIssue(lock)
+  return issue ? validationSource[issue].slice('{field}: '.length) : ''
 }
 /** The lock in words, for the shop's receipt and the desk. */
 export function deviceLockText(value: string): string {

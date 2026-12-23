@@ -9,6 +9,16 @@ const owned = { users: [], products: [] }
 process.env.PANEL_CREDENTIAL_KEY = crypto.randomBytes(32).toString('hex')
 const DAY = 86_400_000
 let failRenewalEnqueue = false
+let failLifecycleHistory
+let onScheduledCheckout
+const appDb = db.$extends({
+  query: { hostingAction: { create({ args, query }) {
+    if (args.data.serviceId === failLifecycleHistory?.serviceId && args.data.kind === failLifecycleHistory.kind) {
+      throw new Error('synthetic fixed-term history write failure')
+    }
+    return query(args)
+  } } },
+})
 
 function load(file) {
   if (cache.has(file)) return cache.get(file).exports
@@ -19,7 +29,7 @@ function load(file) {
   if (fault === 'refund' && file.endsWith('hosting/server/renewal.ts')) source = source.replace("const refund = await moveWallet(", "const refund = { ok: true, message: '' } || await moveWallet(")
   const mod = { exports: {} }; cache.set(file, mod)
   const req = (name) => {
-    if (name === '@/platform/database/prisma') return { db }
+    if (name === '@/platform/database/prisma') return { db: appDb }
     if (name === '@/modules/fulfillment/server/jobs' && file.endsWith('checkout/server/checkout.ts')) {
       const source = load('src/modules/fulfillment/server/jobs.ts')
       return { ...source, enqueueFulfillment: (input, client) => {
@@ -38,7 +48,10 @@ function load(file) {
     if (name === 'next-auth') return { getServerSession: async () => null }
     if (name === '@/modules/automation/server/engine') return { emitAutomation: async () => {} }
     if (name === '@/modules/referrals/server/referrals') return { awardReferralForInvoice: async () => {} }
-    if (name === '@/modules/settings/server') return { getSettings: async () => ({ siteUrl: 'https://example.invalid' }) }
+    if (name === '@/modules/settings/server') return { getSettings: async () => {
+      if (file.endsWith('hosting/server/renewal.ts') && onScheduledCheckout) await onScheduledCheckout()
+      return { siteUrl: 'https://example.invalid' }
+    } }
     if (name === '@/extensions/server/modules') return { isModuleEnabled: async () => true, moduleGuard: async () => null, getModuleSettings: async () => ({ 'reminder-days': '7,3,1', 'grace-days': 3, 'terminate-days': 14, 'auto-renew': true }), getModuleStates: async () => ({}) }
     if (name.startsWith('@/') || name.startsWith('.')) {
       const base = name.startsWith('@/') ? 'src/' + name.slice(2) : path.posix.join(path.posix.dirname(file), name)
@@ -160,15 +173,51 @@ async function main() {
 
   // ---- Reminders on the listed days, once each.
   const now = new Date()
-  await db.hostingService.update({ where: { id: a.id }, data: { nextDueAt: new Date(now.getTime() + 2.5 * DAY) } })
+  const reminderDue = new Date(now.getTime() + 2.5 * DAY)
+  await db.hostingService.update({ where: { id: a.id }, data: { nextDueAt: reminderDue } })
   await r.runHostingLifecycle(now); await r.runHostingLifecycle(now)
   assert.equal(await notices(ali, `hosting:${a.id}:due:3:`), 1, 'three days left: reminded once')
+  const reminder = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `hosting:${a.id}:due:3:${reminderDue.toISOString()}` } })
+  assert.equal(reminder.userId, ali.id)
+  assert.equal(reminder.kind, 'HOSTING')
+  assert.equal(reminder.href, `/dashboard/services/${a.id}`)
+  assert.equal(reminder.titleFa, 'زمان تمدید سرویس نزدیک است')
+  assert.equal(reminder.bodyFa, `۳ روز تا سررسید «${a.label}» مانده است. از صفحهٔ سرویس تمدید کنید.`)
+  assert.equal(reminder.titleEn, 'Your hosting renewal is due soon')
+  assert.equal(reminder.bodyEn, `“${a.label}” is due for renewal in 3 days. Renew from the service page.`)
 
   // ---- From the wallet a day before the due date; a short wallet gets a notice and no renewal.
-  await r.setServiceAutoRenew(ali.id, a.id, true)
+  const optIn = 'تمدید خودکار از کیف پول روشن شد'
+  const optInRows = () => db.hostingAction.count({ where: { serviceId: a.id, kind: 'NOTE', detail: optIn } })
+  const optInBefore = await optInRows()
+  const walletBeforeOptIn = await balance(ali)
+  failLifecycleHistory = { serviceId: a.id, kind: 'NOTE' }
+  try {
+    await assert.rejects(r.setServiceAutoRenew(ali.id, a.id, true), /synthetic fixed-term history write failure/)
+  } finally { failLifecycleHistory = undefined }
+  assert.equal((await get(a.id)).autoRenew, false, 'history write failure rolls back the setting')
+  assert.equal(await optInRows(), optInBefore)
+  await assert.rejects(r.setServiceAutoRenew(sara.id, a.id, true), error => error.status === 404)
+  assert.deepEqual(await Promise.all([r.setServiceAutoRenew(ali.id, a.id, true), r.setServiceAutoRenew(ali.id, a.id, true)]),
+    [{ autoRenew: true }, { autoRenew: true }])
+  assert.equal(await optInRows(), optInBefore + 1, 'same-state retries add only one history row')
+  assert.equal(await balance(ali), walletBeforeOptIn)
   const dueSoon = new Date(now.getTime() + 0.5 * DAY)
   await db.hostingService.update({ where: { id: a.id }, data: { nextDueAt: dueSoon } })
   const wallet = await balance(ali)
+  const automaticKey = `hosting-renew-${a.id}-${dueSoon.getTime()}`
+  onScheduledCheckout = async () => {
+    onScheduledCheckout = undefined
+    await r.setServiceAutoRenew(ali.id, a.id, false)
+  }
+  await r.runHostingLifecycle(now)
+  assert.equal(onScheduledCheckout, undefined, 'the worker reached checkout after observing consent')
+  assert.equal(await balance(ali), wallet, 'withdrawn consent prevents a new wallet debit')
+  assert.equal((await get(a.id)).nextDueAt.getTime(), dueSoon.getTime())
+  assert.equal(await db.order.findUnique({ where: { idempotencyKey: automaticKey } }), null)
+  assert.equal(await db.invoice.findUnique({ where: { idempotencyKey: 'checkout:' + automaticKey + ':invoice' } }), null)
+  assert.equal(await notices(ali, `hosting:${a.id}:renew-failed:`), 0)
+  await r.setServiceAutoRenew(ali.id, a.id, true)
   await r.runHostingLifecycle(now); await r.runHostingLifecycle(now)
   a = await get(a.id)
   assert.equal(await balance(ali), wallet - 400_000n, 'renewed from the wallet exactly once')
@@ -177,9 +226,20 @@ async function main() {
   await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRR' } }, data: { balanceMinor: 100n * 10n } })
   await r.setServiceAutoRenew(ali.id, b.id, true)
   await db.hostingService.update({ where: { id: b.id }, data: { nextDueAt: dueSoon } })
+  await Promise.all([r.runHostingLifecycle(now), r.runHostingLifecycle(now)])
   await r.runHostingLifecycle(now)
   assert.equal((await get(b.id)).nextDueAt.getTime(), dueSoon.getTime(), 'no money, no renewal')
+  assert.equal(await balance(ali), 100n, 'failed retries do not debit the wallet')
   assert.equal(await notices(ali, `hosting:${b.id}:renew-failed:`), 1)
+  const { memberServiceHistory } = load('src/modules/hosting/server/service-history.ts')
+  const history = await memberServiceHistory(ali.id, b.id, null)
+  const failures = history.rows.filter(row => row.kind === 'RENEW' && row.status === 'FAILED')
+  assert.equal(failures.length, 1, 'a real failed auto-renewal has one history row per term despite retries')
+  assert.equal(failures[0].detail, 'تمدید خودکار از کیف پول ناموفق بود.')
+  const failureNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `hosting:${b.id}:renew-failed:${dueSoon.toISOString()}` } })
+  assert.match(failureNotice.bodyFa, /موجودی کیف پول کافی نبود/)
+  assert.equal(failures[0].createdAt, failureNotice.createdAt.toISOString())
+  assert.equal(await memberServiceHistory(sara.id, b.id, null), null)
 
   const { cloudAttention } = load('src/modules/hosting/server/cloud-operations/attention.ts')
   const dueQueue = await cloudAttention('DUE', 1, now)
@@ -216,17 +276,76 @@ async function main() {
   await r.runHostingLifecycle(now)
   assert.equal((await get(b.id)).status, 'ACTIVE', 'still inside the three grace days')
   assert.equal((await cloudAttention('RENEWAL_FAILED', 1, now)).items.find(row => row.id === b.id)?.reason, 'WALLET_RENEWAL_FAILED', 'a failure in the new term appears separately')
+  const laterHistory = await memberServiceHistory(ali.id, b.id, null)
+  const termFailures = laterHistory.rows.filter(row => row.kind === 'RENEW' && row.status === 'FAILED')
+  assert.equal(termFailures.length, 2, 'the previous term remains in history')
+  assert.ok(termFailures.some(row => row.id === failures[0].id), 'a retry on a new term keeps the original record')
   await db.hostingService.update({ where: { id: b.id }, data: { nextDueAt: new Date(now.getTime() - 4 * DAY) } })
-  await r.runHostingLifecycle(now)
+  const lifecycleBalance = await balance(ali)
+  failLifecycleHistory = { serviceId: b.id, kind: 'SUSPEND' }
+  try {
+    assert.ok((await r.runHostingLifecycle(now)).failed > 0)
+    assert.equal((await get(b.id)).status, 'ACTIVE', 'history failure must roll back suspension')
+    assert.equal(await notices(ali, `hosting:${b.id}:suspended:`), 0)
+  } finally { failLifecycleHistory = undefined }
+  await Promise.all([r.runHostingLifecycle(now), r.runHostingLifecycle(now)])
   b = await get(b.id)
   assert.equal(b.status, 'SUSPENDED')
   assert.equal(await db.hostingAction.count({ where: { serviceId: b.id, kind: 'SUSPEND', actor: 'SYSTEM' } }), 1)
+  assert.equal(await notices(ali, `hosting:${b.id}:suspended:`), 1)
   await db.hostingService.update({ where: { id: b.id }, data: { autoRenew: false, suspendedAt: new Date(now.getTime() - 12 * DAY) } })
   await r.runHostingLifecycle(now)
   assert.equal(await notices(ali, `hosting:${b.id}:terminate-warn:`), 1, 'warned before termination')
   await db.hostingService.update({ where: { id: b.id }, data: { suspendedAt: new Date(now.getTime() - 15 * DAY) } })
-  await r.runHostingLifecycle(now)
+  const pendingAddon = await db.hostingAction.create({ data: {
+    serviceId: b.id, kind: 'TRAFFIC', actor: 'CUSTOMER', actorId: ali.id, status: 'WAITING',
+  } })
+  failLifecycleHistory = { serviceId: b.id, kind: 'TERMINATE' }
+  try {
+    assert.ok((await r.runHostingLifecycle(now)).failed > 0)
+    assert.equal((await get(b.id)).status, 'SUSPENDED', 'history failure must roll back termination')
+    assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: pendingAddon.id } })).status, 'WAITING')
+    assert.equal(await notices(ali, `hosting:${b.id}:terminated:`), 0)
+  } finally { failLifecycleHistory = undefined }
+  await Promise.all([r.runHostingLifecycle(now), r.runHostingLifecycle(now)])
   assert.equal((await get(b.id)).status, 'TERMINATED')
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: pendingAddon.id } })).status, 'FAILED')
+  assert.equal(await db.hostingAction.count({ where: { serviceId: b.id, kind: 'TERMINATE', actor: 'SYSTEM' } }), 1)
+  assert.equal(await notices(ali, `hosting:${b.id}:terminated:`), 1)
+  assert.equal(await balance(ali), lifecycleBalance, 'unpaid lifecycle transitions do not write to the wallet')
+  const lifecycleHistory = await memberServiceHistory(ali.id, b.id, null)
+  assert.deepEqual(lifecycleHistory.rows.filter(row => row.kind === 'TERMINATE' || row.kind === 'SUSPEND')
+    .map(row => [row.kind, row.status]), [['TERMINATE', 'DONE'], ['SUSPEND', 'DONE']])
+  assert.equal(await memberServiceHistory(sara.id, b.id, null), null)
+
+  const pendingBuyer = await member('pending-fulfilment', 1_000_000n)
+  const pendingService = await service(pendingBuyer)
+  const pendingDue = new Date(now.getTime() - 4 * DAY)
+  await db.hostingService.update({ where: { id: pendingService.id }, data: { nextDueAt: pendingDue, autoRenew: false } })
+  const outstanding = await db.order.create({ data: {
+    userId: pendingBuyer.id, totalAmount: 400000, totalMinor: 400_000n, currency: 'IRT', status: 'PAID',
+    meta: JSON.stringify({ kind: 'hosting-renewal', serviceId: pendingService.id, dueAt: pendingDue.toISOString(), renewalTermBound: true }),
+  } })
+  const outstandingInvoice = await db.invoice.create({ data: {
+    orderId: outstanding.id, userId: pendingBuyer.id, number: prefix + '-awaiting-delivery',
+    status: 'PAID', currency: 'IRT', totalMinor: 400_000n, paidAt: now,
+  } })
+  const pendingBalance = await balance(pendingBuyer)
+  await r.runHostingLifecycle(now)
+  assert.equal((await get(pendingService.id)).status, 'ACTIVE', 'paid renewal waiting for fulfilment must preserve access')
+  const oldSuspension = new Date(now.getTime() - 15 * DAY)
+  await db.$transaction([
+    db.hostingService.update({ where: { id: pendingService.id }, data: { status: 'SUSPENDED', suspendedAt: oldSuspension } }),
+    db.hostingAction.create({ data: { serviceId: pendingService.id, actor: 'SYSTEM', kind: 'SUSPEND', finishedAt: oldSuspension } }),
+  ])
+  await r.runHostingLifecycle(now)
+  assert.equal((await get(pendingService.id)).status, 'SUSPENDED', 'paid renewal waiting for fulfilment must prevent termination')
+  assert.equal(await notices(pendingBuyer, `hosting:${pendingService.id}:terminated:`), 0)
+  const outstandingJob = await jobs.enqueueOrderFulfillment({ orderId: outstanding.id, invoiceId: outstandingInvoice.id })
+  assert.equal((await jobs.processFulfillmentJob(outstandingJob.id)).ok, true)
+  assert.equal((await get(pendingService.id)).status, 'ACTIVE')
+  assert.ok((await get(pendingService.id)).nextDueAt > now)
+  assert.equal(await balance(pendingBuyer), pendingBalance, 'the fulfilled paid renewal does not debit or refund the wallet again')
 
   await db.walletAccount.update({ where: { userId_currency: { userId: ali.id, currency: 'IRR' } }, data: { balanceMinor: 5_000_000n * 10n } })
   const c = await service(ali)
@@ -259,6 +378,14 @@ async function main() {
   assert.equal(await balance(ali), refundFrom + 400_000n, 'the money went back to the wallet')
   await jobs.processFulfillmentJob(job.id); await r.applyHostingRenewal(late.id)
   assert.equal(await balance(ali), refundFrom + 400_000n, 'and only once')
+  const refundNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `hosting:${d.id}:renew-refund:${late.id}` } })
+  assert.equal(refundNotice.userId, ali.id)
+  assert.equal(refundNotice.kind, 'HOSTING')
+  assert.equal(refundNotice.href, `/dashboard/services/${d.id}`)
+  assert.equal(refundNotice.titleFa, 'تمدید انجام نشد و مبلغ برگشت')
+  assert.equal(refundNotice.bodyFa, `«${d.label}»: سرویس حذف شده بود؛ مبلغ تمدید به کیف پول شما برگشت.`)
+  assert.equal(refundNotice.titleEn, 'Renewal could not be completed and was refunded')
+  assert.equal(refundNotice.bodyEn, `We couldn’t renew “${d.label}”. The renewal payment was refunded to your wallet.`)
 
   // ---- Recovery finds a paid renewal whose job was lost.
   const lost = await renew(ali, await get(a.id))

@@ -5,6 +5,7 @@ import { clientIp, rateLimitHit } from '@/platform/http/rate-limit'
 import { auditAdmin } from '@/platform/audit/server'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { monitoringOverview, purgeCdn, recordVital } from '@/modules/operations/server/monitoring'
+import { dashboardOperationsHealth } from '@/modules/operations/server/dashboard-health'
 import { recordBrowserAppearanceFailure } from '@/modules/packages/server/theme-runtime'
 import { isJobKind } from '@/modules/operations/server/queue'
 import { enqueueManualJob, retryManualJob } from '@/modules/operations/server/queue-authority'
@@ -13,8 +14,10 @@ import { getRawToken } from '@/modules/identity/server/access'
 /** GET /api/admin/performance — health, queues, errors, slow queries and Web Vitals. */
 export async function GET_admin(req: NextRequest) {
   const guard = await adminGuard(req, null, ['settings.manage'])
-  if ('response' in guard) return guard.response
-  const response = ok(await monitoringOverview())
+  const dashboard = req.nextUrl.searchParams.get('view') === 'dashboard'
+  const response = 'response' in guard
+    ? guard.response
+    : ok(dashboard ? { ...await dashboardOperationsHealth(), memberId: guard.admin.id } : await monitoringOverview())
   response.headers.set('Cache-Control', 'private, no-store')
   return response
 }

@@ -2,7 +2,8 @@ import type { PayBaleCollection, Prisma } from '@prisma/client'
 import { markInvoicePaid, invoiceDueMinor } from '@/modules/billing/server/billing'
 import { enqueueOrderFulfillment } from '@/modules/fulfillment/server/jobs'
 import { moveWallet } from '@/modules/wallet/server/wallet'
-import { legacyNumber } from '@/shared/money'
+import { legacyNumber, minorToDecimal } from '@/shared/money'
+import { walletAmount, walletCurrency } from '@/modules/wallet/domain/units'
 import { PayError } from '@/modules/billing/domain/pay'
 import { auditSystemStrict } from '@/platform/audit/server'
 import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
@@ -15,6 +16,16 @@ export async function settleTransferCollection(tx: Prisma.TransactionClient, row
   if (!['PENDING','UNDER_REVIEW','REVIEW'].includes(row.status) || invoice.status !== 'UNPAID' || invoice.gatewayId !== row.gatewayId || !invoice.gateway?.active ||
     !['CARD_TRANSFER','MOBOCOM_PAY'].includes(invoice.gateway.provider) || invoice.currency !== row.currency || invoiceDueMinor(invoice) !== row.dueMinor) throw new PayError('وضعیت فاکتور برای تأیید تغییر کرده است', 409)
   if (invoice.userId !== null && ((await tx.user.findUnique({ where: { id: invoice.userId }, select: { status: true } }))?.status !== 'ACTIVE' || await globalAuthenticationDenied(invoice.userId, new Date(), tx))) throw new PayError('حساب فاکتور فعال نیست', 403)
+  if (proof.method === 'MANUAL') {
+    // The guarded review operation must have claimed this collection's receipt
+    // in the same transaction before any invoice or wallet write can proceed.
+    if (row.status !== 'UNDER_REVIEW' || row.receiptId !== proof.receiptId || row.receiptAmountRial !== proof.actualRial ||
+      !await tx.paymentReceipt.findFirst({
+        where: { id: proof.receiptId, invoiceId: row.invoiceId, bankAccountId: row.bankAccountId, status: 'APPROVED',
+          reviewedBy: proof.actor.id, reviewedAt: { not: null }, amountMinor: row.dueMinor, currency: row.currency },
+        select: { id: true },
+      })) throw new PayError('رسید تأییدشده با درخواست پرداخت مطابقت ندارد', 409)
+  }
   const collected = proof.method === 'MANUAL' ? proof.actualRial : row.collectedRial
   if (proof.method !== 'MANUAL' && row.receiptAmountRial !== null && row.receiptAmountRial !== row.collectedRial && row.receiptId &&
     await tx.paymentReceipt.count({ where: { id: row.receiptId, reportedAmountMinor: { not: null } } }))
@@ -28,10 +39,19 @@ export async function settleTransferCollection(tx: Prisma.TransactionClient, row
   const fee = feeAmount > 0n ? await tx.payment.create({ data: { gatewayId: row.gatewayId, provider: 'MOBOCOM_PAY_ADJUSTMENT', providerTxnId: row.id, eventKey: 'bale-adjustment:' + row.id,
     currency: 'IRR', amountMinor: feeAmount, amount: legacyNumber(feeAmount, 'IRR'), status: 'CONFIRMED', confirmedAt: new Date(), raw: JSON.stringify({ event: 'collection.service-fee', collectionId: row.id }) } }) : null
   if (invoice.kind === 'WALLET_TOPUP' && invoice.userId !== null) {
-    const pending = await tx.walletTx.findFirst({ where: { invoiceId: invoice.id, type: 'TOPUP', status: { not: 'FAILED' } }, orderBy: { id: 'desc' } })
-    const credit = await moveWallet({ userId: invoice.userId, amount: invoice.totalMinor.toString(), currency: invoice.currency, type: 'TOPUP', invoiceId: invoice.id,
+    const movements = await tx.walletTx.findMany({ where: { invoiceId: invoice.id, type: 'TOPUP', status: { not: 'FAILED' } }, take: 2 })
+    if (movements.length > 1) throw new PayError('گردش کیف پول این فاکتور نیاز به بررسی دارد', 409)
+    const pending = movements[0]
+    const credit = await moveWallet({ userId: invoice.userId, amount: minorToDecimal(invoice.totalMinor, invoice.currency), currency: invoice.currency, type: 'TOPUP', invoiceId: invoice.id,
       description: `Wallet top-up ${invoice.number}`, txId: pending?.id ?? null, idempotencyKey: pending ? undefined : `wallet-topup-invoice:${invoice.id}` }, tx)
-    if (!credit.ok) throw new PayError('شارژ کیف پول انجام نشد', 409)
+    if (!credit.ok || !credit.txId) throw new PayError('شارژ کیف پول انجام نشد', 409)
+    // A prior DONE movement may be returned on recovery. It must attest to
+    // this invoice, beneficiary and exact amount before the settlement commits.
+    const credited = await tx.walletTx.findUnique({ where: { id: credit.txId } })
+    if (!credited || credited.status !== 'DONE' || credited.type !== 'TOPUP' || credited.invoiceId !== invoice.id ||
+      credited.userId !== invoice.userId || walletCurrency(credited.currency) !== walletCurrency(invoice.currency) ||
+      walletAmount(credited.amountMinor, credited.currency) !== walletAmount(invoice.totalMinor, invoice.currency))
+      throw new PayError('گردش ثبت‌شدهٔ کیف پول با فاکتور مطابقت ندارد', 409)
   } else if (invoice.orderId) await enqueueOrderFulfillment({ orderId: invoice.orderId, invoiceId: invoice.id, planId: invoice.planId, productId: invoice.productId }, tx)
   const claimed = await tx.payBaleCollection.updateMany({ where: { id: row.id, status: row.status, principalPaymentId: null }, data: {
     status: 'PAID', activeInvoiceId: null, noticeId: proof.method === 'MANUAL' ? row.noticeId : proof.noticeId, settlementMethod: proof.method,

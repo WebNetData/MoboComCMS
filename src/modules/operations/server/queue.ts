@@ -1,6 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { JOB_LABEL } from '@/modules/operations/domain/job-kinds'
+import { expiredJobLockBefore } from '@/modules/operations/domain/queue-health'
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { enqueue } from './enqueue'
 import { runtimeOwnsBackgroundWork } from './runtime'
@@ -21,6 +22,7 @@ const moduleUnavailable = Symbol('queue.moduleUnavailable')
 
 /** Job kinds. Each handler loads its module lazily, so the queue has no import-time cost. */
 const HANDLERS: Record<string, { run: Handler; modules?: readonly string[] }> = {
+  'navigation.translate-draft': { run: async (payload, job) => (await import('@/modules/navigation/server/menu-translation')).runMenuTranslation(payload, job.checkpoint) },
   'hosting.operation': { run: async payload => (await import('@/modules/hosting/server/cloud-operations')).runCloudOperation(payload) },
   'identity.erase-files': { run: async payload => (await import('@/modules/identity/server/account-erasure')).runAccountErasureFiles(payload) },
   'pay.webhook-delivery': { run: async payload => (await import('@/modules/billing/server/pay')).deliverPayWebhook(payload) },
@@ -172,7 +174,7 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
   const pausedKinds = new Set<string>()
   // Jobs stuck in RUNNING (a crashed instance) go back to the queue after 10 minutes;
   // a job that was interrupted on every attempt stops instead of taking the instance down again.
-  const stuck = { status: 'RUNNING', lockedAt: { lt: new Date(Date.now() - 10 * 60_000) }, ...(kinds ? { kind: { in: kinds } } : {}) }
+  const stuck = { status: 'RUNNING', lockedAt: { lt: expiredJobLockBefore(new Date()) }, ...(kinds ? { kind: { in: kinds } } : {}) }
   await db.backgroundJob.updateMany({ where: { ...stuck, attempts: { gte: MAX_ATTEMPTS } }, data: { status: 'FAILED', lockedAt: null, finishedAt: new Date(), lastError: 'interrupted on every attempt' } })
   await db.backgroundJob.updateMany({ where: stuck, data: { status: 'QUEUED', lockedAt: null } })
   while (Date.now() < until) {
@@ -197,7 +199,7 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
       let payload: Record<string, unknown> = {}
       try { payload = JSON.parse(job.payload || '{}') } catch { /* empty payload */ }
       // A damaged captured envelope must not silently turn a human continuation into system work.
-      const manual = !!job.dedupeKey?.startsWith('manual:') || job.payload.includes('"__mobocomManualAuthority"') || (payload != null && Object.prototype.hasOwnProperty.call(payload, '__mobocomManualAuthority'))
+      const manual = job.kind === 'navigation.translate-draft' || !!job.dedupeKey?.startsWith('manual:') || job.payload.includes('"__mobocomManualAuthority"') || (payload != null && Object.prototype.hasOwnProperty.call(payload, '__mobocomManualAuthority'))
       const checkpoint = async () => {
         if (manual) {
           const current = await db.backgroundJob.findUnique({ where: { id: job.id } })
@@ -285,7 +287,7 @@ export async function queueOverview() {
   ])
   return {
     counts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
-    recent: recent.map((row) => ({ id: row.id, kind: row.kind, label: JOB_LABEL[row.kind] || row.kind, status: row.status, attempts: row.attempts, lastError: row.lastError, result: row.result, createdAt: row.createdAt.toISOString(), finishedAt: row.finishedAt?.toISOString() || null })),
+    recent: recent.map((row) => ({ id: row.id, kind: row.kind, label: JOB_LABEL[row.kind] || row.kind, status: row.status, attempts: row.attempts, lastError: row.lastError, result: row.kind === 'navigation.translate-draft' ? '' : row.result, createdAt: row.createdAt.toISOString(), finishedAt: row.finishedAt?.toISOString() || null })),
   }
 }
 

@@ -394,6 +394,8 @@ export async function decideReturn(input: { id: number; action: 'approve' | 'rej
   })
   await notifyCustomer(row, status, `درخواست ${row.number}: ${RETURN_STATUS_LABEL[status]}`, status === 'APPROVED'
     ? `درخواست شما تأیید شد.${note ? ` ${note}` : ''} پس از دریافت کالا، مبلغ به کیف پول شما برمی‌گردد.`
-    : `درخواست شما رد شد: ${note}`)
+    : `درخواست شما رد شد: ${note}`, status === 'APPROVED'
+    ? `Your request was approved.${note ? ` ${note}` : ''} After we receive the item, the amount will be credited to your wallet.`
+    : `Your request was rejected: ${note}`)
   return row
 }

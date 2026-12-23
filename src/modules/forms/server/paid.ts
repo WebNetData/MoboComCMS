@@ -172,15 +172,19 @@ export async function fulfillFormOrder(orderId: number): Promise<void> {
     void (await import('@/modules/forms/server/service')).emitFormEvent('form.paid', form, submissionId, order.userId, total).catch(() => undefined)
   }
   await createInboxEvent({
-    userId: order.userId, kind: 'FORM', dedupeKey: `form:paid:${submissionId}`, titleFa: `پرداخت «${title}» انجام شد`, titleEn: 'Your request is paid',
-    bodyFa: 'درخواست شما به کارشناس سپرده شد؛ وضعیت آن را در «درخواست‌های من» ببینید.', bodyEn: 'Your request is with our staff now.', href: '/dashboard/requests',
+    userId: order.userId, kind: 'FORM', dedupeKey: `form:paid:${submissionId}`, titleFa: `پرداخت «${title}» انجام شد`,
+    titleEn: title ? `Payment received for “${title}”` : 'Payment received for your request',
+    bodyFa: 'درخواست شما به کارشناس سپرده شد؛ وضعیت آن را در «درخواست‌های من» ببینید.',
+    bodyEn: 'Our staff are handling your request. Check its status in My requests.', href: '/dashboard/requests',
   }).catch(() => undefined)
   // The form's own handlers hear about it when it names them; otherwise the managers (owner, 2026-10-28).
   const handlers = stored ? parseForm(stored.form).settings?.handlers || [] : []
   const staff = (await (await import('@/modules/forms/server/advanced')).formRecipients(handlers)).slice(0, 50).map((id) => ({ id }))
   await Promise.all(staff.map((admin) => createInboxEvent({
-    userId: admin.id, kind: 'FORM', dedupeKey: `form:paid:${submissionId}:${admin.id}`, titleFa: `درخواست پرداخت‌شدهٔ تازه در «${title}»`, titleEn: 'New paid form request',
-    bodyFa: `شمارهٔ ${submissionId.toLocaleString('fa-IR')} منتظر کارشناس است.`, bodyEn: '', href: `/admin/forms?form=${Number(meta.formId) || ''}&tab=inbox`,
+    userId: admin.id, kind: 'FORM', dedupeKey: `form:paid:${submissionId}:${admin.id}`, titleFa: `درخواست پرداخت‌شدهٔ تازه در «${title}»`,
+    titleEn: title ? `New paid request for “${title}”` : 'New paid form request',
+    bodyFa: `شمارهٔ ${submissionId.toLocaleString('fa-IR')} منتظر کارشناس است.`,
+    bodyEn: `Request #${submissionId} is waiting for staff review.`, href: `/admin/forms?form=${Number(meta.formId) || ''}&tab=inbox`,
   }).catch(() => undefined)))
 }
 
@@ -303,15 +307,24 @@ export async function workOnSubmission(submissionId: number, actor: { id: number
     }
     if (row.userId && (moved || (data.reply && data.reply !== row.reply))) await createInboxEvent({
       userId: row.userId, kind: 'FORM', dedupeKey: `form:work:${row.id}:${randomBytes(16).toString('hex')}`,
-      titleFa: `درخواست شما در «${row.form.title.slice(0, 80)}»: ${stage ? stepLabel(settings, stage) : 'به‌روز شد'}`, titleEn: 'Your request was updated',
-      bodyFa: (data.reply || 'جزئیات را در «درخواست‌های من» ببینید.').slice(0, 300), bodyEn: '', href: '/dashboard/requests',
+      titleFa: `درخواست شما در «${row.form.title.slice(0, 80)}»: ${stage ? stepLabel(settings, stage) : 'به‌روز شد'}`,
+      titleEn: `Your request for “${row.form.title.slice(0, 80)}” was updated`,
+      bodyFa: (data.reply || 'جزئیات را در «درخواست‌های من» ببینید.').slice(0, 300),
+      bodyEn: data.reply ? `Staff reply: ${data.reply.slice(0, 300)}` : 'See the latest status in My requests.',
+      href: '/dashboard/requests',
     }, tx)
   }, expert ? { isolationLevel: 'Serializable' } : undefined)
   if (data.stage && data.stage !== row.stage) {
     if (data.stage === 'REJECTED') await releaseSlots(row.id)
   }
   if (data.assigneeId && data.assigneeId !== row.assigneeId && data.assigneeId !== actor.id) {
-    await createInboxEvent({ userId: data.assigneeId, kind: 'FORM', dedupeKey: `form:assigned:${row.id}:${data.assigneeId}`, titleFa: `یک درخواست در «${row.form.title.slice(0, 80)}» به شما سپرده شد`, titleEn: 'A form request was assigned to you', bodyFa: `شمارهٔ ${row.id.toLocaleString('fa-IR')}`, bodyEn: '', href: `/admin/forms?form=${row.formId}&tab=inbox` }).catch(() => undefined)
+    await createInboxEvent({
+      userId: data.assigneeId, kind: 'FORM', dedupeKey: `form:assigned:${row.id}:${data.assigneeId}`,
+      titleFa: `یک درخواست در «${row.form.title.slice(0, 80)}» به شما سپرده شد`,
+      titleEn: `A request for “${row.form.title.slice(0, 80)}” was assigned to you`,
+      bodyFa: `شمارهٔ ${row.id.toLocaleString('fa-IR')}`, bodyEn: `Request #${row.id}`,
+      href: `/admin/forms?form=${row.formId}&tab=inbox`,
+    }).catch(() => undefined)
   }
   return { stage, assigneeId: data.assigneeId === undefined ? row.assigneeId : data.assigneeId, reply: data.reply ?? row.reply, pickupCode: data.pickupCode || row.pickupCode, receiptToken: data.receiptToken || row.receiptToken, overridden, withoutInvoice }
 }

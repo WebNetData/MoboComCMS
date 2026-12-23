@@ -14,6 +14,7 @@ import { getSmsConfig, sendSms } from '@/modules/sms/server/sms'
 import { isPrivateAddress } from '@/modules/server-panel/domain/downloads'
 import { parsePermissions } from '@/modules/identity/rbac'
 import { BASE_CURRENCY } from '@/shared/money/base'
+import { issuePersonalDiscount } from './personal-discounts'
 import { minorToNumber } from '@/shared/money'
 import {
   AutomationError, conditionsHold, mayRunAgain, normalizeRule, renderMessage, triggerOf,
@@ -123,27 +124,34 @@ async function assertEventLease(lease: EventLease, beginEffect = false) {
   if (!claimed.count) throw new Error('Automation event lease lost')
 }
 
+const scheduleReceiptKey = (rule: Rule, subject: string) =>
+  `${rule.trigger === 'report.performance' ? 'performance' : 'schedule'}:${rule.id}:${subject}`
+
 /** Runs one rule for one subject when its conditions hold and its cooldown allows. Returns whether it ran. */
 async function runRule(rule: Rule, trigger: TriggerDef, subject: Subject, now = new Date(), eventLease?: EventLease): Promise<boolean> {
   if (!await automationAvailable() || !await triggerAvailable(rule.trigger)) return false
   const facts = { ...(await siteFacts()), ...(await userFacts(subject.userId)), ...subject.facts }
   if (!conditionsHold(rule.conditions, rule.logic, facts, rule.trigger)) return false
-  const last = await db.automationRun.findFirst({ where: { ruleId: rule.id!, subjectKey: subject.key }, orderBy: { id: 'desc' }, select: { createdAt: true } })
+  const last = await db.automationRun.findFirst({ where: { ruleId: rule.id!, subjectKey: subject.key }, orderBy: { id: 'desc' }, select: { id: true, createdAt: true } })
   if (!mayRunAgain(last?.createdAt || null, rule.cooldownHours, trigger.kind, now)) return false
-  if(rule.trigger==='report.performance'){
-    if(eventLease || trigger.kind!=='schedule') return false
-    const current=await db.automationRule.findFirst({
-      where:{id:rule.id!,trigger:rule.trigger,enabled:true,actions:JSON.stringify(rule.actions),conditions:JSON.stringify(rule.conditions),logic:rule.logic,wait:rule.wait},
-      select:{id:true},
+  if (trigger.kind === 'schedule') {
+    if (eventLease) return false
+    const current = await db.automationRule.findFirst({
+      where: { id: rule.id!, trigger: rule.trigger, enabled: true, wait: rule.wait, cooldownHours: rule.cooldownHours },
+      select: { actions: true, conditions: true, logic: true },
     })
-    if(!current) return false
+    if (!current || (current.logic === 'any' ? 'any' : 'all') !== rule.logic
+      || JSON.stringify(parse(current.actions, [])) !== JSON.stringify(rule.actions)
+      || JSON.stringify(parse(current.conditions, [])) !== JSON.stringify(rule.conditions)) return false
     // Reserve before external delivery. A timeout is ambiguous and must never replay.
-    const claim=await db.automationEvent.createMany({data:[{
-      name:rule.trigger,subjectKey:subject.key,dedupeKey:'performance:'+rule.id+':'+subject.key,processedAt:now,
-    }],skipDuplicates:true})
-    if(claim.count!==1) return false
+    const claim = await db.automationEvent.createMany({
+      data: [{ name: rule.trigger, subjectKey: subject.key, dedupeKey: scheduleReceiptKey(rule, subject.key), processedAt: now }],
+      skipDuplicates: true,
+    })
+    if (claim.count !== 1) return false
   }
   const results: string[] = []
+  const occurrence = eventLease ? `event:${eventLease.eventId}` : `after:${last?.id || 0}`
   let failed = 0
   for (const [index, action] of rule.actions.entries()) {
     // Fence the worker before every action. The first claim records that effects may
@@ -152,7 +160,7 @@ async function runRule(rule: Rule, trigger: TriggerDef, subject: Subject, now = 
       await assertEventLease(eventLease, !eventLease.effectStarted)
       eventLease.effectStarted = true
     }
-    try { results.push(await runAction(rule, action, index, subject, facts)) } catch (error) {
+    try { results.push(await runAction(rule, action, index, subject, facts, occurrence)) } catch (error) {
       failed++
       results.push(`✗ ${error instanceof Error ? error.message : 'خطا'}`)
       if (eventLease) break // An effect may have happened before the failure became visible.
@@ -183,7 +191,7 @@ async function staffIds(to: string, facts: Facts): Promise<number[]> {
   return people.filter((person) => held(person) === null || has(person, 'settings.manage', 'automation.manage')).map((person) => person.id)
 }
 
-async function runAction(rule: Rule, action: Action, index: number, subject: Subject, facts: Facts): Promise<string> {
+async function runAction(rule: Rule, action: Action, index: number, subject: Subject, facts: Facts, occurrence: string): Promise<string> {
   await assertAutomationAvailable(); if (!await triggerAvailable(rule.trigger) || ['assign_form', 'set_form_stage'].includes(action.type) && !await isModuleEnabled('forms', db)) throw new AutomationError('ماژول مقصد غیرفعال است', 404)
   const p = action.params
   const say = (template: string) => renderMessage(template, facts)
@@ -217,13 +225,8 @@ async function runAction(rule: Rule, action: Action, index: number, subject: Sub
     }
     case 'discount_user': {
       if (!subject.userId) throw new AutomationError('کاربری ندارد')
-      const code = `MC${randomBytes(4).toString('hex').toUpperCase()}`
-      const now = new Date()
-      await db.promotion.create({ data: { code, active: true, kind: 'PERCENT', percentBps: Math.round(Number(p.percent) * 100), currency: BASE_CURRENCY, maxUses: 1, perUserLimit: 1, startsAt: now, endsAt: new Date(now.getTime() + Number(p.days) * 86_400_000) } })
-      const withCode = { ...facts, code }
-      await createInboxEvent({ userId: subject.userId, kind: 'AUTOMATION', dedupeKey: stamp, titleFa: renderMessage(p.title || 'کد تخفیف شما', withCode).slice(0, 200), titleEn: '', bodyFa: renderMessage(p.text, withCode).slice(0, 500), bodyEn: '', href: '/cart' })
-      if (facts.user_email && await automationAvailable()) await sendMail({ to: String(facts.user_email), subject: renderMessage(p.title || 'کد تخفیف شما', withCode), text: renderMessage(p.text, withCode), source: 'automation' }).catch(() => undefined)
-      return `کد تخفیف ${code}`
+      return issuePersonalDiscount({ userId: subject.userId, ruleId: rule.id!, subjectKey: subject.key,
+        actionIndex: index, occurrence, params: p, facts })
     }
     case 'notify_staff': {
       const ids = await staffIds(p.to, facts)
@@ -377,20 +380,18 @@ async function subjectsFor(rule: Rule, now: Date): Promise<Subject[]> {
       const rows = await db.ticket.findMany({ where: { status: 'PENDING', lastStaffAt: { lt: hoursAgo(wait, now) } }, select: { id: true, userId: true, department: true, lastCustomerAt: true, lastStaffAt: true }, take: 300 })
       return rows.filter((row) => !row.lastCustomerAt || (row.lastStaffAt && row.lastCustomerAt < row.lastStaffAt)).map((row) => ({ key: `ticket:${row.id}:${row.lastStaffAt!.getTime()}`, userId: row.userId, facts: { ticket_id: row.id, department: row.department, hours_waiting: Math.floor((now.getTime() - row.lastStaffAt!.getTime()) / 3_600_000) } }))
     }
-    case 'report.performance': {
-      const clock=tehran(now)
-      if(clock.hour!==wait) return []
-      const key='site:performance:'+clock.day
-      if(await db.automationEvent.findUnique({where:{dedupeKey:'performance:'+rule.id+':'+key},select:{id:true}})) return []
-      return [{key,userId:null,facts:await dailyPerformance(clock.day)}]
-    }
+    case 'report.performance':
     case 'report.daily':
     case 'report.weekly': {
       const clock = tehran(now)
       if (clock.hour !== wait) return []
       if (rule.trigger === 'report.weekly' && clock.weekday !== 'Sat') return []
+      const performance = rule.trigger === 'report.performance'
+      const key = `site:${performance ? 'performance' : rule.trigger}:${clock.day}`
+      if (await db.automationEvent.findUnique({ where: { dedupeKey: scheduleReceiptKey(rule, key) }, select: { id: true } })) return []
       const days = rule.trigger === 'report.weekly' ? 7 : 1
-      return [{ key: `site:${rule.trigger}:${clock.day}`, userId: null, facts: await reportFacts(new Date(now.getTime() - days * 86_400_000), now) }]
+      const facts = performance ? await dailyPerformance(clock.day) : await reportFacts(new Date(now.getTime() - days * 86_400_000), now)
+      return [{ key, userId: null, facts }]
     }
   }
   return []

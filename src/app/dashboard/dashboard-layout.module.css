@@ -1,0 +1,59 @@
+.editor {
+  min-width: 0;
+}
+
+.toolbar,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.toolbar button,
+.actions button {
+  min-block-size: 44px;
+}
+
+.panel {
+  display: grid;
+  width: min(100%, 40rem);
+  gap: .75rem;
+  margin-block-start: .5rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-400);
+  background: var(--card);
+  color: var(--text);
+}
+
+.heading {
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem .5rem;
+  padding-block: .25rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.editor button[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.editor button:focus-visible {
+  outline: 2px solid var(--accent-ink, var(--primary));
+  outline-offset: 2px;
+}

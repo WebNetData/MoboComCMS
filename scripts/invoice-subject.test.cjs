@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..')
 const read = (relative) => fs.readFileSync(path.resolve(root, relative), 'utf8')
 const load = require('./connected-source-loader.cjs')()
 const { invoiceSubject } = load('src/modules/billing/domain/invoice-subject.ts')
-const { paymentResultState, paymentResultTarget } = load('src/modules/billing/domain/payment-result.ts')
+const { paymentResultState, paymentResultTarget, storedPaymentResultLocale } = load('src/modules/billing/domain/payment-result.ts')
 const f = load('src/modules/forms/domain/forms.ts')
 const base = { siteName: 'موبوکام', amountText: '۱٬۰۰۰٬۰۰۰ تومان' }
 
@@ -33,6 +33,16 @@ test('payment result login returns to the same invoice or order without path/que
   for (const order of ['NaN', 'Infinity', '2147483648', '-1', '1.5', ['23'], {}, null]) assert.equal(paymentResultTarget({ order }).href, '/payment/result')
   assert.equal(paymentResultTarget({ invoice: ['one', 'two'] }).invoiceNumber, '')
   assert.equal(paymentResultTarget({ invoice: 'x'.repeat(256) }).invoiceNumber, '')
+  assert.equal(paymentResultTarget({ invoice: 'INVOICE-1', locale: 'en' }).href, '/payment/result?invoice=INVOICE-1&locale=en')
+  assert.equal(paymentResultTarget({ order: '23', locale: 'fa' }).href, '/payment/result?order=23&locale=fa')
+  assert.equal(paymentResultTarget({ order: '23', locale: ['en', 'fa'] }).href, '/payment/result?order=23')
+})
+
+test('only a stored public English display choice can localize a gateway result', () => {
+  assert.equal(storedPaymentResultLocale('{"checkoutResultLocale":"en"}'), 'en')
+  for (const meta of [null, '{}', '{', '[]', '{"checkoutResultLocale":"fr"}', '{"checkoutResultLocale":"en","checkoutSurface":"dashboard"}', '{"checkoutResultLocale":"en","checkoutSurface":"cloud"}']) {
+    assert.equal(storedPaymentResultLocale(meta), undefined)
+  }
 })
 
 test('an order and its invoice close together, and staff credit is in the site currency', () => {

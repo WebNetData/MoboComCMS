@@ -6,7 +6,9 @@ import { visitorHash } from '@/platform/http/visitor'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { tehranDay } from '@/shared/time/day'
 import { campaignSource, classifyUserAgent, normalizeTrackedPath, sourceOf } from '@/modules/analytics/domain/analytics'
+import { PAGEVIEW_HOUR_DIMENSION, tehranHour } from '@/modules/analytics/domain/performance'
 import { recordStoreProductView } from '@/modules/analytics/server/store-funnel-collection'
+import { safeSearchDemandQuery, searchDemandDimension, type SearchDemandContext } from '@/modules/analytics/domain/search-demand'
 
 /**
  * Cookie-free traffic analytics. A page view increments daily counters; the
@@ -30,12 +32,19 @@ function dimension(day: string, dim: string, value: string, hash?: string) {
   return db.$executeRaw(Prisma.sql`INSERT INTO "AnalyticsDimension" ("day", "dim", "value", "count") SELECT ${day}, ${dim}, ${clean}, 1 WHERE ${eligibleVisitor(day, hash)} ON CONFLICT ("day", "dim", "value") DO UPDATE SET "count" = "AnalyticsDimension"."count" + 1`)
 }
 
+export async function recordServerMissingDocument(path: string) {
+  const value = redactDiagnosticPath(path)
+  if (!value || !await isModuleEnabled('analytics')) return
+  await dimension(tehranDay(), 'server-missing-page', value)
+}
+
 /** Records one page view. Returns false when it was ignored (bot, admin page, module off). */
 export async function recordPageview(input: { path: unknown; missing?: boolean; referrer: unknown; utm?: unknown; headers: Headers; host: string }): Promise<boolean> {
   const path = normalizeTrackedPath(input.path)
   const agent = classifyUserAgent(input.headers.get('user-agent') || '')
   if (!path || agent.bot || !await isModuleEnabled('analytics')) return false
-  const day = tehranDay()
+  const now = new Date()
+  const day = tehranDay(now)
   const hash = visitorHash(input.headers, day)
   await db.$transaction([
     // Lock the daily aggregate first: concurrent visits serialize before checking
@@ -44,6 +53,7 @@ export async function recordPageview(input: { path: unknown; missing?: boolean; 
     // A batch also avoids SQLite interactive-transaction contention.
     bump(day, '*', 'views'),
     bump(day, path, 'views'),
+    dimension(day, PAGEVIEW_HOUR_DIMENSION, tehranHour(now)),
     bump(day, '*', 'visitors', hash),
     dimension(day, 'source', campaignSource(input.utm) || sourceOf(input.referrer, input.host), hash),
     dimension(day, 'device', agent.device, hash),
@@ -59,12 +69,15 @@ export async function recordPageview(input: { path: unknown; missing?: boolean; 
 }
 
 /** Counts a site search; zero-result searches are kept separately to show content gaps. */
-export async function recordSearch(normalizedQuery: string, results: number) {
-  if (!normalizedQuery || !await isModuleEnabled('analytics').catch(() => false)) return
+export async function recordSearch(normalizedQuery: string, results: number, context?: SearchDemandContext) {
+  const value = safeSearchDemandQuery(context?.query ?? normalizedQuery)
+  if (!value || !await isModuleEnabled('analytics').catch(() => false)) return
   const day = tehranDay()
+  const scope = context ? searchDemandDimension(context, results) : null
   await db.$transaction([
-    dimension(day, 'search', normalizedQuery),
-    ...(!results ? [dimension(day, 'search-empty', normalizedQuery)] : []),
+    dimension(day, 'search', value),
+    ...(!results ? [dimension(day, 'search-empty', value)] : []),
+    ...(scope ? [dimension(day, scope, value)] : []),
   ]).catch(error => {
     // Search calls this without awaiting it: observe failures without exposing search text.
     logEvent('error', 'analytics.collection_failed', { phase: 'search', errorName: error instanceof Error ? error.name : 'unknown' })

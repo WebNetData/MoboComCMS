@@ -66,6 +66,9 @@ export function defaults(): PaySettings {
     settlementApprovalThresholdRial: '0',
     usdtRateMaxAgeMinutes: 60,
     bale: balePolicyDefaults(),
+    preferHealthySms: false,
+    balanceOpenQuotes: false,
+    bankOpenQuoteLimits: {},
     incomingEnabled: false,
     bankAccountIds: [],
     providerId: '',
@@ -96,11 +99,23 @@ export function normalizePaySettings(input: unknown): PaySettings {
     raw = { ...d, ...input } as Record<string, unknown>
   if (
     typeof raw.incomingEnabled !== 'boolean' ||
+    typeof raw.preferHealthySms !== 'boolean' ||
+    typeof raw.balanceOpenQuotes !== 'boolean' ||
     !Array.isArray(raw.bankAccountIds) ||
     raw.bankAccountIds.length > 20
   )
     throw new PayError('تنظیمات دریافت معتبر نیست')
   const ids = [...new Set(raw.bankAccountIds.map((v) => integer(v, 1, 2147483647)))]
+  const limits = raw.bankOpenQuoteLimits
+  if (!limits || typeof limits !== 'object' || Array.isArray(limits) || Object.keys(limits).length > 20)
+    throw new PayError('سقف درخواست‌های باز کارت‌ها معتبر نیست')
+  const bankOpenQuoteLimits = Object.fromEntries(Object.entries(limits).flatMap(([key, value]) => {
+    const bankId = Number(key)
+    if (!Number.isInteger(bankId) || bankId < 1 || bankId > 2147483647 || String(bankId) !== key ||
+        typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2147483647)
+      throw new PayError('سقف درخواست‌های باز کارت‌ها معتبر نیست')
+    return ids.includes(bankId) ? [[bankId, value] as const] : []
+  }))
   const provider = raw.providerId === '' ? '' : text(raw.providerId, 60)
   if (provider && !/^[a-z0-9_-]+$/.test(provider)) throw new PayError('شناسهٔ سرویس بانکی معتبر نیست')
   const min = rial(raw.minPaymentRial),
@@ -127,6 +142,9 @@ export function normalizePaySettings(input: unknown): PaySettings {
     usdtRateMaxAgeMinutes: integer(raw.usdtRateMaxAgeMinutes, 15, 1440),
     settlementApprovalThresholdRial: rial(raw.settlementApprovalThresholdRial, true).toString(),
     bale: normalizeBalePolicy(raw.bale),
+    preferHealthySms: raw.preferHealthySms,
+    balanceOpenQuotes: raw.balanceOpenQuotes,
+    bankOpenQuoteLimits,
     incomingEnabled: raw.incomingEnabled,
     bankAccountIds: ids,
     providerId: provider,

@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import type { Prisma } from '@prisma/client'
 import { pricedAccess } from '@/modules/paywall/server/audience-pricing'
 import { adjustmentInput, readAudiencePrices } from '@/modules/account/domain/price-adjustments'
 import { paidRevision, writePaidPrice, deletePaidPrice, type PriceWriteContext } from '@/modules/paywall/server/price-commands'
@@ -77,9 +78,9 @@ export async function accessFor(viewer: { userId: number | null; member: boolean
 }
 
 /** Is there an active price on this item (the paywall replaces the plain "VIP only" gate)? */
-export async function isPaid(chain: Chain): Promise<boolean> {
-  if (!chain.length || !await paywallEnabled()) return false
-  return (await db.paidItem.count({ where: { OR: chain.map((link) => ({ ownerType: link.ownerType, ownerId: link.ownerId })), active: true } })) > 0
+export async function isPaid(chain: Chain, reader?: Prisma.TransactionClient): Promise<boolean> {
+  if (!chain.length || !(reader ? await isModuleEnabled('paywall', reader) : await paywallEnabled())) return false
+  return (await (reader ?? db).paidItem.count({ where: { OR: chain.map((link) => ({ ownerType: link.ownerType, ownerId: link.ownerId })), active: true } })) > 0
 }
 
 export type PaywallView = {

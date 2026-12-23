@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useSearchParams } from '@/platform/routing/navigation'
 import { cycleMeta, kindMeta } from '@/modules/hosting/domain/catalog'
+import { recoveryActionLabel } from '@/modules/hosting/domain/recovery'
 import { HOSTING_RENEWAL_HORIZON_DAYS, SERVICE_STATUS, type ServiceStatus } from '@/modules/hosting/domain/services'
 import { renewalWalletReasonLabels, type HostingRenewalHistory } from '@/modules/hosting/domain/workspace'
 import { formatMoney } from '@/shared/money'
@@ -20,7 +21,7 @@ type Row = {
 type Data = { services: Row[]; page: number; pages: number; total: number; waiting: number; tasks: number; renewalQueue: boolean; renewalHistory: HostingRenewalHistory | null }
 type Draft = { id: number; label: string; first: boolean; hostname: string; ipv4: string; ipv6: string; panelUrl: string; loginUser: string; password: string; note: string; allowTraffic: string; allowUpgrade: string }
 
-const ACTION: Record<string, string> = { TRAFFIC: 'ترافیک اضافه', UPGRADE: 'ارتقا', RENEW: 'تمدید', PROVISION: 'ساخت خودکار', DELIVER: 'تحویل', NOTE: 'به‌روزرسانی', SUSPEND: 'تعلیق', UNSUSPEND: 'رفع تعلیق', TERMINATE: 'حذف', REVEAL: 'نمایش رمز توسط مشتری' }
+const ACTION: Record<string, string> = { TRAFFIC: 'ترافیک اضافه', UPGRADE: 'ارتقا', RENEW: 'تمدید', PROVISION: 'ساخت خودکار', DELIVER: 'تحویل', NOTE: 'به‌روزرسانی', SUSPEND: 'تعلیق', UNSUSPEND: 'رفع تعلیق', TERMINATE: 'حذف', REVEAL: 'نمایش رمز توسط مشتری', RESTORE_BACKUP: recoveryActionLabel }
 const tri = (value: boolean | null) => (value === null ? '' : value ? 'on' : 'off')
 const fromTri = (value: string) => (value === 'on' ? true : value === 'off' ? false : null)
 const INVOICE_STATUS: Record<string, string> = { PAID: 'پرداخت‌شده', UNPAID: 'در انتظار پرداخت', EXPIRED: 'منقضی', VOID: 'باطل‌شده', PENDING: 'در انتظار ایجاد فاکتور', CANCELLED: 'لغوشده', FAILED: 'ناموفق', REFUNDED: 'برگشت‌خورده' }

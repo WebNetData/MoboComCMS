@@ -5,11 +5,14 @@ import { logEvent } from '@/platform/observability/logger'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { cycleMeta } from '@/modules/hosting/domain/catalog'
 import { addonAllowed, trafficPacks, upgradeCharge, upgradeTargets } from '@/modules/hosting/domain/addons'
+import { terminatedAddonRefundKey } from '@/modules/hosting/domain/addon-refund'
 import { HostingRefusal } from '@/modules/hosting/server/services'
+import { moveWallet } from '@/modules/wallet/server/wallet'
+import { minorToDecimal, normalizeCurrency } from '@/shared/money'
 
 const parseMeta = (value: string): Record<string, unknown> => { try { return JSON.parse(value || '{}') } catch { return {} } }
-const notify = (userId: number, serviceId: number, key: string, titleFa: string, bodyFa: string) =>
-  createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:${key}`, titleFa, titleEn: titleFa, bodyFa, bodyEn: bodyFa, href: `/dashboard/services/${serviceId}` })
+const notify = (userId: number, serviceId: number, key: string, copy: { titleFa: string; titleEn: string; bodyFa: string; bodyEn: string }) =>
+  createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:${key}`, ...copy, href: `/dashboard/services/${serviceId}` })
     .catch((error) => logEvent('error', 'hosting.notify_failed', { serviceId, key, error }))
 
 const USABLE = ['ACTIVE', 'SUSPENDED']
@@ -68,39 +71,95 @@ export async function hostingAddonQuote(userId: number, request: AddonRequest, n
  */
 export async function applyHostingAddon(orderId: number) {
   const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, userId: true, status: true, meta: true } })
-  if (!order || order.status !== 'PAID') throw new Error('hosting add-on order is not paid')
+  if (!order || order.status !== 'PAID' || order.userId === null) throw new Error('hosting add-on order is not paid')
+  const buyerId = order.userId
   const meta = parseMeta(order.meta)
   const serviceId = Number(meta.serviceId)
   if (meta.kind !== 'hosting-addon' || !serviceId) throw new Error('hosting add-on order has no service')
+  const kind = meta.addon
+  if (kind !== 'TRAFFIC' && kind !== 'UPGRADE') throw new Error('unknown hosting add-on')
+  const gb = Math.trunc(Number(meta.gb))
+  if (kind === 'TRAFFIC' && !(gb > 0)) throw new Error('hosting traffic order has no amount')
   const key = `addon:order:${order.id}`
-  if (await db.hostingAction.findUnique({ where: { idempotencyKey: key } })) return { applied: false, repeated: true }
-  const service = await db.hostingService.findUnique({ where: { id: serviceId }, include: { product: { select: { fulfillment: true } } } })
-  if (!service || service.userId !== order.userId) throw new Error('hosting add-on service is missing or not the buyer\'s')
-  const manual = service.product.fulfillment !== 'DRIVER'
-  const now = new Date()
-  if (meta.addon === 'TRAFFIC') {
-    const gb = Math.trunc(Number(meta.gb))
-    if (!(gb > 0)) throw new Error('hosting traffic order has no amount')
-    await db.$transaction([
-      db.hostingAction.create({ data: { serviceId, actorId: order.userId, actor: 'CUSTOMER', kind: 'TRAFFIC', status: manual ? 'WAITING' : 'DONE', idempotencyKey: key, detail: `${gb.toLocaleString('fa-IR')} گیگ ترافیک اضافه`, finishedAt: manual ? null : now } }),
-      db.hostingService.update({ where: { id: serviceId }, data: { extraTrafficGb: { increment: gb } } }),
-    ])
-    await notify(order.userId, serviceId, `traffic:${order.id}`, 'ترافیک اضافه ثبت شد', `${gb.toLocaleString('fa-IR')} گیگابایت به «${service.label}» اضافه شد.${manual ? ' کارشناس آن را روی سرور اعمال می‌کند.' : ''}`)
+  const outcome = await db.$transaction(async tx => {
+    if (!process.env.DATABASE_URL?.startsWith('file:')) {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`
+      await tx.$queryRaw`SELECT id FROM "HostingService" WHERE id = ${serviceId} AND "userId" = ${buyerId} FOR UPDATE`
+    }
+    if (await tx.hostingAction.findUnique({ where: { idempotencyKey: key } })) return { kind: 'repeated' } as const
+    const paid = await tx.order.findFirst({
+      where: { id: orderId, userId: buyerId, status: 'PAID', invoice: { status: 'PAID' } },
+      select: { totalMinor: true, currency: true, invoice: { select: { id: true, totalMinor: true, userId: true, currency: true } } },
+    })
+    if (!paid) return { kind: 'closed' } as const
+    const service = await tx.hostingService.findFirst({
+      where: { id: serviceId, userId: buyerId }, include: { product: { select: { fulfillment: true } } },
+    })
+    if (!service) throw new Error('hosting add-on service is missing or not the buyer\'s')
+    const now = new Date()
+    if (service.status === 'TERMINATED') {
+      const { invoice, totalMinor } = paid
+      const currency = normalizeCurrency(paid.currency)
+      if (!invoice || invoice.userId !== buyerId || invoice.totalMinor !== totalMinor || normalizeCurrency(invoice.currency) !== currency) {
+        throw new Error('hosting add-on order and paid invoice do not match')
+      }
+      const detail = 'سرویس پیش از انجام افزودنی حذف شد؛ مبلغ به کیف پول برگشت'
+      const credit = await moveWallet({
+        userId: buyerId, amount: minorToDecimal(totalMinor, currency), currency, type: 'REFUND',
+        description: detail, orderId, invoiceId: invoice.id, idempotencyKey: terminatedAddonRefundKey(orderId),
+      }, tx)
+      if (!credit.ok) throw new Error('hosting add-on wallet refund failed')
+      await tx.hostingAction.create({ data: {
+        serviceId, actorId: buyerId, actor: 'SYSTEM', kind, status: 'FAILED', idempotencyKey: key, detail, finishedAt: now,
+      } })
+      await createInboxEvent({
+        userId: buyerId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:addon-refund:${orderId}`, href: `/dashboard/services/${serviceId}`,
+        titleFa: 'افزودنی انجام نشد و مبلغ برگشت', titleEn: 'Hosting add-on could not be completed and was refunded',
+        bodyFa: `«${service.label}»: ${detail}`,
+        bodyEn: `“${service.label}” was removed before the add-on could be applied. The amount was returned to your wallet.`,
+      }, tx)
+      return { kind: 'refunded' } as const
+    }
+    const manual = service.product.fulfillment !== 'DRIVER'
+    const action = { serviceId, actorId: buyerId, actor: 'CUSTOMER', kind, status: manual ? 'WAITING' : 'DONE',
+      idempotencyKey: key, finishedAt: manual ? null : now }
+    if (kind === 'TRAFFIC') {
+      await tx.hostingService.update({ where: { id: serviceId }, data: { extraTrafficGb: { increment: gb } } })
+      await tx.hostingAction.create({ data: { ...action, detail: `${gb.toLocaleString('fa-IR')} گیگ ترافیک اضافه` } })
+      return { kind, service, manual } as const
+    }
+    const target = await tx.hostingProduct.findUnique({ where: { id: Number(meta.toProductId) }, select: { id: true, name: true } })
+    if (!target) throw new Error('hosting upgrade target product is missing')
+    // Two upgrades paid at once may not both apply from the same plan.
+    const moved = await tx.hostingService.updateMany({ where: { id: serviceId, productId: Number(meta.fromProductId) }, data: { productId: target.id, label: target.name, priceMinor: BigInt(String(meta.newPriceMinor)) } })
+    if (moved.count !== 1) throw new Error('hosting service changed plan during upgrade; staff review needed')
+    await tx.hostingAction.create({ data: { ...action, detail: `ارتقا به ${target.name}` } })
+    return { kind, service, manual, target } as const
+  })
+  if (outcome.kind === 'repeated' || outcome.kind === 'closed') return { applied: false, repeated: true }
+  if (outcome.kind === 'refunded') return { applied: false, refunded: true }
+  const { service, manual } = outcome
+  if (outcome.kind === 'TRAFFIC') {
+    await notify(buyerId, serviceId, `traffic:${order.id}`, {
+      titleFa: 'ترافیک اضافه ثبت شد',
+      titleEn: manual ? 'Extra traffic order received' : 'Extra traffic added',
+      bodyFa: `${gb.toLocaleString('fa-IR')} گیگابایت به «${service.label}» اضافه شد.${manual ? ' کارشناس آن را روی سرور اعمال می‌کند.' : ''}`,
+      bodyEn: manual
+        ? `A specialist will add ${gb.toLocaleString('en-GB')} GB of traffic to “${service.label}”.`
+        : `${gb.toLocaleString('en-GB')} GB was added to “${service.label}”.`,
+    })
     return { applied: true, gb }
   }
-  if (meta.addon === 'UPGRADE') {
-    const target = await db.hostingProduct.findUnique({ where: { id: Number(meta.toProductId) }, select: { id: true, name: true } })
-    if (!target) throw new Error('hosting upgrade target product is missing')
-    await db.$transaction(async (tx) => {
-      await tx.hostingAction.create({ data: { serviceId, actorId: order.userId, actor: 'CUSTOMER', kind: 'UPGRADE', status: manual ? 'WAITING' : 'DONE', idempotencyKey: key, detail: `ارتقا به ${target.name}`, finishedAt: manual ? null : now } })
-      // Claim the plan it was bought from: two upgrades paid at once apply in order, never both from the same plan.
-      const moved = await tx.hostingService.updateMany({ where: { id: serviceId, productId: Number(meta.fromProductId) }, data: { productId: target.id, label: target.name, priceMinor: BigInt(String(meta.newPriceMinor)) } })
-      if (moved.count !== 1) throw new Error('hosting service changed plan during upgrade; staff review needed')
-    })
-    await notify(order.userId, serviceId, `upgrade:${order.id}`, 'سرویس شما ارتقا یافت', `«${service.label}» به ${target.name} ارتقا یافت.${manual ? ' کارشناس منابع را روی سرور افزایش می‌دهد.' : ''}`)
-    return { applied: true, upgraded: target.id }
-  }
-  throw new Error('unknown hosting add-on')
+  const { target } = outcome
+  await notify(buyerId, serviceId, `upgrade:${order.id}`, {
+    titleFa: 'سرویس شما ارتقا یافت',
+    titleEn: manual ? 'Hosting upgrade order received' : 'Your hosting service was upgraded',
+    bodyFa: `«${service.label}» به ${target.name} ارتقا یافت.${manual ? ' کارشناس منابع را روی سرور افزایش می‌دهد.' : ''}`,
+    bodyEn: manual
+      ? `A specialist will apply the “${target.name}” upgrade to “${service.label}”.`
+      : `“${service.label}” was upgraded to “${target.name}”.`,
+  })
+  return { applied: true, upgraded: target.id }
 }
 
 /** Paid add-on orders that never got their job (a crash between payment and enqueue). */
@@ -159,10 +218,18 @@ export async function upgradeHourlyService(userId: number, serviceId: number, pr
 export async function completeHostingTask(actionId: number, actorId: number) {
   const action = await db.hostingAction.findUnique({ where: { id: actionId }, select: { id: true, kind: true, status: true, serviceId: true, detail: true, service: { select: { userId: true, label: true } } } })
   if (!action || !['TRAFFIC', 'UPGRADE'].includes(action.kind)) throw new HostingRefusal('کار پیدا نشد', 404)
-  const done = await db.hostingAction.updateMany({ where: { id: action.id, status: 'WAITING' }, data: { status: 'DONE', finishedAt: new Date() } })
+  const done = await db.hostingAction.updateMany({
+    where: { id: action.id, status: 'WAITING', service: { status: { not: 'TERMINATED' } } },
+    data: { status: 'DONE', finishedAt: new Date() },
+  })
   if (done.count !== 1) throw new HostingRefusal('این کار قبلاً انجام شده است', 409)
   await db.hostingAction.create({ data: { serviceId: action.serviceId, actorId, actor: 'STAFF', kind: 'NOTE', detail: `${action.detail}: روی سرور اعمال شد`, finishedAt: new Date() } })
-  await notify(action.service.userId, action.serviceId, `task-done:${action.id}`, 'تغییر سرویس اعمال شد', `${action.detail} روی «${action.service.label}» اعمال شد.`)
+  await notify(action.service.userId, action.serviceId, `task-done:${action.id}`, {
+    titleFa: 'تغییر سرویس اعمال شد',
+    titleEn: 'Hosting service change applied',
+    bodyFa: `${action.detail} روی «${action.service.label}» اعمال شد.`,
+    bodyEn: `The requested change to “${action.service.label}” has been applied.`,
+  })
   return { id: action.id }
 }
 

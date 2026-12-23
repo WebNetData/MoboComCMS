@@ -8,7 +8,8 @@ export const FORM_SLUG = /^[a-z][a-z0-9-]{1,79}$/
 /** The placeholder a form is mounted into (the slug is already checked, so it needs no escaping). */
 export const formPlaceholder = (slug: string) => `<div class="mc-form-embed" data-mc-form="${slug}"></div>`
 
-const SHORTCODE = /\[(?:form|فرم)\s+(?:slug\s*=\s*["“”']?([a-z][a-z0-9-]{1,79})["“”']?|([a-z][a-z0-9-]{1,79}))\s*\/?\]/g
+const quote = /(?:["“”']|&quot;|&#39;|&apos;)/.source
+export const FORM_SHORTCODE = new RegExp(`\\[(?:form|فرم)\\s+(?:slug\\s*=\\s*${quote}?([a-z][a-z0-9-]{1,79})${quote}?|([a-z][a-z0-9-]{1,79}))\\s*\\/?\\]`, 'g')
 
 /**
  * Written HTML with each form shortcode replaced by its placeholder. A shortcode shown as code (inside <code> or <pre>)
@@ -22,8 +23,10 @@ export function formShortcodes(html: string): string {
     return FORM_SLUG.test(slug) ? formPlaceholder(slug) : whole
   }
   // A paragraph holding only the shortcode is replaced whole (a block inside a <p> is not valid HTML).
-  const alone = new RegExp(`<p\\b[^>]*>\\s*${SHORTCODE.source}\\s*</p>`, 'g')
-  return html.split(/(<(?:pre|code)\b[\s\S]*?<\/(?:pre|code)>)/i).map((part, index) => (index % 2 ? part : part.replace(alone, swap).replace(SHORTCODE, swap))).join('')
+  const alone = new RegExp(`<p\\b[^>]*>\\s*${FORM_SHORTCODE.source}\\s*</p>`, 'g')
+  const tags = /(<(?:[^"'<>]|"[^"]*"|'[^']*')*>)/g
+  return html.split(/(<(?:pre|code)\b[\s\S]*?<\/(?:pre|code)>)/i).map((part, index) => index % 2 ? part
+    : part.replace(alone, swap).split(tags).map((text, at) => at % 2 ? text : text.replace(FORM_SHORTCODE, swap)).join('')).join('')
 }
 
 /** The shortcode to copy for a form (shown in the forms admin). */

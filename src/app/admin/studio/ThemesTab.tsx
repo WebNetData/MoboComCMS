@@ -27,7 +27,7 @@ function readableOn(hex: string) {
  * comes from and whether it is live. Choosing, customising, installing and removing change the draft; nothing reaches
  * the site until "publish", and every publish is a version in the settings history.
  */
-export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeId, change, importTheme, customize }: {
+export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeId, change, importTheme, customize, previewable, onPreview }: {
   config: SiteConfig
   themes: ThemeManifest[]
   sectionThemeIds: readonly string[]
@@ -35,6 +35,8 @@ export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeI
   change: (value: SiteConfig) => void
   importTheme: (file?: File) => void
   customize: () => void
+  previewable: ReadonlySet<string>
+  onPreview: (id: string) => void
 }) {
   const [query, setQuery] = useState('')
   const [source, setSource] = useState<Source | ''>('')
@@ -45,13 +47,15 @@ export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeI
   const formId = useId()
   const feedback = useRef<HTMLDivElement>(null)
   // Designs an uploaded package installed belong to that package: they are removed with it, not from here.
-  const [packaged, setPackaged] = useState<Set<string> | null>(null)
+  const [packaged, setPackaged] = useState<Map<string, boolean> | null>(null)
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/admin/packages', { cache: 'no-store', signal: controller.signal })
       .then(async (res) => (res.ok ? res.json() : null))
-      .then((data: { packages?: { id: string; manifest?: { id?: string; kind?: string } }[] } | null) => {
-        if (!controller.signal.aborted && data) setPackaged(new Set((data.packages || []).filter((row) => row.manifest?.kind === 'theme').map((row) => row.manifest?.id || row.id)))
+      .then((data: { packages?: { id: string; uninstalledAt?: string | null; manifest?: { id?: string; kind?: string } }[] } | null) => {
+        if (controller.signal.aborted || !data) return
+        const packages = (data.packages ?? []).filter((row) => row.manifest?.kind === 'theme')
+        setPackaged(new Map(packages.map((row) => [row.manifest?.id || row.id, !row.uninstalledAt])))
       })
       .catch(() => {})
     return () => controller.abort()
@@ -60,7 +64,7 @@ export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeI
   const all = [...themes, ...config.themes]
   const sourceOf = (theme: ThemeManifest): Source => {
     if (themes.some((item) => item.id === theme.id)) return CODE_THEMES.has(theme.id) ? 'code' : 'bundled'
-    if (packaged?.has(theme.id)) return 'package'
+    if (packaged?.get(theme.id)) return 'package'
     return theme.id.startsWith('custom-') ? 'custom' : 'installed'
   }
   const nameOf = (id?: string) => all.find((theme) => theme.id === id)?.name || id || ''
@@ -90,7 +94,10 @@ export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeI
   }
 
   return <div className="tm-tab">
-    <div className="sa-row"><Link className="btn btn-ghost btn-sm" href="/admin/extensions/developer#developer-samples-title">راهنما و نمونه‌های ساخت قالب</Link></div>
+    <div className="sa-row">
+      {packaged && <Link className="btn btn-ghost btn-sm" href="/admin/extensions#uploaded-packages">ورود بستهٔ قالب ZIP</Link>}
+      <Link className="btn btn-ghost btn-sm" href="/admin/extensions/developer#developer-samples-title">راهنما و نمونه‌های ساخت قالب</Link>
+    </div>
     {created && config.themeId === created.id && savedThemeId !== created.id && <div ref={feedback} tabIndex={-1} role="status" className="tm-status is-pending">قالب «{created.name}» به پیش‌نویس اضافه شد.</div>}
     <div className={`tm-status${pending ? ' is-pending' : ''}`} role="status">
       <Icon name={pending ? 'sparkles' : 'check'} size={18} />
@@ -139,13 +146,17 @@ export default function ThemesTab({ config, themes, sectionThemeIds, savedThemeI
           <ul className="tm-swatches" aria-label="رنگ‌های قالب">{COLOR_KEYS.map((key) => <li key={key} title={`${COLOR_LABELS[key]}: ${colors[key]}`}><i style={{ background: colors[key] }} /><span className="sr-only">{COLOR_LABELS[key]} {colors[key]}</span></li>)}</ul>
           <div className="tm-actions">
             <button type="button" className={`btn btn-sm ${chosen ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={chosen} onClick={() => change({ ...config, themeId: theme.id })}>{chosen ? '✓ انتخاب‌شده' : 'انتخاب قالب'}</button>
+            {previewable.has(theme.id) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onPreview(theme.id)}>پیش‌نمایش</button>}
             {chosen && <button type="button" className="btn btn-ghost btn-sm" onClick={customize}>ویرایش رنگ و شکل</button>}
             {owned && <button type="button" className="btn btn-ghost btn-sm" onClick={() => download(theme)}>دریافت JSON</button>}
             {removable && <button type="button" className="btn btn-ghost btn-sm tm-remove" onClick={() => remove(theme)}>حذف</button>}
-            {from === 'package' && <Link className="btn btn-ghost btn-sm" href="/admin/extensions">مدیریت بسته ↗</Link>}
+            {from === 'package' && <>
+              <a className="btn btn-ghost btn-sm" href={`/api/admin/packages/${encodeURIComponent(theme.id)}/export`}>دریافت بستهٔ ZIP</a>
+              <Link className="btn btn-ghost btn-sm" href="/admin/extensions#uploaded-packages">مدیریت بسته ↗</Link>
+            </>}
             {from === 'code' && <button type="button" className="btn btn-ghost btn-sm" disabled={full} aria-expanded={parent === theme.id} aria-controls={parent === theme.id ? formId : undefined} onClick={() => setParent(parent === theme.id ? '' : theme.id)}>{parent === theme.id ? 'بستن فرم قالب فرزند' : 'ساخت قالب فرزند'}</button>}
           </div>
-          {parent === theme.id && <div id={formId}><ChildThemeForm parent={theme} occupied={new Set([...all.map(item => item.id), ...sectionThemeIds, ...(packaged ?? [])])} onCreate={createChild} /></div>}
+          {parent === theme.id && <div id={formId}><ChildThemeForm parent={theme} occupied={new Set([...all.map(item => item.id), ...sectionThemeIds, ...(packaged?.keys() ?? [])])} onCreate={createChild} /></div>}
         </div>
       </article>
     })}</div>

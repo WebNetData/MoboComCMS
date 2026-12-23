@@ -7,11 +7,29 @@ import type { BusinessProfile } from '@prisma/client'
 import { reviewedPurchaseProofs } from './trust-queries'
 import { reviewDigest } from './trust-content'
 import { pictureOf } from '@/modules/identity/domain/picture'
+import { itemPath } from '@/modules/content/domain/items'
 
 const publicWhere = { status: 'PUBLISHED', OR: [{ kind: { not: 'SELLER' } }, { seller: { is: { status: 'ACTIVE' } } }] }
 const pageNumber = (input: unknown) => Math.min(10000, Math.max(1, Number.isSafeInteger(Number(input)) ? Number(input) : 1))
-async function on() { if (!await isModuleEnabled('businesses') || !await isModuleEnabled('reviews')) throw new BusinessError('این بخش فعال نیست', 404) }
+const businessesAvailable = async () => await isModuleEnabled('businesses') && await isModuleEnabled('reviews')
+async function on() { if (!await businessesAvailable()) throw new BusinessError('این بخش فعال نیست', 404) }
 export type BusinessCard = Pick<BusinessProfile, 'id' | 'slug' | 'name' | 'kind' | 'domain' | 'website' | 'category' | 'description'> & { average: number | null; reviewCount: number }
+
+export async function businessSitemapRows(limit: number) {
+  if (!await businessesAvailable()) return []
+  const rows = await db.businessProfile.findMany({
+    where: publicWhere, select: { id: true, slug: true, updatedAt: true },
+    orderBy: { id: 'asc' }, take: limit,
+  })
+  return rows.map(row => ({ path: itemPath('business', row), updatedAt: row.updatedAt }))
+}
+
+export async function nextBusinessSitemapRow(after: number) {
+  if (!await businessesAvailable()) return null
+  const row = await db.businessProfile.findFirst({ where: { ...publicWhere, id: { gt: after } },
+    select: { id: true, slug: true }, orderBy: { id: 'asc' } })
+  return row ? { id: row.id, path: itemPath('business', row) } : null
+}
 
 export async function businessDirectory(input: { q?: unknown; category?: unknown; kind?: unknown; page?: unknown }) {
   await on()

@@ -1,10 +1,11 @@
 // Domains: the price list of extensions, search, ordering through checkout, staff registration at the registry,
 // renewal, name servers and the yearly lifecycle. Until a registrar driver exists, registry work is a staff task.
 import { domainToASCII, domainToUnicode } from 'node:url'
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { getModuleSettings, isModuleEnabled } from '@/extensions/server/modules'
-import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { createInboxEvent, type InboxEvent } from '@/modules/notifications/server/inbox'
 import { encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { moveWallet } from '@/modules/wallet/server/wallet'
 import { legacyNumber, normalizeCurrency } from '@/shared/money'
@@ -16,12 +17,25 @@ import {
 import { checkDomain } from '@/modules/hosting/server/domain-check'
 import { HostingRefusal } from '@/modules/hosting/server/services'
 import { assertNoCloudOperation,cloudManaged,queueDomainOperation } from '@/modules/hosting/server/cloud-operations'
+import { completeNameserverRequest, currentNameserverRequest, domainDnsState, waitingNameserver, withDomainLock } from '@/modules/hosting/server/domain-nameservers'
+import { pendingDnsRecordRequests, presentDnsRecordAction } from '@/modules/hosting/server/domain-dns-records'
+import { DNS_RECORD_ACTION } from '@/modules/hosting/domain/dns-records'
+import { walletRenewalFailureActionPrefix, walletRenewalFailureDetail } from '@/modules/hosting/domain/service-history'
+import { renewalWalletReasonLabels } from '@/modules/hosting/domain/workspace'
+import { canQueueNameservers, registrationProof } from '@/modules/hosting/server/cloud-operations/domain-nameserver-intents'
+import { transaction as cloudTransaction } from '@/modules/hosting/server/cloud-operations/common'
+export { requestNameservers } from '@/modules/hosting/server/domain-nameservers'
 
 const parseMeta = (value: string): Record<string, unknown> => { try { return JSON.parse(value || '{}') } catch { return {} } }
 const parseList = (value: string): string[] => { try { const list = JSON.parse(value); return Array.isArray(list) ? list.map(String) : [] } catch { return [] } }
 const unicode = (name: string) => domainToUnicode(name) || name
-const notify = (userId: number, domainId: number, key: string, titleFa: string, bodyFa: string) =>
-  createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `domain:${domainId}:${key}`, titleFa, titleEn: titleFa, bodyFa, bodyEn: bodyFa, href: `/dashboard/domains/${domainId}` })
+const domainDateEn = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Asia/Tehran' })
+type DomainNotice = Required<Pick<InboxEvent, 'titleFa' | 'titleEn' | 'bodyFa' | 'bodyEn'>>
+const createDomainNotice = (userId: number, domainId: number, key: string, copy: DomainNotice, tx?: Prisma.TransactionClient) =>
+  createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `domain:${domainId}:${key}`, ...copy, href: `/dashboard/domains/${domainId}` }, tx)
+
+const notify = (userId: number, domainId: number, key: string, copy: DomainNotice) =>
+  createDomainNotice(userId, domainId, key, copy)
     .then(() => 1).catch((error) => { logEvent('error', 'domain.notify_failed', { domainId, key, error }); return 0 })
 
 /** Any script in, ASCII (punycode) out: «فروشگاه.ایران» works as well as shop.ir. */
@@ -174,15 +188,20 @@ export async function fulfillDomainOrder(orderId: number) {
       }
     }
   }
-  await notify(order.userId, domain.id, 'received', 'سفارش دامنه ثبت شد', `${unicode(domain.name)} در حال ${domain.kind === 'TRANSFER' ? 'انتقال' : 'ثبت'} است. پس از تکمیل اطلاع می‌دهیم.`)
+  await notify(order.userId, domain.id, 'received', {
+    titleFa: 'سفارش دامنه ثبت شد',
+    titleEn: 'Domain order received',
+    bodyFa: `${unicode(domain.name)} در حال ${domain.kind === 'TRANSFER' ? 'انتقال' : 'ثبت'} است. پس از تکمیل اطلاع می‌دهیم.`,
+    bodyEn: `The ${domain.kind === 'TRANSFER' ? 'transfer' : 'registration'} of ${unicode(domain.name)} is in progress. We'll let you know when it's complete.`,
+  })
   const registrar=(await db.domainTld.findUnique({where:{id:domain.tldId}}))?.registrarId
   if(domain.kind==='REGISTER'&&await cloudManaged(registrar||null))await queueDomainOperation(domain.id,orderId,'REGISTER')
   return domain.id
 }
 
-async function refundOrder(orderId: number, userId: number, reason: string) {
-  const order = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { totalMinor: true, currency: true, invoice: { select: { id: true } } } })
-  const refund = await moveWallet({ userId, amount: legacyNumber(order.totalMinor, normalizeCurrency(order.currency)), currency: order.currency, type: 'REFUND', description: reason, orderId, invoiceId: order.invoice?.id ?? null, idempotencyKey: `domain-refund:${orderId}` })
+async function refundOrder(orderId: number, userId: number, reason: string, tx?: Prisma.TransactionClient) {
+  const order = await (tx ?? db).order.findUniqueOrThrow({ where: { id: orderId, userId }, select: { totalMinor: true, currency: true, invoice: { select: { id: true } } } })
+  const refund = await moveWallet({ userId, amount: legacyNumber(order.totalMinor, normalizeCurrency(order.currency)), currency: order.currency, type: 'REFUND', description: reason, orderId, invoiceId: order.invoice?.id ?? null, idempotencyKey: `domain-refund:${orderId}` }, tx)
   if (!refund.ok) throw new Error(`domain refund failed: ${refund.message || ''}`)
 }
 
@@ -197,65 +216,116 @@ export async function adminDomains(filter: { status?: string; q?: string; page?:
     ...(q ? { OR: [{ name: { contains: q } }, { user: { email: { contains: q, mode: 'insensitive' as const } } }, { handle: { contains: q } }] } : {}),
   }
   const [rows, total, tasks] = await Promise.all([
-    db.domain.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * take, take, include: { user: { select: { email: true, name: true } }, actions: { orderBy: { id: 'desc' }, take: 10 } } }),
+    db.domain.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * take, take, include: {
+      user: { select: { email: true, name: true } }, actions: { orderBy: { id: 'desc' }, take: 10 },
+      tld: { include: { registrar: true } }, cloudOperations: registrationProof,
+    } }),
     db.domain.count({ where }),
     db.domainAction.count({ where: { status: 'WAITING' } }),
   ])
-  return { page, pages: Math.max(1, Math.ceil(total / take)), total, tasks, domains: rows.map(({ renewMinor, authCode, nameservers, ...row }) => ({ ...row, display: unicode(row.name), renewMinor: renewMinor.toString(), hasAuthCode: Boolean(authCode), nameservers: parseList(nameservers) })) }
+  const [pending, pendingRecords] = await Promise.all([db.domainAction.findMany({
+    where: { domainId: { in: rows.map(row => row.id) }, ...waitingNameserver },
+    select: { domainId: true, id: true, nameserverTarget: true, createdAt: true, nameserverOperation: { select: { id: true, status: true } } },
+    orderBy: { id: 'asc' },
+  }), pendingDnsRecordRequests(rows)])
+  const byDomain = new Map(pending.map(action => [action.domainId, action]))
+  return { page, pages: Math.max(1, Math.ceil(total / take)), total, tasks, domains: rows.map(({ renewMinor, authCode, nameservers, nameserversUncertain, tld, cloudOperations, ...row }) => ({
+    ...row, display: unicode(row.name), renewMinor: renewMinor.toString(), hasAuthCode: Boolean(authCode), nameservers: parseList(nameservers),
+    actions: row.actions.map(action => ({ ...action, ...presentDnsRecordAction(action, row.name) })),
+    pendingDnsRecord: pendingRecords.get(row.id) ?? null,
+    dns: domainDnsState({ nameservers, nameserversUncertain }, byDomain.get(row.id) ?? null),
+    nameserverAutomation: byDomain.get(row.id)?.nameserverOperation ?? null,
+    canQueueNameservers: byDomain.has(row.id) && canQueueNameservers(row, tld.registrar, cloudOperations[0] ?? null),
+    canObserveDnsRecord: pendingRecords.has(row.id) && canQueueNameservers(row, tld.registrar, cloudOperations[0] ?? null),
+  })) }
 }
 
 /** Staff finished the registration or transfer at the registry: the domain is active until the given date. */
 export async function completeDomainRegistration(domainId: number, input: { expiresAt?: unknown; nameservers?: unknown }, actorId: number) {
-  await assertNoCloudOperation(undefined,domainId)
-  const domain = await db.domain.findUnique({ where: { id: domainId } })
-  if (!domain) throw new HostingRefusal('دامنه پیدا نشد', 404)
-  if (domain.status !== 'PENDING') throw new HostingRefusal('این دامنه در انتظار ثبت نیست', 409)
   const now = new Date()
-  const given = input.expiresAt ? new Date(String(input.expiresAt)) : null
-  if (given && (Number.isNaN(given.getTime()) || given <= now)) throw new HostingRefusal('تاریخ انقضا باید در آینده باشد')
-  const expiresAt = given || renewedExpiry(now, domain.years)
-  const nameservers = input.nameservers ? normalizeNameservers(input.nameservers) : null
-  const claimed = await db.domain.updateMany({ where: { id: domain.id, status: 'PENDING' }, data: { status: 'ACTIVE', registeredAt: now, expiresAt, ...(nameservers ? { nameservers: JSON.stringify(nameservers) } : {}), authCode: '' } })
-  if (claimed.count !== 1) throw new HostingRefusal('وضعیت دامنه همزمان تغییر کرد', 409)
-  await db.domainAction.updateMany({ where: { domainId: domain.id, kind: { in: ['REGISTER', 'TRANSFER'] }, status: 'WAITING' }, data: { status: 'DONE', actorId, finishedAt: now } })
-  await notify(domain.userId, domain.id, 'active', 'دامنهٔ شما فعال شد', `${unicode(domain.name)} ثبت شد و تا ${new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'long', timeZone: 'Asia/Tehran' }).format(expiresAt)} اعتبار دارد.`)
+  const { domain, expiresAt } = await cloudTransaction(async tx => {
+    await assertNoCloudOperation(undefined, domainId, tx)
+    const domain = await tx.domain.findUnique({ where: { id: domainId } })
+    if (!domain) throw new HostingRefusal('دامنه پیدا نشد', 404)
+    if (domain.status !== 'PENDING') throw new HostingRefusal('این دامنه در انتظار ثبت نیست', 409)
+    const given = input.expiresAt ? new Date(String(input.expiresAt)) : null
+    if (given && (Number.isNaN(given.getTime()) || given <= now)) throw new HostingRefusal('تاریخ انقضا باید در آینده باشد')
+    const expiresAt = given || renewedExpiry(now, domain.years)
+    const nameservers = input.nameservers ? normalizeNameservers(input.nameservers) : null
+    const claimed = await tx.domain.updateMany({
+      where: { id: domain.id, status: 'PENDING' },
+      data: { status: 'ACTIVE', registeredAt: now, expiresAt, ...(nameservers ? { nameservers: JSON.stringify(nameservers) } : {}), authCode: '' },
+    })
+    if (claimed.count !== 1) throw new HostingRefusal('وضعیت دامنه همزمان تغییر کرد', 409)
+    await tx.domainAction.updateMany({
+      where: { domainId: domain.id, kind: { in: ['REGISTER', 'TRANSFER'] }, status: 'WAITING' },
+      data: { status: 'DONE', actorId, finishedAt: now },
+    })
+    return { domain, expiresAt }
+  })
+  await notify(domain.userId, domain.id, 'active', {
+    titleFa: 'دامنهٔ شما فعال شد',
+    titleEn: 'Your domain is active',
+    bodyFa: `${unicode(domain.name)} ثبت شد و تا ${new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'long', timeZone: 'Asia/Tehran' }).format(expiresAt)} اعتبار دارد.`,
+    bodyEn: `${unicode(domain.name)} is active and valid until ${domainDateEn.format(expiresAt)}.`,
+  })
   return { id: domain.id, expiresAt }
 }
 
 /** Staff could not register it (taken, refused by the registry): the order is cancelled and the money returned. */
 export async function cancelDomainOrder(domainId: number, reason: string, actorId: number) {
-  await assertNoCloudOperation(undefined,domainId)
-  const domain = await db.domain.findUnique({ where: { id: domainId } })
-  if (!domain) throw new HostingRefusal('دامنه پیدا نشد', 404)
-  if (domain.status !== 'PENDING') throw new HostingRefusal('فقط سفارشی که هنوز ثبت نشده لغو می‌شود', 409)
-  const claimed = await db.domain.updateMany({ where: { id: domain.id, status: 'PENDING' }, data: { status: 'CANCELLED', authCode: '' } })
-  if (claimed.count !== 1) throw new HostingRefusal('وضعیت دامنه همزمان تغییر کرد', 409)
-  if (domain.orderId) await refundOrder(domain.orderId, domain.userId, `برگشت سفارش دامنهٔ ${unicode(domain.name)}`)
   const text = String(reason || '').trim().slice(0, 300)
-  await db.domainAction.updateMany({ where: { domainId: domain.id, status: 'WAITING' }, data: { status: 'DONE', finishedAt: new Date() } })
-  await db.domainAction.create({ data: { domainId: domain.id, actorId, actor: 'STAFF', kind: 'CANCEL', detail: text || 'ثبت نشد', finishedAt: new Date() } })
-  await notify(domain.userId, domain.id, 'cancelled', 'سفارش دامنه لغو شد', `${unicode(domain.name)} ثبت نشد${text ? `: ${text}` : ''}. مبلغ به کیف پول شما برگشت.`)
+  const finishedAt = new Date()
+  const domain = await cloudTransaction(async tx => {
+    await assertNoCloudOperation(undefined, domainId, tx)
+    const domain = await tx.domain.findUnique({ where: { id: domainId } })
+    if (!domain) throw new HostingRefusal('دامنه پیدا نشد', 404)
+    if (domain.status !== 'PENDING') throw new HostingRefusal('فقط سفارشی که هنوز ثبت نشده لغو می‌شود', 409)
+    const claimed = await tx.domain.updateMany({ where: { id: domain.id, status: 'PENDING' }, data: { status: 'CANCELLED', authCode: '' } })
+    if (claimed.count !== 1) throw new HostingRefusal('وضعیت دامنه همزمان تغییر کرد', 409)
+    if (domain.orderId) await refundOrder(domain.orderId, domain.userId, `برگشت سفارش دامنهٔ ${unicode(domain.name)}`, tx)
+    await tx.domainAction.updateMany({ where: { domainId: domain.id, status: 'WAITING' }, data: { status: 'FAILED', finishedAt } })
+    await tx.domainAction.create({ data: { domainId: domain.id, actorId, actor: 'STAFF', kind: 'CANCEL', detail: text || 'ثبت نشد', finishedAt } })
+    return domain
+  })
+  await notify(domain.userId, domain.id, 'cancelled', {
+    titleFa: 'سفارش دامنه لغو شد',
+    titleEn: 'Domain order canceled',
+    bodyFa: `${unicode(domain.name)} ثبت نشد${text ? `: ${text}` : ''}. مبلغ به کیف پول شما برگشت.`,
+    bodyEn: `The order for ${unicode(domain.name)} was canceled. The amount was returned to your wallet. View the domain details for more information.`,
+  })
   return { id: domain.id }
 }
 
 /** A registry task (renewal, name servers, transfer code) done by staff. */
-export async function completeDomainTask(actionId: number, actorId: number, note = '') {
+export async function completeDomainTask(
+  actionId: number, actorId: number, note = '', audit?: (tx: Prisma.TransactionClient) => Promise<unknown>,
+) {
   const action = await db.domainAction.findUnique({ where: { id: actionId }, include: { domain: { select: { id: true, userId: true, name: true } } } })
   if (!action || !['RENEW', 'NAMESERVERS', 'AUTHCODE'].includes(action.kind)) throw new HostingRefusal('کار پیدا نشد', 404)
-  await assertNoCloudOperation(undefined,action.domainId)
-  const done = await db.domainAction.updateMany({ where: { id: action.id, status: 'WAITING' }, data: { status: 'DONE', actorId, finishedAt: new Date() } })
-  if (done.count !== 1) throw new HostingRefusal('این کار قبلاً انجام شده است', 409)
+  if (action.kind === 'NAMESERVERS') return completeNameserverRequest(action.id, action.domainId, actorId, note, audit)
   const text = String(note || '').trim().slice(0, 500)
-  if (text) await db.domainAction.create({ data: { domainId: action.domainId, actorId, actor: 'STAFF', kind: 'NOTE', detail: text, finishedAt: new Date() } })
-  await notify(action.domain.userId, action.domainId, `task:${action.id}`, 'درخواست دامنه انجام شد', `${action.detail} برای ${unicode(action.domain.name)} انجام شد.${text ? ` ${text}` : ''}`)
+  await db.$transaction(async tx => {
+    await assertNoCloudOperation(undefined, action.domainId, tx)
+    const done = await tx.domainAction.updateMany({ where: { id: action.id, status: 'WAITING' }, data: { status: 'DONE', actorId, finishedAt: new Date() } })
+    if (done.count !== 1) throw new HostingRefusal('این کار قبلاً انجام شده است', 409)
+    if (text) await tx.domainAction.create({ data: { domainId: action.domainId, actorId, actor: 'STAFF', kind: 'NOTE', detail: text, finishedAt: new Date() } })
+    if (audit) await audit(tx)
+    await createDomainNotice(action.domain.userId, action.domainId, `task:${action.id}`, {
+      titleFa: 'درخواست دامنه انجام شد',
+      titleEn: 'Domain request completed',
+      bodyFa: `${action.detail} برای ${unicode(action.domain.name)} انجام شد.${text ? ` ${text}` : ''}`,
+      bodyEn: `Your request for ${unicode(action.domain.name)} has been completed. View the domain details for more information.`,
+    }, tx)
+  })
   return { id: action.id }
 }
 
 // ============ Renewal ============
 
-export async function domainRenewQuote(userId: number, domainId: number, yearsInput: unknown) {
-  await assertNoCloudOperation(undefined,domainId)
-  const domain = await db.domain.findFirst({ where: { id: domainId, userId }, include: { tld: { select: { years: true } } } })
+export async function domainRenewQuote(userId: number, domainId: number, yearsInput: unknown, reader: Pick<Prisma.TransactionClient, 'domain' | 'hostingOperation'> = db) {
+  await assertNoCloudOperation(undefined, domainId, reader)
+  const domain = await reader.domain.findFirst({ where: { id: domainId, userId }, include: { tld: { select: { years: true } } } })
   if (!domain) throw new HostingRefusal('دامنه پیدا نشد', 404, 'DOMAIN_NOT_FOUND')
   if (!['ACTIVE', 'EXPIRED'].includes(domain.status) || !domain.expiresAt) throw new HostingRefusal('این دامنه قابل تمدید نیست', 409, 'DOMAIN_NOT_RENEWABLE')
   const years = Math.trunc(Number(yearsInput))
@@ -263,6 +333,26 @@ export async function domainRenewQuote(userId: number, domainId: number, yearsIn
   return {
     currency: domain.currency, amountMinor: domain.renewMinor * BigInt(years), label: `تمدید دامنهٔ ${unicode(domain.name)} · ${years.toLocaleString('fa-IR')} سال`,
     meta: { kind: 'domain-renewal', domainId: domain.id, years, expiresAt: domain.expiresAt.toISOString(), productName: unicode(domain.name), contentPath: `/dashboard/domains/${domain.id}` },
+  }
+}
+
+async function lockRenewalDomain(tx: Prisma.TransactionClient, userId: number, domainId: number) {
+  if (!process.env.DATABASE_URL?.startsWith('file:')) {
+    await tx.$queryRaw`SELECT id FROM "Domain" WHERE id = ${domainId} AND "userId" = ${userId} FOR UPDATE`
+  }
+}
+
+/** Recheck the scheduled term and its consent inside the transaction that pays for it. */
+export async function claimAutomaticDomainRenewal(tx: Prisma.TransactionClient, userId: number, domainId: number, years: unknown, term: string, priceMinor: bigint, currency: string) {
+  if (!await isModuleEnabled('hosting', tx)) throw new HostingRefusal('تمدید دامنه غیرفعال است', 403, 'HOSTING_DISABLED')
+  await lockRenewalDomain(tx, userId, domainId)
+  const consent = await tx.domain.findFirst({
+    where: { id: domainId, userId, autoRenew: true, expiresAt: new Date(term) }, select: { id: true },
+  })
+  if (!consent) throw new HostingRefusal('تمدید خودکار خاموش شده یا انقضای دامنه تغییر کرده است.', 409, 'AUTOMATIC_RENEWAL_CHANGED')
+  const quote = await domainRenewQuote(userId, domainId, years, tx)
+  if (quote.amountMinor !== priceMinor || normalizeCurrency(quote.currency) !== currency) {
+    throw new HostingRefusal('مبلغ تمدید دامنه تغییر کرده است.', 409, 'AUTOMATIC_RENEWAL_CHANGED')
   }
 }
 
@@ -277,9 +367,22 @@ export async function applyDomainRenewal(orderId: number) {
   const domain = await db.domain.findUnique({ where: { id: Number(meta.domainId) } })
   if (!domain || domain.userId !== order.userId) throw new Error('domain of a renewal is missing or not the buyer\'s')
   if (domain.status === 'CANCELLED' || !domain.expiresAt) {
-    await refundOrder(order.id, order.userId, `برگشت تمدید ${unicode(domain.name)}`)
-    await db.domainAction.create({ data: { domainId: domain.id, actor: 'SYSTEM', kind: 'RENEW', status: 'FAILED', idempotencyKey: key, detail: 'دامنه فعال نبود؛ مبلغ برگشت', finishedAt: new Date() } })
-    return { refunded: true }
+    const userId = domain.userId
+    return db.$transaction(async tx => {
+      await lockRenewalDomain(tx, userId, domain.id)
+      if (await tx.domainAction.findUnique({ where: { idempotencyKey: key } })) return { repeated: true }
+      const current = await tx.domain.findFirst({
+        where: { id: domain.id, userId }, select: { status: true, expiresAt: true, name: true },
+      })
+      if (!current || (current.status !== 'CANCELLED' && current.expiresAt)) {
+        throw new Error('domain changed before renewal refund; retry')
+      }
+      await refundOrder(order.id, userId, `برگشت تمدید ${unicode(current.name)}`, tx)
+      await tx.domainAction.create({
+        data: { domainId: domain.id, actor: 'SYSTEM', kind: 'RENEW', status: 'FAILED', idempotencyKey: key, detail: 'دامنه فعال نبود؛ مبلغ برگشت', finishedAt: new Date() },
+      })
+      return { refunded: true }
+    })
   }
   const years = Number(meta.years) || 1
   const registrar=(await db.domainTld.findUnique({where:{id:domain.tldId}}))?.registrarId
@@ -287,14 +390,35 @@ export async function applyDomainRenewal(orderId: number) {
     await queueDomainOperation(domain.id,order.id,'RENEW')
     return {pending:true}
   }
-  const expiresAt = renewedExpiry(domain.expiresAt, years)
-  await db.$transaction(async (tx) => {
-    await tx.domainAction.create({ data: { domainId: domain.id, actorId: order.userId, actor: 'CUSTOMER', kind: 'RENEW', status: 'WAITING', idempotencyKey: key, detail: `تمدید ${years.toLocaleString('fa-IR')} ساله در رجیستری` } })
-    const moved = await tx.domain.updateMany({ where: { id: domain.id, expiresAt: domain.expiresAt }, data: { expiresAt, status: 'ACTIVE' } })
+  const userId = domain.userId
+  return db.$transaction(async tx => {
+    await lockRenewalDomain(tx, userId, domain.id)
+    if (await tx.domainAction.findUnique({ where: { idempotencyKey: key } })) return { repeated: true }
+    const current = await tx.domain.findFirst({
+      where: { id: domain.id, userId, status: { in: ['ACTIVE', 'EXPIRED'] } },
+      select: { expiresAt: true, status: true, name: true },
+    })
+    if (!current?.expiresAt) throw new Error('domain changed during renewal; retry')
+    const expiresAt = renewedExpiry(current.expiresAt, years)
+    const moved = await tx.domain.updateMany({
+      where: { id: domain.id, userId, status: current.status, expiresAt: current.expiresAt },
+      data: { expiresAt, status: 'ACTIVE' },
+    })
     if (moved.count !== 1) throw new Error('domain changed during renewal; retry')
+    await tx.domainAction.create({
+      data: { domainId: domain.id, actorId: userId, actor: 'CUSTOMER', kind: 'RENEW', status: 'WAITING',
+        idempotencyKey: key, detail: `تمدید ${years.toLocaleString('fa-IR')} ساله در رجیستری` },
+    })
+    const name = unicode(current.name)
+    const dateFa = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'long', timeZone: 'Asia/Tehran' }).format(expiresAt)
+    await createDomainNotice(userId, domain.id, `renewed:${order.id}`, {
+      titleFa: 'تمدید دامنه در انتظار ثبت است',
+      titleEn: 'Domain renewal is pending registry confirmation',
+      bodyFa: `سررسید ${name} در موبوکام تا ${dateFa} به‌روزرسانی شد. ثبت تمدید در رجیستری در انتظار تأیید است.`,
+      bodyEn: `The local expiry for ${name} is now ${domainDateEn.format(expiresAt)}. Registry renewal is awaiting confirmation.`,
+    }, tx)
+    return { expiresAt }
   })
-  await notify(order.userId, domain.id, `renewed:${order.id}`, 'دامنهٔ شما تمدید شد', `${unicode(domain.name)} تا ${new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'long', timeZone: 'Asia/Tehran' }).format(expiresAt)} تمدید شد.`)
-  return { expiresAt }
 }
 
 export async function domainOrdersWithoutDelivery(limit = 20) {
@@ -320,37 +444,37 @@ export async function memberDomains(userId: number) {
 export async function memberDomain(userId: number, domainId: number) {
   const row = await db.domain.findFirst({ where: { id: domainId, userId }, include: { tld: { select: { suffix: true, years: true, needsHandle: true } }, actions: { orderBy: { id: 'desc' }, take: 20 } } })
   if (!row) return null
-  const { authCode: _authCode, renewMinor, nameservers, actions, tld, ...domain } = row
+  const { authCode: _authCode, renewMinor, nameservers, nameserversUncertain, actions, tld, ...domain } = row
+  const [nameserverRequest, pendingRecords, pendingAuthCode] = await Promise.all([
+    currentNameserverRequest(domainId), pendingDnsRecordRequests([row], userId),
+    db.domainAction.findFirst({ where: { domainId, domain: { userId }, kind: 'AUTHCODE', status: 'WAITING' }, select: { id: true } }),
+  ])
   return {
     ...domain, display: unicode(domain.name), renewMinor: renewMinor.toString(), nameservers: parseList(nameservers), suffix: tld.suffix, yearOptions: parseYears(tld.years),
-    actions: actions.map((action) => ({ id: action.id, kind: action.kind, status: action.status, actor: action.actor, detail: action.detail, createdAt: action.createdAt })),
+    dns: domainDnsState({ nameservers, nameserversUncertain }, nameserverRequest),
+    pendingDnsRecord: pendingRecords.get(domainId) ?? null,
+    pendingAuthCode: Boolean(pendingAuthCode),
+    actions: actions.filter(action => action.kind !== DNS_RECORD_ACTION || action.actorId === userId)
+      .map((action) => ({ id: action.id, kind: action.kind, status: action.status, actor: action.actor, createdAt: action.createdAt, ...presentDnsRecordAction(action, domain.name) })),
   }
 }
 
-async function ownLive(userId: number, domainId: number) {
-  const domain = await db.domain.findFirst({ where: { id: domainId, userId } })
+async function ownLive(userId: number, domainId: number, reader: Pick<Prisma.TransactionClient, 'domain'> = db) {
+  const domain = await reader.domain.findFirst({ where: { id: domainId, userId } })
   if (!domain) throw new HostingRefusal('دامنه پیدا نشد', 404)
   if (!['ACTIVE', 'EXPIRED'].includes(domain.status)) throw new HostingRefusal('این دامنه هنوز فعال نشده است', 409)
   return domain
 }
 
 export async function setDomainAutoRenew(userId: number, domainId: number, on: boolean) {
-  const domain = await ownLive(userId, domainId)
-  await db.domain.update({ where: { id: domain.id }, data: { autoRenew: on } })
-  await db.domainAction.create({ data: { domainId: domain.id, actorId: userId, actor: 'CUSTOMER', kind: 'NOTE', detail: on ? 'تمدید خودکار از کیف پول روشن شد' : 'تمدید خودکار خاموش شد', finishedAt: new Date() } })
-  return { autoRenew: on }
-}
-
-/** The customer's name servers are stored at once and handed to staff to set at the registry. */
-export async function requestNameservers(userId: number, domainId: number, list: unknown) {
-  const domain = await ownLive(userId, domainId)
-  const nameservers = normalizeNameservers(list)
-  await db.$transaction([
-    db.domain.update({ where: { id: domain.id }, data: { nameservers: JSON.stringify(nameservers) } }),
-    db.domainAction.updateMany({ where: { domainId: domain.id, kind: 'NAMESERVERS', status: 'WAITING' }, data: { status: 'DONE', finishedAt: new Date(), detail: 'جایگزین با درخواست تازه' } }),
-    db.domainAction.create({ data: { domainId: domain.id, actorId: userId, actor: 'CUSTOMER', kind: 'NAMESERVERS', status: 'WAITING', detail: `تغییر نیم‌سرورها: ${nameservers.join('، ')}` } }),
-  ])
-  return { nameservers }
+  return withDomainLock(domainId, async tx => {
+    const domain = await ownLive(userId, domainId, tx)
+    if (domain.autoRenew === on) return { autoRenew: on }
+    const changed = await tx.domain.updateMany({ where: { id: domainId, userId, status: domain.status, autoRenew: domain.autoRenew }, data: { autoRenew: on } })
+    if (changed.count !== 1) throw new HostingRefusal('وضعیت دامنه تغییر کرد. صفحه را تازه کنید.', 409)
+    await tx.domainAction.create({ data: { domainId, actorId: userId, actor: 'CUSTOMER', kind: 'NOTE', detail: on ? 'تمدید خودکار از کیف پول روشن شد' : 'تمدید خودکار خاموش شد', finishedAt: new Date() } })
+    return { autoRenew: on }
+  })
 }
 
 /** A transfer-out code, at most once a day; staff send it after checking the request. */
@@ -367,6 +491,39 @@ export async function requestAuthCode(userId: number, domainId: number) {
 
 // ============ Scheduled ============
 
+async function recordAutomaticDomainRenewalFailure(domain: { id: number; userId: number; expiresAt: Date }, insufficient: boolean) {
+  await db.$transaction(async tx => {
+    await lockRenewalDomain(tx, domain.userId, domain.id)
+    const current = await tx.domain.findFirst({
+      where: { id: domain.id, userId: domain.userId, expiresAt: domain.expiresAt, autoRenew: true, status: { in: ['ACTIVE', 'EXPIRED'] } },
+      select: { name: true },
+    })
+    if (!current) return
+
+    const term = domain.expiresAt.toISOString()
+    const name = unicode(current.name)
+    const notice = await createInboxEvent({
+      userId: domain.userId, kind: 'HOSTING', dedupeKey: `domain:${domain.id}:renew-failed:${term}`,
+      href: `/dashboard/domains/${domain.id}`,
+      titleFa: 'تمدید خودکار دامنه انجام نشد',
+      titleEn: 'Automatic domain renewal failed',
+      bodyFa: `${name}: ${insufficient ? renewalWalletReasonLabels.balance : renewalWalletReasonLabels.payment} کیف پول را شارژ کنید یا دستی تمدید کنید.`,
+      bodyEn: insufficient
+        ? `${name} could not be renewed automatically because your wallet balance was too low. Add funds or renew manually.`
+        : `${name} could not be renewed automatically. Check your wallet balance or renew manually.`,
+    }, tx)
+    const idempotencyKey = walletRenewalFailureActionPrefix(domain.id) + term
+    await tx.domainAction.upsert({
+      where: { idempotencyKey },
+      create: {
+        domainId: domain.id, kind: 'RENEW', actor: 'SYSTEM', status: 'FAILED', idempotencyKey,
+        detail: walletRenewalFailureDetail, createdAt: notice.createdAt, finishedAt: notice.createdAt,
+      },
+      update: {},
+    })
+  })
+}
+
 /** Reminders, wallet renewal from three days before expiry, and EXPIRED after it. Hourly; repeats safely. */
 export async function runDomainLifecycle(now = new Date()) {
   const counters = { checked: 0, reminded: 0, renewed: 0, expired: 0, failed: 0 }
@@ -380,19 +537,41 @@ export async function runDomainLifecycle(now = new Date()) {
       const step = domainStep(row, now, settings)
       if (!step || !row.expiresAt) continue
       const stamp = row.expiresAt.toISOString()
-      if (step.kind === 'remind') counters.reminded += await notify(row.userId, row.id, `due:${step.days}:${stamp}`, 'زمان تمدید دامنه نزدیک است', `${step.days.toLocaleString('fa-IR')} روز تا انقضای ${unicode(row.name)} مانده است.${row.autoRenew ? ' از کیف پول تمدید می‌شود؛ موجودی را بررسی کنید.' : ''}`)
+      if (step.kind === 'remind') counters.reminded += await notify(row.userId, row.id, `due:${step.days}:${stamp}`, {
+        titleFa: 'زمان تمدید دامنه نزدیک است',
+        titleEn: 'Domain renewal is due soon',
+        bodyFa: `${step.days.toLocaleString('fa-IR')} روز تا انقضای ${unicode(row.name)} مانده است.${row.autoRenew ? ' از کیف پول تمدید می‌شود؛ موجودی را بررسی کنید.' : ''}`,
+        bodyEn: `${unicode(row.name)} expires in ${step.days} ${step.days === 1 ? 'day' : 'days'}.${row.autoRenew ? ' Check your wallet balance for automatic renewal.' : ''}`,
+      })
       else if (step.kind === 'expire') {
-        const moved = await db.domain.updateMany({ where: { id: row.id, status: 'ACTIVE', expiresAt: row.expiresAt }, data: { status: 'EXPIRED' } })
-        if (moved.count !== 1) continue
-        await db.domainAction.create({ data: { domainId: row.id, actor: 'SYSTEM', kind: 'EXPIRE', detail: 'اعتبار دامنه تمام شد', finishedAt: now } })
-        counters.expired++
-        await notify(row.userId, row.id, `expired:${stamp}`, 'دامنهٔ شما منقضی شد', `${unicode(row.name)} منقضی شد. هرچه زودتر تمدید کنید تا از دست نرود.`)
+        const expired = await db.$transaction(async tx => {
+          const moved = await tx.domain.updateMany({
+            where: { id: row.id, userId: row.userId, status: 'ACTIVE', expiresAt: row.expiresAt },
+            data: { status: 'EXPIRED' },
+          })
+          if (moved.count !== 1) return false
+          await tx.domainAction.create({
+            data: { domainId: row.id, actor: 'SYSTEM', kind: 'EXPIRE', detail: 'اعتبار دامنه تمام شد', finishedAt: now },
+          })
+          await createDomainNotice(row.userId, row.id, `expired:${stamp}`, {
+            titleFa: 'دامنهٔ شما منقضی شد',
+            titleEn: 'Your domain has expired',
+            bodyFa: `${unicode(row.name)} منقضی شد. هرچه زودتر تمدید کنید تا از دست نرود.`,
+            bodyEn: `${unicode(row.name)} has expired. Renew it as soon as possible to avoid losing it.`,
+          }, tx)
+          return true
+        })
+        counters.expired += Number(expired)
       } else if (step.kind === 'renew') {
         const { executeCheckout } = await import('@/modules/checkout/server/checkout')
         const { getSettings } = await import('@/modules/settings/server')
-        const outcome = await executeCheckout({ userId: row.userId, domainRenew: { domainId: row.id, years: 1 }, payWith: 'wallet', idempotencyKey: `domain-renew-${row.id}-${row.expiresAt.getTime()}`, siteUrl: (await getSettings()).siteUrl || process.env.NEXTAUTH_URL || '' })
-        if (outcome.ok) counters.renewed++
-        else await notify(row.userId, row.id, `renew-failed:${stamp}`, 'تمدید خودکار دامنه انجام نشد', `${unicode(row.name)}: ${outcome.code === 'INSUFFICIENT_FUNDS' ? 'موجودی کیف پول کافی نبود.' : outcome.message} کیف پول را شارژ کنید یا دستی تمدید کنید.`)
+        const outcome = await executeCheckout({ userId: row.userId, domainRenew: { domainId: row.id, years: 1 }, payWith: 'wallet',
+          idempotencyKey: `domain-renew-${row.id}-${row.expiresAt.getTime()}`,
+          siteUrl: (await getSettings()).siteUrl || process.env.NEXTAUTH_URL || '' }, { automaticRenewalTerm: stamp })
+        if (outcome.ok) counters.renewed += Number(outcome.data.paid === true)
+        else if (outcome.code !== 'AUTOMATIC_RENEWAL_CHANGED') {
+          await recordAutomaticDomainRenewalFailure({ id: row.id, userId: row.userId, expiresAt: row.expiresAt }, outcome.code === 'INSUFFICIENT_FUNDS')
+        }
       }
     } catch (error) {
       counters.failed++

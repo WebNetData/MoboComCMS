@@ -1,4 +1,5 @@
 import { compact, escapeText, fold } from '@/shared/calendar/ical'
+import { redactDiagnosticPath } from '@/shared/diagnostics/redaction'
 import { normalizePersian } from '@/shared/text/persian'
 
 export type Topic = { value: string; count: number; match?: { id: number; count: number; section: string } }
@@ -71,9 +72,10 @@ function slug(path: string) {
   }
 }
 
-export function suggestReplacement(path: string, pages: { path: string; views: number }[]) {
+export function suggestReplacement(path: string, pages: { path: string; views: number }[], missing?: ReadonlySet<string>) {
   const key = slug(path)
   if (!key) return null
-  const hits = new Set(pages.filter((p) => p.views >= 3 && p.path !== path && slug(p.path) === key).map((p) => p.path))
+  const hits = new Set(pages.filter((p) => p.views >= 3 && p.path !== path && slug(p.path) === key
+    && !missing?.has(redactDiagnosticPath(p.path))).map((p) => p.path))
   return hits.size === 1 ? [...hits][0] : null
 }

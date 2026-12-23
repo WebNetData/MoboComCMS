@@ -6,6 +6,7 @@ import type { ThemeManifest, ThemeSectionTarget } from '@/modules/site/config/ty
 import { sectionThemeLabels } from '@/themes/section-status'
 import styles from './section-themes.module.css'
 import SectionChildThemeForm from './SectionChildThemeForm'
+import { applySectionThemePreview } from '@/components/site/section-theme-preview-dom'
 
 const surfaces: Record<ThemeSectionTarget, {
   field: string
@@ -179,6 +180,12 @@ export default function SectionThemesPanel({ target, choices, selected, saved, o
   useEffect(() => () => onChildPendingChange(target, false), [onChildPendingChange, target])
 
   const send = useCallback(() => {
+    const previewDocument = frame.current?.contentDocument
+    const scope = previewDocument?.documentElement.dataset.studioPreview === 'on'
+      ? previewDocument.querySelector<HTMLElement>(`[data-section-theme-target="${target}"]`) : null
+    const appearance = previewDocument?.documentElement.dataset.theme
+    const ready = Boolean(scope && (appearance === 'light' || appearance === 'dark'))
+    if (scope && (appearance === 'light' || appearance === 'dark')) applySectionThemePreview(scope, selectedTheme, appearance)
     // The preview bridge only accepts concrete palette tokens. Parent metadata stays in the catalog.
     const palette = selectedTheme && {
       id: selectedTheme.id, name: selectedTheme.name, description: selectedTheme.description, version: selectedTheme.version,
@@ -187,6 +194,7 @@ export default function SectionThemesPanel({ target, choices, selected, saved, o
     frame.current?.contentWindow?.postMessage({
       type: 'studio-section-theme', target, themeId: palette?.id ?? null, palette,
     }, window.location.origin)
+    return ready
   }, [selectedTheme, target])
 
   useEffect(() => {
@@ -245,8 +253,7 @@ export default function SectionThemesPanel({ target, choices, selected, saved, o
       {loadState === 'error' && <p className={styles.notice} role="alert">{unavailable ?? 'پیش‌نمایش بخش در دسترس نیست.'}</p>}
       <iframe ref={frame} src={`${path}?preview=studio`} title={`پیش‌نمایش قالب ${name}`} inert={readOnlyPreview} sandbox="allow-scripts allow-same-origin"
         onLoad={() => {
-          if (!frame.current?.contentDocument?.querySelector(`[data-section-theme-target="${target}"]`)) setLoadState('error')
-          else send()
+          setLoadState(send() ? 'ready' : 'error')
         }} />
     </div>}
   </section>

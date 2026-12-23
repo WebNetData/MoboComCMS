@@ -23,7 +23,8 @@ import Gallery from '@/components/media/Gallery'
 import CopyText from '@/components/software/CopyText'
 import DetailTabs from '@/components/software/DetailTabs'
 import { Icon, SoftwareLayout, SoftwareShelf, SoftwareSidebar, isFresh, softwareName } from '@/components/software/SoftwarePortal'
-import { toPublicPath } from '@/platform/routing/aliases'
+import { itemPath } from '@/modules/content/domain/items'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import { RatingMeter } from '@/components/engage/RatingMeter'
 import { withTextDirections } from '@/modules/editor/domain/rich-text'
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `دانلود ${name}${s.version ? ` ${s.version}` : ''}${s.platforms[0] ? ` برای ${s.platforms.join(' و ')}` : ''}`,
     description: s.summary.slice(0, 160) || undefined,
     openGraph: { images: s.cover || s.icon ? [s.cover || s.icon] : undefined },
-    alternates: { canonical: toPublicPath(`/software/${s.slug}`) },
+    alternates: await catalogItemAlternates({ type: 'software', id: s.id }, itemPath('software', s)),
   })
 }
 

@@ -12,6 +12,7 @@ import { toPlayerTracks } from '@/components/media/player-types'
 import Pager from '@/components/media/Pager'
 import TermHeader from '@/components/taxonomy/TermHeader'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug?: string[] }>; searchParams: Promise<{ page?: string }> }
@@ -43,6 +44,7 @@ export default async function MusicLanguagePage({ params, searchParams }: Props)
     const roots = await termTree(TAXONOMY)
     return (
       <MediaShell section="music" active="languages" nav={musicNav(true)}>
+        <CollectionPageMarkup path="/music/language" name="زبان و گویش موزیک" />
         <div className="container md-body">
           <header className="md-page-head"><h1>زبان و گویش</h1><p className="muted">آهنگ‌ها را به زبان یا گویش دلخواهتان بشنوید.</p></header>
           {roots.length ? <ul className="mu-langs">{roots.map((term) => (
@@ -63,6 +65,8 @@ export default async function MusicLanguagePage({ params, searchParams }: Props)
   const result = await tracksByIds(found.ownerIds, Number(query.page) || 1)
   return (
     <MediaShell section="music" active="languages" nav={musicNav(true)}>
+      <CollectionPageMarkup path={result.page > 1 ? `${found.term.path}?page=${result.page}` : found.term.path}
+        name={found.term.seoTitle || found.term.name} description={found.term.seoDescription || found.term.description} chain={found.chain} />
       <div className="container md-body">
         <TermHeader section={{ label: 'زبان و گویش', href: '/music/language' }} chain={found.chain} term={found.term} children={found.children} siblings={found.siblings} total={result.total} itemLabel="آهنگ" />
         {result.tracks.length ? <div className="mu-panel"><TrackList tracks={toPlayerTracks(result.tracks, true)} /></div> : <EmptyState fa title="هنوز آهنگی در این زبان نیست" />}

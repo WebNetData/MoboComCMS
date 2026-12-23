@@ -17,6 +17,8 @@ import { plainText } from '@/shared/text/plain'
 import { getMusicSettings } from '@/modules/music/server/admin'
 import { publicCelebritySlug } from '@/modules/celebrities/server/celebrities'
 import { shareCard } from '@/modules/site/server/seo'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
+import JsonLd from '@/components/site/JsonLd'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string }> }
@@ -27,7 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return {}
   const fa = locale === 'fa'
   const name = fa ? data.artist.name : data.artist.nameEn || data.artist.name
-  return shareCard({ title: fa ? `آهنگ‌های ${name}` : `${name} — songs & albums`, description:plainText(data.artist.bio).slice(0,160)||(fa ? `آهنگ‌ها و آلبوم‌های ${name}؛ دانلود و پخش آنلاین با بهترین کیفیت.` : `Songs and albums by ${name}: download and listen online.`), openGraph: { images: data.artist.image ? [data.artist.image] : undefined }, alternates: { canonical: toPublicPath(`/music/artist/${data.artist.slug}`) } })
+  return shareCard({ title: fa ? `آهنگ‌های ${name}` : `${name} — songs & albums`, description:plainText(data.artist.bio).slice(0,160)||(fa ? `آهنگ‌ها و آلبوم‌های ${name}؛ دانلود و پخش آنلاین با بهترین کیفیت.` : `Songs and albums by ${name}: download and listen online.`), openGraph: { images: data.artist.image ? [data.artist.image] : undefined },
+    alternates: await catalogItemAlternates({ type: 'artist', id: data.artist.id }, `/music/artist/${data.artist.slug}`) })
 }
 
 export default async function ArtistPage({ params }: Props) {
@@ -47,6 +50,7 @@ export default async function ArtistPage({ params }: Props) {
   const banner = artist.cover || artist.image
   return (
     <MediaShell section="music" active="artists" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}>
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'Person', name, image: artist.image || undefined }} />
       <ManageBar title="مدیریت هنرمند" anyOf={['music.manage']} links={[{ href: `/admin/music/artists?edit=${artist.id}`, label: 'ویرایش هنرمند' }, { href: '/admin/music/artists', label: 'همهٔ هنرمندان' }]} />
       <section className="mu-artist-hero" style={banner ? { backgroundImage: `url("${banner.replace(/"/g, '%22')}")` } : undefined}>
         <div className="container mu-artist-inner">

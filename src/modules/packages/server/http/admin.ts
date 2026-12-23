@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
+import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { requirePerm } from '@/modules/identity/server/access'
 import { getSiteConfig } from '@/modules/site/config/store'
 import { PACKAGE_LIMITS, PackageError, isEditable, isSectionPaletteOverrides } from '@/modules/packages/domain/format'
 import { themeSectionTargets } from '@/modules/site/config/types'
 import {
   createSectionChild, deletePackage, deletePackageFile, exportPackage, fileText, installPackage, listPackages, loadPackage,
-  restoreRevision, patchPackage, PackageAuthorityError, summarize, writePackageFile, previewPackageManifest,
+  restoreRevision, patchPackage, PackageAuthorityError, summarize, writePackageFile, previewPackageManifest, reviewPackageArchive,
   PackageEditConflict, packageFileToken, packageRevisionToken, isPackageEditToken,
   readPackageDraft, savePackageDraft, discardPackageDraft,
 } from '@/modules/packages/server/store'
@@ -77,11 +78,20 @@ export async function listRoute(req: NextRequest) {
 
 export async function uploadRoute(req: NextRequest) {
   const actor = await guard(req)
-  if (!actor) return err('forbidden', 403)
+  const preview = req.nextUrl.searchParams.get('preview') === '1'
+  if (!actor) return privateNoStore(err('forbidden', 403))
   try {
-    const { pkg, upgraded } = await installPackage(await readUpload(req), actor.email, { req, actor })
+    const context = { req, actor }
+    if (preview) {
+      if (!(await rateLimitStrict(`packages:preview:${actor.id}`, 6, 60_000)).ok) return privateNoStore(err('کمی بعد دوباره تلاش کنید', 429))
+      const locale = req.nextUrl.searchParams.get('trialLocale')
+      return privateNoStore(ok(await reviewPackageArchive(await readUpload(req), context, locale === 'fa' || locale === 'en' ? locale : undefined)))
+    }
+    const token = req.headers.get('x-package-preflight') ?? undefined
+    if (token !== undefined && !/^[a-f0-9]{64}$/.test(token)) return err('invalid package review token')
+    const { pkg, upgraded } = await installPackage(await readUpload(req), actor.email, context, undefined, token)
     return ok({ package: summarize(pkg, await getSiteConfig()), upgraded })
-  } catch (error) { return failure(error) }
+  } catch (error) { return preview ? privateNoStore(failure(error, true)) : failure(error) }
 }
 
 export async function sectionChildRoute(req: NextRequest, { params }: Ctx) {

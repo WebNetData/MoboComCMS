@@ -1,8 +1,38 @@
 import type { DriverConnection } from '@/modules/hosting/server/drivers/contract'
 import type { CloudOperationInput, CloudOperationResult } from '@/modules/hosting/server/drivers/operations'
 import { hostingRequest } from '@/modules/hosting/server/drivers/http'
+import { hetznerRecoveryInventory, hetznerRestoreOperation } from './hetzner-recovery'
+import { includedTraffic, positiveInteger } from '@/modules/hosting/domain/resource-usage'
 
 const uncertain = (): CloudOperationResult => ({ state: 'UNKNOWN', code: 'COMPUTE_RESULT_UNKNOWN' })
+
+/** Hetzner CPU samples use one full vCPU as 100%. Normalize to the server's allocation. */
+async function hetznerCpuPercent(serverId: string, cores: unknown, headers: Record<string, string>) {
+  if (!positiveInteger(cores)) return undefined
+  const end = new Date(), start = new Date(+end - 5 * 60_000)
+  const query = new URLSearchParams({ type: 'cpu', start: start.toISOString(), end: end.toISOString(), step: '60' })
+  try {
+    const response = await hostingRequest('https://api.hetzner.cloud/v1/servers/' + encodeURIComponent(serverId) + '/metrics?' + query, {
+      headers, method: 'GET', timeoutMs: 5_000,
+    })
+    if (response.status < 200 || response.status >= 300) return undefined
+    const values: unknown = JSON.parse(response.text).metrics?.time_series?.cpu?.values
+    if (!Array.isArray(values) || values.length > 500) return undefined
+    let latest = -1, percent: number | undefined
+    for (const sample of values) {
+      if (!Array.isArray(sample) || sample.length !== 2) continue
+      const [timestamp, value] = sample
+      if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp * 1000 < +start || timestamp * 1000 > +end || timestamp <= latest) continue
+      if (typeof value !== 'string' || !/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)) continue
+      const normalized = Number(value) / cores
+      if (!Number.isFinite(normalized) || normalized < 0 || normalized > 100) continue
+      latest = timestamp
+      percent = normalized
+    }
+    return percent
+  } catch { return undefined }
+}
+
 export async function hetznerOperation(
   c: DriverConnection,
   i: CloudOperationInput,
@@ -36,17 +66,30 @@ export async function hetznerOperation(
     const server = i.resourceId
       ? data.server
       : data.servers?.find((s: Record<string, unknown>) => s.name === i.resourceName)
-    const own =
-      server &&
-      (!i.resourceId || String(server.id) === i.resourceId) &&
-      server.name === i.resourceName &&
-      server.labels?.mobocom === i.namespace
+    const owns = (candidate: typeof server) =>
+      candidate &&
+      (!i.resourceId || String(candidate.id) === i.resourceId) &&
+      candidate.name === i.resourceName &&
+      candidate.labels?.mobocom === i.namespace
+    const own = owns(server)
+    if (i.action === 'RESTORE_BACKUP') {
+      const resourceId = i.resourceId
+      if (!own || !resourceId) return inspect ? uncertain() : { state: 'FAILED', code: 'SERVER_OWNERSHIP' }
+      const readOwnedServer = async () => {
+        const fresh = (await call('/servers/' + encodeURIComponent(resourceId))).server
+        return owns(fresh) ? fresh : null
+      }
+      return await hetznerRestoreOperation(call, server, i, inspect, reference, readOwnedServer)
+    }
     if (inspect) {
       if (i.action === 'TERMINATE' && !server) return { state: 'DONE', code: 'SERVER_REMOVED' }
       if (!own) return uncertain()
+      if (i.recoverySnapshotPage && i.resourceId)
+        return { state: 'DONE', code: 'RECOVERY_INVENTORY', recovery: await hetznerRecoveryInventory(call, server, i.recoverySnapshotPage) }
       if (i.observe) {
         if (String(server.id) !== i.resourceId || typeof server.status !== 'string') return uncertain()
         const plan = server.server_type
+        const cpuPercent = server.status === 'running' ? await hetznerCpuPercent(String(server.id), plan?.cores, headers) : undefined
         return {
           state: 'DONE',
           code: 'SERVER_OBSERVED',
@@ -54,6 +97,8 @@ export async function hetznerOperation(
             status: server.status,
             plan: plan?.name,
             cpu: plan?.cores,
+            metrics: { receivedBytes: server.ingoing_traffic, sentBytes: server.outgoing_traffic, ...(cpuPercent === undefined ? {} : { cpuPercent }) },
+            includedTraffic: includedTraffic(server.outgoing_traffic, server.included_traffic),
             memoryMB: plan?.memory ? plan.memory * 1024 : undefined,
             automaticBackup:
               server.backup_window === null ? false : typeof server.backup_window === 'string' ? true : undefined,

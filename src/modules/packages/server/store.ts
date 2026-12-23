@@ -1,4 +1,5 @@
 import { extensionCatalog } from '@/extensions/generated/catalog'
+import { createHash } from 'node:crypto'
 import { codeThemeCatalog } from '@/themes/generated/catalog'
 import { bundledThemeCatalog } from '@/themes/registry'
 import type { Prisma } from '@prisma/client'
@@ -7,10 +8,11 @@ import { assertPackageCompatibility, assertStoredPackageCompatibility } from './
 import { getSiteConfig, getSiteConfigFrom } from '@/modules/site/config/store'
 import { readZip, writeZip, ZipError } from '@/modules/packages/domain/zip'
 import type { SolutionApplyReceipt } from '@/modules/packages/domain/solution-receipt'
+import { archiveTrial, type ArchiveTrialLocale } from '@/modules/packages/domain/archive-trial'
 import { isSectionRepositoryReceipt, type SectionRepositoryReceipt } from '@/modules/repository/domain/section-release'
 import {
   PACKAGE_LIMITS, PackageError, isEditable, isTextFile, normalizeEntries, validPackagePath,
-  type PackageManifest, type SectionPaletteOverrides,
+  type PackageManifest, type SectionPaletteOverrides, type StagedPermissionConflict,
 } from '@/modules/packages/domain/format'
 
 // Uploaded packages live in namespaced Setting rows, like extension state:
@@ -30,6 +32,8 @@ export interface StoredPackage {
   /** Retained uninstall: bytes/settings/history stay private; ordinary readers return null. */
   uninstalledAt?: string
   revisions: PackageRevision[]
+  /** Names previously admitted for this package, including retired components. */
+  componentNames?: string[]
   /** Code packages: 'staged' until applied to the source tree and rebuilt. */
   codeStatus?: 'staged' | 'applied'
   codeApply?: CodeApplyOperation
@@ -55,6 +59,7 @@ export interface PackageSummary {
 }
 
 export { fileText, fileBuffer } from './store/files'
+export { packageComponentOwners } from './store/persistence'
 import { fileBytes, fileBuffer, manifestFrom, settingDefaults, totalBytes } from './store/files'
 import { loadPackageFrom, mustLoad, packageTransaction, readIndex, savePackage, writeIndex } from './store/persistence'
 import { syncSiteTheme } from './store/themes'
@@ -65,6 +70,7 @@ import { assertSectionChild } from './section-themes'
 import { writeFile, deleteFile, inspectManifestDraft } from './store/editor'
 import { clearMatchingPackageDraft } from './store/drafts'
 import { applyEnabled, applySettings } from './store/fields'
+import { stagedPermissionConflicts } from './store/staged-permissions'
 export { discardPackageDraft, readPackageDraft, savePackageDraft } from './store/drafts'
 export { patchPackage, type PackagePatch } from './store/patch'
 export { PackageAuthorityError, type PackageCommandContext } from './store/authority'
@@ -102,17 +108,46 @@ export async function activateTheme(id: string) {
 
 // ---- install / update ----------------------------------------------------------
 
-export async function installPackage(upload: Buffer, actor: string, context?: PackageCommandContext, commit?: PackageInstallCommit): Promise<{ pkg: StoredPackage; upgraded: boolean }> {
+function packageArchive(upload: Buffer) {
   if (upload.length > PACKAGE_LIMITS.uploadBytes) throw new PackageError(`the file is larger than ${PACKAGE_LIMITS.uploadBytes / 1024 / 1024} MB`)
-  let entries: Map<string, Buffer>, rawEntryCount: number
   try {
     const raw = readZip(upload, PACKAGE_LIMITS)
-    entries = normalizeEntries(raw)
-    rawEntryCount = raw.size
+    return { entries: normalizeEntries(raw), rawEntryCount: raw.size }
   } catch (error) {
     throw new PackageError(error instanceof ZipError ? error.message : 'the file is not a valid zip archive')
   }
-  return persistEntries(entries, actor, undefined, context, undefined, commit, rawEntryCount)
+}
+
+const digestArchive = (upload: Buffer) => createHash('sha256').update(upload).digest('hex')
+
+/** Bind confirmation to the archive, installed revision and observed staged permission conflicts. */
+const archiveReviewToken = (digest: string, previous: StoredPackage | null, conflicts: StagedPermissionConflict[]) => createHash('sha256')
+  .update(JSON.stringify([digest, previous?.updatedAt, previous?.uninstalledAt, previous?.manifest.version, previous?.enabled, ...conflicts]))
+  .digest('hex')
+
+export async function reviewPackageArchive(upload: Buffer, context: PackageCommandContext, trialLocale?: ArchiveTrialLocale) {
+  const { entries, rawEntryCount } = packageArchive(upload)
+  const { manifest, files } = prepareInstallEntries(entries, rawEntryCount)
+  const digest = digestArchive(upload)
+  const review = await packageTransaction(async tx => {
+    await packageCommandActor(context, tx)
+    const previous = await loadPackageFrom(manifest.id, tx, true, true)
+    await checkInstallTarget(manifest, previous, tx)
+    const permissionConflicts = await stagedPermissionConflicts(manifest, tx)
+    return {
+      id: manifest.id, name: manifest.name, version: manifest.version, kind: manifest.kind,
+      runtime: manifest.runtime, files: entries.size, token: archiveReviewToken(digest, previous, permissionConflicts),
+      installedVersion: previous?.manifest.version ?? null, enabled: previous?.enabled === true,
+      uninstalled: !!previous?.uninstalledAt, permissionConflicts,
+    }
+  })
+  return trialLocale ? { ...review, trial: archiveTrial(manifest, path => files[path]?.text ?? '', trialLocale) } : review
+}
+
+export async function installPackage(upload: Buffer, actor: string, context?: PackageCommandContext, commit?: PackageInstallCommit, expectedReview?: string): Promise<{ pkg: StoredPackage; upgraded: boolean }> {
+  const { entries, rawEntryCount } = packageArchive(upload)
+  const review = expectedReview === undefined ? undefined : { token: expectedReview, digest: digestArchive(upload) }
+  return persistEntries(entries, actor, undefined, context, undefined, commit, rawEntryCount, false, review)
 }
 
 export async function installEntries(entries: Map<string, Buffer>, actor: string, note?: string, context?: PackageCommandContext, commit?: PackageInstallCommit): Promise<{ pkg: StoredPackage; upgraded: boolean }> {
@@ -141,7 +176,7 @@ export async function loadSourcePackage(id: string, context: PackageCommandConte
   })
 }
 
-async function persistEntries(entries: Map<string, Buffer>, actor: string, note?: string, context?: PackageCommandContext, sourceId?: string, commit?: PackageInstallCommit, rawEntryCount = entries.size, createOnly = false): Promise<{ pkg: StoredPackage; upgraded: boolean; childTheme?: ThemeManifest }> {
+function prepareInstallEntries(entries: Map<string, Buffer>, rawEntryCount: number, trustedRepository = false) {
   if (entries.size > PACKAGE_LIMITS.maxEntries || [...entries.values()].reduce((sum, data) => sum + data.length, 0) > PACKAGE_LIMITS.maxTotalBytes) throw new PackageError('the package is too large')
   const manifestSource = entries.get('manifest.json')
   if (!manifestSource) throw new PackageError('manifest.json was not found at the root of the zip')
@@ -159,33 +194,49 @@ async function persistEntries(entries: Map<string, Buffer>, actor: string, note?
   const manifest = manifestFrom(files)
   const sectionTarget = manifest.design?.sectionTarget
   const repositoryPalette = manifest.design?.distribution === 'repository'
-  if (repositoryPalette && !commit) throw new PackageError('این قالب بخش از طریق مخزن امضاشدهٔ موبوکام نصب می‌شود.')
-  if (manifest.design?.sectionParent && commit) throw new PackageError('قالب فرزند از مسیر نصب محلی مدیریت می‌شود.')
+  if (repositoryPalette && !trustedRepository) throw new PackageError('این قالب بخش از طریق مخزن امضاشدهٔ موبوکام نصب می‌شود.')
+  if (manifest.design?.sectionParent && trustedRepository) throw new PackageError('قالب فرزند از مسیر نصب محلی مدیریت می‌شود.')
   if (sectionTarget && rawEntryCount !== entries.size) throw new PackageError('بستهٔ قالب بخش فقط می‌تواند شامل manifest.json و README باشد.')
-  if (sourceId && (manifest.id !== sourceId || manifest.runtime !== 'code')) throw new PackageError('source import must retain its code package id')
   const builtin = builtinKind(manifest.id)
   const overridesBuiltin = manifest.runtime === 'code' && builtin === manifest.kind
   if (reservedIds().has(manifest.id) && !overridesBuiltin) throw new PackageError(`"${manifest.id}" is the id of a built-in extension or theme; choose another id`)
+  return { manifest, files, sectionTarget, repositoryPalette }
+}
+
+async function checkInstallTarget(manifest: PackageManifest, previous: StoredPackage | null, tx: Prisma.TransactionClient) {
+  if (previous && previous.manifest.kind !== manifest.kind) throw new PackageError(`"${manifest.id}" is already installed as a ${previous.manifest.kind}`)
+  if (previous) {
+    assertPackageIdle(previous)
+    assertThemeScopeUnchanged(previous.manifest, manifest)
+  }
+  const site = manifest.kind === 'theme' ? await getSiteConfigFrom(tx, true) : undefined
+  if (manifest.design?.sectionTarget && (site?.themeId === manifest.id || site?.themes.some(theme => theme.id === manifest.id || theme.extends === manifest.id))) {
+    throw new PackageError('شناسهٔ بسته در قالب عمومی سایت استفاده شده است؛ برای قالب بخش شناسهٔ دیگری انتخاب کنید.')
+  }
+  const replacesInstalledDesign = previous?.manifest.runtime === 'declarative' && !previous.uninstalledAt
+  if (site && manifest.runtime === 'declarative' && !manifest.design?.sectionTarget && !replacesInstalledDesign
+      && site.themes.some(theme => theme.id === manifest.id)) {
+    throw new PackageEditConflict(`شناسهٔ «${manifest.id}» متعلق به یک طرح موجود در استودیو است. برای این بسته شناسهٔ دیگری انتخاب کنید.`)
+  }
+  await assertPackageCompatibility(manifest, tx, previous?.enabled === true || site?.themeId === manifest.id)
+  return assertSectionChild(manifest, tx)
+}
+
+async function persistEntries(entries: Map<string, Buffer>, actor: string, note?: string, context?: PackageCommandContext, sourceId?: string, commit?: PackageInstallCommit, rawEntryCount = entries.size, createOnly = false, review?: { digest: string; token: string }): Promise<{ pkg: StoredPackage; upgraded: boolean; childTheme?: ThemeManifest }> {
+  const { manifest, files, sectionTarget, repositoryPalette } = prepareInstallEntries(entries, rawEntryCount, !!commit)
+  if (sourceId && (manifest.id !== sourceId || manifest.runtime !== 'code')) throw new PackageError('source import must retain its code package id')
   return packageTransaction(async tx => {
     const current = await packageCommandActor(context, tx, sourceId ? 'extensions.code' : 'settings.manage')
     const author = current?.email ?? actor
     const previous = await loadPackageFrom(manifest.id, tx, true, true)
+    if (review && review.token !== archiveReviewToken(review.digest, previous, await stagedPermissionConflicts(manifest, tx)))
+      throw new PackageEditConflict('فایل، نسخهٔ نصب‌شده یا تداخل مجوزها تغییر کرده است. بسته را دوباره بررسی کنید.')
     if (previous && createOnly) throw new PackageEditConflict('شناسهٔ قالب پیش‌تر ثبت شده است.')
     if (sourceId && previous) {
       await auditPackageCommand(tx, context, current, 'code.import', sourceId)
       return { pkg: previous, upgraded: false }
     }
-    if (previous && previous.manifest.kind !== manifest.kind) throw new PackageError(`"${manifest.id}" is already installed as a ${previous.manifest.kind}`)
-    if (previous) {
-      assertPackageIdle(previous)
-      assertThemeScopeUnchanged(previous.manifest, manifest)
-    }
-    const site = manifest.kind === 'theme' ? await getSiteConfigFrom(tx, true) : undefined
-    if (sectionTarget && (site?.themeId === manifest.id || site?.themes.some(theme => theme.id === manifest.id || theme.extends === manifest.id))) {
-      throw new PackageError('شناسهٔ بسته در قالب عمومی سایت استفاده شده است؛ برای قالب بخش شناسهٔ دیگری انتخاب کنید.')
-    }
-    await assertPackageCompatibility(manifest, tx, previous?.enabled === true || site?.themeId === manifest.id)
-    const childTheme = await assertSectionChild(manifest, tx)
+    const childTheme = await checkInstallTarget(manifest, previous, tx)
     const now = new Date().toISOString()
     const previousPalette = previous?.sectionThemeSource === 'local-zip' ? previous.files['manifest.json']?.text : undefined
     const revisions: PackageRevision[] = previous

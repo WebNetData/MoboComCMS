@@ -3,6 +3,7 @@ import { Prisma, type Ticket } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { requirePerm, type AuthedUser } from '@/modules/identity/server/access'
 import { sanitizeMessage, richTextToPlain } from '@/shared/content/sanitize'
+import { supportReply } from '@/modules/notifications/domain/support-notice-copy'
 import { canHandleDepartment } from '@/modules/support/domain/department-config'
 import { HELD_BY_ANOTHER, heldByAnother, managesTickets } from '@/modules/support/server/department-access'
 import { TICKET_CHANGED, ticketWorkflowSelect, ticketWorkflowWhere } from '@/modules/support/server/ticket-workflow'
@@ -66,9 +67,9 @@ export async function notifyTicketReply(ticketId: number, customerId: number, me
   const policy = await (await import('@/modules/store/server/order-notifications')).ordinaryStoreReplyPolicy(tx || db, ticketId, customerId, messageId)
   await createInboxEvent({
     ...(policy?.smsCoalesce ? { smsCoalesce: policy.smsCoalesce } : {}),
-    userId: customerId, kind: 'TICKET_REPLY', dedupeKey: `ticket:${ticketId}:reply:${messageId}`,
-    titleEn: 'Support replied to your ticket', titleFa: 'پشتیبانی به تیکت شما پاسخ داد',
-    bodyEn: `Ticket #${ticketId} has a new reply.`, bodyFa: `تیکت شمارهٔ ${ticketId} پاسخ جدید دارد.`,
+    userId: customerId, kind: supportReply.kind, dedupeKey: `ticket:${ticketId}:reply:${messageId}`,
+    titleEn: 'Support replied to your ticket', titleFa: supportReply.title,
+    bodyEn: `Ticket #${ticketId} has a new reply.`, bodyFa: supportReply.bodyPrefix + ticketId + supportReply.bodySuffix,
     href: `/dashboard/tickets/${ticketId}`,
   }, tx)
 }

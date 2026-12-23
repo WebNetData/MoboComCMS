@@ -1,0 +1,78 @@
+.report {
+  grid-column: 1 / -1;
+}
+
+.report > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.report > summary svg {
+  vertical-align: middle;
+  margin-inline: var(--sds-size-space-200, 8px);
+}
+
+.content {
+  display: grid;
+  gap: var(--sds-size-space-300, 12px);
+  margin-block-start: var(--sds-size-space-400, 16px);
+}
+
+.content > select {
+  justify-self: start;
+}
+
+.totals,
+.invoices {
+  display: grid;
+  gap: var(--sds-size-space-300, 12px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.totals {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.totals > li,
+.invoices > li {
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-300, 12px);
+  padding: var(--sds-size-space-300, 12px);
+  overflow-wrap: anywhere;
+}
+
+.totals h3,
+.invoiceTitle,
+.invoiceMeta,
+.amounts > div,
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sds-size-space-200, 8px);
+}
+
+.invoiceMeta {
+  color: var(--muted);
+}
+
+.amounts {
+  margin-block: var(--sds-size-space-200, 8px) 0;
+}
+
+.amounts dt,
+.amounts dd {
+  margin: 0;
+}
+
+.amounts dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.invoiceTitle a {
+  color: var(--text);
+  text-decoration: underline;
+}

@@ -11,6 +11,7 @@ test('inbox replay preserves its owner and delivery distinguishes retryable prov
     '@/modules/sms/server/sms': { notifyUserEventResult: async () => { deliveries.sms++; return { status: 'SENT', sent: true, logId: 1 } } },
     '@/modules/mail/server/mailer': { notifyUserEmail: async () => { deliveries.mail++; return failMail ? false : true } },
     '@/modules/push/server/push': { pushToUser: async () => { deliveries.push++; return { sent: pushFailure === 'none' ? 1 : 0, failed: pushFailure === 'none' ? 0 : 1, retryable: pushFailure === 'transient' ? 1 : 0 } } },
+'@/modules/notifications/server/telegram-locale': { getUserLocale: async () => null },
   }
   const load = require('./connected-source-loader.cjs')(mocks)
   const { createInboxEvent, deliverInboxCopy } = load('src/modules/notifications/server/inbox.ts')
@@ -33,4 +34,42 @@ test('inbox replay preserves its owner and delivery distinguishes retryable prov
   assert.deepEqual(deliveries, { sms: 1, mail: 2, push: 4 })
   assert.deepEqual(await deliverInboxCopy(99, 'email'), { skipped: 'removed' })
   await assert.rejects(deliverInboxCopy(1, 'invalid'), /invalid notification delivery/)
+})
+
+test('inbox delivery selects complete English copy and preserves Persian fallback and SMS input', async () => {
+  const event = {
+    id: 1, userId: 7, kind: 'TEST', dedupeKey: 'one', href: '/dashboard/notifications',
+    titleFa: 'عنوان فارسی', bodyFa: 'متن فارسی', titleEn: 'English title', bodyEn: 'English body',
+  }
+  let row = event
+  const localeReads = [], emailCalls = [], pushCalls = [], smsCalls = []
+  const load = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db: { userNotification: { findUnique: async () => row } } },
+    '@/modules/notifications/server/telegram-locale': {
+      getUserLocale: async userId => { localeReads.push(userId); return 'en' },
+    },
+    '@/modules/mail/server/mailer': { notifyUserEmail: async (...args) => { emailCalls.push(args); return true } },
+    '@/modules/push/server/push': { pushToUser: async (...args) => { pushCalls.push(args); return { sent: 1 } } },
+    '@/modules/sms/server/sms': {
+      notifyUserEventResult: async (...args) => { smsCalls.push(args); return { status: 'SENT', sent: true, logId: 1 } },
+    },
+  })
+  const { deliverInboxCopy } = load('src/modules/notifications/server/inbox.ts')
+  async function verifyCopy(copy) {
+    assert.deepEqual(await deliverInboxCopy(event.id, 'email'), { sent: true })
+    assert.deepEqual(await deliverInboxCopy(event.id, 'push'), { sent: true })
+    assert.deepEqual(emailCalls.splice(0), [[row, copy]])
+    assert.deepEqual(pushCalls.splice(0), [[event.userId, { title: copy.title, body: copy.body, url: event.href, tag: event.kind }]])
+  }
+  await deliverInboxCopy(event.id, 'sms', { attempts: 2 })
+  assert.deepEqual(smsCalls, [[event, { deliveryKey: 'notification:1:sms', legacyAttempt: true }]])
+  assert.deepEqual(localeReads, [])
+  await verifyCopy({ locale: 'en', title: event.titleEn, body: event.bodyEn })
+  assert.deepEqual(localeReads.splice(0), [event.userId, event.userId])
+  const persian = { locale: 'fa', title: event.titleFa, body: event.bodyFa }
+  row = { ...event, bodyEn: '' }
+  await verifyCopy(persian)
+  row = { ...event, titleEn: event.titleFa, bodyEn: event.bodyFa }
+  await verifyCopy(persian)
+  assert.deepEqual(localeReads, [])
 })

@@ -8,15 +8,19 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { startCheckout } from '@/modules/checkout/ui/client'
 import { DOMAIN_STATUS, type DomainStatus } from '@/modules/hosting/domain/domains'
-import { day, fa, moment } from '@/app/dashboard/services/shared'
+import type { DomainDnsState } from '@/modules/hosting/domain/nameserver-state'
+import DomainNameserverPanel from './domain-nameserver-panel'
+import DomainDnsRecordPanel from './domain-dns-record-panel'
+import OperationHistory from './service-history'
+import type { DnsRecordRequest } from '@/modules/hosting/domain/dns-records'
+import { day, fa } from '@/app/dashboard/services/shared'
 import '@/app/dashboard/services/services.css'
 
 type Domain = {
   id: number; name: string; display: string; status: string; kind: string; years: number; renewMinor: string; expiresAt: string | null; registeredAt: string | null; createdAt: string
-  autoRenew: boolean; nameservers: string[]; handle: string; locked: boolean; suffix: string; yearOptions: number[]
-  actions: { id: number; kind: string; status: string; actor: string; detail: string; createdAt: string }[]
+  autoRenew: boolean; nameservers: string[]; dns?: DomainDnsState; pendingDnsRecord?: DnsRecordRequest | null; handle: string; locked: boolean; suffix: string; yearOptions: number[]
+  pendingAuthCode: boolean
 }
-const ACTION: Record<string, string> = { REGISTER: 'ثبت در رجیستری', TRANSFER: 'انتقال', RENEW: 'تمدید', NAMESERVERS: 'تغییر نیم‌سرورها', AUTHCODE: 'کد انتقال', CANCEL: 'لغو', NOTE: 'یادداشت', EXPIRE: 'انقضا' }
 
 /** One domain: status and expiry, renewal, name servers, transfer code and history. */
 export default function DomainPage({ params, surface = 'dashboard' }: { params: Promise<{ id: string }>; surface?: CheckoutSurface }) {
@@ -25,7 +29,6 @@ export default function DomainPage({ params, surface = 'dashboard' }: { params: 
   const [state, setState] = useState<'loading' | 'missing' | 'failed' | 'ready'>('loading')
   const [loads, setLoads] = useState(0)
   const [years, setYears] = useState(1)
-  const [ns, setNs] = useState('')
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
 
@@ -39,7 +42,7 @@ export default function DomainPage({ params, surface = 'dashboard' }: { params: 
       if (!r.ok) { setState('failed'); return }
       const data = (await r.json()).domain as Domain
       if(!active)return
-      setDomain(data); setYears(data.yearOptions[0] || 1); setNs(data.nameservers.join('\n')); setState('ready')
+      setDomain(data); setYears(data.yearOptions[0] || 1); setState('ready')
     }).catch(() => { if (active) setState('failed') })
     return () => { active = false; controller.abort() }
   }, [id, loads])
@@ -71,7 +74,6 @@ export default function DomainPage({ params, surface = 'dashboard' }: { params: 
   const live = domain.status === 'ACTIVE' || domain.status === 'EXPIRED'
   const left = domain.expiresAt ? Math.ceil((new Date(domain.expiresAt).getTime() - Date.now()) / 86_400_000) : null
   const spent = left === null ? 0 : Math.min(100, Math.max(0, Math.round(100 - (left / 365) * 100)))
-  const waiting = domain.actions.filter((action) => action.status === 'WAITING')
 
   return <div className="dt-page hs-page" dir="rtl">
     <nav className="hs-crumb" aria-label="مسیر"><Link href={surface === 'cloud' ? '/cloud/dashboard/domains' : '/dashboard/services'}>سرویس‌های من</Link><Icon name="chevron" size={14} /><span dir="ltr">{domain.display}</span></nav>
@@ -109,31 +111,18 @@ export default function DomainPage({ params, surface = 'dashboard' }: { params: 
         </label>
       </section>}
 
-      {live && <section className="hs-panel" aria-labelledby="dx-ns">
-        <h2 id="dx-ns"><Icon name="server" size={18} />نیم‌سرورها</h2>
-        <label className="hs-field"><span className="hs-field-label">هر نیم‌سرور در یک خط (۲ تا ۶ مورد)</span><textarea className="input" dir="ltr" rows={4} spellCheck={false} value={ns} placeholder={'ns1.example.com\nns2.example.com'} onChange={(event) => setNs(event.target.value)} /></label>
-        <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => void act({ action: 'nameservers', nameservers: ns }, 'درخواست تغییر نیم‌سرورها ثبت شد.', 'ns')}>{busy === 'ns' ? '…' : 'ذخیرهٔ نیم‌سرورها'}</button>
-        {waiting.some((action) => action.kind === 'NAMESERVERS') && <p className="hs-renew-due">تغییر نیم‌سرورها در صف اعمال است.</p>}
-      </section>}
+      {live && <DomainNameserverPanel key={domain.id} domainId={domain.id} dns={domain.dns ?? { recorded: domain.nameservers, pending: null }}
+        onSaved={text => { setMessage({ tone: 'ok', text }); setLoads(value => value + 1) }} />}
+      {domain.status === 'ACTIVE' && <DomainDnsRecordPanel key={`dns-records:${domain.id}`} domainId={domain.id} pending={domain.pendingDnsRecord ?? null}
+        onSaved={text => { setMessage({ tone: 'ok', text }); setLoads(value => value + 1) }} />}
 
       {live && <section className="hs-panel" aria-labelledby="dx-transfer">
         <h2 id="dx-transfer"><Icon name="key" size={18} />انتقال به جای دیگر</h2>
         <p className="hs-renew-due">برای بردن دامنه به ثبت‌کنندهٔ دیگر، کد انتقال لازم است. پس از بررسی، کد برای شما فرستاده می‌شود.</p>
-        <button type="button" className="btn btn-ghost" disabled={!!busy || waiting.some((action) => action.kind === 'AUTHCODE')} onClick={() => void act({ action: 'authcode' }, 'درخواست کد انتقال ثبت شد.', 'auth')}>{waiting.some((action) => action.kind === 'AUTHCODE') ? 'درخواست در حال بررسی' : 'درخواست کد انتقال'}</button>
+        <button type="button" className="btn btn-ghost" disabled={!!busy || domain.pendingAuthCode} onClick={() => void act({ action: 'authcode' }, 'درخواست کد انتقال ثبت شد.', 'auth')}>{domain.pendingAuthCode ? 'درخواست در حال بررسی' : 'درخواست کد انتقال'}</button>
       </section>}
 
-      <section className="hs-panel hs-history" aria-labelledby="dx-history">
-        <h2 id="dx-history"><Icon name="activity" size={18} />رویدادها</h2>
-        <ol>
-          {domain.actions.map((action) => <li key={action.id} className={`is-${action.status.toLowerCase()}`}>
-            <span className="hs-dot" aria-hidden="true" />
-            <b>{ACTION[action.kind] || action.kind}{action.status === 'WAITING' ? ' (در انتظار)' : action.status === 'FAILED' ? ' (ناموفق)' : ''}</b>
-            {action.detail && <span>{action.detail}</span>}
-            <time dateTime={action.createdAt}>{moment.format(new Date(action.createdAt))}</time>
-          </li>)}
-          <li className="is-done"><span className="hs-dot" aria-hidden="true" /><b>ثبت سفارش</b><time dateTime={domain.createdAt}>{moment.format(new Date(domain.createdAt))}</time></li>
-        </ol>
-      </section>
+      <OperationHistory key={domain.id} id={domain.id} resource="domains" createdAt={domain.createdAt} />
     </div>
   </div>
 }

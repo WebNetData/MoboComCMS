@@ -5,16 +5,20 @@ import { payContext, payTransaction, type PayActor } from '../context'
 import { settlementView } from '../views'
 import { decidePaySettlement } from '../settlements'
 
+export function settlementQueuePhases(now: Date) {
+  const due = { OR: [{ scheduledFor: null }, { scheduledFor: { lte: now } }] }
+  return {
+    due: { status: 'REQUESTED', ...due },
+    scheduled: { status: 'REQUESTED', scheduledFor: { gt: now } },
+    second: { status: 'REQUESTED', requiresSecondApproval: true, approvedById: { not: null }, ...due },
+    approved: { status: 'APPROVED' },
+  } satisfies Record<string, Prisma.PaySettlementWhereInput>
+}
+
 export function settlementQueue(actor: PayActor, params: URLSearchParams) {
   return payTransaction(async tx => {
     const { settings } = await payContext(actor, tx, 'mobocom-pay.settle'), now = new Date()
-    const due = { OR: [{ scheduledFor: null }, { scheduledFor: { lte: now } }] }
-    const phases: Record<string, Prisma.PaySettlementWhereInput> = {
-      due: { status: 'REQUESTED', ...due },
-      scheduled: { status: 'REQUESTED', scheduledFor: { gt: now } },
-      second: { status: 'REQUESTED', requiresSecondApproval: true, approvedById: { not: null }, ...due },
-      approved: { status: 'APPROVED' },
-    }
+    const phases: Record<string, Prisma.PaySettlementWhereInput> = settlementQueuePhases(now)
     const phase = params.get('phase') || '', status = params.get('status') || '', q = (params.get('q') || '').trim()
     if (phase && !phases[phase] || status && !['REQUESTED','APPROVED','PAID','REJECTED'].includes(status) || q.length > 100) throw new PayError('فیلتر صف معتبر نیست')
     const page = Math.max(1, Math.min(10000, Number(params.get('page')) || 1))

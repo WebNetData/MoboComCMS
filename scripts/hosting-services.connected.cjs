@@ -6,6 +6,19 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), crypto = require('node:crypto')
 const ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
 const db = new PrismaClient(), prefix = `hostsvc-${Date.now()}`, fault = process.env.HOSTING_FAULT || '', cache = new Map()
+let failedHistory
+const appDb = db.$extends({
+  query: { hostingAction: {
+    create({ args, query }) {
+      if (failedHistory && failedHistory.serviceId === args.data.serviceId && failedHistory.kind === args.data.kind) throw new Error('synthetic staff history failure')
+      return query(args)
+    },
+    updateMany({ args, query }) {
+      if (failedHistory && failedHistory.serviceId === args.where?.serviceId && failedHistory.kind === args.where?.kind) throw new Error('synthetic staff history failure')
+      return query(args)
+    },
+  } },
+})
 const owned = { users: [], products: [], providers: [] }
 process.env.PANEL_CREDENTIAL_KEY = crypto.randomBytes(32).toString('hex')
 
@@ -20,7 +33,7 @@ function load(file) {
   }
   const mod = { exports: {} }; cache.set(file, mod)
   const req = (name) => {
-    if (name === '@/platform/database/prisma') return { db }
+    if (name === '@/platform/database/prisma') return { db: appDb }
     if (name === '@/modules/identity/auth') return { authOptions: {} }
     if (name === '@/extensions/server/runtime') return { emitExtensionEvent: async () => {} }
     if (name === '@/modules/sms/server/sms') return { notifyAdmins: async () => {} }
@@ -88,6 +101,13 @@ async function main() {
   await assert.rejects(s.deliverService(service.id, { loginUser: 'root', password: 'x' }, ali.id), /آی‌پی یا نشانی پنل/)
   await assert.rejects(s.deliverService(service.id, { ipv4: '300.1.1.1', loginUser: 'root', password: 'x' }, ali.id), /آی‌پی/)
   const password = 'S3cret-pass_' + crypto.randomBytes(4).toString('hex')
+  failedHistory = { serviceId: service.id, kind: 'DELIVER' }
+  await assert.rejects(s.deliverService(service.id, { ipv4: '203.0.113.7', loginUser: 'root', password }, ali.id), /synthetic staff history failure/)
+  const undelivered = await db.hostingService.findUniqueOrThrow({ where: { id: service.id } })
+  assert.equal(undelivered.status, service.status)
+  assert.equal(undelivered.startedAt, null)
+  assert.equal(await db.userNotification.count({ where: { dedupeKey: `hosting:${service.id}:ready` } }), 0)
+  failedHistory = undefined
   const both = await Promise.allSettled([1, 2].map(() => s.deliverService(service.id, { ipv4: '203.0.113.7', loginUser: 'root', password, panelUrl: 'https://panel.example.invalid', note: 'SSH port 22' }, ali.id)))
   assert.equal(both.filter((r) => r.status === 'fulfilled' && r.value.delivered).length, 1, 'exactly one delivery starts the term')
   service = await db.hostingService.findUniqueOrThrow({ where: { id: service.id } })
@@ -102,23 +122,80 @@ async function main() {
   assert.ok(!JSON.stringify(await s.adminHostingServices({ q: prefix })).includes(service.loginSecret), 'staff lists carry no secret either')
   // Editing later keeps the password and the dates.
   await s.deliverService(service.id, { ipv4: '203.0.113.8', loginUser: 'root', password: '' }, ali.id)
+  const readyNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `hosting:${service.id}:ready` } })
+  assert.equal(readyNotice.userId, ali.id)
+  assert.equal(readyNotice.kind, 'HOSTING')
+  assert.equal(readyNotice.href, `/dashboard/services/${service.id}`)
+  assert.equal(readyNotice.titleFa, 'سرویس شما آماده است')
+  assert.equal(readyNotice.bodyFa, `«${service.label}» تحویل شد. اطلاعات ورود را در داشبورد ببینید.`)
+  assert.equal(readyNotice.titleEn, 'Your hosting service is ready')
+  assert.equal(readyNotice.bodyEn, `“${service.label}” has been delivered. View your login details in the dashboard.`)
   const edited = await db.hostingService.findUniqueOrThrow({ where: { id: service.id } })
   assert.deepEqual([edited.loginSecret, edited.nextDueAt.getTime(), edited.ipv4], [service.loginSecret, service.nextDueAt.getTime(), '203.0.113.8'])
 
   // ---- Staff states follow their rules; a terminated service is not delivered again.
-  await s.changeServiceStatus(service.id, 'SUSPEND', ali.id, 'test')
+  const privateNote = 'fixture-only internal suspension note'
+  failedHistory = { serviceId: service.id, kind: 'SUSPEND' }
+  await assert.rejects(s.changeServiceStatus(service.id, 'SUSPEND', ali.id, privateNote), /synthetic staff history failure/)
+  assert.equal((await db.hostingService.findUniqueOrThrow({ where: { id: service.id } })).status, 'ACTIVE')
+  assert.equal(await db.hostingAction.count({ where: { serviceId: service.id, kind: 'SUSPEND' } }), 0)
+  failedHistory = undefined
+  await s.changeServiceStatus(service.id, 'SUSPEND', ali.id, privateNote)
   await assert.rejects(s.changeServiceStatus(service.id, 'SUSPEND', ali.id), /این کار روی آن انجام نمی‌شود/)
+  const suspensionNotices = await db.userNotification.findMany({ where: { userId: ali.id, dedupeKey: { startsWith: `hosting:${service.id}:suspend:` } } })
+  assert.equal(suspensionNotices.length, 1, 'a failed duplicate suspension creates no second notice')
+  const [suspensionNotice] = suspensionNotices
+  assert.equal(suspensionNotice.kind, 'HOSTING')
+  assert.equal(suspensionNotice.href, `/dashboard/services/${service.id}`)
+  assert.equal(suspensionNotice.titleFa, 'سرویس شما معلق شد')
+  assert.equal(suspensionNotice.bodyFa, `«${service.label}»: دسترسی به سرویس موقتاً بسته شده است. ${privateNote}`)
+  assert.equal(suspensionNotice.titleEn, 'Your hosting service has been suspended')
+  assert.equal(suspensionNotice.bodyEn, `“${service.label}”: Access to the service is temporarily disabled.`)
   await s.changeServiceStatus(service.id, 'UNSUSPEND', ali.id)
+  const pendingAddon = await db.hostingAction.create({ data: {
+    serviceId: service.id, actor: 'CUSTOMER', actorId: ali.id, kind: 'TRAFFIC', status: 'WAITING',
+  } })
   await s.changeServiceStatus(service.id, 'TERMINATE', ali.id)
+  const terminated = await db.hostingService.findUniqueOrThrow({ where: { id: service.id }, select: { terminatedAt: true } })
+  const previousAddon = await db.hostingAction.create({ data: {
+    serviceId: service.id, actor: 'CUSTOMER', actorId: ali.id, kind: 'UPGRADE', status: 'DONE',
+    detail: 'سرویس حذف شد', createdAt: new Date(+terminated.terminatedAt - 1000), finishedAt: terminated.terminatedAt,
+  } })
+  const legacyPendingAddon = await db.hostingAction.create({ data: {
+    serviceId: service.id, actor: 'CUSTOMER', actorId: ali.id, kind: 'TRAFFIC', status: 'WAITING',
+    createdAt: new Date(+terminated.terminatedAt - 1000),
+  } })
+  const { completeHostingTask } = load('src/modules/hosting/server/addons.ts')
+  await assert.rejects(completeHostingTask(legacyPendingAddon.id, ali.id), error => error.status === 409)
+  const { memberServiceHistory } = load('src/modules/hosting/server/service-history.ts')
+  const history = await memberServiceHistory(ali.id, service.id, null)
+  const transitions = history.rows.filter(row => row.source === 'record' && ['SUSPEND', 'UNSUSPEND', 'TERMINATE'].includes(row.kind))
+  assert.deepEqual(transitions.map(row => [row.kind, row.status]), [['TERMINATE', 'DONE'], ['UNSUSPEND', 'DONE'], ['SUSPEND', 'DONE']])
+  assert.ok(transitions.every(row => Number.isFinite(Date.parse(row.updatedAt))))
+  assert.equal(transitions.find(row => row.kind === 'SUSPEND').detail, privateNote)
+  const cancelled = history.rows.filter(row => [pendingAddon, previousAddon, legacyPendingAddon].some(action => String(action.id) === row.id))
+  assert.equal(cancelled.length, 3)
+  for (const row of cancelled) {
+    assert.equal(row.status, 'FAILED', 'a terminated service cannot show an unapplied add-on as completed')
+    assert.equal(row.updatedAt, terminated.terminatedAt.toISOString())
+    assert.match(row.detail, /لغو/)
+  }
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: pendingAddon.id } })).status, 'FAILED')
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: previousAddon.id } })).status, 'DONE')
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: legacyPendingAddon.id } })).status, 'WAITING')
+  assert.ok(history.rows.every(row => row.kind !== 'REVEAL'))
+  assert.equal(await memberServiceHistory(sara.id, service.id, null), null)
   await assert.rejects(s.deliverService(service.id, { ipv4: '203.0.113.9', loginUser: 'r', password: 'p' }, ali.id), /حذف‌شده/)
   await assert.rejects(s.revealServicePassword(ali.id, service.id), /رمزی برای نمایش/)
 
   // ---- Automatic delivery through a driver: created on the system once, with a generated encrypted password.
   const calls = []
   let failNext = true
+  let pauseProvision
   registry.registerHostingDriver('TEST_CLOUD', () => ({ id: 'TEST_CLOUD', capabilities: ['create'], testConnection: async () => ({ ok: true, message: '' }), provision: async (input) => {
     calls.push(input)
     if (failNext) { failNext = false; throw new Error('system busy') }
+    if (pauseProvision) await pauseProvision()
     return { externalId: `vm-${input.serviceId}`, ipv4: '198.51.100.4' }
   } }))
   const system = await db.hostingProvider.create({ data: { name: `${prefix} cloud`, family: 'COMPUTE', driver: 'TEST_CLOUD', url: 'https://cloud.example.invalid', secret: encryptPanelCredential('token'), capacity: 2 } })
@@ -149,6 +226,33 @@ async function main() {
   const second = await buy(sara, auto, 'MONTH')
   assert.equal(second.ok, true)
   assert.equal((await buy(sara, auto, 'MONTH')).code, 'HOSTING_FULL', 'capacity two: the third is refused')
+  const pending = await db.hostingService.create({ data: {
+    userId: sara.id, productId: auto.id, providerId: system.id, cycle: 'MONTH', priceMinor: 300_000n, label: 'History retry',
+  } })
+  failNext = true
+  failedHistory = { serviceId: pending.id, kind: 'PROVISION' }
+  await assert.rejects(s.provisionService(pending.id), /synthetic staff history failure/)
+  assert.equal((await db.hostingService.findUniqueOrThrow({ where: { id: pending.id } })).status, 'PROVISIONING',
+    'a failed history write cannot commit the failed status')
+  assert.equal(await db.hostingAction.count({ where: { serviceId: pending.id, kind: 'PROVISION' } }), 0)
+  failedHistory = undefined
+  assert.equal((await s.provisionService(pending.id)).status, 'ACTIVE')
+  assert.equal(await db.hostingAction.count({ where: { serviceId: pending.id, kind: 'PROVISION', status: 'DONE' } }), 1)
+
+  const stale = await db.hostingService.create({ data: {
+    userId: sara.id, productId: auto.id, providerId: system.id, cycle: 'MONTH', priceMinor: 300_000n, label: 'Stale provider result',
+  } })
+  const entered = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  pauseProvision = () => { entered.resolve(); return release.promise }
+  const inFlight = s.provisionService(stale.id)
+  try {
+    await Promise.race([entered.promise, inFlight])
+    await s.changeServiceStatus(stale.id, 'TERMINATE', ali.id)
+  } finally { release.resolve(); pauseProvision = undefined }
+  assert.equal((await inFlight).status, 'TERMINATED')
+  assert.equal((await db.hostingService.findUniqueOrThrow({ where: { id: stale.id } })).status, 'TERMINATED')
+  assert.equal(await db.hostingAction.count({ where: { serviceId: stale.id, kind: 'PROVISION' } }), 0)
   await db.hostingProduct.update({ where: { id: web.id }, data: { active: false } })
   assert.equal((await buy(sara, web, 'MONTH', 'shop.example.ir')).code, 'HOSTING_PRODUCT_NOT_FOUND')
   await assert.rejects(db.hostingService.create({ data: { userId: sara.id, productId: auto.id, status: 'ACTIVE', cycle: 'MONTH', priceMinor: 1n, label: 'x', startedAt: new Date() } }), /HostingService_active_dates_check/, 'an active fixed-term service knows its due date')

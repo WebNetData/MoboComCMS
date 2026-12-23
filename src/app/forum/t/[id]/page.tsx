@@ -6,7 +6,6 @@ import { requireModule } from '@/extensions/server/modules'
 import { getForumViewer, getTopic, visibleCategories } from '@/modules/forum/server/forum'
 import ForumShell from '@/components/forum/ForumShell'
 import TopicView, { type TopicData } from '@/components/forum/TopicView'
-import { toPublicPath } from '@/platform/routing/aliases'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import RecentViewTracker from '@/components/engage/RecentViewTracker'
 import Link from '@/components/AppLink'
@@ -14,6 +13,7 @@ import { parseItemKey } from '@/modules/content/domain/items'
 import { itemCard } from '@/modules/content/server/registry'
 import { profileAddress } from '@/modules/identity/domain/profile-address'
 import { shareCard } from '@/modules/site/server/seo'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string; post?: string }> }
@@ -23,11 +23,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const data = await getTopic(Number(id), await getForumViewer(), { page: Number(page) || 1 })
   if (!data) return { title: 'موضوع پیدا نشد', robots: { index: false } }
   const hidden = data.thread.status !== 'VISIBLE' || !data.thread.listed
+  const path = `/forum/t/${data.thread.id}`
   return shareCard({
     title: `${data.thread.title} — ${data.category.title}`,
     description: data.description || undefined,
     robots: hidden ? { index: false } : undefined,
-    alternates: { canonical: toPublicPath(data.page > 1 ? `/forum/t/${id}?page=${data.page}` : `/forum/t/${id}`) },
+    alternates: await catalogItemAlternates({ type: 'thread', id: data.thread.id }, data.page > 1 ? `${path}?page=${data.page}` : path, !hidden && data.page === 1),
     openGraph: { type: 'article', title: data.thread.title, description: data.description || undefined },
   })
 }

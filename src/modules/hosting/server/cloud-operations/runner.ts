@@ -5,9 +5,12 @@ import { globalAuthenticationDenied } from '@/modules/identity/server/authentica
 import { userOpensSection } from '@/modules/account/server/section-access'
 import { resolveCurrentUser, currentAdminHasPermission } from '@/modules/identity/server/access'
 import { hostingDriver } from '@/modules/hosting/server/drivers/registry'
-import { hasCloudOperations, type CloudOperationResult } from '@/modules/hosting/server/drivers/operations'
-import { audit, binding, config, decode, encode, schedule, transaction, uid } from './common'
+import { hasCloudOperations, isStaffMaintenanceCommand, type CloudOperationResult } from '@/modules/hosting/server/drivers/operations'
+import { proxmoxSnapshotId, recoveryBindingSupported, recoveryTargetId } from '@/modules/hosting/domain/recovery'
+import { confirmedProxmoxSnapshots, confirmedWhmBackups } from './recovery'
+import { audit, binding, config, decode, encode, schedule, transaction, uid, unchangedUnpaidTerm } from './common'
 import { applyOperationResult } from './settle'
+import { sameNameservers, storedNameservers } from '@/modules/hosting/domain/nameserver-state'
 
 export async function runCloudOperation(payload: Record<string, unknown>) {
   const id = String(payload.id || '')
@@ -36,7 +39,30 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
         order.userId === snap.ownerId &&
         order.invoice?.status === 'PAID' &&
         order.invoice.userId === snap.ownerId)
-    const maintenance = ['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(row.command)
+    const dnsRequest = row.nameserverActionId ? await tx.domainAction.findFirst({
+      where: { id: row.nameserverActionId, domainId: row.domainId ?? 0, kind: 'NAMESERVERS', status: 'WAITING' },
+      select: { nameserverTarget: true },
+    }) : null
+    const dnsTargetOk = row.command !== 'SET_NAMESERVERS' || (
+      snap.actor === 'STAFF' && domain?.name === snap.input.name && !!dnsRequest && !!snap.input.nameservers?.length
+      && sameNameservers(storedNameservers(dnsRequest.nameserverTarget), snap.input.nameservers)
+    )
+    const maintenance = isStaffMaintenanceCommand(row.command)
+    const restoreTarget = snap.input.restoreImageId
+    const restoreAllowed = row.command !== 'RESTORE_BACKUP' || (
+      provider && service && snap.input.action === row.command &&
+      recoveryBindingSupported(provider.driver, service.externalId, service.cycle, service.powerState, provider.username) &&
+      (provider.driver !== 'HETZNER_CLOUD' || (snap.input.restoreKeepStopped === true) === (service.cycle === 'HOURLY')) &&
+      recoveryTargetId(provider.driver, restoreTarget) &&
+      (provider.driver !== 'CPANEL' || (!!snap.input.restoreBackupSession && (await confirmedWhmBackups(tx, {
+        serviceId: service.id, providerId: provider.id, ownerId: service.userId, binding: snap.binding,
+        resourceId: service.externalId, hostname: service.hostname, namespace: snap.input.namespace,
+      }, 1, restoreTarget)).backups[0]?.reference === snap.input.restoreBackupSession)) &&
+      (provider.driver !== 'PROXMOX' || !proxmoxSnapshotId(restoreTarget) || (await confirmedProxmoxSnapshots(tx, {
+        serviceId: service.id, providerId: provider.id, ownerId: service.userId, binding: snap.binding,
+        resourceId: service.externalId, hostname: service.hostname,
+      }, [restoreTarget])).has(restoreTarget))
+    )
     const product =
       service && row.command === 'SYNC_PLAN'
         ? await tx.hostingProduct.findUnique({ where: { id: service.productId } })
@@ -48,6 +74,9 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
         service.hostname === snap.input.name &&
         service.externalId === snap.input.resourceId &&
         service.status === 'ACTIVE' &&
+        (row.command !== 'SNAPSHOT' || provider?.driver !== 'CPANEL' ||
+          recoveryBindingSupported(provider.driver, service.externalId, service.cycle, service.powerState, provider.username)) &&
+        restoreAllowed &&
         (row.command !== 'SYNC_PLAN' ||
           (!!order &&
             (await appliedUpgrade(tx, service)) === order.id &&
@@ -55,19 +84,15 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
             product?.providerId === row.providerId &&
             product.fulfillment === 'DRIVER' &&
             product.providerPlan === snap.input.plan)))
-    const staleDue =
-      service &&
-      snap.actor === 'SYSTEM' &&
-      ['SUSPEND', 'TERMINATE'].includes(row.command) &&
-      snap.expectedDue !== service.nextDueAt?.toISOString()
     const statusOk =
       paid &&
+      dnsTargetOk &&
       sameTarget &&
-      !staleDue &&
       (service
         ? service.userId === snap.ownerId &&
           service.status === (row.command === 'CREATE' ? 'PROVISIONING' : snap.expected) &&
-          service.providerId === row.providerId
+          service.providerId === row.providerId &&
+          await unchangedUnpaidTerm(tx, row, snap, service.nextDueAt)
         : domain?.userId === snap.ownerId &&
           domain.status === snap.expected &&
           domain.tld.registrarId === row.providerId)
@@ -120,14 +145,25 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
     }
   if (
     result.state === 'FAILED' &&
-    (attempt.mode === 'inspect' || (attempt.row.command === 'CREATE' && !!snap.input.resourceId))
+    ((attempt.mode === 'inspect'
+      && !(attempt.row.command === 'SET_NAMESERVERS' && result.code === 'REGISTRY_DNS_FINAL_REJECTED'))
+      || (attempt.row.command === 'CREATE' && !!snap.input.resourceId))
   )
     result = { state: 'UNKNOWN', code: 'RECONCILIATION_REQUIRED' }
-  await transaction(async (tx) => {
+  const status = await transaction(async (tx) => {
     const row = await tx.hostingOperation.findUniqueOrThrow({ where: { id } })
-    if (row.status !== 'RUNNING' || row.token !== attempt.token) return
+    if (row.status !== 'RUNNING' || row.token !== attempt.token) return row.status
     let state: string = result.state,
       code = /^[A-Z0-9_]{1,64}$/.test(result.code) ? result.code : 'RESULT_UNKNOWN'
+    if (row.command === 'SET_NAMESERVERS' && state === 'PENDING' && row.attempts >= 20) {
+      state = 'UNKNOWN'
+      code = 'REGISTRY_DNS_REVIEW'
+    }
+    if ((row.command === 'RESTORE_BACKUP' || (row.command === 'SNAPSHOT' && snap.connection.driver === 'CPANEL')) &&
+        state === 'PENDING' && row.attempts >= 20) {
+      state = 'UNKNOWN'
+      code = 'RESTORE_REVIEW_REQUIRED'
+    }
     if (result.state === 'DONE') {
       const applied = await applyOperationResult(tx, row, snap, result)
       if (!applied) {
@@ -145,7 +181,7 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
         state = 'QUEUED'
       }
     }
-    if (result.resourceId) snap.input.resourceId = result.resourceId
+    if (result.resourceId && row.command !== 'RESTORE_BACKUP') snap.input.resourceId = result.resourceId
     const changed = await tx.hostingOperation.updateMany({
       where: { id, status: 'RUNNING', token: attempt.token, version: row.version },
       data: {
@@ -162,8 +198,9 @@ export async function runCloudOperation(payload: Record<string, unknown>) {
     await audit(tx, id, 'result')
     if (state === 'QUEUED' || state === 'PENDING')
       await schedule(tx, id, row.version + 1, state === 'QUEUED' ? 0 : 15000)
+    return state
   })
-  return { status: result.state }
+  return { status }
 }
 /** Re-enqueues only persisted intents. Unknown rows reconcile by reads, never repeat a write. */
 export async function recoverCloudOperations() {

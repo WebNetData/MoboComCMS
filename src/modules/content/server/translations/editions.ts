@@ -3,6 +3,16 @@ import { TRANSLATION_SCOPE_HEADER, translationTarget } from '@/i18n/translation'
 import { cache } from 'react'
 import { getExtensionState, getPublicExtensionRuntime } from '@/extensions/server/state'
 import { editionLanguages } from '@/i18n/publication-languages'
+import type { Prisma } from '@prisma/client'
+
+export async function activePublicationLocales(reader: Prisma.TransactionClient) {
+  const editions = await getExtensionState('publication-languages', [], reader, true)
+  if (!editions.enabled) return []
+  const languages = editions.settings.languages
+  const inherited = languages === 'inherit' || languages == null
+  const legacy = inherited ? await getExtensionState('google-translate', [], reader, true) : null
+  return editionLanguages(languages, legacy?.settings.languages)
+}
 
 export const siteEditions = cache(async () => {
   const runtime = await getPublicExtensionRuntime()

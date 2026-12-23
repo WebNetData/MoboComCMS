@@ -40,8 +40,11 @@ import SectionBarSlot from '@/components/site/SectionBarSlot'
 import PromoSlot from '@/components/promo/PromoSlot'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import { isPublishedPost, livePostWhere } from '@/modules/journal/domain/journal'
+import FollowingControl from '@/components/engage/FollowingControl'
+import { authorFollowState } from '@/modules/account/server/following'
 import { publicPostLinkItems } from '@/modules/journal/server/item-links'
 import ReadingProgress from '@/components/journal/ReadingProgress'
+import ReadingMark from '@/components/journal/ReadingMark'
 import ArticleRail from '@/components/journal/ArticleRail'
 import { withTextDirections } from '@/modules/editor/domain/rich-text'
 import { pictureOf } from '@/modules/identity/domain/picture'
@@ -164,6 +167,9 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
   const initial = (authorName || 'H').trim().slice(0, 1).toUpperCase()
   // The author's own public profile, when they have one: their picture, cover and words instead of a placeholder.
   const authorProfile = post.author?.userProfile || null
+  const followingViewer = !isPreview(preview) && !locked && post.authorId ? (viewer ?? await getViewer()) : null
+  const followState = followingViewer && post.authorId
+    ? await authorFollowState(followingViewer.userId, post.authorId, post.id) : null
   const authorPhoto = pictureOf(post.author)
   const authorAbout = (authorProfile?.bio || authorProfile?.headline || '').trim()
   const tagList = postCategories(post)
@@ -254,6 +260,8 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
       <div className="jp-main">
       <ArticleToc />
       {!locked && post.format === 'VIDEO' && <PostFormatLead facts={factsFor('VIDEO', post.formatData)} title={title} fa={isFa} />}
+      {!locked && !isPreview(preview) && post.access === 'PUBLIC' && !post.audienceGroups && !paid && !ruled &&
+        <ReadingMark fa={isFa} postId={post.id} edition={!isFa && post.contentEn ? 'en' : 'fa'} revision={post.updatedAt.toISOString()} />}
       <article
         id="article-body"
         className={`prose journal-prose${locked ? ' vip-teaser' : ''}${articleBlocks !== null ? ' mcb-document' : ''}`}
@@ -335,6 +343,8 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
             </span>
           </div>
           <div className="journal-bio-actions">
+            {followState && post.authorId && <FollowingControl kind="author" id={post.authorId} postId={post.id}
+              memberId={followingViewer?.userId ?? null} initial={followState.following} href={`/blog/${post.slug}`} fa={isFa} />}
             <Link className="btn btn-primary" href="/blog">
               {isFa ? 'همه نوشته‌های مجله' : 'All journal stories'}
             </Link>

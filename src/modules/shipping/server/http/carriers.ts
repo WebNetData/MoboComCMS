@@ -17,7 +17,7 @@ import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { clientIp, rateLimitHit, rateLimitStrict } from '@/platform/http/rate-limit'
 import { RevisionError } from '@/modules/content/server/revisions'
-import { promotionCode, promotionDiscount } from '@/modules/promotions/server/promotions'
+import { promotionCode, promotionDiscount, promotionForMember } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
 import { simulateShippingPurchase, simulatorProducts } from '@/modules/shipping/server/purchase-simulator'
 import { estimateProductDelivery } from '@/modules/shipping/server/product-estimate'
@@ -91,9 +91,9 @@ export async function GET_quotes(req: NextRequest) {
     if (!token && !code && 'bundleOffer' in cart && cart.bundleOffer) discountMinor = BigInt(cart.bundleOffer.amountMinor)
     if (code) {
       if (token || !/^[A-Z0-9_-]{3,32}$/.test(code) || cart.lines.some(line => 'openAmount' in line && line.openAmount)) return err('کد تخفیف برای این سبد قابل استفاده نیست', 409)
-      const promotion = await db.promotion.findUnique({ where: { code } })
+      const promotion = await promotionForMember(code, user.id)
       if (!promotion || promotion.membersOnly && !await isMember(user.id)) return err('کد تخفیف در دسترس نیست', 409)
-      const quoted = promotionDiscount(promotion, { planId: null, amountMinor: subtotal, currency })
+      const quoted = promotionDiscount(promotion, { userId: user.id, planId: null, amountMinor: subtotal, currency, clubScope: 'STORE' })
       if (!quoted.ok) return err('کد تخفیف فعال یا قابل استفاده برای این مبلغ نیست', 409, { code: quoted.code })
       if (await db.promotionRedemption.count({ where: { promotionId: promotion.id, userId: user.id, status: { in: ['RESERVED', 'USED'] } } }) >= promotion.perUserLimit) return err('سهم استفاده از این کد تمام شده است', 409)
       discountMinor = quoted.discountMinor

@@ -19,11 +19,115 @@ function load(relative) {
 }
 const { parseManifest, isSectionPalette, validPackagePath, normalizeEntries, PACKAGE_LIMITS } = load('src/modules/packages/domain/format.ts')
 const { sanitizePackageHtml, sanitizePackageCss, renderPlaceholders } = load('src/modules/packages/domain/sanitize.ts')
+const { archiveTrial } = load('src/modules/packages/domain/archive-trial.ts')
 const { readZip, writeZip } = load('src/modules/packages/domain/zip.ts')
 const { sourceMatches, replaceSourceMatches } = load('src/modules/packages/domain/editor-search.ts')
 const { comparePackageText } = load('src/modules/packages/domain/editor-diff.ts')
 const { fileFingerprint, reviewToken } = load('src/modules/packages/domain/code-snapshot.ts')
+
+test('compiled extension API registrations reject duplicate addresses inside one plugin namespace', async () => {
+  const { assertUniquePluginRoutes } = load('src/extensions/server/route-contract.ts')
+  const route = (method, path, access = 'public') => ({ method, path, access, handler: () => { throw Error('registration must never execute a handler') } })
+  const same = route('GET', '/status')
+  assert.throws(() => assertUniquePluginRoutes({ first: { api: [same, route('GET', '/status', 'permission:first.manage')] } }),
+    /Duplicate extension API route: first GET \/status/)
+  const first = { api: [same, route('POST', '/status')], events: { 'user.created': () => {} }, jobs: { refresh: () => {} } }
+  const second = { api: [same], events: { 'user.created': () => {} }, jobs: { refresh: () => {} } }
+  assert.doesNotThrow(() => assertUniquePluginRoutes({ first, second }))
+
+  const mocks = { '@/platform/health/readiness': { databaseReady: async () => true } }
+  Object.defineProperty(mocks, '@/extensions/generated/server-registry', { get() {
+    assertUniquePluginRoutes({ first: { api: [same, same] } })
+    return { serverPlugins: {} }
+  } })
+  const rejected = await require('./connected-source-loader.cjs')(mocks)('src/app/api/health/ready/route.ts').GET()
+  assert.equal(rejected.status, 503)
+  assert.deepEqual(await rejected.json(), { ok: false, database: 'ready' })
+  const accepted = await require('./connected-source-loader.cjs')({ ...mocks, '@/extensions/generated/server-registry': { serverPlugins: { first, second } } })('src/app/api/health/ready/route.ts').GET()
+  assert.equal(accepted.status, 200)
+  assert.deepEqual(await accepted.json(), { ok: true, database: 'ready' })
+
+  const dispatch = require('./connected-source-loader.cjs')({
+    '@/extensions/generated/server-registry': { serverPlugins: { first: { api: [same, same] }, second: {
+      api: [{ ...same, handler: (_req, context) => Response.json({ pluginId: context.pluginId }) }],
+    } } },
+    '@/extensions/server/state': { isExtensionEnabled: async () => true },
+    '@/modules/identity/server/access': { requirePerm: async () => null, requireUser: async () => null },
+    '@/extensions/sdk/server': { extensionStorage: () => ({}), enqueueExtensionJob: async () => {} },
+  })('src/extensions/server/api.ts').dispatchExtensionApi
+  const request = new Request('http://localhost/api/extensions/first/status')
+  assert.equal((await dispatch(request, 'first', ['status'])).status, 503)
+  assert.equal((await dispatch(request, 'constructor', ['status'])).status, 404)
+  assert.deepEqual(await (await dispatch(request, 'second', ['status'])).json(), { pluginId: 'second' })
+})
+test('extension subscribers receive isolated event data and failures stay within the affected plugin', async t => {
+  const firstFailure = Error('synthetic handler failed')
+  const stateFailure = Error('synthetic state read failed')
+  const disabled = () => assert.fail('inactive subscriber was invoked')
+  const delivered = []
+  const subscriptions = {
+    first: { events: { 'ticket.created': async (event, context) => {
+      assert.equal(context.pluginId, 'first')
+      event.priority = 'changed by first'
+      await context.enqueueJob('notify', { priority: event.priority }, 'same-ticket')
+      throw firstFailure
+    } } },
+    unavailable: { events: { 'ticket.created': disabled } },
+    inactive: { events: { 'ticket.created': disabled } },
+    second: { events: { 'ticket.created': async (event, context) => {
+      delivered.push([context.pluginId, event])
+      await context.enqueueJob('notify', { priority: event.priority }, 'same-ticket')
+    } } },
+  }
+  const enqueued = []
+  const log = t.mock.method(console, 'error', () => {})
+  const { emitExtensionEvent } = require('./connected-source-loader.cjs')({
+    '@/extensions/generated/server-registry': { serverPlugins: subscriptions },
+    './state': { isExtensionEnabled: async id => {
+      if (id === 'unavailable') throw stateFailure
+      return id !== 'inactive'
+    } },
+    '@/extensions/sdk/server': { extensionStorage: () => ({}), enqueueExtensionJob: async (...args) => { enqueued.push(args) } },
+  })('src/extensions/server/runtime.ts')
+  const original = { ticketId: 31, userId: 27, priority: 'NORMAL' }
+  const reported = await emitExtensionEvent('ticket.created', original)
+  assert.deepEqual(original, { ticketId: 31, userId: 27, priority: 'NORMAL' })
+  assert.deepEqual(delivered, [['second', original]])
+  assert.notEqual(delivered[0][1], original)
+  assert.deepEqual(enqueued, [
+    ['first', 'notify', { priority: 'changed by first' }, 'same-ticket'],
+    ['second', 'notify', { priority: 'NORMAL' }, 'same-ticket'],
+  ])
+  assert.deepEqual(reported, [{ pluginId: 'first', error: firstFailure }, { pluginId: 'unavailable', error: stateFailure }])
+  assert.equal(log.mock.callCount(), 2)
+})
+
 const { readBuildInputBundle } = load('src/modules/packages/domain/build-input.ts')
+
+test('archive trial localizes pages and slots, and sanitizes each shared template only once', () => {
+  const manifest = parseManifest({
+    id: 'preview-example', name: 'Preview example', version: '1.0.0', kind: 'plugin',
+    pages: [{ slug: 'offer', title: { fa: 'پیشنهاد', en: 'Offer' }, file: { fa: 'fa.html', en: 'en.html' } }],
+    slots: { 'home.before-main': 'fa.html' }, styles: ['layout.css'],
+    settings: [{ key: 'offer', label: 'Offer', type: 'text', default: '<b>test</b>' }],
+  }, new Set(['fa.html', 'en.html', 'layout.css']))
+  const files = {
+    'fa.html': '<h1>{{settings.offer}}</h1><script>bad()</script><a href="/private">Link</a>',
+    'en.html': '<h1>Offer</h1>',
+    'layout.css': '@import "https://fixture.invalid/style.css"; h1 { color: teal }',
+  }
+  const fa = archiveTrial(manifest, path => files[path], 'fa')
+  assert.deepEqual(fa.targets.map(target => [target.kind, target.label]), [['page', 'پیشنهاد'], ['slot', 'home.before-main']])
+  assert.deepEqual(Object.keys(fa.html), ['fa.html'])
+  assert.match(fa.html['fa.html'], /&lt;b&gt;test&lt;\/b&gt;/)
+  assert.doesNotMatch(fa.html['fa.html'], /<script|href=/)
+  assert.match(fa.css, /color: teal/)
+  assert.doesNotMatch(fa.css, /@import/)
+  const en = archiveTrial(manifest, path => files[path], 'en')
+  assert.equal(en.html['en.html'], '<h1>Offer</h1>')
+  assert.equal(archiveTrial(manifest, path => path === 'fa.html' ? 'x'.repeat(32_001) : '', 'fa'), 'too-large')
+  assert.equal(archiveTrial({ ...manifest, runtime: 'code' }, () => assert.fail('code file read during trial'), 'fa'), null)
+})
 
 test('isolated build input checks the trusted destination and exact staged bytes', () => {
   const files = new Map([
@@ -400,6 +504,12 @@ test('bundled example packages are valid', () => {
     assert.equal(parseManifest(manifest, files).id, manifest.id)
     for (const file of files) assert.equal(validPackagePath(file), true, file)
   }
+  const sample = example('promo-banner')
+  const directory = path.resolve(__dirname, '../docs/packages/examples/promo-banner')
+  const trial = archiveTrial(parseManifest(sample.manifest, sample.files), file => fs.readFileSync(path.join(directory, file), 'utf8'), 'fa')
+  assert.deepEqual(trial.targets.map(target => target.id), ['campaign', 'home.before-main', 'miniapp.home'])
+  assert.match(trial.html['slots/banner.fa.html'], /جزئیات کمپین/)
+  assert.doesNotMatch(trial.html['slots/banner.fa.html'], /href=/)
 })
 
 test('package components: validated templates and styles, stable ids, no script', () => {

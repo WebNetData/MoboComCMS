@@ -27,7 +27,7 @@ function keepFuture(previous: unknown, next: unknown): unknown {
 }
 
 /** A history adapter for an existing typed owner, not a registry of settings or permissions. */
-export function createSectionSettingsHistory<T extends object>(key: string, entityType: string, normalize: (input: unknown) => T, auditMetadata: (settings: T) => Record<string, unknown> = () => ({}), envelope: SectionAuditEnvelope = {}) {
+export function createSectionSettingsHistory<T extends object>(key: string, entityType: string, normalize: (input: unknown) => T, auditMetadata: (settings: T) => Record<string, unknown> = () => ({}), envelope: SectionAuditEnvelope = {}, validate?: (settings: T, reader: Prisma.TransactionClient) => Promise<void>) {
   const shape = normalize({}) as Record<string, unknown>
   const parse = (raw: string | undefined): Record<string, unknown> => {
     if (raw === undefined) return {}
@@ -46,6 +46,7 @@ export function createSectionSettingsHistory<T extends object>(key: string, enti
       const patch = Object.fromEntries(Object.keys(shape).filter(field => Object.hasOwn(value, field)).map(field => [field, value[field]]))
       if (expected && expected !== sectionSettingsRevision(before)) throw new RevisionError('تنظیمات هم‌زمان تغییر کرده است؛ صفحه را تازه کنید. تغییرات شما در فرم مانده است', 409)
       const after = normalize({ ...before, ...patch }) as T & Record<string, unknown>
+      await validate?.(after, tx)
       for (const field of Object.keys(patch)) stored[field] = keepFuture(stored[field], after[field])
       const settings = normalize(stored)
       await commit?.(tx, snapshot(before), snapshot(settings), settings)

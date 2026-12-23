@@ -174,7 +174,7 @@ test('Gmail: app password spaces removed, From defaults to the account, daily ca
 
 test('notification email is escaped, RTL and links to the site; placeholder inboxes are skipped', () => {
   const email = m.notificationEmail({ brand: 'موبوکام', site: 'https://mobocom.net', name: '<b>علی</b>', title: 'پاسخ تیکت', body: 'متن\nدوم', href: '/tickets/5' })
-  assert.match(email.html, /dir="rtl"/)
+  assert.match(email.html, /<html lang="fa" dir="rtl"(?:\s|>)/)
   assert.match(email.html, /&lt;b&gt;علی&lt;\/b&gt;/)
   assert.match(email.html, /href="https:\/\/mobocom\.net\/tickets\/5"/)
   assert.match(email.html, /متن<br>دوم/)
@@ -182,6 +182,32 @@ test('notification email is escaped, RTL and links to the site; placeholder inbo
   assert.equal(email.subject, 'پاسخ تیکت — موبوکام')
   assert.equal(m.deliverableEmail('user@gmail.com'), true)
   for (const bad of ['989121112233@phone.mobocom.local', 'ai-assistant@bot.mobocom.local', 'x@telegram.local', 'not-an-email']) assert.equal(m.deliverableEmail(bad), false, bad)
+})
+
+test('English notification email localizes the layout, keeps the destination and escapes HTML', () => {
+  const input = {
+    brand: 'MoboCom',
+    site: 'https://mobocom.net',
+    name: '<b>Alex</b>',
+    locale: 'en',
+    title: 'Ticket <reply>',
+    body: 'Read the <reply>\nCheck the status',
+    href: '/tickets/5?tab=updates&from=mail',
+  }
+  const email = m.notificationEmail(input)
+  assert.equal(email.subject, 'Ticket <reply> — MoboCom')
+  assert.match(email.html, /<html lang="en" dir="ltr"(?:\s|>)/)
+  assert.match(email.html, /text-align:\s*left/)
+  assert.match(email.html, /Dear &lt;b&gt;Alex&lt;\/b&gt;,/)
+  assert.match(email.html, /Ticket &lt;reply&gt;/)
+  assert.match(email.html, /Read the &lt;reply&gt;<br>Check the status/)
+  assert.match(email.html, /href="https:\/\/mobocom\.net\/tickets\/5\?tab=updates&amp;from=mail"[^>]*>Open details\b/)
+  assert.match(email.html, /mso-hide:all">Read the &lt;reply&gt;/)
+  assert.match(email.html, /You received this email because of activity on your MoboCom account\./)
+  assert.match(email.html, /href="https:\/\/mobocom\.net\/dashboard\/profile"[^>]*>Notification settings<\/a>/)
+  assert.doesNotMatch(email.html, /<reply>|<b>Alex<\/b>/)
+  assert.match(email.text, /Open details: https:\/\/mobocom\.net\/tickets\/5\?tab=updates&from=mail/)
+  assert.match(m.notificationEmail({ ...input, name: '', body: undefined }).text, /^Hello,/)
 })
 
 test('every branded email shares one layout: dark mode, preheader, escaped content and a copyable code', () => {

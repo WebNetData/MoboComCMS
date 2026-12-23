@@ -1,12 +1,13 @@
 import { db } from '@/platform/database/prisma'
-import { TAXONOMIES } from '@/modules/taxonomy/domain/taxonomy'
+import { flatten, TAXONOMIES, TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import { publicCelebrities } from '@/modules/celebrities/server/celebrities'
+import type { ItemType } from '@/modules/content/domain/items'
 
 // The entities of the site beyond its documents: forums a visitor may read, studios, film people, public
 // collections and the category pages of every section. Each list is asked of the module that owns the
 // entity, with that module's own rule for what a visitor may see, so nothing private is ever advertised.
 
-export type SitemapEntry = { path: string; lastModified?: Date; changeFrequency: 'hourly' | 'daily' | 'weekly' | 'monthly'; priority: number }
+export type SitemapEntry = { path: string; lastModified?: Date; changeFrequency: 'hourly' | 'daily' | 'weekly' | 'monthly'; priority: number; section?: ItemType | 'taxonomy' | 'forum-category' | 'directory' }
 
 const safe = async <T>(load: () => Promise<T[]>): Promise<T[]> => { try { return await load() } catch { return [] } }
 
@@ -18,8 +19,8 @@ export async function forumSitemap(): Promise<SitemapEntry[]> {
   if (!open.length) return []
   const threads = await db.forumThread.findMany({ where: { status: 'VISIBLE', listed: true, categoryId: { in: open.map((forum) => forum.id) } }, select: { id: true, lastPostAt: true }, orderBy: { lastPostAt: 'desc' }, take: 5000 })
   return [
-    ...open.map((forum) => ({ path: `/forum/c/${forum.slug}`, changeFrequency: 'daily' as const, priority: 0.5 })),
-    ...threads.map((thread) => ({ path: `/forum/t/${thread.id}`, lastModified: thread.lastPostAt, changeFrequency: 'weekly' as const, priority: 0.4 })),
+    ...open.map((forum) => ({ path: `/forum/c/${forum.slug}`, section: 'forum-category' as const, changeFrequency: 'daily' as const, priority: 0.5 })),
+    ...threads.map((thread) => ({ path: `/forum/t/${thread.id}`, section: 'thread' as const, lastModified: thread.lastPostAt, changeFrequency: 'weekly' as const, priority: 0.4 })),
   ]
 }
 
@@ -34,17 +35,19 @@ export async function entitySitemap(now = new Date()): Promise<SitemapEntry[]> {
       const { termTree } = await import('@/modules/taxonomy/server/taxonomy')
       const trees = await Promise.all(TAXONOMIES.map((taxonomy) => termTree(taxonomy).catch(() => [])))
       // A category page with nothing in it is not worth a crawl.
-      return trees.flat().flatMap((term) => [term, ...term.children]).filter((term) => term.count > 0).map((term) => ({ path: term.path }))
+      return trees.flatMap(tree => flatten(tree)).filter(term => term.count > 0).map(term => ({ path: term.path }))
     }),
   ])
   const listed = new Set((await publicCelebrities(now).catch(() => [])).map((row) => row.cinemaPersonId))
   return [
-    ...(studios.length ? [{ path: '/studios', changeFrequency: 'weekly' as const, priority: 0.5 }] : []),
-    ...studios.map((row) => ({ path: `/studios/${row.id}`, lastModified: row.updatedAt, changeFrequency: 'weekly' as const, priority: 0.5 })),
+    ...(studios.length ? [{ path: '/studios', section: 'directory' as const, changeFrequency: 'weekly' as const, priority: 0.5 }] : []),
+    ...studios.map((row) => ({ path: `/studios/${row.id}`, section: 'studio' as const, lastModified: row.updatedAt, changeFrequency: 'weekly' as const, priority: 0.5 })),
     // A person with a public page redirects there, so only the others are listed under cinema.
-    ...people.filter((row) => !listed.has(row.id)).map((row) => ({ path: `/cinema/people/${row.id}`, changeFrequency: 'monthly' as const, priority: 0.4 })),
-    ...(collections.length ? [{ path: '/collections', changeFrequency: 'daily' as const, priority: 0.5 }] : []),
+    ...people.filter((row) => !listed.has(row.id)).map((row) => ({ path: `/cinema/people/${row.id}`, section: 'person' as const, changeFrequency: 'monthly' as const, priority: 0.4 })),
+    ...(collections.length ? [{ path: '/collections', section: 'directory' as const, changeFrequency: 'daily' as const, priority: 0.5 }] : []),
     ...collections.map((row) => ({ path: `/collections/${row.id}`, lastModified: row.updatedAt, changeFrequency: 'weekly' as const, priority: 0.5 })),
-    ...terms.map((row) => ({ path: row.path, changeFrequency: 'weekly' as const, priority: 0.5 })),
+    ...(terms.some(row => row.path.startsWith(TAXONOMY_INFO['music-language'].base + '/'))
+      ? [{ path: TAXONOMY_INFO['music-language'].base, section: 'directory' as const, changeFrequency: 'weekly' as const, priority: 0.5 }] : []),
+    ...terms.map((row) => ({ path: row.path, section: 'taxonomy' as const, changeFrequency: 'weekly' as const, priority: 0.5 })),
   ]
 }

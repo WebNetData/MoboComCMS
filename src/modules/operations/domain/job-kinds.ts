@@ -1,5 +1,6 @@
 /** One canonical set of queue kinds and labels; enqueueing never imports execution handlers. */
 export const JOB_LABEL: Record<string, string> = {
+  'navigation.translate-draft': 'پیش‌نویس ترجمهٔ منو',
   'store.file-integrity': 'بررسی سلامت فایل‌های فروشی و تحویلی',
   'store.digital-gift': 'اعلان هدیهٔ دیجیتال زمان‌دار',
   'hosting.operation': 'اجرای امن عملیات کلاد و بررسی نتیجهٔ سامانه',

@@ -7,15 +7,54 @@ import { createInterface } from 'node:readline'
 import { logEvent } from '@/platform/observability/logger'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { normalizePersian, relevance, searchTokens, searchableText } from '@/shared/text/persian'
-import { ITEM_MODULE, ITEM_TYPES, itemKey, type ItemRef, type ItemType } from '@/modules/content/domain/items'
+import { isItemType } from '@/modules/content/domain/items'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { searchIndexPage, enabledItemTypes, searchIndexCard, itemCards, type ItemCard } from '@/modules/content/server/registry'
 import { recordSearch } from '@/modules/analytics/server/collect'
 import { RankedWindow } from '@/modules/search/domain/ranked-window'
-import { correctionFromTitle, typoCandidateTerms } from '@/modules/search/domain/typo-correction'
+import { correctionFromTitle, persianKeyboardPhrase, typoCandidateTerms } from '@/modules/search/domain/typo-correction'
 import { compareSearchBoundary, decodeSearchCursor, encodeSearchCursor, searchCursorScope } from './cursor'
 import { NO_FACETS, facetKey, meetsRating, normalizeFacets, sinceDate, type SearchFacets, type SearchFacetInput } from '@/modules/search/domain/facets'
 import { ratingsOfItems, dimensionRatingsOfItems, type ItemRating } from '@/modules/reviews/server/ratings'
+import { hostingSearchOffers } from '@/modules/hosting/server/search-offers'
+import { searchPages } from '@/modules/site/server/search-pages'
+import { searchForms } from '@/modules/forms/server/search-forms'
+import { availableSearchTypes, SEARCH_TYPES, type SearchType } from '@/modules/search/domain/types'
+export { SEARCH_TYPES } from '@/modules/search/domain/types'
+
+type SearchRef = { type: SearchType; id: number }
+type SearchCard = Omit<ItemCard, 'type'> & { type: SearchType }
+
+async function hostingCards(input: Parameters<typeof hostingSearchOffers>[0]): Promise<SearchCard[]> {
+  return (await hostingSearchOffers(input)).map(offer => ({
+    ...offer, type: 'hosting-plan', access: 'PUBLIC', image: '',
+  }))
+}
+
+async function publicationCards(type: 'page' | 'form', input: Parameters<typeof searchPages>[0]) {
+  const { cards, next } = await (type === 'page' ? searchPages(input) : searchForms(input))
+  const items: SearchCard[] = cards.map(card => ({
+    ...card, type, access: 'PUBLIC', image: '', subtitle: '', keywords: '', popularity: 0,
+  }))
+  return { items, next }
+}
+
+async function searchTypes(closed: ReadonlySet<string> = new Set()): Promise<SearchType[]> {
+  const [types, hosting, forms] = await Promise.all([enabledItemTypes(), isModuleEnabled('hosting'), isModuleEnabled('forms')])
+  return availableSearchTypes(types, forms, hosting, closed)
+}
+
+async function currentCards(rows: { itemType: string; itemId: number }[]): Promise<Map<string, SearchCard>> {
+  const refs = rows.flatMap(row => isItemType(row.itemType) ? [{ type: row.itemType, id: row.itemId }] : [])
+  const idsFor = (type: SearchType) => rows.filter(row => row.itemType === type).map(row => row.itemId)
+  const [items, offers, pages, forms] = await Promise.all([
+    itemCards(refs),
+    hostingCards({ ids: idsFor('hosting-plan') }),
+    publicationCards('page', { ids: idsFor('page') }),
+    publicationCards('form', { ids: idsFor('form') }),
+  ])
+  return new Map<string, SearchCard>([...items, ...[...offers, ...pages.items, ...forms.items].map(card => [`${card.type}:${card.id}`, card] as const)])
+}
 
 /**
  * Site-wide search over one denormalized table (SearchDocument). Documents hold
@@ -38,12 +77,21 @@ const MAX_TOP_HITS = PAGE_SIZE * MAX_PAGE
  */
 export const MAX_SCANNED_MATCHES = 5000
 
-const toDocument = (item: ItemCard) => ({
+const toDocument = (item: SearchCard) => ({
   itemType: item.type, itemId: item.id, title: item.title.slice(0, 300), subtitle: item.subtitle.slice(0, 300),
   text: searchableText(item.title, item.subtitle, item.keywords, item.summary),
   url: item.url, image: item.image.slice(0, 1000), access: item.access,
   boost: Math.min(1_000_000, Math.max(0, Math.round(item.popularity))), publishedAt: item.publishedAt,
 })
+
+async function indexPage(type: SearchType, afterId: number) {
+  const batch = { afterId, take: INDEX_PAGE_SIZE }
+  if (type === 'page' || type === 'form') return publicationCards(type, batch)
+  const items = type === 'hosting-plan'
+    ? await hostingCards(batch)
+    : await searchIndexPage(type, afterId, batch.take)
+  return { items, next: items.length === batch.take ? items[items.length - 1].id : null }
+}
 
 let rebuilding: Promise<number> | null = null
 
@@ -52,7 +100,7 @@ export function rebuildSearchIndex(): Promise<number> {
   rebuilding ??= (async () => {
     let directory = ''
     try {
-      const types = await enabledItemTypes()
+      const types = await searchTypes()
       directory = await mkdtemp(join(tmpdir(), 'mobocom-search-'))
       const file = join(directory, 'documents.ndjson')
       await writeFile(file, '')
@@ -60,13 +108,17 @@ export function rebuildSearchIndex(): Promise<number> {
       for (const type of types) {
         let cursor = 0
         for (;;) {
-          const page = await searchIndexPage(type, cursor, INDEX_PAGE_SIZE)
-          if (!page.length) break
-          if (page.some((item, index) => item.id <= (index ? page[index - 1].id : cursor))) throw new Error(`Search index page is not ordered: ${type}`)
-          await appendFile(file, `${page.map((item) => JSON.stringify(toDocument(item))).join('\n')}\n`)
-          count += page.length
-          cursor = page[page.length - 1].id
-          if (page.length < INDEX_PAGE_SIZE) break
+          const { items, next } = await indexPage(type, cursor)
+          if (items.some((item, index) => item.id <= (index ? items[index - 1].id : cursor))
+            || (next !== null && (next <= cursor || next < (items.at(-1)?.id ?? 0)))) {
+            throw new Error(`Search index page is not ordered: ${type}`)
+          }
+          if (items.length) {
+            await appendFile(file, `${items.map(item => JSON.stringify(toDocument(item))).join('\n')}\n`)
+            count += items.length
+          }
+          if (next === null) break
+          cursor = next
         }
       }
       await db.$transaction(async (tx) => {
@@ -109,22 +161,28 @@ async function ensureFreshIndex() {
 }
 
 /** Updates (or removes) one item right after it is saved, published or deleted. */
-export async function reindexItem(ref: ItemRef) {
+export async function reindexItem(ref: SearchRef) {
   try {
-    const item = await searchIndexCard(ref)
+    const item = await currentIndexCard(ref)
     if (!item) await db.searchDocument.deleteMany({ where: { itemType: ref.type, itemId: ref.id } })
     else {
       const data = toDocument(item)
       await db.searchDocument.upsert({ where: { itemType_itemId: { itemType: ref.type, itemId: ref.id } }, create: data, update: data })
     }
   } catch (error) {
-    logEvent('error', 'search.reindex_failed', { ref: itemKey(ref), error })
+    logEvent('error', 'search.reindex_failed', { ref: `${ref.type}:${ref.id}`, error })
   }
 }
 
-export type SearchHit = { type: ItemType; id: number; title: string; subtitle: string; url: string; image: string; access: string; score: number; snippet: string; rating: ItemRating | null }
-export type SearchResult = { facets: SearchFacets; query: string; tokens: string[]; type: ItemType | 'all'; hits: SearchHit[]; total: number; page: number; pages: number; capped: boolean; counts: Partial<Record<ItemType, number>>; totalPages: number; nextCursor: string | null; previousCursor: string | null; cursorReset: boolean }
-type RankedCandidate = { row: { id: number; itemType: string; itemId: number; title: string; text: string; boost: number; publishedAt: Date }; card: ItemCard; score: number; orderScore: number; orderPublishedAt: number }
+async function currentIndexCard(ref: SearchRef) {
+  if (ref.type === 'page' || ref.type === 'form') return (await publicationCards(ref.type, { ids: [ref.id] })).items[0]
+  if (ref.type === 'hosting-plan') return await isModuleEnabled('hosting') && (await hostingCards({ ids: [ref.id] }))[0]
+  return searchIndexCard({ type: ref.type, id: ref.id })
+}
+
+export type SearchHit = { type: SearchType; id: number; title: string; subtitle: string; url: string; image: string; access: string; score: number; snippet: string; rating: ItemRating | null }
+export type SearchResult = { facets: SearchFacets; query: string; tokens: string[]; type: SearchType | 'all'; hits: SearchHit[]; total: number; page: number; pages: number; capped: boolean; counts: Partial<Record<SearchType, number>>; totalPages: number; nextCursor: string | null; previousCursor: string | null; cursorReset: boolean }
+type RankedCandidate = { row: { id: number; itemType: string; itemId: number; title: string; text: string; boost: number; publishedAt: Date }; card: SearchCard; score: number; orderScore: number; orderPublishedAt: number }
 
 const boundary = (candidate: RankedCandidate) => ({ score: candidate.orderScore, publishedAt: candidate.orderPublishedAt, boost: candidate.row.boost, id: candidate.row.id })
 const byRank = (a: RankedCandidate, b: RankedCandidate) => compareSearchBoundary(boundary(a), boundary(b))
@@ -142,8 +200,8 @@ export async function searchSite(input: { q: unknown; type?: unknown; page?: unk
   const tokens = searchTokens(query)
   // A section in maintenance is not offered to a search: its pages would answer with the notice.
   const closed = await closedSectionPlugins()
-  const types = (await enabledItemTypes()).filter((item) => item === 'studio' ? !(closed.has('games') && closed.has('software')) : !closed.has(ITEM_MODULE[item]))
-  const type = types.includes(input.type as ItemType) ? input.type as ItemType : 'all'
+  const types = await searchTypes(closed)
+  const type = types.find(type => type === input.type) || 'all'
   const page = Math.max(1, Math.min(MAX_PAGE, Math.floor(Number(input.page) || 1)))
   // Autocomplete is never narrowed: it answers what is typed.
   const facets = input.suggestion ? NO_FACETS : normalizeFacets(input.facets)
@@ -165,7 +223,7 @@ export async function searchSite(input: { q: unknown; type?: unknown; page?: unk
     ...(facets.access ? { access: facets.access === 'members' ? 'MEMBERS' : { not: 'MEMBERS' } } : {}),
   }
   const phrase = normalizePersian(query)
-  const counts: Partial<Record<ItemType, number>> = {}
+  const counts: Partial<Record<SearchType, number>> = {}
   const top = new RankedWindow<RankedCandidate>(cursor ? PAGE_SIZE : MAX_TOP_HITS, cursor?.direction === 'before' ? (a, b) => -byRank(a, b) : byRank)
   let eligible = 0
   let matchedTotal = 0
@@ -182,18 +240,20 @@ export async function searchSite(input: { q: unknown; type?: unknown; page?: unk
       })
     if (!rows.length) break
     // Recheck current source visibility because SearchDocument can lag a publication change.
-    const publicCards = await itemCards(rows.map((row) => ({ type: row.itemType as ItemType, id: row.itemId })))
+    const publicCards = await currentCards(rows)
     // Ratings are asked of their owners for this batch only, and only when the search is narrowed by them.
-    const refs = [...publicCards.values()].map(card => ({ type: card.type, id: card.id }))
+    const refs = [...publicCards.values()].flatMap(card => isItemType(card.type) ? [{ type: card.type, id: card.id }] : [])
     const [rated, dimensions] = await Promise.all([
       facets.rated || facets.sort === 'rating' ? ratingsOfItems(refs) : null,
       facets.dimension ? dimensionRatingsOfItems(refs, facets.dimension) : null,
     ])
-    for (const row of rows) {
+    for (const indexed of rows) {
       // Checked before each further row (also one a cursor skips): the list asked for has its MAX_SCANNED_MATCHES.
       if (!input.suggestion && (type === 'all' ? matchedTotal : counts[type] || 0) >= MAX_SCANNED_MATCHES) { capped = true; break scan }
-      const card = publicCards.get(`${row.itemType}:${row.itemId}`)
+      const card = publicCards.get(`${indexed.itemType}:${indexed.itemId}`)
       if (!card) continue
+      // Recheck mutable public text, including an opening post under moderation.
+      const row = card.type === 'page' || card.type === 'form' || card.type === 'thread' ? { ...indexed, ...toDocument(card) } : indexed
       // The source decides who may open an item; the index can lag behind a change of it.
       if (facets.access && (card.access === 'MEMBERS') !== (facets.access === 'members')) continue
       if (rated && !meetsRating(rated.get(`${row.itemType}:${row.itemId}`), facets.rated)) continue
@@ -201,7 +261,7 @@ export async function searchSite(input: { q: unknown; type?: unknown; page?: unk
       const relevanceScore = relevance(tokens, row.title, row.text, phrase)
       if (relevanceScore <= 0) continue
       matchedTotal++
-      counts[row.itemType as ItemType] = (counts[row.itemType as ItemType] || 0) + 1
+      counts[card.type] = (counts[card.type] || 0) + 1
       if (type !== 'all' && row.itemType !== type) continue
       // Popularity breaks ties without drowning relevance (log scale, ≤ ~6 points).
       const score = relevanceScore + Math.log10(1 + row.boost)
@@ -233,7 +293,9 @@ export async function searchSite(input: { q: unknown; type?: unknown; page?: unk
   const nextCursor = selected.length && canNext && !input.suggestion ? encodeSearchCursor({ ...boundary(selected[selected.length - 1]), direction: 'after', page: current + 1 }, scope) : null
   const previousCursor = selected.length && canPrevious && !input.suggestion ? encodeSearchCursor({ ...boundary(selected[0]), direction: 'before', page: Math.max(1, current - 1) }, scope) : null
   // What members think of what is shown: one question for the page, to both owners of ratings.
-  const ratings = input.suggestion || !selected.length ? null : await ratingsOfItems(selected.map(({ card }) => ({ type: card.type, id: card.id }))).catch(() => null)
+  const ratings = input.suggestion || !selected.length ? null : await ratingsOfItems(
+    selected.flatMap(({ card }) => isItemType(card.type) ? [{ type: card.type, id: card.id }] : []),
+  ).catch(() => null)
   const hits = selected.map(({ row, card, score }) => {
     const rating = ratings?.get(`${card.type}:${card.id}`)
     return {
@@ -241,23 +303,34 @@ export async function searchSite(input: { q: unknown; type?: unknown; page?: unk
       score: Math.round(score), snippet: snippet(row.text, tokens), rating: rating && rating.count > 0 ? rating : null,
     }
   })
-  if (input.log !== false && current === 1 && !cursor) void recordSearch(phrase, matchedTotal)
+  if (input.log !== false && !input.suggestion && page === 1 && !cursorRequested && !narrowed && !capped && epoch
+    && (!input.type || input.type === type)) void recordSearch(phrase, total, { query, type, locale: 'fa' })
   return { facets, query, tokens, type, hits, total, page: current, pages, capped, counts, totalPages, nextCursor, previousCursor, cursorReset }
 }
 
 /**
- * Offers one explicit title-based spelling correction for the public search page.
- * Candidate lookup is trigram-filtered and capped; current cards and the ordinary
+ * Offers one explicit keyboard or spelling correction for the public search page.
+ * Candidate lookup uses bounded text matches; current cards and the ordinary
  * search path recheck publication, module, maintenance and visibility rules.
  */
 export async function suggestSearchCorrection(q: unknown, requestedType: unknown = 'all'): Promise<string | null> {
   const tokens = searchTokens(q)
   const terms = typoCandidateTerms(tokens)
-  if (!tokens.length || !terms.length || !await isModuleEnabled('search')) return null
+  const keyboard = persianKeyboardPhrase(q)
+  if ((!terms.length && !keyboard) || !await isModuleEnabled('search')) return null
 
   const closed = await closedSectionPlugins()
-  const types = (await enabledItemTypes()).filter((item) => item === 'studio' ? !(closed.has('games') && closed.has('software')) : !closed.has(ITEM_MODULE[item]))
-  const type = types.includes(requestedType as ItemType) ? requestedType as ItemType : null
+  const types = await searchTypes(closed)
+  const type = types.find(type => type === requestedType) ?? null
+  if (!type && SEARCH_TYPES.some(type => type === requestedType)) return null
+  if (keyboard) {
+    const normalized = normalizePersian(keyboard)
+    const matches = await searchSite({ q: keyboard, type: type || undefined, log: false, suggestion: true })
+    if ((!type || matches.type === type) && matches.hits.some(hit =>
+      hit.access === 'PUBLIC' && ` ${normalizePersian(hit.title)} `.includes(` ${normalized} `),
+    )) return keyboard
+  }
+  if (!terms.length) return null
   const rows = await db.searchDocument.findMany({
     where: {
       itemType: { in: type ? [type] : types },
@@ -270,7 +343,7 @@ export async function suggestSearchCorrection(q: unknown, requestedType: unknown
   })
   if (!rows.length) return null
 
-  const cards = await itemCards(rows.map((row) => ({ type: row.itemType as ItemType, id: row.itemId })))
+  const cards = await currentCards(rows)
   const corrections = new Set<string>()
   for (const row of rows) {
     const card = cards.get(`${row.itemType}:${row.itemId}`)
@@ -283,11 +356,11 @@ export async function suggestSearchCorrection(q: unknown, requestedType: unknown
   const [correction] = corrections
   if (!correction) return null
   const verified = await searchSite({ q: correction, type: type || undefined, log: false })
-  return verified.total > 0 ? correction : null
+  return (!type || verified.type === type) && verified.total > 0 ? correction : null
 }
 
 /** Autocomplete: the best few hits across all types. */
-export async function suggest(q: unknown, only: readonly ItemType[] = []) {
+export async function suggest(q: unknown, only: readonly SearchType[] = []) {
   // Section search boxes ask for their own item types only (e.g. the cinema box → titles):
   // one ranked query per type, merged by score.
   const hits = only.length
@@ -297,8 +370,6 @@ export async function suggest(q: unknown, only: readonly ItemType[] = []) {
 }
 
 /** `types=title,album` → the known item types in it. */
-export function parseTypes(value: unknown): ItemType[] {
-  return String(value ?? '').split(',').map((part) => part.trim()).filter((part): part is ItemType => (ITEM_TYPES as readonly string[]).includes(part)).slice(0, ITEM_TYPES.length)
+export function parseTypes(value: unknown): SearchType[] {
+  return String(value ?? '').split(',').map((part) => part.trim()).filter((part): part is SearchType => SEARCH_TYPES.some(type => type === part)).slice(0, SEARCH_TYPES.length)
 }
-
-export const SEARCH_TYPES: readonly ItemType[] = ITEM_TYPES

@@ -5,6 +5,7 @@ import { logEvent } from '@/platform/observability/logger'
 import { settleInvoiceManually } from '@/modules/billing/server/settle'
 import { amountInRial, installmentCredentials, isInstallmentGateway } from '@/modules/billing/server/gateways'
 import { legacyNumber } from '@/shared/money'
+import { paymentResultTarget, storedPaymentResultLocale } from '@/modules/billing/domain/payment-result'
 import { revertInstallment, settleInstallment, verifyInstallment, type InstallmentItem, type Reference } from '@/modules/billing/infrastructure/installments'
 
 // Installment providers send the customer back here (GET or POST, depending
@@ -57,7 +58,9 @@ async function handle(req: NextRequest, context: { params: Promise<{ provider: s
   const invoice = await db.invoice.findUnique({ where: { number }, include: { gateway: true, order: { include: { lines: true } } } })
   if (!invoice || invoice.gateway?.provider !== provider || !invoice.providerTxnId) return redirect(req, '/payment/result?failed=1')
   const collection = invoice.kind === 'PAY_COLLECTION' ? await db.payPayment.findUnique({ where: { invoiceId: invoice.id }, select: { id: true } }) : null
-  const done = collection ? `/pay/${collection.id}` : invoice.orderId ? `/payment/result?order=${invoice.orderId}` : `/invoice/${invoice.number}`
+  const done = collection ? `/pay/${collection.id}` : invoice.orderId
+    ? paymentResultTarget({ order: invoice.orderId, locale: storedPaymentResultLocale(invoice.order?.meta) }).href
+    : `/invoice/${invoice.number}`
   const failed = (reason: string) => `${done}${done.includes('?') ? '&' : '?'}failed=1&reason=${encodeURIComponent(reason)}`
   if (invoice.status === 'PAID') return redirect(req, done)
   // A token posted back must be the one we created (SnappPay sends it along).

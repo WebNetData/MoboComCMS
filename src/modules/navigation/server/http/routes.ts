@@ -9,6 +9,9 @@ import { buildSectionBar, megaMenuAdminState, saveMegaConfig } from '@/modules/n
 import { recordRevision } from '@/modules/content/server/revisions'
 import { configurationSnapshot } from '@/modules/settings/server/configuration-history'
 import { originIsThisSite } from '@/platform/http/origin-policy'
+import { siteEditions } from '@/modules/content/server/translations/editions'
+import { resolveMenuLocale } from '@/i18n/site-navigation'
+import { localizedCategoryBar } from '@/modules/navigation/domain/category-translation'
 
 const guard = (req: NextRequest) => adminGuard(req, 'mega-menu', ['settings.manage'])
 
@@ -40,7 +43,10 @@ export async function POST(req: NextRequest) {
     if (typeof body.preview === 'string') {
       if (!(MEGA_SECTIONS as readonly string[]).includes(body.preview)) return err('invalid section')
       const section = body.preview as MegaSection
-      return ok({ preview: await buildSectionBar(section, { ...normalizeSectionConfig(body.config), enabled: true }) })
+      const config = { ...normalizeSectionConfig(body.config), enabled: true }
+      const menuLocale = body.menuLocale ? resolveMenuLocale('fa', body.menuLocale, ['en', ...(await siteEditions()).codes]) : 'fa'
+      const bar = await buildSectionBar(section, config, 'fa', menuLocale)
+      return ok({ preview: localizedCategoryBar(bar, config.nodeOverrides, menuLocale) })
     }
     await saveMegaConfig(body, { revision: req.headers.get('if-match') ?? undefined, beforeCommit: async (tx, config, previous) => {
       const actor = await requirePerm(req, 'settings.manage', tx)

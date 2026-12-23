@@ -37,15 +37,27 @@ export async function enqueueExtensionJob(pluginId: string, jobName: string, pay
   if (!SAFE_KEY.test(jobName)) throw new Error('invalid extension job name')
   const key = dedupeKey || `${pluginId}:${jobName}:${randomUUID()}`
   if (key.length > 200) throw new Error('extension job dedupe key is too long')
-  return db.fulfillmentJob.upsert({
-    where: { dedupeKey: `extension:${pluginId}:${key}` },
-    create: {
-      kind: 'EXTENSION_JOB',
-      dedupeKey: `extension:${pluginId}:${key}`,
-      payload: JSON.stringify({ pluginId, jobName, payload }),
-    },
-    update: {},
-  })
+  const body = JSON.stringify({ pluginId, jobName, payload })
+  const enqueue = async (dedupeKey: string) => {
+    const where = { dedupeKey }
+    try {
+      return await db.fulfillmentJob.upsert({ where, create: { kind: 'EXTENSION_JOB', dedupeKey, payload: body }, update: {} })
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'P2002') throw error
+      return db.fulfillmentJob.findUniqueOrThrow({ where })
+    }
+  }
+
+  // Preserve the first claim used by older releases. A different handler sharing
+  // the caller's key gets its own stable row without changing the existing payload.
+  const legacy = await enqueue(`extension:${pluginId}:${key}`)
+  if (legacy.kind === 'EXTENSION_JOB') {
+    try {
+      const original = JSON.parse(legacy.payload) as { pluginId?: string; jobName?: string } | null
+      if (original?.pluginId === pluginId && original.jobName === jobName) return legacy
+    } catch { /* Leave an unreadable historical row untouched. */ }
+  }
+  return enqueue('extension-job:v2:' + JSON.stringify([pluginId, jobName, key]))
 }
 
 /** A JSON response for an extension API route (plugins do not import `next/server` themselves). */

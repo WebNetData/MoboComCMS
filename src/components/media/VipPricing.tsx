@@ -2,9 +2,13 @@
 
 import { useMemo, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
-import { useI18n } from '@/i18n/LocaleProvider'
+import type { Locale } from '@/i18n/dictionaries'
 import { money, startCheckout, type CheckoutGatewayChoice } from '@/modules/checkout/ui/client'
 import type { VipGroup } from '@/modules/membership/server/catalog'
+import { membershipAccountPath, membershipEnglishError } from '@/modules/membership/domain/presentation'
+import { authEntryHref } from '@/modules/identity/domain/continuation'
+import { paymentResultTarget } from '@/modules/billing/domain/payment-result'
+import CheckoutClubRewards from '@/components/store/CheckoutClubRewards'
 
 type Plan = VipGroup['plans'][number]
 const LIFETIME = -1, FIXED = -2
@@ -18,15 +22,17 @@ function Check({ on = true }: { on?: boolean }) {
 }
 
 /** The tiers side by side with a switch between durations, a comparison of what each opens, and checkout under them. */
-export default function VipPricing({ groups, gateways, rank, signedIn }: { groups: VipGroup[]; gateways: Record<string, CheckoutGatewayChoice[]>; rank: number; signedIn: boolean }) {
-  const { locale } = useI18n()
+export default function VipPricing({ groups, gateways, rank, signedIn, locale, pricingPath, selectedPlanId }: {
+  groups: VipGroup[]; gateways: Record<string, CheckoutGatewayChoice[]>; rank: number; signedIn: boolean
+  locale: Locale; pricingPath: string; selectedPlanId: number | null
+}) {
   const fa = locale === 'fa'
   const L = (persian: string, english: string) => (fa ? persian : english)
   const loc = fa ? 'fa-IR' : 'en-US'
   const tiered = groups.some((group) => group.tier)
   const all = useMemo(() => groups.flatMap((group) => group.plans), [groups])
   const spans = useMemo(() => [...new Set(all.map(spanOf))].sort((a, b) => (a < 0 ? 1e6 - a : a) - (b < 0 ? 1e6 - b : b)), [all])
-  const start = all.find((plan) => plan.highlight) || all[0]
+  const start = all.find((plan) => plan.id === selectedPlanId) || all.find((plan) => plan.highlight) || all[0]
   const [span, setSpan] = useState(start ? spanOf(start) : 0)
   const [selected, setSelected] = useState<number | null>(start?.id ?? null)
   const [trial, setTrial] = useState(false)
@@ -35,7 +41,7 @@ export default function VipPricing({ groups, gateways, rank, signedIn }: { group
   const [giftEmail, setGiftEmail] = useState('')
   const [giftMessage, setGiftMessage] = useState('')
   const [code, setCode] = useState('')
-  const [discount, setDiscount] = useState<{ code: string; total: number } | null>(null)
+  const [discount, setDiscount] = useState<{ code: string; total: number; purchase: string } | null>(null)
   const [gatewayRef, setGatewayRef] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -49,15 +55,20 @@ export default function VipPricing({ groups, gateways, rank, signedIn }: { group
   const pick = (row: Plan) => { setSelected(row.id); setTrial(false); setGift(false); setOffer(''); setDiscount(null); setCode(''); setError('') }
   const shown = (group: VipGroup) => (group.tier ? [group.plans.find((row) => spanOf(row) === span) || group.plans[0]] : group.plans)
   const trialFree = !!plan && plan.trialPrice === 0 && (plan.offer?.fee ?? plan.signupFee) === 0
-  const due = !plan ? 0 : discount ? discount.total : gift ? plan.price : trial ? plan.trialPrice + (plan.offer?.fee ?? plan.signupFee) : plan.offer ? plan.offer.amount : plan.price + plan.signupFee
+  const baseDue = !plan ? 0 : gift ? plan.price : trial ? plan.trialPrice + (plan.offer?.fee ?? plan.signupFee) : plan.offer ? plan.offer.amount : plan.price + plan.signupFee
+  const purchase = JSON.stringify([plan?.id, trial, gift, offer])
+  const applied = discount?.purchase === purchase && discount.code === code.trim().toUpperCase() ? discount : null
+  const due = applied?.total ?? baseDue
 
-  async function applyCode() {
-    if (!plan || !code.trim()) return
+  async function applyCode(value = code) {
+    const normalized = value.trim().toUpperCase()
+    if (!plan || !normalized || busy) return
+    setCode(normalized)
     setBusy(true); setError('')
-    const response = await fetch('/api/promotions/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, membershipPlanId: plan.id, trial, gift, offer: offer || undefined }) }).catch(() => null)
+    const response = await fetch('/api/promotions/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: normalized, membershipPlanId: plan.id, trial, gift, offer: offer || undefined }) }).catch(() => null)
     const data = await response?.json().catch(() => null)
     setBusy(false)
-    if (response?.ok) setDiscount({ code: code.trim().toUpperCase(), total: data.total })
+    if (response?.ok && typeof data?.total === 'number' && Number.isFinite(data.total)) setDiscount({ code: normalized, total: data.total, purchase })
     else { setDiscount(null); setError(L('این کد برای این پلن معتبر نیست', 'This code is not valid for this plan')) }
   }
 
@@ -68,17 +79,18 @@ export default function VipPricing({ groups, gateways, rank, signedIn }: { group
       if (trial && trialFree && !gift) {
         const response = await fetch('/api/me/membership', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'trial', planId: plan.id }) }).catch(() => null)
         const data = await response?.json().catch(() => null)
-        if (response?.ok) window.location.assign('/vip/account')
-        else setError(data?.error || L('شروع دورهٔ آزمایشی انجام نشد', 'The trial could not start'))
+        if (response?.ok) window.location.assign(membershipAccountPath(locale))
+        else setError(fa ? data?.error || 'شروع دورهٔ آزمایشی انجام نشد' : membershipEnglishError(data?.code, 'The trial could not start.'))
         return
       }
-      const result = await startCheckout({ membershipPlanId: plan.id, gatewayRef: ref || undefined, ...(trial ? { membershipTrial: true } : {}), ...(gift ? { membershipGift: { email: giftEmail, message: giftMessage } } : {}), ...(offer ? { membershipOffer: offer } : {}), ...(discount ? { discountCode: discount.code } : {}) })
+      const result = await startCheckout({ membershipPlanId: plan.id, gatewayRef: ref || undefined, ...(trial ? { membershipTrial: true } : {}), ...(gift ? { membershipGift: { email: giftEmail, message: giftMessage } } : {}), ...(offer ? { membershipOffer: offer } : {}), ...(applied ? { discountCode: applied.code } : {}) }, locale)
       if (!result.ok) {
         if (result.code === 'GATEWAY_AMBIGUOUS' && result.invoiceUrl) { window.location.assign(result.invoiceUrl); return }
-        setError(result.code === 'INSUFFICIENT_FUNDS' ? L('موجودی کیف پول کافی نیست و درگاهی برای این ارز فعال نیست.', 'Not enough wallet balance and no gateway for this currency.') : result.message || L('پرداخت انجام نشد', 'Payment failed'))
+        setError(fa ? result.message || 'پرداخت انجام نشد' : membershipEnglishError(result.code,
+          result.unresolved ? 'Payment status is unknown. Check your orders before trying again.' : 'Payment failed. Check your orders or try again.'))
         return
       }
-      const destination = result.paid ? `/payment/result?invoice=${encodeURIComponent(result.invoiceNumber)}` : result.paymentUrl || result.invoiceUrl
+      const destination = result.paid ? paymentResultTarget({ invoice: result.invoiceNumber, locale: fa ? undefined : locale }).href : result.paymentUrl || result.invoiceUrl
       if (destination) window.location.assign(destination)
       else setError(L('مسیر پرداخت دریافت نشد؛ سفارش‌ها را بررسی کنید.', 'No payment destination. Check your orders.'))
     } catch {
@@ -123,7 +135,7 @@ export default function VipPricing({ groups, gateways, rank, signedIn }: { group
             {group.tier.hideAds && <li><Check />{L('سایت بدون تبلیغ', 'No ads')}</li>}
           </ul>}
           {current ? <span className="vp-current">{L('سطح فعلی شما', 'Your current tier')}</span>
-            : row.offer?.refused ? <span className="vp-current">{row.offer.refused}</span>
+              : row.offer?.refused ? <span className="vp-current">{fa ? row.offer.refused : membershipEnglishError(row.offer.refusalCode, 'This plan is unavailable for your membership.')}</span>
               : <button type="button" className={`btn ${row.highlight ? 'vip-btn' : 'btn-ghost'} vp-choose`} aria-pressed={selected === row.id} onClick={() => pick(row)}>{selected === row.id ? L('انتخاب شد', 'Selected') : row.offer?.upgrade ? L('ارتقا به این سطح', 'Upgrade') : L('انتخاب این پلن', 'Choose this plan')}</button>}
         </article>
       }))}
@@ -147,11 +159,13 @@ export default function VipPricing({ groups, gateways, rank, signedIn }: { group
         <label className="vp-field"><span>{L('کد تخفیف', 'Discount code')}</span><input className="input" dir="ltr" value={code} maxLength={32} onChange={(event) => { setCode(event.target.value); setDiscount(null) }} /></label>
         <button type="button" className="btn btn-ghost" disabled={busy || !code.trim()} onClick={() => void applyCode()}>{L('اعمال', 'Apply')}</button>
       </div>}
-      {signedIn && !(trial && trialFree) && options.length > 1 && <label className="vp-field"><span>{L('درگاه پرداخت', 'Payment gateway')}</span><select className="select" value={ref} onChange={(event) => setGatewayRef(event.target.value)}>{options.map((g) => <option key={g.ref} value={g.ref}>{g.label}{g.feePercent ? ` · ${g.feePercent}٪` : ''}</option>)}</select></label>}
+      {signedIn && !gift && !plan.offer?.refused && plan.currency === 'IRT' && baseDue > 0 &&
+        <CheckoutClubRewards key={purchase} scope="MEMBERSHIP" subtotal={baseDue} locale={locale} disabled={busy} onCode={(coupon) => void applyCode(coupon)} />}
+      {signedIn && !(trial && trialFree) && options.length > 1 && <label className="vp-field"><span>{L('درگاه پرداخت', 'Payment gateway')}</span><select className="select" value={ref} onChange={(event) => setGatewayRef(event.target.value)}>{options.map((g) => <option key={g.ref} value={g.ref}>{g.label}{g.feePercent ? ` · ${(g.feePercent / 100).toLocaleString(loc, { style: 'percent', maximumFractionDigits: 2 })}` : ''}</option>)}</select></label>}
       {!gift && <p className="vp-note">{plan.offer?.upgrade ? L('سطح جدید همین حالا فعال می‌شود و ارزش روزهای باقی‌ماندهٔ شما از قیمت کم شده است.', 'The new tier starts now; your unused days are taken off the price.') : rank > 0 ? L('روزهای جدید به انتهای اشتراک فعلی‌تان اضافه می‌شود.', 'New days are added after your current membership.') : L('ابتدا از موجودی کیف پول استفاده می‌شود و باقی مبلغ با درگاه پرداخت می‌شود.', 'Your wallet is used first; the rest goes through the gateway.')}</p>}
       {signedIn
         ? <button type="button" className="btn vip-btn vp-go" disabled={busy || (!gift && !!plan.offer?.refused)} onClick={() => void pay()}>{busy ? L('لطفاً صبر کنید…', 'Please wait…') : gift ? L('خرید هدیه', 'Buy the gift') : trial && trialFree ? L('شروع رایگان', 'Start free') : plan.offer?.upgrade ? L('ارتقا و پرداخت', 'Upgrade and pay') : rank > 0 ? L('تمدید اشتراک', 'Renew') : L('پرداخت و فعال‌سازی', 'Pay and activate')}</button>
-        : <Link className="btn vip-btn vp-go" href={`/login?next=${encodeURIComponent('/vip')}`}>{L('ورود برای خرید', 'Sign in to buy')}</Link>}
+        : <Link className="btn vip-btn vp-go" href={authEntryHref('/login', `${pricingPath}?plan=${plan.id}#plans`)}>{L('ورود برای خرید', 'Sign in to buy')}</Link>}
       {error && <p className="error-text" role="alert">{error}</p>}
     </section>}
 

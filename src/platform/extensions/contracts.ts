@@ -1,4 +1,5 @@
 import { compatibilityIssue, isCompatibilityRange } from './compatibility'
+import { ownsExtensionAdminDestination } from './admin-navigation'
 
 export const EXTENSION_API_VERSION = 1 as const
 
@@ -109,15 +110,20 @@ export function assertValidExtensionManifest(manifest: ExtensionManifest) {
   if (manifest.requires !== undefined && (!Array.isArray(manifest.requires) || manifest.requires.length > 100 || !manifest.requires.every(id => typeof id === 'string' && id.length <= 50 && EXTENSION_ID.test(id)))) throw new Error(`Extension "${manifest.id}" has invalid requires.`)
   if (manifest.dependencyVersions !== undefined && (!record(manifest.dependencyVersions) || Object.keys(manifest.dependencyVersions).length > 100 || !Object.entries(manifest.dependencyVersions).every(([id, range]) => manifest.requires?.includes(id) && isCompatibilityRange(range)))) throw new Error(`Extension "${manifest.id}" has invalid dependencyVersions.`)
   if (manifest.requiresCapabilities !== undefined && (!record(manifest.requiresCapabilities) || Object.keys(manifest.requiresCapabilities).length > 100 || !Object.entries(manifest.requiresCapabilities).every(([id, capabilities]) => manifest.requires?.includes(id) && Array.isArray(capabilities) && capabilities.length <= CAPABILITIES.size && capabilities.every(capability => typeof capability === 'string' && CAPABILITIES.has(capability))))) throw new Error(`Extension "${manifest.id}" has invalid requiresCapabilities.`)
+  const settingKeys = new Set<string>()
   for (const setting of manifest.settings || []) {
     if (!SETTING_KEY.test(setting.key)) throw new Error(`Extension "${manifest.id}" has invalid setting key "${setting.key}".`)
+    if (settingKeys.has(setting.key)) throw new Error(`Extension "${manifest.id}" has duplicate setting key "${setting.key}".`)
+    settingKeys.add(setting.key)
     if (setting.type === 'select' && (!setting.options || setting.options.length === 0)) throw new Error(`Select setting "${setting.key}" must define options.`)
   }
   for (const permission of manifest.permissions || []) {
     if (!PERMISSION_ID.test(permission.id)) throw new Error(`Extension "${manifest.id}" has invalid permission "${permission.id}".`)
   }
   for (const nav of manifest.adminNavigation || []) {
-    if (!nav.href.startsWith('/admin/extensions/')) throw new Error(`Extension admin navigation must live under /admin/extensions/: ${nav.href}`)
+    if (!ownsExtensionAdminDestination(manifest.id, nav.href)) {
+      throw new Error(`Extension admin navigation must live under /admin/extensions/${manifest.id}`)
+    }
   }
   if (manifest.kind !== 'module' && (manifest.publicPaths?.length || manifest.adminPaths?.length || manifest.stateSetting)) {
     throw new Error(`Only feature modules may declare publicPaths/adminPaths/stateSetting: ${manifest.id}`)

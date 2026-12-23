@@ -1,8 +1,9 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import Observation from './Observation'
 import AttentionDesk from './AttentionDesk'
+import RecoveryPicker from './RecoveryPicker'
 import { HostingShell } from '../shared'
 import { Notice, send, useJson, faDate } from '../../store/shared'
 type Operation = {
@@ -26,6 +27,7 @@ type Data = {
     status: string
     providerId: number | null
     provider: { driver: string } | null
+    recoveryEligible: boolean
     product: { providerPlan: string }
   }[]
   domainTasks: { id: number; kind: string; detail: string; domain: { id: number; name: string } }[]
@@ -52,7 +54,9 @@ const labels: Record<string, string> = {
   REBOOT: 'راه‌اندازی مجدد',
   SNAPSHOT: 'ساخت تصویر بازیابی',
   ENABLE_BACKUP: 'فعال‌سازی پشتیبان خودکار',
+  RESTORE_BACKUP: 'بازیابی از نسخهٔ پشتیبان',
   SYNC_PLAN: 'اعمال ارتقای پرداخت‌شده',
+  SET_NAMESERVERS: 'تغییر نیم‌سرورهای دامنه',
 }
 export default function Operations() {
   const { data, error, reload } = useJson<Data>('/api/admin/hosting/operations'),
@@ -68,15 +72,27 @@ export default function Operations() {
     refreshQueue((value) => value + 1)
   }
   const [acceptCost, accept] = useState(false)
+  const [acceptRestore, setAcceptRestore] = useState(false)
+  const [restoreImageId, setRestoreImage] = useState('')
+  const restoreKey = useRef('')
   const selected = data?.services.find((row) => row.id === Number(serviceId))
   const driver = selected?.provider?.driver
   const maintenance = ['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(command)
+  const restoring = command === 'RESTORE_BACKUP'
+  function selectRestore(imageId: string) {
+    setRestoreImage(imageId)
+    setAcceptRestore(false)
+    setConfirm('')
+    restoreKey.current = ''
+  }
   async function act(body: Record<string, unknown>, key: string) {
     setBusy(key)
     accept(false)
+    setAcceptRestore(false)
     setConfirm('')
     setNotice(null)
     const r = await send('/api/admin/hosting/operations', 'POST', body)
+    if (r.ok && body.command === 'RESTORE_BACKUP') selectRestore('')
     setBusy('')
     setNotice(
       r.ok
@@ -129,6 +145,7 @@ export default function Operations() {
                 setService(e.target.value)
                 setCommand('CREATE')
                 accept(false)
+                selectRestore('')
                 setConfirm('')
               }}
             >
@@ -148,13 +165,16 @@ export default function Operations() {
               onChange={(e) => {
                 setCommand(e.target.value)
                 accept(false)
+                selectRestore('')
                 setConfirm('')
               }}
             >
               {Object.entries(labels)
                 .filter(([key]) => {
-                  if (key === 'SNAPSHOT') return driver === 'HETZNER_CLOUD' || driver === 'PROXMOX'
+                  if (key === 'SNAPSHOT') return driver === 'HETZNER_CLOUD' || driver === 'PROXMOX' ||
+                    (driver === 'CPANEL' && selected?.recoveryEligible === true)
                   if (key === 'ENABLE_BACKUP') return driver === 'HETZNER_CLOUD'
+                  if (key === 'RESTORE_BACKUP') return selected?.recoveryEligible === true
                   if (key === 'SYNC_PLAN') return driver === 'CPANEL' || driver === 'HETZNER_CLOUD'
                   return !['REGISTER', 'RENEW'].includes(key)
                 })
@@ -177,7 +197,22 @@ export default function Operations() {
             </span>
           </label>
         )}
-        {(maintenance || ['TERMINATE', 'STOP', 'REBOOT'].includes(command)) && (
+        {restoring && selected?.recoveryEligible && <>
+          <RecoveryPicker key={selected.id} serviceId={selected.id} selected={restoreImageId} select={selectRestore}
+            account={driver === 'CPANEL'} />
+          <label className="sa-field">
+            <span><input type="checkbox" checked={acceptRestore} disabled={!restoreImageId}
+              onChange={event => setAcceptRestore(event.target.checked)} /> {driver === 'PROXMOX'
+              ? 'جایگزینی دیسک‌ها و تنظیمات ماشین با نسخهٔ انتخابی و حذف تغییرات پس از آن را تأیید می‌کنم.'
+              : driver === 'CPANEL' ? 'جایگزینی فایل‌ها، پایگاه‌های داده و تنظیمات حساب با پشتیبان انتخابی را تأیید می‌کنم.'
+                : 'جایگزینی دیسک اصلی و حذف تغییرات پس از زمان نسخه را تأیید می‌کنم.'}</span>
+          </label>
+          <p className="sa-hint">{driver === 'PROXMOX'
+            ? 'ماشین پس از بازیابی خاموش می‌ماند. برای روشن‌کردن آن از فرمان روشن‌کردن سرویس استفاده کنید.'
+            : driver === 'CPANEL' ? 'پس از بازیابی، اعتبار ورود به حساب و تنظیمات دامنه را بررسی کنید.'
+              : 'نسخهٔ انتخابی فقط دیسک اصلی را پوشش می‌دهد. بعد از بازیابی، اعتبار ورود را بررسی کنید.'}</p>
+        </>}
+        {(maintenance || restoring || ['TERMINATE', 'STOP', 'REBOOT'].includes(command)) && (
           <label className="sa-field">
             <span>تأیید با نوشتن نام دقیق میزبان</span>
             <input className="input" dir="ltr" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
@@ -189,8 +224,10 @@ export default function Operations() {
         </p>
         <button
           className="btn btn-primary"
-          disabled={!!busy || !serviceId || (maintenance && (!acceptCost || confirm !== selected?.hostname))}
-          onClick={() =>
+          disabled={!!busy || !serviceId || (maintenance && (!acceptCost || confirm !== selected?.hostname)) ||
+            (restoring && (!selected?.recoveryEligible || !restoreImageId || !acceptRestore || confirm !== selected.hostname))}
+          onClick={() => {
+            if (restoring && !restoreKey.current) restoreKey.current = crypto.randomUUID()
             void act(
               {
                 op: 'command',
@@ -198,12 +235,13 @@ export default function Operations() {
                 command,
                 confirm,
                 acceptCost,
+                ...(restoring ? { restoreImageId, acceptRestore } : {}),
                 plan: selected?.product.providerPlan,
-                requestKey: crypto.randomUUID(),
+                requestKey: restoring ? restoreKey.current : crypto.randomUUID(),
               },
               'command',
             )
-          }
+          }}
         >
           ثبت عملیات
         </button>
@@ -254,7 +292,7 @@ export default function Operations() {
                   </p>
                   <small dir="ltr">{row.code}</small>
                 </div>
-                {row.status === 'FAILED' && row.code !== 'ACCOUNT_ERASED' && (
+                {row.status === 'FAILED' && row.code !== 'ACCOUNT_ERASED' && !['SET_NAMESERVERS','RESTORE_BACKUP'].includes(row.command) && (
                   <button
                     type="button"
                     className="btn btn-ghost"

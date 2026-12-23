@@ -105,13 +105,13 @@ async function isStaff(userId: number): Promise<boolean> {
 }
 
 /** Resolve a user into a forum viewer (API routes pass the authenticated user id). */
-export async function viewerFor(userId: number | null | undefined, knownMember?: boolean): Promise<Viewer> {
+export async function viewerFor(userId: number | null | undefined, knownMember?: boolean, { initializeProfile = true } = {}): Promise<Viewer> {
   const automatic = await db.forumGroup.findMany({ where: { automatic: { not: null } }, select: { id: true, automatic: true, moderator: true } })
   const byKey = new Map(automatic.map((group) => [group.automatic!, group]))
   // While the VIP module is off no forum is members-only: everybody reads them (the VIP group still needs a real membership).
   const open = !await isModuleEnabled('membership')
   if (!userId) return { ...GUEST, member: open, groupIds: byKey.get('everyone') ? [byKey.get('everyone')!.id] : [] }
-  await ensureProfiles([userId])
+  if (initializeProfile) await ensureProfiles([userId])
   const [assigned, profile, staff, member, memberships] = await Promise.all([
     db.forumCategoryModerator.findMany({ where: { userId }, select: { categoryId: true } }).catch(() => []),
     db.forumProfile.findUnique({ where: { userId } }),
@@ -177,7 +177,10 @@ export async function refreshStats(userId: number) {
   const trustLevel = computeTrustLevel(profile.trustLevel, stats, settings, profile.trustLocked)
   await db.forumProfile.update({ where: { userId }, data: { topicCount, postCount, likesGiven, likesReceived, reputation, solvedCount, topicsEntered, trustLevel } })
   if (trustLevel > profile.trustLevel) {
-    await notify(userId, 'FORUM_TRUST', `trust:${userId}:${trustLevel}`, 'سطح اعتماد شما بالا رفت', `به سطح اعتماد ${trustLevel.toLocaleString('fa-IR')} رسیدید و امکانات بیشتری در تالار دارید.`, profileAddress(profile.username))
+    await notify(userId, 'FORUM_TRUST', `trust:${userId}:${trustLevel}`, 'سطح اعتماد شما بالا رفت', `به سطح اعتماد ${trustLevel.toLocaleString('fa-IR')} رسیدید و امکانات بیشتری در تالار دارید.`, profileAddress(profile.username), {
+      title: 'Your forum trust level increased',
+      body: `You reached trust level ${trustLevel.toLocaleString('en-US')} and can now use more forum features.`,
+    })
   }
   await grantBadges(userId, {
     ...stats, reputation: profile.reputation, trustLevel, bestPostLikes: bestPost?.likeCount ?? 0, hasAvatar: !!profile.avatar, hasBio: profile.bio.trim().length >= 10,
@@ -219,7 +222,10 @@ async function grantBadges(userId: number, facts: Parameters<typeof earnedBadgeR
         db.forumUserBadge.create({ data: { userId, badgeId: badge.id, reason: 'automatic' } }),
         db.forumBadge.update({ where: { id: badge.id }, data: { grantCount: { increment: 1 } } }),
       ])
-      await notify(userId, 'FORUM_BADGE', `badge:${userId}:${badge.id}`, `نشان «${badge.name}» را گرفتید ${badge.icon}`, badge.description, profileAddress(profile?.username || '', 'badges'))
+      await notify(userId, 'FORUM_BADGE', `badge:${userId}:${badge.id}`, `نشان «${badge.name}» را گرفتید ${badge.icon}`, badge.description, profileAddress(profile?.username || '', 'badges'), {
+        title: `You earned the “${badge.name}” badge ${badge.icon}`,
+        body: badge.description ? `Badge description: ${badge.description}` : '',
+      })
     } catch (error) {
       if ((error as { code?: string })?.code !== 'P2002') throw error
     }
@@ -233,7 +239,10 @@ export async function setBadge(userId: number, badgeId: number, grant: boolean, 
     if (!created) return false
     const badge = await db.forumBadge.update({ where: { id: badgeId }, data: { grantCount: { increment: 1 } } })
     const profile = await db.forumProfile.findUnique({ where: { userId }, select: { username: true } })
-    await notify(userId, 'FORUM_BADGE', `badge:${userId}:${badgeId}`, `نشان «${badge.name}» را گرفتید ${badge.icon}`, reason || badge.description, profileAddress(profile?.username || '', 'badges'))
+    await notify(userId, 'FORUM_BADGE', `badge:${userId}:${badgeId}`, `نشان «${badge.name}» را گرفتید ${badge.icon}`, reason || badge.description, profileAddress(profile?.username || '', 'badges'), {
+      title: `You earned the “${badge.name}” badge ${badge.icon}`,
+      body: reason ? `Award reason: ${reason}` : badge.description ? `Badge description: ${badge.description}` : '',
+    })
     return true
   }
   const removed = await db.forumUserBadge.deleteMany({ where: { userId, badgeId } })
@@ -244,8 +253,11 @@ export async function setBadge(userId: number, badgeId: number, grant: boolean, 
 // ------------------------------------------------------------------ notifications
 
 /** Forum notification in the user's inbox (deduplicated by key). */
-export async function notify(userId: number, kind: string, dedupeKey: string, titleFa: string, bodyFa: string, href: string) {
+export async function notify(userId: number, kind: string, dedupeKey: string, titleFa: string, bodyFa: string, href: string, english: { title: string; body: string }) {
   if (!href.startsWith('/')) return
-  await createInboxEvent({ userId, kind, dedupeKey, titleFa, titleEn: titleFa, bodyFa: bodyFa.slice(0, 300), bodyEn: bodyFa.slice(0, 300), href: href.replace(/[^A-Za-z0-9/_?=&.%#-]/g, (char) => encodeURIComponent(char)).replace(/#.*$/, '') })
+  await createInboxEvent({
+    userId, kind, dedupeKey, titleFa, titleEn: english.title, bodyFa: bodyFa.slice(0, 300), bodyEn: english.body.slice(0, 300),
+    href: href.replace(/[^A-Za-z0-9/_?=&.%#-]/g, (char) => encodeURIComponent(char)).replace(/#.*$/, ''),
+  })
     .catch((error) => logEvent('warn', 'forum.notify_failed', { kind, error }))
 }

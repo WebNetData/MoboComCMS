@@ -9,6 +9,7 @@ import { scoreBand } from '@/modules/media/domain/media'
 import { Icon } from '@/components/media/PortalIcons'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { shareCard } from '@/modules/site/server/seo'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string }> }
@@ -28,6 +29,7 @@ export default async function FranchisePage({ params }: Props) {
   const { franchise, games } = data
   return (
     <MediaShell section="games">
+      <CollectionPageMarkup path={`/games/franchise/${franchise.slug}`} name={franchise.title} description={franchise.description} />
       <section className="gv-fr-hero" style={franchise.image ? { backgroundImage: `url("${encodeURI(franchise.image)}")` } : undefined}>
         <span className="gv-fr-veil" aria-hidden="true" />
         <div className="container gv-fr-inner">

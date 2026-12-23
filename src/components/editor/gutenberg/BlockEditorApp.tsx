@@ -16,7 +16,7 @@ import { registryFromDescriptors, type BlockDescriptor } from '@/modules/editor/
 import type { DocumentIssue, MoboComDocument } from '@/modules/editor/domain/document'
 import { registerMoboComBlocks, toLiveBlocks } from './blocks'
 import { legacyToEngineBlocks } from './legacy'
-import { EditorEntityContext, ModulePreviewContext } from './module-preview-context'
+import { EditorEntityContext, ModulePreviewContext, WritingLinkContext } from './module-preview-context'
 import PatternLibrary from './PatternLibrary'
 import DocumentProposalPreview from './DocumentProposalPreview'
 
@@ -128,7 +128,7 @@ export default function BlockEditorApp({ entity, itemId, locale }: { entity: Edi
   if (page.editingMode === 'preview') return <DocumentProposalPreview title={page.title} itemId={itemId} liveHtml={page.liveHtml || ''} previewHtml={page.previewHtml || ''} stale={!!page.proposalStale} />
 
   return (
-    <EditorEntityContext.Provider value={entity}><ModulePreviewContext.Provider value={`${editorEndpoint}/preview`}><ShortcutProvider className="mc-editor" dir={direction}>
+    <EditorEntityContext.Provider value={entity}><ModulePreviewContext.Provider value={`${editorEndpoint}/preview`}><WritingLinkContext.Provider value={entity === 'posts' && !locale && page.enabled ? `${editorEndpoint}/preview` : ''}><ShortcutProvider className="mc-editor" dir={direction}>
       <SlotFillProvider>
         <BlockEditorProvider value={blocks} onInput={(next) => change(next, false)} onChange={(next) => change(next, true)} settings={{ allowedBlockTypes: registry.list().map(definition => engineName(definition.type)), hasFixedToolbar: true, isRTL: direction === 'rtl', bodyPlaceholder: 'یک بلوک اضافه کنید', codeEditingEnabled: false, canLockBlocks: page.canManagePatterns, __experimentalBlockPatterns: [], __experimentalBlockPatternCategories: [] }}>
           <div className="mc-editor-top">
@@ -175,6 +175,6 @@ export default function BlockEditorApp({ entity, itemId, locale }: { entity: Edi
           <Popover.Slot />
         </BlockEditorProvider>
       </SlotFillProvider>
-    </ShortcutProvider></ModulePreviewContext.Provider></EditorEntityContext.Provider>
+    </ShortcutProvider></WritingLinkContext.Provider></ModulePreviewContext.Provider></EditorEntityContext.Provider>
   )
 }

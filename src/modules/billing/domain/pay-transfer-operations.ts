@@ -7,9 +7,31 @@ export type TransferMonitor = {
   merchantHealth: { automatic: number; reviewed: number; botUndelivered: number; reviewReasons: { code: string; count: number }[] }
   receiptBacklog: { count: number; olderThanMinutes: number; oldestAt: string | null }
   sources: TransferSourceHealth[]
+  cardHealth?: { accounts: TransferCardHealth[]; truncated: boolean }
   sourcesTruncated?: boolean
   totals: { received: number; paid: number; awaitingReview: number; overdue: number; oldestReviewAt: string | null; p50ConfirmationMs: number | null; p95ConfirmationMs: number | null }
   pools: { principalRial: string; capacity: number; occupied: number; remaining: number; state: 'AVAILABLE' | 'LOW' | 'EXHAUSTED' }[]
+}
+export type TransferCardHealth = {
+  id: number
+  bankName: string
+  cardLast4: string
+  rotationPaused: boolean
+  state: 'SMS_OFF' | 'NO_READY_SOURCE' | 'HEARTBEAT_STALE' | 'CHECK_SMS' | 'RECENT_MESSAGE' | 'UNOBSERVED'
+}
+
+export function transferCardState(
+  smsEnabled: boolean,
+  sources: Pick<TransferSourceHealth, 'ready' | 'health' | 'connection'>[],
+  complete: boolean,
+): TransferCardHealth['state'] {
+  if (!smsEnabled) return 'SMS_OFF'
+  const ready = sources.filter(source => source.ready)
+  if (complete && !ready.length) return 'NO_READY_SOURCE'
+  if (ready.some(source => source.health === 'RECENT_VALID' && source.connection.state !== 'STALE')) return 'RECENT_MESSAGE'
+  if (complete && ready.length && ready.every(source => source.connection.state === 'STALE')) return 'HEARTBEAT_STALE'
+  if (ready.some(source => source.health === 'REJECTIONS' || source.health === 'SILENT_BACKLOG')) return 'CHECK_SMS'
+  return 'UNOBSERVED'
 }
 export type TransferSourceHealth = {
   insights?: SmsInsights

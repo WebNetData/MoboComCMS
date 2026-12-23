@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
-import type { TransferMonitor, TransferSourceHealth } from '@/modules/billing/domain/pay-transfer-operations'
+import type { TransferCardHealth, TransferMonitor, TransferSourceHealth } from '@/modules/billing/domain/pay-transfer-operations'
 import { api, money, date } from '../client'
 import { ErrorNotice } from '../shared'
 import s from '../Pay.module.css'
@@ -12,6 +12,7 @@ import SmsActivity from './sms-activity'
 import { smsRejectionLabel } from '../sms-labels'
 import SmsHeartbeat from './sms-heartbeat'
 import { SmsDesk, SourceInsights } from './sms-insights'
+import GatewayHealthChart from './gateway-health-chart'
 
 const n = (value: number) => value.toLocaleString('fa-IR')
 const latency = (value: number | null) => value === null ? 'داده کافی نیست' : `${(value / 1000).toLocaleString('fa-IR', { maximumFractionDigits: 1 })} ثانیه`
@@ -21,6 +22,28 @@ const healthLabels: Record<TransferSourceHealth['health'], string> = {
   REJECTIONS: 'رد پیام در دریافت اخیر',
   SILENT_BACKLOG: 'احتمال اختلال در دریافت',
   UNKNOWN: 'اتصال زنده نامشخص',
+}
+
+const cardStatus: Record<TransferCardHealth['state'], string> = {
+  SMS_OFF: 'تأیید پیامکی خاموش است',
+  NO_READY_SOURCE: 'منبع پیامکی آماده نیست',
+  HEARTBEAT_STALE: 'پیام سلامت منابع نرسیده',
+  CHECK_SMS: 'نیازمند بررسی دریافت پیامک',
+  RECENT_MESSAGE: 'پیام بانکی معتبر اخیر',
+  UNOBSERVED: 'شواهد دریافت کافی نیست',
+}
+
+function CardHealth({ report }: { report: NonNullable<TransferMonitor['cardHealth']> }) {
+  return <section className={`${s.card} ${s.stack}`} aria-labelledby="pay-card-health-title">
+    <h3 id="pay-card-health-title">وضعیت دریافت هر کارت</h3>
+    <p className={s.muted}>وضعیت از پیامک‌های بانکی و پیام سلامت منابع به‌دست می‌آید. دسترسی مستقیم بانک در این گزارش سنجیده نمی‌شود.</p>
+    {report.truncated && <p className={s.notice}>پوشش فهرست محدود است. برای منابع خارج از نمونه ممکن است شواهد کافی نباشد.</p>}
+    {report.accounts.length ? <ul>
+      {report.accounts.map(card => <li key={card.id}>{card.bankName} {card.cardLast4 && <>· پایان <bdi>{card.cardLast4}</bdi></>}
+        {' · '}{cardStatus[card.state]}{card.rotationPaused && ' · گردش تازه متوقف است'}
+      </li>)}
+    </ul> : <p className={s.emptyState}>کارتی برای دریافت خودکار پیکربندی نشده است.</p>}
+  </section>
 }
 const reviewLabels: Record<string, string> = {
   LATE_TRANSFER: 'واریز دیرهنگام', RECEIPT_REJECTED: 'رد رسید', INVOICE_ALREADY_SETTLED: 'فاکتور قبلاً تسویه شده',
@@ -82,7 +105,9 @@ export default function TransferMonitor() {
     const target = location.hash.slice(1)
     if (data.sources.some(source => target === 'sms-' + source.id)) document.getElementById(target)?.focus()
   }, [data, loading, error, lookup])
-  return <section className={s.stack} aria-busy={loading}>
+  return <section className={s.stack}>
+    <GatewayHealthChart />
+    <section className={s.stack} aria-busy={loading}>
     <DeskHeader icon="activity" title="وضعیت دریافت‌های بانکی" description={<>۲۴ ساعت اخیر · {data ? `آخرین بازخوانی ${date(data.asOf)}` : 'در انتظار اطلاعات'}</>}>
       <button type="button" className={s.secondary} disabled={loading} onClick={() => setReload(v => v + 1)}>تازه‌سازی پایش</button>
     </DeskHeader>
@@ -92,6 +117,7 @@ export default function TransferMonitor() {
     {data && !error && !loading && <MonitorDetails data={data} lookup={lookup}
       onLookup={id => { setData(null); setLookup(id); setReload(v => v + 1) }}
       onSaved={() => setReload(value => value + 1)} />}
+    </section>
   </section>
 }
 
@@ -123,6 +149,7 @@ function MonitorDetails({ data, lookup, onLookup, onSaved }: {
           <div className={s.actions}><Link href="/admin/mobocom-pay/receipts" className={s.button}>بررسی رسیدها</Link><Link href="/admin/mobocom-pay/reconciliation?stage=WAITING_SMS" className={s.secondary}>رسیدهای منتظر پیامک</Link></div>
         </section>
       </div>
+      {data.cardHealth && <CardHealth report={data.cardHealth} />}
       <section className={`${s.card} ${s.stack}`} aria-labelledby="pay-sms-health-title">
         <h3 id="pay-sms-health-title">منابع پیامک بانکی</h3>
         {data.sourcesTruncated && <p className={s.notice}>فهرست و جمع فیلترها برای ۱۰۰ منبع جدید است. پیگیری با شناسه، منابع قدیمی‌تر را هم بررسی می‌کند.</p>}

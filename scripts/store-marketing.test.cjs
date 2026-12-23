@@ -14,6 +14,14 @@ function load(relative) {
 }
 const m = load('src/modules/store/domain/marketing')
 const inst = load('src/modules/billing/infrastructure/installments')
+const { attendanceStreak } = require('./connected-source-loader.cjs')()('src/modules/store/domain/attendance-streak.ts')
+
+test('daily attendance uses consecutive calendar dates and keeps yesterday active through today', () => {
+  assert.equal(attendanceStreak('2026-01-01', ['2025-12-31', '2025-12-30', '2025-12-28']), 2)
+  assert.equal(attendanceStreak('2026-01-01', ['2026-01-01', '2025-12-31', '2025-12-30']), 3)
+  assert.equal(attendanceStreak('2026-01-02', ['2025-12-31', '2025-12-30', '2026-01-03']), 0)
+  assert.equal(attendanceStreak('2024-03-01', ['2024-03-01', '2024-02-29', '2024-02-28']), 3)
+})
 
 test('stock alerts require a public purchasable product and active matching variant', () => {
   const base = { active: true, approval: 'APPROVED', stock: 5, variantCount: 2, variants: [{ id: 2, stock: 0 }, { id: 3, stock: 4 }] }
@@ -35,10 +43,16 @@ test('club: points, tiers, reversals and redemption value', () => {
   assert.equal(m.pointsFor(s, 1_000_000n, 1.5), 150)
   assert.equal(m.tomanOf(2_000_000n, 'IRR'), 200_000n)
   assert.equal(m.tomanOf(5n, 'USD'), 0n)
-  assert.equal(m.tierFor(s, 0).tier.id, 'bronze')
-  const silver = m.tierFor(s, 600)
-  assert.equal(silver.tier.id, 'silver'); assert.equal(silver.next.id, 'gold'); assert.equal(silver.toNext, 1400)
-  assert.equal(m.tierFor(s, 10_000).next, null)
+  assert.deepEqual(s.tiers.map(tier => tier.minLifetime), [0, 1000, 5000, 15000, 50000])
+  for (const [index, tier] of s.tiers.entries()) {
+    assert.equal(m.tierFor(s, tier.minLifetime).tier.id, tier.id)
+    if (index > 0) assert.equal(m.tierFor(s, tier.minLifetime - 1).tier.id, s.tiers[index - 1].id)
+  }
+  const silver = m.tierFor(s, 1200)
+  assert.equal(silver.tier.id, 'silver'); assert.equal(silver.next.id, 'gold'); assert.equal(silver.toNext, 3800)
+  assert.equal(m.tierFor(s, 50_000).tier.id, 'legendary')
+  assert.equal(m.tierFor(s, 50_000).next, null)
+  assert.equal(m.tierFor(s, 50_000).tier.multiplier, m.tierFor(s, 15_000).tier.multiplier)
   assert.equal(m.reversalPoints(100, 500n, 1000n), 50)
   assert.equal(m.reversalPoints(100, 1000n, 1000n), 100)
   assert.equal(m.reversalPoints(100, 1n, 3n), 34)

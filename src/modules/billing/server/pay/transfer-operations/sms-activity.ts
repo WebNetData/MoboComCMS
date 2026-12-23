@@ -4,6 +4,8 @@ import { invalidSmsCodePoints } from '@/modules/billing/domain/pay-sms-template'
 import { smsInstanceId } from './sms-health'
 import { smsPaymentWindow } from '../bale/collection-eligibility'
 import { matchesFrozenSms } from '../bale/collection-context'
+import { dayMs } from './health-metrics'
+import { payUtcTimestamp } from '../utc-timestamp'
 
 function auditCodePoints(metadata: string): string[] {
   try {
@@ -24,7 +26,8 @@ export async function smsRecentActivity(tx: Prisma.TransactionClient, sources: {
   const ids = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT "id" FROM (
       SELECT "id", ROW_NUMBER() OVER (PARTITION BY "smsSourceId" ORDER BY "receivedAt" DESC, "id" DESC) AS position
-      FROM "PayBaleNotice" WHERE "sourceType" = 'SMS' AND "receivedAt" BETWEEN ${since} AND ${new Date(+since + 86_400_000)}
+      FROM "PayBaleNotice" WHERE "sourceType" = 'SMS'
+      AND "receivedAt" BETWEEN ${payUtcTimestamp(since)} AND ${payUtcTimestamp(new Date(+since + dayMs))}
       ${noticeId ? Prisma.sql`AND "id" = ${noticeId}` : Prisma.empty}
       AND ("smsSourceId", "instanceId") IN (${Prisma.join(sources.map(source => Prisma.sql`(${source.id}, ${smsInstanceId(source)})`))})
     ) recent WHERE position <= 5

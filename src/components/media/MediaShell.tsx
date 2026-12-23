@@ -3,7 +3,7 @@ import Link from '@/components/AppLink'
 import type { ReactNode } from 'react'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import { getPublicNavigationPages } from '@/modules/site/server/navigation'
-import { getServerLocale, getServerTheme } from '@/i18n/server'
+import { getServerLocale, getServerMenuLocale, getServerTheme } from '@/i18n/server'
 import SectionMegaBar from '@/components/site/SectionMegaBar'
 import { getSectionBar } from '@/modules/navigation/server/megamenu'
 import type { MegaSection } from '@/modules/navigation/domain/megamenu'
@@ -27,7 +27,10 @@ export type SectionNavItem = { href: string; label: string; key: string }
 export default async function MediaShell({ section, active, nav, children, search, design, composition }: { design?: SurfaceDesign; section: 'music' | 'cinema' | 'games' | 'vip' | 'software' | 'forum' | 'search' | 'compare' | 'favorites' | 'copyright' | 'community' | 'celebrities'; active?: string; nav?: SectionNavItem[]; children: ReactNode; search?: { action: string; placeholder: string; value?: string }; composition?: Omit<ThemeSectionProps, 'children' | 'fa'> & { fallbackIntro?: ReactNode } }) {
   const barSection: MegaSection | null = (BAR_SECTIONS as readonly string[]).includes(section) ? (section as MegaSection) : null
   const language = getServerLocale()
-  const [locale, theme, navPages, bar] = await Promise.all([language, getServerTheme(), getPublicNavigationPages(), barSection ? language.then(value => getSectionBar(barSection, value)).catch(() => null) : null])
+  const sectionBar = barSection ? language.then(async locale =>
+    getSectionBar(barSection, locale, await getServerMenuLocale(locale)),
+  ).catch(() => null) : null
+  const [locale, theme, navPages, bar] = await Promise.all([language, getServerTheme(), getPublicNavigationPages(), sectionBar])
   const context = { route: 'section' as const, sectionSlug: section }
   const content = <>
     {PROMO_SECTIONS.includes(section) && <PromoSlot placement="content-top" />}

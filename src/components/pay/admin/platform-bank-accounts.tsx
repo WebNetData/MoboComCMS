@@ -7,7 +7,7 @@ import SettingsImpact from '@/components/pay/admin/settings-impact'
 import SmsSources from './sms-sources'
 
 type CollectionUse = 'GENERAL' | 'MOBOCOM_PAY'
-type Account = { id: number; bankName: string; holderName: string; cardNumber: string; sheba: string; accountNumber: string; note: string; active: boolean; smsAutoVerify: boolean; sortOrder: number; approvedCount: number; approvedMinor: string; collectionUse: CollectionUse; updatedAt: string }
+type Account = { id: number; bankName: string; holderName: string; cardNumber: string; sheba: string; accountNumber: string; note: string; active: boolean; smsAutoVerify: boolean; automaticRoutingPaused?: boolean; sortOrder: number; approvedCount: number; approvedMinor: string; collectionUse: CollectionUse; updatedAt: string }
 type ArchivedAccount = Pick<Account, 'id' | 'bankName' | 'holderName'> & { suffix: string }
 const EMPTY = { id: 0, revision: '', bankName: '', holderName: '', cardNumber: '', sheba: '', accountNumber: '', note: '', active: true, sortOrder: 0, collectionUse: 'GENERAL' as CollectionUse, originalUse: 'GENERAL' as CollectionUse, dedicatedConfirmed: false }
 const archivedAnchor = 'archived-bank-accounts'
@@ -44,29 +44,41 @@ export default function PlatformBankAccounts({ initialSmsAccount }: { initialSms
       setCanManageSms(data.canManageSms === true)
       setSharedAccountIds(data.sharedAccountIds ?? [])
       setArchivedAccounts(data.archivedAccounts ?? [])
+      return true
     }
-    else setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true })
+    setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true })
+    return false
   }, [])
   useEffect(() => { void load() }, [load])
 
-  async function updateReceivingRule(account: Account, receivingRule: 'sms' | 'shared', enabled: boolean) {
+  async function updateReceivingRule(account: Account, receivingRule: 'sms' | 'shared' | 'rotation', enabled: boolean) {
     if (busy) return
     const automatic = receivingRule === 'sms'
-    if (!enabled && !window.confirm(automatic
-      ? 'تأیید خودکار این حساب متوقف شود؟ واریزهای در انتظار را می‌توانید از مسیر بررسی رسید پیگیری کنید.'
-      : 'این حساب از فهرست مشترک درگاه‌ها خارج شود؟ پرداخت‌های باز ممکن است به بررسی رسید نیاز داشته باشند.')) return
+    const rotation = receivingRule === 'rotation'
+    const confirmation = {
+      sms: 'تأیید خودکار این حساب متوقف شود؟ واریزهای در انتظار را می‌توانید از مسیر بررسی رسید پیگیری کنید.',
+      shared: 'این حساب از فهرست مشترک درگاه‌ها خارج شود؟ پرداخت‌های باز ممکن است به بررسی رسید نیاز داشته باشند.',
+      rotation: 'این حساب از گردش خودکار درخواست‌های تازه خارج شود؟',
+    }[receivingRule]
+    if (!enabled && !window.confirm(confirmation)) return
     setBusy(true)
     setMessage(null)
     try {
       const response = await fetch('/api/admin/bank-accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: account.id, receivingRule, enabled }),
+        body: JSON.stringify({ id: account.id, receivingRule, enabled, ...(rotation && { revision: account.updatedAt }) }),
       })
       const data = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(data?.error || 'تنظیم دریافت حساب ذخیره نشد.')
-      await load()
+      if (!response.ok) {
+        if (rotation && response.status === 409) await load()
+        throw new Error(data?.error || 'تنظیم دریافت حساب ذخیره نشد.')
+      }
+      if (!await load()) return
       if (automatic && enabled) setSmsAccountId(account.id)
-      const notice = automatic ? (enabled ? 'تأیید خودکار برای حساب مجاز شد. آمادگی اتصال پیامک را در پروندهٔ همین حساب بررسی کنید.' : 'تأیید خودکار این حساب متوقف شد.')
-        : (enabled ? 'حساب به فهرست مشترک اضافه شد.' : 'حساب از فهرست مشترک خارج شد.')
+      const notice = {
+        sms: enabled ? 'تأیید خودکار برای حساب مجاز شد. آمادگی اتصال پیامک را در پروندهٔ همین حساب بررسی کنید.' : 'تأیید خودکار این حساب متوقف شد.',
+        shared: enabled ? 'حساب به فهرست مشترک اضافه شد.' : 'حساب از فهرست مشترک خارج شد.',
+        rotation: 'تنظیم گردش خودکار حساب ذخیره شد.',
+      }[receivingRule]
       setMessage({ text: notice, error: false })
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : 'تنظیم دریافت حساب ذخیره نشد.', error: true })
@@ -192,6 +204,9 @@ export default function PlatformBankAccounts({ initialSmsAccount }: { initialSms
       </div>
     </form>}
     <section aria-label="حساب‌های مقصد" className={styles.accounts}>
+      {payEnabled && canManageSms && accounts.length > 0 && <p id="bank-rotation-help" className="muted">
+        توقف گردش فقط در انتخاب خودکار مقصد درخواست‌های تازه اثر دارد. درخواست‌های قبلی و پرداخت‌های دارای مقصد ثابت به مسیر خود ادامه می‌دهند.
+      </p>}
       {accounts.map(account => <article key={account.id} className={`card ${styles.account}`}>
         <div className={styles.identity}>
           <strong>{account.bankName} · {account.holderName}</strong>
@@ -208,6 +223,14 @@ export default function PlatformBankAccounts({ initialSmsAccount }: { initialSms
           {canManageSms && <label className="studio-switch"><input type="checkbox" checked={shared.has(account.id)}
             disabled={busy || !account.active && !shared.has(account.id)}
             onChange={event => void updateReceivingRule(account, 'shared', event.target.checked)} /> فهرست مشترک درگاه‌ها</label>}
+          {canManageSms && <>
+            <span>گردش خودکار {account.automaticRoutingPaused ? 'متوقف است' : 'مجاز است'}</span>
+            <button type="button" className="btn btn-ghost btn-sm" aria-describedby="bank-rotation-help" disabled={busy}
+              aria-label={`${account.automaticRoutingPaused ? 'بازگشت به گردش' : 'توقف گردش'} حساب ${account.bankName} ${account.holderName}`}
+              onClick={() => void updateReceivingRule(account, 'rotation', account.automaticRoutingPaused === true)}>
+              {account.automaticRoutingPaused ? 'بازگشت به گردش' : 'توقف گردش'}
+            </button>
+          </>}
         </div>}
         <div className={styles.actions}>
           <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => {

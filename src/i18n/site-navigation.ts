@@ -1,4 +1,9 @@
 import { isTranslationLocale } from './publication-languages'
+import { storeCheckoutLanguagePath } from '@/modules/checkout/domain/language'
+
+export function resolveMenuLocale(interfaceLocale: string, edition: unknown, codes: readonly string[]) {
+  return isTranslationLocale(edition) && codes.includes(edition) ? edition : interfaceLocale
+}
 
 // Only known public views with a native interface. Editorial permalinks
 // have their own publication resolver. Never prefix private or action URLs.
@@ -7,7 +12,7 @@ const sections = new Set([
   '/cinema', '/cinema/browse', '/cinema/calendar', '/cinema/people',
   '/games', '/games/browse', '/games/calendar', '/games/franchises', '/games/top',
   '/software', '/software/browse', '/software/releases', '/people', '/businesses',
-  '/prompts', '/prompts/library', '/forum', '/forum/categories', '/forum/leaderboard', '/forum/search', '/search',
+  '/prompts', '/prompts/library', '/forum', '/forum/categories', '/forum/leaderboard', '/forum/search', '/search', '/vip',
 ])
 const detail = /^\/(?:(?:games|products|cinema|software|businesses)|music\/(?:album|track|artist|playlist)|games\/franchise|cinema\/people|prompts\/templates|forum\/(?:c|t|tag))\/[^/]+$/
 const category = /^\/(?:games|music|cinema|software)\/category\/[^/]+(?:\/[^/]+)*$/
@@ -32,5 +37,5 @@ export function editionLink(edition: string, links: Record<string, string>, inte
   if (route === '/') return '/' + edition + suffix
   if (Object.hasOwn(links, path)) return links[path] + suffix
   if (edition === 'en' && englishInterfacePath(route)) return '/en' + published
-  return published
+  return storeCheckoutLanguagePath(published, edition)
 }

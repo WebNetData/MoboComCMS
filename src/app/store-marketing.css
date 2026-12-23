@@ -78,7 +78,25 @@
 .lc-redeem, .lc-rules, .lc-history { display: grid; gap: 10px; }
 .lc-redeem h2, .lc-rules h2, .lc-history h2 { margin: 0; font-size: 16px; }
 .lc-redeem p, .lc-rules p { margin: 0; }
-.lc-redeem-row { display: flex; gap: 8px; }
+:root:not([data-theme="dark"]) .lc-redeem .gc-notice.is-ok { color: var(--sds-color-text-positive-default); }
+:root:not([data-theme="dark"]) .lc-redeem .gc-notice.is-bad { color: var(--sds-color-text-danger-default); }
+.lc-missions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.lc-missions li { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--sds-size-radius-200); }
+.lc-missions h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.lc-missions progress { width: 100%; accent-color: var(--primary); }
+.lc-redeem-row, .lc-redemption-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lc-redemption-links a { text-decoration: underline; text-underline-offset: 3px; }
+.lc-prize-shop .lc-prize-card:first-child p { color: inherit; }
+.lc-prize-receipt { margin-block: 14px 4px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.lc-prize-receipt-title { display: flex; align-items: center; gap: 8px; }
+.lc-prize-confirmation { display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border: 1px solid currentColor; border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .lc-prize-confirmation { animation: lc-prize-confirmed 380ms ease-out both; }
+  @keyframes lc-prize-confirmed {
+    from { opacity: 0; transform: translateY(3px) scale(.88); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
 .lc-redeem-row .input { flex: 1; min-width: 0; }
 .lc-value { color: var(--muted); font-size: 13px; }
 .lc-rules ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.9; }
@@ -88,6 +106,20 @@
 .lc-tiers small { color: var(--muted); font-size: 11.5px; }
 .lc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tier); }
 .lc-history table { width: 100%; }
+.lc-leaderboard p { margin: 0; }
+.lc-leaderboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lc-leaderboard-actions .btn-ghost:hover { color: var(--text); }
+.lc-leaderboard :is(th, td) { text-align: start; padding: 8px 4px; }
+.lc-leaderboard td:last-child { overflow-wrap: anywhere; }
+.lc-medals summary { cursor: pointer; padding-block: 10px; line-height: 24px; }
+.lc-medals summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lc-medal-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 8px; }
+.lc-medal-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius, 12px); padding: 10px; }
+.lc-medal-list p { grid-column: 1 / -1; margin: 0; }
+.lc-coupons code { grid-column: 1 / -1; inline-size: fit-content; max-inline-size: 100%; overflow-wrap: anywhere; }
+.lc-coupon-actions { grid-column: 1 / -1; }
+.lc-medal-earned { font-weight: 700; }
+.lc-medals-error p { margin-block: 8px; }
 
 @media (max-width: 900px) {
   .gc-hero, .gc-grid, .lc-grid, .lc-hero { grid-template-columns: minmax(0, 1fr); }

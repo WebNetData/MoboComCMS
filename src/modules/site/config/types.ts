@@ -1,8 +1,24 @@
 import type { SiteIdentity } from '@/modules/site/domain/site-identity'
 import type { CompanyContact } from '@/modules/site/domain/company-contact'
 import type { VisibleTrustSeals } from './trust-seals'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 export type LocalText = { fa: string; en: string; [locale: string]: string }
-export type SiteLink = { id?: string; label: LocalText; href: string; /** Unset preserves theme defaults; empty removes the icon. */ icon?: string; enabled?: boolean; children?: SiteLink[]; /** Header root presentation; absent preserves the existing dropdown. */ menuDisplay?: 'dropdown' | 'mega'; menuColumns?: 2 | 3 | 4; description?: LocalText }
+export type MenuTextField = 'label' | 'description'
+export type MenuTranslationMarks = Partial<Record<MenuTextField, Partial<Record<TranslationLocale, string>>>>
+export type SiteLink = {
+  id?: string
+  label: LocalText
+  href: string
+  /** Unset preserves theme defaults; empty removes the icon. */
+  icon?: string
+  enabled?: boolean
+  children?: SiteLink[]
+  /** Header root presentation; absent preserves the existing dropdown. */
+  menuDisplay?: 'dropdown' | 'mega'
+  menuColumns?: 2 | 3 | 4
+  description?: LocalText
+  translationMarks?: MenuTranslationMarks
+}
 export type ContentItem = { title: LocalText; text: LocalText; icon: string; href: string; /** Optional background image (section cards on the homepage). */ image?: string }
 export type SectionKind = 'hero' | 'features' | 'plans' | 'network' | 'steps' | 'apps' | 'products' | 'posts' | 'faq' | 'cta' | 'form' | 'services' | 'showcase'
 export type SiteSection = { id: string; kind: SectionKind; enabled: boolean; eyebrow: LocalText; title: LocalText; description: LocalText; items: ContentItem[]; action: SiteLink; formSlug: string; image?: string; /** Also show this section on the Telegram mini app home. Unset → kind default (see showsInMiniApp). */ miniapp?: boolean }
@@ -31,6 +47,7 @@ export type SiteConfig = {
   /** Height of the wide logo in the site header, in pixels (24–72). */
   wordmarkHeight?: number
   novaWidth?: number
+  sectionSpacing?: SiteSectionSpacing
   fonts?: SiteFonts
   customCss?: string
   version: 1; brand: string; tagline: LocalText; announcement: { enabled: boolean; text: LocalText; link: SiteLink }
@@ -47,3 +64,10 @@ export const defaultSiteFonts = (locale: string): SiteFonts => ({
 })
 
 export const novaFrame = { min: 1024, max: 1920, initial: 1216 } as const
+
+export const sectionSpacingScales = { compact: '0.8', standard: '1', spacious: '1.2' } as const
+export type SiteSectionSpacing = keyof typeof sectionSpacingScales
+
+export function isSectionSpacing(value: unknown): value is SiteSectionSpacing {
+  return typeof value === 'string' && Object.hasOwn(sectionSpacingScales, value)
+}

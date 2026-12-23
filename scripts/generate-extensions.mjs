@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { compatibilityIssue, isCompatibilityRange } from '../src/platform/extensions/compatibility.ts'
+import { ownsExtensionAdminDestination } from '../src/platform/extensions/admin-navigation.ts'
 
 const root = process.cwd()
 const pluginsDir = path.join(root, 'src/plugins')
@@ -33,7 +34,9 @@ function validateManifest(manifest, expectedKind, file) {
     if (settingKeys.has(setting.key)) throw new Error(`${file}: duplicate setting key ${setting.key}`)
     settingKeys.add(setting.key)
   }
-  for (const nav of manifest.adminNavigation || []) if (!String(nav.href || '').startsWith(`/admin/extensions/${manifest.id}`)) throw new Error(`${file}: adminNavigation must live under /admin/extensions/${manifest.id}`)
+  for (const nav of manifest.adminNavigation || []) {
+    if (!ownsExtensionAdminDestination(manifest.id, nav.href)) throw new Error(`${file}: adminNavigation must live under /admin/extensions/${manifest.id}`)
+  }
 }
 // The generated files are committed, and the build regenerates them on every server. They must come out byte for byte
 // the same on Linux and Windows, or an installed site shows them as changed and its update stops. --check compares
@@ -80,7 +83,7 @@ emit(path.join(extensionOut, 'catalog.ts'), `${catalogImports}\nimport { assertU
 const clientPlugins = plugins.filter(x => x.client)
 emit(path.join(extensionOut, 'client-registry.ts'), `${clientPlugins.map((x,i)=>`import { plugin as p${i} } from '@/plugins/${x.dir}/client'`).join('\n')}\nimport type { PluginClientModule } from '@/plugins/types'\nexport const clientPlugins: Readonly<Record<string, PluginClientModule>> = {\n  ${clientPlugins.map((x,i)=>`'${x.dir}': p${i}`).join(',\n  ')}\n}\n`)
 const serverPlugins = plugins.filter(x => x.server)
-emit(path.join(extensionOut, 'server-registry.ts'), `${serverPlugins.map((x,i)=>`import { plugin as s${i} } from '@/plugins/${x.dir}/server'`).join('\n')}\nimport type { PluginServerModule } from '@/extensions/server/types'\nexport const serverPlugins: Readonly<Record<string, PluginServerModule>> = {\n  ${serverPlugins.map((x,i)=>`'${x.dir}': s${i}`).join(',\n  ')}\n}\n`)
+emit(path.join(extensionOut, 'server-registry.ts'), `${serverPlugins.map((x,i)=>`import { plugin as s${i} } from '@/plugins/${x.dir}/server'`).join('\n')}\nimport type { PluginServerModule } from '@/extensions/server/types'\nimport { assertUniquePluginRoutes } from '@/extensions/server/route-contract'\nexport const serverPlugins: Readonly<Record<string, PluginServerModule>> = {\n  ${serverPlugins.map((x,i)=>`'${x.dir}': s${i}`).join(',\n  ')}\n}\nassertUniquePluginRoutes(serverPlugins)\n`)
 
 for (const { manifest } of themes) {
   if (manifest.kind !== 'theme' || !manifest.design || manifest.design.id !== manifest.id) throw new Error(`Theme ${manifest.id} must declare kind=theme and a matching design manifest`)

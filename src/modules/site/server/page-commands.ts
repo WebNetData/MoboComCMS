@@ -22,11 +22,13 @@ export async function createPage(input: Record<string, unknown>, fields: Record<
     return row
   }
   if (transaction) return work(transaction)
-  return db.$transaction(work, { isolationLevel: 'Serializable', timeout: 30_000 }).catch(conflict)
+  const row = await db.$transaction(work, { isolationLevel: 'Serializable', timeout: 30_000 }).catch(conflict)
+  await (await import('@/modules/search/server/search')).reindexItem({ type: 'page', id: row.id })
+  return row
 }
 
 export async function updatePage(id: number, input: Record<string, unknown>, fields: Record<string, unknown>, actor: Actor, commit?: RestoreCommit) {
-  return db.$transaction(async tx => {
+  const row = await db.$transaction(async tx => {
     const before = await pageRevisionState(id, tx)
     if (!before) throw new RevisionError('این صفحه پیدا نشد', 404)
     if (input.expectedUpdatedAt !== undefined && input.expectedUpdatedAt !== before.updatedAt.toISOString()) throw new RevisionError('صفحه پس از بازشدن فرم تغییر کرده است؛ پیش‌نویس را نگه دارید و نسخهٔ تازه را بررسی کنید.', 409)
@@ -41,4 +43,6 @@ export async function updatePage(id: number, input: Record<string, unknown>, fie
     await commit?.(tx, before, after)
     return tx.page.findUniqueOrThrow({ where: { id } })
   }, { isolationLevel: 'Serializable', timeout: 30_000 }).catch(conflict)
+  await (await import('@/modules/search/server/search')).reindexItem({ type: 'page', id })
+  return row
 }

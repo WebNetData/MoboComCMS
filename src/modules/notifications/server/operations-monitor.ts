@@ -14,6 +14,54 @@ type Signal = { id: string; status: Status; title: string; detail: string; title
 type Settings = Record<string, unknown>
 const PREFIX = 'operations.monitor.signal.'
 const RETRY_MS = 10 * 60_000
+const PAY_CAPACITY_SIGNAL = 'mobocom-pay-bank-capacity'
+const PAY_SMS_SIGNAL = 'mobocom-pay-sms-liveness'
+const optInAlerts: Record<string, string | undefined> = {
+  [PAY_CAPACITY_SIGNAL]: 'pay-capacity-alerts',
+  [PAY_SMS_SIGNAL]: 'pay-sms-alerts',
+}
+
+async function payCapacitySignal(): Promise<Signal> {
+  const title = { id: PAY_CAPACITY_SIGNAL, title: 'MoboCom Pay unique amounts', titleFa: 'ظرفیت مبالغ یکتای موبوکام‌پی' }
+  try {
+    const { payBankCapacityHealth, payBankCapacityWindowDays } = await import('@/modules/billing/server/pay')
+    const capacity = await payBankCapacityHealth()
+    if (!capacity) return { ...title, status: 'disabled', detail: 'Unique amount reservations are disabled.', detailFa: 'رزرو مبالغ یکتا غیرفعال است.' }
+    const days = payBankCapacityWindowDays
+    if (!capacity.sampled) return { ...title, status: 'disabled',
+      detail: `No unique amounts were reserved in the last ${days} days.`,
+      detailFa: `در ${days} روز گذشته رزروی برای مبالغ یکتا ثبت نشده است.`,
+    }
+    return {
+      ...title,
+      status: capacity.exhausted ? 'critical' : capacity.low ? 'warning' : 'ok',
+      detail: `Among ${capacity.sampled} recently used base amounts over ${days} days, ${capacity.low} are low and ${capacity.exhausted} are exhausted. See MoboCom Pay → Bank monitoring.`,
+      detailFa: `از ${capacity.sampled} مبلغ پایهٔ بررسی‌شده در ${days} روز اخیر، ظرفیت ${capacity.low} مورد کم و ${capacity.exhausted} مورد تمام شده است. جزئیات در پایش بانکی موبوکام‌پی است.`,
+    }
+  } catch {
+    return { ...title, status: 'warning', detail: 'Unique amount capacity could not be checked.', detailFa: 'بررسی ظرفیت مبالغ یکتا ممکن نشد.' }
+  }
+}
+
+async function paySmsSignal(now: Date): Promise<Signal> {
+  const title = { id: PAY_SMS_SIGNAL, title: 'MoboCom Pay SMS connection', titleFa: 'اتصال منابع پیامکی موبوکام‌پی' }
+  try {
+    const { paySmsOperationalHealth } = await import('@/modules/billing/server/pay')
+    const status = await paySmsOperationalHealth(now)
+    if (!status || (!status.online && !status.stale)) return {
+      ...title, status: 'disabled',
+      detail: 'No SMS source on an active automatic destination has sent a heartbeat for its current configuration.',
+      detailFa: 'هیچ منبع پیامکی روی مقصد خودکار فعال، برای تنظیمات فعلی‌اش پیام سلامت نفرستاده است.',
+    }
+    return {
+      ...title, status: status.stale ? 'warning' : 'ok',
+      detail: `${status.stale} SMS source(s) missed heartbeats. ${status.online} online, ${status.awaiting} awaiting a first heartbeat. See MoboCom Pay → Bank monitoring.`,
+      detailFa: `${status.stale} منبع پیام سلامت را به‌موقع نفرستاده است. ${status.online} منبع متصل است و ${status.awaiting} منبع هنوز اولین پیام سلامت را نفرستاده است. جزئیات در پایش بانکی موبوکام‌پی است.`,
+    }
+  } catch {
+    return { ...title, status: 'warning', detail: 'SMS connection status could not be checked.', detailFa: 'بررسی اتصال منابع پیامکی ممکن نشد.' }
+  }
+}
 
 function limit(value: unknown, fallback: number, min: number, max: number) {
   const number = Number(value)
@@ -106,6 +154,7 @@ export async function sampleMonitoring(settings?: Settings) {
   } catch {
     signals.push({ ...paySignal, status: 'warning', detail: 'MoboCom Pay review counts are unavailable.', detailFa: 'آمار موارد نیازمند رسیدگی موبوکام‌پی در دسترس نیست.' })
   }
+  signals.push(...await Promise.all([payCapacitySignal(), paySmsSignal(new Date(checkedAt))]))
   try {
     if ((await getExtensionState('remnawave-control')).enabled) {
       const panels = await db.panel.findMany({ where: { type: 'REMNAWAVE', active: true } })
@@ -153,6 +202,8 @@ export async function runOperationsMonitor() {
   let sent = 0
   let failed = 0
   if (telegram?.ready) for (const signal of report.signals) {
+    const optIn = optInAlerts[signal.id]
+    if (optIn && extension.settings[optIn] !== true) continue
     const claimed = await claimSignal(signal)
     if (!claimed) continue
     const label = signal.status === 'ok' || signal.status === 'disabled' ? botText(locale, '✅ Recovered', '✅ بازیابی شد') : signal.status === 'critical' ? botText(locale, '🚨 Critical', '🚨 بحرانی') : botText(locale, '⚠️ Warning', '⚠️ هشدار')

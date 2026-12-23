@@ -23,7 +23,7 @@ const resolveAsset = (url: string, base: string) => isRelative(url) ? `${base}/$
 
 const GLOBAL_ATTRIBUTES = ['class', 'id', 'dir', 'lang', 'title', 'role', 'aria-*', 'data-*']
 
-export function sanitizePackageHtml(html: string, assetBase: string): string {
+export function sanitizePackageHtml(html: string, assetBase: string, options?: { disableLinks: boolean }): string {
   return sanitizeHtml(html, {
     allowedTags: [
       'section', 'article', 'header', 'footer', 'aside', 'nav', 'main', 'div', 'span', 'p', 'br', 'hr',
@@ -34,7 +34,7 @@ export function sanitizePackageHtml(html: string, assetBase: string): string {
     ],
     allowedAttributes: {
       '*': GLOBAL_ATTRIBUTES,
-      a: ['href', 'target', 'rel'],
+      a: options?.disableLinks ? [] : ['href', 'target', 'rel'],
       img: ['src', 'srcset', 'alt', 'width', 'height', 'loading', 'decoding'],
       source: ['src', 'srcset', 'type', 'media'],
       video: ['src', 'poster', 'controls', 'muted', 'loop', 'playsinline', 'autoplay', 'width', 'height', 'preload'],

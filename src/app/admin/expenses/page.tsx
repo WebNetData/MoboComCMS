@@ -5,6 +5,7 @@ import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { formatCurrency, BASE_CURRENCY, currencyLabel } from '@/shared/money/client'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
+import { STORE_PERIOD_OVERHEAD } from '@/modules/billing/domain/expense-category'
 
 interface Expense {
   id: number
@@ -62,7 +63,7 @@ export default function AdminExpensesPage() {
       const res = await fetch('/api/admin/expenses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, amount: Number(form.amount) }),
+        body: JSON.stringify(form),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
@@ -136,6 +137,10 @@ export default function AdminExpensesPage() {
               <option key={c} value={c}>{catLabel(c)}</option>
             ))}
           </select></label>
+          {form.category === STORE_PERIOD_OVERHEAD && <p className="muted text-xs">
+            {isFa ? 'هزینهٔ مشترک دوره را اینجا ثبت کنید. بسته‌بندی و هزینهٔ اختصاصی سفارش از گزارش همان سفارش وارد می‌شود.'
+              : 'Use this for costs shared across the period. Enter packaging and other order-specific costs in the order report.'}
+          </p>}
         </div>
         <div>
           <label className="label-field"><span className="label">{t.amount}</span>

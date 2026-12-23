@@ -2,9 +2,10 @@ export { smsCopyStatuses, smsCopyDetails } from '@/modules/notifications/server/
 import { validSmsCoalesce, queueCoalescedSms, deliverCoalescedSms, type SmsCoalesce } from '@/modules/notifications/server/sms-coalescing'
 
 import { db } from '@/platform/database/prisma'
+import { utcColumnValue } from '@/platform/database/utc-column-value'
 import { Prisma } from '@prisma/client'
 import { isMarketingKind } from '@/modules/automation/domain/engagement'
-import { cinemaFollowDeliveryEnabled, isCinemaFollowNotice, JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
+import { cinemaFollowDeliveryEnabled, englishNoticeText, isCinemaFollowNotice, JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
 
 export type InboxEvent = {
   userId: number
@@ -21,8 +22,8 @@ export type InboxEvent = {
   smsCoalesce?: SmsCoalesce
 }
 
-const notificationInsert = (event: InboxEvent, now: Date) => Prisma.sql`INSERT INTO "UserNotification" ("userId", "kind", "dedupeKey", "titleEn", "titleFa", "bodyEn", "bodyFa", "href", "createdAt", "deliveryChannels", "marketingSource", "expiresAt") VALUES (${event.userId}, ${event.kind}, ${event.dedupeKey}, ${event.titleEn}, ${event.titleFa}, ${event.bodyEn === undefined ? '' : event.bodyEn}, ${event.bodyFa === undefined ? '' : event.bodyFa}, ${event.href}, ${now}, ${event.channels === undefined ? '' : event.channels.join(',') || '-'}, ${event.marketingSource || ''}, ${event.expiresAt || null}) ON CONFLICT ("dedupeKey") DO NOTHING`
-const channelInsert = (event: InboxEvent, channel: string, now: Date) => Prisma.sql`INSERT INTO "BackgroundJob" ("kind", "payload", "dedupeKey", "runAt", "createdAt") SELECT 'notification.deliver', '{"notificationId":' || CAST(n."id" AS TEXT) || ',"channel":"' || ${channel} || '"}', 'notification:' || CAST(n."id" AS TEXT) || ':' || ${channel}, ${now}, ${now} FROM "UserNotification" n WHERE n."dedupeKey" = ${event.dedupeKey} AND n."userId" = ${event.userId} ON CONFLICT ("dedupeKey") DO NOTHING`
+const notificationInsert = (event: InboxEvent, now: Date) => Prisma.sql`INSERT INTO "UserNotification" ("userId", "kind", "dedupeKey", "titleEn", "titleFa", "bodyEn", "bodyFa", "href", "createdAt", "deliveryChannels", "marketingSource", "expiresAt") VALUES (${event.userId}, ${event.kind}, ${event.dedupeKey}, ${event.titleEn}, ${event.titleFa}, ${event.bodyEn === undefined ? '' : event.bodyEn}, ${event.bodyFa === undefined ? '' : event.bodyFa}, ${event.href}, ${utcColumnValue(now)}, ${event.channels === undefined ? '' : event.channels.join(',') || '-'}, ${event.marketingSource || ''}, ${utcColumnValue(event.expiresAt ?? null)}) ON CONFLICT ("dedupeKey") DO NOTHING`
+const channelInsert = (event: InboxEvent, channel: string, now: Date) => Prisma.sql`INSERT INTO "BackgroundJob" ("kind", "payload", "dedupeKey", "runAt", "createdAt") SELECT 'notification.deliver', '{"notificationId":' || CAST(n."id" AS TEXT) || ',"channel":"' || ${channel} || '"}', 'notification:' || CAST(n."id" AS TEXT) || ':' || ${channel}, ${utcColumnValue(now)}, ${utcColumnValue(now)} FROM "UserNotification" n WHERE n."dedupeKey" = ${event.dedupeKey} AND n."userId" = ${event.userId} ON CONFLICT ("dedupeKey") DO NOTHING`
 
 /** Durable, idempotent customer event. External delivery must never gate settlement. */
 export async function createInboxEvent(event: InboxEvent, client?: Prisma.TransactionClient) {
@@ -72,6 +73,21 @@ export async function createInboxEvent(event: InboxEvent, client?: Prisma.Transa
   return row
 }
 
+async function outgoingCopy(event: {
+  userId: number; titleFa: string; titleEn: string; bodyFa: string; bodyEn: string; kind: string; href: string
+}) {
+  const { userId, titleFa, titleEn, bodyFa, bodyEn } = event
+  const persian = { locale: 'fa' as const, title: titleFa, body: bodyFa }
+  const cartCopy = event.kind === 'CART_REMINDER'
+    ? (await import('@/modules/notifications/domain/cart-reminder-copy')).localizedCartReminder(event, 'en') : undefined
+  if (cartCopy && cartCopy.bodyLang !== 'en') return persian
+  const title = cartCopy?.title ?? englishNoticeText(titleFa, titleEn)
+  const body = cartCopy?.body ?? englishNoticeText(bodyFa, bodyEn)
+  if (!title || (bodyFa?.trim() && !body)) return persian
+  const { getUserLocale } = await import('@/modules/notifications/server/telegram-locale')
+  return await getUserLocale(userId) === 'en' ? { locale: 'en' as const, title: cartCopy?.title ?? titleEn, body: cartCopy?.body ?? bodyEn } : persian
+}
+
 /** Queue handler: each channel retries independently without repeating a successful channel. */
 export async function deliverInboxCopy(notificationId: number, channel: string, delivery: { attempts?: number } = {}) {
   if (!Number.isSafeInteger(notificationId) || notificationId <= 0 || !['sms', 'email', 'push'].includes(channel)) throw new Error('invalid notification delivery')
@@ -104,14 +120,15 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
     const result = await notifyUserEventResult(event, { deliveryKey: `notification:${event.id}:sms`, legacyAttempt: Number(delivery.attempts || 0) > 1 })
     return result ? { sent: result.sent, delivery: result.status, logId: result.logId } : { sent: false }
   }
+  const copy = await outgoingCopy(event)
   if (channel === 'email') {
     const { notifyUserEmail } = await import('@/modules/mail/server/mailer')
-    const sent = await notifyUserEmail(event)
+    const sent = await notifyUserEmail(event, copy)
     if (sent === false) throw new Error('Email provider rejected notification')
     return { sent: sent === true }
   }
   const { pushToUser } = await import('@/modules/push/server/push')
-  const delivered = await pushToUser(event.userId, { title: event.titleFa, body: event.bodyFa, url: event.href, tag: event.kind })
+  const delivered = await pushToUser(event.userId, { title: copy.title, body: copy.body, url: event.href, tag: event.kind })
   if (delivered.retryable) throw new Error('Push provider failed to deliver notification')
   return { sent: delivered.sent > 0 }
 }

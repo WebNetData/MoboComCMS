@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const subscription = await db.subscription.findFirst({ where: { id, userId: user.id }, select: { panelId: true } })
   if (!subscription) return err('not found', 404)
   const incidents = await db.serviceIncident.findMany({
-    where: { AND: [
+    where: { cloudArea: null, AND: [
       { OR: [{ panelId: null }, ...(subscription.panelId === null ? [] : [{ panelId: subscription.panelId }])] },
       { OR: [{ status: { not: 'RESOLVED' } }, { updatedAt: { gte: new Date(Date.now() - 86400000) } }] },
     ] },

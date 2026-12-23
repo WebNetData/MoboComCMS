@@ -259,8 +259,8 @@ export async function celebrityBySlug(slug: string, creditNames: Record<string, 
   const address = String(slug).slice(0, 90)
   const row = await db.celebrity.findFirst({ where: { AND: [{ OR: [{ slug: address }, { slugAliases: { some: { slug: address } } }] }, publicWhere(now, null, '')] }, select: cardSelect(now) })
   if (!row) return null
-  const sources = await db.celebrity.findUnique({ where: { id: row.id }, select: { facts: true, cinemaPersonId: true, cinemaPerson: { select: { bio: true } }, musicArtist: { select: { slug: true, bio: true } } } })
-  return { card: toCard(row, creditNames), cinemaPersonId: sources?.cinemaPersonId ?? null, musicSlug: sources?.musicArtist?.slug || '', cinemaBio: sources?.cinemaPerson?.bio || '', musicBio: sources?.musicArtist?.bio || '', facts: parseFacts(sources?.facts) }
+  const sources = await db.celebrity.findUnique({ where: { id: row.id }, select: { facts: true, cinemaPersonId: true, musicArtistId: true, cinemaPerson: { select: { bio: true } }, musicArtist: { select: { slug: true, bio: true } } } })
+  return { card: toCard(row, creditNames), cinemaPersonId: sources?.cinemaPersonId ?? null, musicArtistId: sources?.musicArtistId ?? null, musicSlug: sources?.musicArtist?.slug || '', cinemaBio: sources?.cinemaPerson?.bio || '', musicBio: sources?.musicArtist?.bio || '', facts: parseFacts(sources?.facts) }
 }
 
 /** The entry a section's own person page links to. */
@@ -329,10 +329,45 @@ export function publicCelebrities(now = new Date(), take = 5000) {
   return db.celebrity.findMany({ where: publicWhere(now, null, ''), select: { slug: true, updatedAt: true, musicArtistId: true, cinemaPersonId: true }, take })
 }
 
-export async function publicCelebritySlug(source: { cinemaPersonId?: number; musicArtistId?: number }) {
+/** Canonical public profiles in ID order, independently of the sitemap export limit. */
+export async function publicProfileSitemapRows(kind: 'artist' | 'person' | 'celebrity', after: number, take: number, now = new Date()) {
+  const visible = publicWhere(now, null, '')
+  if (kind === 'celebrity') {
+    const rows = await db.celebrity.findMany({
+      where: { ...visible, id: { gt: after } }, orderBy: { id: 'asc' }, select: { id: true, slug: true }, take,
+    })
+    return rows.map(row => ({ id: row.id, path: '/celebrities/' + encodeURIComponent(row.slug) }))
+  }
+  // The legacy detail routes redirect whenever the linked celebrity is public.
+  const standalone = { OR: [{ celebrity: { is: null } }, { celebrity: { isNot: visible } }] }
+  if (kind === 'artist') {
+    const rows = await db.musicArtist.findMany({
+      where: { ...standalone, id: { gt: after }, mergedIntoId: null }, orderBy: { id: 'asc' },
+      select: { id: true, slug: true }, take,
+    })
+    return rows.map(row => ({ id: row.id, path: '/music/artist/' + encodeURIComponent(row.slug) }))
+  }
+  const rows = await db.cinemaPerson.findMany({
+    where: { ...standalone, id: { gt: after }, mergedIntoId: null, credits: { some: { title: liveTitle(now) } } },
+    orderBy: { id: 'asc' }, select: { id: true }, take,
+  })
+  return rows.map(row => ({ id: row.id, path: '/cinema/people/' + row.id }))
+}
+
+export async function nextPublicProfileSitemapRow(kind: 'artist' | 'person' | 'celebrity', after: number, now = new Date()) {
+  return (await publicProfileSitemapRows(kind, after, 1, now))[0] ?? null
+}
+
+export async function publicCelebrityProfile(source: { cinemaPersonId?: number; musicArtistId?: number }) {
   if (!source.cinemaPersonId && !source.musicArtistId) return null
-  const row = await db.celebrity.findFirst({ where: { AND: [source.cinemaPersonId ? { cinemaPersonId: source.cinemaPersonId } : { musicArtistId: source.musicArtistId }, publicWhere(new Date(), null, '')] }, select: { slug: true } }).catch(() => null)
-  return row?.slug ?? null
+  return db.celebrity.findFirst({
+    where: { AND: [source.cinemaPersonId ? { cinemaPersonId: source.cinemaPersonId } : { musicArtistId: source.musicArtistId }, publicWhere(new Date(), null, '')] },
+    select: { slug: true, cinemaPersonId: true, musicArtistId: true },
+  }).catch(() => null)
+}
+
+export async function publicCelebritySlug(source: { cinemaPersonId?: number; musicArtistId?: number }) {
+  return (await publicCelebrityProfile(source))?.slug ?? null
 }
 
 /** The manager's list: every entry with its two sources, narrowed by name and by which sections it has. */

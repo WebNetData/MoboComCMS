@@ -28,7 +28,8 @@ import { ItemActionBar, ReviewSection, aggregateRating } from '@/components/enga
 import RelatedDiscussions from '@/components/forum/RelatedDiscussions'
 import Gallery from '@/components/media/Gallery'
 import Trailer from '@/components/media/Trailer'
-import { toPublicPath } from '@/platform/routing/aliases'
+import { itemPath } from '@/modules/content/domain/items'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import { withTextDirections } from '@/modules/editor/domain/rich-text'
 import { shareCard } from '@/modules/site/server/seo'
@@ -51,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: g.seoTitle || (upcoming ? `بازی ${g.title}: تاریخ انتشار، تریلر و اطلاعات` : `نقد، بررسی و دانلود بازی ${g.title}`),
     description: (g.seoDescription || g.summary).slice(0, 160) || undefined,
     openGraph: { images: g.backdrop || g.cover ? [g.backdrop || g.cover] : undefined },
-    alternates: { canonical: toPublicPath(`/games/${g.slug}`) },
+    alternates: await catalogItemAlternates({ type: 'game', id: g.id }, itemPath('game', g)),
   })
 }
 

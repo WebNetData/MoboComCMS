@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { usePathname } from '@/platform/routing/navigation'
 import {
   Link, localizeMenu, ThemeIcon, ThemeLangControls, ThemeNavigationBranch, ThemePluginOutlet, ThemeSiteSearch,
-  useThemeI18n, useThemeModuleEnabled, useThemeSession, useThemeSite, type PublicMenuLink,
+  useThemeI18n, useThemeMenuLocale, useThemeModuleEnabled, useThemeSession, useThemeSite, type PublicMenuLink,
 } from '@/themes/sdk/client'
 import type { ThemeHeaderProps } from '@/themes/types'
 import Brand from './brand'
@@ -15,6 +15,7 @@ import MenuSearch from './menu-search'
 export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
   const site = useThemeSite()
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const { data: session } = useThemeSession()
   const path = usePathname()
   const menu = useRef<HTMLDialogElement>(null)
@@ -24,7 +25,7 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
   const closeMenu = () => menu.current?.close()
   const account = session?.user ? '/dashboard' : '/login'
   const accountLabel = session?.user ? (fa ? 'حساب من' : 'My account') : (fa ? 'ورود / ثبت‌نام' : 'Sign in')
-  const configured = localizeMenu(site.navigation, locale)
+  const configured = localizeMenu(site.navigation, menuLocale)
   const configuredPaths = new Set(configured.map(link => link.href))
   const pages = (navPages ?? [])
     .map(page => ({ href: `/p/${page.slug}`, label: fa ? page.title : page.titleEn || page.title }))

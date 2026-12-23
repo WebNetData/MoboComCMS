@@ -10,6 +10,8 @@ import CategoryMenuControls from './CategoryMenuControls'
 import AutomaticLinkControls from './AutomaticLinkControls'
 import { identifyMenu } from '@/modules/site/config/menus'
 import SectionSettingsHistoryLink from '@/components/admin/SectionSettingsHistoryLink'
+import MenuLanguageSelect, { type MenuLanguage } from '@/components/admin/MenuLanguageSelect'
+import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
 
 type SectionState = { section: MegaSection; label: string; available: boolean; preview: SectionBar }
 type State = { config: MegaMenuConfig; revision: string; sections: SectionState[]; moduleEnabled: boolean }
@@ -29,6 +31,7 @@ export default function MegaMenuManager({ embedded = false }: { embedded?: boole
   const [config, setConfig] = useState<MegaMenuConfig | null>(null)
   const [active, setActive] = useState<MegaSection>('shop')
   const [preview, setPreview] = useState<SectionBar | null>(null)
+  const [previewLanguage, setPreviewLanguage] = useState<MenuLanguage>('fa')
   const [panel, setPanel] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
@@ -53,14 +56,14 @@ export default function MegaMenuManager({ embedded = false }: { embedded?: boole
     const controller = new AbortController()
     if (previewTimer.current) clearTimeout(previewTimer.current)
     previewTimer.current = setTimeout(async () => {
-      const response = await fetch('/api/admin/mega-menu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal, body: JSON.stringify({ preview: active, config: section }) }).catch(() => null)
+      const response = await fetch('/api/admin/mega-menu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal, body: JSON.stringify({ preview: active, config: section, menuLocale: previewLanguage }) }).catch(() => null)
       const body = await response?.json().catch(() => null)
       if (controller.signal.aborted) return
       if (response?.ok) { setPreview(body.preview); setPreviewError('') }
       else setPreviewError(body?.error || 'پیش‌نمایش به‌روز نشد؛ ارتباط را بررسی کنید')
     }, 350)
     return () => { controller.abort(); if (previewTimer.current) clearTimeout(previewTimer.current) }
-  }, [active, section])
+  }, [active, section, previewLanguage])
 
   if (!state || !config || !section) return <div className="xm-page" dir="rtl">{message ? <div className="xm-notice is-error" role="alert">{message.text}</div> : <div className="sh-skeleton" aria-busy="true" />}</div>
 
@@ -160,8 +163,8 @@ export default function MegaMenuManager({ embedded = false }: { embedded?: boole
           <AutomaticLinkControls items={(preview || info.preview).quickCatalog || []} config={section} onChange={patch} />
         </section>
 
-        <CategoryMenuControls key={active} nodes={(preview || info.preview).categoryCatalog || []} config={section} onChange={patch} />
-        <section className="sh-panel"><header className="sh-panel-head"><h2>منوها و زیرمنوهای دلخواه</h2></header><p className="sh-muted">لینک به صفحه، دسته یا نشانی دلخواه؛ بدون تغییر دسته‌بندی محتوای سایت. نمایش در بخش خاموش به‌صورت خودکار متوقف می‌شود.</p><MenuSectionPicker key={active} value={section.customItems} onChange={customItems => patch({ customItems })} /><MenuTreeEditor value={section.customItems} onChange={customItems => patch({ customItems })} /></section>
+        <CategoryMenuControls key={active} section={active} nodes={(preview || info.preview).categoryCatalog || []} config={section} onChange={patch} />
+        <section className="sh-panel"><header className="sh-panel-head"><h2>منوها و زیرمنوهای دلخواه</h2></header><p className="sh-muted">لینک به صفحه، دسته یا نشانی دلخواه؛ بدون تغییر دسته‌بندی محتوای سایت. نمایش در بخش خاموش به‌صورت خودکار متوقف می‌شود.</p><MenuSectionPicker key={active} value={section.customItems} onChange={customItems => patch({ customItems })} /><MenuTreeEditor value={section.customItems} translationScope={`section:${active}`} onChange={customItems => patch({ customItems })} /></section>
 
         <section className="sh-panel">
           <header className="sh-panel-head"><h2>بنر تبلیغاتی</h2>
@@ -177,12 +180,17 @@ export default function MegaMenuManager({ embedded = false }: { embedded?: boole
 
         <section className="mmx-preview" aria-label="پیش‌نمایش">
           <div className="mmx-preview-label">پیش‌نمایش زنده (با داده‌های واقعی این بخش)</div>
+          <MenuLanguageSelect label="زبان پیش‌نمایش منوی بخش" value={previewLanguage} onChange={language => {
+            setPreviewLanguage(language)
+            setPreview(null)
+            setPanel('')
+          }} />
           {previewError && <p role="status" className="xm-notice is-error">{previewError}</p>}
           {preview ? <>
-            <div className="mmx-bar-preview"><SectionMegaBar bar={preview} /></div>
+            <div className="mmx-bar-preview" dir={directionOfLanguage(previewLanguage)} lang={languageTag(previewLanguage)}><SectionMegaBar bar={preview} /></div>
             {preview.items.some((item) => item.columns.length) ? <>
               <div className="mmx-panel-pick" role="group" aria-label="پیش‌نمایش منوی هر دسته">{preview.items.filter((item) => item.columns.length || item.features.length).map((item) => <button key={item.key} type="button" aria-pressed={(panel || preview.items[0].key) === item.key} onClick={() => setPanel(item.key)}>{item.label}</button>)}</div>
-              {(() => { const item = preview.items.find((entry) => entry.key === panel) || preview.items.find((entry) => entry.columns.length || entry.features.length); return item ? <MegaPanel item={item} promo={preview.promo} /> : null })()}
+              {(() => { const item = preview.items.find((entry) => entry.key === panel) || preview.items.find((entry) => entry.columns.length || entry.features.length); return item ? <div dir={directionOfLanguage(previewLanguage)} lang={languageTag(previewLanguage)}><MegaPanel item={item} promo={preview.promo} /></div> : null })()}
             </> : <p className="sh-muted mmx-empty-note">این بخش هنوز دسته‌بندی ندارد؛ از «دسته‌بندی و زیردسته‌ها» دسته بسازید تا هر دسته منوی کشویی خودش را داشته باشد.</p>}
           </> : <div className="sh-skeleton" aria-busy="true" />}
         </section>

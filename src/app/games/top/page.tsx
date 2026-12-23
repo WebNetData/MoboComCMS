@@ -1,5 +1,6 @@
 import SectionName from '@/components/site/SectionName'
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { topGames } from '@/modules/games/server/portal'
@@ -30,6 +31,7 @@ export default async function TopGamesPage({ searchParams }: { searchParams: Pro
   }
   return (
     <MediaShell section="games">
+      <CollectionPageMarkup path="/games/top" name={'بهترین بازی‌ها'} />
       <div className="container gv-page">
         <header className="gv-page-head">
           <nav className="gx-crumbs" aria-label="مسیر صفحه"><Link href="/games"><SectionName id="games">بازی</SectionName></Link> › برترین‌ها</nav>

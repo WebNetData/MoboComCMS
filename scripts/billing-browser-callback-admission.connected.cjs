@@ -101,6 +101,26 @@ async function main() {
   assert.equal(calls.length, 2)
   assert.equal(await db.webhookInbox.count({ where: { provider: 'AZKI', eventKey: invoice.providerTxnId, status: 'DONE' } }), 1)
   assert.equal(await db.payment.count({ where: { invoiceId: paid.id, status: 'CONFIRMED' } }), 1)
+
+  const localizedNumber = tag + '-en'
+  const order = await db.order.create({ data: { userId: user.id, gatewayId: gateway.id, provider: 'azki',
+    totalAmount: 10_000, totalMinor: 10_000n, currency: 'IRR', status: 'PENDING', idempotencyKey: localizedNumber,
+    meta: '{"checkoutResultLocale":"en"}' } })
+  const localized = await db.invoice.create({ data: { number: localizedNumber, orderId: order.id, gatewayId: gateway.id, userId: user.id,
+    currency: 'IRR', totalMinor: 10_000n, providerTxnId: localizedNumber + '-token', status: 'UNPAID' } })
+  const localizedPath = `/api/payment/installment/azki/callback?ref=${localizedNumber}&locale=fa`
+  const cancelled = await installment.POST_installmentCallback(request(localizedPath, new URLSearchParams({ failed: '1' })), provider)
+  const cancelledTarget = landing(cancelled)
+  assert.equal(cancelledTarget.pathname, '/payment/result')
+  assert.equal(cancelledTarget.searchParams.get('order'), String(order.id))
+  assert.equal(cancelledTarget.searchParams.get('locale'), 'en')
+  assert.equal(cancelledTarget.searchParams.get('failed'), '1')
+  assert.equal(calls.length, 2)
+  const localizedSuccess = await installment.GET_installmentCallback(request(localizedPath), provider)
+  assert.equal(landing(localizedSuccess).search, `?order=${order.id}&locale=en`)
+  assert.equal(await db.payment.count({ where: { invoiceId: localized.id, status: 'CONFIRMED', amountMinor: 10_000n } }), 1)
+  assert.equal(calls.length, 4)
+
   const getMellat = await mellat.GET_callback(request(mellatPath))
   assert.equal(getMellat.status, 303)
   assert.equal(landing(getMellat).pathname, '/')
@@ -110,9 +130,10 @@ async function main() {
 main().catch((error) => { console.error(error); process.exitCode = 1 }).finally(async () => {
   try {
     await db.webhookLog.deleteMany({ where: { source: 'azki', payload: { contains: tag } } })
-    await db.webhookInbox.deleteMany({ where: { provider: 'AZKI', eventKey: `${tag}-token` } })
-    await db.payment.deleteMany({ where: { invoice: { number: tag } } })
-    await db.invoice.deleteMany({ where: { number: tag } })
+    await db.webhookInbox.deleteMany({ where: { provider: 'AZKI', eventKey: { in: [`${tag}-token`, `${tag}-en-token`] } } })
+    await db.payment.deleteMany({ where: { invoice: { number: { in: [tag, tag + '-en'] } } } })
+    await db.invoice.deleteMany({ where: { number: { in: [tag, tag + '-en'] } } })
+    await db.order.deleteMany({ where: { idempotencyKey: tag + '-en' } })
     await db.gateway.deleteMany({ where: { name: tag } })
     await db.user.deleteMany({ where: { email: `${tag}@example.invalid` } })
   } finally { await db.$disconnect() }

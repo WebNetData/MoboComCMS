@@ -5,7 +5,32 @@
 // =twice applies a paid renewal twice.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), crypto = require('node:crypto')
 const ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
-const db = new PrismaClient(), prefix = `hostdom${Date.now()}`, fault = process.env.HOSTING_FAULT || '', cache = new Map()
+const prefix = `hostdom${Date.now()}`, fault = process.env.HOSTING_FAULT || '', cache = new Map()
+let rejectRegistrationAction = null
+let rejectAutoRenewAction
+let rejectExpiryAction
+let rejectExpiryNotice
+let rejectRenewalNotice
+let rejectRenewalRefundAction
+let beforeRenewalFulfillment
+let onScheduledCheckout
+let failRenewalEnqueue = false
+const db = new PrismaClient().$extends({
+  query: { domainAction: { create({ args, query }) {
+    if (args.data.domainId === rejectAutoRenewAction && args.data.kind === 'NOTE') throw new Error('synthetic domain renewal history failure')
+    if (args.data.domainId === rejectExpiryAction && args.data.kind === 'EXPIRE') throw new Error('synthetic expiry history failure')
+    if (rejectRenewalRefundAction && args.data.idempotencyKey === rejectRenewalRefundAction && args.data.kind === 'RENEW' && args.data.status === 'FAILED') {
+      throw new Error('synthetic renewal refund history failure')
+    }
+    return query(args)
+  }, updateMany({ args, query }) {
+    if (args.where?.domainId === rejectRegistrationAction && args.data.status === 'DONE') {
+      throw new Error('synthetic registration history failure')
+    }
+    return query(args)
+  } } },
+})
+let rejectDomainRefund = false
 const owned = { users: [], tlds: [] }
 process.env.PANEL_CREDENTIAL_KEY = crypto.randomBytes(32).toString('hex')
 const DAY = 86_400_000
@@ -21,6 +46,28 @@ function load(file) {
   const mod = { exports: {} }; cache.set(file, mod)
   const req = (name) => {
     if (name === '@/platform/database/prisma') return { db }
+    if (name === '@/modules/notifications/server/inbox' && file.endsWith('hosting/server/domains.ts')) {
+      const source = load('src/modules/notifications/server/inbox.ts')
+      return { ...source, createInboxEvent: (event, tx) => {
+        if (event.dedupeKey === rejectExpiryNotice) throw new Error('synthetic expiry inbox failure')
+        if (event.dedupeKey === rejectRenewalNotice) return Promise.reject(new Error('synthetic renewal inbox failure'))
+        return source.createInboxEvent(event, tx)
+      } }
+    }
+    if (name === '@/modules/fulfillment/server/jobs' && file.endsWith('checkout/server/checkout.ts')) {
+      const source = load('src/modules/fulfillment/server/jobs.ts')
+      return {
+        ...source,
+        enqueueFulfillment: (input, client) => {
+          if (failRenewalEnqueue && input.kind === 'DOMAIN_RENEW') throw new Error('synthetic domain renewal queue failure')
+          return source.enqueueFulfillment(input, client)
+        },
+        processFulfillmentJob: async jobId => {
+          if (beforeRenewalFulfillment) await beforeRenewalFulfillment(jobId)
+          return source.processFulfillmentJob(jobId)
+        },
+      }
+    }
     if (name === '@/modules/identity/auth') return { authOptions: {} }
     if (name === '@/extensions/server/runtime') return { emitExtensionEvent: async () => {} }
     if (name === '@/modules/sms/server/sms') return { notifyAdmins: async () => {} }
@@ -32,7 +79,17 @@ function load(file) {
     if (name === 'next-auth') return { getServerSession: async () => null }
     if (name === '@/modules/automation/server/engine') return { emitAutomation: async () => {} }
     if (name === '@/modules/referrals/server/referrals') return { awardReferralForInvoice: async () => {} }
-    if (name === '@/modules/settings/server') return { getSettings: async () => ({ siteUrl: 'https://example.invalid' }) }
+    if (name === '@/modules/wallet/server/wallet' && file.endsWith('hosting/server/domains.ts')) {
+      const wallet = load('src/modules/wallet/server/wallet.ts')
+      return { ...wallet, moveWallet: (input, tx) =>
+        rejectDomainRefund && input.type === 'REFUND'
+          ? Promise.resolve({ ok: false, message: 'synthetic refund rejection' })
+          : wallet.moveWallet(input, tx) }
+    }
+    if (name === '@/modules/settings/server') return { getSettings: async () => {
+      if (file.endsWith('hosting/server/domains.ts') && onScheduledCheckout) await onScheduledCheckout()
+      return { siteUrl: 'https://example.invalid' }
+    } }
     if (name === '@/extensions/server/modules') return { isModuleEnabled: async () => true, moduleGuard: async () => null, getModuleSettings: async () => ({}), getModuleStates: async () => ({}) }
     if (name.startsWith('@/') || name.startsWith('.')) {
       const base = name.startsWith('@/') ? 'src/' + name.slice(2) : path.posix.join(path.posix.dirname(file), name)
@@ -119,26 +176,163 @@ async function main() {
   assert.equal(await balance(loser), wallets[loser.id] + 900_000n, 'and only once')
 
   // ---- Staff: register (active with expiry), cancel (refund, name freed).
-  await d.completeDomainRegistration(brand.id, {}, ali.id)
+  rejectRegistrationAction = brand.id
+  try { await assert.rejects(d.completeDomainRegistration(brand.id, {}, ali.id), /synthetic registration history failure/) }
+  finally { rejectRegistrationAction = null }
+  const pendingRegistration = await db.domain.findUniqueOrThrow({ where: { id: brand.id } })
+  assert.equal(pendingRegistration.status, 'PENDING')
+  assert.equal(pendingRegistration.registeredAt, null)
+  assert.equal(pendingRegistration.expiresAt, null)
+  const recorded = await Promise.allSettled([
+    d.completeDomainRegistration(brand.id, {}, ali.id), d.completeDomainRegistration(brand.id, {}, ali.id),
+  ])
+  assert.equal(recorded.filter(result => result.status === 'fulfilled').length, 1)
   brand = await db.domain.findUniqueOrThrow({ where: { id: brand.id } })
   assert.equal(brand.status, 'ACTIVE')
   assert.equal(brand.expiresAt.getUTCFullYear(), new Date().getUTCFullYear() + 5)
+  const registration = await db.domainAction.findFirstOrThrow({ where: { domainId: brand.id, kind: 'REGISTER' } })
+  assert.equal(registration.status, 'DONE')
+  assert.equal(registration.actorId, ali.id)
+  assert.equal(registration.finishedAt?.getTime(), brand.registeredAt?.getTime())
   await assert.rejects(d.completeDomainRegistration(brand.id, {}, ali.id), /در انتظار ثبت نیست/)
   const saraBefore = await balance(sara)
-  await d.cancelDomainOrder(old.id, 'transfer refused', ali.id)
+  rejectDomainRefund = true
+  try { await assert.rejects(d.cancelDomainOrder(old.id, 'transfer refused', ali.id), /synthetic refund rejection/) }
+  finally { rejectDomainRefund = false }
+  const pendingOrder = await db.domain.findUniqueOrThrow({ where: { id: old.id } })
+  assert.equal(pendingOrder.status, 'PENDING')
+  assert.equal(pendingOrder.authCode, old.authCode)
+  assert.equal(await db.domainAction.count({ where: { domainId: old.id, kind: 'CANCEL' } }), 0)
+  assert.equal(await balance(sara), saraBefore)
+  const cancelled = await Promise.allSettled([
+    d.cancelDomainOrder(old.id, 'transfer refused', ali.id), d.cancelDomainOrder(old.id, 'transfer refused', ali.id),
+  ])
+  assert.equal(cancelled.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(await db.domainAction.count({ where: { domainId: old.id, kind: 'CANCEL' } }), 1)
+  assert.equal(await db.walletTx.count({ where: { idempotencyKey: `domain-refund:${old.orderId}`, userId: sara.id, type: 'REFUND' } }), 1)
   assert.equal(await balance(sara), saraBefore + 900_000n)
+  const transfer = await db.domainAction.findFirstOrThrow({ where: { domainId: old.id, kind: 'TRANSFER' } })
+  assert.equal(transfer.status, 'FAILED', 'cancellation did not complete registry work')
+  assert.ok(transfer.finishedAt)
+  const { memberDomainHistory } = load('src/modules/hosting/server/service-history.ts')
+  const cancelHistory = await memberDomainHistory(sara.id, old.id, null)
+  assert.ok(cancelHistory.rows.some(row => row.kind === 'CANCEL' && row.status === 'DONE'))
+  assert.ok(cancelHistory.rows.some(row => row.kind === 'TRANSFER' && row.status === 'FAILED'))
+  assert.equal(await memberDomainHistory(ali.id, old.id, null), null)
+  // Replay the old ledger shape. History must not report a transfer that never happened.
+  await db.domainAction.update({ where: { id: transfer.id }, data: { status: 'DONE' } })
+  assert.ok((await memberDomainHistory(sara.id, old.id, null)).rows.some(row => row.kind === 'TRANSFER' && row.status === 'FAILED'))
+  assert.equal((await db.domainAction.findUniqueOrThrow({ where: { id: transfer.id } })).status, 'DONE')
+  await db.domainAction.update({ where: { id: transfer.id }, data: { status: 'FAILED' } })
   await assert.rejects(d.cancelDomainOrder(old.id, '', ali.id), /هنوز ثبت نشده/)
+  assert.equal(await balance(sara), saraBefore + 900_000n)
   assert.equal((await d.domainOrderQuote({ name: `old.${com}`, transfer: true, authCode: 'x-1234' })).amountMinor, 900_000n, 'a cancelled order frees the name')
 
   // ---- Renewal: from the expiry date, once per order, a registry task for staff.
   const expiry = brand.expiresAt
-  const renewal = await pay(ali, { domainRenew: { domainId: brand.id, years: 1 } })
+  const unavailable = await db.domain.create({ data: {
+    userId: ali.id, tldId: brand.tldId, name: prefix + '-unavailable.' + ir, status: 'ACTIVE',
+    registeredAt: brand.registeredAt, expiresAt: expiry, renewMinor: brand.renewMinor, currency: brand.currency,
+  } })
+  const beforeUnavailable = await balance(ali)
+  let afterUnavailableCharge
+  beforeRenewalFulfillment = async jobId => {
+    beforeRenewalFulfillment = undefined
+    const job = await db.fulfillmentJob.findUniqueOrThrow({ where: { id: jobId } })
+    assert.equal(job.kind, 'DOMAIN_RENEW')
+    afterUnavailableCharge = await balance(ali)
+    await db.domain.update({ where: { id: unavailable.id }, data: { status: 'CANCELLED' } })
+    rejectRenewalRefundAction = `renew:order:${job.orderId}`
+  }
+  let unavailableRenewal
+  try { unavailableRenewal = await pay(ali, { domainRenew: { domainId: unavailable.id, years: 1 } }) }
+  finally { beforeRenewalFulfillment = undefined; rejectRenewalRefundAction = undefined }
+  assert.equal(unavailableRenewal.ok, true, JSON.stringify(unavailableRenewal))
+  const unavailableOrderId = unavailableRenewal.data.orderId
+  const refundHistoryKey = `renew:order:${unavailableOrderId}`
+  const refundHistory = () => db.domainAction.findUnique({ where: { idempotencyKey: refundHistoryKey } })
+  const refundEntry = () => db.walletTx.findUnique({ where: { idempotencyKey: `domain-refund:${unavailableOrderId}` } })
+  const delayedRenewal = await db.fulfillmentJob.findFirstOrThrow({ where: { orderId: unavailableOrderId, kind: 'DOMAIN_RENEW' } })
+  assert.equal(delayedRenewal.status, 'FAILED')
+  assert.match(delayedRenewal.lastError, /synthetic renewal refund history failure/)
+  assert.ok(afterUnavailableCharge < beforeUnavailable)
+  assert.equal(await balance(ali), afterUnavailableCharge, 'the refund rolls back when its history cannot be written')
+  assert.equal(await refundEntry(), null)
+  assert.equal(await refundHistory(), null)
+  const refundAttempts = await Promise.all([d.applyDomainRenewal(unavailableOrderId), d.applyDomainRenewal(unavailableOrderId)])
+  assert.equal(refundAttempts.filter(result => result.refunded).length, 1)
+  assert.equal(refundAttempts.filter(result => result.repeated).length, 1)
+  assert.equal(await balance(ali), beforeUnavailable)
+  const recordedRefund = await refundEntry()
+  assert.equal(recordedRefund.userId, ali.id)
+  assert.equal(recordedRefund.orderId, unavailableOrderId)
+  assert.equal(recordedRefund.amountMinor, (beforeUnavailable - afterUnavailableCharge) * 10n)
+  assert.equal((await refundHistory()).status, 'FAILED')
+  assert.equal((await db.domain.findUniqueOrThrow({ where: { id: unavailable.id } })).status, 'CANCELLED')
+  await db.fulfillmentJob.update({ where: { id: delayedRenewal.id }, data: { availableAt: new Date(0) } })
+  assert.equal((await jobs.processFulfillmentJob(delayedRenewal.id)).ok, true)
+  assert.equal((await db.fulfillmentJob.findUniqueOrThrow({ where: { id: delayedRenewal.id } })).status, 'DONE')
+  assert.equal(await balance(ali), beforeUnavailable)
+
+  const beforeRenewal = await balance(ali)
+  beforeRenewalFulfillment = async jobId => {
+    beforeRenewalFulfillment = undefined
+    const job = await db.fulfillmentJob.findUniqueOrThrow({ where: { id: jobId } })
+    assert.equal(job.kind, 'DOMAIN_RENEW')
+    rejectRenewalNotice = `domain:${brand.id}:renewed:${job.orderId}`
+  }
+  let renewal
+  try { renewal = await pay(ali, { domainRenew: { domainId: brand.id, years: 1 } }) }
+  finally { beforeRenewalFulfillment = undefined; rejectRenewalNotice = undefined }
   assert.equal(renewal.ok, true, JSON.stringify(renewal))
+  const renewalJob = await db.fulfillmentJob.findFirstOrThrow({ where: { orderId: renewal.data.orderId, kind: 'DOMAIN_RENEW' } })
+  const renewalActionWhere = { idempotencyKey: `renew:order:${renewal.data.orderId}` }
+  const renewalNoticeWhere = { dedupeKey: `domain:${brand.id}:renewed:${renewal.data.orderId}` }
+  assert.equal(renewalJob.status, 'FAILED', 'checkout retains a retryable fulfillment when its notice cannot be stored')
+  assert.match(renewalJob.lastError, /synthetic renewal inbox failure/)
+  assert.equal((await db.domain.findUniqueOrThrow({ where: { id: brand.id } })).expiresAt.getTime(), expiry.getTime())
+  assert.equal(await db.domainAction.findUnique({ where: renewalActionWhere }), null)
+  assert.equal(await db.userNotification.findUnique({ where: renewalNoticeWhere }), null)
+  assert.equal(await balance(ali), beforeRenewal - 160_000n)
+  await db.fulfillmentJob.update({ where: { id: renewalJob.id }, data: { availableAt: new Date(0) } })
+  const renewed = await Promise.all([jobs.processFulfillmentJob(renewalJob.id), d.applyDomainRenewal(renewal.data.orderId)])
+  assert.equal(renewed[0].ok, true)
+  assert.equal((await db.fulfillmentJob.findUniqueOrThrow({ where: { id: renewalJob.id } })).status, 'DONE')
   await d.applyDomainRenewal(renewal.data.orderId); await d.applyDomainRenewal(renewal.data.orderId)
   brand = await db.domain.findUniqueOrThrow({ where: { id: brand.id } })
   assert.equal(brand.expiresAt.getUTCFullYear(), expiry.getUTCFullYear() + 1, 'one year added to the expiry, once')
-  const renewTask = await db.domainAction.findFirstOrThrow({ where: { domainId: brand.id, kind: 'RENEW', status: 'WAITING' } })
-  await d.completeDomainTask(renewTask.id, ali.id, '')
+  const renewTask = await db.domainAction.findUniqueOrThrow({ where: renewalActionWhere })
+  assert.equal(renewTask.status, 'WAITING')
+  const renewalNotice = await db.userNotification.findUniqueOrThrow({ where: renewalNoticeWhere })
+  assert.equal(renewalNotice.userId, ali.id)
+  assert.equal(renewalNotice.titleFa, 'تمدید دامنه در انتظار ثبت است')
+  assert.equal(renewalNotice.titleEn, 'Domain renewal is pending registry confirmation')
+  assert.ok((await memberDomainHistory(ali.id, brand.id, null)).rows.some(row => row.kind === 'RENEW' && row.status === 'WAITING'))
+  const customerNote = 'fixture confirmation for the customer'
+  const taskNoticeWhere = { dedupeKey: `domain:${brand.id}:task:${renewTask.id}` }
+  rejectRenewalNotice = taskNoticeWhere.dedupeKey
+  try { await assert.rejects(d.completeDomainTask(renewTask.id, ali.id, customerNote), /synthetic renewal inbox failure/) }
+  finally { rejectRenewalNotice = undefined }
+  assert.equal((await db.domainAction.findUniqueOrThrow({ where: { id: renewTask.id } })).status, 'WAITING')
+  assert.equal(await db.domainAction.count({ where: { domainId: brand.id, kind: 'NOTE', detail: customerNote } }), 0)
+  assert.equal(await db.userNotification.findUnique({ where: taskNoticeWhere }), null)
+  const completions = await Promise.allSettled([
+    d.completeDomainTask(renewTask.id, ali.id, customerNote), d.completeDomainTask(renewTask.id, ali.id, customerNote),
+  ])
+  assert.equal(completions.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(completions.find(result => result.status === 'rejected').reason.status, 409)
+  assert.equal(await db.domainAction.count({ where: { domainId: brand.id, kind: 'NOTE', detail: customerNote } }), 1)
+  assert.ok((await memberDomainHistory(ali.id, brand.id, null)).rows.some(row => row.kind === 'RENEW' && row.status === 'DONE'))
+  assert.equal(await memberDomainHistory(sara.id, brand.id, null), null)
+  assert.equal(await balance(ali), beforeRenewal - 160_000n)
+  const taskNotice = await db.userNotification.findUniqueOrThrow({ where: taskNoticeWhere })
+  assert.equal(taskNotice.userId, ali.id)
+  assert.equal(taskNotice.kind, 'HOSTING')
+  assert.equal(taskNotice.href, `/dashboard/domains/${brand.id}`)
+  assert.equal(taskNotice.titleFa, 'درخواست دامنه انجام شد')
+  assert.equal(taskNotice.bodyFa, `${renewTask.detail} برای ${brand.name} انجام شد. ${customerNote}`)
+  assert.equal(taskNotice.titleEn, 'Domain request completed')
+  assert.equal(taskNotice.bodyEn, `Your request for ${brand.name} has been completed. View the domain details for more information.`)
   assert.equal((await pay(sara, { domainRenew: { domainId: brand.id, years: 1 } })).code, 'DOMAIN_NOT_FOUND', 'nobody renews another member\'s domain')
 
   // ---- Customer: name servers, transfer code once a day, ownership.
@@ -157,16 +351,123 @@ async function main() {
   await db.domain.update({ where: { id: brand.id }, data: { expiresAt: new Date(now.getTime() + 29.5 * DAY) } })
   await d.runDomainLifecycle(now); await d.runDomainLifecycle(now)
   assert.equal(await db.userNotification.count({ where: { userId: ali.id, dedupeKey: { contains: `domain:${brand.id}:due:30:` } } }), 1)
-  await d.setDomainAutoRenew(ali.id, brand.id, true)
+  const optIn = 'تمدید خودکار از کیف پول روشن شد'
+  const optInRows = () => db.domainAction.count({ where: { domainId: brand.id, kind: 'NOTE', detail: optIn } })
+  const optInBefore = await optInRows()
+  const walletBeforeOptIn = await balance(ali)
+  rejectAutoRenewAction = brand.id
+  try {
+    await assert.rejects(d.setDomainAutoRenew(ali.id, brand.id, true), /synthetic domain renewal history failure/)
+  } finally { rejectAutoRenewAction = undefined }
+  assert.equal((await db.domain.findUniqueOrThrow({ where: { id: brand.id } })).autoRenew, false)
+  assert.equal(await optInRows(), optInBefore)
+  await assert.rejects(d.setDomainAutoRenew(sara.id, brand.id, true), error => error.status === 404)
+  assert.deepEqual(await Promise.all([d.setDomainAutoRenew(ali.id, brand.id, true), d.setDomainAutoRenew(ali.id, brand.id, true)]),
+    [{ autoRenew: true }, { autoRenew: true }])
+  assert.equal(await optInRows(), optInBefore + 1)
+  assert.equal(await balance(ali), walletBeforeOptIn)
   const soon = new Date(now.getTime() + 2 * DAY)
   await db.domain.update({ where: { id: brand.id }, data: { expiresAt: soon } })
   const wallet = await balance(ali)
+  const automaticKey = `domain-renew-${brand.id}-${soon.getTime()}`
+  const currentDomain = () => db.domain.findUniqueOrThrow({ where: { id: brand.id } })
+  const noAutomaticPayment = async () => {
+    assert.equal(await balance(ali), wallet)
+    assert.equal(await db.order.findUnique({ where: { idempotencyKey: automaticKey } }), null)
+    assert.equal(await db.invoice.findUnique({ where: { idempotencyKey: 'checkout:' + automaticKey + ':invoice' } }), null)
+    assert.equal(await db.userNotification.count({ where: { userId: ali.id, dedupeKey: { startsWith: `domain:${brand.id}:renew-failed:` } } }), 0)
+  }
+  onScheduledCheckout = async () => {
+    onScheduledCheckout = undefined
+    await d.setDomainAutoRenew(ali.id, brand.id, false)
+  }
+  await d.runDomainLifecycle(now)
+  assert.equal(onScheduledCheckout, undefined, 'the worker reached checkout after observing consent')
+  await noAutomaticPayment()
+  assert.equal((await currentDomain()).expiresAt.getTime(), soon.getTime())
+  await d.setDomainAutoRenew(ali.id, brand.id, true)
+  const nextTerm = new Date(now.getTime() + 365 * DAY)
+  onScheduledCheckout = async () => {
+    onScheduledCheckout = undefined
+    await db.domain.update({ where: { id: brand.id }, data: { expiresAt: nextTerm } })
+  }
+  await d.runDomainLifecycle(now)
+  assert.equal(onScheduledCheckout, undefined)
+  await noAutomaticPayment()
+  assert.equal((await currentDomain()).expiresAt.getTime(), nextTerm.getTime())
+  await db.domain.update({ where: { id: brand.id }, data: { expiresAt: soon } })
+  failRenewalEnqueue = true
+  try { await d.runDomainLifecycle(now) } finally { failRenewalEnqueue = false }
+  await noAutomaticPayment()
+  assert.equal((await currentDomain()).expiresAt.getTime(), soon.getTime())
   await d.runDomainLifecycle(now); await d.runDomainLifecycle(now)
   assert.equal(await balance(ali), wallet - 160_000n, 'renewed from the wallet once')
   assert.ok((await db.domain.findUniqueOrThrow({ where: { id: brand.id } })).expiresAt > new Date(now.getTime() + 300 * DAY))
-  await db.domain.update({ where: { id: brand.id }, data: { expiresAt: new Date(now.getTime() - DAY), autoRenew: false } })
-  await d.runDomainLifecycle(now)
-  assert.equal((await db.domain.findUniqueOrThrow({ where: { id: brand.id } })).status, 'EXPIRED')
+
+  const { readServiceHistoryCursor } = load('src/modules/hosting/server/service-history.ts')
+  const walletRow = await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: ali.id, currency: 'IRR' } } })
+  await db.walletAccount.update({ where: { id: walletRow.id }, data: { balanceMinor: 10n } })
+  const lowFundsTerm = new Date(now.getTime() + 1.5 * DAY)
+  await db.domain.update({ where: { id: brand.id }, data: { expiresAt: lowFundsTerm } })
+  const oldTerms = Array.from({ length: 22 }, (_, i) => new Date(Date.UTC(2025, 0, i + 1)).toISOString())
+  const oldNotice = term => ({ userId: ali.id, kind: 'HOSTING', createdAt: new Date(+now - 1000),
+    dedupeKey: `domain:${brand.id}:renew-failed:${term}`, href: '/dashboard', titleFa: 'private-domain-notice', titleEn: 'private-domain-notice' })
+  await db.userNotification.createMany({ data: [
+    ...oldTerms.map(oldNotice), { ...oldNotice('bad-term') },
+    { ...oldNotice('2025-02-01T00:00:00.000Z'), userId: sara.id },
+  ] })
+  await Promise.all([d.runDomainLifecycle(now), d.runDomainLifecycle(now)])
+  const failureKey = `domain:${brand.id}:renew-failed:${lowFundsTerm.toISOString()}`
+  const failureNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: failureKey } })
+  const action = await db.domainAction.findUniqueOrThrow({ where: { idempotencyKey: `renew:wallet-failed:${brand.id}:${lowFundsTerm.toISOString()}` } })
+  assert.equal(action.domainId, brand.id)
+  assert.equal(action.createdAt.toISOString(), failureNotice.createdAt.toISOString())
+  assert.equal(await balance(ali), 1n, 'failed attempts leave the wallet untouched')
+  assert.equal((await db.domain.findUniqueOrThrow({ where: { id: brand.id } })).expiresAt.toISOString(), lowFundsTerm.toISOString())
+  const history = []
+  let cursor = null
+  for (let index = 0; index < 3; index++) {
+    const page = await memberDomainHistory(ali.id, brand.id, cursor)
+    history.push(...page.rows)
+    if (!page.next) break
+    cursor = readServiceHistoryCursor(page.next)
+    assert.ok(cursor, 'domain history accepts cursors from each ledger')
+  }
+  const failures = history.filter(row => row.kind === 'RENEW' && row.status === 'FAILED')
+  assert.equal(failures.length, 23, 'new and retained past failures appear once each')
+  assert.equal(new Set(failures.map(row => row.source + ':' + row.id)).size, 23)
+  assert.equal(failures[0].source, 'record')
+  assert.equal(failures[0].id, String(action.id))
+  assert.equal(failures[0].createdAt, failureNotice.createdAt.toISOString())
+  assert.equal(failures.filter(row => row.source === 'notice').length, 22)
+  assert.doesNotMatch(JSON.stringify(history), /private-domain-notice|renew-failed:/)
+  assert.equal(await memberDomainHistory(sara.id, brand.id, null), null)
+  await db.walletAccount.update({ where: { id: walletRow.id }, data: { balanceMinor: walletRow.balanceMinor } })
+  const past = new Date(now.getTime() - DAY)
+  const expiryKey = `domain:${brand.id}:expired:${past.toISOString()}`
+  const expiryRows = () => db.domainAction.findMany({ where: { domainId: brand.id, kind: 'EXPIRE' } })
+  const expiryInbox = () => db.userNotification.findUnique({ where: { dedupeKey: expiryKey } })
+  const beforeExpiry = await balance(ali)
+  await db.domain.update({ where: { id: brand.id }, data: { expiresAt: past, autoRenew: false } })
+  for (const fail of ['history', 'inbox']) {
+    rejectExpiryAction = fail === 'history' ? brand.id : undefined
+    rejectExpiryNotice = fail === 'inbox' ? expiryKey : undefined
+    try { assert.ok((await d.runDomainLifecycle(now)).failed > 0) }
+    finally { rejectExpiryAction = undefined; rejectExpiryNotice = undefined }
+    assert.equal((await currentDomain()).status, 'ACTIVE', 'expiry failure rolls back the status')
+    assert.deepEqual(await expiryRows(), [])
+    assert.equal(await expiryInbox(), null)
+  }
+  await Promise.all([d.runDomainLifecycle(now), d.runDomainLifecycle(now)])
+  assert.equal((await currentDomain()).status, 'EXPIRED')
+  const expired = await expiryRows()
+  assert.equal(expired.length, 1)
+  assert.equal(expired[0].actor, 'SYSTEM')
+  assert.equal(expired[0].finishedAt.toISOString(), now.toISOString())
+  assert.equal((await expiryInbox()).userId, ali.id)
+  assert.equal(await balance(ali), beforeExpiry)
+  assert.ok((await memberDomainHistory(ali.id, brand.id, null)).rows.some(row => row.kind === 'EXPIRE' && row.status === 'DONE'))
+  assert.equal(await memberDomainHistory(sara.id, brand.id, null), null)
 
   // ---- A price-list row with domains is kept; recovery finds a lost order.
   await assert.rejects(d.deleteTld(tldIr.id), /دامنهٔ ثبت‌شده/)

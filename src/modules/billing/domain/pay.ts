@@ -40,6 +40,9 @@ export interface PaySettings {
   settlementApprovalThresholdRial: string
   usdtRateMaxAgeMinutes: number
   bale: import('./pay-bale-collection').BaleCollectionPolicy
+  preferHealthySms: boolean
+  balanceOpenQuotes: boolean
+  bankOpenQuoteLimits: Record<number, number>
   incomingEnabled: boolean
   bankAccountIds: number[]
   providerId: string

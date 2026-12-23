@@ -73,13 +73,24 @@ export function digestWindow(day: string, hour: number): { from: Date; to: Date 
 export const DIGEST_LIST = 8
 
 /** The summary email: how many, the first few titles, and how many more. */
-export function digestText(titles: readonly string[], total: number): { title: string; body: string } {
+/** Older notices copied the Persian text into both stored language fields. */
+export function englishNoticeText(original: string, translated: string | null | undefined): string | undefined {
+  if (!translated?.trim()) return undefined
+  if (original.trim() === translated.trim() && /\p{Script=Arabic}/u.test(original)) return undefined
+  return translated
+}
+
+export function digestText(titles: readonly string[], total: number, locale: 'fa' | 'en' = 'fa'): { title: string; body: string } {
   const shown = titles.slice(0, DIGEST_LIST)
   const more = Math.max(0, total - shown.length)
-  return {
-    title: `${total.toLocaleString('fa-IR')} اعلان خوانده‌نشده دارید`,
-    body: [...shown.map((title) => `• ${title}`), ...(more ? [`و ${more.toLocaleString('fa-IR')} مورد دیگر`] : [])].join('\n'),
+  const bullets = shown.map((title) => `• ${title}`)
+  if (locale === 'en') {
+    const title = `${total.toLocaleString('en-US')} unread ${total === 1 ? 'notification' : 'notifications'}`
+    if (more) bullets.push(`And ${more.toLocaleString('en-US')} more`)
+    return { title, body: bullets.join('\n') }
   }
+  if (more) bullets.push(`و ${more.toLocaleString('fa-IR')} مورد دیگر`)
+  return { title: `${total.toLocaleString('fa-IR')} اعلان خوانده‌نشده دارید`, body: bullets.join('\n') }
 }
 
 export type Receipt = 'sent' | 'notSent' | 'waiting' | 'failed'

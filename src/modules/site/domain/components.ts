@@ -14,6 +14,7 @@ export type ComponentLibrary = { components: ComponentDef[] }
 export const COMPONENT_MAX = 60
 export const COMPONENT_LIMITS = { html: 60000, css: 40000, js: 30000, fields: 20 } as const
 export const COMPONENT_ID = /^cc-[a-z0-9]{4,16}$/
+export const COMPONENTS_KEY = 'site.components.v1'
 
 const str = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : ''
 const KEY = /^[a-zA-Z][a-zA-Z0-9_]{0,30}$/
@@ -100,4 +101,4 @@ export function packageComponentId(pkg: string, name: string) {
   for (const c of `${pkg}/${name}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) }
   return `cc-p${(h >>> 0).toString(36).padStart(7, '0')}`
 }
-export const newComponentId = () => `cc-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`
+export const newComponentId = () => `cc-u${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`

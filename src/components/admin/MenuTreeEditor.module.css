@@ -24,3 +24,5 @@
 :global(.admin-shell) .preset > p { flex-basis: 100%; }
 :global(.admin-shell) .preset > label { flex: 0 1 200px; min-width: 160px; }
 :global(.admin-shell) .preset > button { min-height: 44px; }
+.translationDraft { display: grid; gap: 6px; min-inline-size: 0; padding-block: 8px; }
+.translationDraft p { margin: 0; }

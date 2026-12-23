@@ -35,12 +35,15 @@ type PlayerState = {
   queue: PlayerTrack[]
   playing: boolean
   play: (tracks: PlayerTrack[], index?: number) => void
+  resume: (tracks: PlayerTrack[], index: number) => void
   toggle: () => void
   next: () => void
   prev: () => void
 }
 
 const PlayerContext = createContext<PlayerState | null>(null)
+
+type PlayingProgress = { memberId: number; trackId: number; revision: string | null; stale: boolean }
 
 export function usePlayer(): PlayerState | null {
   return useContext(PlayerContext)
@@ -70,11 +73,13 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
   const audio = useRef<HTMLAudioElement | null>(null)
   const restoredTrackId = useRef<number | null>(null)
   const reportedTrackId = useRef<number | null>(null)
-  const historyWritable = useRef<boolean | null>(null)
+  const playingProgress = useRef<PlayingProgress | null>(null)
   const progressSyncAt = useRef(0)
   const progressRequest = useRef<Promise<void>>(Promise.resolve())
   const loadRequestId = useRef(0)
+  const requestedResume = useRef<number | null>(null)
   const resumeAt = useRef(0)
+  const pendingSeek = useRef<number | null>(null)
   const [queue, setQueue] = useState<PlayerTrack[]>([])
   const [sessionReady, setSessionReady] = useState(false)
   const [index, setIndex] = useState(0)
@@ -109,12 +114,18 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
     if (sessionReady) writePlaybackSession(queue.length ? { queue, index, time } : null)
   }, [sessionReady, queue, index, time])
 
-  const load = useCallback(async (track: PlayerTrack, wantHq: boolean) => {
+  const load = useCallback(async (track: PlayerTrack, wantHq: boolean, fromAccount = false) => {
     const el = audio.current
     if (!el) return
     const requestId = ++loadRequestId.current
-    if (Number(el.dataset.trackId) === track.id && el.currentTime > 0) resumeAt.current = el.currentTime
+    const sameSource = Number(el.dataset.trackId) === track.id
+    const keepPosition = sameSource && !fromAccount && el.currentTime > 0
+    const previousProgress = keepPosition ? playingProgress.current : null
+    if (sameSource && fromAccount && playingProgress.current) playingProgress.current.stale = true
+    let position = fromAccount ? 0 : keepPosition ? el.currentTime : resumeAt.current
+    playingProgress.current = null
     reportedTrackId.current = null
+    el.pause()
     progressSyncAt.current = 0
     setLock(null); setNotice(''); setLoading(true)
     let source = trackSource(track, wantHq)
@@ -136,42 +147,68 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
       }
     }
     if (requestId !== loadRequestId.current) return
-    if (resumeAt.current <= 0 && historyWritable.current !== false) {
-      const progress = await fetch(`/api/music/history?trackId=${track.id}`, { signal: AbortSignal.timeout(1500) }).catch(() => null)
-      if (progress?.status === 401) historyWritable.current = false
-      else if (progress?.ok) {
-        historyWritable.current = true
-        const data = await progress.json().catch(() => null)
-        if (!data?.completedAt && Number.isFinite(data?.positionSeconds) && Number.isFinite(data?.durationSeconds) && data.positionSeconds > 5 && data.durationSeconds - data.positionSeconds > 5) resumeAt.current = data.positionSeconds
-      }
-    }
+    const progress = await fetch(`/api/music/history?trackId=${track.id}`, { cache: 'no-store', signal: AbortSignal.timeout(1500) }).catch(() => null)
+    const data = progress?.ok ? await progress.json().catch(() => null) : null
     if (requestId !== loadRequestId.current) return
+    if (data && Number.isSafeInteger(data.memberId) && data.memberId > 0 &&
+      (data.progressUpdatedAt === null || typeof data.progressUpdatedAt === 'string')) {
+      if (!keepPosition) {
+        position = !data.completedAt && Number.isFinite(data.positionSeconds) && Number.isFinite(data.durationSeconds) &&
+          data.positionSeconds > 5 && data.durationSeconds - data.positionSeconds > 5 ? data.positionSeconds : 0
+      }
+      // Switching the quality of a stale stream cannot claim a newer device's revision.
+      if (!previousProgress || previousProgress.memberId === data.memberId) {
+        playingProgress.current = previousProgress ?? { memberId: data.memberId, trackId: track.id, revision: data.progressUpdatedAt, stale: false }
+      }
+    } else if (fromAccount) {
+      setNotice(fa ? 'جای پخش حساب در دسترس نبود. آهنگ از ابتدا پخش می‌شود.' : 'Your account position was unavailable. Playback starts from the beginning.')
+    }
+    resumeAt.current = position
+    pendingSeek.current = position > 0 ? position : null
+    el.dataset.loadId = String(requestId)
     el.dataset.trackId = String(track.id)
     el.src = sourceUrl(source)
-    el.play().then(() => setPlaying(true)).catch(async () => {
+    el.play().then(() => { if (requestId === loadRequestId.current) setPlaying(true) }).catch(async () => {
+      if (requestId !== loadRequestId.current) return
       setPlaying(false)
       // A paid track (or one locked after the page loaded) fails to load: ask why and show the right gate.
       const res = await fetch(`/api/media/track/${track.id}?check=1`, { headers: { accept: 'application/json' } }).catch(() => null)
+      if (requestId !== loadRequestId.current) return
       const reason = res ? lockReason(res.status) : null
       if (reason) setLock({ reason, track })
-    }).finally(() => setLoading(false))
+    }).finally(() => { if (requestId === loadRequestId.current) setLoading(false) })
   }, [fa])
 
   const syncProgress = useCallback((completed = false) => {
     const el = audio.current
-    if (!el || historyWritable.current !== true) return
+    const session = playingProgress.current
+    if (!el || !session || session.stale || pendingSeek.current !== null || Number(el.dataset.loadId) !== loadRequestId.current) return
     const trackId = Number(el.dataset.trackId)
     const duration = el.duration
-    if (!Number.isSafeInteger(trackId) || trackId <= 0 || !Number.isFinite(duration) || duration <= 0) return
+    if (session.trackId !== trackId || !Number.isFinite(duration) || duration <= 0) return
     const position = completed ? duration : el.currentTime
     if (!Number.isFinite(position) || position < 0) return
     progressSyncAt.current = Date.now()
-    const body = JSON.stringify({ trackId, position, duration, completed })
     progressRequest.current = progressRequest.current.catch(() => undefined).then(async () => {
-      await fetch('/api/music/history', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body, keepalive: true })
+      if (session.stale) return
+      const body = JSON.stringify({ trackId, position, duration, completed, revision: session.revision, memberId: session.memberId })
+      const response = await fetch('/api/music/history', {
+        method: 'PATCH', headers: { 'content-type': 'application/json' }, body, keepalive: true, signal: AbortSignal.timeout(5000),
+      })
+      if (response.status === 409 || response.status === 401 || response.status === 404) {
+        session.stale = true
+        if (response.status === 409 && playingProgress.current === session) {
+          setNotice(fa ? 'جای پخش ذخیره‌شده تغییر کرده است. برای همگام‌سازی، دوباره «ادامهٔ شنیدن» را بزنید.' : 'Your saved position changed. Choose Continue listening again to sync.')
+        }
+        return
+      }
+      if (response.ok) {
+        const saved = await response.json().catch(() => null)
+        if (typeof saved?.progressUpdatedAt === 'string') session.revision = saved.progressUpdatedAt
+      }
     })
     void progressRequest.current.catch(() => undefined)
-  }, [])
+  }, [fa])
 
   /** The audio element only says "error"; ask the server why so the visitor (and the admin) see the real cause. */
   const explainFailure = useCallback(async (track: PlayerTrack) => {
@@ -208,7 +245,9 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
     if (current?.id === restoredTrackId.current) return
     if (current) {
       if (audio.current && reportedTrackId.current === Number(audio.current.dataset.trackId) && !audio.current.ended) syncProgress()
-      resumeAt.current = 0; setTime(0); load(current, hq && !lowData)
+      const fromAccount = requestedResume.current === current.id
+      requestedResume.current = null
+      resumeAt.current = 0; setTime(0); load(current, hq && !lowData, fromAccount)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, index, queue, lowData])
@@ -218,7 +257,7 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
     restoredTrackId.current = null
     const same = current && tracks[start]?.id === current.id
     if (same && audio.current) {
-      if (!audio.current.getAttribute('src')) void load(current, hq && !lowData)
+      if (Number(audio.current.dataset.loadId) !== loadRequestId.current || !audio.current.getAttribute('src')) void load(current, hq && !lowData)
       else if (audio.current.paused) audio.current.play().then(() => setPlaying(true)).catch(() => undefined)
       else audio.current.pause()
       return
@@ -231,9 +270,22 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
     const el = audio.current
     if (!el || !current) return
     restoredTrackId.current = null
-    if (!el.getAttribute('src')) void load(current, hq && !lowData)
+    if (Number(el.dataset.loadId) !== loadRequestId.current || !el.getAttribute('src')) void load(current, hq && !lowData)
     else if (el.paused) el.play().then(() => setPlaying(true)).catch(() => undefined)
     else el.pause()
+  }, [current, hq, lowData, load])
+
+  const resume = useCallback((tracks: PlayerTrack[], start: number) => {
+    const track = tracks[start]
+    if (!track) return
+    restoredTrackId.current = null
+    if (current?.id === track.id) {
+      void load(track, hq && !lowData, true)
+      return
+    }
+    requestedResume.current = track.id
+    setQueue(tracks)
+    setIndex(start)
   }, [current, hq, lowData, load])
 
   const next = useCallback(() => {
@@ -268,7 +320,7 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
     } catch { /* unsupported */ }
   }, [current, toggle, next, prev])
 
-  const value = useMemo(() => ({ current, queue, playing, play, toggle, next, prev }), [current, queue, playing, play, toggle, next, prev])
+  const value = useMemo(() => ({ current, queue, playing, play, resume, toggle, next, prev }), [current, queue, playing, play, resume, toggle, next, prev])
 
   return (
     <PlayerContext.Provider value={value}>
@@ -280,21 +332,30 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
         onPause={() => { setPlaying(false); if (!audio.current?.ended && reportedTrackId.current === Number(audio.current?.dataset.trackId)) syncProgress() }}
         onTimeUpdate={(e) => { setTime(e.currentTarget.currentTime); if (!e.currentTarget.paused && Date.now() - progressSyncAt.current >= 15_000) syncProgress() }}
         onDurationChange={(e) => setLength(e.currentTarget.duration)}
-        onLoadedMetadata={(e) => { if (resumeAt.current > 0) { e.currentTarget.currentTime = Math.min(resumeAt.current, Math.max(0, e.currentTarget.duration - 1)); resumeAt.current = 0 } }}
+        onLoadedMetadata={e => {
+          const el = e.currentTarget
+          if (Number(el.dataset.loadId) !== loadRequestId.current || resumeAt.current <= 0 || !Number.isFinite(el.duration)) return
+          const target = Math.min(resumeAt.current, Math.max(0, el.duration - 1))
+          pendingSeek.current = target > 0 ? target : null
+          el.currentTime = target
+          resumeAt.current = 0
+        }}
+        onSeeked={e => {
+          const el = e.currentTarget
+          if (Number(el.dataset.loadId) !== loadRequestId.current || pendingSeek.current === null || Math.abs(el.currentTime - pendingSeek.current) > 1) return
+          pendingSeek.current = null
+          if (!el.paused) syncProgress()
+        }}
         onWaiting={() => setLoading(true)}
         onPlaying={() => {
           setLoading(false)
+          const loadId = Number(audio.current?.dataset.loadId)
+          if (loadId !== loadRequestId.current) return
           const trackId = Number(audio.current?.dataset.trackId)
           if (Number.isSafeInteger(trackId) && trackId > 0 && reportedTrackId.current !== trackId) {
             reportedTrackId.current = trackId
             void fetch('/api/music/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trackId }), keepalive: true })
-              .then((response) => {
-                if (response.status === 401) historyWritable.current = false
-                else if (response.ok) {
-                  historyWritable.current = true
-                  if (Number(audio.current?.dataset.trackId) === trackId) syncProgress()
-                }
-              })
+              .then((response) => { if (response.ok && loadRequestId.current === loadId) syncProgress() })
               .catch(() => undefined)
           }
         }}
@@ -321,7 +382,12 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
               </div>
               <div className="mu-player-seek" dir="ltr">
                 <span>{fmt(time)}</span>
-                <input type="range" min={0} max={length || current.duration || 0} step={1} value={Math.min(time, length || time)} onChange={(e) => { if (audio.current) audio.current.currentTime = Number(e.target.value) }} aria-label={fa ? 'موقعیت پخش' : 'Seek'} />
+                <input type="range" min={0} max={length || current.duration || 0} step={1} value={Math.min(time, length || time)} onChange={(e) => {
+                  if (audio.current) {
+                    pendingSeek.current = null
+                    audio.current.currentTime = Number(e.target.value)
+                  }
+                }} aria-label={fa ? 'موقعیت پخش' : 'Seek'} />
                 <span>{fmt(length || current.duration)}</span>
               </div>
             </div>
@@ -331,7 +397,7 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
               <button type="button" className="mu-ic" onClick={() => void download(current)} aria-label={fa ? 'دانلود' : 'Download'} title={fa ? 'دانلود' : 'Download'}><PlayerIcon name="download" /></button>
               <button type="button" className={`mu-ic${showQueue ? ' is-on' : ''}`} onClick={() => setShowQueue(!showQueue)} aria-label={fa ? 'صف پخش' : 'Queue'} title={fa ? 'صف پخش' : 'Queue'} aria-expanded={showQueue}><PlayerIcon name="queue" /></button>
               <input className="mu-volume" dir="ltr" type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => { const v = Number(e.target.value); setVolume(v); writePref('mu.volume', String(v)) }} aria-label={fa ? 'صدا' : 'Volume'} />
-              <button type="button" className="mu-ic mu-close" onClick={() => { loadRequestId.current++; audio.current?.pause(); audio.current?.removeAttribute('src'); audio.current?.removeAttribute('data-track-id'); setQueue([]); setTime(0); setLock(null) }} aria-label={fa ? 'بستن' : 'Close'}><PlayerIcon name="close" size={18} /></button>
+              <button type="button" className="mu-ic mu-close" onClick={() => { if (!audio.current?.ended) syncProgress(); loadRequestId.current++; audio.current?.pause(); audio.current?.removeAttribute('src'); audio.current?.removeAttribute('data-track-id'); setQueue([]); setTime(0); setLock(null) }} aria-label={fa ? 'بستن' : 'Close'}><PlayerIcon name="close" size={18} /></button>
             </div>
           </div>
           {notice && <div className="mu-player-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label={fa ? 'بستن پیام' : 'Dismiss'}><PlayerIcon name="close" size={16} /></button></div>}

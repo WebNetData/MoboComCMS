@@ -4,6 +4,7 @@ import { formatCurrency, BASE_CURRENCY } from '@/shared/money/client'
 import { currentStoreCampaign } from '@/modules/analytics/ui/store-campaign'
 import { walletDisplayBalance } from '@/modules/wallet/domain/units'
 import { newIdempotencyKey } from '@/shared/security/idempotency'
+import { CHECKOUT_RESULT_LOCALE_HEADER } from '@/modules/billing/domain/payment-result'
 
 export interface CheckoutResult {
   ok: boolean
@@ -64,7 +65,7 @@ function idempotencyKey(payload: CheckoutPayload) {
   return value
 }
 
-export async function startCheckout(payload: CheckoutPayload): Promise<CheckoutResult> {
+export async function startCheckout(payload: CheckoutPayload, resultLocale?: 'fa' | 'en'): Promise<CheckoutResult> {
   const key = idempotencyKey(payload)
   const attemptKey = storageKey(payload)
   const alreadyUnresolved = unresolvedCheckoutKeys.has(attemptKey)
@@ -73,7 +74,7 @@ export async function startCheckout(payload: CheckoutPayload): Promise<CheckoutR
   try {
     res = await fetch('/api/checkout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, ...(resultLocale === 'en' ? { [CHECKOUT_RESULT_LOCALE_HEADER]: 'en' } : {}) },
       body: JSON.stringify({ ...payload, checkoutCampaign: currentStoreCampaign() }),
     })
   } catch (error) {

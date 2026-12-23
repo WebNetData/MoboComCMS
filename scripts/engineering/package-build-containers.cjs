@@ -51,7 +51,7 @@ async function copyGitCommit(repository, base, run, work, dependencyImage) {
 /** Reuse the fixed checks and runtime sealer without using the AI publication workflow. */
 async function runPackageBuild(config, paths, input, base, run) {
   const work = `${run}-work`, socketVolume = `${run}-socket`
-  const database = `${run}-pg`, builder = `${run}-builder`
+  const database = `${run}-pg`, builder = `${run}-builder`, trial = `${run}-trial`
   const runLabel = ['--label', `${label}=${run}`]
   let retained = false
   const cleanup = (kind, name) => {
@@ -90,6 +90,16 @@ async function runPackageBuild(config, paths, input, base, run) {
       const lastCheck = text.match(/^Failed isolated check: (extensions|prisma|empty PostgreSQL migrations|generated route types|typecheck|source:check|arch:check|security:check|audit:check|production build)$/m)?.[1]
       throw new Error(`Isolated checks or build failed${lastCheck ? ` (${lastCheck})` : ''} in ${builder}`)
     }
+    try {
+      const result = docker(['run', '--rm', '--name', trial, ...runLabel, '--label', 'mobocom.engineering.build=1', ...isolated,
+        '--memory', '1536m', '--memory-swap', '1536m', '--cpus', '1', '--pids-limit', '128',
+        '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', ...volume(socketVolume, '/dbsocket', true),
+        ...bind(paths.tools, '/tools'), ...volume(work, '/artifact', true),
+        '--entrypoint', 'node', config.dependencyImage, '/tools/package-runtime-trial.cjs'], 75_000)
+      if (result !== 'Package runtime and fixture database ready') throw new Error('Missing readiness evidence')
+    } catch {
+      throw new Error(`Package runtime trial failed in ${trial}; no receipt was issued`)
+    }
     cleanup('container', database)
     cleanup('volume', socketVolume)
     const artifact = docker(['run', '--rm', '--name', `${run}-seal`, ...runLabel, ...isolated, ...bounded,
@@ -97,9 +107,9 @@ async function runPackageBuild(config, paths, input, base, run) {
       '--entrypoint', 'node', config.dependencyImage, '/tools/seal.cjs', input.directory], 240_000)
     if (!/^[a-f0-9]{64}$/.test(artifact)) throw new Error('No sealed runtime artifact was produced')
     retained = true
-    return { artifact, sourceArchive, artifactVolume: work, run }
+    return { artifact, sourceArchive, artifactVolume: work, run, runtimeTrial: 'ready' }
   } finally {
-    for (const name of [database, builder, `${run}-init`, `${run}-archive`, `${run}-prepare`, `${run}-seal`]) {
+    for (const name of [database, builder, trial, `${run}-init`, `${run}-archive`, `${run}-prepare`, `${run}-seal`]) {
       cleanup('container', name)
     }
     cleanup('volume', socketVolume)

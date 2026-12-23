@@ -1,7 +1,11 @@
+import { JOKER_DNS_NAMESERVERS, type DnsRecordChange, type DnsRecordObservation } from '@/modules/hosting/domain/dns-records'
+import { sameNameservers } from '@/modules/hosting/domain/nameserver-state'
 import type { DriverConnection } from '@/modules/hosting/server/drivers/contract'
 import type { CloudOperationInput, CloudOperationResult } from '@/modules/hosting/server/drivers/operations'
 import { hostingRequest } from '@/modules/hosting/server/drivers/http'
-type Reply = { headers: Map<string, string>; body: string; ok: boolean }
+import { compareJokerDnsRecordZone } from './joker-dns-records'
+import { exactRegistrarNameservers, jokerNameserverOperation, jokerNameserversSupported } from './joker-nameservers'
+type Reply = { headers: Map<string, string>; body: string; ok: boolean; rejected: boolean }
 function parse(text: string, status: number): Reply {
   const split = text.search(/\r?\n\r?\n/),
     head = split < 0 ? text : text.slice(0, split),
@@ -20,6 +24,7 @@ function parse(text: string, status: number): Reply {
   return {
     headers,
     body,
+    rejected: valid && status === 200 && headers.has('error') && headers.get('result') !== 'ACK',
     ok:
       valid &&
       status === 200 &&
@@ -28,6 +33,81 @@ function parse(text: string, status: number): Reply {
       (!headers.has('status-code') || /^(0|1\d{3})$/.test(headers.get('status-code')!)),
   }
 }
+function jokerSession(connection: DriverConnection, timeoutMs: number) {
+  let sid = ''
+  async function call(command: string, fields: Record<string, string>) {
+    const r = await hostingRequest('https://dmapi.joker.com/request/' + command, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ ...fields, ...(sid ? { 'auth-sid': sid } : {}) }).toString(),
+      timeoutMs,
+    })
+    return parse(r.text, r.status)
+  }
+  async function login() {
+    const login = await call(
+      'login',
+      connection.config.authMode === 'PASSWORD'
+        ? { username: connection.username, password: connection.secret }
+        : { 'api-key': connection.secret },
+    )
+    const candidate = login.headers.get('auth-sid') ?? ''
+    if (/^[A-Za-z0-9._-]{1,256}$/.test(candidate)) sid = candidate
+    return { ...login, ok: login.ok && !!sid }
+  }
+  async function logout() {
+    if (!sid) return
+    try {
+      await call('logout', {})
+    } catch {
+      /* Session times out. */
+    }
+  }
+  return { call, login, logout }
+}
+
+function exactDomainRows(body: string, name: string) {
+  return body.split(/\r?\n/).map(line => line.trim().split(/\s+/)).filter(parts => parts[0] === name)
+}
+
+function completeReply(reply: Reply) {
+  return reply.ok && reply.headers.has('status-code') && !reply.headers.has('warning')
+}
+
+export async function observeJokerDnsRecord(
+  connection: DriverConnection,
+  name: string,
+  change: DnsRecordChange,
+): Promise<DnsRecordObservation['status']> {
+  if (connection.driver !== 'JOKER' || !jokerNameserversSupported(name)) return 'unavailable'
+  const { call, login, logout } = jokerSession(connection, 10_000)
+  try {
+    if (!completeReply(await login())) return 'unavailable'
+    const read = async (command: string, fields: Record<string, string>) => {
+      const reply = await call(command, fields)
+      return { ...reply, ok: completeReply(reply) }
+    }
+    const listed = await read('query-domain-list', { pattern: name, from: '0', to: '5' })
+    if (!listed.ok) return 'unavailable'
+    const rows = exactDomainRows(listed.body, name)
+    const date = rows[0]?.[1] ?? ''
+    const expiry = new Date(date)
+    if (rows.length !== 1 || rows[0].length !== 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+        || !Number.isFinite(expiry.getTime()) || expiry.toISOString().slice(0, 10) !== date || expiry.getTime() <= Date.now()) {
+      return 'unavailable'
+    }
+    const nameservers = await exactRegistrarNameservers(read, name, true)
+    if (!nameservers || !sameNameservers(nameservers, JOKER_DNS_NAMESERVERS)) return 'unavailable'
+    const zone = await read('dns-zone-get', { domain: name, 'include-defaults': '1' })
+    if (!zone.ok) return 'unavailable'
+    return compareJokerDnsRecordZone(zone.body, name, change)
+  } catch {
+    return 'unavailable'
+  } finally {
+    await logout()
+  }
+}
+
 const unknown = (): CloudOperationResult => ({ state: 'UNKNOWN', code: 'REGISTRY_RESULT_UNKNOWN' })
 export async function jokerOperation(
   c: DriverConnection,
@@ -35,32 +115,19 @@ export async function jokerOperation(
   reference: string,
   inspect: boolean,
 ): Promise<CloudOperationResult> {
-  let sid = ''
-  const call = async (command: string, fields: Record<string, string>) => {
-    const r = await hostingRequest('https://dmapi.joker.com/request/' + command, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ ...fields, ...(sid ? { 'auth-sid': sid } : {}) }).toString(),
-      timeoutMs: 30000,
-    })
-    return parse(r.text, r.status)
-  }
+  const { call, login, logout } = jokerSession(c, i.action === 'SET_NAMESERVERS' ? 10_000 : 30_000)
   try {
-    const login = await call(
-      'login',
-      c.config.authMode === 'PASSWORD' ? { username: c.username, password: c.secret } : { 'api-key': c.secret },
-    )
-    sid = login.headers.get('auth-sid') || ''
-    if (!login.ok || !/^[A-Za-z0-9._-]{1,256}$/.test(sid)) return { state: 'FAILED', code: 'REGISTRY_LOGIN' }
-    if (!['REGISTER', 'RENEW'].includes(i.action) || !/^[a-z0-9-]+\.(com|net|org|info|biz)$/.test(i.name))
+    if (!(await login()).ok) return { state: 'FAILED', code: 'REGISTRY_LOGIN' }
+    if (!['REGISTER', 'RENEW', 'SET_NAMESERVERS'].includes(i.action) || !/^[a-z0-9-]+\.(com|net|org|info|biz)$/.test(i.name))
       return { state: 'FAILED', code: 'REGISTRY_TLD_UNSUPPORTED' }
     const listed = await call('query-domain-list', { pattern: i.name, from: '0', to: '5' })
     if (!listed.ok) return inspect ? unknown() : { state: 'FAILED', code: 'REGISTRY_PREFLIGHT' }
-    const line = listed.body
-        .split(/\r?\n/)
-        .map((l) => l.trim().split(/\s+/))
-        .find((parts) => parts[0] === i.name),
+    const matches = exactDomainRows(listed.body, i.name),
+      line = matches[0],
       expiry = line ? new Date(line[1]) : null
+    if (i.action === 'SET_NAMESERVERS') {
+      return await jokerNameserverOperation(call, i, reference, inspect, matches.length === 1 && !!expiry && expiry > new Date())
+    }
     if (inspect) {
       if (i.observe) {
         if (!expiry || !Number.isFinite(expiry.getTime())) return unknown()
@@ -170,11 +237,6 @@ export async function jokerOperation(
   } catch {
     return inspect ? unknown() : { state: 'FAILED', code: 'REGISTRY_PREFLIGHT' }
   } finally {
-    if (sid)
-      try {
-        await call('logout', {})
-      } catch {
-        /* Session times out; no financial replay. */
-      }
+    await logout()
   }
 }

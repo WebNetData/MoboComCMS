@@ -14,6 +14,7 @@ import Icon from '@/components/site/Icon'
 import { Wordmark } from '@/components/site/SiteLogo'
 import TrustSeals from '@/components/site/TrustSeals'
 import FooterNav from './footer/FooterNav'
+import { useMenuLocale } from '@/i18n/TranslationDocument'
 import { DEFAULT_FOOTER_ACCOUNT, localizeMenu } from '@/modules/site/config/menus'
 import FooterBackToTop from './footer/FooterBackToTop'
 import styles from './footer/Footer.module.css'
@@ -22,7 +23,8 @@ import styles from './footer/Footer.module.css'
 export default function DefaultSiteFooter({ navPages }: ThemeFooterProps) {
   const { locale } = useI18n(), site = useSite(), searchEnabled = useModuleEnabled('search'), titleId = useId(), sectionsId = useId(), searchId = useId()
   const L = (fa: string, en: string) => site.copy?.[en]?.[locale] || (locale === 'fa' ? fa : en)
-  const links = (items: typeof site.footer) => localizeMenu(items, locale)
+  const menuLocale = useMenuLocale(locale)
+  const links = (items: typeof site.footer) => localizeMenu(items, menuLocale)
   const resources = [...links(site.footer), ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: locale === 'fa' ? page.title : page.titleEn || page.title }))]
   const seen = new Set<string>()
   const uniqueResources = resources.filter(item => { if (seen.has(item.href)) return false; seen.add(item.href); return true })

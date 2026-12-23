@@ -1,0 +1,39 @@
+.panel {
+  min-inline-size: 0;
+  padding: clamp(12px, 2vw, 24px);
+}
+
+.intro p,
+.field > span,
+.status {
+  color: var(--muted);
+  font-size: var(--sds-typography-scale-02, .875rem);
+}
+
+.intro p { margin-block: 6px 16px; }
+
+.controls,
+.devices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.controls { gap: 12px; }
+.field { display: grid; gap: 4px; min-inline-size: 0; }
+.field select { max-inline-size: 100%; min-block-size: 44px; }
+.devices button { min-block-size: 44px; }
+.devices button[aria-pressed='true'] { color: var(--text); background: var(--primary-soft); border-color: var(--primary); }
+.status { margin-block: 12px 6px; }
+
+.stage {
+  min-inline-size: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-200, 8px);
+  background: var(--bg);
+}
+
+.canvas { position: relative; margin-inline: auto; overflow: hidden; }
+.frame { position: absolute; inset: 0; border: 0; max-inline-size: none; transform-origin: top left; }

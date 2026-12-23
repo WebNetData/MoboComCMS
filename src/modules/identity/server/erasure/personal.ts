@@ -35,6 +35,7 @@ export async function erasePersonalRows(tx: Prisma.TransactionClient, id: number
   await tx.userCollectionReaction.deleteMany({ where: { userId: id } })
   await tx.userCollection.deleteMany({ where: { ownerId: id } })
   await tx.cinemaWatchProgress.deleteMany({ where: { userId: id } })
+  await tx.journalReadingMark.deleteMany({ where: { userId: id } })
   await tx.userRecentView.deleteMany({ where: { userId: id } })
   await tx.gameLibrary.deleteMany({ where: { userId: id } })
   await tx.itemFavorite.deleteMany({ where: { userId: id } })

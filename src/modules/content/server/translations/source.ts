@@ -38,6 +38,12 @@ export function generationSourceDigest(source: TranslationSource) {
   ])).digest('hex')
 }
 
+export function translationBaselineStamp(source: TranslationSource) {
+  return createHash('sha256').update(JSON.stringify([
+    sourceDigest(source), source.editorFormat, 'excerpt' in source ? source.excerpt : '',
+  ])).digest('hex')
+}
+
 export async function translationOwnerEnabled(kind: TranslationKind, reader?: Prisma.TransactionClient) {
   return kind === 'pages' || await isModuleEnabled('journal', reader)
 }
@@ -48,10 +54,10 @@ export async function journalTranslationsOpen() {
   return !closed.has('journal') && access === 'open'
 }
 
-export async function translationSourceIsPublic(source: PublicPageSource | PublicPostSource) {
+export async function translationSourceIsPublic(source: PublicPageSource | PublicPostSource, reader?: Prisma.TransactionClient) {
   if (!('access' in source)) return source.status === 'PUBLISHED'
   if (!isLivePost(source) || source.access !== 'PUBLIC') return false
   const chain = [{ ownerType: 'post', ownerId: source.id }] as const
-  const [paid, restricted] = await Promise.all([isPaid([...chain]), hasRule(chain)])
+  const [paid, restricted] = await Promise.all([isPaid([...chain], reader), hasRule(chain, reader)])
   return !paid && !restricted
 }

@@ -7,17 +7,21 @@ import Link from '@/components/AppLink'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import PublicationLanguages from '@/components/site/PublicationLanguages'
+import PublicForm from '@/components/site/PublicForm'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import { getServerTheme } from '@/i18n/server'
-import { languageName, languageTag } from '@/i18n/language-direction'
+import { directionOfLanguage, languageName, languageTag } from '@/i18n/language-direction'
 import type { TranslationKind, TranslationLocale } from '@/modules/content/domain/publication-locales'
 import { listLocalizedPublications, publishedIndexes, readLocalizedPublication } from '@/modules/content/server/translations/public'
 import { EditionLinks } from '@/i18n/TranslationDocument'
 import { journalTranslationsOpen } from '@/modules/content/server/translations/source'
 import { publicBlocksHtml } from '@/modules/editor/server/documents'
+import { formShortcodes } from '@/modules/forms/domain/embed'
 import { articleJsonLd, pageMeta, siteBase } from '@/modules/site/server/seo'
-import { safeJsonLd } from '@/shared/seo/json-ld'
+import { safeJsonLd, translatedPageJsonLd } from '@/shared/seo/json-ld'
 import { loadRouteAliases } from '@/modules/site/server/routes'
+import { getPageLayout } from '@/modules/site/server/page-layout'
+import { attachedPageForm } from '@/modules/site/server/page-form'
 
 const missing: Metadata = { title: 'Page not found', robots: { index: false, follow: false } }
 const context = { route: 'page' } as const
@@ -41,22 +45,22 @@ export async function LocalizedPublication({ kind, locale, slug }: { kind: Trans
   const entry = await entryFor(kind, locale, slug)
   if (!entry) notFound()
   if (entry.redirect) permanentRedirect(entry.path)
-  const [theme, html, base, requestHeaders] = await Promise.all([
+  const [theme, html, base, requestHeaders, layout] = await Promise.all([
     getServerTheme(),
     publicBlocksHtml({ id: entry.id, editorFormat: 'blocks-v1', contentDocument: entry.document }),
     siteBase(), headers(),
+    entry.kind === 'pages' ? getPageLayout(entry.sourceId) : null,
   ])
+  const attachedForm = layout ? await attachedPageForm(layout, locale) : null
+  const formLanguage = languageTag(attachedForm?.translationLocale ?? 'fa')
   const structured = kind === 'posts'
     ? articleJsonLd({ base, title: entry.title, description: entry.summary,
       image: entry.cover ? new URL(entry.cover, base).href : undefined, url: new URL(entry.path, base).href,
       published: entry.publishedAt.toISOString(), modified: entry.updatedAt.toISOString(), language: languageTag(locale) })
-    : {
-        '@context': 'https://schema.org', '@type': 'WebPage',
-        name: entry.title, description: entry.summary || undefined,
-        url: new URL(entry.path, base).href, inLanguage: languageTag(locale),
-        datePublished: entry.publishedAt.toISOString(), dateModified: entry.updatedAt.toISOString(),
-        translationOfWork: { '@type': 'WebPage', url: new URL(entry.defaultPath, base).href },
-      }
+    : translatedPageJsonLd({
+        base, path: entry.path, sourcePath: toPublicPath(entry.defaultPath), language: languageTag(locale),
+        title: entry.title, description: entry.summary, publishedAt: entry.publishedAt, updatedAt: entry.updatedAt,
+      })
   return <>
     <ThemeHeader context={context} theme={theme} locale="en" />
     <main>
@@ -66,7 +70,8 @@ export async function LocalizedPublication({ kind, locale, slug }: { kind: Trans
         {entry.summary && <p className="muted">{entry.summary}</p>}
       </header>
       <PublicationLanguages paths={entry.alternates || { fa: entry.defaultPath }} current={locale} />
-      <article className="container mcb-document page-main" dangerouslySetInnerHTML={{ __html: html || '' }} />
+      <article className="container mcb-document page-main" dangerouslySetInnerHTML={{ __html: formShortcodes(html || '') }} />
+      {attachedForm && <div className="container page-main" lang={formLanguage} dir={directionOfLanguage(formLanguage)}><PublicForm {...attachedForm} /></div>}
       {structured && <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(structured) }} />}
     </main>
     <ThemeFooter context={context} locale="en" />

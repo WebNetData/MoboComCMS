@@ -1,0 +1,33 @@
+.content {
+  display: grid;
+  gap: var(--sds-size-space-300, 12px);
+  min-inline-size: 0;
+}
+
+.tableRegion {
+  min-inline-size: 0;
+}
+
+@media (max-width: 600px) {
+  .tableRegion table {
+    table-layout: fixed;
+  }
+
+  .tableRegion table th,
+  .tableRegion table td {
+    padding-inline: var(--sds-size-space-200, 8px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .findings table th:first-child {
+    inline-size: 46%;
+  }
+
+  .tableRegion button {
+    white-space: normal;
+  }
+}
+.markupPath {
+  overflow-wrap: anywhere;
+}

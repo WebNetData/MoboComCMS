@@ -6,27 +6,43 @@ import { getViewer } from '@/modules/membership/server/membership'
 import { vipCatalog } from '@/modules/membership/server/catalog'
 import { daysLeft } from '@/modules/membership/domain/membership'
 import { checkoutGatewayOptions } from '@/modules/billing/server/gateways'
-import { getServerLocale } from '@/i18n/server'
+import { getPublicationLocale, getServerLocale } from '@/i18n/server'
 import MediaShell from '@/components/media/MediaShell'
 import VipPricing from '@/components/media/VipPricing'
 import './vip-pricing.css'
 import { sectionLanding } from '@/modules/site/server/pages/section/landing'
 import { toPublicPath } from '@/platform/routing/aliases'
+import JsonLd from '@/components/site/JsonLd'
+import { siteBase } from '@/modules/site/server/seo'
+import { publicationAlternates } from '@/modules/content/domain/publication-locales'
+import { membershipAccountPath, membershipPlanSelection } from '@/modules/membership/domain/presentation'
+import { authEntryHref } from '@/modules/identity/domain/continuation'
 
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const fa = (await getServerLocale()) === 'fa'
-  return withSectionSeo('membership', { title: fa ? 'اشتراک ویژه VIP' : 'VIP membership', description: fa ? 'با اشتراک ویژه به همه فیلم‌ها، سریال‌ها، آهنگ‌ها و بازی‌های ویژه، کیفیت بالاتر و قیمت مخصوص اعضا دسترسی داشته باشید.' : 'Unlock every members-only film, series, song and game, higher quality and member prices.', alternates: { canonical: toPublicPath('/vip') } })
+  const [locale, publication] = await Promise.all([getServerLocale(), getPublicationLocale()])
+  const fa = locale === 'fa'
+  const path = toPublicPath('/vip')
+  const english = '/en' + path
+  return withSectionSeo('membership', { title: fa ? 'اشتراک ویژه VIP' : 'VIP membership', description: fa ? 'با اشتراک ویژه به همه فیلم‌ها، سریال‌ها، آهنگ‌ها و بازی‌های ویژه، کیفیت بالاتر و قیمت مخصوص اعضا دسترسی داشته باشید.' : 'Unlock every members-only film, series, song and game, higher quality and member prices.', alternates: { canonical: publication === 'en' ? english : path, languages: publicationAlternates(path, { en: english }) } })
 }
 
-export default async function VipPage() {
+export default async function VipPage({ searchParams }: { searchParams: Promise<{ plan?: string | string[] }> }) {
   await requireModule('membership')
-  const landing = await sectionLanding('vip')
-  if (landing) return landing
-  const viewer = await getViewer()
-  const [locale, catalog, music, cinema, games, store, journal] = await Promise.all([getServerLocale(), vipCatalog(viewer.userId), isModuleEnabled('music'), isModuleEnabled('cinema'), isModuleEnabled('games'), isModuleEnabled('store'), isModuleEnabled('journal')])
+  const [locale, publication, base] = await Promise.all([getServerLocale(), getPublicationLocale(), siteBase()])
   const fa = locale === 'fa'
+  const canonical = (publication === 'en' ? '/en' : '') + toPublicPath('/vip')
+  const markup = <JsonLd data={{
+    '@context': 'https://schema.org', '@type': 'WebPage',
+    name: fa ? 'اشتراک ویژه VIP' : 'VIP membership', url: new URL(canonical, base).href, inLanguage: publication === 'en' ? 'en' : 'fa',
+  }} />
+  const landing = await sectionLanding('vip')
+  if (landing) return <>{markup}{landing}</>
+  const viewer = await getViewer()
+  const [catalog, music, cinema, games, store, journal] = await Promise.all([vipCatalog(viewer.userId), isModuleEnabled('music'), isModuleEnabled('cinema'), isModuleEnabled('games'), isModuleEnabled('store'), isModuleEnabled('journal')])
+  const pricingPath = (fa ? '' : '/en') + toPublicPath('/vip')
+  const selectedPlanId = membershipPlanSelection((await searchParams).plan)
   const plans = catalog.groups.flatMap((group) => group.plans)
   const currencies = [...new Set(plans.map((plan) => plan.currency))]
   const gatewayLists = await Promise.all(currencies.map((currency) => checkoutGatewayOptions(currency).catch(() => [])))
@@ -54,6 +70,7 @@ export default async function VipPage() {
 
   return (
     <MediaShell section="vip">
+      {markup}
       <section className="vip-hero">
         <div className="vip-hero-glow" aria-hidden="true" />
         <div className="container vip-hero-inner">
@@ -62,16 +79,16 @@ export default async function VipPage() {
           <h1>{fa ? 'همه چیز، بدون محدودیت' : 'Everything. No limits.'}</h1>
           <p>{fa ? 'یک اشتراک برای فیلم، سریال، موزیک، بازی، مطالب ویژه و قیمت‌های مخصوص اعضا.' : 'One membership for films, series, music, games, premium articles and member-only prices.'}</p>
           {viewer.member ? (
-            <div className="vip-status is-active"><b>♛ {fa ? 'شما عضو ویژه هستید' : 'You are a VIP member'}</b><span>{fa ? `${left.toLocaleString('fa-IR')} روز باقی‌مانده · تا ${viewer.endsAt ? new Date(viewer.endsAt).toLocaleDateString('fa-IR') : ''}` : `${left} days left · until ${viewer.endsAt ? new Date(viewer.endsAt).toLocaleDateString('en-US') : ''}`}</span><Link href="/vip/account">{fa ? 'مدیریت اشتراک' : 'Manage membership'}</Link></div>
+            <div className="vip-status is-active"><b>♛ {fa ? 'شما عضو ویژه هستید' : 'You are a VIP member'}</b><span>{fa ? `${left.toLocaleString('fa-IR')} روز باقی‌مانده · تا ${viewer.endsAt ? new Date(viewer.endsAt).toLocaleDateString('fa-IR') : ''}` : `${left} days left · until ${viewer.endsAt ? new Date(viewer.endsAt).toLocaleDateString('en-US') : ''}`}</span><Link href={membershipAccountPath(locale)}>{fa ? 'مدیریت اشتراک' : 'Manage membership'}</Link></div>
           ) : viewer.userId ? null : (
-            <div className="vip-status"><span>{fa ? 'قبلاً عضو شده‌اید؟' : 'Already a member?'}</span><Link href={`/login?next=${encodeURIComponent('/vip')}`}>{fa ? 'وارد شوید' : 'Sign in'}</Link></div>
+            <div className="vip-status"><span>{fa ? 'قبلاً عضو شده‌اید؟' : 'Already a member?'}</span><Link href={authEntryHref('/login', pricingPath)}>{fa ? 'وارد شوید' : 'Sign in'}</Link></div>
           )}
         </div>
       </section>
       <div className="container md-body">
         <section className="vip-section" id="plans">
           <header className="vip-section-head"><h2>{viewer.member ? (fa ? 'تمدید اشتراک' : 'Extend your membership') : (fa ? 'پلن خود را انتخاب کنید' : 'Choose your plan')}</h2></header>
-          <VipPricing groups={catalog.groups} gateways={gateways} rank={catalog.rank} signedIn={!!viewer.userId} />
+          <VipPricing groups={catalog.groups} gateways={gateways} rank={catalog.rank} signedIn={!!viewer.userId} locale={locale} pricingPath={pricingPath} selectedPlanId={selectedPlanId} />
         </section>
         <section className="vip-section">
           <header className="vip-section-head"><h2>{fa ? 'با VIP چه چیزهایی باز می‌شود؟' : 'What VIP unlocks'}</h2></header>

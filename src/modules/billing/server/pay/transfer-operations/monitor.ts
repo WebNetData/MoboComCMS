@@ -1,16 +1,17 @@
 import { Prisma } from '@prisma/client'
-import type { TransferMonitor } from '@/modules/billing/domain/pay-transfer-operations'
+import { transferCardState, type TransferMonitor } from '@/modules/billing/domain/pay-transfer-operations'
 import { payContext, payTransaction, type PayActor } from '../context'
-import { bankAmountRange } from '@/modules/billing/domain/pay-bale-collection'
 import { requirePerm } from '@/modules/identity/server/access'
 import { smsInstanceId, smsObservations, smsRejections, smsSourceInclude, smsSourceSignal, smsWatchMs } from './sms-health'
 import { automaticSettlement, reviewedSettlement, merchantBankPayments, paidBotUndelivered } from './health-metrics'
+import { payUtcTimestamp } from '../utc-timestamp'
 import { smsRecentActivity } from './sms-activity'
 import { smsConnection } from '@/modules/billing/domain/pay-sms-heartbeat'
 import { actorHasFullAccess } from '@/modules/identity/server/staff-guard'
 import { smsGatewayAccountIds } from '../bale/collection-context'
 import { PayError } from '@/modules/billing/domain/pay'
 import { smsRejectionAlert } from '@/modules/billing/domain/pay-sms-insights'
+import { bankCapacityPools } from './capacity'
 
 export function transferMonitor(actor: PayActor, noticeId?: string | null): Promise<TransferMonitor> {
   return payTransaction(async tx => {
@@ -20,18 +21,19 @@ export function transferMonitor(actor: PayActor, noticeId?: string | null): Prom
     }
     const now = new Date(), since = new Date(now.getTime() - 86400000)
     const olderThanMinutes = 30
-    const [observations, rejections, sms, confirmations, awaitingReview, overdue, oldest, principals, receipts, canSeeInvoices] = await Promise.all([
+    const [observations, rejections, sms, confirmations, awaitingReview, overdue, oldest, pools, receipts, canSeeInvoices] = await Promise.all([
       smsObservations(tx, since),
       smsRejections(tx, since),
       tx.paySmsSource.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 101, include: smsSourceInclude }),
       tx.$queryRaw<{ count: bigint; p50: number | null; p95: number | null }[]>(Prisma.sql`SELECT count(*) AS count,
         percentile_cont(0.5) WITHIN GROUP (ORDER BY GREATEST(0,EXTRACT(EPOCH FROM(c."paidAt"-n."sourceSentAt"))*1000)) FILTER (WHERE n."sourceType"='SMS' AND n."code" NOT LIKE 'SMS_FORWARDER%') AS p50,
         percentile_cont(0.95) WITHIN GROUP (ORDER BY GREATEST(0,EXTRACT(EPOCH FROM(c."paidAt"-n."sourceSentAt"))*1000)) FILTER (WHERE n."sourceType"='SMS' AND n."code" NOT LIKE 'SMS_FORWARDER%') AS p95
-        FROM "PayBaleCollection" c LEFT JOIN "PayBaleNotice" n ON n."id"=c."noticeId" WHERE c."status"='PAID' AND c."paidAt">=${since}`),
+        FROM "PayBaleCollection" c LEFT JOIN "PayBaleNotice" n ON n."id"=c."noticeId"
+        WHERE c."status"='PAID' AND c."paidAt" BETWEEN ${payUtcTimestamp(since)} AND ${payUtcTimestamp(now)}`),
       tx.payBaleCollection.count({ where: { status: { in: ['UNDER_REVIEW','REVIEW'] }, invoice: { status: 'UNPAID' } } }),
       tx.payBaleCollection.count({ where: { status: 'PENDING', expiresAt: { lt: now }, invoice: { status: 'UNPAID' } } }),
       tx.payBaleCollection.findFirst({ where: { status: { in: ['UNDER_REVIEW','REVIEW'] }, invoice: { status: 'UNPAID' } }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
-      tx.$queryRaw<{ principalRial: bigint }[]>(Prisma.sql`SELECT "principalRial" FROM "PayBaleCollection" GROUP BY "principalRial" ORDER BY max("createdAt") DESC LIMIT 12`),
+      bankCapacityPools(tx, settings.bale),
       tx.paymentReceipt.aggregate({
         where: { status: 'PENDING', createdAt: { lte: new Date(now.getTime() - olderThanMinutes * 60000) }, invoice: { kind: 'PAY_COLLECTION' } },
         _count: true, _min: { createdAt: true },
@@ -70,7 +72,8 @@ export function transferMonitor(actor: PayActor, noticeId?: string | null): Prom
     const posted = await tx.$queryRaw<{ instanceId: string; confirmed: bigint }[]>(Prisma.sql`
       SELECT n."instanceId", count(*) AS confirmed
       FROM "PayBaleNotice" n JOIN "PayBaleCollection" c ON c."noticeId" = n."id"
-      WHERE n."sourceType" = 'SMS' AND n."receivedAt" BETWEEN ${since} AND ${now} AND n."status" = 'ORIGINAL_TRANSFER'
+      WHERE n."sourceType" = 'SMS' AND n."receivedAt" BETWEEN ${payUtcTimestamp(since)} AND ${payUtcTimestamp(now)}
+        AND n."status" = 'ORIGINAL_TRANSFER'
         AND n."direction" = 'CREDIT' AND n."amountMinor" = c."collectedRial" AND n."bankAccountId" = c."bankAccountId"
         AND c."status" = 'PAID' AND c."settlementMethod" = 'AUTO'
         ${canSeeInvoices ? Prisma.empty : Prisma.sql`AND EXISTS (SELECT 1 FROM "PayPayment" p WHERE p."invoiceId" = c."invoiceId")`}
@@ -115,15 +118,21 @@ export function transferMonitor(actor: PayActor, noticeId?: string | null): Prom
           .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code)),
       }
     }))
-    const pools = []
-    for (const p of principals) {
-      const { first, last, capacity } = bankAmountRange(p.principalRial, settings.bale)
-      // GLOBAL occupancy: quotes from other principals/banks can consume this range too.
-      const occupied = capacity ? await tx.payBaleCollection.count({ where: { collectedRial: { gte: first, lte: last } } }) : 0
-      const remaining = Math.max(0, capacity - occupied)
-      pools.push({ principalRial: p.principalRial.toString(), capacity, occupied, remaining, state: remaining === 0 ? 'EXHAUSTED' as const : remaining <= Math.max(1, Math.ceil(capacity * .1)) ? 'LOW' as const : 'AVAILABLE' as const })
+    const accounts = await tx.bankAccount.findMany({
+      where: { id: { in: [...accountIds] }, active: true, archivedAt: null, removedAt: null, cardNumber: { not: '' } },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      take: 101,
+      select: { id: true, bankName: true, cardNumber: true, smsAutoVerify: true, automaticRoutingPaused: true },
+    })
+    const cardHealth = {
+      truncated: sourcesTruncated || accounts.length > 100,
+      accounts: accounts.slice(0, 100).map(account => ({
+        id: account.id, bankName: account.bankName, cardLast4: account.cardNumber.replace(/\D/g, '').slice(-4),
+        rotationPaused: account.automaticRoutingPaused,
+        state: transferCardState(account.smsAutoVerify, sources.filter(source => source.insights?.accountId === account.id), !sourcesTruncated),
+      })),
     }
-    return { asOf: now.toISOString(), windowHours: 24, sources, sourcesTruncated,
+    return { asOf: now.toISOString(), windowHours: 24, sources, sourcesTruncated, cardHealth,
       merchantHealth: { automatic, reviewed, botUndelivered, reviewReasons: reasons.map(row => ({ code: row.reviewReason, count: row._count.reviewReason })) },
       receiptBacklog: { count: receipts._count, olderThanMinutes, oldestAt: receipts._min.createdAt?.toISOString() ?? null },
       totals: { received: observations.reduce((n,o) => n + Number(o.count), 0), paid: Number(confirmations[0].count), awaitingReview, overdue, oldestReviewAt: oldest?.createdAt.toISOString() || null, p50ConfirmationMs: confirmations[0].p50 === null ? null : Math.round(confirmations[0].p50), p95ConfirmationMs: confirmations[0].p95 === null ? null : Math.round(confirmations[0].p95) }, pools }

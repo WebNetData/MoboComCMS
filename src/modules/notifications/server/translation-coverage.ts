@@ -1,0 +1,143 @@
+import { Prisma } from '@prisma/client'
+import { extensionById } from '@/extensions/generated/catalog'
+import { notificationModule } from '@/modules/notifications/domain/event-modules'
+import { JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
+import { supportAttention, supportReply } from '@/modules/notifications/domain/support-notice-copy'
+import { cloudResultNotice } from '@/modules/notifications/domain/cloud-notice-copy'
+import { priceDropNotice, stockBackNotice } from '@/modules/notifications/domain/store-notice-copy'
+import { shipmentNotice } from '@/modules/notifications/domain/shipment-notice-copy'
+import { communityNotice } from '@/modules/notifications/domain/community-notice-copy'
+import { journalNotice } from '@/modules/notifications/domain/journal-notice-copy'
+import { followedNotice } from '@/modules/notifications/domain/followed-notice-copy'
+import { formSubmissionNotice } from '@/modules/notifications/domain/form-submission-notice-copy'
+import { forumPostNotice } from '@/modules/notifications/domain/forum-post-notice-copy'
+import { cartReminderNotice } from '@/modules/notifications/domain/cart-reminder-copy'
+import type { NotificationCoverageModule, NotificationTranslationCoverage } from '@/modules/notifications/domain/translation-coverage'
+import { db } from '@/platform/database/prisma'
+
+const pageSize = 500
+const intMax = 2_147_483_647
+const whitespace = ' \t\r\n'
+const followedSections = new Set(['cinema', 'music', 'games', 'studios', 'software'])
+const followedTemplates = Prisma.join(followedNotice.templates.map(template =>
+  Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text)`))
+const forumTemplates = Prisma.join(forumPostNotice.templates.map(template =>
+  Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.binding}::text)`))
+
+export function readNotificationCoverageCursor(search: URLSearchParams) {
+  const read = (raw: string) => /^\d{1,10}$/.test(raw) && Number(raw) <= intMax ? Number(raw) : undefined
+  const upper = search.get('until')
+  const after = read(search.get('after') ?? '0')
+  const until = upper === null ? null : read(upper)
+  if (after === undefined || until === undefined || (until === null ? after !== 0 : after > until)) return null
+  return { after, until }
+}
+
+/** Count retained inbox copies without reading a recipient or message into the application. */
+export async function notificationTranslationCoverage(after: number, ceiling: number | null, now = new Date()): Promise<NotificationTranslationCoverage> {
+  const until = ceiling ?? (await db.userNotification.findFirst({ orderBy: { id: 'desc' }, select: { id: true } }))?.id ?? 0
+  const rows = await db.$queryRaw<{ kind: string; section: string | null; last: number; total: number; english: number; localized_support: number; localized: number }[]>`
+    WITH page AS (
+      SELECT id, kind, "expiresAt", CASE WHEN kind = ${followedNotice.kind} THEN COALESCE(followed.owner, split_part(href, '/', 2)) END AS section,
+        TRIM(${whitespace} FROM "titleFa") AS title_fa, TRIM(${whitespace} FROM "titleEn") AS title_en,
+        TRIM(${whitespace} FROM "bodyFa") AS body_fa, TRIM(${whitespace} FROM "bodyEn") AS body_en,
+        (kind = ${cartReminderNotice.kind} AND href = ${cartReminderNotice.href} AND "titleFa" = ${cartReminderNotice.title}) AS cart_reminder,
+        CASE
+          WHEN kind = ${supportReply.kind} AND "titleFa" = ${supportReply.title}
+            THEN "bodyFa" = (${supportReply.bodyPrefix} || substring(href FROM ${supportReply.pathPattern}) || ${supportReply.bodySuffix})
+          WHEN kind = ${supportAttention.kind}
+            THEN "titleFa" IN (${supportAttention.due}, ${supportAttention.overdue}) AND "bodyFa" = '' AND "bodyEn" = ''
+          ELSE false
+        END AS localized_support,
+        kind = ${cloudResultNotice.kind} AND "titleFa" = ${cloudResultNotice.title}
+          AND href ~ ${cloudResultNotice.pathPattern}
+          AND "bodyFa" IN (${cloudResultNotice.bodies[0]}, ${cloudResultNotice.bodies[1]}, ${cloudResultNotice.bodies[2]},
+            ${cloudResultNotice.bodies[3]}, ${cloudResultNotice.bodies[4]}) AS localized_cloud,
+        CASE
+          WHEN kind = ${stockBackNotice.kind} THEN href ~ ${stockBackNotice.pathPattern} AND "titleFa" ~ ${stockBackNotice.titlePattern}
+            AND "bodyFa" = ${stockBackNotice.body}
+          WHEN kind = ${priceDropNotice.kind} THEN href ~ ${priceDropNotice.pathPattern} AND "titleFa" ~ ${priceDropNotice.titlePattern}
+            AND "bodyFa" !~ ${priceDropNotice.lineBreakPattern}
+            AND starts_with("bodyFa", ${priceDropNotice.bodyPrefix} || substring("titleFa" FROM ${priceDropNotice.titlePattern}) || ${priceDropNotice.bodyMiddle})
+            AND right("bodyFa", char_length(${priceDropNotice.bodySuffix})) = ${priceDropNotice.bodySuffix}
+            AND char_length("bodyFa") > char_length(${priceDropNotice.bodyPrefix} || substring("titleFa" FROM ${priceDropNotice.titlePattern}) || ${priceDropNotice.bodyMiddle} || ${priceDropNotice.bodySuffix})
+          WHEN kind = ${cartReminderNotice.kind} THEN href = ${cartReminderNotice.href} AND "titleFa" = ${cartReminderNotice.title}
+            AND "bodyFa" ~ ${cartReminderNotice.bodyPattern}
+          WHEN kind = ${shipmentNotice.kind} THEN href ~ ${shipmentNotice.pathPattern} AND (
+            ("titleFa" = ${shipmentNotice.shared[0]} AND "bodyFa" = ${shipmentNotice.shared[1]})
+            OR ("titleFa" = ${shipmentNotice.ready[0]} AND "bodyFa" = ${shipmentNotice.ready[1]})
+            OR ("titleFa" = ${shipmentNotice.updated[0]} AND "bodyFa" = ${shipmentNotice.updated[1]})
+            OR ("titleFa" IN (${shipmentNotice.failed[0]}, ${shipmentNotice.redelivery[0]}) AND "bodyFa" = ${shipmentNotice.failed[1]})
+          )
+          ELSE false
+        END AS localized_store,
+        (href ~ ${communityNotice.pathPattern} AND (
+          (kind = ${communityNotice.templates[0].kind} AND "titleFa" ~ ${communityNotice.templates[0].titlePattern})
+          OR (kind = ${communityNotice.templates[1].kind} AND "titleFa" ~ ${communityNotice.templates[1].titlePattern})
+          OR (kind = ${communityNotice.templates[2].kind} AND ("titleFa" ~ ${communityNotice.templates[2].titlePattern} OR "titleFa" ~ ${communityNotice.templates[3].titlePattern}))
+        )) AS localized_community,
+        CASE
+          WHEN kind = ${journalNotice.reviewKind} THEN href ~ ${journalNotice.reviewPath}
+            AND "titleFa" IN (${journalNotice.reviewTitles[0]}, ${journalNotice.reviewTitles[1]}, ${journalNotice.reviewTitles[2]}, ${journalNotice.reviewTitles[3]})
+          WHEN kind = ${journalNotice.approvalKind} THEN href ~ ${journalNotice.commentPath} AND "titleFa" = ${journalNotice.approvalTitle}
+          WHEN kind = ${journalNotice.replyKind} THEN href ~ ${journalNotice.commentPath} AND "titleFa" ~ ${journalNotice.replyTitle}
+          ELSE false
+        END AS localized_journal,
+        followed.owner IS NOT NULL AS localized_followed,
+        (kind = ${formSubmissionNotice.kind} AND "dedupeKey" ~ ${formSubmissionNotice.key}
+          AND href ~ ${formSubmissionNotice.path} AND "titleFa" ~ ${formSubmissionNotice.title}) AS localized_form,
+        forum.notice_kind IS NOT NULL AS localized_forum
+      FROM "UserNotification"
+      LEFT JOIN (VALUES ${followedTemplates}) AS followed(owner, dedupe_pattern, path_pattern, title_pattern)
+        ON kind = ${followedNotice.kind} AND "dedupeKey" ~ followed.dedupe_pattern
+        AND href ~ followed.path_pattern AND "titleFa" ~ followed.title_pattern
+      LEFT JOIN (VALUES ${forumTemplates}) AS forum(notice_kind, dedupe_pattern, path_pattern, title_pattern, binding)
+        ON kind = forum.notice_kind AND "titleFa" ~ forum.title_pattern AND "dedupeKey" ~ forum.dedupe_pattern
+        AND href ~ forum.path_pattern
+        AND CASE forum.binding
+          WHEN 'post' THEN href = '/forum/t/' || split_part("dedupeKey", ':', 2) || '?post=' ||
+            CASE WHEN split_part("dedupeKey", ':', 3) = 'new' THEN '1' ELSE split_part("dedupeKey", ':', 3) END
+          WHEN 'moved' THEN href = '/forum/t/' || split_part("dedupeKey", ':', 3)
+          WHEN 'conversation' THEN href = '/forum/messages/' || split_part("dedupeKey", ':', 3)
+          WHEN 'trust' THEN "bodyFa" = ${forumPostNotice.trustBody.prefix} ||
+            translate(split_part("dedupeKey", ':', 3), '1234', '۱۲۳۴') || ${forumPostNotice.trustBody.suffix}
+          ELSE true
+        END
+      WHERE id > ${after} AND id <= ${until}
+      ORDER BY id
+      LIMIT ${pageSize}
+    ), report AS (
+      SELECT *, ("expiresAt" IS NULL OR "expiresAt" > ${now}) AS retained FROM page
+    )
+    SELECT kind, section, MAX(id) AS last,
+      CAST(SUM(CASE WHEN retained THEN 1 ELSE 0 END) AS INT) AS total,
+      CAST(SUM(CASE WHEN retained AND (localized_community OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
+        (body_en = '' AND body_fa = '') OR (body_en <> '' AND body_en <> body_fa)
+      ))) THEN 1 ELSE 0 END) AS INT) AS english,
+      CAST(SUM(CASE WHEN retained AND localized_support THEN 1 ELSE 0 END) AS INT) AS localized_support,
+      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum) THEN 1 ELSE 0 END) AS INT) AS localized
+    FROM report GROUP BY kind, section`
+
+  let last = after, total = 0, english = 0, localizedSupport = 0, localized = 0
+  const modules = new Map<string, NotificationCoverageModule>()
+  for (const row of rows) {
+    last = Math.max(last, row.last)
+    if (!row.total) continue
+    const owner = notificationModule(row.kind) ?? (row.kind === supportReply.kind || row.kind === supportAttention.kind ? 'support'
+      : JOURNAL_NOTICE_KINDS.includes(row.kind) ? 'journal'
+      : row.section && followedSections.has(row.section) ? row.section : null)
+    const id = owner ?? 'other'
+    const label = id === 'studios' ? 'استودیوهای سازنده' : owner ? extensionById.get(owner)?.name ?? owner : 'سایر اعلان‌ها'
+    const entry = modules.get(id) ?? { id, label, total: 0, english: 0, localizedSupport: 0, localized: 0 }
+    entry.total += row.total
+    entry.english += row.english
+    entry.localizedSupport += row.localized_support
+    entry.localized += row.localized
+    modules.set(id, entry)
+    total += row.total
+    english += row.english
+    localizedSupport += row.localized_support
+    localized += row.localized
+  }
+  return { total, english, localizedSupport, localized, modules: [...modules.values()], until, nextAfter: last > after && last < until ? last : null }
+}

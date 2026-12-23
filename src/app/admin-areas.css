@@ -59,6 +59,42 @@ html[data-design] .admin-shell.app-shell .ws-items:not([hidden]) { animation: ac
 .admin-shell .ao-area li a:hover { background: var(--primary-soft); color: var(--admin-accent-text); }
 .admin-shell .ao-area .ao-more { display: inline-flex; align-items: center; min-height: 30px; padding: 0 4px; color: var(--admin-muted-text); font-size: 12px; }
 
+.admin-shell .ao-widget-layout { margin-block-end: 16px; }
+.admin-shell .ao-widget-layout[open] { padding: 12px; border: 1px solid var(--border); border-radius: var(--sds-size-radius-200); background: var(--card); }
+.admin-shell .ao-widget-layout summary { width: fit-content; padding-block: 8px; font-weight: 700; cursor: pointer; }
+.admin-shell .ao-widget-layout ol { display: grid; gap: 4px; margin-block: 8px; padding: 0; list-style: none; max-inline-size: 38rem; }
+.admin-shell .ao-widget-layout li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; border-block-end: 1px solid var(--border); padding-block: 4px; }
+.admin-shell .ao-widget-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.admin-shell .ao-widget-layout .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+.admin-shell .ao-widget-layout :is(button, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-shell .ao-widget-layout [role="status"] { margin-inline-start: 8px; }
+.admin-shell .ao-operations-health { display: grid; gap: 10px; margin-block: 12px; padding: 16px; }
+.admin-shell .ao-health-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.admin-shell .ao-operations-health :is(h2, p, dl, dd) { margin: 0; }
+.admin-shell .ao-operations-health [role="status"]:empty { position: absolute; }
+.admin-shell .ao-operations-health > button { justify-self: start; }
+.admin-shell .ao-health-counts { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); }
+.admin-shell .ao-health-counts > div { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--sds-size-radius-200); }
+.admin-shell .ao-health-counts dd, .admin-shell .ao-health-counts [data-attention="true"] dt { font-weight: 700; }
+.admin-shell .ao-health-counts :is(dt, dd) { overflow-wrap: anywhere; }
+.admin-shell .ao-health-group { display: grid; gap: 8px; min-inline-size: 0; }
+.admin-shell .ao-health-group h3 { margin: 0; }
+.admin-shell .ao-operations-health a { text-decoration: underline; text-underline-offset: .18em; }
+.admin-shell .ao-finance-section { display: grid; gap: 10px; min-inline-size: 0; padding-block: 10px; border-block-start: 1px solid var(--border); }
+.admin-shell .ao-finance-section h3 { margin: 0; }
+.admin-shell .ao-finance-section a { text-decoration: underline; text-underline-offset: .18em; }
+.admin-shell .ao-finance-section dd { overflow-wrap: anywhere; }
+.admin-shell .ao-performance { display: grid; gap: 10px; margin-block: 12px; padding: 16px; }
+.admin-shell .ao-performance :is(h2, p) { margin: 0; }
+.admin-shell .ao-performance header a { text-decoration: underline; text-underline-offset: .18em; }
+.admin-shell .ao-performance-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.admin-shell .ao-performance-filter label { display: inline-flex; align-items: center; gap: 4px; min-block-size: 32px; cursor: pointer; }
+.admin-shell .ao-performance table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.admin-shell .ao-performance caption { padding-block-start: 8px; text-align: start; font-weight: 600; }
+.admin-shell .ao-performance :is(th, td) { text-align: start; padding: 8px 4px; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.admin-shell .ao-performance :is(th, td):first-child { width: 35%; }
+.admin-shell .ao-performance > button { justify-self: start; }
+
 /* ---------- home: entrance, once, on what carries the page ---------- */
 .admin-shell .ao-rise > * { animation: acn-rise .34s cubic-bezier(.2, .7, .2, 1) both; }
 .admin-shell .ao-rise > :nth-child(2) { animation-delay: 40ms; }

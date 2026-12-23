@@ -1,6 +1,7 @@
 // Hourly (cloud) billing: buying without an upfront charge, one wallet charge per service-hour, low-balance warnings,
 // suspension when the wallet is empty and return when it is topped up, deletion by the customer. Spec slice 5.
 import { db } from '@/platform/database/prisma'
+import { cancelWaitingServiceActions } from './termination-actions'
 import { logEvent } from '@/platform/observability/logger'
 import { getModuleSettings, isModuleEnabled } from '@/extensions/server/modules'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
@@ -17,8 +18,8 @@ const OPEN = ['PENDING', 'PROVISIONING', 'ACTIVE', 'SUSPENDED', 'FAILED']
 class Insufficient extends Error {}
 class Moved extends Error {}
 
-const notify = (userId: number, serviceId: number, key: string, titleFa: string, bodyFa: string) =>
-  createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:${key}`, titleFa, titleEn: titleFa, bodyFa, bodyEn: bodyFa, href: `/dashboard/services/${serviceId}` })
+const notify = (userId: number, serviceId: number, key: string, copy: { titleFa: string; titleEn: string; bodyFa: string; bodyEn: string }) =>
+  createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:${key}`, ...copy, href: `/dashboard/services/${serviceId}` })
     .then(() => 1).catch((error) => { logEvent('error', 'hosting.notify_failed', { serviceId, key, error }); return 0 })
 
 async function unpaidSuspension(serviceId: number) {
@@ -81,10 +82,19 @@ export async function createHourlyService(input: { userId: number; productId: nu
 async function suspendForBalance(service: { id: number; userId: number; label: string }, now: Date, terminateDays: number) {
   const full=await db.hostingService.findUniqueOrThrow({where:{id:service.id}})
   if(await cloudManaged(full.providerId)){await queueServiceOperation(service.id,'SUSPEND',{key:'balance:'+now.toISOString().slice(0,13)});return false}
-  const claimed = await db.hostingService.updateMany({ where: { id: service.id, status: 'ACTIVE' }, data: { status: 'SUSPENDED', suspendedAt: now } })
-  if (claimed.count !== 1) return false
-  await db.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'SUSPEND', detail: 'موجودی کیف پول تمام شد', finishedAt: now } })
-  await notify(service.userId, service.id, `out-of-credit:${now.getTime()}`, 'سرویس ساعتی شما متوقف شد', `موجودی کیف پول برای «${service.label}» تمام شد. با شارژ کیف پول خودکار دوباره روشن می‌شود؛ پس از ${terminateDays.toLocaleString('fa-IR')} روز حذف می‌شود.`)
+  const suspended = await db.$transaction(async tx => {
+    const claimed = await tx.hostingService.updateMany({ where: { id: service.id, status: 'ACTIVE' }, data: { status: 'SUSPENDED', suspendedAt: now } })
+    if (claimed.count !== 1) return false
+    await tx.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'SUSPEND', detail: 'موجودی کیف پول تمام شد', finishedAt: now } })
+    return true
+  })
+  if (!suspended) return false
+  await notify(service.userId, service.id, `out-of-credit:${now.getTime()}`, {
+    titleFa: 'سرویس ساعتی شما متوقف شد',
+    titleEn: 'Your hourly hosting service has stopped',
+    bodyFa: `موجودی کیف پول برای «${service.label}» تمام شد. با شارژ کیف پول خودکار دوباره روشن می‌شود؛ پس از ${terminateDays.toLocaleString('fa-IR')} روز حذف می‌شود.`,
+    bodyEn: `Your wallet couldn’t cover the hourly charge for “${service.label}”. Add enough to cover an hourly charge to restart it automatically. The service will be removed after ${terminateDays.toLocaleString('en-GB')} ${terminateDays === 1 ? 'day' : 'days'} if it hasn’t restarted.`,
+  })
   return true
 }
 
@@ -152,7 +162,12 @@ export async function runHostingMetering(now = new Date()) {
     const hours = runwayHours(await balanceOf(userId, currency), rate)
     const level = hours < 3 ? 3 : hours < 24 ? 24 : 0
     if (!level) continue
-    counters.warned += await notify(userId, services[0].id, `low-credit:${level}:${day}`, level === 3 ? 'موجودی کیف پول کمتر از ۳ ساعت است' : 'موجودی کیف پول کمتر از یک روز است', `با مصرف فعلی سرویس‌های ساعتی، موجودی حدود ${Math.max(0, hours).toLocaleString('fa-IR')} ساعت کافی است. برای جلوگیری از توقف، کیف پول را شارژ کنید.`)
+    counters.warned += await notify(userId, services[0].id, `low-credit:${level}:${day}`, {
+      titleFa: level === 3 ? 'موجودی کیف پول کمتر از ۳ ساعت است' : 'موجودی کیف پول کمتر از یک روز است',
+      titleEn: level === 3 ? 'Your wallet balance will last less than 3 hours' : 'Your wallet balance will last less than a day',
+      bodyFa: `با مصرف فعلی سرویس‌های ساعتی، موجودی حدود ${Math.max(0, hours).toLocaleString('fa-IR')} ساعت کافی است. برای جلوگیری از توقف، کیف پول را شارژ کنید.`,
+      bodyEn: `At your current hourly service usage, your wallet balance will last about ${Math.max(0, hours).toLocaleString('en-GB')} ${Math.max(0, hours) === 1 ? 'hour' : 'hours'}. Top up your wallet to avoid an interruption.`,
+    })
   }
 
   const suspended = await db.hostingService.findMany({ where: { cycle: 'HOURLY', status: 'SUSPENDED' }, select: { id: true, userId: true, label: true, status: true, cycle: true, suspendedAt: true, currency: true, priceMinor: true, stoppedHourlyMinor: true, powerState: true } })
@@ -165,20 +180,44 @@ export async function runHostingMetering(now = new Date()) {
         const full=await db.hostingService.findUniqueOrThrow({where:{id:service.id}})
         if(await cloudManaged(full.providerId)){await queueServiceOperation(service.id,'UNSUSPEND',{key:'resume:'+service.suspendedAt?.getTime()});continue}
         // The suspended time is not charged: billing starts again at this hour.
-        const claimed = await db.hostingService.updateMany({ where: { id: service.id, status: 'SUSPENDED', suspendedAt: service.suspendedAt }, data: { status: 'ACTIVE', suspendedAt: null, chargedUntil: floorHour(now) } })
-        if (claimed.count !== 1) continue
-        await db.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'UNSUSPEND', detail: 'کیف پول شارژ شد', finishedAt: now } })
+        const resumed = await db.$transaction(async tx => {
+          const claimed = await tx.hostingService.updateMany({ where: { id: service.id, status: 'SUSPENDED', suspendedAt: service.suspendedAt }, data: { status: 'ACTIVE', suspendedAt: null, chargedUntil: floorHour(now) } })
+          if (claimed.count !== 1) return false
+          await tx.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'UNSUSPEND', detail: 'کیف پول شارژ شد', finishedAt: now } })
+          return true
+        })
+        if (!resumed) continue
         counters.resumed++
-        await notify(service.userId, service.id, `resumed:${now.getTime()}`, 'سرویس ساعتی شما دوباره فعال شد', `کیف پول شارژ شد و «${service.label}» دوباره روشن است.`)
-      } else if (step.kind === 'warn-terminate') counters.warned += await notify(service.userId, service.id, `terminate-warn:${service.suspendedAt?.toISOString()}`, 'سرویس متوقف‌شدهٔ شما به‌زودی حذف می‌شود', `«${service.label}» تا ${step.days.toLocaleString('fa-IR')} روز دیگر حذف می‌شود. برای نگه داشتن، کیف پول را شارژ کنید.`)
+        await notify(service.userId, service.id, `resumed:${now.getTime()}`, {
+          titleFa: 'سرویس ساعتی شما دوباره فعال شد',
+          titleEn: 'Your hourly hosting service has restarted',
+          bodyFa: `کیف پول شارژ شد و «${service.label}» دوباره روشن است.`,
+          bodyEn: `Your wallet was topped up and “${service.label}” is running again.`,
+        })
+      } else if (step.kind === 'warn-terminate') counters.warned += await notify(service.userId, service.id, `terminate-warn:${service.suspendedAt?.toISOString()}`, {
+        titleFa: 'سرویس متوقف‌شدهٔ شما به‌زودی حذف می‌شود',
+        titleEn: 'Your stopped hourly hosting service will be removed soon',
+        bodyFa: `«${service.label}» تا ${step.days.toLocaleString('fa-IR')} روز دیگر حذف می‌شود. برای نگه داشتن، کیف پول را شارژ کنید.`,
+        bodyEn: `“${service.label}” will be removed in ${step.days.toLocaleString('en-GB')} ${step.days === 1 ? 'day' : 'days'} if it hasn’t restarted. Add enough to your wallet to cover an hourly charge.`,
+      })
       else if (step.kind === 'terminate') {
         const full=await db.hostingService.findUniqueOrThrow({where:{id:service.id}})
         if(await cloudManaged(full.providerId)){await queueServiceOperation(service.id,'TERMINATE',{key:'terminate:'+service.suspendedAt?.getTime()});continue}
-        const claimed = await db.hostingService.updateMany({ where: { id: service.id, status: 'SUSPENDED', suspendedAt: service.suspendedAt }, data: { status: 'TERMINATED', terminatedAt: now } })
-        if (claimed.count !== 1) continue
-        await db.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'TERMINATE', detail: 'کیف پول شارژ نشد', finishedAt: now } })
+        const terminated = await db.$transaction(async tx => {
+          const claimed = await tx.hostingService.updateMany({ where: { id: service.id, status: 'SUSPENDED', suspendedAt: service.suspendedAt }, data: { status: 'TERMINATED', terminatedAt: now } })
+          if (claimed.count !== 1) return false
+          await cancelWaitingServiceActions(tx, service.id, now)
+          await tx.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'TERMINATE', detail: 'کیف پول شارژ نشد', finishedAt: now } })
+          return true
+        })
+        if (!terminated) continue
         counters.terminated++
-        await notify(service.userId, service.id, 'terminated', 'سرویس ساعتی شما حذف شد', `«${service.label}» به‌دلیل شارژ نشدن کیف پول حذف شد.`)
+        await notify(service.userId, service.id, 'terminated', {
+          titleFa: 'سرویس ساعتی شما حذف شد',
+          titleEn: 'Your hourly hosting service has been removed',
+          bodyFa: `«${service.label}» به‌دلیل شارژ نشدن کیف پول حذف شد.`,
+          bodyEn: `“${service.label}” was removed because your wallet still couldn’t cover an hourly charge.`,
+        })
       }
     } catch (error) { counters.failed++; logEvent('error', 'hosting.metering_failed', { serviceId: service.id, error: String(error) }) }
   }
@@ -201,10 +240,12 @@ export async function terminateHourlyByCustomer(userId: number, serviceId: numbe
   await chargeHourlyService(service.id, now, { includeCurrent: true })
   const full=await db.hostingService.findUniqueOrThrow({where:{id:service.id}})
   if(await cloudManaged(full.providerId)){await queueServiceOperation(service.id,'TERMINATE',{id:userId,kind:'CUSTOMER',key:'customer-terminate'});return {status:'PENDING' as const}}
-  const claimed = await db.hostingService.updateMany({ where: { id: service.id, status: { in: OPEN } }, data: { status: 'TERMINATED', terminatedAt: now } })
-  if (claimed.count !== 1) throw new HostingRefusal('وضعیت سرویس همزمان تغییر کرد؛ صفحه را تازه کنید', 409)
-  await db.hostingAction.create({ data: { serviceId: service.id, actorId: userId, actor: 'CUSTOMER', kind: 'TERMINATE', detail: 'حذف توسط مشتری', finishedAt: now } })
-  await db.hostingAction.updateMany({ where: { serviceId: service.id, status: 'WAITING' }, data: { status: 'DONE', finishedAt: now, detail: 'سرویس حذف شد' } })
+  await db.$transaction(async tx => {
+    const claimed = await tx.hostingService.updateMany({ where: { id: service.id, userId, status: { in: OPEN } }, data: { status: 'TERMINATED', terminatedAt: now } })
+    if (claimed.count !== 1) throw new HostingRefusal('وضعیت سرویس همزمان تغییر کرد؛ صفحه را تازه کنید', 409)
+    await tx.hostingAction.create({ data: { serviceId: service.id, actorId: userId, actor: 'CUSTOMER', kind: 'TERMINATE', detail: 'حذف توسط مشتری', finishedAt: now } })
+    await cancelWaitingServiceActions(tx, service.id, now)
+  })
   return { status: 'TERMINATED' as const }
 }
 

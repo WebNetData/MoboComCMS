@@ -5,6 +5,7 @@ import type { PayReceivingUsage } from '@/modules/billing/domain/pay-receiving-l
 import { payAudit, payContext, payTransaction, type PayActor } from './context'
 import { assertMerchantAdministration, merchantAdminNote } from './merchant-admin/access'
 import { merchantRead } from './views'
+import { payUtcTimestamp } from './utc-timestamp'
 
 type ReceivingMerchant = Pick<PayMerchant, 'id' | 'dailyReceivingLimitMinor'>
 const tehranDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' })
@@ -19,7 +20,7 @@ async function totals(tx: Prisma.TransactionClient, merchantId: string, now: Dat
       ), 0)::text AS paid,
       coalesce(sum(p."totalMinor") FILTER (
         WHERE p.status IN ('PENDING', 'EXPIRED') AND (
-          (p.status = 'PENDING' AND p."expiresAt" > ${now})
+          (p.status = 'PENDING' AND p."expiresAt" > ${payUtcTimestamp(now)})
           OR (p."invoiceId" IS NOT NULL AND (i.status IS DISTINCT FROM 'VOID' OR EXISTS (
             SELECT 1 FROM "PaymentReceipt" r WHERE r."invoiceId" = p."invoiceId" AND r.status = 'PENDING'
           )))

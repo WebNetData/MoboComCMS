@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict, type AdminAuditInput } from '@/platform/audit/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { shipmentNotice } from '@/modules/notifications/domain/shipment-notice-copy'
 import { assertOrderDispatchReady } from '@/modules/store/server/packing'
 import { transitionOrder } from '@/modules/store/server/orders'
 import { canMoveTo } from '@/modules/store/domain/store'
@@ -104,7 +105,13 @@ export async function updateShipmentParcel(input: { shipmentId: number; parcelId
     await tx.shipmentEvent.create({ data: { shipmentId: shipment.id, parcelId: row.id, status: status === row.status ? 'CODE' : status, note: `بسته ${row.position}${trackingCode ? ` — ${row.carrierName}: ${trackingCode}` : ''}`, location: String(input.location || '').replace(/[<>]/g, '').slice(0, 80), actorId: input.actorId } })
     await syncShipmentFulfilment(tx, shipment, input.actorId, ids, !!dispatch)
     const user = await tx.order.findUniqueOrThrow({ where: { id: shipment.orderId }, select: { userId: true } })
-    if (trackingCode && trackingCode !== row.trackingCode && user.userId !== null) await createInboxEvent({ userId: user.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment-parcel:${row.id}:${version + 1}`, titleEn: 'Package tracking updated', titleFa: 'رهگیری یکی از بسته‌های سفارش ثبت شد', bodyFa: 'وضعیت و کد رهگیری بسته‌ها در صفحه سفارش شما در دسترس است.', href: `/dashboard/orders/${shipment.orderId}` }, tx)
+    if (trackingCode && trackingCode !== row.trackingCode && user.userId !== null) await createInboxEvent({
+      userId: user.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment-parcel:${row.id}:${version + 1}`,
+      titleEn: 'Package tracking updated', titleFa: shipmentNotice.updated[0],
+      bodyFa: shipmentNotice.updated[1],
+      bodyEn: 'See package status and tracking numbers on your order page.',
+      href: `/dashboard/orders/${shipment.orderId}`,
+    }, tx)
     await auditShipment(tx, input.audit, 'parcel.update', shipment.id, { parcelId: row.id, version, status })
     return tx.shipmentParcel.findUniqueOrThrow({ where: { id: row.id } })
   })

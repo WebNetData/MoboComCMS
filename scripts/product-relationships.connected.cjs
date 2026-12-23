@@ -1,6 +1,10 @@
 // Local PostgreSQL transactions/constraints. Creates and removes only owned products.
-const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
+const assert = require('node:assert/strict'), { PrismaClient } = require('@prisma/client')
 const db = new PrismaClient(), seed = `relation-${Date.now()}`, products = []
+const load = require('./connected-source-loader.cjs')({
+  '@/platform/database/prisma': { db },
+  react: { ...require('react'), cache: task => task },
+})
 let admin, settingsBefore, settingsRead = false, browser
 async function browserChecks(source, a, b, token) {
   const { chromium } = require('playwright'), base = 'http://localhost:3000'
@@ -88,15 +92,6 @@ async function apiChecks(source, a, b, hidden) {
   assert.equal(await db.productRelationship.count({ where: { productId: newProduct.id } }), 1)
   console.log('Real CMS/lookup/public API: permission, omission, transactional price/name/history rollback, self rejection, public refs, editorial ordering, hidden preservation, pause and creation passed')
 }
-function load(file) {
-  const mod = { exports: {} }, code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@/platform/database/prisma') return { db }
-    if (name.startsWith('@/')) return load(`src/${name.slice(2)}.ts`)
-    return require(name)
-  }, mod, mod.exports)
-  return mod.exports
-}
 async function main() {
   for (let i = 0; i < 4; i++) products.push(await db.product.create({ data: { slug: `${seed}-${i}`, name: `${seed}-${i}`, price: 1, priceMinor: 100n, approval: i === 3 ? 'PENDING' : 'APPROVED' } }))
   const [source, a, b, hidden] = products, service = load('src/modules/catalog/server/product-relationships.ts')
@@ -114,6 +109,40 @@ async function main() {
   assert.deepEqual(await service.publicProductRelationshipIds(source.id, 'RELATED'), [b.id])
   assert.equal(await db.productRelationship.count({ where: { productId: source.id } }), 3, 'withdrawal retains editorial data')
   await db.product.update({ where: { id: a.id }, data: { active: true } })
+  const { checkoutComplements } = load('src/modules/store/server/checkout-complements.ts')
+  const cart = { lines: [{ productId: source.id }], currency: b.currency, blocked: false }
+  const active = { showProductRelationships: true, ordersPaused: false }
+  await db.productRelationship.createMany({ data: [
+    { productId: source.id, targetId: b.id, kind: 'COMPLEMENTARY' },
+    { productId: source.id, targetId: a.id, kind: 'COMPLEMENTARY', position: 1 },
+    { productId: a.id, targetId: b.id, kind: 'COMPLEMENTARY' },
+    { productId: source.id, targetId: hidden.id, kind: 'COMPLEMENTARY', position: 2 },
+  ] })
+  try {
+    assert.deepEqual((await checkoutComplements(cart, active)).map(item => item.id), [b.id, a.id])
+    assert.deepEqual(await checkoutComplements(cart, { ...active, showProductRelationships: false }), [])
+    assert.deepEqual(await checkoutComplements(cart, { ...active, ordersPaused: true }), [])
+    assert.deepEqual(await checkoutComplements({ ...cart, blocked: true }, active), [])
+    assert.deepEqual(await checkoutComplements({ ...cart, currency: 'IRR' }, active), [])
+    const combined = { ...cart, lines: [...cart.lines, { productId: a.id }] }
+    assert.deepEqual((await checkoutComplements(combined, active)).map(item => item.id), [b.id], 'target in cart is excluded and duplicate editorial links yield one result')
+    await db.product.update({ where: { id: b.id }, data: { stock: 0 } })
+    assert.deepEqual(await checkoutComplements(combined, active), [])
+    await db.product.update({ where: { id: b.id }, data: { stock: b.stock, audienceGroups: 'private-test' } })
+    assert.deepEqual(await checkoutComplements(combined, active), [])
+    await db.product.update({ where: { id: b.id }, data: { audienceGroups: '', access: 'MEMBERS' } })
+    assert.deepEqual(await checkoutComplements(combined, active), [])
+    await db.product.update({ where: { id: b.id }, data: { access: 'PUBLIC' } })
+    const variant = await db.productVariant.create({ data: { productId: b.id, sku: seed + '-variant', name: 'Fixture', active: true, stock: 0 } })
+    assert.deepEqual(await checkoutComplements(combined, active), [])
+    await db.productVariant.update({ where: { id: variant.id }, data: { stock: 2 } })
+    assert.deepEqual((await checkoutComplements(combined, active)).map(item => item.id), [b.id])
+    await db.productVariant.delete({ where: { id: variant.id } })
+    console.log('Checkout complements: editorial order, flags, live inventory and variants, duplicate/cart exclusion and visibility passed')
+  } finally {
+    await db.product.update({ where: { id: b.id }, data: { stock: b.stock, audienceGroups: b.audienceGroups, access: b.access } })
+    await db.productRelationship.deleteMany({ where: { productId: { in: [source.id, a.id] }, kind: 'COMPLEMENTARY' } })
+  }
   if (process.env.RELATION_API === '1') await apiChecks(source, a, b, hidden)
   for (const data of [{ kind: 'RELATED', productId: source.id, targetId: source.id }, { kind: 'UNKNOWN', productId: source.id, targetId: b.id }, { kind: 'COMPLEMENTARY', productId: source.id, targetId: b.id, position: -1 }]) await assert.rejects(db.productRelationship.create({ data }))
   await db.product.delete({ where: { id: b.id } }); assert.equal(await db.productRelationship.count({ where: { targetId: b.id } }), 0)

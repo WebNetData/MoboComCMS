@@ -17,7 +17,7 @@ function PlaybackIcon({ playing, large }: { playing: boolean; large: boolean }) 
 }
 
 /** Play / pause control bound to the site-wide player. */
-export function PlayButton({ tracks, index = 0, variant = 'round', label }: { tracks: PlayerTrack[]; index?: number; variant?: 'round' | 'big' | 'overlay'; label?: string }) {
+export function PlayButton({ tracks, index = 0, variant = 'round', label, fromAccount = false }: { tracks: PlayerTrack[]; index?: number; variant?: 'round' | 'big' | 'overlay'; label?: string; fromAccount?: boolean }) {
   const player = usePlayer()
   const { locale } = useI18n()
   const fa = locale === 'fa'
@@ -27,9 +27,14 @@ export function PlayButton({ tracks, index = 0, variant = 'round', label }: { tr
   const playing = active && player.playing
   const text = playing ? (fa ? 'توقف' : 'Pause') : (fa ? 'پخش' : 'Play')
   const large = variant === 'big'
-  const action = large && !playing && label ? label : text
+  const action = !playing && label ? label : text
   return (
-    <button type="button" className={`mu-pb mu-pb-${variant}${active ? ' is-active' : ''}${playing ? ' is-playing' : ''}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); player.play(tracks, index) }} aria-label={`${action}${large ? ' — ' : ' '}${track.title}`}>
+    <button type="button" className={`mu-pb mu-pb-${variant}${active ? ' is-active' : ''}${playing ? ' is-playing' : ''}`} onClick={(e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (fromAccount && !playing) player.resume(tracks, index)
+      else player.play(tracks, index)
+    }} aria-label={`${action}${large ? ' — ' : ' '}${track.title}`}>
       <span aria-hidden="true"><PlaybackIcon playing={playing} large={large} /></span>
       {large && <b>{action}</b>}
     </button>
@@ -39,7 +44,7 @@ export function PlayButton({ tracks, index = 0, variant = 'round', label }: { tr
 const fmt = (s: number) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '')
 
 /** Numbered track list (album, playlist, charts). */
-export function TrackList({ tracks, numbered = true, showCover = true, chart = false, history, reasons }: { tracks: PlayerTrack[]; numbered?: boolean; showCover?: boolean; chart?: boolean; reasons?: string[]; history?: { lastPlayedAt?: string; playCount?: number; positionSeconds?: number; durationSeconds?: number }[] }) {
+export function TrackList({ tracks, numbered = true, showCover = true, chart = false, history, reasons, fromAccount = false }: { tracks: PlayerTrack[]; numbered?: boolean; showCover?: boolean; chart?: boolean; reasons?: string[]; fromAccount?: boolean; history?: { lastPlayedAt?: string; playCount?: number; positionSeconds?: number; durationSeconds?: number }[] }) {
   const player = usePlayer()
   const { locale } = useI18n()
   const fa = locale === 'fa'
@@ -51,7 +56,7 @@ export function TrackList({ tracks, numbered = true, showCover = true, chart = f
         return (
           <li key={track.id} className={active ? 'is-active' : ''}>
             {numbered && <span className="mu-tl-no">{active && player?.playing ? <i className="mu-eq" aria-hidden="true"><b /><b /><b /></i> : (i + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}</span>}
-            <PlayButton tracks={tracks} index={i} />
+            <PlayButton tracks={tracks} index={i} fromAccount={fromAccount} label={fromAccount ? (fa ? 'ادامهٔ شنیدن' : 'Resume listening to') : undefined} />
             {showCover && (track.cover ? <img className="mu-tl-cover" src={sized(track.cover, 120)} alt="" loading="lazy" /> : <span className="mu-tl-cover mu-noart">♪</span>)}
             <span className="mu-tl-meta">
               <Link href={contentPath('track', track.slug, { artist: track.artistSlug })}><b>{track.title}</b></Link>

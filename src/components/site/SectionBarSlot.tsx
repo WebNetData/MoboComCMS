@@ -1,4 +1,4 @@
-import { getServerLocale } from '@/i18n/server'
+import { getServerLocale, getServerMenuLocale } from '@/i18n/server'
 import { cookies } from 'next/headers'
 import { Suspense } from 'react'
 import SectionMegaBar from '@/components/site/SectionMegaBar'
@@ -10,7 +10,8 @@ import { getViewer } from '@/modules/membership/server/membership'
 
 /** Server slot for a section's own menu bar (renders nothing when it is turned off). */
 export default async function SectionBarSlot({ section, searchValue }: { section: MegaSection; searchValue?: string }) {
-  const bar = await getSectionBar(section, await getServerLocale()).catch(() => null)
+  const locale = await getServerLocale()
+  const bar = await getServerMenuLocale(locale).then(menuLocale => getSectionBar(section, locale, menuLocale)).catch(() => null)
   if (!bar) return null
   // The shop bar carries the cart button with the current item count.
   const count = section === 'shop'

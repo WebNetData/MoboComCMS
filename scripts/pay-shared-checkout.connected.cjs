@@ -383,7 +383,73 @@ async function main(){
  const held=await make('held-merchant'),hp=await proof(held,5),heldStart=await gatewayOwner.startPayGateway(req(held.id,hp.cookie),held.id,{gatewayRef:'db:'+gateways[1].id});invoiceIds.push(heldStart.invoiceId);await pay.changeMerchant(actor(reviewer),{id:merchant.id,status:'SUSPENDED'});
  const heldInvoice=await db.invoice.findUniqueOrThrow({where:{id:heldStart.invoiceId}}),heldForm=new FormData();for(const[k,v]of Object.entries({RefId:heldInvoice.providerTxnId,ResCode:'0',SaleOrderId:String(mellatInfra.mellatOrderId(heldInvoice.number)),SaleReferenceId:String(Date.now())}))heldForm.set(k,v);await mellat.POST_callback(new NextRequest('https://example.invalid/api/payment/mellat/callback',{method:'POST',body:heldForm}));assert.equal(state.reversalCount,1);assert.equal((await db.payPayment.findUniqueOrThrow({where:{id:held.id}})).status,'PENDING');assert.equal(await db.walletTx.count({where:{userId:owner.id,type:'PAY_CREDIT'}}),4);
  await assert.rejects(db.payPayment.update({where:{id:p.id},data:{totalMinor:1n}}));await assert.rejects(db.invoice.update({where:{id:invoice.id},data:{totalMinor:1n}}));
- state.enabled=false;await assert.rejects(pay.checkoutView(customer.id,req(customer.id,cp.cookie)),e=>e.status===404);state.enabled=true;
+ const { payGatewayHealth } = load('src/modules/billing/server/pay/gateway-health.ts')
+ const current = await payGatewayHealth(actor(reviewer))
+ const currentMellat = current.gateways.find(item => item.ref === 'db:' + gateways[1].id)
+ assert.ok(currentMellat.points.some(point => point.unknown >= 1), 'the actual ambiguous Mellat start is observable')
+ assert.equal(current.memberId, reviewer.id)
+ await assert.rejects(() => payGatewayHealth(actor(owner)), error => error.status === 403)
+ await assert.rejects(() => payGatewayHealth({ ...actor(reviewer), machine: true }), error => error.status === 403)
+ await pay.changeMerchant(actor(reviewer), { id: merchant.id, status: 'ACTIVE' })
+
+ const retired = await db.gateway.create({ data: {
+   name: tag + '-second-mellat', provider: 'MELLAT', active: false, apiKey: 'fixture-private-key',
+ } })
+ gateways.push(retired)
+ const asOf = new Date('2032-05-04T06:02:30.000Z')
+ const startInclusive = Date.parse('2032-05-04T05:05:00.000Z')
+ const firstMellat = 'db:' + gateways[1].id, secondMellat = 'db:' + retired.id
+ const seriesCases = [
+   [firstMellat, 'READY', startInclusive], [firstMellat, 'FAILED', startInclusive + 300000],
+   [firstMellat, 'FAILED', startInclusive - 1], [firstMellat, 'UNKNOWN', +asOf],
+   [secondMellat, 'UNKNOWN', +asOf - 1], ['env:MELLAT', 'STARTING', +asOf - 1],
+   ['internal-wallet-resolution', 'READY', +asOf - 1],
+ ]
+ for (let index = 0; index < seriesCases.length; index++) {
+   const [ref, status, at] = seriesCases[index]
+   const attempt = await make('gateway-health-' + index)
+   assert.equal((await db.payPayment.updateMany({ where: { id: attempt.id, gatewayAttemptStatus: '', status: 'PENDING' },
+     data: { gatewayAttemptAt: new Date(at), gatewayAttemptRef: ref, gatewayAttemptProvider: 'MELLAT', gatewayAttemptStatus: status },
+   })).count, 1)
+ }
+ const stateOfMoney = async () => Promise.all([
+   db.payPayment.findMany({ where: { merchantId: merchant.id }, orderBy: { id: 'asc' } }),
+   db.invoice.findMany({ where: { id: { in: invoiceIds } }, orderBy: { id: 'asc' } }),
+   db.walletTx.findMany({ where: { userId: owner.id }, orderBy: { id: 'asc' } }),
+ ])
+ const beforeMonitoring = await stateOfMoney()
+ const history = await payGatewayHealth(actor(reviewer), asOf)
+ const firstGatewayHistory = history.gateways.find(item => item.ref === firstMellat)
+ const secondGatewayHistory = history.gateways.find(item => item.ref === secondMellat)
+ const environment = history.gateways.find(item => item.ref === 'env:MELLAT')
+ assert.equal(history.startsAt, '2032-05-04T05:05:00.000Z')
+ assert.equal(history.truncated, false)
+ assert.equal(firstGatewayHistory.points.length, 12)
+ assert.equal(firstGatewayHistory.points[0].ready, 1)
+ assert.equal(firstGatewayHistory.points[1].failed, 1)
+ assert.equal(firstGatewayHistory.points.reduce((count, point) => count + point.failed + point.unknown, 0), 1)
+ assert.equal(secondGatewayHistory.active, false)
+ assert.equal(secondGatewayHistory.points.at(-1).unknown, 1)
+ assert.equal(environment.active, null)
+ assert.equal(environment.points.at(-1).starting, 1)
+ assert.ok(!history.gateways.some(item => item.ref === 'internal-wallet-resolution'))
+ assert.ok(!JSON.stringify(history).includes('fixture-private-key'))
+ const inactive = history.gateways.find(item => item.ref === 'db:' + gateways[0].id)
+ assert.ok(inactive.points.every(point => !point.ready && !point.failed && !point.unknown && !point.starting))
+ await db.gateway.update({ where: { id: gateways[1].id }, data: { provider: 'PLISIO', name: tag + '-reconfigured' } })
+ const reconfigured = (await payGatewayHealth(actor(reviewer), asOf)).gateways.filter(item => item.ref === firstMellat)
+ const originalProvider = reconfigured.find(item => item.provider === 'MELLAT')
+ const newProvider = reconfigured.find(item => item.provider === 'PLISIO')
+ assert.equal(originalProvider.active, null)
+ assert.equal(originalProvider.label, 'MELLAT')
+ assert.equal(originalProvider.points[0].ready, 1)
+ assert.equal(newProvider.label, tag + '-reconfigured')
+ assert.ok(newProvider.points.every(point => !point.ready && !point.failed && !point.unknown && !point.starting))
+ assert.notEqual(originalProvider.key, newProvider.key)
+ await db.gateway.update({ where: { id: gateways[1].id }, data: { provider: 'MELLAT', name: gateways[1].name } })
+ assert.deepEqual(await stateOfMoney(), beforeMonitoring)
+ state.enabled=false;await assert.rejects(() => payGatewayHealth(actor(reviewer)), e => e.status === 404)
+ await assert.rejects(pay.checkoutView(customer.id,req(customer.id,cp.cookie)),e=>e.status===404);state.enabled=true;
  console.log('PASS shared Pay PostgreSQL: fee sides/cap/snapshot; OTP/privacy/attempts/replay/cross-ticket; canonical receipt/reject/audit rollback/concurrency; real Mellat parser/callback/replay; single Wallet/journal; ambiguous no-retry/module-off');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{global.fetch=originalFetch;try{

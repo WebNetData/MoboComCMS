@@ -14,6 +14,80 @@ function load(relative) {
   return mod.exports
 }
 const a = load('src/modules/automation/domain/automation.ts')
+test('concurrent workers send each daily or weekly report once per Tehran schedule window', async () => {
+  const sent = []
+  const errors = []
+  const receipts = new Set()
+  const runs = []
+  const waiting = new Map()
+  let race = true
+  const concurrentRunRead = async ({ where }) => {
+    const previous = runs.find(row => row.ruleId === where.ruleId && row.subjectKey === where.subjectKey)
+    if (!race) return previous
+    const key = where.ruleId + ':' + where.subjectKey
+    if (waiting.has(key)) waiting.get(key)()
+    else await new Promise(resolve => waiting.set(key, resolve))
+    return previous
+  }
+  const rules = ['report.daily', 'report.weekly'].map((trigger, index) => ({
+    id: index + 1, name: trigger, description: '', trigger, enabled: true, wait: 9, cooldownHours: 0,
+    logic: 'all', conditions: '[]',
+    actions: JSON.stringify([{ type: 'email_staff', params: { to: 'operator@example.invalid', subject: trigger, text: 'Fixture' } }]),
+    createdAt: new Date(0),
+  }))
+  const db = {
+    automationRule: {
+      findMany: async () => rules,
+      findFirst: async ({ where }) => rules.find(row => Object.entries(where).every(([key, value]) => row[key] === value)),
+      update: async () => {},
+    },
+    automationRun: {
+      findFirst: concurrentRunRead,
+      create: async ({ data }) => { runs.push({ ...data, createdAt: new Date() }) },
+      deleteMany: async () => {},
+    },
+    automationEvent: {
+      findMany: async () => [],
+      findUnique: async ({ where }) => receipts.has(where.dedupeKey) ? { id: 1 } : null,
+      updateMany: async () => ({ count: 0 }), count: async () => 0, deleteMany: async () => {},
+      createMany: async ({ data: [entry], skipDuplicates }) => {
+        assert.equal(skipDuplicates, true)
+        if (receipts.has(entry.dedupeKey)) return { count: 0 }
+        receipts.add(entry.dedupeKey)
+        return { count: 1 }
+      },
+    },
+    user: { count: async () => 0 }, order: { count: async () => 0, aggregate: async () => ({ _sum: { totalMinor: null } }) },
+    ticket: { count: async () => 0 }, formSubmission: { count: async () => 0 },
+  }
+  const source = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db },
+    '@/extensions/server/modules': {},
+    '@/platform/observability/logger': { logEvent: (level, _name, { error }) => { if (level === 'error') errors.push(error?.message) } },
+    '@/modules/automation/server/availability': { automationAvailable: async () => true, assertAutomationAvailable: async () => {} },
+    '@/modules/settings/server': { getSettings: async () => ({}) },
+    '@/modules/notifications/server/inbox': {},
+    '@/modules/support/server/expert-work-wait': {},
+    '@/modules/mail/server/mailer': { sendMail: async input => { sent.push(input.subject); return { ok: true } } },
+    '@/modules/sms/server/sms': {},
+    './daily-performance': {},
+  })
+  const { processAutomation, previewRule } = source('src/modules/automation/server/engine.ts')
+  const saturday = new Date('2026-12-19T05:30:00Z')
+  await Promise.all([processAutomation(saturday), processAutomation(saturday)])
+  assert.deepEqual(errors, [])
+  assert.deepEqual(sent.sort(), ['report.daily', 'report.weekly'])
+  assert.equal(receipts.size, 2)
+  assert.equal(runs.length, 2)
+  race = false
+  await processAutomation(saturday)
+  await processAutomation(new Date('2026-12-20T05:30:00Z'))
+  assert.deepEqual(sent.sort(), ['report.daily', 'report.daily', 'report.weekly'])
+  await previewRule({ ...rules[0], conditions: [], actions: JSON.parse(rules[0].actions) }, saturday)
+  assert.equal(receipts.size, 3)
+  assert.equal(sent.length, 3)
+})
+
 test('performance alerts compare formatted report metrics without treating missing counts as zero', () => {
   const condition = [{ field: 'views', op: 'gte', value: '۱۲۳۴' }]
   assert.ok(a.conditionsHold(condition, 'all', {views:'۱٬۲۳۴'}, 'report.daily'))

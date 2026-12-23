@@ -3,6 +3,7 @@
 import { cloudManaged,queueServiceOperation,assertNoCloudOperation } from '@/modules/hosting/server/cloud-operations'
 import crypto from 'node:crypto'
 import { db } from '@/platform/database/prisma'
+import { cancelWaitingServiceActions } from './termination-actions'
 import { logEvent } from '@/platform/observability/logger'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { decryptPanelCredential, encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
@@ -24,8 +25,8 @@ const parseConfig = (value: string): Record<string, unknown> => { try { const da
 const parseMeta = (value: string): Record<string, unknown> => { try { return JSON.parse(value || '{}') } catch { return {} } }
 const OPEN: ServiceStatus[] = ['PENDING', 'PROVISIONING', 'ACTIVE', 'SUSPENDED', 'FAILED']
 
-async function notify(userId: number, serviceId: number, key: string, titleFa: string, bodyFa: string) {
-  await createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:${key}`, titleFa, titleEn: titleFa, bodyFa, bodyEn: bodyFa, href: `/dashboard/services/${serviceId}` })
+async function notify(userId: number, serviceId: number, key: string, copy: { titleFa: string; titleEn: string; bodyFa: string; bodyEn: string }) {
+  await createInboxEvent({ userId, kind: 'HOSTING', dedupeKey: `hosting:${serviceId}:${key}`, ...copy, href: `/dashboard/services/${serviceId}` })
     .catch((error) => logEvent('error', 'hosting.notify_failed', { serviceId, key, error }))
 }
 
@@ -100,8 +101,8 @@ function newPassword() {
 }
 
 /**
- * Creates the service on its system when its driver can, otherwise leaves it for staff. A failed call puts the
- * service back to PENDING and throws, so the fulfillment job retries with backoff and stuck jobs alert staff.
+ * Creates the service on its system when its driver can, otherwise leaves it for staff. A failed call records
+ * the failure and throws so the fulfillment job retries with backoff.
  * Drivers name what they create after the service id, so a retry after a lost answer finds it instead of
  * creating a second one.
  */
@@ -120,31 +121,60 @@ export async function provisionService(serviceId: number) {
       create: { serviceId: service.id, actor: 'SYSTEM', kind: 'DELIVER', status: 'WAITING', idempotencyKey: `deliver:${service.id}`, detail: driver ? 'سامانهٔ متصل هنوز ساخت خودکار ندارد' : 'تحویل دستی' },
       update: {},
     })
-    await notify(service.userId, service.id, 'received', 'سفارش سرویس شما ثبت شد', `«${service.label}» در حال آماده‌سازی است. اطلاعات ورود پس از تحویل در داشبورد نمایش داده می‌شود.`)
+    await notify(service.userId, service.id, 'received', {
+      titleFa: 'سفارش سرویس شما ثبت شد',
+      titleEn: 'We received your hosting order',
+      bodyFa: `«${service.label}» در حال آماده‌سازی است. اطلاعات ورود پس از تحویل در داشبورد نمایش داده می‌شود.`,
+      bodyEn: `We’re preparing “${service.label}”. Your login details will appear in the dashboard when the service is ready.`,
+    })
     return { status: service.status, waiting: true }
   }
-  const claimed = await db.hostingService.updateMany({ where: { id: service.id, status: { in: ['PENDING', 'FAILED', 'PROVISIONING'] } }, data: { status: 'PROVISIONING' } })
-  if (claimed.count !== 1) return { status: service.status }
+  const currentStatus = async () => ({ status: (await db.hostingService.findUniqueOrThrow({
+    where: { id: service.id }, select: { status: true },
+  })).status })
+  const attemptAt = new Date(Math.max(Date.now(), service.updatedAt.getTime() + 1))
+  const claimed = await db.hostingService.updateMany({
+    where: { id: service.id, status: service.status, updatedAt: service.updatedAt },
+    data: { status: 'PROVISIONING', updatedAt: attemptAt },
+  })
+  if (claimed.count !== 1) return currentStatus()
+  const attempt = { id: service.id, status: 'PROVISIONING', updatedAt: attemptAt }
   const username = `u${service.id}`.slice(0, 16)
   const password = newPassword()
   try {
     const result = await driver.provision({ serviceId: service.id, kind: service.product.kind, plan: service.product.providerPlan, hostname: service.hostname || `svc-${service.id}`, username, password, email: service.user.email })
     if (!result.externalId) throw new Error('the system did not return an id')
     const startedAt = new Date()
-    await db.$transaction([
-      db.hostingService.update({ where: { id: service.id }, data: {
+    const activated = await db.$transaction(async tx => {
+      const updated = await tx.hostingService.updateMany({ where: attempt, data: {
         status: 'ACTIVE', externalId: result.externalId, ipv4: result.ipv4 || '', ipv6: result.ipv6 || '', panelUrl: result.panelUrl || '',
         loginUser: result.username || username, loginSecret: encryptPanelCredential(result.password || password),
         startedAt, nextDueAt: termEnd(startedAt, service.cycle),
-      } }),
-      db.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'PROVISION', status: 'DONE', detail: `ساخته شد روی ${service.provider!.name}`, finishedAt: startedAt } }),
-    ])
-    await notify(service.userId, service.id, 'ready', 'سرویس شما آماده است', `«${service.label}» فعال شد. اطلاعات ورود را در داشبورد ببینید.`)
+      } })
+      if (updated.count !== 1) return false
+      await tx.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'PROVISION', status: 'DONE', detail: `ساخته شد روی ${service.provider!.name}`, finishedAt: startedAt } })
+      return true
+    })
+    if (!activated) {
+      logEvent('warn', 'hosting.provision_result_superseded', { serviceId: service.id, providerId: service.providerId })
+      return currentStatus()
+    }
+    await notify(service.userId, service.id, 'ready', {
+      titleFa: 'سرویس شما آماده است',
+      titleEn: 'Your hosting service is ready',
+      bodyFa: `«${service.label}» فعال شد. اطلاعات ورود را در داشبورد ببینید.`,
+      bodyEn: `“${service.label}” is active. View your login details in the dashboard.`,
+    })
     return { status: 'ACTIVE' as const }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    await db.hostingService.updateMany({ where: { id: service.id, status: 'PROVISIONING' }, data: { status: 'FAILED' } })
-    await db.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'PROVISION', status: 'FAILED', error: message.slice(0, 500), finishedAt: new Date() } })
+    const failed = await db.$transaction(async tx => {
+      const updated = await tx.hostingService.updateMany({ where: attempt, data: { status: 'FAILED' } })
+      if (updated.count !== 1) return false
+      await tx.hostingAction.create({ data: { serviceId: service.id, actor: 'SYSTEM', kind: 'PROVISION', status: 'FAILED', error: message.slice(0, 500), finishedAt: new Date() } })
+      return true
+    })
+    if (!failed) return currentStatus()
     throw new Error(`hosting provision failed: ${message}`)
   }
 }
@@ -194,13 +224,20 @@ export async function deliverService(serviceId: number, input: DeliveryInput, ac
     ...('allowUpgrade' in input ? { allowUpgrade: tri(input.allowUpgrade) } : {}),
     ...(first ? { status: 'ACTIVE', startedAt, nextDueAt: termEnd(startedAt, service.cycle) } : {}),
   }
-  // The status the decision was made on: a concurrent delivery or suspension makes this one refuse.
-  const updated = await db.hostingService.updateMany({ where: { id: service.id, status: service.status }, data })
-  if (updated.count !== 1) throw new HostingRefusal('وضعیت سرویس همزمان تغییر کرد؛ صفحه را تازه کنید', 409)
-  // The waiting delivery becomes the delivery itself, so the history shows it once.
-  const closed = first ? await db.hostingAction.updateMany({ where: { serviceId: service.id, kind: 'DELIVER', status: 'WAITING' }, data: { status: 'DONE', actor: 'STAFF', actorId, detail: 'تحویل شد', finishedAt: startedAt } }) : { count: 0 }
-  if (!closed.count) await db.hostingAction.create({ data: { serviceId: service.id, actorId, actor: 'STAFF', kind: first ? 'DELIVER' : 'NOTE', detail: first ? 'تحویل شد' : 'اطلاعات سرویس به‌روز شد', finishedAt: startedAt } })
-  if (first) await notify(service.userId, service.id, 'ready', 'سرویس شما آماده است', `«${service.label}» تحویل شد. اطلاعات ورود را در داشبورد ببینید.`)
+  await db.$transaction(async tx => {
+    // Claim the observed state. One delivery starts the term.
+    const updated = await tx.hostingService.updateMany({ where: { id: service.id, status: service.status }, data })
+    if (updated.count !== 1) throw new HostingRefusal('وضعیت سرویس همزمان تغییر کرد؛ صفحه را تازه کنید', 409)
+    // Complete the waiting delivery entry rather than writing another one.
+    const closed = first ? await tx.hostingAction.updateMany({ where: { serviceId: service.id, kind: 'DELIVER', status: 'WAITING' }, data: { status: 'DONE', actor: 'STAFF', actorId, detail: 'تحویل شد', finishedAt: startedAt } }) : { count: 0 }
+    if (!closed.count) await tx.hostingAction.create({ data: { serviceId: service.id, actorId, actor: 'STAFF', kind: first ? 'DELIVER' : 'NOTE', detail: first ? 'تحویل شد' : 'اطلاعات سرویس به‌روز شد', finishedAt: startedAt } })
+  })
+  if (first) await notify(service.userId, service.id, 'ready', {
+    titleFa: 'سرویس شما آماده است',
+    titleEn: 'Your hosting service is ready',
+    bodyFa: `«${service.label}» تحویل شد. اطلاعات ورود را در داشبورد ببینید.`,
+    bodyEn: `“${service.label}” has been delivered. View your login details in the dashboard.`,
+  })
   return { id: service.id, delivered: first }
 }
 
@@ -216,13 +253,39 @@ export async function changeServiceStatus(serviceId: number, op: keyof typeof ST
   await assertNoCloudOperation(service.id)
   const now = new Date()
   const data = op === 'SUSPEND' ? { status: rule.to, suspendedAt: now } : op === 'UNSUSPEND' ? { status: rule.to, suspendedAt: null } : { status: rule.to, terminatedAt: now }
-  const updated = await db.hostingService.updateMany({ where: { id: service.id, status: service.status }, data })
-  if (updated.count !== 1) throw new HostingRefusal('وضعیت سرویس همزمان تغییر کرد؛ صفحه را تازه کنید', 409)
   const detail = String(reason).trim().slice(0, 500)
-  await db.hostingAction.create({ data: { serviceId: service.id, actorId, actor: 'STAFF', kind: op, detail, finishedAt: now } })
-  if (op === 'TERMINATE') await db.hostingAction.updateMany({ where: { serviceId: service.id, status: 'WAITING' }, data: { status: 'DONE', finishedAt: now, detail: 'سرویس حذف شد' } })
-  const words = { SUSPEND: ['سرویس شما معلق شد', 'دسترسی به سرویس موقتاً بسته شده است.'], UNSUSPEND: ['سرویس شما دوباره فعال شد', 'دسترسی به سرویس باز شد.'], TERMINATE: ['سرویس شما حذف شد', 'این سرویس دیگر فعال نیست.'] }[op]
-  await notify(service.userId, service.id, `${op.toLowerCase()}:${now.getTime()}`, words[0], `«${service.label}»: ${words[1]}${detail ? ` ${detail}` : ''}`)
+  await db.$transaction(async tx => {
+    const updated = await tx.hostingService.updateMany({ where: { id: service.id, status: service.status }, data })
+    if (updated.count !== 1) throw new HostingRefusal('وضعیت سرویس همزمان تغییر کرد؛ صفحه را تازه کنید', 409)
+    await tx.hostingAction.create({ data: { serviceId: service.id, actorId, actor: 'STAFF', kind: op, detail, finishedAt: now } })
+    if (op === 'TERMINATE') await cancelWaitingServiceActions(tx, service.id, now)
+  })
+  const statusCopy = {
+    SUSPEND: {
+      titleFa: 'سرویس شما معلق شد',
+      titleEn: 'Your hosting service has been suspended',
+      bodyFa: 'دسترسی به سرویس موقتاً بسته شده است.',
+      bodyEn: 'Access to the service is temporarily disabled.',
+    },
+    UNSUSPEND: {
+      titleFa: 'سرویس شما دوباره فعال شد',
+      titleEn: 'Your hosting service has been reactivated',
+      bodyFa: 'دسترسی به سرویس باز شد.',
+      bodyEn: 'Access to the service has been restored.',
+    },
+    TERMINATE: {
+      titleFa: 'سرویس شما حذف شد',
+      titleEn: 'Your hosting service has been removed',
+      bodyFa: 'این سرویس دیگر فعال نیست.',
+      bodyEn: 'This service is no longer active.',
+    },
+  }[op]
+  await notify(service.userId, service.id, `${op.toLowerCase()}:${now.getTime()}`, {
+    titleFa: statusCopy.titleFa,
+    titleEn: statusCopy.titleEn,
+    bodyFa: `«${service.label}»: ${statusCopy.bodyFa}${detail ? ` ${detail}` : ''}`,
+    bodyEn: `“${service.label}”: ${statusCopy.bodyEn}`,
+  })
   return { id: service.id, status: rule.to }
 }
 

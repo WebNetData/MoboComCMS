@@ -53,6 +53,8 @@ import { productFileAccess } from '@/modules/store/server/product-files'
 import ProductDownloads from '@/components/store/ProductDownloads'
 import { publishedPageLinks } from '@/modules/site/server/public-pages'
 import { resolveCanonicalAliasSlug } from '@/modules/content/server/canonical-alias'
+import { itemPath } from '@/modules/content/domain/items'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 import PurchasePromise from '@/components/store/PurchasePromise'
 import { preorderIssue, readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { independentAccountsAllowed } from '@/modules/store/domain/account-lines'
@@ -79,15 +81,20 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   const isFa = locale === 'fa'
   const name = isFa ? product.name : product.nameEn || product.name
   const raw = isFa ? product.description : product.descriptionEn || product.description
-  const display = hasPublicOffer(product)
-    ? publicProductOffer(product, (await getStoreSettings()).ordersPaused) : undefined
+  const noIndex = !!product.audienceGroups || product.access !== 'PUBLIC'
+  const [settings, alternates] = await Promise.all([
+    hasPublicOffer(product) ? getStoreSettings() : undefined,
+    catalogItemAlternates({ type: 'product', id: product.id }, itemPath('product', product), !noIndex),
+  ])
+  const display = settings ? publicProductOffer(product, settings.ordersPaused) : undefined
   return pageMeta({
     title: product.seoTitle || name,
     description: product.seoDescription || product.shortDescription.slice(0, 160) || richTextToPlain(raw, 160) || (display?.available && display.unitMinor > 0n ? `${name} · ${formatAmount(minorToNumber(display.unitMinor, display.currency), display.currency, isFa ? 'fa-IR' : 'en-US')}` : name),
-    path: `/products/${product.slug}`,
+    path: alternates.canonical,
+    languagePaths: alternates.languages,
     image: product.image || undefined,
     type: 'product',
-    noIndex: !!product.audienceGroups || product.access !== 'PUBLIC',
+    noIndex,
     locale,
     keywords: [name, isFa ? 'خرید' : 'buy', product.brand?.name || '', product.category?.name || ''].filter(Boolean),
   })

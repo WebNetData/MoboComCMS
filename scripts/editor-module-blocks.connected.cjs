@@ -86,6 +86,34 @@ async function main() { try {
   html = (await response.json()).html; assert.ok(html.includes('&lt;script&gt;unsafe&lt;/script&gt;')); assert.ok(!html.includes('<script>'))
   response = await api.POST_preview(req({ action: 'items', type: 'cinema.titleGrid', query: stamp, ids: [title.id, draft.id, future.id] }), ctx('pages', page.id))
   let choices = await response.json(); assert.equal(response.status, 200); assert.deepEqual(choices.selected.map(item => item.id), [title.id]); assert.ok(choices.items.some(item => item.id === title.id)); assert.ok(!JSON.stringify(choices).includes('PRIVATE_'))
+  const related = 'writinglinks' + stamp
+  const targetPage = await own('page', { slug: related, title: related, status: 'PUBLISHED' })
+  const privatePage = await own('page', { slug: related + '-draft', title: related + ' Draft', status: 'DRAFT' })
+  const visibleStory = await own('post', { slug: related + '-story', title: related + ' Story', publishedAt: new Date(Date.now() - 1000) })
+  const privateStory = await own('post', { slug: related + '-members', title: related + ' Members', access: 'MEMBERS', publishedAt: new Date(Date.now() - 1000) })
+  await prisma.post.update({ where: { id: post.id }, data: { title: related + ' Current' } })
+  const lookup = (entity = 'posts', origin, query = related) =>
+    api.POST_preview(req({ action: 'journal-links', query }, 'POST', origin), ctx(entity, entity === 'posts' ? post.id : page.id))
+  assert.equal((await lookup('pages')).status, 404)
+  assert.equal((await lookup('posts', 'https://other.invalid')).status, 403)
+  assert.equal((await lookup('posts', undefined, 'x'.repeat(101))).status, 422)
+  const manager = viewer
+  viewer = { ...actor, roleId: 5, permissions: ['journal.author'], id: actor.id + 1000 }
+  assert.equal((await lookup()).status, 404)
+  viewer = { ...viewer, id: actor.id }
+  const suggestedLinks = await lookup()
+  assert.equal(suggestedLinks.status, 200, await suggestedLinks.clone().text())
+  assert.equal(suggestedLinks.headers.get('cache-control'), 'private, no-store')
+  const { links } = await suggestedLinks.json()
+  assert.deepEqual(links.map(link => link.title).sort(), [targetPage.title, visibleStory.title].sort())
+  assert.ok(links.every(link => link.href.startsWith('/') && !link.href.startsWith('//')))
+  assert.ok(!JSON.stringify(links).includes(privateStory.title) && !JSON.stringify(links).includes(privatePage.title))
+  states.journal = false
+  assert.equal((await lookup()).status, 404)
+  states.journal = true
+  await prisma.post.update({ where: { id: post.id }, data: { title: post.title } })
+  viewer = manager
+  console.log('Journal writing links: guard, ownership, same origin, published targets, current exclusion, and module off passed')
   // Repeated grids share one bounded owner query, and every public read rechecks current publication.
   const beforeReads = reads.cinemaTitle || 0
   await publicDocumentHtml(doc(...Array.from({ length: 10 }, () => block('cinema.titleGrid', { source: 'selected', items: [{ id: title.id }] }))), await editor.activeEditorRegistry())

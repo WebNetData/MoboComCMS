@@ -11,7 +11,10 @@
   "capabilities": ["settings"],
   "settings": [
     { "key": "languages", "label": "زبان‌های نسخه‌های مستقل", "labelEn": "Edition languages", "type": "text", "public": true, "default": "inherit" },
-    { "key": "auto_drafts", "label": "تهیهٔ خودکار پیش‌نویس رایگان در زمان باز بودن مدیریت", "labelEn": "Prepare free drafts while Admin is open", "type": "boolean", "default": false }
+    { "key": "auto_drafts", "label": "تهیهٔ خودکار پیش‌نویس رایگان در زمان باز بودن مدیریت", "labelEn": "Prepare free drafts while Admin is open", "type": "boolean", "default": false },
+    { "key": "background_drafts", "label": "ترجمهٔ رایگان برگه‌ها و مقاله‌ها در پس‌زمینه", "labelEn": "Prepare free page and article drafts in the background", "description": "مدیر کامل می‌تواند پیش‌نویس ترجمهٔ محتوای عمومی بلوکی و HTML سازگار را حتی هنگام بسته بودن مدیریت آماده کند. انتشار به بازبینی نیاز دارد.", "descriptionEn": "A full administrator can enable background drafts for public block-editor and supported HTML content. Publication requires review.", "type": "boolean", "default": false },
+    { "key": "background_catalog_drafts", "label": "ترجمهٔ رایگان کاتالوگ در پس‌زمینه", "labelEn": "Prepare free catalog drafts in the background", "description": "پس از فعال‌سازی توسط مدیر کامل، عنوان و خلاصهٔ اقلام عمومی حتی با بسته بودن مدیریت برای بازبینی ترجمه می‌شوند.", "descriptionEn": "A full administrator can enable background translation of public catalog titles and summaries for review.", "type": "boolean", "default": false },
+    { "key": "background_form_drafts", "label": "ترجمهٔ رایگان فرم‌های عمومی در پس‌زمینه", "labelEn": "Prepare free public form drafts in the background", "description": "با فعال‌سازی مدیر کامل، متن فرم‌های عمومی منتشرشده با پنل بسته هم برای بازبینی آماده می‌شود.", "descriptionEn": "A full administrator can enable translation drafts for published public forms while Admin is closed.", "type": "boolean", "default": false }
   ],
   "defaultEnabled": true,
   "requiresCore": "^1.0.0"

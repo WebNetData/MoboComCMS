@@ -1,7 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { decryptPanelCredential, encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import {
-  HOSTING_DRIVERS, HOSTING_KINDS, HostingError, cyclesFor, kindMeta, kindsOf, monthlyEquivalent, normalizeProduct, normalizeProvider, savingPercent,
+  HOSTING_DRIVERS, HOSTING_KINDS, HostingError, kindMeta, kindsOf, monthlyEquivalent, normalizeProduct, normalizeProvider, publicHostingPrices, savingPercent,
   type HostingGroup, type PublicHostingProduct,
 } from '@/modules/hosting/domain/catalog'
 import { hostingDriver, hasHostingDriver } from '@/modules/hosting/server/drivers/registry'
@@ -100,7 +100,7 @@ export async function saveHostingProduct(raw: Record<string, unknown>) {
   const { id, prices, features, ...fields } = input
   const data = { ...fields, features: JSON.stringify(features) }
   try {
-    return await db.$transaction(async (tx) => {
+    const product = await db.$transaction(async (tx) => {
       const product = id
         ? await tx.hostingProduct.update({ where: { id }, data, select: { id: true } })
         : await tx.hostingProduct.create({ data, select: { id: true } })
@@ -109,6 +109,8 @@ export async function saveHostingProduct(raw: Record<string, unknown>) {
       if (prices.length) await tx.hostingPrice.createMany({ data: prices.map((price) => ({ ...price, productId: product.id })) })
       return product
     })
+    await (await import('@/modules/search/server/search')).reindexItem({ type: 'hosting-plan', id: product.id })
+    return product
   } catch (error) {
     if (unique(error)) throw new HostingError('این نامک برای محصول دیگری است')
     if ((error as { code?: string })?.code === 'P2025') throw new HostingError('محصول پیدا نشد')
@@ -118,6 +120,7 @@ export async function saveHostingProduct(raw: Record<string, unknown>) {
 
 export async function deleteHostingProduct(id: number) {
   const removed = await db.hostingProduct.deleteMany({ where: { id } })
+  if (removed.count) await (await import('@/modules/search/server/search')).reindexItem({ type: 'hosting-plan', id })
   return removed.count > 0
 }
 
@@ -136,10 +139,7 @@ export async function publicHostingCatalog(group: HostingGroup): Promise<PublicH
   return products
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
     .map((product) => {
-      const allowed = cyclesFor(product.kind)
-      const prices = product.prices
-        .filter((price) => price.currency === product.currency && allowed.includes(price.cycle as never))
-        .sort((a, b) => allowed.indexOf(a.cycle as never) - allowed.indexOf(b.cycle as never))
+      const prices = publicHostingPrices(product)
       return {
         id: product.id, slug: product.slug, name: product.name, tagline: product.tagline, description: product.description,
         kind: product.kind, kindLabel: kindMeta(product.kind)?.label || product.kind,

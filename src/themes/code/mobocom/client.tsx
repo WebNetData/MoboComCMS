@@ -4,7 +4,7 @@ import Link from '@/platform/routing/Link'
 import { usePathname } from '@/platform/routing/navigation'
 import { localizeMenu, ThemeNavigationBranch, ThemeNavigationIcon, type PublicMenuLink } from '@/themes/sdk/client'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { DefaultThemeFooter, ThemeLangControls, ThemePluginOutlet, ThemeSiteSearch, ThemeWordmark, themeSignOut, useThemeI18n, useThemeSession, useThemeSite } from '@/themes/sdk/client'
+import { DefaultThemeFooter, ThemeLangControls, ThemePluginOutlet, ThemeSiteSearch, ThemeWordmark, themeSignOut, useThemeI18n, useThemeMenuLocale, useThemeSession, useThemeSite } from '@/themes/sdk/client'
 import type { ThemeClientModule, ThemeFooterProps, ThemeHeaderProps } from '@/themes/types'
 import Icon from './icons'
 
@@ -127,6 +127,7 @@ function AccountMenu({ L }: { L: (fa: string, en: string) => string }) {
 function MobocomHeader({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
   const { data: session } = useThemeSession()
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const site = useThemeSite()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -138,9 +139,9 @@ function MobocomHeader({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
   const closeDrawer = useCallback(() => { setOpen(false); menuButton.current?.focus({ preventScroll: true }) }, [])
   const L = (fa: string, en: string) => site.copy?.[en]?.[locale] || (locale === 'fa' ? fa : en)
   const links = useMemo(() => {
-    const items: PublicMenuLink[] = [...localizeMenu(site.navigation, locale), ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: locale === 'fa' ? page.title : page.titleEn || page.title }))]
+    const items: PublicMenuLink[] = [...localizeMenu(site.navigation, menuLocale), ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: locale === 'fa' ? page.title : page.titleEn || page.title }))]
     return items.filter((item, index) => !!item.id || items.findIndex(other => other.href === item.href) === index)
-  }, [locale, navPages, site.navigation])
+  }, [locale, menuLocale, navPages, site.navigation])
   const isOn = (href: string) => !href.includes('#') && (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`))
   useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => {

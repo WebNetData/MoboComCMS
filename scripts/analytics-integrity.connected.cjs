@@ -26,7 +26,7 @@ const db=new Proxy(prisma,{get(target,key){
 }});
 const mocks={
  '@/platform/database/prisma':{db},'@/extensions/server/modules':{isModuleEnabled:async()=>enabled},
- '@/shared/time/day':{tehranDay:date=>date?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(date):day,lastDays:(count,end=new Date())=>Array.from({length:count},(_,i)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(end.getTime()-(count-i-1)*86400000)))},'@/platform/config/env':{authSecret:()=>`fixture-only-${seed}`},
+ '@/shared/time/day':{tehranDay:()=>day},'@/platform/config/env':{authSecret:()=>`fixture-only-${seed}`},
  '@/platform/http/rate-limit':{clientIp:headers=>headers.get('x-forwarded-for')||'127.0.0.1',rateLimitHit:()=>({ok:true})},
  '@/platform/observability/logger':{logEvent:(...args)=>logs.push(args)},
  '@/modules/identity/server/admin-guard':{},'@/modules/analytics/server/dashboard':{},
@@ -81,6 +81,9 @@ async function main(){
  assert.equal(await prisma.analyticsVisitor.count({where:{day}}),1);
  assert.equal((await prisma.analyticsDimension.findUniqueOrThrow({where:{day_dim_value:{day,dim:'device',value:'desktop'}}})).count,10);
  assert.equal((await prisma.analyticsDimension.findUniqueOrThrow({where:{day_dim_value:{day,dim:'landing',value:input.path.slice(0,120)}}})).count,1);
+ const trackedHours=await prisma.analyticsDimension.findMany({where:{day,dim:'pageview-hour'}});
+ assert.equal(trackedHours.reduce((sum,row)=>sum+row.count,0),24,'each pageview increments an hourly aggregate once');
+ assert(trackedHours.every(row=>/^(0[0-9]|1[0-9]|2[0-3])$/.test(row.value)),'hour buckets contain no visitor identifiers');
  const first=await prisma.analyticsVisitor.findFirstOrThrow({where:{day}});assert.match(first.hash,/^[a-f0-9]{20}$/);
  assert.equal(nativeErrors.length,0,'ordinary duplicate visits never emit database constraint errors');
  const secondHeaders=new Headers(headers);secondHeaders.set('x-forwarded-for','192.0.2.11');
@@ -112,6 +115,18 @@ async function main(){
  await collect.recordSearch('matching query',2);
  assert.equal((await prisma.analyticsDimension.findUniqueOrThrow({where:{day_dim_value:{day,dim:'search',value:'matching query'}}})).count,1);
  assert.equal(await prisma.analyticsDimension.count({where:{day,dim:'search-empty',value:'matching query'}}),0);
+ nextDay('scoped-search');
+ await Promise.all(Array.from({length:8},()=>collect.recordSearch('same term',0,{query:'same term',type:'product',locale:'fa'})));
+ await collect.recordSearch('same term',2,{query:'same term',type:'post',locale:'es'});
+ await collect.recordSearch('same term',4,{query:'same term',type:'post',locale:'es'});
+ for(const [dim,count] of [['search-demand:fa:product:empty',8],['search-demand:es:post:few',1],['search-demand:es:post:enough',1]]) {
+  assert.equal((await prisma.analyticsDimension.findUniqueOrThrow({where:{day_dim_value:{day,dim,value:'same term'}}})).count,count);
+ }
+ nextDay('sensitive-search');
+ await collect.recordSearch('private example invalid',0,{query:'private@example.invalid',type:'product',locale:'fa'});
+ await collect.recordSearch('0912 123 4567',0,{query:'0912-123-4567',type:'product',locale:'fa'});
+ await collect.recordSearch('https example invalid',0,{query:'https://example.invalid',type:'product',locale:'fa'});
+ await empty();
  nextDay('search-failure');faultAt=2;await assert.doesNotReject(collect.recordSearch('private search canary',0));faultAt=0;await empty();
  assert.equal(logs.length,1,'best-effort search observes transaction failure without an unhandled rejection');
  assert.equal(JSON.stringify(logs).includes('private search canary'),false);
@@ -137,6 +152,70 @@ async function main(){
  const after=await dashboard(7)
  assert.equal(after.storeFunnel.cartEvents-before.storeFunnel.cartEvents,7,'dashboard sums stage events across two Tehran days')
  assert.equal(after.storeFunnel.paidInvoices-before.storeFunnel.paidInvoices,1,'Store paid invoices use paidAt in range and exclude non-Store and counter-sale invoices')
+
+ const loadReport=require('./connected-source-loader.cjs')({'@prisma/client':{Prisma},'@/platform/database/prisma':{db:prisma}});
+ const {dashboardPerformance}=loadReport('src/modules/analytics/server/dashboard-performance.ts');
+ const reportDay='2098-01-22',reportPrevious='2098-01-21',reportWeek='2098-01-15';
+ const reportDays=[reportDay,reportPrevious,reportWeek];
+ const reportAt=new Date(`${reportDay}T11:40:00+03:30`);
+ assert.equal(await prisma.analyticsDaily.count({where:{day:{in:reportDays}}}),0,'fixture calendar must be empty');
+ assert.equal(await prisma.analyticsDimension.count({where:{day:{in:reportDays}}}),0,'fixture hourly counters must be empty');
+ days.push(...reportDays);
+ await prisma.analyticsDaily.createMany({data:[
+  {day:reportDay,path:'*',views:21},
+  {day:reportPrevious,path:'*',views:50},
+  {day:reportWeek,path:'*',views:60},
+ ]});
+ await prisma.analyticsDimension.createMany({data:[
+  {day:reportDay,dim:'pageview-hour',value:'10',count:20},
+  {day:reportDay,dim:'pageview-hour',value:'11',count:1},
+  {day:reportPrevious,dim:'pageview-hour',value:'10',count:9},
+  {day:reportWeek,dim:'pageview-hour',value:'03',count:14},
+  {day:reportWeek,dim:'pageview-hour',value:'05',count:14},
+  {day:reportWeek,dim:'pageview-hour',value:'08',count:12},
+  {day:reportWeek,dim:'pageview-hour',value:'09',count:8},
+  {day:reportWeek,dim:'pageview-hour',value:'12',count:12},
+ ]});
+ const beforeComparison=await dashboardPerformance(reportAt);
+ const counterMoved=await prisma.invoice.updateMany({
+  where:{orderId:counter.id,number:`${seed}-counter-sale`},
+  data:{paidAt:new Date(`${reportPrevious}T09:00:00+03:30`)},
+ });
+ assert.equal(counterMoved.count,1);
+ for(const [suffix,calendarDay,time,status,kind,currency] of [
+  ['today-start',reportDay,'00:00:00','PAID'],['today-last',reportDay,'10:59:59','PAID'],
+  ['today-cutoff',reportDay,'11:00:00','PAID'],['today-unpaid',reportDay,'10:15:00','UNPAID'],
+  ['yesterday',reportPrevious,'08:00:00','PAID'],['last-week-late',reportWeek,'12:00:00','PAID'],
+  ['wallet-irr',reportPrevious,'09:00:00','PAID','WALLET_TOPUP','IRR'],
+  ['wallet-usd',reportPrevious,'09:00:00','PAID','WALLET_TOPUP','USD'],
+  ['wallet-eur',reportPrevious,'09:00:00','PAID','WALLET_TOPUP','EUR'],
+  ['wallet-refunded',reportPrevious,'09:00:00','REFUNDED','WALLET_TOPUP','IRR'],
+ ]){
+  const row=await prisma.invoice.create({data:{number:`${seed}-comparison-${suffix}`,userId:buyer.id,status,kind,currency,paidAt:new Date(`${calendarDay}T${time}+03:30`),createdAt:createdOld}});
+  dashboardInvoices.push(row.id);
+ }
+ const comparison=await dashboardPerformance(reportAt);
+ assert.equal(comparison.elapsedHours,11);
+ assert.deepEqual(comparison.today,{day:reportDay,pageviews:20,paidInvoices:beforeComparison.today.paidInvoices+2});
+ assert.deepEqual(comparison.yesterday,{day:reportPrevious,pageviews:null,paidInvoices:beforeComparison.yesterday.paidInvoices+5});
+ assert.deepEqual(comparison.lastWeek,{day:reportWeek,pageviews:48,paidInvoices:beforeComparison.lastWeek.paidInvoices});
+ assert.deepEqual(comparison.breakdowns.yesterday,{
+  pageviewHours:null,invoiceChannels:[{key:'walletTopup',today:0,previous:3},{key:'counter',today:0,previous:1}],
+ });
+ assert.deepEqual(comparison.breakdowns.lastWeek,{
+  pageviewHours:[{key:3,today:0,previous:14},{key:5,today:0,previous:14},{key:8,today:0,previous:12}],
+  invoiceChannels:[],
+ });
+ const noDecline=await dashboardPerformance(new Date(`${reportPrevious}T11:40:00+03:30`));
+ assert.deepEqual(noDecline.breakdowns.yesterday,{pageviewHours:null,invoiceChannels:[]});
+ const zeroWeek=await dashboardPerformance(new Date(`${reportDay}T03:40:00+03:30`));
+ assert.equal(zeroWeek.lastWeek.pageviews,0);
+ assert.deepEqual(zeroWeek.breakdowns.lastWeek,{pageviewHours:[],invoiceChannels:[]});
+ const midnight=await dashboardPerformance(new Date(`${reportDay}T00:59:59+03:30`));
+ assert.equal(midnight.elapsedHours,0);
+ assert.deepEqual(midnight.today,{day:reportDay,pageviews:null,paidInvoices:null});
+ assert.deepEqual(midnight.breakdowns.yesterday,{pageviewHours:null,invoiceChannels:[]});
+ console.log('Admin performance: aligned Tehran windows, paid-at cutoff, ranked hourly declines, invoice channels, zero and incomplete coverage passed');
  console.log('Analytics integrity: concurrent views/one visitor, historical counts, daily hash rotation, zero duplicate DB errors, all-or-nothing failure/retry, search counters and actual HTTP handler passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{

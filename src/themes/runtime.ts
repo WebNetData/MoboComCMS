@@ -5,9 +5,13 @@ export function resolveSectionTheme(site: Pick<SiteConfig, 'sectionThemes'>, sec
   return bundledThemeCatalog.find(entry => entry.scope === 'section' && entry.section === section && entry.theme.id === site.sectionThemes?.[section])?.theme
 }
 
+export function findUnifiedTheme(site: Pick<SiteConfig, 'themes'>, id: string | null) {
+  if (!id || isSectionThemeId(id)) return undefined
+  return [...bundledThemes, ...site.themes].find(theme => theme.id === id)
+}
+
 export function resolveUnifiedTheme(site: SiteConfig) {
-  if (isSectionThemeId(site.themeId)) return bundledThemes[0]
-  return [...bundledThemes, ...site.themes].find(theme => theme.id === site.themeId) ?? bundledThemes[0]
+  return findUnifiedTheme(site, site.themeId) ?? bundledThemes[0]
 }
 
 export function resolveCodeThemeId(site: SiteConfig) {

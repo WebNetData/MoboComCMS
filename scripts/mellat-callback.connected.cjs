@@ -40,7 +40,7 @@ const orderIdFor = (number, suffix) => {
   return `${digits}${String(suffix).padStart(6, '0').slice(-6)}`
 }
 let sequence = 0
-async function fixture({ stock = null, status = 'UNPAID' } = {}) {
+async function fixture({ stock = null, status = 'UNPAID', meta = '{}' } = {}) {
   const n = ++sequence
   const user = await prisma.user.create({ data: { email: `${seed}-${n}@example.invalid`, passwordHash: 'test-only', smsAlerts: false, emailAlerts: false, pushAlerts: false } })
   users.push(user.id)
@@ -51,7 +51,7 @@ async function fixture({ stock = null, status = 'UNPAID' } = {}) {
     products.push(product.id)
   }
   const gateway = await prisma.gateway.create({ data: { name: `${seed}-${n}`, provider: 'MELLAT', apiKey: 'TEST_TERMINAL', accountUser: 'TEST_USER', secretKey: 'TEST_PASSWORD', fiat: 'IRT', currencies: 'IRT', active: true } })
-  const order = await prisma.order.create({ data: { userId: user.id, ...(product ? { productId: product.id } : {}), totalAmount: 12_345, totalMinor: 12_345n, currency: 'IRT', provider: 'MELLAT', gatewayId: gateway.id, status: 'PENDING', idempotencyKey: `${seed}-${n}` } })
+  const order = await prisma.order.create({ data: { userId: user.id, ...(product ? { productId: product.id } : {}), totalAmount: 12_345, totalMinor: 12_345n, currency: 'IRT', provider: 'MELLAT', gatewayId: gateway.id, status: 'PENDING', idempotencyKey: `${seed}-${n}`, meta } })
   orders.push(order.id)
   const number = `${Date.now()}${String(n).padStart(3, '0')}`
   const refId = `MC${String(n).padStart(10, '0')}`
@@ -110,8 +110,12 @@ async function main() {
     assert.deepEqual(methodNames(), [])
     let result = await statuses(row)
     assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.wallet.balanceMinor / 10n], ['UNPAID', 'PENDING', 0, 900_000n])
-    const cancel = await fixture()
-    await post(cancel, { ResCode: '17' })
+    const cancel = await fixture({ meta: '{"checkoutResultLocale":"en"}' })
+    const cancelled = new URL(await post(cancel, { ResCode: '17', locale: 'fa' }))
+    assert.equal(cancelled.pathname, '/payment/result')
+    assert.equal(cancelled.searchParams.get('order'), String(cancel.order.id))
+    assert.equal(cancelled.searchParams.get('locale'), 'en')
+    assert.equal(cancelled.searchParams.get('failed'), '1')
     assert.deepEqual(methodNames(), [])
     result = await statuses(cancel)
     assert.deepEqual([result.invoice.status, result.order.status, result.payments.length], ['UNPAID', 'PENDING', 0])
@@ -119,9 +123,10 @@ async function main() {
 
   // Both form encodings recover the dropped verification response and settle the invoice's own amount.
   for (const multipart of [false, true]) {
-    const row = await fixture()
+    const row = await fixture({ meta: multipart ? '{"checkoutResultLocale":"en"}' : '{}' })
     resetCalls(); script({ network: true }, '0', '0')
-    await post(row, { Amount: '1' }, multipart)
+    const destination = new URL(await post(row, { Amount: '1', locale: multipart ? 'fa' : 'en' }, multipart))
+    assert.equal(destination.searchParams.get('locale'), multipart ? 'en' : null)
     let result = await statuses(row)
     assert.deepEqual(methodNames(), ['bpVerifyRequest', 'bpInquiryRequest', 'bpSettleRequest'])
     assert.deepEqual([result.invoice.status, result.order.status, result.payments.length, result.payments[0]?.amountMinor, result.wallet.balanceMinor / 10n, result.inbox?.status], ['PAID', 'PAID', 1, 12_345n, 900_000n, 'DONE'])

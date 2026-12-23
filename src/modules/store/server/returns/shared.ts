@@ -40,11 +40,11 @@ export function ledger(order: LoadedOrder) {
   return { refunded, remaining: order.totalMinor - refunded, lines, itemsMinor, discountMinor: minorOf(meta.discountMinor) }
 }
 
-export async function notifyCustomer(row: { id: number; number: string; orderId: number; userId: number | null }, status: string, title: string, body: string) {
+export async function notifyCustomer(row: { id: number; number: string; orderId: number; userId: number | null }, status: string, titleFa: string, bodyFa: string, bodyEn: string) {
   // A guest bought at the counter has no account to notify; their durable return record stays linked to the original order.
   if (!row.userId) return
   await createInboxEvent({
     userId: row.userId, kind: 'ORDER_REFUND', dedupeKey: `return:${row.id}:${status}`,
-    titleEn: `Request ${row.number}: ${status.toLowerCase()}`, titleFa: title, bodyEn: body, bodyFa: body, href: `/dashboard/orders/${row.orderId}`,
+    titleEn: `Request ${row.number}: ${status.toLowerCase()}`, titleFa, bodyEn, bodyFa, href: `/dashboard/orders/${row.orderId}`,
   }).catch(() => {})
 }

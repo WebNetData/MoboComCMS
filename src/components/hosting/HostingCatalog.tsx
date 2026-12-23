@@ -37,13 +37,14 @@ function specs(product: PublicHostingProduct): { icon: string; label: string; va
  * The public catalogue of one page: kind tabs, a billing-cycle switch that shows the saving, plan cards, and for
  * hourly cloud an estimate for the hours a customer expects to use.
  */
-export default function HostingCatalog({ products, gateways, signedIn, minHours, surface = 'public' }: { surface?: CheckoutSurface; products: PublicHostingProduct[]; gateways: CheckoutGatewayChoice[]; signedIn: boolean; minHours: number }) {
+export default function HostingCatalog({ products, gateways, signedIn, minHours, surface = 'public', selectedPlan }: { surface?: CheckoutSurface; products: PublicHostingProduct[]; gateways: CheckoutGatewayChoice[]; signedIn: boolean; minHours: number; selectedPlan?: PublicHostingProduct }) {
   const [ordering, setOrdering] = useState<PublicHostingProduct | null>(null)
   const kinds = useMemo(() => HOSTING_KINDS.filter((kind) => products.some((product) => product.kind === kind.id)), [products])
-  const [kind, setKind] = useState<string>(kinds[0]?.id || '')
+  const [kind, setKind] = useState<string>(selectedPlan?.kind ?? kinds[0]?.id ?? '')
   const shown = products.filter((product) => product.kind === kind)
   const cycles = HOSTING_CYCLES.filter((cycle) => shown.some((product) => product.prices.some((price) => price.cycle === cycle.id)))
-  const [picked, setPicked] = useState<string>('MONTH')
+  const [picked, setPicked] = useState<string>(() => selectedPlan?.prices.some(price => price.cycle === 'MONTH')
+    ? 'MONTH' : selectedPlan?.prices[0]?.cycle ?? 'MONTH')
   const cycle = cycles.find((item) => item.id === picked) || cycles.find((item) => item.id === 'MONTH') || cycles[0]
   const [hours, setHours] = useState(HOURS_PER_MONTH)
   const bestSaving = (id: string) => Math.max(0, ...shown.map((product) => product.prices.find((price) => price.cycle === id)?.saving || 0))
@@ -79,7 +80,7 @@ export default function HostingCatalog({ products, gateways, signedIn, minHours,
     <div className="hx-grid" key={`${kind}-${cycle?.id}`}>
       {shown.map((product, index) => {
         const price = product.prices.find((item) => item.cycle === cycle?.id)
-        return <article key={product.id} className={`hx-plan${product.featured ? ' is-featured' : ''}${price ? '' : ' is-muted'}`} style={{ ['--i' as string]: index }}>
+        return <article id={`plan-${product.slug}`} key={product.id} className={`hx-plan${product.featured ? ' is-featured' : ''}${price ? '' : ' is-muted'}`} style={{ ['--i' as string]: index }}>
           {product.featured && <span className="hx-ribbon">پیشنهاد ما</span>}
           <header>
             <span className="hx-plan-kind">{product.kindLabel}</span>

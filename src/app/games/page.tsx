@@ -2,6 +2,7 @@ import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import type { ReactNode } from 'react'
 import { requireModule } from '@/extensions/server/modules'
 import { gameGenres } from '@/modules/media/server/games-portal'
@@ -58,6 +59,7 @@ export default async function GamesHomePage() {
   }
   return (
     <MediaShell section="games" composition={{ section: 'games', artwork: slides[0] ? { src: slides[0].backdrop || slides[0].cover, title: slides[0].title, href: `/games/${slides[0].slug}` } : undefined }}>
+      <CollectionPageMarkup path="/games" name={fa ? 'بازی' : 'Games'} />
       <h1 className="sr-only">{fa ? 'بازی' : 'Games'}</h1>
       <GameHero slides={slides} />
       <nav className="container" aria-label="سازندگان و ناشران بازی"><Link className="btn btn-ghost" href="/studios">{fa ? 'سازندگان و ناشران بازی و نرم‌افزار ←' : 'Developers and publishers →'}</Link></nav>

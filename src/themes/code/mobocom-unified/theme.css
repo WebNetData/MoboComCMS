@@ -82,7 +82,7 @@ html[data-design="mobocom-unified"] {
 
 .m9-home { padding-block: 38px 6px; }
 .m9-home p { line-height: 1.85; }
-.m9-hero-block, .m9-section { margin-block-end: clamp(35px, 5vw, 65px); scroll-margin-block-start: 100px; }
+.m9-hero-block, .m9-section { margin-block-end: calc(clamp(35px, 5vw, 65px) * var(--site-section-spacing, 1)); scroll-margin-block-start: 100px; }
 .m9-hero {
   position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
   align-items: center; gap: 28px; padding: 46px 46px 58px; overflow: hidden;

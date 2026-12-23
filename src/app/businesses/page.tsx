@@ -6,12 +6,19 @@ import { businessCategoryNames, businessDirectory, businessRequestPolicy } from 
 import { BusinessDirectoryHero, BusinessDirectoryCard } from '@/components/businesses/BusinessDirectoryView'
 import { businessKinds } from '@/components/businesses/labels'
 import Icon from '@/components/site/Icon'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
+import { pageMeta } from '@/modules/site/server/seo'
 import styles from '@/components/businesses/BusinessExperience.module.css'
 import { getViewer } from '@/modules/membership/server/membership'
 import BusinessRequestForm from '@/components/businesses/BusinessRequestForm'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'تجربهٔ خرید و کسب‌وکارها | موبوکام', alternates: { canonical: '/businesses' }, description: 'تجربهٔ کاربران از فروشگاه‌های بیرونی، فروشندگان موبوکام و خرید از فروشگاه سایت؛ امتیازها، نظرات و پاسخ کسب‌وکارها.' }
+const title = 'تجربهٔ خرید و کسب‌وکارها | موبوکام'
+const description = 'تجربهٔ کاربران از فروشگاه‌های بیرونی، فروشندگان موبوکام و خرید از فروشگاه سایت؛ امتیازها، نظرات و پاسخ کسب‌وکارها.'
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta({ title, description, path: '/businesses', locale: await getServerLocale() })
+}
 export default async function BusinessDirectoryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireModule('businesses')
   const fa = (await getServerLocale()) === 'fa'
@@ -19,6 +26,7 @@ export default async function BusinessDirectoryPage({ searchParams }: { searchPa
   const query = (page: number) => '/businesses?' + new URLSearchParams({ q: data.q, category: data.category, kind: data.kind, page: String(page) }).toString()
   const filtered = !!(data.q || data.category || data.kind)
   return <main className={styles.page} data-testid="business-directory">
+    <CollectionPageMarkup path="/businesses" name={title} description={description} />
     <nav className={styles.topNav} aria-label="تجربهٔ خرید"><span><Icon name="bag" size={18} /> {fa ? 'تجربهٔ خرید موبوکام' : 'MoboCom reviews'}</span><Link href="/businesses/activity"><Icon name="clock" size={16} /> {fa ? 'فعالیت‌ها و درخواست‌های من' : 'My activity and requests'}</Link></nav>
     <BusinessDirectoryHero fa={fa} data={data} suggestions={policy.suggestions} />
     <section className={styles.resultsSection} aria-labelledby="business-results-title" id="business-results">

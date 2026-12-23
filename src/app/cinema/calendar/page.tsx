@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { getServerLocale } from '@/i18n/server'
@@ -7,12 +8,15 @@ import { daysAway, episodeCode, normalizeKind } from '@/modules/cinema/domain/ca
 import MediaShell from '@/components/media/MediaShell'
 import { cinemaNav } from '@/components/media/nav'
 import { sized, srcSet } from '@/shared/media/image'
+import { toPublicPath } from '@/platform/routing/aliases'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = {
-  title: 'تقویم پخش سریال‌ها و اکران فیلم‌ها | Episode and release calendar',
-  description: 'قسمت‌های تازه و پیش روی سریال‌ها و فیلم‌هایی که اکران می‌شوند، به ترتیب روز.',
-  alternates: { canonical: '/cinema/calendar' },
+export function generateMetadata(): Metadata {
+  return {
+    title: 'تقویم پخش سریال‌ها و اکران فیلم‌ها | Episode and release calendar',
+    description: 'قسمت‌های تازه و پیش روی سریال‌ها و فیلم‌هایی که اکران می‌شوند، به ترتیب روز.',
+    alternates: { canonical: toPublicPath('/cinema/calendar') },
+  }
 }
 
 export default async function CinemaCalendarPage({ searchParams }: { searchParams: Promise<{ when?: string; page?: string; kind?: string }> }) {
@@ -57,6 +61,7 @@ export default async function CinemaCalendarPage({ searchParams }: { searchParam
   const pageHref = (page: number) => `${base}when=${calendar.when}${page > 1 ? `&page=${page}` : ''}`
 
   return <MediaShell section="cinema" active="calendar" nav={cinemaNav(fa)} search={{ action: '/cinema/browse', placeholder: fa ? 'جست‌وجوی فیلم و سریال' : 'Search films and series' }}>
+    <CollectionPageMarkup path="/cinema/calendar" name={fa ? 'تقویم پخش سریال‌ها و اکران فیلم‌ها' : 'Episode and release calendar'} />
     <div className="container md-body cn-cal">
       <header className="cn-history-head"><div><span className="md-eyebrow">{films ? (fa ? 'فیلم‌ها' : 'Films') : (fa ? 'سریال‌ها' : 'Series')}</span><h1>{films ? (fa ? 'تقویم اکران فیلم‌ها' : 'Film release calendar') : (fa ? 'تقویم پخش قسمت‌ها' : 'Episode calendar')}</h1><p>{films ? (fa ? 'فیلم‌هایی که به‌زودی اکران می‌شوند و آن‌هایی که تازه آمده‌اند، به ترتیب روز.' : 'Films opening soon and the ones that just arrived, day by day.') : (fa ? 'قسمت‌هایی که به‌زودی پخش می‌شوند و آن‌هایی که تازه آمده‌اند، به ترتیب روز.' : 'Episodes airing soon and the ones that just arrived, day by day.')}</p></div></header>
       <nav className="md-chips cn-cal-tabs" aria-label={fa ? 'نوع تقویم' : 'Calendar kind'}>

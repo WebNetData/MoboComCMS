@@ -91,6 +91,7 @@ export async function PATCH(req: NextRequest, context: Context) {
     switch (action) {
       case 'create': return ok(await writeTranslation(req, at, { action, slug, title, summary }), 201)
       case 'details': return ok(await writeTranslation(req, at, { action, expected: updatedAt, slug, title, summary }))
+      case 'baseline': return ok(await writeTranslation(req, at, { action, expected: updatedAt, sourceVersion }))
       case 'publish':
       case 'withdraw': {
         const row = await writeTranslation(req, at, action === 'publish' ? { action, expected: updatedAt, sourceVersion } : { action, expected: updatedAt })

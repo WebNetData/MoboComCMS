@@ -11,6 +11,10 @@ let failUser = 0
 let expireId = 0
 const deliveries = []
 const reports = []
+const sentScheduledReports = []
+const scheduled = []
+let holdReportReads = false
+const reportReads = new Map()
 let performanceRule
 const subjectKey = { startsWith: stamp + ':' }
 const scopeEvents = ({ args, query }) => query({ ...args, where: { ...args.where, subjectKey } })
@@ -21,7 +25,25 @@ const dataReader = db.$extends({ query: {
   } },
   automationEvent: { findMany: scopeEvents, updateMany: scopeEvents, deleteMany: scopeEvents, count: scopeEvents },
   automationRule: { findMany: ({ args, query }) => query({ ...args, where: { ...args.where, name: stamp } }) },
-  automationRun: { deleteMany: ({ args, query }) => query({ ...args, where: { ...args.where, rule: { name: stamp } } }) },
+  automationRun: {
+    async findFirst({ args, query }) {
+      const result = await query(args)
+      if (holdReportReads && scheduled.some(rule => rule.id === args.where.ruleId)) {
+        const key = args.where.ruleId + ':' + args.where.subjectKey
+        const release = reportReads.get(key)
+        if (release) release()
+        else {
+          let finish
+          const paired = new Promise(resolve => { finish = resolve })
+          reportReads.set(key, finish)
+          const timer = setTimeout(finish, 5000)
+          try { await paired } finally { clearTimeout(timer) }
+        }
+      }
+      return result
+    },
+    deleteMany: ({ args, query }) => query({ ...args, where: { ...args.where, rule: { name: stamp } } }),
+  },
 } })
 const load = require('./connected-source-loader.cjs')({
   '@/modules/notifications/server/telegram': { notifyTelegram: async (target,text) => { reports.push({target,text}); return true } },
@@ -35,7 +57,12 @@ const load = require('./connected-source-loader.cjs')({
     deliveries.push(input)
     if (expireId && input.titleFa === 'stale:one') await db.automationEvent.update({ where: { id: expireId }, data: { leaseExpiresAt: new Date(0) } })
   } },
-  '@/modules/mail/server/mailer': { sendMail: async () => { throw Error('No provider allowed') } },
+  '@/modules/mail/server/mailer': { sendMail: async input => {
+    if (input.to !== 'schedule-fixture@example.invalid') throw Error('No provider allowed')
+    sentScheduledReports.push(input.subject)
+    if (input.subject === 'weekly fixture') throw Error('Simulated lost provider acknowledgement')
+    return { ok: true }
+  } },
   '@/modules/sms/server/sms': { getSmsConfig: async () => ({}), sendSms: async () => { throw Error('No provider allowed') } },
 })
 const { processAutomation, saveRule, previewRule } = load('src/modules/automation/server/engine.ts')
@@ -120,6 +147,26 @@ async function main() {
   await db.user.update({where:{id:owner.id},data:{role:'USER'}})
   await processAutomation(new Date(+clock+86400000))
   assert.equal(reports.length,1)
+  for (const period of ['daily', 'weekly']) {
+    scheduled.push(await saveRule({
+      name: stamp, trigger: 'report.' + period, wait: 9, enabled: true,
+      actions: [{ type: 'email_staff', params: { to: 'schedule-fixture@example.invalid', subject: period + ' fixture', text: 'Synthetic report' } }],
+    }))
+  }
+  const saturday = new Date('2026-12-19T05:30:00Z')
+  holdReportReads = true
+  try { await Promise.all([processAutomation(saturday), processAutomation(saturday)]) } finally { holdReportReads = false }
+  await processAutomation(saturday)
+  assert.deepEqual(sentScheduledReports.sort(), ['daily fixture', 'weekly fixture'])
+  for (const [report, status] of scheduled.map((report, index) => [report, index ? 'FAILED' : 'DONE'])) {
+    const subject = 'site:' + report.trigger + ':2026-12-19'
+    const claim = await db.automationEvent.findUniqueOrThrow({ where: { dedupeKey: 'schedule:' + report.id + ':' + subject } })
+    assert.equal(claim.subjectKey, subject)
+    assert.ok(claim.processedAt)
+    const runs = await db.automationRun.findMany({ where: { ruleId: report.id, subjectKey: subject } })
+    assert.deepEqual(runs.map(row => row.status), [status])
+  }
+  console.log('PostgreSQL schedules: each daily and weekly report claimed once; ambiguous delivery recorded without replay.')
   console.log('PostgreSQL engine: recovered untouched work, quarantined possible effects, fenced later actions, retained CRM receipts.')
 }
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
@@ -128,6 +175,10 @@ main().catch(error => { console.error(error); process.exitCode = 1 }).finally(as
     if (performanceRule) {
       await db.automationEvent.deleteMany({where:{dedupeKey:{startsWith:'performance:'+performanceRule.id+':'}}})
       await db.automationRule.delete({where:{id:performanceRule.id}})
+    }
+    for (const report of scheduled) {
+      await db.automationEvent.deleteMany({ where: { dedupeKey: { startsWith: 'schedule:' + report.id + ':' } } })
+      await db.automationRule.delete({ where: { id: report.id } })
     }
     if (rule) await db.automationRule.delete({ where: { id: rule.id } })
     await db.user.deleteMany({ where: { id: { in: users } } })

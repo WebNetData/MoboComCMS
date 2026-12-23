@@ -6,6 +6,7 @@ const prisma = new PrismaClient(), seed = `sfacet${Date.now()}`
 const state = { reviews: true, indexedAt: new Date().toISOString() }
 const db = new Proxy(prisma, { get: (target, key) => key === 'setting' ? { findUnique: async args => args.where.key === 'search.indexedAt' ? { key: 'search.indexedAt', value: state.indexedAt } : target.setting.findUnique(args), findMany: args => target.setting.findMany(args), upsert: async args => args.where.key === 'search.indexedAt' ? undefined : target.setting.upsert(args) } : typeof target[key] === 'function' ? target[key].bind(target) : target[key] })
 const cache = new Map()
+const searchEvents = []
 function load(file) {
   const full = path.resolve(file.endsWith('.ts') || file.endsWith('.tsx') ? file : fs.existsSync(`${file}.ts`) ? `${file}.ts` : fs.existsSync(`${file}.tsx`) ? `${file}.tsx` : path.join(file, 'index.ts'))
   if (cache.has(full)) return cache.get(full).exports
@@ -15,7 +16,7 @@ function load(file) {
     if (name === '@/platform/database/prisma') return { db }
     if (name === '@/platform/observability/logger') return { logEvent: () => {} }
     if (name === '@/extensions/server/modules') return { isModuleEnabled: async id => id === 'reviews' ? state.reviews : true, getModuleSettings: async () => ({}), getModuleStates: async () => ({}) }
-    if (name === '@/modules/analytics/server/collect') return { recordSearch: async () => {} }
+    if (name === '@/modules/analytics/server/collect') return { recordSearch: async (...args) => { searchEvents.push(args) } }
     if (name === 'react') return { ...require('react'), cache: fn => fn }
     if (name.endsWith('.json')) return JSON.parse(fs.readFileSync(name.startsWith('@/') ? `src/${name.slice(2)}` : path.join(path.dirname(full), name), 'utf8'))
     if (name.startsWith('@/')) return load(`src/${name.slice(2)}`)
@@ -53,6 +54,12 @@ async function main() {
   // ---- no facet: everything, each result with what members think of it
   const all = await find(null)
   assert.deepEqual([names(all), all.total, all.counts, all.facets], [['fine', 'loved', 'old', 'poor', 'product', 'turned', 'unrated', 'vip'], 8, { track: 7, product: 1 }, facetRules.NO_FACETS])
+  assert.equal((await find(null, { type: 'product', log: true })).total, 1)
+  assert.deepEqual(searchEvents, [[seed, 1, { query: seed, type: 'product', locale: 'fa' }]], 'records the selected product scope, not the total across all modules')
+  await find({ rated: 4 }, { type: 'product', log: true })
+  await find(null, { type: 'product', log: true, page: 2 })
+  await find(null, { type: 'product', log: true, suggestion: true })
+  assert.equal(searchEvents.length, 1, 'facets, repeated result pages and autocomplete do not create demand')
   const shown = Object.fromEntries(all.hits.map(hit => [hit.title.replace(`${seed} `, ''), hit.rating]))
   assert.deepEqual([shown.loved, shown.unrated, shown.product], [{ average: 4.6, count: 5 }, null, { average: 4.5, count: 2 }])
 

@@ -8,7 +8,9 @@ global.Date = class extends RealDate { constructor(...args) { super(...(args.len
 const prisma = new PrismaClient(), stamp = `collection-${randomUUID()}`, users = [], roles = [], invoices = [], orders = [], quotes = [], merchantPayments = [], snapshots = new Map()
 const availabilitySetting = 'publicApiEnabled'
 const keys = [availabilitySetting, 'billing.mobocom-pay.v1', 'extension.mobocom-pay.state.v1', 'security.policy.v1']
-const load = require('./connected-source-loader.cjs')({ '@/platform/database/prisma': { db: prisma }, react: { ...require('react'), cache: fn => fn } })
+const sourceLoader = require('./connected-source-loader.cjs')
+const fixtureModules = { '@/platform/database/prisma': { db: prisma }, react: { ...require('react'), cache: fn => fn } }
+const load = sourceLoader(fixtureModules)
 const pay = load('src/modules/billing/server/pay.ts'), policy = load('src/modules/billing/domain/pay-policy.ts'), access = load('src/modules/identity/server/access.ts')
 const operations = load('src/modules/billing/server/pay/transfer-operations.ts')
 const { settleInvoiceManually } = load('src/modules/billing/server/settle.ts')
@@ -51,6 +53,89 @@ async function upload(id, amount, cookie = '') {
   return submitCollectionReceipt(new NextRequest(`https://mobocom.invalid/api/payment/mobocom-pay/collections/${id}/receipt`, { method: 'POST', headers: cookie ? { cookie } : {}, body: form }), id)
 }
 async function prepare(row) { const result = await prepareBaleGateway(gateway.id, row.number); if (!quotes.includes(result.txnId)) quotes.push(result.txnId); return result }
+async function checkBankCapacityAlerts() {
+  const settingsKey = 'extension.operations-monitor.state.v1'
+  const monitorKeys = { OR: [{ key: settingsKey }, { key: { startsWith: 'operations.monitor.' } }] }
+  const originalMonitorSettings = await prisma.setting.findMany({ where: monitorKeys })
+  const originalPayPolicy = JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: keys[1] } })).value)
+  const originalModule = await prisma.setting.findUniqueOrThrow({ where: { key: keys[2] } })
+  const originalClock = now
+  const telegramMessages = []
+  const loadMonitor = sourceLoader({
+    ...fixtureModules,
+    '@/modules/notifications/server/telegram': {
+      telegramConfig: async () => ({ ready: true }),
+      bot: async (method, payload) => {
+        assert.equal(method, 'sendMessage')
+        telegramMessages.push(payload)
+        return { ok: true }
+      },
+    },
+    '@/modules/notifications/server/telegram-locale': { getBotLocale: async () => 'en', botText: (_, english) => english },
+  })
+  const monitoring = loadMonitor('src/modules/notifications/server/operations-monitor.ts')
+  const capacityId = 'mobocom-pay-bank-capacity'
+  const setMonitor = enabled => put(settingsKey, JSON.stringify({ enabled: true, settings: {
+    alerts: true, 'chat-id': '111111111', ...(enabled && { 'pay-capacity-alerts': true }),
+  } }))
+  const setRange = maxAdjustmentRial => put(keys[1], JSON.stringify({
+    ...originalPayPolicy, bale: { ...originalPayPolicy.bale, maxAdjustmentRial },
+  }))
+  const signal = async () => (await monitoring.sampleMonitoring({})).signals.find(item => item.id === capacityId)
+  const messages = () => telegramMessages.filter(item => item.text.includes('MoboCom Pay unique amounts'))
+  try {
+    const latest = await prisma.payBaleCollection.findFirstOrThrow({ orderBy: { createdAt: 'desc' } })
+    now = Math.max(now, +latest.createdAt)
+    const capacity = await pay.payBankCapacityHealth(new Date())
+    assert.ok(capacity.exhausted > 0, 'a blocked allocation also appears in the background sample')
+    assert.deepEqual(Object.keys(capacity).sort(), ['exhausted', 'low', 'sampled'])
+    assert.equal((await signal()).status, 'critical')
+    assert.deepEqual(await pay.payBankCapacityHealth(new Date(now - 8 * 86_400_000)), { sampled: 0, low: 0, exhausted: 0 }, 'future reservations do not enter the sample')
+    const cutoff = +latest.createdAt + 7 * 86_400_000
+    assert.ok((await pay.payBankCapacityHealth(new Date(cutoff))).sampled > 0, 'the seven-day boundary is inclusive')
+    assert.deepEqual(await pay.payBankCapacityHealth(new Date(cutoff + 1)), { sampled: 0, low: 0, exhausted: 0 }, 'older principals do not enter the sample')
+    const plan = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SET LOCAL enable_seqscan = off`
+      return tx.$queryRaw`EXPLAIN (FORMAT JSON)
+        SELECT "principalRial" FROM "PayBaleCollection"
+        WHERE "createdAt" BETWEEN ${new Date(now - 7 * 86_400_000)} AND ${new Date(now)}
+        GROUP BY "principalRial" ORDER BY max("createdAt") DESC, "principalRial" ASC LIMIT 12`
+    })
+    assert.match(JSON.stringify(plan), /PayBaleCollection_createdAt_principalRial_idx/, 'date range has a usable index')
+    await setMonitor(false)
+    await monitoring.runOperationsMonitor()
+    assert.equal(messages().length, 0, 'existing installations require a separate opt-in')
+    assert.equal(await prisma.setting.findUnique({ where: { key: 'operations.monitor.signal.' + capacityId } }), null)
+    await setMonitor(true)
+    await Promise.all([monitoring.runOperationsMonitor(), monitoring.runOperationsMonitor()])
+    assert.equal(messages().length, 1, 'same critical state is delivered once')
+    assert.match(messages()[0].text, /Critical/)
+    assert.doesNotMatch(messages()[0].text, /500000|COLLECTION123|8888888888888888/)
+    await setRange('40')
+    assert.equal((await signal()).status, 'warning', 'overlapping base amounts share reserved slots')
+    await monitoring.runOperationsMonitor()
+    assert.equal(messages().length, 2)
+    assert.match(messages()[1].text, /Warning/)
+    await setRange('100')
+    assert.equal((await signal()).status, 'ok')
+    await monitoring.runOperationsMonitor()
+    assert.equal(messages().length, 3)
+    assert.match(messages()[2].text, /Recovered/)
+    await put(keys[1], JSON.stringify({ ...originalPayPolicy, bale: { ...originalPayPolicy.bale, enabled: false } }))
+    assert.equal((await signal()).status, 'critical', 'automatic gateway still reserves unique amounts when manual mode is off')
+    await put(keys[2], '{"enabled":false,"settings":{}}')
+    assert.equal((await signal()).status, 'disabled')
+    await monitoring.runOperationsMonitor()
+    assert.equal(messages().length, 3)
+    console.log('Bank capacity monitor: current sample, overlap, disabled policy, opt-in, concurrent claim and recovery passed')
+  } finally {
+    now = originalClock
+    await put(keys[1], JSON.stringify(originalPayPolicy))
+    await put(keys[2], originalModule.value)
+    await prisma.setting.deleteMany({ where: monitorKeys })
+    for (const row of originalMonitorSettings) await put(row.key, row.value)
+  }
+}
 async function main() { try {
   const retired = retiredBaleIntake()
   assert.equal(retired.status, 410)
@@ -68,7 +153,10 @@ async function main() { try {
   const recoveryIds=await prisma.payBaleNotice.findMany({where:{bankAccountId:{in:[bank?.id,secondBank?.id].filter(Boolean)}},select:{id:true}});if(recoveryIds.length)await prisma.backgroundJob.deleteMany({where:{kind:'pay.transfer-match',OR:recoveryIds.map(row=>({payload:{contains:row.id}}))}})
   const rows = await prisma.payBaleCollection.findMany({ where: { id: { in: [qa.txnId, qb.txnId, qc.txnId] } } }); assert.equal(new Set(rows.map(row => row.collectedRial.toString())).size, 3)
   await assert.rejects(
-    prisma.bankAccount.update({ where: { id: bank.id }, data: { collectionUse: 'GENERAL' } }),
+    prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('TimeZone', 'Asia/Tehran', true)`
+      await tx.bankAccount.update({ where: { id: bank.id }, data: { collectionUse: 'GENERAL' } })
+    }),
     /bank account purpose has open payments/,
   )
   assert.equal((await prepare(a)).txnId, qa.txnId)
@@ -96,6 +184,7 @@ async function main() { try {
   await prisma.paySmsSource.update({ where: { id: secondSmsSource.id }, data: { templateJson: JSON.stringify(template), version: { increment: 1 } } })
   assert.equal(await pay.baleGatewayReady(undefined, gateway.id), true)
   try { await assert.rejects(prepare(y), error => error.code === 'BALE_POOL_EXHAUSTED') } finally { await prisma.gateway.update({ where: { id: gateway.id }, data: { config: gatewayConfig(bank.id) } }) }
+  await checkBankCapacityAlerts()
   const toman = await invoice(70000, 'IRT'), qt = await prepare(toman); assert.equal((await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: qt.txnId } })).principalRial, 700000n)
   const token = await encode({ secret: process.env.NEXTAUTH_SECRET, token: { uid: String(users[0].id), authAt: Date.now() } })
   const admin = { id: users[0].id, email: users[0].email, req: new NextRequest('https://mobocom.invalid/api/admin/receipts', { headers: { cookie: `next-auth.session-token=${token}; __Secure-next-auth.session-token=${token}`, origin: 'https://mobocom.invalid' } }) }
@@ -185,6 +274,22 @@ async function main() { try {
   await changeBaleCheckout(qm.txnId, rm, 'accept'); await upload(qm.txnId, '۹۰۰۰۰۰')
   const pending = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: qm.txnId } }); assert.equal(pending.status, 'UNDER_REVIEW')
   now = pending.expiresAt.getTime() + 1000; assert.equal((await baleCheckout(qm.txnId, rm)).status, 'UNDER_REVIEW')
+  const { settleTransferCollection } = load('src/modules/billing/server/pay/bale/collection-settle.ts')
+  // Even an internal settlement call may only use the exact approved receipt.
+  for (const receiptId of [pending.receiptId + 1000000, pending.receiptId]) {
+    await assert.rejects(prisma.$transaction(tx => settleTransferCollection(tx, pending, {
+      method: 'MANUAL', receiptId, actualRial: pending.receiptAmountRial, actor: admin,
+    })), status(409))
+    assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: manual.id } })).status, 'UNPAID')
+    assert.equal(await prisma.payment.count({ where: { invoiceId: manual.id } }), 0)
+  }
+  await assert.rejects(prisma.$transaction(async tx => {
+    await tx.paymentReceipt.update({ where: { id: pending.receiptId }, data: { status: 'APPROVED', reviewedBy: admin.id, reviewedAt: new Date() } })
+    return settleTransferCollection(tx, pending, {
+      method: 'MANUAL', receiptId: pending.receiptId + 1000000, actualRial: pending.receiptAmountRial, actor: admin,
+    })
+  }), status(409))
+  assert.equal((await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: pending.receiptId } })).status, 'PENDING')
   await reviewCollectionReceipt(admin, pending.receiptId, 'approve', '')
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: manual.id } })).status, 'PAID')
   assert.equal(await prisma.payment.count({ where: { providerTxnId: pending.id, provider: 'MOBOCOM_PAY_ADJUSTMENT' } }), 0)
@@ -238,6 +343,18 @@ async function main() { try {
     const isolatedQuote = await prepare(isolated), request = new NextRequest('https://mobocom.invalid/pay/bank/' + isolatedQuote.txnId)
     await changeBaleCheckout(isolatedQuote.txnId, request, 'accept')
     const row = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: isolatedQuote.txnId } })
+    // Reopening the accepted quote retains the reference even if no receiving
+    // source can currently accept new payments. Display remains receipt-only.
+    await prisma.paySmsSource.update({ where: { id: secondSmsSource.id }, data: { active: false, version: { increment: 1 } } })
+    try {
+      assert.equal((await prepare(isolated)).txnId, row.id)
+      const retained = await baleCheckout(row.id, request)
+      assert.equal(retained.receiptOnly, true)
+      assert.equal(retained.bank, null)
+      const fresh = await invoice(1550000, 'IRR', 'WALLET_TOPUP')
+      await assert.rejects(prepare(fresh), status(503))
+      assert.equal(await prisma.payBaleCollection.count({ where: { invoiceId: fresh.id } }), 0)
+    } finally { await prisma.paySmsSource.update({ where: { id: secondSmsSource.id }, data: { active: true, version: { increment: 1 } } }) }
     const exact = envelope(45, { amount: row.collectedRial })
     assert.equal((await receive(exact)).financialApproval, false, 'another destination cannot claim the reserved amount')
     await prisma.paySmsSource.update({ where: { id: secondSmsSource.id }, data: { version: { increment: 1 } } })
@@ -248,6 +365,7 @@ async function main() { try {
     await upload(row.id, row.collectedRial)
     const held = await prisma.payBaleCollection.findUniqueOrThrow({ where: { id: row.id } })
     assert.equal(held.status, 'UNDER_REVIEW')
+    assert.equal((await prepare(isolated)).txnId, row.id, 'a pending receipt retains its existing quote')
     await reviewCollectionReceipt(admin, held.receiptId, 'approve', '')
     const credit = await prisma.walletTx.findMany({ where: { invoiceId: isolated.id, type: 'TOPUP', status: 'DONE' } })
     assert.equal(credit.length, 1); assert.equal(credit[0].amountMinor, 1550000n)
@@ -342,6 +460,11 @@ async function main() { try {
   }); invoices.push(payInvoice.id)
   merchantPayments.push(payId)
   const cookie = `pay_payer_${payId}=${payerToken}`, payRequest = new NextRequest('https://mobocom.invalid/pay/bank/fixture', { headers: { cookie } })
+  await prisma.user.update({ where: { id: payMerchant.userId }, data: { status: 'SUSPENDED' } })
+  try {
+    await assert.rejects(prepareBaleGateway(smsGateway.id, payInvoice.number), status(403))
+    assert.equal(await prisma.payBaleCollection.count({ where: { invoiceId: payInvoice.id } }), 0)
+  } finally { await prisma.user.update({ where: { id: payMerchant.userId }, data: { status: 'ACTIVE' } }) }
   const oldPayQuote = await prepareBaleGateway(smsGateway.id, payInvoice.number); quotes.push(oldPayQuote.txnId)
   assert.equal((await adminMarkPaid(payInvoice.id)).status, 409)
   assert.equal((await settleInvoiceManually({ invoiceId: payInvoice.id, raw: { source: 'test' } })).status, 409)
@@ -1123,14 +1246,22 @@ async function main() { try {
   const { data: currentSettings } = await (await settingsCall('GET', 'overview')).json()
   assert.ok(currentSettings.settings.bankAccountIds.includes(assignedBank.id))
   assert.equal(currentSettings.settings.receiptRetentionDays, 90)
-  const changedSettings = { ...currentSettings.settings, settingsRevision: currentSettings.settingsRevision, providerId: 'test-continuity', receiptRetentionDays: 60 }
+  const changedSettings = {
+    ...currentSettings.settings, settingsRevision: currentSettings.settingsRevision,
+    providerId: 'test-continuity', receiptRetentionDays: 60, preferHealthySms: true,
+  }
   assert.equal((await settingsCall('PATCH', 'settings', changedSettings, true, payOnlyActor)).status, 403)
   const savedSettings = await settingsCall('PATCH', 'settings', changedSettings)
   assert.equal(savedSettings.status, 200, await savedSettings.clone().text())
   const { data: persistedSettings } = await (await settingsCall('GET', 'overview')).json()
   assert.equal(persistedSettings.settings.providerId, 'test-continuity')
   assert.equal(persistedSettings.settings.receiptRetentionDays, 60)
+  assert.equal(persistedSettings.settings.preferHealthySms, true)
   assert.ok(persistedSettings.settings.bankAccountIds.includes(assignedBank.id))
+  const legacySettings = { ...persistedSettings.settings, settingsRevision: persistedSettings.settingsRevision }
+  delete legacySettings.preferHealthySms
+  assert.equal((await settingsCall('PATCH', 'settings', legacySettings)).status, 200)
+  assert.equal((await (await settingsCall('GET', 'overview')).json()).data.settings.preferHealthySms, true)
   const invalidBank = await settingsCall('PATCH', 'settings', { ...persistedSettings.settings, settingsRevision: persistedSettings.settingsRevision, bankAccountIds: [...persistedSettings.settings.bankAccountIds, 2147483647] })
   assert.equal(invalidBank.status, 409)
   await assert.rejects(pay.createPayPayment(merchantActor, { terminalId: payTerminal.id, externalId: stamp + '-archived', amountRial: '19100000', gatewayRef: 'db:' + generalGateway.id },
@@ -1183,8 +1314,19 @@ async function main() { try {
   await updateAssignment(admin, null)
   assert.equal(await prisma.walletTx.count({ where: { idempotencyKey: 'pay-credit:' + automatic.id } }), 1)
   await put(keys[2],'{"enabled":false,"settings":{}}'); await assert.rejects(operations.transferMonitor(admin),status(404)); await assert.rejects(command(overNotice.id,'dismiss',1),status(404)); await put(keys[2],'{"enabled":true,"settings":{}}')
-  await require('./pay-card-rotation.scenarios.cjs')({ prisma, load, admin, invoice, prepare, gateway, put, key: keys[1], policy, rotationAccounts, extraSmsSources, users, stamp })
+  const gatewayRole = await prisma.role.create({ data: { name: stamp + '-gateway-rotation', permissions: 'gateways.manage' } })
+  roles.push(gatewayRole.id)
+  const gatewayOnly = await prisma.user.create({ data: { email: stamp + '-gateway-rotation@example.invalid', passwordHash: '!', role: 'ADMIN', roleId: gatewayRole.id } })
+  users.push(gatewayOnly)
+  await require('./pay-card-rotation.scenarios.cjs')({
+    prisma, load, loadWithDb: db => sourceLoader({ ...fixtureModules, '@/platform/database/prisma': { db } }),
+    admin, partialActors: [payOnlyActor, await sessionActor(gatewayOnly)], invoice, prepare, upload, gateway, put, key: keys[1], policy,
+    rotationAccounts, extraSmsSources, users, stamp, advanceClock: ms => { now += ms },
+  })
   console.log('Bale collection + operations desk assertions passed: exact-once receipts/auto/reviewer race, late admission, mismatch refusal, version/module/source denial, pool and latency projections')
+} catch (error) {
+  console.error('Bank collection fixture:', error)
+  throw error
 } finally {
   const rows = await prisma.payBaleCollection.findMany({ where: { invoiceId: { in: invoices } }, select: { id: true } }); const ids = rows.map(row => row.id)
   if (bank) { await prisma.$executeRawUnsafe('ALTER TABLE "PayTransferReview" DISABLE TRIGGER "PayTransferReview_guard"'); try { await prisma.payTransferReview.deleteMany({where:{notice:{bankAccountId:bank.id}}}) } finally { await prisma.$executeRawUnsafe('ALTER TABLE "PayTransferReview" ENABLE TRIGGER "PayTransferReview_guard"') } }

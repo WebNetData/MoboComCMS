@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { sized } from '@/shared/media/image'
 import Link from '@/components/AppLink'
 import { contentPath } from '@/platform/routing/aliases'
@@ -134,6 +135,7 @@ export default async function MusicHomePage() {
         </> : undefined,
         contentIntro: queue ? <section className="container nova-listening-queue" aria-label={queueTitle}>{queue}</section> : undefined,
       }}>
+      <CollectionPageMarkup path="/music" name={fa ? 'موزیک' : 'Music'} />
       <div className="container md-body">
         {empty && <EmptyState fa={fa} icon="music" title={fa ? 'بخش موزیک آماده است' : 'Music is ready'} text={fa ? 'به‌زودی آهنگ‌ها و آلبوم‌های تازه اینجا منتشر می‌شوند.' : 'Fresh songs and albums are coming soon.'} />}
         {order.filter((key) => key !== 'hero').map((key) => <Fragment key={key}>{blocks[key]()}</Fragment>)}

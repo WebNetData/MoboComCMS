@@ -3,6 +3,7 @@ const { PrismaClient } = require('@prisma/client')
 const sourceLoader = require('./connected-source-loader.cjs')
 
 assert.match(new URL(process.env.DATABASE_URL).pathname, /(?:test|check)/i, 'Disposable PostgreSQL required')
+process.env.SITE_LOCALES = 'fa,en'
 const db = new PrismaClient()
 const keys = ['extension.cinema.state.v1', 'extension.reviews.state.v1', 'notifications.policy.v1', 'notifications.digest.cursor']
 const now = new Date()
@@ -10,6 +11,7 @@ const stamp = `cinema-notice-${process.pid}-${now.getTime()}`
 const users = []
 const noticeIds = []
 const provider = { sms: [], email: [], push: [] }
+const digestCopies = []
 let originalSettings
 const onlyUsers = () => ({ userId: { in: users } })
 const onlyJobs = () => ({
@@ -34,7 +36,11 @@ const reader = new Proxy(db, {
 const load = sourceLoader({
   '@/platform/database/prisma': { db: reader },
   '@/platform/observability/logger': { logEvent: () => {} },
-  '@/modules/mail/server/mailer': { notifyUserEmail: async event => { provider.email.push(event); return true } },
+  '@/modules/mail/server/mailer': { notifyUserEmail: async (event, copy) => {
+    provider.email.push(event)
+    if (event.kind === 'INBOX_DIGEST') digestCopies.push(copy)
+    return true
+  } },
   '@/modules/sms/server/sms': { notifyUserEventResult: async event => { provider.sms.push(event); return { sent: true, status: 'SENT' } } },
   '@/modules/push/server/push': { pushToUser: async (id, message) => { provider.push.push({ id, ...message }); return { sent: 1 } } },
   react: { ...require('react'), cache: fn => fn },
@@ -57,7 +63,8 @@ async function createNotices(day, mixed, cinemaOnly) {
     [mixed, `music:track:${mixed}:release:${mixed}:${day}`, 'قطعهٔ تازهٔ موسیقی'],
   ].map(async ([userId, dedupeKey, title]) => {
     const row = await db.userNotification.create({ data: {
-      userId, dedupeKey, kind: cinemaKind, titleFa: title, titleEn: title,
+      userId, dedupeKey, kind: cinemaKind, titleFa: title,
+      titleEn: day === days[1] && dedupeKey.startsWith('music:') ? 'New music track' : title,
       href: '/fixture', createdAt, deliveryChannels: 'sms,email,push',
     } })
     noticeIds.push(row.id)
@@ -76,6 +83,9 @@ async function main() {
     users.push(member.id)
   }
   const [mixed, cinemaOnly] = users
+  const { getUserLocale, setUserLocale } = load('src/modules/notifications/server/telegram-locale.ts')
+  await setUserLocale(mixed, 'en')
+  assert.equal(await getUserLocale(mixed), 'en')
   const [person, episode, music] = await createNotices(days[0], mixed, cinemaOnly)
   await createNotices(days[1], mixed, cinemaOnly)
   const { queueInboxDigests } = load('src/modules/notifications/server/policy.ts')
@@ -112,6 +122,9 @@ async function main() {
   assert.equal(digests().length, 1)
   assert.equal(digests()[0].bodyFa, '• قطعهٔ تازهٔ موسیقی')
   assert.equal(digests()[0].titleFa, '۱ اعلان خوانده‌نشده دارید')
+  assert.deepEqual(digestCopies[0], {
+    locale: 'en', title: '1 unread notification', body: '• قطعهٔ تازهٔ موسیقی',
+  })
   assert.deepEqual(await queueInboxDigests(new Date(`${days[1]}T06:00:00Z`)), { queued: 1, done: true, day: days[1] })
   assert.equal(await db.backgroundJob.count({ where: { dedupeKey: `notification-digest:${cinemaOnly}:${days[1]}` } }), 0)
 
@@ -121,6 +134,9 @@ async function main() {
   assert.match(digests()[1].bodyFa, /اثر تازهٔ سینما/)
   assert.match(digests()[1].bodyFa, /قطعهٔ تازهٔ موسیقی/)
   assert.equal(digests()[1].titleFa, '۲ اعلان خوانده‌نشده دارید')
+  assert.equal(digestCopies[1]?.locale, 'en')
+  assert.equal(digestCopies[1]?.title, '2 unread notifications')
+  assert.deepEqual(digestCopies[1].body.split('\n').sort(), ['• New music track', '• اثر تازهٔ سینما'].sort())
   await db.backgroundJob.updateMany({ where: { id: { in: delayedIds } }, data: { runAt: now } })
   assert.equal((await runQueue(6000, kinds)).ran, 6)
   assert.deepEqual(counts(), [3, 5, 3])
@@ -134,6 +150,7 @@ main().catch(error => { console.error(error); process.exitCode = 1 }).finally(as
   try {
     await db.backgroundJob.deleteMany({ where: onlyJobs() })
     await db.userNotification.deleteMany({ where: { id: { in: noticeIds } } })
+    await db.setting.deleteMany({ where: { key: { in: users.map(id => `user.locale.${id}`) } } })
     await db.user.deleteMany({ where: { id: { in: users } } })
     if (originalSettings) {
       await db.setting.deleteMany({ where: { key: { in: keys } } })

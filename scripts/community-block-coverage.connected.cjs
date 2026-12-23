@@ -2,12 +2,13 @@
 // COMMUNITY_BLOCK_BASELINE=<git ref> loads the community service from that ref to show the fault there.
 const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript-api'), {execFileSync} = require('node:child_process'), {PrismaClient} = require('@prisma/client')
 const db = new PrismaClient(), seed = `cb${Date.now().toString(36)}`, baseline = process.env.COMMUNITY_BLOCK_BASELINE
+const notices = []
 const mocks = {
  '@/platform/database/prisma': {db},
  '@/platform/http/rate-limit': {rateLimitHit: () => ({ok: true})},
  '@/platform/observability/logger': {logEvent: () => {}},
  '@/extensions/server/modules': {isModuleEnabled: async () => true, getModuleSettings: async () => ({})},
- '@/modules/notifications/server/inbox': {createInboxEvent: async () => ({})},
+ '@/modules/notifications/server/inbox': {createInboxEvent: async event => { notices.push(event) }},
  '@/modules/content/server/registry': {itemCards: async () => new Map()},
  '@/modules/settings/server': {readJsonSetting: async (key, fallback) => fallback},
 }
@@ -66,6 +67,21 @@ async function main() {
  await db.userFollow.create({data: {followerId: viewer.id, followingId: hermit.id}})
  assert.deepEqual(await ids(hermit, viewer.id), [secret.id], 'followers-only profile opens to a follower')
  assert.deepEqual(await ids({id: 999_999_999}, viewer.id), [], 'an unknown owner lists nothing')
+ await db.userBlock.deleteMany({ where: { blockerId: author.id, blockedId: viewer.id } })
+ const excerpt = `متن دیدگاه @${seed}_friend`
+ await community.toggleLike(friend.id, post.id, true)
+ await community.toggleLike(friend.id, post.id, true)
+ await community.addComment(viewer.id, post.id, { content: excerpt })
+ const mentionPost = `متن پست @${seed}_friend`
+ await community.createPost(viewer.id, { content: mentionPost, visibility: 'PUBLIC' })
+ assert.deepEqual(notices.map(({ kind, userId, titleEn, bodyEn }) => [kind, userId, titleEn, bodyEn]), [
+  ['COMMUNITY_LIKE', author.id, `@${seed}_friend liked your post`, 'Post: a public post'],
+  ['COMMUNITY_COMMENT', author.id, `@${seed}_viewer commented on your post`, `Comment: ${excerpt}`],
+  ['COMMUNITY_MENTION', friend.id, `@${seed}_viewer mentioned you in a comment`, `Comment: ${excerpt}`],
+  ['COMMUNITY_MENTION', friend.id, `@${seed}_viewer mentioned you in a post`, `Post: ${mentionPost}`],
+ ])
+ assert.equal(notices[1].bodyFa, excerpt)
+ assert.equal(notices[3].bodyFa, mentionPost)
  console.log('PostgreSQL blocked members\' comments hidden both ways in post and feed preview, third parties unaffected, profile posts behind the profile gate passed')
 }
 main().catch(error => {console.error(error); process.exitCode = 1}).finally(async () => {

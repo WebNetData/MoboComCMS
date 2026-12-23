@@ -6,8 +6,10 @@
  * Pure types and validation — data sources live in ../server.
  */
 
-import type { SiteLink } from '@/modules/site/config/types'
+import type { MenuTranslationMarks, SiteLink } from '@/modules/site/config/types'
 import { validateMenu } from '@/modules/site/config/validation'
+import { validMenuTranslationMarks } from '@/modules/site/config/menu-translation-marks'
+import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 export const MEGA_SECTIONS = ['home', 'shop', 'blog', 'music', 'cinema', 'games', 'software', 'forum', 'celebrities', 'businesses', 'prompts'] as const
 export type MegaSection = typeof MEGA_SECTIONS[number]
 
@@ -24,10 +26,18 @@ export const SECTION_LABEL: Record<MegaSection, string> = {
 
 export const SECTION_ICON: Record<MegaSection, string> = { prompts: 'sparkles', home: 'home', shop: 'bag', blog: 'book', music: 'music', cinema: 'film', games: 'gamepad', software: 'file', forum: 'chat', celebrities: 'users', businesses: 'globe' }
 
-export type MegaLink = { label: string; href: string; count?: number; hint?: string; icon?: string; enabled?: boolean; children?: MegaLink[] }
-export type MegaColumn = { title: string; href?: string; icon?: string; links: MegaLink[] }
+export type MegaLink = { label: string; href: string; count?: number; hint?: string; icon?: string; enabled?: boolean; children?: MegaLink[]; categoryKey?: string }
+export type MegaColumn = { title: string; href?: string; icon?: string; links: MegaLink[]; categoryKey?: string }
 export type MegaFeature = { title: string; href: string; image: string; kicker?: string }
 export type MegaPromo = { title: string; text: string; href: string; image: string; cta: string }
+
+export type MenuNodeOverride = {
+  label?: string
+  icon?: string
+  hidden?: boolean
+  localizedLabels?: Partial<Record<TranslationLocale, string>>
+  translationMarks?: MenuTranslationMarks
+}
 
 export type SectionMenuConfig = {
   enabled: boolean
@@ -50,7 +60,7 @@ export type SectionMenuConfig = {
   showSearch: boolean
   showQuick: boolean
   customItems: SiteLink[]
-  nodeOverrides: Record<string, { label?: string; icon?: string; hidden?: boolean }>
+  nodeOverrides: Record<string, MenuNodeOverride>
   showHome: boolean
   homeIcon?: string | null
   homeLabel?: string
@@ -112,10 +122,26 @@ const keys = (value: unknown) => (Array.isArray(value) ? [...new Set(value.map((
 
 function normalizeOverrides(value: unknown): SectionMenuConfig['nodeOverrides'] {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 1000) throw new MegaMenuError('تنظیمات آیتم‌ها معتبر نیست')
-  return Object.fromEntries(Object.entries(value).map(([key, raw]) => {
+  return Object.fromEntries(Object.entries(value).map(([key, raw]): [string, MenuNodeOverride] => {
     if (!key || key.length > 80 || /[\u0000-\u001f<>]/.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key) || !raw || typeof raw !== 'object' || Array.isArray(raw)) throw new MegaMenuError('آیتم منو معتبر نیست')
     const row = raw as Record<string, unknown>
-    return [key, { ...(typeof row.label === 'string' && row.label.trim() ? { label: text(row.label, 120) } : {}), ...(typeof row.icon === 'string' ? { icon: text(row.icon, 40) } : {}), ...(typeof row.hidden === 'boolean' ? { hidden: row.hidden } : {}) }]
+    const labels = row.localizedLabels
+    if (labels !== undefined && (!labels || typeof labels !== 'object' || Array.isArray(labels) ||
+      !Object.entries(labels).every(([locale, label]) => isTranslationLocale(locale) && typeof label === 'string' &&
+        label.trim().length > 0 && label.length <= 120 && !/[<>\u0000-\u001f\u007f]/u.test(label)))) {
+      throw new MegaMenuError('ترجمهٔ عنوان دسته در منو معتبر نیست')
+    }
+    if ((labels !== undefined || row.translationMarks !== undefined) && (!/^c[1-9]\d*$/.test(key) ||
+      !validMenuTranslationMarks(row.translationMarks) || (row.translationMarks as MenuTranslationMarks | undefined)?.description !== undefined)) {
+      throw new MegaMenuError('اطلاعات ترجمهٔ دسته در منو معتبر نیست')
+    }
+    return [key, {
+      ...(typeof row.label === 'string' && row.label.trim() ? { label: text(row.label, 120) } : {}),
+      ...(typeof row.icon === 'string' ? { icon: text(row.icon, 40) } : {}),
+      ...(typeof row.hidden === 'boolean' ? { hidden: row.hidden } : {}),
+      ...(labels ? { localizedLabels: labels as MenuNodeOverride['localizedLabels'] } : {}),
+      ...(row.translationMarks ? { translationMarks: row.translationMarks as MenuTranslationMarks } : {}),
+    }]
   }))
 }
 
@@ -177,7 +203,7 @@ export function normalizeMegaConfig(input: unknown, previous: MegaMenuConfig = d
  * column of its children; childless roots are gathered into one leading column.
  */
 export function treeColumns<T extends { id: number; parentId: number | null; label: string; href: string; count?: number; icon?: string }>(
-  nodes: T[], options: { columns: number; perColumn: number; looseTitle: string },
+  nodes: T[], options: { columns: number; perColumn: number; looseTitle: string; withCategoryKeys?: boolean },
 ): MegaColumn[] {
   const byParent = new Map<number | null, T[]>()
   const ids = new Set(nodes.map((node) => node.id))
@@ -188,14 +214,14 @@ export function treeColumns<T extends { id: number; parentId: number | null; lab
   const link = (node: T, seen = new Set<number>()): MegaLink => {
     const visited = new Set([...seen, node.id])
     const children = (byParent.get(node.id) || []).filter(child => !visited.has(child.id)).map(child => link(child, visited))
-    return { label: node.label, href: node.href, ...(node.icon !== undefined ? { icon: node.icon } : {}), ...(node.count !== undefined ? { count: node.count } : {}), ...(children.length ? { children } : {}) }
+    return { label: node.label, href: node.href, ...(options.withCategoryKeys ? { categoryKey: `c${node.id}` } : {}), ...(node.icon !== undefined ? { icon: node.icon } : {}), ...(node.count !== undefined ? { count: node.count } : {}), ...(children.length ? { children } : {}) }
   }
   const roots = byParent.get(null) || []
   const loose = roots.filter((root) => !(byParent.get(root.id) || []).length)
   const branches = roots.filter((root) => (byParent.get(root.id) || []).length)
   const columns: MegaColumn[] = []
   if (loose.length) columns.push({ title: options.looseTitle, links: loose.slice(0, options.perColumn).map(node => link(node)) })
-  for (const root of branches) columns.push({ title: root.label, href: root.href, icon: root.icon, links: (byParent.get(root.id) || []).slice(0, options.perColumn).map(node => link(node)) })
+  for (const root of branches) columns.push({ title: root.label, href: root.href, icon: root.icon, ...(options.withCategoryKeys ? { categoryKey: `c${root.id}` } : {}), links: (byParent.get(root.id) || []).slice(0, options.perColumn).map(node => link(node)) })
   return columns.slice(0, options.columns)
 }
 
@@ -212,6 +238,7 @@ export function facetCounts(values: string[], limit: number): { name: string; co
 
 /** One top-level entry of a section's own menu bar, with its dropdown panel. */
 export type SectionBarItem = { key: string; label: string; href: string; icon?: string; columns: MegaColumn[]; features: MegaFeature[] }
+export type MenuCategory = { key: string; parentKey: string | null; label: string; labelEn?: string; href: string; icon?: string; inMenu: boolean; available?: boolean }
 
 export type SectionBar = {
   section: MegaSection
@@ -227,7 +254,7 @@ export type SectionBar = {
   maxItems: number
   /** Every entry in editor order, hidden ones included (admin list). */
   catalog: { key: string; label: string; hidden: boolean }[]
-  categoryCatalog?: { key: string; parentKey: string | null; label: string; href: string; icon?: string; inMenu: boolean }[]
+  categoryCatalog?: MenuCategory[]
   quickCatalog?: { key: string; label: string; href: string; icon?: string }[]
   promo: MegaPromo | null
   search: { action: string; placeholder: string; param: string; categories: { value: string; label: string }[] } | null
@@ -238,7 +265,7 @@ export type SectionBar = {
  * of their own children; childless children are gathered in a leading column.
  */
 export function subtreeColumns<T extends { id: number; parentId: number | null; label: string; href: string; count?: number; icon?: string }>(
-  nodes: T[], rootId: number, options: { columns: number; perColumn: number; looseTitle: string },
+  nodes: T[], rootId: number, options: { columns: number; perColumn: number; looseTitle: string; withCategoryKeys?: boolean },
 ): MegaColumn[] {
   const inside = new Set<number>()
   for (let frontier = [rootId]; frontier.length;) {

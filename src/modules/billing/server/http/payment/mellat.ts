@@ -5,6 +5,7 @@ import { logEvent } from '@/platform/observability/logger'
 import { settleInvoiceManually } from '@/modules/billing/server/settle'
 import { moveWallet } from '@/modules/wallet/server/wallet'
 import { legacyNumber } from '@/shared/money'
+import { paymentResultTarget, storedPaymentResultLocale } from '@/modules/billing/domain/payment-result'
 import { mellatInquiry, mellatMessage, mellatOrderMatches, mellatReversal, mellatSettle, mellatStartPage, mellatVerify, type MellatCredentials } from '@/modules/billing/infrastructure/mellat'
 
 // Bank Mellat browser round-trip: /start posts the RefId to the bank; the bank
@@ -44,10 +45,12 @@ export async function POST_callback(req: NextRequest) {
   await db.webhookLog.create({ data: { source: 'mellat', payload: JSON.stringify({ refId, resCode, saleOrderId, saleReferenceId, pan }), valid: /^\d+$/.test(saleOrderId) } }).catch(() => null)
 
   if (!/^[A-Za-z0-9]{6,40}$/.test(refId)) return redirect(req, '/payment/result?failed=1')
-  const invoice = await db.invoice.findFirst({ where: { providerTxnId: refId }, include: { gateway: true } })
+  const invoice = await db.invoice.findFirst({ where: { providerTxnId: refId }, include: { gateway: true, order: { select: { meta: true } } } })
   if (!invoice || invoice.gateway?.provider !== 'MELLAT') return redirect(req, '/payment/result?failed=1')
   const collection = invoice.kind === 'PAY_COLLECTION' ? await db.payPayment.findUnique({ where: { invoiceId: invoice.id }, select: { id: true } }) : null
-  const done = collection ? `/pay/${collection.id}` : invoice.orderId ? `/payment/result?order=${invoice.orderId}` : `/invoice/${invoice.number}`
+  const done = collection ? `/pay/${collection.id}` : invoice.orderId
+    ? paymentResultTarget({ order: invoice.orderId, locale: storedPaymentResultLocale(invoice.order?.meta) }).href
+    : `/invoice/${invoice.number}`
   const failed = (reason: string) => `${done}${done.includes('?') ? '&' : '?'}failed=1&reason=${encodeURIComponent(reason)}`
   if (invoice.status === 'PAID') return redirect(req, done)
 

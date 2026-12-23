@@ -10,7 +10,7 @@ const users = [], panels = [], subs = [], incidents = []
 let plan, ticketId
 async function cookie(user) { return `next-auth.session-token=${await encode({ secret: process.env.NEXTAUTH_SECRET, token: { uid: String(user.id) }, maxAge: 600 })}` }
 async function request(path, method, body, auth) {
-  const response = await fetch(base + path, { method: method || 'GET', headers: { ...(auth ? { cookie: auth } : {}), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+  const response = await fetch(base + path, { method: method || 'GET', headers: { ...(auth ? { cookie: auth } : {}), origin: new URL(base).origin, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
   return { status: response.status, data: await response.json() }
 }
 async function main() {

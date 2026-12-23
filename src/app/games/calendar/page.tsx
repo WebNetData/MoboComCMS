@@ -1,5 +1,6 @@
 import SectionName from '@/components/site/SectionName'
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { releaseCalendar, upcomingReleases } from '@/modules/games/server/portal'
@@ -29,6 +30,7 @@ export default async function GamesCalendarPage({ searchParams }: { searchParams
   }
   return (
     <MediaShell section="games">
+      <CollectionPageMarkup path="/games/calendar" name={'تقویم انتشار بازی‌ها'} />
       <div className="container gv-page">
         <header className="gv-page-head">
           <nav className="gx-crumbs" aria-label="مسیر صفحه"><Link href="/games"><SectionName id="games">بازی</SectionName></Link> › تقویم انتشار</nav>

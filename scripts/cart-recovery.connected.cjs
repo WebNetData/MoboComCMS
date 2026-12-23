@@ -87,7 +87,10 @@ async function main() {
  assert.equal(twice[0].sent + twice[1].sent, 1, 'two schedulers send one reminder')
  assert.equal((await read(unlucky)).reminderCount, 2)
  assert.deepEqual((await reminders(unlucky)).map(item => [item.step, item.couponCode]), [[1, 'BACK10']])
- assert.equal(inbox.filter(item => item.userId === unlucky.user.id).length, 1); assert.ok(inbox.find(item => item.userId === unlucky.user.id).bodyFa.includes('BACK10'))
+ assert.equal(inbox.filter(item => item.userId === unlucky.user.id).length, 1)
+ const customized = inbox.find(item => item.userId === unlucky.user.id)
+ assert.ok(customized.bodyFa.includes('BACK10') && customized.bodyFa.includes('second') && customized.bodyFa.includes(product.name))
+ assert.equal(customized.bodyEn, '', 'the original customized message must remain available instead of generic English copy')
  // A cart never reminded but already past the second step gets one reminder per run, in order.
  const late = await abandoned('late', 30)
  assert.deepEqual(await service.runCartRecovery(now), {sent: 1}); assert.equal((await read(late)).reminderCount, 1)
@@ -101,6 +104,16 @@ async function main() {
  const before = inbox.length, fresh = await abandoned('disabled', 2)
  settings.enabled = false
  assert.deepEqual(await service.runCartRecovery(now), {sent: 0}); assert.equal((await read(fresh)).reminderCount, 0); assert.equal(inbox.length, before)
+ const { DEFAULT_RECOVERY } = load('src/modules/store/domain/marketing.ts')
+ const { localizedCartReminder } = load('src/modules/notifications/domain/cart-reminder-copy.ts')
+ settings.enabled = true
+ settings.steps[0] = { ...DEFAULT_RECOVERY.steps[0], couponCode: 'RETURN-10' }
+ assert.deepEqual(await service.runCartRecovery(now), {sent: 1})
+ const translated = inbox.find(item => item.userId === fresh.user.id)
+ assert.ok(translated.bodyFa.includes('RETURN-10') && translated.bodyFa.includes(product.name))
+ assert.ok(translated.bodyEn.includes('RETURN-10') && translated.bodyEn.includes(product.name))
+ assert.equal(localizedCartReminder(translated, 'fr').bodyLang, 'fr')
+ assert.equal(localizedCartReminder(customized, 'fr').body, customized.bodyFa)
  console.log('PostgreSQL due-only selection past 205 waiting carts, single send, isolated pricing failure, inbox-failure retry, concurrent schedulers, step order, bought/old/disabled carts passed')
 }
 main().catch(error => {console.error(error); process.exitCode = 1}).finally(async () => {

@@ -23,7 +23,8 @@ import BuyContent from '@/components/paywall/BuyContent'
 import { ItemActionBar, ReviewSection } from '@/components/engage/Engagement'
 import SeasonTabs, { type SeasonView } from '@/components/media/SeasonTabs'
 import Trailer from '@/components/media/Trailer'
-import { toPublicPath } from '@/platform/routing/aliases'
+import { itemPath } from '@/modules/content/domain/items'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 import Slider from '@/components/site/Slider'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import { formatLabel } from '@/modules/cinema/domain/formats'
@@ -49,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: fa ? `دانلود ${kind} ${name}${ti.year ? ` ${ti.year}` : ''}${ti.dubbed ? ' با دوبله فارسی' : ''}` : `${name}${ti.year ? ` (${ti.year})` : ''}`,
     description: (fa ? ti.summary : ti.summaryEn || ti.summary).slice(0, 160) || undefined,
     openGraph: { images: ti.backdrop || ti.poster ? [ti.backdrop || ti.poster] : undefined, type: ti.kind === 'SERIES' ? 'video.tv_show' : 'video.movie' },
-    alternates: { canonical: toPublicPath(`/cinema/${ti.slug}`) },
+    alternates: await catalogItemAlternates({ type: 'title', id: ti.id }, itemPath('title', ti)),
   })
 }
 
@@ -96,7 +97,15 @@ export default async function TitlePage({ params, preview }: Props) {
     ...(ti.kind === 'SERIES' ? [[fa ? 'وضعیت' : 'Status', ti.seriesStatus === 'ENDED' ? (fa ? 'پایان یافته' : 'Ended') : ti.seriesStatus === 'ONGOING' ? (fa ? 'در حال پخش' : 'Ongoing') : ''] as [string, string]] : []),
   ].filter(([, v]) => v) as [string, string][]
   const ref = { type: 'title' as const, id: ti.id }
-  const jsonLd = { '@context': 'https://schema.org', '@type': ti.kind === 'SERIES' ? 'TVSeries' : 'Movie', name, ...(ti.originalTitle ? { alternateName: ti.originalTitle } : {}), ...(ti.poster ? { image: ti.poster } : {}), ...(summary ? { description: summary.slice(0, 300) } : {}), ...(ti.year ? { datePublished: String(ti.year) } : {}), ...(ti.director ? { director: { '@type': 'Person', name: ti.director } } : {}), genre: ti.genres, ...(ti.imdbRating != null ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: ti.imdbRating, bestRating: 10, ratingCount: 1 } } : {}) }
+  const jsonLd = {
+    '@context': 'https://schema.org', '@type': ti.kind === 'SERIES' ? 'TVSeries' : 'Movie', name,
+    alternateName: ti.originalTitle || undefined,
+    image: ti.poster || undefined,
+    description: summary ? summary.slice(0, 300) : undefined,
+    datePublished: ti.year ? String(ti.year) : undefined,
+    director: ti.director ? { '@type': 'Person', name: ti.director } : undefined,
+    genre: ti.genres,
+  }
 
   return (
     <MediaShell design={{ surface: ti.kind === 'SERIES' ? 'series' : 'movie', entryId: ti.id, preview, values: { title: name, cover: ti.poster || '', excerpt: '', author: '', url: designContentPath('title', ti.slug) } }} section="cinema" active={ti.kind === 'SERIES' ? 'series' : 'movies'} nav={cinemaNav(fa)} search={{ action: '/cinema/browse', placeholder: fa ? 'نام فیلم، سریال یا کارگردان…' : 'Film, series or director…' }}>

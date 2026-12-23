@@ -1,6 +1,8 @@
 'use client'
 
-import type { ClubPrize } from '@/modules/store/domain/marketing'
+import MissionSettings from './MissionSettings'
+
+import { DEFAULT_TIERS, type LoyaltySettings, type Tier } from '@/modules/store/domain/marketing'
 import { PrizeEditor } from '@/components/store/PrizeShop'
 import RecoveryPlan from './RecoveryPlan'
 
@@ -282,20 +284,33 @@ function Gifts() {
 
 // ------------------------------------------------------------------ customer club
 
-type TierRow = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
-type LoyaltySettings = { prizes:ClubPrize[]; enabled: boolean; earnPoints: number; earnStepToman: number; pointValueToman: number; minRedeem: number; signupBonus: number; reviewBonus: number; dailyBonus:number; tiers: TierRow[]; since: string }
-type ClubData = { settings: LoyaltySettings; members: number; outstanding: number; lifetime: number; outstandingValue: number; tiers: (TierRow & { count: number })[]; top: { userId: number; name: string; balance: number; lifetime: number; tier: string }[]; recent: { id: number; userId: number; name: string; points: number; kind: string; note: string; createdAt: string }[]; ledger: { page: number; pages: number; total: number } }
+type ClubData = { settings: LoyaltySettings; members: number; outstanding: number; lifetime: number; outstandingValue: number; tiers: (Tier & { count: number })[]; top: { userId: number; name: string; balance: number; lifetime: number; tier: string }[]; recent: { id: number; userId: number; name: string; points: number; kind: string; note: string; createdAt: string }[]; ledger: { page: number; pages: number; total: number } }
 
 function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: () => void }) {
   const [form, setForm] = useState(initial)
   const [notice, setNotice] = useState<Tone>(null)
+  const [busy, setBusy] = useState(false)
+  const [beforePreset, setBeforePreset] = useState<Tier[] | null>(null)
+  const baselineTiers = JSON.stringify(initial.tiers)
   const num = (key: keyof LoyaltySettings) => ({ value: form[key] as number, onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: Number(e.target.value) }) })
-  const setTier = (index: number, patch: Partial<TierRow>) => setForm({ ...form, tiers: form.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)) })
+  const setTier = (index: number, patch: Partial<Tier>) => setForm({ ...form, tiers: form.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)) })
   async function save(event: FormEvent) {
     event.preventDefault()
-    const result = await send(API, 'POST', { op: 'loyalty-settings', settings: form })
-    setNotice(result.ok ? { tone: 'ok', text: 'قوانین باشگاه ذخیره شد.' } : { tone: 'error', text: result.error })
-    if (result.ok) onSaved()
+    if (busy) return
+    const { tiers, ...settings } = form
+    const changed = JSON.stringify(tiers) !== baselineTiers
+    setBusy(true)
+    try {
+      const result = await send(API, 'POST', {
+        op: 'loyalty-settings',
+        settings: changed ? { ...settings, tiers } : settings,
+        ...(changed ? { expectedTiers: baselineTiers } : {}),
+      })
+      setNotice(result.ok ? { tone: 'ok', text: 'قوانین باشگاه ذخیره شد.' } : { tone: 'error', text: result.error })
+      if (result.ok) { setBeforePreset(null); onSaved() }
+    } finally {
+      setBusy(false)
+    }
   }
   return <form className="sa-card sa-form" onSubmit={save}>
     <header className="sa-card-head"><h2>قوانین باشگاه</h2><label className="sa-check"><input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} /> <span>فعال</span></label></header>
@@ -320,7 +335,18 @@ function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: 
     <PrizeEditor items={form.prizes ?? []} onChange={prizes=>setForm({...form,prizes})}/>
     <fieldset className="sa-fieldset">
       <legend>سطح‌ها</legend>
-      {form.tiers.map((tier, index) => <div key={index} className="sa-tier-row">
+      <div className="sa-actions">
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy || JSON.stringify(form.tiers) === JSON.stringify(DEFAULT_TIERS)} onClick={() => {
+          setBeforePreset(form.tiers)
+          setForm({ ...form, tiers: DEFAULT_TIERS.map(tier => ({ ...tier })) })
+        }}>پیش‌نمایش الگوی پنج‌سطحی</button>
+        {beforePreset && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => {
+          setForm({ ...form, tiers: beforePreset })
+          setBeforePreset(null)
+        }}>بازگرداندن سطح‌های فرم</button>}
+      </div>
+      {beforePreset && <p className="sa-hint" role="status">این پیش‌نمایش است. پس از ذخیره، سطح اعضا از مجموع امتیاز کسب‌شده محاسبه می‌شود.</p>}
+      {form.tiers.map((tier, index) => <div key={index} className="sa-tier-row" role="group" aria-label={tier.name}>
         <input type="color" value={tier.color} onChange={(e) => setTier(index, { color: e.target.value })} aria-label="رنگ" />
         <input className="input" value={tier.name} onChange={(e) => setTier(index, { name: e.target.value })} aria-label="نام سطح" />
         <input className="input num" type="number" min={0} value={tier.minLifetime} disabled={index === 0} onChange={(e) => setTier(index, { minLifetime: Number(e.target.value) })} aria-label="حداقل امتیاز کل" title="حداقل امتیاز کسب‌شده" placeholder="از امتیاز" />
@@ -332,7 +358,7 @@ function LoyaltyForm({ initial, onSaved }: { initial: LoyaltySettings; onSaved: 
       <small className="sa-hint">هر سطح: رنگ و نام · حداقل امتیاز کسب‌شده (کل تاریخچه) و ضریب امتیاز خرید · مزایا</small>
     </fieldset>
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-    <button type="submit" className="btn btn-primary">ذخیره</button>
+    <button type="submit" className="btn btn-primary" disabled={busy}>ذخیره</button>
   </form>
 }
 
@@ -391,7 +417,10 @@ function Club() {
           <button type="submit" className="btn btn-ghost" disabled={!adjust.userId || !adjust.points}>ثبت</button>
         </form>
       </div>
-      <LoyaltyForm key={JSON.stringify(data.settings)} initial={data.settings} onSaved={() => void reload()} />
+      <div className="sa-stack">
+        <LoyaltyForm key={JSON.stringify(data.settings)} initial={data.settings} onSaved={() => void reload()} />
+        <MissionSettings />
+      </div>
     </div>
   </>
 }

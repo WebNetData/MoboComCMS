@@ -1,14 +1,15 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/AppLink'
-import { suggestReplacement } from '@/modules/analytics/domain/editorial-plan'
 import DemandExplorer from '@/components/admin/analytics/DemandExplorer'
+import SearchDemandRecommendations from '@/components/admin/analytics/SearchDemandRecommendations'
 import StoreFunnelReport from '@/components/admin/analytics/StoreFunnelReport'
 import StoreCampaignReport from '@/components/admin/analytics/StoreCampaignReport'
 import { demandSection } from '@/modules/support/domain/demand'
 import type { demandPriority } from '@/modules/analytics/server/demand-priority'
 
 type Top = { value: string; count: number }
+type MissingPage = Top & { replacement?: string | null }
 type Point = { day: string; visitors: number; views: number; signups: number; sales: number; downloads: number }
 type Data = {
   days: number
@@ -18,7 +19,9 @@ type Data = {
   storeFunnel: { productPageViews: number; cartEvents: number; checkoutEvents: number; paidInvoices: number }
   summary: { visitors: number; views: number; pagesPerVisit: number; visitorsChange: number | null; viewsChange: number | null; sales: number; salesChange: number | null; revenue: string[]; signups: number; signupsChange: number | null; downloads: number; downloadsChange: number | null; reviews: number; favorites: number; pushSubscribers: number }
   series: Point[]; pages: { path: string; title: string; views: number }[]
-  sources: Top[]; devices: Top[]; browsers: Top[]; os: Top[]; landing: Top[]; searches: Top[]; emptySearches: Top[]; missingPages?: Top[]
+  sources: Top[]; devices: Top[]; browsers: Top[]; os: Top[]; landing: Top[]; searches: Top[]; emptySearches: Top[]
+  missingPages?: MissingPage[]
+  serverMissingPages?: MissingPage[]
 }
 type Metric = 'visitors' | 'views' | 'sales' | 'signups' | 'downloads'
 
@@ -31,14 +34,20 @@ function Change({ value }: { value: number | null }) {
   return <small className={`an-change ${value >= 0 ? 'is-up' : 'is-down'}`}>{value >= 0 ? '▲' : '▼'} {fa(Math.abs(value))}٪</small>
 }
 
-function TopList({ title, rows, render }: { title: string; rows: Top[]; render?: (value: string) => React.ReactNode }) {
+function TopList<T extends Top>({ title, rows, render }: { title: string; rows: T[]; render?: (value: string, row: T) => React.ReactNode }) {
   const max = Math.max(1, ...rows.map((row) => row.count))
   return (
     <section className="card an-list">
       <h3>{title}</h3>
-      {rows.length ? <ol>{rows.map((row) => <li key={row.value}><span className="an-fill" style={{ width: `${(row.count / max) * 100}%` }} aria-hidden="true" /><span className="an-label" dir="auto">{render ? render(row.value) : row.value}</span><b>{fa(row.count)}</b></li>)}</ol> : <p className="muted">هنوز داده‌ای نیست.</p>}
+      {rows.length ? <ol>{rows.map((row) => <li key={row.value}><span className="an-fill" style={{ width: `${(row.count / max) * 100}%` }} aria-hidden="true" /><span className="an-label" dir="auto">{render ? render(row.value, row) : row.value}</span><b>{fa(row.count)}</b></li>)}</ol> : <p className="muted">هنوز داده‌ای نیست.</p>}
     </section>
   )
+}
+
+function missingPagePath(value: string, { replacement }: MissingPage) {
+  return <span><bdi dir="ltr">{value}</bdi>
+    {replacement && <small>مسیر مشابه برای بررسی <bdi dir="ltr">{replacement}</bdi></small>}
+  </span>
 }
 
 /** Self-hosted analytics: traffic, sources, devices, searches and sales. */
@@ -69,6 +78,7 @@ export default function AdminAnalyticsPage() {
     {data && s && <>
       {data.demandPriority && <section className="card mb-6" aria-labelledby="demand-priority">
         <h2 id="demand-priority">اولویت‌بندی تقاضا</h2>
+        {data.demandPriority.recommendations && <SearchDemandRecommendations data={data.demandPriority.recommendations} requests={data.demandPriority.requests} />}
         <div className="an-grid">
           <DemandExplorer searches={data.demandPriority.searches} requests={data.demandPriority.canViewRequests ? data.demandPriority.requests : []} />
           {data.demandPriority.canViewRequests && <section className="card an-list">
@@ -116,17 +126,13 @@ export default function AdminAnalyticsPage() {
         <TopList title="دستگاه" rows={data.devices} render={(value) => DEVICE[value] || value} />
         <TopList title="مرورگر" rows={data.browsers} />
         <TopList title="سیستم‌عامل" rows={data.os} />
-        <TopList title="صفحه‌های پیدانشده · گزارش مرورگر" rows={data.missingPages ?? []} render={value=>{
-          const replacement=suggestReplacement(value,data.pages)
-          return <span><bdi dir="ltr">{value}</bdi>
-            {replacement && <small>مسیر مشابه برای بررسی <bdi dir="ltr">{replacement}</bdi></small>}
-          </span>
-        }} />
+        <TopList title="پاسخ‌های ۴۰۴ سرور" rows={data.serverMissingPages ?? []} render={missingPagePath} />
+        <TopList title="صفحه‌های پیدانشده · گزارش مرورگر" rows={data.missingPages ?? []} render={missingPagePath} />
         <TopList title="صفحهٔ ورود" rows={data.landing} render={(value) => <span dir="ltr">{value}</span>} />
         <TopList title="جست‌وجوهای پرتکرار" rows={data.searches} render={(value) => <Link href={`/search?q=${encodeURIComponent(value)}`} target="_blank">{value}</Link>} />
         <section className="card an-list is-warn">
-          <h3>جست‌وجوهای بی‌نتیجه <small className="muted">— محتوایی که کاربران می‌خواهند و ندارید</small></h3>
-          {data.emptySearches.length ? <ol>{data.emptySearches.map((row) => <li key={row.value}><span className="an-label">{row.value}</span><b>{fa(row.count)}</b></li>)}</ol> : <p className="muted">همهٔ جست‌وجوها نتیجه داشته‌اند ✓</p>}
+          <h3>جست‌وجوهای بی‌نتیجه در محدودهٔ انتخاب‌شده</h3>
+          {data.emptySearches.length ? <ol>{data.emptySearches.map((row) => <li key={row.value}><span className="an-label" dir="auto">{row.value}</span><b>{fa(row.count)}</b></li>)}</ol> : <p className="muted">جست‌وجوی بی‌نتیجه‌ای در این بازه ثبت نشده است.</p>}
         </section>
       </div>
     </>}

@@ -250,6 +250,8 @@ export function categoryAccess(category: { access: string; locked: boolean; perm
   return { see, reply: reply && canPost, create: create && canPost }
 }
 
+export const GROUP_PAGE_AUTOMATIC_KEYS = ['staff', 'vip']
+
 /** Automatic group keys a user belongs to. */
 export function automaticGroups(input: { loggedIn: boolean; trustLevel: number; member: boolean; staff: boolean }): string[] {
   const keys = ['everyone']

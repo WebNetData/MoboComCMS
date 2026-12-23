@@ -1,5 +1,6 @@
 import SectionName from '@/components/site/SectionName'
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { softwareReleaseFeed } from '@/modules/media/server/queries'
@@ -32,6 +33,7 @@ export default async function SoftwareReleasesPage({ searchParams }: Props) {
   }
   const pager = <Pager page={feed.page} pages={feed.pages} fa href={(page) => query({ page: page > 1 ? String(page) : undefined })} />
   return <MediaShell section="software" search={{ action: '/software/releases', placeholder: 'جست‌وجوی نسخه یا نرم‌افزار…', value: params.q }}>
+    <CollectionPageMarkup path="/software/releases" name={'نسخه‌ها و به‌روزرسانی‌های نرم‌افزار'} />
     <SoftwareStatsStrip stats={chrome.stats} />
     <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa terms={chrome.terms} suggestions={chrome.suggestions} promo={chrome.promo} />}>
       <nav className="tc-crumbs sp-crumbs" aria-label="مسیر صفحه"><Link href="/software"><SectionName id="software">نرم‌افزار</SectionName></Link><span aria-hidden="true"> › </span><span aria-current="page">نسخه‌ها</span></nav>

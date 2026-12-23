@@ -86,7 +86,7 @@ export default function StoreSettingsPage() {
         <label className="sa-check"><input type="checkbox" checked={form.showBrands} onChange={(event) => update('showBrands', event.target.checked)} />نمایش برندهای محبوب</label>
         <label className="sa-check"><input type="checkbox" checked={form.showPriceHistory} onChange={(event) => update('showPriceHistory', event.target.checked)} />نمایش تاریخچهٔ قیمت عمومی محصول</label>
         <label className="sa-check"><input type="checkbox" checked={form.showFrequentlyBoughtTogether} onChange={(event) => update('showFrequentlyBoughtTogether', event.target.checked)} />نمایش محصولات خریداری‌شده همراه هم</label>
-        <label className="sa-check"><input type="checkbox" checked={form.showProductRelationships} onChange={(event) => update('showProductRelationships', event.target.checked)} />نمایش ارتباط‌های مرتبط، مکمل و سازگار محصول</label>
+        <label className="sa-check"><input type="checkbox" checked={form.showProductRelationships} onChange={(event) => update('showProductRelationships', event.target.checked)} />نمایش ارتباط‌های محصول و پیشنهاد مکمل هنگام تکمیل سفارش</label>
         <label className="sa-check"><input type="checkbox" checked={form.showProductBundles} onChange={(event) => update('showProductBundles', event.target.checked)} />نمایش و خرید بسته‌های محصول</label>
         <label className="sa-check"><input type="checkbox" checked={form.giftOrdersEnabled} onChange={event => update('giftOrdersEnabled', event.target.checked)} />پذیرش سفارش هدیه و رسید بدون قیمت</label>
         <label className="sa-check"><input type="checkbox" checked={form.giftWrapEnabled} disabled={!form.giftOrdersEnabled} onChange={event => update('giftWrapEnabled', event.target.checked)} />بسته‌بندی هدیهٔ رایگان</label>

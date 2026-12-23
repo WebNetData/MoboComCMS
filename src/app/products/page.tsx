@@ -4,6 +4,7 @@ import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { productCategoryName } from '@/modules/catalog/server/seo'
 import type { Metadata } from 'next'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import ProductsView from '@/modules/catalog/server/pages/products/page'
 
 export const dynamic = 'force-dynamic'
@@ -41,5 +42,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 export default async function ProductsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  return <ProductsView searchParams={searchParams} />
+  const params = await searchParams
+  return <>
+    {!Object.keys(params).length && await isStoreEnabled() && <CollectionPageMarkup path="/products" name="فروشگاه" />}
+    <ProductsView searchParams={searchParams} />
+  </>
 }

@@ -5,6 +5,7 @@ import type { StoredPackage, PackageRevision } from '../store'
 import { isCodeApplyOperation } from '@/modules/packages/domain/apply-operation'
 import { isSolutionApplyReceipt } from '@/modules/packages/domain/solution-receipt'
 import { isSectionRepositoryReceipt } from '@/modules/repository/domain/section-release'
+import { packageComponentId } from '@/modules/site/domain/components'
 
 export type PackageReader = Pick<Prisma.TransactionClient, 'setting'>
 export const rowKey = (id: string) => `package.${id}.v1`
@@ -44,6 +45,41 @@ export async function writeIndex(reader: PackageReader, mutate: (ids: Set<string
 }
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const componentName = (value: unknown): value is string => typeof value === 'string'
+  && value.length <= 40 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(value)
+
+/** Recover names from current and retained manifest revisions without altering old documents. */
+function knownComponentNames(pkg: StoredPackage) {
+  const names = new Set(pkg.componentNames || [])
+  if (pkg.manifest.runtime === 'declarative') {
+    for (const component of pkg.manifest.components || []) if (componentName(component.name)) names.add(component.name)
+  }
+  for (const revision of pkg.revisions) {
+    if (revision.path !== 'manifest.json' || !revision.content) continue
+    try {
+      const previous: unknown = JSON.parse(revision.content)
+      if (!record(previous) || previous.id !== pkg.manifest.id || previous.runtime === 'code' || !Array.isArray(previous.components)) continue
+      for (const entry of previous.components) if (record(entry) && componentName(entry.name)) names.add(entry.name)
+    } catch { /* An unreadable historical revision does not modify the current manifest. */ }
+  }
+  return names
+}
+
+export async function packageComponentOwners(reader?: PackageReader) {
+  const result = new Map<string, { packageId: string; name: string }[]>()
+  for (const packageId of (await readIndex(reader, true)).ids) {
+    const pkg = await loadPackageFrom(packageId, reader, true, true)
+    if (!pkg) continue
+    for (const name of knownComponentNames(pkg)) {
+      const id = packageComponentId(packageId, name)
+      const claims = result.get(id) || []
+      claims.push({ packageId, name })
+      result.set(id, claims)
+    }
+  }
+  return result
+}
+
 export async function loadPackageFrom(id: string, reader: PackageReader = db, strict = false, includeUninstalled = false): Promise<StoredPackage | null> {
   if (!/^[a-z][a-z0-9-]{1,49}$/.test(id)) return null
   const row = await reader.setting.findUnique({ where: { key: rowKey(id) } })
@@ -59,6 +95,7 @@ export async function loadPackageFrom(id: string, reader: PackageReader = db, st
       || typeof pkg.enabled !== 'boolean' || typeof pkg.installedAt !== 'string' || typeof pkg.updatedAt !== 'string'
       || pkg.uninstalledAt !== undefined && (typeof pkg.uninstalledAt !== 'string' || !Number.isFinite(Date.parse(pkg.uninstalledAt)) || pkg.enabled !== false)
       || !Array.isArray(pkg.revisions) || !Object.values(pkg.settings).every(value => typeof value === 'string')
+      || (pkg.componentNames !== undefined && (!Array.isArray(pkg.componentNames) || !pkg.componentNames.every(componentName)))
       || !Object.values(pkg.files).every(file => record(file) && (typeof file.text === 'string' || typeof file.base64 === 'string'))
       || !pkg.revisions.every(revision => record(revision) && typeof revision.at === 'string' && typeof revision.path === 'string'
         && (revision.content === null || typeof revision.content === 'string') && typeof revision.actor === 'string' && typeof revision.note === 'string')) throw new Error('invalid stored package')
@@ -85,6 +122,10 @@ function trimRevisions(revisions: PackageRevision[]) {
 }
 
 export async function savePackage(reader: PackageReader, pkg: StoredPackage) {
+  const previous = await loadPackageFrom(pkg.manifest.id, reader, true, true)
+  const names = knownComponentNames(pkg)
+  if (previous) for (const name of knownComponentNames(previous)) names.add(name)
+  if (names.size) pkg.componentNames = [...names].sort()
   pkg.revisions = trimRevisions(pkg.revisions)
   const key = rowKey(pkg.manifest.id), value = JSON.stringify(pkg)
   await reader.setting.upsert({ where: { key }, create: { key, value }, update: { value } })

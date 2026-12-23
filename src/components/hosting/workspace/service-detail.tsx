@@ -15,10 +15,15 @@ import { day, daysLeft, fa, kindIcon, moment } from '@/app/dashboard/services/sh
 import HourlyPanel, { type HourlyUsage } from '@/app/dashboard/services/[id]/HourlyPanel'
 import AddonsPanel, { type Addons } from '@/app/dashboard/services/[id]/AddonsPanel'
 import PowerControls,{type CloudOperationView} from './power-controls'
+import ServiceObservation from './service-observation'
+import ServiceCostReport from './service-cost-report'
+import OperationHistory from './service-history'
+import type { ResourceHistory, ResourceMonitoringSettings } from '@/modules/hosting/domain/resource-usage'
 import '@/app/dashboard/services/services.css'
 
 type Service = {
   powerEnabled:boolean;powerState:string;operations:CloudOperationView[]
+  canObserve?: boolean
   id: number; label: string; status: string; cycle: string; hostname: string; ipv4: string; ipv6: string; panelUrl: string; loginUser: string; hasPassword: boolean; autoRenew: boolean; priceMinor: string; currency: string
   note: string; startedAt: string | null; nextDueAt: string | null; suspendedAt: string | null; createdAt: string; allowTraffic: boolean; allowUpgrade: boolean
   renewalInvoice?: RenewalInvoice | null
@@ -28,8 +33,6 @@ type Service = {
   product: { kind: string; name: string; cpuCores: number; ramMb: number; diskGb: number; diskType: string; trafficGb: number; bandwidthMbps: number; sites: number; mailboxes: number; databases: number; location: string; fulfillment: string }
   actions: { id: number; kind: string; status: string; actor: string; detail: string; createdAt: string }[]
 }
-
-const ACTION: Record<string, string> = { TRAFFIC: 'ترافیک اضافه', UPGRADE: 'ارتقای پلن', RENEW: 'تمدید', PROVISION: 'ساخت روی سامانه', DELIVER: 'تحویل سرویس', NOTE: 'به‌روزرسانی اطلاعات', SUSPEND: 'تعلیق', UNSUSPEND: 'رفع تعلیق', TERMINATE: 'حذف سرویس' }
 
 function Copy({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false)
@@ -54,6 +57,8 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
   const [renewError, setRenewError] = useState('')
   const [autoRenewError, setAutoRenewError] = useState('')
   const [usage, setUsage] = useState<HourlyUsage | null>(null)
+  const [monitoring, setMonitoring] = useState<ResourceHistory | null>(null)
+  const [automaticMonitoring, setAutomaticMonitoring] = useState<ResourceMonitoringSettings | null>(null)
   const [addons, setAddons] = useState<Addons | null>(null)
   const [loads, setLoads] = useState(0)
 
@@ -65,7 +70,14 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
       if (!active) return
       if (r.status === 404) { setState('missing'); return }
       if (!r.ok) { setState('failed'); return }
-      const data = await r.json(); if(!active)return; setService(data.service); setUsage(data.usage || null); setAddons(data.addons || null); setState('ready')
+      const data = await r.json()
+      if (!active) return
+      setService(data.service)
+      setUsage(data.usage || null)
+      setMonitoring(data.monitoring ?? null)
+      setAutomaticMonitoring(data.automaticMonitoring ?? null)
+      setAddons(data.addons || null)
+      setState('ready')
     }).catch(() => { if (active) setState('failed') })
     return () => { active = false; controller.abort() }
   }, [id, loads])
@@ -174,6 +186,7 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
 
     <div className="hs-layout">
       <PowerControls serviceId={service.id} enabled={service.powerEnabled} active={service.status==='ACTIVE'} powerState={service.powerState} operations={service.operations||[]} onChanged={()=>setLoads(n=>n+1)} />
+      {service.canObserve && <ServiceObservation key={`observation:${service.id}`} serviceId={service.id} history={monitoring} automatic={automaticMonitoring} />}
       {usable && <section className="hs-panel" aria-labelledby="hs-login">
         <h2 id="hs-login"><Icon name="key" size={18} />اطلاعات ورود</h2>
         {service.ipv4 && <Field label="آی‌پی" value={service.ipv4} copy />}
@@ -189,6 +202,7 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
       </section>}
 
       {service.cycle === 'HOURLY' && usage && <HourlyPanel usage={usage} serviceId={service.id} confirmName={service.hostname || service.label} active={service.status === 'ACTIVE'} deletable={service.status !== 'TERMINATED'} onTerminated={() => setLoads((n) => n + 1)} />}
+      <ServiceCostReport key={`cost:${service.id}`} serviceId={service.id} surface={surface} />
 
       {addons && <AddonsPanel surface={surface} addons={addons} serviceId={service.id} hourly={service.cycle === 'HOURLY'} onChanged={() => setLoads((n) => n + 1)} />}
 
@@ -230,18 +244,7 @@ export default function ServiceWorkspace({ params, surface = 'dashboard' }: { pa
         </div>
       </section>
 
-      <section className="hs-panel hs-history" aria-labelledby="hs-history">
-        <h2 id="hs-history"><Icon name="activity" size={18} />رویدادها</h2>
-        <ol>
-          {service.actions.map((action) => <li key={action.id} className={`is-${action.status.toLowerCase()}`}>
-            <span className="hs-dot" aria-hidden="true" />
-            <b>{ACTION[action.kind] || action.kind}{action.status === 'WAITING' ? ' (در انتظار)' : action.status === 'FAILED' ? ' (ناموفق)' : ''}</b>
-            {action.detail && <span>{action.detail}</span>}
-            <time dateTime={action.createdAt}>{moment.format(new Date(action.createdAt))}</time>
-          </li>)}
-          <li className="is-done"><span className="hs-dot" aria-hidden="true" /><b>ثبت سفارش</b><time dateTime={service.createdAt}>{moment.format(new Date(service.createdAt))}</time></li>
-        </ol>
-      </section>
+      <OperationHistory key={service.id} id={service.id} resource="services" createdAt={service.createdAt} />
     </div>
   </div>
 }

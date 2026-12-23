@@ -4,6 +4,8 @@ import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import type { Permission } from '@/modules/identity/rbac'
 import { minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY } from '@/shared/money'
+import { dashboardSales } from '@/modules/billing/server/dashboard-sales'
+import { logEvent } from '@/platform/observability/logger'
 
 function monthKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -23,6 +25,14 @@ function expenseMinor(row: { amountMinor?: bigint | null; amount: number; curren
 
 export async function GET(req: NextRequest) {
   const admin = await requirePerm(req, 'finance.manage' as Permission)
+  if (req.nextUrl.searchParams.get('view') === 'dashboard') {
+    const response = admin ? await dashboardSales(admin.id).then(data => ok(data), error => {
+      logEvent('error', 'billing.dashboard_sales_failed', { errorName: error instanceof Error ? error.name : 'unknown' })
+      return err('آمار فروش در دسترس نیست', 503)
+    }) : err('forbidden', 403)
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  }
   if (!admin) return err('forbidden', 403)
 
   const months = Math.min(Math.max(Number(req.nextUrl.searchParams.get('months')) || 12, 3), 24)

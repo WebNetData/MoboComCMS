@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import MediaThemeScope from '@/components/media/MediaThemeScope'
+import JsonLd from '@/components/site/JsonLd'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import { getPublicNavigationPages } from '@/modules/site/server/navigation'
@@ -45,5 +46,11 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   if (!SECTION_SLUG.test(section)) notFound()
   const placed = await resolvePlacedPage('section', section)
   if (!placed) notFound()
-  return <ThemePageView meta={placed.meta} doc={placed.doc} />
+  const locale = await getServerLocale()
+  const name = locale === 'fa' ? placed.meta.name : placed.meta.nameEn || placed.meta.name
+  const metadata = await pageMeta({ title: name, path: `/${section}`, locale })
+  return <>
+    <JsonLd data={{ '@context': 'https://schema.org', '@type': 'WebPage', name, url: metadata.alternates?.canonical, inLanguage: locale }} />
+    <ThemePageView meta={placed.meta} doc={placed.doc} />
+  </>
 }

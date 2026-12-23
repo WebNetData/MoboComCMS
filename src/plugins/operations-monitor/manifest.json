@@ -13,6 +13,8 @@
   "adminNavigation": [{ "group": "health", "href": "/admin/extensions/operations-monitor", "label": "پایش و هشدارها", "labelEn": "Monitoring & Alerts", "icon": "shield", "permission": "settings.manage" }],
   "settings": [
     { "key": "alerts", "label": "ارسال هشدار تلگرام", "labelEn": "Send Telegram alerts", "type": "boolean", "default": false },
+    { "key": "pay-capacity-alerts", "label": "هشدار تلگرامی ظرفیت مبالغ یکتا", "labelEn": "Telegram alerts for unique payment amounts", "description": "هشدار کاهش یا اتمام ظرفیت کارت‌به‌کارت موبوکام‌پی با همان تنظیمات تلگرام ارسال می‌شود.", "descriptionEn": "Send warnings for low or exhausted MoboCom Pay card transfer capacity using the existing Telegram settings.", "type": "boolean", "default": false },
+    { "key": "pay-sms-alerts", "label": "هشدار تلگرامی قطع اتصال منبع پیامک", "labelEn": "Telegram alerts for SMS source disconnection", "description": "هشدار تأخیر پیام سلامت منابع پیامکی موبوکام‌پی با همان تنظیمات تلگرام ارسال می‌شود.", "descriptionEn": "Send warnings when a monitored MoboCom Pay SMS source misses heartbeats.", "type": "boolean", "default": false },
     { "key": "chat-id", "label": "شناسه عددی چت مدیر", "labelEn": "Admin chat ID", "description": "ربات باید امکان ارسال پیام به این چت را داشته باشد.", "descriptionEn": "The bot must be able to message this chat.", "type": "text", "default": "" },
     { "key": "disk-warning", "label": "هشدار دیسک از درصد", "labelEn": "Disk warning percentage", "type": "number", "default": 75 },
     { "key": "disk-critical", "label": "وضعیت بحرانی دیسک از درصد", "labelEn": "Disk critical percentage", "type": "number", "default": 85 },

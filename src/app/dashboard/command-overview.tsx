@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { BASE_CURRENCY, formatCurrency } from '@/shared/money/client'
 import PersonalShortcuts from './PersonalShortcuts'
 import type { AccountOverview } from './OverviewHome'
+import { dashboardLayoutDefaults, type DashboardLayout, type DashboardWidget } from '@/modules/account/domain/dashboard-layout'
+import DashboardLayoutEditor from './DashboardLayoutEditor'
 
 const numeral = new Intl.NumberFormat('fa-IR')
 const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'short', timeZone: 'Asia/Tehran' })
@@ -89,20 +91,31 @@ function Events({ inbox }: Pick<AccountOverview, 'inbox'>) {
   </section>
 }
 
-export default function CommandOverview({ data }: { data: AccountOverview }) {
+export default function CommandOverview({ data, onLayout }: { data: AccountOverview; onLayout: (layout: DashboardLayout) => void }) {
   const actions = [
     (data.modules.store || data.modules.paywall) && { title: 'خریدهای دیجیتال', hint: 'دسترسی به محتوای خریداری‌شده', icon: 'key', href: '/dashboard/purchases' },
     { title: 'پیگیری سفارش', hint: 'وضعیت خریدها', icon: 'bag', href: '/dashboard/orders' },
     { title: 'شارژ کیف پول', hint: 'موجودی و تراکنش‌ها', icon: 'wallet', href: '/dashboard/wallet' },
     { title: 'پشتیبانی', hint: 'ثبت و پیگیری درخواست', icon: 'lifebuoy', href: '/dashboard/tickets' },
   ]
+  const layout = data.dashboardLayout
+  const defaults = dashboardLayoutDefaults.command
+  const order = layout?.orders.command ?? defaults
+  const cards: Partial<Record<DashboardWidget, ReactNode>> = {
+    activity: <Activity activity={data.activity} />,
+    inbox: <Events inbox={data.inbox} />,
+  }
+  const parts: Partial<Record<DashboardWidget, ReactNode>> = {
+    metrics: <Metrics data={data} />,
+    panels: <div className="ac17-panels">{order.cards.map(widget => <Fragment key={widget}>{cards[widget]}</Fragment>)}</div>,
+    shortcuts: <PersonalShortcuts items={actions.flatMap(item => item ? [{ ...item, label: item.title }] : [])} />,
+  }
   return <div className="ac17-overview">
     <header className="ac17-page-head"><div><span>مرکز کنترل شخصی</span><h1>سلام، {data.user.name}</h1><p>سفارش‌ها، کیف پول و درخواست‌های پشتیبانی را یک‌جا مدیریت کنید.</p></div>
       <div className="ac17-actions"><Action href="/dashboard/tickets" icon="chat">تیکت جدید</Action>{data.modules.store && <Action href="/products" icon="bag" primary>خرید جدید</Action>}</div>
     </header>
     <OverviewHero data={data} />
-    <Metrics data={data} />
-    <div className="ac17-panels"><Activity activity={data.activity} /><Events inbox={data.inbox} /></div>
-    <PersonalShortcuts items={actions.flatMap(item => item ? [{ ...item, label: item.title }] : [])} />
+    {layout && <DashboardLayoutEditor key={layout.memberId} layout={layout} variant="command" visible={defaults} onLayout={onLayout} />}
+    {order.main.map(widget => <Fragment key={widget}>{parts[widget]}</Fragment>)}
   </div>
 }

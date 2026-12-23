@@ -5,7 +5,7 @@ import { db } from '@/platform/database/prisma'
 import { rateLimitHit } from '@/platform/http/rate-limit'
 import { sniffImage } from '@/shared/files/image-type'
 import { ForumError } from '@/modules/forum/domain/forum'
-import { TRUST_NAMES, type Viewer } from '@/modules/forum/domain/community'
+import { GROUP_PAGE_AUTOMATIC_KEYS, TRUST_NAMES, type Viewer } from '@/modules/forum/domain/community'
 import { markdownExcerpt, renderMarkdown } from '@/modules/forum/domain/markdown'
 import { ensureProfiles, notify, refreshStats } from '@/modules/forum/server/community'
 import { ensureUserProfile, profileByUsername, profileCards, relationBetween, updateUserProfile } from '@/modules/identity/server/profile'
@@ -193,7 +193,7 @@ const groupVisible = (group: { visibility: string }, viewer: Viewer, isMember: b
 /** Groups this viewer may see, each with the first few of its members to show as faces. */
 export async function listGroups(viewer: Viewer, faces = 5) {
   // Clubs are groups too, but they have a page of their own and are not listed among the user groups.
-  const groups = await db.forumGroup.findMany({ where: { clubCategoryId: null, OR: [{ automatic: null }, { automatic: { in: ['staff', 'vip'] } }] }, orderBy: [{ automatic: 'asc' }, { memberCount: 'desc' }, { name: 'asc' }] })
+  const groups = await db.forumGroup.findMany({ where: { clubCategoryId: null, OR: [{ automatic: null }, { automatic: { in: GROUP_PAGE_AUTOMATIC_KEYS } }] }, orderBy: [{ automatic: 'asc' }, { memberCount: 'desc' }, { name: 'asc' }] })
   const mine = viewer.userId ? await db.forumGroupMember.findMany({ where: { userId: viewer.userId }, select: { groupId: true, status: true, owner: true } }) : []
   const state = new Map(mine.map((row) => [row.groupId, row]))
   const visible = groups.filter((group) => groupVisible(group, viewer, state.get(group.id)?.status === 'ACTIVE'))
@@ -206,7 +206,7 @@ export async function listGroups(viewer: Viewer, faces = 5) {
 
 export async function getGroup(slug: string, viewer: Viewer, page = 1) {
   const group = await db.forumGroup.findUnique({ where: { slug } })
-  if (!group || (group.automatic && !['staff', 'vip'].includes(group.automatic))) return null
+  if (!group || (group.automatic && !GROUP_PAGE_AUTOMATIC_KEYS.includes(group.automatic))) return null
   const membership = viewer.userId ? await db.forumGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: viewer.userId } } }) : null
   if (!groupVisible(group, viewer, membership?.status === 'ACTIVE')) return null
   const manager = viewer.moderator || !!membership?.owner
@@ -250,7 +250,9 @@ export async function groupAction(viewer: Viewer, slug: string, input: { action?
     await db.forumGroupMember.create({ data: { groupId: group.id, userId: viewer.userId, status } })
     if (status === 'PENDING') {
       const owners = await db.forumGroupMember.findMany({ where: { groupId: group.id, owner: true, status: 'ACTIVE' }, select: { userId: true } })
-      for (const owner of owners) await notify(owner.userId, 'FORUM_GROUP', `forum:group:${group.id}:request:${viewer.userId}`, `درخواست عضویت در «${group.name}»`, 'یک کاربر درخواست عضویت داده است.', `/forum/g/${group.slug}`)
+      for (const owner of owners) await notify(owner.userId, 'FORUM_GROUP', `forum:group:${group.id}:request:${viewer.userId}`, `درخواست عضویت در «${group.name}»`, 'یک کاربر درخواست عضویت داده است.', `/forum/g/${group.slug}`, {
+        title: `Request to join “${group.name}”`, body: 'A member has asked to join the group.',
+      })
     }
     await recountGroup(group.id)
     return { status }
@@ -269,12 +271,17 @@ export async function groupAction(viewer: Viewer, slug: string, input: { action?
   if (action === 'add') {
     if (row?.status === 'ACTIVE') throw new ForumError('این کاربر عضو گروه است', 409)
     await db.forumGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: target.userId } }, create: { groupId: group.id, userId: target.userId }, update: { status: 'ACTIVE' } })
-    await notify(target.userId, 'FORUM_GROUP', `forum:group:${group.id}:added:${target.userId}`, `به گروه «${group.name}» اضافه شدید ${group.icon}`, group.description, `/forum/g/${group.slug}`)
+    await notify(target.userId, 'FORUM_GROUP', `forum:group:${group.id}:added:${target.userId}`, `به گروه «${group.name}» اضافه شدید ${group.icon}`, group.description, `/forum/g/${group.slug}`, {
+      title: `You were added to “${group.name}” ${group.icon}`,
+      body: group.description ? `Group description: ${group.description}` : '',
+    })
   } else if (action === 'accept' || action === 'deny') {
     if (row?.status !== 'PENDING') throw new ForumError('درخواستی پیدا نشد', 404)
     if (action === 'accept') {
       await db.forumGroupMember.update({ where: { id: row.id }, data: { status: 'ACTIVE' } })
-      await notify(target.userId, 'FORUM_GROUP', `forum:group:${group.id}:accepted:${target.userId}`, `عضویت شما در «${group.name}» پذیرفته شد`, '', `/forum/g/${group.slug}`)
+      await notify(target.userId, 'FORUM_GROUP', `forum:group:${group.id}:accepted:${target.userId}`, `عضویت شما در «${group.name}» پذیرفته شد`, '', `/forum/g/${group.slug}`, {
+        title: `Your request to join “${group.name}” was approved`, body: '',
+      })
     } else await db.forumGroupMember.delete({ where: { id: row.id } })
   } else if (action === 'remove') {
     if (!row) throw new ForumError('این کاربر عضو گروه نیست', 404)

@@ -16,6 +16,8 @@ import { cinemaBrowseHref } from '@/modules/cinema/domain/discovery'
 import { celebrityBySlug, celebrityCollaborators, ensureCelebritiesSynced } from '@/modules/celebrities/server/celebrities'
 import CelebrityCardView from '@/components/celebrities/CelebrityCard'
 import { headers } from 'next/headers'
+import { publicationAlternates } from '@/modules/content/domain/publication-locales'
+import { celebrityEditionAlternates } from '@/modules/content/server/translations/catalog-profile'
 import { withTextDirections } from '@/modules/editor/domain/rich-text'
 import { plainText } from '@/shared/text/plain'
 import { toPublicPath } from '@/platform/routing/aliases'
@@ -44,10 +46,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return {}
   const { card } = data.person
   const roles = card.roles.join('، ')
+  const canonical = toPublicPath(`/celebrities/${encodeURIComponent(card.slug)}`)
+  const links = await celebrityEditionAlternates(data.person.cinemaPersonId, data.person.musicArtistId)
   return shareCard({
     title: `${card.name}${roles ? ` — ${roles}` : ''}`,
     description: plainText(data.person.musicBio || data.person.cinemaBio).slice(0, 160) || `${card.name}${roles ? `، ${roles}` : ''}: فیلم‌ها، سریال‌ها، آلبوم‌ها و آهنگ‌ها در موبوکام.`,
-    alternates: { canonical: toPublicPath(`/celebrities/${encodeURIComponent(card.slug)}`) },
+    alternates: { canonical, languages: publicationAlternates(canonical, links) },
     openGraph: card.image ? { images: [card.image] } : undefined,
   })
 }

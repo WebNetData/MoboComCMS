@@ -1,7 +1,7 @@
 import type { Prisma, ReturnRequest } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
-import { minorToNumber, minorToDecimal, normalizeCurrency, toMinor } from '@/shared/money'
+import { minorToNumber, minorToDecimal, normalizeCurrency, toMinor, formatMoney } from '@/shared/money'
 import { moveWallet } from '@/modules/wallet/server/wallet'
 import { releaseInventoryReservation, restockConsumedInventory } from '@/modules/catalog/server/inventory'
 import { returnToLocations, receiveQuarantineStock, trackedItem, readAllocation } from '@/modules/catalog/server/locations'
@@ -224,5 +224,7 @@ export async function refundFollowups(row: { id: number; number: string; orderId
   await import('@/modules/store/server/marketing').then((m) => m.reverseOrderPoints(row.orderId, amount, `return:${row.id}`)).catch((error) => logEvent('warn', 'store.loyalty_reverse_failed', { returnId: row.id, error: String(error) }))
   const destination = row.refundMethod === 'CASH' ? 'نقد' : row.refundMethod === 'CARD' ? 'کارت' : 'کیف پول'
   const shown = minorToNumber(amount, row.currency).toLocaleString('fa-IR')
-  await notifyCustomer(row, 'REFUNDED', `برگشت وجه ${row.number}`, `${shown} ${row.currency === 'IRT' ? 'تومان' : row.currency} بابت سفارش ${row.orderId.toLocaleString('fa-IR')} به ${destination} برگشت داده شد.`)
+  const destinationEn = row.refundMethod === 'CASH' ? 'in cash' : row.refundMethod === 'CARD' ? 'to your card' : 'to your wallet'
+  await notifyCustomer(row, 'REFUNDED', `برگشت وجه ${row.number}`, `${shown} ${row.currency === 'IRT' ? 'تومان' : row.currency} بابت سفارش ${row.orderId.toLocaleString('fa-IR')} به ${destination} برگشت داده شد.`,
+    `${formatMoney(amount, row.currency, 'en-US')} was refunded ${destinationEn} for order #${row.orderId}.`)
 }

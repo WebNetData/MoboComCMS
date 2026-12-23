@@ -5,6 +5,7 @@ import Link from '@/components/AppLink'
 import { useRouter } from '@/platform/routing/navigation'
 import Icon from '@/components/site/Icon'
 import MenuTreeEditor from '@/components/admin/MenuTreeEditor'
+import MenuDraftPreview from '@/components/admin/MenuDraftPreview'
 import MenuSectionPicker from '@/components/admin/MenuSectionPicker'
 import SectionSettingsHistoryLink from '@/components/admin/SectionSettingsHistoryLink'
 import MegaMenuManager from '../mega-menu/MegaMenuManager'
@@ -140,11 +141,12 @@ export default function MenusPage() {
       <p className={styles.hint}>{TABS.find((item) => item.id === tab)!.hint}</p>
 
       {tab === 'header' && <div className={styles.split}>
+        <div className={styles.headerPreview}><MenuDraftPreview navigation={config.navigation} /></div>
         <section className={styles.card} aria-labelledby="menus-header-title">
           <header className={styles.cardHead}><h2 id="menus-header-title">منوی اصلی هدر</h2><p>هر مورد را باز کنید تا عنوان، نشانی، آیکن، نمایش و زیرمنوهایش را تغییر دهید؛ برای هر مورد اصلی نوع زیرمنو (کشویی یا مگامنو) را انتخاب کنید. پنهان کردن یک مورد، زیرمنوهایش را هم پنهان می‌کند.</p></header>
           <fieldset disabled={busy} className={styles.fieldset}>
             <MenuSectionPicker value={config.navigation} onChange={(navigation) => change({ ...config, navigation })} onBusy={setImporting} disabled={importing} />
-            <MenuTreeEditor value={config.navigation} presentation="navigation" onChange={(navigation) => change({ ...config, navigation })} />
+            <MenuTreeEditor value={config.navigation} presentation="navigation" translationScope="navigation" onChange={(navigation) => change({ ...config, navigation })} />
           </fieldset>
         </section>
         <aside className={styles.aside}>
@@ -167,7 +169,7 @@ export default function MenusPage() {
         return <section className={styles.card} key={list.key} aria-labelledby={`menus-${list.key}`}>
           <header className={styles.cardHead}><h2 id={`menus-${list.key}`}>{list.title}</h2><p>{list.where}</p></header>
           {list.independent && <label className="sh-check"><input type="checkbox" checked={own} disabled={busy} onChange={(event) => change({ ...config, [list.key]: event.target.checked ? identifyMenu(structuredClone(list.key === 'footerExplore' ? config.navigation : DEFAULT_FOOTER_ACCOUNT)) : undefined })} />فهرست مستقل {list.key === 'footerExplore' ? '(جدا از منوی هدر)' : ''}</label>}
-          {own ? <fieldset disabled={busy} className={styles.fieldset}><MenuTreeEditor value={value || []} onChange={(items) => change({ ...config, [list.key]: items })} /></fieldset> : <p className={styles.muted}>{list.key === 'footerExplore' ? 'این ستون همان منوی هدر را نشان می‌دهد.' : 'این ستون فهرست پیش‌فرض حساب کاربری را نشان می‌دهد.'}</p>}
+          {own ? <fieldset disabled={busy} className={styles.fieldset}><MenuTreeEditor value={value || []} translationScope={list.key} onChange={(items) => change({ ...config, [list.key]: items })} /></fieldset> : <p className={styles.muted}>{list.key === 'footerExplore' ? 'این ستون همان منوی هدر را نشان می‌دهد.' : 'این ستون فهرست پیش‌فرض حساب کاربری را نشان می‌دهد.'}</p>}
         </section>
       })}</div>}
 

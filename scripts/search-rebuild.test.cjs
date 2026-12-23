@@ -17,11 +17,11 @@ test('full search rebuild scans past 5,000 items and replaces the index once', a
       searchDocument: { deleteMany: async () => { deleted++ }, createMany: async ({ data }) => { assert.ok(data.length <= 500); indexed.push(...data) } },
       setting: { upsert: async () => { stamped++ } },
     })
-  } }
+  }, page: { findMany: async () => [] }, siteForm: { findMany: async () => [] } }
   const search = load('src/modules/search/server/search.ts', {
     '@/platform/database/prisma': { db },
     '@/platform/observability/logger': { logEvent: () => {} },
-    '@/extensions/server/modules': { isModuleEnabled: async () => true },
+    '@/extensions/server/modules': { isModuleEnabled: async id => id !== 'hosting' },
     '@/modules/site/server/maintenance': { closedSectionPlugins: async () => new Set(globalThis.__closedSections || []) }, '@/modules/content/server/registry': {
       enabledItemTypes: async () => ['post'],
       searchIndexPage: async (_type, afterId, take) => {
@@ -39,6 +39,39 @@ test('full search rebuild scans past 5,000 items and replaces the index once', a
   assert.equal(transactions, 1)
   assert.equal(deleted, 1)
   assert.equal(stamped, 1)
+})
+
+test('a page of member-only forms does not hide later public forms from the rebuild', async () => {
+  const normalForm = (id, settings) => ({
+    id, slug: `form-${id}`, title: 'Search form', description: 'Public summary', settings,
+    createdAt: new Date(), updatedAt: new Date(),
+  })
+  const cursors = []
+  const indexed = []
+  const search = load('src/modules/search/server/search.ts', {
+    '@/platform/database/prisma': { db: {
+      page: { findMany: async () => [] },
+      siteForm: { findMany: async (args) => {
+        const afterId = args.where.id.gt
+        cursors.push(afterId)
+        return afterId === 0
+          ? Array.from({ length: 500 }, (_, i) => normalForm(i + 1, '{"requireLogin":true}'))
+          : [normalForm(501, '{"payment":{"enabled":true}}'), normalForm(502, '{}'), normalForm(503, '{')]
+      } },
+      $transaction: async fn => fn({
+        searchDocument: { deleteMany: async () => {}, createMany: async ({ data }) => indexed.push(...data) },
+        setting: { upsert: async () => {} },
+      }),
+    } },
+    '@/platform/observability/logger': { logEvent: () => {} },
+    '@/extensions/server/modules': { isModuleEnabled: async id => id === 'forms' },
+    '@/modules/site/server/maintenance': { closedSectionPlugins: async () => new Set() },
+    '@/modules/content/server/registry': { enabledItemTypes: async () => [] },
+    '@/modules/analytics/server/collect': {},
+  })
+  assert.equal(await search.rebuildSearchIndex(), 1)
+  assert.deepEqual(cursors, [0, 500])
+  assert.deepEqual(indexed.map(row => [row.itemId, row.url]), [[502, '/forms/form-502']])
 })
 
 test('a broken index page fails before the existing index is replaced', async () => {

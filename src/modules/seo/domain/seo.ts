@@ -15,6 +15,7 @@ export interface SeoConfig {
   sameAs: string[]
   organization: { legalName: string; email: string; phone: string; address: string }
   indexNow: { enabled: boolean; key: string }
+  scheduledMarkupCheck: boolean
   /** Let AI assistants (ChatGPT, Claude, Perplexity, Gemini…) read public pages. */
   allowAiCrawlers: boolean
 }
@@ -31,6 +32,7 @@ export const DEFAULT_SEO: SeoConfig = {
   sameAs: [],
   organization: { legalName: '', email: '', phone: '', address: '' },
   indexNow: { enabled: true, key: '' },
+  scheduledMarkupCheck: false,
   allowAiCrawlers: true,
 }
 
@@ -69,6 +71,7 @@ export function normalizeSeoConfig(input: unknown, previous: SeoConfig = DEFAULT
     sameAs: [...new Set(list(pick('sameAs'), 12, httpsUrl))],
     organization: { legalName: text(organization.legalName, 120), email: text(organization.email, 120).replace(/[^\w.@+-]/g, ''), phone: text(organization.phone, 40).replace(/[^\d+\-() ]/g, ''), address: text(organization.address, 300) },
     indexNow: { enabled: indexNow.enabled !== false, key: /^[A-Za-z0-9-]{8,64}$/.test(key) ? key : '' },
+    scheduledMarkupCheck: pick('scheduledMarkupCheck') === true,
     allowAiCrawlers: pick('allowAiCrawlers') !== false,
   }
 }
@@ -88,7 +91,7 @@ export function metaDescription(source: string, max = 155): string {
 
 // ------------------------------------------------------------------ audit
 
-export type AuditItem = { kind: string; title: string; path: string; description: string; image: string; words: number }
+export type AuditItem = { kind: string; title: string; path: string; description: string; image?: string; words?: number }
 export type AuditIssue = { severity: 'error' | 'warning'; code: string; kind: string; title: string; path: string }
 
 /** Content-level checks: missing/short/long descriptions, images, thin pages and duplicate titles. */
@@ -101,8 +104,8 @@ export function auditContent(items: AuditItem[]): AuditIssue[] {
     if (!length) push('error', 'description-missing')
     else if (length < 50) push('warning', 'description-short')
     else if (length > 170) push('warning', 'description-long')
-    if (!item.image) push('warning', 'image-missing')
-    if (item.words > 0 && item.words < 120 && (item.kind === 'post' || item.kind === 'page')) push('warning', 'thin-content')
+    if (item.image !== undefined && !item.image) push('warning', 'image-missing')
+    if (item.words !== undefined && item.words > 0 && item.words < 120 && (item.kind === 'post' || item.kind === 'page')) push('warning', 'thin-content')
     if (item.title.length > 70) push('warning', 'title-long')
     const key = item.title.trim().toLowerCase()
     if (key) {

@@ -18,6 +18,35 @@ const plain = (value) => JSON.parse(JSON.stringify(value))
 const field = (id, type, extra = {}) => ({ id, label: `L ${id}`, type, required: false, options: [], ...extra })
 const form = (fields, extra = {}) => ({ slug: 'test-form', title: 'Test', description: '', published: true, successText: 'ok', fields, ...extra })
 
+test('reviewed validation templates keep bounds, canonical answers and hidden-field rules', () => {
+  const loadSource = require('./connected-source-loader.cjs')()
+  const { formValidationText, validationMessages, validationTemplateMatches } = loadSource('src/modules/forms/domain/validation-copy.ts')
+  const fields = [
+    field('choice', 'select', { required: true, options: ['yes', 'no'] }),
+    field('quantity', 'number', { min: 2, max: 7, showIf: [{ field: 'choice', op: 'eq', value: 'yes' }] }),
+    field('amount', 'fxamount', { min: 12, max: 20, currencies: ['EUR'] }),
+  ]
+  const reviewed = formValidationText({
+    'field.quantity.label': 'Quantité',
+    'validation.min': '{field} : au moins {limit}.',
+    'validation.fxMin': 'Minimum {limit} {currency} pour {field}.',
+  }, 'fr')
+  assert.deepEqual(plain(f.checkSubmission(fields, { choice: 'yes', quantity: '1', amount: '10 EUR' }, reviewed).errors), {
+    quantity: 'Quantité : au moins 2.', amount: 'Minimum 12 EUR pour L amount.',
+  })
+  assert.deepEqual(plain(f.checkSubmission(fields, { choice: 'no', quantity: '1', amount: '15 EUR' }, reviewed).values), {
+    choice: 'no', amount: '15.00 EUR',
+  })
+  assert.equal(validationTemplateMatches(f.validationSource.fxMin, '{field} : {limit}'), false)
+  assert.equal(validationTemplateMatches(f.validationSource.fxMin, '{currency} {limit} pour {field}'), true)
+  assert.deepEqual(validationMessages(fields), ['fx', 'fxMax', 'fxMin', 'fxPositive', 'invalid', 'max', 'min', 'number', 'option', 'payload', 'required', 'tooLong'])
+  const lock = f.encodeDeviceLock({ kind: 'pin', pattern: [], text: '12' })
+  const locks = [field('lock', 'devicelock')]
+  const translatedLock = formValidationText({ 'field.lock.label': 'Code', 'validation.lockPin': 'Vérifiez le {field}.' }, 'fr')
+  assert.equal(f.checkSubmission(locks, { lock }, translatedLock).errors.lock, 'Vérifiez le Code.')
+  assert.equal(f.deviceLockProblem(f.readDeviceLock(lock)), 'پین باید ۴ تا ۱۶ رقم باشد')
+})
+
 test('every ready-made template is a valid form', () => {
   assert.ok(f.TEMPLATES.length >= 4)
   for (const t of f.TEMPLATES) assert.doesNotThrow(() => f.normalizeForm(t.build()), t.id)
@@ -142,7 +171,13 @@ test('wiring: routes, pages, schema, migration and privacy of attachments', () =
   assert.match(files, /requirePerm/); assert.match(files, /nosniff/); assert.match(files, /sandbox/)
   assert.match(read('src/modules/forms/server/service.ts'), /'storage', 'forms'/)
   // Visitors never receive notification addresses: every public entry point projects the form first.
-  for (const file of ['src/modules/site/server/pages/forms/[slug]/page.tsx', 'src/modules/site/server/pages/p/[slug]/page.tsx', 'src/modules/site/server/homepage.ts']) assert.match(read(file), /publicForm\(/, file)
+  assert.match(read('src/modules/site/server/homepage.ts'), /publicForm\(/)
+  assert.match(read('src/modules/site/server/pages/p/[slug]/page.tsx'), /attachedPageForm\(layout\)/)
+  assert.match(read('src/modules/site/server/pages/localized-publication.tsx'), /attachedPageForm\(layout, locale\)/)
+  assert.match(read('src/modules/site/server/page-form.ts'), /publicForm\(published\.form\)/)
+  assert.match(read('src/modules/site/server/pages/forms/[slug]/page.tsx'), /await formPublication\(found\.form, locale\)/)
+  assert.match(read('src/modules/forms/server/localization.ts'), /fallback = \{ form: publicForm\(form\)/)
+  assert.match(read('src/modules/forms/domain/localization.ts'), /applyFormCopy[\s\S]*const form = publicForm\(source\)/)
   assert.match(read('src/modules/notifications/server/jobs-scheduler.ts'), /name: 'forms'/)
 })
 
@@ -434,6 +469,9 @@ test('form shortcodes become placeholders, never inside code, never for a bad ad
   assert.equal(embed.formShortcodes('<p>پیش از [form contact] پس از</p>'), `<p>پیش از ${box('contact')} پس از</p>`)
   assert.equal(embed.formShortcodes('[فرم foreign-payment]'), box('foreign-payment'))
   assert.equal(embed.formShortcodes('[form slug=“contact”]'), box('contact'))
+  assert.equal(embed.formShortcodes('<p>[form slug=&quot;contact&quot;]</p>'), box('contact'))
+  assert.equal(embed.formShortcodes('<p>[form slug=&#39;contact&#39;]</p>'), box('contact'))
+  assert.equal(embed.formShortcodes('<a title="[form contact]">Contact</a>'), '<a title="[form contact]">Contact</a>')
   assert.equal(embed.formShortcodes('<pre>[form slug="contact"]</pre>'), '<pre>[form slug="contact"]</pre>')
   assert.equal(embed.formShortcodes('<code>[form contact]</code> و [form contact]'), `<code>[form contact]</code> و ${box('contact')}`)
   for (const bad of ['[form slug="Contact"]', '[form slug="x"]', '[form slug="a<b>"]', '[form]']) assert.equal(embed.formShortcodes(bad), bad, bad)
@@ -447,9 +485,24 @@ test('form shortcodes become placeholders, never inside code, never for a bad ad
   assert.equal(embed.formPlaceholder('contact'), box('contact'))
   assert.match(fs.readFileSync(path.resolve(root, 'src/modules/editor/domain/core-blocks.ts'), 'utf8'), /type: 'content\.form', version: 1/)
   const route = fs.readFileSync(path.resolve(root, 'src/modules/site/server/http/forms/[slug]/route.ts'), 'utf8')
-  assert.match(route, /const found = await publicFormBySlug\(slug\)\s+if \(!found\) return err\('فرم پیدا نشد', 404\)\s+return ok\(\{ form: publicForm\(found\.form\), state: found\.state \}\)/)
-  for (const page of ['src/modules/site/server/pages/p/[slug]/page.tsx', 'src/modules/site/server/pages/blog/[slug]/page.tsx']) assert.match(fs.readFileSync(path.resolve(root, page), 'utf8'), /formShortcodes\(/, page)
+  assert.match(route, /const found = await publicFormBySlug\(slug\)\s+if \(!found\) return err\('فرم پیدا نشد', 404\)/)
+  assert.match(route, /await formPublication\(found\.form, locale\)/)
+  assert.match(route, /return ok\(\{ form: publicForm\(found\.form\), state: found\.state \}\)/)
+  for (const page of ['src/modules/site/server/pages/p/[slug]/page.tsx', 'src/modules/site/server/pages/blog/[slug]/page.tsx', 'src/modules/site/server/pages/localized-publication.tsx']) assert.match(fs.readFileSync(path.resolve(root, page), 'utf8'), /formShortcodes\(/, page)
   assert.match(fs.readFileSync(path.resolve(root, 'src/app/layout.tsx'), 'utf8'), /<FormEmbeds \/>/)
+})
+
+test('translation keeps a shortcode and its canonical form address through model output', () => {
+  const loadSource = require('./connected-source-loader.cjs')()
+  const { protectTranslationText, translatedFragments } = loadSource('src/modules/content/domain/translation-text.ts')
+  const shortcode = '[form slug="contact-1747"]'
+  let saved
+  const fragment = protectTranslationText(`فرم تماس ${shortcode}`, 150, text => { saved = text })
+  assert.equal(fragment.text, 'فرم تماس ⟦0⟧')
+  assert.equal(translatedFragments([{ id: 0, apply: fragment.apply }], '{"segments":[{"id":0,"text":"Contact form"}]}'), false)
+  assert.equal(translatedFragments([{ id: 0, apply: fragment.apply }], '{"segments":[{"id":0,"text":"Contact form ⟦0⟧"}]}'), true)
+  assert.equal(saved, `Contact form ${shortcode}`)
+  assert.equal(protectTranslationText(shortcode, 150, () => assert.fail('shortcode-only text was sent for translation')), undefined)
 })
 
 test('mobile repair: a device lock is checked and kept as given; a form has its own work steps around the fixed three', () => {

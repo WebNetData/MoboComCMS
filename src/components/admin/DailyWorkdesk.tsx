@@ -1,16 +1,20 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { FOLLOW_UP_QUEUE_PATH } from '@/modules/livechat/domain/crm-follow-up-queue'
 import type { WorkdeskItem as Item, WorkdeskQueue as Queue } from '@/modules/reporting/server/workdesk'
+import type { ImmediateActions } from '@/modules/reporting/domain/immediate-actions'
+import { adminWidgetMemberId } from '@/modules/account/domain/admin-widget-layout'
 import { formatMoney } from '@/shared/money'
 import op from './Operations.module.css'
 import styles from './daily-workdesk.module.css'
+import WorkdeskImmediate from './WorkdeskImmediate'
 
-type Payload = { queues: Queue[] }
+type Payload = { memberId: number; queues: Queue[]; immediate: ImmediateActions }
 
 const queueLabels = {
   store: { fa: 'سفارش‌های تازه', en: 'New store orders', icon: 'bag' },
@@ -98,6 +102,12 @@ function QueueCard({ queue, lang }: { queue: Queue; lang: 'fa' | 'en' }) {
 }
 
 export default function DailyWorkdesk() {
+  const { data } = useSession()
+  const memberId = adminWidgetMemberId(data?.user)
+  return memberId ? <AccountWorkdesk key={memberId} memberId={memberId} /> : null
+}
+
+function AccountWorkdesk({ memberId }: { memberId: number }) {
   const { locale } = useI18n()
   const fa = locale === 'fa'
   const [data, setData] = useState<Payload | null>(null)
@@ -115,17 +125,21 @@ export default function DailyWorkdesk() {
       const response = await fetch('/api/admin/workdesk', { cache: 'no-store', signal: controller.signal })
       if (!response.ok) throw new Error('workdesk unavailable')
       const next = await response.json() as Payload
-      if (!Array.isArray(next?.queues)) throw new Error('workdesk list unavailable')
+      if (next?.memberId !== memberId || !Array.isArray(next.queues) || !Array.isArray(next.immediate?.items)) {
+        throw new Error('workdesk list unavailable')
+      }
       if (!controller.signal.aborted) { setData(next); setUpdated(new Date()) }
     } catch { if (!controller.signal.aborted) setError(true) }
     finally { if (!controller.signal.aborted) setLoading(false) }
-  }, [])
+  }, [memberId])
   useEffect(() => { void load(); return () => request.current?.abort() }, [load])
   const queues = data?.queues.filter((queue) => queue.available || queue.reason === 'unavailable') || []
   const open = queues.filter(queue => queue.available && ((queue.count ?? 0) > 0 || queue.items?.length || queue.totals?.length))
   const offline = queues.filter(queue => !queue.available)
   const visible = filter === 'all' ? queues : filter === 'open' ? open : offline
-  if (!loading && !error && queues.length === 0) return null
+  const immediate = data?.immediate
+  const hasImmediate = immediate && (immediate.items.length > 0 || immediate.incomplete)
+  if (!loading && !error && queues.length === 0 && !hasImmediate) return null
 
   return <section className={`card mb-6 ${styles.desk}`} aria-labelledby="daily-workdesk-title">
     <header className={styles.header}>
@@ -141,6 +155,7 @@ export default function DailyWorkdesk() {
     {loading && <p className={styles.queueState} role="status" data-state="loading">
       <Icon name="clock" size={18} />{fa ? 'در حال بارگذاری…' : 'Loading…'}
     </p>}
+    {!loading && !error && immediate && <WorkdeskImmediate actions={immediate} lang={fa ? 'fa' : 'en'} />}
     {!loading && !error && queues.length > 0 && <div className={op.panel}>
       <div className={op.head}><strong>{fa ? 'کارهای امروز' : 'Today’s work'}</strong>
         {updated && <small>{fa ? 'آخرین دریافت' : 'Refreshed'} <time dateTime={updated.toISOString()}>{updated.toLocaleTimeString(fa ? 'fa-IR' : 'en', {hour:'2-digit', minute:'2-digit'})}</time></small>}

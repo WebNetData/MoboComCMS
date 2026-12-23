@@ -26,6 +26,10 @@ const JOBS: Job[] = [
     run: async () => (await import('@/modules/content/server/collections')).publishDueEditorialCollections(),
   },
   {
+    name: 'translation-drafts', everyMs: 3 * 60_000,
+    run: async () => (await import('@/modules/content/server/translations/background')).runBackgroundTranslation(),
+  },
+  {
     name: 'fulfillment', everyMs: 60_000,
     run: async () => (await import('@/modules/fulfillment/server/worker')).runFulfillmentWorker(20, 'scheduler'),
   },
@@ -77,6 +81,10 @@ const JOBS: Job[] = [
     // Hosting: due-date reminders, wallet renewals, suspension and termination of unpaid services.
     name: 'hosting-lifecycle', everyMs: 60 * 60_000,
     run: async () => (await import('@/modules/hosting/server/renewal')).runHostingLifecycle(),
+  },
+  {
+    name: 'menu-translation-drafts', everyMs: 3 * 60_000,
+    run: async () => (await import('@/modules/navigation/server/automatic-menu-translation')).runAutomaticMenuTranslation(),
   },
   {
     // Background queue (heavy admin tasks) and a week of performance samples.
@@ -172,9 +180,21 @@ const JOBS: Job[] = [
     run: async () => (await import('@/modules/fx/server/fx')).runFxJob(),
   },
   {
+    name: 'seo-markup', everyMs: 5 * 60_000,
+    run: async () => (await import('@/modules/seo/server/scheduled-markup')).runScheduledMarkup(),
+  },
+  {
     // New and edited content: copies images from other sites here and removes source names and links.
     name: 'scrub', everyMs: 5 * 60_000,
     run: async () => (await import('@/modules/downloads/server/scrub')).scrubRecent(),
+  },
+  {
+    name: 'hosting-resource-monitor', everyMs: 60_000,
+    run: async () => (await import('@/modules/hosting/server/cloud-operations/resource-monitor')).sampleHostingResources(),
+  },
+  {
+    name: 'hosting-resource-retention', everyMs: 60 * 60_000,
+    run: async () => (await import('@/modules/hosting/server/cloud-operations/resource-samples')).pruneHostingResourceSamples(),
   },
 ]
 

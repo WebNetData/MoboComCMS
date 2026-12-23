@@ -63,7 +63,7 @@ export const additionalSectionSources = {
   },
   async businesses() {
     const categories = (await activeLists('businesses')).CATEGORY || []
-    const entries = categories.map(c => ({ id: c.id, parentId: null, slug: c.code, label: c.name, href: '/businesses?'+new URLSearchParams({ category: c.code }), icon: c.icon || 'bag' }))
+    const entries = categories.map(c => ({ id: c.id, parentId: null, slug: c.code, label: c.name, labelEn: c.nameEn || undefined, href: '/businesses?'+new URLSearchParams({ category: c.code }), icon: c.icon || 'bag' }))
     // Read-only seed fallback entries have id=0; their codes remain stable, never invent database ids.
     return { nodes: entries.filter(c => c.id > 0), items: entries.map(c => item(c.id > 0 ? `c${c.id}` : `business-${c.slug}`, c.label, c.href, c.icon)), quick: [{ label: 'همهٔ کسب‌وکارها', href: '/businesses', icon: 'globe' }, { label: 'فعالیت‌ها و درخواست‌های من', href: '/businesses/activity', icon: 'user' }], searchCategories: [] }
   },

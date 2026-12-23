@@ -7,9 +7,10 @@ export async function emitExtensionEvent<K extends CoreExtensionEventName>(name:
   const errors: { pluginId: string; error: unknown }[] = []
   for (const [pluginId, plugin] of Object.entries(serverPlugins)) {
     const handler = plugin.events?.[name] as ExtensionEventHandler<CoreExtensionEventMap[K]> | undefined
-    if (!handler || !(await isExtensionEnabled(pluginId))) continue
+    if (!handler) continue
     try {
-      await handler(payload, {
+      if (!(await isExtensionEnabled(pluginId))) continue
+      await handler(structuredClone(payload), {
         pluginId,
         storage: extensionStorage(pluginId),
         enqueueJob: (jobName, jobPayload, dedupeKey) => enqueueExtensionJob(pluginId, jobName, jobPayload, dedupeKey),

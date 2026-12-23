@@ -1,16 +1,8 @@
 'use client'
 import { useState } from 'react'
 import Icon from '@/components/site/Icon'
+import { historyStatusLabels } from '@/modules/hosting/domain/service-history'
 export type CloudOperationView = { id: string; command: string; status: string; updatedAt: string }
-const STATUS: Record<string, string> = {
-  QUEUED: 'در صف اجرا',
-  RUNNING: 'در حال اجرا',
-  PENDING: 'در انتظار تأیید میزبان',
-  UNKNOWN: 'نتیجه در حال بررسی پشتیبانی',
-  BLOCKED: 'نیازمند بررسی پشتیبانی',
-  FAILED: 'انجام نشد',
-  DONE: 'تکمیل شد',
-}
 export default function PowerControls({
   serviceId,
   enabled,
@@ -64,7 +56,7 @@ export default function PowerControls({
       </div>
       {pending && (
         <p className="hs-note" role="status">
-          {STATUS[pending.status] || 'در حال بررسی'}؛ برای مشاهدهٔ نتیجه، وضعیت را به‌روز کنید.
+          {historyStatusLabels[pending.status] || 'در حال بررسی'}؛ برای مشاهدهٔ نتیجه، وضعیت را به‌روز کنید.
         </p>
       )}
       {enabled && active && (

@@ -2,13 +2,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from '@/components/site/Icon'
 
+import type { StagedPermissionConflict } from '@/modules/packages/domain/format'
+import type { ArchiveTrial } from '@/modules/packages/domain/archive-trial'
 import type { PackageRow } from './package-types'
 import PackageCard from './PackageCard'
 import CodePackageReview from './CodePackageReview'
+import ArchiveTrialPanel from './ArchiveTrialPanel'
 export type { PackageRow } from './package-types'
 
 type CodeStatus = { mode: 'git' | 'local' | 'off'; ready: boolean; detail: string; deployHook: boolean; owner: boolean }
 type Builtin = { id: string; kind: 'plugin' | 'theme'; name: string }
+type ArchiveReview = { id: string; name: string; version: string; kind: 'plugin' | 'theme'; runtime: 'code' | 'declarative'; files: number; token: string; installedVersion: string | null; enabled: boolean; uninstalled: boolean; permissionConflicts?: StagedPermissionConflict[]; trial?: ArchiveTrial | 'too-large' | null }
 
 /** Uploaded plugins and themes: install from .zip, switch on, configure, edit, export or remove. */
 export default function PackageManager({ fa, onChanged }: { fa: boolean; onChanged?: () => void }) {
@@ -23,6 +27,7 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
+  const [archive, setArchive] = useState<{ file: File; review: ArchiveReview } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const hasPending = rows.some(row => row.codeApply && row.codeApply.phase !== 'applied' && row.codeApply.phase !== 'cancelled')
 
@@ -53,12 +58,34 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
     finally { setBusy('') }
   }
 
-  async function upload(file: File | undefined) {
+  async function inspectArchive(file: File | undefined) {
     if (!file || hasPending || busy || loading || loadError) return
+    if (input.current) input.current.value = ''
+    setArchive(null)
     if (!/\.zip$/i.test(file.name)) { setMessage({ text: L('Choose a .zip package.', 'یک فایل ‎.zip انتخاب کنید.'), error: true }); return }
+    setBusy('preview')
+    setMessage(null)
     const form = new FormData()
     form.append('file', file)
-    const data = await call('upload', () => fetch('/api/admin/packages', { method: 'POST', body: form }), L('Package installed.', 'بسته نصب شد.'))
+    try {
+      const response = await fetch(`/api/admin/packages?preview=1&trialLocale=${fa ? 'fa' : 'en'}`, { method: 'POST', body: form })
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null)
+        throw new Error(problem?.error || L('Could not review the archive.', 'بررسی فایل بسته ممکن نشد.'))
+      }
+      const review: ArchiveReview = await response.json()
+      if (typeof review?.token !== 'string') throw new Error(L('Could not review the archive.', 'بررسی فایل بسته ممکن نشد.'))
+      setArchive({ file, review })
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : L('Could not review the archive.', 'بررسی فایل بسته ممکن نشد.'), error: true })
+    } finally { setBusy('') }
+  }
+
+  async function installArchive() {
+    if (!archive || hasPending || busy || loading || loadError) return
+    const form = new FormData()
+    form.append('file', archive.file)
+    const data = await call('upload', () => fetch('/api/admin/packages', { method: 'POST', body: form, headers: { 'x-package-preflight': archive.review.token } }), L('Package installed.', 'بسته نصب شد.'))
     if (data?.package) {
       const { name, version, solutionPack, runtime, design } = data.package.manifest
       let text = L(`${name} is installed. Turn it on when you are ready.`, `«${name}» نصب شد. هر وقت آماده بودید فعالش کنید.`)
@@ -68,7 +95,7 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
       else if (runtime === 'code') text = L(`${name} was uploaded. Apply trusted source, then review the build and deployment before activation.`, `«${name}» آپلود شد. سورس مورد اعتماد را اعمال کنید و پیش از فعال‌سازی، build و استقرار را بررسی کنید.`)
       setMessage({ text, error: false })
     }
-    if (input.current) input.current.value = ''
+    setArchive(null)
   }
 
   const patch = (row: PackageRow, body: Record<string, unknown>, success: string) =>
@@ -106,14 +133,36 @@ export default function PackageManager({ fa, onChanged }: { fa: boolean; onChang
       onChanged?.()
     }}/>}
     <h2 id="pm-title">{L('Uploaded plugins & themes', 'افزونه‌ها و قالب‌های آپلودی')}</h2>
-    <div className={`pm-drop${drag ? ' is-drag' : ''}`} onDragOver={event => { event.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={event => { event.preventDefault(); setDrag(false); void upload(event.dataTransfer.files?.[0]) }} aria-busy={busy === 'upload'}>
-      <input ref={input} type="file" accept=".zip,application/zip" hidden onChange={event => void upload(event.target.files?.[0])} disabled={!!busy || hasPending || loading || loadError}/>
+    <div className={`pm-drop${drag ? ' is-drag' : ''}`} onDragOver={event => { event.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={event => { event.preventDefault(); setDrag(false); void inspectArchive(event.dataTransfer.files?.[0]) }} aria-busy={busy === 'preview' || busy === 'upload'}>
+      <input ref={input} type="file" accept=".zip,application/zip" hidden onChange={event => void inspectArchive(event.target.files?.[0])} disabled={!!busy || hasPending || loading || loadError}/>
       <Icon name="upload" size={22}/>
-      <div><strong>{busy === 'upload' ? L('Installing…', 'در حال نصب…') : drag ? L('Drop the package here', 'بسته را اینجا رها کنید') : L('Upload a plugin or theme', 'آپلود افزونه یا قالب')}</strong>
-      <small>{L('Drop a zip file here. Updates retain package settings.', 'فایل zip را اینجا رها کنید. تنظیمات هنگام به‌روزرسانی حفظ می‌شوند.')}</small></div>
+      <div><strong>{busy === 'preview' ? L('Reviewing archive…', 'در حال بررسی بسته…') : busy === 'upload' ? L('Installing…', 'در حال نصب…') : drag ? L('Drop the package here', 'بسته را اینجا رها کنید') : L('Review a plugin or theme', 'بررسی افزونه یا قالب')}</strong>
+      <small>{L('Choose a zip archive to review compatibility before installation.', 'فایل زیپ را برای بررسی سازگاری پیش از نصب انتخاب کنید.')}</small></div>
       <button type="button" className="btn btn-primary btn-sm" disabled={!!busy || hasPending || loading || loadError} onClick={() => input.current?.click()}>{L('Choose zip file', 'انتخاب فایل zip')}</button>
       {hasPending && <small>{L('Resume or cancel the pending apply before uploading packages.', 'پیش از بارگذاری بسته، اعمال ناتمام را ادامه دهید یا لغو کنید.')}</small>}
     </div>
+    {archive && <section className="card pm-archive-review" aria-labelledby="pm-archive-title">
+      <h3 id="pm-archive-title">{L('Archive review', 'بررسی بسته')}</h3>
+      <p role="status">{L('Ready for confirmation', 'آمادهٔ تأیید')} · <bdi>{archive.review.name} v{archive.review.version}</bdi> · {L(`${archive.review.files} files`, `${archive.review.files.toLocaleString('fa-IR')} فایل`)}</p>
+      <p className="muted">{archive.review.kind === 'theme' ? L('Theme', 'قالب') : L('Plugin', 'افزونه')} · <bdi>{archive.review.id}</bdi></p>
+      {archive.review.installedVersion && <p>{L('Existing version', 'نسخهٔ موجود')} <bdi>v{archive.review.installedVersion}</bdi>{archive.review.enabled && <> · {L('Active package', 'بستهٔ فعال')}</>}</p>}
+      {archive.review.runtime === 'code' && <p className="muted">{L('Code is staged for build and activation review.', 'کد برای ساخت و بازبینی فعال‌سازی آماده می‌شود.')}</p>}
+      {archive.review.trial === 'too-large'
+        ? <p className="muted">{L('The archive passed validation. Its content exceeds the preview limit.', 'اعتبارسنجی بسته انجام شد. حجم محتوا از سقف پیش‌نمایش بیشتر است.')}</p>
+        : archive.review.trial && <ArchiveTrialPanel trial={archive.review.trial} label={L} />}
+      {!!archive.review.permissionConflicts?.length && <div>
+        <p><strong>{L('Resolve shared permission IDs before applying these plugins.', 'پیش از اعمال این افزونه‌ها، تداخل شناسه‌های مجوز را برطرف کنید.')}</strong></p>
+        <ul>{archive.review.permissionConflicts.map(({ packageId, permissionIds }) => <li key={packageId}>
+          <bdi>{packageId}</bdi> · <bdi>{permissionIds.join(', ')}</bdi>
+        </li>)}</ul>
+      </div>}
+      <div className="pm-actions">
+        <button type="button" className="btn btn-primary btn-sm" disabled={!!busy || hasPending || loading || loadError} onClick={() => void installArchive()}>
+          {archive.review.uninstalled ? L('Reinstall reviewed package', 'نصب دوبارهٔ بسته') : archive.review.installedVersion ? L('Update reviewed package', 'به‌روزرسانی بسته') : L('Install reviewed package', 'نصب بستهٔ بررسی‌شده')}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => setArchive(null)}>{L('Cancel', 'لغو')}</button>
+      </div>
+    </section>}
     {message && <div className={`xm-notice${message.error ? ' is-error' : ''}`} role="status">{message.text}</div>}
     {code && <details className="pm-code"><summary>{L('Edit built-in source', 'ویرایش سورس داخلی')}</summary>
       <span className={`xm-chip${code.ready ? '' : ' is-warn'}`}>{L('Code packages', 'بسته‌های کددار')}: {code.mode === 'git' ? `Git · ${code.detail}` : code.mode === 'local' ? L('local source', 'سورس محلی') : L('off', 'غیرفعال')}</span>

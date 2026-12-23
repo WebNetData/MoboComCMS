@@ -20,7 +20,7 @@ const OWNERS: Readonly<Record<string, string>> = {
 export function notificationModule(kind: string): string | null {
   if (kind.startsWith('FORUM_')) return 'forum'
   if (kind.startsWith('COMMUNITY_')) return 'community'
-  return OWNERS[kind] || null
+  return Object.hasOwn(OWNERS, kind) ? OWNERS[kind] : null
 }
 
 /** `states` maps module id to on/off; a module that is not listed counts as on. */

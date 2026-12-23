@@ -120,6 +120,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
       ...(gamesOn ? [{ href: '/dashboard/games', label: L('کتابخانهٔ بازی', 'Game library'), icon: 'gamepad' }] : []),
       { href: '/dashboard/collections', label: L('مجموعه‌های من', 'My collections'), icon: 'folder' },
       ...(reviewsOn || storeOn || journalOn ? [{ href: '/dashboard/reviews', label: L('نظرهای من', 'My reviews'), icon: 'star' }] : []),
+      { href: '/dashboard/activity', label: L('فعالیت‌ها و دستاوردها', 'Activity and achievements'), icon: 'activity' },
       { href: '/dashboard/recent', label: L('اخیراً مشاهده‌شده', 'Recently viewed'), icon: 'clock' },
     ] },
     { id: 'people', title: L('جامعه', 'Community'), icon: 'users', items: [

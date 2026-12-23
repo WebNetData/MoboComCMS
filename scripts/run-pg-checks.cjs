@@ -53,6 +53,7 @@ const CHECKS = [
   'store-delivery-changes',
   'store-shipping-zones',
   'store-shipping-checkout',
+  'personal-promotion',
   'commercial-shipping-readiness',
   'store-shipment-consolidation',
   'store-ready-first-packing',
@@ -66,12 +67,17 @@ const CHECKS = [
   'store-purchase-guides',
   'operations-health',
   'platform-workdesk',
+  'admin-dashboard-layout',
+  'journal-reading-mark',
   'platform-editorial',
   'platform-connections',
   'search-correction',
+  'search-editions',
+  'search-demand',
   'store-catalog-experiences',
   'store-gift',
   'store-desk',
+  'store-order-overhead',
   'stock-locations',
   'stock-purchases',
   'store-omnichannel',
@@ -95,6 +101,9 @@ const CHECKS = [
   'commercial-service-delivery',
   'commercial-feed-readiness',
   'commercial-marketing-desks',
+  'club-missions',
+  'club-leaderboard',
+  'club-medals',
   'commercial-catalog-operations',
   'commercial-campaign-workflows',
   'commercial-content-operations',
@@ -159,13 +168,17 @@ const CHECKS = [
   'digital-content-pricing',
   'digital-content-pricing-migration',
   'cloud-workspace',
+  'cloud-incidents',
   'hosting-catalog',
   'hosting-operations',
+  'hosting-resource-monitor',
+  'hosting-service-costs',
   'hosting-services',
   'hosting-renewal',
   'hosting-hourly',
   'hosting-addons',
   'hosting-domains',
+  'hosting-nameservers',
   'business-trust',
   'business-trust-migration',
   'livechat-placement',
@@ -173,7 +186,7 @@ const CHECKS = [
   'business-authority',
   'business-requests-migration',
   'fulfillment-recovery-window', 'seo-entities', 'content-revisions',
-  'money-state-rules', 'order-closure', 'site-popups', 'user-groups', 'vip-memberships', 'product-bundles', 'editor-page-documents', 'section-maintenance', 'invoice-void-settle', 'mellat-callback', 'invoice-viewer-access', 'import-provenance', 'admin-saved-views', 'item-timeline',
+  'money-state-rules', 'order-closure', 'site-popups', 'user-groups', 'vip-memberships', 'product-bundles', 'product-relationships', 'editor-page-documents', 'section-maintenance', 'invoice-void-settle', 'mellat-callback', 'invoice-viewer-access', 'import-provenance', 'admin-saved-views', 'item-timeline',
   'return-refund-integrity',
   'journal-admin-filters',
   'journal-review',
@@ -205,6 +218,7 @@ const CHECKS = [
   'telegram-merge-safety',
   'extension-state',
   'extension-state-integrity',
+  'extension-jobs',
   'module-availability',
   'package-integrity',
   'package-command',
@@ -213,6 +227,8 @@ const CHECKS = [
   'roadmap-preferences',
   'catalog-editions',
   'content-translation',
+  'form-localization',
+  'translation-refresh',
   'package-editor-drafts',
   'section-package',
   'package-source',
@@ -244,14 +260,21 @@ const CHECKS = [
   'marketplace-seller-money', 'staff-teams',
   'integrity-report', 'forum-member-profile', 'editorial-collections',
   'recommendations-listening', 'recommendation-providers', 'community-block-coverage', 'music-language',
+  'home-recommendations',
   'gift-membership-recovery', 'forum-members-groups', 'member-lists',
   'cart-writes', 'guest-cart-ownership', 'cart-checkout-snapshot', 'cart-merge-cap', 'cart-recovery', 'loyalty-awards',
   'inventory-hold-expiry', 'frenzyex-reconciliation', 'newsletter-send', 'queue-jobs', 'social-queue', 'scrub-recent', 'account-reviews', 'review-dimensions', 'compare-dimensions', 'review-badge-backfill',
   'reseller-recovery-provision', 'search-facets',
   'community-moderation', 'journal-comment-notifications',
   'referral-reward-recovery', 'loyalty-redemption-recovery',
-  'renewal-resume', 'notification-policy',
-  'cinema-calendar', 'media-tracks', 'player-subtitles',
+  'renewal-resume', 'notification-policy', 'notification-translation-coverage',
+  'cinema-calendar', 'media-tracks', 'player-subtitles', 'library-cinema-progress',
+  'library-music-progress',
+  'member-dashboard-layout',
+  'member-following',
+  'inbox-categories',
+  'member-activity',
+  'store-recommendations',
   'episode-air-alerts', 'cinema-people', 'cinema-people-admin', 'music-artist-profiles', 'celebrity-profile', 'cinema-discovery', 'cinema-formats', 'vocabulary', 'builder-history', 'site-identity-homepages', 'dashboard-service-ordering',
   'taxonomy-recount',
   'cinema-people-names',
@@ -267,7 +290,7 @@ const CHECKS = [
 // Journal review reliability requires its own mobocom_review_reliability_* database.
 // Run explicitly on those isolated databases, never the site's database.
 // Web operations needs an empty first-owner database; import compatibility also requires an explicitly disposable DB.
-const OPTIONAL_CHECKS = ['cloud-navigation', 'navigation-control', 'updater-github', 'web-operations', 'installer-host-setup', 'import-content-compat', 'media-archive', 'media-storage', 'content-authoring', 'journal-notification-intents', 'compatible-audio', 'admin-policy-history', 'journal-review-reliability', 'journal-block-proposals']
+const OPTIONAL_CHECKS = ['cloud-navigation', 'navigation-control', 'menu-translation', 'updater-github', 'web-operations', 'installer-host-setup', 'import-content-compat', 'media-archive', 'media-storage', 'content-authoring', 'journal-notification-intents', 'compatible-audio', 'admin-policy-history', 'journal-review-reliability', 'journal-block-proposals', 'search-editions-scale']
 // These Pay fixtures require a migrated, disposable database owned by a non-superuser.
 const PAY_CHECKS = [
   'mobocom-pay',
@@ -337,7 +360,10 @@ for (const name of only.length ? only : CHECKS) {
   else {
     failed++
     console.log(`FAIL ${name} (${seconds}s)`)
-    console.log(`${run.stdout || ''}${run.stderr || ''}`.trim().split('\n').slice(0, 25).join('\n'))
+    // Keep diagnostic output on failure so the caller can save the actual assertion in its log.
+    if (run.error) console.error(run.error.message)
+    if (run.stdout) console.log(run.stdout.trimEnd())
+    if (run.stderr) console.error(run.stderr.trimEnd())
   }
 }
 console.log(failed ? `${failed} PostgreSQL check(s) failed` : 'Requested PostgreSQL checks passed')

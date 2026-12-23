@@ -4,20 +4,31 @@ import Link from '@/components/AppLink'
 import { componentValues, type ComponentDef } from '@/modules/site/domain/components'
 
 type L = (en: string, fa: string) => string
-let library: Promise<ComponentDef[]> | null = null
-const list = (url: string, pick: (d: { library?: { components?: ComponentDef[] }; components?: ComponentDef[] }) => ComponentDef[] | undefined) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => (d && pick(d)) || []).catch(() => [] as ComponentDef[])
-/** The site's own components and those enabled packages offer (read-only here like the rest). */
-const loadLibrary = () => (library ||= Promise.all([list('/api/admin/components', d => d.library?.components), list('/api/admin/packages/components', d => d.components)]).then(([own, fromPackages]) => [...own, ...fromPackages]))
+type Picker = { components: ComponentDef[]; conflicts: string[] }
+const pending = new Map<string, Promise<Picker | null>>()
+function loadLibrary(locale: string) {
+  const existing = pending.get(locale)
+  if (existing) return existing
+  const request = fetch(`/api/admin/components?view=picker&locale=${locale}`, { cache: 'no-store' })
+    .then(response => response.ok ? response.json() as Promise<Picker> : null)
+    .catch(() => null)
+    .finally(() => pending.delete(locale))
+  pending.set(locale, request)
+  return request
+}
 
 /** Picks a site component for the block and edits its field values; the component's code is never edited here. */
 export default function ComponentFields({ componentId, values, L, onChange }: { componentId: string; values: string; L: L; onChange: (props: { componentId: string; values: string }) => void }) {
-  const [list, setList] = useState<ComponentDef[] | null>(null)
-  useEffect(() => { let live = true; void loadLibrary().then(c => { if (live) setList(c) }); return () => { live = false } }, [])
-  const def = list?.find(c => c.id === componentId)
+  const [picker, setPicker] = useState<Picker | null>()
+  const locale = L('en', 'fa')
+  useEffect(() => { let live = true; void loadLibrary(locale).then(c => { if (live) setPicker(c) }); return () => { live = false } }, [locale])
+  const list = picker?.components ?? []
+  const def = list.find(c => c.id === componentId)
   const current = def ? componentValues(def, values) : {}
   const set = (key: string, value: string) => onChange({ componentId, values: JSON.stringify({ ...current, [key]: value }) })
 
-  if (!list) return <p className="muted text-sm" role="status">{L('Loading components…', 'در حال دریافت کامپوننت‌ها…')}</p>
+  if (picker === undefined) return <p className="muted text-sm" role="status">{L('Loading components…', 'در حال دریافت کامپوننت‌ها…')}</p>
+  if (!picker) return <p className="muted text-sm" role="status">{L('Components are unavailable.', 'کامپوننت‌ها در دسترس نیستند.')}</p>
   return <div className="bld-component">
     <label className="bld-field"><span>{L('Component', 'کامپوننت')}</span>
       <select className="select" value={def ? componentId : ''} onChange={e => { const next = list.find(c => c.id === e.target.value); onChange({ componentId: e.target.value, values: next ? JSON.stringify(componentValues(next, '{}')) : '{}' }) }}>
@@ -25,7 +36,8 @@ export default function ComponentFields({ componentId, values, L, onChange }: { 
         {[...new Set(list.map(c => c.category || ''))].map(cat => <optgroup key={cat} label={cat || L('Other', 'سایر')}>{list.filter(c => (c.category || '') === cat).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>)}
       </select>
     </label>
-    {!list.length && <p className="muted text-sm">{L('No components yet.', 'هنوز کامپوننتی ساخته نشده است.')} <Link href="/admin/components" target="_blank">{L('Create one', 'ساخت کامپوننت')}</Link></p>}
+    {picker.conflicts.includes(componentId) ? <p className="muted text-sm" role="status">{L('This component ID has conflicting definitions. Choose a different component.', 'برای این شناسه چند تعریف متداخل وجود دارد. کامپوننت دیگری انتخاب کنید.')}</p>
+      : !list.length && <p className="muted text-sm">{L('No components yet.', 'هنوز کامپوننتی ساخته نشده است.')} <Link href="/admin/components" target="_blank">{L('Create one', 'ساخت کامپوننت')}</Link></p>}
     {def?.description && <p className="muted text-sm">{def.description}</p>}
     {def?.fields.map(f => {
       const value = current[f.key] ?? ''

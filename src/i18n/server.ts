@@ -4,6 +4,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/modules/identity/auth'
 import { getUserLocale } from '@/modules/notifications/server/telegram-locale'
 import { offeredLocale, fixedLocale } from '@/i18n/policy'
+import { resolveMenuLocale } from './site-navigation'
+import { siteEditions } from '@/modules/content/server/translations/editions'
 import type { Locale } from './dictionaries'
 
 export async function getServerLocale(): Promise<Locale> {
@@ -33,6 +35,12 @@ export async function getPublicationLocale() {
 export async function getTranslatedPublicationLocale() {
   const locale = await getPublicationLocale()
   return isTranslationLocale(locale) ? locale : 'en'
+}
+
+export async function getServerMenuLocale(interfaceLocale: Locale) {
+  const edition = await getPublicationLocale()
+  if (!edition || edition === 'fa' || edition === interfaceLocale) return interfaceLocale
+  return resolveMenuLocale(interfaceLocale, edition, (await siteEditions()).codes)
 }
 
 export async function getServerTheme(): Promise<'light' | 'dark'> {

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Notice, fa } from '../store/shared'
 import Link from '@/components/AppLink'
 import type { HealthAction } from '@/modules/operations/domain/health'
+import { coreWebVitals, type VitalGroup } from '@/modules/operations/domain/web-vitals'
+import { languageName } from '@/i18n/language-direction'
 import type { BackupHealth } from '@/modules/notifications/domain/backup-health'
 import type { SectionThemeHealth, ThemeRuntimeEvent } from '@/themes/section-status'
 import AppearanceHealth from './AppearanceHealth'
@@ -32,7 +34,7 @@ type Overview = {
   fulfillment: Record<string, number>
   scheduler: { name: string; until: string }[]
   runtime: { startedAt: string; errors: { at: string; event: string; message: string; path: string }[]; errorCount: number; slowQueries: { at: string; model: string; action: string; ms: number }[]; queries: number; avgQueryMs: number }
-  vitals: { samples: number; metrics: { kind: string; p75: number; rating: string; count: number; mobile: number; desktop: number }[]; slowPages: { page: string; lcp: number; count: number }[] }
+  vitals: { samples: number; metrics: { kind: string; p75: number; rating: string; count: number; mobile: number; desktop: number }[]; slowPages: { page: string; lcp: number; count: number }[]; publication: VitalGroup[]; capped: boolean }
   cdn: { assetPrefix: string; mediaCdn: string }
 }
 
@@ -43,6 +45,36 @@ const uptime = (s: number) => (s > 86400 ? `${fa(Math.floor(s / 86400))} روز`
 const VITAL: Record<string, [string, string]> = { LCP: ['بزرگ‌ترین محتوا (LCP)', 'زمان نمایش بخش اصلی صفحه'], INP: ['پاسخ به کلیک (INP)', 'تأخیر واکنش به کلیک و لمس'], CLS: ['پرش صفحه (CLS)', 'جابه‌جایی ناگهانی اجزا'], FCP: ['اولین نمایش (FCP)', 'اولین محتوای دیده‌شده'], TTFB: ['پاسخ سرور (TTFB)', 'زمان رسیدن اولین بایت'] }
 const RATING: Record<string, [string, string]> = { good: ['خوب', 'is-ok'], needs: ['نیاز به بهبود', 'is-warn'], poor: ['ضعیف', 'is-bad'] }
 const vitalValue = (kind: string, value: number) => (kind === 'CLS' ? value.toLocaleString('fa-IR', { maximumFractionDigits: 3 }) : value >= 1000 ? `${(value / 1000).toLocaleString('fa-IR', { maximumFractionDigits: 2 })} ثانیه` : `${fa(Math.round(value))} میلی‌ثانیه`)
+
+function PublicationVitals({ groups }: { groups: VitalGroup[] }) {
+  const [language, setLanguage] = useState('')
+  const languages = [...new Set(groups.map(group => group.locale))]
+  const selected = languages.includes(language) ? language : languages.includes('fa') ? 'fa' : languages[0]
+  return <section className="sa-card" aria-labelledby="publication-vitals-heading">
+    <header className="sa-card-head"><h2 id="publication-vitals-heading">سرعت به تفکیک زبان نشانی و بخش</h2></header>
+    {!selected ? <p className="sa-empty">هنوز نمونه‌ای برای شاخص‌های اصلی ثبت نشده است.</p> : <>
+      <label className="sa-row">
+        زبان نشانی
+        <select className="input" value={selected} onChange={event => setLanguage(event.target.value)}>
+          {languages.map(locale => <option value={locale} key={locale}>{languageName(locale, 'fa')}</option>)}
+        </select>
+      </label>
+      <p className="sa-hint" id="publication-vitals-description">نشانی‌های بدون پیشوند انتشار در فارسی شمرده می‌شوند. هر سلول صدک ۷۵ و تعداد نمونهٔ همان شاخص را نشان می‌دهد.</p>
+      <div className="sa-table-wrap" role="region" tabIndex={0} aria-labelledby="publication-vitals-heading">
+        <table className="data sa-table" aria-describedby="publication-vitals-description">
+          <thead><tr><th scope="col">بخش</th>{coreWebVitals.map(kind => <th key={kind} scope="col" dir="ltr">{kind}</th>)}</tr></thead>
+          <tbody>{groups.filter(group => group.locale === selected).map(group => <tr key={group.section}>
+            <th scope="row">{group.name}</th>
+            {coreWebVitals.map(kind => {
+              const { p75, count } = group.metrics[kind]
+              return <td key={kind}>{p75 === null ? 'بدون نمونه' : <>{vitalValue(kind, p75)}<small className="sa-sub">{fa(count)} نمونه</small></>}</td>
+            })}
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </>}
+  </section>
+}
 const JOBS = [['images.optimize', 'بهینه‌سازی همهٔ تصاویر'], ['images.clear-cache', 'پاک‌کردن کش اندازهٔ تصاویر'], ['search.reindex', 'بازسازی نمایهٔ جست‌وجو']] as const
 const STATUS: Record<string, [string, string]> = { QUEUED: ['در صف', 'is-info'], RUNNING: ['در حال اجرا', 'is-warn'], DONE: ['انجام شد', 'is-ok'], FAILED: ['ناموفق', 'is-bad'] }
 
@@ -149,6 +181,7 @@ export default function Monitoring() {
 
     <section className="sa-card">
       <header className="sa-card-head"><h2>سرعت واقعی کاربران (Web Vitals، صدک ۷۵ در ۲۴ ساعت)</h2><small className="sa-sub">{fa(data.vitals.samples)} نمونه از بازدیدها</small></header>
+      {data.vitals.capped && <p className="sa-hint">آمار بر پایهٔ {fa(data.vitals.samples)} نمونهٔ تازه‌تر محاسبه شده است.</p>}
       {data.vitals.samples ? <div className="mo-vitals">{data.vitals.metrics.map((m) => <div key={m.kind} className={`mo-vital ${(RATING[m.rating] || ['', ''])[1]}`}>
         <small>{VITAL[m.kind]?.[0] || m.kind}</small>
         <b>{m.count ? vitalValue(m.kind, m.p75) : '—'}</b>
@@ -157,6 +190,7 @@ export default function Monitoring() {
       </div>)}</div> : <p className="sa-empty">هنوز داده‌ای جمع نشده؛ با بازدید کاربران (نمونهٔ ۲۰٪ صفحات) پر می‌شود.</p>}
       {data.vitals.slowPages.length > 0 && <table className="data sa-table"><thead><tr><th>کندترین صفحه‌ها</th><th>LCP صدک ۷۵</th><th>نمونه</th></tr></thead><tbody>{data.vitals.slowPages.map((p) => <tr key={p.page}><td dir="ltr">{p.page}</td><td>{vitalValue('LCP', p.lcp)}</td><td className="num">{fa(p.count)}</td></tr>)}</tbody></table>}
     </section>
+    <PublicationVitals groups={data.vitals.publication} />
 
     <div className="mo-stack">
       <section className="sa-card sa-table-wrap" id="monitoring-jobs">

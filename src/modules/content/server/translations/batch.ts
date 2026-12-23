@@ -1,5 +1,7 @@
 import { coverage } from './coverage'
 import { automaticDraftLocales } from './editions'
+import { backgroundTranslationLocales } from './background-authority'
+import { scheduledLegacyDocument } from './legacy-source'
 import type { NextRequest } from 'next/server'
 import { freeGenerationReady } from '@/modules/ai/server/generation'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -27,9 +29,11 @@ export async function GET(req: NextRequest) {
   if (search.get('view') === 'automatic' && !(await automaticDraftLocales()).includes(locale)) {
     return err('تهیهٔ خودکار پیش‌نویس برای این زبان فعال نیست.', 403)
   }
+  const legacyOnly = search.get('view') === 'automatic' && (await backgroundTranslationLocales()).includes(locale)
   const where = {
     id: { gt: after }, status: 'PUBLISHED',
     translations: audit ? { some: { locale, publishedAt: { not: null } } } : review ? { some: { locale, publishedAt: null, document: { not: '' } } } : { none: { locale } },
+    ...(legacyOnly && { editorFormat: { not: 'blocks-v1' } }),
     ...(query ? { title: { contains: query, mode: 'insensitive' as const } } : {}),
   }
   const orderBy = { id: 'asc' as const }
@@ -54,7 +58,8 @@ export async function GET(req: NextRequest) {
       hasSummary: !!entry.liveSummary.trim(), sourceChanged: digest !== entry.reviewedSource,
     }
   }
-  const items = (await Promise.all(page.map(async source => await translationSourceIsPublic(source) ? {
+  const browserSources = legacyOnly ? page.filter(source => !scheduledLegacyDocument(source.content)) : page
+  const items = (await Promise.all(browserSources.map(async source => await translationSourceIsPublic(source) ? {
     id: source.id, title: source.title, legacy: source.editorFormat !== 'blocks-v1',
     sourceVersion: generationSourceDigest(source),
     ...(audit ? { publication: publication(source.id, sourceDigest(source)) } : {}),

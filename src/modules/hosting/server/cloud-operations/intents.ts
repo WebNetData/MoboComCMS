@@ -5,13 +5,19 @@ import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { hostingDriver } from '@/modules/hosting/server/drivers/registry'
+import { proxmoxSnapshotId, recoveryBindingSupported, recoveryTargetId } from '@/modules/hosting/domain/recovery'
+import { claimHourlyRunningRate } from '@/modules/hosting/server/hourly-power'
+import { hasUnappliedPaidRenewal } from '../renewal-terms'
+import { confirmedProxmoxSnapshots, confirmedWhmBackups } from './recovery'
 import {
   hasCloudOperations,
+  isStaffMaintenanceCommand,
   type CloudAction,
   type CloudOperationInput,
 } from '@/modules/hosting/server/drivers/operations'
 import {
   audit,
+  scheduledUnpaidTerm,
   binding,
   config,
   decode,
@@ -73,16 +79,23 @@ export async function queueServiceOperation(
     key?: string
     confirmedHost?: string
     confirmedPlan?: string
+    restoreImageId?: string
   } = {},
 ) {
   if (!(await isModuleEnabled('hosting'))) refusal('موبوکام کلاد غیرفعال است')
+  const key = action === 'CREATE' ? 'cloud-create:' + serviceId : 'cloud-command:' + serviceId + ':' + actor.key
+  const now = new Date()
   if (['START', 'STOP', 'SHUTDOWN', 'REBOOT', 'TERMINATE'].includes(action)) {
     const service = await db.hostingService.findUnique({
       where: { id: serviceId },
       select: { cycle: true, status: true },
     })
-    if (service?.cycle === 'HOURLY' && service.status === 'ACTIVE')
-      await (await import('@/modules/hosting/server/hourly-power')).prepareHourlyPower(serviceId, action)
+    if (service?.cycle === 'HOURLY' && service.status === 'ACTIVE' &&
+        !(await db.hostingOperation.findUnique({ where: { key }, select: { id: true } }))) {
+      await assertNoCloudOperation(serviceId)
+      const { chargeHourlyService } = await import('@/modules/hosting/server/metering')
+      await chargeHourlyService(serviceId, now, { includeCurrent: true })
+    }
   }
   return transaction(async (tx) => {
     if (!(await isModuleEnabled('hosting', tx))) refusal('موبوکام کلاد غیرفعال است')
@@ -92,13 +105,20 @@ export async function queueServiceOperation(
     })
     if (!s.providerId) refusal('سرویس اتصال خودکار ندارد')
     if (action === 'CREATE' && s.product.fulfillment !== 'DRIVER') refusal('تحویل این محصول با کارشناس است')
-    const { p, cfg, connection } = await provider(tx, s.providerId),
-      key = action === 'CREATE' ? 'cloud-create:' + s.id : 'cloud-command:' + s.id + ':' + actor.key
+    const { p, cfg, connection } = await provider(tx, s.providerId)
     const prior = await tx.hostingOperation.findUnique({ where: { key } })
     if (prior) {
       if (prior.command !== action) refusal('کلید درخواست برای فرمان دیگری استفاده شده است')
+      if (action === 'RESTORE_BACKUP') {
+        const saved = decode(prior.snapshot)
+        if (actor.kind !== 'STAFF' || saved.actorId !== actor.id || saved.input.restoreImageId !== actor.restoreImageId ||
+            saved.input.name !== actor.confirmedHost) refusal('کلید درخواست متعلق به بازیابی دیگری است')
+      }
       return prior
     }
+    const term = scheduledUnpaidTerm(s.id, action, key)
+    if (term !== undefined && term !== s.nextDueAt?.toISOString()) refusal('سررسید سرویس تغییر کرده است')
+    if (term && await hasUnappliedPaidRenewal(tx, s.id, s.userId, term)) refusal('پرداخت تمدید سرویس در انتظار اجراست')
     await assertNoCloudOperation(s.id, undefined, tx)
     if (s.user.status !== 'ACTIVE' || s.user.erasedAt) refusal('حساب صاحب سرویس فعال نیست')
     if (
@@ -124,11 +144,12 @@ export async function queueServiceOperation(
         REBOOT: 'reboot',
         SNAPSHOT: 'snapshots',
         ENABLE_BACKUP: 'backups',
+        RESTORE_BACKUP: 'rebuild',
         SYNC_PLAN: p.driver === 'CPANEL' ? 'package' : 'resize',
       } as Record<string, string>
     )[action]
     const driver = hostingDriver(connection)
-    const staffOnly = ['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(action)
+    const staffOnly = isStaffMaintenanceCommand(action)
     const allowed = staffOnly ? driver.staffCapabilities : driver.capabilities
     if (!allowed?.includes(capability as never)) refusal('این فرمان برای اتصال انتخاب‌شده پشتیبانی نمی‌شود')
     if (action === 'CREATE' && p.driver === 'CPANEL' && !['SHARED', 'CLOUD_HOSTING'].includes(s.product.kind))
@@ -153,7 +174,8 @@ export async function queueServiceOperation(
           })
     if (action !== 'CREATE' && !create) refusal('مالکیت سرویس روی سامانه تأیید نشده است')
     let upgradeOrder: number | null = null
-    if (['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(action)) {
+    let restoreBackupSession: string | undefined
+    if (staffOnly) {
       if (
         actor.kind !== 'STAFF' ||
         !actor.id ||
@@ -167,6 +189,30 @@ export async function queueServiceOperation(
         decode(create.snapshot).binding !== binding(p)
       )
         refusal('وضعیت سرویس یا اتصال اولیه تغییر کرده است')
+      if (p.driver === 'CPANEL' && (action === 'SNAPSHOT' || action === 'RESTORE_BACKUP')) {
+        const provisioned = decode(create.snapshot)
+        if (provisioned.ownerId !== s.userId || provisioned.input.username !== s.externalId ||
+            !recoveryBindingSupported(p.driver, s.externalId, s.cycle, s.powerState, p.username))
+          refusal('اتصال یا مالکیت حساب WHM برای پشتیبان‌گیری و بازیابی تأیید نشد')
+      }
+      if (action === 'RESTORE_BACKUP') {
+        if (s.cycle === 'HOURLY' && s.powerState !== 'STOPPED')
+          refusal('وضعیت صورتحساب و خاموشی سرویس ساعتی برای بازیابی تأیید نشده است')
+        if (!recoveryBindingSupported(p.driver, s.externalId, s.cycle, s.powerState, p.username) || !recoveryTargetId(p.driver, actor.restoreImageId))
+          refusal('سرور یا نسخهٔ بازیابی معتبر نیست')
+        if (p.driver === 'CPANEL') {
+          const { backups } = await confirmedWhmBackups(tx, {
+            serviceId: s.id, providerId: p.id, ownerId: s.userId, binding: binding(p), resourceId: s.externalId,
+            hostname: s.hostname, namespace: decode(create.snapshot).input.namespace,
+          }, 1, actor.restoreImageId)
+          if (!backups[0]) refusal('پشتیبان تأییدشده برای همین حساب WHM پیدا نشد')
+          restoreBackupSession = backups[0].reference
+        }
+        if (p.driver === 'PROXMOX' && proxmoxSnapshotId(actor.restoreImageId) && !(await confirmedProxmoxSnapshots(tx, {
+          serviceId: s.id, providerId: p.id, ownerId: s.userId, binding: binding(p), resourceId: s.externalId, hostname: s.hostname,
+        }, [actor.restoreImageId])).has(actor.restoreImageId))
+          refusal('اسنپ‌شات ثبت‌شده برای همین ماشین پیدا نشد')
+      }
       if (action === 'SYNC_PLAN') {
         if (
           s.product.providerId !== p.id ||
@@ -201,6 +247,10 @@ export async function queueServiceOperation(
       name: s.hostname,
       serviceId: s.id,
       resourceId: action === 'CREATE' ? undefined : s.externalId,
+      restoreImageId: action === 'RESTORE_BACKUP' ? actor.restoreImageId : undefined,
+      restoreBackupSession,
+      restoreKeepStopped: action === 'RESTORE_BACKUP' && p.driver === 'HETZNER_CLOUD' && s.cycle === 'HOURLY'
+        ? true : undefined,
       plan: s.product.providerPlan,
       username: 'mc' + s.id + namespace.slice(0, Math.max(2, 12 - String(s.id).length)),
       password: action === 'CREATE' ? password : undefined,
@@ -219,10 +269,12 @@ export async function queueServiceOperation(
       actor: actor.kind || 'SYSTEM',
     }
     const touched = await tx.hostingService.updateMany({
-      where: { id: s.id, status: s.status, updatedAt: s.updatedAt },
+      where: { id: s.id, status: s.status, updatedAt: s.updatedAt, nextDueAt: s.nextDueAt },
       data: { ...(action === 'CREATE' ? { status: 'PROVISIONING' } : { updatedAt: new Date() }) },
     })
     if (!touched.count) refusal('سرویس هم‌زمان تغییر کرد')
+    if (s.cycle === 'HOURLY' && s.status === 'ACTIVE' && (action === 'START' || action === 'REBOOT'))
+      await claimHourlyRunningRate(tx, s, now)
     const row = await tx.hostingOperation.create({
       data: {
         id,

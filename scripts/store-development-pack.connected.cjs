@@ -77,9 +77,11 @@ async function main() {
   assert.equal(review.data.discount, 160)
   assert.equal(review.data.total, 1440)
   await db.productBundle.update({ where: { id: bundle.id }, data: { discountBps: 1500 } })
+  const ordersBeforeStaleReview = await db.order.count()
   const stale = await executeCheckout({ ...command, expectedReview: review.data.fingerprint })
   assert.equal(stale.code, 'REVIEW_CHANGED')
-  assert.equal(await db.order.count(), 0)
+  assert.equal(await db.order.count(), ordersBeforeStaleReview)
+  assert.equal(await db.order.count({ where: { userId: buyer.id } }), 0)
   await db.productBundle.update({ where: { id: bundle.id }, data: { discountBps: 1000 } })
   const invalid = await bundleDiscount([{ productId: product.id, variantId: alt.id, kind: 'PHYSICAL', quantity: 2, totalMinor: 2400n },
     { productId: accessory.id, variantId: null, kind: 'PHYSICAL', quantity: 1, totalMinor: 400n }])
@@ -133,6 +135,53 @@ async function main() {
   assert.equal(batch.reduce((sum, result) => sum + result.sent, 0), 1)
   assert.equal((await db.userNotification.findFirst({ where: { userId: next.id, kind: 'STOCK_BACK' } })).href, `/products/${stamp}?variant=${alt.id}`)
   assert.equal((await planStockPurchases(14)).rows.find(row => row.variantId === alt.id).suggested, '3')
+
+  const forecastProduct = await db.product.create({ data: { ...base, slug: `${stamp}-forecast`, name: 'Forecast product', stock: 100, variants: { create: [
+    { name: 'Later arrival', sku: `${stamp}-forecast-later`, stock: 2 },
+    { name: 'Earlier arrival', sku: `${stamp}-forecast-earlier`, stock: 2 },
+    { name: 'Insufficient early arrival', sku: `${stamp}-forecast-small`, stock: 2 },
+    { name: 'Arrival at depletion', sku: `${stamp}-forecast-exact`, stock: 2 },
+    { name: 'Receipts outside online stock', sku: `${stamp}-forecast-offline`, stock: 2 },
+  ] } }, include: { variants: { orderBy: { id: 'asc' } } } })
+  const [late, early, partialEarly, exact, unavailable] = forecastProduct.variants
+  const now = new Date()
+  await db.order.create({ data: {
+    userId: buyer.id, productId: forecastProduct.id, status: 'PAID', totalAmount: 150, totalMinor: 150n, currency: 'IRT',
+    invoice: { create: { userId: buyer.id, kind: 'BILLING', number: `${stamp}-forecast`, status: 'PAID', paidAt: now, total: 150, totalMinor: 150n, currency: 'IRT' } },
+    lines: { create: forecastProduct.variants.map((variant, line) => ({ productId: forecastProduct.id, variantId: variant.id, line, name: variant.name, kind: 'PHYSICAL', quantity: 30, totalMinor: 30n, unitPriceMinor: 1n, currency: 'IRT' })) },
+  } })
+  const location = await db.stockLocation.findFirstOrThrow({ where: { isDefault: true } })
+  const unusableLocations = await Promise.all([
+    db.stockLocation.create({ data: { name: stamp + '-offline', sellsOnline: false } }),
+    db.stockLocation.create({ data: { name: stamp + '-closed', active: false } }),
+  ])
+  const purchases = [[late, 10, 60], [early, 1, 60], [partialEarly, 1, 1], [partialEarly, 10, 59], [exact, 2, 60],
+    ...unusableLocations.map(row => [unavailable, 1, 30, row.id])]
+  for (const [variant, afterDays, quantity, locationId = location.id] of purchases) {
+    const number = `${stamp}-${variant.id}-${afterDays}-${locationId}`
+    await db.stockPurchase.create({ data: {
+      number, requestId: number, fingerprint: 'a'.repeat(64), supplier: 'Fixture supplier', locationId,
+      totalCostMinor: BigInt(quantity), expectedAt: new Date(+now + afterDays * 86_400_000),
+      lines: { create: { productId: forecastProduct.id, variantId: variant.id, itemKey: `${forecastProduct.id}:${variant.id}`, name: variant.name, quantity, unitCostMinor: 1n } },
+    } })
+  }
+  for (const zone of ['UTC', 'Asia/Tehran']) {
+    const forecast = await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('TimeZone', ${zone}, true)`
+      const loadForZone = require('./connected-source-loader.cjs')({
+        '@/platform/database/prisma': { db: tx },
+        '@/modules/store/server/catalog': { getStoreSettings: async () => ({ lowStockDefault: 4 }) },
+      })
+      return loadForZone('src/modules/catalog/server/supply-planning.ts').planStockPurchases(14, now)
+    })
+    assert.deepEqual(forecast.rows.filter(row => row.productId === forecastProduct.id)
+      .map(({ variantId, sold, suggested, stockDays, runsOutBeforeSupply, incoming, expected }) =>
+        [variantId, sold, suggested, stockDays, runsOutBeforeSupply, incoming, expected]), [
+      [unavailable.id, '30', '12', '2', true, '60', '0'],
+      [late.id, '30', '0', '2', true, '60', '60'],
+      [partialEarly.id, '30', '0', '2', true, '60', '60'],
+    ], 'forecast uses the same exact payment and receipt bounds in ' + zone)
+  }
 
   for (const stage of ['variant', 'address', 'shipping']) await recordStoreProductStages(stage, mobile, [product.id])
   const funnel = await storeFunnelReport(7, { query: stamp, device: 'mobile', page: 1 })

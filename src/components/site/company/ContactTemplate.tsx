@@ -1,7 +1,7 @@
 import Link from '@/components/AppLink'
 import NavigationIcon from '@/components/site/NavigationIcon'
 import PublicForm from '@/components/site/PublicForm'
-import type { FormDefinition } from '@/modules/forms/domain/forms'
+import type { AttachedPageForm } from '@/modules/site/server/page-form'
 import { Channels, Location, companyData } from './CompanyParts'
 import shared from './company.module.css'
 import styles from './contact.module.css'
@@ -11,7 +11,7 @@ import styles from './contact.module.css'
  * admin, built in «فرم‌ها و پاسخ‌ها») beside the ways to reach the team, the place on a map band and the homepage's
  * frequent questions. Without a form the channels take the page.
  */
-export default async function ContactTemplate({ title, body, form }: { title: string; body: string; form: FormDefinition | null }) {
+export default async function ContactTemplate({ title, body, form }: { title: string; body: string; form: AttachedPageForm | null }) {
   const data = await companyData(), { site, contact, channels } = data
   const questions = (site.sections.find((section) => section.kind === 'faq' && section.enabled)?.items || []).slice(0, 6)
   const quick = channels.filter((channel) => channel.icon === 'phone' || channel.icon === 'mail').slice(0, 2)
@@ -31,8 +31,8 @@ export default async function ContactTemplate({ title, body, form }: { title: st
 
     <div className={styles.grid}>
       <section className={styles.formCard} aria-labelledby="contact-form-title">
-        <header><span className={shared.eyebrow}>فرم تماس</span><h2 id="contact-form-title">پیام خود را بفرستید</h2><p>{form?.description || `پیام شما مستقیم به تیم ${site.brand} می‌رسد و پاسخ را از همین راه دریافت می‌کنید.`}</p></header>
-        {form ? <PublicForm form={form} /> : <p className={styles.noForm}>فرم تماس هنوز به این صفحه وصل نشده است؛ تا آن زمان از <Link href="/dashboard/tickets">مرکز پشتیبانی</Link> یا راه‌های ارتباطی کنار صفحه استفاده کنید.</p>}
+        <header><span className={shared.eyebrow}>فرم تماس</span><h2 id="contact-form-title">پیام خود را بفرستید</h2><p>{form?.form.description || `پیام شما مستقیم به تیم ${site.brand} می‌رسد و پاسخ را از همین راه دریافت می‌کنید.`}</p></header>
+        {form ? <PublicForm {...form} /> : <p className={styles.noForm}>فرم تماس هنوز به این صفحه وصل نشده است؛ تا آن زمان از <Link href="/dashboard/tickets">مرکز پشتیبانی</Link> یا راه‌های ارتباطی کنار صفحه استفاده کنید.</p>}
       </section>
       <aside className={styles.side} aria-labelledby="contact-channels-title">
         <h2 id="contact-channels-title">راه‌های ارتباط</h2>
