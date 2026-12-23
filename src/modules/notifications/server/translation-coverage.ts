@@ -14,6 +14,7 @@ import { forumPostNotice } from '@/modules/notifications/domain/forum-post-notic
 import { reviewApprovalNotice } from '@/modules/notifications/domain/review-approval-notice-copy'
 import { trashDecisionNotice } from '@/modules/notifications/domain/trash-decision-notice-copy'
 import { entitlementNotice } from '@/modules/notifications/domain/entitlement-notice-copy'
+import { storeOrderNumberDigits, storeTransactionTemplates } from '@/modules/notifications/domain/store-transaction-notice-copy'
 import { cartReminderNotice } from '@/modules/notifications/domain/cart-reminder-copy'
 import type { NotificationCoverageModule, NotificationTranslationCoverage } from '@/modules/notifications/domain/translation-coverage'
 import { db } from '@/platform/database/prisma'
@@ -26,8 +27,9 @@ const followedTemplates = Prisma.join(followedNotice.templates.map(template =>
   Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text)`))
 const trashTemplates = Prisma.join(trashDecisionNotice.templates.map(template =>
   Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text, ${template.bindId}::boolean)`))
-const entitlementTemplates = Prisma.join(entitlementNotice.templates.map(template =>
-  Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text)`))
+const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTransactionTemplates].map(template =>
+  Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text,
+    ${'binding' in template ? template.binding : null}::text)`))
 const forumTemplates = Prisma.join(forumPostNotice.templates.map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.binding}::text)`))
 
@@ -99,7 +101,7 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
           AND href ~ ${reviewApprovalNotice.path} AND "titleFa" = ${reviewApprovalNotice.title}
           AND "bodyFa" ~ ${reviewApprovalNotice.body}) AS localized_review,
         trash.owner IS NOT NULL AS localized_trash,
-        entitlement.notice_kind IS NOT NULL AS localized_entitlement,
+        inbox_template.notice_kind IS NOT NULL AS localized_template,
         forum.notice_kind IS NOT NULL AS localized_forum
       FROM "UserNotification"
       LEFT JOIN (VALUES ${followedTemplates}) AS followed(owner, dedupe_pattern, path_pattern, title_pattern)
@@ -109,10 +111,13 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
         ON kind = ${trashDecisionNotice.kind} AND "dedupeKey" ~ trash.dedupe_pattern
         AND href ~ trash.path_pattern AND "titleFa" = trash.title AND "bodyFa" ~ trash.body_pattern
         AND (NOT trash.bind_id OR href = '/admin/prompts?edit=' || split_part("dedupeKey", ':', 3))
-      LEFT JOIN (VALUES ${entitlementTemplates}) AS entitlement(notice_kind, dedupe_pattern, path_pattern, title_pattern, body_pattern)
-        ON kind = entitlement.notice_kind AND "dedupeKey" ~ entitlement.dedupe_pattern
-        AND href ~ entitlement.path_pattern AND "titleFa" ~ entitlement.title_pattern AND "bodyFa" ~ entitlement.body_pattern
-        AND (kind <> 'LOYALTY' OR substring("bodyFa" FROM entitlement.body_pattern) = split_part("dedupeKey", ':', 3))
+      LEFT JOIN (VALUES ${inboxTemplates}) AS inbox_template(notice_kind, dedupe_pattern, path_pattern, title_pattern, body_pattern, binding)
+        ON kind = inbox_template.notice_kind AND "dedupeKey" ~ inbox_template.dedupe_pattern
+        AND href ~ inbox_template.path_pattern AND "titleFa" ~ inbox_template.title_pattern AND "bodyFa" ~ inbox_template.body_pattern
+        AND (kind <> 'LOYALTY' OR substring("bodyFa" FROM inbox_template.body_pattern) = split_part("dedupeKey", ':', 3))
+        AND (inbox_template.binding IS NULL OR translate(substring("titleFa" FROM inbox_template.title_pattern),
+          ${storeOrderNumberDigits}, '0123456789') = split_part("dedupeKey", ':', 2))
+        AND (inbox_template.binding IS DISTINCT FROM 'order-title-and-path' OR href = '/admin/store/orders/' || split_part("dedupeKey", ':', 2))
       LEFT JOIN (VALUES ${forumTemplates}) AS forum(notice_kind, dedupe_pattern, path_pattern, title_pattern, binding)
         ON kind = forum.notice_kind AND "titleFa" ~ forum.title_pattern AND "dedupeKey" ~ forum.dedupe_pattern
         AND href ~ forum.path_pattern
@@ -133,11 +138,11 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
     )
     SELECT kind, section, MAX(id) AS last,
       CAST(SUM(CASE WHEN retained THEN 1 ELSE 0 END) AS INT) AS total,
-      CAST(SUM(CASE WHEN retained AND (localized_community OR localized_entitlement OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
+      CAST(SUM(CASE WHEN retained AND (localized_community OR localized_template OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
         (body_en = '' AND body_fa = '') OR (body_en <> '' AND body_en <> body_fa)
       ))) THEN 1 ELSE 0 END) AS INT) AS english,
       CAST(SUM(CASE WHEN retained AND localized_support THEN 1 ELSE 0 END) AS INT) AS localized_support,
-      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_entitlement) THEN 1 ELSE 0 END) AS INT) AS localized
+      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
     FROM report GROUP BY kind, section`
 
   let last = after, total = 0, english = 0, localizedSupport = 0, localized = 0

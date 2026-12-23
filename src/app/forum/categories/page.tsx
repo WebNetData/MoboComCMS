@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { categoryIndex, forumStats, getForumViewer } from '@/modules/forum/server/forum'
@@ -15,6 +16,7 @@ export default async function ForumCategoriesPage() {
   const [categories, stats] = await Promise.all([categoryIndex(viewer), forumStats()])
   return (
     <ForumShell viewer={viewer} active="categories">
+      <CollectionPageMarkup path="/forum/categories" name="دسته‌بندی‌های تالار" />
       <header className="fx-page-head">
         <h1>دسته‌بندی‌ها</h1>
         <p className="fx-muted">{num(stats.threads)} موضوع · {num(stats.posts)} پیام · {num(stats.members)} عضو فعال · {num(stats.online)} نفر آنلاین</p>

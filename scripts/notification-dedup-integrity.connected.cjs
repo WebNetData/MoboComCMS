@@ -69,6 +69,108 @@ async function verifyDeliveryLocale() {
   }
 }
 
+async function verifyStoreDeliveryLocale() {
+  const [userId, otherId] = users;
+  const address = `${seed}-mail@example.com`;
+  const endpoints = [userId, otherId].map(id => `https://push.example.invalid/${seed}/${id}`);
+  const settings = new Map([
+    [`user.locale.${userId}`, 'en'],
+    ['mail.smtp.v1', JSON.stringify({ enabled: true, notifyUsers: true, host: 'smtp.example.invalid', fromEmail: 'fixture@example.com', events: {} })],
+    ['extension.web-push.state.v1', JSON.stringify({ enabled: true, settings: {} })],
+    ['push.config.v1', JSON.stringify({ accountEvents: true })],
+  ]);
+  const previous = await prisma.setting.findMany({ where: { key: { in: [...settings.keys()] } } });
+  const env = { SITE_LOCALES: 'fa,en', VAPID_PUBLIC_KEY: 'synthetic-public', VAPID_PRIVATE_KEY: 'synthetic-private' };
+  const priorEnv = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  const mail = [], push = [];
+  const { createInboxEvent, deliverInboxCopy, invoicePaidEvent } = owner({
+    nodemailer: { createTransport: () => ({ close() {}, sendMail: async message => {
+      mail.push(message);
+      return { messageId: seed + '-mail-' + mail.length };
+    } }) },
+    'web-push': { sendNotification: async (target, payload) => push.push([target.endpoint, JSON.parse(payload)]) },
+  });
+  try {
+    Object.assign(process.env, env);
+    for (const [key, value] of settings) await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    await prisma.user.update({ where: { id: userId }, data: { email: address, emailAlerts: true, pushAlerts: true } });
+    await prisma.pushSubscription.createMany({ data: endpoints.map((endpoint, i) => ({
+      endpoint, userId: users[i], p256dh: 'synthetic-key', auth: 'synthetic-auth',
+    })) });
+    const gift = {
+      userId, kind: 'GIFT_CARD', dedupeKey: 'gift-card:bought:' + userId,
+      href: '/dashboard/gift-cards', channels: ['email', 'push'],
+      titleEn: 'Gift card purchased', titleFa: 'کارت هدیهٔ ۱۰۰٬۰۰۰ تومانی خریداری شد',
+      bodyFa: 'کد کارت در «کارت‌های هدیهٔ من» در دسترس است.',
+    };
+    const giftRow = await createInboxEvent(gift);
+    assert.deepEqual(await createInboxEvent(gift), giftRow);
+    assert.equal(await prisma.backgroundJob.count({ where: jobsWhere(giftRow.id) }), 2);
+    assert.deepEqual(await deliverInboxCopy(giftRow.id, 'sms'), { skipped: 'channel-not-selected' });
+    assert.deepEqual(await deliverInboxCopy(giftRow.id, 'email'), { sent: true });
+    assert.deepEqual(await deliverInboxCopy(giftRow.id, 'push'), { sent: true });
+    assert.equal(mail[0].to, address);
+    assert.ok(mail[0].subject.startsWith('Gift card purchased for ۱۰۰٬۰۰۰ toman — '));
+    assert.ok(mail[0].text.includes('The code is available in My Gift Cards.'));
+    assert.match(mail[0].html, /<html[^>]+lang="en"/);
+    assert.deepEqual(push.splice(0), [[endpoints[0], {
+      title: 'Gift card purchased for ۱۰۰٬۰۰۰ toman', body: 'The code is available in My Gift Cards.',
+      url: gift.href, tag: gift.kind,
+    }]]);
+    mail.length = 0;
+    await prisma.userNotificationMute.createMany({ data: ['email', 'push'].map(channel => ({ userId, kind: gift.kind, channel })) });
+    assert.deepEqual(await deliverInboxCopy(giftRow.id, 'email'), { sent: false });
+    assert.deepEqual(await deliverInboxCopy(giftRow.id, 'push'), { sent: false });
+    assert.equal(mail.length + push.length, 0);
+    await prisma.userNotificationMute.deleteMany({ where: { userId, kind: gift.kind } });
+
+    const custom = await createInboxEvent({
+      ...gift, dedupeKey: seed + '-custom-gift', titleFa: 'عنوان سفارشی', bodyFa: 'متن اصلی فروشگاه',
+    });
+    assert.deepEqual(await deliverInboxCopy(custom.id, 'push'), { sent: true });
+    assert.equal(push.shift()[1].body, custom.bodyFa);
+    process.env.SITE_LOCALES = 'fa';
+    assert.deepEqual(await deliverInboxCopy(giftRow.id, 'push'), { sent: true });
+    assert.equal(push.shift()[1].title, gift.titleFa);
+    process.env.SITE_LOCALES = 'fa,en';
+
+    const receipt = await createInboxEvent({
+      userId, kind: 'STORE_RECEIPT', dedupeKey: 'counter:receipt:' + userId, channels: ['email', 'push'],
+      href: '/receipt/store/' + 'a'.repeat(48), titleEn: 'Counter purchase invoice',
+      titleFa: 'فاکتور خرید حضوری INV-$&-73', bodyFa: 'رسید و وضعیت خرید شما',
+    });
+    assert.deepEqual(await deliverInboxCopy(receipt.id, 'email'), { sent: false });
+    assert.equal(mail.length, 0);
+    assert.deepEqual(await deliverInboxCopy(receipt.id, 'push'), { sent: true });
+    assert.deepEqual(push.shift(), [endpoints[0], { title: 'In-store invoice INV-$&-73',
+      body: 'Your receipt and purchase status', url: receipt.href, tag: receipt.kind }]);
+
+    const digitalGift = await createInboxEvent({
+      userId, kind: 'STORE_DIGITAL_GIFT', dedupeKey: 'store:gift:' + userId, channels: [], href: '/dashboard/purchases',
+      titleFa: 'هدیهٔ دیجیتال شما آماده است', titleEn: 'Your digital gift is ready', bodyFa: 'هدیه را در حساب کاربری خود باز کنید.',
+    });
+    assert.deepEqual(await deliverInboxCopy(digitalGift.id, 'email'), { skipped: 'channel-not-selected' });
+    assert.deepEqual(await deliverInboxCopy(digitalGift.id, 'push'), { skipped: 'channel-not-selected' });
+    assert.equal(await prisma.backgroundJob.count({ where: jobsWhere(digitalGift.id) }), 0);
+    assert.equal(mail.length + push.length, 0);
+    const payment = await invoicePaidEvent({ id: userId, number: 'SYNTHETIC-INV', userId, kind: 'PRODUCT' });
+    assert.deepEqual(await deliverInboxCopy(payment.id, 'push'), { sent: true });
+    assert.deepEqual(push.shift(), [endpoints[0], { title: payment.titleEn, body: payment.bodyEn, url: payment.href, tag: 'PAYMENT_PAID' }]);
+  } finally {
+    for (const [key, value] of Object.entries(priorEnv)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    await prisma.pushSubscription.deleteMany({ where: { endpoint: { in: endpoints } } });
+    await prisma.userNotificationMute.deleteMany({ where: { userId, kind: 'GIFT_CARD' } });
+    await prisma.mailLog.deleteMany({ where: { toAddress: address } });
+    for (const key of settings.keys()) {
+      const saved = previous.find(row => row.key === key);
+      if (saved) await prisma.setting.update({ where: { key }, data: { value: saved.value } });
+      else await prisma.setting.deleteMany({ where: { key } });
+    }
+  }
+}
+
 async function main(){
  if(process.env.DATABASE_URL?.startsWith('file:')){await prisma.$queryRawUnsafe('PRAGMA journal_mode=WAL;');await prisma.$queryRawUnsafe('PRAGMA busy_timeout=5000;');}
  for(let i=0;i<2;i++){const user=await prisma.user.create({data:{email:`${seed}-${i}@example.invalid`,passwordHash:'fixture-only'}});users.push(user.id);}
@@ -116,8 +218,10 @@ async function main(){
  const recovered=await createInboxEvent(retry);noticeIds.push(recovered.id);
  assert.equal(await prisma.backgroundJob.count({where:jobsWhere(recovered.id)}),3,'retry creates exactly one job per channel');
 await verifyDeliveryLocale();
+await verifyStoreDeliveryLocale();
  console.log('Inbox integrity: actual concurrent deduplication/no duplicate errors, atomic three-channel queue, immutable replay/read history/completed jobs, no historical requeue, owner collision, invalid URL and rollback/retry passed');
 console.log('Inbox delivery locale: per-account English and Persian copy, legacy Persian copy and fixed-Persian site policy passed for email and push');
+console.log('Store delivery locale: real mail and push owners, synthetic provider transports, mute, channel scope and payment notice passed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{

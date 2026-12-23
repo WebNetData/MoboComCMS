@@ -648,6 +648,89 @@ async function main() {
     assert.equal(entitlementReport.english, 17)
     assert.deepEqual(Object.fromEntries(entitlementReport.modules.filter(row => row.localized).map(row => [row.id, row.localized])),
       { membership: 14, store: 2, paywall: 1 })
+
+    const { storeTransactionNoticeCopy } = load('src/modules/notifications/domain/store-transaction-notice-copy.ts')
+    const receiptHref = '/receipt/store/' + 'a'.repeat(48)
+    const recipient = 'fixture-private-gift@example.invalid'
+    const gift = (id, bodyFa) => fixture('GIFT_CARD', {
+      dedupeKey: 'gift-card:bought:' + id, href: '/dashboard/gift-cards',
+      titleFa: 'کارت هدیهٔ ۱۰۰٬۰۰۰ تومانی خریداری شد', bodyFa, titleEn: 'Gift card purchased', bodyEn: '',
+    })
+    const storeCases = [
+      gift(501, 'کد کارت در «کارت‌های هدیهٔ من» در دسترس است.'),
+      gift(502, 'کد برای ' + recipient + ' ایمیل شد و در «کارت‌های هدیهٔ من» هم هست.'),
+      ...['فاکتور خرید حضوری', 'فاکتور تعمیر'].map((title, index) => fixture('STORE_RECEIPT', {
+        dedupeKey: 'counter:receipt:' + (503 + index), href: receiptHref,
+        titleFa: title + ' INV-$&-504', bodyFa: 'رسید و وضعیت خرید شما', titleEn: 'Counter purchase invoice', bodyEn: '',
+      })),
+      fixture('STORE_PICKUP_READY', {
+        dedupeKey: 'pickup:ready:505', href: receiptHref, titleFa: 'سفارش شما آمادهٔ تحویل از فروشگاه است',
+        bodyFa: 'برای مراجعه، کد تحویل پیامک‌شده را همراه داشته باشید.', titleEn: 'Ready for store collection', bodyEn: '',
+      }),
+      fixture('STORE_PICKUP_READY', {
+        dedupeKey: 'pickup:reissue:506:' + 'b'.repeat(64), href: receiptHref, titleFa: 'کد تازهٔ تحویل سفارش شما',
+        bodyFa: 'کد قبلی دیگر معتبر نیست.', titleEn: 'New collection code', bodyEn: '',
+      }),
+    ]
+    const customStore = [
+      { ...storeCases[0], dedupeKey: 'gift-card:bought:507', bodyFa: 'متن سفارشی' },
+      { ...storeCases[1], dedupeKey: 'gift-card:bought:508', href: '/dashboard' },
+      { ...storeCases[2], dedupeKey: 'counter:receipt:509', href: receiptHref + '/extra' },
+      { ...storeCases[4], dedupeKey: 'pickup:ready:510', bodyFa: storeCases[5].bodyFa },
+    ]
+    for (const locale of codes) {
+      const rendered = storeCases.map(notice => {
+        const copy = storeTransactionNoticeCopy(notice, locale)
+        assert.ok(copy, locale + ' ' + notice.kind)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.equal(copy.bodyLang, copy.lang)
+        return copy
+      })
+      assert.ok(rendered[0].title.includes('۱۰۰٬۰۰۰'))
+      assert.ok(rendered[1].body.includes(recipient))
+      assert.ok(rendered[2].title.includes('INV-$&-504') && rendered[3].title.includes('INV-$&-504'))
+      assert.notEqual(rendered[2].title, rendered[3].title)
+      assert.notEqual(rendered[4].body, rendered[5].body)
+      for (const notice of customStore) assert.equal(storeTransactionNoticeCopy(notice, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...storeCases, ...customStore] })
+    const storeReport = await page(admin, { after: entitlementReport.until, until: (await page(admin)).until })
+    assert.deepEqual([storeReport.total, storeReport.localized, storeReport.english], [10, 6, 6])
+    assert.equal(storeReport.modules.find(row => row.id === 'store')?.localized, 6)
+
+    const orderNumber = (1234567).toLocaleString('fa-IR')
+    const orderNotices = [
+      fixture('STORE_ACTION_REQUIRED', { dedupeKey: 'store-order:1234567:action:521', href: '/dashboard/tickets/631',
+        titleFa: 'سفارش ' + orderNumber + ' منتظر پاسخ شماست',
+        bodyFa: 'برای ادامهٔ انجام سفارش، پیام کارشناس را در گفت‌وگوی سفارش پاسخ دهید.', titleEn: 'Your order needs a reply', bodyEn: '' }),
+      fixture('STORE_CUSTOMER_REPLY', { dedupeKey: 'store-order:1234567:customer:522', href: '/admin/store/orders/1234567',
+        titleFa: 'پاسخ مشتری سفارش ' + orderNumber,
+        bodyFa: 'مشتری پاسخ داد؛ گفت‌وگوی سفارش را بررسی کنید.', titleEn: 'Customer replied', bodyEn: '' }),
+      fixture('STORE_ACTION_REQUIRED', { dedupeKey: 'store-order:1234567:action:521:reminder', href: '/dashboard/tickets/631',
+        titleFa: 'یادآوری پاسخ سفارش ' + orderNumber,
+        bodyFa: 'کارشناس برای ادامهٔ انجام سفارش منتظر پاسخ شماست.', titleEn: 'Order reply reminder', bodyEn: '' }),
+      fixture('STORE_DIGITAL_GIFT', { dedupeKey: 'store:gift:524', href: '/dashboard/purchases',
+        titleFa: 'هدیهٔ دیجیتال شما آماده است', bodyFa: 'هدیه را در حساب کاربری خود باز کنید.',
+        titleEn: 'Your digital gift is ready', bodyEn: '' }),
+    ]
+    const customOrderNotices = [
+      { ...orderNotices[0], dedupeKey: 'store-order:1234568:action:525' },
+      { ...orderNotices[1], dedupeKey: 'store-order:1234567:customer:526', href: '/admin/store/orders/1234568' },
+      { ...orderNotices[2], dedupeKey: 'store-order:1234567:action:527', bodyFa: 'متن اصلی آزمایشی' },
+      { ...orderNotices[3], dedupeKey: 'store:gift:528', href: '/dashboard/purchases?gift=528' },
+    ]
+    for (const locale of codes) {
+      const localized = orderNotices.map(notice => storeTransactionNoticeCopy(notice, locale))
+      assert.ok(localized.every(copy => copy?.lang.toLowerCase() === locale && copy.bodyLang === copy.lang), locale)
+      assert.ok(localized.slice(0, 3).every(copy => copy.title.includes(orderNumber)), locale)
+      assert.equal(new Set(localized.map(copy => copy.title)).size, 4)
+      for (const notice of customOrderNotices) assert.equal(storeTransactionNoticeCopy(notice, locale), undefined)
+    }
+    const expiredOrderNotice = { ...orderNotices[0], dedupeKey: 'store-order:1234567:action:529', expiresAt: new Date(0) }
+    await db.userNotification.createMany({ data: [...orderNotices, ...customOrderNotices, expiredOrderNotice] })
+    const ordersReport = await page(admin, { after: storeReport.until, until: (await page(admin)).until })
+    assert.deepEqual([ordersReport.total, ordersReport.localized, ordersReport.english], [8, 4, 4])
+    assert.equal(ordersReport.modules.find(row => row.id === 'store')?.localized, 4)
   } finally {
     await db.user.deleteMany({ where: { id: { in: users } } })
     await db.role.delete({ where: { id: editorRole.id } })

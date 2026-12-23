@@ -39,6 +39,9 @@ export async function publicSitemapSources() {
     { url: `${base}/blog`, section: 'magazine-index', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/vip`, section: 'membership-index', lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/forum`, section: 'section-directory', lastModified: now, changeFrequency: 'hourly', priority: 0.7 },
+    ...['/forum/badges', '/forum/categories', '/forum/g'].map(path => ({
+      url: base + path, section: 'section-directory' as const, changeFrequency: 'weekly' as const, priority: 0.5,
+    })),
     { url: `${base}/businesses`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.7 },
     { url: `${base}/pay`, section: 'public-service', changeFrequency: 'weekly', priority: 0.7 },
   ]
