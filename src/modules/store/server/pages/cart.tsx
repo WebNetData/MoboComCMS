@@ -1,5 +1,8 @@
 import { checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'
+import { storeCheckoutLanguagePath, storeCheckoutLocale } from '@/modules/checkout/domain/language'
+import { authEntryHref } from '@/modules/identity/domain/continuation'
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { db } from '@/platform/database/prisma'
@@ -10,10 +13,13 @@ import SiteFooter from '@/components/SiteFooter'
 import SectionBarSlot from '@/components/site/SectionBarSlot'
 import CartPage from '@/components/store/CartPage'
 import CartCheckout from '@/components/store/CartCheckout'
+import CheckoutComplements from '@/components/store/CheckoutComplements'
 import { ProductRail } from '@/components/store/Storefront'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { getViewer } from '@/modules/membership/server/membership'
-import { CART_COOKIE, cartView } from '@/modules/store/server/cart'
+import { CART_COOKIE, cartView, type CartView as StoreCart } from '@/modules/store/server/cart'
+import type { StoreSettings } from '@/modules/store/domain/store'
+import { checkoutComplements } from '@/modules/store/server/checkout-complements'
 import { getStoreSettings, productCards } from '@/modules/store/server/catalog'
 import { orderPauseMessage } from '@/modules/store/server/order-acceptance'
 import OrderPauseNotice from '@/components/store/OrderPauseNotice'
@@ -33,9 +39,11 @@ async function owner() {
 }
 
 /** /cart — the shopping cart with suggestions under it. */
-export async function CartView({ surface = 'public' }: { surface?: CheckoutSurface } = {}) {
+export async function CartView({ surface = 'public', localeParam }: { surface?: CheckoutSurface; localeParam?: unknown } = {}) {
   if (!await isStoreEnabled()) notFound()
   const [locale, theme, who] = await Promise.all([getServerLocale(), getServerTheme(), owner()])
+  const language = storeCheckoutLocale(localeParam)
+  const english = language === 'en'
   const [cart, settings, navPages] = await Promise.all([
     cartView(who),
     getStoreSettings(),
@@ -48,34 +56,42 @@ export async function CartView({ surface = 'public' }: { surface?: CheckoutSurfa
     publishedPageLinks(settings.purchaseGuidePageIds),
   ])
   return <>
-    <ThemeHeader context={SHOP_CONTEXT} theme={theme} locale={locale} navPages={navPages} />
+    <ThemeHeader context={SHOP_CONTEXT} theme={theme} locale={english ? 'en' : locale} navPages={navPages} />
     <SectionBarSlot section="shop" />
-    <main className="container sx-page sx-cart-page">
+    <main className="container sx-page sx-cart-page" lang={english ? 'en' : undefined} dir={english ? 'ltr' : undefined}>
       <OrderPauseNotice message={orderPauseMessage(settings)} />
-      <CartPage initial={cart} note={settings.cartNote} />
+      <CartPage initial={cart} note={settings.cartNote} locale={language} />
       <PurchaseGuideLinks pages={guides} />
-      <ProductRail title={cart.lines.length ? 'پیشنهاد برای خرید بعدی' : 'پرفروش‌ترین کالاها'} icon="star" products={suggestions} more="/products?sort=bestselling" />
+      <ProductRail title={cart.lines.length ? english ? 'For your next purchase' : 'پیشنهاد برای خرید بعدی' : english ? 'Bestsellers' : 'پرفروش‌ترین کالاها'} icon="star" products={suggestions} more={english ? '/en/products?sort=bestselling' : '/products?sort=bestselling'} />
     </main>
-    <ThemeFooter context={SHOP_CONTEXT} locale={locale} navPages={navPages} />
+    <ThemeFooter context={SHOP_CONTEXT} locale={english ? 'en' : locale} navPages={navPages} />
   </>
 }
 
 /** /checkout/cart — address, delivery time and payment for the whole cart. */
-export async function CartCheckoutView({ surface = 'public' }: { surface?: CheckoutSurface } = {}) {
+export async function CartCheckoutView({ surface = 'public', localeParam }: { surface?: CheckoutSurface; localeParam?: unknown } = {}) {
   if (!await isStoreEnabled()) notFound()
+  const locale = storeCheckoutLocale(surface === 'public' ? localeParam : null)
   const who = await owner()
-  if (!who.userId) redirect(`/login?next=${encodeURIComponent('/checkout/cart')}`)
+  if (!who.userId) redirect(authEntryHref('/login', storeCheckoutLanguagePath('/checkout/cart', locale)))
   const cart = await cartView(who)
-  if (!cart.lines.length || cart.blocked) redirect(checkoutPath('/cart', surface))
+  if (!cart.lines.length || cart.blocked) redirect(storeCheckoutLanguagePath(checkoutPath('/cart', surface), locale))
   const [schedule, gateways, theme, store] = await Promise.all([deliverySchedule(), checkoutGatewayOptions(cart.currency), getServerTheme(), getStoreSettings()])
   const guides = surface === 'public' ? await publishedPageLinks(store.purchaseGuidePageIds) : []
   const Surface = surface === 'dashboard' ? 'section' : 'main'
   return <>
     {surface === 'public' && <SiteHeader theme={theme} />}
-    <Surface className="container content-surface sh-checkout-page">
-      <CartCheckout orderPauseNotice={orderPauseMessage(store)} giftOptions={{ enabled: store.giftOrdersEnabled, wrapEnabled: store.giftWrapEnabled }} surface={surface} cart={cart} delivery={{ enabled: schedule.settings.enabled, days: schedule.days, pickup: schedule.settings.pickup }} gateways={gateways} />
+    <Surface className="container content-surface sh-checkout-page" lang={locale === 'en' ? 'en' : undefined}>
+      <CartCheckout locale={locale} orderPauseNotice={orderPauseMessage(store)} giftOptions={{ enabled: store.giftOrdersEnabled, wrapEnabled: store.giftWrapEnabled }} surface={surface} cart={cart} delivery={{ enabled: schedule.settings.enabled, days: schedule.days, pickup: schedule.settings.pickup }} gateways={gateways} />
+      <Suspense fallback={null}><CheckoutComplementSection cart={cart} settings={store} english={locale === 'en'} /></Suspense>
       <PurchaseGuideLinks pages={guides} />
     </Surface>
     {surface === 'public' && <SiteFooter />}
   </>
+}
+
+async function CheckoutComplementSection({ cart, settings, english }: { cart: StoreCart; settings: StoreSettings; english: boolean }) {
+  const items = await checkoutComplements(cart, settings).catch(() => [])
+  if (!items.length) return null
+  return <CheckoutComplements items={items} fa={!english && await getServerLocale() === 'fa'} />
 }

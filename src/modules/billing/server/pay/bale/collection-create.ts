@@ -10,6 +10,8 @@ import { auditSystemStrict } from '@/platform/audit/server'
 import { payTransaction } from '../context'
 import { bankCutoverAllowed } from '../bank-cutover-history'
 import { baleCollectionContext } from './collection-context'
+import { isModuleEnabled } from '@/extensions/server/modules'
+import { paySettings } from '../settings'
 
 export async function createBaleCollectionInTransaction(tx: Prisma.TransactionClient, invoiceNumber: string, gatewayId: number) {
   const locked = await tx.$queryRaw<{ id: number }[]>(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "number" = ${invoiceNumber} FOR UPDATE`)
@@ -25,11 +27,31 @@ export async function createBaleCollectionInTransaction(tx: Prisma.TransactionCl
     if (user?.status !== 'ACTIVE' || await globalAuthenticationDenied(invoice.userId, now, tx)) throw new PayError('حساب پرداخت‌کننده در دسترس نیست', 403)
   }
   const pay = invoice.payCollection
+  if (pay?.creditCurrency === 'USDT' && (!pay.purchaseAcceptedAt || pay.purchaseAcceptedHash !== pay.purchaseTermsHash)) throw new PayError('شرایط خرید تتر تأیید نشده است', 409)
+  if (invoice.kind === 'PAY_COLLECTION') {
+    if (!pay || pay.status !== 'PENDING' || pay.expiresAt <= now || pay.walletTxId !== null || !pay.payerVerifiedAt ||
+      !['MOBOCOM_PAY','CARD_TRANSFER'].includes(pay.gatewayAttemptProvider) || pay.gatewayAttemptRef !== `db:${gateway.id}` ||
+      pay.merchant.status !== 'ACTIVE' || !pay.terminal.active ||
+      !applyPayGatewayAccess([{ ref: `db:${gateway.id}` }], pay, pay.totalMinor).length || !(await paySettings.read(tx)).incomingEnabled)
+      throw new PayError('پرداخت پذیرنده برای این روش مجاز نیست', 409)
+    const merchantOwner = await tx.user.findUnique({ where: { id: pay.merchant.userId }, select: { status: true } })
+    if (merchantOwner?.status !== 'ACTIVE' || await globalAuthenticationDenied(pay.merchant.userId, now, tx))
+      throw new PayError('حساب پذیرنده در دسترس نیست', 403)
+  }
+  const dueMinor = invoiceDueMinor(invoice)
+  const previous = await tx.payBaleCollection.findUnique({ where: { activeInvoiceId: invoice.id } })
+  if (previous && (previous.status === 'UNDER_REVIEW' || previous.expiresAt > now)) {
+    // Reopening never allocates a fresh bank, amount or cursor turn. The existing
+    // checkout still checks live receiving eligibility before displaying bank details.
+    if (!await isModuleEnabled('mobocom-pay', tx)) throw new PayError('دریافت کارت‌به‌کارت موبوکام فعال نیست', 503, 'BALE_COLLECTION_OFF')
+    if (previous.gatewayId !== gateway.id || previous.currency !== invoice.currency || previous.dueMinor !== dueMinor)
+      throw new PayError('اتصال درخواست قبلی تغییر کرده؛ ابتدا آن را بررسی کنید', 409)
+    return previous
+  }
+  if (await tx.paymentReceipt.count({ where: { invoiceId: invoice.id, status: 'PENDING' } })) throw new PayError('رسید در انتظار بررسی است؛ درخواست تازه صادر نمی‌شود', 409)
   const assigned = pay?.assignedBankAccountId && isAutomaticTransfer(gateway) ? pay.assignedBankAccountId : null
   const merchant = pay ? { merchantUserId: pay.merchant.userId, bankAccountId: pay.bankAccountId } : undefined
-  const previous = await tx.payBaleCollection.findUnique({ where: { activeInvoiceId: invoice.id } })
-  const reuse = previous && (previous.status === 'UNDER_REVIEW' || previous.expiresAt > now)
-  const destination = { routingKey: invoice.number, assignedBankAccountId: assigned, reserveTurn: !reuse }
+  const destination = { routingKey: invoice.number, assignedBankAccountId: assigned, reserveTurn: true }
   const context = await baleCollectionContext(tx, gatewayId, undefined, merchant, destination).catch(async error => {
     if (!(error instanceof PayError) || !assigned || !pay || !await bankCutoverAllowed(tx, assigned, pay.createdAt, gatewayId)) throw error
     return baleCollectionContext(tx, gatewayId, undefined, merchant, { ...destination, fixedBankAccountId: assigned, retainedCutover: true })
@@ -39,21 +61,11 @@ export async function createBaleCollectionInTransaction(tx: Prisma.TransactionCl
   if (!owner) throw new PayError('مسئول درخواست پرداخت پیدا نشد', 409)
   if ((!pay || bank.collectionUse === 'MOBOCOM_PAY' || gateway.provider === 'MOBOCOM_PAY') && (gateway.feeBps !== 0 || gateway.feePercent !== 0))
     throw new PayError('کارمزد این روش از تنظیمات تطبیق بانکی تعیین می‌شود؛ ردیف درگاه را با کارمزد درصدی صفر ذخیره کنید', 409)
-  if (pay?.creditCurrency === 'USDT' && (!pay.purchaseAcceptedAt || pay.purchaseAcceptedHash !== pay.purchaseTermsHash)) throw new PayError('شرایط خرید تتر تأیید نشده است', 409)
-  if (invoice.kind === 'PAY_COLLECTION' && (!pay || pay.status !== 'PENDING' || pay.expiresAt <= now || pay.walletTxId !== null || !pay.payerVerifiedAt ||
-    !['MOBOCOM_PAY','CARD_TRANSFER'].includes(pay.gatewayAttemptProvider) || pay.gatewayAttemptRef !== `db:${gateway.id}` || !context.settings.incomingEnabled ||
-    pay.merchant.status !== 'ACTIVE' || !pay.terminal.active ||
-    !applyPayGatewayAccess([{ ref: `db:${gateway.id}` }], pay, pay.totalMinor).length)) throw new PayError('پرداخت پذیرنده برای این روش مجاز نیست', 409)
-  if (await tx.paymentReceipt.count({ where: { invoiceId: invoice.id, status: 'PENDING' } })) throw new PayError('رسید در انتظار بررسی است؛ درخواست تازه صادر نمی‌شود', 409)
-  if (previous && reuse) {
-    if (previous.gatewayId !== gateway.id) throw new PayError('اتصال درخواست قبلی تغییر کرده؛ ابتدا آن را بررسی کنید', 409)
-    return previous
-  }
   if (previous) {
     const changed = await tx.payBaleCollection.updateMany({ where: { id: previous.id, status: 'PENDING', activeInvoiceId: invoice.id }, data: { status: 'EXPIRED', activeInvoiceId: null, reviewReason: 'EXPIRED' } })
     if (changed.count !== 1) throw new PayError('درخواست پرداخت هم‌زمان تغییر کرده است', 409)
   }
-  const dueMinor = invoiceDueMinor(invoice), principalRial = invoicePrincipalRial(dueMinor, invoice.currency)
+  const principalRial = invoicePrincipalRial(dueMinor, invoice.currency)
   if (principalRial < gateway.minAmountMinor) throw new PayError('مبلغ کمتر از حداقل درگاه است', 422)
   // The principal stays exact; the separately disclosed addition aligns the BANK total to whole Toman.
   const { first, last, capacity: slots } = bankAmountRange(principalRial, policy)

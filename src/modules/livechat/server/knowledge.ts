@@ -1,6 +1,6 @@
 import { searchSite } from '@/modules/search/server/search'
 import { itemCards } from '@/modules/content/server/registry'
-import { itemKey, type ItemType } from '@/modules/content/domain/items'
+import { isItemType, itemKey, type ItemType } from '@/modules/content/domain/items'
 import { publishedPageText } from '@/modules/site/server/public-pages'
 import { supportPageSlugs } from '../domain/knowledge-config'
 import { policyPassages, supportPath, type KnowledgeSettings, type SupportSource, type SupportSourceType } from '../domain/knowledge'
@@ -22,7 +22,8 @@ export async function supportSources(query: string, policy: string, settings: Kn
   }
   if (!settings.types.length) return sources
   const found = await searchSite({ q: query.slice(0, 100), log: false, suggestion: true })
-  const refs = found.hits.filter(h => settings.types.includes(h.type as SupportSourceType) && h.access === 'PUBLIC').slice(0, 12).map(h => ({ type: h.type, id: h.id }))
+  const refs = found.hits.flatMap(hit => isItemType(hit.type) && hit.access === 'PUBLIC' && settings.types.includes(hit.type as SupportSourceType)
+    ? [{ type: hit.type, id: hit.id }] : []).slice(0, 12)
   // Reload current cards: a stale indexed snippet is never sent to the assistant.
   const cards = await itemCards(refs)
   for (const ref of refs) {

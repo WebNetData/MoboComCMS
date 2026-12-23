@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { payOperationalAlertRules as rules, type PayOperationalAlerts } from '@/modules/billing/domain/pay-reconciliation-day'
 import { smsInstanceId, smsWatchMs } from '../transfer-operations/sms-health'
+import { payUtcTimestamp } from '../utc-timestamp'
 
 // These fields use the frozen SMS binding written by the collection owner.
 export const smsTypeMarker = '"SMS"'
@@ -20,7 +21,7 @@ async function rejectedSources(tx: Prisma.TransactionClient, since: Date, now: D
     FROM "PayBaleNotice" n
     JOIN "PaySmsSource" s ON s."id" = n."smsSourceId" AND s."bankAccountId" = n."bankAccountId"
     JOIN "BankAccount" b ON b."id" = s."bankAccountId"
-    WHERE n."sourceType" = 'SMS' AND n."receivedAt" >= ${since} AND n."receivedAt" <= ${now}
+    WHERE n."sourceType" = 'SMS' AND n."receivedAt" BETWEEN ${payUtcTimestamp(since)} AND ${payUtcTimestamp(now)}
       AND s."active" AND s."verified" AND b."active" AND b."archivedAt" IS NULL
     GROUP BY s."id", n."instanceId"
     HAVING count(*) FILTER (WHERE n."status" IN ('REJECTED', 'CONFLICT')) >= ${rules.rejectionMinimum}
@@ -54,7 +55,7 @@ async function unmatchedSms(tx: Prisma.TransactionClient, since: Date, now: Date
     JOIN "PaySmsSource" s ON s."id" = n."smsSourceId"
     LEFT JOIN "PayTransferReview" r ON r."noticeId" = n."id"
     WHERE n."sourceType" = 'SMS' AND n."status" = 'ORIGINAL_TRANSFER' AND n."direction" = 'CREDIT'
-      AND n."amountMinor" > 0 AND n."receivedAt" >= ${since} AND n."receivedAt" <= ${now}
+      AND n."amountMinor" > 0 AND n."receivedAt" BETWEEN ${payUtcTimestamp(since)} AND ${payUtcTimestamp(now)}
       AND (r."noticeId" IS NULL OR (r."status" = 'OPEN' AND r."collectionId" IS NULL))
       AND NOT EXISTS (
         SELECT 1 FROM "PayBaleCollection" c
@@ -85,7 +86,7 @@ async function delayedReview(tx: Prisma.TransactionClient, now: Date): Promise<P
     WITH pending_review AS (
       SELECT r."invoiceId", r."createdAt" AS since, 'RECEIPT' AS "timeBasis",
         NULL::text AS reason, r."id"::text AS "evidenceId"
-      FROM "PaymentReceipt" r WHERE r."status" = 'PENDING' AND r."createdAt" <= ${cutoff}
+      FROM "PaymentReceipt" r WHERE r."status" = 'PENDING' AND r."createdAt" <= ${payUtcTimestamp(cutoff)}
       UNION ALL
       SELECT c."invoiceId", COALESCE(n."receivedAt", r."createdAt", c."createdAt") AS since,
         CASE WHEN n."receivedAt" IS NOT NULL THEN 'SMS'
@@ -95,7 +96,7 @@ async function delayedReview(tx: Prisma.TransactionClient, now: Date): Promise<P
       FROM "PayBaleCollection" c
       LEFT JOIN "PayBaleNotice" n ON n."id" = c."noticeId"
       LEFT JOIN "PaymentReceipt" r ON r."id" = c."receiptId"
-      WHERE c."status" = 'REVIEW' AND COALESCE(n."receivedAt", r."createdAt", c."createdAt") <= ${cutoff}
+      WHERE c."status" = 'REVIEW' AND COALESCE(n."receivedAt", r."createdAt", c."createdAt") <= ${payUtcTimestamp(cutoff)}
     ),
     cases AS (
       SELECT DISTINCT ON (p."id") p."id" AS "paymentId", p."externalId" AS "order",

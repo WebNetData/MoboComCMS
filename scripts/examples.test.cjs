@@ -67,7 +67,7 @@ test('example:install copies an example and the generator registers it (in a thr
   fs.cpSync(path.join(root, 'examples'), path.join(dir, 'examples'), { recursive: true })
   fs.mkdirSync(path.join(dir, 'scripts')); fs.copyFileSync(path.join(root, 'scripts/generate-extensions.mjs'), path.join(dir, 'scripts/generate-extensions.mjs'))
   // The real generator also verifies shipped AI knowledge when source-only docs/skills are absent.
- for (const file of ['scripts/generate-ai-knowledge.cjs', 'src/modules/ai/domain/engineering-knowledge.generated.json', 'src/platform/extensions/compatibility.ts']) {
+ for (const file of ['scripts/generate-ai-knowledge.cjs', 'src/modules/ai/domain/engineering-knowledge.generated.json', 'src/platform/extensions/compatibility.ts', 'src/platform/extensions/admin-navigation.ts']) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
     fs.copyFileSync(path.join(root, file), path.join(dir, file))
   }
@@ -95,7 +95,9 @@ test('example:install copies an example and the generator registers it (in a thr
   assert.ok(!fs.existsSync(path.join(dir, 'src/plugins/sample-feedback/README.md')), 'documentation stays in examples/')
   const catalog = fs.readFileSync(path.join(dir, 'src/extensions/generated/catalog.ts'), 'utf8')
   assert.match(catalog, /sample-feedback/)
-  assert.match(fs.readFileSync(path.join(dir, 'src/extensions/generated/server-registry.ts'), 'utf8'), /sample-feedback/)
+  const serverRegistry = fs.readFileSync(path.join(dir, 'src/extensions/generated/server-registry.ts'), 'utf8')
+  assert.match(serverRegistry, /sample-feedback/)
+  assert.match(serverRegistry, /assertUniquePluginRoutes\(serverPlugins\)/)
   assert.match(fs.readFileSync(path.join(dir, 'src/themes/generated/catalog.ts'), 'utf8'), /sample-editorial/)
   assert.match(fs.readFileSync(path.join(dir, 'src/themes/generated.css'), 'utf8'), /ed-strip/, 'the theme stylesheet is bundled')
   // A second install, an unknown name and unsafe names are refused.

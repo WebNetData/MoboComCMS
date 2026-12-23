@@ -1,5 +1,7 @@
 import SectionName from '@/components/site/SectionName'
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
+import { listingMeta } from '@/modules/seo/domain/seo'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { softwareFeed } from '@/modules/media/server/queries'
@@ -28,8 +30,8 @@ function heading(params: Params, licenseNames: Record<string, string>) {
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const params = await searchParams
-  const query = new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => !!entry[1] && ['platform', 'category', 'page'].includes(entry[0])))
-  return { title: heading(params, (await listLabels('software')).LICENSE ?? {}), robots: params.q || params.term || params.developer || params.publisher ? { index: false } : undefined, alternates: { canonical: toPublicPath(`/software/browse${query.size ? `?${query}` : ''}`) } }
+  const seo = listingMeta('/software/browse', params, ['platform', 'category', 'page'])
+  return { title: heading(params, (await listLabels('software')).LICENSE ?? {}), robots: seo.index ? undefined : { index: false, follow: true }, alternates: { canonical: toPublicPath(seo.canonical) } }
 }
 
 /** Full list with search, sort and licence filters (also the target of the section search). */
@@ -54,6 +56,7 @@ export default async function SoftwareBrowsePage({ searchParams }: Props) {
   const pager = <Pager page={feed.page} pages={feed.pages} fa href={(n) => query({ page: n > 1 ? String(n) : undefined })} />
   return (
     <MediaShell section="software" search={{ action: '/software/browse', placeholder: 'جست‌وجوی نرم‌افزار…', value: params.q }}>
+      <CollectionPageMarkup path={listingMeta('/software/browse', params, ['platform', 'category', 'page']).canonical} name={heading(params, licenseNames)} />
       <SoftwareStatsStrip stats={chrome.stats} />
       <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa active={{ platform: params.platform, category: params.category }} terms={chrome.terms} suggestions={chrome.suggestions} promo={chrome.promo} />}>
         <nav className="tc-crumbs sp-crumbs" aria-label="مسیر صفحه"><Link href="/software"><SectionName id="software">نرم‌افزار</SectionName></Link><span aria-hidden="true"> › </span><span aria-current="page">{heading(params, licenseNames)}</span></nav>

@@ -20,10 +20,16 @@ import { opensAudience } from '@/modules/account/server/item-audience'
 import { groupDeal } from '@/modules/account/server/user-groups'
 import { unitPrice } from '@/modules/store/server/pricing'
 import { tierStanding } from '@/modules/membership/server/tiers'
+import { authEntryHref } from '@/modules/identity/domain/continuation'
+import { storeCheckoutLanguagePath, storeCheckoutLocale } from '@/modules/checkout/domain/language'
+import { LocaleProvider } from '@/i18n/LocaleProvider'
 
-export const metadata: Metadata = { title: 'تکمیل سفارش', robots: { index: false, follow: false } }
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ variant?: string | string[]; locale?: string | string[] }> }
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ variant?: string }> }
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const english = storeCheckoutLocale((await searchParams).locale) === 'en'
+  return { title: english ? 'Checkout' : 'تکمیل سفارش', robots: { index: false, follow: false } }
+}
 
 /**
  * Last step for a physical product (Digikala style): pick one of the saved
@@ -31,18 +37,20 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ varian
  * the one-click buy on the product page.
  */
 export default async function ProductCheckoutPage({ params, searchParams }: Props) {
-  const [{ slug }, { variant: variantParam }] = await Promise.all([params, searchParams])
+  const [{ slug }, { variant: variantParam, locale: localeParam }] = await Promise.all([params, searchParams])
+  const locale = storeCheckoutLocale(localeParam)
   if (!await isStoreEnabled()) notFound()
   const product = await db.product.findUnique({ where: { slug }, include: { variants: { where: { active: true }, orderBy: { id: 'asc' } } } })
   if (!product || !(isPublishedProduct(product) && await opensAudience(product.audienceGroups, 'product'))) notFound()
-  if (product.kind !== 'PHYSICAL') redirect(`/products/${product.slug}`)
-  const variantId = Number(variantParam) || 0
+  const productPath = `${locale === 'en' ? '/en' : ''}/products/${product.slug}`
+  if (product.kind !== 'PHYSICAL') redirect(productPath)
+  const variantId = typeof variantParam === 'string' ? Number(variantParam) || 0 : 0
   const variant = variantId ? product.variants.find((row) => row.id === variantId) || null : null
-  if (product.variants.length && !variant) redirect(`/products/${product.slug}`)
+  if (product.variants.length && !variant) redirect(productPath)
 
   const viewer = await getViewer()
   const here = `/checkout/product/${product.slug}${variant ? `?variant=${variant.id}` : ''}`
-  if (!viewer.userId) redirect(`/login?next=${encodeURIComponent(here)}`)
+  if (!viewer.userId) redirect(authEntryHref('/login', storeCheckoutLanguagePath(here, locale)))
   if (product.access === 'MEMBERS' && !viewer.opens) redirect('/vip')
 
   // With carriers on, shipping is priced per address and carrier: "buy now" goes through the cart checkout.
@@ -50,7 +58,7 @@ export default async function ProductCheckoutPage({ params, searchParams }: Prop
     const owner = { userId: viewer.userId, token: null }
     const cart = await cartView(owner)
     if (!cart.lines.some((line) => line.productId === product.id && (line.variantId || null) === (variant?.id || null))) await addToCart(owner, { productId: product.id, variantId: variant?.id || null, quantity: 1 }).catch(() => null)
-    redirect('/checkout/cart')
+    redirect(storeCheckoutLanguagePath('/checkout/cart', locale))
   }
 
   const currency = normalizeCurrency(product.currency)
@@ -61,18 +69,22 @@ export default async function ProductCheckoutPage({ params, searchParams }: Prop
 
   return <>
     <SiteHeader theme={await getServerTheme()} />
-    <main className="container content-surface sh-checkout-page">
-      <ProductCheckout
-        orderPauseNotice={orderPauseMessage(store)}
-        item={{
-          purchaseInfo: (await import('@/modules/store/domain/purchase-info')).readPurchaseInfo(product.purchaseInfo),
-          productId: product.id, slug: product.slug, name: product.name, image: product.image,
-          variantId: variant?.id || null, variantName: variant?.name || '', inStock,
-          currency, price: legacyNumber(itemMinor, currency), regularPrice: legacyNumber(regularMinor, currency), shipping: legacyNumber(shippingMinor, currency),
-        }}
-        delivery={{ enabled: schedule.settings.enabled, days: schedule.days, pickup: schedule.settings.pickup }}
-        gateways={gateways}
-      />
+    <main className="container content-surface sh-checkout-page" lang={locale === 'en' ? 'en' : undefined}>
+      <LocaleProvider locale={locale}>
+        <ProductCheckout
+          locale={locale}
+          productPath={productPath}
+          orderPauseNotice={orderPauseMessage(store)}
+          item={{
+            purchaseInfo: (await import('@/modules/store/domain/purchase-info')).readPurchaseInfo(product.purchaseInfo),
+            productId: product.id, name: product.name, image: product.image,
+            variantId: variant?.id || null, variantName: variant?.name || '', inStock,
+            currency, price: legacyNumber(itemMinor, currency), regularPrice: legacyNumber(regularMinor, currency), shipping: legacyNumber(shippingMinor, currency),
+          }}
+          delivery={{ enabled: schedule.settings.enabled, days: schedule.days, pickup: schedule.settings.pickup }}
+          gateways={gateways}
+        />
+      </LocaleProvider>
     </main>
     <SiteFooter />
   </>

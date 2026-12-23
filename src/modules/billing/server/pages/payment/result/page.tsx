@@ -11,10 +11,11 @@ import SiteFooter from '@/components/SiteFooter'
 import { formatAmount } from '@/shared/money/format'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { BASE_CURRENCY } from '@/shared/money'
-import { paymentResultState, paymentResultTarget } from '@/modules/billing/domain/payment-result'
+import { paymentResultState, paymentResultTarget, storedPaymentResultLocale } from '@/modules/billing/domain/payment-result'
 import { authEntryHref } from '@/modules/identity/domain/continuation'
 import { headers } from 'next/headers'
 import { invoiceStaffAccess } from '@/modules/billing/server/invoice-access'
+import { membershipAccountPath } from '@/modules/membership/domain/presentation'
 
 
 /**
@@ -26,13 +27,13 @@ export default async function PaymentResultPage({
   searchParams: searchParamsPromise,
   surface = 'public',
 }: {
-  searchParams: Promise<{ invoice?: string; order?: string; failed?: string; reason?: string }>
+  searchParams: Promise<{ invoice?: string; order?: string; failed?: string; reason?: string; locale?: string | string[] }>
   surface?: CheckoutSurface
 }) {
   const searchParams = await searchParamsPromise
-  const [locale, theme, session] = await Promise.all([getServerLocale(), getServerTheme(), getServerSession(authOptions)])
-  const t = dict(locale)
-  const isFa = locale === 'fa'
+  const [siteLocale, theme, session] = await Promise.all([getServerLocale(), getServerTheme(), getServerSession(authOptions)])
+  const requestedLocale = surface === 'public' && searchParams.locale === 'en' ? 'en'
+    : surface === 'public' && searchParams.locale === 'fa' ? 'fa' : undefined
 
   const navPages = await db.page
     .findMany({ where: { status: 'PUBLISHED', showInNav: true }, orderBy: { sortOrder: 'asc' }, select: { slug: true, title: true, titleEn: true } })
@@ -41,7 +42,7 @@ export default async function PaymentResultPage({
   const viewerId = Number((session as any)?.user?.id || 0)
   const isAdmin = (session as any)?.user?.role === 'ADMIN' && await invoiceStaffAccess(new Headers(await headers()))
 
-  const { invoiceNumber, orderId, href: resultHref } = paymentResultTarget(searchParams)
+  const { invoiceNumber, orderId, href: resultHref } = paymentResultTarget({ ...searchParams, locale: requestedLocale })
 
   const invoice = invoiceNumber
     ? await db.invoice.findUnique({
@@ -56,6 +57,11 @@ export default async function PaymentResultPage({
   const view = allowed && invoice ? invoice : null
   if (view?.userId === viewerId && surface === 'public' && isCloudWalletTopup(view, viewerId)) redirect(checkoutPath(resultHref, 'cloud'))
   if (view?.userId === viewerId && surface === 'public' && storedCheckoutSurface(view.order?.meta) !== 'public') redirect(checkoutPath(resultHref, storedCheckoutSurface(view.order?.meta)))
+
+  const preferredLocale = requestedLocale ?? (surface === 'public' && view?.userId === viewerId ? storedPaymentResultLocale(view.order?.meta) : undefined)
+  const locale = preferredLocale || siteLocale
+  const t = dict(locale)
+  const isFa = locale === 'fa'
 
   const subscription = view?.orderId
     ? await db.subscription.findFirst({ where: { orderId: view.orderId }, select: { id: true, username: true, expiresAt: true } })
@@ -77,6 +83,8 @@ export default async function PaymentResultPage({
   // Paid content (an article or a download): straight back to the item once access is granted.
   let orderMeta: Record<string, unknown> = {}
   try { orderMeta = JSON.parse(view?.order?.meta || '{}') } catch { /* ignore */ }
+  const vipHref = surface === 'public' && view?.userId === viewerId && orderMeta.kind === 'membership' && paid
+    ? membershipAccountPath(locale) : ''
   const contentPath = (orderMeta.kind === 'content' || orderMeta.kind === 'form') && typeof orderMeta.contentPath === 'string' && orderMeta.contentPath.startsWith('/') ? orderMeta.contentPath : ''
 
   const serviceOrder = surface !== 'public' && ['hosting', 'hosting-renewal', 'hosting-addon', 'domain', 'domain-renewal'].includes(String(orderMeta.kind))
@@ -89,7 +97,7 @@ export default async function PaymentResultPage({
   return (
     <>
       {surface === 'public' && <SiteHeader theme={theme} navPages={navPages} />}
-      <Surface className="container flex justify-center py-20">
+      <Surface className="container flex justify-center py-20" lang={preferredLocale} dir={preferredLocale ? (isFa ? 'rtl' : 'ltr') : undefined}>
         <div className="card text-center max-w-xl w-full py-10">
           <div className="text-5xl mb-4">{icon}</div>
           <h1 className="h2">{title}</h1>
@@ -130,13 +138,16 @@ export default async function PaymentResultPage({
           <div className="flex justify-center gap-3 mt-6 flex-wrap">
             {!viewerId && <Link href={authEntryHref('/login', resultHref)} className="btn btn-primary">{t.login}</Link>}
             {contentPath && orderMeta.kind !== 'form' && paid && delivered && <Link href={contentPath} className="btn btn-primary">{isFa ? 'مشاهده و دریافت' : 'Open your purchase'}</Link>}
-            <Link href={serviceHref || (subscription ? `/dashboard/subscriptions/${subscription.id}` : orderMeta.kind === 'form' ? '/dashboard/requests' : contentPath ? '/dashboard/purchases' : '/dashboard/invoices')} className={contentPath && paid ? 'btn btn-ghost' : 'btn btn-primary'}>{serviceHref ? (isFa ? 'پیگیری و مدیریت سرویس' : 'Manage your service') : subscription ? t.viewSubscription : orderMeta.kind === 'form' ? (isFa ? 'درخواست‌های من' : 'My requests') : contentPath ? (isFa ? 'خریدهای من' : 'My purchases') : t.goToDash}</Link>
+            <Link href={vipHref || serviceHref || (subscription ? `/dashboard/subscriptions/${subscription.id}` : orderMeta.kind === 'form' ? '/dashboard/requests' : contentPath ? '/dashboard/purchases' : '/dashboard/invoices')} className={contentPath && paid ? 'btn btn-ghost' : 'btn btn-primary'}>{vipHref ? (isFa ? 'اشتراک من' : 'My membership') : serviceHref ? (isFa ? 'پیگیری و مدیریت سرویس' : 'Manage your service') : subscription ? t.viewSubscription : orderMeta.kind === 'form' ? (isFa ? 'درخواست‌های من' : 'My requests') : contentPath ? (isFa ? 'خریدهای من' : 'My purchases') : t.goToDash}</Link>
             {view && <Link href={checkoutPath(`/invoice/${view.number}`, surface)} className="btn btn-ghost">{t.viewInvoice}</Link>}
             {view?.productId && view.orderId && <Link href={`/dashboard/orders/${view.orderId}`} className="btn btn-ghost">{isFa ? 'پیگیری سفارش' : 'Track order'}</Link>}
-            {view && paid && !delivered && <Link href={checkoutPath(`/payment/result?invoice=${encodeURIComponent(view.number)}`, surface)} className="btn btn-ghost">{isFa ? 'بررسی دوباره وضعیت' : 'Check status again'}</Link>}
+            {view && paid && !delivered && <Link href={checkoutPath(paymentResultTarget({ invoice: view.number, locale: preferredLocale }).href, surface)} className="btn btn-ghost">{isFa ? 'بررسی دوباره وضعیت' : 'Check status again'}</Link>}
             {view && !paid && view.status === 'UNPAID' && <Link href={checkoutPath(`/invoice/${view.number}`, surface)} className="btn btn-ghost">{failed ? t.tryAgain : isFa ? 'ادامه پرداخت' : 'Resume payment'}</Link>}
             {failed && (!view || view.status !== 'UNPAID') && <Link href={view?.kind === 'WALLET_TOPUP' ? checkoutPath('/dashboard/wallet', surface) : await isModuleEnabled('vpn') ? '/plans' : '/dashboard/invoices'} className="btn btn-ghost">{t.tryAgain}</Link>}
           </div>
+          {surface === 'public' && <p className="mt-4">
+            <Link className="btn btn-ghost" href={paymentResultTarget({ ...searchParams, locale: isFa ? 'en' : 'fa' }).href} lang={isFa ? 'en' : 'fa'}>{isFa ? 'English' : 'فارسی'}</Link>
+          </p>}
         </div>
       </Surface>
       {surface === 'public' && <SiteFooter navPages={navPages} />}

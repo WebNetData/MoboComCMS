@@ -2,6 +2,7 @@
 
 import { newIdempotencyKey } from '@/shared/security/idempotency'
 import { currentStoreCampaign } from '@/modules/analytics/ui/store-campaign'
+import { CHECKOUT_RESULT_LOCALE_HEADER } from '@/modules/billing/domain/payment-result'
 
 // Browser helpers for the cart API. Every change broadcasts the new item
 // count so the header cart button stays in sync without a page reload.
@@ -60,7 +61,7 @@ const KEY = 'mc.cart.checkout.key'
 const pendingCheckoutKeys = new Map<string, string>()
 const unresolvedCheckoutKeys = new Set<string>()
 
-export async function checkoutCart(payload: { expectedReview?: string; storeOption?: import('@/modules/checkout/domain/store-review').StoreCheckoutOption; dispatchChoice?: 'COMBINED' | 'READY_FIRST'; gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; expectedShipping?: { carrierId: string; feeMinor: string; currency: string; revision: string }; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }) {
+export async function checkoutCart(payload: { expectedReview?: string; storeOption?: import('@/modules/checkout/domain/store-review').StoreCheckoutOption; dispatchChoice?: 'COMBINED' | 'READY_FIRST'; gift?: { enabled: boolean; recipient: string; message: string; wrap: boolean }; surface?: 'dashboard'; addressId?: number; delivery?: { date: string; slotId: string }; carrierId?: string; expectedShipping?: { carrierId: string; feeMinor: string; currency: string; revision: string }; shippingMode?: 'SHIP'|'PICKUP';gatewayRef?: string; discountCode?: string; payWith?: 'wallet' | 'gateway' }, quotation?: { token: string; fingerprint: string }, resultLocale?: 'fa' | 'en') {
   const storageKey = quotation ? `mc.quotation.${quotation.token}.checkout.key` : KEY
   let key = pendingCheckoutKeys.get(storageKey) || ''
   if (!key) try {
@@ -75,7 +76,11 @@ export async function checkoutCart(payload: { expectedReview?: string; storeOpti
   const alreadyUnresolved = unresolvedCheckoutKeys.has(storageKey)
   // Mark before transport: an exception or unreadable response is also unknown.
   unresolvedCheckoutKeys.add(storageKey)
-  const response = await fetch(quotation ? `/api/store/quotations/${encodeURIComponent(quotation.token)}/checkout` : '/api/cart/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ ...payload, checkoutCampaign: currentStoreCampaign(), ...(quotation ? { confirmed: true, fingerprint: quotation.fingerprint } : {}) }) })
+  const response = await fetch(quotation ? `/api/store/quotations/${encodeURIComponent(quotation.token)}/checkout` : '/api/cart/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, ...(!quotation && resultLocale === 'en' ? { [CHECKOUT_RESULT_LOCALE_HEADER]: 'en' } : {}) },
+    body: JSON.stringify({ ...payload, checkoutCampaign: currentStoreCampaign(), ...(quotation ? { confirmed: true, fingerprint: quotation.fingerprint } : {}) }),
+  })
   const data = await response.json().catch(() => null)
   const validSuccess = response.ok && Number.isSafeInteger(data?.orderId) && data.orderId > 0
   // Unresolved outcomes must retry the same order, including malformed replies.

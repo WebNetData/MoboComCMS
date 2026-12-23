@@ -147,6 +147,7 @@ export async function saveDocument(input: { entity: DocumentEntity; id: number; 
     throw error
   })
   store.changed?.(before, after)
+  if (input.entity === 'pages') await (await import('@/modules/search/server/search')).reindexItem({ type: 'page', id: after.id })
   logEvent('info', 'editor.document_saved', { entity: input.entity, id: after.id, actorId: input.actor.id, blocks: documentFacts(checked.document, registry).blocks.length, unsupported: checked.unsupported.length, migrated: checked.migrated })
   return { updatedAt: stamp(after.updatedAt), unsupported: checked.unsupported, warnings: checked.issues.filter((issue) => issue.level === 'warning').slice(0, 50), migrated: checked.migrated }
 }

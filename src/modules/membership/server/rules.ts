@@ -1,4 +1,5 @@
 import { db } from '@/platform/database/prisma'
+import type { Prisma } from '@prisma/client'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { groupGivesVip } from '@/modules/account/server/user-groups'
 import { tierStanding } from '@/modules/membership/server/tiers'
@@ -24,33 +25,34 @@ const withAncestors = (ids: number[], parents: { id: number; parentId: number | 
 }
 
 /** The categories an item is filed under, with the ones above them: a rule on a parent holds for what is under it. */
-async function filedUnder(target: RuleTarget, source: (typeof CATEGORY_SOURCES)[number]) {
+async function filedUnder(target: RuleTarget, source: (typeof CATEGORY_SOURCES)[number], reader: Prisma.TransactionClient) {
   if (source.id === 'cat:post') {
-    const post = await db.post.findUnique({ where: { id: target.ownerId }, select: { categoryId: true, categories: { select: { categoryId: true } } } })
+    const post = await reader.post.findUnique({ where: { id: target.ownerId }, select: { categoryId: true, categories: { select: { categoryId: true } } } })
     if (!post) return []
-    return withAncestors([...(post.categoryId ? [post.categoryId] : []), ...post.categories.map((row) => row.categoryId)], await db.postCategory.findMany({ select: { id: true, parentId: true } }))
+    return withAncestors([...(post.categoryId ? [post.categoryId] : []), ...post.categories.map((row) => row.categoryId)], await reader.postCategory.findMany({ select: { id: true, parentId: true } }))
   }
   if (source.id === 'cat:product') {
-    const product = await db.product.findUnique({ where: { id: target.ownerId }, select: { categoryId: true, extraCategories: { select: { categoryId: true } } } })
+    const product = await reader.product.findUnique({ where: { id: target.ownerId }, select: { categoryId: true, extraCategories: { select: { categoryId: true } } } })
     if (!product) return []
-    return withAncestors([...(product.categoryId ? [product.categoryId] : []), ...product.extraCategories.map((row) => row.categoryId)], await db.productCategory.findMany({ select: { id: true, parentId: true } }))
+    return withAncestors([...(product.categoryId ? [product.categoryId] : []), ...product.extraCategories.map((row) => row.categoryId)], await reader.productCategory.findMany({ select: { id: true, parentId: true } }))
   }
-  const rows = await db.taxonomyAssignment.findMany({ where: { taxonomy: source.taxonomy, ownerId: target.ownerId }, select: { termId: true } })
-  return rows.length ? withAncestors(rows.map((row) => row.termId), await db.taxonomyTerm.findMany({ where: { taxonomy: source.taxonomy }, select: { id: true, parentId: true } })) : []
+  const rows = await reader.taxonomyAssignment.findMany({ where: { taxonomy: source.taxonomy, ownerId: target.ownerId }, select: { termId: true } })
+  return rows.length ? withAncestors(rows.map((row) => row.termId), await reader.taxonomyTerm.findMany({ where: { taxonomy: source.taxonomy }, select: { id: true, parentId: true } })) : []
 }
 
 /** Every rule that holds for these items: their own, and those of the categories they are filed under. */
-async function rulesOf(chain: readonly RuleTarget[]) {
-  const own = await db.membershipRule.findMany({ where: { OR: chain.map((target) => ({ ownerType: target.ownerType, ownerId: target.ownerId })) }, select: { minRank: true, dripDays: true } })
-  const kinds = new Set((await db.membershipRule.findMany({ where: { ownerType: { startsWith: 'cat:' } }, distinct: ['ownerType'], select: { ownerType: true } })).map((row) => row.ownerType))
+async function rulesOf(chain: readonly RuleTarget[], reader: Prisma.TransactionClient = db) {
+  const own = await reader.membershipRule.findMany({ where: { OR: chain.map((target) => ({ ownerType: target.ownerType, ownerId: target.ownerId })) }, select: { minRank: true, dripDays: true } })
+  const kinds = new Set((await reader.membershipRule.findMany({ where: { ownerType: { startsWith: 'cat:' } }, distinct: ['ownerType'], select: { ownerType: true } })).map((row) => row.ownerType))
   if (!kinds.size) return own
   const wanted: { ownerType: string; ownerId: number }[] = []
-  for (const target of chain) for (const source of CATEGORY_SOURCES) if (source.item === target.ownerType && kinds.has(source.id)) for (const id of await filedUnder(target, source)) wanted.push({ ownerType: source.id, ownerId: id })
-  return wanted.length ? [...own, ...await db.membershipRule.findMany({ where: { OR: wanted }, select: { minRank: true, dripDays: true } })] : own
+  for (const target of chain) for (const source of CATEGORY_SOURCES) if (source.item === target.ownerType && kinds.has(source.id)) for (const id of await filedUnder(target, source, reader)) wanted.push({ ownerType: source.id, ownerId: id })
+  return wanted.length ? [...own, ...await reader.membershipRule.findMany({ where: { OR: wanted }, select: { minRank: true, dripDays: true } })] : own
 }
 
 /** Whether any rule holds for these items, for a page that reads the viewer only when it must. */
-export const hasRule = async (chain: readonly RuleTarget[]) => chain.length > 0 && await isModuleEnabled('membership') && (await rulesOf(chain)).length > 0
+export const hasRule = async (chain: readonly RuleTarget[], reader?: Prisma.TransactionClient) =>
+  chain.length > 0 && await isModuleEnabled('membership', reader) && (await rulesOf(chain, reader)).length > 0
 
 /** What a tier or drip rule on these items says to this member: null when it lets them through, or there is no rule. */
 export async function ruleRefusal(userId: number | null | undefined, chain: readonly RuleTarget[], now = new Date()): Promise<RuleRefusal | null> {

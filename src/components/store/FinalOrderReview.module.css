@@ -1,4 +1,4 @@
-.dialog { margin:auto; inset:0; color:var(--fg); background:var(--card); border:1px solid var(--border); border-radius:20px; padding:0; width:min(720px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); overflow:auto; direction:rtl; box-shadow:0 24px 80px rgb(0 0 0 / .2); }
+.dialog { margin:auto; inset:0; color:var(--fg); background:var(--card); border:1px solid var(--border); border-radius:20px; padding:0; width:min(720px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); overflow:auto; box-shadow:0 24px 80px rgb(0 0 0 / .2); }
 .dialog::backdrop { background:rgb(0 0 0 / .55); }
 .dialog[open] { animation:review-open .18s ease-out; }
 .header { display:flex; justify-content:space-between; gap:20px; padding:24px; border-bottom:1px solid var(--border); }

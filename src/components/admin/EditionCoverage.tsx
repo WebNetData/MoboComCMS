@@ -3,29 +3,39 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { languageName } from '@/i18n/language-direction'
-import type { TranslationLocale } from '@/i18n/publication-languages'
-import type { TranslationKind } from '@/modules/content/domain/publication-locales'
+import { ITEM_LABEL } from '@/modules/content/domain/items'
 import s from '@/components/Growth.module.css'
+import { EditionCoverageError, readCoveragePage, type CoveragePage, type ContentCoverageScope } from './edition-coverage-reader'
 
-type Counts = { code: TranslationLocale; live: number; unpublished: number; missing: number; incomplete: number }
-type Stats = { counts: Counts[]; total: number; nextAfter: number | null }
-const empty: Stats = { counts: [], total: 0, nextAfter: 0 }
+const empty: CoveragePage = { counts: [], total: 0, nextAfter: 0 }
 const fa = (n: number) => n.toLocaleString('fa-IR')
-export default function EditionCoverage({
-  kind,
-  locale,
-  query,
-}: {
-  kind: TranslationKind
-  locale: TranslationLocale
-  query: string
-}) {
+
+function coverageDescription(scope: ContentCoverageScope) {
+  if ('type' in scope) return {
+    heading: 'گزارش پوشش ترجمهٔ ' + ITEM_LABEL[scope.type].many,
+    description: 'همهٔ موارد عمومی این بخش در زبان‌های فعال بررسی می‌شوند. درصدها مربوط به نسخه‌های قابل نمایش فعلی‌اند.',
+  }
+  if (scope.kind === 'forms') return {
+    heading: 'گزارش پوشش ترجمهٔ فرم‌های عمومی',
+    description: 'درصد هر زبان سهم فرم‌های عمومی با ترجمهٔ قابل نمایش است.',
+  }
+  return {
+    heading: 'گزارش پوشش ترجمه و سئوی زبان‌ها',
+    description: 'زبان فعلی و زبان‌های فعال برای ' + (scope.kind === 'posts' ? 'مقالات' : 'برگه‌های') + ' عمومی'
+      + (scope.query ? ' با فیلتر «' + scope.query + '»' : '') + ' بررسی می‌شوند. درصدها سهم نسخه‌های منتشرشده در محتوای بررسی‌شده هستند.',
+  }
+}
+
+export default function EditionCoverage({ scope }: { scope: ContentCoverageScope }) {
+  const catalog = 'type' in scope
+  const forms = !catalog && scope.kind === 'forms'
+  const { heading, description } = coverageDescription(scope)
   const [stats, setStats] = useState(empty)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
-  async function scan(start: Stats) {
+  async function scan(start: CoveragePage) {
     if (pending.current) return
     const controller = new AbortController()
     pending.current = controller
@@ -35,21 +45,8 @@ export default function EditionCoverage({
     setStats(value)
     try {
       while (value.nextAfter !== null && !controller.signal.aborted) {
-        const params = new URLSearchParams({
-          kind,
-          locale,
-          q: query,
-          view: 'coverage',
-          after: String(value.nextAfter),
-        })
-        const response = await fetch('/api/admin/content-translations/batch?' + params, {
-          cache: 'no-store',
-          signal: controller.signal,
-        })
-        if (!response.ok) throw Error()
-        const page: Stats = await response.json()
+        const page = await readCoveragePage(scope, value.nextAfter, controller.signal)
         if (controller.signal.aborted) break
-        if (!page.counts?.length || (page.nextAfter !== null && page.nextAfter <= value.nextAfter)) throw Error()
         if (
           value.counts.length &&
           value.counts.map((row) => row.code).join() !== page.counts.map((row) => row.code).join()
@@ -70,14 +67,19 @@ export default function EditionCoverage({
                   missing: old.missing + row.missing,
                   unpublished: old.unpublished + row.unpublished,
                   incomplete: old.incomplete + row.incomplete,
+                  stale: (old.stale ?? 0) + (row.stale ?? 0),
+                  withoutBody: (old.withoutBody ?? 0) + (row.withoutBody ?? 0),
                 }
               : row
           }),
         }
         setStats(value)
       }
-    } catch {
-      if (!controller.signal.aborted) setError('گزارش کامل نشد. دسترسی و ارتباط را بررسی و دوباره تلاش کنید.')
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        if (error instanceof EditionCoverageError && [401, 403, 404].includes(error.status)) setStats(empty)
+        setError((error instanceof Error && error.message) || 'گزارش کامل نشد. دسترسی و ارتباط را بررسی و دوباره تلاش کنید.')
+      }
     } finally {
       pending.current = null
       setRunning(false)
@@ -85,12 +87,8 @@ export default function EditionCoverage({
   }
   return (
     <details className={s.desk} data-hue="sea">
-      <summary>گزارش پوشش ترجمه و سئوی زبان‌ها</summary>
-      <p>
-        زبان فعلی و زبان‌های فعال را برای {kind === 'posts' ? 'مقالات' : 'برگه‌های'} عمومی
-        {query ? ' با فیلتر «' + query + '»' : ''} بررسی می‌کند. درصدها سهم نسخه‌های منتشرشده در محتوای بررسی‌شده
-        هستند.
-      </p>
+      <summary>{heading}</summary>
+      <p>{description}</p>
       <div className={s.tools}>
         {running ? (
           <button type="button" onClick={() => pending.current?.abort()}>
@@ -125,17 +123,20 @@ export default function EditionCoverage({
                 : '—'}
             </strong>
             <small>
-              {fa(row.live)} منتشرشده · {fa(row.incomplete)} بدون خلاصه · {fa(row.unpublished)} نسخهٔ منتشرنشده ·{' '}
+              {fa(row.live)} منتشرشده · {!forms && (fa(row.incomplete) + ' بدون خلاصه · ')}
+              {fa(row.unpublished)} نسخهٔ منتشرنشده ·{' '}
               {fa(row.missing)} فاقد نسخه
+              {(catalog || forms) && (' · ' + fa(row.stale ?? 0) + ' انتشار قدیمی')}
+              {catalog && (' · ' + fa(row.withoutBody ?? 0) + ' نسخهٔ منتشرشده بدون متن تکمیلی')}
             </small>
             {!!stats.total && <progress aria-label={languageName(row.code)} value={row.live} max={stats.total} />}
           </div>
-          <Link
+          {!catalog && !forms && <Link
             className={s.link}
-            href={'/admin/translations?kind=' + kind + '&locale=' + row.code + '&view=published'}
+            href={'/admin/translations?kind=' + scope.kind + '&locale=' + row.code + '&view=published'}
           >
             نسخه‌های منتشرشده
-          </Link>
+          </Link>}
         </div>
       ))}
     </details>

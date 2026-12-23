@@ -9,6 +9,7 @@ import { EmptyState, PosterCard } from '@/components/media/MediaCards'
 import Pager from '@/components/media/Pager'
 import TermHeader from '@/components/taxonomy/TermHeader'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string[] }>; searchParams: Promise<{ page?: string }> }
@@ -35,6 +36,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const result = await browseCinema({ ids: found.ownerIds, page: Number(query.page) || 1 })
   return (
     <MediaShell section="cinema" nav={cinemaNav(true)}>
+      <CollectionPageMarkup path={result.page > 1 ? `${found.term.path}?page=${result.page}` : found.term.path}
+        name={found.term.seoTitle || found.term.name} description={found.term.seoDescription || found.term.description} chain={found.chain} />
       <div className="container md-body">
         <TermHeader section={{ label: 'فیلم و سریال', href: '/cinema' }} chain={found.chain} term={found.term} children={found.children} siblings={found.siblings} total={result.total} itemLabel="عنوان" />
         {result.titles.length ? <div className="cn-grid">{result.titles.map((item) => <PosterCard key={item.id} item={item} fa />)}</div> : <EmptyState fa title="هنوز موردی در این دسته نیست" />}

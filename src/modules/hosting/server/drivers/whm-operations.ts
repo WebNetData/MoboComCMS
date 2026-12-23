@@ -1,12 +1,23 @@
 import type { DriverConnection } from '@/modules/hosting/server/drivers/contract'
 import type { CloudOperationInput, CloudOperationResult } from '@/modules/hosting/server/drivers/operations'
 import { hostingRequest } from '@/modules/hosting/server/drivers/http'
+import { positiveInteger, type AccountTraffic } from '@/modules/hosting/domain/resource-usage'
+import { whmRecovery } from './whm-recovery'
 
 const unknown = (): CloudOperationResult => ({ state: 'UNKNOWN', code: 'WHM_RESULT_UNKNOWN' })
+function accountMegabytes(value: unknown, used: boolean): number | undefined {
+  if (!used && positiveInteger(value)) return value
+  const amount = typeof value === 'string' && (used ? /^[0-9]{1,16}M$/ : /^[0-9]{1,16}M?$/).test(value)
+    ? Number.parseInt(value, 10)
+    : undefined
+  return amount !== undefined && Number.isSafeInteger(amount) ? amount : undefined
+}
+
 export async function whmOperation(
   connection: DriverConnection,
   input: CloudOperationInput,
   inspect = false,
+  reference = '',
 ): Promise<CloudOperationResult> {
   const base = new URL(connection.url),
     headers = {
@@ -36,7 +47,7 @@ export async function whmOperation(
       method: write ? 'POST' : 'GET',
       headers,
       body: write ? new URLSearchParams(args).toString() : undefined,
-      timeoutMs: 30000,
+      timeoutMs: command === 'showbw' ? 5_000 : 30_000,
     })
     let d: Record<string, any>
     try {
@@ -44,24 +55,53 @@ export async function whmOperation(
     } catch {
       throw Error('INVALID')
     }
-    if (r.status !== 200 || d?.metadata?.result !== 1) throw Error('REFUSED')
+ if (r.status !== 200 || ![1, '1'].includes(d?.metadata?.result)) throw Error('REFUSED')
     return d.data
   }
   try {
     // listaccts with exact matching avoids treating denied accountsummary as absence.
     const listed = await call('listaccts', { search: user, searchtype: 'user', searchmethod: 'exact' })
     if (!Array.isArray(listed?.acct)) return unknown()
-    const account = listed.acct.find((a: Record<string, unknown>) => a.user === user)
+ const matchingAccounts = listed.acct.filter((a: Record<string, unknown> | null) => a?.user === user)
+ const account = matchingAccounts.length === 1 ? matchingAccounts[0] : undefined
     const matches =
       account &&
       account.domain === input.name &&
       (connection.username === 'root' || account.owner === connection.username)
-    if (inspect) {
+ if (input.recoverySnapshotPage || input.action === 'SNAPSHOT' || input.action === 'RESTORE_BACKUP') {
+   const accountReady = Boolean(matches && account.owner === 'root' && [0, '0'].includes(account.suspended))
+   const restorePolling = inspect && input.action === 'RESTORE_BACKUP'
+   if (input.resourceId !== user || connection.username !== 'root' || (!restorePolling && !accountReady))
+     return inspect ? unknown() : { state: 'FAILED', code: 'WHM_OWNERSHIP' }
+   return await whmRecovery(call, input, user, inspect, reference, accountReady)
+ }
+ if (matchingAccounts.length > 1) return unknown()
+ if (inspect) {
       if (input.action === 'TERMINATE' && !account) return { state: 'DONE', code: 'WHM_REMOVED' }
       if (!matches) return unknown()
       const suspended = account.suspended === 1 || account.suspended === '1'
       if (input.observe) {
         if (user !== input.resourceId || ![0, 1, '0', '1'].includes(account.suspended)) return unknown()
+        const used = accountMegabytes(account.diskused, true)
+        const quota = accountMegabytes(account.disklimit, false)
+        const period = new Date().toISOString().slice(0, 7)
+        const [year, month] = period.split('-')
+        const owner = account.owner
+        const bandwidth = typeof owner === 'string' && /^[A-Za-z0-9_]{1,32}$/.test(owner)
+          ? await call('showbw', {
+            search: '^' + user + '$', searchtype: 'user', month: String(Number(month)), year, showres: owner,
+          }).catch(() => null)
+          : null
+        let accountTraffic: AccountTraffic | undefined
+        if (bandwidth?.year === Number(year) && bandwidth.month === Number(month) && Array.isArray(bandwidth.acct)) {
+          const accounts: Array<Record<string, unknown> | null> = bandwidth.acct
+          const rows = accounts.filter(row =>
+            row?.user === user && row.maindomain === input.name && row.owner === owner && row.deleted === 0,
+          )
+          const row = rows.length === 1 ? rows[0] : undefined
+          if (typeof row?.totalbytes === 'number' && Number.isSafeInteger(row.totalbytes) && row.totalbytes >= 0)
+            accountTraffic = { usedBytes: row.totalbytes, limitBytes: positiveInteger(row.limit) ? row.limit : undefined, period }
+        }
         return {
           state: 'DONE',
           code: 'WHM_OBSERVED',
@@ -69,7 +109,10 @@ export async function whmOperation(
             status: suspended ? 'suspended' : 'active',
             plan: account.plan,
             diskUsed: account.diskused,
-            diskLimit: account.disklimit,
+            diskLimit: typeof account.disklimit === 'number' && quota !== undefined ? quota + 'M' : account.disklimit,
+            metrics: { diskMegabytes: used },
+            capacityPercent: used !== undefined && positiveInteger(quota) ? { disk: Math.min(100, used / quota * 100) } : undefined,
+            accountTraffic,
           },
         }
       }

@@ -141,7 +141,8 @@ export async function closeShipmentConsolidation(input: { orderId: number; group
     if (role === 'manager') await createInboxEvent({
       userId: group.buyerId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipping:consolidation:${group.id}:rejected`,
       titleEn: 'Consolidated shipment request declined', titleFa: 'درخواست ارسال مشترک رد شد',
-      bodyFa: note, href: `/dashboard/orders/${orderId}`, channels: [],
+      bodyFa: note, bodyEn: 'The store declined your request to ship these orders together.',
+      href: `/dashboard/orders/${orderId}`, channels: [],
     }, tx)
     await input.audit?.(tx)
     return groupView(await tx.shipmentConsolidation.findUniqueOrThrow({ where: { id: group.id }, include: requestInclude }))

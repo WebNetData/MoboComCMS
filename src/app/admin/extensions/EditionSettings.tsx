@@ -9,6 +9,8 @@ export default function EditionSettings({ row, previous, fa, busy, onSave }: {
 }) {
   const [status, setStatus] = useState('')
   const active = row.state.settings.auto_drafts === true
+  const background = row.state.settings.background_drafts === true
+  const catalogBackground = row.state.settings.background_catalog_drafts === true
   useEffect(() => {
     if (!active) return
     const report = (event: Event) => setStatus((event as CustomEvent<string>).detail)
@@ -45,8 +47,13 @@ export default function EditionSettings({ row, previous, fa, busy, onSave }: {
     {inherited && <button type="button" className="btn btn-primary" onClick={() => onSave({ languages: selected.join(',') })}>
       {fa ? 'ذخیرهٔ فهرست مستقل' : 'Save independent list'}
     </button>}
-    <p>{fa ? 'با فعال‌کردن گزینهٔ زیر، تا وقتی مدیریت در مرورگر باز است مقاله‌ها و برگه‌های عمومی قدیمی و جدید به‌ترتیب برای سرویس رایگان پیکربندی‌شده ارسال می‌شوند. پیش‌نویس‌ها نیاز به بازبینی و انتشار دارند.' :
-      'When enabled below, Admin sends missing public articles and pages to the configured free provider while open. Review each draft before publication.'}</p>
+    <p>{background
+      ? fa ? 'پیش‌نویس محتوای عمومی بلوکی و HTML سازگار در پس‌زمینه ساخته می‌شود. محتوای قدیمیِ دارای ساختار ناسازگار را در ویرایشگر بازبینی کنید.'
+        : 'Public block-editor content and supported legacy HTML are drafted in the background. Review unsupported markup in the editor.'
+      : fa ? 'برای تهیهٔ خودکار در زمان باز بودن مدیریت، گزینهٔ مربوط را فعال کنید. پیش از انتشار، پیش‌نویس‌ها را بازبینی کنید.'
+        : 'Enable the browser option to prepare drafts while Admin is open. Review each draft before publication.'}</p>
+    {catalogBackground && <p>{fa ? 'پیش‌نویس عنوان و خلاصهٔ اقلام عمومی کاتالوگ هم هنگام بسته بودن مدیریت آماده می‌شود.'
+      : 'Public catalog titles and summaries are also drafted while Admin is closed.'}</p>}
     {active && <p role="status">{messages[status] || (fa ? 'بررسی دوره‌ای صف فعال است.' : 'Periodic queue checks enabled.')}</p>}
   </fieldset>
 }

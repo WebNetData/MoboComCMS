@@ -7,6 +7,7 @@ import { journalListingMetadata } from '@/modules/journal/server/seo'
 import { shareCard } from '@/modules/site/server/seo'
 import { publishedIndexes } from '@/modules/content/server/translations/public'
 import { EditionLinks } from '@/i18n/TranslationDocument'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,5 +19,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return withSectionSeo('journal', { title: 'مجله', description: 'تازه‌ترین مقاله‌ها، اخبار، آموزش‌ها و نقدها', alternates: { canonical: toPublicPath('/blog'), languages: publicationAlternates(toPublicPath('/blog'), await publishedIndexes(true)) } })
 }
 export default async function BlogRoute({ searchParams }: { searchParams: Promise<{ category?: string; q?: string; page?: string }> }) {
-  return <><EditionLinks links={await publishedIndexes(true)} /><BlogView searchParams={searchParams} /></>
+  const { category, q, page } = await searchParams
+  return <>
+    {!category && !q && !page && <CollectionPageMarkup path="/blog" name="مجلهٔ موبوکام" />}
+    <EditionLinks links={await publishedIndexes(true)} />
+    <BlogView searchParams={searchParams} />
+  </>
 }

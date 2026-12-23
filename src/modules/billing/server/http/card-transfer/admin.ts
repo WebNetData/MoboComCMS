@@ -9,7 +9,7 @@ import { bankSettingsImpact } from '@/modules/billing/server/pay/settings-impact
 import { paySettings, setSharedReceivingAccount } from '@/modules/billing/server/pay/settings'
 import { PayError } from '@/modules/billing/domain/pay'
 import { TransferError } from '@/modules/billing/domain/card-transfer'
-import { listArchivedBankAccounts, listBankAccounts, registerCorrectedBankAccount, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount, setBankAccountSms } from '@/modules/billing/server/card-transfer'
+import { listArchivedBankAccounts, listBankAccounts, registerCorrectedBankAccount, restoreBankAccount, reviewReceipt, saveBankAccount, retireBankAccount, setBankAccountRotation, setBankAccountSms } from '@/modules/billing/server/card-transfer'
 
 const fail = (error: unknown) => error instanceof TransferError ? err(error.message, error.status) : err(error instanceof Error ? error.message : 'failed', 400)
 
@@ -60,9 +60,16 @@ export async function SAVE_account(req: NextRequest) {
     if (Object.hasOwn(body, 'receivingRule')) {
       if ((await requirePerm(req, 'mobocom-pay.manage'))?.id !== admin.id)
         return err('تغییر روش دریافت حساب به مجوز مدیریت موبوکام‌پی نیاز دارد', 403)
-      if (req.method !== 'PATCH' || Object.keys(body).length !== 3 || !Number.isSafeInteger(body.id) || body.id <= 0 ||
-          body.id > 2147483647 || typeof body.enabled !== 'boolean' || !['sms', 'shared'].includes(body.receivingRule))
+      const rotation = body.receivingRule === 'rotation'
+      if (req.method !== 'PATCH' || Object.keys(body).length !== (rotation ? 4 : 3) || !Number.isSafeInteger(body.id) || body.id <= 0 ||
+          body.id > 2147483647 || typeof body.enabled !== 'boolean' || !['sms', 'shared', 'rotation'].includes(body.receivingRule))
         return err('درخواست تنظیم روش دریافت حساب معتبر نیست', 422)
+      if (rotation) {
+        const revision = typeof body.revision === 'string' ? new Date(body.revision) : null
+        if (!revision || !Number.isFinite(+revision) || revision.toISOString() !== body.revision)
+          return err('نسخهٔ حساب بانکی معتبر نیست', 422)
+        return ok(await setBankAccountRotation(body.id, body.enabled, revision, { req, actor: admin }))
+      }
       const update = body.receivingRule === 'sms' ? setBankAccountSms : setSharedReceivingAccount
       return ok(await update(body.id, body.enabled, { req, actor: admin }))
     }

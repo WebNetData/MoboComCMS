@@ -21,20 +21,68 @@ const db=new Proxy(prisma,{get(target,key){
  };
  return typeof target[key]==='function'?target[key].bind(target):target[key];
 }});
-function owner(){
- return require('./connected-source-loader.cjs')({'@/platform/database/prisma':{db},'@prisma/client':require(clientModule)})('src/modules/notifications/server/inbox.ts');
+function owner(channelMocks={}){
+return require('./connected-source-loader.cjs')({'@/platform/database/prisma':{db},'@prisma/client':require(clientModule),...channelMocks})('src/modules/notifications/server/inbox.ts');
 }
 const jobsWhere=id=>({dedupeKey:{in:['sms','email','push'].map(channel=>`notification:${id}:${channel}`)}});
+
+async function verifyDeliveryLocale() {
+  const previousLocales = process.env.SITE_LOCALES;
+  const settings = users.map((id, index) => ({key: `user.locale.${id}`, value: index === 0 ? 'en' : 'fa'}));
+  const emailCalls = [], pushCalls = [];
+  const {createInboxEvent, deliverInboxCopy} = owner({
+    '@/modules/mail/server/mailer': {notifyUserEmail: async (event, copy) => { emailCalls.push([event.userId, copy]); return true; }},
+    '@/modules/push/server/push': {pushToUser: async (userId, payload) => { pushCalls.push([userId, payload]); return {sent: 1}; }},
+  });
+  const event = {
+    kind: 'TEST', channels: ['email', 'push'], href: '/dashboard/notifications',
+    titleFa: 'عنوان فارسی', bodyFa: 'متن فارسی', titleEn: 'English title', bodyEn: 'English body',
+  };
+  const english = {locale: 'en', title: event.titleEn, body: event.bodyEn};
+  const persian = {locale: 'fa', title: event.titleFa, body: event.bodyFa};
+  async function verifyDelivery(notification, copy) {
+    assert.deepEqual(await deliverInboxCopy(notification.id, 'email'), {sent: true});
+    assert.deepEqual(await deliverInboxCopy(notification.id, 'push'), {sent: true});
+    assert.deepEqual(emailCalls.splice(0), [[notification.userId, copy]]);
+    assert.deepEqual(pushCalls.splice(0), [[notification.userId, {
+      title: copy.title, body: copy.body, url: event.href, tag: event.kind,
+    }]]);
+  }
+  try {
+    process.env.SITE_LOCALES = 'fa,en';
+    await prisma.setting.createMany({data: settings});
+    const [englishNotice, persianNotice] = await Promise.all(users.map((userId, index) =>
+      createInboxEvent({...event, userId, dedupeKey: `${seed}-locale-${index}`}),
+    ));
+    await verifyDelivery(englishNotice, english);
+    await verifyDelivery(persianNotice, persian);
+    const legacyNotice = await createInboxEvent({
+      ...event, userId: users[0], dedupeKey: `${seed}-locale-legacy`, titleEn: event.titleFa, bodyEn: event.bodyFa,
+    });
+    await verifyDelivery(legacyNotice, persian);
+    process.env.SITE_LOCALES = 'fa';
+    await verifyDelivery(englishNotice, persian);
+  } finally {
+    if (previousLocales === undefined) delete process.env.SITE_LOCALES;
+    else process.env.SITE_LOCALES = previousLocales;
+    await prisma.setting.deleteMany({where: {key: {in: settings.map(({key}) => key)}}});
+  }
+}
+
 async function main(){
  if(process.env.DATABASE_URL?.startsWith('file:')){await prisma.$queryRawUnsafe('PRAGMA journal_mode=WAL;');await prisma.$queryRawUnsafe('PRAGMA busy_timeout=5000;');}
  for(let i=0;i<2;i++){const user=await prisma.user.create({data:{email:`${seed}-${i}@example.invalid`,passwordHash:'fixture-only'}});users.push(user.id);}
- const {createInboxEvent}=owner(),event={userId:users[0],kind:'TEST',dedupeKey:seed,titleEn:'fixture',titleFa:'آزمون',href:'/dashboard/notifications'};
+ const startedAt=Date.now(),expiresAt=new Date(startedAt+86_400_000);
+ const {createInboxEvent}=owner(),event={userId:users[0],kind:'TEST',dedupeKey:seed,titleEn:'fixture',titleFa:'آزمون',href:'/dashboard/notifications',expiresAt};
  const created=await Promise.all(Array.from({length:24},()=>createInboxEvent(event)));
  const id=created[0].id;noticeIds.push(id);
  assert.ok(created.every(row=>row.id===id));
  assert.equal(await prisma.userNotification.count({where:{dedupeKey:seed}}),1);
  const jobs=await prisma.backgroundJob.findMany({where:jobsWhere(id),orderBy:{dedupeKey:'asc'}});
  assert.equal(jobs.length,3);
+ assert.ok(+created[0].createdAt>=startedAt&&+created[0].createdAt<=Date.now(),'notice creation is a UTC instant');
+ assert.equal(+created[0].expiresAt,+expiresAt,'notice expiration is a UTC instant');
+ assert.ok(jobs.every(job=>+job.createdAt>=startedAt&&+job.runAt===+job.createdAt&&+job.runAt<=Date.now()),'immediate channel jobs are due regardless of database timezone');
  assert.deepEqual(jobs.map(job=>JSON.parse(job.payload)),['email','push','sms'].map(channel=>({notificationId:id,channel})));
  assert.ok(jobs.every(job=>job.kind==='notification.deliver'&&job.status==='QUEUED'&&job.attempts===0));
  assert.equal(errors.length,0,'ordinary concurrent deduplication must not emit native database errors');
@@ -67,7 +115,9 @@ async function main(){
  assert.equal(await prisma.userNotification.count({where:{dedupeKey:retry.dedupeKey}}),0,'queue failure rolls back the inbox row');
  const recovered=await createInboxEvent(retry);noticeIds.push(recovered.id);
  assert.equal(await prisma.backgroundJob.count({where:jobsWhere(recovered.id)}),3,'retry creates exactly one job per channel');
+await verifyDeliveryLocale();
  console.log('Inbox integrity: actual concurrent deduplication/no duplicate errors, atomic three-channel queue, immutable replay/read history/completed jobs, no historical requeue, owner collision, invalid URL and rollback/retry passed');
+console.log('Inbox delivery locale: per-account English and Persian copy, legacy Persian copy and fixed-Persian site policy passed for email and push');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{

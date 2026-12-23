@@ -190,7 +190,9 @@ export async function afterPost(viewer: Viewer, post: { threadId: number; title:
   try {
     if (post.replyToUserId && !notified.has(post.replyToUserId)) {
       notified.add(post.replyToUserId)
-      await notify(post.replyToUserId, 'FORUM_REPLY', `forum:${post.threadId}:${post.number}:reply`, `${who} به پیام شما پاسخ داد`, `«${post.title}»: ${excerpt}`, href)
+      await notify(post.replyToUserId, 'FORUM_REPLY', `forum:${post.threadId}:${post.number}:reply`, `${who} به پیام شما پاسخ داد`, `«${post.title}»: ${excerpt}`, href, {
+        title: `${who} replied to your post`, body: `In “${post.title}”: ${excerpt}`,
+      })
     }
     const mentioned = extractMentions(post.content)
     if (mentioned.length) {
@@ -198,7 +200,9 @@ export async function afterPost(viewer: Viewer, post: { threadId: number; title:
       for (const profile of profiles) {
         if (notified.has(profile.userId) || !await viewerCanSee(profile.userId, post.categoryId)) continue
         notified.add(profile.userId)
-        await notify(profile.userId, 'FORUM_MENTION', `forum:${post.threadId}:${post.number}:mention:${profile.userId}`, `${who} از شما نام برد`, `«${post.title}»: ${excerpt}`, href)
+        await notify(profile.userId, 'FORUM_MENTION', `forum:${post.threadId}:${post.number}:mention:${profile.userId}`, `${who} از شما نام برد`, `«${post.title}»: ${excerpt}`, href, {
+          title: `${who} mentioned you`, body: `In “${post.title}”: ${excerpt}`,
+        })
       }
     }
     const muted = new Set((await db.forumTopicUser.findMany({ where: { threadId: post.threadId, level: 'MUTED' }, select: { userId: true } })).map((row) => row.userId))
@@ -206,7 +210,9 @@ export async function afterPost(viewer: Viewer, post: { threadId: number; title:
       const watchers = await db.forumTopicUser.findMany({ where: { threadId: post.threadId, level: 'WATCHING', userId: { notIn: [...notified] } }, select: { userId: true }, take: 300 })
       for (const watcher of watchers) {
         notified.add(watcher.userId)
-        await notify(watcher.userId, 'FORUM_POSTED', `forum:${post.threadId}:${post.number}:watch:${watcher.userId}`, `پاسخ تازه در «${post.title}»`, `${who}: ${excerpt}`, href)
+        await notify(watcher.userId, 'FORUM_POSTED', `forum:${post.threadId}:${post.number}:watch:${watcher.userId}`, `پاسخ تازه در «${post.title}»`, `${who}: ${excerpt}`, href, {
+          title: `New reply in “${post.title}”`, body: `From ${who}: ${excerpt}`,
+        })
       }
     }
     // Category watchers: every post (WATCHING) or new topics only (WATCHING_FIRST).
@@ -215,8 +221,12 @@ export async function afterPost(viewer: Viewer, post: { threadId: number; title:
     for (const watcher of categoryWatchers) {
       if (muted.has(watcher.userId) || !await viewerCanSee(watcher.userId, post.categoryId)) continue
       notified.add(watcher.userId)
-      if (post.number === 1) await notify(watcher.userId, 'FORUM_NEW_TOPIC', `forum:${post.threadId}:new:${watcher.userId}`, `موضوع تازه: «${post.title}»`, `${who}: ${excerpt}`, href)
-      else await notify(watcher.userId, 'FORUM_POSTED', `forum:${post.threadId}:${post.number}:watch:${watcher.userId}`, `پاسخ تازه در «${post.title}»`, `${who}: ${excerpt}`, href)
+      if (post.number === 1) await notify(watcher.userId, 'FORUM_NEW_TOPIC', `forum:${post.threadId}:new:${watcher.userId}`, `موضوع تازه: «${post.title}»`, `${who}: ${excerpt}`, href, {
+        title: `New topic: “${post.title}”`, body: `From ${who}: ${excerpt}`,
+      })
+      else await notify(watcher.userId, 'FORUM_POSTED', `forum:${post.threadId}:${post.number}:watch:${watcher.userId}`, `پاسخ تازه در «${post.title}»`, `${who}: ${excerpt}`, href, {
+        title: `New reply in “${post.title}”`, body: `From ${who}: ${excerpt}`,
+      })
     }
     await refreshStats(actorId)
     const category = await db.forumCategory.findUnique({ where: { id: post.categoryId }, include: { permissions: { select: { groupId: true } } } })
@@ -273,7 +283,10 @@ async function afterMentions(viewer: Viewer, threadId: number, number: number, t
   const profiles = await db.forumProfile.findMany({ where: { username: { in: names }, userId: { not: viewer.userId! } }, select: { userId: true } })
   for (const profile of profiles) {
     if (!await viewerCanSee(profile.userId, categoryId)) continue
-    await notify(profile.userId, 'FORUM_MENTION', `forum:${threadId}:${number}:mention:${profile.userId}`, `@${actor?.username} از شما نام برد`, `«${title}»: ${markdownExcerpt(content, 140)}`, `/forum/t/${threadId}?post=${number}`)
+    const excerpt = markdownExcerpt(content, 140)
+    await notify(profile.userId, 'FORUM_MENTION', `forum:${threadId}:${number}:mention:${profile.userId}`, `@${actor?.username} از شما نام برد`, `«${title}»: ${excerpt}`, `/forum/t/${threadId}?post=${number}`, {
+      title: `@${actor?.username} mentioned you`, body: `In “${title}”: ${excerpt}`,
+    })
   }
 }
 
@@ -307,7 +320,9 @@ export async function react(viewer: Viewer, postId: number, emoji: string, on: b
   await db.$transaction([db.forumPost.update({ where: { id: postId }, data: { likeCount: postLikes } }), db.forumThread.update({ where: { id: post.threadId }, data: { likeCount: threadLikes } })])
   if (on) {
     const actor = await db.forumProfile.findUnique({ where: { userId }, select: { username: true } })
-    await notify(post.userId, 'FORUM_REACTION', `forum:react:${postId}:${userId}`, `@${actor?.username} به پیام شما واکنش نشان داد`, `«${post.thread.title}»`, `/forum/t/${post.threadId}?post=${post.postNumber}`)
+    await notify(post.userId, 'FORUM_REACTION', `forum:react:${postId}:${userId}`, `@${actor?.username} به پیام شما واکنش نشان داد`, `«${post.thread.title}»`, `/forum/t/${post.threadId}?post=${post.postNumber}`, {
+      title: `@${actor?.username} reacted to your post`, body: `In “${post.thread.title}”`,
+    })
   }
   void Promise.all([refreshStats(userId), refreshStats(post.userId)]).catch(() => undefined)
   const counts = await db.forumReaction.groupBy({ by: ['emoji'], where: { postId }, _count: { _all: true } })
@@ -344,7 +359,10 @@ export async function flag(viewer: Viewer, postId: number, input: { reason?: unk
       await recount(tx, post.threadId, post.thread.categoryId)
     })
     hidden = true
-    await notify(post.userId, 'FORUM_HIDDEN', `forum:hidden:${postId}`, 'پیام شما با گزارش کاربران پنهان شد', 'تیم تالار آن را بررسی می‌کند. اگر فکر می‌کنید اشتباه شده، با پشتیبانی تماس بگیرید.', `/forum/t/${post.threadId}`)
+    await notify(post.userId, 'FORUM_HIDDEN', `forum:hidden:${postId}`, 'پیام شما با گزارش کاربران پنهان شد', 'تیم تالار آن را بررسی می‌کند. اگر فکر می‌کنید اشتباه شده، با پشتیبانی تماس بگیرید.', `/forum/t/${post.threadId}`, {
+      title: 'Your post was hidden after member reports',
+      body: 'The forum team will review it. Contact support if you think the reports were made in error.',
+    })
     void refreshStats(post.userId).catch(() => undefined)
   }
   return { flagged: true, hidden }
@@ -358,7 +376,9 @@ export async function setSolution(viewer: Viewer, postId: number, on: boolean) {
   const previous = post.thread.solvedPostId
   await db.forumThread.update({ where: { id: post.threadId }, data: { solvedPostId: on ? postId : null } })
   if (on && previous !== postId) {
-    await notify(post.userId, 'FORUM_SOLVED', `forum:solved:${postId}`, 'پاسخ شما به‌عنوان راه‌حل انتخاب شد ✅', `«${post.thread.title}»`, `/forum/t/${post.threadId}?post=${post.postNumber}`)
+    await notify(post.userId, 'FORUM_SOLVED', `forum:solved:${postId}`, 'پاسخ شما به‌عنوان راه‌حل انتخاب شد ✅', `«${post.thread.title}»`, `/forum/t/${post.threadId}?post=${post.postNumber}`, {
+      title: 'Your reply was marked as the solution ✅', body: `In “${post.thread.title}”`,
+    })
   }
   const affected = [post.userId]
   if (previous && previous !== postId) {

@@ -35,7 +35,11 @@ export async function runEngagementJobs(options: { full?: boolean } = {}) {
   const softwareNotifications = await step('software.releases', () => processSoftwareReleaseNotifications())
   const studioNotifications = await step('studios.publications', () => processStudioPublicationNotifications())
   const episodeNotifications = await step('cinema.episodes', () => processEpisodeAirNotifications())
-  const quick = { released, announced, trackNotifications, gameNotifications, softwareNotifications, studioNotifications, episodeNotifications }
+  const editionsIndexed = await step('search.editions', async () =>
+    (await import('./translations/search-text')).backfillPublicationSearchText())
+  const catalogEditionsIndexed = await step('search.catalog-editions', async () =>
+    (await import('./translations/catalog-search-text')).backfillCatalogSearchText())
+  const quick = { released, announced, trackNotifications, gameNotifications, softwareNotifications, studioNotifications, episodeNotifications, editionsIndexed, catalogEditionsIndexed }
   if (!options.full) {
     if (errors.length) throw errors[0]
     return quick

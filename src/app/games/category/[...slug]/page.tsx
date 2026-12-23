@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/media/MediaCards'
 import Pager from '@/components/media/Pager'
 import { BrowseFilters, CoverGrid } from '@/components/games/GamePortal'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string[] }>; searchParams: Promise<{ page?: string; sort?: string; platform?: string }> }
@@ -48,6 +49,8 @@ export default async function GamesCategoryPage({ params, searchParams }: Props)
   const sorts: [string | undefined, string][] = [[undefined, 'تازه‌ترین'], ['score', 'بیشترین نمره'], ['views', 'محبوب‌ترین'], ['release', 'تاریخ انتشار']]
   return (
     <MediaShell section="games">
+      {!query.sort && !query.platform && <CollectionPageMarkup path={result.page > 1 ? `${found.term.path}?page=${result.page}` : found.term.path}
+        name={found.term.seoTitle || found.term.name} description={found.term.seoDescription || found.term.description} chain={found.chain} />}
       <div className="container gx-browse">
         <BrowseFilters action="/games/browse" values={{ term: found.term.slug }} facets={{ genres: genres.options, platforms: facets.platforms, developers: facets.developers, publishers: facets.publishers }} />
         <header className="gx-genre-head">

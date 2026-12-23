@@ -7,7 +7,7 @@ import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { moduleGuard } from '@/extensions/server/modules'
 import { sectionSettingsRevision } from '@/modules/settings/server'
 import { SCRIPT_PERMISSION } from '@/modules/site/server/builder'
-import { getComponentLibrary, saveComponentLibrary } from '@/modules/site/server/components'
+import { componentRegistry, getComponentLibrary, saveComponentLibrary } from '@/modules/site/server/components'
 
 const reply = (data: unknown) => { const response = ok(data); response.headers.set('Cache-Control', 'private, no-store'); return response }
 const failure = (e: unknown) => {
@@ -23,7 +23,15 @@ export async function GET(req: NextRequest) {
   let actor = null
   for (const perm of BUILDERS) { actor = await requirePerm(req, perm); if (actor) break }
   if (!actor) return err('دسترسی مجاز نیست', 403)
-  try { const library = await getComponentLibrary(); return reply({ library, revision: sectionSettingsRevision(library), canEdit: !!await requirePerm(req, SCRIPT_PERMISSION) }) } catch (e) { return failure(e) }
+  try {
+    if (req.nextUrl.searchParams.get('view') === 'picker') {
+      const locale = req.nextUrl.searchParams.get('locale') === 'en' ? 'en' : 'fa'
+      const registry = await componentRegistry(locale)
+      return reply({ components: [...registry.components.values()], conflicts: [...registry.conflicts] })
+    }
+    const library = await getComponentLibrary()
+    return reply({ library, revision: sectionSettingsRevision(library), canEdit: !!await requirePerm(req, SCRIPT_PERMISSION) })
+  } catch (e) { return failure(e) }
 }
 
 export async function PUT(req: NextRequest) {

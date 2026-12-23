@@ -9,7 +9,9 @@ import { ItemActionBar } from '@/components/engage/Engagement'
 import RelatedDiscussions from '@/components/forum/RelatedDiscussions'
 import StudioReviews from '@/components/studios/StudioReviews'
 import StudioSuggestions from '@/components/studios/StudioSuggestions'
-import { toPublicPath } from '@/platform/routing/aliases'
+import JsonLd from '@/components/site/JsonLd'
+import { organizationProfileJsonLd } from '@/shared/seo/json-ld'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 import '../studios.css'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +22,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [games, software] = await Promise.all([isModuleEnabled('games'), isModuleEnabled('software')])
   const profile = await studioProfile(Number(id), { games, software })
   if (!profile) return {}
-  return { title: `${profile.studio.name} | سازنده و ناشر`, description: profile.studio.summary.slice(0, 180) || `بازی‌ها و نرم‌افزارهای ${profile.studio.name}`, alternates: { canonical: toPublicPath(`/studios/${profile.studio.id}`) } }
+  const { studio } = profile
+  return { title: `${studio.name} | سازنده و ناشر`, description: studio.summary.slice(0, 180) || `بازی‌ها و نرم‌افزارهای ${studio.name}`,
+    alternates: await catalogItemAlternates({ type: 'studio', id: studio.id }, `/studios/${studio.id}`) }
 }
 
 export default async function StudioPage({ params }: Props) {
@@ -44,6 +48,7 @@ export default async function StudioPage({ params }: Props) {
     { key: 'softwarePublisher', title: 'نرم‌افزارهای منتشرشده', count: counts.softwarePublished, href: `/software/browse?publisher=${encodeURIComponent(studio.name)}&publisherStudioId=${studio.id}`, ids: ids.softwarePublisher, items: softwareMap, base: '/software' },
   ].filter((group) => group.count > 0)
   return <MediaShell section={software ? 'software' : 'games'}>
+    <JsonLd data={organizationProfileJsonLd({ name: studio.name, description: studio.summary, logo: studio.logo })} />
     <div className="container org-page">
       <nav className="org-crumbs" aria-label="مسیر صفحه"><Link href="/studios">سازندگان و ناشران</Link><span>›</span><span aria-current="page">{studio.name}</span></nav>
       <header className="org-profile-head"><span className="org-logo is-large">{studio.logo ? <img src={studio.logo} alt="" /> : studio.name.slice(0, 1)}</span><div><p>سازنده / ناشر</p><h1>{studio.name}</h1>{studio.summary && <p className="org-summary">{studio.summary}</p>}{studio.website && <a href={studio.website} target="_blank" rel="nofollow noopener noreferrer">وب‌سایت رسمی ↗</a>}<ItemActionBar item={{ type: 'studio', id: studio.id }} title={studio.name} image={studio.logo} followLabel="بازی یا نرم‌افزار تازه" favoriteLabels={{ off: 'دنبال‌کردن', on: 'دنبال می‌کنید' }} /></div></header>

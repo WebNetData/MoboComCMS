@@ -1,8 +1,18 @@
 import type { DriverConnection } from '@/modules/hosting/server/drivers/contract'
 import type { CloudOperationInput, CloudOperationResult } from '@/modules/hosting/server/drivers/operations'
 import { hostingRequest } from '@/modules/hosting/server/drivers/http'
+import { proxmoxSnapshotName } from '@/modules/hosting/domain/recovery'
+import { proxmoxRecoveryInventory, proxmoxRestoreOperation } from './proxmox-recovery'
 
 const uncertain = (): CloudOperationResult => ({ state: 'UNKNOWN', code: 'COMPUTE_RESULT_UNKNOWN' })
+
+function percentUsed(used: unknown, capacity: unknown) {
+  if (typeof used !== 'number' || typeof capacity !== 'number'
+    || !Number.isSafeInteger(used) || !Number.isSafeInteger(capacity)
+    || capacity <= 0 || used < 0 || used > capacity) return undefined
+  return (used / capacity) * 100
+}
+
 export async function proxmoxOperation(
   c: DriverConnection,
   i: CloudOperationInput,
@@ -54,7 +64,17 @@ export async function proxmoxOperation(
     if (!Array.isArray(all)) return uncertain()
     const vm = all.find((v: Record<string, unknown>) => Number(v.vmid) === vmid),
       own = vm && vm.name === i.resourceName && vm.node === node
-    const snapshot = 'mc' + i.operationId.replace(/-/g, '').slice(0, 28)
+    const snapshot = proxmoxSnapshotName(i.operationId)
+    if (i.action === 'RESTORE_BACKUP' || (inspect && i.recoverySnapshotPage)) {
+      if (!own || String(vmid) !== i.resourceId)
+        return inspect ? uncertain() : { state: 'FAILED', code: 'VM_OWNERSHIP' }
+      const config = await call(prefix + '/config')
+      if (config?.description !== i.namespace)
+        return inspect ? uncertain() : { state: 'FAILED', code: 'VM_MARKER_MISMATCH' }
+      const guest = { node, vmid, prefix, config, namespace: i.namespace, resourceName: i.resourceName }
+      if (i.action === 'RESTORE_BACKUP') return await proxmoxRestoreOperation(call, guest, i.restoreImageId, inspect, reference)
+      return { state: 'DONE', code: 'RECOVERY_INVENTORY', recovery: await proxmoxRecoveryInventory(call, guest, i.recoverySnapshotPage ?? 1) }
+    }
     if (inspect) {
       if (i.action === 'TERMINATE' && !vm) return { state: 'DONE', code: 'VM_REMOVED' }
       if (!own) return uncertain()
@@ -62,7 +82,7 @@ export async function proxmoxOperation(
       if (config.description !== i.namespace) return uncertain()
       if (i.observe) {
         if (String(vmid) !== i.resourceId || typeof vm.status !== 'string') return uncertain()
-        const snapshots = await call(prefix + '/snapshot').catch(() => null)
+        const snapshots = i.metricsOnly ? null : await call(prefix + '/snapshot').catch(() => null)
         return {
           state: 'DONE',
           code: 'VM_OBSERVED',
@@ -71,6 +91,17 @@ export async function proxmoxOperation(
             cpu: vm.maxcpu,
             memoryMB: vm.maxmem ? Math.floor(vm.maxmem / 1048576) : undefined,
             uptimeSeconds: vm.uptime,
+            metrics: vm.status === 'running' ? {
+              cpuPercent: typeof vm.cpu === 'number' ? vm.cpu * 100 : undefined,
+              memoryBytes: vm.mem,
+              diskBytes: vm.disk > 0 ? vm.disk : undefined,
+              receivedBytes: vm.netin,
+              sentBytes: vm.netout,
+            } : undefined,
+            capacityPercent: i.metricsOnly && vm.status === 'running' ? {
+              memory: percentUsed(vm.mem, vm.maxmem),
+              disk: percentUsed(vm.disk, vm.maxdisk),
+            } : undefined,
             snapshots: Array.isArray(snapshots)
               ? snapshots.filter((x) => typeof x?.name === 'string' && x.name !== 'current').length
               : undefined,

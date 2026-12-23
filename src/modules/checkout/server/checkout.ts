@@ -17,7 +17,7 @@ import { enqueueFulfillment, processFulfillmentJob } from '@/modules/fulfillment
 import { OutOfStock, releaseInventoryReservation, reserveInventory, reserveInventoryInTransaction } from '@/modules/catalog/server/inventory'
 import { legacyNumber, minorToNumber, normalizeCurrency, toMinor, BASE_CURRENCY } from '@/shared/money'
 import { emitExtensionEvent } from '@/extensions/server/runtime'
-import { promotionCode, promotionDiscount, releasePromotionForOrder } from '@/modules/promotions/server/promotions'
+import { claimPromotion, promotionCode, promotionDiscount, promotionForMember, releasePromotionForOrder } from '@/modules/promotions/server/promotions'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
 import { preorderIssue, readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { accountLineLabels, accountRequestKey, independentAccountsAllowed } from '@/modules/store/domain/account-lines'
@@ -51,10 +51,11 @@ import { HostingError } from '@/modules/hosting/domain/catalog'
 import { HostingRefusal, hostingQuote } from '@/modules/hosting/server/services'
 import { claimRenewalCheckout, hostingRenewalQuote } from '@/modules/hosting/server/renewal'
 import { hostingAddonQuote, type AddonRequest } from '@/modules/hosting/server/addons'
-import { domainOrderQuote, domainRenewQuote, type DomainOrderRequest } from '@/modules/hosting/server/domains'
+import { claimAutomaticDomainRenewal, domainOrderQuote, domainRenewQuote, type DomainOrderRequest } from '@/modules/hosting/server/domains'
 import { quoteStoreExpress, reserveStoreExpress, startStoreExpressClock } from '@/modules/store/server/express-service'
 import { configuredStoreDeposit, eligibleStoreDepositGateway, recordStoreDeposit } from '@/modules/store/server/deposit-plan'
 import { storeDepositPresentation } from '@/modules/store/domain/deposit-plan'
+import { paymentResultTarget } from '@/modules/billing/domain/payment-result'
 
 export interface CheckoutCommand {
   /** Store-owned reviewed proposal; discount/lines remain server-resolved. */
@@ -116,6 +117,7 @@ export interface CheckoutCommand {
   channel?: 'web' | 'telegram'
   checkoutDevice?: StoreCheckoutDevice | null
   checkoutCampaign?: string | null
+  checkoutResultLocale?: 'en'
   surface?: 'dashboard' | 'cloud'
 }
 
@@ -157,8 +159,8 @@ async function replayOrder(userId: number, where: Prisma.OrderWhereUniqueInput):
   }
 }
 
-export async function executeCheckout(command: CheckoutCommand): Promise<CheckoutOutcome> {
-  return runCheckout(command, false)
+export async function executeCheckout(command: CheckoutCommand, options?: { automaticRenewalTerm: string }): Promise<CheckoutOutcome> {
+  return runCheckout(command, false, undefined, options?.automaticRenewalTerm)
 }
 
 /** Uses the same policy/pricing path, stopping before any order, reservation or payment write. */
@@ -167,7 +169,7 @@ export async function previewStoreCheckout(command: CheckoutCommand, previewGues
   return runCheckout(command, true, previewGuestToken)
 }
 
-async function runCheckout(command: CheckoutCommand, preview: boolean, previewGuestToken?: string): Promise<CheckoutOutcome> {
+async function runCheckout(command: CheckoutCommand, preview: boolean, previewGuestToken?: string, automaticRenewalTerm?: string): Promise<CheckoutOutcome> {
   if (!validKey(command.idempotencyKey)) return fail(400, 'IDEMPOTENCY_REQUIRED', 'a valid Idempotency-Key is required')
   if (!preview) {
     const replay = await replayOrder(command.userId, { idempotencyKey: command.idempotencyKey })
@@ -197,11 +199,18 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   const domainOrder = command.domainOrder && command.domainOrder.name ? command.domainOrder : null
   const domainRenew = command.domainRenew && Number(command.domainRenew.domainId) > 0 ? command.domainRenew : null
   if ([planId, productId, membershipPlanId, content, formSubmissionId, hostingProductId, hostingRenewServiceId, hostingAddon, domainOrder, domainRenew].filter(Boolean).length !== 1) return fail(400, 'BAD_ITEM', 'exactly one purchasable item is required')
+  const scheduledDomainRenewal = automaticRenewalTerm !== undefined && domainRenew !== null
+  if (automaticRenewalTerm !== undefined && (command.payWith !== 'wallet' ||
+    (!hostingRenewServiceId && !domainRenew) || !Number.isFinite(Date.parse(automaticRenewalTerm)))) {
+    return fail(400, 'BAD_ITEM', 'invalid automatic renewal')
+  }
   if (command.surface === 'cloud' && !(hostingProductId || hostingRenewServiceId || hostingAddon || domainOrder || domainRenew)) return fail(400, 'BAD_ITEM', 'Cloud checkout supports hosting and domain orders only')
   if (planId && !await isModuleEnabled('vpn')) return fail(403, 'VPN_DISABLED', 'فروش این سرویس در حال حاضر فعال نیست')
   if (planId && !await userOpensSection('vpn', command.userId)) return fail(403, 'VPN_FORBIDDEN', 'این بخش برای اعضای ویژه یا گروه‌های انتخاب‌شده باز است')
   if ((hostingProductId || hostingRenewServiceId || hostingAddon || domainOrder || domainRenew) && !await isModuleEnabled('hosting')) return fail(403, 'HOSTING_DISABLED', 'فروش میزبانی و سرور در حال حاضر فعال نیست')
   if (membershipPlanId && !await isModuleEnabled('membership')) return fail(403, 'MEMBERSHIP_DISABLED', 'اشتراک ویژه در حال حاضر فعال نیست')
+  const checkoutResultLocale = (productId || membershipPlanId) && command.channel === 'web' && !command.surface
+    && command.checkoutResultLocale === 'en' ? 'en' : undefined
   // VIP status decides member-only items, member prices and member-only codes.
   const member = await isMember(command.userId)
   // Members-only plans and products are open to everybody while the VIP module is off; member prices are not.
@@ -437,10 +446,11 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   if (code && orderLines.some((line) => line.openAmountMinor > 0n)) return fail(409, 'PROMOTION_NOT_APPLICABLE', 'کد تخفیف روی سفارشی که «پرداخت با مبلغ دلخواه» دارد اعمال نمی‌شود')
   if (code) {
     if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return fail(400, 'PROMOTION_INVALID', 'invalid discount code')
-    promotion = await db.promotion.findUnique({ where: { code } })
+    promotion = await promotionForMember(code, command.userId)
     if (!promotion) return fail(404, 'PROMOTION_NOT_FOUND', 'discount code not found')
     if (promotion.membersOnly && !member) return fail(403, 'PROMOTION_MEMBERS_ONLY', 'این کد تخفیف مخصوص اعضای ویژه است', { upgradeUrl: '/vip' })
-    const quote = promotionDiscount(promotion, { planId, membershipPlanId, amountMinor, currency })
+    const clubScope = productId ? 'STORE' : membershipPlanId && !command.membershipGift ? 'MEMBERSHIP' : undefined
+    const quote = promotionDiscount(promotion, { userId: command.userId, planId, membershipPlanId, amountMinor, currency, clubScope })
     if (!quote.ok) return fail(409, quote.code, 'discount code cannot be applied to this order')
     discountMinor = quote.discountMinor
     amountMinor -= discountMinor
@@ -624,8 +634,11 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
         }
       }
       if (hostingRenewServiceId) {
-        const existingId = await claimRenewalCheckout(tx, command.userId, hostingRenewServiceId, meta.dueAt, amountMinor, currency)
+        const existingId = await claimRenewalCheckout(tx, command.userId, hostingRenewServiceId, meta.dueAt, amountMinor, currency, automaticRenewalTerm)
         if (existingId !== null) return { existingId }
+      }
+      if (domainRenew && automaticRenewalTerm !== undefined) {
+        await claimAutomaticDomainRenewal(tx, command.userId, Number(domainRenew.domainId), domainRenew.years, automaticRenewalTerm, amountMinor, currency)
       }
       if (formSubmissionId) await assertFormsAvailable(tx)
       if (productId) await assertStoreAcceptsOrders(tx)
@@ -648,8 +661,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       }
       const lockedQuotation = command.storeQuotation ? await (await import('@/modules/store/server/quotations')).checkQuotation(tx, { ...command.storeQuotation, userId: command.userId, lines: orderLines, currency, subtotalMinor, channel: 'ONLINE' }) : null
       if (promotion) {
-        const claimed = await tx.promotion.updateMany({ where: { id: promotion.id, active: true, reservedCount: promotion.reservedCount }, data: { reservedCount: { increment: 1 } } })
-        if (claimed.count !== 1) throw Error('PROMOTION_CONFLICT')
+        if (!await claimPromotion(tx, promotion, command.userId)) throw Error('PROMOTION_CONFLICT')
         const usedByCustomer = await tx.promotionRedemption.count({ where: { promotionId: promotion.id, userId: command.userId, status: { in: ['RESERVED', 'USED'] } } })
         if (usedByCustomer >= promotion.perUserLimit) throw Error('PROMOTION_USER_LIMIT')
       }
@@ -667,7 +679,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
         status: 'PENDING',
         provider: dueMinor === 0n ? 'wallet' : gateway!.provider.toLowerCase(),
         gatewayId: gateway?.id ?? null,
-        meta: JSON.stringify({ ...meta, ...(['dashboard','cloud'].includes(command.surface || '') ? { checkoutSurface: command.surface } : {}), walletApplied: minorToNumber(creditMinor, currency), username: desiredUsername || '', discountCode: code, discountMinor: discountMinor.toString(), memberPrice: memberDiscount, shippingMinor: shippingMinor.toString() }),
+        meta: JSON.stringify({ ...meta, ...(['dashboard','cloud'].includes(command.surface || '') ? { checkoutSurface: command.surface } : {}), checkoutResultLocale, walletApplied: minorToNumber(creditMinor, currency), username: desiredUsername || '', discountCode: code, discountMinor: discountMinor.toString(), memberPrice: memberDiscount, shippingMinor: shippingMinor.toString() }),
       } })
       if (delivery) await bookDelivery(tx, created.id, delivery.date, delivery.slot.id)
       for (const line of orderLines) await tx.orderLine.create({ data: { ...line, orderId: created.id } })
@@ -677,7 +689,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
       if (orderLines.length) await tx.orderEvent.create({ data: { orderId: created.id, status: 'PENDING', note: 'سفارش ثبت شد' } })
       if (promotion) await tx.promotionRedemption.create({ data: { promotionId: promotion.id, userId: command.userId, orderId: created.id } })
       if (expressSlot || deposit) await reserveInventoryInTransaction(tx, { orderId: created.id })
-      const placementInvoice = hostingRenewServiceId || expressSlot || deposit ? await invoiceFor(created.id, tx) : null
+      const placementInvoice = hostingRenewServiceId || scheduledDomainRenewal || expressSlot || deposit ? await invoiceFor(created.id, tx) : null
       if (placementInvoice && creditMinor > 0n) {
         const debit = await debitFor(placementInvoice, created.id, tx)
         if (!debit.ok) throw new StoreError(debit.message || 'برداشت از کیف پول انجام نشد', 409, 'WALLET_FAILED')
@@ -692,7 +704,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
         const settlement = await markInvoicePaid({ invoiceId: placementInvoice.id, provider: 'WALLET', amount: 0, raw: { source: 'wallet' } }, tx)
         if (!settlement.ok) throw new StoreError('تسویهٔ فاکتور انجام نشد', 409, 'SETTLEMENT_FAILED')
         if (expressSlot) await startStoreExpressClock(tx, expressSlot, settlement.invoice.paidAt!)
-        const kind = expressSlot ? 'DELIVER_PRODUCT' : 'HOSTING_RENEW'
+        const kind = expressSlot ? 'DELIVER_PRODUCT' : scheduledDomainRenewal ? 'DOMAIN_RENEW' : 'HOSTING_RENEW'
         const job = await enqueueFulfillment({ kind, dedupeKey: `${kind}:order:${created.id}`, orderId: created.id, invoiceId: placementInvoice.id }, tx)
         return { order: created, placementInvoice, atomicSettlement: { invoice: settlement.invoice, job } }
       }
@@ -797,8 +809,8 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
     email: command.email || undefined,
     orderName: `MoboComCMS - ${label}`,
     callbackUrl: gatewayCallbackUrl(gateway!, command.siteUrl),
-    successUrl: `${command.siteUrl}/payment/result?order=${order.id}`,
-    failUrl: `${command.siteUrl}/payment/result?order=${order.id}&failed=1`,
+    successUrl: command.siteUrl + paymentResultTarget({ order: order.id, locale: checkoutResultLocale }).href,
+    failUrl: command.siteUrl + paymentResultTarget({ order: order.id, failed: '1', locale: checkoutResultLocale }).href,
     channel: command.channel || 'web',
     mobile: installmentMobile || undefined,
     items: orderLines.length ? orderLines.map((line) => ({ id: String(line.productId), name: `${line.name}${line.variantName ? ` · ${line.variantName}` : ''}`, count: line.quantity, unitAmount: legacyNumber(line.unitPriceMinor, currency) })) : undefined,

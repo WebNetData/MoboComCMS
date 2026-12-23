@@ -10,6 +10,7 @@
  */
 
 export type EmailIcon = 'bell' | 'lock' | 'key' | 'gift' | 'mail' | 'check'
+export type EmailLocale = 'fa' | 'en'
 
 export type EmailBlock =
   /** Plain text, escaped; line breaks kept. */
@@ -28,6 +29,7 @@ export type EmailBlock =
 
 export type EmailDocumentInput = {
   brand: string
+  locale?: EmailLocale
   /** The site's absolute address, without a trailing slash. */
   site: string
   title: string
@@ -68,7 +70,7 @@ export function mixHex(from: string, to: string, amount: number) {
 /** The site's absolute address for a path or an already absolute URL. */
 export const absoluteUrl = (site: string, href: string) => (/^(https?:|mailto:|tel:)/i.test(href) ? href : `${site.replace(/\/+$/, '')}${href.startsWith('/') ? '' : '/'}${href}`)
 
-function block(item: EmailBlock, accent: string, soft: string, warm: string): string {
+function block(item: EmailBlock, accent: string, soft: string, warm: string, locale: EmailLocale): string {
   switch (item.kind) {
     case 'text':
       return `<p class="em-text${item.muted ? ' em-muted' : ''}" style="margin:0 0 14px;font-size:15px;line-height:2;color:${item.muted ? '#6b7280' : '#374151'}">${lines(item.text)}</p>`
@@ -81,12 +83,12 @@ ${item.caption ? `<div class="em-muted" style="margin-top:8px;font-size:12.5px;l
 </td></tr></table>`
     case 'button':
       return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 14px"><tr><td class="em-btn" bgcolor="${accent}" style="border-radius:12px;background:${accent};background-image:linear-gradient(135deg,${accent},${warm});box-shadow:0 10px 24px ${mixHex(accent, '#ffffff', .55)}">
-<a href="${escapeHtml(item.href)}" target="_blank" style="display:inline-block;padding:14px 30px;font-size:15px;font-weight:bold;line-height:1.4;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(item.label)}&nbsp;&nbsp;&#8592;</a>
+<a href="${escapeHtml(item.href)}" target="_blank" style="display:inline-block;padding:14px 30px;font-size:15px;font-weight:bold;line-height:1.4;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(item.label)}&nbsp;&nbsp;${locale === 'en' ? '&#8594;' : '&#8592;'}</a>
 </td></tr></table>`
     case 'link':
-      return `<p class="em-muted" style="margin:0 0 14px;font-size:12px;line-height:1.9;color:#9ca3af">${escapeHtml(item.label || 'اگر دکمه کار نکرد، این نشانی را در مرورگر باز کنید:')}<br><a href="${escapeHtml(item.href)}" dir="ltr" style="color:${accent};word-break:break-all;text-decoration:none">${escapeHtml(item.href)}</a></p>`
+      return `<p class="em-muted" style="margin:0 0 14px;font-size:12px;line-height:1.9;color:#9ca3af">${escapeHtml(item.label || (locale === 'en' ? 'If the button does not work, open this link in your browser:' : 'اگر دکمه کار نکرد، این نشانی را در مرورگر باز کنید:'))}<br><a href="${escapeHtml(item.href)}" dir="ltr" style="color:${accent};word-break:break-all;text-decoration:none">${escapeHtml(item.href)}</a></p>`
     case 'quote':
-      return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:4px 0 16px"><tr><td class="em-quote" style="padding:12px 16px;border-right:4px solid ${accent};background:#f8f8fc;border-radius:10px;font-size:14px;line-height:2;color:#4b5563">${lines(item.text)}</td></tr></table>`
+      return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:4px 0 16px"><tr><td class="em-quote" style="padding:12px 16px;border-${locale === 'en' ? 'left' : 'right'}:4px solid ${accent};background:#f8f8fc;border-radius:10px;font-size:14px;line-height:2;color:#4b5563">${lines(item.text)}</td></tr></table>`
     case 'card':
       return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:4px 0 18px"><tr><td bgcolor="${accent}" style="padding:26px 24px;border-radius:18px;background:${accent};background-image:linear-gradient(135deg,${accent} 0%,${warm} 100%);color:#ffffff">
 <div style="font-size:13px;line-height:1.8;color:#ffffff;opacity:.85">${escapeHtml(item.label)}</div>
@@ -98,8 +100,11 @@ ${item.code ? `<span dir="ltr" style="display:inline-block;padding:10px 16px;bor
   }
 }
 
-/** The complete RTL email document. */
+/** The complete localized email document. */
 export function emailDocument(input: EmailDocumentInput): string {
+  const locale = input.locale || 'fa'
+  const direction = locale === 'en' ? 'ltr' : 'rtl'
+  const start = locale === 'en' ? 'left' : 'right'
   const accent = emailAccent(input.accent)
   const warm = accent === DEFAULT_ACCENT ? '#8b5cf6' : mixHex(accent, '#ec4899', .35)
   const soft = mixHex(accent, '#ffffff', .92)
@@ -111,7 +116,7 @@ export function emailDocument(input: EmailDocumentInput): string {
   const links = (input.footerLinks || []).map(([label, href]) => `<a href="${escapeHtml(href)}" style="color:#6b7280;text-decoration:underline">${escapeHtml(label)}</a>`).join(' &nbsp;·&nbsp; ')
   const font = `'Vazirmatn',Tahoma,'Segoe UI',Arial,sans-serif`
   return `<!doctype html>
-<html lang="fa" dir="rtl" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(input.title)}</title>
+<html lang="${locale}" dir="${direction}" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(input.title)}</title>
 <style>
 ${fonts}
 body,table,td,a,p,div,h1{font-family:${font}}
@@ -132,23 +137,23 @@ a{color:${accent}}
 ${input.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all">${escapeHtml(input.preheader)}${'&#8204;&nbsp;'.repeat(40)}</div>` : ''}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="em-bg" bgcolor="#eef0f7" style="background:#eef0f7;background-image:linear-gradient(180deg,${soft} 0%,#eef0f7 320px)"><tr><td align="center" style="padding:28px 12px 36px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px">
-<tr><td style="padding:0 6px 18px;text-align:right" dir="rtl">
-<table role="presentation" cellpadding="0" cellspacing="0" align="right"><tr>
+<tr><td style="padding:0 6px 18px;text-align:${start}" dir="${direction}">
+<table role="presentation" cellpadding="0" cellspacing="0" align="${start}"><tr>
 <td bgcolor="${accent}" width="40" height="40" align="center" style="width:40px;height:40px;border-radius:12px;background:${accent};background-image:linear-gradient(135deg,${accent},${warm});color:#ffffff;font-size:19px;font-weight:bold;line-height:40px;text-align:center">${initial}</td>
-<td style="padding-right:12px;text-align:right"><a href="${escapeHtml(site || '#')}" class="em-brand" style="color:#111827;text-decoration:none;font-size:17px;font-weight:bold;line-height:1.3">${escapeHtml(input.brand)}</a>${host ? `<div class="em-muted" dir="ltr" style="font-size:11.5px;line-height:1.5;color:#9ca3af;text-align:right">${escapeHtml(host)}</div>` : ''}</td>
+<td style="padding-${start}:12px;text-align:${start}"><a href="${escapeHtml(site || '#')}" class="em-brand" style="color:#111827;text-decoration:none;font-size:17px;font-weight:bold;line-height:1.3">${escapeHtml(input.brand)}</a>${host ? `<div class="em-muted" dir="ltr" style="font-size:11.5px;line-height:1.5;color:#9ca3af;text-align:${start}">${escapeHtml(host)}</div>` : ''}</td>
 </tr></table>
 </td></tr>
 <tr><td class="em-card" style="background:#ffffff;border:1px solid #e6e8f0;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(31,35,72,.10)">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 <tr><td height="6" bgcolor="${accent}" style="height:6px;line-height:6px;font-size:0;background:${accent};background-image:linear-gradient(90deg,${warm},${accent})">&nbsp;</td></tr>
-<tr><td class="em-pad" dir="rtl" style="padding:34px 36px 10px;text-align:right">
+<tr><td class="em-pad" dir="${direction}" style="padding:34px 36px 10px;text-align:${start}">
 ${input.icon ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td class="em-icon em-icon-cell" width="56" height="56" align="center" style="width:56px;height:56px;border-radius:18px;background:${soft};font-size:26px;line-height:56px;text-align:center">${ICONS[input.icon]}</td></tr></table>` : ''}
 ${input.eyebrow ? `<p style="margin:0 0 6px;font-size:12.5px;font-weight:bold;line-height:1.6;color:${accent}">${escapeHtml(input.eyebrow)}</p>` : ''}
 <h1 class="em-title" style="margin:0 0 14px;font-size:23px;line-height:1.7;font-weight:800;color:#111827">${escapeHtml(input.title)}</h1>
 ${input.greeting ? `<p class="em-greet" style="margin:0 0 10px;font-size:15px;line-height:2;color:#111827;font-weight:bold">${escapeHtml(input.greeting)}</p>` : ''}
-${input.blocks.map((item) => block(item, accent, soft, warm)).join('\n')}
+${input.blocks.map((item) => block(item, accent, soft, warm, locale)).join('\n')}
 </td></tr>
-${footer || links ? `<tr><td class="em-pad em-foot-cell" dir="rtl" style="padding:18px 36px 22px;background:#f8f9fc;border-top:1px solid #eef0f5;text-align:right"><div class="em-foot" style="font-size:12px;line-height:1.9;color:#6b7280">${footer}${links ? `<p style="margin:0">${links}</p>` : ''}</div></td></tr>` : '<tr><td height="22" style="height:22px;line-height:22px;font-size:0">&nbsp;</td></tr>'}
+${footer || links ? `<tr><td class="em-pad em-foot-cell" dir="${direction}" style="padding:18px 36px 22px;background:#f8f9fc;border-top:1px solid #eef0f5;text-align:${start}"><div class="em-foot" style="font-size:12px;line-height:1.9;color:#6b7280">${footer}${links ? `<p style="margin:0">${links}</p>` : ''}</div></td></tr>` : '<tr><td height="22" style="height:22px;line-height:22px;font-size:0">&nbsp;</td></tr>'}
 </table>
 </td></tr>
 <tr><td class="em-foot" align="center" style="padding:20px 12px 0;font-size:11.5px;line-height:1.9;color:#9ca3af;text-align:center">${escapeHtml(input.brand)}${host ? ` · <a href="${escapeHtml(site)}" style="color:#9ca3af;text-decoration:none" dir="ltr">${escapeHtml(host)}</a>` : ''}</td></tr>

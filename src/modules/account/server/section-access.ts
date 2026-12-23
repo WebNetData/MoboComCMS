@@ -28,7 +28,11 @@ function normalize(input: unknown): SectionAccess {
   return out
 }
 
-export async function loadSectionAccess(fresh = false): Promise<SectionAccess> {
+export async function loadSectionAccess(fresh = false, reader?: Pick<typeof db, 'setting'>): Promise<SectionAccess> {
+  if (reader) {
+    const row = await reader.setting.findUnique({ where: { key: KEY } })
+    return normalize(row ? JSON.parse(row.value) : {})
+  }
   const held = g.__mobocomSectionAccess
   if (!fresh && held && Date.now() - held.at < TTL) return held.state
   try {

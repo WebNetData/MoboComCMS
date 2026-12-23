@@ -10,8 +10,8 @@ import { favoritePreview } from '@/modules/reviews/server/reviews'
 import { myLibrary } from '@/modules/games/server/library'
 import { getGamesSettings } from '@/modules/games/server/portal'
 import { listPersonalPlaylists } from '@/modules/music/server/personal-playlists'
-import { listeningHistoryCount } from '@/modules/music/server/listening-history'
-import { watchHistoryCount } from '@/modules/cinema/server/progress'
+import { libraryMusicProgress } from '@/modules/music/server/library-progress'
+import { libraryCinemaProgress } from '@/modules/cinema/server/library-progress'
 import { purchasePreview } from '@/modules/paywall/server/paywall'
 import { recentViewPreview } from '@/modules/content/server/recent-views'
 import { personalRecommendations } from '@/modules/recommendations/server/personal'
@@ -23,6 +23,10 @@ import Icon from '@/components/site/Icon'
 import { memberPromptWorkspace } from '@/modules/prompts/server/prompts'
 import MemberPromptShelf from '@/components/prompts/MemberPromptShelf'
 import MemberLibrarySync from '@/components/engage/MemberLibrarySync'
+import { Suspense } from 'react'
+import ReadingMarksShelf from './ReadingMarksShelf'
+import ContinueWatchingShelf from './ContinueWatchingShelf'
+import ContinueListeningShelf from './ContinueListeningShelf'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'کتابخانهٔ من | My library', robots: { index: false } }
@@ -31,18 +35,18 @@ export default async function LibraryPage() {
   const viewer = await getViewer()
   if (!viewer.userId) redirect('/login?next=/dashboard/library')
   const userId = viewer.userId
-  const [locale, reviewsOn, gamesModuleOn, musicOn, cinemaOn, paywallOn, storeOn] = await Promise.all([
-    getServerLocale(), isModuleEnabled('reviews'), isModuleEnabled('games'), isModuleEnabled('music'), isModuleEnabled('cinema'), isModuleEnabled('paywall'), isModuleEnabled('store'),
+  const [locale, reviewsOn, gamesModuleOn, musicOn, paywallOn, storeOn] = await Promise.all([
+    getServerLocale(), isModuleEnabled('reviews'), isModuleEnabled('games'), isModuleEnabled('music'), isModuleEnabled('paywall'), isModuleEnabled('store'),
   ])
   const gamesOn = gamesModuleOn && (await getGamesSettings()).libraryEnabled
   const fa = locale === 'fa'
-  const [favorites, games, playlists, listens, collections, watches, saved, purchases, views, suggestions, prompts] = await Promise.all([
+  const [favorites, games, playlists, listens, collections, cinemaProgress, saved, purchases, views, suggestions, prompts] = await Promise.all([
     reviewsOn ? favoritePreview(userId) : Promise.resolve(null),
     gamesOn ? myLibrary(userId, null, 1) : Promise.resolve(null),
     musicOn ? listPersonalPlaylists(userId) : Promise.resolve(null),
-    musicOn ? listeningHistoryCount(userId) : Promise.resolve(null),
+    libraryMusicProgress(userId).catch(() => null),
     myCollections(userId),
-    cinemaOn ? watchHistoryCount(userId) : Promise.resolve(null),
+    libraryCinemaProgress(userId).catch(() => null),
     savedCollections(userId),
     paywallOn ? purchasePreview(userId) : Promise.resolve(null),
     recentViewPreview(userId),
@@ -68,6 +72,7 @@ export default async function LibraryPage() {
     <header className="ulib-head">
       <span className="ulib-head-icon"><Icon name="layers" size={25} /></span>
       <div><span className="md-eyebrow">{fa ? 'فضای شخصی شما' : 'Your personal space'}</span><h1>{fa ? 'کتابخانهٔ من' : 'My library'}</h1><p className="muted">{fa ? 'محتوای ذخیره‌شده، مجموعه‌ها و تاریخچهٔ شما در یک جا.' : 'Saved content, collections and history in one place.'}</p></div>
+      <Link className="btn btn-ghost" href="/dashboard/following">{fa ? 'دنبال‌شده‌ها' : 'Following'}</Link>
     </header>
     {prompts && <MemberPromptShelf data={prompts} />}
     <div className="ulib-summary">
@@ -75,13 +80,16 @@ export default async function LibraryPage() {
       {favorites && <Link href="/favorites" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="heart" size={19} /></span><small>{fa ? 'علاقه‌مندی‌ها' : 'Favorites'}</small><b>{number(favorites.total)}</b><span>{fa ? 'نمایش همهٔ موارد' : 'View all items'}</span></Link>}
       {games && <Link href="/dashboard/games" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="devices" size={19} /></span><small>{fa ? 'بازی‌های من' : 'My games'}</small><b>{number(Object.values(games.counts).reduce((sum, value) => sum + value, 0))}</b><span>{fa ? 'مشاهدهٔ قفسه‌های بازی' : 'View game shelves'}</span></Link>}
       {playlists && <Link href="/music/my-playlists" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="music" size={19} /></span><small>{fa ? 'پلی‌لیست‌های من' : 'My playlists'}</small><b>{number(playlists.length)}</b><span>{fa ? 'مدیریت پلی‌لیست‌ها' : 'Manage playlists'}</span></Link>}
-      {listens !== null && <Link href="/music/history" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="clock" size={19} /></span><small>{fa ? 'تاریخچهٔ پخش' : 'Listening history'}</small><b>{number(listens)}</b><span>{fa ? 'آهنگ‌های شنیده‌شده' : 'Played tracks'}</span></Link>}
-      {watches !== null && <Link href="/cinema/history" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="film" size={19} /></span><small>{fa ? 'تاریخچهٔ تماشا' : 'Watch history'}</small><b>{number(watches)}</b><span>{fa ? 'فیلم‌ها و قسمت‌های دیده‌شده' : 'Films and episodes'}</span></Link>}
+      {listens && <Link href="/music/history" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="clock" size={19} /></span><small>{fa ? 'تاریخچهٔ پخش' : 'Listening history'}</small><b>{number(listens.historyCount)}</b><span>{fa ? 'آهنگ‌های شنیده‌شده' : 'Played tracks'}</span></Link>}
+      {cinemaProgress && <Link href="/cinema/history" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="film" size={19} /></span><small>{fa ? 'تاریخچهٔ تماشا' : 'Watch history'}</small><b>{number(cinemaProgress.historyCount)}</b><span>{fa ? 'فیلم‌ها و قسمت‌های دیده‌شده' : 'Films and episodes'}</span></Link>}
       <Link href="/dashboard/collections" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="layers" size={19} /></span><small>{fa ? 'مجموعه‌های من' : 'My collections'}</small><b>{number(collections.length)}</b><span>{fa ? 'مدیریت مجموعه‌ها' : 'Manage collections'}</span></Link>
       <Link href="/dashboard/collections" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="bookmark" size={19} /></span><small>{fa ? 'مجموعه‌های ذخیره‌شده' : 'Saved collections'}</small><b>{number(saved.length)}</b><span>{fa ? 'دیدن مجموعه‌های ذخیره‌شده' : 'View saved collections'}</span></Link>
       {purchases && <Link href="/dashboard/purchases" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="wallet" size={19} /></span><small>{fa ? 'خریدهای محتوایی' : 'Content purchases'}</small><b>{number(purchases.total)}</b><span>{fa ? 'دیدن خریدهای من' : 'View my purchases'}</span></Link>}
       <Link href="/dashboard/recent" className="ud-kpi"><span className="ulib-kpi-icon"><Icon name="eye" size={19} /></span><small>{fa ? 'اخیراً مشاهده‌شده' : 'Recently viewed'}</small><b>{number(views.total)}</b><span>{fa ? 'تاریخچهٔ مرور' : 'Browse history'}</span></Link>
     </div>
+
+    {cinemaProgress && <ContinueWatchingShelf items={cinemaProgress.items} fa={fa} />}
+    {listens && <ContinueListeningShelf items={listens.items} fa={fa} />}
 
     <section className="ud-card" aria-labelledby="lb-suggestions-title">
       <header className="ud-card-head"><h2 id="lb-suggestions-title">{fa ? 'پیشنهادهای شما' : 'For you'}</h2><Link href="/dashboard/profile">{fa ? 'تنظیمات' : 'Settings'}</Link></header>
@@ -93,6 +101,7 @@ export default async function LibraryPage() {
           }))} />
           : <p className="ud-muted">{fa ? 'با ذخیره یا دیدن محتوا و دنبال‌کردن هنرمندان یا استودیوها، پیشنهادهای مرتبط اینجا نمایش داده می‌شوند.' : 'Save or view content, or follow artists and studios, to see suggestions here.'}</p>}
     </section>
+    <Suspense fallback={null}><ReadingMarksShelf fa={fa} userId={userId} /></Suspense>
     {lists.length > 0 && <section className="ud-card" aria-labelledby="lb-lists-title"><header className="ud-card-head"><h2 id="lb-lists-title">{fa ? 'همهٔ فهرست‌های من' : 'All my lists'}</h2></header>
       <ul className="ulib-lists">{lists.map((list) => <li key={list.key}><Link href={list.href}><b>{list.title}</b><small>{number(list.count)} {fa ? 'مورد' : 'items'}</small></Link></li>)}</ul>
     </section>}

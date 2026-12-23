@@ -9,6 +9,7 @@ import ThemeLangControls from '@/components/ThemeLangControls'
 import SiteSearch from '@/components/search/SiteSearch'
 import { useSite } from '@/components/site/SiteProvider'
 import { localizeMenu } from '@/modules/site/config/menus'
+import { useMenuLocale } from '@/i18n/TranslationDocument'
 import NavigationBranch from '../NavigationBranch'
 import NavigationIcon from '../NavigationIcon'
 import { PluginOutlet } from '@/plugins/registry'
@@ -29,7 +30,8 @@ export default function DefaultSiteHeader({ theme, navPages, breadcrumbs }: { th
   const [open, setOpen] = useState(false)
   const site = useSite()
 
-  const links = localizeMenu(site.navigation, locale)
+  const menuLocale = useMenuLocale(locale)
+  const links = localizeMenu(site.navigation, menuLocale)
 
   const isOn = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
 

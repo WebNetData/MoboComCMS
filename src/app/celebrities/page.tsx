@@ -9,6 +9,7 @@ import { celebrityCounts, celebrityDirectory, ensureCelebritiesSynced, featuredC
 import CelebrityCardView, { FeaturedCelebrity } from '@/components/celebrities/CelebrityCard'
 import { CELEBRITY_ROLES, parseCelebrityRole, type CelebrityRole } from '@/modules/celebrities/domain/celebrities'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Search = { q?: string; role?: string; page?: string; section?: string; sort?: string; letter?: string }
@@ -17,13 +18,13 @@ const LETTERS = 'آ ا ب پ ت ث ج چ ح خ د ذ ر ز ژ س ش ص ض ط ظ 
 const SORTS: [CelebritySort, string][] = [['known', 'سرشناس‌ترین'], ['new', 'تازه‌ترین'], ['name', 'الفبا']]
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
-  const p = await searchParams
-  const section = p.section === 'cinema' ? 'سینما' : p.section === 'music' ? 'موسیقی' : ''
+  const [p, cinema, music] = await Promise.all([searchParams, isModuleEnabled('cinema'), isModuleEnabled('music')])
+  const section = p.section === 'cinema' && cinema ? 'سینما' : p.section === 'music' && music ? 'موسیقی' : ''
   return {
     title: section ? `چهره‌های ${section}` : 'چهره‌ها — بازیگران، کارگردانان و خوانندگان',
     description: 'همهٔ چهره‌های فیلم، سریال و موسیقی در یک جا: بازیگران، کارگردانان، تهیه‌کنندگان، خوانندگان و آهنگسازان، با فیلم‌ها، سریال‌ها، آلبوم‌ها و آهنگ‌هایشان.',
     alternates: { canonical: toPublicPath(section ? `/celebrities?section=${p.section}` : '/celebrities') },
-    robots: p.q || p.page || p.letter || p.sort || p.role ? { index: false } : undefined,
+    robots: p.q || p.page || p.letter || p.sort || p.role || p.section && !section ? { index: false, follow: true } : undefined,
   }
 }
 
@@ -66,6 +67,8 @@ export default async function CelebritiesPage({ searchParams }: { searchParams: 
   const nav = [{ key: 'all', href: '/celebrities', label: 'همهٔ چهره‌ها' }, ...(cinema ? [{ key: 'cinema', href: '/celebrities?section=cinema', label: 'سینما و سریال' }] : []), ...(music ? [{ key: 'music', href: '/celebrities?section=music', label: 'موسیقی' }] : [])]
   const pages = Array.from({ length: result.pages }, (_, index) => index + 1).filter((n) => n === 1 || n === result.pages || Math.abs(n - result.page) <= 2)
   return <MediaShell section="celebrities" active={section || 'all'} nav={nav} search={{ action: '/celebrities', placeholder: 'جست‌وجوی بازیگر، کارگردان، خواننده…', value: result.q }}>
+    <CollectionPageMarkup path={section ? `/celebrities?section=${section}` : '/celebrities'}
+      name={section === 'cinema' ? 'چهره‌های سینما و سریال' : section === 'music' ? 'چهره‌های موسیقی' : 'همهٔ چهره‌های فیلم، سریال و موسیقی'} />
     <ManageBar title="مدیریت چهره‌ها" anyOf={['cinema.manage', 'music.manage']} links={[{ href: '/admin/celebrities', label: 'هنرمندان و چهره‌ها' }]} />
     <div className="container cb-page">
       <header className="cb-hero">

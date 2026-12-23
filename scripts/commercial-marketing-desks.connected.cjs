@@ -86,21 +86,31 @@ async function main() {
     assert.equal((await db.giftCard.findUniqueOrThrow({ where: { id: direct.id } })).status, 'ACTIVE')
     assert.equal((await db.loyaltyAccount.findUniqueOrThrow({ where: { userId } })).balance, 12)
     assert.equal(await db.cartReminder.count({ where: { cartId: cart.id } }), 0)
-    const settings = { enabled:false, dailyBonus:9 }
-    const clubLoader = require('./connected-source-loader.cjs')({
+    const clubMocks = {
       '@/platform/database/prisma': { db },
       '@/modules/store/server/marketing/core': {getLoyaltySettings:async()=>settings},
-    })
-    const {claimDailyVisit} = clubLoader('src/modules/store/server/marketing/customer-club.ts')
+    }
+    const clubLoader = require('./connected-source-loader.cjs')(clubMocks)
+    const { normalizeLoyalty } = clubLoader('src/modules/store/domain/marketing.ts')
+    const settings = normalizeLoyalty({ enabled: false, dailyBonus: 9 })
+    const { claimDailyVisit, loyaltyOverview } = clubLoader('src/modules/store/server/marketing/customer-club.ts')
+    const { lastDays } = clubLoader('src/shared/time/day.ts')
+    const [longAgo, , beforeYesterday, yesterday] = lastDays(5)
+    assert.equal((await loyaltyOverview(userId)).daily, null)
     await assert.rejects(claimDailyVisit(userId))
     settings.enabled=true
     await assert.rejects(claimDailyVisit(userId))
     await db.loyaltyEntry.create({data:{userId,kind:'EARN_ORDER',points:1,orderId:userId,idempotencyKey:stamp+'-purchase'}})
+    await db.loyaltyEntry.createMany({ data: [longAgo, beforeYesterday, yesterday].map(day => ({
+      userId, kind: 'BONUS', points: 9, idempotencyKey: `visit:${userId}:${day}`,
+    })) })
+    assert.deepEqual((await loyaltyOverview(userId)).daily, { eligible: true, claimed: false, points: 9, streakDays: 2 })
     const visits=await Promise.all(Array.from({length:8},()=>claimDailyVisit(userId)))
     assert.equal(visits.filter(item=>item.claimed).length,1)
     assert.equal(visits.reduce((sum,item)=>sum+item.points,0),9)
     assert.equal((await db.loyaltyAccount.findUniqueOrThrow({where:{userId}})).balance,21)
     assert.equal((await claimDailyVisit(userId)).claimed,false)
+    assert.deepEqual((await loyaltyOverview(userId)).daily, { eligible: true, claimed: true, points: 9, streakDays: 3 })
     const {claimPrize,prizeShelf} = load('src/modules/store/server/marketing/prizes.ts')
     const prize={id:stamp,name:'Member',points:15,stock:1,toman:50000,purchases:1}
     const key='store.loyalty.v1'

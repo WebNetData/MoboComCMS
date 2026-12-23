@@ -4,7 +4,8 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { audit, binding, config, decode, encode, refusal, schedule, transaction } from './common'
 import { cloudManaged, queueServiceOperation } from './intents'
-import type { CloudAction } from '@/modules/hosting/server/drivers/operations'
+import { isStaffMaintenanceCommand, type CloudAction } from '@/modules/hosting/server/drivers/operations'
+import { recoveryBindingSupported, recoveryTargetId } from '@/modules/hosting/domain/recovery'
 
 export async function operationOverview() {
   const [operations, services, domains] = await Promise.all([
@@ -34,8 +35,11 @@ export async function operationOverview() {
         label: true,
         hostname: true,
         status: true,
+        cycle: true,
+        powerState: true,
         providerId: true,
-        provider: { select: { driver: true } },
+        externalId: true,
+        provider: { select: { driver: true, active: true, config: true, username: true } },
         product: { select: { providerPlan: true } },
       },
     }),
@@ -46,7 +50,12 @@ export async function operationOverview() {
       select: { id: true, kind: true, detail: true, domain: { select: { id: true, name: true } } },
     }),
   ])
-  return { operations, services, domainTasks: domains }
+  return { operations, services: services.map(({ provider, externalId, powerState, cycle, ...service }) => ({
+    ...service,
+    provider: provider ? { driver: provider.driver } : null,
+    recoveryEligible: service.status === 'ACTIVE' && !!provider?.active &&
+      config(provider.config).autoOperations === true && recoveryBindingSupported(provider.driver, externalId, cycle, powerState, provider.username),
+  })), domainTasks: domains }
 }
 export async function operateCloudResource(actorId: number, input: Record<string, unknown>) {
   const id = Number(input.serviceId),
@@ -66,16 +75,21 @@ export async function operateCloudResource(actorId: number, input: Record<string
       'REBOOT',
       'SNAPSHOT',
       'ENABLE_BACKUP',
+      'RESTORE_BACKUP',
       'SYNC_PLAN',
     ].includes(command) ||
     !/^[a-zA-Z0-9._:-]{8,128}$/.test(key)
   )
     refusal('درخواست عملیات معتبر نیست')
-  const service = await db.hostingService.findUniqueOrThrow({ where: { id } })
+  const service = await db.hostingService.findUniqueOrThrow({ where: { id }, include: { provider: { select: { driver: true } } } })
   if (['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(command) && (!service.hostname || input.acceptCost !== true))
     refusal('هزینه و اثر این عملیات را تأیید کنید')
+  const restoreImageId = input.restoreImageId
+  const recoveryIdValid = recoveryTargetId(service.provider?.driver ?? '', restoreImageId)
+  if (command === 'RESTORE_BACKUP' && (!service.hostname || input.acceptRestore !== true || !recoveryIdValid))
+    refusal('نسخهٔ بازیابی و جایگزینی داده‌های سرویس را تأیید کنید')
   if (
-    ['TERMINATE', 'STOP', 'REBOOT', 'SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN'].includes(command) &&
+    (isStaffMaintenanceCommand(command) || ['TERMINATE', 'STOP', 'REBOOT'].includes(command)) &&
     input.confirm !== service.hostname
   )
     refusal('برای این عملیات، نام میزبان سرویس را دقیق وارد کنید')
@@ -85,6 +99,7 @@ export async function operateCloudResource(actorId: number, input: Record<string
     key,
     confirmedHost: String(input.confirm ?? ''),
     confirmedPlan: String(input.plan ?? ''),
+    restoreImageId: command === 'RESTORE_BACKUP' && recoveryIdValid ? restoreImageId : undefined,
   })
 }
 export async function reconcileCloudOperation(actorId: number, id: string, version: number) {
@@ -103,6 +118,7 @@ export async function reconcileCloudOperation(actorId: number, id: string, versi
       provider = await tx.hostingProvider.findUniqueOrThrow({ where: { id: row.providerId } })
     if (
       !provider.active ||
+      (row.command === 'RESTORE_BACKUP' && binding(provider) !== snap.binding) ||
       provider.driver !== snap.connection.driver ||
       provider.url !== snap.connection.url ||
       provider.username !== snap.connection.username
@@ -116,6 +132,7 @@ export async function reconcileCloudOperation(actorId: number, id: string, versi
       config: config(provider.config),
     }
     snap.binding = binding(provider)
+    snap.initiatedBy ??= snap.actor
     snap.actor = 'STAFF'
     snap.actorId = actorId
     const change = await tx.hostingOperation.updateMany({
@@ -137,12 +154,14 @@ export async function retryCloudOperation(actorId: number, id: string, version: 
     const row = await tx.hostingOperation.findUniqueOrThrow({ where: { id } })
     if (row.version !== version || row.status !== 'FAILED' || row.code === 'ACCOUNT_ERASED')
       refusal('فقط درخواست ردشدهٔ قطعی قابل تلاش دوباره است')
+    if (row.command === 'SET_NAMESERVERS') refusal('درخواست قطعی رد شد؛ آن را از فهرست دامنه‌ها دستی بررسی کنید')
+    if (row.command === 'RESTORE_BACKUP') refusal('نسخهٔ بازیابی را دوباره بررسی و درخواست جدیدی ثبت کنید')
     if (row.command === 'SYNC_PLAN' && (!row.orderId || (await completedUpgrade(tx, row.orderId))))
       refusal('این ارتقا قبلاً انجام شده یا سفارش آن موجود نیست')
     const snap = decode(row.snapshot),
       provider = await tx.hostingProvider.findUniqueOrThrow({ where: { id: row.providerId } }),
       cfg = config(provider.config)
-    if (['SNAPSHOT', 'SYNC_PLAN', 'ENABLE_BACKUP'].includes(row.command) && binding(provider) !== snap.binding)
+    if (isStaffMaintenanceCommand(row.command) && binding(provider) !== snap.binding)
       refusal('اتصال اولیه تغییر کرده است. درخواست تازه بسازید.')
     if (
       !provider.active ||
@@ -171,6 +190,7 @@ export async function retryCloudOperation(actorId: number, id: string, version: 
       config: cfg,
     }
     snap.binding = binding(provider)
+    snap.initiatedBy ??= snap.actor
     snap.actor = 'STAFF'
     snap.actorId = actorId
     if (!snap.input.resourceId) {

@@ -32,6 +32,7 @@
 .stats dt { font-size:.8rem; line-height:1.8; }
 .stats dd { font-weight:750; margin:4px 0 0; font-size:1.42rem; line-height:1.6; }
 .stats div:first-child { color:white; background:radial-gradient(ellipse at 0 0,#3061c9,transparent 78%),#112952; border-color:transparent; }
+.demandGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); align-items:start; gap:12px; margin-block:12px; }
 .list { display:grid; padding:0; margin:14px 0 0; list-style:none; }
 .row { padding-block:12px; border-top:1px solid var(--line); font-size:.9rem; overflow-wrap:anywhere; }
 .row > div { flex:1 1 160px; min-width:0; }

@@ -76,6 +76,33 @@ test('web vitals: percentiles and Google thresholds', () => {
   assert.equal(m.rateVital('INP', 600), 'poor')
 })
 
+test('web vitals: publication language, section aliases and missing measurements', () => {
+  const { vitalsByPublication } = load('src/modules/operations/server/vitals-by-publication')
+  const routes = [{ base: '/music', module: 'music', name: 'موسیقی' }, { base: '/blog', module: 'journal', name: 'مجله' }]
+  const find = (groups, locale, section) => groups.find(group => group.locale === locale && group.section === section)
+  const groups = vitalsByPublication([
+    ...[900, 1100, 1300, 1500].map(value => ({ page: '/songs/album/sample', kind: 'LCP', value })),
+    { page: '/music/album/sample', kind: 'CLS', value: 0 },
+    { page: '/zh-cn/catalog/album/:id', kind: 'LCP', value: 3500 },
+    { page: '/en/catalog/track/:id', kind: 'INP', value: 320 },
+    { page: '/en/blog/sample', kind: 'CLS', value: 0.18 },
+    { page: '/forms/fixture', kind: 'LCP', value: 700 },
+    { page: '/fr/p/accueil', kind: 'CLS', value: 0.07 },
+    { page: '/tr', kind: 'LCP', value: 800 },
+    { page: '/it/blog', kind: 'FCP', value: 500 },
+  ], routes, { '/music': '/songs' })
+  assert.deepEqual(find(groups, 'fa', 'music')?.metrics, {
+    LCP: { count: 4, p75: 1300 }, INP: { count: 0, p75: null }, CLS: { count: 1, p75: 0 },
+  })
+  assert.deepEqual(find(groups, 'zh-cn', 'music')?.metrics.LCP, { count: 1, p75: 3500 })
+  assert.deepEqual(find(groups, 'en', 'music')?.metrics.INP, { count: 1, p75: 320 })
+  assert.deepEqual(find(groups, 'en', 'journal')?.metrics.CLS, { count: 1, p75: 0.18 })
+  assert.ok(find(groups, 'fa', 'forms'))
+  assert.ok(find(groups, 'fr', 'pages'))
+  assert.ok(find(groups, 'tr', 'home'))
+  assert.equal(groups.length, 7)
+})
+
 test('settings are cached and invalidated on writes from anywhere; queue and CDN wiring', () => {
   const settings = fs.readFileSync(path.join(root, 'src/modules/settings/server.ts'), 'utf8')
   assert.match(settings, /cached\('settings:all'/)
@@ -133,12 +160,13 @@ test('the memory store counts a hit with the time left in its window', async () 
 })
 
 test('every limit that guards a secret is the strict one', () => {
-  const guarded = /rateLimitHit\(`(login:|email-otp:|sms:otp:|2fa:|reset:|pwd-change:|register:|gift-redeem|club-redeem:|api-key:|install:|promotion:quote:)/
+  const guarded = /rateLimitHit\(`(login:|email-otp:|sms:otp:|2fa:|reset:|pwd-change:|register:|gift-redeem|club-redeem:|club-leaderboard:|api-key:|install:|promotion:quote:)/
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? walk(path.join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [path.join(dir, entry.name)] : [])
   const loose = walk(path.join(root, 'src')).filter((file) => guarded.test(fs.readFileSync(file, 'utf8')))
   assert.deepEqual(loose.map((file) => path.relative(root, file)), [])
   const strict = (file) => (fs.readFileSync(path.join(root, file), 'utf8').match(/await rateLimitStrict\(/g) || []).length
-  assert.deepEqual([strict('src/modules/identity/auth.ts'), strict('src/modules/identity/server/account-security.ts'), strict('src/modules/store/server/http/marketing.ts'), strict('src/modules/public-api/server/api-keys.ts')], [6, 6, 3, 1], 'auth.ts: password ×3, SMS code, email code, Google ticket')
+  assert.deepEqual([strict('src/modules/identity/auth.ts'), strict('src/modules/identity/server/account-security.ts'), strict('src/modules/store/server/http/marketing.ts'), strict('src/modules/public-api/server/api-keys.ts')], [6, 6, 4, 1], 'auth.ts: password ×3, SMS code, email code, Google ticket; marketing includes the leaderboard write limit')
+  assert.match(fs.readFileSync(path.join(root, 'src/modules/store/server/http/marketing.ts'), 'utf8'), /await rateLimitStrict\(`club-leaderboard:\$\{user\.id\}`/)
   assert.equal(strict('src/modules/identity/server/email-otp.ts'), 1, 'email issuance enforces all three strict buckets')
   assert.equal(strict('src/modules/sms/server/sms/otp.ts'), 2, 'SMS issuance has strict recipient/IP limits')
 })

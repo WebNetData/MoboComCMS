@@ -13,8 +13,18 @@ import { isKind } from '@/modules/prompts/domain/prompts'
 import { getViewer } from '@/modules/membership/server/membership'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
 import ThemeSectionComposition from '@/components/site/ThemeSectionComposition'
+import JsonLd from '@/components/site/JsonLd'
+import { pageMeta, siteBase } from '@/modules/site/server/seo'
+import { toPublicPath } from '@/platform/routing/aliases'
 export const dynamic = 'force-dynamic'
-export const generateMetadata = (): Promise<Metadata> => withSectionSeo('prompt-master', { title: 'پرامپت مستر | موبوکام', description: 'ایده‌تان را به پرامپت دقیق برای متن، تصویر، ویدئو و کدنویسی تبدیل کنید؛ با الگوهای قابل ویرایش و تاریخچهٔ خصوصی.', alternates: { canonical: '/prompts' } })
+export async function generateMetadata(): Promise<Metadata> {
+  return withSectionSeo('prompt-master', await pageMeta({
+    title: 'پرامپت مستر | موبوکام',
+    description: 'ایده‌تان را به پرامپت دقیق برای متن، تصویر، ویدئو و کدنویسی تبدیل کنید؛ با الگوهای قابل ویرایش و تاریخچهٔ خصوصی.',
+    path: '/prompts',
+    locale: await getServerLocale(),
+  }))
+}
 
 export default async function PromptsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const fa = (await getServerLocale()) === 'fa'
@@ -26,6 +36,10 @@ export default async function PromptsPage({ searchParams }: { searchParams: Prom
   const generationId = typeof query.generation === 'string' && /^\d+$/.test(query.generation) ? query.generation : ''
   const featured = directory.templates.slice(0,6), category = (code: string) => policy.categories.find(c => c.code === code)?.name || code
   return <main className={s.page} data-testid="prompt-master">
+    {!Object.keys(query).length && <JsonLd data={{
+      '@context': 'https://schema.org', '@type': 'WebPage',
+      name: fa ? policy.title : 'Prompt Master', url: new URL(toPublicPath('/prompts'), await siteBase()).href,
+    }} />}
     <ThemeSectionComposition section="prompts" fa={fa} replacesHeading heading={fa ? policy.title : 'Prompt Master'} description={fa ? policy.description : 'Build a prompt for writing, images, video or code.'}
       artwork={{ src: '/images/prompts/blueprint.webp' }}
       fallbackIntro={<StudioIntro title={policy.title} description={policy.description} templates={featured} />}>

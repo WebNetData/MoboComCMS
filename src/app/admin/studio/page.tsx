@@ -16,6 +16,7 @@ import ExtensionManager from '../extensions/ExtensionManager'
 import DesignTab from './DesignTab'
 import FooterCopyEditor from './FooterCopyEditor'
 import ThemesTab, { MAX_INSTALLED_THEMES } from './ThemesTab'
+import ThemePreviewTab from './ThemePreviewTab'
 import SectionThemesPanel from './SectionThemesPanel'
 import { TextEditor, LinkEditor } from './fields'
 import { showsInMiniApp } from '@/modules/site/domain/miniapp-feed'
@@ -48,15 +49,17 @@ export default function StudioPage() {
   const [dirty,setDirty] = useState(false)
   const [revision,setRevision] = useState('')
   const [savedThemeId,setSavedThemeId] = useState('')
+  const [savedCustomThemes, setSavedCustomThemes] = useState<ThemeManifest[]>([])
   const [savedSectionThemes,setSavedSectionThemes] = useState<SiteConfig['sectionThemes']>()
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
   const [failed,setFailed] = useState(false)
-  const [preview,setPreview] = useState(0)
+  const [previewTheme, setPreviewTheme] = useState('')
+  const previewThemes = [...themes, ...savedCustomThemes]
   const loaded = config !== null
   useEffect(()=>{
     const controller = new AbortController()
-    fetch('/api/admin/site', { signal: controller.signal, cache: 'no-store' }).then(async r=>{if(!r.ok) throw new Error('دریافت تنظیمات ممکن نشد؛ دسترسی مدیریت تنظیمات لازم است.');return r.json()}).then(d=>{if(controller.signal.aborted)return;setConfig(identifySiteMenus(d.config));setThemes(d.themes);setSectionThemes(d.sectionThemeTargets ?? { businesses: d.sectionThemes ?? [] });setRevision(d.revision);setSavedThemeId(d.config.themeId);setSavedSectionThemes(d.config.sectionThemes)}).catch(e=>{if(controller.signal.aborted)return;setNotice(e.message);setFailed(true)})
+    fetch('/api/admin/site', { signal: controller.signal, cache: 'no-store' }).then(async r=>{if(!r.ok) throw new Error('دریافت تنظیمات ممکن نشد؛ دسترسی مدیریت تنظیمات لازم است.');return r.json()}).then(d=>{if(controller.signal.aborted)return;setConfig(identifySiteMenus(d.config));setThemes(d.themes);setSectionThemes(d.sectionThemeTargets ?? { businesses: d.sectionThemes ?? [] });setRevision(d.revision);setSavedThemeId(d.config.themeId);setSavedCustomThemes(d.config.themes);setSavedSectionThemes(d.config.sectionThemes)}).catch(e=>{if(controller.signal.aborted)return;setNotice(e.message);setFailed(true)})
     return () => controller.abort()
   },[])
   useEffect(() => {
@@ -66,7 +69,7 @@ export default function StudioPage() {
   }, [loaded, tab])
   useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty||creatingSectionChild){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[dirty,creatingSectionChild])
   function change(value:SiteConfig){setConfig(value);setDirty(true);setNotice('')}
-  async function save(){if(!config||creatingSectionChild)return;setBusy(true);setNotice('');try{const r=await fetch('/api/admin/site',{method:'PUT',headers:{'Content-Type':'application/json','If-Match':revision},body:JSON.stringify(config)});const d=await r.json();if(!r.ok)throw new Error(d.error);setRevision(d.revision);setSavedThemeId(config.themeId);setSavedSectionThemes(config.sectionThemes);setDirty(false);setFailed(false);setNotice('تغییرات منتشر شد و روی سایت قابل مشاهده است.');setPreview(v=>v+1);router.refresh()}catch(e){setFailed(true);setNotice(e instanceof Error?e.message:'ذخیره ناموفق')}finally{setBusy(false)}}
+  async function save(){if(!config||creatingSectionChild)return;setBusy(true);setNotice('');try{const r=await fetch('/api/admin/site',{method:'PUT',headers:{'Content-Type':'application/json','If-Match':revision},body:JSON.stringify(config)});const d=await r.json();if(!r.ok)throw new Error(d.error);setRevision(d.revision);setSavedThemeId(config.themeId);setSavedCustomThemes(config.themes);setSavedSectionThemes(config.sectionThemes);setDirty(false);setFailed(false);setNotice('تغییرات منتشر شد و روی سایت قابل مشاهده است.');router.refresh()}catch(e){setFailed(true);setNotice(e instanceof Error?e.message:'ذخیره ناموفق')}finally{setBusy(false)}}
   async function importTheme(file?:File){if(!file||!config)return;try{if(file.size>20000)throw new Error('حداکثر حجم فایل قالب ۲۰ کیلوبایت است.');const theme:unknown=JSON.parse(await file.text());if(!validateTheme(theme))throw new Error('فایل قالب معتبر نیست؛ نمونه مستندات را بررسی کنید.');if([...themes,...Object.values(sectionThemes).flat(),...config.themes].some(t=>t.id===theme.id))throw new Error('قالبی با این شناسه قبلاً نصب شده است.');if(config.themes.length>=MAX_INSTALLED_THEMES)throw new Error('ظرفیت قالب‌های نصب‌شده پر است؛ ابتدا یکی را حذف کنید.');change({...config,themes:[...config.themes,theme],themeId:theme.id});setNotice('قالب اضافه شد. برای اعمال روی سایت، انتشار تغییرات را بزنید.');setFailed(false)}catch(e){setFailed(true);setNotice(e instanceof Error?e.message:'فایل نامعتبر')}}
   function exportConfig(){if(!config)return;const url=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='happ-site-settings.json';a.click();URL.revokeObjectURL(url)}
   if(!config)return <div className={failed?'studio-notice studio-error':'studio-notice'} role="status">{notice||'در حال آماده‌سازی استودیو…'}</div>
@@ -109,13 +112,16 @@ export default function StudioPage() {
           selected={config.sectionThemes?.[target] ?? ''} saved={savedSectionThemes?.[target] ?? ''}
           onSelect={id => selectSectionTheme(target, id)} onChildCreated={addSectionChild} onChildPendingChange={setSectionChildPending} /> : null
       })}
-      <ThemesTab config={config} themes={themes} sectionThemeIds={Object.values(sectionThemes).flatMap(choices => choices.map(theme => theme.id))} savedThemeId={savedThemeId} change={change} importTheme={file=>void importTheme(file)} customize={()=>setTab('design')}/>
+      <ThemesTab config={config} themes={themes} sectionThemeIds={Object.values(sectionThemes).flatMap(choices => choices.map(theme => theme.id))} savedThemeId={savedThemeId} change={change} importTheme={file=>void importTheme(file)} customize={()=>setTab('design')}
+        previewable={new Set(previewThemes.map(theme => theme.id))} onPreview={id => { setPreviewTheme(id); setTab('preview') }} />
     </div>}
     {tab==='copy'&&<div className="card studio-editor"><h2>متن‌های عمومی وب‌سایت</h2><label className="studio-field"><span>جست‌وجوی متن</span><input className="input" type="search" value={copySearch} onChange={e=>setCopySearch(e.target.value)} /></label>
       <FooterCopyEditor copy={config.copy} search={copySearch} onChange={copy => change({ ...config, copy })}/>
       {Object.entries(publicCopy).filter(([key,value])=>(key+' '+value.fa+' '+(config.copy?.[key]?.fa || '')).toLowerCase().includes(copySearch.toLowerCase())).map(([key,value])=><div className="studio-item" key={key}><TextEditor label="متن" value={config.copy?.[key] || value} onChange={text=>change({...config,copy:{...config.copy,[key]:text}})}/>{config.copy?.[key]&&<button className="btn btn-ghost" onClick={()=>{const copy={...config.copy};delete copy[key];change({...config,copy})}}>بازگرداندن متن پیش‌فرض</button>}</div>)}</div>}
     {tab==='plugins'&&<><div className="studio-notice mb-4">افزونه‌ها مستقل از قالب و محتوای سایت فعال و تنظیم می‌شوند. تغییرات این بخش همان لحظه ذخیره می‌شود و به دکمهٔ «انتشار تغییرات» نیاز ندارد.</div><ExtensionManager embedded /></>}
-    {tab==='preview'&&<><div className="studio-notice">این پیش‌نمایش نسخه ذخیره‌شده سایت است.{dirty?' تغییرات فعلی هنوز منتشر نشده‌اند.':''}</div><iframe key={preview} title="پیش‌نمایش سایت" className="studio-preview" src="/?preview=studio"/></>}
+    {tab==='preview'&&<ThemePreviewTab key={revision} themes={previewThemes}
+      selected={previewThemes.some(theme => theme.id === (previewTheme || config.themeId)) ? previewTheme || config.themeId : savedThemeId}
+      onSelect={setPreviewTheme} />}
     </fieldset>
   </div>
 }

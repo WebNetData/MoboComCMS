@@ -13,6 +13,10 @@ import { runCartRecovery } from '@/modules/store/server/marketing/abandoned-cart
 import { minorToDecimal } from '@/shared/money'
 import { storeAdjustmentPayment } from '@/modules/billing/server/store-adjustments'
 import { deskId, deskPage, deskWindow } from '@/modules/store/domain/marketing-desk'
+import { attendanceStreak } from '@/modules/store/domain/attendance-streak'
+import { recordPoints } from './loyalty-ledger'
+import { clubMissions } from './missions'
+import { atomicRedemptionPrefix } from './redemption'
 
 /** Counter composes the same points ledger/rules inside its financial transaction. */
 export async function counterClub(tx: Prisma.TransactionClient, input: { userId: number; orderId: number; totalMinor: bigint; currency: string; redeem: number; key: string }, phase: 'REDEEM' | 'EARN') {
@@ -41,12 +45,7 @@ export async function counterClub(tx: Prisma.TransactionClient, input: { userId:
 async function addPoints(userId: number, points: number, kind: string, key: string, note: string, orderId: number | null = null) {
   if (!points) return null
   try {
-    return await db.$transaction(async (tx) => {
-      const entry = await tx.loyaltyEntry.create({ data: { userId, points, kind, note: note.slice(0, 200), orderId, idempotencyKey: key } })
-      const earned = points > 0 && (kind === 'EARN_ORDER' || kind === 'BONUS')
-      await tx.loyaltyAccount.upsert({ where: { userId }, create: { userId, balance: points, lifetime: earned ? points : 0 }, update: { balance: { increment: points }, ...(earned ? { lifetime: { increment: points } } : kind === 'REVERSE_ORDER' ? { lifetime: { increment: points } } : {}) } })
-      return entry
-    })
+    return await db.$transaction(tx => recordPoints(tx, userId, points, kind, key, note, orderId))
   } catch (error) {
     if ((error as { code?: string }).code === 'P2002') return null // already recorded
     throw error
@@ -167,15 +166,29 @@ export async function awardReviewBonus(userId: number, reviewId: number) {
   if (settings.enabled && settings.reviewBonus) await addPoints(userId, settings.reviewBonus, 'BONUS', `review:${reviewId}`, 'امتیاز ثبت نظر')
 }
 
-// A daily visit is an opt-in bonus, not an automatic side effect of reading the club.
-async function dailyVisit(userId:number, settings:LoyaltySettings) {
-  if(!settings.enabled || !settings.dailyBonus) return null
-  const key='visit:'+userId+':'+tehranDay()
-  const [earned,claimed]=await Promise.all([
-    db.loyaltyEntry.findFirst({where:{userId,kind:'EARN_ORDER',points:{gt:0},orderId:{not:null}},select:{id:true}}),
-    db.loyaltyEntry.findUnique({where:{idempotencyKey:key},select:{id:true}}),
+// A daily visit is an opt-in bonus with its own claim.
+async function dailyVisit(userId: number, settings: LoyaltySettings) {
+  if (!settings.enabled || !settings.dailyBonus) return null
+  const today = tehranDay()
+  const prefix = `visit:${userId}:`
+  const key = prefix + today
+  const [earned, claimed] = await Promise.all([
+    db.loyaltyEntry.findFirst({ where: { userId, kind: 'EARN_ORDER', points: { gt: 0 }, orderId: { not: null } }, select: { id: true } }),
+    db.loyaltyEntry.findUnique({ where: { idempotencyKey: key }, select: { id: true } }),
   ])
-  return {key,eligible:!!earned,claimed:!!claimed,points:settings.dailyBonus}
+  return { today, prefix, key, eligible: !!earned, claimed: !!claimed, points: settings.dailyBonus }
+}
+
+async function dailyVisitOverview(userId: number, settings: LoyaltySettings) {
+  const visit = await dailyVisit(userId, settings)
+  if (!visit) return null
+
+  const entries = await db.loyaltyEntry.findMany({
+    where: { userId, kind: 'BONUS', points: { gt: 0 }, idempotencyKey: { startsWith: visit.prefix, lte: visit.key } },
+    select: { idempotencyKey: true },
+  })
+  const days = entries.map(({ idempotencyKey }) => idempotencyKey.slice(visit.prefix.length))
+  return { eligible: visit.eligible, claimed: days.includes(visit.today), points: visit.points, streakDays: attendanceStreak(visit.today, days) }
 }
 
 export async function claimDailyVisit(userId:number) {
@@ -192,10 +205,11 @@ export async function loyaltyOverview(userId: number) {
   const { account, tier, next, toNext } = await tierOf(settings, userId)
   const history = await db.loyaltyEntry.findMany({ where: { userId, points: { not: 0 } }, orderBy: { id: 'desc' }, take: 40 })
   const balance = account?.balance || 0
-  const visit=await dailyVisit(userId,settings)
+  const daily = await dailyVisitOverview(userId, settings)
   return {
     prizes:settings.enabled && settings.prizes?.length ? await prizeShelf(userId,settings.prizes) : [],
-    daily:visit?{eligible:visit.eligible,claimed:visit.claimed,points:visit.points}:null,
+    missions: settings.enabled ? await clubMissions(userId) : [],
+    daily,
     enabled: settings.enabled, balance, lifetime: account?.lifetime || 0, tier, next, toNext, tiers: settings.tiers,
     rules: { earnPoints: settings.earnPoints, earnStepToman: settings.earnStepToman, pointValueToman: settings.pointValueToman, minRedeem: settings.minRedeem, signupBonus: settings.signupBonus, reviewBonus: settings.reviewBonus },
     balanceValue: Number(redeemValue(settings, balance)),
@@ -204,24 +218,7 @@ export async function loyaltyOverview(userId: number) {
 }
 
 /** Turns points into wallet credit. */
-export async function redeemPoints(userId: number, pointsInput: unknown) {
-  const settings = await getLoyaltySettings()
-  if (!settings.enabled || !settings.pointValueToman) throw new MarketingError('تبدیل امتیاز در حال حاضر فعال نیست', 403)
-  const points = Math.floor(Number(pointsInput))
-  if (!Number.isSafeInteger(points) || points < settings.minRedeem) throw new MarketingError(`حداقل ${settings.minRedeem.toLocaleString('fa-IR')} امتیاز قابل تبدیل است`)
-  const entry = await db.$transaction(async (tx) => {
-    const taken = await tx.loyaltyAccount.updateMany({ where: { userId, balance: { gte: points } }, data: { balance: { decrement: points } } })
-    if (!taken.count) throw new MarketingError('امتیاز کافی ندارید', 409)
-    return tx.loyaltyEntry.create({ data: { userId, points: -points, kind: 'REDEEM', note: 'تبدیل به اعتبار کیف پول', idempotencyKey: `redeem:${userId}:${Date.now()}:${randomInt(1_000_000)}` } })
-  })
-  const toman = Number(redeemValue(settings, points))
-  const credit = await moveWallet({ userId, amount: toman, currency: 'IRT', type: 'LOYALTY', description: `تبدیل ${points.toLocaleString('fa-IR')} امتیاز باشگاه`, idempotencyKey: `loyalty:redeem:${entry.id}` })
-  if (!credit.ok) {
-    await addPoints(userId, points, 'ADMIN', `redeem-undo:${entry.id}`, 'برگشت تبدیل ناموفق')
-    throw new MarketingError('شارژ کیف پول انجام نشد؛ امتیاز برگشت داده شد', 500)
-  }
-  return { points, toman, balance: credit.balance }
-}
+export { redeemPoints } from './redemption'
 
 /**
  * Finishes point redemptions that took the points but never reached the wallet (the process
@@ -235,7 +232,10 @@ export async function recoverPointRedemptions(now = new Date()) {
   const counters = { checked: 0, credited: 0, returned: 0, failed: 0 }
   const window = { gte: new Date(now.getTime() - 7 * 86_400_000), lte: new Date(now.getTime() - 10 * 60_000) }
   for (let after = 0, pages = 0; pages < 4; pages++) {
-    const rows = await db.loyaltyEntry.findMany({ where: { kind: 'REDEEM', createdAt: window, id: { gt: after } }, orderBy: { id: 'asc' }, take: 500, select: { id: true, userId: true, points: true } })
+    const rows = await db.loyaltyEntry.findMany({
+      where: { kind: 'REDEEM', NOT: { idempotencyKey: { startsWith: atomicRedemptionPrefix } }, createdAt: window, id: { gt: after } },
+      orderBy: { id: 'asc' }, take: 500, select: { id: true, userId: true, points: true },
+    })
     if (!rows.length) break
     after = rows[rows.length - 1].id
     const [paid, undone] = await Promise.all([

@@ -9,6 +9,8 @@ export async function register() {
     validateProductionEnvironment()
 
     const startBackgroundWork = async () => {
+      const { startMissingDocumentObserver } = await import('@/modules/analytics/server/missing-documents')
+      startMissingDocumentObserver()
       const { startReminderScheduler } = await import('@/modules/notifications/server/reminder-scheduler')
       startReminderScheduler()
       const { startBackupScheduler } = await import('@/modules/notifications/server/backup-scheduler')

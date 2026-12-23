@@ -3,6 +3,7 @@
 // VIP_FAULT=trial gives every claim its own key; =refund keeps the period; =renew gives every renewal its own key;
 // =gift lets a used code through; =seat hands out seats without counting them; =leak writes a restricted block's text out.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
 const ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
 const db = new PrismaClient(), prefix = `vip-${Date.now()}`, fault = process.env.VIP_FAULT || '', cache = new Map()
 const owned = { users: [], tiers: [], plans: [], promos: [], groups: [], categories: [], terms: [], posts: [], products: [] }
@@ -158,6 +159,146 @@ async function main() {
   await refused(coupon, pBronze, 'PROMOTION_SCOPE', { discountCode: promo.code })
   await bought(coupon, pGold, { discountCode: promo.code })
   assert.equal(await balance(coupon), 2_000_000n - 47_500n, 'half of price and fee')
+
+  // Points are a real source of wallet credit for a product and a discounted VIP purchase.
+  const clubBuyer = await member('club-wallet', 0n)
+  const loyaltyKey = 'store.loyalty.v1'
+  const previousLoyalty = await db.setting.findUnique({ where: { key: loyaltyKey } })
+  const loyalty = JSON.stringify({ enabled: true, pointValueToman: 100, minRedeem: 100 })
+  await db.loyaltyAccount.create({ data: { userId: clubBuyer.id, balance: 1000, lifetime: 1000 } })
+  try {
+    await db.setting.upsert({ where: { key: loyaltyKey }, create: { key: loyaltyKey, value: loyalty }, update: { value: loyalty } })
+    const { redeemPoints } = load('src/modules/store/server/marketing/redemption.ts')
+    const converted = await redeemPoints(clubBuyer.id, 1000, { requestId: randomUUID(), pointValueToman: 100 })
+    assert.equal(converted.toman, 100_000)
+    assert.equal(await balance(clubBuyer), 100_000n)
+    const clubAccount = await db.loyaltyAccount.findUniqueOrThrow({ where: { userId: clubBuyer.id } })
+    assert.deepEqual([clubAccount.balance, clubAccount.lifetime], [0, 1000])
+  } finally {
+    if (previousLoyalty) await db.setting.update({ where: { key: loyaltyKey }, data: { value: previousLoyalty.value } })
+    else await db.setting.deleteMany({ where: { key: loyaltyKey } })
+  }
+  const clubProduct = await db.product.create({ data: {
+    slug: `${prefix}-club-product`, name: 'Synthetic club product', kind: 'VIRTUAL', digitalMode: 'MANUAL',
+    price: 2500, priceMinor: 2500n, currency: 'IRT', stock: -1, active: true, approval: 'APPROVED',
+  } })
+  owned.products.push(clubProduct.id)
+  const clubPurchase = await checkout.executeCheckout({
+    userId: clubBuyer.id, productId: clubProduct.id, payWith: 'wallet', idempotencyKey: randomUUID(), siteUrl: 'https://example.invalid',
+  })
+  assert.equal(clubPurchase.ok, true, JSON.stringify(clubPurchase))
+  assert.equal(await balance(clubBuyer), 97_500n)
+  await bought(clubBuyer, pGold, { discountCode: promo.code })
+  assert.equal(await balance(clubBuyer), 50_000n)
+  assert.equal((await live(clubBuyer)).length, 1)
+  const clubWallet = await db.walletAccount.findUniqueOrThrow({ where: { userId_currency: { userId: clubBuyer.id, currency: 'IRR' } } })
+  assert.equal(clubWallet.withdrawableMinor, 0n)
+
+  const rewardBuyer = await member('reward-buyer')
+  const unrelated = await member('club-outsider')
+  const shopOrder = (user, discountCode) => checkout.executeCheckout({
+    userId: user.id, productId: clubProduct.id, payWith: 'wallet', idempotencyKey: randomUUID(), siteUrl: 'https://example.invalid', discountCode,
+  })
+  const qualifying = await shopOrder(rewardBuyer)
+  assert.equal(qualifying.ok, true, JSON.stringify(qualifying))
+  await db.loyaltyAccount.create({ data: { userId: rewardBuyer.id, balance: 200, lifetime: 200 } })
+  await db.loyaltyEntry.create({ data: {
+    userId: rewardBuyer.id, points: 200, kind: 'EARN_ORDER', orderId: qualifying.data.orderId, idempotencyKey: `${prefix}:earned`,
+  } })
+  const shopPrize = { id: 'store-coupon', name: 'Shop club discount', reward: 'STORE', points: 20, toman: 1000, stock: 1, purchases: 1, validityDays: 30 }
+  const vipPrize = { ...shopPrize, id: 'vip-coupon', name: 'VIP club discount', reward: 'MEMBERSHIP', toman: 2500 }
+  const fullShopPrize = { ...shopPrize, id: 'full-shop-coupon', name: 'Full store discount', toman: 2500 }
+  const { saveLoyaltySettings } = load('src/modules/store/server/marketing/core.ts')
+  const { claimPrize, checkoutClubRewards } = load('src/modules/store/server/marketing/prizes.ts')
+  const { memberClubCoupons } = load('src/modules/promotions/server/club-coupons.ts')
+  const { releaseTerminalPromotionReservations, releasePromotionForOrder } = load('src/modules/promotions/server/promotions.ts')
+  const claim = prize => claimPrize(rewardBuyer.id, { ...prize, days: prize.validityDays })
+  try {
+    const next = { enabled: true, prizes: [shopPrize, vipPrize, fullShopPrize] }
+    await assert.rejects(saveLoyaltySettings(next), error => error.status === 403, 'authority is required to configure coupon rewards')
+    await saveLoyaltySettings(next, async () => true)
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'MEMBERSHIP')).prizes.map(prize => prize.id), [vipPrize.id])
+    assert.deepEqual((await checkoutClubRewards(unrelated.id, 'STORE')).prizes, [])
+    await assert.rejects(claimPrize(rewardBuyer.id, { ...shopPrize, days: 31 }), error => error.status === 409)
+    await db.loyaltyEntry.create({ data: {
+      userId: rewardBuyer.id, points: -200, kind: 'REVERSE_ORDER', orderId: qualifying.data.orderId, idempotencyKey: `${prefix}:reversed`,
+    } })
+    await assert.rejects(claim(shopPrize), /تعداد خریدهای امتیازدار/)
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'STORE')).prizes, [])
+    const secondQualifying = await shopOrder(rewardBuyer)
+    assert.equal(secondQualifying.ok, true, JSON.stringify(secondQualifying))
+    await db.loyaltyEntry.create({ data: {
+      userId: rewardBuyer.id, points: 200, kind: 'EARN_ORDER', orderId: secondQualifying.data.orderId, idempotencyKey: `${prefix}:earned-second`,
+    } })
+    const racingClaims = await Promise.all([claim(shopPrize), claim(shopPrize)])
+    assert.equal(racingClaims.filter(value => value.issued).length, 1)
+    const shopCode = racingClaims.find(value => value.issued).coupon
+    const { coupon: vipCode } = await claim(vipPrize)
+    const { coupon: fullShopCode } = await claim(fullShopPrize)
+    const generated = await db.promotion.findMany({ where: { code: { in: [shopCode, vipCode, fullShopCode] } } })
+    owned.promos.push(...generated.map(row => row.id))
+    assert.equal(generated.length, 3)
+    assert.equal((await db.loyaltyAccount.findUniqueOrThrow({ where: { userId: rewardBuyer.id } })).balance, 140)
+    assert.equal(await db.giftCard.count({ where: { purchaserId: rewardBuyer.id } }), 0)
+    assert.deepEqual(await memberClubCoupons(unrelated.id), [])
+    assert.equal((await memberClubCoupons(rewardBuyer.id)).length, 3)
+    const storeRewards = await checkoutClubRewards(rewardBuyer.id, 'STORE')
+    assert.equal(storeRewards.memberId, rewardBuyer.id)
+    assert.equal(storeRewards.balance, 140)
+    assert.deepEqual(storeRewards.prizes, [])
+    assert.deepEqual(storeRewards.coupons.map(coupon => coupon.code).sort(), [shopCode, fullShopCode].sort())
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'MEMBERSHIP')).coupons.map(coupon => coupon.code), [vipCode])
+    assert.deepEqual((await checkoutClubRewards(unrelated.id, 'MEMBERSHIP')).coupons, [])
+    assert.equal((await shopOrder(unrelated, shopCode)).code, 'PROMOTION_NOT_FOUND')
+    await refused(rewardBuyer, pGold, 'PROMOTION_SCOPE', { discountCode: shopCode })
+    assert.equal((await shopOrder(rewardBuyer, vipCode)).code, 'PROMOTION_SCOPE')
+    const vipPromotion = generated.find(row => row.code === vipCode)
+    const shopPromotion = generated.find(row => row.code === shopCode)
+    await assert.rejects(db.promotionRedemption.create({ data: {
+      promotionId: vipPromotion.id, userId: rewardBuyer.id, orderId: qualifying.data.orderId,
+    } }), /club coupon does not belong to this order and member/)
+    await db.promotion.update({ where: { id: shopPromotion.id }, data: { endsAt: new Date(Date.now() - 60_000) } })
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'STORE')).coupons.map(coupon => coupon.code), [fullShopCode])
+    assert.equal((await shopOrder(rewardBuyer, shopCode)).code, 'PROMOTION_INACTIVE')
+    await db.promotion.update({ where: { id: shopPromotion.id }, data: { endsAt: shopPromotion.endsAt } })
+    const beforeCancel = await db.$transaction(async tx => {
+      const order = await tx.order.create({ data: {
+        userId: rewardBuyer.id, productId: clubProduct.id, status: 'PENDING', totalAmount: 1500, totalMinor: 1500n, currency: 'IRT', meta: '{"kind":"product"}',
+      } })
+      await tx.promotion.update({ where: { id: shopPromotion.id }, data: { reservedCount: 1 } })
+      await tx.promotionRedemption.create({ data: { promotionId: shopPromotion.id, userId: rewardBuyer.id, orderId: order.id } })
+      return order
+    })
+    assert.equal((await memberClubCoupons(rewardBuyer.id)).find(row => row.code === shopCode).status, 'RESERVED')
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'STORE')).coupons.map(coupon => coupon.code), [fullShopCode])
+    await assert.rejects(db.promotionRedemption.create({ data: {
+      promotionId: shopPromotion.id, userId: rewardBuyer.id, orderId: secondQualifying.data.orderId,
+    } }), /club coupon has no additional redemption capacity/)
+    await db.order.updateMany({ where: { id: beforeCancel.id, status: 'PENDING' }, data: { status: 'CANCELLED' } })
+    await releaseTerminalPromotionReservations()
+    assert.equal((await db.promotionRedemption.findUniqueOrThrow({ where: { orderId: beforeCancel.id } })).status, 'RELEASED')
+    assert.equal(await releasePromotionForOrder(beforeCancel.id), false)
+    assert.equal((await memberClubCoupons(rewardBuyer.id)).find(row => row.code === shopCode).status, 'AVAILABLE')
+    await saveLoyaltySettings({ enabled: false, prizes: [] }, async () => true)
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'MEMBERSHIP')).coupons.map(coupon => coupon.code), [vipCode], 'existing codes survive a club pause')
+    const walletBefore = await balance(rewardBuyer)
+    const spends = await Promise.all([shopOrder(rewardBuyer, shopCode), shopOrder(rewardBuyer, shopCode)])
+    assert.equal(spends.filter(value => value.ok).length, 1)
+    assert.equal(await balance(rewardBuyer), walletBefore - 1500n)
+    const fullShopOrder = await shopOrder(rewardBuyer, fullShopCode)
+    assert.equal(fullShopOrder.ok, true, JSON.stringify(fullShopOrder))
+    assert.equal(await balance(rewardBuyer), walletBefore - 1500n)
+    const fullyDiscounted = await db.invoice.findFirstOrThrow({ where: { orderId: fullShopOrder.data.orderId } })
+    assert.equal(fullyDiscounted.totalMinor, 0n)
+    await bought(rewardBuyer, pGold, { discountCode: vipCode })
+    assert.equal(await balance(rewardBuyer), walletBefore - 1500n - 92_500n)
+    assert.deepEqual((await memberClubCoupons(rewardBuyer.id)).map(row => row.status), ['USED', 'USED', 'USED'])
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'STORE')).coupons, [])
+    assert.deepEqual((await checkoutClubRewards(rewardBuyer.id, 'MEMBERSHIP')).coupons, [])
+  } finally {
+    if (previousLoyalty) await db.setting.update({ where: { key: loyaltyKey }, data: { value: previousLoyalty.value } })
+    else await db.setting.deleteMany({ where: { key: loyaltyKey } })
+  }
 
   // Limits on sale.
   await bought(await member('seat-one'), pSeat)
@@ -398,7 +539,6 @@ main().catch((error) => { console.error(error.stack); process.exitCode = 1 }).fi
     for (const id of owned.categories) await db.postCategory.deleteMany({ where: { id } })
     await db.taxonomyAssignment.deleteMany({ where: { termId: { in: owned.terms } } })
     await db.taxonomyTerm.deleteMany({ where: { id: { in: owned.terms } } })
-    await db.product.deleteMany({ where: { id: { in: owned.products } } })
     await db.promotionRedemption.deleteMany({ where: { orderId: { in: orders } } })
     await db.promotion.deleteMany({ where: { id: { in: owned.promos } } })
     await db.fulfillmentJob.deleteMany({ where: { orderId: { in: orders } } })
@@ -407,11 +547,14 @@ main().catch((error) => { console.error(error.stack); process.exitCode = 1 }).fi
     await db.walletTx.deleteMany({ where: { userId: { in: ids } } })
     await db.invoice.deleteMany({ where: { userId: { in: ids } } })
     await db.order.deleteMany({ where: { id: { in: orders } } })
+    await db.product.deleteMany({ where: { id: { in: owned.products } } })
     await db.userMembership.deleteMany({ where: { userId: { in: ids } } })
     await db.userGroup.deleteMany({ where: { id: { in: owned.groups } } })
     await db.membershipPlan.deleteMany({ where: { id: { in: owned.plans } } })
     await db.membershipTier.deleteMany({ where: { id: { in: owned.tiers } } })
     await db.walletAccount.deleteMany({ where: { userId: { in: ids } } })
+    await db.loyaltyEntry.deleteMany({ where: { userId: { in: ids } } })
+    await db.loyaltyAccount.deleteMany({ where: { userId: { in: ids } } })
     await db.user.deleteMany({ where: { id: { in: ids } } })
   } finally { await db.$disconnect() }
 })

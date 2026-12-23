@@ -56,7 +56,9 @@ export async function reviewPost(viewer: Viewer, postId: number, decision: 'appr
       await recount(tx, post.threadId, post.thread.categoryId)
       await completeOwnerCase(tx, 'forum-posts', postId, viewer.userId!, decision)
     })
-    await notify(post.userId, 'FORUM_REJECTED', `forum:rejected:${postId}`, 'پیام شما در تالار تأیید نشد', note || `«${post.thread.title}»`, '/forum')
+    await notify(post.userId, 'FORUM_REJECTED', `forum:rejected:${postId}`, 'پیام شما در تالار تأیید نشد', note || `«${post.thread.title}»`, '/forum', {
+      title: 'Your forum post was not approved', body: note ? `Moderator note: ${note}` : `In “${post.thread.title}”`,
+    })
     return { id: postId, decision }
   }
   await db.$transaction(async (tx) => {
@@ -68,7 +70,9 @@ export async function reviewPost(viewer: Viewer, postId: number, decision: 'appr
   })
   const { viewerFor } = await import('@/modules/forum/server/community')
   await afterPost(await viewerFor(post.userId), { threadId: post.threadId, title: post.thread.title, number: post.postNumber, content: post.content, categoryId: post.thread.categoryId, replyToUserId: null })
-  await notify(post.userId, 'FORUM_APPROVED', `forum:approved:${postId}`, 'پیام شما تأیید و منتشر شد', `«${post.thread.title}»`, `/forum/t/${post.threadId}?post=${post.postNumber}`)
+  await notify(post.userId, 'FORUM_APPROVED', `forum:approved:${postId}`, 'پیام شما تأیید و منتشر شد', `«${post.thread.title}»`, `/forum/t/${post.threadId}?post=${post.postNumber}`, {
+    title: 'Your forum post was approved and published', body: `In “${post.thread.title}”`,
+  })
   if (first) contentChanged({ type: 'thread', id: post.threadId }, null, { status: 'VISIBLE', title: post.thread.title })
   return { id: postId, decision }
 }
@@ -136,7 +140,9 @@ export async function movePosts(viewer: Viewer, threadId: number, input: { postN
   const authors = [...new Set(posts.map((post) => post.userId))]
   void Promise.all(authors.map((id) => refreshStats(id))).catch(() => undefined)
   for (const userId of authors.filter((id) => id !== viewer.userId)) {
-    await notify(userId, 'FORUM_MOVED', `forum:moved:${result.id}:${userId}:${Date.now()}`, 'پیام شما به موضوع دیگری منتقل شد', `«${title}»`, `/forum/t/${result.id}`)
+    await notify(userId, 'FORUM_MOVED', `forum:moved:${result.id}:${userId}:${Date.now()}`, 'پیام شما به موضوع دیگری منتقل شد', `«${title}»`, `/forum/t/${result.id}`, {
+      title: 'Your post moved to another topic', body: `New topic: “${title}”`,
+    })
   }
   contentChanged({ type: 'thread', id: threadId }, null, null)
   return result

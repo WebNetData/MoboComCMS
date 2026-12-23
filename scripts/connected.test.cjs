@@ -412,7 +412,7 @@ test('Telegram placeholder detection only accepts auto-created local identities'
 test('Telegram placeholder merge keeps one canonical user and combines wallet ownership',async()=>{
   const users=new Map([
     [1,{id:1,email:'amir@example.com',name:'Amir',role:'CUSTOMER',roleId:null,status:'ACTIVE',telegramId:null,telegramLinkedAt:null,walletBalance:5}],
-    [2,{id:2,email:'tg12345.0123456789abcdef@telegram.local',name:'Telegram Amir',role:'CUSTOMER',roleId:null,status:'ACTIVE',telegramId:'12345',telegramLinkedAt:new Date(),walletBalance:10,profileData:'{}',playbackPrefs:'{}',smsAlerts:true,emailAlerts:true,pushAlerts:true,totpBackup:'[]',totpLastStep:0}],
+    [2,{id:2,email:'tg12345.0123456789abcdef@telegram.local',name:'Telegram Amir',role:'CUSTOMER',roleId:null,status:'ACTIVE',telegramId:'12345',telegramLinkedAt:new Date(),walletBalance:10,profileData:'{}',playbackPrefs:'{}',dashboardLayout:'',recommendationOptIn:false,recommendationHomeOptIn:false,recommendationStoreOptIn:false,recommendationListeningOptIn:false,smsAlerts:true,emailAlerts:true,pushAlerts:true,totpBackup:'[]',totpLastStep:0}],
   ])
   const wallets=[{id:22,userId:2,currency:'USD',balanceMinor:1000n}]
   const moved=[]

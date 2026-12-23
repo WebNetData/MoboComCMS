@@ -2,6 +2,7 @@ import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { requireModule, isModuleEnabled } from '@/extensions/server/modules'
 import { softwareShelf, techNews } from '@/modules/media/server/queries'
 import { softwarePortalChrome } from '@/modules/media/server/software-portal'
@@ -53,6 +54,7 @@ export default async function SoftwareHomePage() {
   }
   return (
     <MediaShell section="software" composition={{ section: 'software' }}>
+      <CollectionPageMarkup path="/software" name={fa ? 'نرم‌افزار' : 'Software'} />
       {order.includes('stats') && <SoftwareStatsStrip stats={chrome.stats} />}
       {order.includes('tiles') && <div className="container sp-top"><CategoryTiles tiles={chrome.tiles} /></div>}
       <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa={fa} terms={chrome.terms} suggestions={chrome.suggestions} promo={chrome.promo} />}>

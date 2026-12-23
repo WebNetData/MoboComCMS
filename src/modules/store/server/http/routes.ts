@@ -12,6 +12,7 @@ import { requireUser } from '@/modules/identity/server/access'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { getSettings } from '@/modules/settings/server'
 import { executeCheckout } from '@/modules/checkout/server/checkout'
+import { CHECKOUT_RESULT_LOCALE_HEADER } from '@/modules/billing/domain/payment-result'
 import { StoreError } from '@/modules/store/domain/store'
 import { LocationError } from '@/modules/catalog/server/locations'
 import { addProductBundle } from '@/modules/store/server/bundles'
@@ -177,6 +178,7 @@ export async function POST_cartCheckout(req: NextRequest) {
     channel: 'web',
     checkoutDevice: await storeCheckoutDevice(req.headers),
     checkoutCampaign: await storeCheckoutCampaign(body.checkoutCampaign, req.headers),
+    checkoutResultLocale: req.headers.get(CHECKOUT_RESULT_LOCALE_HEADER) === 'en' ? 'en' : undefined,
   })
   if (!result.ok) return err(result.message, result.status, { code: result.code, ...(result.meta || {}) })
   // A replay returns the old order; today's cart may contain a new purchase.

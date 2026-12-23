@@ -4,6 +4,7 @@ import { clientIp, rateLimitHit } from '@/platform/http/rate-limit'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { recordPageview, recordStoreFunnelEvent } from '@/modules/analytics/server/collect'
 import { analyticsDashboard } from '@/modules/analytics/server/dashboard'
+import { dashboardPerformance } from '@/modules/analytics/server/dashboard-performance'
 import { storeFunnelInput } from '@/modules/analytics/domain/store-funnel'
 import { storeFunnelCsv, storeFunnelReport } from '@/modules/analytics/server/store-funnel-report'
 import { isModuleEnabled, moduleGuard } from '@/extensions/server/modules'
@@ -44,6 +45,20 @@ export async function GET_admin(req: NextRequest) {
   const detail = funnel === '1' || funnel === 'csv'
   const campaigns = req.nextUrl.searchParams.get('campaigns') === '1'
   const g = await adminGuard(req, 'analytics', detail || campaigns ? ['analytics.view'] : ['analytics.view', 'dashboard.view'])
+  const performance = !detail && !campaigns && req.nextUrl.searchParams.get('view') === 'performance'
+  if (performance) {
+    const includeNetStoreSales = !('response' in g) && currentAdminHasPermission(g.admin, 'orders.manage')
+      && await isModuleEnabled('store')
+    const response = 'response' in g ? g.response : await dashboardPerformance(new Date(), includeNetStoreSales).then(
+      report => ok({ ...report, memberId: g.admin.id }),
+      error => {
+        logEvent('error', 'analytics.dashboard_performance_failed', { errorName: error instanceof Error ? error.name : 'unknown' })
+        return err('آمار مقایسه در دسترس نیست', 503)
+      },
+    )
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  }
   if ('response' in g) return g.response
   const days = Number(req.nextUrl.searchParams.get('days'))
   if (![7, 30, 90].includes(days) && req.nextUrl.searchParams.has('days')) return err('invalid range')

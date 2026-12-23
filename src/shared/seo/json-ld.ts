@@ -15,3 +15,36 @@ export function safeJsonLd(value: unknown): string {
     .replace(LINE_SEPARATOR, '\\u2028')
     .replace(PARAGRAPH_SEPARATOR, '\\u2029')
 }
+
+export function translatedPageJsonLd(input: {
+  base: string
+  path: string
+  sourcePath: string
+  language: string
+  title: string
+  description?: string
+  publishedAt: Date
+  updatedAt: Date
+}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: input.title,
+    description: input.description || undefined,
+    url: new URL(input.path, input.base).href,
+    inLanguage: input.language,
+    datePublished: input.publishedAt.toISOString(),
+    dateModified: input.updatedAt.toISOString(),
+    translationOfWork: { '@type': 'WebPage', url: new URL(input.sourcePath, input.base).href },
+  }
+}
+
+export function organizationProfileJsonLd(input: { name: string; description?: string; logo?: string }) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    name: input.name,
+    description: input.description || undefined,
+    mainEntity: { '@type': 'Organization', name: input.name, logo: input.logo || undefined },
+  }
+}

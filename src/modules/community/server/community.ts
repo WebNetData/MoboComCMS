@@ -22,8 +22,12 @@ export async function communitySettings(): Promise<CommunitySettings> {
   return normalizeCommunitySettings(await getModuleSettings('community').catch(() => ({})))
 }
 
-async function notify(userId: number, kind: string, dedupeKey: string, title: string, body: string, href: string) {
-  await createInboxEvent({ userId, kind, dedupeKey, titleFa: title, titleEn: title, bodyFa: body.slice(0, 300), bodyEn: body.slice(0, 300), href }).catch((error) => logEvent('warn', 'community.notify_failed', { kind, error }))
+async function notify(userId: number, kind: string, dedupeKey: string, title: { fa: string; en: string }, excerpt: string, href: string, context: 'post' | 'comment') {
+  const label = context === 'post' ? 'Post' : 'Comment'
+  await createInboxEvent({
+    userId, kind, dedupeKey, titleFa: title.fa, titleEn: title.en,
+    bodyFa: excerpt, bodyEn: excerpt ? `${label}: ${excerpt}` : '', href,
+  }).catch((error) => logEvent('warn', 'community.notify_failed', { kind, error }))
 }
 
 async function staff(userId: number | null) {
@@ -167,12 +171,16 @@ async function refreshPostCount(userId: number) {
   await db.userProfile.updateMany({ where: { userId }, data: { postCount: count } })
 }
 
-async function notifyMentions(authorId: number, text: string, href: string, what: string, key: string) {
+async function notifyMentions(authorId: number, text: string, href: string, context: 'post' | 'comment', key: string) {
   const names = mentionsIn(text)
   if (!names.length) return
   const [targets, author] = await Promise.all([db.userProfile.findMany({ where: { username: { in: names } }, select: { userId: true } }), db.userProfile.findUnique({ where: { userId: authorId }, select: { username: true } })])
   const hidden = new Set(await blockedIds(authorId))
-  for (const target of targets) if (target.userId !== authorId && !hidden.has(target.userId)) await notify(target.userId, 'COMMUNITY_MENTION', `${key}:mention:${target.userId}`, `@${author?.username} در ${what} از شما نام برد`, text.slice(0, 160), href)
+  const whatFa = context === 'post' ? 'یک پست' : 'یک دیدگاه'
+  const title = { fa: `@${author?.username} در ${whatFa} از شما نام برد`, en: `@${author?.username} mentioned you in a ${context}` }
+  for (const target of targets) if (target.userId !== authorId && !hidden.has(target.userId)) {
+    await notify(target.userId, 'COMMUNITY_MENTION', `${key}:mention:${target.userId}`, title, text.slice(0, 160), href, context)
+  }
 }
 
 export async function createPost(userId: number, input: { content?: unknown; images?: unknown; visibility?: unknown; item?: unknown }) {
@@ -194,7 +202,7 @@ export async function createPost(userId: number, input: { content?: unknown; ima
   await ensureUserProfiles([userId])
   const row = await db.communityPost.create({ data: { authorId: userId, content: post.content, images: JSON.stringify(post.images), visibility: post.visibility, itemType, itemId } })
   await refreshPostCount(userId)
-  await notifyMentions(userId, post.content, `/feed/p/${row.id}`, 'یک پست', `community:post:${row.id}`)
+  await notifyMentions(userId, post.content, `/feed/p/${row.id}`, 'post', `community:post:${row.id}`)
   return (await toViews([row], userId))[0]
 }
 
@@ -246,7 +254,9 @@ export async function toggleLike(userId: number, postId: number, on: boolean) {
     const created = await db.communityLike.create({ data: { postId, userId } }).then(() => true).catch((error: { code?: string }) => { if (error?.code === 'P2002') return false; throw error })
     if (created && post.authorId !== userId) {
       const who = await db.userProfile.findUnique({ where: { userId }, select: { username: true } })
-      await notify(post.authorId, 'COMMUNITY_LIKE', `community:like:${postId}:${userId}`, `@${who?.username} پست شما را پسندید`, post.content.slice(0, 160), `/feed/p/${postId}`)
+      await notify(post.authorId, 'COMMUNITY_LIKE', `community:like:${postId}:${userId}`, {
+        fa: `@${who?.username} پست شما را پسندید`, en: `@${who?.username} liked your post`,
+      }, post.content.slice(0, 160), `/feed/p/${postId}`, 'post')
     }
   } else await db.communityLike.deleteMany({ where: { postId, userId } })
   const likes = await db.communityLike.count({ where: { postId } })
@@ -266,8 +276,10 @@ export async function addComment(userId: number, postId: number, input: { conten
   const row = await db.communityComment.create({ data: { postId, authorId: userId, content } })
   await db.communityPost.update({ where: { id: postId }, data: { commentCount: await db.communityComment.count({ where: { postId, status: 'VISIBLE' } }) } })
   const who = await db.userProfile.findUnique({ where: { userId }, select: { username: true } })
-  if (post.authorId !== userId) await notify(post.authorId, 'COMMUNITY_COMMENT', `community:comment:${row.id}`, `@${who?.username} برای پست شما دیدگاه گذاشت`, content.slice(0, 160), `/feed/p/${postId}`)
-  await notifyMentions(userId, content, `/feed/p/${postId}`, 'یک دیدگاه', `community:comment:${row.id}`)
+  if (post.authorId !== userId) await notify(post.authorId, 'COMMUNITY_COMMENT', `community:comment:${row.id}`, {
+    fa: `@${who?.username} برای پست شما دیدگاه گذاشت`, en: `@${who?.username} commented on your post`,
+  }, content.slice(0, 160), `/feed/p/${postId}`, 'comment')
+  await notifyMentions(userId, content, `/feed/p/${postId}`, 'comment', `community:comment:${row.id}`)
   const card = (await profileCards([userId])).get(userId)!
   return { id: row.id, html: renderBody(content), createdAt: row.createdAt.toISOString(), author: card, own: true }
 }
@@ -341,7 +353,10 @@ export async function profileShelves(ownerId: number, privacy: Privacy, viewerId
   const self = relation.self || relation.staff
   const [games, favorites, stats] = await Promise.all([
     (self || privacy.showLibrary) && await isModuleEnabled('games') ? db.gameLibrary.findMany({ where: { userId: ownerId, game: { status: 'PUBLISHED', audienceGroups: '' } }, orderBy: { updatedAt: 'desc' }, take: 60, include: { game: { select: { title: true, slug: true, cover: true } } } }).catch(() => []) : Promise.resolve([]),
-    (self || privacy.showFavorites) ? db.itemFavorite.findMany({ where: { userId: ownerId }, orderBy: { createdAt: 'desc' }, take: 40, select: { itemType: true, itemId: true } }).catch(() => []) : Promise.resolve([]),
+    (self || privacy.showFavorites) ? db.itemFavorite.findMany({
+      where: { userId: ownerId, ...(relation.self ? {} : { itemType: { not: 'business' } }) },
+      orderBy: { createdAt: 'desc' }, take: 40, select: { itemType: true, itemId: true },
+    }).catch(() => []) : Promise.resolve([]),
     Promise.all([
       db.forumProfile.findUnique({ where: { userId: ownerId }, select: { topicCount: true, postCount: true, likesReceived: true, solvedCount: true, trustLevel: true } }).catch(() => null),
       db.itemReview.count({ where: { userId: ownerId, status: 'APPROVED' } }).catch(() => 0),

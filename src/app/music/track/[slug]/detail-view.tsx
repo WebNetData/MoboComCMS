@@ -29,6 +29,7 @@ import { getMusicSettings } from '@/modules/music/server/admin'
 import { safeJsonLd } from '@/shared/seo/json-ld'
 import AddToPersonalPlaylist from '@/components/media/AddToPersonalPlaylist'
 import { shareCard } from '@/modules/site/server/seo'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const fa = locale === 'fa'
   const tr = data.track
   const title = `${fa ? tr.title : tr.titleEn || tr.title} — ${fa ? tr.artist.name : tr.artist.nameEn || tr.artist.name}`
-  return shareCard({ title: fa ? `دانلود آهنگ ${title}` : title, description: fa ? `پخش آنلاین و دانلود آهنگ ${title}${tr.hasHq ? ' با کیفیت ۳۲۰' : ''}` : `Listen and download ${title}`, openGraph: { images: tr.cover ? [tr.cover] : undefined, type: 'music.song' }, alternates: { canonical: contentPath('track', tr.slug, { artist: tr.artist.slug }) } })
+  return shareCard({ title: fa ? `دانلود آهنگ ${title}` : title, description: fa ? `پخش آنلاین و دانلود آهنگ ${title}${tr.hasHq ? ' با کیفیت ۳۲۰' : ''}` : `Listen and download ${title}`, openGraph: { images: tr.cover ? [tr.cover] : undefined, type: 'music.song' },
+    alternates: await catalogItemAlternates({ type: 'track', id: tr.id }, contentPath('track', tr.slug, { artist: tr.artist.slug })) })
 }
 
 export default async function TrackPage({ params, preview }: Props) {

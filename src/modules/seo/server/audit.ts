@@ -44,8 +44,8 @@ export async function runSeoAudit(filters: URLSearchParams = new URLSearchParams
   const checks: SiteCheck[] = [
     { id: 'https', ok: https, severity: 'error', fa: 'نشانی سایت با https و دامنهٔ واقعی تنظیم شده است', hint: 'در تنظیمات عمومی، «نشانی سایت» را مثل https://mobocom.ir وارد کنید.' },
     { id: 'description', ok: config.description.length >= 70, severity: 'warning', fa: 'توضیح اصلی سایت (۷۰ تا ۱۶۰ حرف) نوشته شده است', hint: 'در همین صفحه «توضیحات سایت» را کامل کنید.' },
-    { id: 'google', ok: !!config.verification.google, severity: 'warning', fa: 'مالکیت در Google Search Console تأیید شده است', hint: 'در search.google.com/search-console روش «HTML tag» را انتخاب و کد را اینجا وارد کنید، سپس sitemap.xml را ثبت کنید.' },
-    { id: 'bing', ok: !!config.verification.bing, severity: 'warning', fa: 'مالکیت در Bing Webmaster تأیید شده است (Bing منبع ChatGPT و Copilot است)', hint: 'در bing.com/webmasters سایت را اضافه کنید؛ می‌توانید از Search Console وارد کنید.' },
+    { id: 'google', ok: !!config.verification.google, severity: 'warning', fa: 'کد تأیید Google Search Console در تنظیمات ثبت شده است', hint: 'کد روش «HTML tag» را در بخش تأیید مالکیت وارد کنید.' },
+    { id: 'bing', ok: !!config.verification.bing, severity: 'warning', fa: 'کد تأیید Bing Webmaster در تنظیمات ثبت شده است', hint: 'کد را از Bing Webmaster Tools بگیرید یا سایت را از Search Console وارد کنید.' },
     { id: 'logo', ok: !!config.logo, severity: 'info', fa: 'لوگوی سازمان برای نتایج گوگل تعیین شده است', hint: 'یک تصویر مربعی (حداقل ۱۱۲×۱۱۲ پیکسل) آپلود و نشانی آن را وارد کنید.' },
     { id: 'social', ok: config.sameAs.length > 0, severity: 'info', fa: 'صفحه‌های رسمی شبکه‌های اجتماعی معرفی شده‌اند', hint: 'نشانی اینستاگرام، تلگرام، لینکدین و… را وارد کنید تا گوگل برند را بشناسد.' },
     { id: 'indexnow', ok: config.indexNow.enabled && (!lastSubmit || (lastSubmit.status >= 200 && lastSubmit.status < 300)), severity: 'warning', fa: 'IndexNow فعال است و آخرین ارسال موفق بوده', hint: 'اگر خطا دارد، مطمئن شوید سایت روی https در دسترس است.' },

@@ -1,11 +1,14 @@
-// PostgreSQL contract checks. Authentication tokens and availability are injected;
+// Database contract checks. Authentication tokens and availability are injected;
 // identity/permission resolution, transactions, claims, audit and category reads are real.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript-api')
 process.env.NEXTAUTH_SECRET ||= 'owned-navigation-contract-fixture-secret'
 if (!/^\/mobocom_navigation_/.test(new URL(process.env.DATABASE_URL).pathname)) throw Error('Use a disposable mobocom_navigation_* database for this contract suite')
 const { PrismaClient } = require('@prisma/client'), { NextRequest } = require('next/server'), db = new PrismaClient({ log: [{ emit: 'event', level: 'query' }] })
 let productReads = 0
-db.$on('query', event => { if (event.query.startsWith('SELECT') && event.query.includes('"Product".') && !event.query.includes('"ProductCategory".')) productReads++ })
+db.$on('query', event => {
+  const sql = event.query.replaceAll('`', '"')
+  if (sql.startsWith('SELECT') && sql.includes('"Product".') && !sql.includes('"ProductCategory".')) productReads++
+})
 const stamp = `owned-navigation-${Date.now()}`, keys = ['site.config.v1', 'site.megamenu.v1'], snapshots = new Map(), cache = new Map(), users = [], roles = [], categories = [], productCategories = [], pages = [], vocabulary = [], disabledSources = new Set()
 let token, storeOn = true, apiOn = true, runtime = {}
 const mocks = {
@@ -15,10 +18,12 @@ const mocks = {
   'next-auth/jwt': { getToken: async () => token },
   '@/extensions/server/modules': { isModuleEnabled: async id => !disabledSources.has(id), moduleGuard: async () => null },
   '@/extensions/server/state': { getPublicExtensionRuntime: async () => runtime },
+  '@/modules/content/server/translations/editions': { siteEditions: async () => ({ codes: ['ar', 'zh-cn'] }) },
   '@/modules/catalog/server/storefront': { isStoreEnabled: async () => storeOn },
   '@/modules/public-api/server/availability': { isPublicApiEnabled: async () => apiOn },
   '@/modules/forum/server/forum': { visibleCategories: async () => [] },
   '@/modules/forum/server/community': { viewerFor: async () => ({}) },
+  '@/modules/installer/server/gate': { installGate: async () => null },
 }
 function load(relative) {
   const file = path.resolve(__dirname, '..', relative)
@@ -62,7 +67,14 @@ async function main() {
     await db.setting.upsert({ where: { key: keys[0] }, create: { key: keys[0], value: JSON.stringify(defaults) }, update: { value: JSON.stringify(defaults) } })
     const before = await (await site.GET(request('/api/admin/site'))).json()
     const contact = load('src/modules/site/domain/company-contact.ts').normalizeCompanyContact({phone:'+98 111 222 3333',email:'owner@example.invalid',telegram:'@mobocom',latitude:36.474506,longitude:52.872342,mapEnabled:true})
-    const next = { ...before.config, contact, navigation: [link('parent', '/blog', { icon: '', menuDisplay: 'mega', menuColumns: 4, description: { fa: 'بخش‌های مجله', en: 'Journal sections' }, children: [link('child', '/blog?category=learn', { icon: 'book', description: { fa: 'آموزش‌ها', en: 'Guides' } })] })], footerAccount: [] }
+    const childLink = link('child', '/blog?category=learn', {
+      icon: 'book', label: { fa: 'فرزند', en: 'Child', ar: 'أدلة', ckb: 'ڕێنما', 'zh-cn': '指南' },
+      description: { fa: 'آموزش‌ها', en: 'Guides', ar: 'أدلة التعليم' },
+      translationMarks: { description: { ar: 'a'.repeat(48) } },
+    })
+    const next = { ...before.config, contact, navigation: [link('parent', '/blog', {
+      icon: '', menuDisplay: 'mega', menuColumns: 4, description: { fa: 'بخش‌های مجله', en: 'Journal sections' }, children: [childLink],
+    })], footer: [childLink], footerAccount: [] }
     let response = await site.PUT(request('/api/admin/site', 'PUT', next, before.revision)); assert.equal(response.status, 200)
     assert.deepEqual(JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: keys[0] } })).value).navigation, next.navigation)
     assert.deepEqual(JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: keys[0] } })).value).contact, contact)
@@ -70,8 +82,21 @@ async function main() {
     const invalidContact = await site.PUT(request('/api/admin/site','PUT',{...next,contact:{...contact,telegram:'https://evil.invalid/mobocom'}}))
     assert.equal(invalidContact.status,400);assert.deepEqual((await (await site.GET(request('/api/admin/site'))).json()).config.contact,contact)
     const savedHeader = (await (await site.GET(request('/api/admin/site'))).json()).config.navigation
-    const publicHeader = load('src/modules/site/config/menus.ts').localizeMenu(savedHeader, 'fa')[0]
+    const { localizeMenu } = load('src/modules/site/config/menus.ts')
+    const publicHeader = localizeMenu(savedHeader, 'fa')[0]
     assert.equal(publicHeader.menuDisplay, 'mega'); assert.equal(publicHeader.menuColumns, 4); assert.equal(publicHeader.description, 'بخش‌های مجله'); assert.equal(publicHeader.children[0].description, 'آموزش‌ها')
+    const [arabicHeader] = localizeMenu(savedHeader, 'ar')
+    assert.equal(arabicHeader.children[0].description, 'أدلة التعليم')
+    assert.equal(arabicHeader.children[0].label, 'أدلة')
+    assert.equal(arabicHeader.children[0].href, childLink.href)
+    assert.equal(localizeMenu(savedHeader, 'es')[0].children[0].label, 'Child')
+    const sitePublic = await load('src/modules/site/config/store.ts').getPublicSiteConfig()
+    assert.equal(localizeMenu(sitePublic.footer, 'zh-cn')[0].label, '指南')
+    assert.equal(sitePublic.navigation[0].children[0].translationMarks, undefined)
+    assert.equal(sitePublic.footer[0].translationMarks, undefined)
+    const { resolveMenuLocale } = load('src/i18n/site-navigation.ts')
+    assert.equal(resolveMenuLocale('en', 'ar', ['ar', 'en']), 'ar')
+    assert.equal(resolveMenuLocale('en', 'ar', ['en']), 'en')
     const validStored = (await db.setting.findUniqueOrThrow({ where: { key: keys[0] } })).value
     for (const invalid of [{ menuDisplay: 'raw-html' }, { menuColumns: 9 }, { description: { fa: 'x'.repeat(181), en: '' } }]) {
       assert.equal((await site.PUT(request('/api/admin/site', 'PUT', { ...next, navigation: [{ ...next.navigation[0], ...invalid }] }))).status, 400)
@@ -89,15 +114,42 @@ async function main() {
     token = { uid: users[1].id, authAt: Date.now() }
     assert.equal((await site.GET(request('/api/admin/site'))).status, 403)
     assert.equal((await mega.POST(request('/api/admin/mega-menu', 'POST', { enabled: false }))).status, 403)
+    const { proxy } = load('src/proxy.ts')
+    const themePreview = () => proxy(new NextRequest('http://owned.invalid/?preview=studio&theme=clean', { headers: {
+      host: 'owned.invalid', referer: 'http://owned.invalid/admin/studio',
+      'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'iframe',
+    } }))
+    assert.equal((await themePreview()).status, 403)
+    token = null
+    assert.equal((await themePreview()).status, 403)
     token = { uid: users[0].id, authAt: Date.now() }
+    const preview = await themePreview()
+    assert.equal(preview.status, 200)
+    assert.equal(preview.headers.get('x-middleware-request-x-mobocom-studio-theme'), 'clean')
+    assert.equal(preview.headers.get('cache-control'), 'private, no-store')
+    assert.equal((await db.setting.findUniqueOrThrow({ where: { key: keys[0] } })).value, stored.value)
     const start = await owner.megaMenuAdminState()
-    const customItems = [link('custom', '/blog', { icon: 'star', children: [link('deep', '/blog?category=learn', { icon: '' })] })]
+    const customItems = [link('custom', '/blog', {
+      id: 'owned-branch', label: { fa: 'سفارشی', en: 'Arts', ar: 'روابط المقالات' },
+      icon: 'star', children: [childLink],
+    })]
     response = await mega.POST(request('/api/admin/mega-menu', 'POST', { sections: { blog: { customItems } } }, start.revision)); assert.equal(response.status, 200)
     assert.equal((await mega.POST(request('/api/admin/mega-menu', 'POST', { enabled: false }, start.revision))).status, 409)
     const configured = await owner.getMegaConfig(), saved = await db.setting.findUniqueOrThrow({ where: { key: keys[1] } })
     audit.auditAdminStrict = async () => { throw Error('owned audit outage') }
     try { assert.equal((await mega.POST(request('/api/admin/mega-menu', 'POST', { enabled: false }, owner.megaConfigRevision(configured)))).status, 500); assert.equal((await db.setting.findUniqueOrThrow({ where: { key: keys[1] } })).value, saved.value) } finally { audit.auditAdminStrict = original }
     await owner.getSectionBar('blog') // Warm the rendering instance's tree.
+    const barItem = bar => bar.items.find(item => item.key === 'custom-owned-branch')
+    const [englishBar, arabicBar, chineseBar] = await Promise.all([
+      owner.getSectionBar('blog', 'en'),
+      owner.getSectionBar('blog', 'en', 'ar'),
+      owner.getSectionBar('blog', 'en', 'zh-cn'),
+    ])
+    assert.equal(barItem(englishBar).label, 'Arts')
+    assert.equal(barItem(arabicBar).label, 'روابط المقالات')
+    assert.equal(barItem(arabicBar).columns[0].links[0].label, 'أدلة')
+    assert.equal(barItem(chineseBar).columns[0].links[0].label, '指南')
+    assert.equal(barItem(await owner.getSectionBar('blog', 'en')).columns[0].links[0].label, 'Child')
     cache.delete(path.resolve(__dirname, '../src/modules/navigation/server/megamenu.ts'))
     const writer = load('src/modules/navigation/server/megamenu.ts')
     await writer.saveMegaConfig({ sections: { blog: { homeLabel: 'Another process saved this' } } })
@@ -110,6 +162,45 @@ async function main() {
     assert.equal(persian.items.find(item => item.key === 'c' + root.id).label, stamp)
     const child = await db.postCategory.create({ data: { name: stamp + '-child', slug: stamp + '-child', parentId: root.id } }); categories.push(child.id)
     const deep = await db.postCategory.create({ data: { name: stamp + '-deep', slug: stamp + '-deep', parentId: child.id } }); categories.push(deep.id)
+    const rootKey = 'c' + root.id, childKey = 'c' + child.id, deepKey = 'c' + deep.id
+    const localizedOverrides = {
+      [rootKey]: { localizedLabels: { ar: 'الأقسام', 'zh-cn': '类别' } },
+      [childKey]: { localizedLabels: { ar: 'الفروع' } },
+      [deepKey]: { localizedLabels: { ar: 'الأدلة' }, translationMarks: { label: { ar: 'b'.repeat(48) } } },
+    }
+    const settingsBeforeLabels = await owner.getMegaConfig(true)
+    const labelled = { ...settingsBeforeLabels.sections.blog, nodeOverrides: localizedOverrides }
+    const previewCategory = locale => mega.POST(request('/api/admin/mega-menu', 'POST', { preview: 'blog', config: labelled, menuLocale: locale }))
+    const draftResponse = await previewCategory('ar')
+    assert.equal(draftResponse.status, 200)
+    const draftRoot = (await draftResponse.json()).preview.items.find(item => item.key === rootKey)
+    assert.equal(draftRoot.label, 'الأقسام')
+    assert.equal(draftRoot.columns[0].title, 'الفروع')
+    assert.equal(draftRoot.columns[0].links[0].label, 'الأدلة')
+    assert.equal(draftRoot.columns[0].links[0].href, '/blog?category=' + deep.slug)
+    assert(!JSON.stringify(draftRoot).includes('translationMarks'))
+    assert.equal((await (await previewCategory('tr')).json()).preview.items.find(item => item.key === rootKey).label, stamp)
+    assert.notEqual((await owner.getSectionBar('blog', 'en', 'ar')).items.find(item => item.key === rootKey).label, 'الأقسام')
+    assert.equal((await mega.POST(request('/api/admin/mega-menu', 'POST', { sections: { blog: labelled } }, owner.megaConfigRevision(settingsBeforeLabels)))).status, 200)
+    const [arCategories, zhCategories, faCategories] = await Promise.all([
+      owner.getSectionBar('blog', 'en', 'ar'), owner.getSectionBar('blog', 'en', 'zh-cn'), owner.getSectionBar('blog'),
+    ])
+    assert.equal(arCategories.items.find(item => item.key === rootKey).label, 'الأقسام')
+    assert.equal(zhCategories.items.find(item => item.key === rootKey).label, '类别')
+    assert.equal(faCategories.items.find(item => item.key === rootKey).label, stamp)
+    const categoryHistory = load('src/modules/navigation/server/history.ts')
+    const categorySnapshot = await categoryHistory.navigationSettingsState()
+    await owner.saveMegaConfig({ sections: { blog: { nodeOverrides: {} } } })
+    await categoryHistory.restoreNavigationSettings(1, categorySnapshot, async () => {})
+    const restoredMenu = await owner.getMegaConfig(true)
+    assert.deepEqual(restoredMenu.sections.blog.nodeOverrides[deepKey].translationMarks, localizedOverrides[deepKey].translationMarks)
+    const emptyTranslationDraft = await owner.getCategoryDraftLinks('blog', { ...restoredMenu, sections: {
+      ...restoredMenu.sections, blog: { ...restoredMenu.sections.blog, hiddenItems: [rootKey] },
+    } })
+    assert(!emptyTranslationDraft.some(item => [rootKey, childKey, deepKey].includes(item.id)), 'hidden ancestors exclude their descendants from translation')
+    const invalidCategory = { ...labelled, nodeOverrides: { [rootKey]: { localizedLabels: { ar: '<script>' } } } }
+    assert.equal((await mega.POST(request('/api/admin/mega-menu', 'POST', { sections: { blog: invalidCategory } }))).status, 400)
+    assert.equal((await db.postCategory.findUniqueOrThrow({ where: { id: root.id } })).name, stamp)
     const cfg = { ...configured.sections.blog, links: [{ label: 'hidden quick', href: '/blog?hidden=1', enabled: false }], customItems: [...customItems, link('off', '/music', { children: [link('unrelated child', '/blog')] })], nodeOverrides: { ['c' + root.id]: { icon: '', label: 'Renamed in menu' } } }
     runtime = { music: { enabled: false, settings: {}, paths: ['/music'] } }
     const bar = await owner.buildSectionBar('blog', cfg)
@@ -153,9 +244,21 @@ async function main() {
     assert.ok(!hiddenPeople.items.some(i=>i.href.startsWith('/celebrities')),'stored recipes also follow both source switches');runtime={}
     const history=load('src/modules/site/config/history.ts'),snapshot=history.siteSettingsSnapshot(next)
     const freshContact=(await (await site.GET(request('/api/admin/site'))).json())
-    assert.equal((await site.PUT(request('/api/admin/site','PUT',{...freshContact.config,contact:{...contact,address:'changed'}},freshContact.revision))).status,200)
+    const updatedDesign = {...freshContact.config, contact:{...contact,address:'changed'}, sectionSpacing:'spacious'}
+    assert.equal((await site.PUT(request('/api/admin/site','PUT',updatedDesign,freshContact.revision))).status,200)
+    const savedDesign = (await (await site.GET(request('/api/admin/site'))).json()).config
+    assert.equal(savedDesign.sectionSpacing, 'spacious', 'the layout choice is persisted')
+    const spacious = history.siteSettingsSnapshot(savedDesign)
+    await history.restoreSiteSettings(1, history.siteSettingsSnapshot({...savedDesign, sectionSpacing:'compact'}), async()=>{})
+    assert.equal((await (await site.GET(request('/api/admin/site'))).json()).config.sectionSpacing, 'compact')
+    await history.restoreSiteSettings(1, spacious, async()=>{})
+    assert.equal((await (await site.GET(request('/api/admin/site'))).json()).config.sectionSpacing, 'spacious')
     await history.restoreSiteSettings(1,snapshot,async()=>{})
-    assert.deepEqual((await (await site.GET(request('/api/admin/site'))).json()).config.contact,contact,'contact restore uses canonical Studio history')
+    const restored = (await (await site.GET(request('/api/admin/site'))).json()).config
+    assert.equal(restored.sectionSpacing, undefined, 'restoring an older design returns to the theme default')
+    assert.deepEqual(restored.contact,contact,'contact restore uses canonical Studio history')
+    assert.deepEqual(restored.navigation[0].children[0].translationMarks, childLink.translationMarks, 'private marks are restored with the saved translations')
+    assert.deepEqual(restored.navigation, next.navigation, 'restore preserves Arabic, Chinese and Central Kurdish menu text')
     const mapOff = await (await site.GET(request('/api/admin/site'))).json()
     assert.equal((await site.PUT(request('/api/admin/site','PUT',{...mapOff.config,contact:{...contact,mapEnabled:false}},mapOff.revision))).status,200)
     const publicContact = (await load('src/modules/site/config/store.ts').getPublicSiteConfig()).contact
@@ -165,7 +268,8 @@ async function main() {
     await db.setting.create({data:{key:'page.layout.'+pages[0].id,value:JSON.stringify(layout.validatePageLayout({companyPanel:'contact'}))}})
     assert.equal((await layout.getPageLayout(pages[0].id)).companyPanel,'contact');assert.equal((await layout.getPageLayout(pages[1].id)).companyPanel,'none')
     await assert.rejects(() => settings.updateJsonSetting(keys[1], async () => { throw Error('owned work failure') }), /owned work failure/)
-    console.log('Connected PostgreSQL: nested persistence, stale/concurrent claims, transactional audit rollback, real section permissions, canonical category IDs, hidden families and disabled custom branches passed.')
+    const engine = process.env.DATABASE_URL.startsWith('file:') ? 'SQLite' : 'PostgreSQL'
+    console.log(`Connected ${engine}: nested persistence and restore, private marks, revision claims, audit rollback, section scope, category IDs and disabled branches passed.`)
   } finally {
     await db.setting.deleteMany({where:{key:{in:pages.map(p=>'page.layout.'+p.id)}}});await db.page.deleteMany({where:{id:{in:pages.map(p=>p.id)},slug:{startsWith:stamp}}});await db.vocabulary.deleteMany({where:{id:{in:vocabulary},code:stamp}})
     for (const id of [...categories].reverse()) await db.postCategory.deleteMany({ where: { id, slug: { startsWith: stamp } } })

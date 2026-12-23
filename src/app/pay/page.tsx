@@ -3,6 +3,8 @@ import Icon from '@/components/site/Icon'
 import { getModuleSettings, requireModule } from '@/extensions/server/modules'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
 import { toPublicPath } from '@/platform/routing/aliases'
+import JsonLd from '@/components/site/JsonLd'
+import { siteBase } from '@/modules/site/server/seo'
 import PayPublicChrome from '@/components/pay/public-chrome'
 import s from '@/components/pay/PayLanding.module.css'
 
@@ -63,6 +65,10 @@ export default async function Page() {
 
   return <PayPublicChrome>
     <main className={s.landing} dir="rtl">
+      <JsonLd data={{
+        '@context': 'https://schema.org', '@type': 'WebPage',
+        name: title, description, url: new URL(toPublicPath('/pay'), await siteBase()).href,
+      }} />
       <div className={s.frame}>
         <section className={s.hero} aria-labelledby="pay-title">
           <div className={s.intro}>

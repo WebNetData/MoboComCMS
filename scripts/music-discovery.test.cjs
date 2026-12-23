@@ -104,27 +104,38 @@ test('old Music settings clients preserve the current discovery flag and explici
 })
 
 test('track signals use the existing consent gate and publication recheck for private recommendations', async () => {
-  let opted = false, signalReads = 0, adapterCalls = 0
+  let opted = false, homeOpted = false, revokeHomeDuringRead = false, signalReads = 0, adapterCalls = 0
   const source = { type: 'track', id: 1, title: 'Liked track' }
   const suggestion = { type: 'track', id: 2, title: 'Related track' }
   const service = load('src/modules/recommendations/server/personal.ts', {
     '@/platform/database/prisma': { db: {
       setting: { findUnique: async () => ({ value: 'true' }) },
-      user: { findUnique: async () => ({ recommendationOptIn: opted }) },
+      user: { findUnique: async () => ({ recommendationOptIn: opted, recommendationHomeOptIn: homeOpted }) },
       itemFavorite: { findMany: async ({ where }) => { signalReads++; return where.itemType.in.includes('track') ? [{ itemType: 'track', itemId: 1 }] : [] } },
       userRecentView: { findMany: async () => { signalReads++; return [] } },
       itemReview: { findMany: async () => { signalReads++; return [] } },
       musicTrack: { findFirst: async ({ where }) => { assert.equal(where.status, 'PUBLISHED'); assert.ok(where.publishedAt.lte instanceof Date); return { id: 1, artistId: 10, genre: 'Pop' } } },
     } },
     '@/modules/content/server/registry': { itemCards: async refs => new Map(refs.map(ref => [`track:${ref.id}`, ref.id === 1 ? source : suggestion])) },
-    '@/modules/recommendations/server/contextual': { relatedTracks: async () => { adapterCalls++; return [{ item: { type: 'track', id: 2 }, score: 10, reason: 'Shared genre' }] } },
+    '@/modules/recommendations/server/contextual': { relatedTracks: async () => {
+      adapterCalls++
+      if (revokeHomeDuringRead) homeOpted = false
+      return [{ item: { type: 'track', id: 2 }, score: 10, reason: 'Shared genre' }]
+    } },
   })
   assert.deepEqual(await service.personalRecommendations(7), { available: true, enabled: false, items: [] })
   assert.equal(signalReads, 0)
   opted = true
+  assert.deepEqual(await service.personalRecommendations(7, 6, 'home'), { available: true, enabled: false, items: [] })
+  assert.equal(signalReads, 0)
   const result = await service.personalRecommendations(7)
   assert.equal(adapterCalls, 1)
   assert.equal(result.items.length, 1)
   assert.equal(result.items[0].item.id, 2)
   assert.equal(result.items[0].sourceKind, 'favorite')
+  homeOpted = true
+  assert.deepEqual(await service.personalRecommendations(7, 6, 'home'), result)
+  revokeHomeDuringRead = true
+  assert.deepEqual(await service.personalRecommendations(7, 6, 'home'), { available: true, enabled: false, items: [] })
+  assert.deepEqual(await service.personalRecommendations(7), result)
 })

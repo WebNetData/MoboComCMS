@@ -1,7 +1,7 @@
 /* Nova · Observatory. Keep theme styles local, including navigation portals. */
 html[data-design="mobocom-nova"] {
   --nv-frame:min(var(--nv-max,1216px),92vw);
-  --nv-type:var(--font-vazir,var(--site-font-body,system-ui)),Tahoma,sans-serif;
+  --nv-type:var(--site-font-body-choice,var(--font-vazir,var(--site-font-body,system-ui))),Tahoma,sans-serif;
   --nv-ink:var(--sds-color-text-default-default,var(--text));
   --nv-sub:color-mix(in srgb,var(--text) 76%,var(--bg));
   --nv-line:color-mix(in srgb,var(--text) 16%,var(--card));
@@ -225,8 +225,8 @@ html[data-design="mobocom-nova"] {
   .nv-home .nv-benefits { display:flex; justify-content:space-between; gap:16px; padding-block-start:22px; flex-wrap:wrap; }
   .nv-benefits li { display:flex; align-items:center; gap:8px; }
   .nv-benefits p { color:var(--nv-sub); font-size:.83rem; }
-  .nv-slice,.nv-callout { margin-block:clamp(54px,6.6vw,104px); }
-  #world { margin-block-start:44px; }
+  .nv-slice,.nv-callout { margin-block:calc(clamp(54px,6.6vw,104px) * var(--site-section-spacing, 1)); }
+  #world { margin-block-start:calc(44px * var(--site-section-spacing, 1)); }
   .nv-heading { display:flex; justify-content:space-between; gap:18px; flex-wrap:wrap; align-items:end; margin-bottom:28px; }
   .nv-heading .nv-overline,.nv-home .link-arrow,.nv-story small,.nv-index svg { color:var(--nv-accent); }
   .nv-heading h2,.nv-callout h2 { font-size:clamp(1.64rem,2.4vw,2.5rem); font-weight:900; line-height:1.46; text-wrap:balance; }

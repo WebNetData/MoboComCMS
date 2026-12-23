@@ -135,13 +135,15 @@ export default function Settings({
               type="checkbox"
               disabled={!a.active && !selectedAccounts.has(a.id)}
               checked={selectedAccounts.has(a.id)}
-              onChange={(e) =>
-                update({
-                  bankAccountIds: e.target.checked
-                    ? [...settings.bankAccountIds, a.id]
-                    : settings.bankAccountIds.filter((id) => id !== a.id),
-                })
-              }
+              onChange={(event) => {
+                if (event.target.checked) {
+                  update({ bankAccountIds: [...settings.bankAccountIds, a.id] })
+                } else {
+                  const bankOpenQuoteLimits = { ...settings.bankOpenQuoteLimits }
+                  delete bankOpenQuoteLimits[a.id]
+                  update({ bankAccountIds: settings.bankAccountIds.filter(id => id !== a.id), bankOpenQuoteLimits })
+                }
+              }}
             />
           </label>
         ))}
@@ -187,6 +189,29 @@ export default function Settings({
  <div className={d.title}><span className={d.icon}><Icon name="phone" size={19} /></span><div><h2 id="pay-sms-policy-title">تنظیمات مبلغ یکتا</h2><p>فعال‌سازی تأیید پیامکی از صفحهٔ درگاه‌ها انجام می‌شود</p></div></div>
  <label className={s.check}><input type="checkbox" checked={settings.bale.enabled} onChange={(e) => update({ bale: { ...settings.bale, enabled: e.target.checked } })} /> مبلغ یکتا برای کارت‌به‌کارت دستی پذیرندگان</label>
  <p className={s.muted}>درگاه دارای تأیید خودکار، مبلغ یکتا را برای تطبیق حساب مقصد، مبلغ و زمان واریز به‌کار می‌برد. اگر پیامک تطبیق پیدا نکند، رسید برای بررسی دستی قابل ثبت است.</p>
+ <label className={s.check}><input type="checkbox" aria-describedby="pay-sms-health-routing-hint" checked={settings.preferHealthySms} onChange={(event) => update({ preferHealthySms: event.target.checked })} /> اولویت با کارت‌های دارای اتصال پیامکی سالم</label>
+ <p id="pay-sms-health-routing-hint" className={s.muted}>برای پرداخت جدید با مقصد گردشی، اگر کارت دیگری اتصال تأییدشده داشته باشد، کارت‌هایی که همهٔ منابع پیامکی‌شان از دسترس خارج شده‌اند موقتاً از گردش کنار می‌روند. با دریافت دوبارهٔ پیام سلامت به گردش برمی‌گردند.</p>
+ <label className={s.check}><input type="checkbox" aria-describedby="pay-open-quotes-routing-hint" checked={settings.balanceOpenQuotes} onChange={(event) => update({ balanceOpenQuotes: event.target.checked })} /> اولویت با کارت دارای درخواست باز کمتر</label>
+ <p id="pay-open-quotes-routing-hint" className={s.muted}>در انتخاب خودکار مقصد تازه، درخواست‌های منتظر واریز که هنوز اعتبار دارند شمرده می‌شوند. اگر چند کارت شمار برابر داشته باشند، به نوبت انتخاب می‌شوند.</p>
+ {selectedAccounts.size > 0 && <fieldset aria-describedby="pay-bank-open-quotes-limit-hint">
+   <legend>سقف درخواست‌های باز هر کارت</legend>
+   <p id="pay-bank-open-quotes-limit-hint" className={s.muted}>این سقف فقط هنگام تخصیص درخواست جدید از فهرست مشترک اعمال می‌شود. برای گردش بدون سقف، فیلد را خالی بگذارید.</p>
+   <div className={d.fields}>
+     {data.bankAccounts.filter((account) => selectedAccounts.has(account.id)).map((account) => (
+       <Field key={account.id} label={`سقف درخواست باز ${account.title} · ${account.bankName} · ${account.cardNumber.slice(-4)}`}>
+         <input dir="ltr" inputMode="numeric" value={settings.bankOpenQuoteLimits[account.id] ?? ''} onChange={(event) => {
+           const value = latinDigits(event.target.value)
+           const limit = Number(value)
+           if (value && (!/^[1-9]\d*$/.test(value) || limit > 2147483647)) return
+           const bankOpenQuoteLimits = { ...settings.bankOpenQuoteLimits }
+           if (value) bankOpenQuoteLimits[account.id] = limit
+           else delete bankOpenQuoteLimits[account.id]
+           update({ bankOpenQuoteLimits })
+         }} />
+       </Field>
+     ))}
+   </div>
+ </fieldset>}
 
  <details className={feeStyle.progressive}>
  <summary>بازهٔ مبلغ تشخیص و تنظیمات سایر فاکتورهای سایت</summary>

@@ -1,6 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { cartReminderBody, cartReminderNotice, localizedCartReminder } from '@/modules/notifications/domain/cart-reminder-copy'
 import { cartView } from '@/modules/store/server/cart'
 import { formatMoney, minorToNumber, toMinor } from '@/shared/money'
 import { dueStep, tomanOf, type RecoverySettings } from '@/modules/store/domain/marketing'
@@ -45,13 +46,13 @@ async function remindCart(cart: { id: number; userId: number; reminderCount: num
   const valueMinor = toMinor(view.itemsTotal, view.currency)
   if (!view.lines.some((line) => !line.issue) || tomanOf(valueMinor, view.currency) < BigInt(settings.minValueToman)) { await stop(); return false }
   const items = view.lines.filter((line) => !line.issue)
-  const names = items.slice(0, 2).map((line) => line.name).join('، ') + (items.length > 2 ? ` و ${(items.length - 2).toLocaleString('fa-IR')} کالای دیگر` : '')
+  const bodyFa = cartReminderBody(current.message, items.map(line => line.name), current.couponCode)
+  const notice = { kind: cartReminderNotice.kind, titleFa: cartReminderNotice.title, href: cartReminderNotice.href, bodyFa }
+  const english = localizedCartReminder(notice, 'en')!
   // The inbox event is deduplicated, so it is written first: a failed write leaves the step due for the next run.
   await createInboxEvent({
-    userId: cart.userId, kind: 'CART_REMINDER', dedupeKey: `cart:${cart.id}:${step}:${cart.updatedAt.getTime()}`,
-    titleFa: 'سبد خرید شما منتظر شماست', titleEn: 'Your cart is waiting',
-    bodyFa: `${current.message} ${names}.${current.couponCode ? ` با کد تخفیف ${current.couponCode} خریدتان را کامل کنید.` : ''}`.slice(0, 300), bodyEn: 'Items are still in your cart.',
-    href: '/cart',
+    ...notice, userId: cart.userId, dedupeKey: `cart:${cart.id}:${step}:${cart.updatedAt.getTime()}`,
+    titleEn: english.title, bodyEn: english.bodyLang === 'en' ? english.body : '',
   })
   // Claim the step (updatedAt kept, so the schedule is measured from the customer's last change).
   return db.$transaction(async (tx) => {

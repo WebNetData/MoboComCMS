@@ -4,7 +4,7 @@ import Link from '@/platform/routing/Link'
 import { usePathname } from '@/platform/routing/navigation'
 import { localizeMenu, ThemeNavigationBranch, ThemeNavigationIcon, type PublicMenuLink } from '@/themes/sdk/client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ThemeWordmark, ThemeLangControls, ThemePluginOutlet, themeSignOut, useThemeI18n, useThemeSession, useThemeSite } from '@/themes/sdk/client'
+import { ThemeWordmark, ThemeLangControls, ThemePluginOutlet, themeSignOut, useThemeI18n, useThemeMenuLocale, useThemeSession, useThemeSite } from '@/themes/sdk/client'
 import type { ThemeHeaderProps } from '@/themes/types'
 
 type LocalText = { fa: string; en: string; [locale: string]: string }
@@ -16,6 +16,7 @@ function SearchIcon() {
 export default function OrbitalHeader({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
   const { data: session } = useThemeSession()
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const site = useThemeSite()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -27,9 +28,9 @@ export default function OrbitalHeader({ theme, navPages, breadcrumbs }: ThemeHea
   const mobileNav = useRef<HTMLElement>(null)
   const L = (fa: string, en: string) => site.copy?.[en]?.[locale] || (locale === 'fa' ? fa : en)
   const links = useMemo(() => {
-    const items: PublicMenuLink[] = [...localizeMenu(site.navigation, locale), ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: locale === 'fa' ? page.title : page.titleEn || page.title }))]
+    const items: PublicMenuLink[] = [...localizeMenu(site.navigation, menuLocale), ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: locale === 'fa' ? page.title : page.titleEn || page.title }))]
     return items.filter((item, index) => !!item.id || items.findIndex(other => other.href === item.href) === index)
-  }, [locale, navPages, site.navigation])
+  }, [locale, menuLocale, navPages, site.navigation])
   // Section links do not mark every page under the root path as active.
   const isOn = (href: string) => !href.includes('#') && (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`))
   useEffect(() => { setOpen(false); setSearchOpen(false) }, [pathname])

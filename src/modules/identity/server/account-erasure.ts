@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
+import { adminWidgetLayoutKey } from '@/modules/account/domain/admin-widget-layout'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { enqueue } from '@/modules/operations/server/enqueue'
 import { eraseFormWebhookPayloads } from '@/modules/forms/server/webhooks'
@@ -21,7 +22,8 @@ export async function eraseAccount(req:NextRequest,input:Record<string,unknown>)
     if(input.updatedAt!==plan.public.updatedAt||!plan.accepts(input.previewRevision))throw new AccountErasureError('اطلاعات پس از پیش‌نمایش تغییر کرده یا پیش‌نمایش منقضی شده است؛ دوباره بررسی کنید',409)
     if(input.confirmation!==plan.public.identifier)throw new AccountErasureError('شناسهٔ حساب با تأیید شما یکسان نیست')
     const now=new Date(),old=plan.user
-    const removed=await tx.user.updateMany({where:{id,updatedAt:old.updatedAt,erasedAt:null},data:{erasedAt:now,status:'BANNED',role:'CUSTOMER',roleId:null,email:`erased-${randomBytes(24).toString('hex')}@erased.invalid`,phone:'',phoneVerifiedAt:null,name:'حساب حذف‌شده',note:'',passwordHash:'!',passwordSetupRequired:true,passwordChangedAt:now,sessionsRevokedAt:now,loginPolicy:JSON.stringify({password:false,sms:false,email:false,google:false,telegram:false}),telegramId:null,telegramUsername:'',telegramName:'',telegramPhoto:'',telegramLinkedAt:null,googleId:null,googleEmail:'',googleLinkedAt:null,profileData:'{}',profileCompletedAt:null,totpSecret:'',totpEnabledAt:null,totpBackup:'[]',totpLastStep:0,marketingOptIn:false,marketingConsentAt:null,smsAlerts:false,emailAlerts:false,pushAlerts:false,recommendationOptIn:false,recommendationListeningOptIn:false}})
+    const removed=await tx.user.updateMany({where:{id,updatedAt:old.updatedAt,erasedAt:null},data:{erasedAt:now,status:'BANNED',role:'CUSTOMER',roleId:null,email:`erased-${randomBytes(24).toString('hex')}@erased.invalid`,phone:'',phoneVerifiedAt:null,name:'حساب حذف‌شده',note:'',passwordHash:'!',passwordSetupRequired:true,passwordChangedAt:now,sessionsRevokedAt:now,loginPolicy:JSON.stringify({password:false,sms:false,email:false,google:false,telegram:false}),telegramId:null,telegramUsername:'',telegramName:'',telegramPhoto:'',telegramLinkedAt:null,googleId:null,googleEmail:'',googleLinkedAt:null,profileData:'{}',profileCompletedAt:null,totpSecret:'',totpEnabledAt:null,totpBackup:'[]',totpLastStep:0,marketingOptIn:false,marketingConsentAt:null,smsAlerts:false,emailAlerts:false,pushAlerts:false,recommendationOptIn:false,recommendationListeningOptIn:false,
+      dashboardLayout:'',recommendationHomeOptIn:false,recommendationStoreOptIn:false}})
     if(removed.count!==1)throw new AccountErasureError('حساب هم‌زمان تغییر کرد',409)
     await eraseFinancialIdentity(tx,id)
     await eraseAuthoredText(tx,id)
@@ -40,7 +42,7 @@ export async function eraseAccount(req:NextRequest,input:Record<string,unknown>)
     await tx.loyaltyEntry.updateMany({where:{userId:id},data:{note:''}})
     await tx.userMembership.updateMany({where:{userId:id},data:{note:''}})
     await tx.auditLog.updateMany({where:{OR:[{actorUserId:id},{targetType:'user',targetId:String(id)}]},data:{actorEmail:'',ip:'',metadata:'{"accountErased":true}'}})
-    await tx.setting.deleteMany({where:{key:{in:[`identity.totp-pending.${id}`,`identity.google.pending.${id}`,`recommendations.shelf.${id}`]}}})
+    await tx.setting.deleteMany({where:{key:{in:[`identity.totp-pending.${id}`,`identity.google.pending.${id}`,`recommendations.shelf.${id}`,adminWidgetLayoutKey(id)]}}})
     await tx.setting.create({data:{key:`identity.erasure.files.${id}`,value:JSON.stringify(plan.files)}})
     await enqueue('identity.erase-files',{userId:id},{dedupeKey:`identity:erasure-files:${id}`},tx)
     await auditAdminStrict({req,actor:plan.actor,action:'user.erase',targetType:'user',targetId:id,metadata:{policy:1,note,counts:plan.public.counts,retainedAnonymousFinancialFacts:true}},tx)

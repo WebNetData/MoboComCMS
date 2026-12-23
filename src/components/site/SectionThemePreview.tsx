@@ -3,9 +3,9 @@
 import { useEffect } from 'react'
 import type { ThemeSectionTarget } from '@/modules/site/config/types'
 import { resolveSectionTheme } from '@/themes/runtime'
-import { sectionThemeTokens } from '@/themes/section-tokens'
 import { validateTheme } from '@/modules/site/config/validation'
 import { isSectionPalette } from '@/modules/packages/domain/format'
+import { applySectionThemePreview } from './section-theme-preview-dom'
 
 /** The same-origin Studio frame previews the target using host tokens. */
 export default function SectionThemePreview({ target, appearance }: {
@@ -32,13 +32,7 @@ export default function SectionThemePreview({ target, appearance }: {
             || !isSectionPalette(palette.colors) || !isSectionPalette(palette.lightColors)) return
         theme = palette
       }
-      scope.removeAttribute('style')
-      if (theme) {
-        scope.dataset.sectionTheme = theme.id
-        for (const [key, value] of Object.entries(sectionThemeTokens(theme, appearance))) scope.style.setProperty(key, value)
-      } else {
-        delete scope.dataset.sectionTheme
-      }
+      applySectionThemePreview(scope, theme, appearance)
     }
 
     window.addEventListener('message', preview)

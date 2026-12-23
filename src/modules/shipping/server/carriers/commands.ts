@@ -4,6 +4,7 @@ import { assertOrderDispatchReady, lockOrderDispatch } from '@/modules/store/ser
 import { logEvent } from '@/platform/observability/logger'
 import { readJsonSetting } from '@/modules/settings/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { shipmentNotice } from '@/modules/notifications/domain/shipment-notice-copy'
 import { requirePerm } from '@/modules/identity/server/access'
 import { normalizeCurrency } from '@/shared/money'
 import { canMoveTo } from '@/modules/store/domain/store'
@@ -78,8 +79,9 @@ async function createConsolidatedShipment(input: ShipmentInput, selection: NonNu
     await auditShipment(tx, input.audit, 'waybill.consolidated', shipment.id, { orderIds: ids, carrier: carrier.id, packages: packages.length })
     if (prepared.group.buyerId !== null) await createInboxEvent({
       userId: prepared.group.buyerId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipping:consolidation:${prepared.group.id}:issued`,
-      titleEn: 'Consolidated waybill ready', titleFa: 'بارنامهٔ ارسال مشترک صادر شد',
-      bodyFa: 'رهگیری مشترک در صفحهٔ سفارش‌ها در دسترس است.', href: `/dashboard/orders/${ids[0]}`, channels: [],
+      titleEn: 'Consolidated waybill ready', titleFa: shipmentNotice.shared[0],
+      bodyFa: shipmentNotice.shared[1], bodyEn: 'Shared tracking is available on your orders page.',
+      href: `/dashboard/orders/${ids[0]}`, channels: [],
     }, tx)
     return shipment
   })
@@ -145,7 +147,13 @@ export async function createShipment(input: ShipmentInput) {
       await transitionOrder({ orderId: order.id, to: 'PROCESSING', actorId: input.actorId, notify: false }, tx)
     }
     await auditShipment(tx, input.audit, 'waybill.create', created.id, { orderId: order.id, packages: packages.length, carrier: carrier.id })
-    if (order.userId !== null && packages.some(item => item.trackingCode)) await createInboxEvent({ userId: order.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment:${created.id}:created`, titleEn: 'Package tracking ready', titleFa: 'اطلاعات رهگیری سفارش شما ثبت شد', bodyFa: 'شرکت حمل و کد رهگیری هر بسته در صفحه سفارش شما در دسترس است.', href: `/dashboard/orders/${order.id}` }, tx)
+    if (order.userId !== null && packages.some(item => item.trackingCode)) await createInboxEvent({
+      userId: order.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment:${created.id}:created`,
+      titleEn: 'Package tracking ready', titleFa: shipmentNotice.ready[0],
+      bodyFa: shipmentNotice.ready[1],
+      bodyEn: 'Find the carrier and tracking number for each package on your order page.',
+      href: `/dashboard/orders/${order.id}`,
+    }, tx)
     return created
   })
   // The order moves to "packed"; the carrier's tracking code is copied for the existing order views.
@@ -196,7 +204,7 @@ export async function updateShipment(input: { id: number; status?: unknown; trac
       if (shipment.order.userId !== null) await createInboxEvent({
       userId: shipment.order.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment:${shipment.id}:code:${code}`,
       titleEn: `Tracking code for order #${shipment.orderId}`, titleFa: `کد رهگیری سفارش ${shipment.orderId.toLocaleString('fa-IR')}`,
-      bodyEn: `${shipment.carrierName}: ${code}`, bodyFa: `${shipment.carrierName}: ${code}`, href: `/dashboard/orders/${shipment.orderId}`,
+      bodyEn: `Tracking number for ${shipment.carrierName}: ${code}`, bodyFa: `${shipment.carrierName}: ${code}`, href: `/dashboard/orders/${shipment.orderId}`,
       }, tx)
     }
   })

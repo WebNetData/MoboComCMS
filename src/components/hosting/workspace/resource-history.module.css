@@ -1,0 +1,39 @@
+.history {
+  margin-block: var(--sds-size-space-400, 16px);
+}
+
+.history summary {
+  cursor: pointer;
+}
+
+.body, .chart {
+  display: grid;
+  gap: var(--sds-size-space-200, 8px);
+}
+
+.body {
+  margin-block-start: var(--sds-size-space-300, 12px);
+}
+
+.chart {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chart li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(3rem, 2fr) auto;
+  align-items: center;
+  gap: var(--sds-size-space-200, 8px);
+}
+
+.chart meter {
+  inline-size: 100%;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 440px) {
+  .chart li { grid-template-columns: minmax(0, 1fr) auto; }
+  .chart meter { grid-column: 1 / -1; grid-row: 2; }
+}

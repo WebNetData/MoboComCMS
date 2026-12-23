@@ -7,6 +7,7 @@ import { payContext, payTransaction, type PayActor } from './context'
 import { paySettings } from './settings'
 import { terminalBankAccountIssue, terminalBankAccounts } from './bale/collection-context'
 import { storedGatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
+import { payUtcTimestamp } from './utc-timestamp'
 
 function pendingPayment(now: Date): Prisma.PayPaymentWhereInput {
   return { status: { in: ['PENDING', 'UNDER_REVIEW'] }, OR: [
@@ -127,7 +128,7 @@ export function smsSettingsImpact(actor: PayActor, id: string): Promise<PaySetti
       LEFT JOIN "PayTransferReview" review ON review."noticeId" = c."noticeId"
       WHERE c."bankAccountId" = ${source.bankAccountId} AND i."status" = 'UNPAID'
         AND (
-          (c."status" = 'PENDING' AND c."expiresAt" > ${now}) OR c."status" = 'UNDER_REVIEW'
+          (c."status" = 'PENDING' AND c."expiresAt" > ${payUtcTimestamp(now)}) OR c."status" = 'UNDER_REVIEW'
           OR (c."status" = 'REVIEW' AND (review."noticeId" IS NULL OR review."status" = 'OPEN'))
           OR EXISTS (SELECT 1 FROM "PayTransferReview" linked WHERE linked."collectionId" = c."id" AND linked."status" = 'OPEN')
         )

@@ -1,6 +1,15 @@
+import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { favoritePreview } from '@/modules/reviews/server/reviews'
+
+export async function hasPinnedPromptGeneration(reader: Prisma.TransactionClient, userId: number) {
+  const saved = await reader.promptGeneration.findFirst({
+    where: { userId, pinned: true },
+    select: { id: true },
+  })
+  return saved !== null
+}
 
 /** Current-member projection only. Private outputs stay in the history owner's authenticated API. */
 export async function memberPromptWorkspace(userId: number) {

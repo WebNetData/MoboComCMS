@@ -121,6 +121,23 @@ async function run() {
     assert.equal((await audit({ q: stamp, severity: 'warning', kind: 'page', code: 'description-missing' })).issueTotal, 0)
     console.log('SEO: kind, severity, Persian title/path, pagination and coverage limit verified')
 
+    const seoKey = 'seo.config.v1'
+    const priorSeo = await db.setting.findUnique({ where: { key: seoKey } })
+    try {
+      const value = JSON.stringify({ verification: { google: '<meta name="google-site-verification" content="test-owner-token">', bing: '' } })
+      await db.setting.upsert({ where: { key: seoKey }, create: { key: seoKey, value }, update: { value } })
+      const checks = (await audit({})).checks
+      const google = checks.find(check => check.id === 'google')
+      assert.equal(google.ok, true)
+      assert.match(google.fa, /کد تأیید.*در تنظیمات ثبت شده است/)
+      assert.doesNotMatch(google.fa, /مالکیت.*تأیید شده/)
+      assert.equal(checks.find(check => check.id === 'bing').ok, false)
+    } finally {
+      if (priorSeo) await db.setting.update({ where: { key: seoKey }, data: { value: priorSeo.value } })
+      else await db.setting.deleteMany({ where: { key: seoKey } })
+    }
+    console.log('SEO: saved verification tags are reported separately from external ownership')
+
     for (const [route, path] of [[returns.GET_returns, '/api/admin/store/returns'], [inventory.GET_inventory, '/api/admin/store/inventory'], [review.GET_admin, '/api/admin/reviews'], [seo.GET, '/api/admin/seo']]) {
       const response = await route(request(path, {}, false))
       assert.ok([401, 403].includes(response.status), `${path}: ${response.status}`)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
@@ -10,6 +10,8 @@ import type { RichTextDoc } from '@/modules/editor/domain/rich-text'
 import { TypedDirection } from '@/components/editor/TypedDirection'
 import { SemanticTextStyle, SemanticHighlight } from './RichTextMarks'
 import RichTextTools from './RichTextTools'
+import WritingLinkPicker from './WritingLinkPicker'
+import { WritingLinkContext } from './module-preview-context'
 
 /** Alignment and direction of a paragraph or heading, as attributes the document format knows. */
 const BlockAttributes = Extension.create({
@@ -35,6 +37,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * is stored: the value handed up is the editor's JSON, and the server checks it against the format.
  */
 export default function RichTextField({ value, onChange, label, compact = false, blockDirection }: { value: RichTextDoc; onChange: (next: RichTextDoc) => void; label: string; compact?: boolean; blockDirection?: unknown }) {
+  const linkEndpoint = useContext(WritingLinkContext)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const linkTrigger = useRef<HTMLButtonElement>(null)
   const latest = useRef(value)
   const inherited = useRef(blockDirection)
   const extensions = useMemo(() => richTextExtensions.map((extension) => extension === TypedDirection ? TypedDirection.configure({ direction: () => inherited.current }) : extension), [])
@@ -83,7 +88,9 @@ export default function RichTextField({ value, onChange, label, compact = false,
         {button('زیرخط', 'U', is('underline'), () => editor.chain().focus().toggleUnderline().run())}
         {button('خط‌خورده', 'S', is('strike'), () => editor.chain().focus().toggleStrike().run())}
         {button('کد درون‌خطی', '</>', is('code'), () => editor.chain().focus().toggleCode().run())}
-        {button('پیوند', '🔗', is('link'), link)}
+        {linkEndpoint ? <button type="button" ref={linkTrigger} className={`mc-rich-button${is('link') ? ' is-active' : ''}`}
+          title="پیوند" aria-label="پیوند" aria-expanded={linkOpen} onMouseDown={event => event.preventDefault()}
+          onClick={() => setLinkOpen(open => !open)}>🔗</button> : button('پیوند', '🔗', is('link'), link)}
         {!compact && [2, 3, 4].map((level) => button(`تیتر ${level}`, `H${level}`, is('heading', { level }), () => editor.chain().focus().toggleHeading({ level: level as 2 | 3 | 4 }).run()))}
         {button('فهرست', '•', is('bulletList'), () => editor.chain().focus().toggleBulletList().run())}
         {button('فهرست شماره‌دار', '1.', is('orderedList'), () => editor.chain().focus().toggleOrderedList().run())}
@@ -98,6 +105,8 @@ export default function RichTextField({ value, onChange, label, compact = false,
         {button('واگرد', '↶', false, () => editor.chain().focus().undo().run())}
         {button('ازنو', '↷', false, () => editor.chain().focus().redo().run())}
       </div>
+      {linkOpen && linkEndpoint && <WritingLinkPicker editor={editor} endpoint={linkEndpoint}
+        close={() => setLinkOpen(false)} returnFocus={() => linkTrigger.current?.focus()} />}
       <RichTextTools editor={editor} compact={compact} />
       <EditorContent editor={editor} />
     </div>

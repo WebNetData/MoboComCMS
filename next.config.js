@@ -1,5 +1,9 @@
+const { HTML_LIMITED_BOT_UA_RE } = require('next/dist/shared/lib/router/utils/html-bots')
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Keep the installed Next crawler policy and require complete HTML-head metadata for Googlebot as well.
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|Googlebot`, HTML_LIMITED_BOT_UA_RE.flags),
   // Reduce Webpack's peak heap on small update hosts without skipping build/type checks.
   experimental: {
     webpackMemoryOptimizations: true,

@@ -11,6 +11,8 @@ import { bulkSameOrigin } from '@/modules/content/server/bulk'
 import { ReviewError } from '@/modules/reviews/domain/reviews'
 import { deleteReview, favoriteOf, itemEngagement, moderateReview, reviewQueue, saveReview, setFavorite, setReviewHelpful } from '@/modules/reviews/server/reviews'
 import { humanCheckRefusal } from '@/modules/identity/server/human-check'
+import { originIsThisSite } from '@/platform/http/origin-policy'
+import { rateLimitStrict } from '@/platform/http/rate-limit'
 
 function failure(error: unknown) {
   if (error instanceof ReviewError) return err(error.message, error.status)
@@ -87,6 +89,12 @@ export async function POST_favorite(req: NextRequest) {
   const body = (await req.json().catch(() => null)) || {}
   const ref = refOf(body.item)
   if (!ref) return err('invalid item')
+  if (ref.type === 'business') {
+    const origin = req.headers.get('origin')
+    if (!origin || !originIsThisSite(origin, req.headers.get('host') || req.nextUrl.host)) return err('forbidden', 403)
+    if (typeof body.on !== 'boolean') return err('invalid input')
+    if (!(await rateLimitStrict(`account-following:${g.user.id}`, 60, 60_000)).ok) return err('busy', 429)
+  }
   try { return ok(await setFavorite(g.user.id, ref, { on: body.on !== false, notify: body.notify !== false })) } catch (error) { return failure(error) }
 }
 

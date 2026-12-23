@@ -1435,5 +1435,35 @@
       ]
     }
   },
-  "unreleased": []
+  "unreleased": [
+    "20270612120000_pay_capacity_sample_index",
+    "20270613120000_journal_reading_marks",
+    "20270614120000_content_translation_baseline",
+    "20270615120000_catalog_translation_baseline",
+    "20270615120000_club_mission_review_lookup",
+    "20270616120000_club_leaderboard_consent",
+    "20270616120000_publication_search_text",
+    "20270617120000_club_medal_activity_lookup",
+    "20270618120000_club_prize_coupons",
+    "20270619120000_catalog_search_text",
+    "20270620120000_hosting_resource_samples",
+    "20270621120000_cloud_incident_publication",
+    "20270622120000_hosting_resource_monitor",
+    "20270623120000_hosting_cost_invoice_index",
+    "20270624120000_domain_nameserver_requests",
+    "20270625120000_joker_nameserver_operations",
+    "20270626120000_hosting_capacity_alerts",
+    "20270627120000_member_dashboard_layout",
+    "20270628120000_home_recommendation_consent",
+    "20270629120000_store_recommendation_consent",
+    "20270630120000_store_order_overhead",
+    "20270701120000_pay_settlement_schedule_utc",
+    "20270702120000_hosting_backup_restore",
+    "20270703120000_hosting_traffic_alerts",
+    "20270704120000_personal_promotion_recipient",
+    "20270705120000_pay_bank_purpose_guard_utc",
+    "20270706120000_pay_webhook_guard_utc",
+    "20270707120000_pay_gateway_health_window",
+    "20270708120000_pay_bank_rotation_pause"
+  ]
 }

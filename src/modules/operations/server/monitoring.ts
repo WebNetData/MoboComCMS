@@ -4,14 +4,20 @@ import { db } from '@/platform/database/prisma'
 import { cacheStats, kv, kvHealth } from '@/platform/cache/kv'
 import { metricsSnapshot } from '@/platform/observability/metrics'
 import { queueOverview } from '@/modules/operations/server/queue'
-import { backupHealth, unavailableBackupHealth } from '@/modules/notifications/server/backup-status'
+import { readBackupStatus } from './dashboard-health'
 import { healthActions } from '@/modules/operations/domain/health'
+import { expiredJobLockBefore } from '@/modules/operations/domain/queue-health'
 import { sectionThemeHealth } from '@/modules/packages/server/section-themes'
 import { browserAppearanceEvents, themeRuntimeEvents } from '@/modules/packages/server/theme-runtime'
 import { savedUpdateHealth } from '@/modules/updater/server/service'
 import { savedRepositoryLicenseHealth } from '@/modules/repository/server/client/license-health'
 import { storageCapacity } from './storage-capacity'
 import { boundedHealthCheck } from './bounded-health-check'
+import { loadRouteAliases, routableSections } from '@/modules/site/server/routes'
+import { percentile, vitalKinds } from '@/modules/operations/domain/web-vitals'
+import { vitalsByPublication } from './vitals-by-publication'
+
+export { percentile } from '@/modules/operations/domain/web-vitals'
 
 /**
  * The monitoring page: server health (CPU, memory, disk), database and cache
@@ -19,15 +25,8 @@ import { boundedHealthCheck } from './bounded-health-check'
  * speed (Web Vitals, p75 over 24 hours) — what to look at when the site grows.
  */
 
-const VITALS = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB'] as const
 /** Google's "good" / "poor" limits for each vital (ms, CLS unitless). */
 export const VITAL_LIMITS: Record<string, [number, number]> = { LCP: [2500, 4000], INP: [200, 500], CLS: [0.1, 0.25], FCP: [1800, 3000], TTFB: [800, 1800] }
-
-export function percentile(values: number[], p: number) {
-  if (!values.length) return 0
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))]
-}
 
 export const rateVital = (kind: string, value: number): 'good' | 'needs' | 'poor' => {
   const [good, poor] = VITAL_LIMITS[kind] || [Infinity, Infinity]
@@ -38,7 +37,7 @@ export const rateVital = (kind: string, value: number): 'good' | 'needs' | 'poor
 export async function recordVital(input: Record<string, unknown>, userAgent: string) {
   const kind = String(input.name || '')
   const value = Number(input.value)
-  if (!VITALS.includes(kind as (typeof VITALS)[number]) || !Number.isFinite(value) || value < 0 || value > (kind === 'CLS' ? 10 : 120_000)) return
+  if (!vitalKinds.includes(kind as (typeof vitalKinds)[number]) || !Number.isFinite(value) || value < 0 || value > (kind === 'CLS' ? 10 : 120_000)) return
   const page = String(input.page || '/').split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, '/:id').slice(0, 120)
   await db.perfSample.create({ data: { kind, value, page, device: /Mobi|Android|iPhone/i.test(userAgent) ? 'mobile' : 'desktop' } }).catch(() => undefined)
 }
@@ -48,13 +47,27 @@ export async function prunePerfSamples() {
 }
 
 async function vitals() {
-  const rows = await db.perfSample.findMany({ where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } }, select: { kind: true, value: true, page: true, device: true }, take: 50_000 })
+  const limit = 50_000
+  const [collected, aliases] = await Promise.all([
+    db.perfSample.findMany({ where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } },
+      select: { kind: true, value: true, page: true, device: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit + 1 }),
+    loadRouteAliases(),
+  ])
+  const capped = collected.length > limit
+  const rows = capped ? collected.slice(0, limit) : collected
   const byKind = (kind: string, device?: string) => rows.filter((row) => row.kind === kind && (!device || row.device === device)).map((row) => row.value)
   const pages = new Map<string, number[]>()
-  for (const row of rows) if (row.kind === 'LCP') pages.set(row.page, [...(pages.get(row.page) || []), row.value])
+  for (const row of rows) {
+    if (row.kind !== 'LCP') continue
+    const values = pages.get(row.page)
+    if (values) values.push(row.value)
+    else pages.set(row.page, [row.value])
+  }
   return {
     samples: rows.length,
-    metrics: VITALS.map((kind) => {
+    capped,
+    publication: vitalsByPublication(rows, routableSections(), aliases),
+    metrics: vitalKinds.map((kind) => {
       const p75 = percentile(byKind(kind), 75)
       return { kind, p75, rating: rateVital(kind, p75), count: byKind(kind).length, mobile: percentile(byKind(kind, 'mobile'), 75), desktop: percentile(byKind(kind, 'desktop'), 75) }
     }),
@@ -71,7 +84,6 @@ async function disk() {
 }
 
 const applicationCapacity = boundedHealthCheck(disk, () => null)
-const backupStatus = boundedHealthCheck(backupHealth, unavailableBackupHealth)
 
 async function database() {
   const started = performance.now()
@@ -86,9 +98,9 @@ export async function monitoringOverview() {
     db.fulfillmentJob.groupBy({ by: ['status'], _count: { _all: true } }).catch(() => []),
     db.setting.findMany({ where: { key: { startsWith: 'lease.' } } }).catch(() => []),
     vitals(),
-    backupStatus(),
+    readBackupStatus(),
     db.$transaction(sectionThemeHealth, { isolationLevel: 'Serializable', maxWait: 2000, timeout: 6000 }).catch(() => null),
-    db.backgroundJob.count({ where: { status: 'RUNNING', lockedAt: { lt: new Date(Date.now() - 10 * 60_000) } } }),
+    db.backgroundJob.count({ where: { status: 'RUNNING', lockedAt: { lt: expiredJobLockBefore(new Date()) } } }),
     savedUpdateHealth().catch(() => null),
     db.$transaction(savedRepositoryLicenseHealth, { isolationLevel: 'Serializable', maxWait: 2000, timeout: 6000 }).catch(() => null),
     storageCapacity(),

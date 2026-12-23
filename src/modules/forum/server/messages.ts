@@ -96,7 +96,10 @@ export async function startConversation(viewer: Viewer, input: { to?: unknown; g
   })
   const sender = await db.forumProfile.findUnique({ where: { userId }, select: { username: true } })
   for (const id of recipients) {
-    await notify(id, 'FORUM_MESSAGE', `forum:pm:${conversation.id}:1:${id}`, `@${sender?.username} به شما پیام خصوصی داد`, `«${title}»: ${markdownExcerpt(content, 120)}`, `/forum/messages/${conversation.id}`)
+    const excerpt = markdownExcerpt(content, 120)
+    await notify(id, 'FORUM_MESSAGE', `forum:pm:${conversation.id}:1:${id}`, `@${sender?.username} به شما پیام خصوصی داد`, `«${title}»: ${excerpt}`, `/forum/messages/${conversation.id}`, {
+      title: `@${sender?.username} sent you a private message`, body: `In “${title}”: ${excerpt}`,
+    })
   }
   return { id: conversation.id }
 }
@@ -131,7 +134,10 @@ export async function replyConversation(viewer: Viewer, conversationId: number, 
     db.forumProfile.findUnique({ where: { userId }, select: { username: true } }),
   ])
   for (const other of others) {
-    await notify(other.userId, 'FORUM_MESSAGE', `forum:pm:${conversationId}:${message.number}:${other.userId}`, `پیام تازه از @${sender?.username}`, `«${member.conversation.title}»: ${markdownExcerpt(content, 120)}`, `/forum/messages/${conversationId}#m-${message.number}`)
+    const excerpt = markdownExcerpt(content, 120)
+    await notify(other.userId, 'FORUM_MESSAGE', `forum:pm:${conversationId}:${message.number}:${other.userId}`, `پیام تازه از @${sender?.username}`, `«${member.conversation.title}»: ${excerpt}`, `/forum/messages/${conversationId}#m-${message.number}`, {
+      title: `New message from @${sender?.username}`, body: `In “${member.conversation.title}”: ${excerpt}`,
+    })
   }
   return { id: message.id, number: message.number }
 }
@@ -218,7 +224,9 @@ export async function conversationAction(viewer: Viewer, conversationId: number,
       if (current + ids.length > 30) throw new ForumError('حداکثر ۳۰ نفر در یک گفت‌وگو', 422)
       for (const id of ids) {
         await db.forumConversationUser.upsert({ where: { conversationId_userId: { conversationId, userId: id } }, create: { conversationId, userId: id }, update: { left: false, archived: false } })
-        await notify(id, 'FORUM_MESSAGE', `forum:pm:${conversationId}:invite:${id}`, 'به یک گفت‌وگوی خصوصی دعوت شدید', `«${member.conversation.title}»`, `/forum/messages/${conversationId}`)
+        await notify(id, 'FORUM_MESSAGE', `forum:pm:${conversationId}:invite:${id}`, 'به یک گفت‌وگوی خصوصی دعوت شدید', `«${member.conversation.title}»`, `/forum/messages/${conversationId}`, {
+          title: 'You were invited to a private conversation', body: `Conversation: “${member.conversation.title}”`,
+        })
       }
       return { invited: ids.length }
     }

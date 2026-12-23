@@ -10,6 +10,7 @@ import { viewerFor } from '@/modules/forum/server/community'
 import { isPublicApiEnabled } from '@/modules/public-api/server/availability'
 import { englishBar } from '@/modules/navigation/domain/english-bar'
 import { menuNodes } from '@/modules/navigation/domain/presentation'
+import { categoryDraftLinks, localizedCategoryBar } from '@/modules/navigation/domain/category-translation'
 import { additionalSectionSources } from './section-sources'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
@@ -36,17 +37,18 @@ const q = (params: Record<string, string>) => `?${new URLSearchParams(params)}`
 /** One failing source must never take the page down. */
 const safe = async <T,>(work: Promise<T>, fallback: T): Promise<T> => work.catch(() => fallback)
 
-type Node = { id: number; parentId: number | null; label: string; href: string; count?: number; slug: string; icon?: string; inMenu?: boolean }
+type Node = { id: number; parentId: number | null; label: string; labelEn?: string; href: string; count?: number; slug: string; icon?: string; inMenu?: boolean }
 type Built = { nodes?: Node[]; items: SectionBarItem[]; quick: MegaLink[]; searchCategories: { value: string; label: string }[] }
 
 /** Top-level entries from a category forest (root → dropdown of its sub-tree). */
-function itemsFromTree(nodes: Node[], cfg: SectionMenuConfig, features: (root: Node) => Promise<MegaFeature[]>): Promise<SectionBarItem[]> {
+function itemsFromTree(nodes: Node[], cfg: SectionMenuConfig, features: (root: Node) => Promise<MegaFeature[]>,
+  looseTitle = (label: string) => `دسته‌های ${label}`, withCategoryKeys = true): Promise<SectionBarItem[]> {
   nodes = menuNodes(nodes, cfg)
   const ids = new Set(nodes.map(node => node.id))
   const roots = nodes.filter((node) => node.parentId === null || !ids.has(node.parentId))
   return Promise.all(roots.map(async (root, index) => ({
     key: `c${root.id}`, label: root.label, href: root.href, icon: root.icon,
-    columns: subtreeColumns(nodes, root.id, { columns: cfg.columns, perColumn: cfg.linksPerColumn, looseTitle: `دسته‌های ${root.label}` }),
+    columns: subtreeColumns(nodes, root.id, { columns: cfg.columns, perColumn: cfg.linksPerColumn, looseTitle: looseTitle(root.label), withCategoryKeys }),
     // Keep the previous twelve-root teaser query budget while making every
     // category reachable through the bar/More panel.
     features: cfg.features && index < 12 ? (await features(root)).filter((feature) => feature.image).slice(0, cfg.features) : [],
@@ -103,7 +105,7 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
     const [{ nodes }, languages] = await Promise.all([taxonomyNodes('music'), taxonomyNodes('music-language')])
     const items = nodes.length ? await itemsFromTree(nodes, cfg, async () => []) : []
     // Music is filed a second way, by the language or dialect of a song: one entry that opens the list of them.
-    const languageLinks = menuNodes(languages.nodes, cfg).filter((node) => node.parentId === null).slice(0, Math.max(6, cfg.linksPerColumn * 2)).map((node) => ({ label: node.label, href: node.href, count: node.count, icon: node.icon }))
+    const languageLinks = menuNodes(languages.nodes, cfg).filter((node) => node.parentId === null).slice(0, Math.max(6, cfg.linksPerColumn * 2)).map((node) => ({ categoryKey: `c${node.id}`, label: node.label, href: node.href, count: node.count, icon: node.icon }))
     if (languageLinks.length) items.push({ key: 'languages', label: 'زبان و گویش', href: '/music/language', features: [], columns: [{ title: 'آهنگ‌ها به زبان', href: '/music/language', links: languageLinks }] })
     return { nodes: [...nodes, ...languages.nodes], items, quick: [{ label: 'تازه‌ترین آهنگ‌ها', href: '/music/browse' }, { label: 'پربازدیدها', href: '/music/browse?sort=popular' }, { label: 'آلبوم‌ها', href: '/music/albums' }, { label: 'هنرمندان', href: '/music/artists' }, { label: 'پلی‌لیست‌ها', href: '/music/playlists' }, { label: 'پلی‌لیست‌های من', href: '/music/my-playlists' }, { label: 'آهنگ‌های دلخواه', href: '/favorites?type=track' }], searchCategories: [] }
   },
@@ -130,7 +132,7 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
 
   async shop(cfg, locale) {
     const categories = await safe(db.productCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true, icon: true, _count: { select: { products: { where: publicProductWhere } } } }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }), [])
-    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, href: `/products${q({ category: c.slug })}`, count: c._count.products, slug: c.slug, icon: c.icon }))
+    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, labelEn: c.nameEn || undefined, href: `/products${q({ category: c.slug })}`, count: c._count.products, slug: c.slug, icon: c.icon }))
     const items = await itemsFromTree(nodes, cfg, async (root) => {
       const ids = descendants(categories, root.id)
       const rows = await safe(db.product.findMany({ where: { ...publicProductWhere, categoryId: { in: ids }, image: { not: '' } }, orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }], take: cfg.features, select: { name: true, nameEn: true, slug: true, image: true } }), [])
@@ -145,7 +147,7 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
 
   async blog(cfg, locale) {
     const categories = await safe(db.postCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true } }), [])
-    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, href: `/blog${q({ category: c.slug })}`, slug: c.slug }))
+    const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, labelEn: c.nameEn || undefined, href: `/blog${q({ category: c.slug })}`, slug: c.slug }))
     return { nodes, items: await itemsFromTree(nodes, cfg, async () => []), quick: [{ label: 'تازه‌ترین مطالب', href: '/blog' }], searchCategories: [] }
   },
 }
@@ -201,23 +203,35 @@ export async function saveMegaConfig(input: unknown, options: { revision?: strin
 }
 
 /** Builds one section's bar with the given settings (also used by the admin preview). */
-export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConfig, locale = 'fa'): Promise<SectionBar> {
+export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConfig, locale = 'fa', menuLocale = locale): Promise<SectionBar> {
   const built = await SOURCES[section](cfg, locale).catch((): Built => ({ items: [], quick: [], searchCategories: [] }))
   const [runtime, storeOn, apiOn] = await Promise.all([getPublicExtensionRuntime(), isStoreEnabled(), isPublicApiEnabled()])
   const allowed = (href: string) => !siteLinkDisabled(href, runtime) && (storeOn || !/^\/products(?:[/?#]|$)/.test(href)) && (apiOn || !href.startsWith('/dashboard/api'))
-  const custom = localizeMenu(cfg.customItems || [], locale)
+  const custom = localizeMenu(cfg.customItems || [], menuLocale)
   let nextId = 0
   const customNodes: Node[] = []
   const visit = (items: typeof custom, parentId: number | null) => { for (const item of items) { if (!allowed(item.href)) continue; const id = ++nextId; customNodes.push({ ...item, id, parentId, slug: '' }); visit(item.children || [], id) } }
   visit(custom, null)
   const customRoots = custom.filter(item => allowed(item.href))
-  const customItems = (await itemsFromTree(customNodes, { ...cfg, hiddenItems: [], nodeOverrides: {}, itemOrder: [], features: 0 }, async () => [])).map((item, index) => {
+  const groupTitle = (label: string) => {
+    if (menuLocale === 'fa') return `دسته‌های ${label}`
+    if (menuLocale === 'en') return `${label} categories`
+    return label
+  }
+  const customItems = (await itemsFromTree(customNodes, { ...cfg, hiddenItems: [], nodeOverrides: {}, itemOrder: [], features: 0 }, async () => [], groupTitle, false)).map((item, index) => {
     const id = customRoots[index]?.id || String(index)
     return { ...item, key: `custom-${id.length > 73 ? createHash('sha256').update(id).digest('hex') : id}` }
   })
-  const allItems = [...built.items, ...customItems].map(item => ({ ...item, ...cfg.nodeOverrides?.[item.key] })).filter(item => allowed(item.href))
+  const allItems = [...built.items, ...customItems].map(item => {
+    const override = cfg.nodeOverrides?.[item.key]
+    return { ...item, label: override?.label || item.label, icon: override?.icon ?? item.icon }
+  }).filter(item => allowed(item.href))
   const items = allItems.filter(item => !cfg.nodeOverrides?.[item.key]?.hidden)
-  const quick = [...cfg.links, ...(cfg.hideAutoLinks ? [] : built.quick.map((link, index) => ({ ...link, ...cfg.nodeOverrides?.[`quick-${index}`] })))].filter(link => link.enabled !== false && !('hidden' in link && link.hidden) && allowed(link.href))
+  const automaticQuick = cfg.hideAutoLinks ? [] : built.quick.flatMap((link, index) => {
+    const override = cfg.nodeOverrides?.[`quick-${index}`]
+    return override?.hidden ? [] : [{ ...link, label: override?.label || link.label, icon: override?.icon ?? link.icon }]
+  })
+  const quick = [...cfg.links, ...automaticQuick].filter(link => link.enabled !== false && allowed(link.href))
   const search = SEARCH[section]
   return {
     section, title: SECTION_LABEL[section], home: SECTION_ROOT[section],
@@ -226,7 +240,7 @@ export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConf
     quick: cfg.showQuick === false ? [] : quick,
     maxItems: cfg.maxItems || 0,
     catalog: arrangeItems([...allItems, ...(built.nodes || []).filter(node => node.parentId === null || !(built.nodes || []).some(parent => parent.id === node.parentId)).filter(node => !allItems.some(item => item.key === `c${node.id}`)).map(node => ({ key: `c${node.id}`, label: node.label }))], { ...cfg, hiddenItems: [] }).map((item) => ({ key: item.key, label: item.label, hidden: cfg.hiddenItems.includes(item.key) || cfg.nodeOverrides?.[item.key]?.hidden === true })),
-    categoryCatalog: (built.nodes || []).map(node => ({ key: `c${node.id}`, parentKey: node.parentId === null ? null : `c${node.parentId}`, label: node.label, href: node.href, icon: node.icon, inMenu: node.inMenu !== false })),
+    categoryCatalog: (built.nodes || []).map(node => ({ key: `c${node.id}`, parentKey: node.parentId === null ? null : `c${node.parentId}`, label: node.label, labelEn: node.labelEn, href: node.href, icon: node.icon, inMenu: node.inMenu !== false, available: allowed(node.href) })),
     quickCatalog: built.quick.map((link, index) => ({ ...link, key: `quick-${index}` })),
     promo: cfg.promo.enabled ? { title: cfg.promo.title, text: cfg.promo.text, href: cfg.promo.href, image: cfg.promo.image, cta: cfg.promo.cta } : null,
     search: search && cfg.showSearch !== false ? { ...search, categories: built.searchCategories } : null,
@@ -234,20 +248,28 @@ export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConf
 }
 
 /** The menu bar shown inside a section, or null when the section or its bar is off. Cached briefly. */
-export async function getSectionBar(section: MegaSection, locale = 'fa'): Promise<SectionBar | null> {
+export async function getSectionBar(section: MegaSection, locale = 'fa', menuLocale = locale): Promise<SectionBar | null> {
   // Rendering and route handlers may hold different module instances. Read the
   // setting revision so a saved edit cannot be hidden by another instance's tree.
   const [config, runtime, storeOn, apiOn] = await Promise.all([getMegaConfig(true), getPublicExtensionRuntime(), isStoreEnabled(), isPublicApiEnabled()])
   // Availability can change independently of menu edits (including mirrored storefront flags).
   const revision = createHash('sha256').update(JSON.stringify([megaConfigRevision(config), Object.entries(runtime).map(([id, state]) => [id, state.enabled]), storeOn, apiOn])).digest('hex')
-  const key = section + (locale === 'en' ? '/en' : '/fa')
+  const key = [section, locale, menuLocale].join('/')
   const hit = cache.get(key)
   if (hit && hit.revision === revision && Date.now() - hit.at < CACHE_MS) return hit.bar
   const on = config.enabled && config.sections[section].enabled && await isModuleEnabled('mega-menu') && await ENABLED[section]().catch(() => false)
-  const built = on ? await buildSectionBar(section, config.sections[section], locale) : null
-  const bar = built && locale === 'en' ? englishBar(built) : built
+  const built = on ? await buildSectionBar(section, config.sections[section], locale, menuLocale) : null
+  const bar = built && localizedCategoryBar(locale === 'en' ? englishBar(built) : built, config.sections[section].nodeOverrides, menuLocale)
   cache.set(key, { at: Date.now(), revision, bar })
   return bar
+}
+
+export async function getCategoryDraftLinks(section: MegaSection, config: MegaMenuConfig) {
+  const cfg = config.sections[section]
+  if (!config.enabled || !cfg.enabled || !await isModuleEnabled('mega-menu') || !await ENABLED[section]()) return []
+  // Use the same public category source as the panel, with its featured-content reads disabled.
+  const { categoryCatalog = [] } = await buildSectionBar(section, { ...cfg, features: 0 })
+  return categoryDraftLinks(categoryCatalog, cfg)
 }
 
 /** Admin view: every section with its settings and a live preview. */

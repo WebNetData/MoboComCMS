@@ -18,6 +18,7 @@ import { storeSalesReport } from '@/modules/store/server/reports'
 import { orderContributionReport } from '@/modules/store/server/order-contribution'
 import { readProductMarginFilter } from '@/modules/store/domain/product-margin-filter'
 import { productMarginCsv } from '@/modules/store/server/sales-ledger-report'
+import { storePeriodProfit } from '@/modules/store/server/period-profit'
 import { FormsError } from '@/modules/forms/domain/forms'
 import { linkRepairOrder, repairForInvoice } from '@/modules/forms/server/repair-invoice'
 
@@ -70,6 +71,9 @@ export async function GET_counter(req: NextRequest) {
       if (params.get('report') === 'product-csv') return new Response(productMarginCsv(result.products), { headers: {
         'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="store-product-margin.csv"', 'cache-control': 'private, no-store',
       } })
+      if (await requirePerm(req, 'finance.manage')) {
+        return reply({ ...result, periodProfit: await storePeriodProfit(new Date(result.since), new Date(result.until)) })
+      }
       return reply(result)
     }
     if(params.has('registers'))return reply({sessions:await registerSessions(guard.admin.id)})

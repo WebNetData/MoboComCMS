@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams
   const paged = ['q', 'timing', 'channel', 'kind', 'page'].some((key) => params.has(key))
   const now = new Date()
-  const where: Prisma.PromotionWhereInput = {}
+  const where: Prisma.PromotionWhereInput = { clubPrizeEntryId: null }
   const q = promotionCode(params.get('q')).slice(0, 32).replace(/[\\%_]/g, '\\$&')
   if (q) where.code = { contains: q, mode: 'insensitive' }
   const channel = params.get('channel')
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
     const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
     const rows = await tx.promotion.findMany({ where, orderBy, skip: (page - 1) * size, take: size })
     return { rows, pagination: { total, page, pages } }
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }) : db.promotion.findMany({ orderBy, take: 300 }).then(rows => ({ rows, pagination: {} }))
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }) : db.promotion.findMany({ where: { clubPrizeEntryId: null }, orderBy, take: 300 }).then(rows => ({ rows, pagination: {} }))
   const [report, plans, vipPlans] = await Promise.all([
     list,
     db.plan.findMany({ select: { id: true, name: true, nameEn: true }, orderBy: { sort: 'asc' } }),
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
   ])
   return ok({
     vipPlans, plans, ...report.pagination,
-    promotions: report.rows.map(({ amountMinor, minSubtotalMinor, ...row }) => ({
+    promotions: report.rows.map(({ amountMinor, minSubtotalMinor, recipientUserId: _recipientUserId, automationIssueKey: _automationIssueKey, ...row }) => ({
       ...row,
       value: row.kind === 'PERCENT' ? row.percentBps / 100 : legacyNumber(amountMinor, row.currency),
       minSubtotal: legacyNumber(minSubtotalMinor, row.currency),
@@ -102,9 +102,11 @@ export async function PATCH(req: NextRequest) {
   const id = Number(body?.id)
   if (!Number.isSafeInteger(id) || id <= 0) return err('invalid promotion id')
   const existing = await db.promotion.findUnique({ where: { id } })
-  if (!existing) return err('not found', 404)
+  if (!existing || existing.clubPrizeEntryId != null) return err('not found', 404)
   let input: ReturnType<typeof parseInput>
   try { input = parseInput(body, existing.salesChannel) } catch { return err('invalid promotion') }
+  if (input.active && existing.automationIssueKey && existing.recipientUserId === null)
+    return err('گیرندهٔ کد شخصی قبلی مشخص نیست؛ برای کاربر کد تازه صادر کنید', 409)
   if (input.maxUses > 0 && input.maxUses < existing.reservedCount) return err('limit is below existing reservations')
   if (input.code !== existing.code && await db.promotion.findUnique({ where: { code: input.code } })) return err('code already exists', 409)
   if (input.planId && !await db.plan.findUnique({ where: { id: input.planId } })) return err('plan not found', 404)

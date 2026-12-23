@@ -171,14 +171,25 @@ async function brand() {
 }
 
 /** Email copy of a customer notification, delivered by its queued channel job. */
-export async function notifyUserEmail(event: { userId: number; kind: string; titleFa: string; bodyFa?: string; href: string }): Promise<boolean | null> {
+export async function notifyUserEmail(
+  event: { userId: number; kind: string; titleFa: string; bodyFa?: string; href: string },
+  copy: { locale: 'fa' | 'en'; title: string; body?: string } = { locale: 'fa', title: event.titleFa, body: event.bodyFa },
+): Promise<boolean | null> {
   const settings = await getSmtp()
   if (!settings.enabled || !settings.notifyUsers || settings.events[event.kind] === false || !EMAIL_EVENTS.some((item) => item.id === event.kind)) return null
   const user = await db.user.findUnique({ where: { id: event.userId }, select: { email: true, name: true, status: true, emailAlerts: true } })
   if (!user || user.status !== 'ACTIVE' || !user.emailAlerts || !deliverableEmail(user.email)) return null
   if (!await (await import('@/modules/notifications/server/preferences')).isNotificationChannelEnabled(event.userId, event.kind, 'email')) return null
   const { brand: name, site } = await brand()
-  const email = notificationEmail({ brand: name, site, name: user.name || 'کاربر', title: event.titleFa, body: event.bodyFa, href: event.href })
+  const email = notificationEmail({
+    brand: name,
+    site,
+    name: user.name || (copy.locale === 'en' ? '' : 'کاربر'),
+    locale: copy.locale,
+    title: copy.title,
+    body: copy.body,
+    href: event.href,
+  })
   const result = await sendMail({ to: user.email, subject: email.subject, text: email.text, html: email.html, source: `notify:${event.kind}`.slice(0, 40), headers: { 'List-Unsubscribe': `<${email.settings}>` } })
   if (!result.ok) logEvent('warn', 'mail.user_event_failed', { kind: event.kind, error: result.error })
   return result.ok

@@ -81,12 +81,26 @@ export const driverMeta = (driver: string) => HOSTING_DRIVERS.find((item) => ite
 export const cycleMeta = (cycle: string) => HOSTING_CYCLES.find((item) => item.id === cycle)
 export const kindsOf = (group: HostingGroup) => HOSTING_KINDS.filter((item) => item.group === group).map((item) => item.id)
 
+export function hostingOfferPath(group: HostingGroup, slug: string): string {
+  const plan = encodeURIComponent(slug)
+  return `/${group}?plan=${plan}#plan-${plan}`
+}
+
 /** Cycles a kind may be priced in: hourly only for cloud kinds, every fixed term for all. */
 export function cyclesFor(kind: string): HostingCycle[] {
   return HOSTING_CYCLES.filter((cycle) => cycle.id !== 'HOURLY' || kindMeta(kind)?.hourly).map((cycle) => cycle.id)
 }
 
 export type PriceLine = { cycle: string; amountMinor: bigint; setupMinor: bigint; currency: string }
+
+export function publicHostingPrices<T extends Pick<PriceLine, 'cycle' | 'currency'>>(product: {
+  kind: string; currency: string; prices: readonly T[]
+}): T[] {
+  const allowed: readonly string[] = cyclesFor(product.kind)
+  return product.prices
+    .filter(price => price.currency === product.currency && allowed.includes(price.cycle))
+    .sort((a, b) => allowed.indexOf(a.cycle) - allowed.indexOf(b.cycle))
+}
 
 /** The price of one month in this cycle, for comparing terms. Hourly is 730 hours. */
 export function monthlyEquivalent(price: Pick<PriceLine, 'cycle' | 'amountMinor'>): bigint {

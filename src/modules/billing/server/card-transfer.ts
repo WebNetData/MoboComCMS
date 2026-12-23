@@ -106,6 +106,32 @@ export function setBankAccountSms(id: number, enabled: boolean, audit: Pick<Admi
   })
 }
 
+export function setBankAccountRotation(id: number, enabled: boolean, revision: Date, audit: Pick<AdminAuditInput, 'req' | 'actor'>) {
+  return payTransaction(async tx => {
+    const available = { id, archivedAt: null, removedAt: null }
+    const automaticRoutingPaused = !enabled
+    const changed = await tx.bankAccount.updateMany({
+      where: { ...available, updatedAt: revision, automaticRoutingPaused: enabled },
+      data: { automaticRoutingPaused },
+    })
+    if (!changed.count) {
+      const current = await tx.bankAccount.findFirst({
+        where: available, select: { updatedAt: true, automaticRoutingPaused: true },
+      })
+      if (!current) throw new TransferError('حساب در فهرست دریافت پیدا نشد', 404)
+      if (+current.updatedAt !== +revision || current.automaticRoutingPaused !== automaticRoutingPaused)
+        throw new TransferError('حساب تغییر کرده است. آخرین نسخه را باز کنید.', 409, 'PAY_BANK_ACCOUNT_STALE')
+      return { id, automaticRoutingPaused }
+    }
+
+    await auditAdminStrict({
+      ...audit, action: 'bank_account.automatic_rotation', targetType: 'BankAccount', targetId: id,
+      metadata: { enabled },
+    }, tx)
+    return { id, automaticRoutingPaused }
+  })
+}
+
 export function retireBankAccount(id: number, audit?: Pick<AdminAuditInput, 'req' | 'actor'>, mode: BankRemoval | boolean = 'legacy') {
   const action = typeof mode === 'boolean' ? mode ? 'retire' : 'legacy' : mode
   return payTransaction(tx => retireBankAccountInTransaction(tx, id, action, audit))

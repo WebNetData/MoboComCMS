@@ -39,8 +39,8 @@ import { AnimatedWords, BeforeAfter, VideoBox } from '@/components/content/build
 import ComponentScript from '@/components/content/builder/ComponentScript'
 import PointerEffects from '@/components/content/builder/PointerEffects'
 import { componentCss, componentScript, componentValues, renderComponentHtml, type ComponentDef } from '@/modules/site/domain/components'
-import { componentsForRender } from '@/modules/site/server/components'
-import { getPackageComponents, sanitizePackageComponent } from '@/modules/packages/server/components'
+import { componentRegistry } from '@/modules/site/server/components'
+import { sanitizePackageComponent } from '@/modules/packages/server/components'
 import { getSiteConfig } from '@/modules/site/config/store'
 
 export type BuilderLocale = 'fa' | 'en'
@@ -673,7 +673,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const widgets = collectWidgets(doc, templates)
   const [components, brand] = widgets.some((widget) => widget.type === 'component')
     ? await Promise.all([
-      Promise.all([componentsForRender(), getPackageComponents(locale).catch(() => [])]).then(([own, fromPackages]) => new Map([...fromPackages.map((c) => [c.id, c] as const), ...own])),
+      componentRegistry(locale).then(registry => registry.components),
       getSiteConfig().then((site) => site.brand).catch(() => ''),
     ])
     : [undefined, undefined]

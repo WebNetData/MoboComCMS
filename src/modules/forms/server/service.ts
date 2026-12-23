@@ -1,4 +1,5 @@
 import { assertFormsAvailable, formsAvailable } from '@/modules/forms/server/availability'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -16,6 +17,9 @@ import {
 import { minorToNumber } from '@/shared/money'
 import { FORM_CURRENCY, billFor, sealSecrets } from '@/modules/forms/server/paid'
 import { mergeTags, pickConfirmation, scoreOf } from '@/modules/forms/domain/advanced'
+import { formTranslationPrefix } from '@/modules/forms/domain/localization'
+import { formValidationText } from '@/modules/forms/domain/validation-copy'
+import { submittedFormCopy, translatedConfirmation } from '@/modules/forms/server/localization'
 import { assertHandlersCanWork, bookSlots, sendFormNotifications } from '@/modules/forms/server/advanced'
 import { queueFormWebhooks, webhookAnswers } from '@/modules/forms/server/webhooks'
 
@@ -51,6 +55,7 @@ export async function saveForm(input: unknown) {
       await assertFormsAvailable(tx)
       return form.id ? tx.siteForm.update({ where: { id: form.id }, data }) : tx.siteForm.create({ data })
     })
+    await (await import('@/modules/search/server/search')).reindexItem({ type: 'form', id: row.id })
     return parseForm(row)
   } catch (error) {
     const code = (error as { code?: string }).code
@@ -80,8 +85,10 @@ export async function deleteForm(id: number) {
     if (await tx.repairEstimate.count({ where: { submission: { formId: id } } })) throw new FormsError('این فرم سابقهٔ برآورد و رضایت مشتری دارد؛ آن را بایگانی یا غیرفعال کنید', 409)
     const files = await tx.formUpload.findMany({ where: { formId: id }, select: { id: true } })
     await tx.siteForm.deleteMany({ where: { id } })
+    await tx.setting.deleteMany({ where: { key: { startsWith: formTranslationPrefix(id) } } })
     return files
   })
+  await (await import('@/modules/search/server/search')).reindexItem({ type: 'form', id })
   await removeFiles(uploads.map((u) => u.id))
 }
 
@@ -169,20 +176,22 @@ const ipHash = (ip: string) => createHash('sha256').update(`${authSecret()}:form
 
 export interface Submitter { userId: number | null; ip: string }
 
-export async function submitForm(slug: string, input: { values: unknown; website?: unknown }, who: Submitter) {
+export async function submitForm(slug: string, input: { values: unknown; website?: unknown; locale?: TranslationLocale }, who: Submitter) {
   await assertFormsAvailable()
   const found = await publicFormBySlug(slug)
   if (!found) throw new FormsError('فرم در دسترس نیست', 404)
   const { form, state } = found
   const settings = form.settings!
+  const copy = await submittedFormCopy(form, input.locale)
   // A filled honeypot is a robot; it is told everything went well and nothing is stored.
-  if (input.website) return { message: form.successText, redirect: '' }
-  if (state !== 'open') throw new FormsError(settings.closedMessage || (state === 'soon' ? 'این فرم هنوز باز نشده است' : state === 'full' ? 'ظرفیت این فرم تکمیل شده است' : 'مهلت این فرم تمام شده است'), 403)
+  if (input.website) return { message: translatedConfirmation(copy, form.successText), redirect: '' }
+  if (state !== 'open') throw new FormsError(copy?.closed || settings.closedMessage || (state === 'soon' ? 'این فرم هنوز باز نشده است' : state === 'full' ? 'ظرفیت این فرم تکمیل شده است' : 'مهلت این فرم تمام شده است'), 403)
   if (settings.requireLogin && !who.userId) throw new FormsError('برای ارسال این فرم ابتدا وارد حساب خود شوید', 401)
   if (settings.oncePerUser && who.userId && await db.formSubmission.findFirst({ where: { formId: form.id!, userId: who.userId, status: { not: 'SPAM' } }, select: { id: true } })) throw new FormsError('شما قبلاً این فرم را ارسال کرده‌اید', 409)
   if (!rateLimitHit(`form-day:${form.id}:${who.ip}`, 40, 24 * 3_600_000).ok) throw new FormsError('کمی بعد دوباره تلاش کنید', 429)
 
-  const { values, errors } = checkSubmission(form.fields, input.values)
+  const validation = formValidationText(copy, copy ? input.locale : undefined)
+  const { values, errors } = checkSubmission(form.fields, input.values, validation)
   const shown = visibleFields(form.fields, values).filter((f) => !CONTENT_TYPES.includes(f.type))
   const firstBad = form.fields.find((f) => errors[f.id])
   if (firstBad) throw new FormsError(errors[firstBad.id])
@@ -191,7 +200,7 @@ export async function submitForm(slug: string, input: { values: unknown; website
   const fileIds = shown.filter((f) => f.type === 'file' || f.type === 'signature').flatMap((f) => (values[f.id] as string[]) || [])
   if (fileIds.length) {
     const owned = await db.formUpload.count({ where: { id: { in: fileIds }, formId: form.id!, submissionId: null } })
-    if (owned !== fileIds.length) throw new FormsError('فایل بارگذاری‌شده معتبر نیست؛ دوباره بارگذاری کنید')
+    if (owned !== fileIds.length) throw new FormsError(validation('fileExpired'))
   }
 
   // A password is stored encrypted, apart from the readable answers.
@@ -221,8 +230,8 @@ export async function submitForm(slug: string, input: { values: unknown; website
     }
   }
   const context = { formTitle: form.title, entryId: submission.id, answers, total: bill?.total, score: score || undefined }
-  const confirmation = pickConfirmation(settings, form.successText, values)
-  const message = mergeTags(confirmation.message, context)
+  const confirmation = pickConfirmation(settings, form.successText, values, (template, match) => translatedConfirmation(copy, template, match))
+  const message = mergeTags(confirmation.message, { ...context, formTitle: copy?.title || context.formTitle })
   const quiz = score && settings.quiz.showResult ? { score: score.score, max: score.max, passed: settings.quiz.passScore > 0 ? score.score >= settings.quiz.passScore : null } : undefined
   if (bill && !spam) void emitFormEvent('form.submitted', form, submission.id, who.userId, bill.total)
   // Staff hear about a paid form once it is paid (the fulfilment step tells them).
@@ -239,13 +248,26 @@ export async function submitForm(slug: string, input: { values: unknown; website
 async function notify(form: FormDefinition, submissionId: number, answers: StoredAnswer[], userId: number | null) {
   if (!await formsAvailable()) return
   const settings = form.settings!
-  const lines = answers.map((a) => `${a.label}: ${Array.isArray(a.value) ? (a.type === 'file' ? `${a.value.length} فایل` : a.value.join('، ')) : typeof a.value === 'boolean' ? (a.value ? 'بله' : 'خیر') : a.value || '—'}`)
+  const answerLine = ({ label, type, value }: StoredAnswer, locale: 'fa' | 'en') => {
+    const fa = locale === 'fa'
+    if (Array.isArray(value)) {
+      if (type !== 'file') return `${label}: ${value.join(fa ? '، ' : ', ')}`
+      const unit = fa ? 'فایل' : value.length === 1 ? 'file' : 'files'
+      return `${label}: ${value.length} ${unit}`
+    }
+    if (typeof value === 'boolean') return `${label}: ${value ? (fa ? 'بله' : 'Yes') : (fa ? 'خیر' : 'No')}`
+    return `${label}: ${value || '—'}`
+  }
+  const lines = answers.map(answer => answerLine(answer, 'fa'))
   if (settings.notifyInbox) {
     // Its named handlers, or else the managers; never every account of the admin area.
     const admins = (await (await import('@/modules/forms/server/advanced')).formRecipients(settings.handlers)).slice(0, 50).map((id) => ({ id }))
+    const englishSummary = [`Submission #${submissionId}`, ...answers.slice(0, 3).map(answer => answerLine(answer, 'en'))]
     await Promise.all(admins.map((admin) => createInboxEvent({
-      userId: admin.id, kind: 'FORM', dedupeKey: `form:${submissionId}:${admin.id}`, titleFa: `پاسخ تازه در «${form.title}»`, titleEn: 'New form submission',
-      bodyFa: lines.slice(0, 3).join(' · ').slice(0, 300), bodyEn: '', href: `/admin/forms?form=${form.id}&tab=inbox`,
+      userId: admin.id, kind: 'FORM', dedupeKey: `form:${submissionId}:${admin.id}`,
+      titleFa: `پاسخ تازه در «${form.title}»`, titleEn: `New submission for “${form.title}”`,
+      bodyFa: lines.slice(0, 3).join(' · ').slice(0, 300), bodyEn: englishSummary.join(' · ').slice(0, 300),
+      href: `/admin/forms?form=${form.id}&tab=inbox`,
     }).catch(() => undefined)))
   }
   const subject = `پاسخ تازه در «${form.title}»`

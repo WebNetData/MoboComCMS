@@ -4,7 +4,7 @@ import Link from '@/platform/routing/Link'
 import { usePathname } from '@/platform/routing/navigation'
 import { localizeMenu, flattenMenu, ThemeNavigationBranch, ThemeNavigationIcon, type PublicMenuLink } from '@/themes/sdk/client'
 import { useEffect, useMemo, useState } from 'react'
-import { ThemeWordmark, ThemeLangControls, ThemePluginOutlet, ThemeTrustSeals, useThemeI18n, useThemeSession, useThemeSite } from '@/themes/sdk/client'
+import { ThemeWordmark, ThemeLangControls, ThemePluginOutlet, ThemeTrustSeals, useThemeI18n, useThemeMenuLocale, useThemeSession, useThemeSite } from '@/themes/sdk/client'
 import type { ThemeClientModule, ThemeFooterProps, ThemeHeaderProps } from '@/themes/types'
 import CleanIcon from './icons'
 
@@ -24,14 +24,15 @@ function Brand() {
 function CleanHeader({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
   const { data: session } = useThemeSession()
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const site = useThemeSite()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const L = (fa: string, en: string) => site.copy?.[en]?.[locale] || (locale === 'fa' ? fa : en)
   const links = useMemo(() => {
-    const items: PublicMenuLink[] = [...localizeMenu(site.navigation, locale), ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: locale === 'fa' ? page.title : page.titleEn || page.title }))]
+    const items: PublicMenuLink[] = [...localizeMenu(site.navigation, menuLocale), ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: locale === 'fa' ? page.title : page.titleEn || page.title }))]
     return items.filter((item, index) => !!item.id || items.findIndex(other => other.href === item.href) === index)
-  }, [locale, navPages, site.navigation])
+  }, [locale, menuLocale, navPages, site.navigation])
   const isOn = (href: string) => !href.includes('#') && (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`))
   useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => {
@@ -66,16 +67,17 @@ function CleanHeader({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
 
 function CleanFooter({ navPages }: ThemeFooterProps) {
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const site = useThemeSite()
   const L = (fa: string, en: string) => site.copy?.[en]?.[locale] || (locale === 'fa' ? fa : en)
-  const account: PublicMenuLink[] = (site.footerAccount ? flattenMenu(localizeMenu(site.footerAccount, locale)) : [{ href: '/dashboard', label: L('اشتراک‌های من', 'My subscriptions') }, { href: '/dashboard/wallet', label: L('کیف پول', 'Wallet') }, { href: '/dashboard/tickets', label: L('پشتیبانی', 'Support') }, { href: '/miniapp', label: L('نسخه مینی‌اپ', 'Mini app view') }])
+  const account: PublicMenuLink[] = (site.footerAccount ? flattenMenu(localizeMenu(site.footerAccount, menuLocale)) : [{ href: '/dashboard', label: L('اشتراک‌های من', 'My subscriptions') }, { href: '/dashboard/wallet', label: L('کیف پول', 'Wallet') }, { href: '/dashboard/tickets', label: L('پشتیبانی', 'Support') }, { href: '/miniapp', label: L('نسخه مینی‌اپ', 'Mini app view') }])
   return <>
     <ThemePluginOutlet slot="site.before-footer" site={site} locale={locale}/>
     <footer className="site-footer cl-footer">
       <div className="cl-container cl-footer-grid">
         <div className="cl-footer-brand"><Brand/><p>{tx(site.copyright, locale)}</p></div>
-        <nav aria-label={L('کشف کنید', 'Explore')}><h3>{L('کشف کنید', 'Explore')}</h3>{flattenMenu(localizeMenu(site.footerExplore ?? site.navigation, locale)).map((item, index) => <Link key={item.id || item.href + index} href={item.href}><ThemeNavigationIcon name={item.icon}/>{item.label}</Link>)}</nav>
-        <nav aria-label={L('منابع', 'Resources')}><h3>{L('منابع', 'Resources')}</h3>{flattenMenu(localizeMenu(site.footer, locale)).map((item, index) => <Link key={item.id || item.href + index} href={item.href}><ThemeNavigationIcon name={item.icon}/>{item.label}</Link>)}{navPages?.map(page => <Link key={page.slug} href={`/p/${page.slug}`}>{locale === 'fa' ? page.title : page.titleEn || page.title}</Link>)}</nav>
+        <nav aria-label={L('کشف کنید', 'Explore')}><h3>{L('کشف کنید', 'Explore')}</h3>{flattenMenu(localizeMenu(site.footerExplore ?? site.navigation, menuLocale)).map((item, index) => <Link key={item.id || item.href + index} href={item.href}><ThemeNavigationIcon name={item.icon}/>{item.label}</Link>)}</nav>
+        <nav aria-label={L('منابع', 'Resources')}><h3>{L('منابع', 'Resources')}</h3>{flattenMenu(localizeMenu(site.footer, menuLocale)).map((item, index) => <Link key={item.id || item.href + index} href={item.href}><ThemeNavigationIcon name={item.icon}/>{item.label}</Link>)}{navPages?.map(page => <Link key={page.slug} href={`/p/${page.slug}`}>{locale === 'fa' ? page.title : page.titleEn || page.title}</Link>)}</nav>
         <nav aria-label={L('حساب شما', 'Your account')}><h3>{L('حساب شما', 'Your account')}</h3>{account.map((item, index) => <Link key={item.id || item.href + index} href={item.href}><ThemeNavigationIcon name={item.icon}/>{item.label}</Link>)}</nav>
       </div>
       <div className="cl-container"><ThemeTrustSeals /></div>

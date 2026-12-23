@@ -11,7 +11,7 @@ import { invoicePaidEvent } from '@/modules/notifications/server/inbox'
 
 export const INVOICE_STATUSES = ['DRAFT', 'UNPAID', 'PAID', 'VOID', 'REFUNDED'] as const
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
-export const EXPENSE_CATEGORIES = ['SERVER', 'MARKETING', 'SALARY', 'PAYMENT_FEE', 'OTHER'] as const
+export { EXPENSE_CATEGORIES } from '@/modules/billing/domain/expense-category'
 
 export function invoiceTotalMinor(subtotalMinor: bigint, discountMinor = 0n, taxMinor = 0n) {
   const result = subtotalMinor - discountMinor + taxMinor

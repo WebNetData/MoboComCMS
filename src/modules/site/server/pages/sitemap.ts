@@ -1,11 +1,14 @@
 import { toPublicPath, contentPath } from '@/platform/routing/aliases'
 import { loadRouteAliases, publicRouteAliases } from '@/modules/site/server/routes'
-import { listLocalizedPublications } from '@/modules/content/server/translations/public'
+import { listLocalizedPublications, publishedIndexes } from '@/modules/content/server/translations/public'
 import { publicationAlternates, translatedLocales } from '@/modules/content/domain/publication-locales'
 import type { MetadataRoute } from 'next'
+import { headers } from 'next/headers'
+import { cloudRequestOrigin, publicCloudCanonicalUrls } from '@/modules/site/server/cloud-urls'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
 import { listPublishedSections } from '@/modules/site/server/theme-templates'
+import { BUILTIN_SECTIONS } from '@/modules/site/domain/theme-templates'
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { pathDisabled } from '@/platform/extensions/contracts'
 import { loadMaintenance, maintenanceBases, closedSectionPlugins } from '@/modules/site/server/maintenance'
@@ -15,21 +18,29 @@ import { livePostWhere } from '@/modules/journal/domain/journal'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 import { entitySitemap, forumSitemap } from '@/modules/seo/server/sitemap-entities'
 import { publicCelebrities } from '@/modules/celebrities/server/celebrities'
+import type { SitemapDirectorySection } from '@/modules/seo/domain/edition-audit'
+import type { ItemType } from '@/modules/content/domain/items'
+import { originalFormSitemapRows } from '@/modules/forms/server/localization-sitemap'
+import { businessSitemapRows } from '@/modules/businesses/server/businesses'
 
+type SitemapSource = MetadataRoute.Sitemap[number] & { section?: 'page' | 'form' | ItemType | SitemapDirectorySection }
 
-/** Static storefront routes + every published CMS document. */
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+export async function publicSitemapSources() {
   await loadRouteAliases()
   const musicUrls = new Map<string, string>()
   const settings = await getSettings().catch(() => null)
   const base = (settings?.siteUrl || process.env.NEXTAUTH_URL || 'http://localhost:3000').replace(/\/+$/, '')
   const now = new Date()
 
-  const entries: MetadataRoute.Sitemap = [
-    { url: `${base}/`, lastModified: now, changeFrequency: 'daily', priority: 1 },
+  const entries: SitemapSource[] = [
+    { url: `${base}/`, section: 'site-index', lastModified: now, changeFrequency: 'daily', priority: 1 },
     { url: `${base}/plans`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    ...(settings?.storeEnabled === 'true' ? [{ url: `${base}/products`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.8 }] : []),
-    { url: `${base}/blog`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
+    ...(settings?.storeEnabled === 'true' ? [{ url: `${base}/products`, section: 'section-directory' as const, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.8 }] : []),
+    { url: `${base}/blog`, section: 'magazine-index', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${base}/vip`, section: 'membership-index', lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${base}/forum`, section: 'section-directory', lastModified: now, changeFrequency: 'hourly', priority: 0.7 },
+    { url: `${base}/businesses`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.7 },
+    { url: `${base}/pay`, section: 'public-service', changeFrequency: 'weekly', priority: 0.7 },
   ]
 
   try {
@@ -41,17 +52,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db.productCategory.findMany({ select: { slug: true } }),
     ])
 
-    for (const p of pages) entries.push({ url: `${base}/p/${p.slug}`, lastModified: p.updatedAt, changeFrequency: 'monthly', priority: 0.6 })
-    for (const p of posts) entries.push({ url: `${base}/blog/${p.slug}`, lastModified: p.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
-    if (settings?.storeEnabled === 'true') for (const p of products) entries.push({ url: `${base}/products/${p.slug}`, lastModified: p.updatedAt, changeFrequency: 'weekly', priority: 0.6 })
+    for (const p of pages) entries.push({ url: `${base}/p/${p.slug}`, section: 'page', lastModified: p.updatedAt, changeFrequency: 'monthly', priority: 0.6 })
+    for (const p of posts) entries.push({ url: `${base}/blog/${p.slug}`, section: 'post', lastModified: p.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
+    if (settings?.storeEnabled === 'true') for (const p of products) entries.push({ url: `${base}/products/${p.slug}`, section: 'product', lastModified: p.updatedAt, changeFrequency: 'weekly', priority: 0.6 })
     for (const c of postCats) entries.push({ url: `${base}/blog?category=${c.slug}`, changeFrequency: 'weekly', priority: 0.4 })
-    for (const section of await listPublishedSections()) entries.push({ url: `${base}/${section.placement.slug}`, lastModified: new Date(section.updatedAt || now), changeFrequency: 'daily', priority: 0.7 })
+    for (const page of await listPublishedSections()) {
+      const { slug } = page.placement
+      entries.push({
+        url: `${base}/${slug}`, section: BUILTIN_SECTIONS.has(slug) ? undefined : 'studio-section',
+        lastModified: new Date(page.updatedAt || now), changeFrequency: 'daily', priority: 0.7,
+      })
+    }
     if (settings?.storeEnabled === 'true') for (const c of productCats) entries.push({ url: `${base}/products?category=${c.slug}`, changeFrequency: 'weekly', priority: 0.4 })
   } catch {
     // a sitemap must never fail the build/deploy — static routes are enough
   }
 
-  // Music, film & series, games and VIP (filtered below when their module is off).
+  // Music, film & series and games (filtered below when their module is off).
   try {
     const live = { status: 'PUBLISHED', publishedAt: { lte: now }, audienceGroups: '' }
     const [tracks, albums, artists, titles, games, people] = await Promise.all([
@@ -63,24 +80,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       publicCelebrities(now),
     ])
     entries.push(
-      { url: `${base}/music`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
-      { url: `${base}/cinema`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
-      { url: `${base}/games`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
-      { url: `${base}/games/calendar`, lastModified: now, changeFrequency: 'daily', priority: 0.6 },
-      { url: `${base}/games/top`, lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
-      { url: `${base}/games/franchises`, lastModified: now, changeFrequency: 'weekly', priority: 0.5 },
-      { url: `${base}/vip`, lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
+      { url: `${base}/music`, section: 'media-home', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
+      { url: `${base}/cinema`, section: 'media-home', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
+      { url: `${base}/games`, section: 'media-home', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
+      { url: `${base}/games/calendar`, section: 'section-directory', lastModified: now, changeFrequency: 'daily', priority: 0.6 },
+      { url: `${base}/games/top`, section: 'section-directory', lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
+      { url: `${base}/games/franchises`, section: 'section-directory', lastModified: now, changeFrequency: 'weekly', priority: 0.5 },
+      ...['/music/albums', '/music/browse', '/music/playlists', '/cinema/browse', '/games/browse', '/software/browse'].map(path => ({
+        url: base + path, section: 'section-directory' as const, changeFrequency: 'daily' as const, priority: 0.6,
+      })),
     )
     for (const row of tracks) musicUrls.set('/music/track/' + encodeURIComponent(row.slug), contentPath('track', row.slug, { artist: row.artist.slug }))
     for (const row of albums) musicUrls.set('/music/album/' + encodeURIComponent(row.slug), contentPath('album', row.slug, { artist: row.artist.slug }))
-    for (const row of tracks) entries.push({ url: `${base}/music/track/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'monthly', priority: 0.6 })
-    for (const row of albums) entries.push({ url: `${base}/music/album/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'monthly', priority: 0.6 })
+    for (const row of tracks) entries.push({ url: `${base}/music/track/${row.slug}`, section: 'track', lastModified: row.updatedAt, changeFrequency: 'monthly', priority: 0.6 })
+    for (const row of albums) entries.push({ url: `${base}/music/album/${row.slug}`, section: 'album', lastModified: row.updatedAt, changeFrequency: 'monthly', priority: 0.6 })
     // An artist with a person page redirects there: only the final address belongs here.
     const moved = new Set(people.map((row) => row.musicArtistId))
-    for (const row of people) entries.push({ url: `${base}/celebrities/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.5 })
-    for (const row of artists) if (!moved.has(row.id)) entries.push({ url: `${base}/music/artist/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.5 })
-    for (const row of titles) entries.push({ url: `${base}/cinema/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
-    for (const row of games) entries.push({ url: `${base}/games/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
+    for (const row of people) entries.push({ url: `${base}/celebrities/${row.slug}`, section: 'person', lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.5 })
+    for (const row of artists) if (!moved.has(row.id)) entries.push({ url: `${base}/music/artist/${row.slug}`, section: 'artist', lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.5 })
+    for (const row of titles) entries.push({ url: `${base}/cinema/${row.slug}`, section: 'title', lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
+    for (const row of games) entries.push({ url: `${base}/games/${row.slug}`, section: 'game', lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
     const franchises = await db.gameFranchise.findMany({ where: { games: { some: live } }, select: { slug: true, updatedAt: true }, take: 2000 })
     for (const row of franchises) entries.push({ url: `${base}/games/franchise/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'monthly', priority: 0.5 })
   } catch {
@@ -95,46 +114,75 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       forumSitemap().catch(() => []),
       entitySitemap(now).catch(() => []),
     ])
-    entries.push({ url: `${base}/software`, lastModified: now, changeFrequency: 'daily', priority: 0.8 }, { url: `${base}/forum`, lastModified: now, changeFrequency: 'hourly', priority: 0.7 })
-    for (const row of software) entries.push({ url: `${base}/software/${row.slug}`, lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
-    for (const row of [...forum, ...entities]) entries.push({ url: `${base}${row.path}`, ...(row.lastModified ? { lastModified: row.lastModified } : {}), changeFrequency: row.changeFrequency, priority: row.priority })
-    entries.push({ url: `${base}/cinema/calendar`, lastModified: now, changeFrequency: 'daily', priority: 0.5 })
+    entries.push({ url: `${base}/software`, section: 'media-home', lastModified: now, changeFrequency: 'daily', priority: 0.8 })
+    entries.push({ url: `${base}/software/releases`, section: 'section-directory', changeFrequency: 'daily', priority: 0.6 })
+    for (const row of software) entries.push({ url: `${base}/software/${row.slug}`, section: 'software', lastModified: row.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
+    for (const row of [...forum, ...entities]) entries.push({ url: `${base}${row.path}`, section: row.section, ...(row.lastModified ? { lastModified: row.lastModified } : {}), changeFrequency: row.changeFrequency, priority: row.priority })
+    entries.push({ url: `${base}/cinema/calendar`, section: 'section-directory', lastModified: now, changeFrequency: 'daily', priority: 0.5 })
   } catch {
     // tables may not be migrated yet
   }
 
   try {
     const templates = await db.promptTemplate.findMany({ where: { status: 'PUBLISHED', publishedAt: { lte: now }, audienceGroups: '' }, select: { slug: true, updatedAt: true }, take: 5000 })
-    entries.push({ url: base + '/prompts', changeFrequency: 'weekly', priority: 0.7 }, { url: base + '/prompts/library', changeFrequency: 'weekly', priority: 0.6 })
-    for (const template of templates) entries.push({ url: base + '/prompts/templates/' + template.slug, lastModified: template.updatedAt, changeFrequency: 'monthly', priority: 0.5 })
+    entries.push({ url: base + '/prompts', section: 'public-service', changeFrequency: 'weekly', priority: 0.7 }, { url: base + '/prompts/library', section: 'section-directory', changeFrequency: 'weekly', priority: 0.6 })
+    for (const template of templates) entries.push({ url: base + '/prompts/templates/' + template.slug, section: 'prompt', lastModified: template.updatedAt, changeFrequency: 'monthly', priority: 0.5 })
   } catch { /* new additive table may not be migrated yet */ }
+
+  const [forms, businesses] = await Promise.all([
+    originalFormSitemapRows(5000).catch(() => []),
+    businessSitemapRows(5000).catch(() => []),
+  ])
+  for (const row of forms) entries.push({ url: base + row.path, section: 'form', lastModified: row.updatedAt, changeFrequency: 'monthly' })
+  for (const row of businesses) entries.push({ url: base + row.path, section: 'business', lastModified: row.updatedAt, changeFrequency: 'monthly' })
 
   // Disabled feature modules (journal, VPN plans, store …) leave the sitemap.
   const runtime = await getPublicExtensionRuntime().catch(() => null)
   const aliases = publicRouteAliases(await loadRouteAliases())
-  const publish = (entry: MetadataRoute.Sitemap[number]) => {
+  const publish = (entry: SitemapSource) => {
     try { const url = new URL(entry.url); return { ...entry, url: `${url.origin}${musicUrls.get(url.pathname) ? musicUrls.get(url.pathname)! + url.search : toPublicPath(url.pathname + url.search, aliases)}` } } catch { return entry }
   }
   // A section in maintenance leaves the sitemap too: its pages answer 503 until it is opened again.
   const maintenance = await loadMaintenance().catch(() => null), bases = maintenanceBases()
   const closed = await closedSectionPlugins()
+  if (!closed.has('celebrities') && (['cinema', 'music'] as const).some(id => runtime?.[id]?.enabled && !closed.has(id))) {
+    entries.push({ url: `${base}/celebrities`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.6 })
+  }
   const limitedPaths = MAINTENANCE_SECTIONS.filter(section => closed.has(section.plugin)).flatMap(section => bases[section.id])
   const open = (entry: MetadataRoute.Sitemap[number]) => { try { const path = new URL(entry.url).pathname; return !(runtime && pathDisabled(path, runtime)) && !(maintenance && pathClosed(path, maintenance, bases)) && !limitedPaths.some(base => path === base || path.startsWith(base + '/')) } catch { return false } }
-  const original = entries.filter(open).map(publish)
-  const localized = await listLocalizedPublications(undefined, undefined, 4000)
+  return { base, aliases, sources: entries.filter(open).map(publish) }
+}
+
+/** Static storefront routes + every published CMS document. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const cloudOrigin = await cloudRequestOrigin((await headers()).get('host'))
+  if (cloudOrigin) return []
+  const { base, aliases, sources } = await publicSitemapSources()
+  const origin = new URL(base).origin
+  const original = sources.map(({ section: _section, ...entry }) => entry)
+  const existing = new Set(original.map(entry => entry.url))
+  for (const url of (await publicCloudCanonicalUrls()).values()) {
+    if (new URL(url).origin === origin && !existing.has(url)) original.push({ url })
+  }
+  const [localized, magazinePaths, homePaths] = await Promise.all([listLocalizedPublications(undefined, undefined, 4000), publishedIndexes(true), publishedIndexes()])
   const pairs = new Map<string, Record<string, string>>()
   const absolute = (path: string) => new URL(path, base).href
   const blog = absolute(toPublicPath('/blog', aliases))
-  const homes: Record<string, string> = {}
-  const magazines: Record<string, string> = {}
+  const homes = Object.fromEntries(Object.entries(homePaths).map(([locale, path]) => [locale, absolute(path)]))
+  const magazines = Object.fromEntries(Object.entries(magazinePaths).map(([locale, path]) => [locale, absolute(path)]))
   for (const entry of localized) {
-    homes[entry.locale] = absolute('/' + entry.locale)
-    if (entry.kind === 'posts') magazines[entry.locale] = absolute('/' + entry.locale + '/blog')
     const key = absolute(entry.defaultPath)
     pairs.set(key, { ...pairs.get(key), [entry.locale]: absolute(entry.path) })
   }
+  const vipPath = toPublicPath('/vip', aliases)
+  const vip = original.find(entry => entry.url === absolute(vipPath))
+  const englishVip = absolute('/en' + vipPath)
+  if (vip) {
+    pairs.set(vip.url, { ...pairs.get(vip.url), en: englishVip })
+    original.push({ ...vip, url: englishVip })
+  }
   const alternatesFor = (path: string) => {
-    const canonical = absolute(path)
+    const canonical = vip && path === englishVip ? vip.url : absolute(path)
     const languages = canonical === absolute('/') || Object.values(homes).includes(canonical)
       ? publicationAlternates(absolute('/'), homes)
       : canonical === blog || Object.values(magazines).includes(canonical)
@@ -142,8 +190,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return languages ? { languages } : undefined
   }
   for (const locale of translatedLocales) {
-    if (localized.some(entry => entry.locale === locale)) original.push({ url: absolute(`/${locale}`) })
-    if (localized.some(entry => entry.locale === locale && entry.kind === 'posts')) original.push({ url: absolute(`/${locale}/blog`) })
+    if (homes[locale]) original.push({ url: homes[locale] })
+    if (magazines[locale]) original.push({ url: magazines[locale] })
   }
   return [
     ...original.map(entry => {

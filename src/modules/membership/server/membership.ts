@@ -9,6 +9,7 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { logEvent } from '@/platform/observability/logger'
 import { groupGivesVip } from '@/modules/account/server/user-groups'
 import { isLifetime, planPeriod } from '@/modules/membership/domain/plans'
+import { activeMembershipWhere } from './active-period'
 
 export type ActiveMembership = { id: number; endsAt: Date; startsAt: Date; source: string; planId: number | null }
 
@@ -16,7 +17,7 @@ export type ActiveMembership = { id: number; endsAt: Date; startsAt: Date; sourc
 export async function getActiveMembership(userId: number | null | undefined, now = new Date()): Promise<ActiveMembership | null> {
   if (!userId || !Number.isSafeInteger(userId)) return null
   const row = await db.userMembership.findFirst({
-    where: { userId, revokedAt: null, endsAt: { gt: now }, startsAt: { lte: now } },
+    where: activeMembershipWhere(userId, now),
     orderBy: { endsAt: 'desc' },
     select: { id: true, endsAt: true, startsAt: true, source: true, planId: true },
   }).catch(() => null)

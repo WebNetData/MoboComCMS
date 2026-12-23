@@ -25,11 +25,17 @@ const available = async () => (await db.setting.findUnique({ where: { key: 'pers
  * provider for its kind of item (`providers.ts`); consent, bounds, what the member already has
  * and what is shown stay here whichever provider answers.
  */
-export async function personalRecommendations(userId: number, take = 6): Promise<{ available: boolean; enabled: boolean; items: PersonalSuggestion[] }> {
+export async function personalRecommendations(userId: number, take = 6, surface: 'library' | 'home' = 'library'): Promise<{ available: boolean; enabled: boolean; items: PersonalSuggestion[] }> {
   if (!Number.isSafeInteger(userId) || userId < 1) return { available: false, enabled: false, items: [] }
   if (!await available()) return { available: false, enabled: false, items: [] }
-  const preference = await db.user.findUnique({ where: { id: userId }, select: { recommendationOptIn: true, recommendationListeningOptIn: true } })
-  if (!preference?.recommendationOptIn) return { available: true, enabled: false, items: [] }
+  const readPreference = () => db.user.findUnique({
+    where: { id: userId, status: 'ACTIVE', erasedAt: null },
+    select: { recommendationOptIn: true, recommendationListeningOptIn: true, recommendationHomeOptIn: true },
+  })
+  const preference = await readPreference()
+  if (!preference?.recommendationOptIn || (surface === 'home' && !preference.recommendationHomeOptIn)) {
+    return { available: true, enabled: false, items: [] }
+  }
   const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000)
   const useListening = preference.recommendationListeningOptIn
 
@@ -89,8 +95,10 @@ export async function personalRecommendations(userId: number, take = 6): Promise
   const order = [...ranked.values()].sort((a, b) => b.score - a.score || a.ref.id - b.ref.id).slice(0, 24)
   const cards = await itemCards(order.map((entry) => entry.ref))
   // A preference changed during calculation must close this private result too.
-  const stillEnabled = await db.user.findUnique({ where: { id: userId }, select: { recommendationOptIn: true, recommendationListeningOptIn: true } })
-  if (!stillEnabled?.recommendationOptIn) return { available: true, enabled: false, items: [] }
+  const stillEnabled = await readPreference()
+  if (!stillEnabled?.recommendationOptIn || (surface === 'home' && !stillEnabled.recommendationHomeOptIn)) {
+    return { available: true, enabled: false, items: [] }
+  }
   // Listening consent withdrawn meanwhile: nothing derived from listening is shown.
   const listeningStillOn = stillEnabled.recommendationListeningOptIn
   if (!await available()) return { available: false, enabled: false, items: [] }

@@ -1,10 +1,17 @@
 import { db } from '@/platform/database/prisma'
 import { toTrack } from '@/modules/media/server/queries'
+import { sectionClosedFor } from '@/modules/account/server/maintenance-access'
+import { userOpensSection } from '@/modules/account/server/section-access'
 
 const PAGE_SIZE = 24
 
 export class HistoryError extends Error {
   constructor(message: string, public status = 400) { super(message) }
+}
+
+export async function listeningSectionOpen(userId: number) {
+  const [open, closed] = await Promise.all([userOpensSection('music', userId), sectionClosedFor('music', userId)])
+  return open && !closed
 }
 
 export function historyTrackId(value: unknown) {
@@ -48,13 +55,31 @@ export async function listListeningHistory(userId: number, rawPage: unknown) {
   return { items: rows.map((row) => ({ track: toTrack(row.track), playCount: row.playCount, lastPlayedAt: row.lastPlayedAt, positionSeconds: row.positionSeconds, durationSeconds: row.durationSeconds, completedAt: row.completedAt })), total, page: current, pages }
 }
 
-export async function continueListening(userId: number) {
-  const rows = await db.musicListenHistory.findMany({
-    where: { userId, completedAt: null, positionSeconds: { gte: 5 }, durationSeconds: { gt: 0 }, track: { is: { album: { isNot: { audienceGroups: { not: '' } } },  status: 'PUBLISHED', publishedAt: { lte: new Date() }, audienceGroups: '' } } },
-    orderBy: { progressUpdatedAt: 'desc' }, take: 24,
-    include: { track: { include: { artist: { select: { id: true, slug: true, name: true, nameEn: true, image: true } }, album: { select: { id: true, slug: true, title: true, titleEn: true, cover: true } } } } },
-  })
-  return rows.filter((row) => row.durationSeconds - row.positionSeconds > 5).slice(0, 12).map((row) => ({ track: toTrack(row.track), positionSeconds: row.positionSeconds, durationSeconds: row.durationSeconds }))
+export async function continueListening(userId: number, limit = 12) {
+  const items: { track: ReturnType<typeof toTrack>; positionSeconds: number; durationSeconds: number }[] = []
+  const publishedAt = { lte: new Date() }
+  const take = 24
+  let after: number | undefined
+  while (items.length < limit) {
+    const rows = await db.musicListenHistory.findMany({
+      where: {
+        userId, completedAt: null, progressUpdatedAt: { not: null }, positionSeconds: { gt: 5 }, durationSeconds: { gt: 0 },
+        track: { is: { album: { isNot: { audienceGroups: { not: '' } } }, status: 'PUBLISHED', publishedAt, audienceGroups: '', audioUrl: { not: '' } } },
+      },
+      orderBy: [{ progressUpdatedAt: 'desc' }, { trackId: 'desc' }],
+      cursor: after === undefined ? undefined : { userId_trackId: { userId, trackId: after } },
+      skip: after === undefined ? 0 : 1, take,
+      include: { track: { include: { artist: { select: { id: true, slug: true, name: true, nameEn: true, image: true } }, album: { select: { id: true, slug: true, title: true, titleEn: true, cover: true } } } } },
+    })
+    for (const row of rows) {
+      if (row.durationSeconds - row.positionSeconds <= 5) continue
+      items.push({ track: toTrack(row.track), positionSeconds: row.positionSeconds, durationSeconds: row.durationSeconds })
+      if (items.length === limit) return items
+    }
+    if (rows.length < take) break
+    after = rows[rows.length - 1].trackId
+  }
+  return items
 }
 
 export async function clearListeningHistory(userId: number) {
@@ -80,18 +105,44 @@ function seconds(value: unknown) {
   return Math.floor(number)
 }
 
-export async function saveListeningProgress(userId: number, input: { trackId: unknown; position: unknown; duration: unknown; completed: unknown }) {
+function progressRevision(value: unknown) {
+  if (value === undefined || value === null) return value
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
+    const date = new Date(value)
+    if (Number.isFinite(date.getTime()) && date.toISOString() === value) return date
+  }
+  throw new HistoryError('invalid progress revision')
+}
+
+export async function saveListeningProgress(userId: number, input: { trackId: unknown; position: unknown; duration: unknown; completed: unknown; revision?: unknown }) {
   const trackId = historyTrackId(input.trackId)
   const durationSeconds = seconds(input.duration)
   const positionSeconds = seconds(input.position)
   if (!durationSeconds || positionSeconds > durationSeconds || typeof input.completed !== 'boolean') throw new HistoryError('invalid progress')
   const track = await db.musicTrack.findFirst({ where: {album: { isNot: { audienceGroups: { not: '' } } },  id: trackId, status: 'PUBLISHED', audienceGroups: '', publishedAt: { lte: new Date() }, audioUrl: { not: '' } }, select: { id: true } })
   if (!track) throw new HistoryError('track unavailable', 404)
-  const now = new Date()
+  const revision = progressRevision(input.revision)
+  const now = new Date(Math.max(Date.now(), revision ? revision.getTime() + 1 : 0))
   const progress = { positionSeconds, durationSeconds, progressUpdatedAt: now, completedAt: input.completed ? now : null }
-  await db.musicListenHistory.upsert({
-    where: { userId_trackId: { userId, trackId } },
-    create: { userId, trackId, ...progress }, update: progress,
-  })
-  return { saved: true }
+  const saved = { saved: true, progressUpdatedAt: now }
+  if (revision === undefined) {
+    await db.musicListenHistory.upsert({
+      where: { userId_trackId: { userId, trackId } },
+      create: { userId, trackId, ...progress }, update: progress,
+    })
+    return saved
+  }
+  const update = () => db.musicListenHistory.updateMany({ where: { userId, trackId, progressUpdatedAt: revision }, data: progress })
+  if ((await update()).count) return saved
+  if (revision === null) {
+    try {
+      await db.musicListenHistory.create({ data: { userId, trackId, ...progress } })
+      return saved
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'P2002') throw error
+    }
+    // A playback start can create the empty history row after the first attempt.
+    if ((await update()).count) return saved
+  }
+  throw new HistoryError('PROGRESS_CHANGED', 409)
 }

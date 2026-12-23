@@ -71,13 +71,10 @@ export async function updateJsonSetting<T>(key: string, work: (value: Record<str
   }
 }
 
-/**
- * Cluster-wide lease for background jobs: true when this process may run
- * `name` now. The expiry is stored as an ISO timestamp (which sorts as text),
- * so the conditional update is atomic on SQLite and PostgreSQL alike and only
- * one app instance wins each slot.
- */
-export async function acquireLease(name: string, ttlMs: number): Promise<boolean> {
+export type JobLeaseClaim = { key: string; expiresAt: string }
+
+/** Cluster-wide lease. A UTC ISO expiry sorts as text on SQLite and PostgreSQL. */
+export async function claimJobLease(name: string, ttlMs: number): Promise<JobLeaseClaim | null> {
   if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new RangeError('Lease duration must be positive and finite')
   const key = `lease.${name}`
   const now = new Date()
@@ -91,5 +88,18 @@ export async function acquireLease(name: string, ttlMs: number): Promise<boolean
     WHERE "Setting"."value" < ${now.toISOString()}
     RETURNING "key"
   `
-  return rows.length === 1
+  return rows.length === 1 ? { key, expiresAt: until } : null
+}
+
+export async function acquireLease(name: string, ttlMs: number): Promise<boolean> {
+  return (await claimJobLease(name, ttlMs)) !== null
+}
+
+/** Lock the winning lease row until the caller's progress transaction commits. */
+export async function lockCurrentJobLease(tx: Prisma.TransactionClient, claim: JobLeaseClaim): Promise<boolean> {
+  const { count } = await tx.setting.updateMany({
+    where: { key: claim.key, value: { equals: claim.expiresAt, gt: new Date().toISOString() } },
+    data: { value: claim.expiresAt },
+  })
+  return count === 1
 }

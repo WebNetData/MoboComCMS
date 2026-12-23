@@ -1,11 +1,29 @@
+import type { Prisma, Promotion } from '@prisma/client'
 import { discountChannelAllows, type SaleChannel } from '@/modules/promotions/domain/channels'
 import { db } from '@/platform/database/prisma'
 
 export const promotionCode = (value: unknown) => String(value || '').trim().toUpperCase()
 
-export function promotionDiscount(promotion: { salesChannel?: string; active: boolean; kind: string; percentBps: number; amountMinor: bigint; currency: string; planId: number | null; membershipPlanId?: number | null; minSubtotalMinor: bigint; maxUses: number; reservedCount: number; startsAt: Date | null; endsAt: Date | null }, item: { channel?: SaleChannel; planId: number | null; amountMinor: bigint; currency: string; membershipPlanId?: number | null }, now = new Date()) {
+export type ClubCouponScope = 'STORE' | 'MEMBERSHIP'
+
+export function promotionForMember(code: string, userId: number | null, reader: Pick<Prisma.TransactionClient, 'promotion'> = db) {
+  return reader.promotion.findUnique({ where: {
+    code,
+    AND: [
+      { OR: [{ recipientUserId: null }, ...(userId === null ? [] : [{ recipientUserId: userId }])] },
+      { OR: [{ clubPrizeEntryId: null }, ...(userId === null ? [] : [{ clubPrizeEntry: { userId, kind: 'PRIZE', points: { lt: 0 } } }])] },
+    ],
+  } })
+}
+
+const promotionAllowsUser = (promotion: { recipientUserId?: number | null }, userId?: number | null) =>
+  promotion.recipientUserId == null || promotion.recipientUserId === userId
+
+export function promotionDiscount(promotion: { recipientUserId?: number | null; salesChannel?: string; active: boolean; kind: string; percentBps: number; amountMinor: bigint; currency: string; planId: number | null; membershipPlanId?: number | null; minSubtotalMinor: bigint; maxUses: number; reservedCount: number; startsAt: Date | null; endsAt: Date | null; clubScope?: string | null }, item: { userId?: number | null; channel?: SaleChannel; planId: number | null; amountMinor: bigint; currency: string; membershipPlanId?: number | null; clubScope?: ClubCouponScope }, now = new Date()) {
+  if (!promotionAllowsUser(promotion, item.userId)) return { ok: false as const, code: 'PROMOTION_SCOPE' }
   if (!discountChannelAllows(promotion.salesChannel, item.channel || 'ONLINE')) return { ok: false as const, code: 'PROMOTION_CHANNEL' }
   if (!promotion.active || promotion.startsAt && promotion.startsAt > now || promotion.endsAt && promotion.endsAt <= now) return { ok: false as const, code: 'PROMOTION_INACTIVE' }
+  if (promotion.clubScope && promotion.clubScope !== item.clubScope) return { ok: false as const, code: 'PROMOTION_SCOPE' }
   if (promotion.planId && promotion.planId !== item.planId) return { ok: false as const, code: 'PROMOTION_SCOPE' }
   if (promotion.membershipPlanId && promotion.membershipPlanId !== item.membershipPlanId) return { ok: false as const, code: 'PROMOTION_SCOPE' }
   if (promotion.currency !== item.currency || item.amountMinor < promotion.minSubtotalMinor) return { ok: false as const, code: 'PROMOTION_MINIMUM' }
@@ -14,6 +32,24 @@ export function promotionDiscount(promotion: { salesChannel?: string; active: bo
   const discountMinor = raw > item.amountMinor ? item.amountMinor : raw
   if (discountMinor <= 0n) return { ok: false as const, code: 'PROMOTION_INVALID' }
   return { ok: true as const, discountMinor }
+}
+
+/** The reservation uses the same promotion that priced the order. */
+export async function claimPromotion(tx: Prisma.TransactionClient, promotion: Promotion, userId: number, now = new Date()) {
+  if (!promotionAllowsUser(promotion, userId)) return false
+  if (promotion.maxUses > 0 && promotion.reservedCount >= promotion.maxUses) return false
+  const result = await tx.promotion.updateMany({
+    where: {
+      id: promotion.id, active: true, recipientUserId: promotion.recipientUserId,
+      updatedAt: promotion.updatedAt, reservedCount: promotion.reservedCount,
+      AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+      ],
+    },
+    data: { reservedCount: { increment: 1 } },
+  })
+  return result.count === 1
 }
 
 export async function releasePromotionForOrder(orderId: number) {

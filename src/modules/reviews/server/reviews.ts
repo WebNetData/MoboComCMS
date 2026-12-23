@@ -167,8 +167,8 @@ export async function deleteReview(userId: number, ref: ItemRef) {
   return { deleted: true }
 }
 
-export async function setFavorite(userId: number, ref: ItemRef, input: { on: boolean; notify?: boolean }) {
-  await assertOn()
+export async function setFavorite(userId: number, ref: ItemRef, input: { on: boolean; notify?: boolean }, options?: { allowRemovalWhileDisabled: boolean }) {
+  if (input.on || !options?.allowRemovalWhileDisabled) await assertOn()
   ref = await canonicalFavoriteRef(ref)
   if (ref.type === 'person' && input.on && !(await (await import('@/modules/cinema/server/admin')).getCinemaSettings(true)).personFollowEnabled) throw new ReviewError('دنبال‌کردن عوامل سینما فعلاً غیرفعال است', 403)
   if (!FAVORITABLE.includes(ref.type)) throw new ReviewError('این مورد را نمی‌توان به علاقه‌مندی‌ها افزود')
@@ -177,10 +177,10 @@ export async function setFavorite(userId: number, ref: ItemRef, input: { on: boo
   else {
     if (!rateLimitHit(`favorite:${userId}`, 120, 3_600_000).ok) throw new ReviewError('کمی بعد دوباره امتحان کنید', 429)
     await publicItem(ref)
-    const notify = input.notify !== false
+    const notify = ref.type !== 'business' && input.notify !== false
     await db.itemFavorite.upsert({ where, create: { userId, itemType: ref.type, itemId: ref.id, notify }, update: { notify } })
   }
-  await refreshItemStat(ref)
+  if (ref.type !== 'business') await refreshItemStat(ref)
   const favorite = await db.itemFavorite.findUnique({ where })
   return { favorite: favorite ? { notify: favorite.notify } : null }
 }

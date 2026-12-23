@@ -6,6 +6,7 @@ const fs = require('node:fs')
 const app = `
 import {createRoot} from 'react-dom/client'
 import {useState} from 'react'
+import {LocaleProvider} from './src/i18n/LocaleProvider'
 import HostingOperations from './src/app/admin/hosting/operations/page'
 import {PrizeEditor,PrizeShop} from './src/components/store/PrizeShop'
 import CatalogEditor from './src/components/admin/CatalogEditor'
@@ -35,6 +36,9 @@ function EditRewards(){
   const [items,change]=useState([])
   return <PrizeEditor items={items} onChange={change}/>
 }
+function PrizeFixture(){
+  return <PrizeShop memberId={42} membership={true} onRefresh={async()=>{}} items={[{name:'کارت طلایی',id:'gold-2026',stock:10,points:200,toman:50000,days:365,remaining:1,purchases:1,earned:2}]} balance={250}/>
+}
 const views=[
   <Brief checkedAt={stamp()} sections={[{id:'store',label:'فروشگاه',state:'attention',href:'/admin/store', signals:[
     {id:'orders',tone:'urgent',label:'معوق',count:4,recommendation:'بررسی سفارش'},
@@ -51,12 +55,14 @@ const views=[
   <Calendar rows={[{id:42,label:'ابر'.repeat(70)+String.fromCharCode(13,10)+'BEGIN:VEVENT',dueAt:stamp(240)},{id:3,label:'past',dueAt:stamp(-48)}]}/>,
   <Lab triggers={TRIGGERS} actions={ACTIONS} rules={[1,2,3].map(id=>({id,enabled:id!==3,name:'قانون '+id,trigger:'order.paid',conditions:[{field:'amount',op:'gte',value:'300'}],logic:'all',actions:[{type:'notify_user'}]}))}/>,
   <Health runtime={{errors:[{event:'timeout'}],slowQueries:[{model:'Page',action:'find',ms:70},{model:'Page',action:'find',ms:80},{model:'Post',action:'find',ms:50}]}}/>,
-  <PrizeShop onRefresh={async()=>{}} items={[{name:'کارت طلایی',id:'gold-2026',stock:10,points:200,toman:50000,days:365,remaining:1,purchases:1,earned:2}]} balance={250}/>,
+  <PrizeFixture/>,
   <CatalogEditor enabled={['en','ar']} initialLocale="en"/>,
   <Observation id="fixture" version={1}/>,<HostingOperations/>,<EditRewards/>,<CalendarPlan rows={[{value:'مجله',count:3},{value:'پیشنهاد',count:5}]}/>,
-  <Sales/>, <CapacityPlanner pools={[{principalRial:'700000',remaining:53}]}/>
+  <Sales/>, <CapacityPlanner pools={[{principalRial:'700000',remaining:53}]}/>,
+  <PrizeFixture/>
 ]
-createRoot(document.querySelector('main')).render(views[Number(location.pathname.slice(1))])
+const view = Number(location.pathname.slice(1))
+createRoot(document.querySelector('main')).render(<LocaleProvider locale={view === 18 ? 'en' : 'fa'}>{views[view]}</LocaleProvider>)
 `
 async function run() {
   const bundle = await build({
@@ -84,17 +90,21 @@ async function run() {
   try {
     const page = await browser.newPage({ locale: 'fa-IR', reducedMotion: 'reduce' })
     const failures = []
+    const prizeRequests = []
     page.on('pageerror', (e) => failures.push(e.message))
     const css = bundle.outputFiles.find((file) => file.path.endsWith('css')).text
     await page.route('**/*', (route) => {
       const req = route.request(),
         url = new URL(req.url())
+      const english = url.pathname === '/18'
       if (req.resourceType() === 'document')
         return route.fulfill({
           contentType: 'text/html',
           body:
-            '<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><title>موبوکام</title><style>@font-face{font-family:V;src:url(/Regular.ttf)}@font-face{font-family:V;src:url(/Bold.ttf);font-weight:600 900}html{font:16px V;--sds-color-text-default-default:#162336;--sds-color-border-default-default:#dbe1ea;--sds-color-background-default-default:#fff;--primary:#215abe}*{box-sizing:border-box}body{margin:0;padding:14px;background:#f4f7fb}main{max-width:1080px;margin:auto}' +
-            (url.pathname === '/16' ? fs.readFileSync('src/app/store-admin.css','utf8') : '') + css +
+            '<!doctype html><html ' + (english ? 'dir="ltr" lang="en"' : 'dir="rtl" lang="fa"') +
+            '><meta charset="utf-8"><title>MoboCom</title><style>@font-face{font-family:V;src:url(/Regular.ttf)}@font-face{font-family:V;src:url(/Bold.ttf);font-weight:600 900}html{font:16px V;--sds-color-text-default-default:#162336;--sds-color-border-default-default:#dbe1ea;--sds-color-background-default-default:#fff;--primary:#215abe}*{box-sizing:border-box}body{margin:0;padding:14px;background:#f4f7fb}main{max-width:1080px;margin:auto}' +
+            (url.pathname === '/16' ? fs.readFileSync('src/app/store-admin.css','utf8') : '') +
+            (english || url.pathname === '/10' ? fs.readFileSync('src/app/store-marketing.css', 'utf8') : '') + css +
             '</style><main></main></html>',
         })
       if (['/Regular.ttf', '/Bold.ttf'].includes(url.pathname))
@@ -114,7 +124,10 @@ async function run() {
         })
       }
       if(url.pathname==='/api/account/library/shelf' && req.method()==='PUT' && req.postDataJSON().kind==='favorite') return route.fulfill({json:{kind:'favorite'}})
-      if(url.pathname==='/api/store/club' && req.postDataJSON().op==='prize') return route.fulfill({json:{issued:true}})
+      if (url.pathname === '/api/store/club' && req.method() === 'POST' && req.postDataJSON().op === 'prize') {
+        prizeRequests.push(req.postDataJSON())
+        return route.fulfill({ json: { issued: prizeRequests.length === 1 } })
+      }
       if(url.pathname==='/api/admin/content-translations/catalog'){
         const {action}=req.postDataJSON()
         return route.fulfill({json:action==='generate'?{title:'Title',summary:'Translated'}:{terms:'',items:[{id:2,source:'محصول',original:'نمونه',version:0,title:'',summary:'',body:''},{id:3,source:'آرشیو',original:'تغییر',version:2,published:true,stale:true,live:'',title:'old',summary:'description',body:''},{id:4,source:'نسخه',original:'اصلی',version:3,published:true,current:true,live:'/en/catalog/product/4',title:'current',summary:'summary',body:''}]}})
@@ -128,7 +141,9 @@ async function run() {
     })
     const btn = (name) => page.getByRole('button', { name, exact: true })
     const text = (value) => page.getByText(value, { exact: true })
-    for (let i = 0; i < 18; i++) {
+    const views = process.argv.includes('--club-locale') ? [10, 18] : Array.from({ length: 19 }, (_, i) => i)
+    for (const i of views) {
+      prizeRequests.length = 0
       await page.goto('https://fixture.invalid/' + i)
       await page.addScriptTag({ content: bundle.outputFiles.find((file) => file.path.endsWith('.js')).text })
       await page.locator('main > *').first().waitFor()
@@ -265,6 +280,27 @@ async function run() {
         await expect(page.getByRole('status')).toHaveText('عدد صحیح مثبت وارد کنید.')
         await input.fill('۱۰')
         await expect(page.getByRole('status')).toContainText('۵ روز کامل و ۳ رزرو اضافه')
+      }
+      if (i === 18) {
+        const shop = page.getByRole('region', { name: 'Prize shop' })
+        await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
+        await expect(shop.getByRole('heading', { name: 'کارت طلایی' })).toHaveAttribute('dir', 'auto')
+        await expect(shop.getByText('50,000 toman', { exact: true })).toBeVisible()
+        await expect(shop.getByRole('link', { name: 'My gift cards' })).toHaveAttribute('href', '/dashboard/gift-cards')
+        await btn('Claim for 200 points').press('Enter')
+        await expect(btn('Cancel')).toBeVisible()
+        await btn('Confirm use of 200 points').press('Enter')
+        await expect(shop.getByRole('status')).toContainText('Your gift card is ready.')
+        await expect(shop.locator('.lc-prize-confirmation')).toHaveCSS('animation-name', 'none')
+        await expect(shop.getByRole('link', { name: 'View gift card' })).toHaveAttribute('href', '/dashboard/gift-cards')
+        await btn('Claim for 200 points').click()
+        await btn('Confirm use of 200 points').click()
+        await expect(shop.getByRole('status')).toHaveText('You have already claimed this prize.')
+        await expect(shop.getByRole('link', { name: 'View gift card' })).toHaveCount(0)
+        for (const request of prizeRequests) {
+          assert.deepEqual(request, { op: 'prize', memberId: 42, id: 'gold-2026', points: 200, toman: 50000, days: 365 })
+        }
+        assert.equal(prizeRequests.length, 2)
       }
       await page.evaluate(() => document.fonts.ready)
       await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })

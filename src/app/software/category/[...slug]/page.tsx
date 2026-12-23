@@ -11,6 +11,7 @@ import MediaShell from '@/components/media/MediaShell'
 import { EmptyState } from '@/components/media/MediaCards'
 import { FolderTiles, Pager, SoftwareLayout, SoftwarePost, SoftwareSidebar, SoftwareStatsStrip } from '@/components/software/SoftwarePortal'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string[] }>; searchParams: Promise<{ page?: string; sort?: string; license?: string }> }
@@ -46,6 +47,8 @@ export default async function SoftwareCategoryPage({ params, searchParams }: Pro
   const pager = <Pager page={feed.page} pages={feed.pages} fa href={(n) => href({ page: n > 1 ? String(n) : undefined })} />
   return (
     <MediaShell section="software">
+      {!query.sort && !query.license && <CollectionPageMarkup path={feed.page > 1 ? `${found.term.path}?page=${feed.page}` : found.term.path}
+        name={found.term.seoTitle || found.term.name} description={found.term.seoDescription || found.term.description} chain={found.chain} />}
       <SoftwareStatsStrip stats={chrome.stats} />
       <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa terms={chrome.terms} activeTerm={found.term.id} suggestions={chrome.suggestions} promo={chrome.promo} />}>
         <FolderTiles items={found.children.length ? found.children : found.siblings} />

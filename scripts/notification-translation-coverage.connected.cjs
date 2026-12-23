@@ -1,0 +1,524 @@
+const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
+const { NextRequest } = require('next/server')
+const { PrismaClient } = require('@prisma/client')
+
+assert.match(new URL(process.env.DATABASE_URL).pathname, /(?:test|check)/)
+assert.notEqual(process.getuid?.(), 0)
+const db = new PrismaClient()
+const stamp = randomUUID()
+const users = []
+const load = require('./connected-source-loader.cjs')({
+  '@/platform/database/prisma': { db },
+  '@/platform/config/env': { authSecret: () => 'fixture-only' },
+  '@/modules/content/server/translations/editions': { siteEditions: async () => ({ codes: [...codes] }) },
+  'next-auth/jwt': { getToken: async ({ req }) => {
+    const uid = req.headers.get('x-fixture-account')
+    return uid ? { uid, authAt: Date.now() } : null
+  } },
+})
+const codes = load('src/i18n/publication-languages.ts').translatedLocales
+const { GET } = load('src/app/api/admin/notifications/route.ts')
+
+async function account(name, options = {}) {
+  const { id } = await db.user.create({ data: {
+    email: `${stamp}-${name}@example.invalid`, passwordHash: 'fixture-only', ...options,
+  } })
+  users.push(id)
+  return id
+}
+
+function read(accountId, params = {}) {
+  const query = new URLSearchParams({ view: 'translation-coverage', ...params })
+  return GET(new NextRequest('http://localhost/api/admin/notifications?' + query, {
+    headers: accountId ? { 'x-fixture-account': String(accountId) } : {},
+  }))
+}
+
+async function page(actor, params) {
+  const response = await read(actor, params)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+  const data = await response.json()
+  assert.doesNotMatch(JSON.stringify(data), /fixture-private|userId|dedupeKey|href|titleEn|bodyFa/)
+  assert.deepEqual(data.counts.map(row => row.code), codes)
+  assert.equal(data.counts.find(row => row.code === 'en').live, data.english)
+  assert.ok(data.counts.filter(row => row.code !== 'en')
+    .every(row => row.live === data.localized && row.missing === data.total - row.live))
+  return data
+}
+
+async function main() {
+  const editorRole = await db.role.create({ data: { name: `edition-${stamp}`, permissions: 'cms.pages' } })
+  try {
+    const admin = await account('admin', { role: 'ADMIN', totpEnabledAt: new Date() })
+    const editor = await account('editor', { role: 'ADMIN', roleId: editorRole.id, totpEnabledAt: new Date() })
+    const member = await account('member')
+    const other = await account('other')
+    for (const actor of [undefined, editor, member]) assert.equal((await read(actor)).status, 403)
+    for (const invalid of [{ after: '1' }, { after: '2', until: '1' }, { after: '-1' }, { until: '2e3' }]) {
+      assert.equal((await read(admin, invalid)).status, 400)
+    }
+
+    const start = (await db.userNotification.findFirst({ orderBy: { id: 'desc' }, select: { id: true } }))?.id ?? 0
+    const fixture = (kind, fields = {}) => ({
+      userId: member, kind, dedupeKey: randomUUID(), titleFa: 'متن اصلی', titleEn: 'fixture-private title',
+      bodyFa: 'متن بدنه', bodyEn: 'fixture-private body', href: '/dashboard', ...fields,
+    })
+    await db.userNotification.createMany({ data: Array.from({ length: 496 }, () => fixture('HOSTING')) })
+    await db.userNotification.createMany({ data: [
+      fixture('HOSTING', { titleEn: ' \t\n' }),
+      fixture('HOSTING', { titleEn: 'متن اصلی ' }),
+      fixture('ORDER_STATUS', { titleEn: 'Separate title', bodyEn: 'متن بدنه' }),
+      fixture('ORDER_STATUS', { expiresAt: new Date(0) }),
+      fixture('ORDER_STATUS', { userId: other, bodyEn: '', bodyFa: '' }),
+      fixture('FOLLOWED_UPDATE', { href: '/music/fixture-private' }),
+      fixture('__proto__'),
+    ] })
+    const ceiling = (await db.userNotification.findFirstOrThrow({ orderBy: { id: 'desc' }, select: { id: true } })).id
+    const first = await page(admin, { after: start, until: ceiling })
+    assert.equal(first.until, ceiling)
+    assert.equal(first.total, 499, 'expired rows occupy a cursor position without entering totals')
+    assert.equal(first.english, 496)
+    assert.ok(first.nextAfter > start && first.nextAfter < ceiling)
+    const hosting = first.modules.find(row => row.id === 'hosting')
+    assert.deepEqual({ total: hosting.total, english: hosting.english }, { total: 498, english: 496 })
+
+    const later = await db.userNotification.create({ data: fixture('HOSTING') })
+    const remaining = await page(admin, { after: first.nextAfter, until: first.until })
+    assert.deepEqual(remaining.modules.map(row => row.id).sort(), ['music', 'other', 'store'])
+    assert.equal(remaining.nextAfter, null)
+    assert.equal(remaining.total, 3)
+    assert.equal(remaining.english, 3)
+    assert.equal((await page(admin)).until, later.id, 'a new scan sees newly stored notices')
+    assert.equal(await db.userNotification.count({ where: { userId: { in: [member, other] } } }), 504)
+
+    const { supportNoticeCopy, supportReply, supportAttention } = load('src/modules/notifications/domain/support-notice-copy.ts')
+    const reply = fixture(supportReply.kind, {
+      href: '/dashboard/tickets/42', titleFa: supportReply.title, titleEn: 'Support replied to your ticket',
+      bodyFa: supportReply.bodyPrefix + '42' + supportReply.bodySuffix, bodyEn: 'Ticket #42 has a new reply.',
+    })
+    const due = fixture(supportAttention.kind, {
+      titleFa: supportAttention.due, titleEn: 'Ticket first response is due soon', bodyFa: '', bodyEn: '', href: '/admin/tickets/42',
+    })
+    const overdue = { ...due, dedupeKey: randomUUID(), titleFa: supportAttention.overdue, titleEn: 'Ticket first response is overdue' }
+    const custom = { ...reply, dedupeKey: randomUUID(), bodyFa: 'متن آزاد مشتری' }
+    const badPath = { ...reply, dedupeKey: randomUUID(), href: '/dashboard/tickets/43' }
+    const legacy = { ...due, dedupeKey: randomUUID(), bodyEn: 'Legacy free text' }
+    const expired = { ...reply, dedupeKey: randomUUID(), expiresAt: new Date(0) }
+    for (const locale of codes.filter(code => code !== 'en')) {
+      const current = supportNoticeCopy(reply, locale)
+      assert.equal(current.lang.toLowerCase(), locale)
+      assert.match(current.body, /42/)
+      assert.notEqual(current.title, reply.titleFa)
+      assert.notEqual(current.title, reply.titleEn)
+      assert.notEqual(supportNoticeCopy(due, locale).title, supportNoticeCopy(overdue, locale).title)
+      for (const record of [custom, badPath, legacy]) assert.equal(supportNoticeCopy(record, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [reply, due, overdue, custom, badPath, legacy, expired] })
+    const support = await page(admin, { after: later.id, until: (await page(admin)).until })
+    assert.equal(support.total, 6)
+    assert.equal(support.localizedSupport, 3)
+    const [module] = support.modules
+    assert.deepEqual({ id: module.id, total: module.total, localizedSupport: module.localizedSupport }, { id: 'support', total: 6, localizedSupport: 3 })
+    assert.equal(support.localized, 3)
+    const { cloudNoticeCopy, cloudResultNotice } = load('src/modules/notifications/domain/cloud-notice-copy.ts')
+    const originals = cloudResultNotice.bodies.map(bodyFa => fixture(cloudResultNotice.kind, {
+      href: '/cloud/dashboard/services/42', titleFa: cloudResultNotice.title, bodyFa,
+    }))
+    const invalid = [
+      { ...originals[0], dedupeKey: randomUUID(), href: '/dashboard/services/42' },
+      { ...originals[0], dedupeKey: randomUUID(), bodyFa: 'متن آزاد' },
+      { ...originals[0], dedupeKey: randomUUID(), kind: 'ORDER_STATUS' },
+      { ...originals[0], dedupeKey: randomUUID(), titleFa: 'عنوان سفارشی' },
+      { ...originals[0], dedupeKey: randomUUID(), href: '/cloud/dashboard/services/42\n' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      const translations = originals.map(row => cloudNoticeCopy(row, locale))
+      assert.equal(new Set(translations.map(row => row.body)).size, originals.length)
+      for (const [index, row] of translations.entries()) {
+        assert.equal(row.lang.toLowerCase(), locale)
+        assert.notEqual(row.title, originals[index].titleFa)
+        assert.notEqual(row.body, originals[index].bodyFa)
+      }
+      for (const row of invalid) assert.equal(cloudNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...originals, ...invalid, { ...originals[0], dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
+    const cloud = await page(admin, { after: support.until, until: (await page(admin)).until })
+    assert.equal(cloud.total, 10)
+    assert.equal(cloud.localizedSupport, 0)
+    assert.equal(cloud.localized, 5)
+    assert.equal(cloud.modules.find(row => row.id === 'hosting').localized, 5)
+    const { storeNoticeCopy, stockBackNotice, priceDropNotice } = load('src/modules/notifications/domain/store-notice-copy.ts')
+    const name = 'کالای آزمایشی ($&) {price}'
+    const amount = '۱۲۳٬۴۵۶ تومان'
+    const stock = fixture(stockBackNotice.kind, {
+      href: '/products/fixture?variant=42', titleFa: `«${name}» موجود شد`, bodyFa: stockBackNotice.body,
+    })
+    const price = fixture(priceDropNotice.kind, {
+      href: '/products/fixture', titleFa: `قیمت ${name} کاهش یافت`,
+      bodyFa: priceDropNotice.bodyPrefix + name + priceDropNotice.bodyMiddle + amount + priceDropNotice.bodySuffix,
+    })
+    const invalidStore = [
+      { ...stock, href: '/products/fixture?variant=0' }, { ...stock, bodyFa: 'متن آزاد' },
+      { ...stock, titleFa: stock.titleFa + '\n' }, { ...price, href: '/products/fixture?variant=42' },
+      { ...price, bodyFa: price.bodyFa.replace(name, 'کالای دیگر') },
+      { ...price, bodyFa: price.bodyFa.replace(amount, '') }, { ...price, bodyFa: price.bodyFa + '\n' },
+    ].map(row => ({ ...row, dedupeKey: randomUUID() }))
+    for (const locale of codes.filter(code => code !== 'en')) {
+      const localizedStock = storeNoticeCopy(stock, locale)
+      const localizedPrice = storeNoticeCopy(price, locale)
+      assert.equal(localizedStock.lang.toLowerCase(), locale)
+      assert.equal(localizedPrice.lang.toLowerCase(), locale)
+      assert.ok(localizedStock.title.includes(name))
+      assert.ok(localizedPrice.title.includes(name) && localizedPrice.body.includes(name) && localizedPrice.body.includes(amount))
+      assert.notEqual(localizedStock.body, stock.bodyFa)
+      assert.notEqual(localizedPrice.body, price.bodyFa)
+      for (const row of invalidStore) assert.equal(storeNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [stock, price, ...invalidStore, { ...price, dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
+    const store = await page(admin, { after: cloud.until, until: (await page(admin)).until })
+    assert.equal(store.total, 2 + invalidStore.length)
+    assert.equal(store.localizedSupport, 0)
+    assert.equal(store.localized, 2)
+    assert.equal(store.modules.find(row => row.id === 'store').localized, 2)
+    const { DEFAULT_RECOVERY } = load('src/modules/store/domain/marketing.ts')
+    const { cartReminderBody, cartReminderNotice, localizedCartReminder } = load('src/modules/notifications/domain/cart-reminder-copy.ts')
+    const cart = (bodyFa, fields = {}) => fixture(cartReminderNotice.kind, {
+      href: cartReminderNotice.href, titleFa: cartReminderNotice.title, titleEn: 'Your cart is waiting',
+      bodyFa, bodyEn: 'Items are still in your cart.', ...fields,
+    })
+    const names = ['کالای آزمایشی {code}', 'Fixture second', 'Third']
+    const coupon = 'BACK-123'
+    const defaultCarts = DEFAULT_RECOVERY.steps.map(step => cart(cartReminderBody(step.message, names, coupon)))
+    const customCart = cart(cartReminderBody('متن سفارشی ' + 'آ'.repeat(180), ['ب'.repeat(200), 'Second', 'Third'], coupon))
+    const legacyCart = cart('پیام قدیمی، کد تخفیف BACK-123')
+    const invalidCart = { ...defaultCarts[0], dedupeKey: randomUUID(), bodyFa: defaultCarts[0].bodyFa + '\n' }
+    assert.ok(customCart.bodyFa.length <= 300 && customCart.bodyFa.includes(coupon))
+    for (const locale of codes) {
+      for (const original of defaultCarts) {
+        const copy = localizedCartReminder(original, locale)
+        assert.equal(copy.bodyLang.toLowerCase(), locale)
+        assert.ok(copy.body.includes(names[0]) && copy.body.includes(names[1]) && copy.body.includes(coupon))
+      }
+      for (const original of [customCart, legacyCart, invalidCart]) {
+        const copy = localizedCartReminder(original, locale)
+        assert.equal(copy.bodyLang, 'fa')
+        assert.equal(copy.body, original.bodyFa)
+      }
+    }
+    await db.userNotification.createMany({ data: [...defaultCarts, customCart, legacyCart, invalidCart] })
+    const carts = await page(admin, { after: store.until, until: (await page(admin)).until })
+    assert.equal(carts.total, 5)
+    assert.equal(carts.localized, 2)
+    assert.equal(carts.english, 2, 'legacy generic English text does not count as a translated cart reminder')
+    assert.equal(carts.modules.find(row => row.id === 'store').localized, 2)
+    const { shipmentNoticeCopy, shipmentNotice } = load('src/modules/notifications/domain/shipment-notice-copy.ts')
+    const shipments = ['shared', 'ready', 'updated', 'failed', 'redelivery'].map(key => fixture(shipmentNotice.kind, {
+      href: '/dashboard/orders/42', titleFa: shipmentNotice[key][0], bodyFa: shipmentNotice[key][1],
+    }))
+    const invalidShipments = [
+      { ...shipments[0], href: '/dashboard/orders' },
+      { ...shipments[1], href: '/dashboard/orders/42?next=/other' },
+      { ...shipments[2], bodyFa: 'متن سفارشی رهگیری و شمارهٔ خصوصی' },
+      { ...shipments[3], titleFa: shipmentNotice.redelivery[0] + ' ' },
+      { ...shipments[4], href: '/dashboard/orders/0' },
+    ].map(row => ({ ...row, dedupeKey: randomUUID() }))
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const shipment of shipments) {
+        const translated = shipmentNoticeCopy(shipment, locale)
+        assert.equal(translated.lang.toLowerCase(), locale)
+        assert.notEqual(translated.title, shipment.titleFa)
+        assert.notEqual(translated.body, shipment.bodyFa)
+      }
+      for (const shipment of invalidShipments) assert.equal(shipmentNoticeCopy(shipment, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...shipments, ...invalidShipments,
+      { ...shipments[0], dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
+    const shipping = await page(admin, { after: carts.until, until: (await page(admin)).until })
+    assert.equal(shipping.total, 10)
+    assert.equal(shipping.localized, 5)
+    assert.equal(shipping.modules.find(row => row.id === 'store').localized, 5)
+    const { communityNoticeCopy } = load('src/modules/notifications/domain/community-notice-copy.ts')
+    const social = [
+      ['COMMUNITY_LIKE', '@member_1 پست شما را پسندید'],
+      ['COMMUNITY_COMMENT', '@member_1 برای پست شما دیدگاه گذاشت'],
+      ['COMMUNITY_MENTION', '@member_1 در یک پست از شما نام برد'],
+      ['COMMUNITY_MENTION', '@member_1 در یک دیدگاه از شما نام برد'],
+    ].map(([kind, titleFa]) => fixture(kind, { href: '/feed/p/42', titleFa, titleEn: '', bodyFa: 'متن اصلی کاربر', bodyEn: '' }))
+    const invalidSocial = [
+      { ...social[0], href: '/feed/p/42?next=/other' },
+      { ...social[1], titleFa: social[1].titleFa + ' ' },
+      { ...social[2], titleFa: '@invalid-user در یک پست از شما نام برد' },
+      { ...social[3], kind: 'FORUM_MENTION' },
+    ].map(row => ({ ...row, dedupeKey: randomUUID() }))
+    for (const locale of codes) {
+      for (const original of social) {
+        const translated = communityNoticeCopy(original, locale)
+        assert.equal(translated.lang.toLowerCase(), locale)
+        assert.ok(translated.title.includes('@member_1'))
+        assert.notEqual(translated.title, original.titleFa)
+        assert.equal(translated.body, original.bodyFa)
+        assert.equal(translated.bodyLang, 'fa')
+      }
+      for (const original of invalidSocial) assert.equal(communityNoticeCopy(original, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...social, ...invalidSocial,
+      { ...social[0], dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
+    const community = await page(admin, { after: shipping.until, until: (await page(admin)).until })
+    assert.equal(community.total, 8)
+    assert.equal(community.localized, 4)
+    assert.equal(community.modules.find(row => row.id === 'community').localized, 4)
+    assert.equal(community.modules.find(row => row.id === 'community').english, 4)
+
+    const { journalNoticeCopy } = load('src/modules/notifications/domain/journal-notice-copy.ts')
+    const article = 'عنوان مقالهٔ آزمایشی $&'
+    const bodyFa = 'یادداشت اصلی سردبیر یا عضو بدون بازنویسی'
+    const journal = [
+      'نوشتهٔ شما تأیید شد', 'نوشتهٔ شما برای اصلاح برگشت', 'پیشنهاد ویرایش شما اعمال شد', 'پیشنهاد ویرایش شما پذیرفته نشد',
+    ].map(titleFa => fixture('POST_REVIEW', { href: '/admin/posts?edit=42', titleFa, titleEn: '', bodyFa, bodyEn: '' }))
+    journal.push(
+      fixture('COMMENT_APPROVED', { href: '/blog/%D8%A2%D8%B2%D9%85%D9%88%D9%86', titleFa: 'دیدگاه شما منتشر شد',
+        titleEn: 'Your comment is live', bodyFa, bodyEn: 'Your comment was approved and published.' }),
+      fixture('COMMENT_REPLY', { href: '/blog/fixture-article', titleFa: `پاسخ تازه به دیدگاه شما زیر «${article}»`, titleEn: '', bodyFa, bodyEn: '' }),
+    )
+    const invalidJournal = [
+      { ...journal[0], href: '/admin/posts?edit=42&next=/other' },
+      { ...journal[1], titleFa: journal[1].titleFa + ' ' },
+      { ...journal[4], href: '/blog/fixture-article/comments' },
+      { ...journal[5], titleFa: 'متن سفارشی اعلان مقاله' },
+      { ...journal[5], kind: 'FORUM_REPLY' },
+    ].map(row => ({ ...row, dedupeKey: randomUUID() }))
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const original of journal) {
+        const translated = journalNoticeCopy(original, locale)
+        assert.equal(translated.lang.toLowerCase(), locale)
+        assert.notEqual(translated.title, original.titleFa)
+        assert.equal(translated.body, bodyFa)
+        assert.equal(translated.bodyLang, 'fa')
+      }
+      assert.ok(journalNoticeCopy(journal[5], locale).title.includes(article))
+      for (const original of invalidJournal) assert.equal(journalNoticeCopy(original, locale), undefined)
+    }
+    assert.equal(journalNoticeCopy(journal[0], 'fr').title, 'Votre article a été approuvé')
+    assert.equal(journalNoticeCopy(journal[4], 'zh-cn').title, '你的评论已发布')
+    await db.userNotification.createMany({ data: [...journal, ...invalidJournal,
+      { ...journal[0], dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
+    const editorial = await page(admin, { after: community.until, until: (await page(admin)).until })
+    assert.equal(editorial.total, 11)
+    assert.equal(editorial.localized, 6)
+    const journalModule = editorial.modules.find(row => row.id === 'journal')
+    assert.equal(journalModule.total, 10)
+    assert.equal(journalModule.localized, 6)
+    // The older English copy still counts on the item with a noncanonical comment path.
+    assert.equal(journalModule.english, 2)
+
+    const { followedNoticeCopy } = load('src/modules/notifications/domain/followed-notice-copy.ts')
+    const originalName = 'نام اصلی $&'
+    const follows = [
+      [`title:41:s1e2:aired:${member}`, '/cinema/series', `قسمت تازهٔ ${originalName}`],
+      [`cinema:person:42:title:41:${member}`, '/cinema/film', `اثر تازه با حضور ${originalName}`],
+      [`music:track:43:release:${member}`, '/sounds/artist/track', `آهنگ تازه از ${originalName}`],
+      [`game:update:44:release:${member}`, '/games/game', `آپدیت تازهٔ ${originalName}`],
+      [`software:release:45:${member}`, '/software/program', `نسخهٔ تازهٔ ${originalName}`],
+      [`studio:game:46:published:${member}`, '/games/other-game', 'بازی تازهٔ سازندهٔ دنبال‌شده'],
+      [`studio:software:47:published:${member}`, '/software/other-program', 'نرم‌افزار تازهٔ سازندهٔ دنبال‌شده'],
+    ].map(([dedupeKey, href, titleFa]) => fixture('FOLLOWED_UPDATE', { dedupeKey, href, titleFa, bodyFa }))
+    const unknownFollow = [
+      { ...follows[0], dedupeKey: 'fixture-private-custom', href: '/cinema/custom' },
+      { ...follows[3], dedupeKey: `game:update:48:release:${member}`, href: '/software/wrong-owner' },
+      { ...follows[5], dedupeKey: `studio:game:49:published:${member}`, titleFa: follows[5].titleFa + '\n' },
+      { ...follows[2], dedupeKey: `music:track:50:release:${member}`, href: '//example.invalid/track' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const [index, original] of follows.entries()) {
+        const copy = followedNoticeCopy(original, locale)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.notEqual(copy.title, original.titleFa)
+        if (index < 5) assert.ok(copy.title.includes(originalName))
+        assert.equal(copy.body, bodyFa)
+        assert.equal(copy.bodyLang, 'fa')
+      }
+      for (const original of unknownFollow) assert.equal(followedNoticeCopy(original, locale), undefined)
+    }
+    assert.equal(followedNoticeCopy(follows[2], 'fr').title, `Nouveau titre de ${originalName}`)
+    await db.userNotification.createMany({ data: [...follows, ...unknownFollow,
+      { ...follows[0], dedupeKey: `title:51:s1e2:aired:${member}`, expiresAt: new Date(0) }] })
+    const followReport = await page(admin, { after: editorial.until, until: (await page(admin)).until })
+    assert.equal(followReport.total, 11)
+    assert.equal(followReport.localized, 7)
+    assert.deepEqual(Object.fromEntries(followReport.modules.filter(row => row.localized).map(row => [row.id, row.localized])),
+      { cinema: 2, music: 1, games: 1, software: 1, studios: 2 })
+
+    const { formSubmissionNoticeCopy } = load('src/modules/notifications/domain/form-submission-notice-copy.ts')
+    const formName = 'نام فرم $&\nخط دوم'
+    const submission = fixture('FORM', {
+      dedupeKey: `form:61:${member}`, href: '/admin/forms?form=21&tab=inbox',
+      titleFa: `پاسخ تازه در «${formName}»`, bodyFa,
+    })
+    const otherFormEvents = [
+      { ...submission, dedupeKey: `form:paid:62:${member}` },
+      { ...submission, dedupeKey: `form:63:${member}`, href: '/admin/forms?form=21&tab=settings' },
+      { ...submission, dedupeKey: `form:64:${member}`, titleFa: submission.titleFa + '\n' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      const localized = formSubmissionNoticeCopy(submission, locale)
+      assert.ok(localized.title.includes(formName))
+      assert.notEqual(localized.title, submission.titleFa)
+      assert.equal(localized.body, bodyFa)
+      assert.equal(localized.bodyLang, 'fa')
+      assert.equal(localized.lang.toLowerCase(), locale)
+      for (const event of otherFormEvents) assert.equal(formSubmissionNoticeCopy(event, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [submission, ...otherFormEvents,
+      { ...submission, dedupeKey: `form:65:${member}`, expiresAt: new Date(0) }] })
+    const forms = await page(admin, { after: followReport.until, until: (await page(admin)).until })
+    assert.equal(forms.total, 4)
+    assert.equal(forms.localized, 1)
+    assert.equal(forms.modules.find(row => row.id === 'forms')?.localized, 1)
+
+    const { forumPostNoticeCopy } = load('src/modules/notifications/domain/forum-post-notice-copy.ts')
+    const forumTitle = 'عنوان نویسنده $&'
+    const forum = [
+      ['FORUM_REPLY', 'forum:71:2:reply', '/forum/t/71?post=2', '@member_1 به پیام شما پاسخ داد', '@member_1'],
+      ['FORUM_MENTION', `forum:71:3:mention:${member}`, '/forum/t/71?post=3', '@member_1 از شما نام برد', '@member_1'],
+      ['FORUM_POSTED', `forum:71:4:watch:${member}`, '/forum/t/71?post=4', `پاسخ تازه در «${forumTitle}»`, forumTitle],
+      ['FORUM_NEW_TOPIC', `forum:71:new:${member}`, '/forum/t/71?post=1', `موضوع تازه: «${forumTitle}»`, forumTitle],
+    ].map(([kind, dedupeKey, href, titleFa, expected]) => ({ row: fixture(kind, { dedupeKey, href, titleFa, bodyFa }), expected }))
+    const unknownForum = [
+      { ...forum[0].row, dedupeKey: 'forum:72:2:reply' },
+      { ...forum[1].row, dedupeKey: `forum:71:5:mention:${member}` },
+      { ...forum[2].row, dedupeKey: `forum:71:6:watch:${member}`, href: '/forum/t/71?post=6', titleFa: forum[2].row.titleFa + '\n' },
+      { ...forum[3].row, dedupeKey: `forum:73:new:${member}`, href: '/forum/t/73?post=2' },
+      { ...forum[0].row, kind: 'FORUM_MESSAGE', dedupeKey: 'forum:pm:71:2' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const { row, expected } of forum) {
+        const copy = forumPostNoticeCopy(row, locale)
+        assert.ok(copy.title.includes(expected))
+        assert.notEqual(copy.title, row.titleFa)
+        assert.equal(copy.body, bodyFa)
+        assert.equal(copy.bodyLang, 'fa')
+        assert.equal(copy.lang.toLowerCase(), locale)
+      }
+      for (const row of unknownForum) assert.equal(forumPostNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...forum.map(({ row }) => row), ...unknownForum,
+      { ...forum[0].row, dedupeKey: 'forum:74:2:reply', href: '/forum/t/74?post=2', expiresAt: new Date(0) }] })
+    const forumCoverage = await page(admin, { after: forms.until, until: (await page(admin)).until })
+    assert.equal(forumCoverage.total, 9)
+    assert.equal(forumCoverage.localized, 4)
+    assert.equal(forumCoverage.modules.find(row => row.id === 'forum')?.localized, 4)
+
+    const moderation = [
+      ['FORUM_REACTION', `forum:react:80:${member}`, '/forum/t/75?post=2', '@member_1 به پیام شما واکنش نشان داد'],
+      ['FORUM_SOLVED', 'forum:solved:80', '/forum/t/75?post=2', 'پاسخ شما به‌عنوان راه‌حل انتخاب شد ✅'],
+      ['FORUM_APPROVED', 'forum:approved:81', '/forum/t/75?post=3', 'پیام شما تأیید و منتشر شد'],
+      ['FORUM_MOVED', `forum:moved:76:${member}:1760000000000`, '/forum/t/76', 'پیام شما به موضوع دیگری منتقل شد'],
+      ['FORUM_REJECTED', 'forum:rejected:82', '/forum', 'پیام شما در تالار تأیید نشد'],
+      ['FORUM_HIDDEN', 'forum:hidden:83', '/forum/t/75', 'پیام شما با گزارش کاربران پنهان شد'],
+    ].map(([kind, dedupeKey, href, titleFa]) => fixture(kind, { dedupeKey, href, titleFa, bodyFa }))
+    const malformedModeration = [
+      { ...moderation[0], dedupeKey: `forum:react:90:${member}`, href: '/forum/t/75' },
+      { ...moderation[1], dedupeKey: 'forum:solved:91', titleFa: moderation[1].titleFa + '\n' },
+      { ...moderation[2], dedupeKey: 'forum:approved:92', href: '//forum/t/75?post=3' },
+      { ...moderation[3], dedupeKey: `forum:moved:93:${member}:1760000000000` },
+      { ...moderation[4], dedupeKey: 'forum:rejected:94', href: '/forum/t/75?post=5' },
+      { ...moderation[5], dedupeKey: 'forum:hidden:95', href: '/forum/t/75?post=6' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const [index, row] of moderation.entries()) {
+        const copy = forumPostNoticeCopy(row, locale)
+        assert.ok(copy.title && copy.title !== row.titleFa && !copy.title.includes('{name}'))
+        if (index === 0) assert.ok(copy.title.includes('@member_1'))
+        if (index === 1) assert.ok(copy.title.endsWith('✅'))
+        assert.equal(copy.body, bodyFa)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.equal(copy.bodyLang, 'fa')
+      }
+      for (const row of malformedModeration) assert.equal(forumPostNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...moderation, ...malformedModeration] })
+    const moderationCoverage = await page(admin, { after: forumCoverage.until, until: (await page(admin)).until })
+    assert.equal(moderationCoverage.total, 12)
+    assert.equal(moderationCoverage.modules.find(row => row.id === 'forum')?.localized, 6)
+
+    const groupName = 'نام گروه $&'
+    const groupPath = '/forum/g/source-group'
+    const privatePath = '/forum/messages/101'
+    const membership = [
+      ['FORUM_GROUP', `forum:group:100:request:${member}`, groupPath, `درخواست عضویت در «${groupName}»`, groupName],
+      ['FORUM_GROUP', `forum:group:100:added:${member}`, groupPath, `به گروه «${groupName}» اضافه شدید 🧩`, groupName],
+      ['FORUM_GROUP', `forum:group:100:accepted:${member}`, groupPath, `عضویت شما در «${groupName}» پذیرفته شد`, groupName],
+      ['FORUM_MESSAGE', `forum:pm:101:1:${member}`, privatePath, '@member_1 به شما پیام خصوصی داد', '@member_1'],
+      ['FORUM_MESSAGE', `forum:pm:101:2:${member}`, privatePath, 'پیام تازه از @member_1', '@member_1'],
+      ['FORUM_MESSAGE', `forum:pm:101:invite:${member}`, privatePath, 'به یک گفت‌وگوی خصوصی دعوت شدید', null],
+    ].map(([kind, dedupeKey, href, titleFa, expected]) => ({ row: fixture(kind, { dedupeKey, href, titleFa, bodyFa }), expected }))
+    const invalidMembership = [
+      { ...membership[0].row, dedupeKey: `forum:group:102:request:${member}`, href: '/forum/g/source-group/extra' },
+      { ...membership[2].row, dedupeKey: `forum:group:102:accepted:${member}`, titleFa: membership[0].row.titleFa },
+      { ...membership[3].row, dedupeKey: `forum:pm:104:1:${member}` },
+      { ...membership[4].row, dedupeKey: `forum:pm:101:3:${member}`, href: privatePath + '#m-3' },
+      { ...membership[5].row, dedupeKey: `forum:pm:101:4:${member}` },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const [index, { row, expected }] of membership.entries()) {
+        const copy = forumPostNoticeCopy(row, locale)
+        assert.ok(copy.title && copy.title !== row.titleFa && !copy.title.includes('{name}'))
+        if (expected) assert.ok(copy.title.includes(expected))
+        if (index === 1) assert.ok(copy.title.endsWith(' 🧩'))
+        assert.equal(copy.body, bodyFa)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.equal(copy.bodyLang, 'fa')
+      }
+      for (const row of invalidMembership) assert.equal(forumPostNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...membership.map(({ row }) => row), ...invalidMembership] })
+    const memberCoverage = await page(admin, { after: moderationCoverage.until, until: (await page(admin)).until })
+    assert.equal(memberCoverage.total, 11)
+    assert.equal(memberCoverage.localized, 6)
+    assert.equal(memberCoverage.modules.find(row => row.id === 'forum')?.localized, 6)
+
+    const { forumPostNotice } = load('src/modules/notifications/domain/forum-post-notice-copy.ts')
+    const { prefix: trustPrefix, suffix: trustSuffix } = forumPostNotice.trustBody
+    const trustNotices = [1, 2, 3].map(level => fixture('FORUM_TRUST', {
+      dedupeKey: `trust:${member}:${level}`, href: '/u/member_1', titleFa: 'سطح اعتماد شما بالا رفت',
+      bodyFa: trustPrefix + new Intl.NumberFormat('fa-IR').format(level) + trustSuffix,
+    }))
+    const badge = fixture('FORUM_BADGE', {
+      dedupeKey: `badge:${member}:110`, href: '/u/member_1?tab=forum&f=badges', titleFa: 'نشان «نام نشان $&» را گرفتید 🏅', bodyFa,
+    })
+    const malformedProfile = [
+      { ...trustNotices[0], dedupeKey: `trust:${other}:1`, bodyFa: trustNotices[1].bodyFa },
+      { ...trustNotices[1], dedupeKey: `trust:${other}:2`, href: '/u/member_1?tab=forum' },
+      { ...badge, dedupeKey: `badge:${member}:111`, href: '/u/member_1?tab=forum&f=topics' },
+      { ...badge, dedupeKey: `badge:${member}:112`, href: '/u/?tab=forum&f=badges' },
+    ]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      for (const [index, notice] of trustNotices.entries()) {
+        const copy = forumPostNoticeCopy(notice, locale)
+        const level = new Intl.NumberFormat(copy.lang).format(index + 1)
+        assert.ok(copy.body.includes(level) && copy.body !== notice.bodyFa)
+        assert.notEqual(copy.title, notice.titleFa)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.equal(copy.bodyLang, copy.lang)
+      }
+      const localizedBadge = forumPostNoticeCopy(badge, locale)
+      assert.ok(localizedBadge.title.includes('نام نشان $&') && localizedBadge.title.endsWith(' 🏅'))
+      assert.equal(localizedBadge.body, bodyFa)
+      assert.equal(localizedBadge.bodyLang, 'fa')
+      for (const row of malformedProfile) assert.equal(forumPostNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...trustNotices, badge, ...malformedProfile] })
+    const profileCoverage = await page(admin, { after: memberCoverage.until, until: (await page(admin)).until })
+    assert.equal(profileCoverage.total, 8)
+    assert.equal(profileCoverage.localized, 4)
+    assert.equal(profileCoverage.modules.find(row => row.id === 'forum')?.localized, 4)
+  } finally {
+    await db.user.deleteMany({ where: { id: { in: users } } })
+    await db.role.delete({ where: { id: editorRole.id } })
+  }
+  console.log('Notification translation coverage: all editions, module totals, privacy and cursor passed')
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => db.$disconnect())

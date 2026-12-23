@@ -1,13 +1,18 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from '@/components/AppLink'
 import SectionSettingsHistoryLink from '@/components/admin/SectionSettingsHistoryLink'
 import { ContentAudit, type AuditFindings } from './ContentAudit'
+import { EditionAuditPanel } from './EditionAudit'
+import { ScheduledMarkupStatus } from './ScheduledMarkupStatus'
+import { SearchConsoleReport } from './SearchConsoleReport'
+import type { ScheduledMarkupHistory, ScheduledMarkupReport } from '@/modules/seo/domain/edition-audit'
 
 type Config = {
   titleTemplate: string; homeTitle: string; description: string; keywords: string[]; brandLatin: string; ogImage: string; logo: string
   verification: { google: string; bing: string; yandex: string }; sameAs: string[]
   organization: { legalName: string; email: string; phone: string; address: string }
-  indexNow: { enabled: boolean; key: string }; allowAiCrawlers: boolean
+  indexNow: { enabled: boolean; key: string }; allowAiCrawlers: boolean; scheduledMarkupCheck: boolean
 }
 type Check = { id: string; ok: boolean; severity: 'error' | 'warning' | 'info'; fa: string; hint: string }
 type LogEntry = { at: string; count: number; status: number; urls: string[]; error?: string }
@@ -17,6 +22,8 @@ type Audit = AuditFindings & { base: string; score: number; checks: Check[]; tot
 export default function AdminSeoPage() {
   const [config, setConfig] = useState<Config | null>(null)
   const [audit, setAudit] = useState<Audit | null>(null)
+  const [scheduledMarkup, setScheduledMarkup] = useState<ScheduledMarkupReport | null>(null)
+  const [scheduledMarkupHistory, setScheduledMarkupHistory] = useState<ScheduledMarkupHistory>({})
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const revision = useRef('')
@@ -24,7 +31,8 @@ export default function AdminSeoPage() {
     const response = await fetch('/api/admin/seo', { cache: 'no-store' }).catch(() => null)
     const data = await response?.json().catch(() => null)
     if (!response?.ok || !data?.audit) { setMessage({ text: data?.error || 'دریافت اطلاعات ناموفق بود', error: true }); return }
-    setConfig(data.config); setAudit(data.audit); revision.current = data.settingsRevision || ''
+    setConfig(data.config); setAudit(data.audit); setScheduledMarkup(data.scheduledMarkup ?? null); revision.current = data.settingsRevision || ''
+    setScheduledMarkupHistory(data.scheduledMarkupHistory ?? {})
   }, [])
   useEffect(() => { void load() }, [load])
 
@@ -43,7 +51,7 @@ export default function AdminSeoPage() {
   const tone = audit.score >= 85 ? 'is-good' : audit.score >= 60 ? 'is-mid' : 'is-bad'
 
   return <div className="xm-page seo-page" dir="rtl">
-    <header className="tb-hero"><div><span className="tb-eyebrow">سئو</span><h1>مرکز سئو</h1><p>تنظیمات موتورهای جست‌وجو و دستیارهای هوش مصنوعی، ایندکس فوری با IndexNow و بررسی محتوای سایت.</p><div className="xm-head-actions"><SectionSettingsHistoryLink section="seo" /></div></div></header>
+    <header className="tb-hero"><div><span className="tb-eyebrow">سئو</span><h1>مرکز سئو</h1><p>تنظیمات موتورهای جست‌وجو و دستیارهای هوش مصنوعی، ایندکس فوری با IndexNow و بررسی محتوای سایت.</p><div className="xm-head-actions"><SectionSettingsHistoryLink section="seo" /><Link className="btn btn-ghost" href="/admin/monitoring" prefetch={false}>پایش سرعت و Core Web Vitals</Link></div></div></header>
     {message && <div className={`xm-notice${message.error ? ' is-error' : ''}`} role="status">{message.text}</div>}
 
     <section className="seo-overview">
@@ -75,8 +83,9 @@ export default function AdminSeoPage() {
       <h2>تأیید مالکیت</h2>
       <div className="card seo-form">
         <label className="studio-field"><span>Google Search Console</span><input className="input" dir="ltr" value={config.verification.google} onChange={(e) => set('verification', { ...config.verification, google: e.target.value })} placeholder="کد یا کل تگ meta"/></label>
-        <label className="studio-field"><span>Bing Webmaster (منبع ChatGPT و Copilot)</span><input className="input" dir="ltr" value={config.verification.bing} onChange={(e) => set('verification', { ...config.verification, bing: e.target.value })}/></label>
+        <label className="studio-field"><span>Bing Webmaster Tools</span><input className="input" dir="ltr" value={config.verification.bing} onChange={(e) => set('verification', { ...config.verification, bing: e.target.value })}/></label>
         <label className="studio-field"><span>Yandex Webmaster</span><input className="input" dir="ltr" value={config.verification.yandex} onChange={(e) => set('verification', { ...config.verification, yandex: e.target.value })}/></label>
+        <p className="muted seo-wide">برای ملک URL-prefix، کد روش HTML tag را اینجا ذخیره کنید و تأیید مالکیت و ثبت <bdi>sitemap.xml</bdi> را در <a href="https://search.google.com/search-console" target="_blank" rel="noreferrer">Google Search Console</a> انجام دهید.</p>
       </div>
       <h2>ایندکس فوری و هوش مصنوعی</h2>
       <div className="card seo-form">
@@ -84,11 +93,20 @@ export default function AdminSeoPage() {
         <label className="studio-switch seo-wide"><input type="checkbox" checked={config.allowAiCrawlers} onChange={(e) => set('allowAiCrawlers', e.target.checked)}/>اجازه به ChatGPT، Claude، Perplexity، Gemini و دیگر دستیارها برای خواندن صفحه‌های عمومی</label>
         {config.indexNow.key && <small className="muted seo-wide" dir="ltr">IndexNow key: {config.indexNow.key}</small>}
       </div>
+      <h2>پایش زمان‌بندی‌شده</h2>
+      <div className="card seo-form">
+        <label className="studio-switch seo-wide"><input type="checkbox" checked={config.scheduledMarkupCheck}
+          onChange={event => set('scheduledMarkupCheck', event.target.checked)} />پایش روزانهٔ canonical و Schema صفحات عمومی</label>
+        <p className="muted seo-wide">هر روز یک نمونه از هر بخش بررسی می‌شود. اگر نسخهٔ زبانی فعالی وجود داشته باشد، هر بار یک زبان هم برای بررسی پیوندهای hreflang انتخاب می‌شود.</p>
+      </div>
       <div className="seo-actions"><button type="submit" className="btn btn-primary" disabled={busy}>ذخیرهٔ تنظیمات</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void call('POST', { action: 'submit-all' }, 'همهٔ صفحه‌های نقشهٔ سایت به IndexNow ارسال شد')}>ارسال همهٔ صفحه‌ها به IndexNow</button></div>
     </form>
 
     {audit.log.length > 0 && <section className="xm-section"><h2>آخرین ارسال‌های IndexNow</h2><div className="card"><table className="table"><thead><tr><th>زمان</th><th>تعداد</th><th>نتیجه</th></tr></thead><tbody>{audit.log.map((entry, index) => <tr key={index}><td>{new Date(entry.at).toLocaleString('fa-IR')}</td><td>{entry.count.toLocaleString('fa-IR')}</td><td>{entry.status >= 200 && entry.status < 300 ? <span className="badge badge-green">موفق ({entry.status})</span> : <span className="badge badge-red" title={entry.error}>{entry.status || 'خطا'}</span>}</td></tr>)}</tbody></table></div></section>}
 
     <ContentAudit initial={audit} />
+    <EditionAuditPanel />
+    <ScheduledMarkupStatus report={scheduledMarkup} history={scheduledMarkupHistory} />
+    <SearchConsoleReport />
   </div>
 }

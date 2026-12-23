@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { requireModule } from '@/extensions/server/modules'
 import { getCinemaHome, type TitleCard } from '@/modules/media/server/queries'
 import { getViewer } from '@/modules/membership/server/membership'
@@ -73,6 +74,7 @@ export default async function CinemaHomePage() {
   return (
     <MediaShell section="cinema" active="home" nav={cinemaNav(fa)} search={{ action: '/cinema/browse', placeholder: fa ? 'نام فیلم، سریال یا کارگردان…' : 'Film, series or director…' }}
       composition={{ section: 'cinema', artwork: order.includes('hero') && slides[0] ? { src: slides[0].backdrop, title: slides[0].title, href: `/cinema/${slides[0].slug}` } : undefined }}>
+      <CollectionPageMarkup path="/cinema" name={fa ? 'فیلم و سریال' : 'Films and series'} />
       {!(order.includes('hero') && slides.length) && <h1 className="sr-only">{fa ? 'فیلم و سریال' : 'Films and series'}</h1>}
       {order.includes('hero') && <CinemaHero slides={slides} fa={fa} />}
       <div className="container md-body">

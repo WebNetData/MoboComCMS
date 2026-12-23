@@ -10,6 +10,7 @@ import { itemCards, type ItemCard } from '@/modules/content/server/registry'
 import { isItemType, itemKey, type ItemRef } from '@/modules/content/domain/items'
 import { memberPromptWorkspace } from '@/modules/prompts/server/prompts'
 import { userOpensSection } from '@/modules/account/server/section-access'
+import { readDashboardLayout } from '../domain/dashboard-layout'
 
 /** What a service order is for (a form, VIP, content), named as its invoice names it. */
 const orderName = (meta: string | null) => { let parsed: Record<string, unknown> = {}; try { parsed = JSON.parse(meta || '{}') } catch { parsed = {} } return parsed.kind ? invoiceSubject({ kind: 'BILLING', meta: parsed, siteName: '', amountText: '' }).title : '' }
@@ -30,7 +31,7 @@ export async function accountOverview(userId: number, now = new Date()) {
   const since84 = new Date(now.getTime() - 84 * DAY)
   const since7 = new Date(now.getTime() - 7 * DAY)
   const [user, profile, membership, wallets, unpaid, notifications, unreadNotifications, openTickets] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { name: true, email: true, createdAt: true, phoneVerifiedAt: true, telegramId: true, avatarColor: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { name: true, email: true, createdAt: true, phoneVerifiedAt: true, telegramId: true, avatarColor: true, dashboardLayout: true } }),
     ensureUserProfile(userId),
     on('membership') ? getActiveMembership(userId, now) : Promise.resolve(null),
     db.walletAccount.findMany({ where: { userId }, select: { currency: true, balanceMinor: true } }),
@@ -116,6 +117,7 @@ export async function accountOverview(userId: number, now = new Date()) {
   const unreadMessages = on('forum') ? await db.forumConversationUser.findMany({ where: { userId, left: false, archived: false }, select: { lastRead: true, conversation: { select: { postCount: true } } } }).then((rows) => rows.filter((row) => row.conversation.postCount > row.lastRead).length).catch(() => 0) : 0
 
   return {
+    dashboardLayout: readDashboardLayout(userId, user.dashboardLayout),
     modules: { store: on('store'), paywall: on('paywall'), community: on('community'), games: on('games'), forum: on('forum'), membership: on('membership'), reviews: on('reviews'), vpn: on('vpn') },
     user: { name: user.name || profile.username, email: user.email, joinedAt: user.createdAt.toISOString(), avatarColor: user.avatarColor },
     profile: { username: profile.username, avatar: profile.avatar, cover: profile.cover, headline: profile.headline, verified: profile.verified, followers: profile.followerCount, following: profile.followingCount, posts: profile.postCount, percent: Math.round((done / checks.length) * 100), missing: checks.filter((check) => !check.done) },

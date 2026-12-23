@@ -6,7 +6,7 @@ const ts = require('typescript-api')
 const { NextRequest } = require('next/server')
 
 test('Studio preview mode is limited to a same-origin frame from the Studio page', () => {
-  const { isStudioPreviewRequest } = load('src/modules/site/domain/studio-preview.ts')
+  const { isStudioPreviewRequest, studioThemePreviewId } = load('src/modules/site/domain/studio-preview.ts')
   const host = 'site.invalid:3084'
   const query = new URLSearchParams('preview=studio')
   const allowed = { 'sec-fetch-dest': 'iframe', 'sec-fetch-site': 'same-origin', referer: 'https://site.invalid:3084/admin/studio?tab=design' }
@@ -18,6 +18,10 @@ test('Studio preview mode is limited to a same-origin frame from the Studio page
     { referer: 'https://localhost:3084/admin/studio' }, { referer: 'https://site.invalid/admin/studio' },
     { referer: 'https://site.invalid:3084/admin/site' }, { referer: 'no-parent' },
   ]) assert.equal(isStudioPreviewRequest('GET', query, new Headers({ ...allowed, ...change }), host), false)
+  assert.equal(studioThemePreviewId(new URLSearchParams('preview=studio&theme=mobocom-nova')), 'mobocom-nova')
+  for (const value of ['', 'theme=../private', 'theme=mobocom-nova&theme=clean', 'theme=' + 'x'.repeat(51)]) {
+    assert.equal(studioThemePreviewId(new URLSearchParams(value)), null)
+  }
 })
 
 test('Cinema filters retain exact people IDs and compose safe URLs across sorting and paging',()=>{
@@ -419,6 +423,33 @@ test('origin guard accepts the actual host despite Next localhost normalization 
 // Declared configuration seam; the actual permalink owner is exercised against PostgreSQL.
 function sectionRoutes(map = {}) { return { sectionHostsOrigin: () => '', loadRouteAliases: async () => map, resolvePublicRoute: async path => load('src/shared/routing/aliases.ts').routeDecision(path, map) } }
 
+test('a whole-theme preview requires an editor and stays out of the public cache', async () => {
+  let permitted = false, checks = 0, cacheReads = 0
+  const { proxy: middleware } = load('src/proxy.ts', { ...INSTALLED,
+    '@/modules/site/server/routes': sectionRoutes(),
+    '@/modules/identity/server/access': { requirePerm: async (_, permission) => {
+      assert.equal(permission, 'settings.manage'); checks++; return permitted ? { id: 42 } : null
+    } },
+    '@/modules/performance/server/pagecache': { pageCacheHandle: async () => { cacheReads++; return null }, purgeSoon: () => {} },
+  })
+  const request = (query, overrides = {}) => middleware(new NextRequest('http://localhost:3002/' + query, { headers: {
+    host: 'localhost:3002', referer: 'http://localhost:3002/admin/studio', 'sec-fetch-site': 'same-origin',
+    'sec-fetch-dest': 'iframe', 'x-mobocom-studio-theme': 'forged', ...overrides,
+  } }))
+  assert.equal((await request('?preview=studio&theme=clean')).status, 403)
+  assert.equal((await request('?preview=studio&theme=../private')).status, 400)
+  permitted = true
+  const preview = await request('?preview=studio&theme=clean')
+  assert.equal(preview.status, 200)
+  assert.equal(preview.headers.get('x-middleware-request-x-mobocom-studio-theme'), 'clean')
+  assert.equal(preview.headers.get('cache-control'), 'private, no-store')
+  assert.equal(preview.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.equal(cacheReads, 0)
+  const direct = await request('?preview=studio&theme=clean', { 'sec-fetch-dest': 'document' })
+  assert.equal(direct.headers.get('x-middleware-request-x-mobocom-studio-theme'), null)
+  assert.equal(checks, 2)
+})
+
 test('middleware publishes sections under their aliases and redirects old addresses', async () => {
   const { proxy: middleware } = load('src/proxy.ts', { ...INSTALLED, '@/modules/site/server/routes': sectionRoutes({ '/games': '/game' }) })
   const get = (url) => middleware(new NextRequest(url, { headers: { 'x-request-id': 'alias-test-123' } }))
@@ -456,8 +487,12 @@ test('a custom artist permalink retains section maintenance, group access and ca
 test('incident validation rejects invalid scopes, statuses and oversized messages', () => {
   const { validateIncident } = load('src/modules/support/domain/incidents.ts')
   const good = { panelId: null, titleFa: 'اختلال', titleEn: 'Outage', messageFa: 'در حال بررسی', messageEn: 'Investigating', status: 'INVESTIGATING' }
-  assert.deepEqual(validateIncident(good), good)
-  for (const change of [{ panelId: 0 }, { panelId: '1' }, { status: 'BAD' }, { titleFa: '' }, { messageEn: 'x'.repeat(3001) }]) assert.throws(() => validateIncident({ ...good, ...change }))
+  assert.deepEqual(validateIncident(good), { ...good, cloudArea: null })
+  assert.deepEqual(validateIncident({ ...good, cloudArea: 'SERVERS' }), { ...good, cloudArea: 'SERVERS' })
+  for (const change of [{ panelId: 0 }, { panelId: '1' }, { status: 'BAD' }, { titleFa: '' }, { messageEn: 'x'.repeat(3001) },
+    { cloudArea: 'INVALID' }, { cloudArea: 'DOMAINS', panelId: 1 }, { status: 'WITHDRAWN' }]) {
+    assert.throws(() => validateIncident({ ...good, ...change }))
+  }
 })
 
 test('incident feed requires ownership and includes only global and matching service scopes', async () => {
@@ -477,6 +512,7 @@ test('incident feed requires ownership and includes only global and matching ser
   owned = true
   const response = await route.GET(request())
   assert.equal(response.status, 200)
+  assert.equal(query.where.cloudArea, null)
   assert.deepEqual(query.where.AND[0].OR, [{ panelId: null }, { panelId: 3 }])
   assert.equal(query.where.AND[1].OR[0].status.not, 'RESOLVED')
   assert.equal(query.select.panelId, undefined)
@@ -1484,14 +1520,18 @@ test('a section in maintenance leaves search, the sitemap and the feeds; an open
   const src = (file) => require('node:fs').readFileSync(require('node:path').resolve(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n')
   // Search asks only for the types of open sections; a studio belongs to games and software and goes when both are closed.
   const search = src('src/modules/search/server/search.ts')
-  const rule = search.match(/const types = \(await enabledItemTypes\(\)\)\.filter\(\(item\) => (.+)\)\n/)[1]
-  const typesFor = (closedList) => { const closed = new Set(closedList), ITEM_MODULE = { software: 'software', game: 'games', studio: 'games', title: 'cinema', album: 'music', track: 'music', artist: 'music', product: 'store', post: 'journal', thread: 'forum', business: 'businesses' }; return Object.keys(ITEM_MODULE).filter((item) => new Function('item', 'closed', 'ITEM_MODULE', 'return ' + rule)(item, closed, ITEM_MODULE)) }
-  assert.deepEqual(typesFor([]), ['software', 'game', 'studio', 'title', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business'])
-  assert.deepEqual(typesFor(['journal', 'music']), ['software', 'game', 'studio', 'title', 'product', 'thread', 'business'])
-  assert.deepEqual(typesFor(['games']), ['software', 'studio', 'title', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business'])
-  assert.deepEqual(typesFor(['games', 'software']), ['title', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business'])
+  const { ITEM_TYPES } = load('src/modules/content/domain/items.ts')
+  const { availableSearchTypes } = load('src/modules/search/domain/types.ts')
+  const typesFor = closed => availableSearchTypes(ITEM_TYPES, true, true, new Set(closed))
+  assert.deepEqual(typesFor([]), ['software', 'game', 'studio', 'title', 'person', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business', 'prompt', 'page', 'form', 'hosting-plan'])
+  assert.deepEqual(typesFor(['journal', 'music']), ['software', 'game', 'studio', 'title', 'person', 'product', 'thread', 'business', 'prompt', 'page', 'form', 'hosting-plan'])
+  assert.deepEqual(typesFor(['games']), ['software', 'studio', 'title', 'person', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business', 'prompt', 'page', 'form', 'hosting-plan'])
+  assert.deepEqual(typesFor(['games', 'software']), ['title', 'person', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business', 'prompt', 'page', 'form', 'hosting-plan'])
+  assert.deepEqual(typesFor(['forms', 'hosting']), [...ITEM_TYPES, 'page'])
+  assert.deepEqual(availableSearchTypes(ITEM_TYPES, false, false), [...ITEM_TYPES, 'page'])
   // The index itself is not narrowed: opening the section again needs no rebuild.
-  assert.match(search, /rebuilding \?\?= \(async \(\) => \{[\s\S]{0,120}const types = await enabledItemTypes\(\)/)
+  assert.match(search, /rebuilding \?\?= \(async \(\) => \{[\s\S]{0,120}const types = await searchTypes\(\)/)
+  assert.equal((search.match(/const types = await searchTypes\(closed\)/g) || []).length, 2, 'public search and correction both use the closed-section set')
   assert.match(src('src/modules/site/server/pages/sitemap.ts'), /!\(maintenance && pathClosed\(path, maintenance, bases\)\)/)
   assert.match(src('src/modules/seo/server/feeds.ts'), /return \(id: string\) => runtime\[id\]\?\.enabled !== false && !closed\.has\(id\)/)
   // The home page treats a closed section like a module that is off: its blocks and links are not offered.

@@ -2,7 +2,7 @@
 // and Dovecot read. Pure: validation, the plain-text map formats and the DNS
 // records a domain needs. No I/O here.
 
-import { absoluteUrl, emailDocument, type EmailIcon } from '@/modules/mail/domain/email-layout'
+import { absoluteUrl, emailDocument, type EmailIcon, type EmailLocale } from '@/modules/mail/domain/email-layout'
 
 export const MAIL_LOG_KINDS = { notification: 'اطلاع‌رسانی', newsletter: 'خبرنامه', test: 'آزمایشی', account: 'حساب کاربری', other: 'سایر' } as const
 
@@ -152,18 +152,28 @@ export function readSmtp(stored: Record<string, unknown> | undefined): SmtpSetti
 const compactLines = (parts: string[]) => parts.filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n')
 const subjectOf = (title: string, brand: string) => `${title} — ${brand}`.replace(/[\r\n]+/g, ' ').slice(0, 200)
 
-/** A branded, RTL, table-based email (renders in Gmail, Outlook and phones) plus its text part. */
-export function notificationEmail(input: { brand: string; site: string; name: string; title: string; body?: string; href: string; accent?: string }) {
+/** A branded, table-based account notification and its plain-text part. */
+export function notificationEmail(input: { brand: string; site: string; name: string; title: string; body?: string; href: string; accent?: string; locale?: EmailLocale }) {
   const link = absoluteUrl(input.site, input.href)
   const settings = `${input.site}/dashboard/profile`
   const body = input.body && input.body !== input.title ? input.body : ''
-  const text = compactLines([`${input.name} عزیز،`, '', input.title, body, '', `مشاهده: ${link}`, '', input.brand, `برای قطع ایمیل‌های اطلاع‌رسانی: ${settings}`])
+  const english = input.locale === 'en'
+  const name = input.name.trim()
+  const greeting = english ? (name ? `Dear ${name},` : 'Hello,') : `${input.name} عزیز،`
+  const eyebrow = english ? 'Account notification' : 'اطلاع‌رسانی حساب'
+  const button = english ? 'Open details' : 'مشاهده جزئیات'
+  const footer = english
+    ? `You received this email because of activity on your ${input.brand} account.`
+    : `این ایمیل به دلیل فعالیت در حساب کاربری شما در ${input.brand} ارسال شده است.`
+  const settingsLabel = english ? 'Notification settings' : 'تنظیمات اطلاع‌رسانی'
+  const text = compactLines([greeting, '', input.title, body, '', `${english ? button : 'مشاهده'}: ${link}`, '', input.brand,
+    `${english ? 'To stop notification emails' : 'برای قطع ایمیل‌های اطلاع‌رسانی'}: ${settings}`])
   const html = emailDocument({
-    brand: input.brand, site: input.site, title: input.title, accent: input.accent, icon: 'bell', eyebrow: 'اطلاع‌رسانی حساب',
-    preheader: body || input.title, greeting: `${input.name} عزیز،`,
-    blocks: [...(body ? [{ kind: 'text' as const, text: body }] : []), { kind: 'button', label: 'مشاهده جزئیات', href: link }],
-    footer: [`این ایمیل به دلیل فعالیت در حساب کاربری شما در ${input.brand} ارسال شده است.`],
-    footerLinks: [['تنظیمات اطلاع‌رسانی', settings]],
+    brand: input.brand, locale: input.locale, site: input.site, title: input.title, accent: input.accent, icon: 'bell', eyebrow,
+    preheader: body || input.title, greeting,
+    blocks: [...(body ? [{ kind: 'text' as const, text: body }] : []), { kind: 'button', label: button, href: link }],
+    footer: [footer],
+    footerLinks: [[settingsLabel, settings]],
   })
   return { subject: subjectOf(input.title, input.brand), text, html, link, settings }
 }

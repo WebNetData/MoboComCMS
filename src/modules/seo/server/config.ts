@@ -30,7 +30,7 @@ export async function saveSeoConfig(input: unknown, context?: SectionSettingsCon
   // The IndexNow key is kept unless one is given, and made once when there is none.
   const indexNow = { ...current.indexNow, ...(isRecord(body.indexNow) ? body.indexNow : {}) }
   if (!indexNow.key) indexNow.key = current.indexNow.key || randomBytes(16).toString('hex')
-  return seoHistory().save({ ...body, indexNow }, context)
+  return seoHistory().save({ scheduledMarkupCheck: current.scheduledMarkupCheck, ...body, indexNow }, context)
 }
 
 /** The IndexNow key, created and stored on first use. */

@@ -98,6 +98,18 @@ html[data-design] .admin-shell .extension-manager .btn-primary { background: var
 .admin-shell .extension-manager .pm-drop small { display: block; color: var(--xm-muted); font-size: .75rem; line-height: 1.9; margin-block-start: 4px; }
 .admin-shell .extension-manager .pm-drop > small { grid-column: 2 / -1; margin: 0; }
 .admin-shell .extension-manager .pm-drop.is-drag { border-color: var(--xm-accent); background: color-mix(in srgb,var(--xm-accent) 8%,var(--xm-surface)); }
+.admin-shell .extension-manager .pm-archive-review { display: grid; gap: 8px; margin-block-end: 16px; overflow-wrap: anywhere; }
+.admin-shell .extension-manager .pm-archive-review :is(h3, p) { margin: 0; }
+.admin-shell .extension-manager .pm-archive-review ul { margin-block: 4px 0; padding-inline-start: 1.25rem; }
+.admin-shell .extension-manager .pm-archive-review .pm-actions { display: flex; justify-content: flex-start; }
+.admin-shell .extension-manager .pm-archive-review { min-inline-size: 0; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .extension-manager .pm-trial > summary { cursor: pointer; font-weight: 600; }
+.admin-shell .extension-manager .pm-trial[open] > :not(summary) { margin-block-start: 8px; }
+.admin-shell .extension-manager .pm-trial-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.admin-shell .extension-manager .pm-trial-controls label { display: grid; gap: 4px; min-inline-size: 0; max-inline-size: 100%; }
+.admin-shell .extension-manager .pm-trial-controls [aria-pressed="true"] { outline: 1px solid currentColor; outline-offset: -2px; }
+.admin-shell .extension-manager .pm-trial-viewport { overflow: auto; border: 1px solid var(--xm-line); border-radius: 8px; }
+.admin-shell .extension-manager .pm-trial-viewport iframe { display: block; max-inline-size: none; border: 0; }
 .admin-shell .extension-manager .pm-code { display: block; margin: 0; padding: 8px 16px; border: 1px solid var(--xm-line); border-radius: 12px; background: var(--xm-surface); }
 .admin-shell .extension-manager .pm-code[open] { padding-block-end: 16px; }
 .admin-shell .extension-manager .pm-code > .xm-chip { margin-block: 8px; }

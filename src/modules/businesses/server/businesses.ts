@@ -1,4 +1,4 @@
-export { businessDirectory, businessPage, businessAdminData, waitingForModeration } from './queries'
+export { businessDirectory, businessPage, businessAdminData, businessSitemapRows, nextBusinessSitemapRow, waitingForModeration } from './queries'
 export { saveBusinessProfile, writeBusinessProfile } from './commands'
 export { businessTrustPolicy } from './trust-policy'
 export { myBusinessTrust } from './trust-queries'

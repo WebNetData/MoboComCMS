@@ -67,14 +67,14 @@ export async function opportunityCommerceReport(where: Prisma.CrmOpportunityWher
   const [opportunities, paidOpportunities, estimates, actual] = await db.$transaction([
     db.crmOpportunity.count({ where }),
     db.crmOpportunity.count({ where: paid }),
-    db.crmOpportunity.groupBy({ where: paid, by: ['currency'], _sum: { amountMinor: true } }),
+    db.crmOpportunity.groupBy({ where: paid, by: ['currency'], _sum: { amountMinor: true }, orderBy: { currency: 'asc' } }),
     db.order.groupBy({
       where: { status: 'PAID', quotation: { crmLink: { opportunity: where } } },
-      by: ['currency'], _sum: { totalMinor: true },
+      by: ['currency'], _sum: { totalMinor: true }, orderBy: { currency: 'asc' },
     }),
   ], process.env.DATABASE_URL?.startsWith('file:') ? undefined : { isolationLevel: 'RepeatableRead' })
-  const estimated = new Map(estimates.map(row => [row.currency, row._sum.amountMinor ?? 0n]))
-  const captured = new Map(actual.map(row => [row.currency, row._sum.totalMinor ?? 0n]))
+  const estimated = new Map(estimates.map(row => [row.currency, row._sum?.amountMinor ?? 0n]))
+  const captured = new Map(actual.map(row => [row.currency, row._sum?.totalMinor ?? 0n]))
   const currencies = Array.from(new Set([...estimated.keys(), ...captured.keys()])).sort()
   return {
     opportunities, paidOpportunities,

@@ -1,4 +1,5 @@
 import type { HostingDriver } from '@/modules/hosting/server/drivers/contract'
+import type { RecoveryInventory } from '@/modules/hosting/domain/recovery'
 
 export type CloudAction =
   | 'CREATE'
@@ -11,9 +12,12 @@ export type CloudAction =
   | 'REBOOT'
   | 'SNAPSHOT'
   | 'ENABLE_BACKUP'
+  | 'RESTORE_BACKUP'
   | 'SYNC_PLAN'
   | 'REGISTER'
+  | 'SET_NAMESERVERS'
   | 'RENEW'
+export const isStaffMaintenanceCommand = (command: string) => ['SNAPSHOT', 'ENABLE_BACKUP', 'SYNC_PLAN', 'RESTORE_BACKUP'].includes(command)
 export type RegistrarContact = {
   firstName: string
   lastName: string
@@ -29,6 +33,10 @@ export type RegistrarContact = {
 /** Encrypted and persisted by Hosting before an external write. Never a browser DTO. */
 export type ResourceReading = {
   status:string
+  metrics?: import('@/modules/hosting/domain/resource-usage').ResourceMetrics
+  includedTraffic?: import('@/modules/hosting/domain/resource-usage').IncludedTraffic
+  accountTraffic?: import('@/modules/hosting/domain/resource-usage').AccountTraffic
+  capacityPercent?: { memory?: number; disk?: number }
   plan?:string
   memoryMB?:number
   cpu?:number
@@ -44,6 +52,8 @@ export type ResourceReading = {
 
 export type CloudOperationInput = {
   observe?:boolean
+  recoverySnapshotPage?: number
+  metricsOnly?: boolean
   operationId: string
   action: CloudAction
   namespace: string
@@ -52,6 +62,9 @@ export type CloudOperationInput = {
   serviceId?: number
   domainId?: number
   resourceId?: string
+  restoreImageId?: string
+  restoreBackupSession?: string
+  restoreKeepStopped?: true
   plan?: string
   username?: string
   password?: string
@@ -65,6 +78,7 @@ export type CloudOperationInput = {
 }
 export type CloudOperationResult = {
   reading?:ResourceReading
+  recovery?: RecoveryInventory
   state: 'DONE' | 'PENDING' | 'NEXT' | 'FAILED' | 'UNKNOWN'
   code: string
   reference?: string

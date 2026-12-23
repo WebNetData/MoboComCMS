@@ -5,18 +5,26 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname } from '@/platform/routing/navigation'
 import PublicForm from '@/components/site/PublicForm'
+import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
+import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
 import type { FormDefinition, FormState } from '@/modules/forms/domain/forms'
 import { editorialMedia, type EditorialMedia } from '@/shared/media/editorial'
 import EditorialPlayer from '@/components/media/EditorialPlayer'
 
-type Mount = { id: number; node: Element; slug: string; form?: FormDefinition; state?: FormState; missing?: boolean; media?: EditorialMedia }
+type LoadedForm = { form: FormDefinition; state: FormState; translatedCopy?: Record<string, string>; translationLocale?: TranslationLocale }
+type Mount = Partial<LoadedForm> & { id: number; node: Element; slug: string; missing?: boolean; media?: EditorialMedia }
 let nextId = 0
 /** The list without placeholders that left the page; the same list when none did (no needless render). */
 const connected = (list: Mount[]) => (list.every((mount) => mount.node.isConnected) ? list : list.filter((mount) => mount.node.isConnected))
-const loaded = new Map<string, Promise<{ form: FormDefinition; state: FormState } | null>>()
-const load = (slug: string) => {
-  if (!loaded.has(slug)) loaded.set(slug, fetch(`/api/forms/${slug}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
-  return loaded.get(slug)!
+const loading = new Map<string, Promise<LoadedForm | null>>()
+const load = (slug: string, locale: string | undefined) => {
+  const path = `/api/forms/${encodeURIComponent(slug)}${isTranslationLocale(locale) ? `?locale=${locale}` : ''}`
+  const inFlight = loading.get(path)
+  if (inFlight) return inFlight
+  const pending = fetch(path, { cache: 'no-store' }).then(response => response.ok ? response.json() : null).catch(() => null)
+    .finally(() => loading.delete(path))
+  loading.set(path, pending)
+  return pending
 }
 
 /**
@@ -52,8 +60,14 @@ export default function FormEmbeds() {
       setMounts((list) => [...connected(list), ...fresh])
       // Not tied to this run of the effect: a placeholder is marked once, so its form must arrive even if the effect
       // ran again meanwhile (React runs it twice in development).
-      for (const mount of fresh.filter(item => !item.media)) void load(mount.slug).then((found) => {
-        setMounts((list) => list.map((item) => (item.node === mount.node ? (found ? { ...item, form: found.form, state: found.state } : { ...item, missing: true }) : item)))
+      const locale = window.location.pathname.split('/')[1]
+      for (const mount of fresh.filter(item => !item.media)) void load(mount.slug, locale).then((found) => {
+        if (found && isTranslationLocale(locale)) {
+          const lang = languageTag(found.translationLocale ?? 'fa')
+          mount.node.setAttribute('lang', lang)
+          mount.node.setAttribute('dir', directionOfLanguage(lang))
+        }
+        setMounts((list) => list.map((item) => (item.node === mount.node ? (found ? { ...item, ...found } : { ...item, missing: true }) : item)))
       })
     }
     scan()
@@ -63,5 +77,5 @@ export default function FormEmbeds() {
     observer.observe(document.body, { childList: true, subtree: true })
     return () => { observer.disconnect(); window.clearTimeout(timer) }
   }, [pathname, formsOn])
-  return <>{mounts.filter((mount) => (mount.media || formsOn && mount.form) && mount.node.isConnected).map((mount) => createPortal(mount.media ? <EditorialPlayer media={mount.media} /> : <PublicForm form={mount.form!} state={mount.state} />, mount.node, `content-${mount.id}`))}</>
+  return <>{mounts.filter((mount) => (mount.media || formsOn && mount.form) && mount.node.isConnected).map((mount) => createPortal(mount.media ? <EditorialPlayer media={mount.media} /> : <PublicForm form={mount.form!} state={mount.state} translatedCopy={mount.translatedCopy} translationLocale={mount.translationLocale} />, mount.node, `content-${mount.id}`))}</>
 }

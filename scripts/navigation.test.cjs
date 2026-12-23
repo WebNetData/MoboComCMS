@@ -63,6 +63,11 @@ test('one Cloud host keeps plural service paths, old Cloud links and private URL
   assert.equal(route('/names').path, '/domains')
   assert.equal(route('/domains').path, '/domains')
   assert.equal(link('/cloud'), 'https://' + host + '/')
+  assert.equal(link('/cloud/status'), 'https://' + host + '/status')
+  assert.equal(link('/infra/status'), 'https://' + host + '/status')
+  assert.deepEqual(route('/status'), { kind: 'rewrite', path: '/cloud/status', base: '/cloud', module: 'hosting' })
+  assert.equal(route('/infra/status').path, '/status')
+  assert.equal(route('/status', 'old.mobocom.net').origin, 'https://' + host)
   assert.equal(link('/'), undefined)
   const onCloud = cloudEntryLinks(hosts, aliases, origin, host + ':443')
   assert.equal(entryLink('/', onCloud), origin + '/')
@@ -74,7 +79,59 @@ test('one Cloud host keeps plural service paths, old Cloud links and private URL
     assert.equal(link(path), undefined)
   assert.equal(route('/cloud/dashboard/orders').origin, origin)
   assert.equal(route('/infra/dashboard/orders').path, '/cloud/dashboard/orders')
+  for (const path of ['/dashboard', '/dashboard/']) {
+    assert.deepEqual(route(path), { kind: 'redirect', path: '/cloud/dashboard', origin, base: '/cloud', module: 'hosting' })
+  }
+  assert.equal(route('/dashboard/club').path, '/dashboard/club')
+  assert.equal(route('/dashboard', 'old.mobocom.net').path, '/dashboard')
+  assert.equal(route('/dashboard', 'mobocom.net'), null)
   assert.deepEqual(cloudEntryLinks({}, aliases, origin), {})
+})
+
+test('Cloud canonical addresses follow the public entry registry and the configured host', async () => {
+  const { checkSectionHosts } = load('src/modules/site/domain/section-hosts')
+  const aliases = { '/cloud': '/infra', '/domains': '/names' }
+  const sections = ['/cloud', '/hosting', '/servers', '/domains'].map(base => ({ base, module: 'hosting' }))
+  const origin = 'https://site.example.invalid'
+  let hosts = {}
+  let unavailable = false
+  const { cloudCanonicalUrls, cloudCanonicalUrl, cloudRequestOrigin } = require('./connected-source-loader.cjs')({
+    react: { cache: fn => fn },
+    '@/extensions/server/modules': { isModuleEnabled: async () => true },
+    '@/modules/site/server/maintenance': {
+      closedSectionPlugins: async () => new Set(),
+      loadMaintenance: async () => ({ site: { enabled: false } }),
+    },
+    '@/modules/site/server/routes': {
+      loadRouteAliases: async () => aliases,
+      loadSectionHosts: async () => {
+        if (unavailable) throw new Error('section settings unavailable')
+        return { hosts }
+      },
+      sectionHostsOrigin: () => origin,
+    },
+    '@/modules/site/server/seo': { siteBase: async () => origin },
+  })('src/modules/site/server/cloud-urls.ts')
+  const canonicals = {
+    '/cloud': origin + '/infra',
+    '/hosting': origin + '/hosting',
+    '/servers': origin + '/servers',
+    '/domains': origin + '/names',
+    '/cloud/status': origin + '/infra/status',
+  }
+  assert.deepEqual(Object.fromEntries(await cloudCanonicalUrls()), canonicals)
+  const cloud = 'https://cloud.site.example.invalid'
+  hosts = checkSectionHosts({ '/cloud': new URL(cloud).hostname }, sections, origin)
+  assert.deepEqual(Object.fromEntries(await cloudCanonicalUrls()), canonicals)
+  assert.equal(await cloudRequestOrigin(new URL(cloud).host + ':443'), cloud)
+  assert.equal(await cloudRequestOrigin('unrelated.invalid'), null)
+  assert.equal(await cloudCanonicalUrl('/cloud/status'), origin + '/infra/status')
+  unavailable = true
+  assert.equal(await cloudRequestOrigin(new URL(cloud).host), null)
+  assert.equal(await cloudCanonicalUrl('/cloud/status'), origin + '/infra/status')
+  for (const path of ['/cloud/dashboard', '/', '//outside.invalid', '/hosting/private']) {
+    await assert.rejects(cloudCanonicalUrl(path), /registered public Cloud route/)
+  }
 })
 
 test('cloud menu supplies valid public and member destinations through the shared mega menu', () => {
@@ -462,7 +519,7 @@ test('every menu has one admin page: header, section bars, footer and automatic 
   assert.doesNotMatch(studio, /MenuTreeEditor|MenuSectionPicker/)
 })
 
-test('page design templates: about, contact with its form, legal documents, chosen per page (owner, 2026-10-28)', () => {
+test('page design templates: about, contact with its form, legal documents, chosen per page (owner, 2026-10-28)', async () => {
   const fs = require('node:fs'), path = require('node:path')
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n')
   const layout = load('src/modules/site/server/page-layout')
@@ -471,7 +528,38 @@ test('page design templates: about, contact with its form, legal documents, chos
   // The page route hands the page's own text and form to the chosen template; the plain layout stays for the rest.
   const route = read('src/modules/site/server/pages/p/[slug]/page.tsx')
   assert.match(route, /template === 'about' && <AboutTemplate title=\{title\} body=\{templateBody\} \/>/)
-  assert.match(route, /template === 'contact' && <ContactTemplate title=\{title\} body=\{templateBody\} form=\{attachedForm\?\.published \? publicForm\(parseForm\(attachedForm\)\) : null\} \/>/)
+  assert.match(route, /template === 'contact' && <ContactTemplate title=\{title\} body=\{templateBody\} form=\{attachedForm\} \/>/)
+  assert.match(route, /attachedPageForm\(layout\)/)
+  let published = null
+  let liveCopy = null
+  const source = require('./connected-source-loader.cjs')({
+    '@/modules/forms/server/service': { publicFormBySlug: async slug => slug === 'contact' ? published : null },
+    '@/platform/database/prisma': { db: { setting: { findMany: async () => liveCopy ? [liveCopy] : [] } } },
+    '@/modules/content/server/translations/editions': { siteEditions: async () => ({ codes: ['en'] }) },
+    '@/extensions/server/modules': { isModuleEnabled: async () => true },
+  })
+  const { DEFAULT_SETTINGS } = source('src/modules/forms/domain/forms.ts')
+  const { attachedPageForm } = source('src/modules/site/server/page-form.ts')
+  const contactLayout = { companyPanel: 'contact', formSlug: 'contact' }
+  assert.equal(await attachedPageForm(contactLayout), null)
+  published = { state: 'open', form: { id: 1, title: 'Contact', slug: 'contact', published: true, description: '', successText: '',
+    fields: [{ id: 'hidden', label: 'Hidden', type: 'hidden', required: false, options: [], value: 'server-only' }],
+    settings: { ...DEFAULT_SETTINGS, notifyEmails: ['private@example.invalid'] } } }
+  const attached = await attachedPageForm(contactLayout)
+  assert.equal(attached.state, 'open')
+  assert.equal(attached.form.title, 'Contact')
+  assert.deepEqual(attached.form.settings.notifyEmails, [])
+  assert.equal(attached.form.fields[0].value, undefined)
+  assert.equal(await attachedPageForm({ ...contactLayout, companyPanel: 'legal' }), null)
+  const { formCopyHash } = source('src/modules/forms/server/localization.ts')
+  liveCopy = { key: 'forms.translation.1.en', value: JSON.stringify({ version: 1, draft: null, live: {
+    source: formCopyHash(published.form), values: { title: 'English contact' },
+  } }) }
+  const translated = await attachedPageForm(contactLayout, 'en')
+  assert.equal(translated.form.title, 'English contact')
+  assert.equal(translated.translationLocale, 'en')
+  assert.deepEqual(translated.form.settings.notifyEmails, [])
+  assert.equal(translated.form.fields[0].value, undefined)
   assert.match(route, /template === 'legal' && <LegalTemplate title=\{title\} body=\{templateBody\} updatedAt=\{page\.updatedAt\} related=\{related\} \/>/)
   assert.match(route, /const hasLegacy = template === 'none' &&/)
   // Pages admin names the template and opens a new page with it; the seed gives starter pages theirs and a contact form.
@@ -531,4 +619,28 @@ test('the member dashboard: one quiet system, and a menu entry is current only a
   assert.match(css, /\.member-shell \.ws-item\.side-link-active::before \{ width: 2px; box-shadow: none; background: var\(--primary\); \}/)
   assert.match(css, /\.member-shell \.app-main \.ud-kpi\.is-wallet \{[^}]*background: var\(--card\);/)
   assert.match(css, /\.member-shell \.app-main \.dt-balance \{[^}]*background: var\(--card\); color: var\(--text\);/)
+})
+
+test('menu coverage compares all publication languages against the same saved text fields', async () => {
+  const { menuCoveragePage, menuTranslationScopes, menuTranslationCandidates, applyMenuTranslations } = load('src/modules/navigation/domain/menu-translation')
+  const { translatedLocales } = load('src/i18n/publication-languages')
+  let links = [{ id: 'root', href: '/test', label: { fa: 'عنوان' }, description: { fa: 'توضیح' }, children: [
+    { id: 'child', href: '/child', label: { fa: 'فرزند', ar: 'ابن' } },
+    { id: 'hidden', href: '/hidden', label: { fa: 'پنهان' }, enabled: false },
+  ] }]
+  const target = { scope: 'navigation', locale: 'en' }
+  const candidates = await menuTranslationCandidates(links, target)
+  links = await applyMenuTranslations(links, 'en', candidates, ['Title', 'Description', 'Child'])
+  links = [{ ...links[0], label: { ...links[0].label, fa: 'عنوان تازه' } }]
+  const report = await menuCoveragePage(links, 'navigation', translatedLocales)
+  assert.equal(report.total, 3)
+  assert.equal(report.nextAfter, null)
+  assert.equal(report.counts.length, 25)
+  assert.deepEqual(report.counts.find(row => row.code === 'en'), { code: 'en', live: 2, stale: 1, missing: 0, unpublished: 0, incomplete: 0 })
+  assert.deepEqual(report.counts.find(row => row.code === 'ar'), { code: 'ar', live: 1, stale: 0, missing: 2, unpublished: 0, incomplete: 0 })
+  for (const row of report.counts) assert.equal(row.live + row.stale + row.missing, report.total)
+  assert.equal(new Set(menuTranslationScopes).size, 26)
+  assert.deepEqual(await menuCoveragePage([], 'footer', translatedLocales), {
+    total: 0, nextAfter: null, counts: translatedLocales.map(code => ({ code, live: 0, missing: 0, stale: 0, unpublished: 0, incomplete: 0 })),
+  })
 })

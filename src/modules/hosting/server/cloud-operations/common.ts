@@ -7,6 +7,7 @@ import { enqueue } from '@/modules/operations/server/enqueue'
 import type { DriverConnection } from '@/modules/hosting/server/drivers/contract'
 import type { CloudOperationInput } from '@/modules/hosting/server/drivers/operations'
 import { HostingError } from '@/modules/hosting/domain/catalog'
+import { hasUnappliedPaidRenewal } from '../renewal-terms'
 export type Snapshot = {
   input: CloudOperationInput
   connection: DriverConnection
@@ -16,6 +17,7 @@ export type Snapshot = {
   expectedDue?: string
   actorId?: number
   actor: 'SYSTEM' | 'STAFF' | 'CUSTOMER'
+  initiatedBy?: 'SYSTEM' | 'STAFF' | 'CUSTOMER'
 }
 export const live = ['QUEUED', 'RUNNING', 'PENDING', 'UNKNOWN', 'BLOCKED']
 export const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
@@ -61,6 +63,29 @@ export async function schedule(tx: Prisma.TransactionClient, id: string, version
     tx,
   )
 }
+/** The fixed-term scheduler encodes its original due date in the immutable operation key. */
+export function scheduledUnpaidTerm(serviceId: number | null, command: string, key: string) {
+  if (!serviceId || (command !== 'SUSPEND' && command !== 'TERMINATE')) return undefined
+  const prefix = `cloud-command:${serviceId}:${command === 'SUSPEND' ? 'due' : 'terminate'}:`
+  if (!key.startsWith(prefix)) return undefined
+  const term = key.slice(prefix.length)
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(term) ? term : undefined
+}
+
+export async function unchangedUnpaidTerm(
+  tx: Prisma.TransactionClient,
+  row: { serviceId: number | null; command: string; key: string },
+  snap: Snapshot,
+  nextDueAt: Date | null,
+) {
+  const scheduled = scheduledUnpaidTerm(row.serviceId, row.command, row.key)
+  const automatic = (snap.initiatedBy ?? snap.actor) === 'SYSTEM' && (row.command === 'SUSPEND' || row.command === 'TERMINATE')
+  if (scheduled === undefined && !automatic) return true
+  const term = scheduled ?? snap.expectedDue
+  if (term !== nextDueAt?.toISOString()) return false
+  return !term || !row.serviceId || !(await hasUnappliedPaidRenewal(tx, row.serviceId, snap.ownerId, term))
+}
+
 export function refusal(message: string): never {
   throw new HostingError(message)
 }

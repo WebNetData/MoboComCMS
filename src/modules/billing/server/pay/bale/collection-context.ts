@@ -3,6 +3,7 @@ import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { PayError, type PayReceivingPolicy } from '@/modules/billing/domain/pay'
 import { applyGatewayPolicy, type GatewayPolicy } from '@/modules/billing/domain/pay-gateway-access'
+import { preferLiveSmsDestinations } from '@/modules/billing/domain/pay-sms-heartbeat'
 import { paySettings } from '../settings'
 import { sourceOwner } from './access'
 import { autoTransferConfig, transferDisplayDefaults } from '@/modules/billing/domain/auto-transfer'
@@ -10,6 +11,7 @@ import { bankCutoverAllowed } from '../bank-cutover-history'
 import { payCollectionBank } from '../bank-destination'
 import { createHash } from 'node:crypto'
 import { collectionDisplayReady, inspectCollectionSmsSource } from './sms-source-policy'
+import { globalAuthenticationDenied } from '@/modules/identity/server/authentication-restrictions'
 export { smsCredentialsReady } from './sms-source-policy'
 
 export async function smsGatewayAccountIds(tx: Prisma.TransactionClient, sharedAccountIds: number[]) {
@@ -48,6 +50,31 @@ async function reserveBankTurn(tx: Prisma.TransactionClient, gatewayId: number, 
   return next
 }
 
+async function banksWithOpenQuoteCapacity<T extends { bank: { id: number } }>(
+  tx: Prisma.TransactionClient, pool: T[], now: Date, limits: Readonly<Record<number, number>>, balance: boolean,
+) {
+  if (!(balance && pool.length > 1) && !pool.some(({ bank }) => Object.hasOwn(limits, bank.id))) return pool
+  const load = await tx.payBaleCollection.groupBy({
+    by: ['bankAccountId'],
+    where: {
+      bankAccountId: { in: pool.map(({ bank }) => bank.id) },
+      activeInvoiceId: { not: null },
+      status: 'PENDING',
+      expiresAt: { gt: now },
+      invoice: { status: 'UNPAID' },
+    },
+    _count: { _all: true },
+  })
+  const counts = new Map(load.map(row => [row.bankAccountId, row._count._all]))
+  const count = ({ bank }: T) => counts.get(bank.id) ?? 0
+  const available = pool.filter(candidate => count(candidate) < (limits[candidate.bank.id] ?? Infinity))
+  if (!available.length)
+    throw new PayError('ظرفیت درخواست‌های باز حساب‌های دریافت خودکار پر است؛ روش پرداخت دیگری انتخاب کنید', 503, 'PAY_BANK_ROTATION_CAPACITY')
+  if (!balance || available.length === 1) return available
+  const least = Math.min(...available.map(count))
+  return available.filter(candidate => count(candidate) === least)
+}
+
 export function matchesFrozenSms(row: { sourceTypes: string; sourceBindings: string }, source: { id: string; version: number }) {
   try {
     const types: unknown = JSON.parse(row.sourceTypes)
@@ -82,7 +109,13 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
   const configuredPool = config.autoVerify
     ? await tx.bankAccount.findMany({ where: { id: { in: ids }, active: true, archivedAt: null, ...(!merchant && { collectionUse: 'MOBOCOM_PAY' }) }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
     : fallback ? [fallback] : []
-  const banks = selected ? configuredPool.filter(bank => bank.id === selected) : configuredPool
+  // The gateway catalog also serves reopen requests. Apply the hold only while issuing a fresh floating quote.
+  const freshRotation = config.autoVerify && !config.autoBankAccountId && !selected && destination.reserveTurn
+  const banks = selected ? configuredPool.filter(bank => bank.id === selected)
+    : freshRotation ? configuredPool.filter(bank => !bank.automaticRoutingPaused)
+    : configuredPool
+  if (freshRotation && configuredPool.length && !banks.length)
+    throw new PayError('گردش همهٔ حساب‌های دریافت خودکار متوقف شده است؛ روش پرداخت دیگری انتخاب کنید', 503, 'PAY_BANK_ROTATION_PAUSED')
   const configured = config.autoVerify && banks.length
     ? await tx.paySmsSource.findMany({ where: { bankAccountId: { in: banks.map(row => row.id) }, active: true, verified: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
     : []
@@ -105,15 +138,23 @@ export async function baleCollectionContext(tx: Prisma.TransactionClient, gatewa
   const manual = destination.assignedBankAccountId
     ? candidates.filter(({ bank }) => bank.collectionUse === 'GENERAL')
     : candidates
-  const pool = automatic.length || !merchant ? automatic : manual
+  const now = new Date()
+  const healthy = settings.preferHealthySms && destination.reserveTurn && !selected && automatic.length > 1
+    ? preferLiveSmsDestinations(automatic, now)
+    : automatic
+  const available = freshRotation
+    ? await banksWithOpenQuoteCapacity(tx, healthy, now, settings.bankOpenQuoteLimits, settings.balanceOpenQuotes)
+    : healthy
+  const pool = available.length || !merchant ? available : manual
   if (!pool.length) throw new PayError(banks.length && !merchant ? 'منبع پیامک معتبر و تأییدشده برای حساب‌های دریافت آماده نیست' : 'برای کارت‌به‌کارت یک حساب مقصد فعال و قابل نمایش لازم است', 503)
-  const offset = destination.reserveTurn && automatic.length > 1
-    ? await reserveBankTurn(tx, gateway.id, automatic)
+  const offset = destination.reserveTurn && available.length > 1
+    ? await reserveBankTurn(tx, gateway.id, available)
     : destination.routingKey ? createHash('sha256').update(destination.routingKey).digest().readUInt32BE() % pool.length : 0
   const choice = pool[offset]
-  const owner = choice.owner ?? (merchant?.merchantUserId
-    ? await tx.user.findUnique({ where: { id: merchant.merchantUserId }, select: { id: true, email: true } })
-    : null)
+  const fallbackOwner = !choice.owner && merchant?.merchantUserId
+    ? await tx.user.findFirst({ where: { id: merchant.merchantUserId, status: 'ACTIVE' }, select: { id: true, email: true } })
+    : null
+  const owner = choice.owner ?? (fallbackOwner && !await globalAuthenticationDenied(fallbackOwner.id, now, tx) ? fallbackOwner : null)
   return { ...choice, sourceTypes: config.autoSources, policy, settings, owner }
 }
 export async function baleGatewayReady(reader?: Prisma.TransactionClient, gatewayId?: number, proposedPolicy?: PayReceivingPolicy, checkout: 'site' | 'pay' = 'site', assignedBankAccountId?: number | null, pinnedAt?: Date): Promise<boolean> {

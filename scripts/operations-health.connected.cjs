@@ -23,6 +23,7 @@ const {themeSectionTargets}=load('src/modules/site/config/types.ts')
 const {resolveSectionThemeForRender,sectionThemeHealth}=load('src/modules/packages/server/section-themes.ts')
 const api=load('src/modules/operations/server/http/monitoring.ts')
 const request=()=>new NextRequest('http://localhost/api/admin/performance')
+const dashboardRequest=()=>new NextRequest('http://localhost/api/admin/performance?view=dashboard')
 async function put(key,value){await db.setting.upsert({where:{key},create:{key,value:JSON.stringify(value)},update:{value:JSON.stringify(value)}})}
 
 async function checkBrowserAppearance() {
@@ -84,6 +85,8 @@ async function checkStorage() {
     assert.deepEqual(Object.keys(missing.system.storage), ['site', 'downloads', 'backups'])
     assert.deepEqual(missing.system.storage.downloads, { state: 'missing' })
     assert.equal(missing.backup.status, 'available')
+    const dashboardMissing = await (await api.GET_admin(dashboardRequest())).json()
+    assert.deepEqual(dashboardMissing.storage.downloads, { state: 'missing' })
     assert.equal(missing.system.disk.total, await fs.statfs(process.cwd()).then(stat => stat.blocks * stat.bsize))
     await assert.rejects(fs.stat(download), { code: 'ENOENT' })
 
@@ -101,15 +104,25 @@ async function checkStorage() {
     }
     assert(!JSON.stringify(usable).includes(path.basename(download)))
     assert(!JSON.stringify(usable).includes(path.basename(dir)))
+    const dashboardCapacity = await (await api.GET_admin(dashboardRequest())).json()
+    assert.deepEqual(dashboardCapacity.storage.downloads, { state: 'available', usedPercent: usable.downloads.usedPercent })
 
     let finishDownload
     let finishBackup
+    let finishDatabase
     const downloadMount = new Promise(resolve => { finishDownload = resolve })
     const backupMount = new Promise(resolve => { finishBackup = resolve })
+    const slowDatabase = new Promise(resolve => { finishDatabase = resolve })
     let downloadReads = 0
     let backupReads = 0
+    let databaseReads = 0
+    let databaseResult = slowDatabase
     const faultLoad = sourceLoader({
       ...fixtureModules,
+      '@/platform/health/readiness': { databaseReady: () => {
+        databaseReads++
+        return databaseResult
+      } },
       'node:fs/promises': {
         ...fs,
         statfs: directory => {
@@ -125,30 +138,47 @@ async function checkStorage() {
       },
     })
     const faultApi = faultLoad('src/modules/operations/server/http/monitoring.ts')
-    const faultReport = async () => {
-      const response = await faultApi.GET_admin(request())
+    const faultReport = async (req = request()) => {
+      const response = await faultApi.GET_admin(req)
       assert.equal(response.status, 200)
       return response.json()
     }
     const watchdog = setTimeout(() => { throw new Error('Storage capacity probe did not time out') }, 8000)
     try {
-      const snapshots = await Promise.all([faultReport(), faultReport(), faultReport()])
-      for (const view of snapshots) {
+      const snapshots = await Promise.all([faultReport(), faultReport(), faultReport(dashboardRequest()), faultReport(dashboardRequest())])
+      const dashboardViews = snapshots.slice(2)
+      for (const view of snapshots.slice(0, 2)) {
         assert.deepEqual(view.system.storage.downloads, { state: 'unavailable' })
         assert.equal(view.system.storage.backups.state, 'available')
         assert.equal(view.backup.status, 'unavailable')
         assert(view.health.some(item => item.id === 'jobs'))
       }
+      for (const view of dashboardViews) {
+        assert.equal(view.memberId, viewer.id)
+        assert.equal(view.database, 'unknown')
+        assert.equal(view.backup.status, 'unavailable')
+        assert.deepEqual(view.storage.downloads, { state: 'unavailable' })
+        assert.equal(view.storage.backups.state, 'available')
+        assert.ok(view.queue.failed >= 1)
+      }
+      assert.equal(databaseReads, 1, 'overlapping polls must share the readiness read through its deadline')
       assert.equal(downloadReads, 1, 'overlapping polls must share one read of download capacity')
       assert.equal(backupReads, 1, 'overlapping polls must share one read of backup archives')
     } finally {
       clearTimeout(watchdog)
       finishDownload(await fs.statfs(download))
       finishBackup(await fs.readdir(dir))
+      finishDatabase(true)
     }
     const recovery = await faultReport()
     assert.equal(recovery.system.storage.downloads.state, 'available')
     assert.equal(recovery.backup.status, 'available')
+    databaseResult = Promise.resolve(false)
+    const unavailable = await faultReport(dashboardRequest())
+    assert.equal(unavailable.database, 'unavailable')
+    assert.equal(unavailable.backup.status, 'available')
+    databaseResult = Promise.resolve(true)
+    assert.equal((await faultReport(dashboardRequest())).database, 'ready')
   } finally {
     if (previous === undefined) delete process.env.DOWNLOADS_ROOT
     else process.env.DOWNLOADS_ROOT = previous
@@ -258,6 +288,7 @@ async function main(){
  const editor=await db.user.create({data:{email:stamp+'-editor@example.invalid',passwordHash:'!',role:'ADMIN',roleId,status:'ACTIVE'}});users.push(editor.id)
  assert.equal((await api.GET_admin(request())).status,403)
  viewer=editor;assert.equal((await api.GET_admin(request())).status,403,'journal permission is not system health authority')
+ assert.equal((await api.GET_admin(dashboardRequest())).status,403,'the dashboard view uses the same permission')
  await put(keys[0],{enabled:false});assert.equal((await backupHealth()).status,'disabled')
  await put(keys[0],{enabled:true,chatId:'not-for-health-response'})
  assert.equal((await backupHealth()).status,'stale','absence of a recent archive is not healthy')
@@ -278,6 +309,29 @@ async function main(){
  await put('site.config.v1',appearanceSettings)
  viewer=admin;const response=await api.GET_admin(request());assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/)
  const body=await response.json();assert(body.health.some(x=>x.id==='jobs'));assert(body.health.some(x=>x.id==='stalled'))
+ const dashboard=async()=>{
+   const response=await api.GET_admin(dashboardRequest())
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('cache-control'),'private, no-store')
+   return response.json()
+ }
+ const baseline=await dashboard()
+ const oldest=new Date('2000-01-01T00:00:00.000Z')
+ const due=await db.backgroundJob.create({data:{kind:'notification.deliver',runAt:oldest,payload:'synthetic-private-payload',dedupeKey:stamp+'-ready'}})
+ jobs.push(due.id)
+ const future=await db.backgroundJob.create({data:{kind:'notification.deliver',runAt:new Date('2099-01-01T00:00:00.000Z'),dedupeKey:stamp+'-scheduled'}})
+ jobs.push(future.id)
+ const current=await dashboard()
+ assert.deepEqual(Object.keys(current).sort(),['backup','cache','database','memberId','observedAt','queue','storage'])
+ assert.equal(current.memberId,admin.id)
+ assert.equal(current.database,'ready')
+ assert.deepEqual(current.backup,{status:'available',restoreTest:'passed',latestAt:meta.createdAt})
+ assert(!JSON.stringify(current).includes('not-for-health-response'))
+ assert(!JSON.stringify(current).includes(path.basename(dir)))
+ const oldestReadyAt=[baseline.queue.oldestReadyAt,oldest.toISOString()].filter(Boolean).sort()[0]
+ assert.deepEqual(current.queue,{...baseline.queue,ready:baseline.queue.ready+1,scheduled:baseline.queue.scheduled+1,oldestReadyAt})
+ assert.ok(current.queue.stalled>=1&&current.queue.failed>=1)
+ assert(!JSON.stringify(current).includes('synthetic-private-payload'))
  assert.equal(body.backup.status,'available');assert(!JSON.stringify(body.backup).includes('not-for-health-response'))
  assert.deepEqual(body.appearance.map(row=>row.target),themeSectionTargets)
  assert.deepEqual(body.appearance.find(row=>row.target==='admin'),{target:'admin',state:'available',id:'admin-graphite',name:'گرافیت مدیریت',version:'1.0.0'})

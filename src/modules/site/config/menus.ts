@@ -13,11 +13,16 @@ export type PublicMenuLink = { id?: string; href: string; label: string; icon?: 
 
 /** A hidden parent removes the whole branch; the saved tree stays intact. */
 export function filterMenu(links: SiteLink[], allowed: (link: SiteLink) => boolean): SiteLink[] {
-  return links.filter(link => link.enabled !== false && allowed(link)).map(link => ({ ...link, ...(link.children ? { children: filterMenu(link.children, allowed) } : {}) }))
+  return links.filter(link => link.enabled !== false && allowed(link)).map(({ translationMarks: _marks, ...link }) =>
+    ({ ...link, ...(link.children ? { children: filterMenu(link.children, allowed) } : {}) }))
 }
 
 export function localizeMenu(links: SiteLink[], locale: string): PublicMenuLink[] {
-  const caption = (text: SiteLink['label']) => locale === 'en' && !text.en?.trim() ? englishLabel(text.fa) : translate(text, locale)
+  const caption = (text: SiteLink['label']) => {
+    if (locale === 'fa') return translate(text, locale)
+    const requested = text[locale] || text[locale.split('-')[0]]
+    return (typeof requested === 'string' && requested.trim()) || text.en?.trim() || englishLabel(text.fa)
+  }
   return links.filter(link => link.enabled !== false).map(link => ({ id: link.id, href: link.href, label: caption(link.label), ...(link.icon !== undefined ? { icon: link.icon } : {}), ...(link.menuDisplay ? { menuDisplay: link.menuDisplay } : {}), ...(link.menuColumns ? { menuColumns: link.menuColumns } : {}), ...(link.description ? { description: caption(link.description) } : {}), ...(link.children ? { children: localizeMenu(link.children, locale) } : {}) }))
 }
 

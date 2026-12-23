@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Notice, Pager, fa, faDate, useJson } from '../store/shared'
 
 export const DELIVERY_CHANNEL_LABELS: Record<string, string> = { sms: 'پیامک', email: 'ایمیل', push: 'اعلان مرورگر' }
@@ -8,11 +9,24 @@ type List = {
 }
 
 export default function DeliveryFailures() {
-  const [filters, setFilters] = useState({ days: '7', channel: '', state: '', page: '1' })
+  const params = useSearchParams()
+  const days = params.get('days')
+  const state = params.get('state')
+  const initialDays = days === '1' || days === '3' ? days : '7'
+  const initialState = state === 'FAILED' || state === 'RETRY' ? state : ''
+  return <DeliveryFailureReport key={initialDays + initialState} initialDays={initialDays} initialState={initialState} />
+}
+
+function DeliveryFailureReport({ initialDays, initialState }: { initialDays: string; initialState: string }) {
+  const [filters, setFilters] = useState({ days: initialDays, channel: '', state: initialState, page: '1' })
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (window.location.hash === '#notification-failures') heading.current?.focus()
+  }, [])
   const { data, error, loading, reload } = useJson<List>(`/api/admin/notifications?${new URLSearchParams({ view: 'failures', ...filters })}`)
   const filter = (patch: Partial<typeof filters>) => setFilters(current => ({ ...current, page: '1', ...patch }))
-  return <section className="sa-card" aria-labelledby="delivery-failures-title">
-    <header className="sa-card-head"><h2 id="delivery-failures-title">خطاهای تحویل اعلان</h2></header>
+  return <section id="notification-failures" className="sa-card" aria-labelledby="delivery-failures-title">
+    <header className="sa-card-head"><h2 id="delivery-failures-title" ref={heading} tabIndex={-1}>خطاهای تحویل اعلان</h2></header>
     <div className="sa-toolbar" role="group" aria-label="فیلترهای خطای تحویل">
       <label className="sa-field"><span>بازهٔ گزارش</span><select className="select" value={filters.days} onChange={(event) => filter({ days: event.target.value })}><option value="1">۲۴ ساعت اخیر</option><option value="3">۳ روز اخیر</option><option value="7">۷ روز اخیر</option></select></label>
       <label className="sa-field"><span>کانال اعلان</span><select className="select" value={filters.channel} onChange={(event) => filter({ channel: event.target.value })}><option value="">همه</option>{Object.entries(DELIVERY_CHANNEL_LABELS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>

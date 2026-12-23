@@ -6,6 +6,7 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
 const db = new PrismaClient(), prefix = `hostadd-${Date.now()}`, fault = process.env.HOSTING_FAULT || '', cache = new Map()
 const owned = { users: [], products: [] }
+let deferAddonJob = false
 process.env.PANEL_CREDENTIAL_KEY = crypto.randomBytes(32).toString('hex')
 const DAY = 86_400_000
 
@@ -17,6 +18,13 @@ function load(file) {
   if (fault === 'closed' && file.endsWith('hosting/domain/addons.ts')) source = source.replace('=> service ?? product', '=> product')
   const mod = { exports: {} }; cache.set(file, mod)
   const req = (name) => {
+    if (name === '@/modules/fulfillment/server/jobs' && file === 'src/modules/checkout/server/checkout.ts') {
+      const jobs = load('src/modules/fulfillment/server/jobs.ts')
+      return { ...jobs, processFulfillmentJob: async id => {
+        if (deferAddonJob) return { ok: false }
+        return jobs.processFulfillmentJob(id)
+      } }
+    }
     if (name === '@/platform/database/prisma') return { db }
     if (name === '@/modules/identity/auth') return { authOptions: {} }
     if (name === '@/extensions/server/runtime') return { emitExtensionEvent: async () => {} }
@@ -79,12 +87,39 @@ async function main() {
   assert.equal((await get(svc.id)).extraTrafficGb, 300)
   assert.equal((await pay(ali, { hostingAddon: { serviceId: svc.id, kind: 'TRAFFIC', packs: 3 } }, `${prefix}-o-${serial}`)).data.replayed, true)
   await a.applyHostingAddon(traffic.data.orderId); await a.applyHostingAddon(traffic.data.orderId)
+  const trafficNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `hosting:${svc.id}:traffic:${traffic.data.orderId}` } })
+  assert.equal(trafficNotice.titleFa, 'ترافیک اضافه ثبت شد')
+  assert.equal(trafficNotice.bodyFa, `۳۰۰ گیگابایت به «${svc.label}» اضافه شد. کارشناس آن را روی سرور اعمال می‌کند.`)
+  assert.equal(trafficNotice.titleEn, 'Extra traffic order received')
+  assert.equal(trafficNotice.bodyEn, `A specialist will add 300 GB of traffic to “${svc.label}”.`)
   assert.equal((await get(svc.id)).extraTrafficGb, 300, 'a paid order adds its traffic once')
   const task = await db.hostingAction.findFirstOrThrow({ where: { serviceId: svc.id, kind: 'TRAFFIC' } })
   assert.equal(task.status, 'WAITING')
+  const { memberServiceHistory } = load('src/modules/hosting/server/service-history.ts')
+  const addonHistory = async (serviceId, row, status) => {
+    const history = await memberServiceHistory(ali.id, serviceId, null)
+    const matches = history.rows.filter(entry => entry.source === 'record' && entry.kind === row.kind)
+    assert.equal(matches.length, 1, row.kind)
+    assert.equal(matches[0].id, String(row.id), row.kind)
+    assert.equal(matches[0].status, status, row.kind)
+    assert.equal(matches[0].updatedAt !== null, status === 'DONE', row.kind)
+    assert.equal(await memberServiceHistory(sara.id, serviceId, null), null)
+  }
+  await addonHistory(svc.id, task, 'WAITING')
   assert.equal((await s.adminHostingServices({ status: 'TASKS', q: prefix })).services.some((row) => row.id === svc.id), true, 'staff find it among waiting tasks')
+  const privateNote = 'fixture-only internal staff note'
+  await db.hostingAction.update({ where: { id: task.id }, data: { detail: privateNote } })
   await a.completeHostingTask(task.id, ali.id)
   await assert.rejects(a.completeHostingTask(task.id, ali.id), /قبلاً انجام شده/)
+  await addonHistory(svc.id, task, 'DONE')
+  const taskNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `hosting:${svc.id}:task-done:${task.id}` } })
+  assert.equal(taskNotice.userId, ali.id)
+  assert.equal(taskNotice.kind, 'HOSTING')
+  assert.equal(taskNotice.href, `/dashboard/services/${svc.id}`)
+  assert.equal(taskNotice.titleFa, 'تغییر سرویس اعمال شد')
+  assert.equal(taskNotice.bodyFa, `${privateNote} روی «${svc.label}» اعمال شد.`)
+  assert.equal(taskNotice.titleEn, 'Hosting service change applied')
+  assert.equal(taskNotice.bodyEn, `The requested change to “${svc.label}” has been applied.`)
 
   // ---- Refusals: another member, too many packs, a discount, a closed switch.
   assert.equal((await pay(sara, { hostingAddon: { serviceId: svc.id, kind: 'TRAFFIC', packs: 1 } })).code, 'HOSTING_SERVICE_NOT_FOUND')
@@ -107,7 +142,11 @@ async function main() {
   svc = await get(svc.id)
   assert.deepEqual([svc.productId, svc.priceMinor, svc.label, svc.nextDueAt.getTime()], [big.id, 600_000n, big.name, dueAt.getTime()], 'new plan and renewal price, same due date')
   assert.equal((await r.hostingRenewalQuote(svc.id, ali.id)).amountMinor, 600_000n)
-  assert.equal((await db.hostingAction.findFirstOrThrow({ where: { serviceId: svc.id, kind: 'UPGRADE' } })).status, 'WAITING')
+  const upgradeTask = await db.hostingAction.findFirstOrThrow({ where: { serviceId: svc.id, kind: 'UPGRADE' } })
+  assert.equal(upgradeTask.status, 'WAITING')
+  await addonHistory(svc.id, upgradeTask, 'WAITING')
+  await a.completeHostingTask(upgradeTask.id, ali.id)
+  await addonHistory(svc.id, upgradeTask, 'DONE')
   assert.equal((await pay(ali, { hostingAddon: { serviceId: svc.id, kind: 'UPGRADE', productId: big.id } })).code, 'HOSTING_ADDON_CLOSED', 'the new plan\'s own switch decides now')
   await db.hostingService.update({ where: { id: svc.id }, data: { allowUpgrade: true } })
   assert.equal((await pay(ali, { hostingAddon: { serviceId: svc.id, kind: 'UPGRADE', productId: big.id } })).code, 'HOSTING_UPGRADE_TARGET', 'already on the top plan')
@@ -134,6 +173,53 @@ async function main() {
   const again = await jobs.enqueueOrderFulfillment({ orderId: lost.data.orderId, invoiceId: lost.data.invoiceId })
   await jobs.processFulfillmentJob(again.id)
   assert.ok(!(await a.addonOrdersWithoutDelivery(50)).some((row) => row.orderId === lost.data.orderId))
+
+  const delayedService = await db.hostingService.create({ data: {
+    userId: ali.id, productId: small.id, label: prefix + '-delayed', status: 'ACTIVE', cycle: 'MONTH',
+    priceMinor: 300_000n, startedAt: new Date(+dueAt - 30 * DAY), nextDueAt: dueAt,
+  } })
+  const beforeDelayed = await balance(ali)
+  let delayed
+  deferAddonJob = true
+  try {
+    delayed = [
+      await pay(ali, { hostingAddon: { serviceId: delayedService.id, kind: 'TRAFFIC', packs: 2 } }),
+      await pay(ali, { hostingAddon: { serviceId: delayedService.id, kind: 'UPGRADE', productId: big.id } }),
+    ]
+  } finally { deferAddonJob = false }
+  assert.ok(delayed.every(result => result.ok && result.data.paid))
+  assert.ok(await balance(ali) < beforeDelayed)
+  await s.changeServiceStatus(delayedService.id, 'TERMINATE', ali.id)
+  const delayedJobs = await db.fulfillmentJob.findMany({ where: {
+    orderId: { in: delayed.map(result => result.data.orderId) }, kind: 'HOSTING_ADDON',
+  } })
+  assert.equal(delayedJobs.length, 2)
+  for (const job of delayedJobs) {
+    await Promise.all([jobs.processFulfillmentJob(job.id), a.applyHostingAddon(job.orderId)])
+    await a.applyHostingAddon(job.orderId)
+    assert.equal((await db.fulfillmentJob.findUniqueOrThrow({ where: { id: job.id } })).status, 'DONE')
+  }
+  const afterDelayed = await get(delayedService.id)
+  assert.deepEqual([afterDelayed.status, afterDelayed.extraTrafficGb, afterDelayed.productId], ['TERMINATED', 0, small.id])
+  assert.equal(await balance(ali), beforeDelayed)
+  const { refundPaidInvoice } = load('src/modules/billing/server/order-closure.ts')
+  for (const order of delayed) {
+    const key = `addon:order:${order.data.orderId}`
+    const action = await db.hostingAction.findUniqueOrThrow({ where: { idempotencyKey: key } })
+    assert.equal(action.status, 'FAILED')
+    assert.match(action.detail, /به کیف پول برگشت/)
+    const money = await db.walletTx.findMany({ where: { orderId: order.data.orderId } })
+    assert.equal(money.length, 2)
+    const payment = money.find(row => row.type === 'PURCHASE')
+    const refund = money.find(row => row.type === 'REFUND')
+    assert.equal(refund.amountMinor, -payment.amountMinor)
+    assert.equal(refund.invoiceId, payment.invoiceId)
+    const invoice = await db.invoice.findUniqueOrThrow({ where: { id: payment.invoiceId } })
+    assert.equal((await refundPaidInvoice(invoice, { totalMinor: invoice.totalMinor, walletMinor: invoice.totalMinor, by: prefix, actorId: ali.id })).status, 409)
+    assert.equal(await db.userNotification.count({ where: { userId: ali.id, dedupeKey: `hosting:${delayedService.id}:addon-refund:${order.data.orderId}` } }), 1)
+  }
+  const delayedHistory = await memberServiceHistory(ali.id, delayedService.id, null)
+  assert.deepEqual(delayedHistory.rows.filter(row => row.status === 'FAILED').map(row => row.kind).sort(), ['TRAFFIC', 'UPGRADE'])
   console.log('hosting add-ons: traffic, upgrades, staff tasks, refusals, hourly upgrade and recovery verified')
 }
 

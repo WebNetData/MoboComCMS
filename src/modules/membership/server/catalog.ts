@@ -6,19 +6,22 @@ import { membershipQuote, planWithTier } from '@/modules/membership/server/quote
 import { tierStanding } from '@/modules/membership/server/tiers'
 
 /** What this plan costs this visitor now, as checkout will charge it, or why it cannot be bought. */
-export type PlanOffer = { amount: number; credit: number; fee: number; upgrade: boolean; trialOpen: boolean; refused: string }
+export type PlanOffer = { amount: number; credit: number; fee: number; upgrade: boolean; trialOpen: boolean; refused: string; refusalCode?: string }
 export type VipTierView = { id: number; name: string; tagline: string; color: string; rank: number; storeDiscountPercent: number; freeShipping: boolean; hideAds: boolean }
 export type VipGroup = { tier: VipTierView | null; plans: (PublicVipPlan & { offer: PlanOffer | null })[] }
 
 async function offerOf(planId: number, userId: number): Promise<PlanOffer | null> {
   const plan = await planWithTier(planId)
   if (!plan) return null
-  const quoted = async (trial: boolean) => { try { return await membershipQuote(plan, userId, { trial }) } catch (error) { if (error instanceof MembershipError) return error.message; throw error } }
+  const quoted = async (trial: boolean) => {
+    try { return await membershipQuote(plan, userId, { trial }) }
+    catch (error) { if (error instanceof MembershipError) return error; throw error }
+  }
   const regular = await quoted(false)
-  const trial = plan.trialDays > 0 ? await quoted(true) : ''
-  if (typeof regular === 'string') return { amount: 0, credit: 0, fee: 0, upgrade: false, trialOpen: false, refused: regular }
+  const trial = plan.trialDays > 0 ? await quoted(true) : null
+  if (regular instanceof MembershipError) return { amount: 0, credit: 0, fee: 0, upgrade: false, trialOpen: false, refused: regular.message, refusalCode: regular.code }
   const money = (minor: bigint) => legacyNumber(minor, regular.currency)
-  return { amount: money(regular.amountMinor), credit: money(regular.creditMinor), fee: money(regular.feeMinor), upgrade: regular.upgrade, trialOpen: typeof trial !== 'string', refused: '' }
+  return { amount: money(regular.amountMinor), credit: money(regular.creditMinor), fee: money(regular.feeMinor), upgrade: regular.upgrade, trialOpen: !!trial && !(trial instanceof MembershipError), refused: '' }
 }
 
 /** The pricing page: every tier with its prices, the plans of no tier, and what each costs this visitor. */

@@ -13,6 +13,7 @@ type Details = { title: string; slug: string; summary: string }
 type Translation = Details & {
   id: number; updatedAt: string; publishedAt: string | null; liveSlug: string;
   sourceVersion: string; sourceChanged: boolean; hasDocument: boolean; pendingChanges: boolean
+  hasTranslationBaseline: boolean; canRefreshTranslation: boolean
 }
 type View = {
   translation: Translation | null; source: { title: string; generationVersion: string; legacy: boolean; canGenerate: boolean };
@@ -32,6 +33,7 @@ export default function TranslationManager({ kind, id }: { kind: TranslationKind
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [conflict, setConflict] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
   const [generation, reload] = useState(0)
   const row = view?.translation
@@ -44,6 +46,7 @@ export default function TranslationManager({ kind, id }: { kind: TranslationKind
     setFields(blank)
     setPreview(null)
     setError('')
+    setConflict(false)
     setMessage('')
     setLocale(next)
   }
@@ -57,33 +60,45 @@ export default function TranslationManager({ kind, id }: { kind: TranslationKind
       setView(data)
       setFields(data.translation || blank)
       setError('')
+      setConflict(false)
     }).catch(error => {
       if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'دریافت ترجمه ممکن نشد.')
     })
     return () => controller.abort()
   }, [endpoint, generation])
 
-  async function save(action: 'create' | 'details' | 'publish' | 'withdraw' | 'machine') {
+  async function save(action: 'create' | 'details' | 'publish' | 'withdraw' | 'machine' | 'refresh' | 'baseline') {
     if (busy) return
-    if (action === 'machine' && (!view?.source.canGenerate || dirty)) return
+    const machine = action === 'machine' || action === 'refresh'
+    if ((machine || action === 'baseline') && (!view?.source.canGenerate || dirty)) return
     setBusy(true)
     setError('')
+    setConflict(false)
     setMessage('')
     try {
-      const body = action === 'machine' && view ? {
+      const body = machine && view ? {
         updatedAt: row?.updatedAt ?? null, sourceVersion: view.source.generationVersion,
         ...(view.source.legacy ? await prepareLegacyTranslation(kind, id) : {}),
-      } : { action, title: fields.title, slug: fields.slug, summary: fields.summary, updatedAt: row?.updatedAt, sourceVersion: row?.sourceVersion }
+        ...(action === 'refresh' && { refreshChanged: true }),
+      } : {
+        action, title: fields.title, slug: fields.slug, summary: fields.summary, updatedAt: row?.updatedAt,
+        sourceVersion: action === 'baseline' ? view?.source.generationVersion : row?.sourceVersion,
+      }
       const res = await fetch(endpoint, {
-        method: action === 'machine' ? 'POST' : 'PATCH',
+        method: machine ? 'POST' : 'PATCH',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
+      if (!res.ok) {
+        setConflict(data.code === 'TRANSLATION_REFRESH_CONFLICT')
+        throw new Error(data.error)
+      }
       setView(current => current && { ...current, translation: data })
       setFields(data)
       setPreview(null)
-      setMessage(action === 'machine' ? 'ترجمهٔ خودکار در پیش‌نویس ذخیره شد. پیش از انتشار آن را بازبینی کنید.'
+      setMessage(action === 'refresh' ? 'بخش‌های تغییرکرده در پیش‌نویس به‌روزرسانی شدند. پیش از انتشار، آن‌ها را بازبینی کنید.'
+        : action === 'baseline' ? 'مبنای بازبینی ثبت شد.'
+        : action === 'machine' ? 'ترجمهٔ خودکار در پیش‌نویس ذخیره شد. پیش از انتشار آن را بازبینی کنید.'
         : action === 'publish' ? 'ترجمه منتشر شد.' : action === 'withdraw' ? 'ترجمه از انتشار خارج شد.' : 'پیش‌نویس ذخیره شد.')
       const history = await fetch(endpoint, { cache: 'no-store' }).then(async response => {
         return response.ok ? (await response.json() as View).history : undefined
@@ -127,14 +142,23 @@ export default function TranslationManager({ kind, id }: { kind: TranslationKind
       <p>{row?.publishedAt ? 'منتشرشده' : 'پیش‌نویس'}{row?.publishedAt && row.pendingChanges ? ' · دارای تغییر منتشرنشده' : ''}</p>
       {row?.sourceChanged && <p role="status">متن مرجع پس از آخرین انتشار ترجمه تغییر کرده است. قبل از انتشار دوباره آن را مرور کنید.</p>}
       <div className={styles.actions}>
-        <button type="button" className="btn btn-primary" aria-describedby="translation-machine-hint" disabled={busy || dirty || !view.source.canGenerate}
+        {row?.canRefreshTranslation && <button type="button" className="btn btn-primary" aria-describedby="translation-machine-hint"
+          disabled={busy || dirty || !view.source.canGenerate} onClick={() => void save('refresh')}>ترجمهٔ بخش‌های تغییرکرده</button>}
+        <button type="button" className={row?.canRefreshTranslation ? 'btn btn-ghost' : 'btn btn-primary'} aria-describedby="translation-machine-hint" disabled={busy || dirty || !view.source.canGenerate}
           onClick={() => {
             if (!row || window.confirm('ترجمهٔ خودکار متن، عنوان و توضیح پیش‌نویس را جایگزین می‌کند. ادامه می‌دهید؟')) void save('machine')
           }}>{row ? 'بازسازی پیش‌نویس با ترجمهٔ خودکار' : 'ایجاد پیش‌نویس با ترجمهٔ خودکار'}</button>
+        {!view.source.legacy && row?.hasDocument && (!row.hasTranslationBaseline || conflict) && <button type="button"
+          className="btn btn-ghost" disabled={busy || dirty || !view.source.canGenerate || !row.title || !row.summary}
+          onClick={() => {
+            if (window.confirm('تأیید می‌کنید پیش‌نویس فعلی را با متن مرجع مقایسه و بازبینی کرده‌اید؟')) void save('baseline')
+          }}>ثبت مبنای بازبینی</button>}
         {busy && <span role="status">در حال پردازش…</span>}
       </div>
       <p className="sa-hint" id="translation-machine-hint">{view.source.canGenerate
-        ? 'متن عمومی به سرویس تنظیم‌شدهٔ هوش مصنوعی فرستاده می‌شود. پیش‌نویس قابل ویرایش و انتشار از همین صفحه است.'
+        ? row?.canRefreshTranslation
+          ? 'فقط متن بلوک‌ها و مشخصات تغییرکرده به سرویس ترجمه فرستاده می‌شود. نتیجه ابتدا در پیش‌نویس ذخیره می‌شود.'
+          : 'متن عمومی به سرویس تنظیم‌شدهٔ هوش مصنوعی فرستاده می‌شود. پیش‌نویس قابل ویرایش و انتشار از همین صفحه است.'
         : 'با انتشار عمومی محتوای مرجع، ترجمهٔ خودکار فعال می‌شود.'}</p>
       <form className={styles.form} onSubmit={event => { event.preventDefault(); void save(row ? 'details' : 'create') }}>
         <fieldset className={styles.fields} disabled={busy}>

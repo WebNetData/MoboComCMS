@@ -2,22 +2,10 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript-api')
 
 const root = path.resolve(__dirname, '..')
 const read = (relative) => fs.readFileSync(path.resolve(root, relative), 'utf8')
-const cache = new Map()
-function load(relative) {
-  const file = path.resolve(root, relative)
-  if (cache.has(file)) return cache.get(file)
-  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  const mod = { exports: {} }
-  cache.set(file, mod.exports)
-  const local = (name) => (name.startsWith('.') ? load(path.relative(root, path.resolve(path.dirname(file), `${name}.ts`))) : require(name))
-  new Function('require', 'module', 'exports', source)(local, mod, mod.exports)
-  cache.set(file, mod.exports)
-  return mod.exports
-}
+const load = require('./connected-source-loader.cjs')()
 const bg = load('src/app/admin/branding/background.ts')
 const { validateSite } = load('src/modules/site/config/validation.ts')
 const { defaultSite } = load('src/modules/site/config/defaults.ts')

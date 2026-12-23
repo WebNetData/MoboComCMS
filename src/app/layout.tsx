@@ -82,7 +82,7 @@ import { siteLocales } from '@/i18n/policy'
 import { applyTitleTemplate } from '@/modules/seo/domain/seo'
 import { getSiteSeo, organizationJsonLd } from '@/modules/site/server/seo'
 import { getPublicSiteConfig, getSiteConfig } from '@/modules/site/config/store'
-import { defaultSiteFonts, novaFrame } from '@/modules/site/config/types'
+import { defaultSiteFonts, novaFrame, sectionSpacingScales } from '@/modules/site/config/types'
 import { safeCustomCss } from '@/modules/site/config/validation'
 import SiteProvider from '@/components/site/SiteProvider'
 import ExtensionProvider from '@/extensions/client/ExtensionProvider'
@@ -92,7 +92,7 @@ import PreviewBridge from '@/components/site/PreviewBridge'
 import { siteIcons } from '@/modules/site/domain/site-identity'
 import MusicPlayerProvider from '@/components/media/MusicPlayer'
 import type { CSSProperties } from 'react'
-import { resolveCodeThemeId, resolveUnifiedTheme } from '@/themes/runtime'
+import { findUnifiedTheme, resolveCodeThemeId, resolveUnifiedTheme } from '@/themes/runtime'
 import { getRenderPackageRuntime } from '@/modules/packages/server/runtime'
 import PwaClient from '@/components/pwa/PwaClient'
 import { CompareTray } from '@/components/engage/CompareControls'
@@ -113,7 +113,7 @@ import AutomaticLinks from '@/components/forwarder/AutomaticLinks'
 import { getAutomaticForwarderPolicy } from '@/modules/forwarder/server/forwarder'
 import { publicPayNavigation } from '@/modules/billing/domain/pay-navigation'
 import { RECOVERY_LOGIN_HEADER } from '@/modules/identity/domain/recovery-login'
-import { STUDIO_PREVIEW_HEADER } from '@/modules/site/domain/studio-preview'
+import { STUDIO_PREVIEW_HEADER, STUDIO_THEME_HEADER } from '@/modules/site/domain/studio-preview'
 
 export const dynamic = 'force-dynamic'
 
@@ -205,7 +205,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Menus never link into disabled feature modules (e.g. /blog while the journal is off) — for every theme.
   // Pages of enabled uploaded packages that ask for it join the main menu.
   const locales = siteLocales()
-  const site = { ...siteConfig, locales, footerYear: new Date().getUTCFullYear().toLocaleString(locale, { useGrouping: false }), navigation: publicPayNavigation([...siteConfig.navigation.filter(link => !pathDisabled(link.href, extensions)), ...(packages?.nav || [])], process.env.NEXTAUTH_URL), footer: publicPayNavigation(siteConfig.footer.filter(link => !pathDisabled(link.href, extensions)), process.env.NEXTAUTH_URL) }
+  const studioTheme = studioPreview ? findUnifiedTheme(siteConfig, requestHeaders.get(STUDIO_THEME_HEADER)) : undefined
+  const site = { ...siteConfig, themeId: studioTheme?.id ?? siteConfig.themeId, locales, footerYear: new Date().getUTCFullYear().toLocaleString(locale, { useGrouping: false }), navigation: publicPayNavigation([...siteConfig.navigation.filter(link => !pathDisabled(link.href, extensions)), ...(packages?.nav || [])], process.env.NEXTAUTH_URL), footer: publicPayNavigation(siteConfig.footer.filter(link => !pathDisabled(link.href, extensions)), process.env.NEXTAUTH_URL) }
   const entries = entryHosts && !studioPreview && !pathDisabled('/cloud', extensions)
     ? cloudEntryLinks(entryHosts.hosts, routing.aliases, sectionHostsOrigin(), requestHeaders.get('host')) : undefined
   // The site-wide music player keeps playing across page navigations while the music module is on.
@@ -239,8 +240,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const tokens = {
     ...inks,
     ...(designId === 'mobocom-nova' ? { '--nv-max': (site.novaWidth ?? novaFrame.initial) + 'px' } : {}),
+    '--site-section-spacing': sectionSpacingScales[site.sectionSpacing ?? 'standard'],
     '--site-bg': design.colors.background, '--site-surface': design.colors.surface, '--site-accent': design.colors.accent, '--site-text': design.colors.text, '--site-muted': design.colors.muted, '--site-border': design.colors.border, '--site-radius': `${design.radius}px`,
     '--site-font-body': fonts.body, '--site-font-heading': fonts.heading,
+    '--site-font-body-choice': site.fonts?.body?.trim() || 'initial',
     ...(light ? {
       '--site-light-bg': light.background, '--site-light-surface': light.surface, '--site-light-accent': light.accent, '--site-light-text': light.text, '--site-light-muted': light.muted, '--site-light-border': light.border,
     } : {}),
@@ -248,9 +251,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (design.extends === 'orbital') Object.assign(tokens, { '--orbital-blue': design.colors.accent, '--hp-radius': `${design.radius}px`, ...(theme === 'dark' ? { '--orbital-bg': design.colors.background, '--orbital-surface': design.colors.surface, '--orbital-text': design.colors.text, '--orbital-muted': design.colors.muted, '--orbital-border': design.colors.border } : {}) })
 
   return (
-    <html lang={documentLanguage} data-scroll-behavior="smooth" translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={designId} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} style={tokens} suppressHydrationWarning>
+    <html lang={documentLanguage} data-scroll-behavior="smooth" translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={designId} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} data-studio-theme={studioTheme?.id} style={tokens} suppressHydrationWarning>
       <head>
-        {locales.length > 1 && !requestHeaders.has(PUBLICATION_LOCALE_HEADER) && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
+        {!studioTheme && locales.length > 1 && !requestHeaders.has(PUBLICATION_LOCALE_HEADER) && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
         {site.customCss?.trim() ? <style data-site-custom dangerouslySetInnerHTML={{ __html: safeCustomCss(site.customCss) }} /> : null}
       </head>
@@ -269,7 +272,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target} edition={storedLanguage || ''} links={languageLinks} codes={studioPreview ? [] : editionsConfig.codes}>
         <LocaleSetter locale={locale} theme={theme} documentLanguage={documentLanguage} />
           <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
-            {musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}
+            {studioTheme ? <div inert style={{ display: 'contents' }}>{children}</div> : musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}
             {!studioPreview && <><SiteUtilityControls /><PwaClient /><CompareTray /><FormEmbeds /><SitePopups />{siteCode.length > 0 && <SiteCode snippets={siteCode} />}</>}
           </ExtensionProvider></SiteProvider></Providers></LowDataProvider>
         </TranslationDocument></LocaleProvider></SectionNamesProvider></RouteAliasProvider>

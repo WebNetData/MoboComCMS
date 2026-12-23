@@ -3,6 +3,7 @@ const crypto = require('node:crypto')
 const { PrismaClient } = require('@prisma/client')
 const { NextRequest } = require('next/server')
 const { encode } = require('next-auth/jwt')
+const { startTranslationWorker } = require('./translation-worker-recovery.connected.cjs')
 
 const host = 'http://site.invalid'
 const secret = crypto.randomBytes(32).toString('hex')
@@ -12,6 +13,28 @@ process.env.NEXTAUTH_SECRET = secret
 process.env.NEXTAUTH_URL = host
 
 const db = new PrismaClient()
+const backgroundLeaseKey = 'lease.content.translation.background'
+
+async function workerUntilInterrupted() {
+  const worker = startTranslationWorker({ pauseAtProvider: true })
+  try {
+    await worker.providerEntered
+    const lease = await db.setting.findUniqueOrThrow({ where: { key: backgroundLeaseKey } })
+    assert.ok(Date.parse(lease.value) > Date.now())
+    assert.equal((await worker.terminate()).signal, 'SIGKILL')
+  } finally { await worker.close() }
+}
+
+async function resumedTranslation(expected) {
+  const worker = startTranslationWorker()
+  try { assert.equal(await worker.result, expected) }
+  finally { await worker.close() }
+}
+
+function expireBackgroundLease() {
+  return db.setting.update({ where: { key: backgroundLeaseKey }, data: { value: new Date(Date.now() - 5000).toISOString() } })
+}
+
 let modelCalls = 0, modelReply, freeCalls = 0, freeReady = false
 const mocks = {
   '@/platform/database/prisma': { db },
@@ -24,14 +47,15 @@ const mocks = {
       freeCalls++
       assert.equal(purpose, 'translation')
       if (!freeReady) throw new mocks['@/modules/ai/server/generation'].AiError('economy unavailable')
-      return { text: JSON.stringify(await modelReply(JSON.parse(prompt.user).segments, prompt.system)) }
+      const { segments, glossary } = JSON.parse(prompt.user)
+      return { text: JSON.stringify(await modelReply(segments, prompt.system, glossary)) }
     },
     async generate(prompt, config, purpose) {
       modelCalls++
       assert.equal(purpose, 'translation')
       assert.equal(config, undefined)
-      const { segments } = JSON.parse(prompt.user)
-      return { text: JSON.stringify(await modelReply(segments, prompt.system)) }
+      const { segments, glossary } = JSON.parse(prompt.user)
+      return { text: JSON.stringify(await modelReply(segments, prompt.system, glossary)) }
     },
   },
 }
@@ -52,6 +76,13 @@ const http = load('src/modules/content/server/translations/http.ts')
 const batch = load('src/modules/content/server/translations/batch.ts')
 const published = load('src/modules/content/server/translations/public.ts')
 const sitemap = load('src/modules/site/server/pages/sitemap.ts').default
+const editionSitemap = load('src/app/[section]/sitemap.xml/route.ts').GET
+const robots = load('src/app/robots.ts').default
+const { localizedRequest } = load('src/modules/content/domain/publication-locales.ts')
+const editionRequest = (locale, suffix = '') => editionSitemap(
+  new Request('http://untrusted.invalid/' + locale + '/sitemap.xml' + suffix),
+  { params: Promise.resolve({ section: locale }) },
+)
 const { llmsTxt } = load('src/modules/seo/server/feeds.ts')
 const kits = load('src/modules/packages/server/http/developer-kit.ts')
 const { readZip } = load('src/modules/packages/domain/zip.ts')
@@ -73,7 +104,7 @@ const document = message => ({
 })
 
 async function main() {
-  const roleIds = [], users = [], pages = [], posts = []
+  const roleIds = [], users = [], pages = [], posts = [], films = [], forms = []
   async function staff(permission) {
     const role = await db.role.create({ data: { name: value + permission + roleIds.length, permissions: permission } })
     roleIds.push(role.id)
@@ -95,6 +126,19 @@ async function main() {
   }
   const key = 'extension.publication-languages.state.v1'
   const previous = await db.setting.findUnique({ where: { key } })
+  const backgroundKeys = [
+    'content.translation.background.authority.v1',
+    'content.translation.background.catalog.authority.v1',
+    'content.translation.background.form.authority.v1',
+    'content.translation.background.cursor.v1',
+    'lease.content.translation.background',
+    'lease.content.translation.catalog.automatic.claims.v1',
+    'lease.content.translation.form.automatic.claims.v1',
+    'content.translation.terms.v1.fr',
+    'content.translation.terms.v1.en',
+    'content.translation.terms.v1.es',
+  ]
+  const previousBackground = await db.setting.findMany({ where: { key: { in: backgroundKeys } } })
   async function configure(languages, auto_drafts, enabled = true) {
     const value = JSON.stringify({ enabled, settings: { languages, auto_drafts } })
     await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
@@ -182,6 +226,7 @@ async function main() {
     version = await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: version.updatedAt, sourceVersion: version.sourceVersion }, 200)
     const live = await published.readLocalizedPublication('pages', 'en', value)
     assert.equal(live.path, '/en/p/' + value)
+    assert.equal((await db.contentTranslation.findUniqueOrThrow({ where: { id: version.id } })).liveSearchText, 'first english edition')
     assert.equal((await published.publishedIndexes()).en, '/en')
     assert.deepEqual(live.alternates, { fa: '/p/' + page.slug, en: live.path, 'x-default': '/p/' + page.slug })
     const index = await sitemap()
@@ -200,6 +245,11 @@ async function main() {
     assert.ok((await llmsTxt()).includes(live.path))
     const spanishPath = '/es/p/' + encodeURIComponent(spanish.slug)
     assert.ok(!(await sitemap()).some(item => new URL(item.url).pathname === spanishPath))
+    assert.equal((await editionRequest('es')).status, 404)
+    assert.equal((await editionRequest('fr', '?part=pages&after=0')).status, 404)
+    assert.equal((await editionRequest('admin')).status, 404)
+    assert.equal((await editionRequest('en', '?part=pages&after=1')).status, 404)
+    assert.deepEqual(localizedRequest('/es/sitemap.xml'), { locale: 'es', guardPath: '/' })
     await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: spanish.updatedAt, sourceVersion: spanish.sourceVersion }, 200, 'es')
     const liveSeo = await batchList(seoList)
     const coverageReport = await batchList(coverageList)
@@ -215,6 +265,55 @@ async function main() {
     assert.equal(spanishHome.alternates.languages.es, spanishHome.url)
     assert.deepEqual(spanishHome.alternates, bilingual.find(item => new URL(item.url).pathname === '/').alternates)
     assert.deepEqual((await batchList(batchSearch + '&view=review')).items, [])
+
+    const spanishMap = await editionRequest('es')
+    assert.equal(spanishMap.status, 200)
+    assert.equal(spanishMap.headers.get('content-type'), 'application/xml; charset=utf-8')
+    assert.equal(spanishMap.headers.get('cache-control'), 'no-store')
+    const spanishIndex = await spanishMap.text()
+    const namedParts = (xml, kind) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+      .map(([, loc]) => new URL(loc.replaceAll('&amp;', '&')))
+      .filter(url => url.searchParams.get('part') === kind)
+    const [firstSpanishPart] = namedParts(spanishIndex, 'pages')
+    const [firstEnglishPart] = namedParts(await (await editionRequest('en')).text(), 'pages')
+    assert.equal(firstSpanishPart.origin, host, 'the request host cannot change the sitemap address')
+    const englishXml = await (await editionRequest('en', firstEnglishPart.search)).text()
+    const spanishXml = await (await editionRequest('es', firstSpanishPart.search)).text()
+    assert.match(spanishXml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/)
+    assert.ok(spanishXml.includes('<loc>' + host + spanishPath + '</loc>'))
+    assert.ok(!spanishXml.includes('<loc>' + host + live.path + '</loc>'))
+    const alternatives = text => [...text.matchAll(/<xhtml:link [^>]+\/>/g)].map(row => row[0]).sort()
+    assert.deepEqual(alternatives(englishXml), alternatives(spanishXml), 'reciprocal links include each published edition')
+    for (const [language, path] of Object.entries({ fa: live.defaultPath, en: live.path, es: spanishPath, 'x-default': live.defaultPath })) {
+      assert.ok(spanishXml.includes('hreflang="' + language + '" href="' + host + path + '"'))
+    }
+    const sitemapLinks = (await robots()).sitemap
+    assert.ok(sitemapLinks.includes(host + '/sitemap.xml'))
+    assert.ok(sitemapLinks.includes(host + '/es/sitemap.xml'))
+    assert.ok(!sitemapLinks.includes(host + '/fr/sitemap.xml'))
+
+    const boundaryPage = await make('pages')
+    const lastId = (await db.contentTranslation.aggregate({ _max: { id: true } }))._max.id
+    const laterId = (Math.floor(lastId / 250) + 2) * 250 + 1
+    const boundarySlug = value + '-late-sitemap'
+    await db.contentTranslation.create({
+      data: {
+        id: laterId, kind: 'pages', locale: 'es', pageId: boundaryPage.id,
+        slug: boundarySlug, title: 'Later edition', liveSlug: boundarySlug, liveTitle: 'Later edition',
+        liveDocument: JSON.stringify(document('Later edition')), reviewedSource: 'fixture-reviewed',
+        publishedAt: new Date(), publicationUpdated: new Date(),
+        paths: { create: { slug: boundarySlug } },
+      },
+    })
+    const laterParts = namedParts(await (await editionRequest('es')).text(), 'pages')
+    assert.equal(laterParts.length, 2, 'empty ID ranges are skipped')
+    assert.equal(laterParts[1].searchParams.get('after'), String(laterId - 1))
+    const laterXml = await (await editionRequest('es', laterParts[1].search)).text()
+    assert.ok(laterXml.includes('<loc>' + host + '/es/p/' + boundarySlug + '</loc>'))
+    assert.ok(!laterXml.includes(spanishPath))
+    assert.equal((await editionRequest('es', laterParts[1].search + '&after=0')).status, 404)
+    await db.page.update({ where: { id: boundaryPage.id }, data: { status: 'DRAFT' } })
+    assert.equal((await editionRequest('es', laterParts[1].search)).status, 404)
 
     await db.page.update({ where: { id: second.id }, data: {
       title: 'راهنمای خرید', editorFormat: 'blocks-v1',
@@ -237,15 +336,23 @@ async function main() {
     await send('pages', second, author, 'POST', input, 403, 'fr')
     await send('pages', second, manager, 'POST', { ...input, sourceVersion: 'stale' }, 409, 'fr')
     assert.equal(modelCalls, 0)
+    const frenchTerms = 'محصول = Produit'
+    const englishTerms = 'محصول = Product'
+    const { updateJsonSetting } = load('src/modules/settings/server.ts')
+    for (const [locale, terms] of [['fr', frenchTerms], ['en', englishTerms]]) {
+      await updateJsonSetting('content.translation.terms.v1.' + locale, async value => { value.terms = terms })
+    }
     modelReply = () => ({ segments: [] })
     await send('pages', second, manager, 'POST', input, 502, 'fr')
-    modelReply = (segments, system) => {
+    modelReply = (segments, system, terms) => {
       assert.match(system, /French \(fr\)/)
+      assert.match(system, /Apply the provided glossary pairs/)
+      assert.equal(terms, frenchTerms)
       assert.equal(JSON.stringify(segments).includes('echo'), false)
       assert.equal(JSON.stringify(segments).includes('محتوای اختصاصی آزمون'), false)
       assert.ok(segments.find(segment => segment.text.includes('⟦0⟧')))
       return { segments: segments.map(({ id, text, context }) => ({
-        id, text: context === 'article title' ? 'Guide français' : text.includes('⟦0⟧') ? 'Produit ⟦0⟧' : 'Voir le produit',
+        id, text: context === 'article title' ? 'Guide français' : text.includes('⟦0⟧') ? terms.split(' = ')[1] + ' ⟦0⟧' : 'Voir le produit',
       })) }
     }
     let french = await send('pages', second, manager, 'POST', input, 200, 'fr')
@@ -262,6 +369,9 @@ async function main() {
     assert.equal(paragraph.content[1].text, ' echo 123')
     assert.equal(restricted.children[0].props.text, 'محتوای اختصاصی آزمون')
     french = await send('pages', second, manager, 'PATCH', { action: 'publish', updatedAt: french.updatedAt, sourceVersion: french.sourceVersion }, 200, 'fr')
+    assert.ok(french.publishedAt)
+    assert.equal(await published.readLocalizedPublication('pages', 'fr', french.slug), null)
+    await configure('en,es,fr', true)
     assert.equal((await published.readLocalizedPublication('pages', 'fr', french.slug)).title, 'Guide français')
 
     const validReply = modelReply
@@ -280,6 +390,8 @@ async function main() {
     }
     await send('pages', second, manager, 'POST', { ...input, updatedAt: regenerated.updatedAt }, 409, 'fr')
     assert.equal((await db.contentTranslation.findUniqueOrThrow({ where: { id: french.id } })).updatedAt.toISOString(), regenerated.updatedAt)
+    await configure('en,es', true)
+    assert.equal(await published.readLocalizedPublication('pages', 'fr', french.slug), null)
     await send('pages', page, manager, 'PUT', { updatedAt: stale.updatedAt, document: document('Stale edit') }, 409)
     const writes = await Promise.all([0, 1].map(() => http.PUT(request('/api/admin/content-translations', 'PUT', manager, {
       updatedAt: version.updatedAt, document: document('Unpublished edit'),
@@ -288,6 +400,7 @@ async function main() {
     const draftAfter = await writes.find(item => item.ok).json()
     assert.match((await published.readLocalizedPublication('pages', 'en', value)).document, /First English edition/)
     assert.doesNotMatch((await published.readLocalizedPublication('pages', 'en', value)).document, /Unpublished edit/)
+    assert.equal((await db.contentTranslation.findUniqueOrThrow({ where: { id: version.id } })).liveSearchText, 'first english edition')
     let competing = await send('pages', second, manager, 'PATCH', draft, 201)
     competing = await send('pages', second, manager, 'PUT', { updatedAt: competing.updatedAt, document: document('Other page') }, 200)
     await send('pages', second, manager, 'PATCH', { action: 'publish', updatedAt: competing.updatedAt, sourceVersion: competing.sourceVersion }, 409)
@@ -313,6 +426,7 @@ async function main() {
     assert.deepEqual(await published.translationLinks('pages', page.id), {})
     const retired = new Set([live.defaultPath, live.path, live.path + '-new'])
     assert.ok(!(await sitemap()).some(item => retired.has(new URL(item.url).pathname)))
+    assert.equal((await editionRequest('es', firstSpanishPart.search)).status, 404)
     const discovery = await llmsTxt()
     for (const path of retired) assert.ok(!discovery.includes(path + ')'))
     await send('pages', page, manager, 'PATCH', { action: 'withdraw', updatedAt: version.updatedAt }, 200)
@@ -326,6 +440,13 @@ async function main() {
     assert.match((await published.readLocalizedPublication('posts', 'en', value)).document, /English article/)
     assert.deepEqual((await published.englishStoryCards([article.id])).get(article.id),
       { title: draft.title, summary: draft.summary, path: '/en/blog/' + value })
+    const previousEditions = (await editions.siteEditions()).codes
+    await configure('ar', false)
+    assert.deepEqual(await published.translationLinks('posts', article.id), {})
+    assert.equal(await published.readLocalizedPublication('posts', 'en', value), null)
+    assert.equal((await published.englishStoryCards([article.id])).size, 0)
+    await configure(previousEditions.join(','), true)
+    assert.deepEqual(await published.translationLinks('posts', article.id), { en: '/en/blog/' + value })
     await db.post.update({ where: { id: article.id }, data: { audienceGroups: '["restricted"]' } })
     assert.equal(await published.readLocalizedPublication('posts', 'en', value), null)
     assert.deepEqual(await published.listLocalizedPublications('en', 'posts'), [])
@@ -342,14 +463,437 @@ async function main() {
     assert.match(guide.headers.get('content-disposition'), /authoring\.md/)
     assert.match(await guide.text(), /package:zip/)
     assert.equal((await kits.GET(request('/api/admin/extension-developer/missing', 'GET', studio), kitContext('__proto__'))).status, 404)
+    await configure('es', true)
+    await db.setting.deleteMany({ where: { key: { in: backgroundKeys } } })
+    const fullAdmin = await db.user.create({ data: { role: 'ADMIN', email: value + 'owner@example.invalid', passwordHash: 'fixture' } })
+    users.push(fullAdmin.id)
+    const fullSession = await tokenOf(fullAdmin)
+    const extension = load('src/app/api/admin/extensions/route.ts')
+    const background = load('src/modules/content/server/translations/background.ts')
+    const toggle = (token, on) => extension.PATCH(request('/api/admin/extensions', 'PATCH', token, {
+      id: 'publication-languages', settings: { languages: 'es', background_drafts: on },
+    }))
+    assert.equal(await background.runBackgroundTranslation(), 'disabled')
+    assert.equal((await toggle(studio, true)).status, 403)
+    assert.equal((await toggle(fullSession, true)).status, 200)
+    const pending = await make('pages')
+    const source = await db.page.update({ where: { id: pending.id }, data: {
+      editorFormat: 'blocks-v1', contentDocument: JSON.stringify(document('عنوان آزمایشی پس‌زمینه')),
+    } })
+    const last = 'content.translation.background.cursor.v1'
+    await db.setting.create({ data: { key: last, value: JSON.stringify({ 'pages:es': pending.id - 1 }) } })
+    const counts = { free: freeCalls, paid: modelCalls }
+    modelReply = segments => ({ segments: segments.map(({ id, text }) => ({
+      id, text: 'Traducción de prueba ' + (text.match(/⟦\d+⟧/g) || []).join(' '),
+    })) })
+    const sourceVersion = load('src/modules/content/server/translations/source.ts').generationSourceDigest(source)
+    await send('pages', source, manager, 'POST', { automatic: true, freeBatch: true, updatedAt: null, sourceVersion }, 409, 'es')
+    freeReady = false
+    assert.equal(await background.runBackgroundTranslation(), 'provider-unavailable')
+    freeReady = true
+    const attempts = await Promise.all([background.runBackgroundTranslation(), background.runBackgroundTranslation()])
+    assert.deepEqual(attempts.sort(), ['busy', 'draft-created'])
+    const scheduled = await db.contentTranslation.findFirstOrThrow({ where: { pageId: pending.id, locale: 'es' } })
+    assert.equal(scheduled.publishedAt, null)
+    assert.equal(await db.contentTranslationPath.count({ where: { translationId: scheduled.id } }), 0)
+    assert.ok(freeCalls > counts.free)
+    assert.equal(modelCalls, counts.paid)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: fullAdmin.id, targetType: 'content-translations', targetId: String(scheduled.id), requestId: 'background' } }), 1)
+
+    const editorialReviewPage = await make('pages')
+    const editorialReviewHtml = '<details class="mc-decor mc-decor-spoiler" data-mc-decoration="spoiler"><summary>جزئیات</summary><div><img src="/images/review.png" alt="تصویر" /></div></details>'
+    await db.page.update({ where: { id: editorialReviewPage.id }, data: { editorFormat: 'legacy', content: editorialReviewHtml } })
+    const backgroundLegacyPage = await make('pages')
+    const tableHtml = '<table><thead><tr><th colspan="2">مشخصات محصول</th><th>وضعیت</th></tr></thead><tbody><tr><th rowspan="2">گروه</th><td><a href="/products/table-item">عنوان محصول</a></td><td>فعال</td></tr><tr><td>عنوان دوم</td><td>ناموجود</td></tr></tbody></table>'
+    const decorations = '[note]یادداشت مرجع[/note][tip]نکتهٔ مرجع[/tip][warning]توجه به <a href="/products/warning-link">راهنما</a>[/warning][success]جمع‌بندی مرجع[/success]'
+      + '<blockquote class="mc-decor mc-decor-quote" data-mc-decoration="quote"><p>گفتهٔ مرجع</p></blockquote>'
+      + '<details class="mc-decor mc-decor-spoiler" data-mc-decoration="spoiler" open><summary>جزئیات مرجع</summary><div><p>[highlight]متن پنهان[/highlight]</p></div></details>'
+      + '<div class="mc-decor mc-decor-columns" data-mc-decoration="columns">'
+      + '<div><p>پیش از تصویر</p><a href="/products/column-image"><img src="/images/column.png" alt="عکس ستون" width="640" height="360"></a><p>پس از تصویر</p></div>'
+      + '<div><figure><img src="/images/second-column.png" alt="عکس دیگر"><figcaption>توضیح ستون</figcaption></figure><p>ستون دوم</p></div></div>'
+    const legacyHtml = '<h2>راهنمای خرید</h2><p>برای دیدن <a href="/products/test" target="_blank">محصول</a> کلیک کنید.</p><ul><li>مورد اول</li><li>مورد دوم</li></ul><figure><img src="https://example.invalid/fixture.png" alt="تصویر نمونه" width="800"><figcaption>توضیح عکس</figcaption></figure><pre><code>echo original-code</code></pre>' + tableHtml + decorations
+    await db.page.update({ where: { id: backgroundLegacyPage.id }, data: { editorFormat: 'legacy', content: legacyHtml } })
+    const legacySource = await db.page.findUniqueOrThrow({ where: { id: backgroundLegacyPage.id } })
+    const legacyQueue = '/api/admin/content-translations/batch?kind=pages&locale=es&view=automatic&after=' + (backgroundLegacyPage.id - 1)
+    const editorialQueue = await batchList('/api/admin/content-translations/batch?kind=pages&locale=es&view=automatic&after=' + (editorialReviewPage.id - 1))
+    assert.ok(editorialQueue.items.some(item => item.id === editorialReviewPage.id))
+    assert.ok(!editorialQueue.items.some(item => item.id === backgroundLegacyPage.id))
+    const beforeBrowser = freeCalls
+    await send('pages', legacySource, operator, 'POST', {
+      automatic: true, freeBatch: true, updatedAt: null,
+      sourceVersion: load('src/modules/content/server/translations/source.ts').generationSourceDigest(legacySource),
+      legacyDocument: document('نسخهٔ مرورگر'), legacyUpdatedAt: legacySource.updatedAt.toISOString(),
+    }, 409, 'es')
+    assert.equal(freeCalls, beforeBrowser, 'scheduled legacy items must not be sent by the browser')
+    const pointAtPage = async id => {
+      await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ 'pages:es': id - 1 }) } })
+      await db.setting.deleteMany({ where: { key: 'lease.content.translation.background' } })
+    }
+    await pointAtPage(editorialReviewPage.id)
+    assert.equal(await background.runBackgroundTranslation(), 'draft-created', 'editorial review must not use a worker slot ahead of convertible content')
+    assert.equal(await db.contentTranslation.count({ where: { pageId: editorialReviewPage.id, locale: 'es' } }), 0)
+    assert.equal((await db.page.findUniqueOrThrow({ where: { id: editorialReviewPage.id } })).content, editorialReviewHtml)
+    const converted = await db.contentTranslation.findFirstOrThrow({ where: { pageId: backgroundLegacyPage.id, locale: 'es' } })
+    const migratedDocument = JSON.parse(converted.document)
+    assert.deepEqual(migratedDocument.blocks.map(block => block.type), [
+      'content.richText', 'content.image', 'content.richText', 'content.callout', 'content.callout', 'content.callout',
+      'content.callout', 'content.quote', 'content.faq', 'layout.columns',
+    ])
+    assert.deepEqual(migratedDocument.blocks.slice(3, 7).map(block => block.props.tone), ['info', 'info', 'warning', 'success'])
+    assert.match(JSON.stringify(migratedDocument.blocks[5]), /\/products\/warning-link/)
+    assert.match(migratedDocument.blocks[5].props.title, /Traducción de prueba/)
+    const disclosure = migratedDocument.blocks[8]
+    assert.equal(disclosure.props.open, 'all')
+    assert.match(disclosure.props.items[0].question, /Traducción de prueba/)
+    assert.match(JSON.stringify(disclosure.props.items[0].answer), /"type":"highlight"/)
+    assert.deepEqual(migratedDocument.blocks[9].props.columns, { desktop: 2, tablet: 2, mobile: 1 })
+    assert.equal(migratedDocument.blocks[9].children.length, 2)
+    const [firstColumn, secondColumn] = migratedDocument.blocks[9].children
+    assert.deepEqual(firstColumn.children.map(block => block.type), ['content.richText', 'content.image', 'content.richText'])
+    assert.equal(firstColumn.children[0].id, firstColumn.id + '_text')
+    assert.equal(firstColumn.children[2].id, firstColumn.id + '_text_2')
+    const columnImage = firstColumn.children[1].props
+    assert.equal(columnImage.link, '/products/column-image')
+    assert.equal(columnImage.image.src, '/images/column.png')
+    assert.equal(columnImage.image.width, 640)
+    assert.equal(columnImage.image.height, 360)
+    assert.match(columnImage.image.alt, /Traducción de prueba/)
+    assert.deepEqual(secondColumn.children.map(block => block.type), ['content.image', 'content.richText'])
+    assert.match(secondColumn.children[0].props.image.caption, /Traducción de prueba/)
+    for (const column of [firstColumn, secondColumn]) assert.match(JSON.stringify(column), /Traducción de prueba/)
+    assert.equal(migratedDocument.blocks[1].props.image.src, 'https://example.invalid/fixture.png')
+    assert.equal(migratedDocument.blocks[1].props.image.width, 800)
+    assert.match(converted.document, /\/products\/test/)
+    assert.match(converted.document, /echo original-code/)
+    const table = migratedDocument.blocks[2].props.content.content.find(node => node.type === 'table')
+    assert.deepEqual(table.content.map(row => row.content.map(cell => [cell.type, cell.attrs.colspan, cell.attrs.rowspan])), [
+      [['tableHeader', 2, 1], ['tableHeader', 1, 1]],
+      [['tableHeader', 1, 2], ['tableCell', 1, 1], ['tableCell', 1, 1]],
+      [['tableCell', 1, 1], ['tableCell', 1, 1]],
+    ])
+    assert.match(JSON.stringify(table), /Traducción de prueba/)
+    assert.match(JSON.stringify(table), /\/products\/table-item/)
+    assert.doesNotMatch(JSON.stringify(table), /مشخصات محصول|عنوان محصول|ناموجود/)
+    assert.equal(converted.publishedAt, null)
+    assert.equal((await db.page.findUniqueOrThrow({ where: { id: backgroundLegacyPage.id } })).content, legacyHtml)
+
+    const interruptedPage = await make('pages')
+    const interruptedPost = await make('posts')
+    await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({
+      last: 'posts:es', 'pages:es': interruptedPage.id - 1, 'posts:es': interruptedPost.id - 1,
+    }) } })
+    await db.setting.deleteMany({ where: { key: backgroundLeaseKey } })
+    const draftOf = (field, id) => db.contentTranslation.findMany({ where: { [field]: id, locale: 'es' } })
+    await workerUntilInterrupted()
+    assert.equal((await draftOf('pageId', interruptedPage.id)).length, 0)
+    await resumedTranslation('busy')
+    await expireBackgroundLease()
+    await workerUntilInterrupted()
+    assert.equal((await draftOf('postId', interruptedPost.id)).length, 0)
+    await expireBackgroundLease()
+    await resumedTranslation('draft-created')
+    assert.equal((await draftOf('postId', interruptedPost.id)).length, 0, 'resuming the page lane leaves the article for its own turn')
+    await expireBackgroundLease()
+    await resumedTranslation('draft-created')
+    for (const [field, id] of [['pageId', interruptedPage.id], ['postId', interruptedPost.id]]) {
+      const drafts = await draftOf(field, id)
+      assert.equal(drafts.length, 1)
+      assert.equal(drafts[0].publishedAt, null)
+    }
+
+    const unsupported = await make('pages')
+    await db.page.update({ where: { id: unsupported.id }, data: { editorFormat: 'legacy', content: '<p>[form sample]</p><p style="display:none">private example</p>' } })
+    assert.ok((await batchList(legacyQueue)).items.some(item => item.id === unsupported.id))
+    await pointAtPage(unsupported.id)
+    const beforeUnsupported = freeCalls
+    assert.equal(await background.runBackgroundTranslation(), 'skipped')
+    assert.equal(freeCalls, beforeUnsupported)
+    assert.equal(await db.contentTranslation.count({ where: { pageId: unsupported.id } }), 0)
+    const unsupportedTable = await make('pages')
+    await db.page.update({ where: { id: unsupportedTable.id }, data: { editorFormat: 'legacy',
+      content: '<table><tbody><tr><td colspan="3">جدول ناقص</td></tr><tr><td>ردیف ناسازگار</td></tr></tbody></table>' } })
+    assert.ok((await batchList(legacyQueue)).items.some(item => item.id === unsupportedTable.id))
+    await pointAtPage(unsupportedTable.id)
+    assert.equal(await background.runBackgroundTranslation(), 'skipped')
+    assert.equal(freeCalls, beforeUnsupported)
+    assert.equal(await db.contentTranslation.count({ where: { pageId: unsupportedTable.id } }), 0)
+    const another = await make('pages')
+    await db.page.update({ where: { id: another.id }, data: {
+      title: 'عنوان دیگر برای کنترل دسترسی', editorFormat: 'blocks-v1', contentDocument: JSON.stringify(document('پیش‌نویس باید متوقف شود')),
+    } })
+    await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ 'pages:es': another.id - 1 }) } })
+    await db.setting.delete({ where: { key: 'lease.content.translation.background' } })
+    const backgroundReply = modelReply
+    modelReply = async (...args) => {
+      await db.user.update({ where: { id: fullAdmin.id }, data: { role: 'CUSTOMER' } })
+      return backgroundReply(...args)
+    }
+    assert.equal(await background.runBackgroundTranslation(), 'skipped')
+    assert.equal(await db.contentTranslation.count({ where: { pageId: another.id, locale: 'es' } }), 0)
+    assert.equal(await background.runBackgroundTranslation(), 'authorization-required')
+    assert.equal((await toggle(studio, false)).status, 200)
+    assert.equal(await background.runBackgroundTranslation(), 'disabled')
+    console.log('Background translations: default off, full admin binding, free-only, single worker, draft-only write and revoked authority passed')
+
+    const catalogAdmin = await db.user.create({ data: { role: 'ADMIN', email: value + 'catalog-owner@example.invalid', passwordHash: 'fixture' } })
+    users.push(catalogAdmin.id)
+    const catalogSession = await tokenOf(catalogAdmin)
+    const toggleCatalog = (token, on) => extension.PATCH(request('/api/admin/extensions', 'PATCH', token, {
+      id: 'publication-languages', settings: { languages: 'es', background_catalog_drafts: on },
+    }))
+    assert.equal((await toggleCatalog(studio, true)).status, 403)
+    assert.equal((await toggleCatalog(catalogSession, true)).status, 200)
+    assert.equal(await db.setting.count({ where: { key: 'content.translation.background.authority.v1' } }), 0)
+    const registry = load('src/modules/content/server/registry.ts')
+    const catalog = load('src/modules/content/server/translations/catalog.ts')
+    const catalogHttp = load('src/modules/content/server/translations/catalog-http.ts')
+    const types = (await registry.enabledItemTypes()).filter(catalog.catalogType)
+    const previousType = types[(types.indexOf('title') + types.length - 1) % types.length]
+    const film = async (suffix, summary = '') => {
+      const item = await db.cinemaTitle.create({ data: { slug: value + '-' + suffix, title: 'فیلم نمونه', summary, status: 'PUBLISHED', publishedAt: new Date(Date.now() - 1000) } })
+      films.push(item.id)
+      return item
+    }
+    const pointAtFilm = async id => {
+      await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ 'catalog:es:type': previousType, 'catalog:es:title': id - 1 }) } })
+      await db.setting.deleteMany({ where: { key: 'lease.content.translation.background' } })
+    }
+    const publicFilm = await film('scheduled-catalog', '<p>داستان فیلم <a href="/cinema">سینما</a></p>')
+    await pointAtFilm(publicFilm.id)
+    const requestCatalog = (action, extra = {}) => catalogHttp.POST(request('/api/admin/content-translations/catalog', 'POST', catalogSession,
+      { action, type: 'title', locale: 'es', ...extra }))
+    const queueResponse = await requestCatalog('queue', { after: publicFilm.id - 1 })
+    assert.equal(queueResponse.status, 200)
+    assert.equal((await queueResponse.json()).item, null)
+    const beforeCatalog = freeCalls
+    const hash = catalog.catalogDigest(await registry.itemCard({ type: 'title', id: publicFilm.id }, true))
+    assert.equal((await requestCatalog('automatic', { id: publicFilm.id, version: 0, hash })).status, 409)
+    assert.equal(freeCalls, beforeCatalog)
+    modelReply = (segments, system) => {
+      if (segments) return { segments: segments.map(({ id }) => ({ id, text: id ? 'Cine' : 'La historia' })) }
+      assert.match(system, /Persian to es/)
+      return { title: 'Película traducida', summary: 'Una descripción de prueba' }
+    }
+    const catalogAttempts = await Promise.all([background.runBackgroundTranslation(), background.runBackgroundTranslation()])
+    assert.deepEqual(catalogAttempts.sort(), ['busy', 'draft-created'])
+    const savedCatalog = await db.catalogEdition.findUniqueOrThrow({ where: { type_itemId_locale: { type: 'title', itemId: publicFilm.id, locale: 'es' } } })
+    assert.equal(savedCatalog.title, 'Película traducida')
+    assert.equal(savedCatalog.publishedAt, null)
+    assert.equal(savedCatalog.editedBy, catalogAdmin.id)
+    assert.equal(savedCatalog.sourceHash, hash)
+    assert.equal(savedCatalog.body, '<p>La historia <a href="/cinema">Cine</a></p>')
+    assert.equal(await catalog.catalogDetail('title', publicFilm.id, 'es'), null)
+    assert.equal(await db.auditLog.count({ where: { actorUserId: catalogAdmin.id, action: 'content.catalog.automatic', targetId: `es:title:${publicFilm.id}`, requestId: 'background' } }), 1)
+    assert.equal(freeCalls, beforeCatalog + 2)
+
+    const interruptedFilm = await film('interrupted-catalog', '<p>داستان فیلم</p>')
+    await pointAtFilm(interruptedFilm.id)
+    const leaseKey = 'lease.content.translation.background'
+    const claimsKey = 'lease.content.translation.catalog.automatic.claims.v1'
+    const slot = `es:title:${interruptedFilm.id}`
+    const interruptedWorker = startTranslationWorker({ pauseAtProvider: true })
+    try {
+      await interruptedWorker.providerEntered
+      const abandonedLease = await db.setting.findUniqueOrThrow({ where: { key: leaseKey } })
+      const abandonedClaims = await db.setting.findUniqueOrThrow({ where: { key: claimsKey } })
+      const claims = JSON.parse(abandonedClaims.value)
+      assert.ok(Date.parse(abandonedLease.value) > Date.now())
+      assert.ok(claims[slot]?.expires > Date.now())
+      assert.equal((await interruptedWorker.terminate()).signal, 'SIGKILL')
+      assert.equal(await db.catalogEdition.count({ where: { type: 'title', itemId: interruptedFilm.id, locale: 'es' } }), 0)
+      assert.equal((await db.setting.findUniqueOrThrow({ where: { key: claimsKey } })).value, abandonedClaims.value)
+
+      const busyWorker = startTranslationWorker()
+      try { assert.equal(await busyWorker.result, 'busy') }
+      finally { await busyWorker.close() }
+
+      const laterFilm = await film('after-interrupted-catalog')
+      const expiredAt = Date.now() - 5000
+      await db.$transaction([
+        db.setting.update({ where: { key: leaseKey }, data: { value: new Date(expiredAt).toISOString() } }),
+        db.setting.update({ where: { key: claimsKey }, data: { value: JSON.stringify({
+          ...claims, [slot]: { ...claims[slot], expires: expiredAt },
+        }) } }),
+      ])
+      const recoveredWorker = startTranslationWorker()
+      try { assert.equal(await recoveredWorker.result, 'draft-created') }
+      finally { await recoveredWorker.close() }
+
+      const recovered = await db.catalogEdition.findMany({ where: { type: 'title', itemId: interruptedFilm.id, locale: 'es' } })
+      assert.equal(recovered.length, 1, 'a new process must retry the interrupted item before moving the catalog cursor')
+      assert.equal(recovered[0].editedBy, catalogAdmin.id)
+      assert.equal(recovered[0].publishedAt, null)
+      assert.equal(await db.auditLog.count({ where: {
+        actorUserId: catalogAdmin.id, action: 'content.catalog.automatic', targetId: slot, requestId: 'background',
+      } }), 1)
+      assert.equal(await db.catalogEdition.count({ where: { type: 'title', locale: 'es', itemId: laterFilm.id } }), 0)
+      const resumedCursor = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: last } })).value)
+      assert.equal(resumedCursor['catalog:es:title'], interruptedFilm.id)
+      console.log('Catalog restart recovery: hard-killed worker, blocked active lease, retried expired item ahead of a newer item and wrote one owned draft and audit')
+    } finally { await interruptedWorker.close() }
+
+    const expiredFilm = await film('expired-running-catalog', '<p>داستان فیلم</p>')
+    await pointAtFilm(expiredFilm.id)
+    const normalCatalogReply = modelReply
+    modelReply = async (...args) => {
+      await db.setting.update({ where: { key: leaseKey }, data: { value: new Date(Date.now() - 5000).toISOString() } })
+      const claims = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: claimsKey } })).value)
+      assert.ok(claims[`es:title:${expiredFilm.id}`].expires > Date.now(), 'the per-item claim is still current')
+      return normalCatalogReply(...args)
+    }
+    try { assert.equal(await background.runBackgroundTranslation(), 'skipped') }
+    finally { modelReply = normalCatalogReply }
+    assert.equal(await db.catalogEdition.count({ where: { type: 'title', locale: 'es', itemId: expiredFilm.id } }), 0)
+    assert.equal(await db.auditLog.count({ where: { action: 'content.catalog.automatic', targetId: `es:title:${expiredFilm.id}` } }), 0)
+    const expiredCursor = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: last } })).value)
+    assert.equal(expiredCursor['catalog:es:title'], expiredFilm.id - 1)
+
+    const overlappingFilm = await film('browser-catalog')
+    assert.equal((await toggleCatalog(studio, false)).status, 200)
+    const overlappingHash = catalog.catalogDigest(await registry.itemCard({ type: 'title', id: overlappingFilm.id }))
+    const catalogReply = modelReply
+    let entered
+    let resume
+    const inProvider = new Promise(resolve => { entered = resolve })
+    const continueProvider = new Promise(resolve => { resume = resolve })
+    modelReply = async (...args) => {
+      entered()
+      await continueProvider
+      return catalogReply(...args)
+    }
+    const beforeOverlap = freeCalls
+    const browserAttempt = requestCatalog('automatic', { id: overlappingFilm.id, version: 0, hash: overlappingHash })
+    try {
+      await Promise.race([inProvider, browserAttempt.then(response => { throw new Error('Browser did not reach provider: ' + response.status) })])
+      assert.equal((await toggleCatalog(catalogSession, true)).status, 200)
+      await pointAtFilm(overlappingFilm.id)
+      assert.equal(await background.runBackgroundTranslation(), 'skipped')
+      assert.equal(freeCalls, beforeOverlap + 1)
+    } finally { resume() }
+    assert.equal((await browserAttempt).status, 409)
+    assert.equal(await db.catalogEdition.count({ where: { type: 'title', itemId: overlappingFilm.id } }), 0)
+    modelReply = catalogReply
+
+    const alteredFilm = await film('altered-catalog')
+    await pointAtFilm(alteredFilm.id)
+    const reply = modelReply
+    modelReply = async (...args) => {
+      await db.cinemaTitle.update({ where: { id: alteredFilm.id }, data: { access: 'MEMBERS' } })
+      return reply(...args)
+    }
+    assert.equal(await background.runBackgroundTranslation(), 'skipped')
+    assert.equal(await db.catalogEdition.count({ where: { type: 'title', itemId: alteredFilm.id } }), 0)
+    const revokedFilm = await film('revoked-catalog')
+    await pointAtFilm(revokedFilm.id)
+    modelReply = async (...args) => {
+      assert.equal((await toggleCatalog(studio, false)).status, 200)
+      return reply(...args)
+    }
+    assert.equal(await background.runBackgroundTranslation(), 'skipped')
+    assert.equal(await db.catalogEdition.count({ where: { type: 'title', itemId: revokedFilm.id } }), 0)
+    assert.equal(await background.runBackgroundTranslation(), 'disabled')
+    assert.equal(modelCalls, counts.paid)
+    console.log('Catalog background queue: separate opt-in, browser exclusivity, atomic draft and audit, free generation, source and grant rechecks passed')
+
+    const toggleForms = (token, on) => extension.PATCH(request('/api/admin/extensions', 'PATCH', token, {
+      id: 'publication-languages', settings: { languages: 'es', background_form_drafts: on },
+    }))
+    const makeForm = async (suffix, published = true, requireLogin = false) => {
+      const form = await db.siteForm.create({ data: {
+        slug: value + suffix, title: 'فرم نمونه', published, settings: JSON.stringify({ requireLogin }),
+        fields: JSON.stringify([{ id: 'name', type: 'text', label: 'نام' }]),
+      } })
+      forms.push(form.id)
+      return form.id
+    }
+    const privateForm = await makeForm('private-form', true, true)
+    const unpublishedForm = await makeForm('unpublished-form', false)
+    const oldForm = await makeForm('existing-form')
+    assert.equal((await toggleForms(studio, true)).status, 403)
+    assert.equal((await toggleForms(catalogSession, true)).status, 200)
+    await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ 'forms:es': privateForm - 1 }) } })
+    const clearLease = () => db.setting.deleteMany({ where: { key: 'lease.content.translation.background' } })
+    const translationRow = id => db.setting.findUnique({ where: { key: `forms.translation.${id}.es` } })
+    const formTerms = 'فرم = Formulario'
+    await updateJsonSetting('content.translation.terms.v1.es', async value => { value.terms = formTerms })
+    const translateForm = (segments, system, terms) => {
+      assert.match(system, /Apply the provided glossary pairs/)
+      assert.equal(terms, formTerms)
+      return { segments: segments.map(({ id, text }) => ({ id,
+        text: ['Texto traducido', ...(text.match(/⟦\d+⟧/g) || [])].join(' '),
+      })) }
+    }
+    const beforeForms = freeCalls
+    modelReply = translateForm
+    await clearLease()
+    assert.equal(await background.runBackgroundTranslation(), 'draft-created')
+    const oldDraft = JSON.parse((await translationRow(oldForm)).value)
+    assert.equal(oldDraft.draft.values.title, 'Texto traducido')
+    assert.equal(oldDraft.live, null)
+    assert.equal(await translationRow(privateForm), null)
+    assert.equal(await translationRow(unpublishedForm), null)
+    const newForm = await makeForm('new-form')
+    await clearLease()
+    assert.equal(await background.runBackgroundTranslation(), 'draft-created')
+    assert.equal(JSON.parse((await translationRow(newForm)).value).live, null)
+    assert.equal(await db.auditLog.count({ where: {
+      actorUserId: catalogAdmin.id, action: 'forms.translation.background', targetId: { in: [oldForm, newForm].map(String) }, requestId: 'background',
+    } }), 2)
+    const interruptedForm = await makeForm('interrupted-form')
+    const laterForm = await makeForm('after-interrupted-form')
+    await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ 'forms:es': interruptedForm - 1 }) } })
+    await clearLease()
+    await workerUntilInterrupted()
+    assert.equal(await translationRow(interruptedForm), null)
+    await resumedTranslation('busy')
+    const formClaimsKey = 'lease.content.translation.form.automatic.claims.v1'
+    const formSlot = interruptedForm + ':es'
+    const formClaims = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: formClaimsKey } })).value)
+    assert.ok(formClaims[formSlot]?.expires > Date.now())
+    await db.$transaction([
+      expireBackgroundLease(),
+      db.setting.update({ where: { key: formClaimsKey }, data: { value: JSON.stringify({
+        ...formClaims, [formSlot]: { ...formClaims[formSlot], expires: Date.now() - 5000 },
+      }) } }),
+    ])
+    await resumedTranslation('draft-created')
+    const recoveredForm = JSON.parse((await translationRow(interruptedForm)).value)
+    assert.equal(recoveredForm.live, null)
+    assert.equal(recoveredForm.version, 1)
+    assert.equal(await translationRow(laterForm), null)
+    assert.equal(await db.auditLog.count({ where: {
+      actorUserId: catalogAdmin.id, action: 'forms.translation.background', targetId: String(interruptedForm), requestId: 'background',
+    } }), 1)
+    await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ 'forms:es': laterForm }) } })
+    const cancelledForm = await makeForm('cancelled-form')
+    modelReply = async (...args) => {
+      assert.equal((await toggleForms(studio, false)).status, 200)
+      return translateForm(...args)
+    }
+    await clearLease()
+    assert.equal(await background.runBackgroundTranslation(), 'skipped')
+    assert.equal(await translationRow(cancelledForm), null)
+    assert.equal(await background.runBackgroundTranslation(), 'disabled')
+    assert.equal(freeCalls, beforeForms + 3)
+    assert.equal(modelCalls, counts.paid)
+    console.log('Form background queue: opt-in bound to full admin, existing and new public forms drafted with no browser, private and unpublished forms skipped, revoked opt-in prevents persistence.')
     console.log('content translations: AI draft, formatting, language paths, version claims, public projections, revisions and developer downloads passed')
   } finally {
+    await db.setting.deleteMany({ where: { key: { in: backgroundKeys } } })
+    if (previousBackground.length) await db.setting.createMany({ data: previousBackground })
     if (previous) await db.setting.update({ where: { key }, data: { value: previous.value } })
     else await db.setting.deleteMany({ where: { key } })
     const translations = await db.contentTranslation.findMany({ where: { OR: [{ pageId: { in: pages } }, { postId: { in: posts } }] }, select: { id: true } })
     const ids = translations.map(row => row.id)
     await db.contentRevision.deleteMany({ where: { entityType: 'content-translations', entityId: { in: ids } } })
     await db.auditLog.deleteMany({ where: { targetType: 'content-translations', targetId: { in: ids.map(String) } } })
+    await db.auditLog.deleteMany({ where: { actorUserId: { in: users }, action: 'extensions.configure', targetId: 'publication-languages' } })
+    await db.auditLog.deleteMany({ where: { actorUserId: { in: users }, action: 'content.catalog.automatic', targetId: { in: films.map(id => `es:title:${id}`) } } })
+    await db.catalogEdition.deleteMany({ where: { type: 'title', itemId: { in: films } } })
+    await db.setting.deleteMany({ where: { key: { in: forms.map(id => `forms.translation.${id}.es`) } } })
+    await db.auditLog.deleteMany({ where: { targetType: 'form', targetId: { in: forms.map(String) } } })
+    await db.siteForm.deleteMany({ where: { id: { in: forms } } })
+    await db.cinemaTitle.deleteMany({ where: { id: { in: films } } })
     await db.page.deleteMany({ where: { id: { in: pages } } })
     await db.post.deleteMany({ where: { id: { in: posts } } })
     await db.user.deleteMany({ where: { id: { in: users } } })

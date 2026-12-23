@@ -45,13 +45,13 @@ export default function ProductMargin({
           })
         }}
       >
-        <label className="sa-field">
-          گروه‌بندی
-          <select name="group" className="input" defaultValue={filter.bySku ? 'sku' : 'product'}>
+        <div className="sa-field">
+          <label htmlFor="product-margin-group">گروه‌بندی</label>
+          <select id="product-margin-group" name="group" className="input" defaultValue={filter.bySku ? 'sku' : 'product'}>
             <option value="product">کالا</option>
             <option value="sku">کد انبار و تنوع</option>
           </select>
-        </label>
+        </div>
         <label className="sa-field">
           نام، شناسه یا کد انبار
           <input className="input" type="search" name="query" maxLength={100} defaultValue={filter.query} />
@@ -67,14 +67,14 @@ export default function ProductMargin({
             defaultValue={filter.currency}
           />
         </label>
-        <label className="sa-field">
-          ترتیب کالاها
-          <select className="input" name="sort" defaultValue={filter.sort}>
+        <div className="sa-field">
+          <label htmlFor="product-margin-sort">ترتیب کالاها</label>
+          <select id="product-margin-sort" className="input" name="sort" defaultValue={filter.sort}>
             <option value="orders">بیشترین سفارش</option>
             <option value="net">بیشترین خالص فاکتور در هر ارز</option>
             <option value="unknown">بیشترین سفارش با هزینهٔ نامشخص</option>
           </select>
-        </label>
+        </div>
         <button type="submit" className="btn btn-ghost" disabled={pending}>
           اعمال فیلتر کالا
         </button>
@@ -90,6 +90,9 @@ export default function ProductMargin({
                 'بهای ثبت‌شدهٔ کالا',
                 'هزینهٔ ثبت‌شدهٔ ارسال',
                 'حاشیهٔ پس از ارسال',
+                'کارمزد پرداخت',
+                'هزینهٔ جانبی',
+                'سود پس از هزینه‌ها',
               ].map((title) => (
                 <th key={title} scope="col">
                   {title}
@@ -142,11 +145,14 @@ export default function ProductMargin({
                   )}
                 </td>
                 <td>{row.contribution === null ? 'نامشخص' : money(row.contribution, row.currency)}</td>
+                <td><RecordedCost allocated={row.productId !== null} total={row.orders} missing={row.ordersWithUnknownFee} value={row.knownPaymentFee} currency={row.currency} /></td>
+                <td><RecordedCost allocated={row.productId !== null} total={row.orders} missing={row.ordersWithUnknownOverhead} value={row.knownOverheadCost} currency={row.currency} /></td>
+                <td>{row.marginAfterCosts === null ? 'نامشخص' : money(row.marginAfterCosts, row.currency)}</td>
               </tr>
             ))}
             {!report.rows.length && (
               <tr>
-                <td className="sa-empty" colSpan={6}>
+                <td className="sa-empty" colSpan={9}>
                   فروش پرداخت‌شده‌ای در این بازه ثبت نشده است.
                 </td>
               </tr>
@@ -156,8 +162,8 @@ export default function ProductMargin({
       </div>
       {report.bySku ? (
         <p className="sa-hint">
-          خالص، مالیات و کرایه به نسبت مبلغ ردیف‌ها سرشکن شده‌اند. حاشیهٔ برآوردی شامل هزینه‌های سربار نیست. ردیف
-          لغوشده، ارز ناسازگار یا نبود مبنای تقسیم، کل سفارش را در گروه بدون تخصیص نگه می‌دارد.
+          خالص، مالیات، کرایه، کارمزد و هزینهٔ جانبی ثبت‌شده به نسبت مبلغ ردیف‌ها سرشکن شده‌اند. ردیف لغوشده،
+          ارز ناسازگار یا نبود مبنای تقسیم، کل سفارش را در گروه بدون تخصیص نگه می‌دارد.
         </p>
       ) : (
         <p className="sa-hint">
@@ -188,4 +194,12 @@ export default function ProductMargin({
       )}
     </section>
   )
+}
+
+function RecordedCost({ allocated, total, missing, currency, value }: {
+  allocated: boolean; total: number; missing: number; currency: string; value: string
+}) {
+  if (!allocated) return '—'
+  if (missing === total) return 'نامشخص'
+  return <>{money(value, currency)}{missing > 0 && <small className="block">{count(missing)} سفارش با هزینهٔ نامشخص</small>}</>
 }

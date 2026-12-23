@@ -14,6 +14,7 @@ import { editableFor, isPreview, type BuilderPreview } from '@/modules/site/serv
 import { db } from '@/platform/database/prisma'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import SectionBarSlot from '@/components/site/SectionBarSlot'
+import HomeRecommendations from '@/components/site/HomeRecommendations'
 import StoreSlider from '@/components/store/StoreSlider'
 import StoreThemeScope from '@/components/store/StoreThemeScope'
 import { StoreIcon, type StoreIconName } from '@/components/store/StoreIcons'
@@ -65,7 +66,7 @@ export default async function ProductsPage({ searchParams: searchParamsPromise, 
     <SectionBarSlot section="shop" searchValue={query.q} />
     <StoreThemeScope appearance={theme}>
       <main className="sx-page">
-        {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing fa={locale === 'fa'} />}
+        {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing fa={locale === 'fa'} live={!isPreview(preview)} />}
       </main>
     </StoreThemeScope>
     <ThemeFooter context={SHOP_CONTEXT} locale={locale} navPages={navPages} preview={preview} />
@@ -86,7 +87,7 @@ const STORE_NAME = { VIRTUAL: 'فروشگاه دیجیتال', PHYSICAL: 'فرو
 const unique = (cards: ProductCard[]) => cards.filter((card, index, all) => all.findIndex((other) => other.id === card.id) === index)
 
 /** The shop's front: two doors (digital and physical), then what is worth seeing across both. */
-async function Landing({ fa }: { fa: boolean }) {
+async function Landing({ fa, live }: { fa: boolean; live: boolean }) {
   const [home, divisions] = await Promise.all([shopHome(), shopDivisions()])
   const physical = divisions.find((division) => division.kind === 'PHYSICAL'), virtual = divisions.find((division) => division.kind === 'VIRTUAL')
   const grid = home.categories.filter((node) => node.total > 0).map((node) => ({ slug: node.slug, name: node.name, image: node.image, total: node.total, children: node.children.filter((child) => child.total > 0).map((child) => ({ slug: child.slug, name: child.name })) }))
@@ -104,6 +105,7 @@ async function Landing({ fa }: { fa: boolean }) {
     <QuickRoutes />
     {home.settings.showCategories && <CategoryGrid categories={grid} />}
     <OfferBand title={home.settings.offerTitle} products={home.offers} />
+    {live && <HomeRecommendations fa={fa} surface="store" />}
     <BannerGrid banners={home.settings.banners.slice(0, 2)} />
     <TopSellers products={ranked.length >= 3 ? ranked : []} />
     <ProductRail title="برگزیده‌های فروشگاه دیجیتال" icon="bolt" products={virtual && virtual.products.length >= 4 ? virtual.products : []} more="/products?kind=VIRTUAL" />

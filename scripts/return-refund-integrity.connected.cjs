@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), {execFileSync} = require('node:child_process'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
 const prisma = new PrismaClient(), seed = `return-refund-${Date.now()}`, baseline = process.env.RETURN_REFUND_BASELINE
 const skip = name => (process.env.RETURN_REFUND_SKIP || '').split(',').includes(name)
-const state = {gate: null, failWalletFor: 0, effects: []}
+const state = {gate: null, failWalletFor: 0, effects: [], notices: []}
 // `gate`: a reader is held after its read until a second reader has read too (or 400 ms pass): the state of two requests in the same instant.
 const held = () => { const gate = state.gate; if (!gate) return Promise.resolve(); gate.waiting++; if (gate.waiting >= 2) gate.open(); return Promise.race([gate.opened, new Promise(resolve => setTimeout(resolve, 400))]) }
 const armGate = () => { let open; state.gate = {waiting: 0, opened: new Promise(resolve => { open = resolve })}; state.gate.open = open }
@@ -21,7 +21,7 @@ const mocksFor = db => ({
  '@/platform/http/rate-limit': {rateLimitHit: () => ({ok: true})},
  '@/platform/http/multipart': {MultipartError: class extends Error {}, readMultipart: async req => req.form},
  '@/modules/settings/server': {readJsonSetting: async () => ({enabled: true, autoRefundCancel: true}), writeJsonSetting: async () => {}},
- '@/modules/notifications/server/inbox': {createInboxEvent: async event => event},
+ '@/modules/notifications/server/inbox': {createInboxEvent: async event => { state.notices.push(event); return event }},
  '@/modules/catalog/server/inventory': {restockConsumedInventory: async orderId => { state.effects.push(`restock:${orderId}`) }, releaseInventoryReservation: async () => ({ok: true, released: false})},
  '@/modules/store/server/orders': {transitionOrder: async input => { state.effects.push(`transition:${input.orderId}:${input.to}`) }},
  '@/modules/marketplace/server/marketplace': {reverseSellerShare: async (orderId, amount) => { state.effects.push(`seller:${orderId}:${amount}`) }},
@@ -103,8 +103,31 @@ async function main() {
   const [p1, p2] = [await request(partial, c, {kind: 'RETURN', requestedMinor: 30_000n}), await request(partial, c, {kind: 'RETURN', requestedMinor: 100_000n})]
   await one.refundReturn({id: p1.id, actorId: null}); await one.refundReturn({id: p2.id, actorId: null})
   assert.equal(await wallet(c), 100_000); assert.deepEqual((await requests(partial)).map(row => row.refundMinor), [30_000n, 70_000n])
+  for (const [row, amount] of [[p1, '30,000'], [p2, '70,000']]) {
+   const notice = state.notices.find(event => event.dedupeKey === `return:${row.id}:REFUNDED`)
+   assert.equal(notice.userId, c.id)
+   assert.equal(notice.bodyEn, `${amount} Toman was refunded to your wallet for order #${partial.id}.`)
+   assert.match(notice.bodyFa, /برگشت داده شد/)
+  }
   await assert.rejects(one.refundReturn({id: p2.id, actorId: null}), error => error.status === 409, 'a finished refund is not paid again')
   assert.equal(await wallet(c), 100_000)
+ }
+
+ // Staff's decision copy is bilingual and the original note remains available to both languages.
+ {
+  const member = await customer('notice-recipient'), actor = await customer('notice-reviewer')
+  await prisma.user.update({where: {id: actor.id}, data: {role: 'ADMIN'}})
+  const approved = await request(await paidOrder(member), member, {kind: 'RETURN'})
+  const rejected = await request(await paidOrder(member), member, {kind: 'RETURN'})
+  await one.decideReturn({id: approved.id, action: 'approve', actorId: actor.id, note: 'لطفاً بسته را ارسال کنید'})
+  await one.decideReturn({id: rejected.id, action: 'reject', actorId: actor.id, note: 'Reason provided'})
+  const yes = state.notices.find(event => event.dedupeKey === `return:${approved.id}:APPROVED`)
+  const no = state.notices.find(event => event.dedupeKey === `return:${rejected.id}:REJECTED`)
+  assert.equal(yes.bodyEn, 'Your request was approved. لطفاً بسته را ارسال کنید After we receive the item, the amount will be credited to your wallet.')
+  assert.equal(no.bodyEn, 'Your request was rejected: Reason provided')
+  assert.match(yes.bodyFa, /تأیید شد/)
+  assert.match(no.bodyFa, /رد شد/)
+  assert.equal(await wallet(member), 0)
  }
 
  // --- a refund that was claimed but never credited (the process stopped in between)

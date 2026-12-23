@@ -14,6 +14,9 @@ export const paySettings = createSectionSettingsHistory(
     incomingEnabled: value.incomingEnabled,
     providerId: value.providerId,
     bankAccountIds: value.bankAccountIds,
+    preferHealthySms: value.preferHealthySms,
+    balanceOpenQuotes: value.balanceOpenQuotes,
+    bankOpenQuoteLimits: value.bankOpenQuoteLimits,
     feeBps: value.feeBps,
     receiptRetentionDays: value.receiptRetentionDays,
   }),
@@ -32,10 +35,12 @@ export function setSharedReceivingAccount(id: number, included: boolean, audit: 
     const retained = before.bankAccountIds.filter(accountId => !removed.some(row => row.id === accountId))
     if (included && retained.length >= 20) throw new TransferError('فهرست مشترک حداکثر ۲۰ حساب می‌پذیرد', 409)
     const bankAccountIds = included ? [...retained, id] : before.bankAccountIds.filter(accountId => accountId !== id)
+    const next = normalizePaySettings({ ...before, bankAccountIds })
     stored.bankAccountIds = bankAccountIds
+    stored.bankOpenQuoteLimits = next.bankOpenQuoteLimits
     await recordRevision({
       entityType: 'settings-mobocom-pay', entityId: 1, actor: audit.actor, client: tx, strict: true,
-      before: { value: JSON.stringify(before) }, after: { value: JSON.stringify({ ...before, bankAccountIds }) },
+      before: { value: JSON.stringify(before) }, after: { value: JSON.stringify(next) },
     })
     await auditAdminStrict({ ...audit, action: 'mobocom-pay.settings', targetType: 'setting', targetId: paySettingsStorageId, metadata: { bankAccountId: id, included } }, tx)
     return { id, included }

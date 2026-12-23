@@ -61,8 +61,9 @@ const COPY: Record<HostingGroup, {
 }
 
 /** The public page of web hosting (/hosting) or servers and cloud (/servers). */
-export default async function HostingLanding({ group }: { group: HostingGroup }) {
+export default async function HostingLanding({ group, plan }: { group: HostingGroup; plan?: string }) {
   const [products, locale, theme, navPages, viewer] = await Promise.all([publicHostingCatalog(group), getServerLocale(), getServerTheme(), getPublicNavigationPages(), getViewer()])
+  const selectedPlan = products.find(product => product.slug === plan)
   const [gateways, settings] = await Promise.all([checkoutGatewayOptions(products[0]?.currency || BASE_CURRENCY).catch(() => []), getModuleSettings('hosting').catch(() => ({}))])
   const copy = COPY[group]
   const from = products.flatMap((product) => product.prices.filter((price) => price.cycle !== 'HOURLY').map((price) => price.monthly)).filter((value) => value > 0)
@@ -101,7 +102,7 @@ export default async function HostingLanding({ group }: { group: HostingGroup })
 
       <section className="container hx-section" id="plans" aria-labelledby="hx-plans-title">
         <header className="hx-section-head"><h2 id="hx-plans-title">پلن مناسبت را انتخاب کن</h2><p>دورهٔ پرداخت را عوض کن تا قیمت و صرفه‌جویی هر دوره را ببینی.</p></header>
-        <HostingCatalog products={products} gateways={gateways} signedIn={Boolean(viewer.userId)} minHours={hourlyMinHours(settings)} />
+        <HostingCatalog key={selectedPlan?.id ?? 'default'} selectedPlan={selectedPlan} products={products} gateways={gateways} signedIn={Boolean(viewer.userId)} minHours={hourlyMinHours(settings)} />
       </section>
 
       <section className="container hx-section" aria-labelledby="hx-why-title">

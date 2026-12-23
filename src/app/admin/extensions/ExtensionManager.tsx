@@ -97,7 +97,7 @@ export default function ExtensionManager({ embedded = false, languagesOnly = fal
     onSettingsToggle={() => setOpen(open === row.manifest.id ? '' : row.manifest.id)}
     onEdit={(key, value) => edit(row.manifest.id, key, value)}
     onSave={settings => {
-      if (row.manifest.id === 'publication-languages' && settings.auto_drafts === true) {
+      if (row.manifest.id === 'publication-languages' && (settings.auto_drafts === true || settings.background_drafts === true)) {
         settings = { ...settings, languages: editionLanguages(row.state.settings.languages, byId.get('google-translate')?.state.settings.languages).join(',') }
       }
       void save(row, { settings })

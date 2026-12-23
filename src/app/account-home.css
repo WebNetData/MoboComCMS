@@ -63,6 +63,8 @@
 .ulib-items, .ulib-playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ulib-items a, .ulib-playlists a { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 9px; border-radius: 12px; background: var(--bg-soft); color: inherit; text-decoration: none; }
 .ulib-items a:hover, .ulib-playlists a:hover { background: var(--primary-soft); }
+.ulib-listening li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-width: 0; }
+.ulib-listening .mu-pb { min-inline-size: 44px; min-block-size: 44px; }
 .ulib-items img, .ulib-noart, .ulib-playlist-icon { display: grid; place-items: center; width: 46px; height: 54px; flex: none; border-radius: 9px; object-fit: cover; background: var(--card); }
 .ulib-playlist-icon { height: 46px; color: var(--primary); font-size: 22px; }
 .ulib-items a > span:last-child, .ulib-playlists a > span:last-child { display: grid; gap: 3px; min-width: 0; }

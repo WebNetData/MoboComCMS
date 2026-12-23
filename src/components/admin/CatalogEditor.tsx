@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ITEM_LABEL, ITEM_TYPES } from '@/modules/content/domain/items'
 import { languageName } from '@/i18n/language-direction'
 import type { TranslationLocale } from '@/i18n/publication-languages'
+import EditionCoverage from './EditionCoverage'
 import s from '@/components/Growth.module.css'
 
 type Entry = {
@@ -15,11 +16,15 @@ type Entry = {
   title: string
   summary: string
   body: string
+  bodyHtml?: string
   live: string
   published: boolean
   current: boolean
   stale: boolean
+  refreshable?: boolean
 }
+
+const catalogTypes = ITEM_TYPES.filter((type) => type !== 'post')
 
 function editionLabel(entry: Entry) {
   if (entry.stale) return 'نیازمند به‌روزرسانی'
@@ -46,6 +51,13 @@ function PublicationNotice({ entry }: { entry: Entry }) {
   return <p>نسخهٔ قبلی روی سایت است. پیش‌نویس جدید هنوز منتشر نشده است.</p>
 }
 
+function RefreshButton({ entry, busy, saved, onClick }: { entry: Entry; busy: boolean; saved: Entry[] | null; onClick: () => void }) {
+  if (!entry.refreshable) return null
+  return <button disabled={busy || !saved?.includes(entry)} onClick={onClick}>
+    بازترجمهٔ بخش‌های تغییرکرده
+  </button>
+}
+
 export default function CatalogEditor({
   enabled,
   initialLocale,
@@ -54,7 +66,7 @@ export default function CatalogEditor({
   initialLocale: TranslationLocale
 }) {
   const [locale, setLocale] = useState(initialLocale)
-  const [type, setType] = useState('product')
+  const [type, setType] = useState<(typeof catalogTypes)[number]>('product')
   const [q, query] = useState('')
   const [items, list] = useState<Entry[] | null>(null)
   const [entry, select] = useState<Entry | null>(null)
@@ -72,6 +84,8 @@ export default function CatalogEditor({
     setBusy(true)
     report('در حال پردازش…')
     async function request(operation: string) {
+      const selection = entry && { id: entry.id, hash: entry.hash, version: entry.version }
+      const draft = entry && { title: entry.title, summary: entry.summary, body: entry.body }
       const response = await fetch('/api/admin/content-translations/catalog', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -80,7 +94,8 @@ export default function CatalogEditor({
           type,
           locale,
           q,
-          ...(operation === 'terms' ? { terms, previous } : operation === 'list' ? {} : entry),
+          ...(operation === 'terms' ? { terms, previous } : operation === 'list' ? {} : selection),
+          ...((operation === 'save' || operation === 'publish') && draft),
         }),
       })
       const result = await response.json()
@@ -93,9 +108,14 @@ export default function CatalogEditor({
         changeTerms(result.terms)
         setPrevious(result.terms)
         report('واژه‌نامه ذخیره شد.')
-      } else if (action === 'generate' && entry) {
-        select({ ...entry, title: result.title, summary: result.summary })
-        report('پیشنهاد مترجم را بازبینی و سپس ذخیره کنید.')
+      } else if ((action === 'generate' || action === 'refresh') && entry) {
+        select({
+          ...entry, title: result.title, summary: result.summary,
+          ...(typeof result.body === 'string' ? { body: result.body, bodyHtml: result.bodyHtml } : {}),
+        })
+        report(result.bodyDeferred
+          ? 'عنوان و خلاصه آماده شد. متن تکمیلی به بازبینی و ترجمهٔ دستی نیاز دارد.'
+          : 'پیشنهاد مترجم را بازبینی و سپس ذخیره کنید.')
       } else {
         const data = action === 'list' ? result : await request('list')
         list(data.items)
@@ -132,11 +152,13 @@ export default function CatalogEditor({
             disabled={busy}
             value={type}
             onChange={(e) => {
-              setType(e.target.value)
+              const next = catalogTypes.find((item) => item === e.target.value)
+              if (!next) return
+              setType(next)
               clear()
             }}
           >
-            {ITEM_TYPES.filter((t) => t !== 'post').map((t) => (
+            {catalogTypes.map((t) => (
               <option key={t} value={t}>
                 {ITEM_LABEL[t].many}
               </option>
@@ -176,6 +198,7 @@ export default function CatalogEditor({
           بارگذاری
         </button>
       </div>
+      <EditionCoverage key={type} scope={{ type }} />
       {items && (
         <>
           <details>
@@ -227,9 +250,11 @@ export default function CatalogEditor({
               </a>
             )}
             <button disabled={busy} onClick={() => void run('generate')}>
-              پیشنهاد ترجمهٔ رایگان عنوان و خلاصه
+              پیشنهاد ترجمهٔ رایگان
             </button>
+            <RefreshButton entry={entry} busy={busy} saved={items} onClick={() => void run('refresh')} />
           </div>
+          {entry.stale && !entry.refreshable && <p>پس از تطبیق پیش‌نویس با متن مرجع، آن را برای ثبت مبنای بازترجمه ذخیره کنید.</p>}
           <label>
             عنوان
             <input
@@ -261,9 +286,13 @@ export default function CatalogEditor({
               value={entry.body}
               disabled={busy}
               maxLength={12000}
-              onChange={(e) => select({ ...entry, body: e.target.value })}
+              onChange={(e) => select({ ...entry, body: e.target.value, bodyHtml: undefined })}
             />
           </label>
+          {entry.bodyHtml && <details>
+            <summary>پیش‌نمایش متن تکمیلی</summary>
+            <div className="prose" dir="auto" dangerouslySetInnerHTML={{ __html: entry.bodyHtml }} />
+          </details>}
           <div className={s.tools}>
             <button disabled={busy || !entry.title.trim() || !entry.summary.trim()} onClick={() => void run('save')}>
               ذخیرهٔ پیش‌نویس

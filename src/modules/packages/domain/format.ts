@@ -18,6 +18,7 @@ export const PACKAGE_SLOTS = [
 export type PackageSlot = typeof PACKAGE_SLOTS[number]
 export type PackageKind = 'plugin' | 'theme'
 export type PackageRuntime = 'declarative' | 'code'
+export type StagedPermissionConflict = { packageId: string; permissionIds: string[] }
 export type LocalText = { fa: string; en: string }
 /** A slot/page file may be one file for every language or one per language. */
 export type LocalizedFile = string | { fa?: string; en?: string }
@@ -225,9 +226,12 @@ export function parseManifest(raw: unknown, files: ReadonlySet<string>): Package
   // Code packages declare settings in the build-time extension format, validated by generate-extensions.
   if (m.settings !== undefined && runtime === 'declarative') {
     if (!Array.isArray(m.settings) || m.settings.length > 30) fail('"settings" must be a list (max 30)')
+    const keys = new Set<string>()
     for (const setting of m.settings as unknown[]) {
       if (!isRecord(setting) || typeof setting.key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(setting.key)) fail('each setting needs a "key" (letters, digits, _)')
-      const s = setting as Record<string, unknown>
+      const s = setting as Record<string, unknown> & { key: string }
+      if (keys.has(s.key)) fail(`duplicate setting key "${s.key}"`)
+      keys.add(s.key)
       if (!shortText(s.label, 120) || !optionalText(s.labelEn, 120) || (s.type !== 'text' && s.type !== 'textarea') || !optionalText(s.default, 4000)) fail(`setting "${s.key}" is invalid (type must be text or textarea)`)
     }
   }

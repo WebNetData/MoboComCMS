@@ -14,8 +14,8 @@ import TitleCover from '@/components/content/TitleCover'
 import ArticleToc from '@/components/ArticleToc'
 import Link from '@/components/AppLink'
 import { getPageLayout } from '@/modules/site/server/page-layout'
+import { attachedPageForm } from '@/modules/site/server/page-form'
 import PublicForm from '@/components/site/PublicForm'
-import { parseForm, publicForm } from '@/modules/forms/domain/forms'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { editableFor, isPreview, resolveBuilderDoc, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
@@ -69,8 +69,7 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
   const page = await db.page.findUnique({ where: { slug: params.slug } })
   if (!page || (page.status !== 'PUBLISHED' && !isPreview(preview))) notFound()
   const layout = await getPageLayout(page.id)
-  const builderDoc = await resolveBuilderDoc(preview, String(page.id))
-  const attachedForm = layout.formSlug ? await db.siteForm.findUnique({ where: { slug: layout.formSlug } }) : null
+  const [builderDoc, attachedForm] = await Promise.all([resolveBuilderDoc(preview, String(page.id)), attachedPageForm(layout)])
 
   const title = isFa ? page.title : page.titleEn || page.title
   // A page written in blocks is rendered from its document; the HTML built there has every value escaped and is not passed through the HTML cleaner.
@@ -90,7 +89,7 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
   const templateBody = blocks ?? (content ? withTextDirections(content) : '')
   const related = template === 'legal' ? await legalDocuments(page.id) : []
   const translations = isPreview(preview) ? {} : await translationLinks('pages', page.id)
-  const hasLegacy = template === 'none' && (!!content || !!attachedForm?.published)
+  const hasLegacy = template === 'none' && (!!content || !!attachedForm)
   return (
     <>
       <ThemeHeader context={chromeContext} choice={builderDoc?.layout?.header} theme={theme} locale={locale} navPages={navPages} breadcrumbs={[{ label: isFa ? 'خانه' : 'Home', href: '/' }, { label: title }]} preview={preview} />
@@ -99,7 +98,7 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
       <main>
         <PublicationLanguages paths={translations} current="fa" />
         {template === 'about' && <AboutTemplate title={title} body={templateBody} />}
-        {template === 'contact' && <ContactTemplate title={title} body={templateBody} form={attachedForm?.published ? publicForm(parseForm(attachedForm)) : null} />}
+        {template === 'contact' && <ContactTemplate title={title} body={templateBody} form={attachedForm} />}
         {template === 'legal' && <LegalTemplate title={title} body={templateBody} updatedAt={page.updatedAt} related={related} />}
         {template !== 'none' ? null : layout.pageTitle === 'show' ? <TitleCover cover={layout.cover} eyebrow={<span>{isFa ? 'راهنما و اطلاعات' : 'Resources & information'}</span>} title={title} /> : <h1 className="sr-only">{title}</h1>}
         {builderDoc && <BuilderRenderer doc={builderDoc} values={{title,url:`/p/${page.slug}`}} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, String(page.id))} />}
@@ -107,7 +106,7 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
         {hasLegacy && (
           <div className={`container page-main content-surface managed-page managed-page-${layout.pageLayout} covered-page-body`}>
             <div className={layout.pageLayout === 'sidebar' ? 'article-layout' : 'managed-page-body'}>
-              <div>{content && <article id="article-body" className={`content-reading prose ${layout.pageFrame === 'plain' ? 'content-unframed' : ''}`} dangerouslySetInnerHTML={{ __html: withTextDirections(content) }} />}{attachedForm?.published && <div className="mt-8"><PublicForm form={publicForm(parseForm(attachedForm))} /></div>}</div>
+              <div>{content && <article id="article-body" className={`content-reading prose ${layout.pageFrame === 'plain' ? 'content-unframed' : ''}`} dangerouslySetInnerHTML={{ __html: withTextDirections(content) }} />}{attachedForm && <div className="mt-8"><PublicForm {...attachedForm} /></div>}</div>
               {layout.pageLayout === 'sidebar' && <div className="content-sidebar"><ArticleToc />{navPages.length > 0 && <aside className="toc"><h2 className="toc-title">{isFa ? 'بیشتر بخوانید' : 'Explore more'}</h2>{navPages.filter(p => p.slug !== page.slug).map(p => <Link className="content-sidebar-link" key={p.slug} href={`/p/${p.slug}`}>{isFa ? p.title : p.titleEn || p.title}</Link>)}</aside>}</div>}
             </div>
           </div>

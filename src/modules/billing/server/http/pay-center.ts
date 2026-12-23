@@ -2,12 +2,19 @@ import type { NextRequest } from 'next/server'
 import { apiOk } from '@/modules/public-api/server/v1'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { PayError } from '@/modules/billing/domain/pay'
+import { dashboardPayPayments, dashboardPaySettlements } from '@/modules/billing/server/pay/dashboard'
 import { settlementCenter, saveSettlementDestination, settlementQueue, decideSettlementBatch, settlementReceipt, webhookOverview, saveWebhookEndpoint, recoverWebhookDelivery, type PayActor } from '@/modules/billing/server/pay'
 
 async function limit(key: string, count: number) {
   if (!(await rateLimitStrict(key, count, 60000)).ok) throw new PayError('تعداد درخواست زیاد است؛ کمی بعد تلاش کنید', 429)
 }
 export async function payCenterGet(req: NextRequest, actor: PayActor, resource: string, admin = false): Promise<Response | null> {
+  if (admin && !actor.machine && (resource === 'dashboard-payments' || resource === 'dashboard-settlements')) {
+    const snapshot = resource === 'dashboard-payments' ? await dashboardPayPayments(actor) : await dashboardPaySettlements(actor)
+    const response = apiOk(snapshot)
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  }
   if (!['webhooks','settlement-center','settlement-receipt'].includes(resource)) return null
   if (actor.machine) throw new PayError('مرکز عملیات از پنل در دسترس است', 403)
   if (resource === 'webhooks') return apiOk(await webhookOverview(actor, req.nextUrl.searchParams, admin))

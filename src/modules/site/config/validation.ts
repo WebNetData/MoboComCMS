@@ -1,8 +1,9 @@
 import { validSiteIdentity } from '../domain/site-identity'
 import type { SiteConfig, ThemeManifest } from './types'
-import { themeSectionTargets, novaFrame } from './types'
+import { themeSectionTargets, novaFrame, isSectionSpacing } from './types'
 import { MENU_DEPTH, MENU_ITEMS } from './menus'
 import { validCompanyContact } from '../domain/company-contact'
+import { validMenuTranslationMarks } from './menu-translation-marks'
 
 export function safeHref(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 2048 && !/[\s\\\u0000-\u001f]/.test(value) && (/^\/(?!\/)/.test(value) || /^#[\w-]*$/.test(value) || /^https:\/\//.test(value) || /^mailto:[^@]+@[^@]+$/.test(value))
@@ -19,6 +20,7 @@ export function validateMenu(value: unknown): boolean {
     if (item.id !== undefined) { if (typeof item.id !== 'string' || !/^[\w-]{1,80}$/.test(item.id) || ids.has(item.id)) return false; ids.add(item.id) }
     if (item.menuDisplay !== undefined && !['dropdown', 'mega'].includes(item.menuDisplay)) return false
     if (item.menuColumns !== undefined && ![2, 3, 4].includes(item.menuColumns)) return false
+    if (!validMenuTranslationMarks(item.translationMarks)) return false
     if (item.description !== undefined && (!localized(item.description) || !Object.values(item.description).every(value => text(value, 180)))) return false
     return (item.enabled === undefined || typeof item.enabled === 'boolean') && (item.icon === undefined || (text(item.icon, 40) && !/[<>\u0000-\u001f]/.test(item.icon))) && (item.children === undefined || (Array.isArray(item.children) && (!item.children.length || visit(item.children, depth + 1))))
   })
@@ -47,6 +49,7 @@ export function validateSite(v: unknown): v is SiteConfig {
   if ([v.wordmark, v.wordmarkDark].some((value) => value !== undefined && value !== '' && (typeof value !== 'string' || !safeHref(value)))) return false
   if (v.wordmarkHeight !== undefined && !(Number.isInteger(v.wordmarkHeight) && v.wordmarkHeight >= 24 && v.wordmarkHeight <= 72)) return false
   if (v.novaWidth !== undefined && (!Number.isInteger(v.novaWidth) || v.novaWidth < novaFrame.min || v.novaWidth > novaFrame.max)) return false
+  if (v.sectionSpacing !== undefined && !isSectionSpacing(v.sectionSpacing)) return false
   if (v.fonts !== undefined && !validateFonts(v.fonts)) return false
   if (v.customCss !== undefined && !validateCustomCss(v.customCss)) return false
   if (v.copy !== undefined && (!record(v.copy) || Object.keys(v.copy).length > 300 || !Object.entries(v.copy).every(([key, value]) => key.length <= 300 && localized(value)))) return false

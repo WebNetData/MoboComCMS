@@ -106,9 +106,12 @@ model User {
   emailAlerts    Boolean         @default(true)
   pushAlerts     Boolean         @default(true)
   recommendationOptIn Boolean    @default(false)
+  recommendationHomeOptIn Boolean @default(false)
+  recommendationStoreOptIn Boolean @default(false)
   playbackPrefs  String          @default("{}") // how the member likes to watch: audio side first, subtitle language (media/domain/playback-prefs)
   recommendationListeningOptIn Boolean @default(false) // separate consent: listening history may shape private suggestions
   profileData    String          @default("{}")
+  dashboardLayout String         @default("")
   profileCompletedAt DateTime?
   passwordChangedAt DateTime?
   sessionsRevokedAt DateTime?
@@ -172,6 +175,7 @@ model User {
   musicPlaylists UserMusicPlaylist[]
   musicListenHistory MusicListenHistory[]
   cinemaWatchProgress CinemaWatchProgress[]
+  journalReadingMarks JournalReadingMark[]
   recentViews UserRecentView[]
   ownedCollections UserCollection[] @relation("CollectionOwner")
   scheduledCollections UserCollection[] @relation("EditorialPublisher")
@@ -356,6 +360,7 @@ model Plan {
 }
 
 model Order {
+  overheadRevisions StoreOrderOverhead[]
   inputReadiness StoreInputReadiness?
   pauseRequests OrderPauseRequest[]
   escalations OrderEscalation[]
@@ -719,6 +724,9 @@ model TrialClaim {
 model Promotion {
   salesChannel String @default("ONLINE")
   membershipPlanId Int?
+  clubPrizeEntryId Int? @unique
+  clubPrizeEntry LoyaltyEntry? @relation(fields: [clubPrizeEntryId], references: [id], onDelete: Restrict)
+  clubScope String?
   id Int @id @default(autoincrement())
   code String @unique
   active Boolean @default(true)
@@ -737,6 +745,9 @@ model Promotion {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
   redemptions PromotionRedemption[]
+  /// Preserve the numeric recipient after account removal so a personal code cannot become public.
+  recipientUserId Int?
+  automationIssueKey String? @unique
 }
 
 model PromotionRedemption {
@@ -1152,11 +1163,13 @@ model CatalogEdition {
   title        String
   summary      String
   body         String
+  translationBaseline String @default("")
   editedBy     Int
   liveHash     String    @default("")
   liveTitle    String    @default("")
   liveSummary  String    @default("")
   liveBody     String    @default("")
+  liveSearchText String?
   publishedBy  Int?
   publishedAt  DateTime?
   updatedAt    DateTime  @updatedAt
@@ -1181,9 +1194,11 @@ model ContentTranslation {
   liveTitle          String    @default("")
   liveSummary        String    @default("")
   liveDocument       String    @default("")
+  liveSearchText     String?
   publishedAt        DateTime?
   publicationUpdated DateTime?
   reviewedSource     String    @default("")
+  translationBaseline String   @default("")
   updatedAt          DateTime  @updatedAt
   paths              ContentTranslationPath[]
 
@@ -1222,6 +1237,7 @@ model PostCategory {
 model Post {
   translations ContentTranslation[]
   contentDemands ContentDemand[]
+  readingMarks JournalReadingMark[]
 
   /// Site group keys that may see this item, as JSON; empty for everyone.
   audienceGroups String @default("")
@@ -1293,6 +1309,7 @@ model PostComment {
   replies   PostComment[] @relation("CommentReplies")
   @@index([postId, status, createdAt])
   @@index([parentId])
+  @@index([userId, status, postId])
 }
 
 model PostCategoryAssignment {
@@ -1690,6 +1707,7 @@ model ProductReview {
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([productId, userId])
   @@index([productId, status, createdAt])
+  @@index([userId, status, createdAt])
 }
 
 model ProductQuestion {
@@ -1819,6 +1837,7 @@ model Invoice {
   receipts      PaymentReceipt[]
 
   @@index([status, expiresAt])
+  @@index([userId, issuedAt, id])
   @@index([recurringId])
   payCollection PayPayment?
   baleCollections PayBaleCollection[]
@@ -2222,6 +2241,7 @@ model SubscriptionReminder {
 model ServiceIncident {
   id Int @id @default(autoincrement())
   panelId Int?
+  cloudArea String?
   titleFa String
   titleEn String
   messageFa String
@@ -2230,6 +2250,7 @@ model ServiceIncident {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([panelId, status])
+  @@index([cloudArea, status, updatedAt])
 }
 
 
@@ -2794,6 +2815,21 @@ model CinemaWatchProgress {
   @@index([userId, updatedAt])
 }
 
+model JournalReadingMark {
+  userId        Int
+  postId        Int
+  edition       String
+  percent       Int
+  postUpdatedAt DateTime
+  updatedAt     DateTime @default(now()) @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post          Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId, edition])
+  @@index([userId, updatedAt])
+  @@index([postId])
+}
+
 model UserRecentView {
   userId        Int
   itemType      String
@@ -3248,6 +3284,7 @@ model MediaLinkSubtitle {
 /// Bank accounts shown to customers for card-to-card and bank transfers.
 model BankAccount {
   smsAutoVerify Boolean @default(true)
+  automaticRoutingPaused Boolean @default(false)
   payWalletResolutions PayWalletResolution[]
   payPayments PayPayment[] @relation("PayManualBankAccount")
   assignedPayPayments PayPayment[] @relation("PayAssignedBankAccount")
@@ -3613,6 +3650,7 @@ model ItemReview {
   @@unique([itemType, itemId, userId])
   @@index([itemType, itemId, status, createdAt])
   @@index([status, createdAt])
+  @@index([userId, itemType, status, id])
 }
 
 // Optional per-type dimension scores (gameplay, story, …); keys live in reviews/domain/dimensions.
@@ -4356,6 +4394,21 @@ model ReturnRequest {
   @@index([status, createdAt])
 }
 
+/// Immutable revisions of additional expenses reported for a specific sale.
+model StoreOrderOverhead {
+  orderId        Int
+  version        Int
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  currency       String
+  packagingMinor BigInt
+  handlingMinor  BigInt
+  otherMinor     BigInt
+  note           String
+  recordedAt     DateTime @default(now())
+
+  @@id([orderId, version])
+}
+
 /// A parcel handed to a carrier (waybill): our own waybill number, the carrier's tracking code and its journey.
 model Shipment {
   packages ShipmentParcel[]
@@ -4546,6 +4599,7 @@ model LoyaltyEntry {
   orderId        Int?
   idempotencyKey String   @unique
   createdAt      DateTime @default(now())
+  clubPromotion  Promotion?
 
   @@index([userId, createdAt])
   @@index([orderId])
@@ -4553,12 +4607,14 @@ model LoyaltyEntry {
 }
 
 model LoyaltyAccount {
-  userId    Int      @id
-  balance   Int      @default(0)
-  lifetime  Int      @default(0)
-  updatedAt DateTime @default(now()) @updatedAt
+  userId           Int      @id
+  balance          Int      @default(0)
+  lifetime         Int      @default(0)
+  leaderboardOptIn Boolean  @default(false)
+  updatedAt        DateTime @default(now()) @updatedAt
 
   @@index([lifetime])
+  @@index([leaderboardOptIn, lifetime(sort: Desc), userId])
 }
 
 /// Abandoned cart reminders (one row per reminder sent).
@@ -6062,6 +6118,8 @@ model HostingService {
   provider      HostingProvider? @relation(fields: [providerId], references: [id], onDelete: Restrict)
   actions       HostingAction[]
   usage         HostingUsageCharge[]
+  resourceSamples HostingResourceSample[]
+  resourceMonitor HostingResourceMonitor?
 
   @@index([userId, status])
   @@index([status, nextDueAt])
@@ -6069,6 +6127,36 @@ model HostingService {
   @@index([productId])
   cloudOperations HostingOperation[]
 
+}
+
+/// Sampled provider telemetry, independent of billing and operation history.
+model HostingResourceSample {
+  serviceId  Int
+  scope      String
+  bucketAt   DateTime
+  observedAt DateTime
+  metrics    String
+  service    HostingService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, scope, bucketAt])
+  @@index([observedAt])
+}
+
+/// Per-service authorization and schedule for read-only sampling of the current provider binding.
+model HostingResourceMonitor {
+  id            String @id @default(uuid())
+  serviceId     Int    @unique
+  scope         String
+  nextSampleAt  DateTime
+  lastHighCpuAt DateTime?
+  lastHighMemoryAt DateTime?
+  lastHighDiskAt DateTime?
+  trafficAlertPercent Int?
+  lastHighTrafficAt DateTime?
+  trafficAlertRevision Int @default(0)
+  service       HostingService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([nextSampleAt, serviceId])
 }
 
 /// Everything done to a service, by the customer, staff or the system: its history and audit.
@@ -6150,6 +6238,7 @@ model Domain {
   expiresAt    DateTime?
   autoRenew    Boolean        @default(false)
   nameservers  String         @default("[]")
+  nameserversUncertain Boolean @default(false)
   handle       String         @default("")
   /// Encrypted transfer code given by the customer for a transfer in.
   authCode     String         @default("")
@@ -6172,9 +6261,11 @@ model DomainAction {
   actorId        Int?
   actor          String // CUSTOMER | STAFF | SYSTEM
   kind           String // REGISTER | TRANSFER | RENEW | NAMESERVERS | AUTHCODE | CANCEL | NOTE | EXPIRE
-  status         String    @default("DONE") // WAITING | DONE | FAILED
+  status         String    @default("DONE") // WAITING | DONE | FAILED | SUPERSEDED
   idempotencyKey String?   @unique
   detail         String    @default("")
+  nameserverTarget String?
+  nameserverOperation HostingOperation?
   createdAt      DateTime  @default(now())
   finishedAt     DateTime?
 
@@ -6935,6 +7026,7 @@ model PayPayment {
   @@index([merchantId, createdAt])
   @@index([bankAccountId, transferReference, status])
   @@index([assignedBankAccountId, status])
+  @@index([gatewayAttemptAt, id])
 }
 
 
@@ -7294,6 +7386,7 @@ model PayBaleCollection {
 
   @@index([invoiceId, createdAt])
   @@index([status, expiresAt])
+  @@index([createdAt, principalRial])
   sourceTypes String @default("[\"BALE\"]")
   sourceBindings String @default("{}")
   receiptAmountRial BigInt?
@@ -7427,6 +7520,8 @@ model HostingOperation {
   service HostingService? @relation(fields:[serviceId], references:[id], onDelete:Restrict)
   domainId Int?
   domain Domain? @relation(fields:[domainId], references:[id], onDelete:Restrict)
+  nameserverActionId Int? @unique
+  nameserverAction DomainAction? @relation(fields: [nameserverActionId], references: [id], onDelete: Restrict)
   orderId Int?
   order Order? @relation(fields:[orderId], references:[id], onDelete:Restrict)
   key String @unique

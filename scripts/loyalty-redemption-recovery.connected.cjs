@@ -1,9 +1,10 @@
 // Real PostgreSQL customer-club ledger and wallet. The recovery only sees this script's members; settings and the inbox are test doubles.
 // LOYALTY_REVERSAL_BASELINE=<git ref> runs the marketing service of that revision for the refund-reversal part, to show the fault there.
 const assert = require('node:assert/strict'), {PrismaClient} = require('@prisma/client')
+const { randomUUID } = require('node:crypto')
 const marketingSource = require('./connected-marketing-source.cjs')
 const prisma = new PrismaClient(), seed = `loyalty-redeem-${Date.now()}`, baseline = process.env.LOYALTY_REVERSAL_BASELINE
-const state = {ids: [], pointValueToman: 10, failWalletFor: 0, gate: null}
+const state = {ids: [], pointValueToman: 10, failWalletFor: 0, failAfterCreditFor: 0, gate: null}
 // `gate`: a reader of one order's entries is held after its read until a second reader has read too (or 400 ms pass), the state two
 // refunds arriving in the same instant are in. Each service instance has its own database connection, as two server processes do.
 const held = () => { const gate = state.gate; if (!gate) return Promise.resolve(); gate.waiting++; if (gate.waiting >= 2) gate.open(); return Promise.race([gate.opened, new Promise(resolve => setTimeout(resolve, 400))]) }
@@ -25,7 +26,12 @@ function instance(client = new PrismaClient()) {
  const load = marketingSource(mocks, baseline)
  const real = load('src/modules/wallet/server/wallet.ts')
  mocks['@/modules/wallet/server/wallet'] = {
-  ...real, moveWallet: async input => input.userId === state.failWalletFor ? {ok: false, message: 'wallet unavailable'} : real.moveWallet(input),
+  ...real, moveWallet: async (input, transaction) => {
+   if (input.userId === state.failWalletFor) return {ok: false, message: 'wallet unavailable'}
+   const result = await real.moveWallet(input, transaction)
+   if (input.userId === state.failAfterCreditFor) throw Error('synthetic failure after wallet movement')
+   return result
+  },
  }
  return load
 }
@@ -64,12 +70,37 @@ async function main() {
  const service = instance(prisma)('src/modules/store/server/marketing.ts'), other = instance()('src/modules/store/server/marketing.ts')
  await reversals(service, other)
  if (baseline) return console.log(`No reversal fault shown at ${baseline}`)
- const users = await Promise.all(['ok', 'stopped', 'undone', 'fresh', 'old', 'worthless', 'stuck'].map(name => prisma.user.create({data: {email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only'}})))
+ const users = await Promise.all(['ok', 'stopped', 'undone', 'fresh', 'old', 'worthless', 'stuck', 'second-member'].map(name => prisma.user.create({data: {email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only'}})))
  state.ids.push(...users.map(user => user.id))
- const [ok, stopped, undone, fresh, old, worthless, stuck] = users
+ const [ok, stopped, undone, fresh, old, worthless, stuck, secondMember] = users
  for (const user of users) await prisma.loyaltyAccount.create({data: {userId: user.id, balance: 1000, lifetime: 1000}})
  const wallet = async user => Number(((await prisma.walletAccount.findUnique({where: {userId_currency: {userId: user.id, currency: 'IRR'}}}))?.balanceMinor || 0n) / 10n)
  const points = async user => (await prisma.loyaltyAccount.findUniqueOrThrow({where: {userId: user.id}})).balance
+ const request = { requestId: randomUUID(), pointValueToman: 10 }
+ const [originalRedemption, replay] = await Promise.all([
+  service.redeemPoints(ok.id, 100, request),
+  other.redeemPoints(ok.id, 100, request),
+ ])
+ assert.deepEqual([originalRedemption.points, originalRedemption.toman, replay.points, replay.toman, await points(ok), await wallet(ok)], [100, 1000, 100, 1000, 900, 1000])
+ assert.equal(await prisma.loyaltyEntry.count({where: {userId: ok.id, kind: 'REDEEM'}}), 1)
+ assert.equal(await prisma.walletTx.count({where: {userId: ok.id, type: 'LOYALTY'}}), 1)
+ await assert.rejects(service.redeemPoints(ok.id, 101, request), error => error.status === 409)
+ state.pointValueToman = 20
+ assert.equal((await service.redeemPoints(ok.id, 100, request)).toman, 1000, 'a replay uses its stored value')
+ await assert.rejects(service.redeemPoints(ok.id, 100, { ...request, requestId: randomUUID() }), error => error.status === 409)
+ assert.deepEqual([await points(ok), await wallet(ok)], [900, 1000])
+ state.pointValueToman = 10
+ await assert.rejects(service.redeemPoints(secondMember.id, 100, request, async () => false), error => error.status === 403)
+ assert.equal(await points(secondMember), 1000)
+ const second = await service.redeemPoints(secondMember.id, 100, request)
+ assert.equal(second.toman, 1000, 'the same external key is scoped to the authenticated member')
+ const lastPoints = await Promise.allSettled([
+  service.redeemPoints(secondMember.id, 900, { requestId: randomUUID() }),
+  other.redeemPoints(secondMember.id, 900, { requestId: randomUUID() }),
+ ])
+ assert.equal(lastPoints.filter(result => result.status === 'fulfilled').length, 1)
+ assert.equal(lastPoints.find(result => result.status === 'rejected').reason.status, 409)
+ assert.deepEqual([await points(secondMember), await wallet(secondMember)], [0, 10000])
  // The state a redemption leaves when the process stops after taking the points: account decremented, ledger entry written, no wallet credit.
  const interrupted = async (user, amount, createdAt) => {
   await prisma.loyaltyAccount.update({where: {userId: user.id}, data: {balance: {decrement: amount}}})
@@ -77,7 +108,7 @@ async function main() {
  }
 
  // A complete redemption is left alone.
- const done = await service.redeemPoints(ok.id, 100)
+ const done = await service.redeemPoints(ok.id, 100, request)
  assert.deepEqual([done.points, done.toman], [100, 1000]); assert.equal(await wallet(ok), 1000); assert.equal(await points(ok), 900)
  await prisma.loyaltyEntry.updateMany({where: {userId: ok.id, kind: 'REDEEM'}, data: {createdAt: minutes(30)}})
  await interrupted(stopped, 200, minutes(30))
@@ -86,6 +117,12 @@ async function main() {
  await assert.rejects(service.redeemPoints(undone.id, 300), error => error.status === 500)
  state.failWalletFor = 0
  assert.equal(await points(undone), 1000)
+ assert.equal(await prisma.loyaltyEntry.count({where: {userId: undone.id}}), 0, 'a failed new conversion rolls back its points row')
+ state.failAfterCreditFor = undone.id
+ await assert.rejects(service.redeemPoints(undone.id, 300), /after wallet movement/)
+ state.failAfterCreditFor = 0
+ assert.deepEqual([await points(undone), await wallet(undone)], [1000, 0], 'rolling back after the wallet write restores both ledgers')
+ assert.equal(await prisma.walletTx.count({where: {userId: undone.id}}), 0)
  await prisma.loyaltyEntry.updateMany({where: {userId: undone.id, kind: 'REDEEM'}, data: {createdAt: minutes(30)}})
  await interrupted(fresh, 50, minutes(2))     // may still be in flight
  await interrupted(old, 60, minutes(60 * 24 * 9)) // outside the week

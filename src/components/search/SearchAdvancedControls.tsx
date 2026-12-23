@@ -1,15 +1,17 @@
 import { SEARCH_DIMENSIONS, type SearchFacets } from '@/modules/search/domain/facets'
 import { dimensionsFor } from '@/modules/reviews/domain/dimensions'
-import type { ItemType } from '@/modules/content/domain/items'
+import { isItemType } from '@/modules/content/domain/items'
+import type { SearchType } from '@/modules/search/domain/types'
 import Icon from '@/components/site/Icon'
 import styles from './SearchPage.module.css'
 
-export default function SearchAdvancedControls({ query, type, facets }: { query: string; type: ItemType | 'all'; facets: SearchFacets }) {
-  const dimensions = type === 'all' ? SEARCH_DIMENSIONS : dimensionsFor(type)
+export default function SearchAdvancedControls({ query, type, facets, locale }: { query: string; type: SearchType | 'page' | 'all'; facets: SearchFacets; locale?: string | null }) {
+  const dimensions = type === 'all' ? SEARCH_DIMENSIONS : isItemType(type) ? dimensionsFor(type) : []
   return <details className={styles.advancedDisclosure} open={Boolean(facets.sort || facets.dimension)}>
     <summary><span><Icon name="sliders" size={18} />فیلترهای پیشرفته</span><small>{facets.sort === 'newest' ? 'جدیدترین' : facets.sort === 'rating' ? 'بالاترین امتیاز' : 'مرتبط‌ترین'}</small><span className={styles.disclosureArrow}><Icon name="chevron" size={18} /></span></summary>
     <form action="/search" className={styles.advanced}>
     <input type="hidden" name="q" value={query} />
+    {locale && <input type="hidden" name="lang" value={locale} />}
     {type !== 'all' && <input type="hidden" name="type" value={type} />}
     {facets.access && <input type="hidden" name="access" value={facets.access} />}
     {facets.rated > 0 && <input type="hidden" name="rated" value={facets.rated} />}

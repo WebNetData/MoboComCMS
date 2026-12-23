@@ -7,6 +7,8 @@ import type { productMargins } from '@/modules/store/server/sales-ledger-report'
 import type { ProductMarginFilter } from '@/modules/store/domain/product-margin-filter'
 import ProductMargin from './ProductMargin'
 import OrderContribution from './OrderContribution'
+import PeriodProfit from './PeriodProfit'
+import type { StorePeriodProfit } from '@/modules/store/server/period-profit'
 import '../desk.css'
 type Report={channels:{channel:string;currency:string;orders:string;gross:string;knownRevenue:string;knownCost:string;margin:string;unknownLines:string}[];refunds:{currency:string;amountMinor:string}[];employees:{cashierId:number;name:string;currency:string;method:string;total:string;orders:string}[];top:{productId:number|null;name:string;currency:string;quantity:number;totalMinor:string}[];lowStock:{id:number;name:string;stock:number;variants:{id:number;name:string;stock:number}[]}[]}
 const money=(value:string,currency:string)=>formatMoney(BigInt(value||'0'),currency,'fa-IR')
@@ -19,12 +21,13 @@ export default function StoreReports(){
  const [filter, setFilter] = useState<ProductMarginFilter>({ query: '', currency: '', sort: 'orders', page: 1 })
  const params = new URLSearchParams({ days: String(days), productGroup: filter.bySku?'sku':'product', productQuery: filter.query, productCurrency: filter.currency, productSort: filter.sort, productPage: String(filter.page) })
  const url = '/api/admin/store/counter?' + params
- const {data,error,loading}=useJson<Report & { products: Awaited<ReturnType<typeof productMargins>> }>(url + '&report=1')
+ const {data,error,loading}=useJson<Report & { products: Awaited<ReturnType<typeof productMargins>>; periodProfit?: StorePeriodProfit[] }>(url + '&report=1')
  const topMax=Math.max(1,...(data?.top||[]).map(row=>row.quantity))
  return <StoreShell title="گزارش یکپارچهٔ فروش" actions={<fieldset className="cd-seg cd-period"><legend className="cd-sr">بازهٔ گزارش</legend>{PERIODS.map(value=><label key={value} className={days===value?'is-on':''}><input type="radio" name="report-days" value={value} checked={days===value} onChange={()=>{setDays(value);setFilter(current=>({...current,page:1}))}}/>{value.toLocaleString('fa-IR')} روز</label>)}</fieldset>}>
   {error&&<Notice tone="error">{error}</Notice>}
   {loading&&!data&&<p className="sa-hint" role="status">در حال محاسبهٔ گزارش…</p>}
   {data&&<div className="sa-stack" aria-busy={loading}>
+   {data.periodProfit && <PeriodProfit rows={data.periodProfit} />}
    <OrderContribution key={days} days={days} />
    <ProductMargin report={data.products} filter={filter} setFilter={setFilter} pending={loading} csv={url + '&report=product-csv'} />
    {data.channels.length>0&&<div className="cd-stats">{data.channels.map(row=><div className="cd-stat" key={`${row.channel}:${row.currency}`}><span>فروش {row.channel==='COUNTER'?'حضوری':'آنلاین'} · {row.currency}</span><b className="cd-num">{money(row.gross,row.currency)}</b><small><span className="cd-num">{count(row.orders)}</span> سفارش · حاشیهٔ مشخص <span className="cd-num">{money(row.margin,row.currency)}</span></small></div>)}{data.refunds.map(row=><div className="cd-stat" key={`refund:${row.currency}`}><span>بازپرداخت این دوره · {row.currency}</span><b className="cd-num">{money(row.amountMinor,row.currency)}</b><small>از فروش بالا کم نشده است</small></div>)}</div>}

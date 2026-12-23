@@ -1,28 +1,30 @@
 'use client'
 
 import FinalOrderReview from './FinalOrderReview'
+import CheckoutClubRewards from './CheckoutClubRewards'
 import GiftOptions, { type GiftChoice } from './GiftOptions'
 import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'
+import { storeCheckoutLanguagePath, type StoreCheckoutLocale } from '@/modules/checkout/domain/language'
+import { deliveryCalendar, deliveryDate as asDate, deliverySlotLabel, deliveryWeekday } from '@/modules/checkout/ui/delivery-language'
+import { paymentResultTarget } from '@/modules/billing/domain/payment-result'
 
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useRouter } from '@/platform/routing/navigation'
 import CheckoutError from '@/components/CheckoutError'
-import { AddressDialog, AddressSummary, useAddresses, type SavedAddress } from '@/components/store/AddressBook'
+import { AddressDialog, AddressSummary, addressTitle, useAddresses, type SavedAddress } from '@/components/store/AddressBook'
 import { Amount } from '@/components/store/CartPage'
 import { StoreIcon } from '@/components/store/StoreIcons'
 import { fetchWalletBalance, type CheckoutGatewayChoice } from '@/modules/checkout/ui/client'
 import { checkoutCart, type Cart } from '@/modules/store/ui/cart-client'
-import { WEEKDAY_FA, type ScheduleDay } from '@/modules/shipping/domain/shipping'
+import type { ScheduleDay } from '@/modules/shipping/domain/shipping'
 import { useCarrierQuotes, type CarrierOption } from './useCarrierQuotes'
 
 type Delivery = { enabled: boolean; days: ScheduleDay[]; pickup?: {enabled:boolean;address:string;instructions:string} }
 const ZONE_FA: Record<string, string> = { city: 'درون‌شهری', province: 'درون‌استانی', country: 'برون‌استانی' }
+const ZONE_EN: Record<string, string> = { city: 'Local', province: 'Within the province', country: 'Outside the province' }
 
-const dayMonth = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'UTC' })
-const fullDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-const asDate = (day: string) => new Date(`${day}T12:00:00Z`)
 /** Codes whose server message is already written for the customer. */
 const PLAIN_CODES = new Set(['NETWORK_ERROR', 'CHECKOUT_RESPONSE_INVALID', 'REVIEW_CHANGED', 'PRICE_CHANGED', 'NO_CARRIER', 'CARRIER_UNAVAILABLE', 'SHIPPING_REQUIRED', 'ADDRESS_NOT_FOUND', 'DELIVERY_REQUIRED', 'DELIVERY_SLOT_INVALID', 'DELIVERY_SLOT_FULL', 'OUT_OF_STOCK', 'VARIANT_NOT_FOUND', 'MEMBERS_ONLY', 'QUANTITY_LIMIT', 'CART_EMPTY', 'CART_BLOCKED', 'CART_FULL', 'MIXED_CURRENCY', 'PRODUCT_NOT_FOUND', 'VARIANT_REQUIRED', 'GIFT_INVALID', 'GIFT_UNAVAILABLE', 'GIFT_WRAP_UNAVAILABLE'])
 const PROMO_MESSAGES: Record<string, string> = {
@@ -32,7 +34,12 @@ const PROMO_MESSAGES: Record<string, string> = {
 }
 
 /** Cart checkout: delivery address and time (for physical items), discount code, payment. */
-export default function CartCheckout({ quotation, cart, delivery, gateways, giftOptions, orderPauseNotice = '', surface = 'public' }: { quotation?: { token: string; fingerprint: string }; orderPauseNotice?: string; giftOptions?: { enabled: boolean; wrapEnabled: boolean }; surface?: CheckoutSurface; cart: Cart; delivery: Delivery; gateways: CheckoutGatewayChoice[] }) {
+export default function CartCheckout({ quotation, cart, delivery, gateways, giftOptions, orderPauseNotice = '', surface = 'public', locale = 'fa' }: { quotation?: { token: string; fingerprint: string }; orderPauseNotice?: string; giftOptions?: { enabled: boolean; wrapEnabled: boolean }; surface?: CheckoutSurface; cart: Cart; delivery: Delivery; gateways: CheckoutGatewayChoice[]; locale?: StoreCheckoutLocale }) {
+  const english = locale === 'en'
+  const L = (fa: string, en: string) => english ? en : fa
+  const formatNumber = (number: number) => number.toLocaleString(english ? 'en-US' : 'fa-IR')
+  const { full: longDate, dayMonth } = deliveryCalendar[locale]
+  const weekday = (day: ScheduleDay) => deliveryWeekday(day, locale)
   const [quotationReviewed, setQuotationReviewed] = useState(false)
   const router = useRouter()
   const counted = useRef(false)
@@ -44,7 +51,7 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
   const [gift, setGift] = useState<GiftChoice>({ enabled: false, recipient: '', message: '', wrap: false })
   const [pickup,setPickup]=useState(false)
   const physical = cart.hasPhysical && !pickup
-  const { addresses, error: addressError, reload } = useAddresses()
+  const { addresses, error: addressError, reload } = useAddresses(locale)
   const [addressId, setAddressId] = useState(0)
   const [addressRefreshing, setAddressRefreshing] = useState(false)
   const [chooser, setChooser] = useState(false)
@@ -91,22 +98,22 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
   const quotedItemsTotal = physical && byCarrier ? carriers?.itemsTotal ?? itemsWithBundle : itemsWithBundle
   const total = quotedItemsTotal + shippingFee
 
-  const missing = useMemo(() => {
-    if (quotation && !quotationReviewed) return 'قیمت و شرایط فعلی پیش‌فاکتور را تأیید کنید'
+  const missing = (() => {
+    if (quotation && !quotationReviewed) return L('قیمت و شرایط فعلی پیش‌فاکتور را تأیید کنید', 'Confirm the current quotation price and terms.')
     if (orderPauseNotice) return orderPauseNotice
-    if (cart.blocked) return 'سبد خرید شما نیاز به بازبینی دارد'
-    if (cart.hasPhysical && giftOptions?.enabled && gift.enabled && !gift.recipient.trim()) return 'نام گیرندهٔ هدیه را وارد کنید'
+    if (cart.blocked) return L('سبد خرید شما نیاز به بازبینی دارد', 'Review the items in your cart.')
+    if (cart.hasPhysical && giftOptions?.enabled && gift.enabled && !gift.recipient.trim()) return L('نام گیرندهٔ هدیه را وارد کنید', 'Enter the gift recipient’s name.')
     if (!physical) return ''
-    if (addressRefreshing) return 'در حال تازه‌سازی آدرس…'
-    if (addressError) return 'برای ادامه، آدرس‌ها را دوباره دریافت کنید'
-    if (!address) return 'یک آدرس تحویل انتخاب کنید'
-    if (byCarrier && carrierError) return code.trim() ? 'کد تخفیف را بررسی یا پاک کنید و هزینهٔ ارسال را دوباره دریافت کنید' : 'برای ادامه، هزینهٔ ارسال را دوباره دریافت کنید'
-    if (byCarrier && !carriers) return 'در حال محاسبهٔ هزینهٔ ارسال…'
-    if (byCarrier && !carrier) return 'روش ارسال را انتخاب کنید'
-    if (needsSchedule && !days.length) return 'در حال حاضر زمان ارسالی برای انتخاب وجود ندارد'
-    if (needsSchedule && !slot) return 'زمان ارسال را انتخاب کنید'
+    if (addressRefreshing) return L('در حال تازه‌سازی آدرس…', 'Refreshing the address…')
+    if (addressError) return L('برای ادامه، آدرس‌ها را دوباره دریافت کنید', 'Reload your addresses to continue.')
+    if (!address) return L('یک آدرس تحویل انتخاب کنید', 'Choose a delivery address.')
+    if (byCarrier && carrierError) return code.trim() ? L('کد تخفیف را بررسی یا پاک کنید و هزینهٔ ارسال را دوباره دریافت کنید', 'Check or remove your promo code and get delivery costs again.') : L('برای ادامه، هزینهٔ ارسال را دوباره دریافت کنید', 'Get delivery costs again to continue.')
+    if (byCarrier && !carriers) return L('در حال محاسبهٔ هزینهٔ ارسال…', 'Calculating delivery costs…')
+    if (byCarrier && !carrier) return L('روش ارسال را انتخاب کنید', 'Choose a delivery method.')
+    if (needsSchedule && !days.length) return L('در حال حاضر زمان ارسالی برای انتخاب وجود ندارد', 'No delivery times are available.')
+    if (needsSchedule && !slot) return L('زمان ارسال را انتخاب کنید', 'Choose a delivery time.')
     return ''
-  }, [quotation, quotationReviewed, orderPauseNotice, cart.blocked, cart.hasPhysical, giftOptions?.enabled, gift.enabled, gift.recipient, physical, addressRefreshing, addressError, address, byCarrier, carrierError, carriers, carrier, needsSchedule, days.length, slot, code])
+  })()
 
   async function refreshSchedule() {
     const response = await fetch('/api/delivery/schedule', { cache: 'no-store' }).catch(() => null)
@@ -139,10 +146,12 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
     inFlight.current = true
     setBusy(true); setError(null)
     try {
-      const result = await checkoutCart(attempt.current.payload, attempt.current.quotation)
+      const result = await checkoutCart(attempt.current.payload, attempt.current.quotation, locale)
       if (result.ok) {
         setPending(false); attempt.current = null
-        const destination = (result.invoiceNumber || result.paymentUrl || result.invoiceUrl ? checkoutDestination(result, surface) : '') || `/dashboard/orders/${result.orderId}`
+        const destination = result.paid && result.invoiceNumber && english && surface === 'public'
+          ? paymentResultTarget({ invoice: result.invoiceNumber, locale }).href
+          : (result.invoiceNumber || result.paymentUrl || result.invoiceUrl ? checkoutDestination(result, surface) : '') || `/dashboard/orders/${result.orderId}`
         if (destination) {
           if (surface === 'dashboard' || (!result.paid && result.paymentUrl)) window.location.assign(destination)
           else router.push(destination)
@@ -163,57 +172,57 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
 
   const plain = error && (PLAIN_CODES.has(error.code) || PROMO_MESSAGES[error.code])
 
-  return <div className="sh-checkout sx-checkout" dir="rtl">
-    <ol className="sh-steps" aria-label="مراحل خرید">
-      <li className="is-done"><Link href={quotation ? `/quote/${quotation.token}` : checkoutPath('/cart', surface)}>{quotation ? 'پیش‌فاکتور' : 'سبد خرید'}</Link></li>
-      <li className="is-current" aria-current="step">{physical ? 'آدرس و زمان ارسال' : 'بازبینی سفارش'}</li>
-      <li>پرداخت</li>
+  return <div className="sh-checkout sx-checkout" dir={english ? 'ltr' : 'rtl'}>
+    <ol className="sh-steps" aria-label={L('مراحل خرید', 'Checkout steps')}>
+      <li className="is-done"><Link href={quotation ? `/quote/${quotation.token}` : storeCheckoutLanguagePath(checkoutPath('/cart', surface), locale)}>{quotation ? L('پیش‌فاکتور', 'Quotation') : L('سبد خرید', 'Cart')}</Link></li>
+      <li className="is-current" aria-current="step">{physical ? L('آدرس و زمان ارسال', 'Delivery address and time') : L('بازبینی سفارش', 'Review order')}</li>
+      <li>{L('پرداخت', 'Payment')}</li>
     </ol>
 
     <div className="sh-checkout-grid">
       <div className="sh-checkout-main">
-        {cart.hasPhysical && giftOptions?.enabled && <GiftOptions value={gift} onChange={setGift} wrapEnabled={giftOptions.wrapEnabled} disabled={busy} />}
-        {cart.hasPhysical && delivery.pickup?.enabled && <section className="sh-panel" aria-labelledby="sh-pickup-title"><h2 id="sh-pickup-title">دریافت سفارش</h2><label className="sh-check"><input type="checkbox" checked={pickup} onChange={event=>setPickup(event.target.checked)}/>تحویل حضوری از فروشگاه، بدون هزینهٔ ارسال</label>{pickup&&<><p>{delivery.pickup.address}</p><p>{delivery.pickup.instructions}</p><p>پس از پرداخت و آماده‌شدن سفارش، پیامک کد تحویل ارسال می‌شود. موبایل حساب خود را پیش از پرداخت ثبت کنید.</p></>}</section>}
+        {cart.hasPhysical && giftOptions?.enabled && <GiftOptions locale={locale} value={gift} onChange={setGift} wrapEnabled={giftOptions.wrapEnabled} disabled={busy} />}
+        {cart.hasPhysical && delivery.pickup?.enabled && <section className="sh-panel" aria-labelledby="sh-pickup-title"><h2 id="sh-pickup-title">{L('دریافت سفارش', 'Order pickup')}</h2><label className="sh-check"><input type="checkbox" checked={pickup} onChange={event=>setPickup(event.target.checked)}/>{L('تحویل حضوری از فروشگاه، بدون هزینهٔ ارسال', 'Pick up at the store with free delivery')}</label>{pickup&&<><p>{delivery.pickup.address}</p><p>{delivery.pickup.instructions}</p><p>{L('پس از پرداخت و آماده‌شدن سفارش، پیامک کد تحویل ارسال می‌شود. موبایل حساب خود را پیش از پرداخت ثبت کنید.', 'We will text your pickup code when your paid order is ready. Add your mobile number before paying.')}</p></>}</section>}
         {physical && <section className="sh-panel" aria-labelledby="sh-address-title">
           <header className="sh-panel-head">
-            <h2 id="sh-address-title">آدرس تحویل سفارش</h2>
-            {addresses && addresses.length > 0 && <button type="button" className="sh-link" aria-expanded={chooser} aria-controls="sh-address-list" onClick={() => setChooser((open) => !open)}>{chooser ? 'بستن' : 'تغییر یا ویرایش آدرس'}</button>}
+            <h2 id="sh-address-title">{L('آدرس تحویل سفارش', 'Delivery address')}</h2>
+            {addresses && addresses.length > 0 && <button type="button" className="sh-link" aria-expanded={chooser} aria-controls="sh-address-list" onClick={() => setChooser((open) => !open)}>{chooser ? L('بستن', 'Close') : L('تغییر یا ویرایش آدرس', 'Change or edit address')}</button>}
           </header>
-          {addressError && <div className="sh-notice is-error" role="alert"><p>{addressError}</p><button type="button" className="sh-btn" onClick={() => void reload()}>دریافت دوبارهٔ آدرس‌ها</button></div>}
-          {addresses === null ? <div className="sh-skeleton" role="status" aria-busy="true" aria-label="در حال بارگذاری آدرس‌ها" /> : addresses.length === 0 ? <div className="sh-empty is-compact">
-            <p>برای ارسال سفارش یک آدرس ثبت کنید. آدرس در <Link href="/dashboard/addresses">آدرس‌های من</Link> ذخیره می‌شود.</p>
-            <button type="button" className="sh-btn sh-btn-primary" onClick={() => setDialog({ open: true, edit: null })}>+ افزودن آدرس</button>
+          {addressError && <div className="sh-notice is-error" role="alert"><p>{addressError}</p><button type="button" className="sh-btn" onClick={() => void reload()}>{L('دریافت دوبارهٔ آدرس‌ها', 'Reload addresses')}</button></div>}
+          {addresses === null ? <div className="sh-skeleton" role="status" aria-busy="true" aria-label={L('در حال بارگذاری آدرس‌ها', 'Loading addresses')} /> : addresses.length === 0 ? <div className="sh-empty is-compact">
+            <p>{L('برای ارسال سفارش یک آدرس ثبت کنید. آدرس در ', 'Add a delivery address. It will be saved in ')}<Link href="/dashboard/addresses">{L('آدرس‌های من', 'My addresses')}</Link>{L(' ذخیره می‌شود.', '.')}</p>
+            <button type="button" className="sh-btn sh-btn-primary" onClick={() => setDialog({ open: true, edit: null })}>{L('+ افزودن آدرس', '+ Add address')}</button>
           </div> : !chooser && address ? <div className="sh-selected-address">
             <span className="sh-pin" aria-hidden="true" />
-            <div><b>{address.title}</b><AddressSummary address={address} /></div>
+            <div><b>{addressTitle(address.title, locale)}</b><AddressSummary address={address} locale={locale} /></div>
           </div> : <div id="sh-address-list">
-            <ul className="sh-address-options" role="radiogroup" aria-label="انتخاب آدرس">
+            <ul className="sh-address-options" role="radiogroup" aria-label={L('انتخاب آدرس', 'Choose an address')}>
               {addresses.map((a) => <li key={a.id}>
                 <label className={`sh-option${a.id === addressId ? ' is-selected' : ''}`}>
                   <input type="radio" name="address" checked={a.id === addressId} onChange={() => { setAddressId(a.id); setChooser(false) }} />
-                  <div><b>{a.title}{a.isDefault && <span className="sh-badge">پیش‌فرض</span>}</b><AddressSummary address={a} /></div>
+                  <div><b>{addressTitle(a.title, locale)}{a.isDefault && <span className="sh-badge">{L('پیش‌فرض', 'Default')}</span>}</b><AddressSummary address={a} locale={locale} /></div>
                 </label>
-                <button type="button" className="sh-link sh-option-edit" onClick={() => setDialog({ open: true, edit: a })}>ویرایش</button>
+                <button type="button" className="sh-link sh-option-edit" onClick={() => setDialog({ open: true, edit: a })}>{L('ویرایش', 'Edit')}</button>
               </li>)}
             </ul>
-            <button type="button" className="sh-btn sh-btn-ghost" onClick={() => setDialog({ open: true, edit: null })}>+ افزودن آدرس جدید</button>
+            <button type="button" className="sh-btn sh-btn-ghost" onClick={() => setDialog({ open: true, edit: null })}>{L('+ افزودن آدرس جدید', '+ Add a new address')}</button>
           </div>}
         </section>}
 
         {physical && byCarrier && address && <section className="sh-panel" aria-labelledby="sh-carrier-title">
           <header className="sh-panel-head">
-            <h2 id="sh-carrier-title">روش ارسال</h2>
-            {carriers && <span className="sh-muted">وزن مرسوله حدود {(Math.ceil(carriers.weightGrams / 100) / 10).toLocaleString('fa-IR')} کیلوگرم · {address.city}</span>}
+            <h2 id="sh-carrier-title">{L('روش ارسال', 'Delivery method')}</h2>
+            {carriers && <span className="sh-muted">{L('وزن مرسوله حدود', 'Package weighs about')} {formatNumber(Math.ceil(carriers.weightGrams / 100) / 10)} {L('کیلوگرم', 'kg')} · {address.city}</span>}
           </header>
-          {carrierError ? <div className="sh-notice is-error" role="alert"><p>{carrierError}</p><button type="button" className="sh-btn" onClick={retryCarriers}>دریافت دوبارهٔ هزینهٔ ارسال</button></div> : !carriers ? <div className="sh-skeleton" role="status" aria-busy="true" aria-label="در حال محاسبهٔ هزینهٔ ارسال" /> : !carriers.options.some((o) => o.ok) ? <p className="sh-notice is-error" role="status">برای این آدرس روش ارسالی در دسترس نیست. آدرس دیگری انتخاب کنید یا با پشتیبانی تماس بگیرید.</p>
-            : <div className="sh-carriers" role="radiogroup" aria-label="روش ارسال">
+          {carrierError ? <div className="sh-notice is-error" role="alert"><p>{carrierError}</p><button type="button" className="sh-btn" onClick={retryCarriers}>{L('دریافت دوبارهٔ هزینهٔ ارسال', 'Get delivery costs again')}</button></div> : !carriers ? <div className="sh-skeleton" role="status" aria-busy="true" aria-label={L('در حال محاسبهٔ هزینهٔ ارسال', 'Calculating delivery costs')} /> : !carriers.options.some((o) => o.ok) ? <p className="sh-notice is-error" role="status">{L('برای این آدرس روش ارسالی در دسترس نیست. آدرس دیگری انتخاب کنید یا با پشتیبانی تماس بگیرید.', 'Delivery is unavailable for this address. Choose another address or contact support.')}</p>
+            : <div className="sh-carriers" role="radiogroup" aria-label={L('روش ارسال', 'Delivery method')}>
               {carriers.options.map((o) => o.ok ? <label key={o.carrierId} className={`sh-option sh-carrier${o.carrierId === carrierId ? ' is-selected' : ''}`}>
                 <input type="radio" name="carrier" checked={o.carrierId === carrierId} onChange={() => { setCarrierId(o.carrierId); setSlotId('') }} />
                 <div className="sh-carrier-body">
                   <b>{o.name}</b>
-                <small className="sh-muted">{o.scheduled ? 'تحویل در روز و ساعت انتخابی' : `تحویل ${o.eta}`} · {ZONE_FA[o.zone] || o.zone}{o.areaLabel ? ` · ${o.areaLabel}` : ''}{o.note ? ` · ${o.note}` : ''}</small>
+                <small className="sh-muted">{o.scheduled ? L('تحویل در روز و ساعت انتخابی', 'Delivery at your selected time') : L(`تحویل ${o.eta}`, `Delivery ${o.eta}`)} · {(english ? ZONE_EN : ZONE_FA)[o.zone] || o.zone}{o.areaLabel ? ` · ${o.areaLabel}` : ''}{o.note ? ` · ${o.note}` : ''}</small>
                 </div>
-                <span className={`sh-carrier-fee${o.collect || o.remainingRial ? ' is-detail' : ''}`}>{o.collect ? <><span className="sh-collect">کرایهٔ حمل جداگانه هنگام تحویل</span>{o.fee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات هنگام ثبت: <Amount value={o.fee} currency={cart.currency} /></small>}</> : o.fee > 0 ? <Amount value={o.fee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}{o.freeBy && <small className="sh-free-by">{o.freeBy}</small>}{!o.collect && o.remainingRial && o.remainingRial > 0 && ['IRR', 'IRT', 'TMN'].includes(cart.currency) && <small className="sh-free-by">{`با خرید ${Math.ceil(o.remainingRial / (cart.currency === 'IRR' ? 1 : 10)).toLocaleString('fa-IR')} ${cart.currency === 'IRR' ? 'ریال' : 'تومان'} دیگر، ارسال رایگان می‌شود`}</small>}</span>
+                <span className={`sh-carrier-fee${o.collect || o.remainingRial ? ' is-detail' : ''}`}>{o.collect ? <><span className="sh-collect">{L('کرایهٔ حمل جداگانه هنگام تحویل', 'Shipping is paid separately on delivery')}</span>{o.fee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات هنگام ثبت: <Amount value={o.fee} currency={cart.currency} locale={locale} /></small>}</> : o.fee > 0 ? <Amount value={o.fee} currency={cart.currency} locale={locale} /> : <span className="sh-free">{L('رایگان', 'Free')}</span>}{o.freeBy && <small className="sh-free-by">{o.freeBy}</small>}{!o.collect && o.remainingRial && o.remainingRial > 0 && ['IRR', 'IRT', 'TMN'].includes(cart.currency) && <small className="sh-free-by">{`با خرید ${Math.ceil(o.remainingRial / (cart.currency === 'IRR' ? 1 : 10)).toLocaleString('fa-IR')} ${cart.currency === 'IRR' ? 'ریال' : 'تومان'} دیگر، ارسال رایگان می‌شود`}</small>}</span>
               </label> : <div key={o.carrierId} className="sh-option sh-carrier is-off" aria-disabled="true">
                 <div className="sh-carrier-body"><b>{o.name}</b><small className="sh-muted">{o.reason}</small></div>
               </div>)}
@@ -222,74 +231,87 @@ export default function CartCheckout({ quotation, cart, delivery, gateways, gift
 
         {physical && (!byCarrier || needsSchedule || !carrier) && <section className="sh-panel" aria-labelledby="sh-time-title">
           <header className="sh-panel-head">
-            <h2 id="sh-time-title">زمان ارسال</h2>
-            {slot && day && <span className="sh-muted">{fullDate.format(asDate(day.date))} · ساعت {slot.label}</span>}
+            <h2 id="sh-time-title">{L('زمان ارسال', 'Delivery time')}</h2>
+            {slot && day && <span className="sh-muted">{longDate.format(asDate(day.date))} · {L('ساعت ', '')}{deliverySlotLabel(slot.label, locale)}</span>}
           </header>
-          <ul className="sx-ship-items" aria-label="کالاهای ارسالی">{cart.lines.filter((line) => line.kind === 'PHYSICAL').map((line) => <li key={line.id} title={line.name}>{line.image ? <img src={line.image} alt={line.name} /> : <StoreIcon name="box" size={22} />}{line.quantity > 1 && <span className="num">{line.quantity.toLocaleString('fa-IR')}×</span>}</li>)}</ul>
-          {!needsSchedule ? <p className="sh-muted">سفارش پس از پردازش در اولین فرصت ارسال می‌شود و کد رهگیری در بخش سفارش‌ها نمایش داده می‌شود.</p>
-            : !days.length ? <p className="sh-notice is-error" role="status">فعلاً زمان ارسالی برای انتخاب وجود ندارد؛ کمی بعد دوباره سر بزنید.</p>
+          <ul className="sx-ship-items" aria-label={L('کالاهای ارسالی', 'Items to be shipped')}>{cart.lines.filter((line) => line.kind === 'PHYSICAL').map((line) => <li key={line.id} title={line.name}>{line.image ? <img src={line.image} alt={line.name} /> : <StoreIcon name="box" size={22} />}{line.quantity > 1 && <span className="num">{formatNumber(line.quantity)}×</span>}</li>)}</ul>
+          {!needsSchedule ? <p className="sh-muted">{L('سفارش پس از پردازش در اولین فرصت ارسال می‌شود و کد رهگیری در بخش سفارش‌ها نمایش داده می‌شود.', 'We will dispatch the order after processing. Your tracking number will appear in Orders.')}</p>
+            : !days.length ? <p className="sh-notice is-error" role="status">{L('فعلاً زمان ارسالی برای انتخاب وجود ندارد؛ کمی بعد دوباره سر بزنید.', 'No delivery times are available. Check again later.')}</p>
               : <>
-                <div className="sh-days" role="tablist" aria-label="روز ارسال">
+                <div className="sh-days" role="tablist" aria-label={L('روز ارسال', 'Delivery day')}>
                   {days.map((d) => {
                     const open = d.slots.some((s) => s.available)
                     return <button key={d.date} type="button" role="tab" aria-selected={d.date === date} className="sh-day" disabled={!open} onClick={() => { setDate(d.date); setSlotId('') }}>
-                      <span className="sh-day-name">{WEEKDAY_FA[d.weekday]}</span>
+                      <span className="sh-day-name">{weekday(d)}</span>
                       <span className="sh-day-date">{dayMonth.format(asDate(d.date))}</span>
-                      {!open && <span className="sh-day-full">تکمیل</span>}
+                      {!open && <span className="sh-day-full">{L('تکمیل', 'Full')}</span>}
                     </button>
                   })}
                 </div>
-                {day && <div className="sh-slots" role="radiogroup" aria-label={`بازهٔ زمانی ${WEEKDAY_FA[day.weekday]}`}>
+                {day && <div className="sh-slots" role="radiogroup" aria-label={L(`بازهٔ زمانی ${weekday(day)}`, `${weekday(day)} delivery times`)}>
                   {day.slots.map((s) => <label key={s.id} className={`sh-slot${s.id === slotId ? ' is-selected' : ''}${s.available ? '' : ' is-full'}`}>
                     <input type="radio" name="slot" value={s.id} checked={s.id === slotId} disabled={!s.available} onChange={() => setSlotId(s.id)} />
-                    <span className="sh-slot-time">ساعت {s.label}</span>
-                    <span className="sh-slot-note">{!s.available ? 'ظرفیت تکمیل' : s.remaining > 0 && s.remaining <= 3 ? `${s.remaining.toLocaleString('fa-IR')} ظرفیت باقی‌مانده` : awaitingShipping ? 'هزینه پس از انتخاب روش ارسال' : carrier?.collect ? 'کرایه هنگام تحویل' : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : 'ارسال رایگان'}</span>
+                    <span className="sh-slot-time">{L('ساعت ', '')}{deliverySlotLabel(s.label, locale)}</span>
+                    <span className="sh-slot-note">{!s.available ? L('ظرفیت تکمیل', 'Fully booked') : s.remaining > 0 && s.remaining <= 3 ? `${formatNumber(s.remaining)} ${L('ظرفیت باقی‌مانده', 'left')}` : awaitingShipping ? L('هزینه پس از انتخاب روش ارسال', 'Cost shown once you choose delivery') : carrier?.collect ? L('کرایه هنگام تحویل', 'Pay shipping on delivery') : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} locale={locale} /> : L('ارسال رایگان', 'Free shipping')}</span>
                   </label>)}
                 </div>}
               </>}
         </section>}
 
         {!physical && <section className="sh-panel" aria-labelledby="sh-items-title">
-          <header className="sh-panel-head"><h2 id="sh-items-title">کالاهای سفارش</h2><span className="sh-muted">{cart.lines.every((line) => line.instant) ? 'تحویل آنی پس از پرداخت' : 'تحویل دیجیتال در حساب کاربری پس از تأیید سفارش'}</span></header>
-          <ul className="sx-review-lines">{cart.lines.map((line) => <li key={line.id}>{line.image ? <img src={line.image} alt="" /> : <StoreIcon name="box" size={22} />}<span><b>{line.name}</b>{line.accountLabel && <small>{line.accountLabel}</small>}{line.variantName && <small>{line.variantName}</small>}</span><span className="num">{line.quantity.toLocaleString('fa-IR')}×</span></li>)}</ul>
+          <header className="sh-panel-head"><h2 id="sh-items-title">{L('کالاهای سفارش', 'Order items')}</h2><span className="sh-muted">{cart.lines.every((line) => line.instant) ? L('تحویل آنی پس از پرداخت', 'Instant delivery after payment') : L('تحویل دیجیتال در حساب کاربری پس از تأیید سفارش', 'Digital delivery to your account once the order is confirmed')}</span></header>
+          <ul className="sx-review-lines">{cart.lines.map((line) => <li key={line.id}>{line.image ? <img src={line.image} alt="" /> : <StoreIcon name="box" size={22} />}<span><b>{line.name}</b>{line.accountLabel && <small>{line.accountLabel}</small>}{line.variantName && <small>{line.variantName}</small>}</span><span className="num">{formatNumber(line.quantity)}×</span></li>)}</ul>
         </section>}
 
         {gateways.length > 1 && total > balance && <section className="sh-panel" aria-labelledby="sh-pay-title">
-          <header className="sh-panel-head"><h2 id="sh-pay-title">روش پرداخت</h2></header>
-          <div className="sh-gateways" role="radiogroup" aria-label="درگاه پرداخت">
+          <header className="sh-panel-head"><h2 id="sh-pay-title">{L('روش پرداخت', 'Payment method')}</h2></header>
+          <div className="sh-gateways" role="radiogroup" aria-label={L('درگاه پرداخت', 'Payment provider')}>
             {gateways.map((g) => <label key={g.ref} className={`sh-option${g.ref === gatewayRef ? ' is-selected' : ''}`}>
               <input type="radio" name="gateway" checked={g.ref === gatewayRef} onChange={() => setGatewayRef(g.ref)} />
-              <div><b>{g.label}</b>{g.feePercent > 0 && <small className="sh-muted">کارمزد {g.feePercent.toLocaleString('fa-IR')}٪</small>}</div>
+              <div><b>{g.label}</b>{g.feePercent > 0 && <small className="sh-muted">{L(`کارمزد ${formatNumber(g.feePercent)}٪`, `${formatNumber(g.feePercent)}% fee`)}</small>}</div>
             </label>)}
           </div>
         </section>}
       </div>
 
       <aside className="sh-summary" aria-labelledby="sh-summary-title">
-        <>{quotation && <label className="sh-check"><input type="checkbox" checked={quotationReviewed} onChange={event => setQuotationReviewed(event.target.checked)} disabled={busy} />قیمت فعلی، تخفیف و شرایط پیش‌فاکتور را بررسی و تأیید کردم</label>}</><h2 id="sh-summary-title">خلاصهٔ سفارش <small className="num">({cart.count.toLocaleString('fa-IR')} کالا)</small></h2>
+        <>{quotation && <label className="sh-check"><input type="checkbox" checked={quotationReviewed} onChange={event => setQuotationReviewed(event.target.checked)} disabled={busy} />{L('قیمت فعلی، تخفیف و شرایط پیش‌فاکتور را بررسی و تأیید کردم', 'I reviewed the current price, discounts and quotation terms')}</label>}</><h2 id="sh-summary-title">{L('خلاصهٔ سفارش', 'Order summary')} <small className="num">({formatNumber(cart.count)} {L('کالا', cart.count === 1 ? 'item' : 'items')})</small></h2>
         <dl className="sh-totals">
-          <div><dt>قیمت کالاها</dt><dd><Amount value={cart.listTotal} currency={cart.currency} /></dd></div>
-          {cart.saving > 0 && <div className="sx-save-row"><dt>{quotation ? 'تخفیف فروشنده' : 'سود شما'}</dt><dd>−<Amount value={cart.saving} currency={cart.currency} /></dd></div>}
-          {bundleOffer && <div className="sx-save-row"><dt>تخفیف {bundleOffer.name}</dt><dd>−<Amount value={bundleOffer.discount} currency={cart.currency} /></dd></div>}
-          {!quotation && !!code.trim() && physical && byCarrier && (carriers?.discount ?? 0) > 0 && <div className="sx-save-row"><dt>تخفیف کد خرید</dt><dd>−<Amount value={carriers?.discount || 0} currency={cart.currency} /></dd></div>}
-          {physical && <div><dt>هزینهٔ ارسال{carrier && !awaitingShipping && <small className="sh-muted"> ({carrier.name})</small>}</dt><dd>{awaitingShipping ? <span className="sh-muted">{!address ? 'پس از انتخاب نشانی' : 'پس از دریافت و انتخاب روش ارسال'}</span> : carrier?.collect ? <span className="sh-collect">کرایهٔ حمل هنگام تحویل پرداخت می‌شود{shippingFee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات اکنون: <Amount value={shippingFee} currency={cart.currency} /></small>}</span> : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} /> : <span className="sh-free">رایگان</span>}</dd></div>}
-          {balance > 0 && !awaitingShipping && <div><dt>از کیف پول</dt><dd>−<Amount value={Math.min(balance, total)} currency={cart.currency} /></dd></div>}
-          <div className="sh-total"><dt>{carrier?.collect && !awaitingShipping ? 'قابل پرداخت اکنون' : 'مبلغ قابل پرداخت'}</dt><dd aria-live="polite">{awaitingShipping ? <span className="sh-muted">پس از مشخص‌شدن هزینهٔ ارسال</span> : <Amount value={Math.max(0, total - balance)} currency={cart.currency} />}</dd></div>
+          <div><dt>{L('قیمت کالاها', 'Items')}</dt><dd><Amount value={cart.listTotal} currency={cart.currency} locale={locale} /></dd></div>
+          {cart.saving > 0 && <div className="sx-save-row"><dt>{quotation ? L('تخفیف فروشنده', 'Seller discount') : L('سود شما', 'Your savings')}</dt><dd>−<Amount value={cart.saving} currency={cart.currency} locale={locale} /></dd></div>}
+          {bundleOffer && <div className="sx-save-row"><dt>{L('تخفیف', 'Discount')} {bundleOffer.name}</dt><dd>−<Amount value={bundleOffer.discount} currency={cart.currency} locale={locale} /></dd></div>}
+          {!quotation && !!code.trim() && physical && byCarrier && (carriers?.discount ?? 0) > 0 && <div className="sx-save-row"><dt>{L('تخفیف کد خرید', 'Promo code discount')}</dt><dd>−<Amount value={carriers?.discount || 0} currency={cart.currency} locale={locale} /></dd></div>}
+          {physical && <div><dt>هزینهٔ ارسال{carrier && !awaitingShipping && <small className="sh-muted"> ({carrier.name})</small>}</dt><dd>{awaitingShipping ? <span className="sh-muted">{!address ? L('پس از انتخاب نشانی', 'After you choose an address') : L('پس از دریافت و انتخاب روش ارسال', 'After delivery options are available and selected')}</span> : carrier?.collect ? <span className="sh-collect">کرایهٔ حمل هنگام تحویل پرداخت می‌شود{shippingFee > 0 && <small className="sh-free-by">هزینهٔ بسته‌بندی/خدمات اکنون: <Amount value={shippingFee} currency={cart.currency} locale={locale} /></small>}</span> : shippingFee > 0 ? <Amount value={shippingFee} currency={cart.currency} locale={locale} /> : <span className="sh-free">{L('رایگان', 'Free')}</span>}</dd></div>}
+          {balance > 0 && !awaitingShipping && <div><dt>{L('از کیف پول', 'From wallet')}</dt><dd>−<Amount value={Math.min(balance, total)} currency={cart.currency} locale={locale} /></dd></div>}
+          <div className="sh-total"><dt>{carrier?.collect && !awaitingShipping ? L('قابل پرداخت اکنون', 'Due now') : L('مبلغ قابل پرداخت', 'Amount due')}</dt><dd aria-live="polite">{awaitingShipping ? <span className="sh-muted">{L('پس از مشخص‌شدن هزینهٔ ارسال', 'After shipping is calculated')}</span> : <Amount value={Math.max(0, total - balance)} currency={cart.currency} locale={locale} />}</dd></div>
         </dl>
         <div className="sx-code">
-          {!quotation && (!codeOpen ? <button type="button" className="sh-link" onClick={() => setCodeOpen(true)}><StoreIcon name="percent" size={15} />کد تخفیف دارید؟</button>
-            : <label><span>کد تخفیف</span><input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} dir="ltr" maxLength={32} placeholder="CODE" /><small>تخفیف هنگام ثبت سفارش اعمال و در فاکتور نمایش داده می‌شود.</small></label>)}
+          {!quotation && (!codeOpen ? <button type="button" className="sh-link" onClick={() => setCodeOpen(true)}><StoreIcon name="percent" size={15} />{L('کد تخفیف دارید؟', 'Have a promo code?')}</button>
+            : <label><span>{L('کد تخفیف', 'Promo code')}</span><input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} dir="ltr" maxLength={32} placeholder="CODE" /><small>{L('تخفیف هنگام ثبت سفارش اعمال و در فاکتور نمایش داده می‌شود.', 'The discount is applied when you place the order and appears on your invoice.')}</small></label>)}
         </div>
-        {pending ? <div className="sh-notice" role="status"><p>نتیجهٔ درخواست قبلی مشخص نیست. بررسی ادامه با همان اطلاعاتی انجام می‌شود که تأیید کردید.</p><button type="button" className="sh-btn sh-btn-primary" disabled={busy} onClick={() => void submitAttempt()}>بررسی و ادامهٔ سفارش قبلی</button> <Link href="/dashboard/orders">سفارش‌های من</Link></div> : <><FinalOrderReview key={JSON.stringify([reviewRequest, cart.lines, balance])} request={reviewRequest} lines={cart.lines} destination={pickup ? `تحویل حضوری: ${delivery.pickup?.address || ''}` : physical && address ? `${address.recipient}؛ ${address.city}؛ ${address.address}${carrier ? `؛ ${carrier.name}${carrier.collect ? '؛ پس‌کرایه' : ''}` : ''}` : 'تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است'} schedule={physical && slot && day ? `${fullDate.format(asDate(day.date))}؛ ساعت ${slot.label}` : ''} disabled={!!missing} busy={busy} onConfirm={pay} />
+        {!quotation && cart.currency === 'IRT' && itemsWithBundle > 0 && <CheckoutClubRewards scope="STORE" subtotal={itemsWithBundle} locale={locale} disabled={busy || pending} onCode={(coupon) => { setCode(coupon); setCodeOpen(true) }} />}
+        {pending ? <div className="sh-notice" role="status"><p>{L('نتیجهٔ درخواست قبلی مشخص نیست. بررسی ادامه با همان اطلاعاتی انجام می‌شود که تأیید کردید.', 'We could not verify the previous request. Checking again uses the details you already confirmed.')}</p><button type="button" className="sh-btn sh-btn-primary" disabled={busy} onClick={() => void submitAttempt()}>{L('بررسی و ادامهٔ سفارش قبلی', 'Check and continue the previous order')}</button> <Link href="/dashboard/orders">{L('سفارش‌های من', 'My orders')}</Link></div> : <><FinalOrderReview
+          locale={locale}
+          key={JSON.stringify([reviewRequest, cart.lines, balance])}
+          request={reviewRequest}
+          lines={cart.lines}
+          destination={pickup ? L('تحویل حضوری: ', 'Store pickup: ') + (delivery.pickup?.address || '')
+            : physical && address ? [address.recipient, address.city, address.address, carrier?.name, carrier?.collect ? L('پس‌کرایه', 'Pay on delivery') : null].filter(Boolean).join(L('؛ ', ', '))
+              : L('تحویل محصولات مجازی در حساب کاربری؛ نتیجهٔ هر محصول در سفارش شما قابل مشاهده است', 'Find your digital products in your account.')}
+          schedule={physical && slot && day ? `${longDate.format(asDate(day.date))}${L('؛ ساعت ', ' · ')}${deliverySlotLabel(slot.label, locale)}` : ''}
+          disabled={!!missing}
+          busy={busy}
+          onConfirm={pay}
+        />
         {missing && <p className="sh-muted sh-center">{missing}</p>}</>}
-        <p className="sh-fineprint">{physical ? 'با ثبت سفارش، کالاها و زمان ارسال برای شما رزرو می‌شوند. سفارش پرداخت‌نشده پس از مدتی آزاد می‌شود.' : 'با ثبت سفارش، کالاها برای شما رزرو می‌شوند.'}</p>
+        <p className="sh-fineprint">{physical ? L('با ثبت سفارش، کالاها و زمان ارسال برای شما رزرو می‌شوند. سفارش پرداخت‌نشده پس از مدتی آزاد می‌شود.', 'Placing the order reserves the items and delivery time. Unpaid reservations expire.') : L('با ثبت سفارش، کالاها برای شما رزرو می‌شوند.', 'Your items are reserved when you place the order.')}</p>
         <div ref={errorRef} tabIndex={-1} className="sh-error-slot">
           {error && (plain ? <p className="sh-notice is-error" role="alert">{error.message}</p> : <CheckoutError code={error.code} message={error.message} needed={error.needed} currency={error.currency || cart.currency} />)}
         </div>
       </aside>
     </div>
 
-    <AddressDialog open={dialog.open} initial={dialog.edit} onClose={() => setDialog({ open: false, edit: null })} onSaved={async (saved) => {
+    <AddressDialog locale={locale} open={dialog.open} initial={dialog.edit} onClose={() => setDialog({ open: false, edit: null })} onSaved={async (saved) => {
       setAddressRefreshing(true)
       setDialog({ open: false, edit: null })
       try { await reload(); setAddressId(saved.id); setChooser(false) }

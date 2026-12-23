@@ -1,6 +1,6 @@
 import {
   flattenMenu, Link, localizeMenu, ThemeIcon, ThemeNewsletterForm, ThemePluginOutlet, ThemeTrustSeals,
-  useThemeI18n, useThemeModuleEnabled, useThemeSite, type PublicMenuLink,
+  useThemeI18n, useThemeMenuLocale, useThemeModuleEnabled, useThemeSite, type PublicMenuLink,
 } from '@/themes/sdk/client'
 import type { ThemeFooterProps } from '@/themes/types'
 import Brand from './brand'
@@ -22,14 +22,15 @@ function List({ title, links, icon }: { title: string; links: PublicMenuLink[]; 
 export default function Footer({ navPages }: ThemeFooterProps) {
   const site = useThemeSite()
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const store = useThemeModuleEnabled('store')
   const help = useThemeModuleEnabled('support')
   const fa = locale === 'fa'
-  const links = localizeMenu(site.footerExplore ?? site.navigation, locale)
+  const links = localizeMenu(site.footerExplore ?? site.navigation, menuLocale)
   const media = [...new Map(links.filter(link => entertainment.has(link.href)).map(link => [link.href, link])).values()]
   const resources = [...new Map([
     ...links.filter(link => ['/blog', '/forum', '/prompts'].includes(link.href)),
-    ...flattenMenu(localizeMenu(site.footer, locale)),
+    ...flattenMenu(localizeMenu(site.footer, menuLocale)),
     ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: fa ? page.title : page.titleEn || page.title })),
   ].filter(link => link.href !== '#').map(link => [link.href, link])).values()]
   const shop = store ? storeLinks.map(([href, persian, english]) => ({ href, label: fa ? persian : english })) : []

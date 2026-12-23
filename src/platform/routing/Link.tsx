@@ -30,7 +30,23 @@ const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, onClick,
     if (entry) {
       const url = new URL(entry)
       mapped = { ...href, protocol: url.protocol, hostname: url.hostname, pathname: url.pathname }
-    } else mapped = { ...href, pathname: present(path) }
+    } else {
+      const address = present(path)
+      const queryAt = address.indexOf('?')
+      if (queryAt < 0) mapped = { ...href, pathname: address }
+      else {
+        const original = new URLSearchParams(href.search || (typeof href.query === 'string' ? href.query : ''))
+        if (!href.search && href.query && typeof href.query === 'object') {
+          for (const [key, values] of Object.entries(href.query)) {
+            for (const value of Array.isArray(values) ? values : [values]) if (value != null) original.append(key, String(value))
+          }
+        }
+        for (const [key, value] of new URLSearchParams(address.slice(queryAt + 1))) {
+          if (!original.has(key)) original.set(key, value)
+        }
+        mapped = { ...href, pathname: address.slice(0, queryAt), search: original.toString() }
+      }
+    }
   }
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event)

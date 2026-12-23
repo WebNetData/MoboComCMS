@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import ManageBar from '@/components/admin/ManageBar'
 import PersonHeader from '@/components/media/cinema/PersonHeader'
+import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 import { plainText } from '@/shared/text/plain'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -24,7 +25,8 @@ type Props={params:Promise<{id:string}>}
 export async function generateMetadata({params}:Props):Promise<Metadata>{
   const person=await personPage(Number((await params).id))
   if(!person)return {title:'پیدا نشد',robots:{index:false}}
-  return {title:`${person.name} — فیلم‌ها و سریال‌ها`,description:plainText(person.bio).slice(0,160)||`فیلم‌ها و سریال‌های ${person.name}`,alternates:{canonical:`/cinema/people/${person.id}`}}
+  return {title:`${person.name} — فیلم‌ها و سریال‌ها`,description:plainText(person.bio).slice(0,160)||`فیلم‌ها و سریال‌های ${person.name}`,
+    alternates:await catalogItemAlternates({ type: 'person', id: person.id }, `/cinema/people/${person.id}`)}
 }
 export default async function CinemaPersonPage({params}:Props){
   await requireModule('cinema')

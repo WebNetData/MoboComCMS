@@ -15,6 +15,7 @@ import { executePayRefund } from '../pay/refund-execution'
 import { readInternalPayOrder, saveInternalPayOrder } from '../pay/internal-order'
 import { saveTerminalCheckoutBrand } from '../pay/checkout-presentation'
 import { checkoutFunnel } from '../pay/checkout-funnel'
+import { payGatewayHealth } from '../pay/gateway-health'
 import { changeMerchantPayPeriod, merchantPayPeriod } from '../pay/merchant-period'
 import { adminReceivingUsage, readReceivingUsage, saveReceivingLimit } from '../pay/receiving-limit'
 import { bankReplacementSchedules, cancelBankReplacement, scheduleBankReplacement } from '../pay/bank-replacement-schedule'
@@ -482,6 +483,7 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         return apiOk(await previewPayStatement(actor, await readJsonObject(req, 65_536)))
       }
     }
+    if (req.method === 'GET' && resource === 'gateway-health') return apiOk(await payGatewayHealth(actor))
     if (req.method === 'GET' && resource === 'transfer-operations') return apiOk(await transferMonitor(actor, req.nextUrl.searchParams.get('noticeId')))
     if (req.method === 'GET' && resource === 'transfer-reviews') {
       const collection = req.nextUrl.searchParams.get('collection')
@@ -526,7 +528,13 @@ export async function payAdminHttp(req: NextRequest, context: { params: Promise<
         const before = normalizePaySettings(stored)
         if (sectionSettingsRevision(before) !== expected)
           throw new PayError('تنظیمات تغییر کرده؛ صفحه را تازه کنید', 409)
-        const next = normalizePaySettings({ receiptRetentionDays: before.receiptRetentionDays, ...input })
+        const next = normalizePaySettings({
+          receiptRetentionDays: before.receiptRetentionDays,
+          preferHealthySms: before.preferHealthySms,
+          balanceOpenQuotes: before.balanceOpenQuotes,
+          bankOpenQuoteLimits: before.bankOpenQuoteLimits,
+          ...input,
+        })
         if (next.receiptRetentionDays !== before.receiptRetentionDays) {
           const admin = await requirePerm(req, 'mobocom-pay.manage', tx)
           if (!admin || admin.id !== actor.id || actor.machine || !actorHasFullAccess(admin))

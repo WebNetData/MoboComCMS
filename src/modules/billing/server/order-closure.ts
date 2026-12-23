@@ -9,6 +9,7 @@ import { moveWallet } from '@/modules/wallet/server/wallet'
 import { legacyNumber, minorToDecimal, minorToNumber, normalizeCurrency } from '@/shared/money'
 import { PayError } from '@/modules/billing/domain/pay'
 import { creditedStoreAdjustments } from '@/modules/billing/server/store-adjustments'
+import { terminatedAddonRefundKey } from '@/modules/hosting/domain/addon-refund'
 
 // An order and its invoice close together: an unpaid order that is cancelled cannot be paid afterwards, and a refunded
 // invoice does not leave its order open to be shipped. A refund with a return request goes through that request instead
@@ -73,6 +74,7 @@ export async function refundPaidInvoice(invoice: Invoice & { gateway?: { provide
       }
       if(await tx.hostingOperation.count({where:{orderId,status:{in:['QUEUED','RUNNING','PENDING','UNKNOWN','BLOCKED']}}}))return 'HOSTING'
       if (await creditedStoreAdjustments(tx, orderId)) return 'ADJUSTED'
+      if (await tx.walletTx.findUnique({ where: { idempotencyKey: terminatedAddonRefundKey(orderId) }, select: { id: true } })) return 'ADDON_REFUNDED'
       if (await tx.returnRequest.count({ where: { orderId, status: { in: ['REQUESTED', 'APPROVED', 'REFUNDED'] } } })) return 'RETURNS'
     }
     const changed = await tx.invoice.updateMany({ where: { id: invoice.id, status: 'PAID' }, data: { status: 'REFUNDED' } })
@@ -100,6 +102,7 @@ export async function refundPaidInvoice(invoice: Invoice & { gateway?: { provide
   if (claim === 'PARTIAL_DISPATCH') return { ok: false, status: 409, message: 'بخشی از سفارش ارسال شده و بازپرداخت کل فاکتور پیش از تعیین وضعیت همهٔ بسته‌ها در دسترس نیست' }
   if (claim === 'RETURNS') return { ok: false, status: 409, message: 'این سفارش درخواست لغو یا مرجوعی دارد؛ بازپرداخت را از صفحهٔ همان درخواست انجام دهید' }
   if (claim === 'ADJUSTED') return { ok: false, status: 409, message: 'بخشی از مبلغ قبلاً بازگشته است؛ مانده را از مسیر لغو یا مرجوعی سفارش بازپرداخت کنید' }
+  if (claim === 'ADDON_REFUNDED') return { ok: false, status: 409, message: 'مبلغ افزودنی قبلاً به کیف پول برگشته است' }
   if (claim === 'ALTERNATIVE_BALANCE') return { ok: false, status: 409, message: 'ابتدا فاکتور مابه‌التفاوت گزینهٔ جایگزین را تعیین تکلیف کنید' }
   if (claim === 'GONE') return { ok: false, status: 409, message: 'وضعیت فاکتور تغییر کرده است؛ صفحه را تازه کنید' }
   if (claim === 'WALLET_REFUSED') return { ok: false, status: 409, message: 'بازپرداخت اختلاف قیمت به کیف پول انجام نشد' }

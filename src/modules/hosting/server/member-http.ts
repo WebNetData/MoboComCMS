@@ -11,7 +11,12 @@ import { currentRenewalWalletFailures, findCurrentRenewalInvoices, failedPaidRen
 import { createHourlyService, hourlyUsage, terminateHourlyByCustomer } from '@/modules/hosting/server/metering'
 import { HostingError } from '@/modules/hosting/domain/catalog'
 import { customerPowerOperation } from '@/modules/hosting/server/cloud-operations/commands'
+import { memberObservationOperation, observeResource } from '@/modules/hosting/server/cloud-operations/observe'
+import { resourceHistory, storeResourceSample } from '@/modules/hosting/server/cloud-operations/resource-samples'
+import { resourceMonitoringSettings, setResourceMonitoring } from '@/modules/hosting/server/cloud-operations/resource-monitor'
+import { validTrafficAlertPercent } from '@/modules/hosting/domain/resource-usage'
 import { memberAddons, upgradeHourlyService } from '@/modules/hosting/server/addons'
+import { memberOperationHistory, memberServiceHistory, readOperationHistoryTarget, readServiceHistoryCursor } from '@/modules/hosting/server/service-history'
 
 const privateJson = (body: unknown) => { const response = ok(body); response.headers.set('cache-control', 'private, no-store'); return response }
 
@@ -33,19 +38,35 @@ export async function GET_service(req: NextRequest, { params }: { params: Promis
   const user = await requireUser(req)
   if (!user) return err('ابتدا وارد حساب خود شوید', 401)
   const id = await serviceId(params)
+  if (req.nextUrl.searchParams.get('view') === 'operation-history') {
+    const target = readOperationHistoryTarget(req.nextUrl.searchParams)
+    if (!target) return err('درخواست تاریخچه معتبر نیست', 400)
+    const history = id ? await memberOperationHistory(user.id, 'service', id, target.operation, target.before) : null
+    return history ? privateJson(history) : err('عملیات پیدا نشد', 404)
+  }
+  if (req.nextUrl.searchParams.get('view') === 'history') {
+    const cursor = readServiceHistoryCursor(req.nextUrl.searchParams.get('cursor'))
+    if (cursor === undefined) return err('نشانگر تاریخچه معتبر نیست', 400)
+    const history = id ? await memberServiceHistory(user.id, id, cursor) : null
+    return history ? privateJson(history) : err('سرویس پیدا نشد', 404)
+  }
   const service = id ? await memberHostingService(user.id, id) : null
   if (!service) return err('سرویس پیدا نشد', 404)
   const term = service.cycle !== 'HOURLY' && ['ACTIVE', 'SUSPENDED'].includes(service.status) ? [service] : []
-  const [usage, addons, invoices, failures] = await Promise.all([
+  const [usage, addons, invoices, failures, observation] = await Promise.all([
     service.cycle === 'HOURLY' ? hourlyUsage(user.id, id) : null,
     memberAddons(user.id, id),
     findCurrentRenewalInvoices(user.id, term, new Date()),
     currentRenewalWalletFailures(user.id, term),
+    service.providerId && service.externalId ? memberObservationOperation(user.id, id).catch(() => null) : null,
   ])
   const renewalInvoice = invoices.get(service.id) ?? null
   const walletFailure = failures.get(service.id) ?? null
   const renewalDelivery = await failedPaidRenewalJob(user.id, renewalInvoice) ? 'failed' : null
-  return privateJson({ service: { ...service, renewalInvoice, renewalWalletFailedAt: walletFailure?.at ?? null, walletFailure, renewalDelivery }, usage, addons })
+  const [monitoring, automaticMonitoring] = observation ? await Promise.all([
+    resourceHistory(id, observation).catch(() => null), resourceMonitoringSettings(id, observation).catch(() => null),
+  ]) : [null, null]
+  return privateJson({ service: { ...service, canObserve: !!observation, renewalInvoice, renewalWalletFailedAt: walletFailure?.at ?? null, walletFailure, renewalDelivery }, usage, addons, monitoring, automaticMonitoring })
 }
 
 /** POST /api/hosting/services/:id { action: 'reveal' } — the login password, to its owner, a few times a minute;
@@ -58,6 +79,39 @@ export async function POST_service(req: NextRequest, { params }: { params: Promi
   const id = await serviceId(params)
   if (!id) return err('سرویس پیدا نشد', 404)
   const body = await req.json().catch(() => null)
+  if (body?.action === 'resource-monitoring') {
+    const origin = req.headers.get('origin')
+    if (!origin || !originIsThisSite(origin, req.headers.get('host') ?? req.nextUrl.host)) return err('مبدأ درخواست معتبر نیست', 403)
+    if (typeof body.enabled !== 'boolean') return err('انتخاب وضعیت پایش معتبر نیست', 400)
+    if (!(await rateLimitStrict(`hosting:resource-monitoring:${user.id}`, 8, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
+    const trafficAlertPercent: unknown = body.trafficAlertPercent
+    if (trafficAlertPercent !== undefined && trafficAlertPercent !== null && !validTrafficAlertPercent(trafficAlertPercent))
+      return err('حد هشدار ترافیک باید عددی بین ۱ و ۱۰۰ باشد', 422)
+    if (!body.enabled && typeof trafficAlertPercent === 'number') return err('برای هشدار، پایش دوره‌ای را فعال کنید', 422)
+    const enabled = await setResourceMonitoring(user.id, id, body.enabled, trafficAlertPercent)
+    return enabled === null ? err('پایش دوره‌ای برای این سرویس در دسترس نیست', 404) : privateJson({ enabled })
+  }
+  if (body?.action === 'observe') {
+    const origin = req.headers.get('origin')
+    if (!origin || !originIsThisSite(origin, req.nextUrl.host)) return err('مبدأ درخواست معتبر نیست', 403)
+    if (!(await rateLimitStrict(`hosting:observe:${user.id}`, 4, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
+    try {
+      const observation = await memberObservationOperation(user.id, id)
+      if (!observation) return err('پایش برای این سرویس در دسترس نیست', 404)
+      const { reading, metrics, observedAt, includedTraffic, accountTraffic } = await observeResource(observation.id, observation.version, { userId: user.id, serviceId: id, scope: observation.scope })
+      const current = await memberObservationOperation(user.id, id)
+      if (!current || current.scope !== observation.scope || current.version !== observation.version) return err('پایش برای این سرویس در دسترس نیست', 404)
+      const monitoring = await storeResourceSample(id, current.scope, new Date(observedAt), metrics)
+        .then(() => resourceHistory(id, current)).catch(() => null)
+      const { status, cpu, memoryMB, uptimeSeconds, diskUsed, diskLimit, snapshots, automaticBackup } = reading
+      return privateJson({
+        observedAt, reading: { status, cpu, memoryMB, uptimeSeconds, diskUsed, diskLimit, snapshots, automaticBackup },
+        metrics, monitoring, includedTraffic, accountTrafficLimitBytes: accountTraffic?.limitBytes,
+      })
+    } catch {
+      return err('وضعیت سرویس از ارائه‌دهنده دریافت نشد', 503)
+    }
+  }
   if (body?.action === 'retry-renewal') {
     const origin = req.headers.get('origin')
     if (!origin || !originIsThisSite(origin, req.nextUrl.host)) return err('مبدأ درخواست معتبر نیست', 403)

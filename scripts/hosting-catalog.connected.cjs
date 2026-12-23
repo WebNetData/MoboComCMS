@@ -2,30 +2,25 @@
 // API calls, on real rows. HOSTING_FAULT=secret sends the stored secret to the browser view; HOSTING_FAULT=plain stores it
 // unencrypted; HOSTING_FAULT=prices keeps old prices when a product is saved. Each must fail this script.
 const fs = require('node:fs'), assert = require('node:assert/strict'), crypto = require('node:crypto')
-const ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
+const { PrismaClient } = require('@prisma/client')
 const prisma = new PrismaClient(), prefix = `hosting-${Date.now()}`, ids = { providers: [], products: [] }
 const fault = process.env.HOSTING_FAULT || ''
 process.env.PANEL_CREDENTIAL_KEY = crypto.randomBytes(32).toString('hex')
 
 function server() {
-  const cache = new Map()
-  const mocks = { '@/platform/database/prisma': { db: prisma } }
-  const load = (file) => {
-    if (cache.has(file)) return cache.get(file).exports
-    const mod = { exports: {} }; cache.set(file, mod)
+  const mocks = {
+    '@/platform/database/prisma': { db: prisma },
+    '@/modules/search/server/search': { reindexItem: async () => {} },
+  }
+  const load = require('./connected-source-loader.cjs')(mocks, file => {
     let text = fs.readFileSync(file, 'utf8')
-    if (file.endsWith('hosting/server/catalog.ts')) {
+    if (file.replaceAll('\\', '/').endsWith('hosting/server/catalog.ts')) {
       if (fault === 'secret') text = text.replace('({ secret, config: _config, _count, ...provider }) => ({', '({ secret, config: _config, _count, ...provider }) => ({ secret,')
       if (fault === 'plain') text = text.replace('secret: encryptPanelCredential(input.secret) }, select', 'secret: input.secret }, select')
       if (fault === 'prices') text = text.replace('await tx.hostingPrice.deleteMany({ where: { productId: product.id } })', '')
     }
-    new Function('require', 'module', 'exports', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText)((name) => {
-      if (Object.hasOwn(mocks, name)) return mocks[name]
-      if (name.startsWith('@/')) { const base = `src/${name.slice(2)}`; return load(fs.existsSync(`${base}.ts`) ? `${base}.ts` : `${base}/index.ts`) }
-      return require(name)
-    }, mod, mod.exports)
-    return mod.exports
-  }
+    return text
+  })
   return { ...load('src/modules/hosting/server/catalog.ts'), registry: load('src/modules/hosting/server/drivers/registry.ts') }
 }
 

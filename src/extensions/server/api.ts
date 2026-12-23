@@ -7,10 +7,13 @@ import { enqueueExtensionJob, extensionStorage } from '@/extensions/sdk/server'
 import type { ExtensionActor } from '@/extensions/server/types'
 
 export async function dispatchExtensionApi(req: NextRequest, pluginId: string, pathParts: readonly string[]) {
+  if (!Object.hasOwn(serverPlugins, pluginId)) return err('extension not found', 404)
   const plugin = serverPlugins[pluginId]
   if (!plugin || !(await isExtensionEnabled(pluginId))) return err('extension not found', 404)
   const routePath = '/' + pathParts.join('/')
-  const route = plugin.api?.find(item => item.method === req.method && item.path === routePath)
+  const routes = plugin.api?.filter(item => item.method === req.method && item.path === routePath) ?? []
+  if (routes.length > 1) return err('extension route conflict', 503)
+  const [route] = routes
   if (!route) return err('extension route not found', 404)
 
   let actor: ExtensionActor | null = null

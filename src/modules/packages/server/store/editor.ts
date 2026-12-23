@@ -4,7 +4,7 @@ import { savePackage, type PackageReader } from './persistence'
 import { manifestFrom, settingDefaults, totalBytes } from './files'
 import { syncSiteTheme } from './themes'
 import { assertPackageIdle } from '@/modules/packages/domain/apply-operation'
-import { assertPackageCompatibility } from '../compatibility'
+import { assertPackageCompatibility, type PackageCompatibilityReader } from '../compatibility'
 import { getSiteConfigFrom } from '@/modules/site/config/store'
 import { assertThemeScopeUnchanged, themeDesign } from './theme-design'
 import { assertSectionChild } from '../section-themes'
@@ -20,7 +20,7 @@ function assertEditableFile(pkg: StoredPackage, path: string, content: string) {
   if (content.length > PACKAGE_LIMITS.maxTextFileChars) throw new PackageError('the file is too long')
 }
 
-async function prepareFileEdit(reader: PackageReader, pkg: StoredPackage, path: string, content: string) {
+async function prepareFileEdit(reader: PackageCompatibilityReader, pkg: StoredPackage, path: string, content: string) {
   const files = { ...pkg.files, [path]: { text: content } }
   if (Object.keys(files).length > PACKAGE_LIMITS.maxEntries || totalBytes(files) > PACKAGE_LIMITS.maxTotalBytes) throw new PackageError('the package would exceed its size limit')
   const manifest = manifestFrom(files)
@@ -32,7 +32,7 @@ async function prepareFileEdit(reader: PackageReader, pkg: StoredPackage, path: 
   return { files, manifest, childTheme }
 }
 
-export async function inspectManifestDraft(reader: PackageReader, pkg: StoredPackage, content: string) {
+export async function inspectManifestDraft(reader: PackageCompatibilityReader, pkg: StoredPackage, content: string) {
   assertEditableFile(pkg, 'manifest.json', content)
   const { manifest, childTheme } = await prepareFileEdit(reader, pkg, 'manifest.json', content)
   const design = manifest.design
@@ -42,7 +42,7 @@ export async function inspectManifestDraft(reader: PackageReader, pkg: StoredPac
 }
 
 /** Create or change one text file; manifest edits are validated before they are saved. */
-export async function writeFile(reader: PackageReader, pkg: StoredPackage, path: string, content: string, actor: string) {
+export async function writeFile(reader: PackageCompatibilityReader, pkg: StoredPackage, path: string, content: string, actor: string) {
   assertEditableFile(pkg, path, content)
   const previous = pkg.files[path]?.text ?? null
   if (previous === content) return pkg

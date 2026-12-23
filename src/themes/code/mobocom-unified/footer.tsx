@@ -1,6 +1,6 @@
 import {
   DEFAULT_FOOTER_ACCOUNT, flattenMenu, Link, localizeMenu, themeContactSocialHref, ThemeIcon, ThemeNewsletterForm,
-  ThemePluginOutlet, ThemeTrustSeals, useThemeI18n, useThemeSite, type PublicMenuLink,
+  ThemePluginOutlet, ThemeTrustSeals, useThemeI18n, useThemeMenuLocale, useThemeSite, type PublicMenuLink,
 } from '@/themes/sdk/client'
 import type { ThemeFooterProps } from '@/themes/types'
 import Brand from './brand'
@@ -22,12 +22,13 @@ function FooterLinks({ title, links }: { title: string; links: PublicMenuLink[] 
 export default function Footer({ navPages }: ThemeFooterProps) {
   const site = useThemeSite()
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const fa = locale === 'fa'
-  const explore = unique(flattenMenu(localizeMenu(site.footerExplore ?? site.navigation, locale)))
+  const explore = unique(flattenMenu(localizeMenu(site.footerExplore ?? site.navigation, menuLocale)))
   const resources = unique([
-    ...flattenMenu(localizeMenu(site.footer, locale)),
+    ...flattenMenu(localizeMenu(site.footer, menuLocale)),
     ...explore.filter(link => community.has(link.href)),
-    ...localizeMenu(site.footerAccount ?? DEFAULT_FOOTER_ACCOUNT, locale),
+    ...localizeMenu(site.footerAccount ?? DEFAULT_FOOTER_ACCOUNT, menuLocale),
     ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: fa ? page.title : page.titleEn || page.title })),
   ])
   const contact = site.contact

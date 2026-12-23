@@ -1,10 +1,11 @@
 import { db } from '@/platform/database/prisma'
+import { utcColumnValue } from '@/platform/database/utc-column-value'
 import { Prisma } from '@prisma/client'
 import { logEvent } from '@/platform/observability/logger'
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { createSectionSettingsHistory, type SectionSettingsContext } from '@/modules/settings/server/section-history'
 import { EMAIL_EVENTS } from '@/modules/mail/domain/mail'
-import { CINEMA_FOLLOW_KIND, CINEMA_FOLLOW_PREFIXES, cinemaFollowDeliveryEnabled, DIGEST_LIST, JOURNAL_NOTICE_KINDS, digestDay, digestText, digestWindow, normalizeNotificationPolicy, retentionCutoffs, summarizeReceipts, type NotificationPolicy } from '@/modules/notifications/domain/policy'
+import { CINEMA_FOLLOW_KIND, CINEMA_FOLLOW_PREFIXES, cinemaFollowDeliveryEnabled, DIGEST_LIST, JOURNAL_NOTICE_KINDS, digestDay, digestText, digestWindow, englishNoticeText, normalizeNotificationPolicy, retentionCutoffs, summarizeReceipts, type NotificationPolicy } from '@/modules/notifications/domain/policy'
 import { STAFF_COMMERCIAL_NOTICES, STORE_DELIVERY_FEEDBACK } from '@/modules/notifications/domain/commercial-notices'
 import { redactDiagnosticText } from '@/shared/diagnostics/redaction'
 
@@ -78,7 +79,7 @@ export async function queueInboxDigests(now = new Date(), pageSize = 200, maxPag
     })
     if (members.length) {
       // Claim the dedupe key without replacing existing jobs; supported by PostgreSQL and SQLite.
-      const insertedAt = new Date()
+      const insertedAt = utcColumnValue(new Date())
       for (let offset = 0; offset < members.length; offset += 150) {
         const values = members.slice(offset, offset + 150).map(member => Prisma.sql`(${'notification.digest'}, ${JSON.stringify({ userId: member.userId, day })}, ${`notification-digest:${member.userId}:${day}`}, ${insertedAt}, ${insertedAt})`)
         queued += await db.$executeRaw(Prisma.sql`INSERT INTO "BackgroundJob" ("kind", "payload", "dedupeKey", "runAt", "createdAt") VALUES ${Prisma.join(values)} ON CONFLICT ("dedupeKey") DO NOTHING`)
@@ -106,12 +107,16 @@ export async function deliverInboxDigest(userId: number, day: string) {
   const where = { userId, readAt: null, createdAt: { gte: window.from, lt: window.to }, ...await digestNoticeVisibility() }
   const [total, rows] = await Promise.all([
     db.userNotification.count({ where }),
-    db.userNotification.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: DIGEST_LIST, select: { titleFa: true } }),
+    db.userNotification.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: DIGEST_LIST, select: { titleFa: true, titleEn: true } }),
   ])
   if (!total) return { sent: false, skipped: 'read' }
-  const text = digestText(rows.map((row) => row.titleFa), total)
+  const persian = digestText(rows.map(row => row.titleFa), total)
+  const { getUserLocale } = await import('@/modules/notifications/server/telegram-locale')
+  const copy = await getUserLocale(userId) === 'en'
+    ? { locale: 'en' as const, ...digestText(rows.map(row => englishNoticeText(row.titleFa, row.titleEn) ?? row.titleFa), total, 'en') }
+    : undefined
   const { notifyUserEmail } = await import('@/modules/mail/server/mailer')
-  const sent = await notifyUserEmail({ userId, kind: DIGEST_KIND, titleFa: text.title, bodyFa: text.body, href: '/dashboard/notifications' })
+  const sent = await notifyUserEmail({ userId, kind: DIGEST_KIND, titleFa: persian.title, bodyFa: persian.body, href: '/dashboard/notifications' }, copy)
   if (sent === false) throw new Error('Email provider rejected the digest')
   return { sent: sent === true, total }
 }
@@ -147,19 +152,33 @@ export async function deliveryReceipts(days = 7, now = new Date()) {
 }
 
 /** Match failures on the existing delivery jobs. Legacy malformed payloads can still be counted. */
-export async function deliveryFailureQueue(params: URLSearchParams, now = new Date()) {
-  const requested = Number(params.get('days'))
-  const days = [1, 3, 7].includes(requested) ? requested : 7
+function deliveryFailureScope(days: number, now: Date, state: string | null) {
   const since = new Date(+now - days * 86_400_000)
-  const channel = params.get('channel')
-  const state = params.get('state')
-  const channelOf = Prisma.sql`CASE WHEN pg_input_is_valid(payload, 'jsonb') THEN payload::jsonb ->> 'channel' END`
-  const clauses = [Prisma.sql`kind = 'notification.deliver' AND "createdAt" >= ${since} AND "createdAt" <= ${now}`]
+  // Prisma persists UTC timestamps without a zone. Normalize raw query parameters to the same clock.
+  const clauses = [Prisma.sql`kind = 'notification.deliver'
+    AND "createdAt" >= (${since}::timestamptz AT TIME ZONE 'UTC')
+    AND "createdAt" <= (${now}::timestamptz AT TIME ZONE 'UTC')`]
   if (state === 'FAILED') clauses.push(Prisma.sql`status = 'FAILED'`)
   else if (state === 'RETRY') clauses.push(Prisma.sql`status = 'QUEUED' AND attempts > 0`)
   else clauses.push(Prisma.sql`(status = 'FAILED' OR (status = 'QUEUED' AND attempts > 0))`)
-  if (channel && ['sms', 'email', 'push'].includes(channel)) clauses.push(Prisma.sql`(${channelOf}) = ${channel}`)
-  const where = Prisma.join(clauses, ' AND ')
+  return Prisma.join(clauses, ' AND ')
+}
+
+export async function recentNotificationDeliveryFailureCount(now = new Date()): Promise<number> {
+  const scope = deliveryFailureScope(1, now, 'FAILED')
+  const [{ count }] = await db.$queryRaw<{ count: bigint }[]>`SELECT COUNT(*) AS count FROM "BackgroundJob" WHERE ${scope}`
+  return Number(count)
+}
+
+export async function deliveryFailureQueue(params: URLSearchParams, now = new Date()) {
+  const requested = Number(params.get('days'))
+  const days = [1, 3, 7].includes(requested) ? requested : 7
+  const channel = params.get('channel')
+  const channelOf = Prisma.sql`CASE WHEN pg_input_is_valid(payload, 'jsonb') THEN payload::jsonb ->> 'channel' END`
+  const scope = deliveryFailureScope(days, now, params.get('state'))
+  const where = channel && ['sms', 'email', 'push'].includes(channel)
+    ? Prisma.sql`${scope} AND (${channelOf}) = ${channel}`
+    : scope
   return db.$transaction(async (tx) => {
     const size = 20
     const [{ count }] = await tx.$queryRaw<{ count: bigint }[]>`SELECT COUNT(*) AS count FROM "BackgroundJob" WHERE ${where}`

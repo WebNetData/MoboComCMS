@@ -10,6 +10,7 @@ import { latinDigits } from '@/shared/text/digits'
 const PAGE_SIZE = 24
 const MAX_ITEMS = 500
 const VISIBILITY = ['PRIVATE', 'UNLISTED', 'PUBLIC'] as const
+const publicCollectionsWhere = { visibility: { in: ['PUBLIC', 'EDITORIAL'] } } satisfies Prisma.UserCollectionWhereInput
 /** A collection written by staff is signed by the site, not by the staff member who typed it. */
 export const EDITORIAL_BYLINE = 'تحریریه'
 const signed = <T extends { staffAuthored: boolean; owner: { name: string | null } }>(row: T): T => (row.staffAuthored ? { ...row, owner: { ...row.owner, name: EDITORIAL_BYLINE } } : row)
@@ -59,7 +60,7 @@ export async function myCollections(userId: number) {
 
 export async function publicCollections(rawPage: unknown) {
   const current = page(rawPage)
-  const where = { visibility: { in: ['PUBLIC', 'EDITORIAL'] } }
+  const where = publicCollectionsWhere
   const [total, rows] = await Promise.all([
     db.userCollection.count({ where }),
     db.userCollection.findMany({ where, orderBy: [{ visibility: 'asc' }, { updatedAt: 'desc' }, { id: 'desc' }], skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE, select: { id: true, title: true, description: true, cover: true, visibility: true, staffAuthored: true, updatedAt: true, owner: { select: { name: true } }, _count: { select: { items: true, followers: true, reactions: true } } } }),
@@ -68,7 +69,15 @@ export async function publicCollections(rawPage: unknown) {
 }
 
 export async function collectionPublicMetadata(id: number) {
-  return db.userCollection.findFirst({ where: { id, visibility: { in: ['PUBLIC', 'EDITORIAL'] } }, select: { title: true, description: true } })
+  return db.userCollection.findFirst({ where: { id, ...publicCollectionsWhere }, select: { title: true, description: true } })
+}
+
+/** Use the sitemap's public and non-empty collection rule, with an ID cursor for monitoring. */
+export function nextPublicCollectionForMarkup(afterId: number) {
+  return db.userCollection.findFirst({
+    where: { ...publicCollectionsWhere, id: { gt: afterId }, items: { some: {} } },
+    orderBy: { id: 'asc' }, select: { id: true },
+  })
 }
 
 /** Staff curation of a public member list. The owner retains ownership and can withdraw it. A collection staff wrote is published and withdrawn by `publishEditorialCollection` instead. */

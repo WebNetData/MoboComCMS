@@ -10,7 +10,10 @@ import { fetchCheckoutGateways, startCheckout } from '@/modules/checkout/ui/clie
 import { JalaliDatePicker, Repeater, SignaturePad, SlotPicker } from '@/components/site/FormFieldsPro'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 import { DEFAULT_STYLE, checkSubmission, visibleFields, type Answer, type FormDefinition, type FormField, type FormState, type PriceLine } from '@/modules/forms/domain/forms'
+import { formValidationText } from '@/modules/forms/domain/validation-copy'
+import { publicFormPages } from '@/modules/forms/domain/public-pages'
 
 type Bill = { lines: PriceLine[]; total: number }
 type Pay = Bill & { submissionId: number; label: string }
@@ -46,7 +49,7 @@ export default function PublicForm(props: Parameters<typeof ActivePublicForm>[0]
   return enabled ? <ActivePublicForm {...props} /> : null
 }
 
-function ActivePublicForm({ form, state = 'open', preview = false, headingLevel = 2, surface = 'public', counter }: { surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string; smsQueued?: boolean }) => void } }) {
+function ActivePublicForm({ form, state = 'open', preview = false, headingLevel = 2, surface = 'public', counter, translatedCopy, translationLocale }: { surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; translatedCopy?: Record<string, string>; translationLocale?: TranslationLocale; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string; smsQueued?: boolean }) => void } }) {
   const { locale } = useI18n()
   const human = useHumanCheck('form', locale)
   const uid = useId()
@@ -107,15 +110,7 @@ function ActivePublicForm({ form, state = 'open', preview = false, headingLevel 
   const shown = useMemo(() => visibleFields(form.fields, answers), [form.fields, answers])
   const conversational = style.layout === 'conversational'
   // Pages of the form: its steps — or, in the conversational layout, one question at a time (a heading or a note stays with the question after it).
-  const pages = useMemo(() => {
-    if (conversational) {
-      const out: FormField[][] = []; let waiting: FormField[] = []
-      for (const f of shown) { if (f.type === 'hidden') continue; waiting.push(f); if (f.type !== 'heading' && f.type !== 'paragraph') { out.push(waiting); waiting = [] } }
-      if (waiting.length) { if (out.length) out[out.length - 1].push(...waiting); else out.push(waiting) }
-      return out.length ? out : [[]]
-    }
-    return steps.length ? steps.map((s) => shown.filter((f) => (f.step || steps[0].id) === s.id)) : [shown]
-  }, [conversational, shown, steps])
+  const pages = useMemo(() => publicFormPages(shown, steps, conversational), [conversational, shown, steps])
   const at = Math.min(step, pages.length - 1)
   const current = pages[at] || []
   const last = at >= pages.length - 1
@@ -151,12 +146,12 @@ function ActivePublicForm({ form, state = 'open', preview = false, headingLevel 
   }
 
   function validate(fields: FormField[]) {
-    const { errors: found } = checkSubmission(form.fields, answers)
+    const { errors: found } = checkSubmission(form.fields, answers, formValidationText(translatedCopy, translationLocale))
     const mine = Object.fromEntries(fields.filter((f) => found[f.id]).map((f) => [f.id, found[f.id]]))
     setErrors(mine)
     const first = fields.find((f) => mine[f.id])
     if (first) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-field="${first.id}"] :is(input,textarea,select,button)`)?.focus())
-    return !first
+    return first
   }
 
   async function upload(f: FormField, file: File | undefined) {
@@ -177,13 +172,12 @@ function ActivePublicForm({ form, state = 'open', preview = false, headingLevel 
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!last) { if (validate(current)) { setStep(at + 1); if (!conversational) root.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) } ; return }
+    if (!last) { if (!validate(current)) { setStep(at + 1); if (!conversational) root.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) } ; return }
     if (preview) { setMessage('پیش‌نمایش: در این نما فرم ارسال نمی‌شود.'); return }
-    const all = shown
-    if (!validate(all)) {
+    const bad = validate(shown)
+    if (bad) {
       // The problem may sit on an earlier step: go there.
-      const bad = all.find((f) => checkSubmission(form.fields, answers).errors[f.id])
-      if (bad) setStep(Math.max(0, pages.findIndex((page) => page.includes(bad))))
+      setStep(Math.max(0, pages.findIndex((page) => page.includes(bad))))
       return
     }
     if (busy || (!counter && !human.ready)) return
@@ -192,7 +186,7 @@ function ActivePublicForm({ form, state = 'open', preview = false, headingLevel 
     try {
       const res = counter
         ? await fetch('/api/admin/forms/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ formId: counter.formId, values: answers, ...(counter.storeWarrantyDeviceId ? { storeWarrantyDeviceId: counter.storeWarrantyDeviceId } : {}) }) })
-        : await fetch(`/api/forms/${form.slug}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: answers, website: honeypot, humanCheck: human.token }) })
+        : await fetch(`/api/forms/${form.slug}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: answers, website: honeypot, humanCheck: human.token, locale: translationLocale }) })
       const result = await res.json()
       if (!res.ok) { if (res.status === 401) setNeedsLogin(true); throw new Error(result.error) }
       if (counter) { counter.onSaved(result); return }
@@ -238,13 +232,14 @@ function ActivePublicForm({ form, state = 'open', preview = false, headingLevel 
         if (f.type === 'hidden') return null
         if (f.type === 'price') return <div key={f.id} className="pf-cost pf-full"><span>{f.label}{f.help && <small>{f.help}</small>}</span><b className="num">{toman(f.amount || 0)} <small>تومان</small></b></div>
         if (f.type === 'total') return <BillBox key={f.id} bill={bill} note={preview ? 'در پیش‌نمایش محاسبه نمی‌شود؛ پس از انتشار با نرخ روز حساب می‌شود.' : billNote} title={f.label} />
+        const optionText = (option: string, index: number) => translatedCopy?.[`field.${f.id}.option.${index}`] ?? option
         const priceOf = (option: string) => { const price = f.prices?.[f.options.indexOf(option)] || 0; return price > 0 ? <small className="pf-opt-price num">+{toman(price)} تومان</small> : null }
         let control: React.ReactNode
         switch (f.type) {
           case 'textarea': control = <textarea className="input" {...common} rows={4} maxLength={5000} placeholder={f.placeholder} value={(value as string) || ''} onChange={(e) => set(f.id, e.target.value)} />; break
-          case 'select': control = <select className="input" {...common} value={(value as string) || ''} onChange={(e) => set(f.id, e.target.value)}><option value="">{locale === 'fa' ? 'انتخاب کنید' : 'Select an option'}</option>{f.options.map((o) => { const price = f.prices?.[f.options.indexOf(o)] || 0; return <option key={o} value={o}>{price > 0 ? `${o} (+${toman(price)} تومان)` : o}</option> })}</select>; break
-          case 'radio': control = <div className="pf-choices" role="radiogroup" aria-labelledby={`${id}-l`}>{f.options.map((o) => <label key={o} className="pf-choice"><input type="radio" name={id} checked={value === o} onChange={() => set(f.id, o)} />{o}{priceOf(o)}</label>)}</div>; break
-          case 'checkboxes': control = <div className="pf-choices" role="group" aria-labelledby={`${id}-l`}>{f.options.map((o) => { const list = (value as string[]) || []; return <label key={o} className="pf-choice"><input type="checkbox" checked={list.includes(o)} onChange={(e) => set(f.id, e.target.checked ? [...list, o] : list.filter((x) => x !== o))} />{o}{priceOf(o)}</label> })}</div>; break
+          case 'select': control = <select className="input" {...common} value={(value as string) || ''} onChange={(e) => set(f.id, e.target.value)}><option value="">{locale === 'fa' ? 'انتخاب کنید' : 'Select an option'}</option>{f.options.map((o, index) => { const price = f.prices?.[index] || 0; const label = optionText(o, index); return <option key={o} value={o}>{price > 0 ? `${label} (+${toman(price)} تومان)` : label}</option> })}</select>; break
+          case 'radio': control = <div className="pf-choices" role="radiogroup" aria-labelledby={`${id}-l`}>{f.options.map((o, index) => <label key={o} className="pf-choice"><input type="radio" name={id} checked={value === o} onChange={() => set(f.id, o)} />{optionText(o, index)}{priceOf(o)}</label>)}</div>; break
+          case 'checkboxes': control = <div className="pf-choices" role="group" aria-labelledby={`${id}-l`}>{f.options.map((o, index) => { const list = (value as string[]) || []; return <label key={o} className="pf-choice"><input type="checkbox" checked={list.includes(o)} onChange={(e) => set(f.id, e.target.checked ? [...list, o] : list.filter((x) => x !== o))} />{optionText(o, index)}{priceOf(o)}</label> })}</div>; break
           case 'checkbox': control = <label className="pf-choice"><input type="checkbox" {...common} checked={value === true} onChange={(e) => set(f.id, e.target.checked)} />{f.placeholder || f.label}</label>; break
           case 'rating': {
             const top = Math.min(f.max || 5, 10)

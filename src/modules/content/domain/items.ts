@@ -38,7 +38,7 @@ export const ITEM_LABEL: Record<ItemType, { one: string; many: string; icon: str
 /** Item types members can rate, review and follow (products keep their own review system). */
 export const REVIEWABLE: readonly ItemType[] = ['software', 'game', 'title', 'album', 'track', 'business']
 /** Item types members can favorite. */
-export const FAVORITABLE: readonly ItemType[] = ['software', 'game', 'studio', 'title', 'person', 'album', 'track', 'artist', 'product', 'post', 'prompt']
+export const FAVORITABLE: readonly ItemType[] = ['software', 'game', 'studio', 'title', 'person', 'album', 'track', 'artist', 'product', 'post', 'business', 'prompt']
 /** Item types that can be compared side by side (only with the same type). */
 export const COMPARABLE: readonly ItemType[] = ['software', 'game', 'title', 'product']
 export const COMPARE_MAX = 4

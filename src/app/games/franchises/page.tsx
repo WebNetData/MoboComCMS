@@ -1,5 +1,6 @@
 import SectionName from '@/components/site/SectionName'
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { franchiseList } from '@/modules/games/server/portal'
@@ -9,13 +10,16 @@ import { FranchiseTiles } from '@/components/games/GameV2'
 import { toPublicPath } from '@/platform/routing/aliases'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'مجموعه‌های بازی', description: 'همهٔ نسخه‌های سری‌های محبوب بازی، به ترتیب انتشار.', alternates: { canonical: toPublicPath('/games/franchises') } }
+export function generateMetadata(): Metadata {
+  return { title: 'مجموعه‌های بازی', description: 'همهٔ نسخه‌های سری‌های محبوب بازی، به ترتیب انتشار.', alternates: { canonical: toPublicPath('/games/franchises') } }
+}
 
 export default async function FranchisesPage() {
   await requireModule('games')
   const items = await franchiseList()
   return (
     <MediaShell section="games">
+      <CollectionPageMarkup path="/games/franchises" name={'مجموعه‌های بازی'} />
       <div className="container gv-page">
         <header className="gv-page-head">
           <nav className="gx-crumbs" aria-label="مسیر صفحه"><Link href="/games"><SectionName id="games">بازی</SectionName></Link> › مجموعه‌ها</nav>

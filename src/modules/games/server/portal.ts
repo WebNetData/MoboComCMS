@@ -135,6 +135,14 @@ export async function topGames(input: { year?: string; platform?: string; by?: s
 
 // ------------------------------------------------------------------ franchises
 
+/** Uncapped cursor over franchises with at least one publicly visible game. */
+export function nextPublicFranchiseForMarkup(afterId: number) {
+  return db.gameFranchise.findFirst({
+    where: { id: { gt: afterId }, games: { some: live() } },
+    orderBy: { id: 'asc' }, select: { id: true, slug: true },
+  })
+}
+
 export async function franchiseList() {
   const rows = await db.gameFranchise.findMany({ include: { games: { where: live(), orderBy: { releaseDate: 'desc' }, take: 1, select: { cover: true, backdrop: true } }, _count: { select: { games: { where: live() } } } }, orderBy: { title: 'asc' } }).catch(() => [])
   return rows.filter((row) => row._count.games > 0).map((row) => ({ slug: row.slug, title: row.title, titleEn: row.titleEn, image: row.image || row.games[0]?.backdrop || row.games[0]?.cover || '', count: row._count.games }))

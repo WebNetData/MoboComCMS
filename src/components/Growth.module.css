@@ -138,6 +138,11 @@
   flex: 1 1 180px;
   min-inline-size: 0;
 }
+.coverageModules {
+  list-style: none;
+  padding: 0;
+  margin-block-end: 0;
+}
 .row small {
   display: block;
 }

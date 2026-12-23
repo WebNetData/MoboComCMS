@@ -1,9 +1,11 @@
 import { NextRequest } from 'next/server'
+import { isModuleEnabled } from '@/extensions/server/modules'
 import { err, ok } from '@/platform/http/response'
 import { requireContentScope, requirePerm } from '@/modules/identity/server/access'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { JsonBodyError, readJsonObject } from '@/platform/http/read-json'
+import { rateLimitHit } from '@/platform/http/rate-limit'
 import { hasPermission } from '@/modules/identity/rbac'
 import { DOCUMENT_VERSION } from '@/modules/editor/domain/document'
 import { checkDocument } from '@/modules/editor/domain/validate'
@@ -78,7 +80,18 @@ export async function POST_preview(req: NextRequest, context: Context) {
   try {
     if (!await blockEditorEnabled()) return err('ویرایشگر غیرفعال است', 404)
     await loadDocument(at.entity, at.id)
-    const body = await readJsonObject(req, 80_000), registry = await activeEditorRegistry(), actor = caller.admin
+    const body = await readJsonObject(req, 80_000), actor = caller.admin
+    if (body.action === 'journal-links') {
+      if (at.entity !== 'posts' || !await isModuleEnabled('journal')) return err('not found', 404)
+      const query = typeof body.query === 'string' ? body.query.trim() : ''
+      if (query.length < 2 || query.length > 100) return err('عبارت جست‌وجو باید بین ۲ تا ۱۰۰ نویسه باشد.', 422)
+      if (!rateLimitHit('editor:journal-links:' + actor.id, 40, 60_000).ok) return err('چند لحظه صبر کنید.', 429)
+      const { journalWritingLinks } = await import('@/modules/editor/server/journal-links')
+      const response = ok({ links: await journalWritingLinks(query, at.id) })
+      response.headers.set('Cache-Control', 'private, no-store')
+      return response
+    }
+    const registry = await activeEditorRegistry()
     const permissions = (permission: string) => actor.permissions === null || !actor.permissions?.length ? actor.roleId == null : hasPermission(actor.permissions, permission)
     if (body.action === 'items') {
       const definition = registry.get(String(body.type || ''))

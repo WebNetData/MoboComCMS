@@ -33,7 +33,8 @@ export function tomanOf(amountMinor: bigint, currency: string): bigint {
 // ------------------------------------------------------------------ customer club
 
 export type Tier = { id: string; name: string; minLifetime: number; multiplier: number; color: string; perks: string }
-export type ClubPrize = { id:string; name:string; points:number; toman:number; stock:number; purchases:number }
+type ClubPrizeBase = { id: string; name: string; points: number; toman: number; stock: number; purchases: number }
+export type ClubPrize = ClubPrizeBase & ({ reward?: undefined; validityDays?: undefined } | { reward: 'STORE' | 'MEMBERSHIP'; validityDays: number })
 
 export function clubPrizes(input:unknown): ClubPrize[] {
   if (!Array.isArray(input) || input.length>20) return []
@@ -41,12 +42,19 @@ export function clubPrizes(input:unknown): ClubPrize[] {
   return input.filter((p): p is ClubPrize => {
     if (!p || typeof p.id!=='string' || !/^[a-zA-Z0-9-]{8,64}$/.test(p.id) || ids.has(p.id)
       || typeof p.name!=='string' || !p.name.trim() || p.name.length>60
+      || (p.reward !== undefined && (p.reward !== 'STORE' && p.reward !== 'MEMBERSHIP'
+        || !Number.isSafeInteger(p.validityDays) || p.validityDays < 1 || p.validityDays > 365))
+      || (p.reward === undefined && p.validityDays !== undefined)
       || ![p.points,p.toman,p.stock,p.purchases].every(Number.isSafeInteger)
       || p.points<1 || p.points>100_000_000 || p.toman<1000 || p.toman>1_000_000_000
       || p.stock<1 || p.stock>100_000 || p.purchases<1 || p.purchases>1000) return false
     ids.add(p.id)
     return true
-  }).map(({id,name,points,toman,stock,purchases})=>({id,name:name.trim(),points,toman,stock,purchases}))
+  }).map(prize => {
+    const { id, name, points, toman, stock, purchases } = prize
+    const base = { id, name: name.trim(), points, toman, stock, purchases }
+    return prize.reward ? { ...base, reward: prize.reward, validityDays: prize.validityDays } : base
+  })
 }
 
 export type LoyaltySettings = {
@@ -68,9 +76,10 @@ export type LoyaltySettings = {
 
 export const DEFAULT_TIERS: Tier[] = [
   { id: 'bronze', name: 'برنزی', minLifetime: 0, multiplier: 1, color: '#b0793f', perks: 'امتیاز پایه برای هر خرید' },
-  { id: 'silver', name: 'نقره‌ای', minLifetime: 500, multiplier: 1.25, color: '#8f9bab', perks: '۲۵٪ امتیاز بیشتر' },
-  { id: 'gold', name: 'طلایی', minLifetime: 2000, multiplier: 1.5, color: '#d4a017', perks: '۵۰٪ امتیاز بیشتر و پشتیبانی ویژه' },
-  { id: 'diamond', name: 'الماس', minLifetime: 6000, multiplier: 2, color: '#5b8def', perks: 'امتیاز دوبرابر' },
+  { id: 'silver', name: 'نقره‌ای', minLifetime: 1_000, multiplier: 1.25, color: '#8f9bab', perks: '۲۵٪ امتیاز بیشتر' },
+  { id: 'gold', name: 'طلایی', minLifetime: 5_000, multiplier: 1.5, color: '#d4a017', perks: '۵۰٪ امتیاز بیشتر و پشتیبانی ویژه' },
+  { id: 'diamond', name: 'الماس', minLifetime: 15_000, multiplier: 2, color: '#5b8def', perks: 'امتیاز دوبرابر' },
+  { id: 'legendary', name: 'افسانه‌ای', minLifetime: 50_000, multiplier: 2, color: '#8059c9', perks: 'بالاترین سطح باشگاه با امتیاز دوبرابر' },
 ]
 
 export const DEFAULT_LOYALTY: LoyaltySettings = { enabled: false, earnPoints: 1, earnStepToman: 10_000, pointValueToman: 100, minRedeem: 100, signupBonus: 0, prizes: [], dailyBonus: 0, reviewBonus: 0, tiers: DEFAULT_TIERS, since: '' }

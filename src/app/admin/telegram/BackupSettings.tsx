@@ -91,8 +91,8 @@ export default function BackupSettings() {
 
 
   return (
-    <section className="card mt-4">
-      <h2 className="font-bold mb-3">{L('PostgreSQL backup and Telegram delivery', 'بکاپ PostgreSQL و ارسال به تلگرام')}</h2>
+    <section className="card mt-4" id="server-backups" aria-labelledby="server-backups-title">
+      <h2 id="server-backups-title" className="font-bold mb-3">{L('PostgreSQL backup and Telegram delivery', 'بکاپ PostgreSQL و ارسال به تلگرام')}</h2>
       <p className="muted mb-4">
         {L('Encrypted backups run every 2 hours with daily retention and automatic restore tests. Backups are sent only to the configured admin Telegram ID. Start the bot first to enable delivery. You can run backups and restores here.', 'بکاپ رمزگذاری‌شده هر ۲ ساعت با نگهداری روزانه و آزمون بازیابی خودکار. فایل بکاپ فقط به شناسه عددی تلگرام همین ادمین ارسال می‌شود؛ ابتدا در ربات Start بزنید تا ارسال ممکن شود. بکاپ دستی و بازیابی را هم از همین کارت می‌توانید انجام دهید.')}
       </p>

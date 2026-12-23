@@ -2,7 +2,7 @@
 
 import { DashboardDesignProvider } from './design-parts'
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import VpnHome from './VpnHome'
 import { BASE_CURRENCY, formatCurrency } from '@/shared/money/client'
@@ -13,12 +13,15 @@ import { useMemberLibraryRevision } from '@/components/engage/MemberLibrarySync'
 import PersonalShortcuts from './PersonalShortcuts'
 import CommandOverview from './command-overview'
 import { useAccountCommandTheme } from './use-account-command-theme'
+import type { DashboardLayout } from '@/modules/account/domain/dashboard-layout'
+import ClassicDashboardLayout from './ClassicDashboardLayout'
 
 // Account home: profile banner with completeness, quick actions, 12-week
 // activity, orders & wallet, inbox, community, games and favorites — each
 // widget only when its module is on.
 
 export type AccountOverview = {
+  dashboardLayout?: DashboardLayout
   modules: Record<'store' | 'paywall' | 'community' | 'games' | 'forum' | 'membership' | 'reviews' | 'vpn', boolean>
   user: { name: string; email: string; joinedAt: string; avatarColor: string }
   profile: { username: string; avatar: string; cover: string; headline: string; verified: boolean; followers: number; following: number; posts: number; percent: number; missing: { key: string; label: string; href: string }[] }
@@ -61,19 +64,44 @@ function Avatar({ src, name, color, size = 40 }: { src: string; name: string; co
   return src ? <img className="ud-avatar" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} /> : <span className="ud-avatar" style={{ width: size, height: size, background: color, fontSize: size * 0.42 }} aria-hidden="true">{name.slice(0, 1)}</span>
 }
 
+async function loadOverview(signal: AbortSignal): Promise<AccountOverview> {
+  const response = await fetch('/api/my/overview', { cache: 'no-store', signal })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    throw new Error(error?.error || 'بارگذاری انجام نشد')
+  }
+  return response.json()
+}
+
 export default function DashboardHome({ children }: { children?: ReactNode }) {
   const revision = useMemberLibraryRevision()
   const [data, setData] = useState<AccountOverview | null>(null)
   const command = useAccountCommandTheme()
   const [error, setError] = useState('')
+  const layoutChanges = useRef(0)
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/my/overview', { cache: 'no-store', signal: controller.signal }).then(async (r) => { const body = await r.json().catch(() => null); if (controller.signal.aborted) return; if (r.ok) { setData(body); setError('') } else setError(body?.error || 'بارگذاری انجام نشد') }).catch(() => { if (!controller.signal.aborted) setError('ارتباط برقرار نشد') })
+    const layoutAtStart = layoutChanges.current
+    loadOverview(controller.signal).then(body => {
+      if (controller.signal.aborted) return
+      const preserveLayout = layoutAtStart !== layoutChanges.current
+      setData(current => preserveLayout && current?.dashboardLayout
+        && current.dashboardLayout.memberId === body.dashboardLayout?.memberId
+        ? { ...body, dashboardLayout: current.dashboardLayout } : body)
+      setError('')
+    }).catch(error => {
+      if (!controller.signal.aborted) setError(error instanceof TypeError ? 'ارتباط برقرار نشد' : error.message || 'بارگذاری انجام نشد')
+    })
     return () => controller.abort()
   }, [revision])
   if (error) return <div className="card" role="alert"><p className="error-text">{error}</p></div>
   if (!data) return <div className="ud" aria-busy="true"><div className="ud-skeleton is-hero" /><div className="ud-cols"><div className="ud-skeleton" /><div className="ud-skeleton" /></div></div>
-  if (command && !children) return <CommandOverview data={data} />
+  const updateLayout = (layout: DashboardLayout) => {
+    layoutChanges.current++
+    setData(current => current?.dashboardLayout?.memberId === layout.memberId
+      ? { ...current, dashboardLayout: layout } : current)
+  }
+  if (command && !children) return <CommandOverview data={data} onLayout={updateLayout} />
   const { profile: p, modules: m } = data
   const money = (n: number, currency: string) => formatCurrency(n, currency, 'fa-IR')
   const quick = [
@@ -168,5 +196,8 @@ export default function DashboardHome({ children }: { children?: ReactNode }) {
       </div>
     </div>}
   </div>
-  return children ? <DashboardDesignProvider original={original}><div className="ud" dir="rtl">{children}</div></DashboardDesignProvider> : original
+  if (children) return <DashboardDesignProvider original={original}><div className="ud" dir="rtl">{children}</div></DashboardDesignProvider>
+  return data.dashboardLayout
+    ? <ClassicDashboardLayout original={original} layout={data.dashboardLayout} onLayout={updateLayout} />
+    : original
 }

@@ -99,6 +99,13 @@
         "permissions": ["hosting.manage"]
       },
       {
+        "href": "/admin/hosting/incidents",
+        "label": "اطلاعیه‌های عمومی ابر",
+        "labelEn": "Public Cloud notices",
+        "icon": "shield",
+        "permissions": ["hosting.manage"]
+      },
+      {
         "href": "/admin/hosting/services",
         "label": "سرویس‌های مشتریان",
         "labelEn": "Customer services",

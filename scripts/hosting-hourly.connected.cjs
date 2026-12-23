@@ -6,6 +6,15 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), crypto = require('node:crypto')
 const ts = require('typescript-api'), { PrismaClient } = require('@prisma/client')
 const db = new PrismaClient(), prefix = `hosthr-${Date.now()}`, fault = process.env.HOSTING_FAULT || '', cache = new Map()
+let failedHistory
+const appDb = db.$extends({
+  query: { hostingAction: { create({ args, query }) {
+    if (failedHistory?.serviceId === args.data.serviceId && failedHistory.kind === args.data.kind) {
+      throw new Error('synthetic hourly history write failure')
+    }
+    return query(args)
+  } } },
+})
 const owned = { users: [], products: [] }
 process.env.PANEL_CREDENTIAL_KEY = crypto.randomBytes(32).toString('hex')
 const HOUR = 3_600_000, DAY = 24 * HOUR
@@ -20,7 +29,7 @@ function load(file) {
   }
   const mod = { exports: {} }; cache.set(file, mod)
   const req = (name) => {
-    if (name === '@/platform/database/prisma') return { db }
+    if (name === '@/platform/database/prisma') return { db: appDb }
     if (name === '@/extensions/server/runtime') return { emitExtensionEvent: async () => {} }
     if (name === '@/modules/mail/server/mailer') return { sendMail: async () => ({ ok: true, messageId: 'test' }) }
     if (name === '@/modules/automation/server/engine') return { emitAutomation: async () => {} }
@@ -110,8 +119,22 @@ async function main() {
   await setBalance(ali, 1_500n)
   const t1 = new Date(later.getTime() + HOUR)
   await m.runHostingMetering(t1)
-  assert.ok(await db.userNotification.findFirst({ where: { userId: ali.id, dedupeKey: { contains: 'low-credit:3:' } } }), 'warned before it runs out')
+  await m.runHostingMetering(t1)
+  const lowCredit = await db.userNotification.findMany({ where: { userId: ali.id, dedupeKey: { startsWith: `hosting:${svc.id}:low-credit:3:` } } })
+  assert.equal(lowCredit.length, 1, 'warned once before credit runs out')
+  const [creditNotice] = lowCredit
+  assert.equal(creditNotice.dedupeKey, `hosting:${svc.id}:low-credit:3:${t1.toISOString().slice(0, 10)}`)
+  assert.equal(creditNotice.kind, 'HOSTING')
+  assert.equal(creditNotice.href, `/dashboard/services/${svc.id}`)
+  assert.equal(creditNotice.titleFa, 'موجودی کیف پول کمتر از ۳ ساعت است')
+  assert.equal(creditNotice.bodyFa, 'با مصرف فعلی سرویس‌های ساعتی، موجودی حدود ۰ ساعت کافی است. برای جلوگیری از توقف، کیف پول را شارژ کنید.')
+  assert.equal(creditNotice.titleEn, 'Your wallet balance will last less than 3 hours')
+  assert.equal(creditNotice.bodyEn, 'At your current hourly service usage, your wallet balance will last about 0 hours. Top up your wallet to avoid an interruption.')
   const t2 = new Date(t1.getTime() + 3 * HOUR)
+  failedHistory = { serviceId: svc.id, kind: 'SUSPEND' }
+  assert.equal((await m.runHostingMetering(t2)).failed, 1)
+  assert.equal((await get(svc.id)).status, 'ACTIVE', 'history failure rolls back the suspension')
+  failedHistory = undefined
   await m.runHostingMetering(t2)
   svc = await get(svc.id)
   assert.equal(svc.status, 'SUSPENDED')
@@ -122,7 +145,12 @@ async function main() {
   // ---- A top-up brings it back; the suspended hours are not charged.
   await setBalance(ali, 50_000n)
   const t3 = new Date(t2.getTime() + 10 * HOUR)
-  await m.runHostingMetering(t3)
+  failedHistory = { serviceId: svc.id, kind: 'UNSUSPEND' }
+  assert.equal((await m.runHostingMetering(t3)).failed, 1)
+  assert.equal((await get(svc.id)).status, 'SUSPENDED', 'history failure rolls back the resumed status')
+  failedHistory = undefined
+  await Promise.all([m.runHostingMetering(t3), m.runHostingMetering(t3)])
+  assert.equal(await db.hostingAction.count({ where: { serviceId: svc.id, kind: 'UNSUSPEND' } }), 1)
   svc = await get(svc.id)
   assert.equal(svc.status, 'ACTIVE')
   assert.equal(svc.chargedUntil.getTime(), floorHour(t3).getTime())
@@ -132,8 +160,19 @@ async function main() {
   await assert.rejects(m.terminateHourlyByCustomer(ali.id, svc.id, 'wrong', t3), /بنویسید/)
   await assert.rejects(m.terminateHourlyByCustomer(poor.id, svc.id, 'node-1', t3), /پیدا نشد/)
   const before = await balance(ali)
-  await m.terminateHourlyByCustomer(ali.id, svc.id, ' NODE-1 ', new Date(floorHour(t3).getTime() + 20 * 60_000))
+  const terminationTime = new Date(floorHour(t3).getTime() + 20 * 60_000)
+  const customerPending = await db.hostingAction.create({ data: {
+    serviceId: svc.id, kind: 'UPGRADE', actor: 'CUSTOMER', actorId: ali.id, status: 'WAITING',
+  } })
+  failedHistory = { serviceId: svc.id, kind: 'TERMINATE' }
+  await assert.rejects(m.terminateHourlyByCustomer(ali.id, svc.id, ' NODE-1 ', terminationTime), /synthetic hourly history write failure/)
+  assert.equal((await get(svc.id)).status, 'ACTIVE', 'history failure rolls back customer termination')
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: customerPending.id } })).status, 'WAITING')
+  failedHistory = undefined
+  await m.terminateHourlyByCustomer(ali.id, svc.id, ' NODE-1 ', terminationTime)
+  assert.equal(await db.hostingAction.count({ where: { serviceId: svc.id, kind: 'TERMINATE', actorId: ali.id } }), 1)
   assert.equal((await get(svc.id)).status, 'TERMINATED')
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: customerPending.id } })).status, 'FAILED')
   assert.equal(await balance(ali), before - 1_000n, 'the hour in progress is charged in full')
   const final = (await charges(svc.id)).length
   await m.runHostingMetering(new Date(t3.getTime() + 5 * HOUR))
@@ -147,8 +186,18 @@ async function main() {
   await m.runHostingMetering(t3)
   assert.equal((await get(second.serviceId)).status, 'SUSPENDED')
   await db.hostingService.update({ where: { id: second.serviceId }, data: { suspendedAt: new Date(t3.getTime() - 15 * DAY) } })
-  await m.runHostingMetering(t3)
+  const automaticPending = await db.hostingAction.create({ data: {
+    serviceId: second.serviceId, kind: 'TRAFFIC', actor: 'CUSTOMER', actorId: ali.id, status: 'WAITING',
+  } })
+  failedHistory = { serviceId: second.serviceId, kind: 'TERMINATE' }
+  assert.equal((await m.runHostingMetering(t3)).failed, 1)
+  assert.equal((await get(second.serviceId)).status, 'SUSPENDED', 'history failure rolls back automatic termination')
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: automaticPending.id } })).status, 'WAITING')
+  failedHistory = undefined
+  await Promise.all([m.runHostingMetering(t3), m.runHostingMetering(t3)])
+  assert.equal(await db.hostingAction.count({ where: { serviceId: second.serviceId, kind: 'TERMINATE', actor: 'SYSTEM' } }), 1)
   assert.equal((await get(second.serviceId)).status, 'TERMINATED')
+  assert.equal((await db.hostingAction.findUniqueOrThrow({ where: { id: automaticPending.id } })).status, 'FAILED')
   const fixed = await db.hostingService.create({ data: { userId: ali.id, productId: product.id, cycle: 'MONTH', priceMinor: 600_000n, label: 'fixed' } })
   await assert.rejects(m.terminateHourlyByCustomer(ali.id, fixed.id, 'fixed'), /تمدید نکردن/)
 

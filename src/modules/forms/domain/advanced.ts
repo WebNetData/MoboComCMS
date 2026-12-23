@@ -16,11 +16,17 @@ export const MERGE_TAGS: [tag: string, meaning: string][] = [
   ['{field:شناسه}', 'پاسخ یک فیلد'], ['{all_fields}', 'همهٔ پاسخ‌ها، هر کدام در یک خط'], ['{form_title}', 'عنوان فرم'], ['{entry_id}', 'شمارهٔ پاسخ'],
   ['{total}', 'جمع قابل پرداخت'], ['{score}', 'امتیاز آزمون'], ['{user}', 'نام کاربر واردشده'], ['{date}', 'تاریخ امروز'],
 ]
+const mergeTagPattern = /\{(field:([a-z][a-z0-9_]{0,50})|all_fields|form_title|entry_id|total|score|user|date)\}/g
+export const formMergeTags = (template: string) => template.match(mergeTagPattern) ?? []
+
+export function confirmationTemplateMatches(source: string, translated: string) {
+  return formMergeTags(source).sort().join(' ') === formMergeTags(translated).sort().join(' ')
+}
 
 /** Replaces `{tag}`s in a message. An unknown tag, or a field with no answer, becomes empty — never the raw tag. */
 export function mergeTags(template: string, context: MergeContext): string {
   const line = (answer: StoredAnswer) => `${answer.label}: ${answer.type === 'file' || answer.type === 'signature' ? (Array.isArray(answer.value) && answer.value.length ? 'پیوست شد' : '—') : answerText(answer.value) || '—'}`
-  return String(template || '').replace(/\{(field:([a-z][a-z0-9_]{0,50})|all_fields|form_title|entry_id|total|score|user|date)\}/g, (_match, tag: string, fieldId: string) => {
+  return String(template || '').replace(mergeTagPattern, (_match, tag: string, fieldId: string) => {
     if (fieldId) { const answer = context.answers.find((item) => item.id === fieldId); return answer && answer.type !== 'file' && answer.type !== 'signature' ? answerText(answer.value) : '' }
     switch (tag) {
       case 'all_fields': return context.answers.map(line).join('\n')
@@ -36,9 +42,12 @@ export function mergeTags(template: string, context: MergeContext): string {
 }
 
 /** What the sender is shown: the first confirmation whose conditions hold, else the form's own message and address. */
-export function pickConfirmation(settings: Pick<FormSettings, 'confirmations' | 'redirectUrl'>, successText: string, values: Values): Pick<FormConfirmation, 'message' | 'redirectUrl'> {
+export function pickConfirmation(settings: Pick<FormSettings, 'confirmations' | 'redirectUrl'>, successText: string, values: Values,
+  translate?: (template: string, match?: FormConfirmation) => string): Pick<FormConfirmation, 'message' | 'redirectUrl'> {
   const match = settings.confirmations.find((item) => holds(item.when, item.logic, values))
-  return match ? { message: match.message || successText, redirectUrl: match.redirectUrl } : { message: successText, redirectUrl: settings.redirectUrl }
+  const template = match?.message || successText
+  return { message: translate ? translate(template, match?.message ? match : undefined) : template,
+    redirectUrl: match ? match.redirectUrl : settings.redirectUrl }
 }
 
 export const dueNotifications = (settings: Pick<FormSettings, 'notifications'>, values: Values): FormNotification[] => settings.notifications.filter((item) => holds(item.when, item.logic, values))

@@ -18,7 +18,7 @@ import { sectionLoginPath, sectionOfApi } from '@/modules/account/domain/section
 import { translationRequestScope, TRANSLATION_SCOPE_HEADER } from '@/i18n/translation'
 import { englishInterfacePath } from '@/i18n/site-navigation'
 import { isRecoveryLogin, RECOVERY_LOGIN_HEADER } from '@/modules/identity/domain/recovery-login'
-import { isStudioPreviewRequest, STUDIO_PREVIEW_HEADER } from '@/modules/site/domain/studio-preview'
+import { isStudioPreviewRequest, studioThemePreviewId, STUDIO_PREVIEW_HEADER, STUDIO_THEME_HEADER } from '@/modules/site/domain/studio-preview'
 
 const REQUEST_ID = /^[A-Za-z0-9._:-]{8,128}$/
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -83,6 +83,7 @@ export async function proxy(req: NextRequest) {
   headers.delete(PUBLICATION_LOCALE_HEADER)
   headers.delete(RECOVERY_LOGIN_HEADER)
   headers.delete(STUDIO_PREVIEW_HEADER)
+  headers.delete(STUDIO_THEME_HEADER)
   const studioPreview = isStudioPreviewRequest(req.method, req.nextUrl.searchParams, req.headers, req.headers.get('host') || req.nextUrl.host)
   if (studioPreview) headers.set(STUDIO_PREVIEW_HEADER, '1')
   const recoveryLogin = isRecoveryLogin(req.method, req.nextUrl.pathname, req.nextUrl.searchParams)
@@ -104,6 +105,19 @@ export async function proxy(req: NextRequest) {
     headers.set('x-nonce', nonce)
     headers.set('content-security-policy', contentSecurityPolicy({ path: req.nextUrl.pathname, nonce, production: process.env.NODE_ENV === 'production' }))
   } else headers.delete('content-security-policy')
+
+  if (studioPreview && req.nextUrl.pathname === '/' && req.nextUrl.searchParams.has('theme')) {
+    const themeId = studioThemePreviewId(req.nextUrl.searchParams)
+    const { requirePerm } = await import('@/modules/identity/server/access')
+    if (!themeId || !await requirePerm(req, 'settings.manage').catch(() => null)) {
+      const denied = new NextResponse(null, { status: themeId ? 403 : 400, headers: {
+        'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow', 'x-request-id': requestId,
+      } })
+      applySecurityHeaders(req, denied, nonce)
+      return denied
+    }
+    headers.set(STUDIO_THEME_HEADER, themeId)
+  }
 
   // Before the first install every page leads to the web installer (never on a working site).
   const setup = await installGate(req, headers).catch(() => null)

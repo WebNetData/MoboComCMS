@@ -7,7 +7,7 @@ const { runPackageBuild, checkDependencyImage, assertRetainedArtifact } = requir
 const { pinnedGit, validDestination, privateFile, readStdinJson } = require('./package-host-input.cjs')
 
 const NODE_ROOT = path.resolve(__dirname, '../..')
-const TOOLS = ['materialize-package.cjs', 'validate.cjs', 'seal.cjs']
+const TOOLS = ['materialize-package.cjs', 'validate.cjs', 'package-runtime-trial.cjs', 'seal.cjs']
 const digest = value => createHash('sha256').update(value).digest('hex')
 const imageId = /^sha256:[a-f0-9]{64}$/
 
@@ -74,7 +74,7 @@ async function main() {
     const report = JSON.stringify({
       receipt, ...claims, artifactVolume: result.artifactVolume, run, sourceArchive: result.sourceArchive,
       packageFingerprint: input.fingerprint, dependencyImage: config.dependencyImage, postgresImage: config.postgresImage,
-      tools: paths.toolDigests,
+      tools: paths.toolDigests, runtimeTrial: result.runtimeTrial,
     }) + '\n'
     await fs.writeFile(path.join(path.dirname(file), `${run}-receipt.json`), report, { mode: 0o600, flag: 'wx' })
     process.stdout.write(report)
@@ -85,7 +85,7 @@ async function main() {
 }
 
 main().catch(error => {
-  const known = typeof error.message === 'string' && /^(?:Use an owner-only|Invalid pinned|Package build issuer|Package input exceeds|The pinned|Dependency image lock|Another isolated build|Isolated checks or build failed|No sealed|Pass the trusted|The scratch path|Package build resources)/.test(error.message)
+  const known = typeof error.message === 'string' && /^(?:Use an owner-only|Invalid pinned|Package build issuer|Package input exceeds|The pinned|Dependency image lock|Another isolated build|Isolated checks or build failed|Package runtime trial failed|No sealed|Pass the trusted|The scratch path|Package build resources)/.test(error.message)
   console.error(known ? error.message : 'Package build stopped before issuing a receipt.')
   process.exitCode = 1
 })

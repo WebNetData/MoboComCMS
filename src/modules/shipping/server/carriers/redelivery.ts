@@ -1,6 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { requirePerm } from '@/modules/identity/server/access'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { shipmentNotice } from '@/modules/notifications/domain/shipment-notice-copy'
 import { FAILED_ATTEMPT, parseRedelivery, REDELIVERY_EVENTS, RETRY_PLANNED, validRetryDay } from '@/modules/shipping/domain/redelivery'
 import { ShippingError } from '@/modules/shipping/domain/shipping'
 import { tehranDay } from '@/shared/time/day'
@@ -54,9 +55,10 @@ export async function recordRedelivery(shipmentId: number, parcelId: number, inp
     await auditShipment(tx, audit, command.status === FAILED_ATTEMPT ? 'parcel.attempt' : 'parcel.reschedule', shipmentId, { parcelId, eventId: event.id })
     if (order.userId !== null) await createInboxEvent({
       userId: order.userId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipment:attempt:${event.id}`,
-      titleEn: 'Package delivery update',
-      titleFa: command.status === FAILED_ATTEMPT ? 'تحویل یکی از بسته‌ها ناموفق بود' : 'زمان برآورد مراجعهٔ دوباره ثبت شد',
-      bodyFa: 'جزئیات را در بخش پیگیری بسته‌های سفارش ببینید.',
+      titleEn: command.status === FAILED_ATTEMPT ? 'Package delivery attempt failed' : 'Estimated redelivery date recorded',
+      titleFa: command.status === FAILED_ATTEMPT ? shipmentNotice.failed[0] : shipmentNotice.redelivery[0],
+      bodyFa: shipmentNotice.failed[1],
+      bodyEn: 'See the package tracking section of your order for details.',
       href: `/dashboard/orders/${parent.orderId}`, channels: [],
     }, tx)
   })

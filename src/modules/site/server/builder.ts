@@ -127,6 +127,44 @@ export function builderSnapshot(doc: BuilderDoc | null): Snapshot | null {
   return { configurationDocument: JSON.stringify(doc), mode: doc.mode, sections: doc.sections.length, widgets, advancedCode: docUsesScripts(doc) }
 }
 
+/** Bare component IDs in saved designs cannot establish which package authored them. */
+export async function referencedBuilderComponentIds(reader: Pick<Prisma.TransactionClient, 'setting' | 'contentRevision'>, ids: ReadonlySet<string>) {
+  const found = new Set<string>()
+  if (!ids.size) return found
+  const contains = [...ids].map(id => ({ contains: id }))
+  const [settings, revisions] = await Promise.all([
+    reader.setting.findMany({
+      where: { key: { startsWith: builderKey('') }, OR: contains.map(value => ({ value })) },
+      select: { key: true, value: true },
+    }),
+    reader.contentRevision.findMany({
+      where: { entityType: { startsWith: builderHistoryType('') }, OR: contains.map(snapshot => ({ snapshot })) },
+      select: { snapshot: true },
+    }),
+  ])
+  const collect = (source: unknown) => {
+    const doc = parseBuilderDoc(source)
+    for (const section of doc.sections) for (const column of section.columns) for (const widget of column.widgets) {
+      if (widget.type === 'component' && ids.has(widget.props.componentId)) found.add(widget.props.componentId)
+    }
+  }
+  for (const { key, value } of settings) {
+    if (key === USER_TEMPLATES_KEY) {
+      const templates: unknown = JSON.parse(value)
+      if (!Array.isArray(templates)) throw new Error('Invalid stored builder templates')
+      for (const entry of templates) if (entry?.doc) collect(entry.doc)
+      continue
+    }
+    const prefix = key.startsWith(draftKey('')) ? draftKey('') : builderKey('')
+    if (BUILDER_PAGE_ID.test(key.slice(prefix.length))) collect(JSON.parse(value))
+  }
+  for (const { snapshot } of revisions) {
+    const stored: Snapshot = JSON.parse(snapshot)
+    if (typeof stored.configurationDocument === 'string') collect(JSON.parse(stored.configurationDocument))
+  }
+  return found
+}
+
 /** Saves the live document and keeps it as the next version in the same transaction (a save that changes nothing adds none). */
 export async function saveBuilderDoc(pageId: string, doc: BuilderDoc, actor: Actor = null, client?: Prisma.TransactionClient, expectedRevision?: string, commit?: (tx: Prisma.TransactionClient) => Promise<void>): Promise<string> {
   const key = builderKey(pageId)

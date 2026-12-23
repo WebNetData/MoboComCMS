@@ -104,7 +104,7 @@ a.cl-card:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--bor
 .cl-device-caption { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 
 /* Sections */
-.cl-section { padding-block: 64px; }
+.cl-section { padding-block: calc(64px * var(--site-section-spacing, 1)); }
 .cl-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
 .cl-heading > div { display: grid; gap: 10px; max-width: 640px; }
 .cl-heading h2, .cl-cta h2 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.25; letter-spacing: -.03em; font-weight: 780; }
@@ -173,7 +173,7 @@ a.cl-card:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--bor
   .cl-actions .cl-btn { flex: 1 1 100%; }
   .cl-stats { gap: 24px; width: 100%; justify-content: space-between; }
   .cl-stats dd { font-size: 22px; }
-  .cl-section { padding-block: 44px; }
+  .cl-section { padding-block: calc(44px * var(--site-section-spacing, 1)); }
   .cl-heading { flex-direction: column; align-items: flex-start; }
   .cl-grid-3 { grid-template-columns: 1fr; }
   .cl-cta { flex-direction: column; align-items: stretch; padding: 28px 22px; }

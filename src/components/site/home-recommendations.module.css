@@ -1,0 +1,54 @@
+.shelf {
+  width: min(calc(100% - 2rem), var(--site-max, 76rem));
+  margin: 1.5rem auto 2rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-400);
+  background: var(--card);
+  color: var(--text);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.header a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2rem;
+}
+
+.items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items a {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-200);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.items a:hover {
+  background: var(--card-hover);
+  text-decoration: underline;
+}

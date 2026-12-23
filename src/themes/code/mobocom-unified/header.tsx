@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePathname } from '@/platform/routing/navigation'
 import {
   Link, localizeMenu, ThemeIcon, ThemeLangControls, ThemeNavigationBranch, ThemePluginOutlet, ThemeSiteSearch,
-  useThemeI18n, useThemeModuleEnabled, useThemeSession, useThemeSite, type PublicMenuLink,
+  useThemeI18n, useThemeMenuLocale, useThemeModuleEnabled, useThemeSession, useThemeSite, type PublicMenuLink,
 } from '@/themes/sdk/client'
 import type { ThemeHeaderProps } from '@/themes/types'
 import Brand from './brand'
@@ -13,6 +13,7 @@ const primary = new Set(['/', '/products', '/cloud', '/blog', '/music', '/cinema
 export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProps) {
   const site = useThemeSite()
   const { locale } = useThemeI18n()
+  const menuLocale = useThemeMenuLocale(locale)
   const { data: session } = useThemeSession()
   const path = usePathname()
   const drawer = useRef<HTMLDialogElement>(null)
@@ -23,7 +24,7 @@ export default function Header({ theme, navPages, breadcrumbs }: ThemeHeaderProp
   const close = () => drawer.current?.close()
   useEffect(() => { setReady(true) }, [])
   const links: PublicMenuLink[] = [
-    ...localizeMenu(site.navigation, locale),
+    ...localizeMenu(site.navigation, menuLocale),
     ...(navPages || []).map(page => ({ href: `/p/${page.slug}`, label: fa ? page.title : page.titleEn || page.title })),
   ]
   const rest = links.filter(link => !primary.has(link.href))

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import StatusBadge from '@/components/StatusBadge'
 import { useI18n } from '@/i18n/LocaleProvider'
@@ -9,12 +9,17 @@ import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import Icon from '@/components/site/Icon'
 import AdminPromptOverview from '@/components/prompts/AdminPromptOverview'
 import DailyWorkdesk from '@/components/admin/DailyWorkdesk'
+import DashboardWidgets from '@/components/admin/DashboardWidgets'
+import DashboardOperationsHealth from '@/components/admin/DashboardOperationsHealth'
+import DashboardPerformance from '@/components/admin/analytics/DashboardPerformance'
+import DashboardFinance from '@/components/admin/DashboardFinance'
 import { useControlNavigation } from '@/components/admin/navigation/ControlNavigation'
 import { controlAreas } from '@/components/admin/navigation/groups'
 
 export default function AdminDashboard() {
   const { t, locale } = useI18n()
   const vpnOn = useModuleEnabled('vpn')
+  const promptsOn = useModuleEnabled('prompt-master')
   const isFa = locale === 'fa'
   const [data, setData] = useState<any>(null)
   const [fin, setFin] = useState<any>(null)
@@ -24,6 +29,11 @@ export default function AdminDashboard() {
   const [limited, setLimited] = useState(false)
   const { groups } = useControlNavigation()
   const canGo = (href: string) => groups.some(group => group.items.some(item => item.href === href))
+  const financeAccess = {
+    sales: canGo('/admin/finance'),
+    payments: canGo('/admin/mobocom-pay/payments'),
+    settlements: canGo('/admin/mobocom-pay/settlements'),
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -44,7 +54,7 @@ export default function AdminDashboard() {
     return () => controller.abort()
   }, [reload])
 
-  const shell = (overview: ReactNode) => <div className="ao-rise">
+  const shell = (widgets: ComponentProps<typeof DashboardWidgets>['widgets'], status?: ReactNode) => <div className="ao-rise">
     <header className="ao-hero">
       <div>
         <h1>{t.dashboard}</h1>
@@ -57,8 +67,15 @@ export default function AdminDashboard() {
         {canGo('/admin/invoices') && <Link href="/admin/invoices" className="btn btn-primary">{t.addInvoice}</Link>}
       </div>}
     </header>
-    <DailyWorkdesk />
-    {overview}
+    <DashboardWidgets fa={isFa} widgets={{
+      workdesk: <DailyWorkdesk />,
+      ...(canGo('/admin/monitoring') ? { health: <DashboardOperationsHealth fa={isFa} /> } : {}),
+      ...(canGo('/admin/analytics') ? { performance: <DashboardPerformance fa={isFa} /> } : {}),
+      ...(financeAccess.sales || financeAccess.payments || financeAccess.settlements
+        ? { financeLive: <DashboardFinance fa={isFa} access={financeAccess} /> } : {}),
+      ...widgets,
+    }} />
+    {status}
   </div>
 
   const money = (n: number, currency = fin?.currency || BASE_CURRENCY) => formatCurrency(n, currency, isFa ? 'fa-IR' : 'en-US')
@@ -69,7 +86,7 @@ export default function AdminDashboard() {
   const monthName = (bucket: string) => new Intl.DateTimeFormat(isFa ? 'fa-IR-u-ca-gregory' : 'en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(`${bucket}-15T00:00:00Z`))
 
   if (failed) {
-    return shell(
+    return shell({},
       <div className="card admin-load-error">
         <p>{isFa ? 'خطا در دریافت آمار داشبورد.' : 'Failed to load dashboard stats.'}</p>
         <button type="button" className="btn btn-primary" onClick={() => { setFailed(false); setReload(value => value + 1) }}>
@@ -93,12 +110,10 @@ export default function AdminDashboard() {
     </article>)}</div>
   </section>
 
-  if (limited) return shell(<>
-    {areaMap}
-    <AdminPromptOverview />
-  </>)
+  const prompts = promptsOn ? <AdminPromptOverview /> : null
+  if (limited) return shell({ areas: areaMap, prompts })
 
-  if (!data) return shell(<p className="muted" role="status">{t.loading}</p>)
+  if (!data) return shell({}, <p className="muted" role="status">{t.loading}</p>)
 
   const s = data.stats
   const unpaid = fin ? fin.summary.unpaidAmount : 0
@@ -121,9 +136,8 @@ export default function AdminDashboard() {
 
   const maxMonth = fin ? Math.max(1, ...fin.byMonth.map((m: any) => Math.max(m.revenue, m.expenses))) : 1
 
-  return shell(
-    <>
-      <section className="card admin-attention mb-8" aria-label={isFa ? 'نیازمند توجه' : 'Needs attention'}>
+  return shell({
+    attention: <section className="card admin-attention mb-8" aria-label={isFa ? 'نیازمند توجه' : 'Needs attention'}>
         <div className="admin-attention-head">
           <h2 className="font-bold">{isFa ? 'نیازمند توجه' : 'Needs attention'}</h2>
           <span className="muted text-xs">
@@ -148,9 +162,8 @@ export default function AdminDashboard() {
             ))}
           </div>
         )}
-      </section>
-
-      <div className="grid-3 mb-8 ao-kpis">
+      </section>,
+    summary: <div className="grid-3 mb-8 ao-kpis">
         {cards.map(([label, value, icon, cls]) => (
           <div key={label} className={`card kpi ${cls}`}>
             <div className="kpi-icon"><Icon name={icon} size={21} /></div>
@@ -160,9 +173,8 @@ export default function AdminDashboard() {
             </div>
           </div>
         ))}
-      </div>
-
-      <div
+      </div>,
+    activity: <div
         className="grid mb-6 ao-split"
         style={{ gridTemplateColumns: fin ? 'minmax(0,1.6fr) minmax(0,1fr)' : 'minmax(0,1fr)', gap: '1rem' }}
       >
@@ -222,13 +234,10 @@ export default function AdminDashboard() {
             ))}
           </div>
         </div>
-      </div>
-
-      {areaMap}
-
-      <AdminPromptOverview />
-
-      <div className="card overflow-x-auto">
+      </div>,
+    areas: areaMap,
+    prompts,
+    orders: <div className="card overflow-x-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-bold">{t.recentOrders}</h3>
           <Link href="/admin/orders" className="muted text-xs">{t.viewAll} →</Link>
@@ -257,7 +266,6 @@ export default function AdminDashboard() {
             ))}
           </tbody>
         </table>
-      </div>
-    </>
-  )
+      </div>,
+  })
 }

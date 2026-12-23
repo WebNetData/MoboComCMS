@@ -24,9 +24,11 @@ export function localizedPath(locale: TranslationLocale, kind: TranslationKind, 
 export function localizedRequest(path: string) {
   const [, locale, section, ...rest] = path.split('/')
   if (!isTranslationLocale(locale)) return null
+  if (section === 'sitemap.xml' && rest.length === 0) return { locale, guardPath: '/' }
   const guardPath = !section && rest.length === 0 ? '/'
     : section === 'catalog' && rest.length===2 && /^[a-z]+$/.test(rest[0]) && /^[1-9]\d{0,9}$/.test(rest[1]) ? '/'
     : section === 'blog' && rest.length < 2 ? '/blog'
+    : section === 'forms' && rest.length === 1 && /^[a-z0-9-]{1,100}$/.test(rest[0]) ? '/forms'
     : section === 'p' && rest.length === 1 && rest[0] ? '/p' : null
   if (guardPath) return {
     locale, guardPath,

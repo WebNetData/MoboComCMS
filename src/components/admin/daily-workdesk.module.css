@@ -37,6 +37,23 @@
   cursor: wait;
 }
 
+.immediate {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: clamp(10px, 1.7vw, 16px);
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-400, 16px);
+  background: var(--card);
+}
+
+.immediate :is(h3, p) { margin: 0; }
+.immediateRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.immediateRow strong { margin-inline-end: auto; overflow-wrap: anywhere; }
+.priority, .critical { font-size: .8rem; font-weight: 650; }
+.priority { color: var(--admin-muted-text, var(--text)); }
+.critical { color: var(--admin-danger-text, var(--text)); }
+
 .queues {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));

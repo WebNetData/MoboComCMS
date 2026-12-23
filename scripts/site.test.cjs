@@ -10,7 +10,11 @@ function load(relative) {
   if (cache.has(file)) return cache.get(file)
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
   const mod = { exports: {} }
-  const localRequire = name => name.startsWith('.') ? load(path.relative(path.resolve(__dirname,'..'), path.resolve(path.dirname(file), `${name}.ts`))) : require(name)
+  const localRequire = name => {
+    if (name.startsWith('@/')) return load(`src/${name.slice(2)}.ts`)
+    if (name.startsWith('.')) return load(path.relative(path.resolve(__dirname, '..'), path.resolve(path.dirname(file), `${name}.ts`)))
+    return require(name)
+  }
   new Function('require','module','exports',source)(localRequire,mod,mod.exports)
   cache.set(file,mod.exports)
   return mod.exports
@@ -339,6 +343,14 @@ test('Nova frame accepts optional bounded integer pixel widths and rejects malfo
   }
   for (const novaWidth of [null, 1023, 1921, 1200.5, '1360', '1200px', false, Infinity, NaN]) {
     assert.equal(validateSite({ ...defaultSite, novaWidth }), false)
+  }
+})
+test('homepage section spacing accepts only the documented values and preserves legacy defaults', () => {
+  for (const sectionSpacing of [undefined, 'compact', 'standard', 'spacious']) {
+    assert.equal(validateSite({ ...defaultSite, sectionSpacing }), true)
+  }
+  for (const sectionSpacing of [null, '', '.1', 1, 'wide', '__proto__', { scale: 10 }]) {
+    assert.equal(validateSite({ ...defaultSite, sectionSpacing }), false)
   }
 })
 test('mini app searches the permitted feed across Persian letters, numbers, product categories and posts', () => {

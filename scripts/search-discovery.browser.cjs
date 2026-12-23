@@ -36,7 +36,7 @@ async function main() {
         await ready(page, url)
         await expect(page.locator('main h1')).toHaveCount(1)
         const form = searchForm(page)
-        await expect(form.getByRole('searchbox')).toBeVisible()
+        await expect(form.getByLabel('عبارت جست‌وجو')).toBeVisible()
         const geometry = await page.locator('main > .container').evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth, scroll: document.documentElement.scrollWidth }))
         assert.ok(geometry.scroll <= width + 1, `${state}/${theme}/${width} overflow`)
         const chromeWidth = await page.locator('.mb-header-bar').evaluate(el => el.getBoundingClientRect().width)
@@ -58,7 +58,7 @@ async function main() {
       }
       // Native keyboard submission, category selection, GET filters and clear recovery.
       await ready(page, '/search')
-      const input = searchForm(page).getByRole('searchbox')
+      const input = searchForm(page).getByLabel('عبارت جست‌وجو')
       await input.focus()
       const focus = await input.evaluate(el => ({ visible: el.matches(':focus-visible'), outline: getComputedStyle(el).outlineStyle }))
       assert.equal(focus.visible, true); assert.notEqual(focus.outline, 'none')

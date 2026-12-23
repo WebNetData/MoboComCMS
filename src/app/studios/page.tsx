@@ -6,6 +6,7 @@ import { studioDirectory } from '@/modules/studios/server/queries'
 import MediaShell from '@/components/media/MediaShell'
 import Pager from '@/components/media/Pager'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import './studios.css'
 
 export const dynamic = 'force-dynamic'
@@ -25,6 +26,7 @@ export default async function StudiosPage({ searchParams }: Props) {
     return `/studios${query.size ? `?${query}` : ''}`
   }
   return <MediaShell section={software ? 'software' : 'games'}>
+    {!params.q && result.page === 1 && <CollectionPageMarkup path="/studios" name="سازندگان و ناشران" />}
     <div className="container org-page">
       <nav className="org-crumbs" aria-label="مسیر صفحه"><Link href={software ? '/software' : '/games'}>{software ? 'نرم‌افزار' : 'بازی'}</Link><span>›</span><span aria-current="page">سازندگان و ناشران</span></nav>
       <header className="org-heading"><div><p>محصولات و سازندگان</p><h1>سازندگان و ناشران</h1><span>بازی‌ها و نرم‌افزارهای هر مجموعه را کنار هم پیدا کنید.</span></div><strong>{result.total.toLocaleString('fa-IR')} مجموعه</strong></header>

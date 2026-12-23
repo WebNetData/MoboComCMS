@@ -43,7 +43,8 @@ export async function telegramMergeIsSafe(tx: Prisma.TransactionClient, source: 
   }
   // These source preferences/security facts have no reconciled merge policy yet.
   if (source.phoneVerifiedAt || source.profileCompletedAt || source.profileData !== '{}' ||
-      source.playbackPrefs !== '{}' || source.recommendationOptIn || source.recommendationListeningOptIn ||
+      source.playbackPrefs !== '{}' || source.dashboardLayout !== '' ||
+      source.recommendationOptIn || source.recommendationHomeOptIn || source.recommendationStoreOptIn || source.recommendationListeningOptIn ||
       !source.smsAlerts || !source.emailAlerts || !source.pushAlerts || source.totpSecret ||
       source.totpEnabledAt || source.totpBackup !== '[]' || source.totpLastStep !== 0) return false
 

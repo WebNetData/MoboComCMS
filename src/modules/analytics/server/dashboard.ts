@@ -3,6 +3,8 @@ import { formatMoney, normalizeCurrency } from '@/shared/money'
 import { lastDays, tehranDay } from '@/shared/time/day'
 import { change } from '@/modules/analytics/domain/analytics'
 import { STORE_FUNNEL_DIMENSION } from '@/modules/analytics/domain/store-funnel'
+import { PAGEVIEW_HOUR_DIMENSION } from '@/modules/analytics/domain/performance'
+import { suggestReplacement } from '@/modules/analytics/domain/editorial-plan'
 
 /**
  * The analytics dashboard: traffic (visitors, views, pages, sources, devices),
@@ -31,7 +33,10 @@ export async function analyticsDashboard(days = 30) {
     db.analyticsDaily.findMany({ where: { path: '*', day: { in: range } } }),
     db.analyticsDaily.findMany({ where: { path: '*', day: { in: previous } } }),
     db.analyticsDaily.groupBy({ by: ['path'], where: { day: { in: range }, NOT: { path: '*' } }, _sum: { views: true }, orderBy: { _sum: { views: 'desc' } }, take: 15 }),
-    db.analyticsDimension.findMany({ where: { day: { in: range }, dim: { not: { startsWith: `${STORE_FUNNEL_DIMENSION}:` } } }, select: { dim: true, value: true, count: true } }),
+    db.analyticsDimension.findMany({
+      where: { day: { in: range }, dim: { not: { startsWith: `${STORE_FUNNEL_DIMENSION}:` }, notIn: [PAGEVIEW_HOUR_DIMENSION, 'server-missing-page'] } },
+      select: { dim: true, value: true, count: true },
+    }),
     db.analyticsDaily.findMany({ where: { day: { in: range }, path: { startsWith: '/products/' } }, select: { views: true } }),
     // Online funnel only: in-shop counter sales never passed through the product page, cart or checkout.
     db.invoice.count({ where: { status: 'PAID', saleSource: 'ONLINE', paidAt: { gte: funnelFrom, lt: funnelTo }, OR: [{ productId: { not: null } }, { order: { is: { OR: [{ productId: { not: null } }, { lines: { some: { productId: { not: null } } } }] } } }] } }),
@@ -73,6 +78,25 @@ export async function analyticsDashboard(days = 30) {
 
   const titles = new Map(docs.map((doc) => [doc.url, doc.title]))
   const dim = (name: string, limit?: number) => top(dims.filter((row) => row.dim === name), limit)
+  const pageViews = pages.map((row) => ({ path: row.path, title: titles.get(row.path) || '', views: row._sum.views || 0 }))
+  const missing = dims.filter(row => row.dim === 'missing-page')
+  const [serverMissing, missingDestinations] = await Promise.all([
+    db.analyticsDimension.groupBy({
+      by: ['value'], where: { day: { in: range }, dim: 'server-missing-page' },
+      _sum: { count: true }, orderBy: [{ _sum: { count: 'desc' } }, { value: 'asc' }], take: 15,
+    }),
+    db.analyticsDimension.findMany({
+      where: { day: { in: range }, dim: 'server-missing-page', value: { in: pageViews.map(page => page.path) } },
+      select: { value: true }, distinct: ['value'],
+    }),
+  ])
+  const missingPaths = new Set([...missing, ...missingDestinations].map(row => row.value))
+  const missingPages = top(missing, 15).map(row => ({
+    ...row, replacement: suggestReplacement(row.value, pageViews, missingPaths),
+  }))
+  const serverMissingPages = serverMissing.map(row => ({
+    value: row.value, count: row._sum.count || 0, replacement: suggestReplacement(row.value, pageViews, missingPaths),
+  }))
   const funnelEvents = new Map<string, number>()
   for (const event of dim('store-funnel-events')) funnelEvents.set(event.value, event.count)
 
@@ -95,9 +119,9 @@ export async function analyticsDashboard(days = 30) {
       paidInvoices: storeInvoices,
     },
     series,
-    pages: pages.map((row) => ({ path: row.path, title: titles.get(row.path) || '', views: row._sum.views || 0 })),
+    pages: pageViews,
     sources: dim('source'), devices: dim('device', 5), browsers: dim('browser', 8), os: dim('os', 8), landing: dim('landing', 10),
     searches: dim('search', 15), emptySearches: dim('search-empty', 15),
-    missingPages: dim('missing-page', 15),
+    missingPages, serverMissingPages,
   }
 }

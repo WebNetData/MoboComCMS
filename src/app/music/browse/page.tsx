@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { listingMeta } from '@/modules/seo/domain/seo'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { ownerIdsForTermSlug, termTree } from '@/modules/taxonomy/server/taxonomy'
@@ -42,6 +43,7 @@ export default async function MusicBrowsePage({ searchParams }: { searchParams: 
 
   return (
     <MediaShell section="music" active={params.sort === 'popular' ? 'top' : 'new'} nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…', value: params.q }}>
+      <CollectionPageMarkup path={listingMeta('/music/browse', params, ['genre', 'lang', 'page']).canonical} name={heading} />
       <div className="container md-body">
         <header className="md-page-head">
           <h1 dir="auto">{heading}</h1>

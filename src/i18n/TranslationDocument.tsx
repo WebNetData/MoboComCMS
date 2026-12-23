@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import type { TranslationLocale } from './publication-languages'
+import { resolveMenuLocale } from './site-navigation'
 
 const TranslationContext = createContext({ scope: null as string | null, target: '', edition: '', links: {} as Record<string, string>, codes: [] as TranslationLocale[] })
 type EditionPaths = { path: string; links: Record<string, string> }
@@ -25,6 +26,10 @@ export default function TranslationDocument({ scope, target, edition = '', links
 }
 
 export const useTranslationDocument = () => useContext(TranslationContext)
+export function useMenuLocale(interfaceLocale: string) {
+  const { edition, codes } = useTranslationDocument()
+  return resolveMenuLocale(interfaceLocale, edition, codes)
+}
 export const usePublicationLinks = () => useContext(PublicationLinks)
 
 /** Register public alternatives even when the article streams after the header. */

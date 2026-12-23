@@ -30,9 +30,15 @@ export async function loadMaintenance(fresh = false): Promise<MaintenanceState> 
 }
 
 /** Shared public discovery excludes maintenance and audience-limited sections. Unknown access fails closed. */
-export async function closedSectionPlugins(): Promise<Set<string>> {
-  const [state, limited] = await Promise.all([loadMaintenance().catch(() => normalizeMaintenance(null)), loadSectionAccess().catch(() => null)])
-  return new Set([...closedPlugins(state), ...MAINTENANCE_SECTIONS.filter((section) => limited === null || limited[section.id]?.length).map((section) => section.plugin)])
+export async function closedSectionPlugins(reader?: Pick<typeof db, 'setting'>): Promise<Set<string>> {
+  const readMaintenance = async () => {
+    if (!reader) return loadMaintenance().catch(() => normalizeMaintenance(null))
+    const row = await reader.setting.findUnique({ where: { key: KEY } })
+    return normalizeMaintenance(row ? JSON.parse(row.value) : null)
+  }
+  const [state, limited] = await Promise.all([readMaintenance(), loadSectionAccess(false, reader).catch(() => null)])
+  return new Set([...closedPlugins(state), ...MAINTENANCE_SECTIONS.filter((section) =>
+    (reader && state.site.enabled) || limited === null || limited[section.id]?.length).map((section) => section.plugin)])
 }
 
 /** Changes the whole site's maintenance; the sections stay as they are. */
