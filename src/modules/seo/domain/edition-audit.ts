@@ -1,4 +1,5 @@
 import { ITEM_LABEL, ITEM_TYPES } from '@/modules/content/domain/items'
+import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
 import { isTranslationLocale, type TranslationLocale } from '@/modules/content/domain/publication-locales'
 import type { AuditIssue } from './seo'
 
@@ -100,9 +101,10 @@ export function validEditionAuditPath(path: string) {
   }
 }
 
-/** The site index alone includes the root route in its reciprocal language set. */
+/** Only the site root and the two canonical celebrity tabs extend the ordinary path rules. */
 export function validMarkupPath(path: string, section: ScheduledMarkupSection) {
-  return section === 'site-index' && path === '/' || validEditionAuditPath(path)
+  return section === 'site-index' && path === '/' ||
+    section === 'section-directory' && isCelebrityDirectoryTab(path) || validEditionAuditPath(path)
 }
 
 function isEditionPath(path: string, locale: string, section: EditionAuditSection) {

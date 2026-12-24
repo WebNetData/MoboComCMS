@@ -18,7 +18,7 @@ import { queueNameserverOperation } from '@/modules/hosting/server/cloud-operati
 import { memberDomainHistory, memberOperationHistory, readOperationHistoryTarget, readServiceHistoryCursor } from '@/modules/hosting/server/service-history'
 import {
   adminDomains, adminTlds, cancelDomainOrder, completeDomainRegistration, completeDomainTask, deleteTld, memberDomain, memberDomains,
-  requestAuthCode, requestNameservers, saveTld, searchDomains, setDomainAutoRenew,
+  requestAuthCode, requestNameservers, revealDomainTransferCode, saveTld, searchDomains, setDomainAutoRenew,
 } from '@/modules/hosting/server/domains'
 
 const privateJson = (body: unknown) => { const response = ok(body); response.headers.set('cache-control', 'private, no-store'); return response }
@@ -83,7 +83,7 @@ const hasSameOrigin = (req: NextRequest) => {
   return !!origin && originIsThisSite(origin, req.headers.get('host') ?? req.nextUrl.host)
 }
 
-/** POST /api/hosting/domains/:id { action: auto-renew | nameservers | check-nameservers | dns-record | authcode } */
+/** POST /api/hosting/domains/:id serves member commands and private transfer-code reveals. */
 export async function POST_domain(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const off = await moduleGuard('hosting')
   if (off) return off
@@ -103,7 +103,15 @@ export async function POST_domain(req: NextRequest, { params }: { params: Promis
       if (!(await rateLimitStrict(`domains:dns:${user.id}`, 4, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
       return privateJson(await observeDomainNameservers(user.id, id))
     }
-    if (body?.action === 'authcode') return privateJson(await requestAuthCode(user.id, id))
+    if (body?.action === 'authcode' || body?.action === 'reveal-authcode') {
+      if (!hasSameOrigin(req)) return err('مبدأ درخواست معتبر نیست', 403)
+      if (!await userOpensSection('hosting', user.id, true) || await sectionClosedFor('hosting', user.id)) return err('دسترسی به دامنه در دسترس نیست', 403)
+      if (body.action === 'authcode') return privateJson(await requestAuthCode(user.id, id))
+      if (!(await rateLimitStrict(`domains:reveal-authcode:${user.id}`, 6, 60_000)).ok) return err('کمی بعد دوباره تلاش کنید', 429)
+      const code = await revealDomainTransferCode(user.id, id, tx =>
+        auditAdminStrict({ req, actor: user, action: 'hosting.domain.authcode.reveal', targetType: 'domain', targetId: id }, tx))
+      return privateJson({ code })
+    }
     return err('عملیات نامعتبر است')
   } catch (error) { return refusal(error) }
 }

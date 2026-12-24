@@ -19,6 +19,7 @@ import { HostingRefusal } from '@/modules/hosting/server/services'
 import { assertNoCloudOperation,cloudManaged,queueDomainOperation } from '@/modules/hosting/server/cloud-operations'
 import { completeNameserverRequest, currentNameserverRequest, domainDnsState, waitingNameserver, withDomainLock } from '@/modules/hosting/server/domain-nameservers'
 import { pendingDnsRecordRequests, presentDnsRecordAction } from '@/modules/hosting/server/domain-dns-records'
+import { hasTransferCode, openTransferCode, sealTransferCode, validTransferCode } from '@/modules/hosting/server/domain-transfer-code'
 import { DNS_RECORD_ACTION } from '@/modules/hosting/domain/dns-records'
 import { walletRenewalFailureActionPrefix, walletRenewalFailureDetail } from '@/modules/hosting/domain/service-history'
 import { renewalWalletReasonLabels } from '@/modules/hosting/domain/workspace'
@@ -231,7 +232,7 @@ export async function adminDomains(filter: { status?: string; q?: string; page?:
   const byDomain = new Map(pending.map(action => [action.domainId, action]))
   return { page, pages: Math.max(1, Math.ceil(total / take)), total, tasks, domains: rows.map(({ renewMinor, authCode, nameservers, nameserversUncertain, tld, cloudOperations, ...row }) => ({
     ...row, display: unicode(row.name), renewMinor: renewMinor.toString(), hasAuthCode: Boolean(authCode), nameservers: parseList(nameservers),
-    actions: row.actions.map(action => ({ ...action, ...presentDnsRecordAction(action, row.name) })),
+    actions: row.actions.map(action => ({ ...action, ...publicDomainActionDetail(action, row.name) })),
     pendingDnsRecord: pendingRecords.get(row.id) ?? null,
     dns: domainDnsState({ nameservers, nameserversUncertain }, byDomain.get(row.id) ?? null),
     nameserverAutomation: byDomain.get(row.id)?.nameserverOperation ?? null,
@@ -304,20 +305,31 @@ export async function completeDomainTask(
   const action = await db.domainAction.findUnique({ where: { id: actionId }, include: { domain: { select: { id: true, userId: true, name: true } } } })
   if (!action || !['RENEW', 'NAMESERVERS', 'AUTHCODE'].includes(action.kind)) throw new HostingRefusal('کار پیدا نشد', 404)
   if (action.kind === 'NAMESERVERS') return completeNameserverRequest(action.id, action.domainId, actorId, note, audit)
-  const text = String(note || '').trim().slice(0, 500)
-  await db.$transaction(async tx => {
+  const transfer = action.kind === 'AUTHCODE'
+  const input = String(note || '').trim()
+  if (transfer && input && !validTransferCode(input)) throw new HostingRefusal('کد انتقال باید بین ۴ و ۲۰۰ نویسه و در یک خط باشد', 400)
+  const text = transfer ? '' : input.slice(0, 500)
+  const finish = async (tx: Prisma.TransactionClient) => {
+    if (transfer) await ownLive(action.domain.userId, action.domainId, tx)
+    if (transfer && action.actorId !== action.domain.userId) throw new HostingRefusal('درخواست برای مالک فعلی ثبت نشده است', 409)
     await assertNoCloudOperation(undefined, action.domainId, tx)
-    const done = await tx.domainAction.updateMany({ where: { id: action.id, status: 'WAITING' }, data: { status: 'DONE', actorId, finishedAt: new Date() } })
+    const sealed = transfer && input ? sealTransferCode(input, { userId: action.domain.userId, domainId: action.domainId, actionId }) : undefined
+    if (sealed === null) throw new HostingRefusal('ذخیرهٔ امن کد انتقال در دسترس نیست', 503)
+    const done = await tx.domainAction.updateMany({ where: { id: action.id, status: 'WAITING' }, data: {
+      status: 'DONE', actorId, finishedAt: new Date(), ...(sealed && { detail: sealed }),
+    } })
     if (done.count !== 1) throw new HostingRefusal('این کار قبلاً انجام شده است', 409)
     if (text) await tx.domainAction.create({ data: { domainId: action.domainId, actorId, actor: 'STAFF', kind: 'NOTE', detail: text, finishedAt: new Date() } })
     if (audit) await audit(tx)
     await createDomainNotice(action.domain.userId, action.domainId, `task:${action.id}`, {
       titleFa: 'درخواست دامنه انجام شد',
       titleEn: 'Domain request completed',
-      bodyFa: `${action.detail} برای ${unicode(action.domain.name)} انجام شد.${text ? ` ${text}` : ''}`,
+      bodyFa: `${transfer ? 'درخواست کد انتقال' : action.detail} برای ${unicode(action.domain.name)} انجام شد.${sealed ? ' کد در صفحهٔ دامنه قابل مشاهده است.' : text ? ` ${text}` : ''}`,
       bodyEn: `Your request for ${unicode(action.domain.name)} has been completed. View the domain details for more information.`,
     }, tx)
-  })
+  }
+  if (transfer) await withDomainLock(action.domainId, finish)
+  else await db.$transaction(finish)
   return { id: action.id }
 }
 
@@ -441,21 +453,31 @@ export async function memberDomains(userId: number) {
   return rows.map((row) => ({ ...row, display: unicode(row.name) }))
 }
 
+function publicDomainActionDetail(action: Parameters<typeof presentDnsRecordAction>[0], name: string) {
+  return action.kind === 'AUTHCODE' ? { detail: 'درخواست کد انتقال' } : presentDnsRecordAction(action, name)
+}
+
+function latestTransferRequest(userId: number, domainId: number, reader: Pick<Prisma.TransactionClient, 'domainAction'> = db) {
+  return reader.domainAction.findFirst({ where: { domainId, domain: { userId }, kind: 'AUTHCODE' },
+    orderBy: { id: 'desc' }, select: { id: true, actorId: true, status: true, detail: true } })
+}
+
 export async function memberDomain(userId: number, domainId: number) {
   const row = await db.domain.findFirst({ where: { id: domainId, userId }, include: { tld: { select: { suffix: true, years: true, needsHandle: true } }, actions: { orderBy: { id: 'desc' }, take: 20 } } })
   if (!row) return null
   const { authCode: _authCode, renewMinor, nameservers, nameserversUncertain, actions, tld, ...domain } = row
-  const [nameserverRequest, pendingRecords, pendingAuthCode] = await Promise.all([
+  const [nameserverRequest, pendingRecords, transferRequest] = await Promise.all([
     currentNameserverRequest(domainId), pendingDnsRecordRequests([row], userId),
-    db.domainAction.findFirst({ where: { domainId, domain: { userId }, kind: 'AUTHCODE', status: 'WAITING' }, select: { id: true } }),
+    latestTransferRequest(userId, domainId),
   ])
   return {
     ...domain, display: unicode(domain.name), renewMinor: renewMinor.toString(), nameservers: parseList(nameservers), suffix: tld.suffix, yearOptions: parseYears(tld.years),
     dns: domainDnsState({ nameservers, nameserversUncertain }, nameserverRequest),
     pendingDnsRecord: pendingRecords.get(domainId) ?? null,
-    pendingAuthCode: Boolean(pendingAuthCode),
+    pendingAuthCode: transferRequest?.status === 'WAITING' && transferRequest.actorId === userId,
+    hasTransferCode: transferRequest?.status === 'DONE' && hasTransferCode(transferRequest.detail, { userId, domainId, actionId: transferRequest.id }),
     actions: actions.filter(action => action.kind !== DNS_RECORD_ACTION || action.actorId === userId)
-      .map((action) => ({ id: action.id, kind: action.kind, status: action.status, actor: action.actor, createdAt: action.createdAt, ...presentDnsRecordAction(action, domain.name) })),
+      .map((action) => ({ id: action.id, kind: action.kind, status: action.status, actor: action.actor, createdAt: action.createdAt, ...publicDomainActionDetail(action, domain.name) })),
   }
 }
 
@@ -479,14 +501,27 @@ export async function setDomainAutoRenew(userId: number, domainId: number, on: b
 
 /** A transfer-out code, at most once a day; staff send it after checking the request. */
 export async function requestAuthCode(userId: number, domainId: number) {
-  const domain = await ownLive(userId, domainId)
-  try {
-    await db.domainAction.create({ data: { domainId: domain.id, actorId: userId, actor: 'CUSTOMER', kind: 'AUTHCODE', status: 'WAITING', idempotencyKey: `authcode:${domain.id}:${new Date().toISOString().slice(0, 10)}`, detail: 'درخواست کد انتقال' } })
-  } catch (error) {
-    if ((error as { code?: string })?.code === 'P2002') throw new HostingRefusal('امروز این درخواست را ثبت کرده‌اید', 429)
-    throw error
-  }
-  return { requested: true }
+  return withDomainLock(domainId, async tx => {
+    await ownLive(userId, domainId, tx)
+    const key = `authcode:${domainId}:${new Date().toISOString().slice(0, 10)}`
+    const previous = await latestTransferRequest(userId, domainId, tx)
+    if (await tx.domainAction.findUnique({ where: { idempotencyKey: key }, select: { id: true } }))
+      throw new HostingRefusal('امروز این درخواست را ثبت کرده‌اید', 429)
+    if (previous?.status === 'WAITING' && previous.actorId === userId) throw new HostingRefusal('درخواست قبلی هنوز در حال بررسی است', 409)
+    await tx.domainAction.create({ data: { domainId, actorId: userId, actor: 'CUSTOMER', kind: 'AUTHCODE', status: 'WAITING', idempotencyKey: key, detail: 'درخواست کد انتقال' } })
+    return { requested: true }
+  })
+}
+
+export async function revealDomainTransferCode(userId: number, domainId: number, audit: (tx: Prisma.TransactionClient) => Promise<unknown>) {
+  return withDomainLock(domainId, async tx => {
+    await ownLive(userId, domainId, tx)
+    const request = await latestTransferRequest(userId, domainId, tx)
+    const code = request?.status === 'DONE' ? openTransferCode(request.detail, { userId, domainId, actionId: request.id }) : null
+    if (!code) throw new HostingRefusal('کد انتقالی برای نمایش وجود ندارد', 409)
+    await audit(tx)
+    return code
+  })
 }
 
 // ============ Scheduled ============

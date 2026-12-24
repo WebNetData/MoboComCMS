@@ -217,6 +217,41 @@ async function main() {
     assert.equal(cloud.localized, 12)
     assert.equal(cloud.modules.find(row => row.id === 'hosting').localized, 12)
     assert.equal(cloud.modules.find(row => row.id === 'hosting').english, 7)
+    const { cloudResourceNoticeCopy } = load('src/modules/notifications/domain/cloud-resource-notice-copy.ts')
+    const resource = (id, kind, titleFa, bodyFa) => fixture('HOSTING', {
+      href: `/cloud/dashboard/services/${id}`, titleFa, bodyFa, titleEn: '', bodyEn: '',
+      dedupeKey: `hosting:resource-${kind}:${id}:${'a'.repeat(64)}:2026-12${kind === 'traffic' ? '' : '-25'}`,
+    })
+    const resourceNotices = [
+      ...[['cpu', 'پردازنده'], ['memory', 'حافظه'], ['disk', 'فضای دیسک اصلی'], ['disk', 'فضای دیسک حساب']].map(([key, label], index) =>
+        resource(420 + index, key, `مصرف بالای ${label} در سرویس`, `مصرف ${label} در دو استعلام دوره‌ای متوالی به ۹۰٪ یا بیشتر رسید.`)),
+      resource(424, 'traffic', 'هشدار مصرف ترافیک حساب', 'ترافیک حساب در دو استعلام دوره‌ای متوالی به ۱۰۰٪ یا بیشتر از سهمیهٔ ماهانهٔ cPanel رسید.'),
+      resource(425, 'traffic', 'هشدار ترافیک خروجی سرویس', 'ترافیک خروجی در دو استعلام دوره‌ای متوالی به ۱٪ یا بیشتر از سهمیهٔ گزارش‌شدهٔ هتزنر رسید.'),
+      resource(426, 'bandwidth', 'هشدار سرعت ارسال سرویس', 'میانگین سرعت ارسال در دو بازهٔ متوالی به ۷۸٪ یا بیشتر از سرعت پورت پلن (۱٬۰۰۰ مگابیت‌برثانیه) رسید.'),
+    ]
+    const wrongService = resource(427, 'cpu', resourceNotices[0].titleFa, resourceNotices[0].bodyFa)
+    const wrongThreshold = resource(428, 'traffic', resourceNotices[4].titleFa, resourceNotices[4].bodyFa.replace('۱۰۰', '۱۰۱'))
+    const wrongBody = resource(429, 'bandwidth', resourceNotices[6].titleFa, resourceNotices[6].bodyFa + '\n')
+    const wrongKey = resource(430, 'memory', resourceNotices[0].titleFa, resourceNotices[0].bodyFa)
+    const invalidResources = [{ ...wrongService, href: '/cloud/dashboard/services/420' }, wrongThreshold, wrongBody, wrongKey]
+    for (const locale of codes.filter(code => code !== 'en')) {
+      const translations = resourceNotices.map(row => cloudResourceNoticeCopy(row, locale))
+      const lang = translations[0].lang
+      assert.equal(lang.toLowerCase(), locale)
+      assert.equal(new Set(translations.map(row => row.title)).size, resourceNotices.length)
+      translations.forEach((row, index) => {
+        const percent = [90, 90, 90, 90, 100, 1, 78][index]
+        assert.ok(row.body.includes(new Intl.NumberFormat(lang, { style: 'percent' }).format(percent / 100)))
+        assert.doesNotMatch(row.body, /\{(?:percent|port)\}/)
+      })
+      assert.ok(translations.at(-1).body.includes((1000).toLocaleString(lang)))
+      for (const row of invalidResources) assert.equal(cloudResourceNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...resourceNotices, ...invalidResources] })
+    const resourceReport = await page(admin, { after: cloud.until, until: (await page(admin)).until })
+    assert.equal(resourceReport.total, 11)
+    assert.equal(resourceReport.localized, 7)
+    assert.equal(resourceReport.modules.find(row => row.id === 'hosting').localized, 7)
     const { storeNoticeCopy, stockBackNotice, priceDropNotice } = load('src/modules/notifications/domain/store-notice-copy.ts')
     const name = 'کالای آزمایشی ($&) {price}'
     const amount = '۱۲۳٬۴۵۶ تومان'
@@ -245,7 +280,7 @@ async function main() {
       for (const row of invalidStore) assert.equal(storeNoticeCopy(row, locale), undefined)
     }
     await db.userNotification.createMany({ data: [stock, price, ...invalidStore, { ...price, dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
-    const store = await page(admin, { after: cloud.until, until: (await page(admin)).until })
+    const store = await page(admin, { after: resourceReport.until, until: (await page(admin)).until })
     assert.equal(store.total, 2 + invalidStore.length)
     assert.equal(store.localizedSupport, 0)
     assert.equal(store.localized, 2)

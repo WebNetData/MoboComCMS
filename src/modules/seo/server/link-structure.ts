@@ -1,5 +1,6 @@
 import { db } from '@/platform/database/prisma'
 import { isTranslationLocale, localizedPath } from '@/modules/content/domain/publication-locales'
+import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
 import { siteEditions } from '@/modules/content/server/translations/editions'
 import { readLocalizedPublication } from '@/modules/content/server/translations/public'
 import { localizedLinkSections, nativeLinkSections } from '@/modules/seo/domain/edition-audit'
@@ -21,6 +22,10 @@ function readCursor(value: string | null) {
 function documentPath(url: URL, routing: Routing, studioPaths: ReadonlySet<string>) {
   const clean = url.pathname.replace(/\/$/, '') || '/'
   if (!safeDocument(clean, routing, studioPaths)) return null
+  if (clean === '/celebrities' && url.search) {
+    const path = url.pathname + url.search
+    return isCelebrityDirectoryTab(path) ? path : null
+  }
   return clean.split('/').map(segment => encodeURIComponent(decodeURIComponent(segment))).join('/')
 }
 
@@ -50,7 +55,7 @@ export async function runSeoLinkStructure(filters: URLSearchParams, signal?: Abo
   if (!input) return { linkLocales }
   const origin = new URL(base)
   const url = input.length <= 512 && documentUrl(input, '/', origin)
-  const requested = url && !url.search && !url.hash && documentPath(url, routing, studioPaths)
+  const requested = url && !url.hash && (!url.search || isCelebrityDirectoryTab(url.pathname + url.search)) && documentPath(url, routing, studioPaths)
   if (!requested || !input.startsWith('/') || input.startsWith('//')) return { linkLocales, invalidLinkPath: true }
 
   const selected = await selectedPaths(requested, routing)

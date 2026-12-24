@@ -1090,11 +1090,16 @@ async function main() {
   const busyHttp = `/cinema/${seed}-http-busy`
   const blockedHttp = `/ar/catalog/game/20`
   const toExternal = `/blog/${seed}-http-external`
+  const cinemaTab = '/celebrities?section=cinema'
+  const musicTab = '/celebrities?section=music'
+  const musicLegacy = '/music/artists'
   const awaited = new Map([
     [missingHttp, [404]], [softHttp, [200]], [oldHttp, [308, nextHttp]], [nextHttp, [307, finalHttp]], [finalHttp, [200]],
     [busyHttp, [503]], [blockedHttp, [403]], [toExternal, [302, 'https://other.invalid/outside']],
+    [musicLegacy, [308, musicTab]], [musicTab, [200]], [cinemaTab, [404]],
   ])
-  const probeBody = [missingHttp, softHttp, oldHttp, busyHttp, blockedHttp, toExternal,
+  const probeBody = [missingHttp, softHttp, oldHttp, busyHttp, blockedHttp, toExternal, musicLegacy, musicTab, cinemaTab,
+    cinemaTab + '&page=2', '/admin?section=music',
     '/admin', '/api/health/ready', `${finalHttp}?ref=private`, 'https://other.invalid/'].map(href => `<a href="${href}">Probe</a>`).join('')
   const probeSource = await buildPage('http-source', 'PUBLISHED', probeBody)
   const probeOrigin = process.env.INTERNAL_APP_ORIGIN
@@ -1112,7 +1117,7 @@ async function main() {
     process.env.INTERNAL_APP_ORIGIN = 'http://127.0.0.1:' + listener.address().port
     const filters = new URLSearchParams({ q: probeSource.slug, kind: 'page', http: '1' })
     const report = await runSeoLinkAudit(filters)
-    assert.deepEqual(report.httpCoverage, { checked: 6, skipped: 3, total: 6, offset: 0, nextOffset: null })
+    assert.deepEqual(report.httpCoverage, { checked: 9, skipped: 5, total: 9, offset: 0, nextOffset: null })
     const byTarget = Object.fromEntries(report.issues.map(issue => [issue.target, issue]))
     for (const [target, code, status] of [[missingHttp, 'http-missing', 404], [softHttp, 'http-missing', 200],
       [busyHttp, 'http-unavailable', 503], [blockedHttp, 'http-private', 403], [toExternal, 'http-redirect-unresolved', 302]]) {
@@ -1121,10 +1126,14 @@ async function main() {
     }
     assert.equal(byTarget[oldHttp]?.code, 'http-redirect-chain')
     assert.deepEqual(byTarget[oldHttp]?.trail, [oldHttp, nextHttp, finalHttp])
+    assert.deepEqual(byTarget[musicLegacy]?.trail, [musicLegacy, musicTab])
+    assert.equal(byTarget[musicLegacy]?.code, 'http-redirect')
+    assert.equal(byTarget[cinemaTab]?.code, 'http-missing')
+    assert.equal(byTarget[musicTab], undefined)
     assert.ok(requested.every(entry => !entry.cookie && !entry.authorization))
     assert.deepEqual(new Set(requested.map(entry => entry.path)), new Set(awaited.keys()))
     assert.equal(requested.filter(entry => entry.path === oldHttp).length, 1)
-    filters.set('httpOffset', '5')
+    filters.set('httpOffset', '8')
     assert.equal((await runSeoLinkAudit(filters)).httpCoverage.checked, 1)
   } finally {
     if (listener.listening) await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()))
@@ -1772,8 +1781,8 @@ async function main() {
       assert.equal(init.credentials, 'omit')
       assert.equal(init.redirect, 'manual')
       assert.equal(init.headers.cookie, undefined)
-      assert.ok(!url.pathname.includes('/admin') && !url.search)
-      fixtures.push(url.pathname)
+      assert.ok(!url.pathname.includes('/admin') && (!url.search || [cinemaTab, musicTab].includes(url.pathname + url.search)))
+      fixtures.push(url.pathname + url.search)
       return new Response('<html><head></head><body>synthetic only</body></html>', { headers: { 'Content-Type': 'text/html' } })
     }
     const reports = (await Promise.all([runScheduledMarkup(), runScheduledMarkup()])).filter(Boolean)
@@ -2200,14 +2209,14 @@ async function main() {
 
     const forumDirectories = ['/forum', '/forum/activity', '/forum/badges', '/forum/categories', '/forum/clubs', '/forum/g',
       '/forum/latest', '/forum/leaderboard', '/forum/solved', '/forum/staff', '/forum/top', '/forum/unanswered', '/forum/users']
-    const sectionDirectories = ['/businesses', '/celebrities', '/cinema/browse', '/cinema/calendar', '/feed', ...forumDirectories,
+    const sectionDirectories = ['/businesses', '/celebrities', cinemaTab, musicTab, '/cinema/browse', '/cinema/calendar', '/feed', ...forumDirectories,
       '/games/browse', '/games/calendar', '/games/franchises',
       '/games/top', '/music/albums', '/music/browse', '/music/playlists', '/people', '/products', '/prompts/library', '/software/browse', '/software/releases']
     directoryStoreEnabled = true
     try {
       const expected = sectionDirectories
       const publicDirectories = async () => (await publicSitemapSources()).sources.filter(row => row.section === 'section-directory')
-        .map(row => new URL(row.url).pathname).sort()
+        .map(row => { const url = new URL(row.url); return url.pathname + url.search }).sort()
       assert.deepEqual(await publicDirectories(), expected)
       const state = await stored()
       delete state.progress.originals['section-directory']
@@ -2220,6 +2229,10 @@ async function main() {
         assert.ok(samples[0].issues > 0, 'a directory without CollectionPage markup is reported')
         assert.equal((await stored()).progress.originals['section-directory'], path)
       }
+      assert.ok(fixtures.includes(cinemaTab) && fixtures.includes(musicTab))
+      disabledModules.add('cinema')
+      assert.ok(!(await publicDirectories()).includes(cinemaTab))
+      assert.ok((await publicDirectories()).includes(musicTab))
       directoryStoreEnabled = false
       for (const id of ['businesses', 'cinema', 'community', 'games', 'music', 'software']) disabledModules.add(id)
       assert.deepEqual(await publicDirectories(), [...forumDirectories, '/prompts/library'])
@@ -2243,6 +2256,9 @@ async function main() {
     const { scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
     const { publicProbePath } = load('src/modules/seo/server/public-probe.ts')
     assert.equal(publicProbePath('/pay'), true)
+    for (const path of [cinemaTab, musicTab]) assert.equal(publicProbePath(path), true)
+    for (const path of [musicTab + '&q=sample', musicTab + '&section=cinema', musicTab + '#sample', '/celebrities?section=%6dusic', '/admin?section=music'])
+      assert.equal(publicProbePath(path), false)
     for (const path of ['/pay/merchant', '/pay/apply', '/pay/receipt-verification', '/pay/fixture-payment', '/pay%2fmerchant'])
       assert.equal(publicProbePath(path), false)
     const initialProgress = { originals: {}, originalIds: {}, translations: {} }

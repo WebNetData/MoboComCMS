@@ -13,6 +13,15 @@ export const CELEBRITY_ROLES = {
 
 export type CelebrityRole = keyof typeof CELEBRITY_ROLES
 
+export const CELEBRITY_DIRECTORY_TABS = {
+  cinema: '/celebrities?section=cinema',
+  music: '/celebrities?section=music',
+} as const
+
+export function isCelebrityDirectoryTab(path: string) {
+  return path === CELEBRITY_DIRECTORY_TABS.cinema || path === CELEBRITY_DIRECTORY_TABS.music
+}
+
 /** A role in the address: one of the fixed ones, or `credit-<CODE>` for a music credit role of the owner's list. */
 export function parseCelebrityRole(value: unknown): { role: CelebrityRole | null; creditRole: string } {
   const text = String(value ?? '').trim()

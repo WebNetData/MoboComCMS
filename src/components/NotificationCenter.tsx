@@ -9,6 +9,7 @@ import { inboxCategories, inboxCategoryLabels, isInboxCategory, type InboxCatego
 import { englishNoticeText } from '@/modules/notifications/domain/policy'
 import { supportNoticeCopy } from '@/modules/notifications/domain/support-notice-copy'
 import { cloudNoticeCopy } from '@/modules/notifications/domain/cloud-notice-copy'
+import { cloudResourceNoticeCopy } from '@/modules/notifications/domain/cloud-resource-notice-copy'
 import { storeNoticeCopy } from '@/modules/notifications/domain/store-notice-copy'
 import { shipmentNoticeCopy } from '@/modules/notifications/domain/shipment-notice-copy'
 import { localizedCartReminder } from '@/modules/notifications/domain/cart-reminder-copy'
@@ -169,7 +170,7 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const transactionCopy = isTranslationLocale(selectedLanguage) ? storeTransactionNoticeCopy(row, selectedLanguage) : undefined
         const renewalCopy = isTranslationLocale(selectedLanguage) ? hostingRenewalNoticeCopy(row, selectedLanguage) : undefined
         const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy ?? transactionCopy ?? renewalCopy
-        const translated = fixedTitleCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
+        const translated = fixedTitleCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? cloudResourceNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
         const englishTitle = fa ? undefined : englishNoticeText(row.titleFa, row.titleEn)
         const englishBody = fa ? undefined : englishNoticeText(row.bodyFa, row.bodyEn)
         const body = translated?.body ?? englishBody ?? row.bodyFa

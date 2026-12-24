@@ -37,6 +37,7 @@ function expireBackgroundLease() {
 
 let modelCalls = 0, modelReply, freeCalls = 0, freeReady = false
 const mocks = {
+  'next/headers': { headers: async () => new Headers({ host: new URL(host).host }) },
   '@/platform/database/prisma': { db },
   '@/modules/performance/server/pagecache': { purgeAll: async () => {} },
   react: { ...require('react'), cache: fn => fn },
@@ -505,13 +506,26 @@ async function main() {
     await db.page.update({ where: { id: editorialReviewPage.id }, data: { editorFormat: 'legacy', content: editorialReviewHtml } })
     const backgroundLegacyPage = await make('pages')
     const tableHtml = '<table><thead><tr><th colspan="2">مشخصات محصول</th><th>وضعیت</th></tr></thead><tbody><tr><th rowspan="2">گروه</th><td><a href="/products/table-item">عنوان محصول</a></td><td>فعال</td></tr><tr><td>عنوان دوم</td><td>ناموجود</td></tr></tbody></table>'
+    const linkedFigure = '<figure><a href="/products/linked-figure" target="_self"><img src="/images/linked.png" alt="تصویر پیونددار" width="800" height="450"></a><figcaption>توضیح تصویر پیونددار</figcaption></figure>'
+    const { scheduledLegacyDocument } = load('src/modules/content/server/translations/legacy-source.ts')
+    for (const unsupportedFigure of [
+      linkedFigure.replace('/products/linked-figure', 'javascript:void(0)'),
+      linkedFigure.replace('target="_self"', 'target="_blank"'),
+      linkedFigure.replace('target="_self"', 'rel="nofollow"'),
+      linkedFigure.replace('توضیح تصویر پیونددار', '<strong>توضیح تصویر پیونددار</strong>'),
+      linkedFigure.replace('</a>', 'متن پیوند</a>'),
+    ]) assert.equal(scheduledLegacyDocument(unsupportedFigure), null)
+    const linkedParagraph = scheduledLegacyDocument('<p><a href="/products/image"><img src="/images/paragraph.png" alt="تصویر"></a></p>')
+    assert.equal(linkedParagraph.blocks[0].props.link, '/products/image')
+    assert.equal(linkedParagraph.blocks[0].props.image.src, '/images/paragraph.png')
     const decorations = '[note]یادداشت مرجع[/note][tip]نکتهٔ مرجع[/tip][warning]توجه به <a href="/products/warning-link">راهنما</a>[/warning][success]جمع‌بندی مرجع[/success]'
       + '<blockquote class="mc-decor mc-decor-quote" data-mc-decoration="quote"><p>گفتهٔ مرجع</p></blockquote>'
       + '<details class="mc-decor mc-decor-spoiler" data-mc-decoration="spoiler" open><summary>جزئیات مرجع</summary><div><p>[highlight]متن پنهان[/highlight]</p></div></details>'
       + '<div class="mc-decor mc-decor-columns" data-mc-decoration="columns">'
       + '<div><p>پیش از تصویر</p><a href="/products/column-image"><img src="/images/column.png" alt="عکس ستون" width="640" height="360"></a><p>پس از تصویر</p></div>'
-      + '<div><figure><img src="/images/second-column.png" alt="عکس دیگر"><figcaption>توضیح ستون</figcaption></figure><p>ستون دوم</p></div></div>'
-    const legacyHtml = '<h2>راهنمای خرید</h2><p>برای دیدن <a href="/products/test" target="_blank">محصول</a> کلیک کنید.</p><ul><li>مورد اول</li><li>مورد دوم</li></ul><figure><img src="https://example.invalid/fixture.png" alt="تصویر نمونه" width="800"><figcaption>توضیح عکس</figcaption></figure><pre><code>echo original-code</code></pre>' + tableHtml + decorations
+      + '<div>' + linkedFigure.replace('/products/linked-figure', '/products/column-figure').replace('/images/linked.png', '/images/column-figure.png')
+      + '<figure><img src="/images/second-column.png" alt="عکس دیگر"><figcaption>توضیح ستون</figcaption></figure><p>ستون دوم</p></div></div>'
+    const legacyHtml = '<h2>راهنمای خرید</h2><p>برای دیدن <a href="/products/test" target="_blank">محصول</a> کلیک کنید.</p><ul><li>مورد اول</li><li>مورد دوم</li></ul><figure><img src="https://example.invalid/fixture.png" alt="تصویر نمونه" width="800"><figcaption>توضیح عکس</figcaption></figure><pre><code>echo original-code</code></pre>' + tableHtml + decorations + linkedFigure
     await db.page.update({ where: { id: backgroundLegacyPage.id }, data: { editorFormat: 'legacy', content: legacyHtml } })
     const legacySource = await db.page.findUniqueOrThrow({ where: { id: backgroundLegacyPage.id } })
     const legacyQueue = '/api/admin/content-translations/batch?kind=pages&locale=es&view=automatic&after=' + (backgroundLegacyPage.id - 1)
@@ -537,7 +551,7 @@ async function main() {
     const migratedDocument = JSON.parse(converted.document)
     assert.deepEqual(migratedDocument.blocks.map(block => block.type), [
       'content.richText', 'content.image', 'content.richText', 'content.callout', 'content.callout', 'content.callout',
-      'content.callout', 'content.quote', 'content.faq', 'layout.columns',
+      'content.callout', 'content.quote', 'content.faq', 'layout.columns', 'content.image',
     ])
     assert.deepEqual(migratedDocument.blocks.slice(3, 7).map(block => block.props.tone), ['info', 'info', 'warning', 'success'])
     assert.match(JSON.stringify(migratedDocument.blocks[5]), /\/products\/warning-link/)
@@ -558,8 +572,19 @@ async function main() {
     assert.equal(columnImage.image.width, 640)
     assert.equal(columnImage.image.height, 360)
     assert.match(columnImage.image.alt, /Traducción de prueba/)
-    assert.deepEqual(secondColumn.children.map(block => block.type), ['content.image', 'content.richText'])
-    assert.match(secondColumn.children[0].props.image.caption, /Traducción de prueba/)
+    assert.deepEqual(secondColumn.children.map(block => block.type), ['content.image', 'content.image', 'content.richText'])
+    const nestedFigure = secondColumn.children[0].props
+    assert.equal(nestedFigure.link, '/products/column-figure')
+    assert.equal(nestedFigure.image.src, '/images/column-figure.png')
+    assert.match(nestedFigure.image.caption, /Traducción de prueba/)
+    assert.match(secondColumn.children[1].props.image.caption, /Traducción de prueba/)
+    const translatedFigure = migratedDocument.blocks.at(-1).props
+    assert.equal(translatedFigure.link, '/products/linked-figure')
+    assert.equal(translatedFigure.image.src, '/images/linked.png')
+    assert.equal(translatedFigure.image.width, 800)
+    assert.equal(translatedFigure.image.height, 450)
+    assert.match(translatedFigure.image.alt, /Traducción de prueba/)
+    assert.match(translatedFigure.image.caption, /Traducción de prueba/)
     for (const column of [firstColumn, secondColumn]) assert.match(JSON.stringify(column), /Traducción de prueba/)
     assert.equal(migratedDocument.blocks[1].props.image.src, 'https://example.invalid/fixture.png')
     assert.equal(migratedDocument.blocks[1].props.image.width, 800)
