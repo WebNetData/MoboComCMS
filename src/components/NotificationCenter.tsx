@@ -21,6 +21,7 @@ import { reviewApprovalNoticeCopy } from '@/modules/notifications/domain/review-
 import { trashDecisionNoticeCopy } from '@/modules/notifications/domain/trash-decision-notice-copy'
 import { entitlementNoticeCopy } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeTransactionNoticeCopy } from '@/modules/notifications/domain/store-transaction-notice-copy'
+import { hostingRenewalNoticeCopy } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
 import { languageName } from '@/i18n/language-direction'
 import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 
@@ -166,7 +167,8 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const trashCopy = additionalLanguage ? trashDecisionNoticeCopy(row, additionalLanguage) : undefined
         const entitlementCopy = isTranslationLocale(selectedLanguage) ? entitlementNoticeCopy(row, selectedLanguage) : undefined
         const transactionCopy = isTranslationLocale(selectedLanguage) ? storeTransactionNoticeCopy(row, selectedLanguage) : undefined
-        const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy ?? transactionCopy
+        const renewalCopy = isTranslationLocale(selectedLanguage) ? hostingRenewalNoticeCopy(row, selectedLanguage) : undefined
+        const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy ?? transactionCopy ?? renewalCopy
         const translated = fixedTitleCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
         const englishTitle = fa ? undefined : englishNoticeText(row.titleFa, row.titleEn)
         const englishBody = fa ? undefined : englishNoticeText(row.bodyFa, row.bodyEn)
