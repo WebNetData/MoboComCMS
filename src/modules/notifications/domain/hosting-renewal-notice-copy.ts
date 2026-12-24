@@ -1,5 +1,6 @@
 import { languageTag } from '@/i18n/language-direction'
 import type { TranslationLocale } from '@/i18n/publication-languages'
+import { domainLifecycleNoticeCopy } from './domain-lifecycle-notice-copy'
 
 const serviceId = '[1-9][0-9]{0,9}'
 const stamp = '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z'
@@ -72,6 +73,7 @@ export function hostingRenewalNoticeCopy(
 ) {
   if (notice.kind !== hostingRenewalNotice.kind || !notice.dedupeKey) return undefined
   const [title, dueIn, dueSoon, pastDue, serviceTip, walletTip] = copies[locale]
+  if (notice.dedupeKey.startsWith('domain:')) return domainLifecycleNoticeCopy(notice, locale, walletTip)
   const lang = languageTag(locale)
   const copy = (status: string, service: string, tip: string) => ({ title, body: `${status} · “${service}”. ${tip}`, lang, bodyLang: lang })
   if (notice.titleFa === hostingRenewalNotice.manual.title) {

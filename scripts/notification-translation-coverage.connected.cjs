@@ -178,16 +178,45 @@ async function main() {
       assert.ok(translations[0].body.includes((3).toLocaleString(translations[0].lang)))
       for (const row of mismatchedRenewals) assert.equal(hostingRenewalNoticeCopy(row, locale), undefined)
     }
-    await db.userNotification.createMany({ data: [...originals, ...invalid, ...renewalNotices, ...mismatchedRenewals,
+    const domainName = 'نمونه.ایران'
+    const domainReminder = (id, count, wallet) => fixture('HOSTING', {
+      dedupeKey: `domain:${id}:due:${count}:${serviceTerm}`, href: `/dashboard/domains/${id}`,
+      titleFa: 'زمان تمدید دامنه نزدیک است', titleEn: '', bodyEn: '',
+      bodyFa: `${count.toLocaleString('fa-IR')} روز تا انقضای ${domainName} مانده است.${wallet ? ' از کیف پول تمدید می‌شود؛ موجودی را بررسی کنید.' : ''}`,
+    })
+    const domainExpiry = id => fixture('HOSTING', {
+      dedupeKey: `domain:${id}:expired:${serviceTerm}`, href: `/dashboard/domains/${id}`,
+      titleFa: 'دامنهٔ شما منقضی شد', titleEn: '', bodyEn: '',
+      bodyFa: `${domainName} منقضی شد. هرچه زودتر تمدید کنید تا از دست نرود.`,
+    })
+    const domainNotices = [domainReminder(411, 1, false), domainReminder(412, 120, true), domainExpiry(413)]
+    const invalidDomains = [
+      { ...domainExpiry(414), href: '/dashboard/domains/413' },
+      { ...domainReminder(415, 10, true), dedupeKey: `domain:415:due:7:${serviceTerm}` },
+      { ...domainExpiry(416), bodyFa: `${domainName}\n${domainExpiry(416).bodyFa}` },
+      { ...domainExpiry(417), dedupeKey: 'domain:417:expired:invalid' },
+      domainReminder(418, 121, false),
+    ]
+    for (const locale of codes) {
+      const translations = domainNotices.map(row => hostingRenewalNoticeCopy(row, locale))
+      assert.equal(new Set(translations.map(row => row.body)).size, domainNotices.length)
+      assert.ok(translations.every(row => row.lang.toLowerCase() === locale && row.body.includes(domainName)))
+      assert.ok(translations[1].body.includes((120).toLocaleString(translations[1].lang)))
+      for (const row of invalidDomains) assert.equal(hostingRenewalNoticeCopy(row, locale), undefined)
+    }
+    assert.match(hostingRenewalNoticeCopy(domainNotices[1], 'en').body, /Check your wallet balance/)
+    assert.doesNotMatch(hostingRenewalNoticeCopy(domainNotices[0], 'en').body, /wallet/)
+    await db.userNotification.createMany({ data: [...originals, ...invalid, ...renewalNotices, ...mismatchedRenewals, ...domainNotices, ...invalidDomains,
       { ...originals[0], dedupeKey: randomUUID(), expiresAt: new Date(0) },
       { ...manualRenewal(410, 'سررسید سرویس گذشته است'), expiresAt: new Date(0) },
+      { ...domainExpiry(419), expiresAt: new Date(0) },
     ] })
     const cloud = await page(admin, { after: support.until, until: (await page(admin)).until })
-    assert.equal(cloud.total, 19)
+    assert.equal(cloud.total, 27)
     assert.equal(cloud.localizedSupport, 0)
-    assert.equal(cloud.localized, 9)
-    assert.equal(cloud.modules.find(row => row.id === 'hosting').localized, 9)
-    assert.equal(cloud.modules.find(row => row.id === 'hosting').english, 4)
+    assert.equal(cloud.localized, 12)
+    assert.equal(cloud.modules.find(row => row.id === 'hosting').localized, 12)
+    assert.equal(cloud.modules.find(row => row.id === 'hosting').english, 7)
     const { storeNoticeCopy, stockBackNotice, priceDropNotice } = load('src/modules/notifications/domain/store-notice-copy.ts')
     const name = 'کالای آزمایشی ($&) {price}'
     const amount = '۱۲۳٬۴۵۶ تومان'

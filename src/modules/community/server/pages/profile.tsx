@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import MediaShell from '@/components/media/MediaShell'
+import MemberProfileMarkup from '@/components/site/MemberProfileMarkup'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { profileByUsername, profileCards, relationBetween, suggestions, followList } from '@/modules/identity/server/profile'
 import { LINK_KINDS, canMessage, canViewProfile } from '@/modules/identity/domain/profile'
@@ -19,24 +20,24 @@ const KIND: Record<Activity['kind'], { icon: string; label: string }> = {
 }
 const SHELF: Record<string, string> = { PLAYED: 'بازی کرده', PLAYING: 'در حال بازی', WANT: 'می‌خواهد بازی کند', DROPPED: 'رها کرده' }
 
-export async function profileMeta(username: string): Promise<Metadata> {
+export async function profileMeta(username: string, filtered: boolean): Promise<Metadata> {
   const found = await profileByUsername(username)
-  if (!found) return { title: 'کاربر پیدا نشد' }
+  if (!found) return { title: 'کاربر پیدا نشد', robots: { index: false, follow: false } }
   const p = found.profile
   const hidden = found.privacy.profile !== 'PUBLIC'
   return {
     title: `${p.name} (@${p.username})`,
-    description: (p.headline || p.bio || `پروفایل ${p.name} در موبوکام`).slice(0, 160),
+    description: hidden ? undefined : (p.headline || p.bio || `پروفایل ${p.name} در موبوکام`).slice(0, 160),
     alternates: { canonical: toPublicPath(`/u/${p.username}`) },
-    openGraph: { type: 'profile', title: `${p.name} (@${p.username})`, images: p.avatar ? [p.avatar] : undefined },
-    robots: hidden ? { index: false, follow: false } : undefined,
+    openGraph: hidden ? undefined : { type: 'profile', title: `${p.name} (@${p.username})`, images: p.avatar ? [p.avatar] : undefined },
+    robots: hidden || filtered ? { index: false, follow: false } : undefined,
   }
 }
 
 /** A part of the profile that another module owns (the forum's), shown as one more tab. Built only when it is the tab asked for. */
 export type ProfilePart = { key: string; label: string; icon: string; body: () => Promise<React.ReactNode> }
 
-export async function ProfilePage({ username, tab: tabParam, viewerId, forum, part = null }: { username: string; tab?: string; viewerId: number | null; forum: boolean; part?: ProfilePart | null }) {
+export async function ProfilePage({ username, tab: tabParam, viewerId, forum, part = null, unfiltered }: { username: string; tab?: string; viewerId: number | null; forum: boolean; part?: ProfilePart | null; unfiltered: boolean }) {
   const found = await profileByUsername(username)
   if (!found) return null
   const { profile: p, privacy } = found
@@ -100,6 +101,7 @@ export async function ProfilePage({ username, tab: tabParam, viewerId, forum, pa
   ]
   const online = p.lastSeenAt && Date.now() - new Date(p.lastSeenAt).getTime() < 15 * 60_000
   return <MediaShell section="community">
+    {unfiltered && visible && privacy.profile === 'PUBLIC' && <MemberProfileMarkup path={`/u/${p.username}`} name={p.name} username={p.username} />}
     <div className="cm-profile">
       <section className="cm-hero">
         <div className="cm-cover-img" style={p.cover ? { backgroundImage: `url("${p.cover.replace(/"/g, '%22')}")` } : { ['--cm-seed' as string]: p.avatarColor }} role="img" aria-label={`تصویر کاور ${p.name}`} />

@@ -13,6 +13,8 @@ const sourceTypes: Partial<Record<ScheduledMarkupSection, readonly string[]>> = 
   'music-playlist': ['CollectionPage'],
   'studio-reviews': ['CollectionPage'],
   'forum-tag': ['CollectionPage'],
+  'forum-profile': ['ProfilePage'],
+  'forum-related': ['CollectionPage'],
   track: ['MusicRecording'],
   album: ['MusicAlbum'],
   studio: ['ProfilePage'],
@@ -55,7 +57,7 @@ export function inspectEditionStructuredData(
   const expected = language && section !== 'post' && section !== 'magazine-index' && section !== 'site-index' ? ['WebPage'] : sourceTypes[section]
   const canonical = new URL(path, origin).href
   const directoryPage = section === 'directory' || section === 'taxonomy' || section === 'forum-category'
-    || section === 'franchise' || section === 'media-home' || section === 'section-directory' || section === 'studio-section' || section === 'music-playlist' || section === 'studio-reviews' || section === 'forum-tag'
+    || section === 'franchise' || section === 'media-home' || section === 'section-directory' || section === 'studio-section' || section === 'music-playlist' || section === 'studio-reviews' || section === 'forum-tag' || section === 'forum-related'
     || section === 'site-index' || section === 'magazine-index' || section === 'membership-index' || section === 'public-service' || section === 'cloud-entry'
   let invalid = false
   let foundType = false
@@ -89,6 +91,8 @@ export function inspectEditionStructuredData(
           foundReference ||= node.url === canonical && node.inLanguage === 'fa'
         } else if (section === 'collection') {
           foundReference ||= node.url === canonical && isRecord(node.mainEntity) && mentionsType(node.mainEntity, ['ItemList'])
+        } else if (section === 'forum-profile') {
+          foundReference ||= node.url === canonical && isRecord(node.mainEntity) && mentionsType(node.mainEntity, ['Person']) && node.mainEntity.url === canonical
         } else if (directoryPage) {
           foundReference ||= node.url === canonical
         }
@@ -98,7 +102,7 @@ export function inspectEditionStructuredData(
   const findings: StructuredDataFinding[] = []
   if (invalid) findings.push('schema-invalid')
   if (expected && !foundType) findings.push('schema-missing')
-  if (foundType && (section === 'post' || section === 'form' || section === 'thread' || section === 'collection' || section === 'software-release'
+  if (foundType && (section === 'post' || section === 'form' || section === 'thread' || section === 'collection' || section === 'software-release' || section === 'forum-profile'
     || directoryPage || (language && sourcePath)) && !foundReference) findings.push('schema-reference')
   return findings
 }

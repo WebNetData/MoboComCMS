@@ -32,7 +32,7 @@ async function main() {
   const users = {}
   for (const name of ['ana', 'bob', 'cyd', 'dan', 'eve', 'gone']) {
     users[name] = await prisma.user.create({ data: { email: `${seed}-${name}@example.invalid`, passwordHash: 'test-only', name: `${seed} ${name}`, status: name === 'gone' ? 'SUSPENDED' : 'ACTIVE' } })
-    await prisma.forumProfile.create({ data: { userId: users[name].id, username: `${seed}${name}`.slice(0, 20), reputation: { ana: 2_000_000_000, bob: 1_999_999_999, gone: 2_000_000_001 }[name] || 0, postCount: { bob: 2_000_000_000 }[name] || 0 } })
+    await prisma.forumProfile.create({ data: { userId: users[name].id, username: `${seed}${name}`.slice(0, 20), reputation: { ana: 2_000_000_000, bob: 1_999_999_999, gone: 2_000_000_001, dan: 2_000_000_002 }[name] || 0, postCount: { bob: 2_000_000_000, dan: 2_000_000_001 }[name] || 0 } })
   }
   const group = await prisma.forumGroup.create({ data: { slug: seed, name: seed } })
   const open = await prisma.forumCategory.create({ data: { slug: `${seed}-open`, title: `${seed} open`, sortOrder: 9000 } })
@@ -57,6 +57,11 @@ async function main() {
   // outside what an outsider may count: a hidden post, a private forum, and before the window
   for (const who of ['ana', 'bob', 'cyd', 'eve']) { await like(hiddenPost, who, at(0, 9)); await like(secretPost, who, at(0, 9)) }
   await like(cydPost, 'dan', at(45), 'laugh')
+  const unlisted = await prisma.forumThread.create({ data: { title: 'unlisted fixture', categoryId: open.id, userId: users.dan.id, listed: false } })
+  const unlistedPost = await post(unlisted, 'dan', 'unlisted fixture content', at(50))
+  const suspendedPost = await post(pub, 'gone', 'suspended fixture content', at(50))
+  await like(unlistedPost, 'ana', at(50))
+  await like(suspendedPost, 'ana', at(50))
 
   const viewer = (userId, groupIds = []) => ({ userId, member: false, moderator: false, staff: false, trustLevel: 0, groupIds, silenced: false, suspended: false })
   const names = rows => rows.map(row => [row.author.name.split(' ')[1], row.points])
@@ -81,13 +86,19 @@ async function main() {
   assert.deepEqual(names(inside.reputation), [['dan', 4], ['ana', 2]], 'the private forum\'s reactions count for those who may see it; the hidden post still does not')
   assert.equal(inside.posts[0].excerpt, 'dan, in private')
 
-  // ---- all time comes from what the profiles carry, active accounts only
+  // ---- All time includes old eligible activity under the same visibility rules as the other periods.
   const all = await board.leaderboard(viewer(users.bob.id), { period: 'all' }, NOW)
-  assert.deepEqual(names(mine(all.reputation)).slice(0, 2), [['ana', 2_000_000_000], ['bob', 1_999_999_999]], 'a suspended account is not on the board')
-  assert.deepEqual([names(mine(all.writers))[0], all.mine.points], [['bob', 2_000_000_000], 1_999_999_999])
+  assert.deepEqual(names(mine(all.reputation)), [['cyd', 6], ['bob', 4], ['ana', 2]], 'restricted and unlisted activity earns no place on the public board')
+  assert.deepEqual(names(mine(all.writers)), [['bob', 3], ['ana', 1], ['cyd', 1], ['eve', 1]])
+  assert.deepEqual(all.mine, { place: 2, points: 4 })
+  assert.equal((await board.leaderboard(viewer(users.dan.id), { period: 'all' }, NOW)).mine.points, 0)
+  const privateAll = await board.leaderboard(viewer(users.dan.id, [group.id]), { period: 'all' }, NOW)
+  assert.deepEqual(names(mine(privateAll.reputation)), [['cyd', 6], ['bob', 4], ['dan', 4], ['ana', 2]])
+  assert.deepEqual(privateAll.mine, { place: 3, points: 4 })
+  assert.equal((await prisma.forumProfile.findUniqueOrThrow({ where: { userId: users.dan.id } })).reputation, 2_000_000_002)
   assert.equal((await board.leaderboard(viewer(null), { period: 'nonsense' }, NOW)).period, 'week')
   assert.deepEqual([board.leaderDay(new Date('2031-03-09T20:29:00Z')), board.leaderDay(new Date('2031-03-09T20:31:00Z'))], ['2031-03-09', '2031-03-10'], 'the day turns at midnight in Tehran')
-  console.log('PostgreSQL forum leaderboard: reputation and posts per period in Tehran days, own reactions, hidden posts and private forums left out, past leaders, and all-time from profiles passed')
+  console.log('Forum leaderboard: Tehran days, recent and all-time visibility, old posts, current viewer points, and preserved profile aggregates passed')
 }
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   try {

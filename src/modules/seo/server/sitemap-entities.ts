@@ -9,23 +9,26 @@ import { publicStudioReviewSitemapRows } from '@/modules/studios/server/reviews'
 // collections and the category pages of every section. Each list is asked of the module that owns the
 // entity, with that module's own rule for what a visitor may see, so nothing private is ever advertised.
 
-export type SitemapEntry = { path: string; lastModified?: Date; changeFrequency: 'hourly' | 'daily' | 'weekly' | 'monthly'; priority: number; section?: ItemType | 'taxonomy' | 'forum-category' | 'directory' | 'software-release' | 'music-playlist' | 'studio-reviews' | 'forum-tag' }
+export type SitemapEntry = { path: string; lastModified?: Date; changeFrequency: 'hourly' | 'daily' | 'weekly' | 'monthly'; priority: number; section?: ItemType | 'taxonomy' | 'forum-category' | 'directory' | 'software-release' | 'music-playlist' | 'studio-reviews' | 'forum-tag' | 'forum-related' }
 
 const safe = async <T>(load: () => Promise<T[]>): Promise<T[]> => { try { return await load() } catch { return [] } }
 
 /** Forums, topics, and details exposed by the forum's public visibility rules. */
 export async function forumSitemap(): Promise<SitemapEntry[]> {
-  const [{ listedTopicsInCategories, visibleCategories }, { GUEST }, { publicForumSeoDirectoryPaths, publicForumTagSitemapRows }] = await Promise.all([
-    import('@/modules/forum/server/forum'), import('@/modules/forum/domain/community'), import('@/modules/forum/server/seo-sources'),
+  const [{ listedTopicsInCategories, visibleCategories }, { GUEST }, { publicForumSeoDirectoryPaths, publicForumTagSitemapRows }, { publicEntityArchiveRows }] = await Promise.all([
+    import('@/modules/forum/server/forum'), import('@/modules/forum/domain/community'), import('@/modules/forum/server/seo-sources'), import('@/modules/forum/server/related'),
   ])
   // What a visitor is shown already leaves out members-only forums and forums of a group.
-  const [open, directories, tags] = await Promise.all([visibleCategories(GUEST), publicForumSeoDirectoryPaths(), publicForumTagSitemapRows(0, 5000)])
+  const [open, directories, tags, related] = await Promise.all([
+    visibleCategories(GUEST), publicForumSeoDirectoryPaths(), publicForumTagSitemapRows(0, 5000), safe(() => publicEntityArchiveRows(0, 5000)),
+  ])
   const threads = open.length ? await db.forumThread.findMany({ where: listedTopicsInCategories(open.map(forum => forum.id)), select: { id: true, lastPostAt: true }, orderBy: { lastPostAt: 'desc' }, take: 5000 }) : []
   return [
     ...open.map((forum) => ({ path: `/forum/c/${forum.slug}`, section: 'forum-category' as const, changeFrequency: 'daily' as const, priority: 0.5 })),
     ...threads.map((thread) => ({ path: `/forum/t/${thread.id}`, section: 'thread' as const, lastModified: thread.lastPostAt, changeFrequency: 'weekly' as const, priority: 0.4 })),
     ...directories.map(path => ({ path, section: 'directory' as const, changeFrequency: 'weekly' as const, priority: 0.4 })),
     ...tags.map(row => ({ path: row.path, section: 'forum-tag' as const, changeFrequency: 'weekly' as const, priority: 0.4 })),
+    ...related.flatMap(({ path }) => path ? [{ path, section: 'forum-related' as const, changeFrequency: 'weekly' as const, priority: 0.4 }] : []),
   ]
 }
 

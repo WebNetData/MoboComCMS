@@ -162,6 +162,118 @@ async function main() {
     disabledModules.delete('forum')
     await prisma.forumTag.deleteMany({ where: { id: { in: [tag.id, vipTag.id, unlistedTag.id, hiddenTag.id] } } })
   }
+  const memberAuthors = []
+  const profilePosts = []
+  try {
+    const makeAuthor = async (suffix, thread, identity, postNumber, status = 'VISIBLE') => {
+      const username = `${seed}${suffix}`.slice(-20)
+      const member = await prisma.user.create({ data: { email: `${username}@example.invalid`, passwordHash: 'test-only' } })
+      memberAuthors.push(member.id)
+      await prisma.forumProfile.create({ data: { userId: member.id, username, postCount: 1, bio: 'Fixture metadata only' } })
+      if (identity) await prisma.userProfile.create({ data: { userId: member.id, username, privacy: JSON.stringify({ profile: identity }) } })
+      profilePosts.push((await prisma.forumPost.create({ data: { userId: member.id, threadId: thread.id, postNumber, status, content: 'Fixture profile activity' } })).id)
+      return { id: member.id, username }
+    }
+    const visibleAuthor = await makeAuthor('first', seen, null, 1)
+    const privateActivity = await makeAuthor('only', inVip, null, 1)
+    const privateIdentity = await makeAuthor('closed', seen, 'PRIVATE', 2)
+    const canonicalMember = await makeAuthor('shared', seen, 'PUBLIC', 3)
+    const unlistedAuthor = await makeAuthor('isolated', unlisted, null, 1)
+    const hiddenAuthor = await makeAuthor('hidden', seen, null, 4, 'HIDDEN')
+    const { forumProfileSeo, publicForumProfileSeoRows } = load('src/modules/forum/server/seo-sources.ts')
+    const { originalLinkSourceWindow, scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+    const canonicalPath = '/u/' + canonicalMember.username
+    const legacyPath = '/forum/u/' + visibleAuthor.username
+    disabledModules.delete('community')
+    assert.equal((await forumProfileSeo(visibleAuthor.username)).indexable, true)
+    assert.equal((await forumProfileSeo(visibleAuthor.username)).path, legacyPath)
+    for (const author of [privateActivity, unlistedAuthor, hiddenAuthor]) {
+      assert.equal((await forumProfileSeo(author.username)).indexable, false)
+    }
+    assert.equal((await forumProfileSeo(privateIdentity.username)).path, null)
+    assert.equal((await forumProfileSeo(privateIdentity.username)).description, undefined)
+    assert.deepEqual(await publicForumProfileSeoRows(visibleAuthor.id - 1, 6), [
+      { id: visibleAuthor.id, path: legacyPath }, { id: privateIdentity.id, path: null }, { id: canonicalMember.id, path: canonicalPath },
+    ])
+    const first = await originalLinkSourceWindow('forum-profile', privateIdentity.id - 1, 1)
+    assert.deepEqual(first, { entries: [], next: privateIdentity.id })
+    const next = await originalLinkSourceWindow('forum-profile', first.next, 1)
+    assert.deepEqual(next.entries, [{ path: canonicalPath, title: '' }])
+    const scheduled = async after => (await scheduledEditionSamples(null, {
+      originals: {}, originalIds: { 'forum-profile': after }, translations: {},
+    })).samples.filter(row => row.section === 'forum-profile').map(row => row.path)
+    assert.deepEqual(await scheduled(privateIdentity.id), [canonicalPath])
+    disabledModules.add('forum')
+    assert.deepEqual(await scheduled(visibleAuthor.id - 1), [])
+  } finally {
+    disabledModules.delete('forum')
+    await prisma.forumPost.deleteMany({ where: { id: { in: profilePosts } } })
+    await prisma.user.deleteMany({ where: { id: { in: memberAuthors } } })
+  }
+  const { entityArchiveSeo, entityTopics, publicEntityArchiveRows } = load('src/modules/forum/server/related.ts')
+  const archiveStudio = await prisma.studio.create({ data: { name: `${seed} archive studio`, normalizedName: `${seed}-archive-studio` } })
+  const archiveGames = [], archiveThreads = []
+  const softwareArchive = await prisma.softwareTitle.create({ data: {
+    slug: `${seed}-archive-software`, title: 'Archive software', status: 'PUBLISHED', access: 'PUBLIC', publishedAt: new Date(0),
+  } })
+  try {
+    const game = async (label, fields = {}) => {
+      const row = await prisma.gameTitle.create({ data: { slug: `${seed}-archive-${label}`, title: `Archive ${label}`, status: 'PUBLISHED',
+        access: 'PUBLIC', publishedAt: new Date(0), ...fields } })
+      archiveGames.push(row.id)
+      return { type: 'game', id: row.id }
+    }
+    const publicGame = await game('game', { developerStudioId: archiveStudio.id })
+    const restrictedGame = await game('restricted', { audienceGroups: '[12345]' })
+    const membersGame = await game('members', { access: 'MEMBERS' })
+    const emptyGame = await game('empty')
+    const software = { type: 'software', id: softwareArchive.id }
+    const studio = { type: 'studio', id: archiveStudio.id }
+    const thread = async (ref, kind, forum = open, fields = {}) => {
+      const row = await prisma.forumThread.create({ data: { categoryId: forum.id, userId: user.id, itemType: ref.type,
+        itemId: ref.id, title: `${ref.type} ${ref.id} ${kind}`, kind, listed: true, status: 'VISIBLE', ...fields } })
+      archiveThreads.push(row.id)
+      return row.id
+    }
+    const first = await thread(publicGame, 'QUESTION')
+    const softwareThread = await thread(software, 'DISCUSSION')
+    const studioThread = await thread(studio, 'QUESTION')
+    const restrictedThread = await thread(restrictedGame, 'QUESTION')
+    const membersThread = await thread(membersGame, 'QUESTION')
+    await thread(publicGame, 'DISCUSSION')
+    await thread(emptyGame, 'QUESTION', vip)
+    await thread(emptyGame, 'DISCUSSION', open, { listed: false })
+    await thread(emptyGame, 'QUESTION', open, { status: 'HIDDEN' })
+    const path = ref => `/forum/related/${ref.type}/${ref.id}`
+    assert.deepEqual(await publicEntityArchiveRows(first - 1, 25), [
+      { id: first, path: path(publicGame) }, { id: softwareThread, path: path(software) }, { id: studioThread, path: path(studio) },
+      { id: restrictedThread, path: null }, { id: membersThread, path: null },
+    ])
+    assert.deepEqual((await entityTopics(software, undefined)).topics.map(row => row.id), [softwareThread])
+    assert.equal((await entityTopics(software, undefined)).kind, 'DISCUSSION')
+    assert.equal((await entityTopics(software, undefined)).indexable, true)
+    assert.equal((await entityTopics(software, 'QUESTION')).total, 0)
+    assert.equal((await entityArchiveSeo(emptyGame)).indexable, false)
+    assert.equal((await entityTopics(emptyGame, undefined)).indexable, false)
+    assert.equal((await entityArchiveSeo(membersGame)).indexable, false)
+    assert.equal(await entityArchiveSeo(restrictedGame), null)
+    const paths = (await seo.forumSitemap()).filter(row => row.section === 'forum-related').map(row => row.path)
+    for (const ref of [publicGame, software, studio]) assert.ok(paths.includes(path(ref)))
+    for (const ref of [restrictedGame, membersGame, emptyGame]) assert.ok(!paths.includes(path(ref)))
+    const { originalLinkSourceWindow, scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+    const next = await originalLinkSourceWindow('forum-related', first, 1)
+    assert.deepEqual(next, { entries: [{ path: path(software), title: '' }], next: softwareThread })
+    const scheduled = await scheduledEditionSamples(null, { originals: {}, originalIds: { 'forum-related': first }, translations: {} })
+    assert.ok(scheduled.samples.some(row => row.section === 'forum-related' && row.path === path(software)))
+    disabledModules.add('forum')
+    assert.deepEqual(await publicEntityArchiveRows(0, 25), [])
+  } finally {
+    disabledModules.delete('forum')
+    await prisma.forumThread.deleteMany({ where: { id: { in: archiveThreads } } })
+    await prisma.gameTitle.deleteMany({ where: { id: { in: archiveGames } } })
+    await prisma.softwareTitle.delete({ where: { id: softwareArchive.id } })
+    await prisma.studio.delete({ where: { id: archiveStudio.id } })
+  }
   const memberGroup = await prisma.forumGroup.create({ data: { slug: seed + '-members', name: seed, visibility: 'MEMBERS' } })
   const clubGroup = await prisma.forumGroup.create({ data: { slug: seed + '-club-detail', name: seed, clubCategoryId: club.id } })
   const badge = (suffix, enabled) => prisma.forumBadge.create({ data: { slug: seed + suffix, name: seed, enabled } })
@@ -2087,7 +2199,7 @@ async function main() {
     console.log('SEO media landing pages: four canonical paths, disabled module exclusion, persisted rotation and wrap passed')
 
     const forumDirectories = ['/forum', '/forum/activity', '/forum/badges', '/forum/categories', '/forum/clubs', '/forum/g',
-      '/forum/staff', '/forum/users']
+      '/forum/latest', '/forum/leaderboard', '/forum/solved', '/forum/staff', '/forum/top', '/forum/unanswered', '/forum/users']
     const sectionDirectories = ['/businesses', '/celebrities', '/cinema/browse', '/cinema/calendar', '/feed', ...forumDirectories,
       '/games/browse', '/games/calendar', '/games/franchises',
       '/games/top', '/music/albums', '/music/browse', '/music/playlists', '/people', '/products', '/prompts/library', '/software/browse', '/software/releases']

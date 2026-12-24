@@ -5,12 +5,20 @@ import { getForumViewer } from '@/modules/forum/server/forum'
 import { leaderboard, type LeaderPeriod, type LeaderRow } from '@/modules/forum/server/leaderboard'
 import { FORUM_RANK_LABELS } from '@/modules/forum/domain/community'
 import ForumShell from '@/components/forum/ForumShell'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { Avatar, UserName, num } from '@/components/forum/shared'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { profileAddress } from '@/modules/identity/domain/profile-address'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'جدول برترین‌ها', description: 'اعضایی که بیشترین اعتبار را گرفته‌اند، پرکارترین‌ها و محبوب‌ترین پیام‌ها', alternates: { canonical: toPublicPath('/forum/leaderboard') } }
+const boardPath = '/forum/leaderboard'
+const boardTitle = 'جدول برترین‌ها'
+type Props = { searchParams: Promise<{ period?: string }> }
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  return { title: boardTitle, description: 'اعضایی که بیشترین اعتبار را گرفته‌اند، پرکارترین‌ها و محبوب‌ترین پیام‌ها',
+    alternates: { canonical: toPublicPath(boardPath) }, robots: Object.keys(await searchParams).length ? { index: false, follow: false } : undefined }
+}
 
 const PERIODS: [LeaderPeriod, string][] = [['today', 'امروز'], ['week', 'این هفته'], ['month', '۳۰ روز اخیر'], ['all', 'همیشه']]
 const SCOPE: Record<LeaderPeriod, string> = { today: 'امروز', week: 'در هفت روز اخیر', month: 'در ۳۰ روز اخیر', all: 'از آغاز' }
@@ -36,7 +44,7 @@ function Board({ id, title, unit, rows, empty }: { id: string; title: string; un
   </section>
 }
 
-export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
+export default async function LeaderboardPage({ searchParams }: Props) {
   await requireModule('forum')
   const [query, viewer] = await Promise.all([searchParams, getForumViewer()])
   const data = await leaderboard(viewer, query)
@@ -46,6 +54,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     return `${part('weekday')} ${part('day')} ${part('month')}`
   }
   return <ForumShell viewer={viewer} active="leaderboard" wide>
+    {!Object.keys(query).length && <CollectionPageMarkup path={boardPath} name={boardTitle} />}
     <header className="fm-head">
       <div><h1>جدول برترین‌ها</h1><p className="fx-muted">هر واکنشی که دیگران به پیام‌های یک عضو می‌دهند یک امتیاز اعتبار است. {SCOPE[data.period]}.</p></div>
       {data.mine && <p className="fl-mine">{data.mine.place ? <>جایگاه شما: <b>{num(data.mine.place)}</b> · </> : null}<b>{num(data.mine.points)}</b> اعتبار {SCOPE[data.period]}</p>}

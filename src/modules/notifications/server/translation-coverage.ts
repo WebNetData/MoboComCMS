@@ -5,6 +5,7 @@ import { JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
 import { supportAttention, supportReply } from '@/modules/notifications/domain/support-notice-copy'
 import { cloudResultNotice } from '@/modules/notifications/domain/cloud-notice-copy'
 import { hostingRenewalDigits, hostingRenewalNotice } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
+import { domainLifecycleNotice } from '@/modules/notifications/domain/domain-lifecycle-notice-copy'
 import { priceDropNotice, stockBackNotice } from '@/modules/notifications/domain/store-notice-copy'
 import { shipmentNotice } from '@/modules/notifications/domain/shipment-notice-copy'
 import { communityNotice } from '@/modules/notifications/domain/community-notice-copy'
@@ -32,6 +33,7 @@ const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTran
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text,
     ${'binding' in template ? template.binding : null}::text)`))
 const { automatic, manual } = hostingRenewalNotice
+const { reminder: domainReminder, expiry: domainExpiry, path: domainPath } = domainLifecycleNotice
 const forumTemplates = Prisma.join(forumPostNotice.templates.map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.binding}::text)`))
 
@@ -72,6 +74,11 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
             AND translate(substring("bodyFa" FROM ${automatic.body}), ${hostingRenewalDigits}, '0123456789') = split_part("dedupeKey", ':', 4)
           WHEN ${manual.title} THEN "dedupeKey" ~ ${manual.key} AND "bodyFa" ~ ${manual.body}
             AND href = ${manual.path} || split_part("dedupeKey", ':', 2)
+          WHEN ${domainReminder.title} THEN "dedupeKey" ~ ${domainReminder.key} AND "bodyFa" ~ ${domainReminder.body}
+            AND href = ${domainPath} || split_part("dedupeKey", ':', 2)
+            AND translate(substring("bodyFa" FROM ${domainReminder.body}), ${hostingRenewalDigits}, '0123456789') = split_part("dedupeKey", ':', 4)
+          WHEN ${domainExpiry.title} THEN "dedupeKey" ~ ${domainExpiry.key} AND "bodyFa" ~ ${domainExpiry.body}
+            AND href = ${domainPath} || split_part("dedupeKey", ':', 2)
           ELSE false END ELSE false END AS localized_renewal,
         CASE
           WHEN kind = ${stockBackNotice.kind} THEN href ~ ${stockBackNotice.pathPattern} AND "titleFa" ~ ${stockBackNotice.titlePattern}
