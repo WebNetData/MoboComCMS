@@ -18,6 +18,7 @@ import { publicProductWhere } from '@/modules/catalog/domain/product-publication
 import { entitySitemap, forumSitemap } from '@/modules/seo/server/sitemap-entities'
 import type { SitemapDirectorySection } from '@/modules/seo/domain/edition-audit'
 import { publicCelebrities } from '@/modules/celebrities/server/celebrities'
+import { CELEBRITY_DIRECTORY_TABS } from '@/modules/celebrities/domain/celebrities'
 import type { ItemType } from '@/modules/content/domain/items'
 import { originalFormSitemapRows } from '@/modules/forms/server/localization-sitemap'
 import { businessSitemapRows } from '@/modules/businesses/server/businesses'
@@ -154,8 +155,11 @@ export async function publicSitemapSources() {
       { url: base + '/people', section: 'section-directory', changeFrequency: 'daily', priority: 0.5 },
     )
   }
-  if (!closed.has('celebrities') && (['cinema', 'music'] as const).some(id => runtime?.[id]?.enabled && !closed.has(id))) {
-    entries.push({ url: `${base}/celebrities`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.6 })
+  const celebrityTabs = (['cinema', 'music'] as const).filter(id => runtime?.[id]?.enabled && !closed.has(id))
+  if (!closed.has('celebrities') && celebrityTabs.length) {
+    for (const path of ['/celebrities', ...celebrityTabs.map(id => CELEBRITY_DIRECTORY_TABS[id])]) {
+      entries.push({ url: base + path, section: 'section-directory', changeFrequency: 'weekly', priority: 0.6 })
+    }
   }
   const limitedPaths = MAINTENANCE_SECTIONS.filter(section => closed.has(section.plugin)).flatMap(section => bases[section.id])
   const open = (entry: MetadataRoute.Sitemap[number]) => { try { const path = new URL(entry.url).pathname; return !(runtime && pathDisabled(path, runtime)) && !(maintenance && pathClosed(path, maintenance, bases)) && !limitedPaths.some(base => path === base || path.startsWith(base + '/')) } catch { return false } }

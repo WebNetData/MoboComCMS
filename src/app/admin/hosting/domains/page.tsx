@@ -43,7 +43,10 @@ export default function HostingDomainsPage() {
     void run({ op: 'cancel', id: row.id, reason }, 'سفارش لغو شد و مبلغ برگشت.')
   }
   const task = (action: Action) => {
-    const note = window.prompt(`«${action.detail}» انجام شد؟ یادداشت برای مشتری (مثلاً کد انتقال، اختیاری):`, '')
+    const prompt = action.kind === 'AUTHCODE'
+      ? 'کد انتقال را برای نمایش خصوصی در صفحهٔ دامنه وارد کنید. اگر ثبت‌کننده کد را مستقیماً به مالک تحویل داده، این کادر را خالی بگذارید.'
+      : `«${action.detail}» انجام شد؟ یادداشت برای مشتری (اختیاری):`
+    const note = window.prompt(prompt, '')
     if (note === null) return
     void run({ op: 'complete-task', id: action.id, note }, 'انجام شد و به مشتری اطلاع داده شد.')
   }

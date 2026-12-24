@@ -28,7 +28,7 @@ const load = source({
   '@/modules/identity/server/authentication-restrictions': { globalAuthenticationDenied: async () => state.denied },
   '@/platform/http/rate-limit': { rateLimitStrict: async () => ({ ok: true }) },
 })
-const { binding, encode } = load('src/modules/hosting/server/cloud-operations/common.ts')
+const { binding, encode, transaction } = load('src/modules/hosting/server/cloud-operations/common.ts')
 const { memberObservationOperation } = load('src/modules/hosting/server/cloud-operations/observe.ts')
 const { resourceHistory, storeResourceSample } = load('src/modules/hosting/server/cloud-operations/resource-samples.ts')
 const { resourceMonitoringSettings, sampleHostingResources } = load('src/modules/hosting/server/cloud-operations/resource-monitor.ts')
@@ -94,6 +94,19 @@ function set(serviceId, enabled, origin = base, trafficAlertPercent) {
 
 async function main() {
   assert.equal(await db.hostingResourceMonitor.count(), 0, 'Use a disposable database without resource monitors')
+  const retryKey = tag + '-serialization'
+  let attempts = 0
+  try {
+    await transaction(async tx => {
+      attempts++
+      await tx.setting.create({ data: { key: retryKey, value: String(attempts) } })
+      if (attempts === 1) await tx.$executeRaw`DO $$ BEGIN RAISE EXCEPTION 'fixture retry' USING ERRCODE = '40001'; END $$`
+    })
+    assert.equal(attempts, 2)
+    assert.equal((await db.setting.findUniqueOrThrow({ where: { key: retryKey } })).value, '2')
+  } finally {
+    await db.setting.deleteMany({ where: { key: retryKey } })
+  }
   const owner = await db.user.create({ data: { email: tag + '@example.invalid', passwordHash: 'fixture' } })
   userIds.push(owner.id)
   const other = await db.user.create({ data: { email: tag + '-other@example.invalid', passwordHash: 'fixture' } })

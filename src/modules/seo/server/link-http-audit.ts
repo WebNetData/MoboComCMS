@@ -1,6 +1,7 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { publicationBodyLinks } from '@/modules/site/server/publication-checklist'
 import { localizedRequest, isTranslationLocale } from '@/modules/content/domain/publication-locales'
+import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
 import { publicRouteAliases, publicAliasDecision, type loadRoutingState } from '@/modules/site/server/routes'
 import { matchPermalink, permalinkPath } from '@/shared/routing/permalinks'
 import { normalizePersian } from '@/shared/text/persian'
@@ -18,11 +19,12 @@ type FindingCode = 'http-missing' | 'http-private' | 'http-unavailable' | 'http-
 type Probe = { code?: FindingCode; trail: string[]; status?: number }
 const batchSize = 12
 const redirectCodes = new Set([301, 302, 303, 307, 308])
-const extraDocument = /^\/(?:forms\/[^/]+|forum\/(?:t|c|g)\/[^/]+|cinema\/(?:calendar|browse|people\/[1-9]\d*)|celebrities(?:\/[^/]+)?|studios(?:\/[1-9]\d*)?|collections(?:\/[1-9]\d*)?|cloud\/plans\/[^/]+|games\/(?:calendar|browse|top|franchises|franchise\/[^/]+)|music\/(?:language|albums|browse|playlists|playlist\/[^/]+)|software\/(?:browse|releases)|prompts\/library)$/
+const extraDocument = /^\/(?:forms\/[^/]+|forum\/(?:t|c|g)\/[^/]+|cinema\/(?:calendar|browse|people(?:\/[1-9]\d*)?)|celebrities(?:\/[^/]+)?|studios(?:\/[1-9]\d*)?|collections(?:\/[1-9]\d*)?|cloud\/plans\/[^/]+|games\/(?:calendar|browse|top|franchises|franchise\/[^/]+)|music\/(?:language|albums|artists|browse|playlists|playlist\/[^/]+)|software\/(?:browse|releases)|prompts\/library)$/
 const taxonomyBases = Object.values(TAXONOMY_INFO).map(row => row.base)
 const cloudEntries = new Set<string>(CLOUD_ENTRIES.map(({ base }) => base))
 
 export function canonicalSeoDocumentPath(path: string, routing: Routing) {
+  if (isCelebrityDirectoryTab(path)) return path
   const aliases = publicRouteAliases(routing.aliases)
   let current = path
   for (let hop = 0; hop < 6; hop++) {
@@ -43,7 +45,8 @@ export async function publishedStudioPaths() {
 
 export function safeDocument(path: string, routing: Routing, studioPaths: ReadonlySet<string> = new Set()) {
   if (!publicProbePath(path)) return false
-  const clean = path === '/' ? path : path.replace(/\/$/, '')
+  const [pathname] = path.split('?')
+  const clean = pathname === '/' ? pathname : pathname.replace(/\/$/, '')
   if (studioPaths.has(clean)) return true
   const aliases = publicRouteAliases(routing.aliases)
   if (clean === '/' || Object.entries(aliases).some(([base, alias]) => publicProbePath(base) && clean === alias)) return true
@@ -90,10 +93,11 @@ async function probeDocument(path: string, origin: URL, routing: Routing, signal
         await response.body?.cancel()
         const location = response.headers.get('location')
         const destination = location && documentUrl(location, current, origin)
-        if (!destination || destination.search || !safeDocument(destination.pathname, routing, studioPaths) || trail.includes(destination.pathname) || hop === 5) {
+        const path = destination && destination.pathname + destination.search
+        if (!path || !safeDocument(path, routing, studioPaths) || trail.includes(path) || hop === 5) {
           return { code: 'http-redirect-unresolved', trail, status }
         }
-        trail.push(destination.pathname)
+        trail.push(path)
         continue
       }
       if (response.ok && response.headers.get('content-type')?.toLowerCase().startsWith('text/html')) {
@@ -124,14 +128,16 @@ export async function inspectHttpLinks(sources: Source[], origin: URL, routing: 
   for (const source of sources) {
     for (const href of source.renderedLinks ?? publicationBodyLinks(source.content)) {
       const url = documentUrl(href, source.path, origin, source.kind === 'cloud-entry' ? cloudTargets : undefined)
-      if (!url || query && ![source.title, source.path, url.pathname].some(value => key(value).includes(query))) continue
-      if (url.search || !safeDocument(url.pathname, routing, studioPaths)) { skipped++; continue }
-      const incoming = destinations.get(url.pathname) ?? new Map<string, LinkSource>()
+      if (!url) continue
+      const path = url.pathname + url.search
+      if (query && ![source.title, source.path, path].some(value => key(value).includes(query))) continue
+      if (!safeDocument(path, routing, studioPaths)) { skipped++; continue }
+      const incoming = destinations.get(path) ?? new Map<string, LinkSource>()
       const sourceKey = `${source.kind}:${source.path}`
       const row = incoming.get(sourceKey) ?? { kind: source.kind, path: source.path, title: source.title }
       if (source.postNumber !== undefined && source.postNumber > 0) (row.posts ??= new Set()).add(source.postNumber)
       incoming.set(sourceKey, row)
-      destinations.set(url.pathname, incoming)
+      destinations.set(path, incoming)
     }
   }
   const offsetText = filters.get('httpOffset') ?? ''

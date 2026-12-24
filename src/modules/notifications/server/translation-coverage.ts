@@ -4,6 +4,7 @@ import { notificationModule } from '@/modules/notifications/domain/event-modules
 import { JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
 import { supportAttention, supportReply } from '@/modules/notifications/domain/support-notice-copy'
 import { cloudResultNotice } from '@/modules/notifications/domain/cloud-notice-copy'
+import { cloudResourceNotice } from '@/modules/notifications/domain/cloud-resource-notice-copy'
 import { hostingRenewalDigits, hostingRenewalNotice } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
 import { domainLifecycleNotice } from '@/modules/notifications/domain/domain-lifecycle-notice-copy'
 import { priceDropNotice, stockBackNotice } from '@/modules/notifications/domain/store-notice-copy'
@@ -34,6 +35,8 @@ const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTran
     ${'binding' in template ? template.binding : null}::text)`))
 const { automatic, manual } = hostingRenewalNotice
 const { reminder: domainReminder, expiry: domainExpiry, path: domainPath } = domainLifecycleNotice
+const cloudResourceTemplates = Prisma.join(cloudResourceNotice.templates.map(template =>
+  Prisma.sql`(${template.key}::text, ${template.title}::text, ${template.body}::text)`))
 const forumTemplates = Prisma.join(forumPostNotice.templates.map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.binding}::text)`))
 
@@ -68,6 +71,9 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
           AND href ~ ${cloudResultNotice.pathPattern}
           AND "bodyFa" IN (${cloudResultNotice.bodies[0]}, ${cloudResultNotice.bodies[1]}, ${cloudResultNotice.bodies[2]},
             ${cloudResultNotice.bodies[3]}, ${cloudResultNotice.bodies[4]}) AS localized_cloud,
+        kind = ${cloudResourceNotice.kind} AND href = ${cloudResourceNotice.servicePath} || split_part("dedupeKey", ':', 3)
+          AND EXISTS (SELECT 1 FROM (VALUES ${cloudResourceTemplates}) AS resource(dedupe_pattern, title, body_pattern)
+            WHERE "dedupeKey" ~ resource.dedupe_pattern AND "titleFa" = resource.title AND "bodyFa" ~ resource.body_pattern) AS localized_resources,
         CASE WHEN kind = ${hostingRenewalNotice.kind} THEN CASE "titleFa"
           WHEN ${automatic.title} THEN "dedupeKey" ~ ${automatic.key} AND "bodyFa" ~ ${automatic.body}
             AND href = ${automatic.path} || split_part("dedupeKey", ':', 2)
@@ -158,7 +164,7 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
         (body_en = '' AND body_fa = '') OR (body_en <> '' AND body_en <> body_fa)
       ))) THEN 1 ELSE 0 END) AS INT) AS english,
       CAST(SUM(CASE WHEN retained AND localized_support THEN 1 ELSE 0 END) AS INT) AS localized_support,
-      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_renewal OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
+      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_resources OR localized_renewal OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
     FROM report GROUP BY kind, section`
 
   let last = after, total = 0, english = 0, localizedSupport = 0, localized = 0

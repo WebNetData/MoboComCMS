@@ -38,7 +38,11 @@ export async function transaction<T>(fn: (tx: Prisma.TransactionClient) => Promi
     try {
       return await db.$transaction(fn, { isolationLevel: 'Serializable', timeout: 15000 })
     } catch (e) {
-      if (n < 3 && ['P2034', 'P2002'].includes(String((e as { code?: string }).code))) continue
+      const error = e as { code?: string; meta?: { code?: string } } | null
+      // Prisma can surface a serialization failure from raw SQL as P2010.
+      const retryable = error?.code === 'P2034' || error?.code === 'P2002' ||
+        (error?.code === 'P2010' && error.meta?.code === '40001')
+      if (n < 3 && retryable) continue
       throw e
     }
 }

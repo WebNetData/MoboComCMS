@@ -19,7 +19,37 @@ import '@/app/dashboard/services/services.css'
 type Domain = {
   id: number; name: string; display: string; status: string; kind: string; years: number; renewMinor: string; expiresAt: string | null; registeredAt: string | null; createdAt: string
   autoRenew: boolean; nameservers: string[]; dns?: DomainDnsState; pendingDnsRecord?: DnsRecordRequest | null; handle: string; locked: boolean; suffix: string; yearOptions: number[]
-  pendingAuthCode: boolean
+  pendingAuthCode: boolean; hasTransferCode: boolean
+}
+
+function DomainTransferCode({ id }: { id: number }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function reveal() {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/hosting/domains/${id}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'reveal-authcode' }),
+      })
+      const data = await response.json()
+      if (response.ok && typeof data.code === 'string') setCode(data.code)
+      else setError(typeof data.error === 'string' ? data.error : 'نمایش کد انتقال ممکن نشد.')
+    } catch { setError('ارتباط با سرور برقرار نشد.') }
+    finally { setBusy(false) }
+  }
+
+  return <div>
+    <div className="hs-field-value">
+      {code && <b className="hs-secret" dir="ltr">{code}</b>}
+      <button type="button" className="hs-copy" disabled={busy} onClick={() => code ? setCode('') : void reveal()}>
+        {code ? 'پنهان کردن کد انتقال' : 'نمایش کد انتقال'}
+      </button>
+    </div>
+    {error && <p className="hs-error" role="alert">{error}</p>}
+  </div>
 }
 
 /** One domain: status and expiry, renewal, name servers, transfer code and history. */
@@ -118,8 +148,9 @@ export default function DomainPage({ params, surface = 'dashboard' }: { params: 
 
       {live && <section className="hs-panel" aria-labelledby="dx-transfer">
         <h2 id="dx-transfer"><Icon name="key" size={18} />انتقال به جای دیگر</h2>
-        <p className="hs-renew-due">برای بردن دامنه به ثبت‌کنندهٔ دیگر، کد انتقال لازم است. پس از بررسی، کد برای شما فرستاده می‌شود.</p>
+        <p className="hs-renew-due">برای بردن دامنه به ثبت‌کنندهٔ دیگر، کد انتقال لازم است. پس از بررسی، کد در همین بخش یا مستقیماً از طرف ثبت‌کننده در دسترس خواهد بود.</p>
         <button type="button" className="btn btn-ghost" disabled={!!busy || domain.pendingAuthCode} onClick={() => void act({ action: 'authcode' }, 'درخواست کد انتقال ثبت شد.', 'auth')}>{domain.pendingAuthCode ? 'درخواست در حال بررسی' : 'درخواست کد انتقال'}</button>
+        {domain.hasTransferCode && <DomainTransferCode key={domain.id} id={domain.id} />}
       </section>}
 
       <OperationHistory key={domain.id} id={domain.id} resource="domains" createdAt={domain.createdAt} />

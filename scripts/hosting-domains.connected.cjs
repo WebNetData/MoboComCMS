@@ -345,6 +345,47 @@ async function main() {
   assert.equal(await d.memberDomain(sara.id, brand.id), null)
   await assert.rejects(d.requestNameservers(sara.id, brand.id, 'ns1.a.ir ns2.a.ir'), /پیدا نشد/)
   assert.ok(!('authCode' in (await d.memberDomain(ali.id, brand.id))))
+  const transferCode = 'synthetic-epp-only-42'
+  const authTask = await db.domainAction.findFirstOrThrow({ where: { domainId: brand.id, kind: 'AUTHCODE', status: 'WAITING' } })
+  const authNoticeWhere = { dedupeKey: `domain:${brand.id}:task:${authTask.id}` }
+  const fixtureCredentialKey = process.env.PANEL_CREDENTIAL_KEY
+  delete process.env.PANEL_CREDENTIAL_KEY
+  try { await assert.rejects(d.completeDomainTask(authTask.id, sara.id, transferCode), { status: 503 }) }
+  finally { process.env.PANEL_CREDENTIAL_KEY = fixtureCredentialKey }
+  assert.equal((await db.domainAction.findUniqueOrThrow({ where: { id: authTask.id } })).detail, authTask.detail)
+  rejectRenewalNotice = authNoticeWhere.dedupeKey
+  try { await assert.rejects(d.completeDomainTask(authTask.id, sara.id, transferCode), /synthetic renewal inbox failure/) }
+  finally { rejectRenewalNotice = undefined }
+  assert.equal((await db.domainAction.findUniqueOrThrow({ where: { id: authTask.id } })).detail, authTask.detail)
+  await assert.rejects(d.revealDomainTransferCode(ali.id, brand.id, async () => {}), { status: 409 })
+  const authFinish = await Promise.allSettled([
+    d.completeDomainTask(authTask.id, sara.id, transferCode), d.completeDomainTask(authTask.id, sara.id, transferCode),
+  ])
+  assert.equal(authFinish.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(authFinish.find(result => result.status === 'rejected').reason.status, 409)
+  const authNotice = await db.userNotification.findUniqueOrThrow({ where: authNoticeWhere })
+  assert.equal(authNotice.bodyFa.includes(transferCode), false, 'a transfer code must not appear in the completion notice')
+  const result = await db.domainAction.findUniqueOrThrow({ where: { id: authTask.id } })
+  assert.equal(result.status, 'DONE')
+  assert.match(result.detail, /:encv1:/)
+  assert.equal(result.detail.includes(transferCode), false)
+  assert.equal(await db.domainAction.count({ where: { domainId: brand.id, kind: 'NOTE', detail: transferCode } }), 0)
+  const transferHistory = await memberDomainHistory(ali.id, brand.id, null)
+  assert.ok(transferHistory.rows.some(row => row.kind === 'AUTHCODE' && row.status === 'DONE'))
+  const privateView = await d.memberDomain(ali.id, brand.id)
+  assert.equal(privateView.hasTransferCode, true)
+  const staffView = await d.adminDomains({ q: brand.name })
+  for (const payload of [transferHistory, privateView, staffView, authNotice]) {
+    const serialized = JSON.stringify(payload)
+    assert.ok(!serialized.includes(transferCode) && !serialized.includes(result.detail))
+  }
+  await assert.rejects(d.revealDomainTransferCode(sara.id, brand.id, async () => {}), { status: 404 })
+  await assert.rejects(d.revealDomainTransferCode(ali.id, brand.id, async () => { throw Error('fixture audit unavailable') }), /fixture audit unavailable/)
+  assert.equal(await d.revealDomainTransferCode(ali.id, brand.id, async () => {}), transferCode)
+  await db.domainAction.update({ where: { id: authTask.id }, data: { idempotencyKey: `authcode:${brand.id}:2000-01-01` } })
+  await d.requestAuthCode(ali.id, brand.id)
+  assert.equal((await d.memberDomain(ali.id, brand.id)).hasTransferCode, false)
+  await assert.rejects(d.revealDomainTransferCode(ali.id, brand.id, async () => {}), { status: 409 })
 
   // ---- Lifecycle: reminder, wallet renewal from three days before, expiry.
   const now = new Date()

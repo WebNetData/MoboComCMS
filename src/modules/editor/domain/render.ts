@@ -98,11 +98,12 @@ const token = (prefix: string, value: unknown) => (typeof value === 'string' && 
 const responsive = (prefix: string, value: unknown) => (value && typeof value === 'object' ? BREAKPOINTS.map((point) => token(`${prefix}-${point}`, (value as Record<string, unknown>)[point])).join(' ') : '')
 const anchor = (value: unknown) => (typeof value === 'string' && /^[A-Za-z][\w-]{0,59}$/.test(value) ? ` id="${value}"` : '')
 
-function imageHtml(asset: AssetValue | undefined): string {
+function imageHtml(asset: AssetValue | undefined, href?: string | null): string {
   if (!asset?.src) return ''
   const size = asset.width && asset.height ? ` width="${asset.width}" height="${asset.height}"` : ''
   const img = `<img src="${escapeHtml(asset.src)}" alt="${escapeHtml(asset.alt || '')}"${size} loading="lazy" decoding="async">`
-  return asset.caption ? `<figure>${img}<figcaption>${escapeHtml(asset.caption)}</figcaption></figure>` : img
+  const media = href ? `<a href="${escapeHtml(href)}">${img}</a>` : img
+  return asset.caption ? `<figure>${media}<figcaption>${escapeHtml(asset.caption)}</figcaption></figure>` : media
 }
 
 export type ModuleBlockHtml = (block: MoboComBlock) => string | undefined
@@ -130,8 +131,8 @@ function blockHtml(block: MoboComBlock, registry: BlockRegistry, moduleHtml?: Mo
     case 'content.richText': return `<div class="${name}"${p.dir === 'rtl' || p.dir === 'ltr' ? ` dir="${p.dir}"` : ''}>${renderBBCode(mediaShortcodes(richTextHtml(p.content, p.dir)))}</div>`
     case 'content.heading': { const level = Math.min(6, Math.max(2, Number(p.level) || 2)); const dir = textDirection(p.text); return `<h${level} class="${cls(name, token('mcb-align', p.align))}"${anchor(p.anchor)}${dir ? ` dir="${dir}"` : ''}>${escapeHtml(String(p.text || ''))}</h${level}>` }
     case 'content.image': {
-      const image = imageHtml(p.image as AssetValue), href = safeLinkHref(p.link)
-      return image ? `<div class="${cls(name, token('mcb-width', p.width), p.rounded === true && 'is-rounded')}">${href ? `<a href="${escapeHtml(href)}">${image}</a>` : image}</div>` : ''
+      const image = imageHtml(p.image as AssetValue, safeLinkHref(p.link))
+      return image ? `<div class="${cls(name, token('mcb-width', p.width), p.rounded === true && 'is-rounded')}">${image}</div>` : ''
     }
     case 'content.gallery': return `<div class="${cls(name, responsive('mcb-cols', p.columns), token('mcb-gap', p.gap))}">${(Array.isArray(p.images) ? p.images : []).map((item) => imageHtml((item as { image?: AssetValue }).image)).join('')}</div>`
     case 'content.embed': {

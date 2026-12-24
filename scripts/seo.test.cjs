@@ -189,6 +189,12 @@ test('homepage audits accept the public root and require reciprocal localized in
   assert.equal(validMarkupPath('/', 'site-index'), true)
   assert.equal(validMarkupPath('/', 'page'), false)
   assert.equal(validMarkupPath('//example.invalid', 'site-index'), false)
+  for (const tab of ['cinema', 'music']) {
+    const path = `/celebrities?section=${tab}`
+    assert.equal(validMarkupPath(path, 'section-directory'), true)
+    assert.equal(validMarkupPath(path, 'site-index'), false)
+    assert.equal(validMarkupPath(path + '&page=2', 'section-directory'), false)
+  }
   const check = (lang, type, url, inLanguage = lang) => inspectEditionMarkup(
     '<head><link rel="canonical" href="' + new URL(paths[lang], origin) + '">' +
       Object.entries(paths).map(([code, path]) => '<link rel="alternate" hreflang="' + code + '" href="' + new URL(path, origin) + '">').join('') +

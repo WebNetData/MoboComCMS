@@ -81,15 +81,16 @@ export async function originalMarkupPaths(section?: ScheduledMarkupSection) {
   for (const source of sources) {
     if (!source.section || (section && source.section !== section)) continue
     const url = new URL(source.url)
-    if (url.origin !== publicOrigin || url.search || url.hash || !validMarkupPath(url.pathname, source.section)) continue
+    const path = url.pathname + url.search
+    if (url.origin !== publicOrigin || url.hash || !validMarkupPath(path, source.section)) continue
     if (isSitemapDirectorySection(source.section)) {
       const paths = nativeDirectories.get(source.section) ?? new Set<string>()
-      paths.add(url.pathname)
+      paths.add(path)
       nativeDirectories.set(source.section, paths)
       continue
     }
     const paths = bySection.get(source.section) ?? new Set<string>()
-    paths.add(url.pathname)
+    paths.add(path)
     bySection.set(source.section, paths)
   }
   return { publicOrigin, bySection, nativeDirectories }

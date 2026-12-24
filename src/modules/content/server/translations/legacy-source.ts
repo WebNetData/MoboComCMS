@@ -132,17 +132,25 @@ function singleImage(node: HtmlNode) {
   const children = node.children.filter(child => !insignificant(child))
   const captionElement = node.name === 'figure' && children.length === 2 && DomUtils.isTag(children[1]) && children[1].name === 'figcaption' ? children[1] : null
   const wrapped = ['p', 'figure', 'a'].includes(node.name) && (children.length === 1 || captionElement) ? children[0] : node
-  if (!DomUtils.isTag(wrapped) || wrapped.name !== 'img') return null
-  const href = node.name === 'a' ? safeLinkHref(node.attribs.href) : ''
-  if (node.name === 'a' && !href) return invalid()
-  if (wrapped !== node) allowAttributes(node, node.name === 'a' ? ['href', 'target', 'rel'] : [])
-  allowAttributes(wrapped, ['src', 'alt', 'width', 'height', 'loading', 'decoding'])
-  if (!wrapped.attribs.src) return invalid()
+  if (!DomUtils.isTag(wrapped)) return null
+  const nestedAnchor = wrapped !== node && (node.name === 'figure' || node.name === 'p') && wrapped.name === 'a'
+  const anchor = nestedAnchor ? wrapped : node.name === 'a' ? node : null
+  const media = nestedAnchor ? wrapped.children.filter(child => !insignificant(child)) : [wrapped]
+  const image = media[0]
+  if (media.length !== 1 || !DomUtils.isTag(image) || image.name !== 'img') return null
+  const href = anchor ? safeLinkHref(anchor.attribs.href) : ''
+  if (anchor) {
+    allowAttributes(anchor, nestedAnchor ? ['href', 'target'] : ['href', 'target', 'rel'])
+    if (!href || (nestedAnchor && anchor.attribs.target && anchor.attribs.target !== '_self')) return invalid()
+  }
+  if (wrapped !== node && node !== anchor) allowAttributes(node, [])
+  allowAttributes(image, ['src', 'alt', 'width', 'height', 'loading', 'decoding'])
+  if (!image.attribs.src) return invalid()
   if (captionElement) allowAttributes(captionElement, [])
   const caption = captionElement?.children.map(child => DomUtils.isText(child) ? child.data : invalid()).join('').trim() ?? ''
   return { image: {
-    src: wrapped.attribs.src, alt: wrapped.attribs.alt || '', caption,
-    width: Number(wrapped.attribs.width) || 0, height: Number(wrapped.attribs.height) || 0,
+    src: image.attribs.src, alt: image.attribs.alt || '', caption,
+    width: Number(image.attribs.width) || 0, height: Number(image.attribs.height) || 0,
   }, link: href || '' }
 }
 
