@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { getForumViewer } from '@/modules/forum/server/forum'
@@ -10,7 +11,16 @@ import { toPublicPath } from '@/platform/routing/aliases'
 import { profileAddress } from '@/modules/identity/domain/profile-address'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'اعضای جامعه', description: 'اعضای تالار، گروه‌هایشان و فعال‌ترین‌ها', alternates: { canonical: toPublicPath('/forum/users') } }
+const path = '/forum/users'
+const title = 'اعضای جامعه'
+const description = 'اعضای تالار، گروه‌هایشان و فعال‌ترین‌ها'
+type Search = { sort?: string; q?: string; page?: string; group?: string }
+const isFiltered = (query: Search) => Boolean(query.sort || query.q || query.page || query.group)
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
+  return { title, description, alternates: { canonical: toPublicPath(path) },
+    robots: isFiltered(await searchParams) ? { index: false, follow: true } : undefined }
+}
 
 const SORTS: { key: DirectorySort; label: string; unit: string }[] = [
   { key: 'likesReceived', label: 'بیشترین اعتبار', unit: 'اعتبار' }, { key: 'postCount', label: 'بیشترین پیام', unit: 'پیام' }, { key: 'topicCount', label: 'بیشترین موضوع', unit: 'موضوع' },
@@ -22,7 +32,7 @@ type Row = Awaited<ReturnType<typeof userDirectory>>['users'][number]
 /** What stands under a member's name: their own title, else their group, else their trust rank. */
 const roleOf = (row: Row) => row.author.siteRole ? row.author.siteRole : row.author.rank ? FORUM_RANK_LABELS[row.author.rank] : row.author.staff ? 'تیم موبوکام' : row.author.title || row.author.flair?.name || TRUST_NAMES[row.author.trustLevel] || TRUST_NAMES[0]
 
-export default async function UsersPage({ searchParams }: { searchParams: Promise<{ sort?: string; q?: string; page?: string; group?: string }> }) {
+export default async function UsersPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule('forum')
   const viewer = await getForumViewer()
   const params = await searchParams
@@ -40,6 +50,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <ForumShell viewer={viewer} active="users" wide>
+      {!isFiltered(params) && <CollectionPageMarkup path={path} name={title} description={description} />}
       <header className="fm-head">
         <div><h1>اعضای جامعه</h1><p className="fx-muted">{data.group ? <>{num(data.total)} عضو در گروه «{data.group.name}»</> : <>{num(data.total)} عضو فعال</>}</p></div>
         <form className="fm-search" role="search" action="/forum/users">

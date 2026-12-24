@@ -126,11 +126,20 @@ async function main() {
   const open = await forum('open'), vip = await forum('vip', { access: 'MEMBERS' }), club = await forum('club', { permissions: { create: [{ groupId: group.id, level: 'CREATE' }] } })
   const topic = (cat, name, data = {}) => prisma.forumThread.create({ data: { categoryId: cat.id, userId: user.id, title: `${seed} ${name}`, ...data } })
   const seen = await topic(open, 'seen'), hidden = await topic(open, 'hidden', { status: 'HIDDEN' }), unlisted = await topic(open, 'unlisted', { listed: false }), inVip = await topic(vip, 'vip'), inClub = await topic(club, 'club')
+  const memberGroup = await prisma.forumGroup.create({ data: { slug: seed + '-members', name: seed, visibility: 'MEMBERS' } })
+  const clubGroup = await prisma.forumGroup.create({ data: { slug: seed + '-club-detail', name: seed, clubCategoryId: club.id } })
+  const badge = (suffix, enabled) => prisma.forumBadge.create({ data: { slug: seed + suffix, name: seed, enabled } })
+  const shownBadge = await badge('-shown', true), disabledBadge = await badge('-disabled', false)
   const forumPaths = (await seo.forumSitemap()).map(entry => entry.path)
   const has = (paths, value) => paths.includes(value)
   assert.deepEqual([has(forumPaths, `/forum/c/${open.slug}`), has(forumPaths, `/forum/t/${seen.id}`)], [true, true])
   assert.deepEqual([vip.slug, club.slug].map(slug => has(forumPaths, `/forum/c/${slug}`)), [false, false], 'a members-only forum and a forum of one group are not advertised')
   assert.deepEqual([hidden, unlisted, inVip, inClub].map(row => has(forumPaths, `/forum/t/${row.id}`)), [false, false, false, false], 'nor a hidden or unlisted topic, nor any topic inside those forums')
+  assert.deepEqual([has(forumPaths, '/forum/g/' + group.slug), has(forumPaths, '/forum/badges/' + shownBadge.slug)], [true, true])
+  assert.deepEqual([memberGroup, clubGroup].map(row => has(forumPaths, '/forum/g/' + row.slug)), [false, false])
+  assert.equal(has(forumPaths, '/forum/badges/' + disabledBadge.slug), false)
+  await prisma.forumBadge.deleteMany({ where: { id: { in: [shownBadge.id, disabledBadge.id] } } })
+  await prisma.forumGroup.deleteMany({ where: { id: { in: [memberGroup.id, clubGroup.id] } } })
 
   // ---- entities: only those with something public behind them
   const studio = await prisma.studio.create({ data: { name: `${seed} studio`, normalizedName: `${seed} studio` } }), idle = await prisma.studio.create({ data: { name: `${seed} idle`, normalizedName: `${seed} idle` } })
@@ -1303,9 +1312,13 @@ async function main() {
     assert.deepEqual(taxonomyReport.issues.map(({ path, target, status }) => [path, target, status]),
       [[deepTermPath, missingCategory, 404]])
     assert.ok(!inspected.includes(tooDeep))
-    const listingsReport = await scan('directory')
-    assert.deepEqual(listingsReport.issues.map(({ path, target, status }) => [path, target, status]),
-      [['/studios', missingCategory, 404]])
+    let listingsReport = await scan('directory')
+    const listingIssues = [...listingsReport.issues]
+    while (listingsReport.editionWindow.next !== null) {
+      listingsReport = await scan('directory', String(listingsReport.editionWindow.next))
+      listingIssues.push(...listingsReport.issues)
+    }
+    assert.deepEqual(listingIssues.map(({ path, target, status }) => [path, target, status]), [['/studios', missingCategory, 404]])
     assert.ok(inspected.includes('/collections'))
     let forumReport = await scan('forum-category')
     assert.ok(forumReport.editionWindow.native)
@@ -1837,9 +1850,13 @@ async function main() {
     const language = await prisma.taxonomyTerm.create({ data: {
       taxonomy: 'music-language', slug: `${seed}-directory-language`, name: 'Directory language', count: 1,
     } })
+    let directoryTick = 76
     try {
       const { publicSitemapSources } = load('src/modules/site/server/pages/sitemap.ts')
-      const expectedDirectories = ['/collections', '/music/language', '/studios']
+      const seededBadges = ['anniversary', 'autobiographer', 'basic', 'first-like', 'first-reply', 'first-topic',
+        'good-post', 'great-post', 'leader', 'member', 'nice-post', 'regular', 'solved', 'solver', 'welcome']
+      const expectedDirectories = ['/collections', ...seededBadges.map(slug => '/forum/badges/' + slug),
+        '/forum/g/' + group.slug, '/forum/g/staff', '/forum/g/vip', '/music/language', '/studios']
       const { sources } = await publicSitemapSources()
       assert.deepEqual(sources.filter(row => row.section === 'directory')
         .map(row => new URL(row.url).pathname).sort(), expectedDirectories)
@@ -1848,11 +1865,11 @@ async function main() {
       await prisma.setting.update({ where: { key: reportKey }, data: { value: JSON.stringify(directoryState) } })
       for (let offset = 0; offset <= expectedDirectories.length; offset++) {
         const path = expectedDirectories[offset % expectedDirectories.length]
-        const report = await tick(76 + offset)
+        const report = await tick(directoryTick++)
         assert.deepEqual(report.rows.filter(row => row.section === 'directory').map(row => row.path), [path])
         assert.equal((await stored()).progress.originals.directory, path)
       }
-      console.log('SEO public listings: collections, music languages, studios and restart-safe cursor wrap passed')
+      console.log('SEO public directories: collections, forum groups and badges, music languages, studios and cursor wrap passed')
     } finally {
       await prisma.taxonomyTerm.delete({ where: { id: language.id } })
     }
@@ -1866,7 +1883,7 @@ async function main() {
     await prisma.setting.update({ where: { key: reportKey }, data: { value: JSON.stringify(mediaState) } })
     for (let offset = 0; offset <= expectedMediaHomes.length; offset++) {
       const path = expectedMediaHomes[offset % expectedMediaHomes.length]
-      const mediaRun = await tick(81 + offset)
+      const mediaRun = await tick(directoryTick++)
       const match = mediaRun.rows.filter(row => row.section === 'media-home')
       assert.equal(match.length, 1)
       assert.equal(match[0].path, path)
@@ -1879,7 +1896,7 @@ async function main() {
       const state = await stored()
       state.progress.originals['media-home'] = '/games'
       await prisma.setting.update({ where: { key: reportKey }, data: { value: JSON.stringify(state) } })
-      const report = await tick(86)
+      const report = await tick(directoryTick++)
       assert.deepEqual(report.rows.filter(row => row.section === 'media-home').map(row => row.path), ['/software'])
     } finally { disabledModules.delete('music') }
     const themeIndexKey = 'theme.templates.v1'
@@ -1899,7 +1916,7 @@ async function main() {
       const state = await stored()
       state.progress.originals['studio-section'] = paths[0]
       await prisma.setting.update({ where: { key: reportKey }, data: { value: JSON.stringify(state) } })
-      const report = await tick(87)
+      const report = await tick(directoryTick++)
       const sample = report.rows.find(row => row.section === 'studio-section')
       assert.equal(sample?.path, paths[1])
       assert.ok(sample.issues > 0, 'synthetic public response without WebPage markup is reported')
@@ -1910,10 +1927,11 @@ async function main() {
     }
     console.log('SEO media landing pages: four canonical paths, disabled module exclusion, persisted rotation and wrap passed')
 
-    const sectionDirectories = ['/businesses', '/celebrities', '/cinema/browse', '/cinema/calendar', '/feed', '/forum',
-      '/forum/badges', '/forum/categories', '/forum/g', '/games/browse', '/games/calendar', '/games/franchises',
+    const forumDirectories = ['/forum', '/forum/activity', '/forum/badges', '/forum/categories', '/forum/clubs', '/forum/g',
+      '/forum/staff', '/forum/users']
+    const sectionDirectories = ['/businesses', '/celebrities', '/cinema/browse', '/cinema/calendar', '/feed', ...forumDirectories,
+      '/games/browse', '/games/calendar', '/games/franchises',
       '/games/top', '/music/albums', '/music/browse', '/music/playlists', '/people', '/products', '/prompts/library', '/software/browse', '/software/releases']
-    const indexTick = 88 + sectionDirectories.length + 2
     directoryStoreEnabled = true
     try {
       const expected = sectionDirectories
@@ -1925,7 +1943,7 @@ async function main() {
       await prisma.setting.update({ where: { key: reportKey }, data: { value: JSON.stringify(state) } })
       for (let offset = 0; offset <= expected.length; offset++) {
         const path = expected[offset % expected.length]
-        const report = await tick(88 + offset)
+        const report = await tick(directoryTick++)
         const samples = report.rows.filter(row => row.section === 'section-directory')
         assert.deepEqual(samples.map(row => row.path), [path])
         assert.ok(samples[0].issues > 0, 'a directory without CollectionPage markup is reported')
@@ -1933,8 +1951,8 @@ async function main() {
       }
       directoryStoreEnabled = false
       for (const id of ['businesses', 'cinema', 'community', 'games', 'music', 'software']) disabledModules.add(id)
-      assert.deepEqual(await publicDirectories(), ['/forum', '/forum/badges', '/forum/categories', '/forum/g', '/prompts/library'])
-      const report = await tick(88 + expected.length + 1)
+      assert.deepEqual(await publicDirectories(), [...forumDirectories, '/prompts/library'])
+      const report = await tick(directoryTick++)
       assert.deepEqual(report.rows.filter(row => row.section === 'section-directory').map(row => row.path), ['/forum'])
       disabledModules.add('forum')
       assert.deepEqual(await publicDirectories(), ['/prompts/library'])
@@ -1944,6 +1962,7 @@ async function main() {
     }
     console.log('SEO section directories: rotation, persisted cursor, wrap and unavailable sections passed')
 
+    const indexTick = directoryTick
     const indexArticle = await prisma.post.create({ data: {
       ...live, slug: seed + '-magazine-index', title: 'Magazine index fixture', access: 'PUBLIC', content: 'Fixture body',
     } })

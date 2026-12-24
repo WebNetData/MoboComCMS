@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { getForumSettings } from '@/modules/forum/server/community'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
@@ -21,6 +22,7 @@ export default async function ClubsPage() {
   const refusal = clubRefusal(viewer, settings)
   return (
     <ForumShell viewer={viewer} active="clubs" wide>
+      <CollectionPageMarkup path="/forum/clubs" name="کلوب‌ها" />
       <header className="fm-head">
         <div><h1>کلوب‌ها</h1><p className="fx-muted">هر عضو می‌تواند کلوب خودش را بسازد: یک گروه با انجمن اختصاصی، که خودش مدیر آن است.</p></div>
         {!refusal ? <ClubForm /> : viewer.userId ? <p className="fk-why">{refusal}</p> : <Link href="/login?next=/forum/clubs" className="btn btn-primary">برای ساخت کلوب وارد شوید</Link>}

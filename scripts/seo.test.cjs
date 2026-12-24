@@ -252,6 +252,10 @@ test('the public HTML audit checks JSON-LD for the actual source and translated 
   const form = { '@type': 'WebPage', url: source, inLanguage: 'fa' }
   assert.deepEqual(check(tag(form), links.fa, 'form'), [])
   assert.deepEqual(check(tag({ ...form, inLanguage: 'en' }), links.fa, 'form'), [{ code: 'schema-reference' }])
+  const thread = { '@type': 'DiscussionForumPosting', url: source, inLanguage: 'fa' }
+  assert.deepEqual(check(tag(thread), links.fa, 'thread'), [])
+  assert.deepEqual(check(tag({ ...thread, url: translation }), links.fa, 'thread'), [{ code: 'schema-reference' }])
+  assert.deepEqual(check(tag({ ...thread, inLanguage: 'en' }), links.fa, 'thread'), [{ code: 'schema-reference' }])
   const collectionPath = '/collections/27'
   const collection = { '@type': 'CollectionPage', url: origin + collectionPath, mainEntity: { '@type': 'ItemList' } }
   const collectionCheck = value => inspectEditionMarkup(

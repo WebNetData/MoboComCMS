@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { getForumViewer } from '@/modules/forum/server/forum'
@@ -9,12 +10,21 @@ import { toPublicPath } from '@/platform/routing/aliases'
 import { RatingMeter } from '@/components/engage/RatingMeter'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'فعالیت‌های جامعه', description: 'تازه‌ترین موضوع‌ها، پاسخ‌ها و پست‌های اعضا', alternates: { canonical: toPublicPath('/forum/activity') } }
+const path = '/forum/activity'
+const title = 'فعالیت‌های جامعه'
+const description = 'تازه‌ترین موضوع‌ها، پاسخ‌ها و پست‌های اعضا'
+type Search = { filter?: string; before?: string }
+const isFiltered = (query: Search) => Boolean(query.filter || query.before)
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
+  return { title, description, alternates: { canonical: toPublicPath(path) },
+    robots: isFiltered(await searchParams) ? { index: false, follow: true } : undefined }
+}
 
 const VERB: Record<StreamEntry['kind'], string> = { topic: 'موضوع تازه‌ای ساخت', reply: 'پاسخ داد', post: 'پستی نوشت', review: 'نظر داد دربارهٔ' }
 const ICON: Record<StreamEntry['kind'], string> = { topic: '✦', reply: '↩', post: '✎', review: '✍' }
 
-export default async function ForumActivityPage({ searchParams }: { searchParams: Promise<{ filter?: string; before?: string }> }) {
+export default async function ForumActivityPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule('forum')
   const [query, viewer] = await Promise.all([searchParams, getForumViewer()])
   const stream = await activityStream(viewer, query)
@@ -39,6 +49,7 @@ export default async function ForumActivityPage({ searchParams }: { searchParams
   }
 
   return <ForumShell viewer={viewer} active="activity" wide>
+    {!isFiltered(query) && <CollectionPageMarkup path={path} name={title} description={description} />}
     <header className="fs-head">
       <div><h1>فعالیت‌های جامعه</h1><p className="fx-muted">هر چه اعضا همین حالا می‌نویسند: موضوع‌های تازه، پاسخ‌ها{stream.posts ? ' و پست‌ها' : ''}.</p></div>
       <nav className="fx-strip fs-filters" aria-label="نوع فعالیت">{tabs.map(([key, label]) => <Link key={key} href={hrefFor(key)} className={stream.filter === key ? 'is-active' : ''} aria-current={stream.filter === key ? 'page' : undefined}>{label}</Link>)}</nav>
