@@ -59,6 +59,7 @@ export async function applyOperationResult(
       userId: s.ownerId, kind: 'HOSTING', dedupeKey: 'cloud-result:' + row.id,
       titleFa: 'نیم‌سرورها در ثبت‌کننده اعمال شدند', titleEn: 'Registrar nameservers updated',
       bodyFa: `ثبت‌کننده تغییر نیم‌سرورهای ${s.input.name} را تأیید کرد.`,
+      bodyEn: `The registrar confirmed the nameserver change for ${s.input.name}.`,
       href: '/cloud/dashboard/domains/' + row.domainId, channels: [],
     }, tx)
     return true

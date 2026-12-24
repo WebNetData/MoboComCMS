@@ -69,6 +69,27 @@ export async function getSoftwareRelease(slug: string, releaseId: number) {
   return { id: release.id, version: release.version, channel: release.channel, changelog: release.changelog, requirements: release.requirements, screenshots: parseJsonList<{ src: string }>(release.screenshots).map((shot) => shot.src).filter(Boolean), size: release.size, checksum: release.checksum, releasedAt: release.releasedAt, targets: release.targets, software: { ...release.software, summary: plainText(release.software.summary) }, links: links.get(release.id) || [] }
 }
 
+const publicReleaseAudience = { access: 'PUBLIC', audienceGroups: '' } as const
+
+export function softwareReleaseIndexable(software: { access: string; audienceGroups: string }) {
+  return software.access === publicReleaseAudience.access && software.audienceGroups === publicReleaseAudience.audienceGroups
+}
+
+/** Public release detail addresses for search indexing and restart-safe monitoring. */
+export async function publicSoftwareReleaseSitemapRows(now: Date, after: number, take: number) {
+  const rows = await db.softwareRelease.findMany({
+    where: {
+      id: { gt: after }, status: 'PUBLISHED', releasedAt: { lte: now },
+      software: { status: 'PUBLISHED', publishedAt: { lte: now }, ...publicReleaseAudience },
+    },
+    select: { id: true, releasedAt: true, software: { select: { slug: true } } },
+    orderBy: { id: 'asc' }, take,
+  })
+  return rows.map(({ id, releasedAt, software }) => ({
+    id, releasedAt, path: `/software/${encodeURIComponent(software.slug)}/releases/${id}`,
+  }))
+}
+
 /** Softgozar-style feed: newest updates first, filterable by platform, category, license and search. */
 export async function softwareFeed(input: { platform?: string; category?: string; license?: string; developer?: string; publisher?: string; developerStudioId?: number; publisherStudioId?: number; sort?: string; q?: string; page?: number; ids?: number[] }) {
   const page = Math.max(1, Math.min(500, Number(input.page) || 1))

@@ -1,30 +1,39 @@
 import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
-import { itemCards, type ItemCard } from '@/modules/content/server/registry'
+import { itemCards, publicItemTypes, type ItemCard } from '@/modules/content/server/registry'
 import type { ItemRef } from '@/modules/content/domain/items'
+import { isModuleEnabled } from '@/extensions/server/modules'
 
 type ReviewRow = { id: number; itemType: string; itemId: number; userId: number; rating: number; body: string; createdAt: Date }
+type ReviewSections = { games: boolean; software: boolean }
+
+async function publicStudioReviewSources(enabled: ReviewSections, studioId?: number) {
+  const active = await publicItemTypes()
+  const now = new Date()
+  const catalog = [
+    { type: 'game', enabled: enabled.games, table: Prisma.sql`"GameTitle"` },
+    { type: 'software', enabled: enabled.software, table: Prisma.sql`"SoftwareTitle"` },
+  ] as const
+  const fields = studioId === undefined
+    ? Prisma.sql`item."developerStudioId", item."publisherStudioId"`
+    : Prisma.sql`r."id", r."itemType", r."itemId", r."userId", r."rating", r."body", r."createdAt"`
+  const scope = studioId === undefined
+    ? Prisma.sql`AND (item."developerStudioId" IS NOT NULL OR item."publisherStudioId" IS NOT NULL)`
+    : Prisma.sql`AND (item."developerStudioId" = ${studioId} OR item."publisherStudioId" = ${studioId})`
+  return catalog.filter(source => source.enabled && active.includes(source.type)).map(({ type, table }) => Prisma.sql`
+    SELECT ${fields}
+    FROM "ItemReview" AS r JOIN ${table} AS item ON item."id" = r."itemId"
+    WHERE r."itemType" = ${type} AND r."status" = 'APPROVED' AND r."body" <> ''
+      AND item."status" = 'PUBLISHED' AND item."publishedAt" <= ${now} AND item."audienceGroups" = ''
+      ${scope}
+  `)
+}
 
 /** Approved text reviews across every public product of one studio. */
-export async function studioProductReviews(studioId: number, enabled: { games: boolean; software: boolean }, input: { page?: number; size?: number } = {}) {
+export async function studioProductReviews(studioId: number, enabled: ReviewSections, input: { page?: number; size?: number } = {}) {
   const empty = { items: [], total: 0, page: 1, pages: 1 }
   if (!Number.isSafeInteger(studioId) || studioId < 1) return empty
-  const now = new Date()
-  const sources: Prisma.Sql[] = []
-  if (enabled.games) sources.push(Prisma.sql`
-    SELECT r."id", r."itemType", r."itemId", r."userId", r."rating", r."body", r."createdAt"
-    FROM "ItemReview" AS r JOIN "GameTitle" AS g ON g."id" = r."itemId"
-    WHERE r."itemType" = 'game' AND r."status" = 'APPROVED' AND r."body" <> ''
-      AND g."status" = 'PUBLISHED' AND g."publishedAt" <= ${now}
-      AND (g."developerStudioId" = ${studioId} OR g."publisherStudioId" = ${studioId})
-  `)
-  if (enabled.software) sources.push(Prisma.sql`
-    SELECT r."id", r."itemType", r."itemId", r."userId", r."rating", r."body", r."createdAt"
-    FROM "ItemReview" AS r JOIN "SoftwareTitle" AS s ON s."id" = r."itemId"
-    WHERE r."itemType" = 'software' AND r."status" = 'APPROVED' AND r."body" <> ''
-      AND s."status" = 'PUBLISHED' AND s."publishedAt" <= ${now}
-      AND (s."developerStudioId" = ${studioId} OR s."publisherStudioId" = ${studioId})
-  `)
+  const sources = await publicStudioReviewSources(enabled, studioId)
   if (!sources.length) return empty
   const size = Math.max(1, Math.min(20, Math.trunc(input.size || 8)))
   const totalRows = await db.$queryRaw<{ total: bigint }[]>(Prisma.sql`
@@ -48,4 +57,21 @@ export async function studioProductReviews(studioId: number, enabled: { games: b
     return item ? [{ id: row.id, item, body: row.body, rating: row.rating, author: names.get(row.userId) || 'کاربر موبوکام', createdAt: new Date(row.createdAt) }] : []
   })
   return { items, total, page, pages }
+}
+
+export async function publicStudioReviewSitemapRows(after: number, take: number) {
+  if (!await isModuleEnabled('reviews')) return []
+  const sources = await publicStudioReviewSources({ games: true, software: true })
+  if (!sources.length) return []
+  const rows = await db.$queryRaw<{ id: number }[]>(Prisma.sql`
+    WITH related AS (${Prisma.join(sources, ' UNION ALL ')})
+    SELECT "id" FROM "Studio"
+    WHERE "id" > ${after} AND "id" IN (
+      SELECT "developerStudioId" FROM related
+      UNION
+      SELECT "publisherStudioId" FROM related
+    )
+    ORDER BY "id" ASC LIMIT ${take}
+  `)
+  return rows.map(({ id }) => ({ id: Number(id), path: `/studios/${id}/reviews` }))
 }

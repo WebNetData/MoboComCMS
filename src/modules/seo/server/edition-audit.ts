@@ -16,12 +16,24 @@ import { publicationAlternates } from '@/modules/content/domain/publication-loca
 import { siteBase } from '@/modules/site/server/seo'
 import { publicSitemapSources } from '@/modules/site/server/pages/sitemap'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
+import { publicPlaylistSitemapRows, publicSoftwareReleaseSitemapRows } from '@/modules/media/server/queries'
+import { publicStudioReviewSitemapRows } from '@/modules/studios/server/reviews'
+import { publicForumTagSitemapRows } from '@/modules/forum/server/seo-sources'
 
 const pageSize = 50
 const cursorCatalogSections = ['software', 'game', 'studio', 'title', 'album', 'track', 'thread', 'prompt'] as const
 const cursorCatalogSection = (section: ScheduledMarkupSection): section is typeof cursorCatalogSections[number] => cursorCatalogSections.some(kind => kind === section)
 const cursorDirectorySections = { form: nextOriginalFormSitemapRow, business: nextBusinessSitemapRow }
 const cursorDirectorySection = (section: EditionAuditSection): section is keyof typeof cursorDirectorySections => section === 'form' || section === 'business'
+const publicDetailSections = ['software-release', 'music-playlist', 'studio-reviews', 'forum-tag'] as const
+const publicDetailSection = (section: ScheduledMarkupSection): section is typeof publicDetailSections[number] =>
+  publicDetailSections.some(value => value === section)
+const publicDetailSources = {
+  'software-release': { item: 'software', read: (after: number, limit: number) => publicSoftwareReleaseSitemapRows(new Date(), after, limit) },
+  'music-playlist': { item: 'track', read: publicPlaylistSitemapRows },
+  'studio-reviews': { item: 'studio', read: publicStudioReviewSitemapRows },
+  'forum-tag': { item: 'thread', read: publicForumTagSitemapRows },
+} as const
 
 export function sampleEditionSection(locale: TranslationLocale, section: EditionAuditSection, after: number, limit = sampleSize) {
   if (section === 'page' || section === 'post') return sampleDocumentSitemapRows(locale, section === 'page' ? 'pages' : 'posts', limit, after)
@@ -93,6 +105,10 @@ export async function originalLinkSourceWindow(section: ScheduledMarkupSection, 
     const celebrities = section === 'person' && !closed.has('celebrities') && (enabled.includes('artist') || enabled.includes('person'))
       ? publicProfileSitemapRows('celebrity', after, limit + 1, now) : []
     rows = (await Promise.all([profiles, celebrities])).flat().sort((left, right) => left.id - right.id)
+  } else if (publicDetailSection(section)) {
+    const source = publicDetailSources[section]
+    if (!(await publicItemTypes()).includes(source.item)) return { entries: [], next: null }
+    rows = await source.read(after, limit + 1)
   } else if (section === 'form' || section === 'business' || section === 'collection' || section === 'franchise') {
     if (section === 'business' && (await closedSectionPlugins()).has('businesses')
       || section === 'franchise' && !(await publicItemTypes()).includes('game')) return { entries: [], next: null }
@@ -180,6 +196,7 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
   // The taxonomy tree is bounded by its owner and forum visibility is already
   // fully evaluated in the sitemap. Rotate all of those paths, including deep children.
   for (const [section, entries] of nativeDirectories) {
+    if (publicDetailSection(section)) continue
     if (section === 'site-index' || section === 'magazine-index' || section === 'membership-index') {
       const path = entries.values().next().value
       if (!path) continue
@@ -219,6 +236,18 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
     if (validEditionAuditPath(path)) samples.push({ section, path, title: '', alternatePaths: null })
   }
   const enabled = await publicItemTypes()
+  for (const section of publicDetailSections) {
+    const source = publicDetailSources[section]
+    if (!enabled.includes(source.item)) continue
+    const after = originalIds[section] ?? 0
+    const [next] = await source.read(after, 1)
+    const row = next ?? (after > 0 ? (await source.read(0, 1))[0] : undefined)
+    if (row) {
+      originalIds[section] = row.id
+      const path = toPublicPath(row.path)
+      if (validEditionAuditPath(path)) samples.push({ section, path, title: '', alternatePaths: null })
+    } else delete originalIds[section]
+  }
   for (const section of ['artist', 'person'] as const) {
     if (!enabled.includes(section)) continue
     const after = originalIds[section] ?? 0

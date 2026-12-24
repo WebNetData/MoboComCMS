@@ -224,9 +224,12 @@ export async function viewerCounts(viewer: Viewer) {
   return { unread: states.filter((row) => row.lastRead < row.thread.postCount).length, fresh, bookmarks, messages, review }
 }
 
+export const listedTopicsInCategories = (categoryIds: number[]) =>
+  ({ status: 'VISIBLE', listed: true, categoryId: { in: categoryIds } })
+
 export async function popularTags(viewer: Viewer, take = 20) {
   const categories = (await visibleCategories(viewer)).map((c) => c.id)
-  return db.forumTag.findMany({ where: { topicCount: { gt: 0 }, threads: { some: { thread: { status: 'VISIBLE', categoryId: { in: categories } } } } }, orderBy: { topicCount: 'desc' }, take, select: { name: true, topicCount: true } }).catch(() => [])
+  return db.forumTag.findMany({ where: { topicCount: { gt: 0 }, threads: { some: { thread: listedTopicsInCategories(categories) } } }, orderBy: { topicCount: 'desc' }, take, select: { name: true, topicCount: true } }).catch(() => [])
 }
 
 // ------------------------------------------------------------------ topic view

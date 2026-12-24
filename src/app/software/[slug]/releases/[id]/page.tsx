@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { notFound } from 'next/navigation'
 import { requireModule } from '@/extensions/server/modules'
-import { getSoftwareRelease } from '@/modules/media/server/queries'
+import { getSoftwareRelease, softwareReleaseIndexable } from '@/modules/media/server/queries'
 import { softwarePortalChrome } from '@/modules/media/server/software-portal'
 import { getViewer } from '@/modules/membership/server/membership'
 import { paywallView } from '@/modules/paywall/server/paywall'
@@ -16,6 +16,8 @@ import CopyText from '@/components/software/CopyText'
 import { SoftwareLayout, SoftwareSidebar, SoftwareStatsStrip } from '@/components/software/SoftwarePortal'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { withTextDirections } from '@/modules/editor/domain/rich-text'
+import JsonLd from '@/components/site/JsonLd'
+import { siteBase } from '@/modules/site/server/seo'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string; id: string }> }
@@ -24,8 +26,11 @@ const date = (value: Date) => value.toLocaleDateString('fa-IR', { year: 'numeric
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, id } = await params
   const release = await getSoftwareRelease(slug, Number(id))
-  if (!release) return {}
-  return { title: `دانلود ${release.software.title} نسخهٔ ${release.version}`, description: release.software.summary.slice(0, 180) || undefined, alternates: { canonical: toPublicPath(`/software/${slug}/releases/${release.id}`) } }
+  if (!release) return { robots: { index: false } }
+  const title = `دانلود ${release.software.title} نسخهٔ ${release.version}`
+  if (!softwareReleaseIndexable(release.software)) return { title, robots: { index: false, follow: false } }
+  return { title, description: release.software.summary.slice(0, 180) || undefined,
+    alternates: { canonical: toPublicPath(`/software/${release.software.slug}/releases/${release.id}`) } }
 }
 
 export default async function SoftwareReleasePage({ params }: Props) {
@@ -35,7 +40,14 @@ export default async function SoftwareReleasePage({ params }: Props) {
   if (!release) notFound()
   const paywall = await paywallView(viewer, [{ ownerType: 'software', ownerId: release.software.id }])
   const locked = paywall ? !paywall.open : release.software.access === 'MEMBERS' && !viewer.opens
+  const schema = softwareReleaseIndexable(release.software) ? {
+    '@context': 'https://schema.org', '@type': 'SoftwareApplication',
+    name: release.software.title, softwareVersion: release.version,
+    datePublished: release.releasedAt.toISOString(), inLanguage: 'fa',
+    url: new URL(toPublicPath(`/software/${release.software.slug}/releases/${release.id}`), await siteBase()).href,
+  } : null
   return <MediaShell section="software">
+    {schema && <JsonLd data={schema} />}
     <SoftwareStatsStrip stats={chrome.stats} />
     <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa terms={chrome.terms} suggestions={chrome.suggestions} promo={chrome.promo} />}>
       <nav className="tc-crumbs sp-crumbs" aria-label="مسیر صفحه"><Link href="/software"><SectionName id="software">نرم‌افزار</SectionName></Link><span aria-hidden="true"> › </span><Link href="/software/releases">نسخه‌ها</Link><span aria-hidden="true"> › </span><Link href={`/software/${slug}`}>{release.software.title}</Link><span aria-hidden="true"> › </span><span aria-current="page"><bdi dir="ltr">{release.version}</bdi></span></nav>

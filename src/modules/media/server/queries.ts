@@ -1,11 +1,13 @@
 // What the rest of the code imports. The parts live in ./queries/, one file per concern.
 export { toTrack, browseMusicArtists, browseMusicAlbums, browseMusicPlaylists, getMusicHome, browseMusic, albumsByIds, tracksByIds, getMusicGenres, getTrack, getAlbum, getArtist, getPlaylist } from '@/modules/media/server/queries/music'
+export { playlistIndexable, publicPlaylistSitemapRows } from '@/modules/media/server/queries/music'
 export type { ArtistRef, TrackCard, AlbumCard, PlaylistCard } from '@/modules/media/server/queries/music'
 export { publicLinks, getCinemaHome, browseCinema, getTitle, episodeCalendar, filmCalendar } from '@/modules/media/server/queries/cinema'
 export type { TitleCard, PublicLink } from '@/modules/media/server/queries/cinema'
 export { toGame, getGamesHome, browseGames, gameFacets, gamePosts, getGame } from '@/modules/media/server/queries/games'
 export type { GameCard } from '@/modules/media/server/queries/games'
 export { softwareReleaseFeed, getSoftwareRelease, softwareFeed, softwareSidebar, getSoftwareHome, browseSoftware, softwareStats, softwareSuggestions, techNews, softwareShelf, getSoftware } from '@/modules/media/server/queries/software'
+export { publicSoftwareReleaseSitemapRows, softwareReleaseIndexable } from '@/modules/media/server/queries/software'
 export type { SoftwareCard, SoftwareTree } from '@/modules/media/server/queries/software'
 export { getBuilderMedia, getBuilderMediaExample } from '@/modules/media/server/queries/page-builder-feed'
 export type { BuilderMediaFeed } from '@/modules/media/server/queries/page-builder-feed'

@@ -456,6 +456,28 @@ async function main() {
   await extras.decideApplication(refusedApp.id, 'REJECTED', staff, 'مدارک کامل نیست')
   assert.equal(await balance(declined), beforeApply, 'refused, the money is back')
   assert.equal(await membership.isMember(declined.id), false)
+  const paidDecision = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `membership:decision:${refusedApp.id}` } })
+  assert.equal(paidDecision.userId, declined.id)
+  assert.equal(paidDecision.bodyFa, 'مدارک کامل نیست مبلغ پرداختی به کیف پول شما برگشت.')
+  assert.equal(await db.walletTx.count({ where: { userId: declined.id, orderId: refusedApp.orderId, type: 'REFUND', status: 'DONE' } }), 1)
+
+  const unpaid = await member('unpaid-declined')
+  const unpaidBalance = await balance(unpaid)
+  const unpaidOrder = await db.order.create({ data: {
+    userId: unpaid.id, totalAmount: 1000, totalMinor: 1000n, currency: 'IRT',
+  } })
+  const paidInvoice = await db.invoice.findFirstOrThrow({ where: { orderId: refusedApp.orderId }, select: { kind: true } })
+  await db.invoice.create({ data: {
+    number: `${prefix}-unpaid-membership`, userId: unpaid.id, orderId: unpaidOrder.id,
+    status: 'UNPAID', kind: paidInvoice.kind, total: 1000, totalMinor: 1000n, currency: 'IRT',
+  } })
+  const unpaidApp = await extras.openApplication({ userId: unpaid.id, planId: approvalPlan.id, orderId: unpaidOrder.id })
+  await extras.decideApplication(unpaidApp.id, 'REJECTED', staff, 'مدارک کامل نیست')
+  assert.equal(await balance(unpaid), unpaidBalance)
+  assert.equal(await db.walletTx.count({ where: { userId: unpaid.id, orderId: unpaidOrder.id, type: 'REFUND' } }), 0)
+  const unpaidDecision = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `membership:decision:${unpaidApp.id}` } })
+  assert.equal(unpaidDecision.bodyFa, 'مدارک کامل نیست', 'an unpaid decision must not claim a wallet refund')
+  assert.equal(unpaidDecision.bodyEn, '')
   const freeApplicant = await member('free-applicant')
   await lifecycle.startFreeTrial(freeApplicant.id, approvalTrial.id)
   assert.equal(await membership.isMember(freeApplicant.id), false, 'a free trial waits too')

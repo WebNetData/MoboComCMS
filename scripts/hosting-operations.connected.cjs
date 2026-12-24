@@ -814,7 +814,17 @@ async function main(){
  assert.deepEqual(JSON.parse(configured.nameservers),nsTarget)
  assert.equal(configured.expiresAt.toISOString(),extended.toISOString())
  assert.equal((await db.domainAction.findUniqueOrThrow({where:{id:dns.requestId}})).status,'DONE')
- assert.equal(await db.userNotification.count({where:{dedupeKey:'cloud-result:'+operationId}}),1)
+ const nameserverNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: 'cloud-result:' + operationId } })
+ assert.equal(nameserverNotice.userId, user.id)
+ assert.equal(nameserverNotice.titleEn, 'Registrar nameservers updated')
+ assert.equal(nameserverNotice.bodyEn, `The registrar confirmed the nameserver change for ${domain.name}.`)
+ assert.equal(nameserverNotice.bodyFa, `ثبت‌کننده تغییر نیم‌سرورهای ${domain.name} را تأیید کرد.`)
+ assert.equal(nameserverNotice.href, '/cloud/dashboard/domains/' + domain.id)
+ assert.equal(await db.backgroundJob.count({ where: { dedupeKey: { in: ['sms', 'email', 'push'].map(channel => `notification:${nameserverNotice.id}:${channel}`) } } }), 0)
+ const { deliverInboxCopy } = load('src/modules/notifications/server/inbox.ts')
+ for (const channel of ['sms', 'email', 'push']) {
+  assert.deepEqual(await deliverInboxCopy(nameserverNotice.id, channel), { skipped: 'channel-not-selected' })
+ }
  await assertOperationHistory(user.id, 'domain', domain.id, registration.id, 'REGISTER', 'DONE', ['queued', 'dispatch', 'inspect', 'result'])
  await assertOperationHistory(user.id, 'domain', domain.id, renewal.id, 'RENEW', 'DONE', ['queued', 'dispatch', 'inspect', 'result'])
  await assertOperationHistory(user.id, 'domain', domain.id, operationId, 'SET_NAMESERVERS', 'DONE', ['queued', 'dispatch', 'reconcile', 'inspect', 'result'])

@@ -126,6 +126,42 @@ async function main() {
   const open = await forum('open'), vip = await forum('vip', { access: 'MEMBERS' }), club = await forum('club', { permissions: { create: [{ groupId: group.id, level: 'CREATE' }] } })
   const topic = (cat, name, data = {}) => prisma.forumThread.create({ data: { categoryId: cat.id, userId: user.id, title: `${seed} ${name}`, ...data } })
   const seen = await topic(open, 'seen'), hidden = await topic(open, 'hidden', { status: 'HIDDEN' }), unlisted = await topic(open, 'unlisted', { listed: false }), inVip = await topic(vip, 'vip'), inClub = await topic(club, 'club')
+  const forumTag = (suffix, thread) => prisma.forumTag.create({ data: {
+    name: seed + suffix, topicCount: 1, threads: { create: { threadId: thread.id } },
+  } })
+  const tag = await forumTag('-برچسب', seen)
+  const vipTag = await forumTag('-vip-tag', inVip)
+  const unlistedTag = await forumTag('-unlisted-tag', unlisted)
+  const hiddenTag = await forumTag('-hidden-tag', hidden)
+  try {
+    const path = row => '/forum/tag/' + encodeURIComponent(row.name)
+    const { GUEST } = load('src/modules/forum/domain/community.ts')
+    const { popularTags } = load('src/modules/forum/server/forum.ts')
+    const { isPublicForumSeoTag } = load('src/modules/forum/server/seo-sources.ts')
+    const { originalLinkSourceWindow, scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+    const popular = (await popularTags(GUEST, 100)).map(row => row.name)
+    assert.ok(popular.includes(tag.name))
+    for (const excluded of [vipTag, unlistedTag, hiddenTag]) {
+      assert.equal(await isPublicForumSeoTag(excluded.name), false)
+      assert.ok(!popular.includes(excluded.name))
+    }
+    assert.equal(await isPublicForumSeoTag(tag.name), true)
+    const entries = (await seo.forumSitemap()).filter(row => row.section === 'forum-tag')
+    assert.ok(entries.some(row => row.path === path(tag)))
+    assert.ok([vipTag, unlistedTag, hiddenTag].every(row => !entries.some(entry => entry.path === path(row))))
+    const linkWindow = await originalLinkSourceWindow('forum-tag', tag.id - 1, 1)
+    assert.deepEqual(linkWindow.entries.map(row => row.path), [path(tag)])
+    const sample = async () => (await scheduledEditionSamples(null, {
+      originals: {}, originalIds: { 'forum-tag': tag.id - 1 }, translations: {},
+    })).samples.filter(row => row.section === 'forum-tag').map(row => row.path)
+    assert.deepEqual(await sample(), [path(tag)])
+    disabledModules.add('forum')
+    assert.deepEqual(await sample(), [])
+    assert.deepEqual(await originalLinkSourceWindow('forum-tag', 0, 1), { entries: [], next: null })
+  } finally {
+    disabledModules.delete('forum')
+    await prisma.forumTag.deleteMany({ where: { id: { in: [tag.id, vipTag.id, unlistedTag.id, hiddenTag.id] } } })
+  }
   const memberGroup = await prisma.forumGroup.create({ data: { slug: seed + '-members', name: seed, visibility: 'MEMBERS' } })
   const clubGroup = await prisma.forumGroup.create({ data: { slug: seed + '-club-detail', name: seed, clubCategoryId: club.id } })
   const badge = (suffix, enabled) => prisma.forumBadge.create({ data: { slug: seed + suffix, name: seed, enabled } })
@@ -169,6 +205,129 @@ async function main() {
   assert.deepEqual([`/studios/${studio.id}`, `/cinema/people/${known.id}`, `/collections/${shared.id}`, `/collections/${editorial.id}`, '/studios', '/cinema/people', '/collections'].map(value => has(paths, value)), [true, true, true, true, true, false, true])
   assert.deepEqual([`/studios/${idle.id}`, `/studios/${drafts.id}`, `/cinema/people/${unknown.id}`, `/cinema/people/${nobody.id}`, `/collections/${priv.id}`, `/collections/${unlistedList.id}`, `/collections/${empty.id}`].map(value => has(paths, value)), [false, false, false, false, false, false, false], 'a studio or person with nothing published, a private or link-only collection, an empty collection')
   assert.deepEqual([paths.some(value => value.endsWith(`/${used.slug}`)), paths.some(value => value.endsWith(`/${unused.slug}`)), new Set(paths).size === paths.length], [true, false, true], 'a category page with something in it; every address once')
+
+  const releaseTitles = await Promise.all(['public', 'members', 'audience'].map(scope => prisma.softwareTitle.create({ data: {
+    ...live, slug: `${seed}-release-${scope}`, title: 'Release fixture ' + scope,
+    access: scope === 'members' ? 'MEMBERS' : 'PUBLIC', audienceGroups: scope === 'audience' ? 'members-fixture' : '',
+  } })))
+  try {
+    const [regular, members, audience] = releaseTitles
+    const version = (parent, name, extra = {}) => prisma.softwareRelease.create({ data: {
+      softwareId: parent.id, version: name, status: 'PUBLISHED', releasedAt: live.publishedAt, ...extra,
+    } })
+    const eligible = await version(regular, '1.0')
+    const path = `/software/${regular.slug}/releases/${eligible.id}`
+    const future = await version(regular, '2.0', { releasedAt: new Date(Date.now() + 86_400_000) })
+    const draft = await version(regular, '3.0', { status: 'DRAFT' })
+    const memberOnly = await version(members, '1.0')
+    const groupOnly = await version(audience, '1.0')
+    const withheld = [future, draft, memberOnly, groupOnly].map(row => row.id)
+    const { publicSitemapSources } = load('src/modules/site/server/pages/sitemap.ts')
+    const { originalLinkSourceWindow, scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+    const report = async () => (await scheduledEditionSamples(null, {
+      originals: {}, originalIds: { 'software-release': eligible.id - 1 }, translations: {},
+    })).samples.filter(row => row.section === 'software-release').map(row => row.path)
+    const sources = async () => (await publicSitemapSources()).sources.filter(row => row.section === 'software-release')
+      .map(row => new URL(row.url).pathname)
+    assert.ok((await sources()).includes(path), 'public historical release belongs in the sitemap')
+    assert.ok((await sources()).every(route => !withheld.some(id => route.endsWith('/' + id))))
+    assert.deepEqual(await report(), [path], 'public release is picked by the scheduled cursor')
+    const window = await originalLinkSourceWindow('software-release', eligible.id - 1, 1)
+    assert.deepEqual(window.entries.map(row => row.path), [path])
+    disabledModules.add('software')
+    assert.deepEqual(await report(), [])
+    assert.deepEqual(await sources(), [])
+  } finally {
+    disabledModules.delete('software')
+    await prisma.softwareTitle.deleteMany({ where: { id: { in: releaseTitles.map(row => row.id) } } })
+  }
+
+  const playlist = (scope, data = {}) => prisma.musicPlaylist.create({ data: {
+    slug: `${seed}-playlist-${scope}`, title: 'Synthetic playlist ' + scope, ...data,
+  } })
+  const firstPlaylist = await playlist('first')
+  const secondPlaylist = await playlist('second')
+  const memberPlaylist = await playlist('member', { access: 'MEMBERS' })
+  const draftPlaylist = await playlist('draft', { status: 'DRAFT' })
+  try {
+    const path = row => '/music/playlist/' + row.slug
+    const { publicSitemapSources } = load('src/modules/site/server/pages/sitemap.ts')
+    const { originalLinkSourceWindow, scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+    const sources = async () => (await publicSitemapSources()).sources.filter(row => row.section === 'music-playlist')
+      .map(row => new URL(row.url).pathname)
+    const report = async after => (await scheduledEditionSamples(null, {
+      originals: {}, originalIds: { 'music-playlist': after }, translations: {},
+    })).samples.filter(row => row.section === 'music-playlist').map(row => row.path)
+    const listed = await sources()
+    assert.ok([firstPlaylist, secondPlaylist].every(row => listed.includes(path(row))))
+    assert.ok([memberPlaylist, draftPlaylist].every(row => !listed.includes(path(row))))
+    const window = await originalLinkSourceWindow('music-playlist', firstPlaylist.id - 1, 1)
+    assert.deepEqual(window.entries.map(row => row.path), [path(firstPlaylist)])
+    assert.equal(window.next, firstPlaylist.id)
+    assert.deepEqual(await report(firstPlaylist.id), [path(secondPlaylist)])
+    const start = await originalLinkSourceWindow('music-playlist', 0, 1)
+    assert.deepEqual(await report(draftPlaylist.id), start.entries.map(row => row.path))
+    disabledModules.add('music')
+    assert.deepEqual(await sources(), [])
+    assert.deepEqual(await report(firstPlaylist.id - 1), [])
+    assert.deepEqual(await originalLinkSourceWindow('music-playlist', 0, 1), { entries: [], next: null })
+  } finally {
+    disabledModules.delete('music')
+    await prisma.musicPlaylist.deleteMany({ where: {
+      id: { in: [firstPlaylist, secondPlaylist, memberPlaylist, draftPlaylist].map(row => row.id) },
+    } })
+  }
+
+  const unrelated = await prisma.gameTitle.create({ data: {
+    ...live, slug: seed + '-studio-hidden-review', title: 'Audience-limited studio fixture',
+    developerStudioId: studio.id, audienceGroups: '[991]',
+  } })
+  const reviewSoftware = await prisma.softwareTitle.create({ data: {
+    ...live, slug: seed + '-studio-publisher-review', title: 'Publisher studio fixture', publisherStudioId: drafts.id,
+  } })
+  try {
+    const review = (itemType, itemId, body, status = 'APPROVED') =>
+      prisma.itemReview.create({ data: { itemType, itemId, userId: user.id, rating: 4, body, status } })
+    const approved = await review('game', studioGame.id, 'Public studio review')
+    await review('game', unrelated.id, 'Audience-limited review')
+    const published = await review('software', reviewSoftware.id, 'Awaiting moderation', 'PENDING')
+    const { studioProductReviews } = load('src/modules/studios/server/reviews.ts')
+    const enabled = { games: true, software: true }
+    const archive = await studioProductReviews(studio.id, enabled)
+    assert.equal(archive.total, 1, 'audience-limited reviews must not affect the public list and count')
+    assert.deepEqual(archive.items.map(row => row.id), [approved.id])
+    const { publicSitemapSources } = load('src/modules/site/server/pages/sitemap.ts')
+    const { originalLinkSourceWindow, scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+    const path = row => `/studios/${row.id}/reviews`
+    const sources = async () => (await publicSitemapSources()).sources.filter(row => row.section === 'studio-reviews')
+      .map(row => new URL(row.url).pathname)
+    const report = async after => (await scheduledEditionSamples(null, {
+      originals: {}, originalIds: { 'studio-reviews': after }, translations: {},
+    })).samples.filter(row => row.section === 'studio-reviews').map(row => row.path)
+    assert.ok((await sources()).includes(path(studio)))
+    assert.ok(!((await sources()).includes(path(idle))))
+    assert.ok(!((await sources()).includes(path(drafts))))
+    await prisma.itemReview.update({ where: { id: published.id }, data: { status: 'APPROVED' } })
+    assert.ok((await sources()).includes(path(drafts)), 'publisher-only reviews are listed after approval')
+    const window = await originalLinkSourceWindow('studio-reviews', studio.id - 1, 1)
+    assert.deepEqual(window, { entries: [{ path: path(studio), title: '' }], next: studio.id })
+    assert.deepEqual(await report(studio.id), [path(drafts)])
+    disabledModules.add('games')
+    assert.equal((await studioProductReviews(studio.id, enabled)).total, 0)
+    assert.ok(!((await sources()).includes(path(studio))))
+    disabledModules.add('reviews')
+    assert.deepEqual(await sources(), [])
+    assert.deepEqual(await report(0), [])
+  } finally {
+    disabledModules.delete('games')
+    disabledModules.delete('reviews')
+    await prisma.itemReview.deleteMany({ where: { userId: user.id, OR: [
+      { itemType: 'game', itemId: { in: [studioGame.id, unrelated.id] } },
+      { itemType: 'software', itemId: reviewSoftware.id },
+    ] } })
+    await prisma.gameTitle.delete({ where: { id: unrelated.id } })
+    await prisma.softwareTitle.delete({ where: { id: reviewSoftware.id } })
+  }
 
   // ---- listing pages: one address per list worth indexing
   const { runSeoLinkAudit } = load('src/modules/seo/server/link-audit.ts')

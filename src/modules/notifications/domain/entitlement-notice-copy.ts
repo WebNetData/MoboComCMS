@@ -61,6 +61,7 @@ function format(template: string, values: Record<string, string>) {
 export function entitlementNoticeCopy(
   notice: { kind: string; dedupeKey?: string; titleFa: string; bodyFa: string; href: string },
   locale: TranslationLocale,
+  surface: 'inbox' | 'delivery' = 'inbox',
 ) {
   if (!notice.dedupeKey) return undefined
   const [
@@ -82,10 +83,12 @@ export function entitlementNoticeCopy(
       case 'application': return copy(applicationReceived, applicationPending)
       case 'approved': return copy(applicationApproved, active + '.')
       case 'declined':
+        // Historical copy may mention a refund without recording that it occurred.
+        if (surface === 'delivery') return copy(applicationDeclined, '')
         if (notice.bodyFa === refund) return copy(applicationDeclined, refunded)
         if (notice.bodyFa.endsWith(' ' + refund)) return copy(applicationDeclined, notice.bodyFa.slice(0, -refund.length) + refunded)
         return copy(applicationDeclined, notice.bodyFa, 'fa')
-      case 'renew-failed': return copy(renewFailed, body[1] + ' ' + renewHint)
+      case 'renew-failed': return copy(renewFailed, surface === 'delivery' ? renewHint : body[1] + ' ' + renewHint)
       case 'expiring': return copy(expiring, format(daysLeft, { days: body[1] }) + (body[2] ? ' ' + autoRenew : ''))
       case 'expired': return copy(expired, renewAccess)
       case 'winback': return copy(winback, winbackHint)

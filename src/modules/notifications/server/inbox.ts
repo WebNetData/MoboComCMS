@@ -6,6 +6,7 @@ import { utcColumnValue } from '@/platform/database/utc-column-value'
 import { Prisma } from '@prisma/client'
 import { isMarketingKind } from '@/modules/automation/domain/engagement'
 import { cinemaFollowDeliveryEnabled, englishNoticeText, isCinemaFollowNotice, JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
+import { entitlementNoticeCopy } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeTransactionNoticeCopy } from '@/modules/notifications/domain/store-transaction-notice-copy'
 
 export type InboxEvent = {
@@ -81,11 +82,11 @@ async function outgoingCopy(event: {
   const persian = { locale: 'fa' as const, title: titleFa, body: bodyFa }
   const cartCopy = event.kind === 'CART_REMINDER'
     ? (await import('@/modules/notifications/domain/cart-reminder-copy')).localizedCartReminder(event, 'en') : undefined
-  const localized = cartCopy ?? storeTransactionNoticeCopy(event, 'en')
+  const localized = cartCopy ?? storeTransactionNoticeCopy(event, 'en') ?? entitlementNoticeCopy(event, 'en', 'delivery')
   if (localized && localized.bodyLang !== 'en') return persian
   const title = localized?.title ?? englishNoticeText(titleFa, titleEn)
   const body = localized?.body ?? englishNoticeText(bodyFa, bodyEn)
-  if (!title || (bodyFa?.trim() && !body)) return persian
+  if (!title || (!localized && bodyFa?.trim() && !body)) return persian
   const { getUserLocale } = await import('@/modules/notifications/server/telegram-locale')
   return await getUserLocale(userId) === 'en'
     ? { locale: 'en' as const, title: localized?.title ?? titleEn, body: localized?.body ?? bodyEn }
