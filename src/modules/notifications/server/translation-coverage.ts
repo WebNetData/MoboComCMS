@@ -4,6 +4,7 @@ import { notificationModule } from '@/modules/notifications/domain/event-modules
 import { JOURNAL_NOTICE_KINDS } from '@/modules/notifications/domain/policy'
 import { supportAttention, supportReply } from '@/modules/notifications/domain/support-notice-copy'
 import { cloudResultNotice } from '@/modules/notifications/domain/cloud-notice-copy'
+import { hostingRenewalDigits, hostingRenewalNotice } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
 import { priceDropNotice, stockBackNotice } from '@/modules/notifications/domain/store-notice-copy'
 import { shipmentNotice } from '@/modules/notifications/domain/shipment-notice-copy'
 import { communityNotice } from '@/modules/notifications/domain/community-notice-copy'
@@ -30,6 +31,7 @@ const trashTemplates = Prisma.join(trashDecisionNotice.templates.map(template =>
 const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTransactionTemplates].map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text,
     ${'binding' in template ? template.binding : null}::text)`))
+const { automatic, manual } = hostingRenewalNotice
 const forumTemplates = Prisma.join(forumPostNotice.templates.map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.binding}::text)`))
 
@@ -64,6 +66,13 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
           AND href ~ ${cloudResultNotice.pathPattern}
           AND "bodyFa" IN (${cloudResultNotice.bodies[0]}, ${cloudResultNotice.bodies[1]}, ${cloudResultNotice.bodies[2]},
             ${cloudResultNotice.bodies[3]}, ${cloudResultNotice.bodies[4]}) AS localized_cloud,
+        CASE WHEN kind = ${hostingRenewalNotice.kind} THEN CASE "titleFa"
+          WHEN ${automatic.title} THEN "dedupeKey" ~ ${automatic.key} AND "bodyFa" ~ ${automatic.body}
+            AND href = ${automatic.path} || split_part("dedupeKey", ':', 2)
+            AND translate(substring("bodyFa" FROM ${automatic.body}), ${hostingRenewalDigits}, '0123456789') = split_part("dedupeKey", ':', 4)
+          WHEN ${manual.title} THEN "dedupeKey" ~ ${manual.key} AND "bodyFa" ~ ${manual.body}
+            AND href = ${manual.path} || split_part("dedupeKey", ':', 2)
+          ELSE false END ELSE false END AS localized_renewal,
         CASE
           WHEN kind = ${stockBackNotice.kind} THEN href ~ ${stockBackNotice.pathPattern} AND "titleFa" ~ ${stockBackNotice.titlePattern}
             AND "bodyFa" = ${stockBackNotice.body}
@@ -138,11 +147,11 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
     )
     SELECT kind, section, MAX(id) AS last,
       CAST(SUM(CASE WHEN retained THEN 1 ELSE 0 END) AS INT) AS total,
-      CAST(SUM(CASE WHEN retained AND (localized_community OR localized_template OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
+      CAST(SUM(CASE WHEN retained AND (localized_community OR localized_template OR localized_renewal OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
         (body_en = '' AND body_fa = '') OR (body_en <> '' AND body_en <> body_fa)
       ))) THEN 1 ELSE 0 END) AS INT) AS english,
       CAST(SUM(CASE WHEN retained AND localized_support THEN 1 ELSE 0 END) AS INT) AS localized_support,
-      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
+      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_renewal OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
     FROM report GROUP BY kind, section`
 
   let last = after, total = 0, english = 0, localizedSupport = 0, localized = 0

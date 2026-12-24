@@ -145,6 +145,20 @@ async function verifyProviderDeliveryLocale() {
     assert.deepEqual(push.shift(), [endpoints[0], { title: 'In-store invoice INV-$&-73',
       body: 'Your receipt and purchase status', url: receipt.href, tag: receipt.kind }]);
 
+    const renewal = await createInboxEvent({
+      userId, kind: 'HOSTING', dedupeKey: `hosting:${userId}:due:manual:2030-01-02T03:04:05.000Z`,
+      href: `/cloud/dashboard/services/${userId}`, channels: ['email', 'push'],
+      titleFa: 'یادآوری تمدید سرویس', titleEn: 'Service renewal reminder',
+      bodyFa: '«Cloud fixture» · سررسید سرویس گذشته است. برای پیگیری تمدید، جزئیات سرویس را ببینید.',
+      bodyEn: 'Open your service to review the current renewal.',
+    });
+    assert.deepEqual(await deliverInboxCopy(renewal.id, 'email'), { sent: true });
+    assert.deepEqual(await deliverInboxCopy(renewal.id, 'push'), { sent: true });
+    assert.ok(mail.shift().text.includes('Renewal is overdue · “Cloud fixture”.'));
+    assert.deepEqual(push.shift(), [endpoints[0], { title: 'Service renewal reminder',
+      body: 'Renewal is overdue · “Cloud fixture”. Open the service details to review the renewal.',
+      url: renewal.href, tag: renewal.kind }]);
+
     const digitalGift = await createInboxEvent({
       userId, kind: 'STORE_DIGITAL_GIFT', dedupeKey: 'store:gift:' + userId, channels: [], href: '/dashboard/purchases',
       titleFa: 'هدیهٔ دیجیتال شما آماده است', titleEn: 'Your digital gift is ready', bodyFa: 'هدیه را در حساب کاربری خود باز کنید.',

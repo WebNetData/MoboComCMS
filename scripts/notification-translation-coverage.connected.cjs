@@ -124,7 +124,7 @@ async function main() {
     assert.equal(support.localized, 3)
     const { cloudNoticeCopy, cloudResultNotice } = load('src/modules/notifications/domain/cloud-notice-copy.ts')
     const originals = cloudResultNotice.bodies.map(bodyFa => fixture(cloudResultNotice.kind, {
-      href: '/cloud/dashboard/services/42', titleFa: cloudResultNotice.title, bodyFa,
+      href: '/cloud/dashboard/services/42', titleFa: cloudResultNotice.title, bodyFa, titleEn: '', bodyEn: '',
     }))
     const invalid = [
       { ...originals[0], dedupeKey: randomUUID(), href: '/dashboard/services/42' },
@@ -143,12 +143,51 @@ async function main() {
       }
       for (const row of invalid) assert.equal(cloudNoticeCopy(row, locale), undefined)
     }
-    await db.userNotification.createMany({ data: [...originals, ...invalid, { ...originals[0], dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
+    const { hostingRenewalNoticeCopy } = load('src/modules/notifications/domain/hosting-renewal-notice-copy.ts')
+    const serviceLabel = 'سرویس آزمایشی ($&) {days}'
+    const serviceTerm = '2030-01-02T03:04:05.000Z'
+    const scheduledRenewal = (id, instruction) => fixture('HOSTING', {
+      dedupeKey: `hosting:${id}:due:3:${serviceTerm}`, href: `/dashboard/services/${id}`,
+      titleFa: 'زمان تمدید سرویس نزدیک است', titleEn: '', bodyEn: '',
+      bodyFa: `۳ روز تا سررسید «${serviceLabel}» مانده است. ${instruction}`,
+    })
+    const manualRenewal = (id, status) => fixture('HOSTING', {
+      dedupeKey: `hosting:${id}:due:manual:${serviceTerm}`, href: `/cloud/dashboard/services/${id}`,
+      titleFa: 'یادآوری تمدید سرویس', titleEn: '', bodyEn: '',
+      bodyFa: `«${serviceLabel}» · ${status}. برای پیگیری تمدید، جزئیات سرویس را ببینید.`,
+    })
+    const renewalNotices = [
+      scheduledRenewal(401, 'از کیف پول تمدید می‌شود؛ موجودی را بررسی کنید.'),
+      scheduledRenewal(402, 'از صفحهٔ سرویس تمدید کنید.'),
+      manualRenewal(403, 'سررسید سرویس نزدیک است'), manualRenewal(404, 'سررسید سرویس گذشته است'),
+    ]
+    const mismatchedRenewals = [
+      { ...manualRenewal(405, 'سررسید سرویس گذشته است'), href: '/cloud/dashboard/services/406' },
+      { ...scheduledRenewal(406, 'از صفحهٔ سرویس تمدید کنید.'), dedupeKey: `hosting:406:due:7:${serviceTerm}` },
+      { ...manualRenewal(407, 'سررسید سرویس نزدیک است'), titleFa: 'متن سفارشی' },
+      { ...scheduledRenewal(408, 'از صفحهٔ سرویس تمدید کنید.'), href: '/dashboard/services/408\n' },
+      { ...manualRenewal(409, 'سررسید سرویس نزدیک است'), dedupeKey: 'hosting:409:due:manual:invalid' },
+    ]
+    for (const locale of codes) {
+      const translations = renewalNotices.map(row => hostingRenewalNoticeCopy(row, locale))
+      assert.equal(new Set(translations.map(row => row.body)).size, renewalNotices.length)
+      for (const row of translations) {
+        assert.equal(row.lang.toLowerCase(), locale)
+        assert.ok(row.body.includes(serviceLabel))
+      }
+      assert.ok(translations[0].body.includes((3).toLocaleString(translations[0].lang)))
+      for (const row of mismatchedRenewals) assert.equal(hostingRenewalNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...originals, ...invalid, ...renewalNotices, ...mismatchedRenewals,
+      { ...originals[0], dedupeKey: randomUUID(), expiresAt: new Date(0) },
+      { ...manualRenewal(410, 'سررسید سرویس گذشته است'), expiresAt: new Date(0) },
+    ] })
     const cloud = await page(admin, { after: support.until, until: (await page(admin)).until })
-    assert.equal(cloud.total, 10)
+    assert.equal(cloud.total, 19)
     assert.equal(cloud.localizedSupport, 0)
-    assert.equal(cloud.localized, 5)
-    assert.equal(cloud.modules.find(row => row.id === 'hosting').localized, 5)
+    assert.equal(cloud.localized, 9)
+    assert.equal(cloud.modules.find(row => row.id === 'hosting').localized, 9)
+    assert.equal(cloud.modules.find(row => row.id === 'hosting').english, 4)
     const { storeNoticeCopy, stockBackNotice, priceDropNotice } = load('src/modules/notifications/domain/store-notice-copy.ts')
     const name = 'کالای آزمایشی ($&) {price}'
     const amount = '۱۲۳٬۴۵۶ تومان'
