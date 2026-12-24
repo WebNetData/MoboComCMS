@@ -4,7 +4,7 @@ import type { Metadata } from 'next'
 import ManageBar from '@/components/admin/ManageBar'
 import { notFound } from 'next/navigation'
 import { requireModule } from '@/extensions/server/modules'
-import { getPlaylist } from '@/modules/media/server/queries'
+import { getPlaylist, playlistIndexable } from '@/modules/media/server/queries'
 import { getViewer } from '@/modules/membership/server/membership'
 import { formatDuration } from '@/modules/media/domain/media'
 import { getServerLocale } from '@/i18n/server'
@@ -14,6 +14,7 @@ import { VipBadge, VipGate } from '@/components/media/MediaCards'
 import { PlayButton, TrackList } from '@/components/media/PlayButton'
 import { toPlayerTracks } from '@/components/media/player-types'
 import { toPublicPath } from '@/platform/routing/aliases'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string }> }
@@ -21,9 +22,12 @@ type Props = { params: Promise<{ slug: string }> }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [{ slug }, locale] = await Promise.all([contentRouteParams(params), getServerLocale()])
   const data = await getPlaylist(slug)
-  if (!data) return {}
+  if (!data) return { robots: { index: false } }
   const fa = locale === 'fa'
-  return { title: fa ? `پلی‌لیست ${data.playlist.title}` : `${data.playlist.titleEn || data.playlist.title} playlist`, description: data.playlist.description || undefined, alternates: { canonical: toPublicPath(`/music/playlist/${data.playlist.slug}`) } }
+  const title = fa ? `پلی‌لیست ${data.playlist.title}` : `${data.playlist.titleEn || data.playlist.title} playlist`
+  if (!playlistIndexable(data.playlist)) return { title, robots: { index: false, follow: false } }
+  return { title, description: data.playlist.description || undefined,
+    alternates: { canonical: toPublicPath(`/music/playlist/${encodeURIComponent(data.playlist.slug)}`) } }
 }
 
 export default async function PlaylistPage({ params }: Props) {
@@ -41,6 +45,8 @@ export default async function PlaylistPage({ params }: Props) {
   const cover = playlist.cover || data.tracks[0]?.cover || ''
   return (
     <MediaShell section="music" active="playlists" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}>
+      {playlistIndexable(playlist) && <CollectionPageMarkup
+        path={`/music/playlist/${encodeURIComponent(playlist.slug)}`} name={name} description={playlist.description || undefined} />}
       <ManageBar title="مدیریت پلی‌لیست" anyOf={['music.manage']} links={[{ href: `/admin/music/library?tab=playlists&edit=${playlist.id}`, label: 'ویرایش پلی‌لیست' }, { href: '/admin/music/library?tab=playlists', label: 'همهٔ پلی‌لیست‌ها' }]} />
       <div className="container content-pdf-actions"><PdfDownload item={`playlist:${playlist.id}`}/></div>
       <section className="mu-detail-hero is-playlist">

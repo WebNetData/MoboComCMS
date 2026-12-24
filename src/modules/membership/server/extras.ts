@@ -4,6 +4,7 @@ import { logEvent } from '@/platform/observability/logger'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { MembershipError, planPeriod } from '@/modules/membership/domain/plans'
 import { grantMembership } from '@/modules/membership/server/membership'
+import { walletAmount, walletCurrency } from '@/modules/wallet/domain/units'
 
 // Three ways into a membership other than buying it for yourself: a gift, a seat in a group, and an application the team decides.
 
@@ -130,6 +131,7 @@ export async function decideApplication(id: number, decision: 'APPROVED' | 'REJE
   if (!row) throw new MembershipError('درخواست پیدا نشد', 404, 'APPLICATION')
   if ((await db.membershipApplication.updateMany({ where: { id, status: 'PENDING' }, data: { status: decision, note: text, decidedBy: actor.id, decidedAt: now } })).count !== 1) throw new MembershipError('این درخواست قبلاً بررسی شده است', 409, 'APPLICATION_DECIDED')
   const reopen = () => db.membershipApplication.updateMany({ where: { id, status: decision }, data: { status: 'PENDING', decidedBy: null, decidedAt: null } })
+  let refundInvoice: { id: number; amountMinor: bigint; currency: string } | undefined
   try {
     if (decision === 'APPROVED') {
       const { fulfillMembershipOrder } = await import('@/modules/membership/server/membership')
@@ -147,10 +149,30 @@ export async function decideApplication(id: number, decision: 'APPROVED' | 'REJE
         const currency = normalizeCurrency(invoice.currency), totalMinor = toMinor(invoice.total, currency)
         const refunded = await refundPaidInvoice(invoice, { totalMinor, walletMinor: totalMinor, by: actor.email, actorId: actor.id })
         if (!refunded.ok) throw new MembershipError(refunded.message, refunded.status, 'APPLICATION_REFUND')
+        refundInvoice = { id: invoice.id, amountMinor: walletAmount(totalMinor, currency), currency: walletCurrency(currency) }
       }
     }
   } catch (error) { await reopen(); throw error }
-  await createInboxEvent({ userId: row.userId, kind: 'MEMBERSHIP', dedupeKey: `membership:decision:${row.id}`, titleFa: decision === 'APPROVED' ? 'درخواست عضویت شما تأیید شد' : 'درخواست عضویت شما پذیرفته نشد', titleEn: decision === 'APPROVED' ? 'Your application was approved' : 'Your application was declined', bodyFa: decision === 'APPROVED' ? 'اشتراک شما فعال است.' : `${text ? `${text} ` : ''}${row.orderId ? 'مبلغ پرداختی به کیف پول شما برگشت.' : ''}`, bodyEn: decision === 'APPROVED' ? 'Your membership is active.' : 'Any payment went back to your wallet.', href: '/vip/account' }).catch(() => undefined)
+  // The invoice decision can commit without a wallet credit. Only the ledger can attest to the credit.
+  const credit = refundInvoice && refundInvoice.amountMinor > 0n && await db.walletTx.findFirst({
+    where: {
+      userId: row.userId, orderId: row.orderId, invoiceId: refundInvoice.id,
+      currency: refundInvoice.currency, amountMinor: refundInvoice.amountMinor,
+      type: 'REFUND', status: 'DONE', reversedBy: null,
+    },
+    select: { id: true },
+  }).catch(() => {
+    logEvent('warn', 'membership.decision_refund_lookup_failed', { applicationId: row.id })
+    return null
+  })
+  const approved = decision === 'APPROVED'
+  await createInboxEvent({
+    userId: row.userId, kind: 'MEMBERSHIP', dedupeKey: `membership:decision:${row.id}`, href: '/vip/account',
+    titleFa: approved ? 'درخواست عضویت شما تأیید شد' : 'درخواست عضویت شما پذیرفته نشد',
+    titleEn: approved ? 'Your application was approved' : 'Your application was declined',
+    bodyFa: approved ? 'اشتراک شما فعال است.' : [text, credit ? 'مبلغ پرداختی به کیف پول شما برگشت.' : ''].filter(Boolean).join(' '),
+    bodyEn: approved ? 'Your membership is active.' : credit ? 'Your payment was returned to your wallet.' : '',
+  }).catch(() => undefined)
 }
 
 // ------------------------------------------------------------------ reads

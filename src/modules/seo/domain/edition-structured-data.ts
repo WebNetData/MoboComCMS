@@ -9,6 +9,10 @@ const sourceTypes: Partial<Record<ScheduledMarkupSection, readonly string[]>> = 
   game: ['VideoGame'],
   title: ['Movie', 'TVSeries'],
   software: ['SoftwareApplication'],
+  'software-release': ['SoftwareApplication'],
+  'music-playlist': ['CollectionPage'],
+  'studio-reviews': ['CollectionPage'],
+  'forum-tag': ['CollectionPage'],
   track: ['MusicRecording'],
   album: ['MusicAlbum'],
   studio: ['ProfilePage'],
@@ -51,7 +55,7 @@ export function inspectEditionStructuredData(
   const expected = language && section !== 'post' && section !== 'magazine-index' && section !== 'site-index' ? ['WebPage'] : sourceTypes[section]
   const canonical = new URL(path, origin).href
   const directoryPage = section === 'directory' || section === 'taxonomy' || section === 'forum-category'
-    || section === 'franchise' || section === 'media-home' || section === 'section-directory' || section === 'studio-section'
+    || section === 'franchise' || section === 'media-home' || section === 'section-directory' || section === 'studio-section' || section === 'music-playlist' || section === 'studio-reviews' || section === 'forum-tag'
     || section === 'site-index' || section === 'magazine-index' || section === 'membership-index' || section === 'public-service' || section === 'cloud-entry'
   let invalid = false
   let foundType = false
@@ -81,7 +85,7 @@ export function inspectEditionStructuredData(
           const source = node.translationOfWork
           foundReference ||= node.url === new URL(path, origin).href && node.inLanguage === language &&
             isRecord(source) && source.url === new URL(sourcePath, origin).href
-        } else if (section === 'form' || section === 'thread') {
+        } else if (section === 'form' || section === 'thread' || section === 'software-release') {
           foundReference ||= node.url === canonical && node.inLanguage === 'fa'
         } else if (section === 'collection') {
           foundReference ||= node.url === canonical && isRecord(node.mainEntity) && mentionsType(node.mainEntity, ['ItemList'])
@@ -94,7 +98,7 @@ export function inspectEditionStructuredData(
   const findings: StructuredDataFinding[] = []
   if (invalid) findings.push('schema-invalid')
   if (expected && !foundType) findings.push('schema-missing')
-  if (foundType && (section === 'post' || section === 'form' || section === 'thread' || section === 'collection'
+  if (foundType && (section === 'post' || section === 'form' || section === 'thread' || section === 'collection' || section === 'software-release'
     || directoryPage || (language && sourcePath)) && !foundReference) findings.push('schema-reference')
   return findings
 }

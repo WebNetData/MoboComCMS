@@ -245,3 +245,20 @@ export async function getPlaylist(slug: string) {
   const byId = new Map(rows.map((r) => [r.id, r]))
   return { playlist: { ...toPlaylist(row), descriptionHtml: renderEditorialText(row.description) }, tracks: ids.flatMap((id) => (byId.has(id) ? [toTrack(byId.get(id))] : [])) }
 }
+
+const publicPlaylistAccess = 'PUBLIC'
+
+export function playlistIndexable(playlist: { access: string }) {
+  return playlist.access === publicPlaylistAccess
+}
+
+export async function publicPlaylistSitemapRows(after: number, take: number) {
+  const rows = await db.musicPlaylist.findMany({
+    where: { id: { gt: after }, status: 'PUBLISHED', access: publicPlaylistAccess },
+    select: { id: true, slug: true, updatedAt: true },
+    orderBy: { id: 'asc' }, take,
+  })
+  return rows.map(({ id, slug, updatedAt }) => ({
+    id, updatedAt, path: `/music/playlist/${encodeURIComponent(slug)}`,
+  }))
+}

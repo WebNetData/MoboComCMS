@@ -5,7 +5,7 @@ import type { AuditIssue } from './seo'
 export const editionAuditSections = ['page', 'form', ...ITEM_TYPES] as const
 export const editionAuditSampleSize = 100
 export type EditionAuditSection = typeof editionAuditSections[number]
-export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service'] as const
+export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag'] as const
 export type SitemapDirectorySection = typeof sitemapDirectorySections[number]
 export const isSitemapDirectorySection = (section: string): section is SitemapDirectorySection =>
   sitemapDirectorySections.some(value => value === section)
@@ -62,6 +62,10 @@ export function editionAuditSectionLabel(section: ScheduledMarkupSection) {
   if (section === 'cloud-entry') return 'ورودی‌های عمومی ابر'
   if (section === 'public-service') return 'صفحه‌های معرفی خدمات'
   if (section === 'studio-section') return 'بخش‌های ساخته‌شده در استودیو'
+  if (section === 'software-release') return 'جزئیات نسخه‌های نرم‌افزار'
+  if (section === 'music-playlist') return 'پلی‌لیست‌های عمومی'
+  if (section === 'studio-reviews') return 'دیدگاه‌های عمومی استودیوها'
+  if (section === 'forum-tag') return 'برچسب‌های عمومی تالار'
   return ITEM_LABEL[section].many
 }
 

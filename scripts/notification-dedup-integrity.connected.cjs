@@ -69,7 +69,7 @@ async function verifyDeliveryLocale() {
   }
 }
 
-async function verifyStoreDeliveryLocale() {
+async function verifyProviderDeliveryLocale() {
   const [userId, otherId] = users;
   const address = `${seed}-mail@example.com`;
   const endpoints = [userId, otherId].map(id => `https://push.example.invalid/${seed}/${id}`);
@@ -156,6 +156,62 @@ async function verifyStoreDeliveryLocale() {
     const payment = await invoicePaidEvent({ id: userId, number: 'SYNTHETIC-INV', userId, kind: 'PRODUCT' });
     assert.deepEqual(await deliverInboxCopy(payment.id, 'push'), { sent: true });
     assert.deepEqual(push.shift(), [endpoints[0], { title: payment.titleEn, body: payment.bodyEn, url: payment.href, tag: 'PAYMENT_PAID' }]);
+
+    const membership = { kind: 'MEMBERSHIP', href: '/vip/account' };
+    const reason = 'متن خصوصی بررسی';
+    const cases = [
+      [{ ...membership, dedupeKey: 'membership:' + userId, titleFa: 'اشتراک ویژهٔ شما فعال شد',
+        bodyFa: 'عضویت ویژهٔ شما تا ۱۴۰۵/۱۰/۲ معتبر است.', titleEn: 'Your VIP membership is active', bodyEn: 'Your membership is active.' },
+      'Your VIP membership is active', 'Your VIP membership is valid until ۱۴۰۵/۱۰/۲.'],
+      [{ kind: 'LOYALTY', dedupeKey: 'loyalty:order:' + userId, href: '/dashboard/club',
+        titleFa: '۱٬۰۰۰ امتیاز باشگاه مشتریان گرفتید', bodyFa: 'بابت سفارش #' + userId + '. موجودی امتیاز: ۲٬۰۰۰',
+        titleEn: 'You earned 1000 points', bodyEn: 'For your order.' },
+      'You earned ۱٬۰۰۰ loyalty points', 'For order #' + userId + '. Points balance: ۲٬۰۰۰'],
+      [{ kind: 'CONTENT_PURCHASE', dedupeKey: 'content:order:' + userId, href: '/dashboard/purchases',
+        titleFa: 'خرید «راهنما» انجام شد', bodyFa: 'دسترسی دائمی شما فعال شد؛ همیشه از «خریدهای من» در دسترس است.',
+        titleEn: 'Your purchase is ready', bodyEn: 'You now have lifetime access.' },
+      'Your purchase of “راهنما” is complete', 'Lifetime access is active; it is always available in My Purchases.'],
+      [{ ...membership, dedupeKey: 'membership:decision:' + userId, titleFa: 'درخواست عضویت شما پذیرفته نشد',
+        bodyFa: reason, titleEn: 'Your application was declined', bodyEn: 'Any payment went back to your wallet.' },
+      'Your membership application was declined', ''],
+      [{ ...membership, dedupeKey: 'membership:decision:' + otherId, titleFa: 'درخواست عضویت شما پذیرفته نشد',
+        bodyFa: reason + ' مبلغ پرداختی به کیف پول شما برگشت.', titleEn: 'Your application was declined', bodyEn: 'Any payment went back to your wallet.' },
+      'Your membership application was declined', ''],
+      [{ ...membership, dedupeKey: 'membership:renew-failed:' + userId + ':2026-12-24T00:00:00.000Z',
+        titleFa: 'تمدید خودکار انجام نشد', bodyFa: reason + ' می‌توانید پیش از پایان اشتراک، دستی تمدید کنید.',
+        titleEn: 'Auto-renewal did not go through', bodyEn: 'Renew by hand before your membership ends.' },
+      'Auto-renewal failed', 'You can renew manually before your membership ends.'],
+    ];
+    for (const [notice, title, body] of cases) {
+      const row = await createInboxEvent({ ...notice, userId, channels: ['email', 'push'] });
+      assert.equal(await prisma.backgroundJob.count({ where: jobsWhere(row.id) }), 2);
+      assert.deepEqual(await deliverInboxCopy(row.id, 'email'), { sent: true });
+      assert.deepEqual(await deliverInboxCopy(row.id, 'push'), { sent: true });
+      assert.equal(mail.length, 1);
+      const message = mail.shift();
+      assert.equal(message.to, address);
+      assert.ok(message.subject.startsWith(title + ' — '), row.dedupeKey + ': ' + message.subject);
+      if (body) assert.ok(message.text.includes(body), row.dedupeKey);
+      assert.ok(!message.text.includes(reason) && !message.html.includes(reason));
+      assert.ok(!message.text.includes('Any payment went back to your wallet.'));
+      assert.ok(!message.text.includes('Your payment was returned to your wallet.'));
+      assert.match(message.html, /<html[^>]+lang="en"/);
+      assert.deepEqual(push.splice(0), [[endpoints[0], { title, body, url: notice.href, tag: notice.kind }]]);
+      const stored = await prisma.userNotification.findUniqueOrThrow({ where: { id: row.id } });
+      assert.equal(stored.bodyFa, notice.bodyFa);
+      assert.equal(stored.bodyEn, notice.bodyEn);
+    }
+
+    const [loyalty] = cases[1];
+    const invalid = await createInboxEvent({
+      ...loyalty, userId, dedupeKey: 'loyalty:order:' + otherId, bodyEn: '', titleEn: '', channels: ['push'],
+    });
+    assert.deepEqual(await deliverInboxCopy(invalid.id, 'email'), { skipped: 'channel-not-selected' });
+    assert.deepEqual(await deliverInboxCopy(invalid.id, 'push'), { sent: true });
+    assert.deepEqual(push.splice(0), [[endpoints[0], {
+      title: invalid.titleFa, body: invalid.bodyFa, url: invalid.href, tag: invalid.kind,
+    }]]);
+    assert.equal(mail.length, 0);
   } finally {
     for (const [key, value] of Object.entries(priorEnv)) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
@@ -218,10 +274,10 @@ async function main(){
  const recovered=await createInboxEvent(retry);noticeIds.push(recovered.id);
  assert.equal(await prisma.backgroundJob.count({where:jobsWhere(recovered.id)}),3,'retry creates exactly one job per channel');
 await verifyDeliveryLocale();
-await verifyStoreDeliveryLocale();
+await verifyProviderDeliveryLocale();
  console.log('Inbox integrity: actual concurrent deduplication/no duplicate errors, atomic three-channel queue, immutable replay/read history/completed jobs, no historical requeue, owner collision, invalid URL and rollback/retry passed');
 console.log('Inbox delivery locale: per-account English and Persian copy, legacy Persian copy and fixed-Persian site policy passed for email and push');
-console.log('Store delivery locale: real mail and push owners, synthetic provider transports, mute, channel scope and payment notice passed');
+console.log('Provider delivery locale: real mail and push owners, synthetic transports, mute, channel scope, payment and entitlement notices passed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{

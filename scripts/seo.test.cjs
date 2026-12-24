@@ -256,6 +256,18 @@ test('the public HTML audit checks JSON-LD for the actual source and translated 
   assert.deepEqual(check(tag(thread), links.fa, 'thread'), [])
   assert.deepEqual(check(tag({ ...thread, url: translation }), links.fa, 'thread'), [{ code: 'schema-reference' }])
   assert.deepEqual(check(tag({ ...thread, inLanguage: 'en' }), links.fa, 'thread'), [{ code: 'schema-reference' }])
+  const release = { '@type': 'SoftwareApplication', url: source, inLanguage: 'fa', softwareVersion: '1.0' }
+  assert.deepEqual(check(tag(release), links.fa, 'software-release'), [])
+  assert.deepEqual(check(tag({ ...release, url: translation }), links.fa, 'software-release'), [{ code: 'schema-reference' }])
+  const playlist = { '@type': 'CollectionPage', url: source }
+  assert.deepEqual(check(tag(playlist), links.fa, 'music-playlist'), [])
+  assert.deepEqual(check(tag({ ...playlist, url: translation }), links.fa, 'music-playlist'), [{ code: 'schema-reference' }])
+  const studioReviews = { '@type': 'CollectionPage', url: source }
+  assert.deepEqual(check(tag(studioReviews), links.fa, 'studio-reviews'), [])
+  assert.deepEqual(check(tag({ ...studioReviews, url: translation }), links.fa, 'studio-reviews'), [{ code: 'schema-reference' }])
+  const forumTag = { '@type': 'CollectionPage', url: source }
+  assert.deepEqual(check(tag(forumTag), links.fa, 'forum-tag'), [])
+  assert.deepEqual(check(tag({ ...forumTag, url: translation }), links.fa, 'forum-tag'), [{ code: 'schema-reference' }])
   const collectionPath = '/collections/27'
   const collection = { '@type': 'CollectionPage', url: origin + collectionPath, mainEntity: { '@type': 'ItemList' } }
   const collectionCheck = value => inspectEditionMarkup(

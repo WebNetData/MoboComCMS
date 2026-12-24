@@ -4,7 +4,7 @@ import { GROUP_PAGE_AUTOMATIC_KEYS, GUEST, postLimits } from '@/modules/forum/do
 import { censorText } from '@/modules/forum/domain/discourse'
 import { renderMarkdown } from '@/modules/forum/domain/markdown'
 import { getForumSettings } from './community'
-import { visibleCategories } from './forum'
+import { listedTopicsInCategories, visibleCategories } from './forum'
 
 const batchSize = 24
 
@@ -29,7 +29,7 @@ async function publicThreadReader(threadId?: number): Promise<WindowReader> {
     const posts = await db.forumPost.findMany({
       where: {
         id: { gt: after }, status: 'VISIBLE', ...(threadId !== undefined && { threadId }),
-        thread: { status: 'VISIBLE', listed: true, categoryId: { in: categoryIds } },
+        thread: listedTopicsInCategories(categoryIds),
       },
       select: { id: true, threadId: true, postNumber: true, content: true, thread: { select: { title: true } }, user: { select: {
         role: true, status: true, forumProfile: { select: { trustLevel: true } },
@@ -57,6 +57,23 @@ const publicSeoGroup = {
 export const isPublicForumSeoGroup = cache(async (slug: string) => Boolean(await db.forumGroup.findFirst({
   where: { ...publicSeoGroup, slug }, select: { id: true },
 })))
+
+async function publicTagScope() {
+  const categories = await visibleCategories(GUEST)
+  return { threads: { some: { thread: listedTopicsInCategories(categories.map(row => row.id)) } } }
+}
+
+export const isPublicForumSeoTag = cache(async (name: string) => Boolean(await db.forumTag.findFirst({
+  where: { ...(await publicTagScope()), name }, select: { id: true },
+})))
+
+export async function publicForumTagSitemapRows(after: number, take: number) {
+  const rows = await db.forumTag.findMany({
+    where: { ...(await publicTagScope()), id: { gt: after } },
+    select: { id: true, name: true }, orderBy: { id: 'asc' }, take,
+  })
+  return rows.map(({ id, name }) => ({ id, path: `/forum/tag/${encodeURIComponent(name)}` }))
+}
 
 /** Public detail pages that can be inspected without member data. */
 export async function publicForumSeoDirectoryPaths() {
