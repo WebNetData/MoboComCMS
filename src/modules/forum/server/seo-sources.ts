@@ -1,4 +1,5 @@
 import { db } from '@/platform/database/prisma'
+import { cache } from 'react'
 import { GROUP_PAGE_AUTOMATIC_KEYS, GUEST, postLimits } from '@/modules/forum/domain/community'
 import { censorText } from '@/modules/forum/domain/discourse'
 import { renderMarkdown } from '@/modules/forum/domain/markdown'
@@ -48,12 +49,32 @@ async function publicThreadReader(threadId?: number): Promise<WindowReader> {
   }
 }
 
+const publicSeoGroup = {
+  visibility: 'PUBLIC', clubCategoryId: null,
+  OR: [{ automatic: null }, { automatic: { in: GROUP_PAGE_AUTOMATIC_KEYS } }],
+}
+
+export const isPublicForumSeoGroup = cache(async (slug: string) => Boolean(await db.forumGroup.findFirst({
+  where: { ...publicSeoGroup, slug }, select: { id: true },
+})))
+
+/** Public detail pages that can be inspected without member data. */
+export async function publicForumSeoDirectoryPaths() {
+  const [groups, badges] = await Promise.all([
+    db.forumGroup.findMany({ where: publicSeoGroup, select: { slug: true } }),
+    db.forumBadge.findMany({ where: { enabled: true }, select: { slug: true } }),
+  ])
+  return [
+    ...groups.map(({ slug }) => `/forum/g/${slug}`),
+    ...badges.map(({ slug }) => `/forum/badges/${slug}`),
+  ]
+}
+
 async function readPublicGroupWindow(after: number, signal?: AbortSignal): Promise<SourceWindow> {
   signal?.throwIfAborted()
   const groups = await db.forumGroup.findMany({
     where: {
-      id: { gt: after }, visibility: 'PUBLIC', clubCategoryId: null, description: { not: '' },
-      OR: [{ automatic: null }, { automatic: { in: GROUP_PAGE_AUTOMATIC_KEYS } }],
+      ...publicSeoGroup, id: { gt: after }, description: { not: '' },
     },
     select: { id: true, slug: true, name: true, description: true },
     take: batchSize + 1, orderBy: { id: 'asc' },

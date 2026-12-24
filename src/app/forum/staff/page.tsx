@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import Link from '@/components/AppLink'
 import { requireModule } from '@/extensions/server/modules'
 import { getForumViewer } from '@/modules/forum/server/forum'
@@ -41,6 +42,7 @@ export default async function ForumStaffPage() {
   const team = await forumTeam(viewer)
   const empty = !team.admins.length && !team.deputies.length && !team.moderators.length
   return <ForumShell viewer={viewer} active="staff" wide>
+    <CollectionPageMarkup path="/forum/staff" name="تیم تالار" />
     <header className="fm-head"><div><h1>تیم تالار</h1><p className="fx-muted">کسانی که تالار را اداره و بر گفت‌وگوها نظارت می‌کنند. برای گزارش یک پیام از دکمهٔ ⚑ زیر همان پیام استفاده کنید.</p></div></header>
     <Rank rank="admin" people={team.admins} />
     <Rank rank="deputy" people={team.deputies} />

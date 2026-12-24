@@ -81,7 +81,7 @@ export function inspectEditionStructuredData(
           const source = node.translationOfWork
           foundReference ||= node.url === new URL(path, origin).href && node.inLanguage === language &&
             isRecord(source) && source.url === new URL(sourcePath, origin).href
-        } else if (section === 'form') {
+        } else if (section === 'form' || section === 'thread') {
           foundReference ||= node.url === canonical && node.inLanguage === 'fa'
         } else if (section === 'collection') {
           foundReference ||= node.url === canonical && isRecord(node.mainEntity) && mentionsType(node.mainEntity, ['ItemList'])
@@ -94,7 +94,7 @@ export function inspectEditionStructuredData(
   const findings: StructuredDataFinding[] = []
   if (invalid) findings.push('schema-invalid')
   if (expected && !foundType) findings.push('schema-missing')
-  if (foundType && (section === 'post' || section === 'form' || section === 'collection'
+  if (foundType && (section === 'post' || section === 'form' || section === 'thread' || section === 'collection'
     || directoryPage || (language && sourcePath)) && !foundReference) findings.push('schema-reference')
   return findings
 }

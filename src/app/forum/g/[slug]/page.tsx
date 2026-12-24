@@ -9,14 +9,25 @@ import { getGroup } from '@/modules/forum/server/people'
 import ForumShell from '@/components/forum/ForumShell'
 import GroupActions from '@/components/forum/GroupActions'
 import { Avatar, Pager, TimeAgo, UserName, num } from '@/components/forum/shared'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
+import { isPublicForumSeoGroup } from '@/modules/forum/server/seo-sources'
+import { toPublicPath } from '@/platform/routing/aliases'
 
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }
 const LEVEL: Record<string, string> = { SEE: 'مشاهده', REPLY: 'پاسخ', CREATE: 'ایجاد موضوع' }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const data = await getGroup((await params).slug, await getForumViewer())
-  return data ? { title: `${data.group.name} — گروه‌های تالار`, description: data.group.description.slice(0, 160) || undefined } : { title: 'گروه پیدا نشد' }
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ slug }, { page }, viewer] = await Promise.all([params, searchParams, getForumViewer()])
+  const data = await getGroup(slug, viewer)
+  if (!data) return { title: 'گروه پیدا نشد', robots: { index: false } }
+  const indexable = await isPublicForumSeoGroup(slug)
+  return {
+    title: `${data.group.name} — گروه‌های تالار`,
+    description: indexable ? data.group.description.slice(0, 160) || undefined : undefined,
+    alternates: indexable ? { canonical: toPublicPath(`/forum/g/${slug}`) } : undefined,
+    robots: !indexable || page ? { index: false, follow: indexable } : undefined,
+  }
 }
 
 export default async function GroupPage({ params, searchParams }: Props) {
@@ -27,8 +38,10 @@ export default async function GroupPage({ params, searchParams }: Props) {
   if (!data) notFound()
   const { group } = data
   const club = await clubOf(viewer, slug)
+  const publishMarkup = !page && await isPublicForumSeoGroup(slug)
   return (
     <ForumShell viewer={viewer} active="groups">
+      {publishMarkup && <CollectionPageMarkup path={`/forum/g/${slug}`} name={group.name} description={group.description.slice(0, 160)} />}
       <header className="fx-group-head fg-hero" style={{ ['--g' as string]: group.color }}>
         <span className="fx-group-icon is-large" aria-hidden="true">{group.icon || '👥'}</span>
         <div>

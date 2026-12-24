@@ -11,16 +11,18 @@ export type SitemapEntry = { path: string; lastModified?: Date; changeFrequency:
 
 const safe = async <T>(load: () => Promise<T[]>): Promise<T[]> => { try { return await load() } catch { return [] } }
 
-/** Forums and topics a visitor without an account can open: the forum's own visibility rule, not a column read. */
+/** Forums, topics, and details exposed by the forum's public visibility rules. */
 export async function forumSitemap(): Promise<SitemapEntry[]> {
-  const [{ visibleCategories }, { GUEST }] = await Promise.all([import('@/modules/forum/server/forum'), import('@/modules/forum/domain/community')])
+  const [{ visibleCategories }, { GUEST }, { publicForumSeoDirectoryPaths }] = await Promise.all([
+    import('@/modules/forum/server/forum'), import('@/modules/forum/domain/community'), import('@/modules/forum/server/seo-sources'),
+  ])
   // What a visitor is shown already leaves out members-only forums and forums of a group.
-  const open = await visibleCategories(GUEST)
-  if (!open.length) return []
-  const threads = await db.forumThread.findMany({ where: { status: 'VISIBLE', listed: true, categoryId: { in: open.map((forum) => forum.id) } }, select: { id: true, lastPostAt: true }, orderBy: { lastPostAt: 'desc' }, take: 5000 })
+  const [open, directories] = await Promise.all([visibleCategories(GUEST), publicForumSeoDirectoryPaths()])
+  const threads = open.length ? await db.forumThread.findMany({ where: { status: 'VISIBLE', listed: true, categoryId: { in: open.map((forum) => forum.id) } }, select: { id: true, lastPostAt: true }, orderBy: { lastPostAt: 'desc' }, take: 5000 }) : []
   return [
     ...open.map((forum) => ({ path: `/forum/c/${forum.slug}`, section: 'forum-category' as const, changeFrequency: 'daily' as const, priority: 0.5 })),
     ...threads.map((thread) => ({ path: `/forum/t/${thread.id}`, section: 'thread' as const, lastModified: thread.lastPostAt, changeFrequency: 'weekly' as const, priority: 0.4 })),
+    ...directories.map(path => ({ path, section: 'directory' as const, changeFrequency: 'weekly' as const, priority: 0.4 })),
   ]
 }
 
