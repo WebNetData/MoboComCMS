@@ -1,8 +1,10 @@
 import { db } from '@/platform/database/prisma'
 import { cache } from 'react'
+import { isModuleEnabled } from '@/extensions/server/modules'
 import { GROUP_PAGE_AUTOMATIC_KEYS, GUEST, postLimits } from '@/modules/forum/domain/community'
 import { censorText } from '@/modules/forum/domain/discourse'
 import { renderMarkdown } from '@/modules/forum/domain/markdown'
+import { normalizePrivacy } from '@/modules/identity/domain/profile'
 import { getForumSettings } from './community'
 import { listedTopicsInCategories, visibleCategories } from './forum'
 
@@ -73,6 +75,49 @@ export async function publicForumTagSitemapRows(after: number, take: number) {
     select: { id: true, name: true }, orderBy: { id: 'asc' }, take,
   })
   return rows.map(({ id, name }) => ({ id, path: `/forum/tag/${encodeURIComponent(name)}` }))
+}
+
+const profileSeoSelect = { userId: true, username: true, bio: true, user: { select: {
+  name: true, userProfile: { select: { username: true, privacy: true } },
+} } } as const
+
+function publicForumAuthor(categoryIds: number[]) {
+  return { status: 'ACTIVE', erasedAt: null, forumPosts: { some: { status: 'VISIBLE', thread: {
+    ...listedTopicsInCategories(categoryIds), posts: { some: { postNumber: 1, status: 'VISIBLE' } },
+  } } } }
+}
+
+type SeoProfile = { username: string; user: { userProfile: { username: string; privacy: string } | null } }
+
+function forumProfileSeoPath(row: SeoProfile, community: boolean) {
+  const identity = row.user.userProfile
+  if (normalizePrivacy(identity?.privacy).profile !== 'PUBLIC') return null
+  return community && identity?.username === row.username ? `/u/${encodeURIComponent(identity.username)}` : `/forum/u/${encodeURIComponent(row.username)}`
+}
+
+export const forumProfileSeo = cache(async (username: string) => {
+  const [row, forum, community] = await Promise.all([
+    db.forumProfile.findFirst({ where: { username: username.toLowerCase(), user: { status: 'ACTIVE', erasedAt: null } }, select: profileSeoSelect }),
+    isModuleEnabled('forum'), isModuleEnabled('community'),
+  ])
+  if (!row || !forum) return null
+  const path = forumProfileSeoPath(row, community)
+  const publicActivity = path?.startsWith('/forum/') && Boolean(await db.forumPost.findFirst({
+    where: { userId: row.userId, ...publicForumAuthor((await visibleCategories(GUEST)).map(row => row.id)).forumPosts.some },
+    select: { id: true },
+  }))
+  return { username: row.username, title: `${row.user.name || row.username} (@${row.username}) — تالار گفتمان`,
+    description: path ? row.bio.slice(0, 160) || undefined : undefined, path, indexable: Boolean(publicActivity) }
+})
+
+export async function publicForumProfileSeoRows(after: number, take: number) {
+  if (!await isModuleEnabled('forum')) return []
+  const [categories, community] = await Promise.all([visibleCategories(GUEST), isModuleEnabled('community')])
+  const rows = await db.forumProfile.findMany({
+    where: { userId: { gt: after }, user: publicForumAuthor(categories.map(row => row.id)) },
+    select: profileSeoSelect, orderBy: { userId: 'asc' }, take,
+  })
+  return rows.map(row => ({ id: row.userId, path: forumProfileSeoPath(row, community) }))
 }
 
 /** Public detail pages that can be inspected without member data. */

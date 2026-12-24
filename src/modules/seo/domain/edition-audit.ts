@@ -5,7 +5,7 @@ import type { AuditIssue } from './seo'
 export const editionAuditSections = ['page', 'form', ...ITEM_TYPES] as const
 export const editionAuditSampleSize = 100
 export type EditionAuditSection = typeof editionAuditSections[number]
-export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag'] as const
+export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related'] as const
 export type SitemapDirectorySection = typeof sitemapDirectorySections[number]
 export const isSitemapDirectorySection = (section: string): section is SitemapDirectorySection =>
   sitemapDirectorySections.some(value => value === section)
@@ -66,6 +66,8 @@ export function editionAuditSectionLabel(section: ScheduledMarkupSection) {
   if (section === 'music-playlist') return 'پلی‌لیست‌های عمومی'
   if (section === 'studio-reviews') return 'دیدگاه‌های عمومی استودیوها'
   if (section === 'forum-tag') return 'برچسب‌های عمومی تالار'
+  if (section === 'forum-profile') return 'پروفایل‌های عمومی تالار'
+  if (section === 'forum-related') return 'بایگانی گفت‌وگو دربارهٔ آثار'
   return ITEM_LABEL[section].many
 }
 

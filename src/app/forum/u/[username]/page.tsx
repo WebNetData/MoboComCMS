@@ -6,6 +6,9 @@ import { profileByUsername } from '@/modules/identity/server/profile'
 import { forumAddressTarget } from '@/modules/identity/domain/profile-address'
 import { getForumViewer } from '@/modules/forum/server/forum'
 import { getProfile, type ProfileTab } from '@/modules/forum/server/people'
+import { forumProfileSeo } from '@/modules/forum/server/seo-sources'
+import MemberProfileMarkup from '@/components/site/MemberProfileMarkup'
+import { toPublicPath } from '@/platform/routing/aliases'
 import ForumShell from '@/components/forum/ForumShell'
 import FollowMember from '@/components/forum/FollowMember'
 import { Avatar, MemberBoxes, TimeAgo, num } from '@/components/forum/shared'
@@ -19,15 +22,20 @@ type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ ta
 const TABS: { key: ProfileTab; label: string }[] = [{ key: 'summary', label: 'خلاصه' }, { key: 'activity', label: 'فعالیت' }, { key: 'topics', label: 'موضوع‌ها' }, { key: 'badges', label: 'نشان‌ها' }]
 const TIER: Record<string, string> = { GOLD: 'طلایی', SILVER: 'نقره‌ای', BRONZE: 'برنزی' }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const data = await getProfile((await params).username, await getForumViewer())
-  if (!data) return { title: 'کاربر پیدا نشد', robots: { index: false } }
-  return { title: `${data.author.name} (@${data.profile.username}) — تالار گفتمان`, description: data.profile.bio.slice(0, 160) || undefined, robots: data.profile.stats.postCount ? undefined : { index: false } }
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [data, query] = await Promise.all([params.then(({ username }) => forumProfileSeo(username)), searchParams])
+  if (!data) return { title: 'کاربر پیدا نشد', robots: { index: false, follow: false } }
+  return {
+    title: data.title, description: data.description,
+    ...(data.path && { alternates: { canonical: toPublicPath(data.path) } }),
+    robots: data.indexable && !Object.keys(query).length ? undefined : { index: false, follow: false },
+  }
 }
 
 export default async function ProfilePage({ params, searchParams }: Props) {
   await requireModule('forum')
-  const [{ username }, { tab }] = await Promise.all([params, searchParams])
+  const [{ username }, query] = await Promise.all([params, searchParams])
+  const { tab } = query
   // A member has one address, /u/<username>, with the forum as a part of it. This page only stands in while
   // the social profiles are switched off; otherwise the old address leads to the new one.
   if (await isModuleEnabled('community') && await profileByUsername(username).catch(() => null)) permanentRedirect(forumAddressTarget(username, tab))
@@ -41,6 +49,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const { author, profile, social } = data
   const socialTab = social ? wanted : null
   const here = `/forum/u/${profile.username}`
+  const seo = Object.keys(query).length ? null : await forumProfileSeo(username)
   // The numbers a visitor looks for first; the social ones only while that module is on.
   const lead: { label: string; value: number; href?: string }[] = [
     { label: 'اعتبار', value: profile.stats.reputation }, { label: 'پیام', value: profile.stats.postCount }, { label: 'موضوع', value: profile.stats.topicCount }, { label: 'راه‌حل', value: profile.stats.solvedCount },
@@ -50,6 +59,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
   return (
     <ForumShell viewer={viewer} active="users" wide>
+      {seo?.indexable && seo.path && <MemberProfileMarkup path={seo.path} name={author.name} username={profile.username} />}
       <section className="fp-hero" style={{ ['--tone' as string]: author.avatarColor || 'var(--md-accent)' }}>
         <div className="fp-cover" style={profile.cover ? { backgroundImage: `url(${profile.cover})` } : undefined} />
         <div className="fp-head">

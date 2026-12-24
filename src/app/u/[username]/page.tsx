@@ -10,8 +10,10 @@ import { FORUM_PART, forumStandInAddress, normalizeForumPiece } from '@/modules/
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ tab?: string; f?: string }> }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return profileMeta((await params).username)
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ username }, query, community] = await Promise.all([params, searchParams, isModuleEnabled('community')])
+  if (!community) return { robots: { index: false, follow: false } }
+  return profileMeta(username, Object.keys(query).length > 0)
 }
 
 /**
@@ -20,13 +22,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * the forum's own page (which leads back here only when the profile exists and the module is on, so no loop).
  */
 export default async function UserProfileRoute({ params, searchParams }: Props) {
-  const [{ username }, { tab, f }, viewer, community, forum] = await Promise.all([params, searchParams, getViewer(), isModuleEnabled('community'), isModuleEnabled('forum')])
+  const [{ username }, query, viewer, community, forum] = await Promise.all([params, searchParams, getViewer(), isModuleEnabled('community'), isModuleEnabled('forum')])
+  const { tab, f } = query
   if (!community || !await profileByUsername(username).catch(() => null)) {
     if (forum) redirect(forumStandInAddress(username, tab, f))
     notFound()
   }
   const part = forum ? { key: FORUM_PART, label: 'تالار', icon: 'forum', body: () => ForumProfileSection({ username, piece: normalizeForumPiece(f) }) } : null
-  const page = await ProfilePage({ username, tab, viewerId: viewer.userId ?? null, forum, part })
+  const page = await ProfilePage({ username, tab, viewerId: viewer.userId ?? null, forum, part, unfiltered: Object.keys(query).length === 0 })
   if (!page) notFound()
   return page
 }

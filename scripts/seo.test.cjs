@@ -268,6 +268,9 @@ test('the public HTML audit checks JSON-LD for the actual source and translated 
   const forumTag = { '@type': 'CollectionPage', url: source }
   assert.deepEqual(check(tag(forumTag), links.fa, 'forum-tag'), [])
   assert.deepEqual(check(tag({ ...forumTag, url: translation }), links.fa, 'forum-tag'), [{ code: 'schema-reference' }])
+  const member = { '@type': 'ProfilePage', url: source, mainEntity: { '@type': 'Person', url: source } }
+  assert.deepEqual(check(tag(member), links.fa, 'forum-profile'), [])
+  assert.deepEqual(check(tag({ ...member, mainEntity: { ...member.mainEntity, url: translation } }), links.fa, 'forum-profile'), [{ code: 'schema-reference' }])
   const collectionPath = '/collections/27'
   const collection = { '@type': 'CollectionPage', url: origin + collectionPath, mainEntity: { '@type': 'ItemList' } }
   const collectionCheck = value => inspectEditionMarkup(

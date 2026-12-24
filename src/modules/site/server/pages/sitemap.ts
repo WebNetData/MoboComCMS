@@ -4,7 +4,6 @@ import { listLocalizedPublications, publishedIndexes } from '@/modules/content/s
 import { publicationAlternates, translatedLocales } from '@/modules/content/domain/publication-locales'
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
-import { cloudRequestOrigin, publicCloudCanonicalUrls } from '@/modules/site/server/cloud-urls'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
 import { listPublishedSections } from '@/modules/site/server/theme-templates'
@@ -17,11 +16,12 @@ import { MAINTENANCE_SECTIONS } from '@/modules/site/domain/maintenance'
 import { livePostWhere } from '@/modules/journal/domain/journal'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 import { entitySitemap, forumSitemap } from '@/modules/seo/server/sitemap-entities'
-import { publicCelebrities } from '@/modules/celebrities/server/celebrities'
 import type { SitemapDirectorySection } from '@/modules/seo/domain/edition-audit'
+import { publicCelebrities } from '@/modules/celebrities/server/celebrities'
 import type { ItemType } from '@/modules/content/domain/items'
 import { originalFormSitemapRows } from '@/modules/forms/server/localization-sitemap'
 import { businessSitemapRows } from '@/modules/businesses/server/businesses'
+import { cloudRequestOrigin, publicCloudCanonicalUrls } from '@/modules/site/server/cloud-urls'
 
 type SitemapSource = MetadataRoute.Sitemap[number] & { section?: 'page' | 'form' | ItemType | SitemapDirectorySection }
 
@@ -39,7 +39,7 @@ export async function publicSitemapSources() {
     { url: `${base}/blog`, section: 'magazine-index', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/vip`, section: 'membership-index', lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/forum`, section: 'section-directory', lastModified: now, changeFrequency: 'hourly', priority: 0.7 },
-    ...['/forum/activity', '/forum/badges', '/forum/categories', '/forum/clubs', '/forum/g', '/forum/staff', '/forum/users'].map(path => ({
+    ...['/forum/activity', '/forum/badges', '/forum/categories', '/forum/clubs', '/forum/g', '/forum/leaderboard', '/forum/latest', '/forum/solved', '/forum/staff', '/forum/top', '/forum/unanswered', '/forum/users'].map(path => ({
       url: base + path, section: 'section-directory' as const, changeFrequency: 'weekly' as const, priority: 0.5,
     })),
     { url: `${base}/businesses`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.7 },
@@ -71,7 +71,7 @@ export async function publicSitemapSources() {
     // a sitemap must never fail the build/deploy — static routes are enough
   }
 
-  // Music, film & series and games (filtered below when their module is off).
+  // Music, film & series, games and VIP (filtered below when their module is off).
   try {
     const live = { status: 'PUBLISHED', publishedAt: { lte: now }, audienceGroups: '' }
     const [tracks, albums, artists, titles, games, people] = await Promise.all([
@@ -183,15 +183,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const key = absolute(entry.defaultPath)
     pairs.set(key, { ...pairs.get(key), [entry.locale]: absolute(entry.path) })
   }
-  const vipPath = toPublicPath('/vip', aliases)
-  const vip = original.find(entry => entry.url === absolute(vipPath))
-  const englishVip = absolute('/en' + vipPath)
-  if (vip) {
-    pairs.set(vip.url, { ...pairs.get(vip.url), en: englishVip })
-    original.push({ ...vip, url: englishVip })
-  }
   const alternatesFor = (path: string) => {
-    const canonical = vip && path === englishVip ? vip.url : absolute(path)
+    const canonical = absolute(path)
     const languages = canonical === absolute('/') || Object.values(homes).includes(canonical)
       ? publicationAlternates(absolute('/'), homes)
       : canonical === blog || Object.values(magazines).includes(canonical)

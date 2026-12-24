@@ -18,14 +18,15 @@ import { publicSitemapSources } from '@/modules/site/server/pages/sitemap'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { publicPlaylistSitemapRows, publicSoftwareReleaseSitemapRows } from '@/modules/media/server/queries'
 import { publicStudioReviewSitemapRows } from '@/modules/studios/server/reviews'
-import { publicForumTagSitemapRows } from '@/modules/forum/server/seo-sources'
+import { publicForumProfileSeoRows, publicForumTagSitemapRows } from '@/modules/forum/server/seo-sources'
+import { publicEntityArchiveRows } from '@/modules/forum/server/related'
 
 const pageSize = 50
 const cursorCatalogSections = ['software', 'game', 'studio', 'title', 'album', 'track', 'thread', 'prompt'] as const
 const cursorCatalogSection = (section: ScheduledMarkupSection): section is typeof cursorCatalogSections[number] => cursorCatalogSections.some(kind => kind === section)
 const cursorDirectorySections = { form: nextOriginalFormSitemapRow, business: nextBusinessSitemapRow }
 const cursorDirectorySection = (section: EditionAuditSection): section is keyof typeof cursorDirectorySections => section === 'form' || section === 'business'
-const publicDetailSections = ['software-release', 'music-playlist', 'studio-reviews', 'forum-tag'] as const
+const publicDetailSections = ['software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related'] as const
 const publicDetailSection = (section: ScheduledMarkupSection): section is typeof publicDetailSections[number] =>
   publicDetailSections.some(value => value === section)
 const publicDetailSources = {
@@ -33,6 +34,8 @@ const publicDetailSources = {
   'music-playlist': { item: 'track', read: publicPlaylistSitemapRows },
   'studio-reviews': { item: 'studio', read: publicStudioReviewSitemapRows },
   'forum-tag': { item: 'thread', read: publicForumTagSitemapRows },
+  'forum-profile': { item: 'thread', read: publicForumProfileSeoRows },
+  'forum-related': { item: 'thread', read: publicEntityArchiveRows },
 } as const
 
 export function sampleEditionSection(locale: TranslationLocale, section: EditionAuditSection, after: number, limit = sampleSize) {
@@ -244,6 +247,7 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
     const row = next ?? (after > 0 ? (await source.read(0, 1))[0] : undefined)
     if (row) {
       originalIds[section] = row.id
+      if (!row.path) continue
       const path = toPublicPath(row.path)
       if (validEditionAuditPath(path)) samples.push({ section, path, title: '', alternatePaths: null })
     } else delete originalIds[section]
