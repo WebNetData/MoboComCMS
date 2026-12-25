@@ -1,12 +1,13 @@
 import { ITEM_LABEL, ITEM_TYPES } from '@/modules/content/domain/items'
 import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
+import { isCommunityTagPath } from '@/modules/community/domain/community'
 import { isTranslationLocale, type TranslationLocale } from '@/modules/content/domain/publication-locales'
 import type { AuditIssue } from './seo'
 
 export const editionAuditSections = ['page', 'form', ...ITEM_TYPES] as const
 export const editionAuditSampleSize = 100
 export type EditionAuditSection = typeof editionAuditSections[number]
-export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related'] as const
+export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'community-tag'] as const
 export type SitemapDirectorySection = typeof sitemapDirectorySections[number]
 export const isSitemapDirectorySection = (section: string): section is SitemapDirectorySection =>
   sitemapDirectorySections.some(value => value === section)
@@ -67,6 +68,7 @@ export function editionAuditSectionLabel(section: ScheduledMarkupSection) {
   if (section === 'music-playlist') return 'پلی‌لیست‌های عمومی'
   if (section === 'studio-reviews') return 'دیدگاه‌های عمومی استودیوها'
   if (section === 'forum-tag') return 'برچسب‌های عمومی تالار'
+  if (section === 'community-tag') return 'برچسب‌های عمومی فید'
   if (section === 'forum-profile') return 'پروفایل‌های عمومی تالار'
   if (section === 'forum-related') return 'بایگانی گفت‌وگو دربارهٔ آثار'
   return ITEM_LABEL[section].many
@@ -101,8 +103,9 @@ export function validEditionAuditPath(path: string) {
   }
 }
 
-/** Only the site root and the two canonical celebrity tabs extend the ordinary path rules. */
+/** Query-bearing canonical directories must use their exact public route. */
 export function validMarkupPath(path: string, section: ScheduledMarkupSection) {
+  if (section === 'community-tag') return isCommunityTagPath(path)
   return section === 'site-index' && path === '/' ||
     section === 'section-directory' && isCelebrityDirectoryTab(path) || validEditionAuditPath(path)
 }

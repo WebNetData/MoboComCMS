@@ -158,6 +158,10 @@ async function main() {
   const old = await db.domain.findUniqueOrThrow({ where: { orderId: moved.data.orderId } })
   assert.ok(old.kind === 'TRANSFER' && old.authCode.startsWith('encv1:') && !old.authCode.includes('Secret-Code-77'), 'the transfer code is stored encrypted')
   assert.ok(!JSON.stringify(await d.adminDomains({ q: prefix })).includes(old.authCode))
+  const { domainOrderNoticeCopy } = load('src/modules/notifications/domain/domain-order-notice-copy.ts')
+  const readNotice = (domainId, type) => db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `domain:${domainId}:${type}` } })
+  assert.match(domainOrderNoticeCopy(await readNotice(brand.id, 'received'), 'en').body, /registration/)
+  assert.match(domainOrderNoticeCopy(await readNotice(old.id, 'received'), 'en').body, /transfer/)
 
   // ---- Two customers race for one name: one gets it, the other's money comes back.
   // Both paid before either was delivered (the quote cannot see an order that has no domain row yet).
@@ -194,6 +198,10 @@ async function main() {
   assert.equal(registration.status, 'DONE')
   assert.equal(registration.actorId, ali.id)
   assert.equal(registration.finishedAt?.getTime(), brand.registeredAt?.getTime())
+  const storedExpiryDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Asia/Tehran' }).format(brand.expiresAt)
+  const expiryNotice = await readNotice(brand.id, 'active')
+  assert.ok(expiryNotice.bodyEn.includes(storedExpiryDate))
+  assert.equal(domainOrderNoticeCopy(expiryNotice, 'en').title, 'Your domain is active')
   await assert.rejects(d.completeDomainRegistration(brand.id, {}, ali.id), /در انتظار ثبت نیست/)
   const saraBefore = await balance(sara)
   rejectDomainRefund = true
@@ -203,6 +211,7 @@ async function main() {
   assert.equal(pendingOrder.status, 'PENDING')
   assert.equal(pendingOrder.authCode, old.authCode)
   assert.equal(await db.domainAction.count({ where: { domainId: old.id, kind: 'CANCEL' } }), 0)
+  assert.equal(await db.userNotification.count({ where: { dedupeKey: `domain:${old.id}:cancelled` } }), 0)
   assert.equal(await balance(sara), saraBefore)
   const cancelled = await Promise.allSettled([
     d.cancelDomainOrder(old.id, 'transfer refused', ali.id), d.cancelDomainOrder(old.id, 'transfer refused', ali.id),
@@ -211,6 +220,26 @@ async function main() {
   assert.equal(await db.domainAction.count({ where: { domainId: old.id, kind: 'CANCEL' } }), 1)
   assert.equal(await db.walletTx.count({ where: { idempotencyKey: `domain-refund:${old.orderId}`, userId: sara.id, type: 'REFUND' } }), 1)
   assert.equal(await balance(sara), saraBefore + 900_000n)
+  const refundNotice = await readNotice(old.id, 'cancelled')
+  const refundCopy = domainOrderNoticeCopy(refundNotice, 'en')
+  assert.match(refundCopy.body, /refund was credited/)
+  assert.equal(refundCopy.note, 'transfer refused')
+  const unlinked = await db.domain.create({ data: {
+    userId: sara.id, tldId: old.tldId, name: prefix + '-unlinked.' + com, status: 'PENDING', renewMinor: 100n,
+  } })
+  await d.cancelDomainOrder(unlinked.id, 'manual request', ali.id)
+  assert.equal(await balance(sara), saraBefore + 900_000n)
+  const noRefundNotice = await readNotice(unlinked.id, 'cancelled')
+  assert.doesNotMatch(noRefundNotice.bodyEn, /refund/i)
+  assert.doesNotMatch(noRefundNotice.bodyFa, /برگشت|بازپرداخت/)
+  const { visibleDomainOrderCopy } = load('src/modules/notifications/server/domain-order-inbox.ts')
+  const legacy = (row, name) => ({ ...row, bodyFa: `${name} ثبت نشد: historical reason. مبلغ به کیف پول شما برگشت.` })
+  const checks = [legacy(refundNotice, old.name), legacy(noRefundNotice, unlinked.name)]
+  const [paidCopy, unlinkedCopy] = await visibleDomainOrderCopy(sara.id, checks)
+  assert.match(paidCopy.bodyEn, /refund was credited/)
+  assert.doesNotMatch(unlinkedCopy.bodyEn, /refund/i)
+  assert.ok(unlinkedCopy.bodyEn.includes('historical reason'))
+  assert.equal((await readNotice(old.id, 'cancelled')).bodyFa, refundNotice.bodyFa, 'historical projection does not rewrite stored rows')
   const transfer = await db.domainAction.findFirstOrThrow({ where: { domainId: old.id, kind: 'TRANSFER' } })
   assert.equal(transfer.status, 'FAILED', 'cancellation did not complete registry work')
   assert.ok(transfer.finishedAt)

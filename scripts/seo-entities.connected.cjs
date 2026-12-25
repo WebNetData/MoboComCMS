@@ -86,6 +86,72 @@ function load(file) {
 const seo = load('src/modules/seo/server/sitemap-entities.ts'), rules = load('src/modules/seo/domain/seo.ts')
 const live = { status: 'PUBLISHED', publishedAt: new Date(Date.now() - 60_000) }
 
+async function checkCommunityTags(user) {
+  const { homeFeed, hasPublicCommunityTag, trendingTags } = load('src/modules/community/server/community.ts')
+  const { communityTagPath } = load('src/modules/community/domain/community.ts')
+  const { publicSitemapSources } = load('src/modules/site/server/pages/sitemap.ts')
+  const { scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+  const { runSeoLinkStructure } = load('src/modules/seo/server/link-structure.ts')
+  const tag = `${seed}_بازی`
+  const prefixed = tag + '99'
+  const hidden = seed + '_hidden'
+  const followers = seed + '_followers'
+  const privateTag = seed + '_private'
+  const fragment = seed + '_fragment'
+  const other = await prisma.user.create({ data: { email: `${seed}-private@example.invalid`, passwordHash: 'test-only' } })
+  await prisma.userProfile.create({ data: { userId: other.id, username: seed, privacy: '{"profile":"PRIVATE"}' } })
+  const post = data => prisma.communityPost.create({ data: { authorId: user.id, ...data } })
+  const visible = await post({ content: `#${tag.toUpperCase()}` })
+  await post({ content: `#${hidden}`, status: 'HIDDEN' })
+  const own = await post({ content: `#${followers}`, visibility: 'FOLLOWERS' })
+  await post({ authorId: other.id, content: `#${privateTag}` })
+  await post({ content: `https://example.invalid/#${fragment}` })
+  await prisma.communityPost.createMany({ data: Array.from({ length: 101 }, () => ({
+    authorId: user.id, content: `#${prefixed}`, createdAt: new Date(visible.createdAt.getTime() + 1),
+  })) })
+
+  for (const excluded of [hidden, followers, privateTag, fragment, seed + '_missing']) {
+    assert.equal(await hasPublicCommunityTag(excluded), false, excluded)
+  }
+  assert.equal(await hasPublicCommunityTag(tag), true)
+  assert.deepEqual((await homeFeed(null, { tag })).posts.map(row => row.id), [visible.id])
+  assert.deepEqual((await homeFeed(user.id, { tag: followers })).posts.map(row => row.id), [own.id])
+  const trends = (await trendingTags(7, 100)).map(row => row.tag)
+  assert.ok(trends.includes(tag))
+  assert.ok([hidden, followers, privateTag, fragment].every(value => !trends.includes(value)))
+
+  const paths = async () => (await publicSitemapSources()).sources.filter(row => row.section === 'community-tag')
+    .map(row => new URL(row.url).search)
+  assert.deepEqual((await paths()).filter(value => decodeURIComponent(value).includes(seed)).sort(),
+    [communityTagPath(tag).slice(5), communityTagPath(prefixed).slice(5)].sort())
+  const progress = { originals: {}, originalIds: {}, translations: {} }
+  const first = await scheduledEditionSamples(null, progress)
+  const second = await scheduledEditionSamples(null, first.progress)
+  assert.deepEqual([first, second].flatMap(result => result.samples.filter(row => row.section === 'community-tag').map(row => row.path)),
+    [communityTagPath(tag), communityTagPath(prefixed)].sort())
+  const previousFetch = global.fetch
+  const requests = []
+  global.fetch = async (url, options) => {
+    requests.push(url.pathname + url.search)
+    assert.equal(options.credentials, 'omit')
+    return new Response(null, { status: 404 })
+  }
+  try {
+    const graph = path => runSeoLinkStructure(new URLSearchParams({ kind: 'community-tag', linkPath: path }))
+    assert.equal((await graph(communityTagPath(tag))).linkPathUnavailable, true, 'the accepted path reaches the public reader')
+    assert.equal((await graph(communityTagPath(tag) + '&mode=following')).invalidLinkPath, true)
+    assert.deepEqual(requests, [communityTagPath(tag)])
+  } finally { global.fetch = previousFetch }
+  disabledModules.add('community')
+  try {
+    assert.deepEqual(await paths(), [])
+    assert.ok(!(await scheduledEditionSamples(null, progress)).samples.some(row => row.section === 'community-tag'))
+  } finally { disabledModules.delete('community') }
+  await prisma.communityPost.deleteMany({ where: { authorId: { in: [user.id, other.id] } } })
+  await prisma.user.delete({ where: { id: other.id } })
+  console.log('Community tag SEO: exact public posts, privacy, sitemap, rotation, and module mode passed')
+}
+
 async function main() {
   const { tehranDay } = load('src/shared/time/day.ts')
   const { analyticsDashboard } = load('src/modules/analytics/server/dashboard.ts')
@@ -121,6 +187,7 @@ async function main() {
 
   // ---- forums: what a visitor may read, by the forum's own rule
   const user = await prisma.user.create({ data: { email: `${seed}@example.invalid`, passwordHash: 'test-only' } })
+  await checkCommunityTags(user)
   const group = await prisma.forumGroup.create({ data: { slug: seed, name: seed } })
   const forum = (name, data = {}) => prisma.forumCategory.create({ data: { slug: `${seed}-${name}`, title: `${seed} ${name}`, sortOrder: 9500, ...data } })
   const open = await forum('open'), vip = await forum('vip', { access: 'MEMBERS' }), club = await forum('club', { permissions: { create: [{ groupId: group.id, level: 'CREATE' }] } })

@@ -252,6 +252,170 @@ async function main() {
     assert.equal(resourceReport.total, 11)
     assert.equal(resourceReport.localized, 7)
     assert.equal(resourceReport.modules.find(row => row.id === 'hosting').localized, 7)
+
+    const { nameserverNoticeCopy } = load('src/modules/notifications/domain/cloud-nameserver-notice-copy.ts')
+    const nameserver = (id, name) => fixture('HOSTING', {
+      href: `/cloud/dashboard/domains/${id}`, dedupeKey: `cloud-result:${randomUUID()}`,
+      titleFa: 'نیم‌سرورها در ثبت‌کننده اعمال شدند', titleEn: 'Registrar nameservers updated',
+      bodyFa: `ثبت‌کننده تغییر نیم‌سرورهای ${name} را تأیید کرد.`,
+      bodyEn: `The registrar confirmed the nameserver change for ${name}.`,
+    })
+    const registrarDomains = ['xn--mgbh0fb.xn--mgba3a4f16a', 'نمونه.ایران']
+    const confirmedNameservers = registrarDomains.map((name, index) => nameserver(index + 510, name))
+    const noticesWithWrongEnvelope = [
+      { ...nameserver(512, 'sample.example'), href: '/cloud/dashboard/services/512' },
+      { ...nameserver(513, 'sample.example'), href: '/cloud/dashboard/domains/513?mode=all' },
+      { ...nameserver(514, 'sample.example'), dedupeKey: 'cloud-result:514' },
+      { ...nameserver(515, 'sample.example'), titleFa: 'یادداشت کارشناس' },
+      nameserver(516, 'sample..example'),
+      nameserver(517, 'sample.example/path'),
+      nameserver(518, 'sample.example\nother'),
+    ]
+    for (const locale of codes) {
+      const translations = confirmedNameservers.map(row => nameserverNoticeCopy(row, locale))
+      translations.forEach((result, index) => {
+        assert.ok(result?.body.includes(registrarDomains[index]), locale)
+        assert.equal(result.lang.toLowerCase(), locale)
+        assert.equal(result.body.includes('{domain}'), false)
+      })
+      assert.equal(translations[0].title === 'Registrar nameservers updated', locale === 'en')
+      for (const row of noticesWithWrongEnvelope) assert.equal(nameserverNoticeCopy(row, locale), undefined, locale)
+    }
+    await db.userNotification.createMany({ data: [
+      ...confirmedNameservers, ...noticesWithWrongEnvelope,
+      { ...nameserver(519, 'expired.example'), expiresAt: new Date(0) },
+    ] })
+    const nameserverReport = await page(admin, { after: resourceReport.until, until: (await page(admin)).until })
+    assert.equal(nameserverReport.total, confirmedNameservers.length + noticesWithWrongEnvelope.length)
+    assert.equal(nameserverReport.localized, confirmedNameservers.length)
+    assert.equal(nameserverReport.modules.find(row => row.id === 'hosting').localized, confirmedNameservers.length)
+
+    const manualNameserver = (id, name, english = {}) => fixture('HOSTING', {
+      href: `/dashboard/domains/${id}`, dedupeKey: `domain:${id}:task:11`,
+      titleFa: 'تغییر نیم‌سرور ثبت شد', titleEn: 'Nameserver change recorded',
+      bodyFa: `کارشناس اعمال نیم‌سرورهای ${name} را تأیید کرد.`, bodyEn: '', ...english,
+    })
+    const manualNotices = [
+      manualNameserver(520, registrarDomains[0], { bodyEn: `A specialist confirmed that the nameservers for ${registrarDomains[0]} were applied.` }),
+      manualNameserver(521, registrarDomains[1]),
+    ]
+    const invalidManual = [
+      { ...manualNameserver(522, 'sample.example'), href: '/dashboard/domains/521' },
+      { ...manualNameserver(523, 'sample.example'), href: '/cloud/dashboard/domains/523' },
+      { ...manualNameserver(524, 'sample.example'), dedupeKey: `cloud-result:${randomUUID()}` },
+      { ...manualNameserver(525, 'sample.example'), bodyFa: 'کارشناس توضیحات دیگری ثبت کرد.' },
+      { ...manualNameserver(526, 'sample.example'), dedupeKey: 'domain:526:task:11\n' },
+    ]
+    for (const locale of codes) {
+      manualNotices.forEach((row, index) => {
+        const copy = nameserverNoticeCopy(row, locale)
+        assert.ok(copy?.body.includes(registrarDomains[index]), locale)
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.notEqual(copy.title, nameserverNoticeCopy(confirmedNameservers[index], locale).title)
+      })
+      for (const row of invalidManual) assert.equal(nameserverNoticeCopy(row, locale), undefined, locale)
+    }
+    assert.equal(nameserverNoticeCopy(manualNotices[0], 'en').body, manualNotices[0].bodyEn)
+    assert.equal(nameserverNoticeCopy(manualNotices[1], 'en').body, `A specialist confirmed that the nameservers for ${registrarDomains[1]} were applied.`)
+    await db.userNotification.createMany({ data: [
+      ...manualNotices, ...invalidManual,
+      { ...manualNameserver(527, 'expired.example'), expiresAt: new Date(0) },
+    ] })
+    const manualReport = await page(admin, { after: nameserverReport.until, until: (await page(admin)).until })
+    assert.deepEqual([manualReport.total, manualReport.localized, manualReport.english],
+      [manualNotices.length + invalidManual.length, manualNotices.length, manualNotices.length])
+    assert.equal(manualReport.modules.find(row => row.id === 'hosting').localized, manualNotices.length)
+    console.log('Nameserver notice coverage: registrar and manual confirmations in 25 locales, legacy English, retained totals and rejected mismatches passed.')
+
+    const { dnsRecordNoticeCopy, dnsRecordNoticeSource } = load('src/modules/notifications/domain/dns-record-notice-copy.ts')
+    const reviewCopy = (id, titleFa, bodyFa) => fixture('HOSTING', {
+      href: `/dashboard/domains/${id}`, dedupeKey: `domain:${id}:task:11`, titleFa,
+      bodyFa, bodyEn: '', titleEn: titleFa === 'درخواست رکورد DNS رد شد' ? 'DNS record request rejected' : 'DNS record change recorded',
+    })
+    const reviewedDomain = 'نمونه.ایران'
+    const reviewNote = 'اصل یادداشت · $&\nخط دوم <به‌صورت متن>'
+    const appliedRecord = reviewCopy(530, 'اعمال رکورد DNS تأیید شد', reviewedDomain)
+    const rejectedRecord = reviewCopy(531, 'درخواست رکورد DNS رد شد', reviewedDomain + ' · ' + reviewNote)
+    const notedRecord = {
+      ...reviewCopy(532, 'اعمال رکورد DNS تأیید شد', reviewedDomain + ' · ' + reviewNote),
+      ...dnsRecordNoticeSource('applied', reviewedDomain, reviewNote),
+    }
+    const invalidReviews = [
+      { ...reviewCopy(533, appliedRecord.titleFa, reviewedDomain), href: '/dashboard/domains/530' },
+      { ...reviewCopy(534, rejectedRecord.titleFa, reviewedDomain + ' · ' + reviewNote), dedupeKey: 'domain:534:task:11:suffix' },
+      reviewCopy(535, rejectedRecord.titleFa, reviewedDomain),
+      reviewCopy(536, appliedRecord.titleFa, 'not a domain'),
+      reviewCopy(537, appliedRecord.titleFa, reviewedDomain + ' · '),
+      { ...reviewCopy(538, appliedRecord.titleFa, reviewedDomain), href: '/dashboard/domains/538?tab=dns' },
+    ]
+    for (const locale of codes) {
+      const applied = dnsRecordNoticeCopy(appliedRecord, locale)
+      const rejected = dnsRecordNoticeCopy(rejectedRecord, locale)
+      assert.equal(applied?.lang.toLowerCase(), locale)
+      assert.ok(applied.body.includes(reviewedDomain) && rejected?.body.includes(reviewedDomain), locale)
+      assert.notEqual(applied.title, rejected.title)
+      assert.equal(applied.note, undefined)
+      assert.equal(rejected.note, reviewNote)
+      assert.equal(dnsRecordNoticeCopy(notedRecord, locale)?.note, reviewNote)
+      assert.ok(!rejected.body.includes(reviewNote))
+      for (const row of invalidReviews) assert.equal(dnsRecordNoticeCopy(row, locale), undefined, locale)
+    }
+    assert.equal(notedRecord.bodyEn, `The DNS record change for ${reviewedDomain} was recorded. · ${reviewNote}`)
+    await db.userNotification.createMany({ data: [
+      appliedRecord, rejectedRecord, notedRecord, ...invalidReviews,
+      { ...reviewCopy(539, appliedRecord.titleFa, reviewedDomain), expiresAt: new Date(0) },
+    ] })
+    const dnsRecordReport = await page(admin, { after: manualReport.until, until: (await page(admin)).until })
+    assert.deepEqual([dnsRecordReport.total, dnsRecordReport.localized, dnsRecordReport.english],
+      [3 + invalidReviews.length, 3, 3])
+    assert.equal(dnsRecordReport.modules.find(row => row.id === 'hosting').localized, 3)
+    assert.ok(!JSON.stringify(dnsRecordReport).includes(reviewedDomain))
+    console.log('DNS record review notice coverage: both decisions in 25 locales, exact note, bound destination, and aggregate privacy passed.')
+
+    const { domainOrderNoticeCopy, domainCancellationNoticeSource } = load('src/modules/notifications/domain/domain-order-notice-copy.ts')
+    const orderNotice = (id, stage, titleFa, bodyFa, bodyEn = '') => fixture('HOSTING', {
+      href: `/dashboard/domains/${id}`, dedupeKey: `domain:${id}:${stage}`, titleFa, bodyFa, bodyEn, titleEn: '',
+    })
+    const orderName = 'فروشگاه.ایران'
+    const registration = orderNotice(540, 'received', 'سفارش دامنه ثبت شد', `${orderName} در حال ثبت است. پس از تکمیل اطلاع می‌دهیم.`)
+    const moving = orderNotice(541, 'received', 'سفارش دامنه ثبت شد', `${orderName} در حال انتقال است. پس از تکمیل اطلاع می‌دهیم.`)
+    const active = orderNotice(542, 'active', 'دامنهٔ شما فعال شد', `${orderName} ثبت شد و تا ۱۰ اسفند ۱۴۰۶ اعتبار دارد.`,
+      `${orderName} is active and valid until 29 February 2028.`)
+    const cancellationReason = 'متن اصلی · $&\nخط بعد'
+    const cancellation = { ...orderNotice(543, 'cancelled'), ...domainCancellationNoticeSource(orderName, cancellationReason, true) }
+    const legacyCancellation = orderNotice(544, 'cancelled', 'سفارش دامنه لغو شد',
+      `${orderName} ثبت نشد: ${cancellationReason}. مبلغ به کیف پول شما برگشت.`)
+    const orderFixtures = [registration, moving, active, cancellation, legacyCancellation]
+    const invalidOrders = [
+      { ...registration, href: '/dashboard/domains/541' },
+      { ...moving, dedupeKey: 'domain:541:active' },
+      { ...active, bodyEn: active.bodyEn.replace('2028', '2027') },
+      { ...active, bodyEn: active.bodyEn.replace('29 February', '31 April') },
+      { ...active, bodyEn: active.bodyEn.replace(orderName, 'other.example') },
+      { ...legacyCancellation, bodyFa: legacyCancellation.bodyFa + '\n' },
+    ].map((row, index) => {
+      const id = 545 + index
+      return { ...row, dedupeKey: row.dedupeKey.replace(/^domain:[0-9]+:/, `domain:${id}:`),
+        href: index ? `/dashboard/domains/${id}` : row.href }
+    })
+    for (const locale of codes) {
+      const [registered, transferred, activated, refunded, historical] = orderFixtures.map(row => domainOrderNoticeCopy(row, locale))
+      for (const copy of [registered, transferred, activated, refunded, historical]) assert.equal(copy?.lang.toLowerCase(), locale)
+      assert.notEqual(registered.body, transferred.body)
+      const expectedDate = new Intl.DateTimeFormat(activated.lang, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date('2028-02-29T00:00:00.000Z'))
+      assert.ok(activated.body.includes(expectedDate) && activated.body.includes(orderName))
+      assert.equal(refunded.note, cancellationReason)
+      assert.equal(historical.note, cancellationReason)
+      assert.notEqual(refunded.body, historical.body)
+      for (const row of invalidOrders) assert.equal(domainOrderNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...orderFixtures, ...invalidOrders] })
+    const domainOrderReport = await page(admin, { after: dnsRecordReport.until, until: (await page(admin)).until })
+    assert.deepEqual([domainOrderReport.total, domainOrderReport.localized, domainOrderReport.english],
+      [orderFixtures.length + invalidOrders.length, orderFixtures.length, orderFixtures.length])
+    assert.ok(!JSON.stringify(domainOrderReport).includes(orderName))
+    console.log('Domain order notices: 25 locales, registration/transfer, leap date, refund copy and original note passed.')
+
     const { storeNoticeCopy, stockBackNotice, priceDropNotice } = load('src/modules/notifications/domain/store-notice-copy.ts')
     const name = 'کالای آزمایشی ($&) {price}'
     const amount = '۱۲۳٬۴۵۶ تومان'
@@ -280,7 +444,7 @@ async function main() {
       for (const row of invalidStore) assert.equal(storeNoticeCopy(row, locale), undefined)
     }
     await db.userNotification.createMany({ data: [stock, price, ...invalidStore, { ...price, dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
-    const store = await page(admin, { after: resourceReport.until, until: (await page(admin)).until })
+    const store = await page(admin, { after: domainOrderReport.until, until: (await page(admin)).until })
     assert.equal(store.total, 2 + invalidStore.length)
     assert.equal(store.localizedSupport, 0)
     assert.equal(store.localized, 2)

@@ -195,6 +195,19 @@ test('homepage audits accept the public root and require reciprocal localized in
     assert.equal(validMarkupPath(path, 'site-index'), false)
     assert.equal(validMarkupPath(path + '&page=2', 'section-directory'), false)
   }
+  const tag = '/feed?tag=' + encodeURIComponent('بازی')
+  assert.equal(validMarkupPath(tag, 'community-tag'), true)
+  assert.equal(validMarkupPath(tag, 'section-directory'), false)
+  for (const path of ['/feed', '/feed?tag=Upper', '/feed?tag=%XX', '/feed?tag=ab%252Fcd', tag + '&mode=following']) {
+    assert.equal(validMarkupPath(path, 'community-tag'), false, path)
+  }
+  const { getRouteAliases, setRouteAliases } = loadSource('src/shared/routing/aliases.ts')
+  const previousAliases = getRouteAliases()
+  setRouteAliases({ '/feed': '/social' })
+  try {
+    assert.equal(validMarkupPath(tag.replace('/feed', '/social'), 'community-tag'), true)
+    assert.equal(validMarkupPath(tag, 'community-tag'), false)
+  } finally { setRouteAliases(previousAliases) }
   const check = (lang, type, url, inLanguage = lang) => inspectEditionMarkup(
     '<head><link rel="canonical" href="' + new URL(paths[lang], origin) + '">' +
       Object.entries(paths).map(([code, path]) => '<link rel="alternate" hreflang="' + code + '" href="' + new URL(path, origin) + '">').join('') +

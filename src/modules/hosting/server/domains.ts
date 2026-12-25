@@ -6,6 +6,7 @@ import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { getModuleSettings, isModuleEnabled } from '@/extensions/server/modules'
 import { createInboxEvent, type InboxEvent } from '@/modules/notifications/server/inbox'
+import { domainCancellationNoticeSource } from '@/modules/notifications/domain/domain-order-notice-copy'
 import { encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { moveWallet } from '@/modules/wallet/server/wallet'
 import { legacyNumber, normalizeCurrency } from '@/shared/money'
@@ -289,12 +290,8 @@ export async function cancelDomainOrder(domainId: number, reason: string, actorI
     await tx.domainAction.create({ data: { domainId: domain.id, actorId, actor: 'STAFF', kind: 'CANCEL', detail: text || 'ثبت نشد', finishedAt } })
     return domain
   })
-  await notify(domain.userId, domain.id, 'cancelled', {
-    titleFa: 'سفارش دامنه لغو شد',
-    titleEn: 'Domain order canceled',
-    bodyFa: `${unicode(domain.name)} ثبت نشد${text ? `: ${text}` : ''}. مبلغ به کیف پول شما برگشت.`,
-    bodyEn: `The order for ${unicode(domain.name)} was canceled. The amount was returned to your wallet. View the domain details for more information.`,
-  })
+  await notify(domain.userId, domain.id, 'cancelled',
+    domainCancellationNoticeSource(unicode(domain.name), text, Boolean(domain.orderId)))
   return { id: domain.id }
 }
 

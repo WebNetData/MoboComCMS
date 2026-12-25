@@ -1,4 +1,6 @@
 export { createBusinessReviewReport, businessReviewReports } from './review-reports'
+import type { CommunityPost, Prisma } from '@prisma/client'
+import { cache } from 'react'
 import { db } from '@/platform/database/prisma'
 import { rateLimitHit } from '@/platform/http/rate-limit'
 import { logEvent } from '@/platform/observability/logger'
@@ -9,7 +11,7 @@ import { isItemType, itemKey, type ItemRef } from '@/modules/content/domain/item
 import { blockedIds, ensureUserProfiles, followingIds, profileCards, relationBetween, type ProfileCard } from '@/modules/identity/server/profile'
 import { canViewProfile, normalizePrivacy, type Privacy } from '@/modules/identity/domain/profile'
 import {
-  CommunityError, canEdit, hashtagsIn, mentionsIn, mergeActivity, normalizeCommunitySettings, normalizeReason, normalizeTag, parseCursor, renderBody, validateComment, validatePost,
+  CommunityError, canEdit, communityTagPath, hashtagsIn, mentionsIn, mergeActivity, normalizeCommunitySettings, normalizeReason, normalizeTag, parseCursor, renderBody, validateComment, validatePost,
   type CommunitySettings,
 } from '@/modules/community/domain/community'
 
@@ -102,14 +104,58 @@ export async function homeFeed(viewerId: number | null, input: { mode?: string; 
   const tag = normalizeTag(input.tag)
   const base = await visibilityWhere(viewerId)
   const mode = tag ? 'tag' : input.mode === 'following' && viewerId ? 'following' : 'all'
-  const where: Record<string, unknown> = { ...base, ...(before ? { createdAt: { lt: before } } : {}) }
+  const where: Prisma.CommunityPostWhereInput = { ...base, ...(before ? { createdAt: { lt: before } } : {}) }
   if (mode === 'following') where.authorId = { in: [viewerId!, ...(await followingIds(viewerId!))] }
-  if (tag) where.content = { contains: `#${tag}` }
   // Private profiles keep their posts off the public feed.
-  const rows = await db.communityPost.findMany({ where, orderBy: { createdAt: 'desc' }, take: PAGE * 2 })
-  const visible = await filterByProfilePrivacy(rows, viewerId)
+  const visible = tag
+    ? await taggedFeedPosts(tag, viewerId, where, PAGE)
+    : await filterByProfilePrivacy(
+      await db.communityPost.findMany({ where, orderBy: { createdAt: 'desc' }, take: PAGE * 2 }),
+      viewerId,
+    )
   const page = visible.slice(0, PAGE)
   return { mode, tag, posts: await toViews(page, viewerId), next: page.length === PAGE ? page[page.length - 1].createdAt.toISOString() : null }
+}
+
+async function taggedFeedPosts(tag: string, viewerId: number | null, where: Prisma.CommunityPostWhereInput, limit: number) {
+  const batchSize = 100
+  const matches: CommunityPost[] = []
+  let cursor: number | undefined
+  while (matches.length < limit) {
+    const rows = await db.communityPost.findMany({
+      where: { ...where, content: { contains: `#${tag}`, mode: 'insensitive' } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...(cursor === undefined ? {} : { cursor: { id: cursor }, skip: 1 }),
+      take: batchSize,
+    })
+    matches.push(...await filterByProfilePrivacy(rows.filter(row => hashtagsIn(row.content).includes(tag)), viewerId))
+    if (rows.length < batchSize) break
+    cursor = rows.at(-1)?.id
+  }
+  return matches.slice(0, limit)
+}
+
+export const hasPublicCommunityTag = cache(async (tag: string) =>
+  !!tag && (await taggedFeedPosts(tag, null, { status: 'VISIBLE', visibility: 'PUBLIC' }, 1)).length > 0,
+)
+
+async function publicHashtagPosts(since?: Date) {
+  const rows = await db.communityPost.findMany({
+    where: {
+      status: 'VISIBLE', visibility: 'PUBLIC', content: { contains: '#' },
+      ...(since ? { createdAt: { gte: since } } : {}),
+    },
+    select: { content: true, authorId: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 1000,
+  })
+  return filterByProfilePrivacy(rows, null)
+}
+
+/** Match the sitemap's bounded public directories while allowing older tags on their own pages. */
+export async function publicCommunityTagPaths() {
+  const posts = await publicHashtagPosts()
+  return [...new Set(posts.flatMap(row => hashtagsIn(row.content)))].slice(0, 5000).map(communityTagPath)
 }
 
 async function filterByProfilePrivacy<T extends { authorId: number }>(rows: T[], viewerId: number | null): Promise<T[]> {
@@ -151,7 +197,7 @@ export async function getPost(id: number, viewerId: number | null) {
 }
 
 export async function trendingTags(days = 7, take = 8) {
-  const rows = await db.communityPost.findMany({ where: { status: 'VISIBLE', visibility: 'PUBLIC', createdAt: { gte: new Date(Date.now() - days * 86_400_000) }, content: { contains: '#' } }, select: { content: true }, take: 1000 })
+  const rows = await publicHashtagPosts(new Date(Date.now() - days * 86_400_000))
   const counts = new Map<string, number>()
   for (const row of rows) for (const tag of hashtagsIn(row.content)) counts.set(tag, (counts.get(tag) || 0) + 1)
   return [...counts].sort((a, b) => b[1] - a[1]).slice(0, take).map(([tag, count]) => ({ tag, count }))
