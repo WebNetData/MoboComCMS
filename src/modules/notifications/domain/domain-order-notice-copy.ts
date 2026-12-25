@@ -1,10 +1,7 @@
 import { languageTag } from '@/i18n/language-direction'
 import type { TranslationLocale } from '@/i18n/publication-languages'
-import { domainLabelPattern, domainTaskNotice } from './domain-notice-envelope'
+import { domainEnglishDate, domainLabelPattern, domainTaskNotice, formatDomainNoticeDate } from './domain-notice-envelope'
 
-const year = '[1-9][0-9]{3,5}'
-const leapYear = '(?:[1-9][0-9]{1,3}(?:0[48]|[2468][048]|[13579][26])|(?:[1-9][0-9]{0,2})?(?:[2468][048]|[13579][26])00)'
-const datePattern = `((?:[1-9]|[12][0-9]|3[01]) (?:January|March|May|July|August|October|December) ${year}|(?:[1-9]|[12][0-9]|30) (?:April|June|September|November) ${year}|(?:[1-9]|1[0-9]|2[0-8]) February ${year}|29 February ${leapYear})`
 const cancelTail = '(مبلغ به کیف پول شما برگشت|بازپرداخت سفارش به کیف پول ثبت شد|سفارش لغو شد)'
 
 export const domainOrderNotice = {
@@ -19,7 +16,7 @@ export const domainOrderNotice = {
     title: 'دامنهٔ شما فعال شد',
     key: '^domain:([1-9][0-9]*):active$',
     body: `^${domainLabelPattern} ثبت شد و تا [۰-۹]+ [^\\s<>]+ [۰-۹]+ اعتبار دارد\\.$`,
-    english: `^${domainLabelPattern} is active and valid until ${datePattern}\\.$`,
+    english: `^${domainLabelPattern} is active and valid until ${domainEnglishDate}\\.$`,
   },
   cancelled: {
     title: 'سفارش دامنه لغو شد',
@@ -68,7 +65,6 @@ const patterns = {
   cancelled: { key: new RegExp(domainOrderNotice.cancelled.key), body: new RegExp(domainOrderNotice.cancelled.body, 's') },
 }
 const activeDate = new RegExp(domainOrderNotice.active.english)
-const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const legacyRefund = 'مبلغ به کیف پول شما برگشت'
 const confirmedRefund = 'بازپرداخت سفارش به کیف پول ثبت شد'
 
@@ -107,10 +103,8 @@ export function domainOrderNoticeCopy(row: Notice, locale: TranslationLocale) {
   if (live) {
     const date = activeDate.exec(row.bodyEn)
     if (!date || date[0] !== row.bodyEn || date[1] !== live.domain) return undefined
-    const [day, month, fullYear] = date[2].split(' ')
-    const value = new Date(Date.UTC(Number(fullYear), months.indexOf(month), Number(day)))
-    if (Number.isNaN(value.getTime())) return undefined
-    const formatted = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(value)
+    const formatted = formatDomainNoticeDate(date[2], lang)
+    if (!formatted) return undefined
     const body = expires.replace(/\{domain\}|\{date\}/g, piece => piece === '{domain}' ? live.domain : formatted)
     return { title: active, body, lang }
   }

@@ -7,6 +7,8 @@ import { cloudResultNotice } from '@/modules/notifications/domain/cloud-notice-c
 import { cloudNameserverNotice, manualNameserverNotice } from '@/modules/notifications/domain/cloud-nameserver-notice-copy'
 import { dnsRecordNotice } from '@/modules/notifications/domain/dns-record-notice-copy'
 import { domainOrderNotice } from '@/modules/notifications/domain/domain-order-notice-copy'
+import { domainRenewalNotice } from '@/modules/notifications/domain/domain-renewal-notice-copy'
+import { domainTransferNotice } from '@/modules/notifications/domain/domain-transfer-notice-copy'
 import { cloudResourceNotice } from '@/modules/notifications/domain/cloud-resource-notice-copy'
 import { hostingRenewalDigits, hostingRenewalNotice } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
 import { domainLifecycleNotice } from '@/modules/notifications/domain/domain-lifecycle-notice-copy'
@@ -39,6 +41,7 @@ const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTran
 const { automatic, manual } = hostingRenewalNotice
 const { reminder: domainReminder, expiry: domainExpiry, path: domainPath } = domainLifecycleNotice
 const { received: domainReceived, active: domainActive, cancelled: domainCancelled } = domainOrderNotice
+const { pending: domainRenewalPending, confirmed: domainRenewalConfirmed, failed: domainRenewalFailed } = domainRenewalNotice
 const cloudResourceTemplates = Prisma.join(cloudResourceNotice.templates.map(template =>
   Prisma.sql`(${template.key}::text, ${template.title}::text, ${template.body}::text)`))
 const forumTemplates = Prisma.join(forumPostNotice.templates.map(template =>
@@ -91,6 +94,12 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
               AND substring("bodyFa" FROM ${domainActive.body}) = substring("bodyEn" FROM ${domainActive.english})
             WHEN ${domainCancelled.title} THEN "dedupeKey" ~ ${domainCancelled.key} AND "bodyFa" ~ ${domainCancelled.body}
             ELSE false END AS localized_domain_order,
+        kind = ${domainTransferNotice.kind} AND "dedupeKey" ~ ${domainTransferNotice.key}
+          AND href = ${domainTransferNotice.path} || split_part("dedupeKey", ':', 2)
+          AND CASE "titleFa"
+            WHEN ${domainTransferNotice.title} THEN "bodyFa" ~ ${domainTransferNotice.body}
+            WHEN ${domainTransferNotice.legacyTitle} THEN "bodyFa" ~ ${domainTransferNotice.legacyBody}
+            ELSE false END AS localized_domain_transfer,
         kind = ${cloudResourceNotice.kind} AND href = ${cloudResourceNotice.servicePath} || split_part("dedupeKey", ':', 3)
           AND EXISTS (SELECT 1 FROM (VALUES ${cloudResourceTemplates}) AS resource(dedupe_pattern, title, body_pattern)
             WHERE "dedupeKey" ~ resource.dedupe_pattern AND "titleFa" = resource.title AND "bodyFa" ~ resource.body_pattern) AS localized_resources,
@@ -105,6 +114,13 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
             AND translate(substring("bodyFa" FROM ${domainReminder.body}), ${hostingRenewalDigits}, '0123456789') = split_part("dedupeKey", ':', 4)
           WHEN ${domainExpiry.title} THEN "dedupeKey" ~ ${domainExpiry.key} AND "bodyFa" ~ ${domainExpiry.body}
             AND href = ${domainPath} || split_part("dedupeKey", ':', 2)
+          WHEN ${domainRenewalPending.title} THEN "dedupeKey" ~ ${domainRenewalPending.key}
+            AND href = ${domainRenewalNotice.path} || split_part("dedupeKey", ':', 2)
+            AND substring("bodyFa" FROM ${domainRenewalPending.body}) = substring("bodyEn" FROM ${domainRenewalPending.english})
+          WHEN ${domainRenewalConfirmed.title} THEN "dedupeKey" ~ ${domainRenewalConfirmed.key} AND "bodyFa" ~ ${domainRenewalConfirmed.body}
+            AND href = ${domainRenewalNotice.path} || split_part("dedupeKey", ':', 2)
+          WHEN ${domainRenewalFailed.title} THEN "dedupeKey" ~ ${domainRenewalFailed.key} AND "bodyFa" ~ ${domainRenewalFailed.body}
+            AND href = ${domainRenewalNotice.path} || split_part("dedupeKey", ':', 2)
           ELSE false END ELSE false END AS localized_renewal,
         CASE
           WHEN kind = ${stockBackNotice.kind} THEN href ~ ${stockBackNotice.pathPattern} AND "titleFa" ~ ${stockBackNotice.titlePattern}
@@ -180,11 +196,11 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
     )
     SELECT kind, section, MAX(id) AS last,
       CAST(SUM(CASE WHEN retained THEN 1 ELSE 0 END) AS INT) AS total,
-      CAST(SUM(CASE WHEN retained AND (localized_community OR localized_template OR localized_renewal OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
+      CAST(SUM(CASE WHEN retained AND (localized_community OR localized_template OR localized_renewal OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR localized_domain_transfer OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
         (body_en = '' AND body_fa = '') OR (body_en <> '' AND body_en <> body_fa)
       ))) THEN 1 ELSE 0 END) AS INT) AS english,
       CAST(SUM(CASE WHEN retained AND localized_support THEN 1 ELSE 0 END) AS INT) AS localized_support,
-      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR localized_resources OR localized_renewal OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
+      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR localized_domain_transfer OR localized_resources OR localized_renewal OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
     FROM report GROUP BY kind, section`
 
   let last = after, total = 0, english = 0, localizedSupport = 0, localized = 0

@@ -7,6 +7,7 @@ import { logEvent } from '@/platform/observability/logger'
 import { getModuleSettings, isModuleEnabled } from '@/extensions/server/modules'
 import { createInboxEvent, type InboxEvent } from '@/modules/notifications/server/inbox'
 import { domainCancellationNoticeSource } from '@/modules/notifications/domain/domain-order-notice-copy'
+import { domainTransferNoticeSource } from '@/modules/notifications/domain/domain-transfer-notice-copy'
 import { encryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import { moveWallet } from '@/modules/wallet/server/wallet'
 import { legacyNumber, normalizeCurrency } from '@/shared/money'
@@ -318,12 +319,14 @@ export async function completeDomainTask(
     if (done.count !== 1) throw new HostingRefusal('این کار قبلاً انجام شده است', 409)
     if (text) await tx.domainAction.create({ data: { domainId: action.domainId, actorId, actor: 'STAFF', kind: 'NOTE', detail: text, finishedAt: new Date() } })
     if (audit) await audit(tx)
-    await createDomainNotice(action.domain.userId, action.domainId, `task:${action.id}`, {
+    const name = unicode(action.domain.name)
+    const copy = transfer ? domainTransferNoticeSource(name, Boolean(sealed)) : {
       titleFa: 'درخواست دامنه انجام شد',
       titleEn: 'Domain request completed',
-      bodyFa: `${transfer ? 'درخواست کد انتقال' : action.detail} برای ${unicode(action.domain.name)} انجام شد.${sealed ? ' کد در صفحهٔ دامنه قابل مشاهده است.' : text ? ` ${text}` : ''}`,
-      bodyEn: `Your request for ${unicode(action.domain.name)} has been completed. View the domain details for more information.`,
-    }, tx)
+      bodyFa: `${action.detail} برای ${name} انجام شد.${text ? ` ${text}` : ''}`,
+      bodyEn: `Your request for ${name} has been completed. View the domain details for more information.`,
+    }
+    await createDomainNotice(action.domain.userId, action.domainId, `task:${action.id}`, copy, tx)
   }
   if (transfer) await withDomainLock(action.domainId, finish)
   else await db.$transaction(finish)
@@ -539,7 +542,9 @@ async function recordAutomaticDomainRenewalFailure(domain: { id: number; userId:
       href: `/dashboard/domains/${domain.id}`,
       titleFa: 'تمدید خودکار دامنه انجام نشد',
       titleEn: 'Automatic domain renewal failed',
-      bodyFa: `${name}: ${insufficient ? renewalWalletReasonLabels.balance : renewalWalletReasonLabels.payment} کیف پول را شارژ کنید یا دستی تمدید کنید.`,
+      bodyFa: `${name}: ${insufficient
+        ? renewalWalletReasonLabels.balance + ' کیف پول را شارژ کنید یا دستی تمدید کنید.'
+        : renewalWalletReasonLabels.payment + ' کیف پول را بررسی کنید یا دستی تمدید کنید.'}`,
       bodyEn: insufficient
         ? `${name} could not be renewed automatically because your wallet balance was too low. Add funds or renew manually.`
         : `${name} could not be renewed automatically. Check your wallet balance or renew manually.`,

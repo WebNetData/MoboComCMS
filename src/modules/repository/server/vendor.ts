@@ -13,10 +13,11 @@ import type { Prisma } from '@prisma/client'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { db } from '@/platform/database/prisma'
+import { moduleGuard } from '@/extensions/server/modules'
 import { readJsonSetting } from '@/modules/settings/server'
 import { decryptPanelCredential } from '@/modules/providers/server/panel-credentials'
 import {
-  ACTIVATION_MESSAGES, RepoError, buildCertificate, decideActivation, maskKey, normalizeLicenseKey, normalizeSiteHost, releaseAllowed,
+  ACTIVATION_MESSAGES, RepoError, buildCertificate, decideActivation, isRepositoryProductSlug, maskKey, normalizeLicenseKey, normalizeSiteHost, releaseAllowed,
   type Certificate,
 } from '@/modules/repository/domain/repository'
 import { fingerprintOf, sha256, signPayload, vendorKeys } from './crypto'
@@ -35,6 +36,28 @@ export interface VendorConfig { enabled: boolean; name: string; archiveRecoveryE
 export async function getVendorConfig(): Promise<VendorConfig> {
   const stored = await readJsonSetting(CONFIG_KEY)
   return { enabled: stored?.enabled === true, name: String(stored?.name || '').slice(0, 80), archiveRecoveryEnabled: stored?.archiveRecoveryEnabled === true }
+}
+
+export async function publicVendorConfig() {
+  if (await moduleGuard('repository')) return null
+  const config = await getVendorConfig()
+  return config.enabled ? config : null
+}
+
+const publicExtension = { active: true, kind: { not: 'PLATFORM' } } satisfies Prisma.RepoProductWhereInput
+const readyRelease = { published: true, storageState: 'READY' } satisfies Prisma.RepoReleaseWhereInput
+
+/** Search engine sources contain the same public products as the visitor catalog. */
+export async function publicRepositorySeoRows(after: number, limit: number) {
+  if (!await publicVendorConfig()) return null
+  const rows = await db.repoProduct.findMany({
+    where: { ...publicExtension, id: { gt: after }, releases: { some: readyRelease } },
+    select: { id: true, slug: true, updatedAt: true },
+    orderBy: { id: 'asc' }, take: limit,
+  })
+  return rows.map(({ id, slug, updatedAt }) => ({
+    id, path: isRepositoryProductSlug(slug) ? '/repository/' + slug : '', updatedAt,
+  }))
 }
 // ------------------------------------------------------------------ products and releases
 
@@ -181,7 +204,7 @@ export async function publicMeta() {
 }
 
 export async function publicProduct(slug: string, sectionPalettes = false) {
-  const p = await db.repoProduct.findFirst({ where: { slug, active: true, kind: { not: 'PLATFORM' } }, include: { releases: { where: { published: true, storageState: 'READY', ...(sectionPalettes ? {} : { sectionTarget: null }) }, orderBy: { createdAt: 'desc' }, take: 10 } } })
+  const p = await db.repoProduct.findFirst({ where: { ...publicExtension, slug }, include: { releases: { where: { ...readyRelease, ...(sectionPalettes ? {} : { sectionTarget: null }) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 10 } } })
   if (!p) return null
   return {
     id: p.id, slug: p.slug, kind: p.kind, name: p.name, summary: p.summary, description: p.description, icon: p.icon, cover: p.cover, author: p.author, category: p.category,
@@ -299,9 +322,9 @@ export async function downloadForOwner(userId: number, licenseId: number, versio
 export async function publicListing(filter: { kind?: string; q?: string } = {}) {
   const q = String(filter.q || '').trim().toLowerCase()
   const rows = await db.repoProduct.findMany({
-    where: { active: true, kind: filter.kind === 'PLUGIN' || filter.kind === 'THEME' ? filter.kind : { not: 'PLATFORM' } },
+    where: { ...publicExtension, ...(filter.kind === 'PLUGIN' || filter.kind === 'THEME' ? { kind: filter.kind } : {}), releases: { some: readyRelease } },
     orderBy: [{ featured: 'desc' }, { downloads: 'desc' }, { updatedAt: 'desc' }], take: 200,
-    include: { releases: { where: { published: true, storageState: 'READY' }, orderBy: { createdAt: 'desc' }, take: 1, select: { version: true } } },
+    include: { releases: { where: readyRelease, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1, select: { version: true } } },
   })
   return rows.filter((p) => p.releases.length && (!q || `${p.name} ${p.summary} ${p.slug} ${p.category}`.toLowerCase().includes(q))).map((p) => ({
     slug: p.slug, kind: p.kind, name: p.name, summary: p.summary, icon: p.icon, author: p.author, category: p.category, free: p.priceMinor === 0n, priceLabel: p.priceMinor === 0n ? 'رایگان' : money(p.priceMinor), version: p.releases[0].version, featured: p.featured,

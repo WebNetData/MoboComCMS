@@ -416,6 +416,86 @@ async function main() {
     assert.ok(!JSON.stringify(domainOrderReport).includes(orderName))
     console.log('Domain order notices: 25 locales, registration/transfer, leap date, refund copy and original note passed.')
 
+    const { domainRenewalNoticeCopy } = load('src/modules/notifications/domain/domain-renewal-notice-copy.ts')
+    const pendingRenewal = orderNotice(560, 'renewed:100', 'تمدید دامنه در انتظار ثبت است',
+      `سررسید ${orderName} در موبوکام تا ۱۰ اسفند ۱۴۰۶ به‌روزرسانی شد. ثبت تمدید در رجیستری در انتظار تأیید است.`,
+      `The local expiry for ${orderName} is now 29 February 2028. Registry renewal is awaiting confirmation.`)
+    const renewalNote = 'جزئیات ثبت · $&\nخط دوم'.padEnd(500, 'م')
+    const confirmedRenewal = orderNotice(561, 'task:101', 'درخواست دامنه انجام شد',
+      `تمدید ۱ ساله در رجیستری برای ${orderName} انجام شد. ${renewalNote}`)
+    const failedRenewal = orderNotice(562, 'renew-failed:2028-02-28T00:00:00.000Z', 'تمدید خودکار دامنه انجام نشد',
+      `${orderName}: موجودی کیف پول کافی نبود. کیف پول را شارژ کنید یا دستی تمدید کنید.`)
+    const paymentRenewal = orderNotice(563, 'renew-failed:2028-02-28T00:00:00.000Z', failedRenewal.titleFa,
+      `${orderName}: پرداخت از کیف پول تکمیل نشد. کیف پول را بررسی کنید یا دستی تمدید کنید.`)
+    const legacyPaymentRenewal = { ...paymentRenewal, dedupeKey: paymentRenewal.dedupeKey.replace(':563:', ':564:'),
+      href: '/dashboard/domains/564', bodyFa: paymentRenewal.bodyFa.replace('بررسی', 'شارژ') }
+    const renewals = [pendingRenewal, confirmedRenewal, failedRenewal, paymentRenewal, legacyPaymentRenewal]
+    const invalidRenewals = [
+      { ...pendingRenewal, bodyEn: pendingRenewal.bodyEn.replace('2028', '2027') },
+      { ...pendingRenewal, bodyEn: pendingRenewal.bodyEn.replace(orderName, 'other.example') },
+      { ...confirmedRenewal, bodyFa: confirmedRenewal.bodyFa.replace('تمدید ۱ ساله در رجیستری', 'درخواست کد انتقال') },
+      { ...paymentRenewal, href: '/dashboard/domains/560' },
+      { ...failedRenewal, bodyFa: failedRenewal.bodyFa + '\n' },
+      { ...failedRenewal, dedupeKey: failedRenewal.dedupeKey.replace('2028-02-28T00:00:00.000Z', 'invalid') },
+      { ...confirmedRenewal, bodyFa: confirmedRenewal.bodyFa + 'م' },
+    ].map((row, index) => {
+      const id = 565 + index
+      return { ...row, dedupeKey: row.dedupeKey.replace(/^domain:[0-9]+:/, `domain:${id}:`),
+        href: index === 3 ? row.href : `/dashboard/domains/${id}` }
+    })
+    for (const locale of codes) {
+      const [pending, confirmed, insufficient, failed, legacy] = renewals.map(row => domainRenewalNoticeCopy(row, locale))
+      for (const copy of [pending, confirmed, insufficient, failed, legacy]) {
+        assert.equal(copy?.lang.toLowerCase(), locale)
+        assert.ok(copy.body.includes(orderName))
+      }
+      const date = new Intl.DateTimeFormat(pending.lang, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date('2028-02-29T00:00:00.000Z'))
+      assert.ok(pending.body.includes(date))
+      assert.equal(confirmed.note, renewalNote)
+      assert.notEqual(pending.title, confirmed.title)
+      assert.notEqual(insufficient.body, failed.body)
+      assert.deepEqual(failed, legacy)
+      for (const row of invalidRenewals) assert.equal(domainRenewalNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...renewals, ...invalidRenewals] })
+    const domainRenewalReport = await page(admin, { after: domainOrderReport.until, until: (await page(admin)).until })
+    assert.deepEqual([domainRenewalReport.total, domainRenewalReport.localized, domainRenewalReport.english],
+      [renewals.length + invalidRenewals.length, renewals.length, renewals.length])
+    assert.ok(!JSON.stringify(domainRenewalReport).includes(renewalNote) && !JSON.stringify(domainRenewalReport).includes(orderName))
+    console.log('Domain renewal notices: 25 locales, local date, registry confirmation, original note, low balance and payment failure passed.')
+
+    const { domainTransferNoticeCopy, domainTransferNoticeSource } = load('src/modules/notifications/domain/domain-transfer-notice-copy.ts')
+    const transferSaved = { ...orderNotice(580, 'task:100'), ...domainTransferNoticeSource(orderName, true) }
+    const transferClosed = { ...orderNotice(581, 'task:101'), ...domainTransferNoticeSource(orderName, false) }
+    const legacyBody = `درخواست کد انتقال برای ${orderName} انجام شد.`
+    const legacySaved = orderNotice(582, 'task:102', 'درخواست دامنه انجام شد', legacyBody + ' کد در صفحهٔ دامنه قابل مشاهده است.')
+    const legacyClosed = orderNotice(583, 'task:103', 'درخواست دامنه انجام شد', legacyBody)
+    const transferNotices = [transferSaved, transferClosed, legacySaved, legacyClosed]
+    const invalidTransfers = [
+      { ...legacySaved, dedupeKey: 'domain:584:task:104', href: '/dashboard/domains/585' },
+      orderNotice(585, 'task:105', legacySaved.titleFa, legacyBody + ' synthetic-sensitive-extra'),
+      orderNotice(586, 'renewed:106', transferSaved.titleFa, transferSaved.bodyFa),
+      orderNotice(587, 'task:107', legacyClosed.titleFa, legacyBody + '\n'),
+    ]
+    for (const locale of [...codes, 'fa']) {
+      const [saved, closed, historicalSaved, historicalClosed] = transferNotices.map(row => domainTransferNoticeCopy(row, locale))
+      for (const copy of [saved, closed, historicalSaved, historicalClosed]) {
+        assert.equal(copy?.lang.toLowerCase(), locale)
+        assert.ok(copy.body.includes(orderName))
+      }
+      assert.deepEqual(saved, historicalSaved)
+      assert.deepEqual(closed, historicalClosed)
+      assert.notEqual(saved.body, closed.body)
+      for (const row of invalidTransfers) assert.equal(domainTransferNoticeCopy(row, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...transferNotices, ...invalidTransfers] })
+    const transferReport = await page(admin, { after: domainRenewalReport.until, until: (await page(admin)).until })
+    assert.deepEqual([transferReport.total, transferReport.localized, transferReport.english],
+      [transferNotices.length + invalidTransfers.length, transferNotices.length, transferNotices.length])
+    assert.doesNotMatch(JSON.stringify(transferReport), /synthetic-sensitive-extra/)
+    assert.ok(!JSON.stringify(transferReport).includes(orderName))
+    console.log('Domain transfer notices: 25 target locales and Persian, saved and no-code completions, legacy parity and aggregate privacy passed.')
+
     const { storeNoticeCopy, stockBackNotice, priceDropNotice } = load('src/modules/notifications/domain/store-notice-copy.ts')
     const name = 'کالای آزمایشی ($&) {price}'
     const amount = '۱۲۳٬۴۵۶ تومان'
@@ -444,7 +524,7 @@ async function main() {
       for (const row of invalidStore) assert.equal(storeNoticeCopy(row, locale), undefined)
     }
     await db.userNotification.createMany({ data: [stock, price, ...invalidStore, { ...price, dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
-    const store = await page(admin, { after: domainOrderReport.until, until: (await page(admin)).until })
+    const store = await page(admin, { after: transferReport.until, until: (await page(admin)).until })
     assert.equal(store.total, 2 + invalidStore.length)
     assert.equal(store.localizedSupport, 0)
     assert.equal(store.localized, 2)

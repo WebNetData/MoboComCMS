@@ -37,6 +37,8 @@ const sourceTypes: Partial<Record<ScheduledMarkupSection, readonly string[]>> = 
   'magazine-index': ['CollectionPage'],
   'membership-index': ['WebPage'],
   'public-service': ['WebPage'],
+  'repository-index': ['CollectionPage'],
+  'repository-package': ['Product'],
   'cloud-entry': ['WebPage'],
 }
 
@@ -60,6 +62,7 @@ export function inspectEditionStructuredData(
   const directoryPage = section === 'directory' || section === 'taxonomy' || section === 'forum-category'
     || section === 'franchise' || section === 'media-home' || section === 'section-directory' || section === 'studio-section' || section === 'music-playlist' || section === 'studio-reviews' || section === 'forum-tag' || section === 'forum-related'
     || section === 'community-tag' || section === 'site-index' || section === 'magazine-index' || section === 'membership-index' || section === 'public-service' || section === 'cloud-entry'
+    || section === 'repository-index' || section === 'repository-package'
   let invalid = false
   let foundType = false
   let foundReference = false

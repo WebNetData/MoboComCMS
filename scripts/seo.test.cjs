@@ -196,6 +196,12 @@ test('homepage audits accept the public root and require reciprocal localized in
     assert.equal(validMarkupPath(path + '&page=2', 'section-directory'), false)
   }
   const tag = '/feed?tag=' + encodeURIComponent('بازی')
+  assert.equal(validMarkupPath('/repository', 'repository-index'), true)
+  assert.equal(validMarkupPath('/repository?kind=THEME', 'repository-index'), false)
+  assert.equal(validMarkupPath('/repository/public-theme', 'repository-package'), true)
+  for (const path of ['/repository', '/repository/public-theme?kind=THEME', '/repository/theme%2Fpreview', '/repository/-draft', '/repository/public-theme/files']) {
+    assert.equal(validMarkupPath(path, 'repository-package'), false, path)
+  }
   assert.equal(validMarkupPath(tag, 'community-tag'), true)
   assert.equal(validMarkupPath(tag, 'section-directory'), false)
   for (const path of ['/feed', '/feed?tag=Upper', '/feed?tag=%XX', '/feed?tag=ab%252Fcd', tag + '&mode=following']) {
@@ -291,6 +297,14 @@ test('the public HTML audit checks JSON-LD for the actual source and translated 
   assert.deepEqual(check(tag(member), links.fa, 'forum-profile'), [])
   assert.deepEqual(check(tag({ ...member, mainEntity: { ...member.mainEntity, url: translation } }), links.fa, 'forum-profile'), [{ code: 'schema-reference' }])
   const collectionPath = '/collections/27'
+  const packagePath = '/repository/public-theme'
+  const packageUrl = origin + packagePath
+  const packageMarkup = url => inspectEditionMarkup(
+    '<head><link rel="canonical" href="' + packageUrl + '"></head>' + tag({ '@type': 'Product', url, name: 'Theme' }),
+    packagePath, null, origin, 'repository-package',
+  )
+  assert.deepEqual(packageMarkup(packageUrl), [])
+  assert.deepEqual(packageMarkup(packageUrl + '/wrong'), [{ code: 'schema-reference' }])
   const collection = { '@type': 'CollectionPage', url: origin + collectionPath, mainEntity: { '@type': 'ItemList' } }
   const collectionCheck = value => inspectEditionMarkup(
     `<head><link rel="canonical" href="${collection.url}"></head><body>${tag(value)}</body>`, collectionPath, null, origin, 'collection',
