@@ -24,6 +24,7 @@ import { originalFormSitemapRows } from '@/modules/forms/server/localization-sit
 import { businessSitemapRows } from '@/modules/businesses/server/businesses'
 import { cloudRequestOrigin, publicCloudCanonicalUrls } from '@/modules/site/server/cloud-urls'
 import { publicCommunityTagPaths } from '@/modules/community/server/community'
+import { publicRepositorySeoRows } from '@/modules/repository/server/vendor'
 
 type SitemapSource = MetadataRoute.Sitemap[number] & { section?: 'page' | 'form' | ItemType | SitemapDirectorySection }
 
@@ -47,6 +48,14 @@ export async function publicSitemapSources() {
     { url: `${base}/businesses`, section: 'section-directory', changeFrequency: 'weekly', priority: 0.7 },
     { url: `${base}/pay`, section: 'public-service', changeFrequency: 'weekly', priority: 0.7 },
   ]
+
+  const repository = await publicRepositorySeoRows(0, 5000)
+  if (repository) {
+    entries.push({ url: base + '/repository', section: 'repository-index', changeFrequency: 'weekly', priority: 0.6 })
+    for (const { path, updatedAt } of repository) {
+      if (path) entries.push({ url: base + path, section: 'repository-package', lastModified: updatedAt, changeFrequency: 'weekly' })
+    }
+  }
 
   try {
     const [pages, posts, products, postCats, productCats] = await Promise.all([

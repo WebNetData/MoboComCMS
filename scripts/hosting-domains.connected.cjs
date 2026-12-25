@@ -112,6 +112,7 @@ const balance = async (user) => (await db.walletAccount.findUniqueOrThrow({ wher
 async function main() {
   const checkout = load('src/modules/checkout/server/checkout.ts'), jobs = load('src/modules/fulfillment/server/jobs.ts')
   const d = load('src/modules/hosting/server/domains.ts'), { setDomainChecker } = load('src/modules/hosting/server/domain-check.ts')
+  const { domainRenewalNoticeCopy } = load('src/modules/notifications/domain/domain-renewal-notice-copy.ts')
   const taken = new Set([`taken${prefix}.com`, `old${prefix}.com`])
   setDomainChecker(async (name) => (name.startsWith('unknown') ? 'unknown' : taken.has(name) ? 'taken' : 'available'))
   // Unique suffixes for this run so a busy database does not interfere.
@@ -336,6 +337,9 @@ async function main() {
   assert.equal(renewalNotice.userId, ali.id)
   assert.equal(renewalNotice.titleFa, 'تمدید دامنه در انتظار ثبت است')
   assert.equal(renewalNotice.titleEn, 'Domain renewal is pending registry confirmation')
+  const pendingCopy = domainRenewalNoticeCopy(renewalNotice, 'en')
+  assert.match(pendingCopy.body, /Registry confirmation is pending/)
+  assert.ok(pendingCopy.body.includes(brand.name))
   assert.ok((await memberDomainHistory(ali.id, brand.id, null)).rows.some(row => row.kind === 'RENEW' && row.status === 'WAITING'))
   const customerNote = 'fixture confirmation for the customer'
   const taskNoticeWhere = { dedupeKey: `domain:${brand.id}:task:${renewTask.id}` }
@@ -360,6 +364,9 @@ async function main() {
   assert.equal(taskNotice.href, `/dashboard/domains/${brand.id}`)
   assert.equal(taskNotice.titleFa, 'درخواست دامنه انجام شد')
   assert.equal(taskNotice.bodyFa, `${renewTask.detail} برای ${brand.name} انجام شد. ${customerNote}`)
+  const confirmedCopy = domainRenewalNoticeCopy(taskNotice, 'en')
+  assert.match(confirmedCopy.body, /was recorded at the registry/)
+  assert.equal(confirmedCopy.note, customerNote)
   assert.equal(taskNotice.titleEn, 'Domain request completed')
   assert.equal(taskNotice.bodyEn, `Your request for ${brand.name} has been completed. View the domain details for more information.`)
   assert.equal((await pay(sara, { domainRenew: { domainId: brand.id, years: 1 } })).code, 'DOMAIN_NOT_FOUND', 'nobody renews another member\'s domain')
@@ -393,6 +400,8 @@ async function main() {
   assert.equal(authFinish.filter(result => result.status === 'fulfilled').length, 1)
   assert.equal(authFinish.find(result => result.status === 'rejected').reason.status, 409)
   const authNotice = await db.userNotification.findUniqueOrThrow({ where: authNoticeWhere })
+  const { domainTransferNoticeCopy } = load('src/modules/notifications/domain/domain-transfer-notice-copy.ts')
+  assert.match(domainTransferNoticeCopy(authNotice, 'en').body, /was saved when this request was closed/)
   assert.equal(authNotice.bodyFa.includes(transferCode), false, 'a transfer code must not appear in the completion notice')
   const result = await db.domainAction.findUniqueOrThrow({ where: { id: authTask.id } })
   assert.equal(result.status, 'DONE')
@@ -413,6 +422,12 @@ async function main() {
   assert.equal(await d.revealDomainTransferCode(ali.id, brand.id, async () => {}), transferCode)
   await db.domainAction.update({ where: { id: authTask.id }, data: { idempotencyKey: `authcode:${brand.id}:2000-01-01` } })
   await d.requestAuthCode(ali.id, brand.id)
+  assert.equal((await d.memberDomain(ali.id, brand.id)).hasTransferCode, false)
+  await assert.rejects(d.revealDomainTransferCode(ali.id, brand.id, async () => {}), { status: 409 })
+  const noCodeTask = await db.domainAction.findFirstOrThrow({ where: { domainId: brand.id, kind: 'AUTHCODE', status: 'WAITING' } })
+  await d.completeDomainTask(noCodeTask.id, sara.id)
+  const noCodeNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: `domain:${brand.id}:task:${noCodeTask.id}` } })
+  assert.match(domainTransferNoticeCopy(noCodeNotice, 'en').body, /without saving a code/)
   assert.equal((await d.memberDomain(ali.id, brand.id)).hasTransferCode, false)
   await assert.rejects(d.revealDomainTransferCode(ali.id, brand.id, async () => {}), { status: 409 })
 
@@ -489,6 +504,7 @@ async function main() {
   await Promise.all([d.runDomainLifecycle(now), d.runDomainLifecycle(now)])
   const failureKey = `domain:${brand.id}:renew-failed:${lowFundsTerm.toISOString()}`
   const failureNotice = await db.userNotification.findUniqueOrThrow({ where: { dedupeKey: failureKey } })
+  assert.match(domainRenewalNoticeCopy(failureNotice, 'en').body, /balance was too low/)
   const action = await db.domainAction.findUniqueOrThrow({ where: { idempotencyKey: `renew:wallet-failed:${brand.id}:${lowFundsTerm.toISOString()}` } })
   assert.equal(action.domainId, brand.id)
   assert.equal(action.createdAt.toISOString(), failureNotice.createdAt.toISOString())

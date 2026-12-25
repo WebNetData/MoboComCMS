@@ -13,6 +13,8 @@ import { cloudResourceNoticeCopy } from '@/modules/notifications/domain/cloud-re
 import { nameserverNoticeCopy } from '@/modules/notifications/domain/cloud-nameserver-notice-copy'
 import { dnsRecordNoticeCopy } from '@/modules/notifications/domain/dns-record-notice-copy'
 import { domainOrderNoticeCopy } from '@/modules/notifications/domain/domain-order-notice-copy'
+import { domainRenewalNoticeCopy } from '@/modules/notifications/domain/domain-renewal-notice-copy'
+import { domainTransferNoticeCopy } from '@/modules/notifications/domain/domain-transfer-notice-copy'
 import { storeNoticeCopy } from '@/modules/notifications/domain/store-notice-copy'
 import { shipmentNoticeCopy } from '@/modules/notifications/domain/shipment-notice-copy'
 import { localizedCartReminder } from '@/modules/notifications/domain/cart-reminder-copy'
@@ -174,10 +176,13 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const renewalCopy = isTranslationLocale(selectedLanguage) ? hostingRenewalNoticeCopy(row, selectedLanguage) : undefined
         const nameserverCopy = isTranslationLocale(selectedLanguage) ? nameserverNoticeCopy(row, selectedLanguage) : undefined
         const dnsRecordCopy = isTranslationLocale(selectedLanguage) ? dnsRecordNoticeCopy(row, selectedLanguage) : undefined
-        const orderCopy = isTranslationLocale(selectedLanguage) ? domainOrderNoticeCopy(row, selectedLanguage) : undefined
-        const copyWithNote = dnsRecordCopy ?? orderCopy
+        const domainCopy = isTranslationLocale(selectedLanguage)
+          ? domainOrderNoticeCopy(row, selectedLanguage) ?? domainRenewalNoticeCopy(row, selectedLanguage) : undefined
+        const copyWithNote = dnsRecordCopy ?? domainCopy
+        const transferCopy = selectedLanguage === 'fa' || isTranslationLocale(selectedLanguage)
+          ? domainTransferNoticeCopy(row, selectedLanguage) : undefined
         const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy ?? transactionCopy ?? renewalCopy
-        const translated = copyWithNote ?? fixedTitleCopy ?? nameserverCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? cloudResourceNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
+        const translated = copyWithNote ?? transferCopy ?? fixedTitleCopy ?? nameserverCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? cloudResourceNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
         const englishTitle = fa ? undefined : englishNoticeText(row.titleFa, row.titleEn)
         const englishBody = fa ? undefined : englishNoticeText(row.bodyFa, row.bodyEn)
         const body = translated?.body ?? englishBody ?? row.bodyFa

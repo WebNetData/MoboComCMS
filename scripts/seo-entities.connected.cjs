@@ -14,7 +14,9 @@ const disabledModules = new Set()
 let scheduledMarkupEnabled = false
 let directoryStoreEnabled
 let membershipIndexEnabled
+let vendorEnabled = false
 function load(file) {
+  if (file.endsWith('.cjs')) return require(path.resolve(file))
   const full = path.resolve(file.endsWith('.ts') || file.endsWith('.tsx') ? file : fs.existsSync(`${file}.ts`) ? `${file}.ts` : fs.existsSync(`${file}.tsx`) ? `${file}.tsx` : path.join(file, 'index.ts'))
   if (cache.has(full)) return cache.get(full).exports
   const mod = { exports: {} }; cache.set(full, mod)
@@ -34,6 +36,9 @@ function load(file) {
         ...(directoryStoreEnabled === undefined ? {} : { storeEnabled: String(directoryStoreEnabled) }),
       }) }
     }
+    if (name === '@/modules/settings/server' && full.endsWith(path.join('repository', 'server', 'vendor.ts'))) {
+      return { readJsonSetting: async () => ({ enabled: vendorEnabled }) }
+    }
     if (path.basename(full) === 'scheduled-markup.ts') {
       if (name === './config') return { getSeoConfig: async () => ({ scheduledMarkupCheck: scheduledMarkupEnabled }) }
       if (name === '@/modules/settings/server') {
@@ -45,7 +50,8 @@ function load(file) {
         }
       }
     }
-    if (name === '@/extensions/server/modules') return { isModuleEnabled: async id => !disabledModules.has(id), getModuleSettings: async () => ({}),
+    if (name === '@/extensions/server/modules') return { isModuleEnabled: async id => !disabledModules.has(id),
+      moduleGuard: async id => disabledModules.has(id) ? new Response(null, { status: 404 }) : null, getModuleSettings: async () => ({}),
       getModuleStates: async () => Object.fromEntries([...disabledModules].map(id => [id, false])) }
     if (name === '@/extensions/server/state' && path.basename(full) === 'sitemap.ts') {
       const state = load('src/extensions/server/state.ts')
@@ -152,7 +158,65 @@ async function checkCommunityTags(user) {
   console.log('Community tag SEO: exact public posts, privacy, sitemap, rotation, and module mode passed')
 }
 
+async function checkRepositorySeo() {
+  const { publicListing, publicRepositorySeoRows } = load('src/modules/repository/server/vendor.ts')
+  const { publicSitemapSources } = load('src/modules/site/server/pages/sitemap.ts')
+  const { originalLinkSourceWindow, scheduledEditionSamples } = load('src/modules/seo/server/edition-audit.ts')
+  const fixtures = []
+  async function add(name, kind, active, published, storageState = 'READY') {
+    const slug = seed + '-' + name
+    const row = await prisma.repoProduct.create({ data: {
+      slug, name: slug, kind, active,
+      releases: { create: {
+        version: '1.0.0', fileId: slug + '.zip', size: 12, sha256: 'a'.repeat(64), published, storageState,
+        ...(storageState === 'STAGING' ? { uploadTokenHash: 'b'.repeat(64) } : {}),
+      } },
+    } })
+    fixtures.push(row.id)
+    return row
+  }
+  try {
+    const plugin = await add('plugin', 'PLUGIN', true, true)
+    const theme = await add('theme', 'THEME', true, true)
+    await add('reserved', 'PLATFORM', true, true)
+    await add('inactive', 'PLUGIN', false, true)
+    await add('draft', 'THEME', true, false)
+    await add('staging', 'PLUGIN', true, false, 'STAGING')
+    const path = row => '/repository/' + row.slug
+    const expected = [path(plugin), path(theme)]
+    const repositorySources = async () => (await publicSitemapSources()).sources
+      .filter(row => row.section === 'repository-index' || row.section === 'repository-package')
+      .map(row => new URL(row.url).pathname)
+    assert.equal(await publicRepositorySeoRows(0, 20), null)
+    assert.deepEqual(await repositorySources(), [])
+    vendorEnabled = true
+    assert.deepEqual((await publicListing({ q: seed })).map(path).sort(), expected)
+    const sources = await repositorySources()
+    assert.ok(sources.includes('/repository'))
+    assert.deepEqual(sources.filter(value => value.includes(seed)), expected)
+    const first = await originalLinkSourceWindow('repository-package', plugin.id - 1, 1)
+    assert.deepEqual(first, { entries: [{ path: path(plugin), title: '' }], next: plugin.id })
+    assert.equal((await originalLinkSourceWindow('repository-package', first.next, 1)).entries[0].path, path(theme))
+    const progress = { originals: {}, originalIds: { 'repository-package': plugin.id - 1 }, translations: {} }
+    const round = await scheduledEditionSamples(null, progress)
+    const following = await scheduledEditionSamples(round.locale, round.progress)
+    assert.equal(round.samples.find(row => row.section === 'repository-index').path, '/repository')
+    assert.deepEqual([round, following].map(result => result.samples.find(row => row.section === 'repository-package')?.path), expected)
+    disabledModules.add('repository')
+    assert.deepEqual(await repositorySources(), [])
+    assert.deepEqual(await originalLinkSourceWindow('repository-package', 0, 1), { entries: [], next: null })
+    const disabled = await scheduledEditionSamples(null, progress)
+    assert.ok(disabled.samples.every(row => !row.section.startsWith('repository-')))
+    console.log('Repository SEO: published package visibility, sitemap, stable ID cursor, scheduled sampling and both availability gates passed.')
+  } finally {
+    disabledModules.delete('repository')
+    vendorEnabled = false
+    await prisma.repoProduct.deleteMany({ where: { id: { in: fixtures } } })
+  }
+}
+
 async function main() {
+  await checkRepositorySeo()
   const { tehranDay } = load('src/shared/time/day.ts')
   const { analyticsDashboard } = load('src/modules/analytics/server/dashboard.ts')
   const { recordServerMissingDocument } = load('src/modules/analytics/server/collect.ts')

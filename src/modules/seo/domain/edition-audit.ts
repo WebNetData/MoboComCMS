@@ -1,13 +1,14 @@
 import { ITEM_LABEL, ITEM_TYPES } from '@/modules/content/domain/items'
 import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
 import { isCommunityTagPath } from '@/modules/community/domain/community'
+import { isRepositoryProductSlug } from '@/modules/repository/domain/repository'
 import { isTranslationLocale, type TranslationLocale } from '@/modules/content/domain/publication-locales'
 import type { AuditIssue } from './seo'
 
 export const editionAuditSections = ['page', 'form', ...ITEM_TYPES] as const
 export const editionAuditSampleSize = 100
 export type EditionAuditSection = typeof editionAuditSections[number]
-export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'community-tag'] as const
+export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'community-tag', 'repository-index', 'repository-package'] as const
 export type SitemapDirectorySection = typeof sitemapDirectorySections[number]
 export const isSitemapDirectorySection = (section: string): section is SitemapDirectorySection =>
   sitemapDirectorySections.some(value => value === section)
@@ -65,6 +66,8 @@ export function editionAuditSectionLabel(section: ScheduledMarkupSection) {
   if (section === 'public-service') return 'صفحه‌های معرفی خدمات'
   if (section === 'studio-section') return 'بخش‌های ساخته‌شده در استودیو'
   if (section === 'software-release') return 'جزئیات نسخه‌های نرم‌افزار'
+  if (section === 'repository-index') return 'فهرست مخزن افزونه و قالب'
+  if (section === 'repository-package') return 'بسته‌های عمومی مخزن'
   if (section === 'music-playlist') return 'پلی‌لیست‌های عمومی'
   if (section === 'studio-reviews') return 'دیدگاه‌های عمومی استودیوها'
   if (section === 'forum-tag') return 'برچسب‌های عمومی تالار'
@@ -106,6 +109,8 @@ export function validEditionAuditPath(path: string) {
 /** Query-bearing canonical directories must use their exact public route. */
 export function validMarkupPath(path: string, section: ScheduledMarkupSection) {
   if (section === 'community-tag') return isCommunityTagPath(path)
+  if (section === 'repository-index') return path === '/repository'
+  if (section === 'repository-package') return path.startsWith('/repository/') && isRepositoryProductSlug(path.slice('/repository/'.length))
   return section === 'site-index' && path === '/' ||
     section === 'section-directory' && isCelebrityDirectoryTab(path) || validEditionAuditPath(path)
 }

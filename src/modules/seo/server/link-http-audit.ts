@@ -3,6 +3,7 @@ import { publicationBodyLinks } from '@/modules/site/server/publication-checklis
 import { localizedRequest, isTranslationLocale } from '@/modules/content/domain/publication-locales'
 import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
 import { isCommunityTagPath } from '@/modules/community/domain/community'
+import { validMarkupPath } from '@/modules/seo/domain/edition-audit'
 import { publicRouteAliases, publicAliasDecision, type loadRoutingState } from '@/modules/site/server/routes'
 import { matchPermalink, permalinkPath } from '@/shared/routing/permalinks'
 import { normalizePersian } from '@/shared/text/persian'
@@ -58,6 +59,7 @@ export function safeDocument(path: string, routing: Routing, studioPaths: Readon
   const internal = alias?.kind === 'rewrite' ? alias.path : canonical
   if (publicProbePath(canonical) && publicProbePath(internal) && (
     cloudEntries.has(internal) || extraDocument.test(internal)
+    || validMarkupPath(internal, 'repository-index') || validMarkupPath(internal, 'repository-package')
     || Boolean(matchPermalink(canonical, routing.permalinks, aliases))
     || taxonomyBases.some(base => internal.startsWith(base + '/') && internal.slice(base.length + 1).split('/').length <= MAX_DEPTH)
   )) return true

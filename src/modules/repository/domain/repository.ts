@@ -93,9 +93,13 @@ const imageUrl = (value: unknown) => {
   throw new RepoError('نشانی تصویر معتبر نیست')
 }
 
+export function isRepositoryProductSlug(slug: string): boolean {
+  return slug.length >= 2 && slug.length <= 50 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+}
+
 export function normalizeProduct(input: Record<string, unknown>): ProductData {
   const slug = String(input.slug ?? '').trim()
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 2 || slug.length > 50) throw new RepoError('شناسهٔ محصول باید kebab-case انگلیسی باشد (مثل my-plugin) و برابر id در manifest.json')
+  if (!isRepositoryProductSlug(slug)) throw new RepoError('شناسهٔ محصول باید kebab-case انگلیسی باشد (مثل my-plugin) و برابر id در manifest.json')
   const name = text(input.name, 80)
   if (!name) throw new RepoError('نام محصول را وارد کنید')
   const price = Number(String(input.price ?? '0').replace(/[,٬\s]/g, '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))))

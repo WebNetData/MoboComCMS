@@ -5,6 +5,7 @@ import { nextBusinessSitemapRow } from '@/modules/businesses/server/businesses'
 import { siteEditions } from '@/modules/content/server/translations/editions'
 import { publicCatalogPage, publicItemTypes } from '@/modules/content/server/registry'
 import { nextPublicCollectionForMarkup } from '@/modules/content/server/collections'
+import { publicRepositorySeoRows } from '@/modules/repository/server/vendor'
 import { nextPublicFranchiseForMarkup } from '@/modules/games/server/portal'
 import { nextPublicProfileSitemapRow, publicProfileSitemapRows } from '@/modules/celebrities/server/celebrities'
 import type { TranslationLocale } from '@/modules/content/domain/publication-locales'
@@ -26,7 +27,7 @@ const cursorCatalogSections = ['software', 'game', 'studio', 'title', 'album', '
 const cursorCatalogSection = (section: ScheduledMarkupSection): section is typeof cursorCatalogSections[number] => cursorCatalogSections.some(kind => kind === section)
 const cursorDirectorySections = { form: nextOriginalFormSitemapRow, business: nextBusinessSitemapRow }
 const cursorDirectorySection = (section: EditionAuditSection): section is keyof typeof cursorDirectorySections => section === 'form' || section === 'business'
-const publicDetailSections = ['software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related'] as const
+const publicDetailSections = ['software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'repository-package'] as const
 const publicDetailSection = (section: ScheduledMarkupSection): section is typeof publicDetailSections[number] =>
   publicDetailSections.some(value => value === section)
 const publicDetailSources = {
@@ -36,6 +37,7 @@ const publicDetailSources = {
   'forum-tag': { item: 'thread', read: publicForumTagSitemapRows },
   'forum-profile': { item: 'thread', read: publicForumProfileSeoRows },
   'forum-related': { item: 'thread', read: publicEntityArchiveRows },
+  'repository-package': { item: null, read: async (after: number, limit: number) => await publicRepositorySeoRows(after, limit) ?? [] },
 } as const
 
 export function sampleEditionSection(locale: TranslationLocale, section: EditionAuditSection, after: number, limit = sampleSize) {
@@ -111,7 +113,7 @@ export async function originalLinkSourceWindow(section: ScheduledMarkupSection, 
     rows = (await Promise.all([profiles, celebrities])).flat().sort((left, right) => left.id - right.id)
   } else if (publicDetailSection(section)) {
     const source = publicDetailSources[section]
-    if (!(await publicItemTypes()).includes(source.item)) return { entries: [], next: null }
+    if (source.item && !(await publicItemTypes()).includes(source.item)) return { entries: [], next: null }
     rows = await source.read(after, limit + 1)
   } else if (section === 'form' || section === 'business' || section === 'collection' || section === 'franchise') {
     if (section === 'business' && (await closedSectionPlugins()).has('businesses')
@@ -242,7 +244,7 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
   const enabled = await publicItemTypes()
   for (const section of publicDetailSections) {
     const source = publicDetailSources[section]
-    if (!enabled.includes(source.item)) continue
+    if (source.item && !enabled.includes(source.item)) continue
     const after = originalIds[section] ?? 0
     const [next] = await source.read(after, 1)
     const row = next ?? (after > 0 ? (await source.read(0, 1))[0] : undefined)
