@@ -10,6 +10,9 @@ import { englishNoticeText } from '@/modules/notifications/domain/policy'
 import { supportNoticeCopy } from '@/modules/notifications/domain/support-notice-copy'
 import { cloudNoticeCopy } from '@/modules/notifications/domain/cloud-notice-copy'
 import { cloudResourceNoticeCopy } from '@/modules/notifications/domain/cloud-resource-notice-copy'
+import { nameserverNoticeCopy } from '@/modules/notifications/domain/cloud-nameserver-notice-copy'
+import { dnsRecordNoticeCopy } from '@/modules/notifications/domain/dns-record-notice-copy'
+import { domainOrderNoticeCopy } from '@/modules/notifications/domain/domain-order-notice-copy'
 import { storeNoticeCopy } from '@/modules/notifications/domain/store-notice-copy'
 import { shipmentNoticeCopy } from '@/modules/notifications/domain/shipment-notice-copy'
 import { localizedCartReminder } from '@/modules/notifications/domain/cart-reminder-copy'
@@ -169,8 +172,12 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const entitlementCopy = isTranslationLocale(selectedLanguage) ? entitlementNoticeCopy(row, selectedLanguage) : undefined
         const transactionCopy = isTranslationLocale(selectedLanguage) ? storeTransactionNoticeCopy(row, selectedLanguage) : undefined
         const renewalCopy = isTranslationLocale(selectedLanguage) ? hostingRenewalNoticeCopy(row, selectedLanguage) : undefined
+        const nameserverCopy = isTranslationLocale(selectedLanguage) ? nameserverNoticeCopy(row, selectedLanguage) : undefined
+        const dnsRecordCopy = isTranslationLocale(selectedLanguage) ? dnsRecordNoticeCopy(row, selectedLanguage) : undefined
+        const orderCopy = isTranslationLocale(selectedLanguage) ? domainOrderNoticeCopy(row, selectedLanguage) : undefined
+        const copyWithNote = dnsRecordCopy ?? orderCopy
         const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy ?? transactionCopy ?? renewalCopy
-        const translated = fixedTitleCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? cloudResourceNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
+        const translated = copyWithNote ?? fixedTitleCopy ?? nameserverCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? cloudResourceNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
         const englishTitle = fa ? undefined : englishNoticeText(row.titleFa, row.titleEn)
         const englishBody = fa ? undefined : englishNoticeText(row.bodyFa, row.bodyEn)
         const body = translated?.body ?? englishBody ?? row.bodyFa
@@ -183,7 +190,9 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
               <bdi lang={translated?.lang ?? (englishTitle ? 'en' : 'fa')}>{translated?.title ?? englishTitle ?? row.titleFa}</bdi>
             </Link>
           </div>
-          {body && <p dir="auto" lang={fixedTitleCopy?.bodyLang ?? translated?.lang ?? (englishBody ? 'en' : 'fa')}>{body}</p>}
+          {body && <p dir="auto" lang={copyWithNote?.lang ?? fixedTitleCopy?.bodyLang ?? translated?.lang ?? (englishBody ? 'en' : 'fa')}>
+            {body}{copyWithNote?.note && <> · <bdi dir="auto" lang="" className="nc-notice-note">{copyWithNote.note}</bdi></>}
+          </p>}
           <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(fa ? 'fa-IR' : 'en-US')}</time>
         </div>
         {!row.readAt && <button type="button" className="btn btn-ghost btn-sm nc-mark-one" disabled={loading || marking} onClick={() => mark(row.id)}>{fa ? 'خواندم' : 'Mark read'}</button>}

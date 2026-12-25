@@ -3,6 +3,7 @@ import { domainToASCII } from 'node:url'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { dnsRecordNotice, dnsRecordNoticeSource } from '@/modules/notifications/domain/dns-record-notice-copy'
 import { DNS_RECORD_ACTION, DNS_RECORD_TYPES, describeDnsChange, type DnsRecordChange, type DnsRecordEvidence, type DnsRecordRequest, type DnsRecordType } from '@/modules/hosting/domain/dns-records'
 import { assertNoCloudOperation } from './cloud-operations'
 import { withDomainLock } from './domain-nameservers'
@@ -135,11 +136,9 @@ export async function reviewDnsRecordRequest(actionId: number, decision: unknown
     } })
     if (updated.count !== 1) return invalidReview()
     if (sameOwner) await createInboxEvent({
-      userId: action.domain.userId, kind: 'HOSTING', dedupeKey: `domain:${domainId}:task:${actionId}`,
-      titleFa: applied ? 'اعمال رکورد DNS تأیید شد' : 'درخواست رکورد DNS رد شد',
-      titleEn: applied ? 'DNS record change recorded' : 'DNS record request rejected',
-      bodyFa: `${action.domain.name}${text ? ` · ${text}` : ''}`,
-      href: `/dashboard/domains/${domainId}`, channels: [],
+      userId: action.domain.userId, kind: dnsRecordNotice.kind, dedupeKey: `domain:${domainId}:task:${actionId}`,
+      ...dnsRecordNoticeSource(decision, action.domain.name, text),
+      href: dnsRecordNotice.path + domainId, channels: [],
     }, tx)
     await audit(tx)
     return { id: actionId, status }

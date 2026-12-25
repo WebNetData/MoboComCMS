@@ -23,6 +23,7 @@ import type { ItemType } from '@/modules/content/domain/items'
 import { originalFormSitemapRows } from '@/modules/forms/server/localization-sitemap'
 import { businessSitemapRows } from '@/modules/businesses/server/businesses'
 import { cloudRequestOrigin, publicCloudCanonicalUrls } from '@/modules/site/server/cloud-urls'
+import { publicCommunityTagPaths } from '@/modules/community/server/community'
 
 type SitemapSource = MetadataRoute.Sitemap[number] & { section?: 'page' | 'form' | ItemType | SitemapDirectorySection }
 
@@ -154,6 +155,9 @@ export async function publicSitemapSources() {
       { url: base + '/feed', section: 'section-directory', changeFrequency: 'daily', priority: 0.6 },
       { url: base + '/people', section: 'section-directory', changeFrequency: 'daily', priority: 0.5 },
     )
+    for (const path of await publicCommunityTagPaths()) {
+      entries.push({ url: base + path, section: 'community-tag', changeFrequency: 'weekly', priority: 0.4 })
+    }
   }
   const celebrityTabs = (['cinema', 'music'] as const).filter(id => runtime?.[id]?.enabled && !closed.has(id))
   if (!closed.has('celebrities') && celebrityTabs.length) {

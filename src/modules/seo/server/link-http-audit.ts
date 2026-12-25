@@ -2,6 +2,7 @@ import { DomUtils, parseDocument } from 'htmlparser2'
 import { publicationBodyLinks } from '@/modules/site/server/publication-checklist'
 import { localizedRequest, isTranslationLocale } from '@/modules/content/domain/publication-locales'
 import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
+import { isCommunityTagPath } from '@/modules/community/domain/community'
 import { publicRouteAliases, publicAliasDecision, type loadRoutingState } from '@/modules/site/server/routes'
 import { matchPermalink, permalinkPath } from '@/shared/routing/permalinks'
 import { normalizePersian } from '@/shared/text/persian'
@@ -24,7 +25,7 @@ const taxonomyBases = Object.values(TAXONOMY_INFO).map(row => row.base)
 const cloudEntries = new Set<string>(CLOUD_ENTRIES.map(({ base }) => base))
 
 export function canonicalSeoDocumentPath(path: string, routing: Routing) {
-  if (isCelebrityDirectoryTab(path)) return path
+  if (isCelebrityDirectoryTab(path) || isCommunityTagPath(path)) return path
   const aliases = publicRouteAliases(routing.aliases)
   let current = path
   for (let hop = 0; hop < 6; hop++) {

@@ -66,7 +66,7 @@ export function normalizeImages(input: unknown): string[] {
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!))
 
-const TOKEN = /(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}،؛])|(^|[^\w@])@([a-z0-9_]{3,20})\b|(^|[^\p{L}\p{N}_&#])#([\p{L}\p{N}_]{2,40})/giu
+const TOKEN = /(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}،؛])|(^|[^\w@])@([a-z0-9_]{3,20})\b|(^|[^\p{L}\p{N}_&#])#([\p{L}\p{N}_]{2,40})(?![\p{L}\p{N}_])/giu
 
 /** Plain text → safe HTML: links (nofollow, new tab), @mentions to profiles, #hashtags to the feed, line breaks. */
 export function renderBody(text: string): string {
@@ -81,7 +81,9 @@ export function renderBody(text: string): string {
     } else if (match[3]) {
       html += `${escapeHtml(match[2])}<a href="${toPublicPath(`/u/${match[3].toLowerCase()}`)}" class="cm-mention">@${escapeHtml(match[3])}</a>`
     } else if (match[5]) {
-      html += `${escapeHtml(match[4])}<a href="${toPublicPath(`/feed?tag=${encodeURIComponent(match[5].toLowerCase())}`)}" class="cm-tag">#${escapeHtml(match[5])}</a>`
+      const tag = normalizeTag(match[5])
+      html += tag ? `${escapeHtml(match[4])}<a href="${toPublicPath(communityTagPath(tag))}" class="cm-tag">#${escapeHtml(match[5])}</a>`
+        : escapeHtml(match[0])
     }
     last = index + match[0].length
   }
@@ -94,12 +96,25 @@ export function mentionsIn(text: string): string[] {
 }
 
 export function hashtagsIn(text: string): string[] {
-  return [...new Set([...text.matchAll(/(^|[^\p{L}\p{N}_&#])#([\p{L}\p{N}_]{2,40})/gu)].map((m) => m[2].toLowerCase()))].slice(0, 10)
+  return [...new Set([...text.matchAll(TOKEN)].filter(match => match[5]).map(match => normalizeTag(match[5])).filter(Boolean))]
 }
 
 export function normalizeTag(value: unknown): string {
   const tag = String(value ?? '').trim().replace(/^#/, '').toLowerCase()
   return /^[\p{L}\p{N}_]{2,40}$/u.test(tag) ? tag : ''
+}
+
+export const communityTagPath = (tag: string) => `/feed?tag=${encodeURIComponent(tag)}`
+
+export function isCommunityTagPath(path: string) {
+  const prefix = toPublicPath(communityTagPath(''))
+  if (!path.startsWith(prefix) || path.length > 512) return false
+  try {
+    const tag = normalizeTag(decodeURIComponent(path.slice(prefix.length)))
+    return !!tag && toPublicPath(communityTagPath(tag)) === path
+  } catch {
+    return false
+  }
 }
 
 export const REPORT_REASONS = { SPAM: 'هرزنامه یا تبلیغ', ABUSE: 'توهین یا آزار', INAPPROPRIATE: 'محتوای نامناسب', COPYRIGHT: 'نقض حق نشر', OTHER: 'دلیل دیگر' } as const

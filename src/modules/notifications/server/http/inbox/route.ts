@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
+import { visibleDomainOrderCopy } from '@/modules/notifications/server/domain-order-inbox'
 import { requireUser } from '@/modules/identity/server/access'
 import { err, ok } from '@/platform/http/response'
 import { originIsThisSite } from '@/platform/http/origin-policy'
@@ -49,7 +50,8 @@ export async function GET(req: NextRequest) {
     db.userNotification.count({ where: { ...visible, readAt: null } }),
     category === null ? undefined : db.userNotification.count({ where: { ...scoped, readAt: null } }),
   ])
-  return privateOk({ notifications: notifications.slice(0, 30), nextCursor: notifications.length > 30 ? notifications[29].id : null, unread, categoryUnread })
+  const page = await visibleDomainOrderCopy(user.id, notifications.slice(0, 30))
+  return privateOk({ notifications: page, nextCursor: notifications.length > 30 ? notifications[29].id : null, unread, categoryUnread })
 }
 
 export async function PATCH(req: NextRequest) {

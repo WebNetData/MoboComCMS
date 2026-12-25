@@ -2,6 +2,7 @@ import { Resolver } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
+import { manualNameserverEnglish, manualNameserverNotice } from '@/modules/notifications/domain/cloud-nameserver-notice-copy'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { normalizeNameservers } from '@/modules/hosting/domain/domains'
 import { comparableNameservers, sameNameservers, storedNameservers, type DomainDnsState, type NameserverObservation } from '@/modules/hosting/domain/nameserver-state'
@@ -104,10 +105,10 @@ export async function completeNameserverRequest(
     const text = note.trim().slice(0, 500)
     if (text) await tx.domainAction.create({ data: { domainId, actorId, actor: 'STAFF', kind: 'NOTE', detail: text, finishedAt: now } })
     await createInboxEvent({
-      userId: action.domain.userId, kind: 'HOSTING', dedupeKey: `domain:${domainId}:task:${actionId}`,
-      titleFa: 'تغییر نیم‌سرور ثبت شد', titleEn: 'Nameserver change recorded',
+      userId: action.domain.userId, kind: manualNameserverNotice.kind, dedupeKey: `domain:${domainId}:task:${actionId}`,
+      titleFa: manualNameserverNotice.title, ...manualNameserverEnglish(action.domain.name),
       bodyFa: `کارشناس اعمال نیم‌سرورهای ${action.domain.name} را تأیید کرد.`,
-      href: `/dashboard/domains/${domainId}`, channels: [],
+      href: manualNameserverNotice.path + domainId, channels: [],
     }, tx)
     if (audit) await audit(tx)
     return { id: actionId }

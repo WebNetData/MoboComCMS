@@ -13,6 +13,7 @@ const sourceTypes: Partial<Record<ScheduledMarkupSection, readonly string[]>> = 
   'music-playlist': ['CollectionPage'],
   'studio-reviews': ['CollectionPage'],
   'forum-tag': ['CollectionPage'],
+  'community-tag': ['CollectionPage'],
   'forum-profile': ['ProfilePage'],
   'forum-related': ['CollectionPage'],
   track: ['MusicRecording'],
@@ -58,7 +59,7 @@ export function inspectEditionStructuredData(
   const canonical = new URL(path, origin).href
   const directoryPage = section === 'directory' || section === 'taxonomy' || section === 'forum-category'
     || section === 'franchise' || section === 'media-home' || section === 'section-directory' || section === 'studio-section' || section === 'music-playlist' || section === 'studio-reviews' || section === 'forum-tag' || section === 'forum-related'
-    || section === 'site-index' || section === 'magazine-index' || section === 'membership-index' || section === 'public-service' || section === 'cloud-entry'
+    || section === 'community-tag' || section === 'site-index' || section === 'magazine-index' || section === 'membership-index' || section === 'public-service' || section === 'cloud-entry'
   let invalid = false
   let foundType = false
   let foundReference = false
