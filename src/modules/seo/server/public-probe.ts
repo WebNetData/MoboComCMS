@@ -1,4 +1,4 @@
-import { validEditionAuditPath } from '@/modules/seo/domain/edition-audit'
+import { isCanonicalListingPath, validEditionAuditPath } from '@/modules/seo/domain/edition-audit'
 import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
 import { isCommunityTagPath } from '@/modules/community/domain/community'
 import { PRIVATE_PATHS } from '@/modules/seo/domain/seo'
@@ -15,7 +15,7 @@ export function publicProbePath(path: string) {
   if (path === '/') return true
   // Only the marketing landing is publicly indexable. All Pay subpaths stay excluded.
   if (path === '/pay') return true
-  const [pathname] = isCelebrityDirectoryTab(path) || isCommunityTagPath(path) ? path.split('?') : [path]
+  const [pathname] = isCelebrityDirectoryTab(path) || isCommunityTagPath(path) || isCanonicalListingPath(path) ? path.split('?') : [path]
   if (pathname.length > 512 || !validEditionAuditPath(pathname.replace(/\/$/, ''))) return false
   const decoded = decodeURIComponent(pathname).toLowerCase()
   if (/[?#%]/.test(decoded)) return false

@@ -6,6 +6,7 @@ import type { Metadata } from 'next'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
 import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import ProductsView from '@/modules/catalog/server/pages/products/page'
+import { isCanonicalListingPath } from '@/modules/seo/domain/edition-audit'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,8 +44,16 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function ProductsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
+  const unfiltered = Object.keys(params).length === 0
+  const metadata = unfiltered ? null : await generateMetadata({ searchParams })
+  const canonical = metadata?.openGraph?.url
+  const url = typeof canonical === 'string' ? new URL(canonical) : null
+  const path = url ? url.pathname + url.search : null
+  const indexable = metadata?.robots && typeof metadata.robots === 'object' && metadata.robots.index === true
   return <>
-    {!Object.keys(params).length && await isStoreEnabled() && <CollectionPageMarkup path="/products" name="فروشگاه" />}
+    {unfiltered && await isStoreEnabled() && <CollectionPageMarkup path="/products" name="فروشگاه" />}
+    {indexable && path && isCanonicalListingPath(path, 'store-listing') && typeof metadata?.title === 'string' &&
+      <CollectionPageMarkup path={path} name={metadata.title} description={metadata.description ?? undefined} />}
     <ProductsView searchParams={searchParams} />
   </>
 }

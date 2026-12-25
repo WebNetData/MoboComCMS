@@ -3,12 +3,13 @@ import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebritie
 import { isCommunityTagPath } from '@/modules/community/domain/community'
 import { isRepositoryProductSlug } from '@/modules/repository/domain/repository'
 import { isTranslationLocale, type TranslationLocale } from '@/modules/content/domain/publication-locales'
+import { toPublicPath } from '@/shared/routing/aliases'
 import type { AuditIssue } from './seo'
 
 export const editionAuditSections = ['page', 'form', ...ITEM_TYPES] as const
 export const editionAuditSampleSize = 100
 export type EditionAuditSection = typeof editionAuditSections[number]
-export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'community-tag', 'repository-index', 'repository-package'] as const
+export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'community-tag', 'repository-index', 'repository-package', 'magazine-category', 'store-listing'] as const
 export type SitemapDirectorySection = typeof sitemapDirectorySections[number]
 export const isSitemapDirectorySection = (section: string): section is SitemapDirectorySection =>
   sitemapDirectorySections.some(value => value === section)
@@ -61,6 +62,8 @@ export function editionAuditSectionLabel(section: ScheduledMarkupSection) {
   if (section === 'section-directory') return 'فهرست‌های اصلی بخش‌ها'
   if (section === 'site-index') return 'صفحهٔ اصلی سایت'
   if (section === 'magazine-index') return 'صفحهٔ اصلی مجله'
+  if (section === 'magazine-category') return 'دسته‌های مجله'
+  if (section === 'store-listing') return 'فهرست‌های دسته‌بندی‌شدهٔ فروشگاه'
   if (section === 'membership-index') return 'صفحهٔ عضویت ویژه'
   if (section === 'cloud-entry') return 'ورودی‌های عمومی ابر'
   if (section === 'public-service') return 'صفحه‌های معرفی خدمات'
@@ -107,7 +110,26 @@ export function validEditionAuditPath(path: string) {
 }
 
 /** Query-bearing canonical directories must use their exact public route. */
+export function isCanonicalListingPath(path: string, section?: 'magazine-category' | 'store-listing') {
+  const [pathname, query, ...extra] = path.split('?')
+  if (!query || extra.length) return false
+  const magazine = section !== 'store-listing' && pathname === toPublicPath('/blog')
+  const store = section !== 'magazine-category' && pathname === toPublicPath('/products')
+  if (!magazine && !store) return false
+  if (store && ['kind=VIRTUAL', 'kind=PHYSICAL', 'files=1'].includes(query)) return true
+  const [param, page, ...remaining] = query.split('&')
+  const canonicalPage = (value: string) => /^page=[1-9]\d{0,9}$/.test(value) && Number(value.slice(5)) <= 2_147_483_647
+  if (magazine && page === undefined && canonicalPage(param)) return true
+  if (remaining.length || (page !== undefined && (!magazine || !canonicalPage(page) || page === 'page=1'))) return false
+  if (!param.startsWith('category=') || param.length > 720) return false
+  try {
+    const slug = decodeURIComponent(param.slice('category='.length))
+    return slug.length <= 200 && !!slug.trim() && !/[\x00-\x1f\x7f]/.test(slug) && param === `category=${encodeURIComponent(slug)}`
+  } catch { return false }
+}
+
 export function validMarkupPath(path: string, section: ScheduledMarkupSection) {
+  if (section === 'magazine-category' || section === 'store-listing') return isCanonicalListingPath(path, section)
   if (section === 'community-tag') return isCommunityTagPath(path)
   if (section === 'repository-index') return path === '/repository'
   if (section === 'repository-package') return path.startsWith('/repository/') && isRepositoryProductSlug(path.slice('/repository/'.length))

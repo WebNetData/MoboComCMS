@@ -1900,6 +1900,7 @@ async function main() {
 
   const { runScheduledMarkup, latestScheduledMarkup } = load('src/modules/seo/server/scheduled-markup.ts')
   const fixtures = []
+  const { isCanonicalListingPath } = load('src/modules/seo/domain/edition-audit.ts')
   const originalFetch = global.fetch
   const appOrigin = process.env.INTERNAL_APP_ORIGIN
   try {
@@ -1912,7 +1913,7 @@ async function main() {
       assert.equal(init.credentials, 'omit')
       assert.equal(init.redirect, 'manual')
       assert.equal(init.headers.cookie, undefined)
-      assert.ok(!url.pathname.includes('/admin') && (!url.search || [cinemaTab, musicTab].includes(url.pathname + url.search)))
+      assert.ok(!url.pathname.includes('/admin') && (!url.search || [cinemaTab, musicTab].includes(url.pathname + url.search) || isCanonicalListingPath(url.pathname + url.search)))
       fixtures.push(url.pathname + url.search)
       return new Response('<html><head></head><body>synthetic only</body></html>', { headers: { 'Content-Type': 'text/html' } })
     }
@@ -1931,6 +1932,10 @@ async function main() {
     assert.deepEqual(markupSummary.scheduledMarkup, reports[0])
     assert.equal(reports[0].translatedLocale, 'en')
     assert.ok(reports[0].rows.some(row => row.path === enFirst))
+    const paired = '/p/' + source.slug
+    assert.equal(fixtures.filter(path => path === paired).length, 1)
+    // Both hreflang values and x-default are missing from the synthetic original HTML.
+    assert.ok(reports[0].rows.find(row => row.path === paired && row.section === 'page')?.issues >= 5)
     const firstHistory = markupSummary.scheduledMarkupHistory
     assert.ok(firstHistory.en.rows.some(row => row.path === enFirst))
     assert.ok(firstHistory.fa.rows.some(row => row.path === '/' && row.section === 'site-index'))
@@ -1949,6 +1954,7 @@ async function main() {
     const nextEn = await tick(14)
     assert.equal(nextEn.translatedLocale, 'en')
     assert.ok(nextEn.rows.some(row => row.path === enSecond))
+    assert.ok(nextEn.rows.find(row => row.path === '/p/' + linked.slug && row.section === 'page')?.issues >= 5)
     assert.ok(!nextEn.rows.some(row => row.path === enFirst))
     const languageSummary = await adminSeo.GET(new NextRequest('https://site.invalid/api/admin/seo'))
     const history = (await languageSummary.json()).scheduledMarkupHistory
@@ -2427,10 +2433,17 @@ async function main() {
       assert.equal(privateMemberGraph.invalidLinkPath, true)
       assert.equal((await runSeoLinkAudit(new URLSearchParams({ lang: 'ar', kind: 'membership-index' }))).inspected, 0)
     } finally { global.fetch = markupFetch }
-    assert.equal(english.samples.find(row => row.section === 'public-service')?.path, '/pay')
+    const servicePaths = [english.samples.find(row => row.section === 'public-service')?.path]
+    let serviceProgress = english.progress
+    for (let step = 1; step < 5; step++) {
+      const next = await scheduledEditionSamples(null, serviceProgress)
+      serviceProgress = next.progress
+      servicePaths.push(next.samples.find(row => row.section === 'public-service')?.path)
+    }
+    assert.deepEqual(servicePaths, ['/advertise', '/copyright', '/newsletter', '/pay', '/prompts'])
     assert.deepEqual(english.samples.filter(row => row.section === 'membership-index').map(row => row.path), ['/vip', '/en/vip'])
     const arabicIndexes = await scheduledEditionSamples('en', english.progress)
-    assert.equal(arabicIndexes.samples.find(row => row.section === 'public-service')?.path, '/prompts')
+    assert.equal(arabicIndexes.samples.find(row => row.section === 'public-service')?.path, '/copyright')
     assert.deepEqual(arabicIndexes.samples.filter(row => row.section === 'magazine-index').map(row => row.path), ['/blog'])
     assert.deepEqual(arabicIndexes.samples.filter(row => row.section === 'membership-index').map(row => row.path), ['/vip'])
     const report = await tick(indexTick)
@@ -2441,9 +2454,29 @@ async function main() {
     disabledModules.add('mobocom-pay')
     const disabledMembership = await scheduledEditionSamples(null, initialProgress)
     assert.ok(disabledMembership.samples.every(row => row.section !== 'membership-index'))
-    assert.equal(disabledMembership.samples.find(row => row.section === 'public-service')?.path, '/prompts')
+    const { sources } = await load('src/modules/site/server/pages/sitemap.ts').publicSitemapSources()
+    assert.ok(!sources.some(row => row.section === 'public-service' && new URL(row.url).pathname === '/pay'))
     disabledModules.delete('mobocom-pay')
     membershipIndexEnabled = undefined
+    const archiveCategory = await prisma.postCategory.create({ data: {
+      slug: seed + '-magazine-pages', name: 'Magazine pagination fixture',
+    } })
+    try {
+      await prisma.post.createMany({ data: Array.from({ length: 50 }, (_, index) => ({
+        ...live, slug: archiveCategory.slug + '-' + index, content: 'Public archive fixture',
+        title: 'Magazine pagination fixture', categoryId: archiveCategory.id, access: 'PUBLIC',
+      })) })
+      const start = '/blog?category=' + archiveCategory.slug
+      const first = await scheduledEditionSamples(null, { ...initialProgress, originals: { 'magazine-category': start } })
+      assert.equal(first.samples.find(row => row.section === 'magazine-category')?.path, start + '&page=2')
+      assert.equal(first.progress.originals['magazine-category'], start + '&page=2')
+      await prisma.post.deleteMany({ where: { categoryId: archiveCategory.id } })
+      const shrunk = await scheduledEditionSamples(null, first.progress)
+      assert.notEqual(shrunk.samples.find(row => row.section === 'magazine-category')?.path, start + '&page=3')
+    } finally {
+      await prisma.post.deleteMany({ where: { categoryId: archiveCategory.id } })
+      await prisma.postCategory.delete({ where: { id: archiveCategory.id } })
+    }
     console.log('SEO magazine and services: live language index, draft exclusion, reciprocal alternate expectations and rotation passed')
 
     const cloudHost = 'cloud.seo-fixture.invalid'

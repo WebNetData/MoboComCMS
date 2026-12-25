@@ -3,7 +3,7 @@ import { publicationBodyLinks } from '@/modules/site/server/publication-checklis
 import { localizedRequest, isTranslationLocale } from '@/modules/content/domain/publication-locales'
 import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebrities'
 import { isCommunityTagPath } from '@/modules/community/domain/community'
-import { validMarkupPath } from '@/modules/seo/domain/edition-audit'
+import { isCanonicalListingPath, validMarkupPath } from '@/modules/seo/domain/edition-audit'
 import { publicRouteAliases, publicAliasDecision, type loadRoutingState } from '@/modules/site/server/routes'
 import { matchPermalink, permalinkPath } from '@/shared/routing/permalinks'
 import { normalizePersian } from '@/shared/text/persian'
@@ -21,12 +21,12 @@ type FindingCode = 'http-missing' | 'http-private' | 'http-unavailable' | 'http-
 type Probe = { code?: FindingCode; trail: string[]; status?: number }
 const batchSize = 12
 const redirectCodes = new Set([301, 302, 303, 307, 308])
-const extraDocument = /^\/(?:forms\/[^/]+|forum\/(?:t|c|g)\/[^/]+|cinema\/(?:calendar|browse|people(?:\/[1-9]\d*)?)|celebrities(?:\/[^/]+)?|studios(?:\/[1-9]\d*)?|collections(?:\/[1-9]\d*)?|cloud\/plans\/[^/]+|games\/(?:calendar|browse|top|franchises|franchise\/[^/]+)|music\/(?:language|albums|artists|browse|playlists|playlist\/[^/]+)|software\/(?:browse|releases)|prompts\/library)$/
+const extraDocument = /^\/(?:advertise|copyright|newsletter|forms\/[^/]+|forum\/(?:t|c|g)\/[^/]+|cinema\/(?:calendar|browse|people(?:\/[1-9]\d*)?)|celebrities(?:\/[^/]+)?|studios(?:\/[1-9]\d*)?|collections(?:\/[1-9]\d*)?|cloud\/plans\/[^/]+|games\/(?:calendar|browse|top|franchises|franchise\/[^/]+)|music\/(?:language|albums|artists|browse|playlists|playlist\/[^/]+)|software\/(?:browse|releases)|prompts\/library)$/
 const taxonomyBases = Object.values(TAXONOMY_INFO).map(row => row.base)
 const cloudEntries = new Set<string>(CLOUD_ENTRIES.map(({ base }) => base))
 
 export function canonicalSeoDocumentPath(path: string, routing: Routing) {
-  if (isCelebrityDirectoryTab(path) || isCommunityTagPath(path)) return path
+  if (isCelebrityDirectoryTab(path) || isCommunityTagPath(path) || isCanonicalListingPath(path)) return path
   const aliases = publicRouteAliases(routing.aliases)
   let current = path
   for (let hop = 0; hop < 6; hop++) {

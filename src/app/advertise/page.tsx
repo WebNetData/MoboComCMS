@@ -1,12 +1,19 @@
-import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { moduleGuard } from '@/extensions/server/modules'
 import { AdvertisePage } from '@/components/promo/AdvertiserPortal'
+import WebPageMarkup from '@/components/site/WebPageMarkup'
+import { pageMeta } from '@/modules/site/server/seo'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'تبلیغات در سایت', description: 'بستهٔ تبلیغاتی بخرید و بنر خود را در جایگاه‌های سایت نمایش دهید.' }
+const path = '/advertise'
+const title = 'تبلیغات در سایت'
+const description = 'بستهٔ تبلیغاتی بخرید و بنر خود را در جایگاه‌های سایت نمایش دهید.'
+
+export function generateMetadata() {
+  return pageMeta({ title, description, path, locale: 'fa' })
+}
 
 export default async function Advertise() {
   if (await moduleGuard('ads')) notFound()
-  return <AdvertisePage />
+  return <><WebPageMarkup path={path} name={title} description={description} /><AdvertisePage /></>
 }

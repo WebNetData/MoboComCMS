@@ -398,6 +398,13 @@ async function main() {
   state.accountOnDemand = false
   const hetznerCpuNotices = () => db.userNotification.count({ where: { userId: owner.id, dedupeKey: { startsWith: `hosting:resource-cpu:${hetzner.id}:` } } })
   await db.hostingResourceSample.deleteMany({ where: { serviceId: hetzner.id } })
+  state.hetznerCpu = 89.96
+  await trafficDue({ lastHighCpuAt: earlier() })
+  await sampleHostingResources()
+  assert.equal((await trafficMonitor()).lastHighCpuAt, null, 'Rounding the chart must not make a reading reach the alert threshold')
+  assert.equal(await hetznerCpuNotices(), 0)
+  assert.deepEqual((await history(hetzner)).samples.map(row => row.metrics), [{ receivedBytes: 0, cpuPercent: 90 }])
+  await db.hostingResourceSample.deleteMany({ where: { serviceId: hetzner.id } })
   state.hetznerCpu = 90
   await trafficDue({ lastHighCpuAt: null })
   await sampleHostingResources()

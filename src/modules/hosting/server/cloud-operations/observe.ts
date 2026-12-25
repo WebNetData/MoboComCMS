@@ -189,7 +189,10 @@ export async function observeResource(
             .join(',')
     }
   }
-  const capacityPercent = member?.metricsOnly ? result.reading.capacityPercent : undefined
+  // Alerts use the measured percentage. Chart values are rounded by cleanResourceMetrics.
+  const capacityPercent = member?.metricsOnly
+    ? { ...result.reading.capacityPercent, cpu: result.reading.metrics?.cpuPercent }
+    : undefined
   const traffic = result.reading.includedTraffic
   const observedAt = new Date().toISOString()
   const accountTraffic = provider.driver === 'CPANEL' && result.reading.accountTraffic?.period === observedAt.slice(0, 7)

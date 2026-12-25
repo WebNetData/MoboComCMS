@@ -108,11 +108,10 @@ async function sampleDueService(monitor: DueMonitor, now: Date) {
       : undefined
     const baseline = network && await priorProxmoxSample(serviceId, scope, observedAt, tx)
     const interval = baseline && network && proxmoxNetworkInterval(baseline, network, trafficAlertPercent)
-    const percents = { cpu: sample.metrics.cpuPercent, ...sample.capacityPercent }
     const highAt: Record<keyof typeof alertColumns, Date | null> = { ...clearedAlerts }
     for (const { field, key } of resources) {
       const supported = current.trafficPeriod === 'uptime' || (current.trafficPeriod === 'billing' && key === 'cpu') || (current.trafficPeriod === 'calendar' && key === 'disk')
-      const percent = percents[key]
+      const percent = sample.capacityPercent?.[key]
       if (supported && typeof percent === 'number' && percent >= resourceNoticeThreshold && percent <= 100) highAt[field] = observedAt
     }
     const traffic = sample.includedTraffic
