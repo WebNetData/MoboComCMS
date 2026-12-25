@@ -1,14 +1,16 @@
-import type { Metadata } from 'next'
 import { requireModule } from '@/extensions/server/modules'
 import MediaShell from '@/components/media/MediaShell'
 import { CopyrightReportForm, CopyrightStatusLookup } from '@/components/engage/CopyrightForms'
-import { toPublicPath } from '@/platform/routing/aliases'
+import WebPageMarkup from '@/components/site/WebPageMarkup'
+import { pageMeta } from '@/modules/site/server/seo'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = {
-  title: 'گزارش نقض حق نشر',
-  description: 'اگر محتوایی در موبوکام حق نشر شما را نقض می‌کند، از این فرم گزارش دهید تا بررسی و حذف شود.',
-  alternates: { canonical: toPublicPath('/copyright') },
+const path = '/copyright'
+const title = 'گزارش نقض حق نشر'
+const description = 'اگر محتوایی در موبوکام حق نشر شما را نقض می‌کند، از این فرم گزارش دهید تا بررسی و حذف شود.'
+
+export function generateMetadata() {
+  return pageMeta({ title, description, path, locale: 'fa' })
 }
 
 export default async function CopyrightPage({ searchParams }: { searchParams: Promise<{ url?: string }> }) {
@@ -17,6 +19,7 @@ export default async function CopyrightPage({ searchParams }: { searchParams: Pr
   const prefill = typeof url === 'string' && /^https?:\/\//.test(url) ? url.slice(0, 500) : ''
   return (
     <MediaShell section="copyright">
+      <WebPageMarkup path={path} name={title} description={description} />
       <div className="container cr-page">
         <header className="sr-head">
           <h1>گزارش نقض حق نشر</h1>

@@ -21,6 +21,7 @@ import { publicPlaylistSitemapRows, publicSoftwareReleaseSitemapRows } from '@/m
 import { publicStudioReviewSitemapRows } from '@/modules/studios/server/reviews'
 import { publicForumProfileSeoRows, publicForumTagSitemapRows } from '@/modules/forum/server/seo-sources'
 import { publicEntityArchiveRows } from '@/modules/forum/server/related'
+import { publicJournalPagination } from '@/modules/journal/server/seo'
 
 const pageSize = 50
 const cursorCatalogSections = ['software', 'game', 'studio', 'title', 'album', 'track', 'thread', 'prompt'] as const
@@ -182,6 +183,19 @@ function nextEditionId(locale: TranslationLocale, section: EditionAuditSection, 
   return nextCatalogSitemapId(locale, section, after)
 }
 
+async function nextMagazineListingPath(paths: string[], previous: string | undefined) {
+  if (!previous) return paths[0]
+  const url = new URL(previous, 'https://routes.invalid')
+  const category = url.searchParams.get('category')
+  const root = category ? url.pathname + '?category=' + encodeURIComponent(category) : url.pathname + '?page=1'
+  if (paths.includes(root)) {
+    const page = Number(url.searchParams.get('page') ?? '1')
+    const { pages } = await publicJournalPagination(category ?? '', String(page))
+    if (page < pages) return category ? root + '&page=' + (page + 1) : url.pathname + '?page=' + (page + 1)
+  }
+  return paths.find(path => path > root) ?? paths[0]
+}
+
 export async function scheduledEditionSamples(previousLocale: TranslationLocale | null, progress: ScheduledEditionProgress) {
   const [{ publicOrigin, bySection, nativeDirectories }, { codes }] = await Promise.all([originalMarkupPaths(), siteEditions()])
   const previousIndex = previousLocale ? codes.indexOf(previousLocale) : -1
@@ -214,7 +228,9 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
     }
     const paths = [...entries].sort()
     const last = originals[section]
-    const path = (last && paths.find(value => value > last)) || paths[0]
+    const path = section === 'magazine-category'
+      ? await nextMagazineListingPath(paths, last)
+      : (last && paths.find(value => value > last)) || paths[0]
     originals[section] = path
     samples.push({ section, path, title: '', alternatePaths: null })
   }
@@ -293,6 +309,7 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
   }
   if (locale) {
     const visited = { ...translations[locale] }
+    const originalSampleIndexes = new Map(samples.map((sample, index) => [sample.path, index]))
     const variants = await Promise.all(editionAuditSections.map(async section => {
       const after = visited[section] ?? 0
       const next = await nextEditionId(locale, section, after) ?? (after > 0 ? await nextEditionId(locale, section, 0) : null)
@@ -303,7 +320,16 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
     for (const { section, next, sample } of variants) {
       if (next === null) delete visited[section]
       else visited[section] = next
-      if (sample) samples.push(sample)
+      if (sample?.alternatePaths) {
+        const path = sample.alternatePaths.fa
+        const original = { ...sample, path }
+        const index = originalSampleIndexes.get(path)
+        if (index === undefined) {
+          originalSampleIndexes.set(path, samples.length)
+          samples.push(original)
+        } else samples[index] = original
+        samples.push(sample)
+      }
     }
     translations[locale] = visited
   }

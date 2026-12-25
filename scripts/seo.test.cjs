@@ -11,6 +11,28 @@ function load(relative) {
   return mod.exports
 }
 const seo = load('src/modules/seo/domain/seo.ts')
+test('only canonical category and storefront landing queries are eligible for public SEO probes', () => {
+  const read = require('./connected-source-loader.cjs')()
+  const { validMarkupPath } = read('src/modules/seo/domain/edition-audit.ts')
+  const { publicProbePath } = read('src/modules/seo/server/public-probe.ts')
+  for (const [path, section] of [
+    ['/blog?category=' + encodeURIComponent('خبر'), 'magazine-category'],
+    ['/blog?page=1', 'magazine-category'],
+    ['/blog?category=audio&page=2', 'magazine-category'],
+    ['/products?category=audio', 'store-listing'],
+    ['/products?kind=VIRTUAL', 'store-listing'],
+    ['/products?kind=PHYSICAL', 'store-listing'],
+    ['/products?files=1', 'store-listing'],
+  ]) {
+    assert.equal(validMarkupPath(path, section), true, path)
+    assert.equal(publicProbePath(path), true, path)
+  }
+  for (const path of ['/pay?category=audio', '/admin?files=1', '/products?category=audio&page=2', '/blog?category=%0A',
+    '/blog?category=one&category=two', '/blog?category=audio&page=1', '/blog?page=0', '/blog?page=2&',
+    '/blog?kind=VIRTUAL', '/products?q=audio', '/products?files=1#item']) {
+    assert.equal(publicProbePath(path), false, path)
+  }
+})
 test('server 404 analytics uses the original public document path and HTTP status', () => {
   const { channel } = require('node:diagnostics_channel')
   const recorded = []

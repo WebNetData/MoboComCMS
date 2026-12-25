@@ -40,6 +40,7 @@ export async function publicSitemapSources() {
     { url: `${base}/plans`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
     ...(settings?.storeEnabled === 'true' ? [{ url: `${base}/products`, section: 'section-directory' as const, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.8 }] : []),
     { url: `${base}/blog`, section: 'magazine-index', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${base}/blog?page=1`, section: 'magazine-category', changeFrequency: 'weekly', priority: 0.4 },
     { url: `${base}/vip`, section: 'membership-index', lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/forum`, section: 'section-directory', lastModified: now, changeFrequency: 'hourly', priority: 0.7 },
     ...['/forum/activity', '/forum/badges', '/forum/categories', '/forum/clubs', '/forum/g', '/forum/leaderboard', '/forum/latest', '/forum/solved', '/forum/staff', '/forum/top', '/forum/unanswered', '/forum/users'].map(path => ({
@@ -69,7 +70,7 @@ export async function publicSitemapSources() {
     for (const p of pages) entries.push({ url: `${base}/p/${p.slug}`, section: 'page', lastModified: p.updatedAt, changeFrequency: 'monthly', priority: 0.6 })
     for (const p of posts) entries.push({ url: `${base}/blog/${p.slug}`, section: 'post', lastModified: p.updatedAt, changeFrequency: 'weekly', priority: 0.7 })
     if (settings?.storeEnabled === 'true') for (const p of products) entries.push({ url: `${base}/products/${p.slug}`, section: 'product', lastModified: p.updatedAt, changeFrequency: 'weekly', priority: 0.6 })
-    for (const c of postCats) entries.push({ url: `${base}/blog?category=${c.slug}`, changeFrequency: 'weekly', priority: 0.4 })
+    for (const c of postCats) entries.push({ url: `${base}/blog?category=${encodeURIComponent(c.slug)}`, section: 'magazine-category', changeFrequency: 'weekly', priority: 0.4 })
     for (const page of await listPublishedSections()) {
       const { slug } = page.placement
       entries.push({
@@ -77,7 +78,10 @@ export async function publicSitemapSources() {
         lastModified: new Date(page.updatedAt || now), changeFrequency: 'daily', priority: 0.7,
       })
     }
-    if (settings?.storeEnabled === 'true') for (const c of productCats) entries.push({ url: `${base}/products?category=${c.slug}`, changeFrequency: 'weekly', priority: 0.4 })
+    if (settings?.storeEnabled === 'true') {
+      const filters = [...productCats.map(c => `category=${encodeURIComponent(c.slug)}`), 'kind=VIRTUAL', 'kind=PHYSICAL', 'files=1']
+      for (const query of filters) entries.push({ url: `${base}/products?${query}`, section: 'store-listing', changeFrequency: 'weekly', priority: 0.4 })
+    }
   } catch {
     // a sitemap must never fail the build/deploy — static routes are enough
   }
@@ -159,6 +163,12 @@ export async function publicSitemapSources() {
   // A section in maintenance leaves the sitemap too: its pages answer 503 until it is opened again.
   const maintenance = await loadMaintenance().catch(() => null), bases = maintenanceBases()
   const closed = await closedSectionPlugins()
+  entries.push({ url: base + '/newsletter', section: 'public-service', changeFrequency: 'monthly', priority: 0.4 })
+  for (const [module, path] of [['ads', '/advertise'], ['copyright', '/copyright']] as const) {
+    if (runtime?.[module]?.enabled && !closed.has(module)) {
+      entries.push({ url: base + path, section: 'public-service', changeFrequency: 'monthly', priority: 0.4 })
+    }
+  }
   if (runtime?.community?.enabled && !closed.has('community')) {
     entries.push(
       { url: base + '/feed', section: 'section-directory', changeFrequency: 'daily', priority: 0.6 },

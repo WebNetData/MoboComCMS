@@ -4,7 +4,7 @@ import { isCelebrityDirectoryTab } from '@/modules/celebrities/domain/celebritie
 import { isCommunityTagPath } from '@/modules/community/domain/community'
 import { siteEditions } from '@/modules/content/server/translations/editions'
 import { readLocalizedPublication } from '@/modules/content/server/translations/public'
-import { localizedLinkSections, nativeLinkSections } from '@/modules/seo/domain/edition-audit'
+import { isCanonicalListingPath, localizedLinkSections, nativeLinkSections } from '@/modules/seo/domain/edition-audit'
 import { cloudEntryCanonicalTargets } from '@/modules/site/server/cloud-urls'
 import { loadRoutingState, publicAliasDecision } from '@/modules/site/server/routes'
 import { toPublicPath } from '@/platform/routing/aliases'
@@ -24,9 +24,10 @@ function readCursor(value: string | null) {
 function documentPath(url: URL, routing: Routing, studioPaths: ReadonlySet<string>) {
   const clean = url.pathname.replace(/\/$/, '') || '/'
   if (!safeDocument(clean, routing, studioPaths)) return null
-  if ((clean === '/celebrities' || clean === '/feed' || clean === toPublicPath('/feed')) && url.search) {
+  if (url.search) {
     const path = url.pathname + url.search
-    return isCelebrityDirectoryTab(path) || isCommunityTagPath(path) ? path : null
+    if (isCelebrityDirectoryTab(path) || isCommunityTagPath(path) || isCanonicalListingPath(path)) return path
+    if (clean === '/celebrities' || clean === '/feed' || clean === toPublicPath('/feed')) return null
   }
   return clean.split('/').map(segment => encodeURIComponent(decodeURIComponent(segment))).join('/')
 }
@@ -58,7 +59,9 @@ export async function runSeoLinkStructure(filters: URLSearchParams, signal?: Abo
   const origin = new URL(base)
   const url = input.length <= 512 && documentUrl(input, '/', origin)
   const path = url ? url.pathname + url.search : ''
-  const requested = url && !url.hash && (!url.search || isCelebrityDirectoryTab(path) || isCommunityTagPath(path)) && documentPath(url, routing, studioPaths)
+  const requested = url && !url.hash
+    && (!url.search || isCelebrityDirectoryTab(path) || isCommunityTagPath(path) || isCanonicalListingPath(path))
+    && documentPath(url, routing, studioPaths)
   if (!requested || !input.startsWith('/') || input.startsWith('//')) return { linkLocales, invalidLinkPath: true }
 
   const selected = await selectedPaths(requested, routing)

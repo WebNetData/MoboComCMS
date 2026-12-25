@@ -19,9 +19,13 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return withSectionSeo('journal', { title: 'مجله', description: 'تازه‌ترین مقاله‌ها، اخبار، آموزش‌ها و نقدها', alternates: { canonical: toPublicPath('/blog'), languages: publicationAlternates(toPublicPath('/blog'), await publishedIndexes(true)) } })
 }
 export default async function BlogRoute({ searchParams }: { searchParams: Promise<{ category?: string; q?: string; page?: string }> }) {
-  const { category, q, page } = await searchParams
+  const params = await searchParams
+  const { category, q, page } = params
+  const listing = await journalListingMetadata(params)
   return <>
     {!category && !q && !page && <CollectionPageMarkup path="/blog" name="مجلهٔ موبوکام" />}
+    {listing && !listing.robots && typeof listing.alternates?.canonical === 'string' && typeof listing.title === 'string' &&
+      <CollectionPageMarkup path={listing.alternates.canonical} name={listing.title} description={listing.description ?? undefined} />}
     <EditionLinks links={await publishedIndexes(true)} />
     <BlogView searchParams={searchParams} />
   </>
