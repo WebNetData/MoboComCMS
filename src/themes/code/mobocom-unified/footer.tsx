@@ -45,7 +45,7 @@ export default function Footer({ navPages }: ThemeFooterProps) {
         <div className="m9-footer-columns">
           <section className="m9-footer-brand">
             <Brand footer />
-            <p>{intro[locale] || intro.fa}</p>
+            <p>{intro[menuLocale] || intro[locale] || intro.fa}</p>
             {(socials.length > 0 || contact?.email) && <div className="m9-socials">
               {socials.map(link => <a key={link.href} href={link.href} aria-label={link.label}><ThemeIcon name={link.icon} size={17} /></a>)}
               {contact?.email && <a href={`mailto:${contact.email}`} aria-label={fa ? 'ایمیل' : 'Email'}><ThemeIcon name="mail" size={17} /></a>}

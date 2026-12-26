@@ -55,10 +55,11 @@ export function publicAiConfig(config: AiConfig) {
 export interface AiResult { text: string; model: string; provider: string; usage?: AiUsage; observationId?: string }
 
 /** Public feature availability follows its own API binding, never an Admin grant. */
-export async function publicAiReady(purpose: 'support' | 'prompts') {
+export async function publicAiReady(purpose: 'support' | 'prompts' | 'translation') {
   const route = resolveAiRoute(await readAiRoutes(), purpose)
   if (route.source === 'personal') return false
   const config = route.source === 'api' && route.config ? route.config : await getAiConfig()
+  if (purpose === 'translation' && config.provider === 'economy') return false
   const pooled = await credentialPoolReady(config)
   return config.provider === 'economy' ? (await import('./economy')).economyReady() : pooled === null ? keylessAi(config.provider) || !!config.apiKey : pooled
 }
@@ -85,6 +86,21 @@ export async function generate(prompt: Prompt, config?: AiConfig, purpose?: AiPu
  * purpose's cache time is answered from the cache without a provider call (ai/server/usage).
  */
 export async function generateApi(prompt: Prompt, settings: AiConfig, options: { support?: boolean; signal?: AbortSignal; purpose?: AiPurpose } = {}): Promise<AiResult> {
+  // Never send a translation to a default or explicitly configured paid API.
+  if (options.purpose === 'translation' && settings.provider !== 'economy')
+    throw new AiError('برای ترجمه فقط منابع رایگان مجازند.', 409)
+  return generateWithPolicy(prompt, settings, options)
+}
+
+/** Only the authorized background publisher may use the site's translation API. */
+export async function configuredTranslation(prompt: Prompt, signal: AbortSignal) {
+  const route = resolveAiRoute(await readAiRoutes(), 'translation')
+  const config = route.source === 'api' && route.config ? route.config : await getAiConfig()
+  if (route.source === 'personal' || config.provider === 'economy') throw new AiError('سرویس جایگزین ترجمه آماده نیست.', 503)
+  return generateWithPolicy(prompt, config, { purpose: 'translation', signal })
+}
+
+async function generateWithPolicy(prompt: Prompt, settings: AiConfig, options: { support?: boolean; signal?: AbortSignal; purpose?: AiPurpose }): Promise<AiResult> {
   // Cache is optional. Admission reads the authoritative ceiling on every paid request.
   const policy = await bounded(usagePolicy(), options.signal)
   const cache = await cachedAnswer(options.purpose, { purpose: options.purpose || '', provider: settings.provider, model: effectiveModel(settings), baseUrl: effectiveBaseUrl(settings), system: prompt.system, user: prompt.user, maxTokens: prompt.maxTokens, json: prompt.json }, policy, options.signal)

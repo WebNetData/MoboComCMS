@@ -6,7 +6,7 @@ import { applyFormCopy, formCopySource, formTranslationPrefix, localizedFormPath
 import { CONTENT_TYPES, FormsError, parseForm, publicForm, validationSource, type FormConfirmation, type FormDefinition } from '@/modules/forms/domain/forms'
 import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 import { confirmationTemplateMatches, formMergeTags } from '../domain/advanced'
-import { validationKey, validationMessages } from '../domain/validation-copy'
+import { validationKey, validationMessages, validationTemplateMatches } from '../domain/validation-copy'
 import { assertFormsAvailable } from './availability'
 
 type Snapshot = { source: string; values: FormCopy; publishedAt?: string; basis?: Record<string, string>; sourceVersion?: string }
@@ -49,6 +49,36 @@ export function formTranslationSnapshot(scope: Pick<ReturnType<typeof formTransl
 
 export function currentFormTranslationSnapshot(snapshot: Snapshot, scope: Pick<ReturnType<typeof formTranslationSource>, 'hash' | 'source'>) {
   return snapshot.source === scope.hash && (snapshot.sourceVersion === undefined || snapshot.sourceVersion === scope.source)
+}
+
+export function formDraftValues(input: unknown, entries: CopyEntry[]): FormCopy {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new FormsError('متن ترجمه معتبر نیست', 422)
+  const indexed = new Map(entries.map(entry => [entry.key, entry]))
+  const result: FormCopy = {}
+  for (const [key, value] of Object.entries(input)) {
+    const entry = indexed.get(key)
+    if (!entry || typeof value !== 'string' || value.length > entry.limit || /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(value)) {
+      throw new FormsError('یکی از متن‌های ترجمه معتبر نیست', 422)
+    }
+    const text = value.trim()
+    if (!text) continue
+    const valid = entry.validation ? validationTemplateMatches(entry.source, text)
+      : !(entry.manualOnly || key === 'success') || confirmationTemplateMatches(entry.source, text)
+    if (!valid) {
+      throw new FormsError('برچسب‌های جایگزینی پیام فرم را در ترجمه حفظ کنید.', 422)
+    }
+    result[key] = text
+  }
+  return result
+}
+
+export function formPublicationSnapshot(scope: ReturnType<typeof formTranslationSource> & { form: FormDefinition }, draft: Snapshot | null) {
+  if (!scope.form.published || !draft || !currentFormTranslationSnapshot(draft, scope) ||
+      scope.entries.some(entry => !draft.values[entry.key])) {
+    throw new FormsError('فرم اصلی را منتشر و ترجمهٔ کامل را ذخیره کنید', 422)
+  }
+  const liveCopy = Object.fromEntries(scope.entries.map(entry => [entry.key, draft.values[entry.key]]))
+  return { ...formTranslationSnapshot(scope, formDraftValues(liveCopy, scope.entries)), publishedAt: new Date().toISOString() }
 }
 
 export function reusableFormTranslation(scope: ReturnType<typeof formTranslationSource>, snapshot: Snapshot | null): FormCopy {

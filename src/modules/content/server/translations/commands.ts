@@ -1,4 +1,5 @@
 import type { ContentTranslation, Prisma } from '@prisma/client'
+import { isModuleEnabled } from '@/extensions/server/modules'
 import { recordRevision } from '@/modules/content/server/revisions'
 import { validateDocumentRelations, prepareDocument } from '@/modules/editor/server/document-validation'
 import { documentPermission } from '@/modules/editor/server/documents'
@@ -11,7 +12,7 @@ import { normalizePersian } from '@/shared/text/persian'
 import { publicationBodyText } from './search-text'
 import { translationSlug, type TranslationKind, type TranslationLocale } from '../../domain/publication-locales'
 import { generationSourceDigest, readTranslationSource, reviewedSourceDigest, translationBaselineStamp, translationOwnerEnabled, translationSourceIsPublic } from './source'
-import { backgroundTranslationActor, backgroundTranslationLocales } from './background-authority'
+import { backgroundPublicationEnabled, backgroundTranslationActor, backgroundTranslationLocales } from './background-authority'
 import { readTranslationBaseline, serializeTranslationBaseline, translationSourceState, type TranslationBaseline, type TranslationSourceState } from './translation-baseline'
 import { translationText, type TranslationSection } from '../../domain/translation-text'
 import type { OwnsTranslationClaim } from './generation-claims'
@@ -73,7 +74,7 @@ export function changed() {
   return new TranslationError('این ترجمه تغییر کرده است. آخرین نسخه را بارگیری کنید.', 409, 'CHANGED')
 }
 
-type TranslationWriter = { req: NextRequest } | { backgroundActorId: number }
+type TranslationWriter = { req: NextRequest } | { backgroundActorId: number; publish: boolean }
 
 async function writeRevision(tx: Prisma.TransactionClient, writer: TranslationWriter, actor: AuthedUser, before: ContentTranslation | null, after: ContentTranslation, command: Command) {
   const editorialFields = ({ translationBaseline: _baseline, liveSearchText: _derived, ...row }: ContentTranslation) => row
@@ -81,16 +82,16 @@ async function writeRevision(tx: Prisma.TransactionClient, writer: TranslationWr
   const action = command.action === 'machine' && command.preserve ? 'refresh' : command.action
   const audit = { actor, action: `content.translation.${action}`, targetType: translationHistory, targetId: after.id }
   if ('req' in writer) await auditAdminStrict({ ...audit, req: writer.req }, tx)
-  else await auditSystemStrict({ ...audit, metadata: { mode: 'scheduled-draft' } }, tx)
+  else await auditSystemStrict({ ...audit, metadata: { mode: writer.publish ? 'scheduled-publication' : 'scheduled-draft' } }, tx)
 }
 
 export function writeTranslation(req: NextRequest, target: TranslationTarget, command: Command) {
   return writeTranslationWithAuthority({ req }, target, command)
 }
 
-export function writeBackgroundTranslation(actorId: number, target: TranslationTarget, command: Extract<Command, { action: 'machine' }>) {
+export function writeBackgroundTranslation(actorId: number, target: TranslationTarget, command: Extract<Command, { action: 'machine' }>, publish = false) {
   if (command.expected !== null) throw changed()
-  return writeTranslationWithAuthority({ backgroundActorId: actorId }, target, command)
+  return writeTranslationWithAuthority({ backgroundActorId: actorId, publish }, target, command)
 }
 
 async function writeTranslationWithAuthority(writer: TranslationWriter, target: TranslationTarget, command: Command) {
@@ -98,12 +99,13 @@ async function writeTranslationWithAuthority(writer: TranslationWriter, target: 
     return await db.$transaction(async tx => {
       const actor = 'req' in writer ? await requirePerm(writer.req, translationPermission(target.kind), tx) : await backgroundTranslationActor(tx)
       if (!actor) throw new TranslationError('دسترسی مجاز نیست.', 403)
+      if ('backgroundActorId' in writer && (await backgroundPublicationEnabled(tx) !== writer.publish || !await isModuleEnabled('ai-assistant', tx))) throw changed()
       if ('backgroundActorId' in writer && (actor.id !== writer.backgroundActorId || !(await backgroundTranslationLocales(tx)).includes(target.locale)))
         throw new TranslationError('مجوز ترجمهٔ پس‌زمینه تغییر کرده است.', 403)
       if (!await translationOwnerEnabled(target.kind, tx)) throw new TranslationError('بخش محتوا غیرفعال است.', 404)
       const source = await readTranslationSource(target.kind, target.id, tx)
       if (!source || source.status === 'TRASHED') throw new TranslationError('محتوای مرجع پیدا نشد.', 404)
-      const current = await readTranslation(target, tx)
+      let current = await readTranslation(target, tx)
       const editorActor = { ...actor, roleId: actor.roleId ?? null }
       if ((command.action === 'machine' || command.action === 'baseline') && (command.sourceVersion !== generationSourceDigest(source)
         || command.expected !== (current?.updatedAt.toISOString() ?? null))) throw changed()
@@ -120,12 +122,23 @@ async function writeTranslationWithAuthority(writer: TranslationWriter, target: 
         ? serializeTranslationBaseline(command.sourceState, prepared.checked.document, details(command), command.preserve) : ''
       if (command.action === 'create' || (command.action === 'machine' && !current)) {
         if (current) throw changed()
+        if (command.action === 'machine' && command.ownsClaim && !await command.ownsClaim(tx)) throw changed()
+        const fields = details(command)
+        if ('backgroundActorId' in writer && writer.publish) {
+          const taken = await tx.contentTranslationPath.findUnique({ where: {
+            kind_locale_slug: { kind: target.kind, locale: target.locale, slug: fields.slug },
+          } })
+          if (taken) fields.slug = translationSlug(`${fields.slug.slice(0, 100).replace(/-+$/, '')}-${target.id}`) ?? `${target.kind}-${target.id}`
+        }
         const row = await tx.contentTranslation.create({ data: {
-          ...details(command), document: machineDocument, translationBaseline: machineBaseline, kind: target.kind, locale: target.locale,
+          ...fields, document: machineDocument, translationBaseline: machineBaseline, kind: target.kind, locale: target.locale,
           ...(target.kind === 'pages' ? { pageId: target.id } : { postId: target.id }),
         } })
         await writeRevision(tx, writer, actor, null, row, command)
-        return translationInfo(row, source)
+        if (!('backgroundActorId' in writer) || !writer.publish) return translationInfo(row, source)
+        // Continue through the normal publication checks in this same serializable transaction.
+        current = row
+        command = { action: 'publish', expected: row.updatedAt.toISOString(), sourceVersion: reviewedSourceDigest(source) }
       }
       if (!current) throw new TranslationError('ترجمه پیدا نشد.', 404)
       if (command.expected !== current.updatedAt.toISOString()) throw changed()

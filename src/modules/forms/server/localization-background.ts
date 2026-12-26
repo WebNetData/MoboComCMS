@@ -1,5 +1,5 @@
 import type { TranslationLocale } from '@/i18n/publication-languages'
-import { backgroundTranslationActor, backgroundTranslationLocales } from '@/modules/content/server/translations/background-authority'
+import { backgroundPublicationEnabled, backgroundTranslationActor, backgroundTranslationLocales } from '@/modules/content/server/translations/background-authority'
 import type { OwnsTranslationClaim } from '@/modules/content/server/translations/generation-claims'
 import { auditSystemStrict } from '@/platform/audit/server'
 import { db } from '@/platform/database/prisma'
@@ -28,21 +28,25 @@ export async function prepareBackgroundFormDraft(
   actorId: number, ownsLease: OwnsTranslationClaim,
 ) {
   try {
-    await generateFormDraft(target, {
-      ownsLease,
+    const publish = await backgroundPublicationEnabled()
+    const state = await generateFormDraft(target, {
+      background: { publish, ownsLease },
       check: async reader => {
-        const [actor, locales] = await Promise.all([
+        const [actor, locales, currentMode] = await Promise.all([
           backgroundTranslationActor(reader, formBackgroundSetting), backgroundTranslationLocales(reader, formBackgroundSetting),
+          backgroundPublicationEnabled(reader),
         ])
-        if (actor?.id !== actorId || !locales.includes(target.locale)) throw new FormsError('مجوز ترجمهٔ پس‌زمینه تغییر کرده است.', 403)
+        if (actor?.id !== actorId || !locales.includes(target.locale) || currentMode !== publish) {
+          throw new FormsError('مجوز ترجمهٔ پس‌زمینه تغییر کرده است.', 403)
+        }
         return actor
       },
-      audit: (tx, version, actor) => auditSystemStrict({
-        actor, action: 'forms.translation.background', targetType: 'form', targetId: target.id,
+      audit: (tx, version, actor, published) => auditSystemStrict({
+        actor, action: published ? 'forms.translation.background.publish' : 'forms.translation.background', targetType: 'form', targetId: target.id,
         metadata: { locale: target.locale, version },
       }, tx),
     })
-    return 'draft-created'
+    return state.live ? 'published' : 'draft-created'
   } catch (error) {
     if (error instanceof FormsError && [403, 404, 409, 422].includes(error.status)) return 'skipped'
     throw error

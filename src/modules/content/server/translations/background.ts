@@ -1,10 +1,11 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
-import { freeGenerationReady } from '@/modules/ai/server/generation'
+import { backgroundGenerationReady, freeGenerationReady } from '@/modules/ai/server/generation'
+import { purgeAll } from '@/modules/performance/server/pagecache'
 import { EditorError } from '@/modules/editor/server/errors'
 import { claimJobLease, lockCurrentJobLease, readJsonSetting, updateJsonSetting, type JobLeaseClaim } from '@/modules/settings/server'
 import { db } from '@/platform/database/prisma'
 import type { TranslationKind, TranslationLocale } from '../../domain/publication-locales'
-import { backgroundTranslationActor, backgroundTranslationLocales } from './background-authority'
+import { backgroundPublicationEnabled, backgroundTranslationActor, backgroundTranslationLocales } from './background-authority'
 import { TranslationError } from './commands'
 import { generateBackgroundTranslation } from './machine'
 import { scheduledLegacyDocument } from './legacy-source'
@@ -20,7 +21,7 @@ export const backgroundTranslationIntervalMs = 3 * 60_000
 const cursorKey = 'content.translation.background.cursor.v1'
 const pageSize = 12
 type Lane = { kind: TranslationKind; locale: TranslationLocale }
-type ScheduledLane = Lane | { kind: 'catalog'; locale: TranslationLocale } | { kind: 'forms'; locale: TranslationLocale }
+type ScheduledLane = Lane | { kind: 'catalog' | 'forms' | 'site' | 'menus'; locale: TranslationLocale }
 
 const cursorAfter = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : 0
 
@@ -30,10 +31,11 @@ function updateCursor<T>(lease: JobLeaseClaim, change: (stored: Record<string, u
   })
 }
 
-async function nextLane(lease: JobLeaseClaim, locales: TranslationLocale[], journalOpen: boolean, catalogLocales: TranslationLocale[], formLocales: TranslationLocale[]) {
+async function nextLane(lease: JobLeaseClaim, locales: TranslationLocale[], journalOpen: boolean, catalogLocales: TranslationLocale[], formLocales: TranslationLocale[], publish: boolean) {
   const kinds: TranslationKind[] = journalOpen ? ['pages', 'posts'] : ['pages']
   const lanes: ScheduledLane[] = [
     ...locales.flatMap(locale => kinds.map(kind => ({ kind, locale }))),
+    ...(publish ? catalogLocales.flatMap(locale => [{ kind: 'menus' as const, locale }, { kind: 'site' as const, locale }]) : []),
     ...catalogLocales.map(locale => ({ kind: 'catalog' as const, locale })),
     ...formLocales.map(locale => ({ kind: 'forms' as const, locale })),
   ]
@@ -62,7 +64,7 @@ async function prepareCatalogLane(lane: { key: string; locale: TranslationLocale
     const saved = await prepareBackgroundCatalogDraft(
       { type, id: item.id, locale: lane.locale }, actorId, catalogDigest(item), tx => lockCurrentJobLease(tx, lease),
     )
-    return saved ? 'draft-created' : 'skipped'
+    return saved === 'published' ? 'published' : saved ? 'draft-created' : 'skipped'
   } finally {
     // A worker killed during generation leaves this candidate in the scan.
     // A completed or handled attempt advances normally while its lease is current.
@@ -91,7 +93,8 @@ export async function runBackgroundTranslation() {
     backgroundTranslationLocales(undefined, formBackgroundSetting),
   ])
   if (!locales.length && !catalogLocales.length && !formLocales.length) return 'disabled'
-  if (!(await isModuleEnabled('ai-assistant')) || !await freeGenerationReady()) return 'provider-unavailable'
+  const publish = await backgroundPublicationEnabled()
+  if (!(await isModuleEnabled('ai-assistant')) || !(await (publish ? backgroundGenerationReady() : freeGenerationReady()))) return 'provider-unavailable'
   const editorReady = locales.length > 0 && await isModuleEnabled('block-editor')
   const formsReady = formLocales.length > 0 && await formsAvailable()
   if (!editorReady && !catalogLocales.length && !formsReady) return 'provider-unavailable'
@@ -104,8 +107,28 @@ export async function runBackgroundTranslation() {
   const lease = await claimJobLease('content.translation.background', backgroundTranslationIntervalMs - 5_000)
   if (!lease) return 'busy'
 
-  const lane = await nextLane(lease, actor ? locales : [], !!actor && await journalTranslationsOpen(), catalogActor ? catalogLocales : [], formActor ? formLocales : [])
-  if (!lane) return 'busy'
+  const journal = !!actor && await journalTranslationsOpen()
+  const count = (actor ? locales.length * (journal ? 2 : 1) : 0) + (catalogActor ? catalogLocales.length * (publish ? 3 : 1) : 0) + (formActor ? formLocales.length : 0)
+  // Skip empty queues without waiting another interval. At most one item can spend inference per tick.
+  for (let n = 0; n < (publish ? Math.min(count, 8) : 1); n++) {
+    const lane = await nextLane(lease, actor ? locales : [], journal, catalogActor ? catalogLocales : [], formActor ? formLocales : [], publish)
+    if (!lane) return 'busy'
+    const result = await runLane(lane, lease, actor, catalogActor, formActor, publish)
+    if (result === 'published') await purgeAll('translation-publication').catch(() => undefined)
+    if (result !== 'idle') return result
+  }
+  return 'idle'
+}
+
+type Actor = Awaited<ReturnType<typeof backgroundTranslationActor>>
+async function runLane(lane: ScheduledLane & { after: number; key: string }, lease: JobLeaseClaim, actor: Actor, catalogActor: Actor, formActor: Actor, publish: boolean) {
+  if (lane.kind === 'site' || lane.kind === 'menus') {
+    if (!publish || !catalogActor) return 'authorization-required'
+    const prepare = lane.kind === 'site'
+      ? (await import('@/modules/site/server/public-copy-translation')).publishNextSiteCopy
+      : (await import('@/modules/navigation/server/background-menu-translation')).publishNextMenuTranslation
+    return prepare(lane.locale, catalogActor.id, tx => lockCurrentJobLease(tx, lease))
+  }
   if (lane.kind === 'forms') {
     if (!formActor) return 'authorization-required'
     const { target, nextAfter } = await nextFormDraft(lane.locale, lane.after)
@@ -114,7 +137,7 @@ export async function runBackgroundTranslation() {
   }
   if (lane.kind === 'catalog') return catalogActor ? prepareCatalogLane(lane, catalogActor.id, lease) : 'authorization-required'
   if (!actor) return 'authorization-required'
-  const candidates = await nextCandidates(lane, lane.after)
+  const candidates = await nextCandidates({ kind: lane.kind, locale: lane.locale }, lane.after)
   let nextAfter = candidates.length === pageSize ? candidates[pageSize - 1].id : 0
   let selected, needsReview = false
   for (const candidate of candidates) {
@@ -129,10 +152,10 @@ export async function runBackgroundTranslation() {
   }
   try {
     if (!selected) return needsReview ? 'skipped' : 'idle'
-    await generateBackgroundTranslation(
-      { kind: lane.kind, locale: lane.locale, id: selected.id }, actor, generationSourceDigest(selected), tx => lockCurrentJobLease(tx, lease),
+    const saved = await generateBackgroundTranslation(
+      { kind: lane.kind, locale: lane.locale, id: selected.id }, actor, generationSourceDigest(selected), tx => lockCurrentJobLease(tx, lease), publish,
     )
-    return 'draft-created'
+    return saved.publishedAt ? 'published' : 'draft-created'
   } catch (error) {
     if ((error instanceof TranslationError || error instanceof EditorError) && [403, 404, 409, 422].includes(error.status)) return 'skipped'
     throw error

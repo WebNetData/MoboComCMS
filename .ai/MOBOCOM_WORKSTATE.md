@@ -1,3 +1,13 @@
+## Shared public translations — 2026-12-27
+
+Work in `.mobocom/free-only-translations` on `fix/free-only-translations` from release `e28de7eb`. Start with `node var/check-translation.cjs id` and compare `var/id.log` to active candidate `ddd77e55af6ee63e0efa952e4a98f74ff9f358fa686e8d22d7494ec16b09f20c`. No pending candidate. Next acceptance needs a full-admin test session and a controlled provider environment to measure semantic quality, latency, throughput and recovery. No provider, credential, scheduler or production changes were made. See [the translation handoff](../docs/agent/handoffs/CONTENT_TRANSLATIONS.md).
+
+If retesting after a change, record the new digest here before running `node var/check-translation.cjs integrate` with the existing isolated PostgreSQL fixture in mobocom-app. Expect `var/{integrate,type,economy,refresh,catalog,forms,content}.log`. The current digest passed source parity, typecheck and all five connected suites with simulated inference. Independent fallback is `node --test scripts/ai-economy.cases.cjs scripts/background-form-publication.test.cjs scripts/background-menu-publication.test.cjs scripts/public-copy-translation.test.cjs scripts/public-menu-translation-links.test.cjs`. Local helpers and receipts in var are ignored.
+
+### Local evidence — 2026-12-27
+
+The focused set passed 111 tests. The broad AI run needs /usr/bin/git for the workspace patch test (121/122). Isolated Edge checks via `node var/browser.cjs` and `node var/public-browser.cjs` covered the switch, accessibility, and stored public copy. The older local runtime with pending overlays passed the preview typecheck. `node var/local-review.cjs verify` confirmed parity for 38 scoped files in /app including six dependencies. Preserve /tmp/mobo-free-translation-1747-e28de7eb/before-local-v2 and avoid restarts that replace the overlay from the older /src mount. Local liveness returned 200. Anonymous Edge reached /login from /admin/languages without exposing the switch. BACKGROUND_JOBS is false and no automatic publication was activated.
+
 ## PR 645 checks — 2026-12-14
 
 [React Doctor completed](../docs/agent/handoffs/ROADMAP_INTEGRATIONS.md#review-infrastructure-follow-up). Keep the independent financial review open until a real review is available.

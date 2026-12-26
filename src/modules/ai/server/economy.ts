@@ -1,4 +1,5 @@
 import { effectiveModel, type AiConfig, type Prompt } from '../domain/ai'
+import type { AiPurpose } from '../domain/routing'
 import type { AiResult } from './client'
 import { AiError } from './error'
 import { credentialPoolReady } from './credentials'
@@ -7,17 +8,32 @@ import { localModels } from './economy/catalog'
 import { economyBinding, economyBindingFor, economySources, economyHealth, economySourceId, readEconomyPolicy, recordEconomyResult } from './economy/store'
 export { economyBinding, saveEconomyPolicy } from './economy/store'
 
-export async function economyReady() {
+/** Only raised when no inference was accepted. Timeouts and malformed replies must never be replayed. */
+export class EconomyExhausted extends AiError {}
+
+// A gateway operator's free-only declaration does not verify its upstream billing.
+const allowedForPurpose = (provider: AiConfig['provider'], purpose?: AiPurpose) =>
+  purpose !== 'translation' || provider === 'ollama' || provider === 'openrouter'
+
+export async function economyReady(purpose?: AiPurpose) {
   const [policy,sources]=await Promise.all([readEconomyPolicy(),economySources()])
   if(!policy.enabled)return false
-  for(const provider of policy.providers){const config=sources.get(provider);if(!config)continue;try{const pooled=await credentialPoolReady(config);if(pooled===true || pooled===null&&(provider==='ollama'||!!decryptPanelCredential(config.apiKey)))return true}catch{/* another authorized source may still be configured */}}
+  for (const provider of policy.providers) {
+    if (!allowedForPurpose(provider, purpose)) continue
+    const config = sources.get(provider)
+    if (!config) continue
+    try {
+      const pooled = await credentialPoolReady(config)
+      if (pooled === true || (pooled === null && (provider === 'ollama' || !!decryptPanelCredential(config.apiKey)))) return true
+    } catch { /* another authorized source may still be configured */ }
+  }
   return false
 }
 export async function economyView() {
   const [policy,sources,health]=await Promise.all([readEconomyPolicy(),economySources(),economyHealth()])
   return {policy,sources:policy.providers.map(provider=>{const config=sources.get(provider);return {provider,configured:!!config,model:config?provider==='openrouter'?'openrouter/free':effectiveModel(config):'',health:config?health[economySourceId(config)]||null:null}})}
 }
-type Options={support?:boolean;signal?:AbortSignal}
+type Options={support?:boolean;signal?:AbortSignal;purpose?:AiPurpose}
 type Transport=(prompt:Prompt,config:AiConfig,options:Options)=>Promise<AiResult>
 /** A separate, explicit provider choice. Ordinary API and personal routes remain pinned. */
 export async function generateEconomy(prompt:Prompt,house:AiConfig,options:Options,transport:Transport):Promise<AiResult> {
@@ -26,6 +42,7 @@ export async function generateEconomy(prompt:Prompt,house:AiConfig,options:Optio
   const sources=await economySources(),binding=economyBindingFor(policy,sources),signal=AbortSignal.any([AbortSignal.timeout(120000),...(options.signal?[options.signal]:[])])
   let attempts=0,last:AiError|undefined
   for(const provider of policy.providers){
+    if (!allowedForPurpose(provider, options.purpose)) continue
     if(signal.aborted)throw new AiError('مهلت درخواست تمام شد؛ تولید دوباره ارسال نشد',504)
     if(await economyBinding()!==binding)throw new AiError('سیاست یا مقصد کم‌هزینه هم‌زمان تغییر کرد؛ نتیجه استفاده نشد',409)
     const stored=sources.get(provider);if(!stored)continue
@@ -56,5 +73,5 @@ export async function generateEconomy(prompt:Prompt,house:AiConfig,options:Optio
       if(signal.aborted||!error.retryCredential||!['auth','quota','rate'].includes(error.credentialReason||'')||![401,402,429,503].includes(error.status))throw error
     }
   }
-  throw new AiError(last?`منابع مجاز آماده نیستند؛ ${last.message}`:'منبع کم‌هزینهٔ آماده‌ای نیست؛ سرویس‌ها، مدل محلی و زمان تلاش بعدی را بررسی کنید',503)
+  throw new EconomyExhausted(last?`منابع مجاز آماده نیستند؛ ${last.message}`:'منبع کم‌هزینهٔ آماده‌ای نیست؛ سرویس‌ها، مدل محلی و زمان تلاش بعدی را بررسی کنید',503)
 }

@@ -44,6 +44,12 @@ const mocks = {
   '@/modules/ai/server/generation': {
     AiError: class extends Error {},
     freeGenerationReady: async () => freeReady,
+    backgroundGenerationReady: async () => true,
+    async generateBackgroundCopy(prompt, signal, beforeFallback) {
+      signal.throwIfAborted()
+      await beforeFallback()
+      return mocks['@/modules/ai/server/generation'].generate(prompt, undefined, 'translation')
+    },
     async generateWithoutPaidFallback(prompt, purpose) {
       freeCalls++
       assert.equal(purpose, 'translation')
@@ -128,6 +134,8 @@ async function main() {
   const key = 'extension.publication-languages.state.v1'
   const previous = await db.setting.findUnique({ where: { key } })
   const backgroundKeys = [
+    'content.translation.background.publish.authority.v1',
+    'lease.content.translation.document.refresh.claims.v1',
     'content.translation.background.authority.v1',
     'content.translation.background.catalog.authority.v1',
     'content.translation.background.form.authority.v1',
@@ -343,8 +351,16 @@ async function main() {
     const machineView = await send('pages', second, manager, 'GET', undefined, 200, 'fr')
     assert.equal(machineView.source.canGenerate, true)
     const input = { updatedAt: null, sourceVersion: machineView.source.generationVersion }
+    const beforeSingle = freeCalls
     await send('pages', second, author, 'POST', input, 403, 'fr')
     await send('pages', second, manager, 'POST', { ...input, sourceVersion: 'stale' }, 409, 'fr')
+    assert.equal(freeCalls, beforeSingle)
+    freeReady = false
+    // Keep this independent outage scenario outside the manager's ten-request window.
+    await send('pages', second, await staff('cms.pages'), 'POST', { ...input, freeBatch: false }, 503, 'fr')
+    assert.equal(freeCalls, beforeSingle + 1)
+    assert.equal(await db.contentTranslation.count({ where: { pageId: second.id, locale: 'fr' } }), 0)
+    freeReady = true
     assert.equal(modelCalls, 0)
     const frenchTerms = 'محصول = Produit'
     const englishTerms = 'محصول = Product'
@@ -366,6 +382,8 @@ async function main() {
       })) }
     }
     let french = await send('pages', second, manager, 'POST', input, 200, 'fr')
+    assert.ok(freeCalls > beforeSingle + 1)
+    assert.equal(modelCalls, 0)
     assert.equal(french.slug, 'guide-français')
     assert.equal(french.publishedAt, null)
     assert.equal(await published.readLocalizedPublication('pages', 'fr', french.slug), null)
@@ -392,6 +410,7 @@ async function main() {
     }
     const regenerated = await send('pages', second, manager, 'POST', { ...input, updatedAt: french.updatedAt }, 200, 'fr')
     assert.equal(regenerated.title, 'Guide révisé')
+    assert.equal(modelCalls, 0)
     assert.equal(regenerated.slug, french.slug)
     assert.equal((await published.readLocalizedPublication('pages', 'fr', french.slug)).title, 'Guide français')
     modelReply = async (...args) => {
@@ -1183,6 +1202,92 @@ async function main() {
       } })
       await clearSearchFamilies(db, fixture)
     }
+    const setAutoPublish = (token, on) => extension.PATCH(request('/api/admin/extensions', 'PATCH', token, {
+      id: 'publication-languages', settings: { languages: 'es', background_publish: on },
+    }))
+    assert.equal((await setAutoPublish(studio, true)).status, 403)
+    assert.equal((await setAutoPublish(catalogSession, true)).status, 200)
+    assert.deepEqual(await editions.automaticDraftLocales(), [])
+    freeReady = false
+    const startCalls = modelCalls
+    let firstPageSlug
+    for (const kind of ['pages', 'posts', 'pages']) {
+      const original = await make(kind)
+      const itemKey = kind === 'pages' ? 'pageId' : 'postId'
+      const previousLane = kind === 'pages' ? 'forms:es' : 'pages:es'
+      const select = async () => {
+        await db.setting.upsert({ where: { key: last }, create: { key: last, value: '{}' },
+          update: { value: JSON.stringify({ last: previousLane, [kind + ':es']: original.id - 1 }) } })
+        await db.setting.deleteMany({ where: { key: backgroundLeaseKey } })
+      }
+      modelReply = segments => ({ segments: segments.map(({ id, text }) => ({
+        id, text: 'Publicación ' + kind + ' ' + (text.match(/⟦\d+⟧/g) || []).join(' '),
+      })) })
+      await select()
+      assert.equal(await background.runBackgroundTranslation(), 'published')
+      const copy = await db.contentTranslation.findFirstOrThrow({ where: { [itemKey]: original.id, locale: 'es' } })
+      assert.ok(copy.publishedAt)
+      assert.equal(copy.liveDocument, copy.document)
+      if (kind === 'pages') {
+        if (firstPageSlug) assert.equal(copy.liveSlug, firstPageSlug + '-' + original.id)
+        else firstPageSlug = copy.liveSlug
+      }
+      assert.equal(await db.contentTranslationPath.count({ where: { translationId: copy.id } }), 1)
+      const once = modelCalls
+      for (let visitor = 0; visitor < 3; visitor++) {
+        assert.equal((await published.readLocalizedPublication(kind, 'es', copy.liveSlug)).title, copy.title)
+      }
+      assert.equal(modelCalls, once)
+      const model = kind === 'pages' ? db.page : db.post
+      await model.update({ where: { id: original.id }, data: { status: 'DRAFT' } })
+      assert.equal(await published.readLocalizedPublication(kind, 'es', copy.liveSlug), null)
+    }
+    assert.equal(modelCalls, startCalls + 3)
+    const siteKey = 'site.config.v1'
+    const originalSite = await db.setting.findUnique({ where: { key: siteKey } })
+    const fixtureSite = structuredClone(load('src/modules/site/config/defaults.ts').defaultSite)
+    fixtureSite.navigation = [
+      { href: '/', label: { fa: 'خانه', en: 'Home' } },
+      { href: '/admin', label: { fa: 'متن محرمانه', en: 'Admin' } },
+    ]
+    fixtureSite.tagline = { fa: 'پیشنهاد ۱۲۳', en: 'Existing English' }
+    const siteValue = JSON.stringify(fixtureSite)
+    try {
+      await db.setting.upsert({ where: { key: siteKey }, create: { key: siteKey, value: siteValue }, update: { value: siteValue } })
+      const readSite = async () => JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: siteKey } })).value)
+      const nextScope = async lastLane => {
+        await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ last: lastLane }) } })
+        await db.setting.deleteMany({ where: { key: backgroundLeaseKey } })
+        assert.equal(await background.runBackgroundTranslation(), 'published')
+      }
+      modelReply = segments => {
+        assert.deepEqual(segments.map(segment => segment.text), ['خانه'])
+        return { translations: ['Inicio'] }
+      }
+      await nextScope('posts:es')
+      const menu = (await readSite()).navigation
+      assert.equal(menu[0].label.es, 'Inicio')
+      assert.equal(menu[1].label.es, undefined)
+      modelReply = segments => ({ segments: segments.map(({ id, text }) => ({
+        id, text: 'Texto ' + (text.match(/⟦\d+⟧/g) || []).join(' '),
+      })) })
+      await nextScope('menus:es')
+      const copy = await readSite()
+      assert.equal(copy.tagline.es, 'Texto ۱۲۳')
+      assert.equal(copy.tagline.en, 'Existing English')
+      assert.deepEqual(copy.navigation, menu)
+      assert.equal(modelCalls, startCalls + 5)
+      assert.equal(await load('src/modules/site/server/public-copy-translation.ts').publishNextSiteCopy('es', catalogAdmin.id, async () => true), 'idle')
+      assert.equal(modelCalls, startCalls + 5)
+      console.log('Stored site translations: public menu, hidden Admin link, footer and repeat scan passed')
+    } finally {
+      if (originalSite) await db.setting.update({ where: { key: siteKey }, data: { value: originalSite.value } })
+      else await db.setting.deleteMany({ where: { key: siteKey } })
+      await db.contentRevision.deleteMany({ where: { entityType: 'settings-site', actorId: catalogAdmin.id } })
+      await db.auditLog.deleteMany({ where: { actorUserId: catalogAdmin.id, targetId: siteKey } })
+    }
+    assert.equal((await setAutoPublish(catalogSession, false)).status, 200)
+    console.log('Stored background publication: three sources, three calls, nine visitor reads, duplicate titles and source withdrawal passed')
     console.log('content translations: AI draft, formatting, language paths, version claims, public projections, revisions and developer downloads passed')
   } finally {
     await db.setting.deleteMany({ where: { key: { in: backgroundKeys } } })

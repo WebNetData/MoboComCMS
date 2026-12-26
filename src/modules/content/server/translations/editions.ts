@@ -34,5 +34,5 @@ export async function guestGapTranslation() {
 
 export async function automaticDraftLocales() {
   const state = await getExtensionState('publication-languages')
-  return state.enabled && state.settings.auto_drafts === true ? (await siteEditions()).codes : []
+  return state.enabled && state.settings.background_publish !== true && state.settings.auto_drafts === true ? (await siteEditions()).codes : []
 }

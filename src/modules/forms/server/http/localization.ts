@@ -10,10 +10,8 @@ import { JsonBodyError, readJsonObject } from '@/platform/http/read-json'
 import { activePublicationLocales, siteEditions } from '@/modules/content/server/translations/editions'
 import { isTranslationLocale } from '@/i18n/publication-languages'
 import { FormsError, parseForm } from '@/modules/forms/domain/forms'
-import { confirmationTemplateMatches } from '@/modules/forms/domain/advanced'
-import { validationTemplateMatches } from '@/modules/forms/domain/validation-copy'
-import { formTranslationPrefix, type CopyEntry, type FormCopy } from '@/modules/forms/domain/localization'
-import { currentFormTranslationSnapshot, formTranslationSnapshot, formTranslationSource, lockFormTranslation, readFormTranslation, readFormTranslationScope, reusableFormTranslation, saveFormTranslation } from '@/modules/forms/server/localization'
+import { formTranslationPrefix } from '@/modules/forms/domain/localization'
+import { formDraftValues, formPublicationSnapshot, formTranslationSnapshot, formTranslationSource, lockFormTranslation, readFormTranslation, readFormTranslationScope, reusableFormTranslation, saveFormTranslation } from '@/modules/forms/server/localization'
 import { generateFormDraft } from '@/modules/forms/server/localization-generation'
 import { formTranslationCoverage } from '@/modules/forms/server/localization-sitemap'
 
@@ -27,27 +25,6 @@ const idOf = (req: NextRequest) => {
   const id = Number(req.nextUrl.searchParams.get('form'))
   if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) throw new FormsError('فرم معتبر نیست', 422)
   return id
-}
-
-function draftValues(input: unknown, entries: CopyEntry[]): FormCopy {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new FormsError('متن ترجمه معتبر نیست', 422)
-  const indexed = new Map(entries.map(entry => [entry.key, entry]))
-  const result: FormCopy = {}
-  for (const [key, value] of Object.entries(input)) {
-    const entry = indexed.get(key)
-    if (!entry || typeof value !== 'string' || value.length > entry.limit || /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(value)) {
-      throw new FormsError('یکی از متن‌های ترجمه معتبر نیست', 422)
-    }
-    const text = value.trim()
-    if (!text) continue
-    const valid = entry.validation ? validationTemplateMatches(entry.source, text)
-      : !(entry.manualOnly || key === 'success') || confirmationTemplateMatches(entry.source, text)
-    if (!valid) {
-      throw new FormsError('برچسب‌های جایگزینی پیام فرم را در ترجمه حفظ کنید.', 422)
-    }
-    result[key] = text
-  }
-  return result
 }
 
 export async function GET(req: NextRequest) {
@@ -118,18 +95,11 @@ export async function PUT(req: NextRequest) {
       await lockFormTranslation(tx, id)
       if ((await requirePerm(req, permission, tx))?.id !== guard.admin.id) throw new FormsError('دسترسی مجاز نیست', 403)
       const scope = await readFormTranslationScope(tx, id, locale)
-      const { form, state, entries } = scope
+      const { state, entries } = scope
       if (state.version !== version || (operation !== 'withdraw' && source !== scope.source)) throw new FormsError('فرم یا ترجمه تغییر کرده است؛ دوباره بارگیری کنید', 409)
       const next = { ...state, version: state.version + 1 }
-      if (operation === 'draft') next.draft = formTranslationSnapshot(scope, draftValues(input.values, entries))
-      if (operation === 'publish') {
-        const draft = state.draft
-        if (!form.published || !draft || !currentFormTranslationSnapshot(draft, scope) || entries.some(entry => !draft.values[entry.key])) {
-          throw new FormsError('فرم اصلی را منتشر و ترجمهٔ کامل را ذخیره کنید', 422)
-        }
-        const liveCopy = Object.fromEntries(entries.map(entry => [entry.key, draft.values[entry.key]]))
-        next.live = { ...formTranslationSnapshot(scope, draftValues(liveCopy, entries)), publishedAt: new Date().toISOString() }
-      }
+      if (operation === 'draft') next.draft = formTranslationSnapshot(scope, formDraftValues(input.values, entries))
+      if (operation === 'publish') next.live = formPublicationSnapshot(scope, state.draft)
       if (operation === 'withdraw') next.live = null
       await saveFormTranslation(tx, scope, next)
       await audit(tx, next.version)
