@@ -84,8 +84,11 @@ jobs:
           SQL
           export DATABASE_URL="postgresql://ci_release:ci-release-fixture-only@127.0.0.1:5432/mobocom_pay_test_release?schema=public"
           npm run deploy:migrate
-          npm run test:pay
-          npm run test:pg
+          pay_status=0
+          pg_status=0
+          npm run test:pay || pay_status=$?
+          npm run test:pg || pg_status=$?
+          test "$pay_status" -eq 0 && test "$pg_status" -eq 0
 
   publish:
     if: github.ref == 'refs/heads/main' && !inputs.validate_only

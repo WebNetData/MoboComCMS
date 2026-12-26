@@ -20,7 +20,6 @@ const load = require('./connected-source-loader.cjs')({
 })
 const { GET, PUT } = load('src/app/api/my/dashboard-layout/route.ts')
 const { GET_overview } = load('src/modules/account/server/http/routes.ts')
-const { erasePersonalRows } = load('src/modules/identity/server/erasure/personal.ts')
 
 async function member() {
   const { id } = await db.user.create({ data: {
@@ -96,12 +95,11 @@ async function main() {
   assert.equal(reset.status, 200)
   assert.deepEqual((await reset.json()).orders, { ...result.orders, classic: defaults.orders.classic })
 
-  await db.$transaction(tx => erasePersonalRows(tx, user))
-  assert.deepEqual(await snapshot(user), defaults)
+  // The actual erasure transaction and its stored layout reset are covered by pay-public-account.
   await db.user.update({ where: { id: user }, data: { status: 'BANNED' } })
   assert.equal((await GET(request(user))).status, 401)
   assert.equal((await PUT(request(user, input))).status, 401)
-  console.log('Member dashboard layout: private overview, owner scope, invalid input, concurrent revisions, independent themes, reset, erasure and revoked access passed.')
+  console.log('Member dashboard layout: private overview, owner scope, invalid input, concurrent revisions, independent themes, reset and revoked access passed.')
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
