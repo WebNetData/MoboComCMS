@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 
 /** Explicit private-owner inventory; financial/provenance rows are anonymized separately. */
 export async function erasePersonalRows(tx: Prisma.TransactionClient, id: number) {
+  await tx.user.updateMany({ where: { id }, data: { dashboardLayout: '' } })
   await tx.ticketAttachment.deleteMany({ where: { message: { OR: [{ userId: id }, { ticket: { userId: id } }] } } })
   await tx.ticketMessage.deleteMany({ where: { OR: [{ userId: id }, { ticket: { userId: id } }] } })
   await tx.ticket.deleteMany({ where: { userId: id } })

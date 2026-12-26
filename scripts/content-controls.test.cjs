@@ -1792,10 +1792,20 @@ test('Persian dates: the shared calendar converts every day both ways and date f
   assert.equal(j.localDateTime(moment), '2026-10-21T09:05')
   assert.equal(new Date(j.localDateTime(moment.toISOString())).getTime(), moment.getTime())
   assert.equal(j.localDateTime(null), '')
-  // No native browser date or time fields remain (they show mm/dd/yyyy and AM/PM); public forms keep their own Persian picker.
+  // Persian public forms use their own calendar. The gift form uses the device calendar for other editions.
   const root = path.resolve(__dirname, '..')
   const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.tsx') ? [`${dir}/${e.name}`] : [])
-  for (const file of [...walk('src/app'), ...walk('src/components')]) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /type=["'{](date|datetime-local|time)["'}]|type=\{[^}]*'(date|datetime-local|time)'/, file)
+  const nativeDate = /type=["'{](date|datetime-local|time)["'}]|type=\{[^}]*'(date|datetime-local|time)'/
+  for (const file of [...walk('src/app'), ...walk('src/components')]) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8')
+    if (file === 'src/components/store/DigitalGiftSchedule.tsx') {
+      const localizedPicker = /locale === 'fa'\s*\? <JalaliDateInput withTime [^>]+\/>\s*: <input type="datetime-local"/
+      assert.match(source, localizedPicker, file)
+      assert.doesNotMatch(source.replace(localizedPicker, ''), nativeDate, file)
+    } else {
+      assert.doesNotMatch(source, nativeDate, file)
+    }
+  }
   const games = fs.readFileSync(path.join(root, 'src/modules/games/domain/games.ts'), 'utf8')
   assert.match(games, /from '@\/shared\/time\/jalali'/, 'one calendar implementation')
 })
@@ -1805,7 +1815,9 @@ test('what a search engine or a link preview reads stays true to the page', () =
   const layout = read('src/app/layout.tsx')
   assert.doesNotMatch(layout, /canonical: seo\.base/, 'a page without its own canonical must not claim the home page')
   assert.doesNotMatch(layout.slice(layout.indexOf('openGraph:')), /url: seo\.base/, 'nor its share address')
-  assert.match(read('src/app/page.tsx'), /canonical: seo\.base/, 'the home page states its own')
+  const home = read('src/app/page.tsx')
+  assert.match(home, /const canonical = new URL\('\/', seo\.base\)\.href/, 'the home page uses the site root')
+  assert.match(home, /alternates: \{ canonical, languages \}/, 'the home page publishes its canonical')
   assert.match(read('src/modules/site/server/seo.ts'), /images: own\.images \|\| \[seo\.ogImage\]/)
   for (const page of ['music/track', 'music/album', 'music/artist', 'games', 'cinema', 'software', 'prompts/templates', 'celebrities']) {
     const owner = ['music/track', 'music/album', 'games', 'cinema', 'software'].includes(page) ? 'detail-view' : 'page'

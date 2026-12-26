@@ -2,6 +2,11 @@ name: Publish MoboCom release
 
 on:
   workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Run release checks without publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,7 +22,7 @@ env:
 
 jobs:
   build:
-    if: github.repository == 'WebNetData/MoboComCMS' && github.ref == 'refs/heads/main'
+    if: github.repository == 'WebNetData/MoboComCMS' && (github.ref == 'refs/heads/main' || inputs.validate_only)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -36,9 +41,9 @@ jobs:
       - run: npm run build
 
   upgrade:
-    if: github.repository == 'WebNetData/MoboComCMS' && github.ref == 'refs/heads/main'
+    if: github.repository == 'WebNetData/MoboComCMS' && (github.ref == 'refs/heads/main' || inputs.validate_only)
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     services:
       postgres:
         image: postgres:17
@@ -70,9 +75,20 @@ jobs:
           RELEASE_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash scripts/rehearse-release-upgrade.sh
       - name: Connected PostgreSQL checks
-        run: npm run test:pg
+        env:
+          PGPASSWORD: ci-only-password
+        run: |
+          psql -h 127.0.0.1 -U ci -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE ci_release LOGIN PASSWORD 'ci-release-fixture-only' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+          CREATE DATABASE mobocom_pay_test_release OWNER ci_release;
+          SQL
+          export DATABASE_URL="postgresql://ci_release:ci-release-fixture-only@127.0.0.1:5432/mobocom_pay_test_release?schema=public"
+          npm run deploy:migrate
+          npm run test:pay
+          npm run test:pg
 
   publish:
+    if: github.ref == 'refs/heads/main' && !inputs.validate_only
     needs: [build, upgrade]
     runs-on: ubuntu-latest
     timeout-minutes: 10

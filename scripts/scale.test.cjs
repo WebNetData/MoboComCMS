@@ -6,14 +6,19 @@ const ts = require('typescript-api')
 
 const root = path.resolve(__dirname, '..')
 const cache = new Map()
-/** Loads a TS module and its "@/…" imports (transpiled on the fly); `mocks` replace modules by specifier. */
+/** Loads a TS module and its source imports; mocks replace modules by specifier. */
 function load(relative, mocks = {}) {
   const file = path.resolve(root, `${relative}.ts`)
   if (cache.has(file)) return cache.get(file)
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText
   const mod = { exports: {} }
   cache.set(file, mod.exports)
-  const req = (spec) => (spec in mocks ? mocks[spec] : spec.startsWith('@/') ? load(`src/${spec.slice(2)}`, mocks) : require(spec))
+  const req = (spec) => {
+    if (Object.hasOwn(mocks, spec)) return mocks[spec]
+    if (spec.startsWith('@/')) return load(`src/${spec.slice(2)}`, mocks)
+    if (spec.startsWith('.')) return load(path.join(path.dirname(relative), spec), mocks)
+    return require(spec)
+  }
   new Function('require', 'module', 'exports', source)(req, mod, mod.exports)
   cache.set(file, mod.exports)
   return mod.exports

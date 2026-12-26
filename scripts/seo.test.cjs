@@ -619,7 +619,7 @@ test('English UI links stay within public routes and keep published slugs and fi
   }
   assert.equal(editionLink('en', {}, '/cart?locale=fa', '/cart?locale=fa'), '/cart?locale=fa')
   assert.equal(editionLink('en', {}, '/api/cart/checkout', '/api/cart/checkout'), '/api/cart/checkout')
-  assert.equal(editionLink('ar', {}, '/cart', '/cart'), '/cart')
+  assert.equal(editionLink('ar', {}, '/cart', '/cart'), '/cart?locale=ar')
   assert.equal(editionLink('en', {}, '/en/games', '/en/games'), '/en/games')
   assert.equal(editionLink('fr', {}, '/', '/'), '/fr')
 })

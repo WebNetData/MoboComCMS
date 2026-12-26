@@ -35,7 +35,7 @@ function load(file) {
     if (name === '@/extensions/server/modules') return { isModuleEnabled: async () => true, moduleGuard: async () => null, getModuleStates: async () => Object.fromEntries(['journal','music','cinema','games','software','store','prompt-master','membership','forum','popups'].map(id => [id,true])) }
     if (name.startsWith('@/') || name.startsWith('.')) {
       const base = name.startsWith('@/') ? 'src/' + name.slice(2) : path.posix.join(path.posix.dirname(file), name)
-      for (const candidate of [base, base + '.ts', base + '/index.ts']) if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate.endsWith('.json') ? JSON.parse(fs.readFileSync(candidate, 'utf8')) : load(candidate)
+      for (const candidate of [base, base + '.ts', base + '.tsx', base + '/index.ts']) if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate.endsWith('.json') ? JSON.parse(fs.readFileSync(candidate, 'utf8')) : load(candidate)
     }
     return require(name)
   }

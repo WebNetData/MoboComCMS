@@ -7,6 +7,7 @@ function route({replayed = false, failed = false, empty = false, staleClear = fa
     '@/extensions/server/modules': {moduleGuard: async () => null},
     '@/modules/identity/server/access': {requireUser: async () => ({id: 9, email: 'checkout@example.invalid'})},
     '@/modules/settings/server': {getSettings: async () => ({})},
+    '@/modules/billing/server/payment-result-languages': {checkoutPaymentResultLocale: async () => 'fa'},
     '@/modules/store/domain/store': {StoreError},
     '@/modules/store/server/cart': {
       cartCheckoutLines: async () => {if (empty) throw new StoreError(); return {lines: [{lineId: 42, productId: 10, quantity: 3}] }},

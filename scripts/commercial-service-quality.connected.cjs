@@ -101,6 +101,9 @@ async function run() {
     assert.deepEqual((await list({ q: stamp, filter: 'unlimited', productStatus: 'inactive' })).items.map(row => row.id), [unlimited.id])
     console.log('Inventory: visible variant search, active selection, unlimited stock, custom threshold and per-line reservations verified')
 
+    const previousPublicPages = await db.page.count({ where: { status: 'PUBLISHED' } })
+    const coveredFixtures = 500 - previousPublicPages
+    assert.ok(coveredFixtures > 50, 'disposable database leaves room for a multipage fixture')
     await db.page.createMany({ data: Array.from({ length: 501 }, (_, index) => ({
       slug: `${stamp}-${index}`, title: `گزارش تجاری ${stamp} ${index}`, status: 'PUBLISHED',
     })) })
@@ -108,15 +111,16 @@ async function run() {
     await db.page.create({ data: { slug: `${stamp}-draft`, title: `گزارش تجاری ${stamp}`, status: 'DRAFT' } })
     const audit = async (filters) => (await get(seo.GET, '/api/admin/seo', { view: 'issues', ...filters })).audit
     const findings = await audit({ kind: 'page', severity: 'error', q: `گزارش تجاري ${stamp}` })
-    assert.equal(findings.issueTotal, 500)
-    assert.equal(findings.issuePages, 10)
+    assert.equal(findings.issueTotal, coveredFixtures)
+    const pageCount = Math.ceil(coveredFixtures / 50)
+    assert.equal(findings.issuePages, pageCount)
     assert.equal(findings.issues.length, 50)
     assert.ok(findings.limitedSections.includes('page'))
     assert.ok(findings.issues.every(issue => issue.kind === 'page' && issue.code === 'description-missing'))
     const last = await audit({ kind: 'page', severity: 'error', q: stamp, page: '9999' })
-    assert.equal(last.issuePage, 10)
-    assert.equal(last.issues.at(-1).path, `/p/${stamp}-499`)
-    assert.equal((await audit({ q: `/p/${stamp}-500`, severity: 'error' })).issueTotal, 0)
+    assert.equal(last.issuePage, pageCount)
+    assert.equal(last.issues.at(-1).path, `/p/${stamp}-${coveredFixtures - 1}`)
+    assert.equal((await audit({ q: `/p/${stamp}-${coveredFixtures}`, severity: 'error' })).issueTotal, 0)
     assert.equal((await audit({ q: `/p/${stamp}-draft` })).issueTotal, 0)
     assert.equal((await audit({ q: stamp, severity: 'warning', kind: 'page', code: 'description-missing' })).issueTotal, 0)
     console.log('SEO: kind, severity, Persian title/path, pagination and coverage limit verified')

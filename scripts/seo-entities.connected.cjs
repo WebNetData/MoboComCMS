@@ -1604,8 +1604,18 @@ async function main() {
         domain: `${matrixSlug('business')}.example.invalid`, website: `https://${matrixSlug('business')}.example.invalid` } }),
       prisma.promptTemplate.create({ data: { ...matrixTitle('prompt'), content: 'Write a synthetic draft about {{idea}}.' } }),
     ])
+    const offer = await prisma.hostingProduct.create({ data: {
+      slug: matrixSlug('hosting-plan'), name: matrixSlug('hosting-plan'), kind: 'CLOUD_SERVER',
+      prices: { create: { currency: 'IRT', cycle: 'HOURLY', amountMinor: 1000n } },
+    } })
+    const repoPackage = await prisma.repoProduct.create({ data: {
+      slug: matrixSlug('repository-package'), name: matrixSlug('repository-package'), active: true, kind: 'PLUGIN',
+      releases: { create: { version: '1.0.0', fileId: matrixSlug('repository-package') + '.zip',
+        size: 12, sha256: 'a'.repeat(64), published: true, storageState: 'READY' } },
+    } })
+    vendorEnabled = true
     const items = { software, game: studioGame, studio, title, person: known, album, track, artist: matrixArtist,
-      product: publicProduct, thread: seen, business, prompt }
+      product: publicProduct, thread: seen, business, prompt, 'hosting-plan': offer, 'repository-package': repoPackage }
     const refs = Object.entries(items).map(([type, { id }]) => ({ type, id }))
     const { ITEM_TYPES } = load('src/modules/content/domain/items.ts')
     assert.deepEqual(Object.keys(items).sort(), ITEM_TYPES.filter(type => type !== 'post').sort())
@@ -1642,8 +1652,9 @@ async function main() {
     console.log(`SEO translated catalog duplicates: ${refs.length} kinds and ${translatedLocales.length} languages passed`)
   } finally {
     editions = ['en', 'ar']
+    vendorEnabled = false
     await prisma.catalogEdition.deleteMany({ where: { editedBy: user.id, liveTitle: { startsWith: translatedCatalogPrefix } } })
-    for (const model of [prisma.page, prisma.softwareTitle, prisma.cinemaTitle, prisma.musicTrack, prisma.musicAlbum, prisma.businessProfile, prisma.promptTemplate]) {
+    for (const model of [prisma.page, prisma.softwareTitle, prisma.cinemaTitle, prisma.musicTrack, prisma.musicAlbum, prisma.businessProfile, prisma.promptTemplate, prisma.hostingProduct, prisma.repoProduct]) {
       await model.deleteMany({ where: { slug: { startsWith: translatedCatalogPrefix } } })
     }
     await prisma.musicArtist.delete({ where: { id: matrixArtist.id } })

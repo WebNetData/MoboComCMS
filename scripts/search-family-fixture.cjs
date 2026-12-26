@@ -20,7 +20,8 @@ async function createSearchFamilies(db, stamp, userId) {
     const studio = await row(tx, 'studio', 'studio', { name, normalizedName: stamp, logo: image }, r => '/studios/' + r.id)
     await row(tx, 'gameTitle', 'game', { slug: stamp + '-game', title: name, developerStudioId: studio.id, cover: image, ...publication }, r => '/games/' + r.slug)
     await row(tx, 'softwareTitle', 'software', { slug: stamp + '-software', title: name, developerStudioId: studio.id, icon: image, ...publication }, r => '/software/' + r.slug)
-    const film = await row(tx, 'cinemaTitle', 'title', { slug: stamp + '-cinema', title: name, poster: image, ...publication }, r => '/cinema/' + r.slug)
+    const format = await tx.cinemaFormat.findUniqueOrThrow({ where: { slug: 'movie' }, select: { id: true } })
+    const film = await row(tx, 'cinemaTitle', 'title', { slug: stamp + '-cinema', title: name, poster: image, formatId: format.id, ...publication }, r => '/cinema/' + r.slug)
     const person = await row(tx, 'cinemaPerson', 'person', { name, normalizedName: stamp, image }, r => '/cinema/people/' + r.id)
     await tx.cinemaCredit.create({ data: { titleId: film.id, personId: person.id, role: 'CAST' } })
     const artist = await row(tx, 'musicArtist', 'artist', { slug: stamp + '-artist', name, image }, r => '/music/artist/' + r.slug)
@@ -45,6 +46,10 @@ async function createSearchFamilies(db, stamp, userId) {
     await row(tx, 'hostingProduct', 'hosting-plan', {
       slug: stamp + '-offer', name, kind: 'CLOUD_SERVER', prices: { create: { currency: 'IRT', cycle: 'HOURLY', amountMinor: 1000n } },
     }, r => '/servers?plan=' + r.slug + '#plan-' + r.slug)
+    await row(tx, 'repoProduct', 'repository-package', {
+      slug: stamp + '-package', name, kind: 'PLUGIN', active: true,
+      releases: { create: { version: '1.0.0', fileId: stamp + '.zip', size: 12, sha256: 'a'.repeat(64), published: true, storageState: 'READY' } },
+    }, r => '/repository/' + r.slug)
   })
   return { name, refs, forumText }
 }

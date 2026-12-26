@@ -1,20 +1,6 @@
-const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript-api')
-function load(relative, mocks = {}) {
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '..', relative), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, mod = { exports: {} }
-  new Function('require', 'module', 'exports', code)(name => {
-    if (Object.hasOwn(mocks, name)) return mocks[name]
-    // Owners import by @/ path or relative to their own file (./knowledge-config).
-    const target = name.startsWith('@/') ? `src/${name.slice(2)}` : name.startsWith('.') ? path.posix.join(path.posix.dirname(relative), name) : ''
-    if (target) {
-      for (const suffix of ['.ts', '/index.ts']) {
-        const candidate = `${target}${suffix}`
-        if (fs.existsSync(path.join(__dirname, '..', candidate))) return load(candidate, mocks)
-      }
-    }
-    return require(name)
-  }, mod, mod.exports)
-  return mod.exports
-}
+const { test } = require('node:test'), assert = require('node:assert/strict')
+const sourceLoader = require('./connected-source-loader.cjs')
+const load = (relative, mocks) => sourceLoader(mocks)(relative)
 test('history settings preserve omitted values and reject invalid windows', () => {
   const { normalizeStoreSettings, DEFAULT_STORE_SETTINGS } = load('src/modules/store/domain/store.ts')
   assert.equal(DEFAULT_STORE_SETTINGS.showPriceHistory, false)
@@ -35,6 +21,7 @@ test('baseline admin action keeps the existing Store permission and queue owner 
     '@/modules/checkout/server/checkout': {}, '@/modules/store/server/cart': {}, '@/modules/store/server/marketing': {}, '@/modules/store/server/bundles': {},
     '@/modules/store/server/orders': {}, '@/modules/store/server/admin': {}, '@/modules/store/server/digital-codes': {},
     '@/modules/store/server/order-work': {},
+    '@/modules/billing/server/payment-result-languages': {},
     '@/modules/identity/server/admin-guard': { adminGuard: async (_req, module, permissions) => {
       assert.equal(module, 'store'); assert.deepEqual(permissions, ['settings.manage', 'cms.products'])
       return denied ? { response } : { admin: { id: 1 } }
