@@ -204,9 +204,13 @@ async function checkPublicFamilies(userId) {
   const fixture = await createSearchFamilies(db, stamp + 'families', userId)
   const refs = fixture.refs.filter(ref => ref.type)
   const allTypes = [...SEARCH_TYPES].sort()
-  assert.deepEqual(refs.map(ref => ref.type).sort(), allTypes, 'every registered Search type has a fixture')
   const native = (q, type) => searchSite({ q, type, log: false })
+  const vendor = { key: 'repository.vendor.v1' }
+  const previousVendor = await db.setting.findUnique({ where: vendor })
   try {
+    assert.deepEqual(refs.map(ref => ref.type).sort(), allTypes, 'every registered Search type has a fixture')
+    const value = JSON.stringify({ enabled: true, name: 'Search fixture' })
+    await db.setting.upsert({ where: vendor, create: { ...vendor, value }, update: { value } })
     for (const { type, id } of refs) await reindexItem({ type, id })
     const result = await native(fixture.name)
     assert.deepEqual(result.hits.map(hit => hit.type).sort(), allTypes)
@@ -280,6 +284,8 @@ async function checkPublicFamilies(userId) {
   } finally {
     await setActiveLocales(initialLocales)
     await clearSearchFamilies(db, fixture)
+    if (previousVendor) await db.setting.update({ where: vendor, data: { value: previousVendor.value } })
+    else await db.setting.deleteMany({ where: vendor })
   }
 }
 
@@ -467,7 +473,7 @@ async function main() {
   await checkFormEditions()
   await checkFormLocaleMatrix()
   await checkPublicFamilies(editor.id)
-  console.log('Search families: 16 default-index types and 350 localized catalog/page/post paths; visible forum excerpt and withdrawal covered')
+  console.log('Search families: all registered default-index types and localized catalog/page/post paths; visible forum excerpt and withdrawal covered')
   console.log('Search forms: 25 locale paths; legacy live, draft, private, scheduled, stale and withdrawn snapshots tested')
   console.log('Search editions: public page, publication and catalog, Arabic normalization, live API and suggestions, stale sources, access, maintenance and pagination passed')
 }

@@ -1,5 +1,5 @@
 // Real PostgreSQL "My reviews" account read; module switches and the public item registry are test doubles.
-const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript-api'), {PrismaClient} = require('@prisma/client')
+const assert = require('node:assert/strict'), {PrismaClient} = require('@prisma/client')
 const db = new PrismaClient(), seed = `account-reviews-${Date.now()}`, base = 800_000_000 + (Date.now() % 50_000_000)
 const state = {reviews: true, store: true, journal: true, hidden: new Set()}
 const mocks = {
@@ -15,17 +15,7 @@ const mocks = {
   itemCards: async refs => new Map(refs.filter(ref => !state.hidden.has(ref.id)).map(ref => [`${ref.type}:${ref.id}`, {type: ref.type, id: ref.id, title: `game ${ref.id}`, url: `/games/${ref.id}`, image: ''}])),
  },
 }
-function load(file, cache = new Map()) {
- if (cache.has(file)) return cache.get(file).exports
- const mod = {exports: {}}; cache.set(file, mod)
- new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(file, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText)(name => {
-  if (Object.hasOwn(mocks, name)) return mocks[name]
-  if (name.startsWith('@/')) {const path = `src/${name.slice(2)}`; return load(fs.existsSync(path + '.ts') ? path + '.ts' : path + '/index.ts', cache)}
-  if (name.startsWith('.')) {const dir = file.slice(0, file.lastIndexOf('/')), parts = []; for (const part of `${dir}/${name}`.split('/')) { if (part === '..') parts.pop(); else if (part !== '.') parts.push(part) } const path = parts.join('/'); return load(fs.existsSync(path + '.ts') ? path + '.ts' : path + '/index.ts', cache)}
-  return require(name)
- }, mod, mod.exports)
- return mod.exports
-}
+const load = require('./connected-source-loader.cjs')(mocks)
 const at = minutes => new Date(Date.UTC(2026, 0, 1, 12, minutes))
 async function main() {
  const account = load('src/modules/account/server/reviews.ts')

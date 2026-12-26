@@ -20,6 +20,7 @@ const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db }, '@/platform/cache/kv': { cached: async (_key, _ttl, work) => work(), invalidate: async () => {} },
   '@/platform/observability/logger': { logEvent: () => {}, requestIdFrom: () => stamp }, react: { ...require('react'), cache: fn => fn },
   '@/modules/content/server/events': { contentChanged: (...args) => events.push(args) },
+  '@/modules/search/server/search': { reindexItem: async ref => { assert.equal(ref.type, 'page'); assert.ok(ref.id > 0) } },
   '@/modules/site/server/maintenance': { closedSectionPlugins: async () => closed },
   '@/modules/identity/server/access': {
     requireContentScope: async (_req, manager, author) => permission(viewer, manager) ? { admin: viewer, authorId: null } : author && permission(viewer, author) ? { admin: viewer, authorId: viewer.id } : null,
