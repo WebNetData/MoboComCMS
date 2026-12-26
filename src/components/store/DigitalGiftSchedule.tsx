@@ -2,10 +2,31 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
+import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 import { giftReleaseLabel, MAX_DIGITAL_GIFT_MESSAGE, type ScheduledGiftView } from '@/modules/store/domain/digital-gift'
+import { digitalGiftScheduleCopy } from '@/modules/store/domain/digital-gift-schedule-copy'
 import styles from './DigitalGifts.module.css'
 
-export default function DigitalGiftSchedule({ orderId, lineId }: { orderId: number; lineId: number }) {
+function writeError(response: Response, original: unknown, locale: 'fa' | TranslationLocale, copy: ReturnType<typeof digitalGiftScheduleCopy>) {
+  if (locale === 'fa' && typeof original === 'string' && original) return original
+  if (response.status === 404 && original === 'گیرندهٔ مجاز برای این هدیه پیدا نشد') return copy.recipientUnavailable
+  if (response.status === 400 && [
+    'تاریخ و ساعت دریافت هدیه را وارد کنید',
+    'این ساعت در تقویم تهران معتبر نیست',
+    'زمان هدیه باید در ۹۰ روز آینده و پیش از پایان اعتبار خرید باشد',
+  ].some(message => message === original)) return copy.invalidSchedule
+  if (response.status === 409) return copy.conflict
+  if (response.status === 429) return copy.rateLimited
+  return copy.saveFailed
+}
+
+export default function DigitalGiftSchedule({ orderId, lineId, locale = 'fa' }: {
+  orderId: number
+  lineId: number
+  locale?: 'fa' | TranslationLocale
+}) {
+  const copy = digitalGiftScheduleCopy(locale)
   const [open, setOpen] = useState(false)
   const [gift, setGift] = useState<ScheduledGiftView | null>(null)
   const [username, setUsername] = useState('')
@@ -31,13 +52,13 @@ export default function DigitalGiftSchedule({ orderId, lineId }: { orderId: numb
     }).catch(() => {
       if (!controller.signal.aborted) {
         setLoadFailed(true)
-        setError('وضعیت هدیه دریافت نشد')
+        setError(copy.loadError)
       }
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false)
     })
     return () => controller.abort()
-  }, [endpoint, lineId, open, attempt])
+  }, [endpoint, lineId, open, attempt, copy.loadError])
 
   async function change(action: 'schedule' | 'cancel') {
     if (saving) return
@@ -52,17 +73,17 @@ export default function DigitalGiftSchedule({ orderId, lineId }: { orderId: numb
         : { action, lineId, username, releaseAt, message, requestKey: request.current?.key }
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
       const body = await response.json()
-      if (!response.ok) throw new Error(body.error || 'تغییر هدیه ثبت نشد')
+      if (!response.ok) { setError(writeError(response, body.error, locale, copy)); return }
       setGift(body.gift ?? null)
-      setStatus(action === 'cancel' ? 'زمان‌بندی هدیه لغو شد.' : 'زمان‌بندی هدیه ثبت شد.')
+      setStatus(action === 'cancel' ? copy.cancelled : copy.saved)
       request.current = null
       if (action === 'schedule') {
         setUsername('')
         setReleaseAt('')
         setMessage('')
       }
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'ارتباط با فروشگاه برقرار نشد')
+    } catch {
+      setError(copy.networkError)
     } finally {
       setSaving(false)
     }
@@ -73,7 +94,9 @@ export default function DigitalGiftSchedule({ orderId, lineId }: { orderId: numb
     if (releaseAt) void change('schedule')
   }
 
-  return <details className={styles.schedule} onToggle={event => {
+  const accessLabel = (iso: string) => giftReleaseLabel(iso, locale)
+
+  return <details className={styles.schedule} lang={languageTag(locale)} dir={directionOfLanguage(locale)} onToggle={event => {
     if (event.currentTarget.open) {
       setLoading(true)
       setLoadFailed(false)
@@ -81,26 +104,28 @@ export default function DigitalGiftSchedule({ orderId, lineId }: { orderId: numb
     }
     setOpen(event.currentTarget.open)
   }}>
-    <summary>زمان‌بندی هدیهٔ دیجیتال</summary>
+    <summary>{copy.title}</summary>
     <div className={styles.body}>
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}
-      {loading ? <p role="status">در حال دریافت وضعیت هدیه…</p> : loadFailed ? <button type="button" onClick={() => { setError(''); setLoadFailed(false); setLoading(true); setAttempt(value => value + 1) }}>دریافت دوبارهٔ وضعیت</button> : gift ? <div className={styles.body}>
-        <p>گیرنده <bdi dir="ltr">@{gift.username}</bdi></p>
-        <p>زمان دسترسی <time dateTime={gift.releaseAt}>{giftReleaseLabel(gift.releaseAt)}</time></p>
-        {gift.canCancel ? <button type="button" disabled={saving} onClick={() => void change('cancel')}>لغو زمان‌بندی</button> : <p>زمان دسترسی گیرنده رسیده است.</p>}
+      {loading ? <p role="status">{copy.loading}</p> : loadFailed ? <button type="button" onClick={() => { setError(''); setLoadFailed(false); setLoading(true); setAttempt(value => value + 1) }}>{copy.retry}</button> : gift ? <div className={styles.body}>
+        <p>{copy.recipient} <bdi dir="ltr">@{gift.username}</bdi></p>
+        <p>{copy.accessAt} <time dateTime={gift.releaseAt}>{accessLabel(gift.releaseAt)}</time></p>
+        {gift.canCancel ? <button type="button" disabled={saving} onClick={() => void change('cancel')}>{copy.cancel}</button> : <p>{copy.released}</p>}
       </div> : <form onSubmit={submit} className={styles.body} aria-busy={saving}>
-        <p>گیرنده از زمان انتخابی به کد یا فایل این ردیف دسترسی دارد. دسترسی خرید در حساب شما هم باقی می‌ماند.</p>
-        <label>نام کاربری گیرنده
+        <p>{copy.terms}</p>
+        <label>{copy.username}
           <input required minLength={3} maxLength={20} autoComplete="off" dir="ltr" value={username} disabled={saving} onChange={event => setUsername(event.target.value)} />
         </label>
-        <label>زمان دریافت به وقت تهران
-          <JalaliDateInput withTime required aria-label="زمان دریافت به وقت تهران" value={releaseAt} disabled={saving} onChange={setReleaseAt} />
+        <label>{copy.receiveAt}
+          {locale === 'fa'
+            ? <JalaliDateInput withTime required aria-label={copy.receiveAt} value={releaseAt} disabled={saving} onChange={setReleaseAt} />
+            : <input type="datetime-local" className="input" required value={releaseAt} disabled={saving} onChange={event => setReleaseAt(event.target.value)} />}
         </label>
-        <label>پیام هدیه (اختیاری)
-          <textarea maxLength={MAX_DIGITAL_GIFT_MESSAGE} value={message} disabled={saving} onChange={event => setMessage(event.target.value)} rows={2} />
+        <label>{copy.message}
+          <textarea maxLength={MAX_DIGITAL_GIFT_MESSAGE} value={message} disabled={saving} dir="auto" onChange={event => setMessage(event.target.value)} rows={2} />
         </label>
-        <button type="submit" className={styles.primary} disabled={saving || !releaseAt}>{saving ? 'در حال ثبت…' : 'ثبت زمان‌بندی'}</button>
+        <button type="submit" className={styles.primary} disabled={saving || !releaseAt}>{saving ? copy.saving : copy.save}</button>
       </form>}
     </div>
   </details>

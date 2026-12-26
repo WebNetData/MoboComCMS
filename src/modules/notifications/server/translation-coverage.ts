@@ -23,7 +23,10 @@ import { reviewApprovalNotice } from '@/modules/notifications/domain/review-appr
 import { trashDecisionNotice } from '@/modules/notifications/domain/trash-decision-notice-copy'
 import { entitlementNotice } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeOrderNumberDigits, storeTransactionTemplates } from '@/modules/notifications/domain/store-transaction-notice-copy'
+import { storeStatusNoticeTemplates } from '@/modules/notifications/domain/store-status-notice-copy'
 import { refundNoticeTemplates } from '@/modules/notifications/domain/refund-notice-copy'
+import { invoiceNoticeTemplates } from '@/modules/notifications/domain/invoice-notice-copy'
+import { releaseNotice } from '@/modules/notifications/domain/release-notice-copy'
 import { cartReminderNotice } from '@/modules/notifications/domain/cart-reminder-copy'
 import type { NotificationCoverageModule, NotificationTranslationCoverage } from '@/modules/notifications/domain/translation-coverage'
 import { db } from '@/platform/database/prisma'
@@ -36,12 +39,14 @@ const followedTemplates = Prisma.join(followedNotice.templates.map(template =>
   Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text)`))
 const trashTemplates = Prisma.join(trashDecisionNotice.templates.map(template =>
   Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text, ${template.bindId}::boolean)`))
-const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTransactionTemplates].map(template =>
+const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTransactionTemplates, ...storeStatusNoticeTemplates].map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text,
     ${'binding' in template ? template.binding : null}::text)`))
 const refundTemplates = Prisma.join(refundNoticeTemplates.map(template =>
   Prisma.sql`(${template.owner}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text,
-    ${template.body}::text, ${template.bindOrder}::boolean)`))
+    ${template.body}::text, ${template.bindOrder}::boolean, ${template.variant}::text)`))
+const invoiceTemplates = Prisma.join(invoiceNoticeTemplates.map(template =>
+  Prisma.sql`(${'kind' in template ? template.kind : 'INVOICE'}::text, ${template.type}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text)`))
 const { automatic, manual } = hostingRenewalNotice
 const { reminder: domainReminder, expiry: domainExpiry, path: domainPath } = domainLifecycleNotice
 const { received: domainReceived, active: domainActive, cancelled: domainCancelled } = domainOrderNotice
@@ -68,7 +73,10 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
       SELECT id, kind, "expiresAt", CASE WHEN kind = ${followedNotice.kind}
         THEN COALESCE(followed.owner, split_part(href, '/', 2))
         WHEN kind = ${trashDecisionNotice.kind} THEN trash.owner
-        WHEN kind = 'ORDER_REFUND' THEN refund.owner END AS section,
+        WHEN kind = 'ORDER_REFUND' THEN refund.owner
+        WHEN kind = ${releaseNotice.kind} AND href = ${releaseNotice.path} AND "dedupeKey" ~ ${releaseNotice.key}
+          AND "titleFa" = ${releaseNotice.titlePrefix} || substring("dedupeKey" FROM ${releaseNotice.key}) || ${releaseNotice.titleSuffix}
+          AND "bodyFa" = ${releaseNotice.body} THEN 'updater' END AS section,
         TRIM(${whitespace} FROM "titleFa") AS title_fa, TRIM(${whitespace} FROM "titleEn") AS title_en,
         TRIM(${whitespace} FROM "bodyFa") AS body_fa, TRIM(${whitespace} FROM "bodyEn") AS body_en,
         (kind = ${cartReminderNotice.kind} AND href = ${cartReminderNotice.href} AND "titleFa" = ${cartReminderNotice.title}) AS cart_reminder,
@@ -139,6 +147,7 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
             AND "bodyFa" ~ ${cartReminderNotice.bodyPattern}
           WHEN kind = ${shipmentNotice.kind} THEN href ~ ${shipmentNotice.pathPattern} AND (
             ("titleFa" = ${shipmentNotice.shared[0]} AND "bodyFa" = ${shipmentNotice.shared[1]})
+            OR ("titleFa" = ${shipmentNotice.declined[0]} AND "bodyFa" = ${shipmentNotice.declined[1]})
             OR ("titleFa" = ${shipmentNotice.ready[0]} AND "bodyFa" = ${shipmentNotice.ready[1]})
             OR ("titleFa" = ${shipmentNotice.updated[0]} AND "bodyFa" = ${shipmentNotice.updated[1]})
             OR ("titleFa" IN (${shipmentNotice.failed[0]}, ${shipmentNotice.redelivery[0]}) AND "bodyFa" = ${shipmentNotice.failed[1]})
@@ -164,7 +173,7 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
           AND href ~ ${reviewApprovalNotice.path} AND "titleFa" = ${reviewApprovalNotice.title}
           AND "bodyFa" ~ ${reviewApprovalNotice.body}) AS localized_review,
         trash.owner IS NOT NULL AS localized_trash,
-        (inbox_template.notice_kind IS NOT NULL OR refund.owner IS NOT NULL) AS localized_template,
+        (inbox_template.notice_kind IS NOT NULL OR refund.owner IS NOT NULL OR invoice_template.variant IS NOT NULL) AS localized_template,
         forum.notice_kind IS NOT NULL AS localized_forum
       FROM "UserNotification"
       LEFT JOIN (VALUES ${followedTemplates}) AS followed(owner, dedupe_pattern, path_pattern, title_pattern)
@@ -178,13 +187,30 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
         ON kind = inbox_template.notice_kind AND "dedupeKey" ~ inbox_template.dedupe_pattern
         AND href ~ inbox_template.path_pattern AND "titleFa" ~ inbox_template.title_pattern AND "bodyFa" ~ inbox_template.body_pattern
         AND (kind <> 'LOYALTY' OR substring("bodyFa" FROM inbox_template.body_pattern) = split_part("dedupeKey", ':', 3))
-        AND (inbox_template.binding IS NULL OR translate(substring("titleFa" FROM inbox_template.title_pattern),
+        AND (inbox_template.binding IS NULL OR inbox_template.binding = 'last-key-and-dashboard-path' OR translate(substring("titleFa" FROM inbox_template.title_pattern),
           ${storeOrderNumberDigits}, '0123456789') = split_part("dedupeKey", ':', 2))
         AND (inbox_template.binding IS DISTINCT FROM 'order-title-and-path' OR href = '/admin/store/orders/' || split_part("dedupeKey", ':', 2))
-      LEFT JOIN (VALUES ${refundTemplates}) AS refund(owner, dedupe_pattern, path_pattern, title_pattern, body_pattern, bind_order)
+        AND (inbox_template.binding IS DISTINCT FROM 'order-title-and-dashboard-path' OR href = '/dashboard/orders/' || split_part("dedupeKey", ':', 2))
+        AND (inbox_template.binding IS DISTINCT FROM 'last-key-and-dashboard-path' OR href = '/dashboard/orders/' || split_part("dedupeKey", ':', -1))
+      LEFT JOIN (VALUES ${refundTemplates}) AS refund(owner, dedupe_pattern, path_pattern, title_pattern, body_pattern, bind_order, variant)
         ON kind = 'ORDER_REFUND' AND "dedupeKey" ~ refund.dedupe_pattern AND href ~ refund.path_pattern
         AND "titleFa" ~ refund.title_pattern AND "bodyFa" ~ refund.body_pattern
         AND (NOT refund.bind_order OR href = '/dashboard/orders/' || split_part("dedupeKey", ':', 2))
+        AND (refund.variant IN ('invoice', 'express') OR
+          substring("titleFa" FROM 'RMA-([0-9]{6,10})') =
+            lpad(split_part("dedupeKey", ':', 2), GREATEST(6, LENGTH(split_part("dedupeKey", ':', 2))), '0')
+        )
+        AND (refund.variant <> 'store-return' OR href = '/dashboard/orders/' ||
+          translate(substring("bodyFa" FROM 'بابت سفارش ([۰-۹٬]{1,20}) به'), '۰۱۲۳۴۵۶۷۸۹٬', '0123456789'))
+        AND (refund.variant NOT IN ('return-approved', 'return-rejected') OR
+          COALESCE(LENGTH(substring("bodyFa" FROM refund.body_pattern)), 0) <= 1000)
+      LEFT JOIN (VALUES ${invoiceTemplates}) AS invoice_template(notice_kind, variant, dedupe_pattern, path_pattern, title_pattern, body_pattern)
+        ON kind = invoice_template.notice_kind AND "dedupeKey" ~ invoice_template.dedupe_pattern AND href ~ invoice_template.path_pattern
+        AND "titleFa" ~ invoice_template.title_pattern AND "bodyFa" ~ invoice_template.body_pattern
+        AND (invoice_template.variant <> 'issued' OR
+          (regexp_match("bodyFa", invoice_template.body_pattern))[2] = substring(href FROM invoice_template.path_pattern))
+        AND (invoice_template.variant <> 'delayed' OR
+          substring("bodyFa" FROM invoice_template.body_pattern) = substring(href FROM invoice_template.path_pattern))
       LEFT JOIN (VALUES ${forumTemplates}) AS forum(notice_kind, dedupe_pattern, path_pattern, title_pattern, binding)
         ON kind = forum.notice_kind AND "titleFa" ~ forum.title_pattern AND "dedupeKey" ~ forum.dedupe_pattern
         AND href ~ forum.path_pattern
@@ -205,11 +231,11 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
     )
     SELECT kind, section, MAX(id) AS last,
       CAST(SUM(CASE WHEN retained THEN 1 ELSE 0 END) AS INT) AS total,
-      CAST(SUM(CASE WHEN retained AND (localized_community OR localized_template OR localized_renewal OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR localized_domain_transfer OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
+      CAST(SUM(CASE WHEN retained AND (section = 'updater' OR localized_community OR localized_template OR localized_renewal OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR localized_domain_transfer OR (cart_reminder AND localized_store) OR (NOT cart_reminder AND title_en <> '' AND title_en <> title_fa AND (
         (body_en = '' AND body_fa = '') OR (body_en <> '' AND body_en <> body_fa)
       ))) THEN 1 ELSE 0 END) AS INT) AS english,
       CAST(SUM(CASE WHEN retained AND localized_support THEN 1 ELSE 0 END) AS INT) AS localized_support,
-      CAST(SUM(CASE WHEN retained AND (localized_support OR localized_cloud OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR localized_domain_transfer OR localized_resources OR localized_renewal OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
+      CAST(SUM(CASE WHEN retained AND (section = 'updater' OR localized_support OR localized_cloud OR localized_nameserver_manual OR localized_dns_record OR localized_domain_order OR localized_domain_transfer OR localized_resources OR localized_renewal OR localized_store OR localized_community OR localized_journal OR localized_followed OR localized_form OR localized_forum OR localized_review OR localized_trash OR localized_template) THEN 1 ELSE 0 END) AS INT) AS localized
     FROM report GROUP BY kind, section`
 
   let last = after, total = 0, english = 0, localizedSupport = 0, localized = 0
@@ -222,9 +248,11 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
       : row.kind === reviewApprovalNotice.kind ? 'reviews'
       : row.kind === trashDecisionNotice.kind ? row.section
       : row.kind === 'ORDER_REFUND' ? row.section
+      : row.kind === 'INVOICE' ? 'billing'
+      : row.kind === releaseNotice.kind && row.section === 'updater' ? 'updater'
       : row.section && followedSections.has(row.section) ? row.section : null)
     const id = owner ?? 'other'
-    const label = id === 'studios' ? 'استودیوهای سازنده' : id === 'billing' ? 'امور مالی' : owner ? extensionById.get(owner)?.name ?? owner : 'سایر اعلان‌ها'
+    const label = id === 'studios' ? 'استودیوهای سازنده' : id === 'billing' ? 'امور مالی' : id === 'updater' ? 'به‌روزرسانی سایت' : owner ? extensionById.get(owner)?.name ?? owner : 'سایر اعلان‌ها'
     const entry = modules.get(id) ?? { id, label, total: 0, english: 0, localizedSupport: 0, localized: 0 }
     entry.total += row.total
     entry.english += row.english

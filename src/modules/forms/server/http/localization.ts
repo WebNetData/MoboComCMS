@@ -62,7 +62,9 @@ export async function GET(req: NextRequest) {
       }
       const { codes } = await siteEditions()
       if (!codes.length) return reply({ error: 'هیچ زبان فعالی برای بررسی وجود ندارد.' }, 404)
-      return reply(await formTranslationCoverage(after, codes))
+      const scope = req.nextUrl.searchParams.get('scope')
+      if (scope !== null && scope !== 'validation') return reply({ error: 'دامنهٔ گزارش معتبر نیست.' }, 400)
+      return reply(await formTranslationCoverage(after, codes, scope === 'validation' ? 'validation' : 'forms'))
     }
     const id = idOf(req)
     const { codes } = await siteEditions()

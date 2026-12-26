@@ -18,6 +18,9 @@ import { lineLimit } from '@/modules/store/domain/store'
 import { guestCartCopy } from '@/modules/store/domain/guest-cart-copy'
 import { productBuyboxActionCopy } from '@/modules/store/domain/product-buybox-action-copy'
 import { productBuyboxDetailCopy } from '@/modules/store/domain/product-buybox-detail-copy'
+import { productBuyboxAccountCopy } from '@/modules/store/domain/product-buybox-account-copy'
+import { productBuyboxQuoteCopy } from '@/modules/store/domain/product-buybox-quote-copy'
+import { productBuyboxEntitlementCopy } from '@/modules/store/domain/product-buybox-entitlement-copy'
 import { destinationPauseNotice, orderPauseMessage } from '@/modules/store/server/order-acceptance'
 import { serviceCapacity } from '@/modules/store/server/expert-operations'
 import { ItemActionBar } from '@/components/engage/Engagement'
@@ -241,6 +244,9 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         checkoutLocale={checkoutLocale}
         actionCopy={productBuyboxActionCopy(checkoutLocale)}
         detailCopy={productBuyboxDetailCopy(checkoutLocale)}
+        accountCopy={productBuyboxAccountCopy(checkoutLocale)}
+        quoteCopy={productBuyboxQuoteCopy(checkoutLocale)}
+        entitlementCopy={productBuyboxEntitlementCopy(checkoutLocale)}
         quantityCopy={{ increaseQuantity, decreaseQuantity }}
         continueToCart={checkoutLocale && checkoutLocale !== 'fa' ? continueCheckout : 'مشاهدهٔ سبد خرید و ادامه'}
         serviceCapacity={capacity}
@@ -277,7 +283,8 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
     </section>
   )
   const uspNode = <TrustStrip items={storeSettings.servicePromises} />
-  const tabsNode = <>{fileAccess && <ProductDownloads access={fileAccess} slug={product.slug} title={name} />}{storeSettings.showProductBundles && <ProductBundles slug={product.slug} />}<ProductTabs slug={product.slug} descriptionFa={htmlFa} descriptionEn={htmlEn} rating={reviewScore._avg.rating || 0} reviewCount={reviewCount} questionCount={questionCount} showPriceHistory={storeSettings.showPriceHistory} showFrequentlyBoughtTogether={storeSettings.showFrequentlyBoughtTogether} showProductRelationships={storeSettings.showProductRelationships} historyVariants={buyVariants.map(({ id, name }) => ({ id, name }))} /></>
+  const downloads = fileAccess && <ProductDownloads access={fileAccess} slug={product.slug} title={name} locale={checkoutLocale} />
+  const tabsNode = <>{downloads}{storeSettings.showProductBundles && <ProductBundles slug={product.slug} />}<ProductTabs slug={product.slug} descriptionFa={htmlFa} descriptionEn={htmlEn} rating={reviewScore._avg.rating || 0} reviewCount={reviewCount} questionCount={questionCount} showPriceHistory={storeSettings.showPriceHistory} showFrequentlyBoughtTogether={storeSettings.showFrequentlyBoughtTogether} showProductRelationships={storeSettings.showProductRelationships} historyVariants={buyVariants.map(({ id, name }) => ({ id, name }))} /></>
   const slots = {
     'product-hero': heroNode,
     'product-gallery': <div className="store-product-hero-part">{galleryNode}</div>,
@@ -314,7 +321,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
             context={builderContext}
             slots={slots}
           />
-          {fileAccess && !docHasSlotWidget(layoutDoc, 'product-tabs') && <div className="br-container"><ProductDownloads access={fileAccess} slug={product.slug} title={name} /></div>}
+          {downloads && !docHasSlotWidget(layoutDoc, 'product-tabs') && <div className="br-container">{downloads}</div>}
           {!ownLayout && builderDoc && <div className="store-product-builder"><BuilderRenderer doc={builderDoc} locale={locale} preview={isPreview(preview)} editable={ownEditable} context={builderContext} /></div>}
         </main>
       ) : (

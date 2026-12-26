@@ -3,6 +3,7 @@
  * Pure: shared by the server owner, the admin and the client provider. An empty name means the built-in one.
  */
 import type { SectionNames } from '@/shared/site/section-names'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 // The types and the label rule live in the shared layer so the page-global name table can use them without a module import.
 export { sectionLabel, type SectionNameEntry, type SectionNames } from '@/shared/site/section-names'
 
@@ -19,4 +20,9 @@ export function normalizeSectionNames(input: unknown): SectionNames {
     out[id] = entry
   }
   return out
+}
+
+export function authoredSectionNameCoverage(entry: SectionNames[string], codes: readonly TranslationLocale[]) {
+  const total = entry.fa ? 1 : 0
+  return { total, live: Object.fromEntries(codes.map(code => [code, code === 'en' && entry.en ? total : 0])) }
 }

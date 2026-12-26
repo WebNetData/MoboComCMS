@@ -7,32 +7,72 @@ import ModuleEditionCoverage, { type ModuleCoverageGroup } from '@/components/ad
 import { ITEM_LABEL, ITEM_MODULE } from '@/modules/content/domain/items'
 import { publicItemTypes } from '@/modules/content/server/registry'
 import { formsAvailable } from '@/modules/forms/server/availability'
-import { MEGA_SECTIONS } from '@/modules/navigation/domain/megamenu'
+import { MEGA_SECTIONS, SECTION_LABEL } from '@/modules/navigation/domain/megamenu'
+import { editionCopy } from '@/i18n/edition-copy'
+import { extensionCardCoverage } from '@/i18n/extension-card-coverage'
 import type { CoverageScope } from '@/components/admin/edition-coverage-reader'
-import { dictionaryCoverage, guestCartDictionaryCoverage, inboxInterfaceDictionaryCoverage, paymentResultDictionaryCoverage, productBuyboxDictionaryCoverage, sharedCartDictionaryCoverage } from '@/i18n/dictionary-coverage'
+import { customerOrderDictionaryCoverage, dictionaryCoverage, digitalGiftScheduleDictionaryCoverage, guestCartDictionaryCoverage, inboxInterfaceDictionaryCoverage, orderLineDeliveryDictionaryCoverage, paymentResultDictionaryCoverage, productBuyboxDictionaryCoverage, productDownloadDictionaryCoverage, receivedDigitalGiftDictionaryCoverage, sharedCartDictionaryCoverage, virtualPurchasesDictionaryCoverage } from '@/i18n/dictionary-coverage'
 import { checkoutDictionaryCoverage } from '@/modules/checkout/server/checkout-copy'
+import { extensionCatalog } from '@/extensions/generated/catalog'
+import { getPublicExtensionRuntime } from '@/extensions/server/state'
+import { getPublicSiteConfig, getStrictSiteConfig } from '@/modules/site/config/store'
+import { footerCopyCoverage } from '@/modules/site/config/footer-copy'
+import { vipFaqCoverage } from '@/modules/membership/domain/landing-faq'
+import { returnPanelOwnedCoverage } from '@/modules/store/domain/return-panel-copy'
+import { reorderCopyCoverage } from '@/modules/store/domain/reorder-copy'
+import { consolidationCopyCoverage } from '@/modules/shipping/domain/consolidation-copy'
+import { deliveryChangeCopyCoverage } from '@/modules/store/domain/delivery-change-copy'
+import { physicalGiftCoverage } from '@/modules/store/domain/physical-gift-copy'
+import { inputAmendmentCoverage } from '@/modules/store/domain/input-amendment-copy'
+import { authoredSectionNameCoverage } from '@/modules/site/domain/section-names'
+import { storedSectionNames } from '@/modules/site/server/section-names'
+import { reviewDimensionCoverage } from '@/modules/reviews/domain/dimensions'
+import { searchDialogCoverage } from '@/modules/search/domain/dialog-copy'
 
 async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: TranslationLocale[]): Promise<ModuleCoverageGroup[]> {
   const modules = new Map<string, Extract<ModuleCoverageGroup, { scopes: CoverageScope[] }>>()
+  const [publicTypes, storedSite] = await Promise.all([
+    publicItemTypes(),
+    getStrictSiteConfig().catch(() => null),
+  ])
   modules.set('pages', { id: 'pages', label: 'برگه‌های سایت', scopes: [{ kind: 'pages', locale, query: '' }] })
-  for (const type of await publicItemTypes()) {
+  for (const type of publicTypes) {
     const id = ITEM_MODULE[type]
     const group = modules.get(id) ?? { id, label: id === 'music' ? 'موسیقی' : id === 'store' ? 'فروشگاه' : ITEM_LABEL[type].many, scopes: [] }
     group.scopes.push(type === 'post' ? { kind: 'posts', locale, query: '' } : { type })
     modules.set(id, group)
   }
-  if (forms) modules.set('forms', { id: 'forms', label: 'فرم‌های عمومی', scopes: [{ kind: 'forms' }] })
+  if (forms) {
+    modules.set('forms', { id: 'forms', label: 'فرم‌های عمومی', scopes: [{ kind: 'forms' }] })
+    modules.set('form-validation', {
+      id: 'form-validation', label: 'پیام‌های اعتبارسنجی فرم‌های عمومی', unit: 'text',
+      scopes: [{ kind: 'form-validation' }],
+    })
+  }
   modules.set('navigation', { id: 'navigation', label: 'متن‌های ذخیره‌شدهٔ منوی اصلی', unit: 'text', scopes: [{ kind: 'menu', scope: 'navigation' }] })
   modules.set('footer', { id: 'footer', label: 'متن‌های ذخیره‌شدهٔ فوتر', unit: 'text', scopes: [
     { kind: 'menu', scope: 'footer' }, { kind: 'menu', scope: 'footerExplore' }, { kind: 'menu', scope: 'footerAccount' },
   ] })
-  modules.set('megamenu', { id: 'megamenu', label: 'متن‌های ذخیره‌شدهٔ مگامنو', unit: 'text', scopes: MEGA_SECTIONS.flatMap<CoverageScope>(section => [
-    { kind: 'menu', scope: `section:${section}` }, { kind: 'menu', scope: `categories:${section}` },
-  ]) })
-  return [...modules.values(), {
+  for (const section of MEGA_SECTIONS) {
+    const id = `megamenu:${section}`
+    const scopes: CoverageScope[] = [{ kind: 'menu', scope: `section:${section}` }, { kind: 'menu', scope: `categories:${section}` }]
+    modules.set(id, { id, label: `مگامنوی «${SECTION_LABEL[section]}»`, unit: 'text', scopes })
+  }
+  for (const group of modules.values()) {
+    const types = publicTypes.filter(type => ITEM_MODULE[type] === group.id)
+    if (types.length > 1) group.detail = types.map(type => ITEM_LABEL[type].many).join('، ')
+  }
+  const footer = { id: 'footer-copy', label: 'متن‌های اختصاصی پایین صفحه', unit: 'text' as const }
+  const footerGroup: ModuleCoverageGroup = storedSite
+    ? { ...footer, snapshot: footerCopyCoverage(storedSite.copy, codes), detail: 'متن‌های ثبت‌شده در جایگاه‌های ویرایشگر پایین صفحه، بدون عبارت‌های پیش‌فرض.' }
+    : { ...footer, unmeasured: true, detail: 'تنظیمات ذخیره‌شدهٔ سایت در دسترس نیست.' }
+  return [...modules.values(), footerGroup, ...await additionalModuleGroups(new Set(modules.keys()), codes), {
     id: 'interface-dictionary', label: 'متن‌های ثبت‌شدهٔ رابط کاربری', unit: 'text',
     snapshot: dictionaryCoverage(codes),
     detail: 'مبنای شمارش، متن‌هایی است که در فرهنگ رابط فارسی کلید دارند.',
+  }, {
+    id: 'edition-landing-copy', label: 'متن‌های صفحهٔ آغاز نسخه‌های زبانی', unit: 'text',
+    snapshot: { total: editionCopy.en.length, live: Object.fromEntries(codes.map(code => [code, editionCopy[code].filter(text => text.trim()).length])) },
   }, ...(modules.has('store') ? [{
     id: 'guest-cart-copy', label: 'متن‌های رابط سبد فروشگاه', unit: 'text' as const,
     snapshot: guestCartDictionaryCoverage(codes),
@@ -49,6 +89,43 @@ async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: 
   }, {
     id: 'product-buybox-copy', label: 'کنترل‌های اصلی خرید کالا', unit: 'text' as const,
     snapshot: productBuyboxDictionaryCoverage(codes),
+  }, {
+    id: 'product-download-copy', label: 'رابط دریافت فایل کالا', unit: 'text' as const,
+    snapshot: productDownloadDictionaryCoverage(codes),
+  }, {
+    id: 'customer-order-copy', label: 'جزئیات اصلی سفارش', unit: 'text' as const,
+    snapshot: customerOrderDictionaryCoverage(codes),
+  }, {
+    id: 'order-line-delivery-copy', label: 'رابط تحویل کالاهای دیجیتال سفارش', unit: 'text' as const,
+    snapshot: orderLineDeliveryDictionaryCoverage(codes),
+  }, {
+    id: 'digital-gift-schedule-copy', label: 'رابط زمان‌بندی هدیهٔ دیجیتال', unit: 'text' as const,
+    snapshot: digitalGiftScheduleDictionaryCoverage(codes),
+  }, {
+    id: 'virtual-purchases-copy', label: 'رابط خریدهای مجازی', unit: 'text' as const,
+    snapshot: virtualPurchasesDictionaryCoverage(codes),
+  }, {
+    id: 'received-digital-gift-copy', label: 'رابط دریافت هدیهٔ دیجیتال', unit: 'text' as const,
+    snapshot: receivedDigitalGiftDictionaryCoverage(codes),
+  }, {
+    id: 'return-panel-copy', label: 'رابط لغو و مرجوعی سفارش', unit: 'text' as const,
+    snapshot: returnPanelOwnedCoverage(codes),
+    detail: 'عبارت‌های این فرم، پیام‌ها و دلایل. متن جایگزین انگلیسی در شمار ترجمهٔ همان زبان نمی‌آید.',
+  }, {
+    id: 'reorder-copy', label: 'رابط سفارش دوباره', unit: 'text' as const,
+    snapshot: reorderCopyCoverage(codes),
+  }, {
+    id: 'consolidation-copy', label: 'رابط ارسال مشترک سفارش‌ها', unit: 'text' as const,
+    snapshot: consolidationCopyCoverage(codes),
+  }, {
+    id: 'delivery-change-copy', label: 'رابط تغییر نشانی و زمان ارسال', unit: 'text' as const,
+    snapshot: deliveryChangeCopyCoverage(codes),
+  }, {
+    id: 'physical-gift-copy', label: 'بخش هدیه و رسید سفارش', unit: 'text' as const,
+    snapshot: physicalGiftCoverage(codes),
+  }, {
+    id: 'order-input-amendment-copy', label: 'رابط اصلاح مشخصات سفارش', unit: 'text' as const,
+    snapshot: inputAmendmentCoverage(codes),
   }] : []), {
     id: 'inbox-interface-copy', label: 'متن‌های رابط صندوق اعلان', unit: 'text',
     snapshot: inboxInterfaceDictionaryCoverage(codes),
@@ -57,6 +134,63 @@ async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: 
     scopes: [{ kind: 'notifications' }],
     detail: 'اعلان‌های منقضی‌نشده بر اساس ماژول. نسخه‌های مستقل متن سیستمی صندوق شمرده می‌شوند. نام‌ها و متن اصلی کاربران در پیام‌های قالب‌دار حفظ می‌شوند.',
   }]
+}
+
+async function additionalModuleGroups(covered: Set<string>, codes: readonly TranslationLocale[]): Promise<ModuleCoverageGroup[]> {
+  const [enabled, names] = await Promise.all([getPublicExtensionRuntime(), storedSectionNames().catch(() => null)])
+  const announcement = enabled.announcement?.enabled ? (await getPublicSiteConfig()).announcement : undefined
+  const groups = extensionCatalog.flatMap<ModuleCoverageGroup>(module => {
+    if (!enabled[module.id]?.enabled || covered.has(module.id) || module.id === 'mega-menu') return []
+    if (module.id === 'announcement' && announcement) {
+      const hasText = (value: unknown) => typeof value === 'string' && value.trim() !== ''
+      const texts = announcement.enabled ? [announcement.text, announcement.link.label].filter(value => hasText(value.fa)) : []
+      return [{
+        id: module.id, label: module.name, unit: 'text',
+        snapshot: { total: texts.length, live: Object.fromEntries(codes.map(code => [code, texts.filter(value => hasText(value[code])).length])) },
+        detail: 'متن و برچسب پیوند نوار فعال، بر اساس متن ثبت‌شده برای همان زبان.',
+      }]
+    }
+    if (module.kind === 'module') return [{ id: module.id, label: module.name, unmeasured: true }]
+    if (module.kind === 'plugin' && module.capabilities?.some(value => value === 'ui' || value === 'admin')) {
+      return [{ id: module.id, label: module.name, unmeasured: true, detail: 'منبع شمارش برای این افزونه ثبت نشده است.' }]
+    }
+    return []
+  })
+  for (const manifest of extensionCatalog) {
+    if (!enabled[manifest.id]?.enabled) continue
+    groups.push({
+      id: `extension-card:${manifest.id}`, label: `کارت مدیریت «${manifest.name}»`, unit: 'text',
+      snapshot: extensionCardCoverage(manifest, codes),
+      detail: 'نام، توضیح و برچسب‌های ثبت‌شدهٔ کارت افزونه. پوشش کل قابلیت‌های افزونه جداگانه سنجیده می‌شود.',
+    })
+  }
+  if (enabled.reviews?.enabled) groups.push({
+    id: 'review-dimension-copy', label: 'برچسب امتیازها و نشان‌های دیدگاه', unit: 'text',
+    snapshot: reviewDimensionCoverage(codes),
+    detail: 'برچسب فیلدهای امتیازدهی و نشان‌های تجربه در نمای دیدگاه‌های کاربر.',
+  })
+  if (enabled.search?.enabled) groups.push({
+    id: 'search-dialog-copy', label: 'متن‌های پنجرهٔ جست‌وجوی سراسری', unit: 'text',
+    snapshot: searchDialogCoverage(codes),
+    detail: 'برچسب نتایج پیشنهادی و کنترل‌های پنجرهٔ جست‌وجو.',
+  })
+  if (names) {
+    for (const module of extensionCatalog) {
+      const name = names[module.id]
+      if (!enabled[module.id]?.enabled || !name?.fa) continue
+      groups.push({
+        id: `section-name:${module.id}`, label: `نام اختصاصی بخش «${module.name}»`, unit: 'text',
+        snapshot: authoredSectionNameCoverage(name, codes),
+        detail: 'فقط نام‌های ثبت‌شدهٔ مالک در تنظیمات همان بخش شمارش می‌شوند.',
+      })
+    }
+  } else groups.push({ id: 'authored-section-names', label: 'نام‌های اختصاصی بخش‌ها', unmeasured: true })
+  if (enabled.membership?.enabled) groups.push({
+    id: 'membership-landing-faq', label: 'پرسش‌های رایج صفحهٔ پیش‌فرض عضویت', unit: 'text',
+    snapshot: vipFaqCoverage(codes),
+    detail: 'عنوان، پرسش‌ها و پاسخ‌های ثابت ماژول عضویت در صفحهٔ پیش‌فرض.',
+  })
+  return groups
 }
 
 export default async function AdminTranslations({ searchParams }: { searchParams: Promise<{ kind?: string; locale?: string; view?: string }> }) {

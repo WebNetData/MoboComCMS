@@ -652,6 +652,8 @@ test('public cart continuation preserves the requested language without changing
     assert.equal(storeCartLocale(locale), locale)
     assert.equal(storeCheckoutLocale(locale), locale === 'en' ? 'en' : 'fa', 'checkout payment language')
     assert.equal(storeCheckoutLanguagePath('/checkout/cart', locale), '/checkout/cart?locale=' + locale)
+    assert.equal(storeCheckoutLanguagePath('/dashboard/orders/42/gift', locale), '/dashboard/orders/42/gift?locale=' + locale)
+    assert.equal(storeCheckoutLanguagePath('/dashboard/orders/42/gift/private', locale), '/dashboard/orders/42/gift/private')
     assert.equal(storeCheckoutLanguagePath('/cart?campaign=sample#cart', locale), '/cart?campaign=sample&locale=' + locale + '#cart')
     assert.equal(storeCheckoutLanguagePath('/cart?locale=en', locale), '/cart?locale=en')
     assert.equal(storeCheckoutLanguagePath('/checkout/product/sample?variant=42', locale), '/checkout/product/sample?variant=42&locale=' + locale)

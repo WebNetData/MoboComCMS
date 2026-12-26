@@ -16,7 +16,6 @@ import { correctionFromTitle, persianKeyboardPhrase, typoCandidateTerms } from '
 import { compareSearchBoundary, decodeSearchCursor, encodeSearchCursor, searchCursorScope } from './cursor'
 import { NO_FACETS, facetKey, meetsRating, normalizeFacets, sinceDate, type SearchFacets, type SearchFacetInput } from '@/modules/search/domain/facets'
 import { ratingsOfItems, dimensionRatingsOfItems, type ItemRating } from '@/modules/reviews/server/ratings'
-import { hostingSearchOffers } from '@/modules/hosting/server/search-offers'
 import { searchPages } from '@/modules/site/server/search-pages'
 import { searchForms } from '@/modules/forms/server/search-forms'
 import { availableSearchTypes, SEARCH_TYPES, type SearchType } from '@/modules/search/domain/types'
@@ -24,12 +23,6 @@ export { SEARCH_TYPES } from '@/modules/search/domain/types'
 
 type SearchRef = { type: SearchType; id: number }
 type SearchCard = Omit<ItemCard, 'type'> & { type: SearchType }
-
-async function hostingCards(input: Parameters<typeof hostingSearchOffers>[0]): Promise<SearchCard[]> {
-  return (await hostingSearchOffers(input)).map(offer => ({
-    ...offer, type: 'hosting-plan', access: 'PUBLIC', image: '',
-  }))
-}
 
 async function publicationCards(type: 'page' | 'form', input: Parameters<typeof searchPages>[0]) {
   const { cards, next } = await (type === 'page' ? searchPages(input) : searchForms(input))
@@ -40,20 +33,19 @@ async function publicationCards(type: 'page' | 'form', input: Parameters<typeof 
 }
 
 async function searchTypes(closed: ReadonlySet<string> = new Set()): Promise<SearchType[]> {
-  const [types, hosting, forms] = await Promise.all([enabledItemTypes(), isModuleEnabled('hosting'), isModuleEnabled('forms')])
-  return availableSearchTypes(types, forms, hosting, closed)
+  const [types, forms] = await Promise.all([enabledItemTypes(), isModuleEnabled('forms')])
+  return availableSearchTypes(types, forms, closed)
 }
 
 async function currentCards(rows: { itemType: string; itemId: number }[]): Promise<Map<string, SearchCard>> {
   const refs = rows.flatMap(row => isItemType(row.itemType) ? [{ type: row.itemType, id: row.itemId }] : [])
   const idsFor = (type: SearchType) => rows.filter(row => row.itemType === type).map(row => row.itemId)
-  const [items, offers, pages, forms] = await Promise.all([
+  const [items, pages, forms] = await Promise.all([
     itemCards(refs),
-    hostingCards({ ids: idsFor('hosting-plan') }),
     publicationCards('page', { ids: idsFor('page') }),
     publicationCards('form', { ids: idsFor('form') }),
   ])
-  return new Map<string, SearchCard>([...items, ...[...offers, ...pages.items, ...forms.items].map(card => [`${card.type}:${card.id}`, card] as const)])
+  return new Map<string, SearchCard>([...items, ...[...pages.items, ...forms.items].map(card => [`${card.type}:${card.id}`, card] as const)])
 }
 
 /**
@@ -87,9 +79,7 @@ const toDocument = (item: SearchCard) => ({
 async function indexPage(type: SearchType, afterId: number) {
   const batch = { afterId, take: INDEX_PAGE_SIZE }
   if (type === 'page' || type === 'form') return publicationCards(type, batch)
-  const items = type === 'hosting-plan'
-    ? await hostingCards(batch)
-    : await searchIndexPage(type, afterId, batch.take)
+  const items = await searchIndexPage(type, afterId, batch.take)
   return { items, next: items.length === batch.take ? items[items.length - 1].id : null }
 }
 
@@ -176,7 +166,6 @@ export async function reindexItem(ref: SearchRef) {
 
 async function currentIndexCard(ref: SearchRef) {
   if (ref.type === 'page' || ref.type === 'form') return (await publicationCards(ref.type, { ids: [ref.id] })).items[0]
-  if (ref.type === 'hosting-plan') return await isModuleEnabled('hosting') && (await hostingCards({ ids: [ref.id] }))[0]
   return searchIndexCard({ type: ref.type, id: ref.id })
 }
 

@@ -11,6 +11,6 @@ export async function prepareLegacyTranslation(kind: TranslationKind, id: number
   ])
   const registry = registryFromDescriptors(data.blockDefinitions)
   const { blocks, dropped } = legacyToEngineBlocks(data.legacyHtml, registry)
-  if (dropped) throw new Error('بخشی از قالب‌بندی متن قدیمی قابل تبدیل نیست. ابتدا متن مرجع را در ویرایشگر بلوکی بازبینی و ذخیره کنید.')
+  if (dropped) throw new Error('بخشی از قالب‌بندی متن قدیمی به بازبینی نیاز دارد. آن را در پیش‌نویس ترجمه بررسی و بازسازی کنید.')
   return { legacyDocument: fromEngineBlocks(blocks, registry), legacyUpdatedAt: data.updatedAt }
 }

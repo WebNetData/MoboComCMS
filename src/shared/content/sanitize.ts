@@ -35,6 +35,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
     audio: ['src', 'controls', 'preload', 'aria-label'],
     source: ['src', 'type'],
     p: ['class', 'style'],
+    ol: ['start'],
     pre: ['tabindex', 'role', 'aria-label'],
     td: ['colspan', 'rowspan'],
     th: ['colspan', 'rowspan', 'scope'],
@@ -67,6 +68,10 @@ const OPTIONS: sanitizeHtml.IOptions = {
     source: (tagName, attribs) => ({ tagName, attribs: { ...attribs, src: safeMediaSrc(attribs.src) || '' } }),
     // Scrollable code stays reachable by keyboard; author HTML cannot choose its tab order.
     pre: (tagName, attribs) => ({ tagName, attribs: { ...attribs, tabindex: '0', role: 'region', 'aria-label': 'بلوک کد' } }),
+    ol: (tagName, attribs) => {
+      const { start, ...rest } = attribs
+      return { tagName, attribs: { ...rest, ...(/^[1-9]\d{0,4}$/.test(start || '') && { start }) } }
+    },
     // external links open in a new tab, safely
     a: (tagName, attribs) => {
       const href = attribs.href || ''

@@ -30,6 +30,70 @@ test('provider resolver canonicalizes exact Namasha/Tamasha hosts and refuses UR
   for(const [url,expected]of [['https://www.namasha.com/v/kDjys59P','https://www.namasha.com/embed/kDjys59P'],['https://tamasha.com/v/xZlNe','https://tamasha.com/embed/xZlNe'],['https://www.tamasha.com/embed/xZlNe?autoplay=1','https://tamasha.com/embed/xZlNe']])assert.equal(fields.embedOf(url)?.url,expected)
   for(const url of ['https://tamasha.com.evil.invalid/v/xZlNe','https://evil.invalid/?url=https://namasha.com/v/abcd','https://user:password@namasha.com/v/abcd','https://tamasha.com:8443/v/xZlNe','//namasha.com/v/abcd','https://namasha.com/channel/abcd','https://youtu.be/dQw4w9WgXcQ/evil'])assert.equal(fields.embedOf(url),null,url)
 })
+
+test('a bounded Vimeo start time survives canonical editor validation and rendering', () => {
+  const timed = 'https://player.vimeo.com/video/123456789#t=60s'
+  assert.equal(fields.embedOf(timed)?.url, timed)
+  assert.equal(fields.embedOf(timed.replace('#t=60s', '?autoplay=1#t=60s'))?.url, timed.split('#')[0])
+  const raw = { version: 1, blocks: [{ id: 'media_0001', type: 'content.embed', version: 1, props: { embed: { url: timed } } }] }
+  const checked = v.checkDocument(raw, registry)
+  assert.equal(checked.ok, true)
+  assert.equal(checked.document.blocks[0].props.embed.url, timed)
+  assert.ok(r.documentHtml(checked.document, registry).includes(`src="${timed}"`))
+})
+
+test('a formatted legacy image caption keeps its text and safe link in the editor and public renderer', () => {
+  const { scheduledLegacyDocument } = load('src/modules/content/server/translations/legacy-source')
+  const source = '<figure style="text-align:center"><img src="/images/figure.png" alt="عکس" width="640"><figcaption>نمای <em>نزدیک</em> و <a href="/blog">راهنما</a></figcaption></figure>'
+  const checked = v.checkDocument(scheduledLegacyDocument(source), registry)
+  assert.equal(checked.ok, true)
+  const [block] = checked.document.blocks
+  assert.equal(block.props.image.caption, '')
+  assert.ok(block.props.image.captionRich)
+  const html = r.documentHtml(checked.document, registry)
+  assert.match(html, /mcb-image-align-center/)
+  assert.match(html, /width="640"/)
+  assert.match(html, /<figcaption><p dir="rtl">نمای <em>نزدیک<\/em> و <a href="\/blog">راهنما<\/a><\/p><\/figcaption>/)
+  assert.deepEqual(r.documentFacts(checked.document, registry).links, [{ href: '/blog', text: 'راهنما', blockId: block.id }])
+})
+
+test('canonical editorial media round-trips inside a styled list item', () => {
+  const { getSchema } = require('@tiptap/core')
+  const StarterKit = require('@tiptap/starter-kit').default
+  const { EditorialMediaNode } = load('src/components/editor/gutenberg/EditorialMediaNode')
+  const { editorialMediaHtml } = load('src/shared/media/editorial')
+  const { scheduledLegacyDocument } = load('src/modules/content/server/translations/legacy-source')
+  const media = editorialMediaHtml({ kind: 'audio', src: '/uploads/fixture.mp3', title: 'نمونه', poster: '/uploads/cover.webp' })
+  const checked = v.checkDocument(scheduledLegacyDocument(`<ol><li style="text-align:center"><p>راهنما</p>${media}</li></ol>`), registry)
+  assert.equal(checked.ok, true)
+  const json = checked.document.blocks[0].props.content
+  const editorJson = getSchema([StarterKit, EditorialMediaNode]).nodeFromJSON(json).toJSON()
+  assert.equal(editorJson.content[0].content[0].content[1].attrs.media.poster, '/uploads/cover.webp')
+  const result = r.documentHtml(checked.document, registry)
+  assert.match(result, /<li class="mcb-align-center"[^>]*>.*<figure[^>]*data-mc-media="audio"[^>]*>.*<\/figure><\/li>/)
+})
+
+test('the editor keeps imported text groups and both list image positions', () => {
+  const { getSchema } = require('@tiptap/core')
+  const StarterKit = require('@tiptap/starter-kit').default
+  const { TaskItem, TaskList } = require('@tiptap/extension-list')
+  const { EditorialMediaNode } = load('src/components/editor/gutenberg/EditorialMediaNode')
+  const { legacyListNodes } = load('src/components/editor/gutenberg/LegacyListNodes')
+  const { scheduledLegacyDocument } = load('src/modules/content/server/translations/legacy-source')
+  const image = '<img src="/images/archive.png" alt="عکس" width="640" height="360">'
+  const source = `<ul><li><div class="archive-summary"><h1>عنوان</h1>${image}<p>${image}</p></div><div class="archive-space"></div></li><li><ul><li>زیرگروه</li></ul></li></ul>`
+  const parsed = scheduledLegacyDocument(source).blocks[0].props.content
+  const schema = getSchema([StarterKit.configure({ listItem: false }), ...legacyListNodes, TaskList, TaskItem, EditorialMediaNode])
+  const edited = schema.nodeFromJSON(parsed)
+  edited.check()
+  const html = rich.richTextHtml(edited.toJSON())
+  assert.match(html, /<div class="archive-summary"><h2[^>]*>عنوان<\/h2><img [^>]+><p><img [^>]+><\/p><\/div><div class="archive-space"><\/div>/)
+  const group = parsed.content[0].content[0].content[0]
+  assert.throws(() => schema.nodeFromJSON({ type: 'doc', content: [group] }).check(), /Invalid content/)
+  const headingWithImage = { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: group.content[2].content }] }
+  schema.nodeFromJSON(headingWithImage).check()
+  assert.equal(rich.normalizeRichText(headingWithImage).issues.length, 0)
+})
 test('module descriptors use the same owner schemas without sending executable migrations to the browser', () => {
   const { blockDescriptors, registryFromDescriptors } = load('src/modules/editor/domain/descriptors')
   const { publicItemsBlock } = load('src/modules/editor/domain/module-blocks')
@@ -301,7 +365,7 @@ test('a document reads as facts for search and SEO, and as plain HTML with nothi
   assert.match(html, /^<section class="mcb mcb-layout-section mcb-width-narrow mcb-space-md mcb-tone-accent" id="intro">/)
   assert.match(html, /<h2 class="mcb mcb-content-heading mcb-align-start" id="install" dir="rtl">راهنمای &lt;نصب&gt;<\/h2>/)
   assert.match(html, /<div class="mcb mcb-layout-columns mcb-cols-desktop-2 mcb-cols-tablet-2 mcb-cols-mobile-1 mcb-gap-md mcb-align-stretch">/)
-  assert.match(html, /<a href="\/software\/x"><figure><img src="\/uploads\/a\.webp" alt="نمای برنامه" width="640" height="360" loading="lazy" decoding="async"><figcaption>تصویر ۱<\/figcaption><\/figure><\/a>/)
+  assert.match(html, /<figure><a href="\/software\/x"><img src="\/uploads\/a\.webp" alt="نمای برنامه" width="640" height="360" loading="lazy" decoding="async"><\/a><figcaption>تصویر ۱<\/figcaption><\/figure>/)
   assert.match(html, /<a class="mcb mcb-content-button mcb-variant-primary mcb-size-md" href="\/dl\/x">دانلود &quot;نسخهٔ جدید&quot;<\/a>/)
   assert.match(html, /<details open><summary>رایگان است؟<\/summary><p dir="rtl">بله<\/p><\/details><details><summary>لینوکس؟/)
   assert.match(html, /data-mc-media="embed" data-mc-src="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ" data-mc-title="معرفی"/)
@@ -342,13 +406,15 @@ test('the editor domain depends only on itself and dependency-free presentation 
   const dir = path.resolve(__dirname, '..', 'src/modules/editor/domain')
   for (const name of fs.readdirSync(dir)) {
     const source = fs.readFileSync(path.join(dir, name), 'utf8')
-    for (const [, from] of source.matchAll(/from '([^']+)'/g)) assert.ok(from.startsWith('@/modules/editor/domain/') || ['@/shared/media/editorial', '@/shared/content/bbcode'].includes(from), `${name} imports ${from}`)
+    for (const [, from] of source.matchAll(/from '([^']+)'/g)) assert.ok(from.startsWith('@/modules/editor/domain/') || ['@/shared/media/editorial', '@/shared/content/bbcode', '@/shared/content/fonts'].includes(from), `${name} imports ${from}`)
     assert.doesNotMatch(source, /@wordpress|@tiptap|dangerouslySetInnerHTML|innerHTML/, name)
   }
   const mediaSource = fs.readFileSync(path.resolve(dir, '../../../shared/media/editorial.ts'), 'utf8')
   assert.doesNotMatch(mediaSource, /\bimport\s|\brequire\s*\(|\bfrom\s+['"]|window\.|document\.|@wordpress|@tiptap|\bfetch\s*\(/, 'the one neutral codec remains portable and has no external/runtime dependencies')
-  const decorations = fs.readFileSync(path.resolve(dir, '../../../shared/content/bbcode.ts'), 'utf8')
-  assert.doesNotMatch(decorations, /\bimport\s|\brequire\s*\(|\bfrom\s+['"]|window\.|document\.|\bfetch\s*\(/)
+  for (const codec of ['bbcode', 'fonts']) {
+    const text = fs.readFileSync(path.resolve(dir, `../../../shared/content/${codec}.ts`), 'utf8')
+    assert.doesNotMatch(text, /\bimport\s|\brequire\s*\(|\bfrom\s+['"]|window\.|document\.|\bfetch\s*\(/)
+  }
 })
 
 // ------------------------------------------------------------------ the Gutenberg adapter

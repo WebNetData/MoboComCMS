@@ -11,13 +11,18 @@ type PendingTranslations = { missing: number; unpublished: number; stale: number
 type Counts = { total: number; live: Partial<Record<TranslationLocale, number>>;
   pending?: Partial<Record<TranslationLocale, PendingTranslations>>; modules?: NotificationCoverageModule[] }
 export type ModuleCoverageGroup = { id: string; label: string; unit?: 'text' | 'notice'; detail?: string } & (
-  { scopes: CoverageScope[]; snapshot?: never } | { snapshot: Counts; scopes?: never }
+  { scopes: CoverageScope[]; snapshot?: never; unmeasured?: never }
+  | { snapshot: Counts; scopes?: never; unmeasured?: never }
+  | { unmeasured: true; scopes?: never; snapshot?: never }
 )
 type Scan = { group: number; source: number; after: number; until?: number; current: Counts; finished: (Counts | 'unavailable')[] }
 const emptyCounts: Counts = { total: 0, live: {} }
 const initial: Scan = { group: 0, source: 0, after: 0, current: emptyCounts, finished: [] }
 const formatNumber = new Intl.NumberFormat('fa-IR')
 const formatPercent = new Intl.NumberFormat('fa-IR', { style: 'percent', maximumFractionDigits: 1 })
+const scopeLabels = {
+  content: 'محتوای عمومی', text: 'متن‌های رابط و تنظیمات', notice: 'اعلان‌های صندوق',
+} as const
 
 function appendNotificationModules(current: NotificationCoverageModule[] = [], page: NotificationCoverageModule[]) {
   const grouped = new Map(current.map(row => [row.id, row]))
@@ -59,11 +64,16 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
           setReport(result)
           continue
         }
+        if (group.unmeasured) {
+          result = finishGroup('unavailable')
+          setReport(result)
+          continue
+        }
         const { scopes } = group
         const scope = scopes[result.source]
         const notifications = 'kind' in scope && scope.kind === 'notifications'
         const page = await readCoveragePage(scope, result.after, request.signal, result.until).catch(error => {
-          if (error instanceof EditionCoverageError && (error.status === 404 || (notifications && error.status === 403))) return null
+          if (error instanceof EditionCoverageError && (error.status === 404 || error.status >= 500 || (notifications && error.status === 403))) return null
           throw error
         })
         if (request.signal.aborted) return
@@ -104,10 +114,11 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
   }
 
   const done = report.group === groups.length
+  const unavailable = report.finished.filter((entry, index) => entry === 'unavailable' && !groups[index].unmeasured).length
   const canResume = !done && (report.group > 0 || report.source > 0 || report.after > 0)
   return <section className={s.desk} data-hue="sea" aria-labelledby="module-edition-coverage">
     <h2 id="module-edition-coverage">پوشش ترجمهٔ ماژول‌ها</h2>
-    <p>پوشش زبان انتخابی در محتوا، رابط کاربری و صندوق اعلان.</p>
+    <p>هر درصد به دامنهٔ همان ردیف مربوط است. ماژول‌ها و افزونه‌های فاقد منبع شمارش با پوشش نامشخص نمایش داده می‌شوند.</p>
     <div className={s.tools}>
       <label>زبان گزارش<select value={locale} onChange={event => {
         if (isTranslationLocale(event.target.value)) setLocale(event.target.value)
@@ -119,12 +130,16 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
         {canResume && <button type="button" onClick={() => void scan(report)}>ادامهٔ بررسی</button>}
       </>}
     </div>
-    <p role="status">{running ? 'در حال بررسی ' + (groups[report.group]?.label ?? '') : done ? 'بررسی پایان یافت' :
+    <p role="status">{running ? 'در حال بررسی ' + (groups[report.group]?.label ?? '') : done
+      ? unavailable ? `بررسی پایان یافت. ${formatNumber.format(unavailable)} بخش در دسترس نبود.` : 'بررسی پایان یافت' :
       canResume ? 'بررسی متوقف شد' : 'آمادهٔ بررسی'}</p>
     {error && <p role="alert">{error}</p>}
     <ul className={s.coverageModules} role="list" aria-label="گزارش ماژول‌ها">
-      {groups.map(({ id, label, unit, snapshot, detail }, index) => {
+      {groups.map(({ id, label, unit, snapshot, detail, unmeasured }, index) => {
+        if (unmeasured) return <li className={s.row} key={id}><div><strong>{label}</strong>
+          <small>پوشش نامشخص است. {detail ?? 'منبع شمارش برای این ماژول ثبت نشده است.'}</small></div></li>
         const entry = snapshot ?? report.finished[index]
+        const scope = scopeLabels[unit ?? 'content']
         const live = typeof entry === 'object' ? entry.live[locale] ?? 0 : 0
         const remaining = typeof entry === 'object' ? entry.pending?.[locale] : undefined
         return <li className={s.row} key={id}>
@@ -136,17 +151,21 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
                 {remaining && unit !== 'notice' && live < entry.total && <small>
                   {formatNumber.format(remaining.missing)} فاقد ترجمه · {formatNumber.format(remaining.unpublished)} بدون انتشار معتبر · {formatNumber.format(remaining.stale)} انتشار قدیمی
                 </small>}
-                <progress value={live} max={entry.total} aria-label={label + ' · ' + languageName(locale)} />
+                <progress value={live} max={entry.total} aria-label={[label, scope, languageName(locale)].join(' · ')} />
               </>}
             {detail && <small>{detail}</small>}
             {entry && entry !== 'unavailable' && !!entry.modules?.length && <details>
               <summary>پوشش اعلان به تفکیک ماژول</summary>
-              <ul>{entry.modules.map(row => <li key={row.id}>
-                {row.label} · {formatNumber.format(locale === 'en' ? row.english : row.localized)} از {formatNumber.format(row.total)}
-              </li>)}</ul>
+              <ul>{entry.modules.map(row => {
+                const translated = locale === 'en' ? row.english : row.localized
+                return <li key={row.id}>{row.label} · {formatNumber.format(translated)} از {formatNumber.format(row.total)} · {formatPercent.format(translated / row.total)}</li>
+              })}</ul>
             </details>}
           </div>
-          {!!entry && entry !== 'unavailable' && entry.total > 0 && <strong>{formatPercent.format(live / entry.total)}</strong>}
+          {!!entry && entry !== 'unavailable' && entry.total > 0 && <div>
+            <strong>{formatPercent.format(live / entry.total)}</strong>
+            <small>{scope}</small>
+          </div>}
         </li>
       })}
     </ul>

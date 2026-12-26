@@ -50,6 +50,21 @@ async function load(type: ItemType, where: Where, take: number, includeScheduled
   const match = text ? { OR: [{ title: { contains: text, ...insensitive } }, { titleEn: { contains: text, ...insensitive } }] } : {}
   const matchName = text ? { OR: [{ name: { contains: text, ...insensitive } }, { nameEn: { contains: text, ...insensitive } }] } : {}
   switch (type) {
+    case 'hosting-plan': {
+      const { hostingSearchOffers } = await import('@/modules/hosting/server/search-offers')
+      const rows = await hostingSearchOffers({ ...base, text, take, index: indexScan }, client)
+      return rows.map(({ url, tagline, ...row }) => ({
+        ...card({ ...row, summary: includeCatalogBody ? plain(tagline || row.summary) : row.summary, access: 'PUBLIC', image: '' }, undefined, row.summary),
+        url,
+      }))
+    }
+    case 'repository-package': {
+      const { publicRepositoryEditionSources } = await import('@/modules/repository/server/vendor')
+      const rows = await publicRepositoryEditionSources({ ...base, text, take, index: indexScan }, client)
+      return rows.map(row => card({ id: row.id, slug: row.slug, title: row.name, subtitle: row.category,
+        summary: plain(row.summary || row.description), keywords: row.category, image: row.cover || row.icon,
+        access: 'PUBLIC', publishedAt: row.createdAt, updatedAt: row.updatedAt, popularity: row.downloads }, undefined, row.description))
+    }
     case 'prompt': {
       const rows = await client.promptTemplate.findMany({ where: { ...base, status: 'PUBLISHED', publishedAt: { lte: new Date() }, audienceGroups: '', ...(text ? { OR: [{ title: { contains: text, ...insensitive } }, { tags: { contains: text, ...insensitive } }] } : {}) }, take, orderBy: indexScan ? { id: 'asc' } : { publishedAt: 'desc' } })
       return rows.map(r => card({ id: r.id, slug: r.slug, title: r.title, subtitle: r.category, summary: r.summary, keywords: r.tags, image: readShowcase(r.showcase).cover, access: 'PUBLIC', publishedAt: r.publishedAt!, updatedAt: r.updatedAt, popularity: r.featured ? 10 : 0 }))

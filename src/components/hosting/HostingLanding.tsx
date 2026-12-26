@@ -3,6 +3,8 @@ import Icon from '@/components/site/Icon'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import HostingCatalog from '@/components/hosting/HostingCatalog'
 import CloudBar from '@/components/hosting/CloudBar'
+import PublicationLanguages from '@/components/site/PublicationLanguages'
+import { catalogLanguagePaths } from '@/modules/content/server/translations/catalog-language-paths'
 import { getPublicNavigationPages } from '@/modules/site/server/navigation'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import { publicHostingCatalog } from '@/modules/hosting/server/catalog'
@@ -64,7 +66,11 @@ const COPY: Record<HostingGroup, {
 export default async function HostingLanding({ group, plan }: { group: HostingGroup; plan?: string }) {
   const [products, locale, theme, navPages, viewer] = await Promise.all([publicHostingCatalog(group), getServerLocale(), getServerTheme(), getPublicNavigationPages(), getViewer()])
   const selectedPlan = products.find(product => product.slug === plan)
-  const [gateways, settings] = await Promise.all([checkoutGatewayOptions(products[0]?.currency || BASE_CURRENCY).catch(() => []), getModuleSettings('hosting').catch(() => ({}))])
+  const [gateways, settings, planLanguages] = await Promise.all([
+    checkoutGatewayOptions(products[0]?.currency || BASE_CURRENCY).catch(() => []),
+    getModuleSettings('hosting').catch(() => ({})),
+    selectedPlan ? catalogLanguagePaths({ type: 'hosting-plan', id: selectedPlan.id }) : {},
+  ])
   const copy = COPY[group]
   const from = products.flatMap((product) => product.prices.filter((price) => price.cycle !== 'HOURLY').map((price) => price.monthly)).filter((value) => value > 0)
   const cheapest = from.length ? Math.min(...from) : 0
@@ -102,6 +108,7 @@ export default async function HostingLanding({ group, plan }: { group: HostingGr
 
       <section className="container hx-section" id="plans" aria-labelledby="hx-plans-title">
         <header className="hx-section-head"><h2 id="hx-plans-title">پلن مناسبت را انتخاب کن</h2><p>دورهٔ پرداخت را عوض کن تا قیمت و صرفه‌جویی هر دوره را ببینی.</p></header>
+        <PublicationLanguages paths={planLanguages} current="fa" register={false} />
         <HostingCatalog key={selectedPlan?.id ?? 'default'} selectedPlan={selectedPlan} products={products} gateways={gateways} signedIn={Boolean(viewer.userId)} minHours={hourlyMinHours(settings)} />
       </section>
 

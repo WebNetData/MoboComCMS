@@ -1,0 +1,148 @@
+import { returnPanelWording } from './return-panel-wording'
+
+export const returnPanelEastCopy = {
+  'zh-cn': returnPanelWording([
+    '取消订单和退货', '正在加载取消和退货详情…', '无法加载取消和退货详情，请重试。', '重试', '重新获取申请状态',
+    '请选择原因。', '请选择要退回的商品和数量。', '因该原因申请退货，请至少添加一张商品照片。', '请用至少五个字符说明原因。', '请选择 JPEG、PNG 或 WebP 图片。',
+    '订单或申请条件已变更，请刷新订单后重试。', '申请提交失败，请重试。', '订单已取消，款项已退至钱包（申请 {number}）。', '申请 {number} 已提交。请在此页面和通知中查看进度。', '撤回此申请？', '无法撤回申请。',
+    '已以现金退还。', '已退回至银行卡。', '已退至钱包。', '可退款金额：', '商家留言：', '退货进度', '已提交申请', '已收到商品，等待验收', '退回商品已验收',
+    '跟踪换货订单 {id}', '买家申请换货', '撤回此申请', '取消订单', '申请商品退货', '退货截止日期：{date}', '申请详情', '申请退货', '退回哪些商品，退回几件？',
+    '兑换码已发放，退货获批后将失效。', '{name}的数量', '减少数量', '增加数量', '希望的处理方式', '退款', '商家批准后换货', '原因', '详情', '（必填）', '（选填）',
+    '例如，请说明商品哪个部位受损', '商品及包装照片', '最多 5 张照片', '照片 {number}', '删除照片 {number}', '添加照片',
+    '立即退至钱包的金额', '获批后退至钱包的金额', '预计退至钱包的金额', '关闭表单', '正在提交…', '提交退货申请', '、',
+    '请将商品完好放入原包装，连同全部配件和发票退回。商家收到并验收商品后，款项将退至您的钱包。',
+  ], [
+    '商品到货时已损坏或有缺陷', '发错商品', '商品与描述或照片不符', '缺少零部件或配件', '兑换码无效或无法使用', '兑换码已被使用', '不想要了', '配送耗时过长',
+    '找到了更低的价格', '下单时选错了', '其他原因', '有缺陷或损坏', '换成其他商品',
+  ], [
+    '目前无法申请取消或退货。', '未付款订单会在一段时间后自动关闭。', '此订单已全额退款。', '该订单已有申请正在审核。', '此订单已关闭。',
+    '订单正在配送，可以在签收后申请退货。', '已发放的兑换码不可退回。如有问题，请提交客服工单。', '数字商品交付后不可退回。如有问题，请提交客服工单。',
+    '此订单的退货期限已过（{days} 天）。', '请联系客户支持，核对换货订单的差额账单。', '订单中已有部分商品发货，无法取消整个订单。',
+  ], ['已退货', '已发放的兑换码', '数字商品', '退货期限已过']),
+  'zh-tw': returnPanelWording([
+    '取消訂單與退貨', '正在載入取消及退貨詳情…', '無法載入取消及退貨詳情，請重試。', '重試', '重新載入申請狀態',
+    '請選擇原因。', '請選擇要退回的商品與數量。', '因這個原因申請退貨，請至少附上一張商品照片。', '請至少用五個字元說明原因。', '請選擇 JPEG、PNG 或 WebP 圖片。',
+    '訂單或申請資格已變更，請重新整理訂單再試一次。', '無法送出申請，請重試。', '訂單已取消，款項已退回錢包（申請 {number}）。', '已送出申請 {number}。請在此頁和通知中查看最新進度。', '撤回這項申請？', '無法撤回申請。',
+    '已退還現金。', '已退回付款卡。', '已退回錢包。', '可退款金額：', '商家留言：', '退貨進度', '已送出申請', '已收到商品，等待檢查', '退回的商品已檢查完畢',
+    '追蹤換貨訂單 {id}', '買家申請換貨', '撤回這項申請', '取消訂單', '申請退回商品', '退貨截止日：{date}', '申請詳情', '申請退貨', '要退回哪些商品？數量是多少？',
+    '兌換碼已交付，退貨獲准後將作廢。', '{name}的數量', '減少數量', '增加數量', '偏好的處理方式', '退款', '經商家核准後換貨', '原因', '說明', '（必填）', '（選填）',
+    '例如，說明商品的哪個部位受損', '商品與包裝照片', '最多 5 張照片', '照片 {number}', '移除照片 {number}', '新增照片',
+    '立即退回錢包的金額', '核准後退回錢包的金額', '預計退回錢包的金額', '關閉表單', '正在送出…', '送出退貨申請', '、',
+    '請將商品完好裝入原包裝，連同所有配件和發票退回。商家收到並檢查商品後，款項會退回您的錢包。',
+  ], [
+    '商品送達時已受損或有瑕疵', '寄錯商品', '商品與說明或照片不符', '缺少零件或配件', '兌換碼無效或無法使用', '兌換碼已使用', '改變心意了', '運送時間太久',
+    '找到更便宜的價格', '下單時選錯了', '其他原因', '有瑕疵或損壞', '換成其他商品',
+  ], [
+    '目前無法申請取消或退貨。', '未付款的訂單將在一段時間後自動關閉。', '此訂單已全額退款。', '這筆訂單已有申請正在審查。', '此訂單已關閉。',
+    '訂單還在運送途中，送達後可申請退貨。', '已交付的兌換碼無法退回。如有問題，請送出客服工單。', '數位商品交付後無法退回。如有問題，請送出客服工單。',
+    '這筆訂單已超過退貨期限（{days} 天）。', '請聯絡客服，確認換貨訂單的差額帳單。', '訂單中已有部分商品出貨，因此無法取消整筆訂單。',
+  ], ['已退回', '已交付的兌換碼', '數位商品', '退貨期限已過']),
+  ja: returnPanelWording([
+    'キャンセル・返品', 'キャンセルと返品の詳細を読み込んでいます…', '詳細を読み込めませんでした。もう一度お試しください。', '再試行', '申請状況を再読み込み',
+    '理由を選択してください。', '返品する商品と数量を選択してください。', 'この理由で申請するには、商品の写真を1枚以上添付してください。', '理由を5文字以上で入力してください。', 'JPEG、PNG、WebPのいずれかの画像を選択してください。',
+    '注文または申請条件が変更されました。注文を再読み込みしてからお試しください。', '申請を送信できませんでした。もう一度お試しください。', '注文をキャンセルし、代金をウォレットに返金しました（申請 {number}）。', '申請 {number} を送信しました。進捗はこのページと通知でご確認ください。', 'この申請を取り下げますか？', '申請を取り下げられませんでした。',
+    'は現金で返金されました。', 'はカードに返金されました。', 'はウォレットに返金されました。', '返金可能額：', 'ショップからのメッセージ：', '返品の進捗', '申請済み', '商品受領済み・検品待ち', '返品商品の検品完了',
+    '交換品の注文 {id} を追跡', 'お客様は交換を希望しています', 'この申請を取り下げる', '注文をキャンセル', '商品の返品を申請', '返品期限：{date}', '申請の詳細', '返品を申請', '返品する商品と数量を選んでください。',
+    'コードは配信済みです。返品が承認されると無効になります。', '{name}の数量', '数量を減らす', '数量を増やす', '希望する対応', '返金', 'ショップの承認後に交換', '理由', '詳細', '（必須）', '（任意）',
+    '例：商品のどの部分が破損しているか', '商品と梱包の写真', '写真は最大5枚', '写真 {number}', '写真 {number} を削除', '写真を追加',
+    'すぐにウォレットに返金される金額', '承認後にウォレットに返金される金額', 'ウォレットへの返金予定額', 'フォームを閉じる', '送信中…', '返品申請を送信', '、',
+    '商品は付属品と領収書をすべてそろえ、元の包装に入れて良好な状態で返送してください。ショップが商品を受け取って検品した後、ウォレットに返金します。',
+  ], [
+    '商品が破損または不良の状態で届いた', '注文と異なる商品が届いた', '商品が説明や写真と異なる', '部品や付属品が不足している', 'コードが無効、または利用できない', 'コードはすでに使用済みだった',
+    '気が変わった', '配送に時間がかかりすぎた', 'より安い商品を見つけた', '注文時に間違えた', 'その他の理由', '不良または故障', '別の商品に交換',
+  ], [
+    '現在、キャンセルと返品は申請できません。', '未払いの注文は一定時間が経つと自動的に終了します。', 'この注文はすでに全額返金されています。', 'この注文の申請はすでに審査中です。', 'この注文は終了しました。',
+    '注文は配送中です。配達後に返品を申請できます。', '配信済みのコードは返品できません。問題がある場合はサポートにお問い合わせください。', 'デジタル商品は配信後に返品できません。問題がある場合はサポートにお問い合わせください。',
+    'この注文の返品期限（{days}日間）は過ぎています。', '交換品の注文の差額請求についてはサポートにお問い合わせください。', '注文の一部は出荷済みのため、注文全体のキャンセルはできません。',
+  ], ['返品済み', '配信済みコード', 'デジタル商品', '返品期限切れ']),
+  ko: returnPanelWording([
+    '주문 취소 및 반품', '취소 및 반품 정보를 불러오는 중…', '취소 및 반품 정보를 불러올 수 없습니다. 다시 시도해 주세요.', '다시 시도', '신청 상태 새로고침',
+    '사유를 선택해 주세요.', '반품할 상품과 수량을 선택해 주세요.', '이 사유로 신청하려면 상품 사진을 한 장 이상 첨부해 주세요.', '사유를 다섯 글자 이상 입력해 주세요.', 'JPEG, PNG 또는 WebP 이미지를 선택해 주세요.',
+    '주문 또는 신청 자격이 변경되었습니다. 주문을 새로고침한 후 다시 시도해 주세요.', '신청을 제출할 수 없습니다. 다시 시도해 주세요.', '주문이 취소되었으며 금액이 지갑으로 환불되었습니다(신청 {number}).', '신청 {number}을 제출했습니다. 이 페이지와 알림에서 진행 상황을 확인하세요.', '이 신청을 철회하시겠습니까?', '신청을 철회할 수 없습니다.',
+    '이 현금으로 환불되었습니다.', '이 카드로 환불되었습니다.', '이 지갑으로 환불되었습니다.', '환불 가능 금액:', '판매점 메시지:', '반품 진행 상황', '신청 접수', '상품 수령 후 검수 대기 중', '반품 상품 검수 완료',
+    '교환 주문 {id} 조회', '구매자가 교환을 요청함', '이 신청 철회', '주문 취소', '상품 반품 신청', '반품 기한: {date}', '신청 상세 정보', '반품 신청', '어떤 상품을 몇 개 반품하시겠습니까?',
+    '이미 발급된 코드입니다. 반품이 승인되면 무효 처리됩니다.', '{name} 수량', '수량 줄이기', '수량 늘리기', '원하는 처리 방식', '환불', '판매점 승인 후 교환', '사유', '상세 내용', '(필수)', '(선택)',
+    '예: 상품의 어떤 부분이 파손되었는지 설명해 주세요', '상품 및 포장 사진', '사진 최대 5장', '사진 {number}', '사진 {number} 삭제', '사진 추가',
+    '즉시 지갑으로 환불되는 금액', '승인 후 지갑으로 환불되는 금액', '지갑 환불 예상 금액', '양식 닫기', '제출 중…', '반품 신청 제출', ', ',
+    '상품을 손상 없이 원래 포장에 담아 모든 구성품 및 영수증과 함께 보내 주세요. 판매점에서 상품 수령 및 검수를 마친 후 지갑으로 환불됩니다.',
+  ], [
+    '상품이 파손되었거나 불량인 상태로 도착함', '주문한 상품과 다른 상품이 도착함', '상품이 설명 또는 사진과 다름', '부품이나 구성품이 누락됨', '코드가 유효하지 않거나 작동하지 않음', '코드가 이미 사용되었음',
+    '단순 변심', '배송이 너무 오래 걸림', '더 저렴한 가격을 찾음', '주문을 잘못함', '기타 사유', '불량 또는 파손', '다른 상품으로 교환',
+  ], [
+    '현재 취소 및 반품을 신청할 수 없습니다.', '미결제 주문은 일정 시간이 지나면 자동으로 종료됩니다.', '이 주문은 이미 전액 환불되었습니다.', '이 주문은 이미 신청이 접수되어 검토 중입니다.', '이 주문은 종료되었습니다.',
+    '배송 중입니다. 수령 후 반품을 신청할 수 있습니다.', '발급된 코드는 반품할 수 없습니다. 문제가 있으면 고객 지원에 문의하세요.', '디지털 상품은 배송 완료 후 반품할 수 없습니다. 문제가 있으면 고객 지원에 문의하세요.',
+    '이 주문의 반품 기한({days}일)이 지났습니다.', '교환 주문의 차액 청구서는 고객 지원에 문의하여 확인하세요.', '주문의 일부 상품이 이미 발송되어 전체 주문을 취소할 수 없습니다.',
+  ], ['이미 반품됨', '발급된 코드', '디지털 상품', '반품 기한 만료']),
+  hi: returnPanelWording([
+    'ऑर्डर रद्द करना और वापसी', 'ऑर्डर रद्द करने और वापसी की जानकारी लोड हो रही है…', 'जानकारी लोड नहीं हुई। फिर कोशिश करें।', 'फिर कोशिश करें', 'अनुरोध की स्थिति फिर से लोड करें',
+    'कोई कारण चुनें।', 'वापस करने वाली वस्तुएँ और उनकी मात्रा चुनें।', 'इस कारण के लिए वस्तु की कम से कम एक फ़ोटो जोड़ें।', 'कम से कम पाँच अक्षरों में कारण बताएँ।', 'JPEG, PNG या WebP फ़ोटो चुनें।',
+    'ऑर्डर या उसकी पात्रता बदल गई है। फिर कोशिश करने से पहले ऑर्डर रीफ़्रेश करें।', 'अनुरोध नहीं भेजा जा सका। फिर कोशिश करें।', 'ऑर्डर रद्द कर दिया गया है और रकम आपके वॉलेट में लौटा दी गई है (अनुरोध {number})।', 'अनुरोध {number} भेज दिया गया है। आगे की जानकारी इस पेज और सूचनाओं में देखें।', 'क्या यह अनुरोध वापस लें?', 'अनुरोध वापस नहीं लिया जा सका।',
+    'नकद वापस किया गया।', 'कार्ड में वापस किया गया।', 'वॉलेट में वापस किया गया।', 'वापस की जा सकने वाली रकम:', 'स्टोर का संदेश:', 'वापसी की प्रगति', 'अनुरोध भेजा गया', 'वस्तु मिल गई है, जाँच बाकी है', 'लौटाई गई वस्तु की जाँच पूरी हो गई है',
+    'बदली वाली वस्तु के ऑर्डर {id} की स्थिति देखें', 'ग्राहक ने वस्तु बदलने का अनुरोध किया', 'यह अनुरोध वापस लें', 'ऑर्डर रद्द करें', 'वस्तु लौटाने का अनुरोध करें', 'वापसी की अंतिम तारीख: {date}', 'अनुरोध का विवरण', 'वापसी का अनुरोध करें', 'कौन-सी वस्तुएँ और कितनी?',
+    'कोड दिया जा चुका है। वापसी मंज़ूर होने पर यह रद्द हो जाएगा।', '{name} की मात्रा', 'मात्रा घटाएँ', 'मात्रा बढ़ाएँ', 'पसंदीदा समाधान', 'रकम की वापसी', 'स्टोर की मंज़ूरी मिलने पर वस्तु बदलें', 'कारण', 'विवरण', '(ज़रूरी)', '(वैकल्पिक)',
+    'उदाहरण के लिए, बताएँ कि वस्तु का कौन-सा हिस्सा खराब है', 'वस्तु और पैकिंग की फ़ोटो', 'अधिकतम 5 फ़ोटो', 'फ़ोटो {number}', 'फ़ोटो {number} हटाएँ', 'फ़ोटो जोड़ें',
+    'वॉलेट में तुरंत लौटाई जाने वाली रकम', 'मंज़ूरी के बाद वॉलेट में लौटाई जाने वाली रकम', 'वॉलेट में लौटने वाली अनुमानित रकम', 'फ़ॉर्म बंद करें', 'भेजा जा रहा है…', 'वापसी का अनुरोध भेजें', ', ',
+    'वस्तु को अच्छी हालत में, उसकी मूल पैकिंग, सभी सहायक वस्तुओं और बिल के साथ लौटाएँ। स्टोर को वस्तु मिलने और उसकी जाँच के बाद रकम आपके वॉलेट में लौटा दी जाएगी।',
+  ], [
+    'वस्तु टूटी हुई या खराब मिली', 'गलत वस्तु भेजी गई', 'वस्तु विवरण या फ़ोटो से मेल नहीं खाती', 'पुर्ज़े या सहायक वस्तुएँ गायब हैं', 'कोड अमान्य है या काम नहीं करता', 'कोड पहले ही इस्तेमाल किया जा चुका था',
+    'मैंने अपना इरादा बदल लिया', 'डिलीवरी में बहुत समय लगा', 'मुझे बेहतर कीमत मिली', 'ऑर्डर देते समय मुझसे गलती हुई', 'अन्य कारण', 'खराब या टूटी हुई', 'किसी और वस्तु से बदलें',
+  ], [
+    'फ़िलहाल रद्द करने और वापसी के अनुरोध उपलब्ध नहीं हैं।', 'जिन ऑर्डर का भुगतान नहीं हुआ है, वे कुछ समय बाद अपने आप बंद हो जाते हैं।', 'इस ऑर्डर की पूरी रकम पहले ही लौटाई जा चुकी है।', 'इस ऑर्डर के एक अनुरोध की जाँच पहले से चल रही है।', 'यह ऑर्डर बंद हो चुका है।',
+    'ऑर्डर रास्ते में है। मिलने के बाद आप वापसी का अनुरोध कर सकते हैं।', 'दिए जा चुके कोड लौटाए नहीं जा सकते। कोई समस्या हो तो सहायता अनुरोध भेजें।', 'डिलीवरी के बाद डिजिटल वस्तु लौटाई नहीं जा सकती। कोई समस्या हो तो सहायता अनुरोध भेजें।',
+    'इस ऑर्डर की वापसी अवधि ({days} दिन) समाप्त हो चुकी है।', 'बदली वाली वस्तु के ऑर्डर की कीमत के अंतर का बिल जाँचने के लिए सहायता से संपर्क करें।', 'ऑर्डर का कुछ हिस्सा भेजा जा चुका है, इसलिए पूरा ऑर्डर अब रद्द नहीं हो सकता।',
+  ], ['पहले ही लौटाई गई', 'दिया गया कोड', 'डिजिटल वस्तु', 'वापसी अवधि समाप्त']),
+  bn: returnPanelWording([
+    'অর্ডার বাতিল ও ফেরত', 'অর্ডার বাতিল ও ফেরতের বিস্তারিত লোড হচ্ছে…', 'বাতিল ও ফেরতের বিস্তারিত লোড করা যায়নি। আবার চেষ্টা করুন।', 'আবার চেষ্টা করুন', 'আবেদনের অবস্থা আবার লোড করুন',
+    'একটি কারণ বেছে নিন।', 'যে পণ্যগুলো ফেরত দেবেন সেগুলো ও পরিমাণ বেছে নিন।', 'এই কারণের জন্য পণ্যের অন্তত একটি ছবি যোগ করুন।', 'অন্তত পাঁচটি অক্ষরে কারণটি লিখুন।', 'JPEG, PNG বা WebP ছবি বেছে নিন।',
+    'অর্ডার বা আবেদনের যোগ্যতা বদলেছে। আবার চেষ্টা করার আগে অর্ডার রিফ্রেশ করুন।', 'আবেদন পাঠানো যায়নি। আবার চেষ্টা করুন।', 'অর্ডার বাতিল হয়েছে এবং টাকা আপনার ওয়ালেটে ফেরত দেওয়া হয়েছে (আবেদন {number})।', 'আবেদন {number} জমা হয়েছে। এই পৃষ্ঠা ও বিজ্ঞপ্তিতে হালনাগাদ দেখুন।', 'এই আবেদন প্রত্যাহার করবেন?', 'আবেদন প্রত্যাহার করা যায়নি।',
+    'নগদ ফেরত দেওয়া হয়েছে।', 'কার্ডে ফেরত দেওয়া হয়েছে।', 'ওয়ালেটে ফেরত দেওয়া হয়েছে।', 'ফেরতযোগ্য টাকা:', 'দোকানের বার্তা:', 'ফেরতের অগ্রগতি', 'আবেদন জমা হয়েছে', 'পণ্য পাওয়া গেছে, পরীক্ষা বাকি', 'ফেরত পণ্যের পরীক্ষা শেষ হয়েছে',
+    'বদলি পণ্যের অর্ডার {id} অনুসরণ করুন', 'ক্রেতা পণ্য বদলের আবেদন করেছেন', 'এই আবেদন প্রত্যাহার করুন', 'অর্ডার বাতিল করুন', 'পণ্য ফেরতের আবেদন করুন', 'ফেরতের শেষ তারিখ: {date}', 'আবেদনের বিস্তারিত', 'ফেরতের আবেদন করুন', 'কোন পণ্য, কতটি?',
+    'কোড দেওয়া হয়েছে। ফেরত অনুমোদিত হলে কোডটি বাতিল হবে।', '{name}-এর পরিমাণ', 'পরিমাণ কমান', 'পরিমাণ বাড়ান', 'পছন্দের সমাধান', 'টাকা ফেরত', 'দোকানের অনুমোদন পেলে বদল', 'কারণ', 'বিস্তারিত', '(আবশ্যক)', '(ঐচ্ছিক)',
+    'যেমন, পণ্যের কোন অংশ ক্ষতিগ্রস্ত তা লিখুন', 'পণ্য ও মোড়কের ছবি', 'সর্বোচ্চ ৫টি ছবি', 'ছবি {number}', 'ছবি {number} সরান', 'ছবি যোগ করুন',
+    'ওয়ালেটে সঙ্গে সঙ্গে ফেরত দেওয়া হবে যে টাকা', 'অনুমোদনের পর ওয়ালেটে ফেরত দেওয়া হবে যে টাকা', 'ওয়ালেটে ফেরতের আনুমানিক টাকা', 'ফর্ম বন্ধ করুন', 'জমা হচ্ছে…', 'ফেরতের আবেদন জমা দিন', ', ',
+    'পণ্যটি ভালো অবস্থায় মূল মোড়ক, সব আনুষঙ্গিক জিনিস ও চালানসহ ফেরত দিন। দোকান পণ্যটি পাওয়ার ও পরীক্ষা করার পর টাকা আপনার ওয়ালেটে ফেরত দেওয়া হবে।',
+  ], [
+    'পণ্যটি ক্ষতিগ্রস্ত বা ত্রুটিপূর্ণ অবস্থায় এসেছে', 'ভুল পণ্য পাঠানো হয়েছে', 'বিবরণ বা ছবির সঙ্গে পণ্যের মিল নেই', 'যন্ত্রাংশ বা আনুষঙ্গিক জিনিস নেই', 'কোডটি অবৈধ বা কাজ করে না', 'কোডটি আগেই ব্যবহার করা হয়েছে',
+    'আমি মত বদলেছি', 'সরবরাহ করতে অনেক সময় লেগেছে', 'আরও ভালো দাম পেয়েছি', 'অর্ডার করার সময় ভুল করেছি', 'অন্য কারণ', 'ত্রুটিপূর্ণ বা ভাঙা', 'অন্য পণ্যের সঙ্গে বদল',
+  ], [
+    'এখন অর্ডার বাতিল বা ফেরতের আবেদন করা যাচ্ছে না।', 'যে অর্ডারগুলোর টাকা দেওয়া হয়নি, সেগুলো কিছু সময় পর নিজে থেকেই বন্ধ হয়ে যায়।', 'এই অর্ডারের পুরো টাকা আগেই ফেরত দেওয়া হয়েছে।', 'এই অর্ডারের একটি আবেদন আগেই পর্যালোচনা করা হচ্ছে।', 'এই অর্ডারটি বন্ধ হয়ে গেছে।',
+    'অর্ডারটি পথে আছে। পণ্য বুঝে পাওয়ার পর ফেরতের আবেদন করতে পারবেন।', 'দেওয়া হয়ে গেছে এমন কোড ফেরত দেওয়া যায় না। সমস্যা হলে সহায়তার জন্য টিকিট খুলুন।', 'ডিজিটাল পণ্য বুঝিয়ে দেওয়ার পর ফেরত নেওয়া হয় না। সমস্যা হলে সহায়তার জন্য টিকিট খুলুন।',
+    'এই অর্ডারের ফেরত দেওয়ার সময় ({days} দিন) শেষ হয়েছে।', 'বদলি পণ্যের অর্ডারে দামের পার্থক্যের চালান যাচাই করতে সহায়তা বিভাগে যোগাযোগ করুন।', 'অর্ডারের কিছু পণ্য পাঠানো হয়েছে, তাই পুরো অর্ডার আর বাতিল করা যাবে না।',
+  ], ['আগেই ফেরত দেওয়া হয়েছে', 'দেওয়া হয়েছে এমন কোড', 'ডিজিটাল পণ্য', 'ফেরতের সময় শেষ']),
+  az: returnPanelWording([
+    'Sifarişin ləğvi və məhsulun qaytarılması', 'Ləğv və qaytarma məlumatları yüklənir…', 'Ləğv və qaytarma məlumatları yüklənmədi. Yenidən cəhd edin.', 'Yenidən cəhd edin', 'Müraciətin statusunu yeniləyin',
+    'Səbəb seçin.', 'Qaytaracağınız məhsulları və miqdarını seçin.', 'Bu səbəb üçün məhsulun ən azı bir şəklini əlavə edin.', 'Səbəbi ən azı beş simvolla izah edin.', 'JPEG, PNG və ya WebP formatında şəkil seçin.',
+    'Sifariş və ya uyğunluq şərtləri dəyişib. Yenidən cəhd etməzdən əvvəl sifarişi yeniləyin.', 'Müraciəti göndərmək mümkün olmadı. Yenidən cəhd edin.', 'Sifariş ləğv edildi və məbləğ cüzdanınıza qaytarıldı (müraciət {number}).', '{number} nömrəli müraciət göndərildi. Yenilikləri bu səhifədən və bildirişlərdən izləyin.', 'Bu müraciəti geri götürmək istəyirsiniz?', 'Müraciəti geri götürmək mümkün olmadı.',
+    'nağd qaytarıldı.', 'kartınıza qaytarıldı.', 'cüzdanınıza qaytarıldı.', 'Qaytarıla bilən məbləğ:', 'Mağazanın mesajı:', 'Qaytarma mərhələləri', 'Müraciət göndərildi', 'Məhsul qəbul edilib və yoxlama gözləyir', 'Qaytarılan məhsulun yoxlanması bitib',
+    '{id} nömrəli əvəzləmə sifarişini izləyin', 'Müştəri məhsulun dəyişdirilməsini istəyib', 'Bu müraciəti geri götürün', 'Sifarişi ləğv edin', 'Məhsulu qaytarmaq üçün müraciət edin', 'Qaytarma üçün son tarix: {date}', 'Müraciətin təfərrüatları', 'Qaytarma müraciəti', 'Hansı məhsuldan neçə ədəd?',
+    'Kod təhvil verilib. Qaytarma təsdiqlənsə, kod ləğv ediləcək.', '{name} üçün miqdar', 'Miqdarı azaldın', 'Miqdarı artırın', 'İstədiyiniz həll', 'Məbləğin qaytarılması', 'Mağaza təsdiqləsə, məhsulun dəyişdirilməsi', 'Səbəb', 'Təfərrüatlar', '(məcburi)', '(istəyə bağlı)',
+    'Məsələn, məhsulun hansı hissəsinin zədələndiyini yazın', 'Məhsulun və qablaşdırmanın şəkilləri', 'Ən çox 5 şəkil', '{number} nömrəli şəkil', '{number} nömrəli şəkli silin', 'Şəkillər əlavə edin',
+    'Cüzdanınıza dərhal qaytarılacaq məbləğ', 'Təsdiqləndikdən sonra cüzdanınıza qaytarılacaq məbləğ', 'Cüzdanınıza qaytarılacaq təxmini məbləğ', 'Formanı bağlayın', 'Göndərilir…', 'Qaytarma müraciətini göndərin', ', ',
+    'Məhsulu yaxşı vəziyyətdə, orijinal qablaşdırmada, bütün aksesuarları və qaiməsi ilə birlikdə qaytarın. Mağaza məhsulu qəbul edib yoxladıqdan sonra məbləğ cüzdanınıza qaytarılacaq.',
+  ], [
+    'Məhsul zədələnmiş və ya qüsurlu gəlib', 'Yanlış məhsul göndərilib', 'Məhsul təsvirə və ya şəkillərə uyğun deyil', 'Hissələr və ya aksesuarlar çatışmır', 'Kod etibarsızdır və ya işləmir', 'Kod əvvəllər istifadə olunub',
+    'Fikrimi dəyişdim', 'Çatdırılma çox gecikdi', 'Daha yaxşı qiymət tapdım', 'Sifariş verərkən səhv etmişəm', 'Başqa səbəb', 'Qüsurlu və ya sınıqdır', 'Başqa məhsulla dəyişdirin',
+  ], [
+    'Hazırda ləğv və qaytarma üçün müraciət etmək mümkün deyil.', 'Ödənilməmiş sifarişlər bir müddət sonra avtomatik bağlanır.', 'Bu sifarişin məbləği artıq tam qaytarılıb.', 'Bu sifariş üzrə müraciət artıq nəzərdən keçirilir.', 'Bu sifariş bağlanıb.',
+    'Sifariş yoldadır. Çatdırıldıqdan sonra qaytarmaq üçün müraciət edə bilərsiniz.', 'Təhvil verilmiş kodları qaytarmaq olmur. Problem varsa, dəstəyə müraciət göndərin.', 'Rəqəmsal məhsullar təhvil verildikdən sonra qaytarılmır. Problem varsa, dəstəyə müraciət göndərin.',
+    'Bu sifarişin qaytarma müddəti bitib ({days} gün).', 'Əvəzləmə sifarişindəki qiymət fərqinin qaiməsini yoxlamaq üçün dəstəklə əlaqə saxlayın.', 'Sifarişin bir hissəsi göndərilib, ona görə bütün sifarişi ləğv etmək artıq mümkün deyil.',
+  ], ['Artıq qaytarılıb', 'Təhvil verilmiş kod', 'Rəqəmsal məhsul', 'Qaytarma müddəti bitib']),
+  id: returnPanelWording([
+    'Pembatalan dan pengembalian', 'Memuat detail pembatalan dan pengembalian…', 'Detail pembatalan dan pengembalian tidak dapat dimuat. Coba lagi.', 'Coba lagi', 'Muat ulang status permintaan',
+    'Pilih alasan.', 'Pilih barang yang ingin dikembalikan dan jumlahnya.', 'Tambahkan minimal satu foto barang untuk alasan ini.', 'Jelaskan alasannya dengan minimal lima karakter.', 'Pilih gambar JPEG, PNG, atau WebP.',
+    'Pesanan atau persyaratannya telah berubah. Muat ulang pesanan sebelum mencoba lagi.', 'Permintaan tidak dapat dikirim. Coba lagi.', 'Pesanan dibatalkan dan dana dikembalikan ke dompet Anda (permintaan {number}).', 'Permintaan {number} telah dikirim. Lihat status terbaru di halaman ini dan notifikasi.', 'Tarik permintaan ini?', 'Permintaan tidak dapat ditarik.',
+    'dikembalikan secara tunai.', 'dikembalikan ke kartu Anda.', 'dikembalikan ke dompet Anda.', 'Jumlah yang dapat dikembalikan:', 'Pesan dari toko:', 'Progres pengembalian', 'Permintaan telah dikirim', 'Barang telah diterima dan menunggu pemeriksaan', 'Pemeriksaan barang yang dikembalikan selesai',
+    'Lacak pesanan pengganti {id}', 'Pelanggan meminta penukaran', 'Tarik permintaan ini', 'Batalkan pesanan', 'Ajukan pengembalian barang', 'Batas waktu pengembalian: {date}', 'Detail permintaan', 'Ajukan pengembalian', 'Barang mana dan berapa jumlahnya?',
+    'Kode telah diserahkan. Kode akan dibatalkan jika pengembalian disetujui.', 'Jumlah untuk {name}', 'Kurangi jumlah', 'Tambah jumlah', 'Penyelesaian yang diinginkan', 'Pengembalian dana', 'Penukaran jika disetujui toko', 'Alasan', 'Detail', '(wajib)', '(opsional)',
+    'Contoh: jelaskan bagian barang yang rusak', 'Foto barang dan kemasan', 'Maksimal 5 foto', 'Foto {number}', 'Hapus foto {number}', 'Tambah foto',
+    'Jumlah yang langsung dikembalikan ke dompet Anda', 'Jumlah yang dikembalikan ke dompet Anda setelah disetujui', 'Perkiraan dana yang dikembalikan ke dompet', 'Tutup formulir', 'Mengirim…', 'Kirim permintaan pengembalian', ', ',
+    'Kembalikan barang dalam kondisi baik beserta kemasan asli, semua aksesori, dan faktur. Dana akan dikembalikan ke dompet Anda setelah toko menerima dan memeriksa barang tersebut.',
+  ], [
+    'Barang tiba dalam keadaan rusak atau cacat', 'Barang yang dikirim salah', 'Barang tidak sesuai deskripsi atau foto', 'Komponen atau aksesori tidak lengkap', 'Kode tidak valid atau tidak berfungsi', 'Kode sudah digunakan sebelumnya',
+    'Saya berubah pikiran', 'Pengiriman terlalu lama', 'Saya menemukan harga yang lebih baik', 'Saya salah saat membuat pesanan', 'Alasan lain', 'Cacat atau rusak', 'Tukar dengan barang lain',
+  ], [
+    'Permintaan pembatalan dan pengembalian belum tersedia saat ini.', 'Pesanan yang belum dibayar akan ditutup otomatis setelah beberapa saat.', 'Dana pesanan ini sudah dikembalikan sepenuhnya.', 'Permintaan untuk pesanan ini sedang diperiksa.', 'Pesanan ini sudah ditutup.',
+    'Pesanan sedang dalam pengiriman. Anda dapat mengajukan pengembalian setelah barang diterima.', 'Kode yang sudah diserahkan tidak dapat dikembalikan. Jika ada masalah, ajukan tiket bantuan.', 'Barang digital tidak dapat dikembalikan setelah diserahkan. Jika ada masalah, ajukan tiket bantuan.',
+    'Masa pengembalian pesanan ini telah berakhir ({days} hari).', 'Hubungi layanan bantuan untuk memeriksa faktur selisih harga pesanan pengganti.', 'Sebagian pesanan telah dikirim, sehingga pesanan tidak dapat dibatalkan seluruhnya.',
+  ], ['Sudah dikembalikan', 'Kode sudah diserahkan', 'Barang digital', 'Masa pengembalian berakhir']),
+}

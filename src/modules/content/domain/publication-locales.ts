@@ -1,5 +1,6 @@
 import { languageTag } from '@/i18n/language-direction'
 import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
+import { isItemType } from './items'
 export { isTranslationLocale, translatedLocales, type TranslationLocale } from '@/i18n/publication-languages'
 
 export const PUBLICATION_LOCALE_HEADER = 'x-mobocom-publication-locale'
@@ -26,7 +27,7 @@ export function localizedRequest(path: string) {
   if (!isTranslationLocale(locale)) return null
   if (section === 'sitemap.xml' && rest.length === 0) return { locale, guardPath: '/' }
   const guardPath = !section && rest.length === 0 ? '/'
-    : section === 'catalog' && rest.length===2 && /^[a-z]+$/.test(rest[0]) && /^[1-9]\d{0,9}$/.test(rest[1]) ? '/'
+    : section === 'catalog' && rest.length === 2 && isItemType(rest[0]) && rest[0] !== 'post' && /^[1-9]\d{0,9}$/.test(rest[1]) ? '/'
     : section === 'blog' && rest.length < 2 ? '/blog'
     : section === 'forms' && rest.length === 1 && /^[a-z0-9-]{1,100}$/.test(rest[0]) ? '/forms'
     : section === 'p' && rest.length === 1 && rest[0] ? '/p' : null

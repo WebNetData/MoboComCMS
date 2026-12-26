@@ -28,7 +28,10 @@ import { reviewApprovalNoticeCopy } from '@/modules/notifications/domain/review-
 import { trashDecisionNoticeCopy } from '@/modules/notifications/domain/trash-decision-notice-copy'
 import { entitlementNoticeCopy } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeTransactionNoticeCopy } from '@/modules/notifications/domain/store-transaction-notice-copy'
+import { storeStatusNoticeCopy } from '@/modules/notifications/domain/store-status-notice-copy'
+import { invoiceNoticeCopy } from '@/modules/notifications/domain/invoice-notice-copy'
 import { hostingRenewalNoticeCopy } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
+import { releaseNoticeCopy } from '@/modules/notifications/domain/release-notice-copy'
 import { directionOfLanguage, languageName, languageTag } from '@/i18n/language-direction'
 import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 
@@ -176,7 +179,9 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const reviewCopy = additionalLanguage ? reviewApprovalNoticeCopy(row, additionalLanguage) : undefined
         const trashCopy = additionalLanguage ? trashDecisionNoticeCopy(row, additionalLanguage) : undefined
         const entitlementCopy = isTranslationLocale(selectedLanguage) ? entitlementNoticeCopy(row, selectedLanguage) : undefined
-        const transactionCopy = isTranslationLocale(selectedLanguage) ? storeTransactionNoticeCopy(row, selectedLanguage) : undefined
+        const transactionCopy = isTranslationLocale(selectedLanguage)
+          ? invoiceNoticeCopy(row, selectedLanguage) ?? storeStatusNoticeCopy(row, selectedLanguage) ?? storeTransactionNoticeCopy(row, selectedLanguage)
+          : undefined
         const renewalCopy = isTranslationLocale(selectedLanguage) ? hostingRenewalNoticeCopy(row, selectedLanguage) : undefined
         const nameserverCopy = isTranslationLocale(selectedLanguage) ? nameserverNoticeCopy(row, selectedLanguage) : undefined
         const dnsRecordCopy = isTranslationLocale(selectedLanguage) ? dnsRecordNoticeCopy(row, selectedLanguage) : undefined
@@ -185,11 +190,13 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const copyWithNote = dnsRecordCopy ?? domainCopy
         const transferCopy = selectedLanguage === 'fa' || isTranslationLocale(selectedLanguage)
           ? domainTransferNoticeCopy(row, selectedLanguage) : undefined
-        const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy ?? transactionCopy ?? renewalCopy
+        const updaterCopy = isTranslationLocale(selectedLanguage) ? releaseNoticeCopy(row, selectedLanguage) : undefined
+        const fixedTitleCopy = cartCopy ?? communityCopy ?? journalCopy ?? followedCopy ?? formCopy ?? forumCopy ?? reviewCopy ?? trashCopy ?? entitlementCopy ?? transactionCopy ?? renewalCopy ?? updaterCopy
         const translated = copyWithNote ?? transferCopy ?? fixedTitleCopy ?? nameserverCopy ?? (additionalLanguage ? supportNoticeCopy(row, additionalLanguage) ?? cloudNoticeCopy(row, additionalLanguage) ?? cloudResourceNoticeCopy(row, additionalLanguage) ?? storeNoticeCopy(row, additionalLanguage) ?? shipmentNoticeCopy(row, additionalLanguage) : undefined)
         const englishTitle = fa ? undefined : englishNoticeText(row.titleFa, row.titleEn)
         const englishBody = fa ? undefined : englishNoticeText(row.bodyFa, row.bodyEn)
         const body = translated?.body ?? englishBody ?? row.bodyFa
+        const note = copyWithNote?.note ?? (transactionCopy && 'note' in transactionCopy && typeof transactionCopy.note === 'string' ? transactionCopy.note : undefined)
         return <article key={row.id} className={`card nc-item ${row.readAt ? '' : 'is-unread'}`}>
         <span className="nc-item-icon"><Icon name="bell" size={17} /></span>
         <div className="nc-item-copy">
@@ -199,8 +206,8 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
               <bdi lang={translated?.lang ?? (englishTitle ? 'en' : 'fa')}>{translated?.title ?? englishTitle ?? row.titleFa}</bdi>
             </Link>
           </div>
-          {body && <p dir="auto" lang={copyWithNote?.lang ?? fixedTitleCopy?.bodyLang ?? translated?.lang ?? (englishBody ? 'en' : 'fa')}>
-            {body}{copyWithNote?.note && <> · <bdi dir="auto" lang="" className="nc-notice-note">{copyWithNote.note}</bdi></>}
+          {(body || note) && <p dir="auto" lang={copyWithNote?.lang ?? fixedTitleCopy?.bodyLang ?? translated?.lang ?? (englishBody ? 'en' : 'fa')}>
+            {body}{note && <>{body && ' · '}<bdi dir="auto" lang="" className="nc-notice-note">{note}</bdi></>}
           </p>}
           <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(formatLocale)}</time>
         </div>

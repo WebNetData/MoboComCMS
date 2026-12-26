@@ -7,28 +7,39 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Extension } from '@tiptap/core'
 import { TableKit } from '@tiptap/extension-table'
 import type { RichTextDoc } from '@/modules/editor/domain/rich-text'
+import { contentTypographyStyle, parseContentTypography } from '@/shared/content/fonts'
 import { TypedDirection } from '@/components/editor/TypedDirection'
-import { SemanticTextStyle, SemanticHighlight } from './RichTextMarks'
+import { EditorialTypography, SemanticTextStyle, SemanticHighlight, SemanticSubscript, SemanticSuperscript } from './RichTextMarks'
 import RichTextTools from './RichTextTools'
 import WritingLinkPicker from './WritingLinkPicker'
 import { WritingLinkContext } from './module-preview-context'
+import { EditorialMediaNode } from './EditorialMediaNode'
+import { legacyListNodes } from './LegacyListNodes'
 
 /** Alignment and direction of a paragraph or heading, as attributes the document format knows. */
 const BlockAttributes = Extension.create({
   name: 'mobocomBlockAttributes',
   addGlobalAttributes() {
     return [{
-      types: ['paragraph', 'heading'],
+      types: ['paragraph', 'heading', 'listItem'],
       attributes: {
         textAlign: { default: null, parseHTML: (el) => (el as HTMLElement).style.textAlign || null, renderHTML: (attrs) => (attrs.textAlign ? { style: `text-align: ${attrs.textAlign}` } : {}) },
         dir: { default: null, parseHTML: (el) => (el as HTMLElement).getAttribute('dir'), renderHTML: (attrs) => (attrs.dir ? { dir: attrs.dir } : {}) },
+        typography: {
+          default: null,
+          parseHTML: el => parseContentTypography(el.getAttribute('style') || '')?.typography || null,
+          renderHTML: attrs => {
+            const style = contentTypographyStyle(attrs.typography)
+            return style ? { style } : {}
+          },
+        },
       },
     }]
   },
 })
 
 /** The Tiptap extensions of MoboCom rich text: what the field edits with, and what an old HTML body is read with. */
-export const richTextExtensions = [StarterKit.configure({ heading: { levels: [2, 3, 4, 5, 6] }, link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto', 'tel'] } }), TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: { resizable: false } }), SemanticTextStyle, SemanticHighlight, BlockAttributes, TypedDirection]
+export const richTextExtensions = [StarterKit.configure({ listItem: false, heading: { levels: [2, 3, 4, 5, 6] }, link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto', 'tel'] } }), ...legacyListNodes, TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: { resizable: false } }), EditorialTypography, SemanticTextStyle, SemanticHighlight, SemanticSubscript, SemanticSuperscript, EditorialMediaNode, BlockAttributes, TypedDirection]
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 

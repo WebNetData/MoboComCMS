@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { shipmentNotice } from '@/modules/notifications/domain/shipment-notice-copy'
 import { lockOrderDispatch } from '@/modules/store/server/packing'
 import { consolidationDestination, consolidationOrderIds, type ShipmentConsolidationView } from '@/modules/shipping/domain/consolidation'
 import { physicalShippingSubtotal } from '@/modules/shipping/domain/physical-subtotal'
@@ -134,13 +135,13 @@ export async function closeShipmentConsolidation(input: { orderId: number; group
     const claim = await tx.shipmentConsolidation.updateMany({ where: { ...where, state: 'REQUESTED', version: input.version }, data: { state, version: { increment: 1 }, closedAt: now } })
     if (claim.count !== 1) throw changed()
     await tx.shipmentConsolidationMember.updateMany({ where: { consolidationId: group.id, ...activeMember }, data: { closedAt: now } })
-    const note = role === 'buyer' ? 'درخواست ارسال مشترک پس گرفته شد.' : 'فروشگاه درخواست ارسال مشترک را رد کرد.'
+    const note = role === 'buyer' ? 'درخواست ارسال مشترک پس گرفته شد.' : shipmentNotice.declined[1]
     await tx.orderEvent.createMany({
       data: ids.map(id => ({ orderId: id, status: `SHIPMENT_CONSOLIDATION_${state}`, note, visible: true, actorId })),
     })
     if (role === 'manager') await createInboxEvent({
-      userId: group.buyerId, kind: 'SHIPMENT_TRACKING', dedupeKey: `shipping:consolidation:${group.id}:rejected`,
-      titleEn: 'Consolidated shipment request declined', titleFa: 'درخواست ارسال مشترک رد شد',
+      userId: group.buyerId, kind: shipmentNotice.kind, dedupeKey: `shipping:consolidation:${group.id}:rejected`,
+      titleEn: 'Consolidated shipment request declined', titleFa: shipmentNotice.declined[0],
       bodyFa: note, bodyEn: 'The store declined your request to ship these orders together.',
       href: `/dashboard/orders/${orderId}`, channels: [],
     }, tx)

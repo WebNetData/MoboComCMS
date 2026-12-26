@@ -34,7 +34,12 @@ export function embedOf(value: unknown): EmbedValue | null {
   if (host === 'aparat.com') { const v = id(/^\/v\/([\w-]{3,40})(?:\/[^/]*)?\/?$/) || id(/^\/video\/video\/embed\/videohash\/([\w-]{3,40})\/vt\/frame\/?$/); return v ? { provider: 'aparat', url: `https://www.aparat.com/video/video/embed/videohash/${v}/vt/frame` } : null }
   if (host === 'namasha.com') { const v = id(/^\/(?:v|embed)\/([\w-]{3,40})(?:\/[^/]*)?\/?$/); return v ? { provider: 'namasha', url: `https://www.namasha.com/embed/${v}` } : null }
   if (host === 'tamasha.com') { const v = id(/^\/(?:v|embed)\/([\w-]{3,40})(?:\/[^/]*)?\/?$/); return v ? { provider: 'tamasha', url: `https://tamasha.com/embed/${v}` } : null }
-  if (host === 'vimeo.com' || host === 'player.vimeo.com') { const v = id(/^\/(?:video\/)?(\d{4,12})\/?$/); return v ? { provider: 'vimeo', url: `https://player.vimeo.com/video/${v}` } : null }
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const v = id(/^\/(?:video\/)?(\d{4,12})\/?$/)
+    if (!v) return null
+    const start = !url.search && /^#t=[0-9]{1,6}s$/.test(url.hash) ? url.hash : ''
+    return { provider: 'vimeo', url: `https://player.vimeo.com/video/${v}${start}` }
+  }
   return null
 }
 
@@ -43,7 +48,9 @@ export const LEGACY_FRAME_ATTRIBUTES = ['src', 'title', 'width', 'height', 'fram
 /** Convert only frame settings represented by the native video block. */
 export function legacyFrameEmbed(src = '', width?: string, height?: string, title = '') {
   const embed = embedOf(src)
-  if (!embed || /[?#]/.test(src) || title.length > 200) return null
+  if (!embed || title.length > 200) return null
+  const input = new URL(src)
+  if (src.includes('?') || (src.includes('#') && (!input.hash || !embed.url.endsWith(input.hash)))) return null
   if (width === undefined && height === undefined) return { embed, title, ratio: '16:9' as const }
   if (!width || !height || !/^[1-9][0-9]{0,4}$/.test(width) || !/^[1-9][0-9]{0,4}$/.test(height)) return null
   const pixelsWide = Number(width)

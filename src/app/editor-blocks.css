@@ -80,6 +80,12 @@
 .mcb-content-heading { margin: 0; scroll-margin-block-start: 6rem; }
 .mcb-content-image img, .mcb-content-gallery img { display: block; max-width: 100%; height: auto; }
 .mcb-content-image.is-rounded img, .mcb-content-gallery img { border-radius: var(--radius-lg, 16px); }
+.mcb-image-align-left img { margin-left: 0; margin-right: auto; }
+.mcb-image-align-center img { margin-inline: auto; }
+.mcb-image-align-right img { margin-left: auto; margin-right: 0; }
+.mcb-image-align-left figcaption { text-align: left; }
+.mcb-image-align-center figcaption { text-align: center; }
+.mcb-image-align-right figcaption { text-align: right; }
 .mcb-content-image figure, .mcb-content-gallery figure, .mcb-content-quote { margin: 0; }
 .mcb-content-image figcaption, .mcb-content-gallery figcaption, .mcb-content-quote figcaption { margin-block-start: .5rem; font-size: .875rem; color: var(--muted, #64748b); }
 .mcb-content-embed { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-lg, 16px); overflow: hidden; background: #000; }

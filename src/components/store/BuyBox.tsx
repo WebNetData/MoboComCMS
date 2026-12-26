@@ -5,6 +5,9 @@ import { storeCheckoutLanguagePath } from '@/modules/checkout/domain/language'
 import { paymentResultTarget, type PaymentResultLocale } from '@/modules/billing/domain/payment-result'
 import type { ProductBuyboxActionCopy } from '@/modules/store/domain/product-buybox-action-copy'
 import type { ProductBuyboxDetailCopy } from '@/modules/store/domain/product-buybox-detail-copy'
+import type { productBuyboxAccountCopy } from '@/modules/store/domain/product-buybox-account-copy'
+import type { productBuyboxQuoteCopy } from '@/modules/store/domain/product-buybox-quote-copy'
+import type { productBuyboxEntitlementCopy } from '@/modules/store/domain/product-buybox-entitlement-copy'
 import type { GuestCartCopy } from '@/modules/store/domain/guest-cart-copy'
 
 
@@ -20,7 +23,7 @@ import { addToCart, type CartExtra, type CartResult } from '@/modules/store/ui/c
 import { fetchCheckoutGateways, startCheckout } from '@/modules/checkout/ui/client'
 import { iranianUnit } from '@/shared/money/format'
 import { toMinor } from '@/shared/money'
-import { variantOption } from '@/modules/store/domain/store'
+import { DEFAULT_ORDER_PAUSE_NOTICE, variantOption } from '@/modules/store/domain/store'
 import { useSite } from '@/components/site/SiteProvider'
 import { fieldsFor, type OrderField } from '@/modules/store/domain/order-inputs'
 import type { PublicPageLink } from '@/modules/site/server/public-pages'
@@ -41,6 +44,9 @@ export type BuyBoxProps = {
   checkoutLocale?: PaymentResultLocale
   actionCopy: ProductBuyboxActionCopy
   detailCopy: ProductBuyboxDetailCopy
+  accountCopy: ReturnType<typeof productBuyboxAccountCopy>
+  quoteCopy: ReturnType<typeof productBuyboxQuoteCopy>
+  entitlementCopy: ReturnType<typeof productBuyboxEntitlementCopy>
   quantityCopy: Pick<GuestCartCopy, 'increaseQuantity' | 'decreaseQuantity'>
   continueToCart: string
   /** Marketplace seller of this product; the site itself when absent. */
@@ -90,7 +96,6 @@ const fa = (value: number) => value.toLocaleString('fa-IR')
 const swatch = colorSwatch
 
 type AccountAttempt = { productId: number; variantId: number | null; quantity: number; extra: CartExtra & { separateAccount: true; requestKey: string } }
-const unknownAccountResult = 'نتیجهٔ ثبت حساب جداگانه مشخص نیست. برای بررسی نتیجه، همان درخواست را دوباره بفرستید.'
 
 function accountResultUnknown(result: CartResult, attempt: AccountAttempt) {
   if (result.ok) return !Array.isArray(result.cart.lines) || !result.cart.lines.some(line => line
@@ -147,7 +152,7 @@ export default function BuyBox(props: BuyBoxProps) {
 
 function ProductBuyBox(props: BuyBoxProps) {
   const site = useSite()
-  const { actionCopy, checkoutLocale, detailCopy, quantityCopy } = props
+  const { accountCopy, actionCopy, checkoutLocale, detailCopy, entitlementCopy, quantityCopy, quoteCopy } = props
   const displayLocale = !checkoutLocale || checkoutLocale === 'fa' ? 'fa-IR' : checkoutLocale
   const localNumber = (value: number) => value.toLocaleString(displayLocale)
   const router = useRouter()
@@ -221,11 +226,17 @@ function ProductBuyBox(props: BuyBoxProps) {
     const timer = window.setTimeout(() => {
       void fetch('/api/cart/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: props.productId, amount: openAmount, currency: openCurrency }) })
         .then(async (response) => ({ ok: response.ok, data: await response.json().catch(() => null) }))
-        .then(({ ok, data }) => { if (!live) return; if (ok && data?.price > 0) setQuote(data); else setQuoteNote(String(data?.error || 'قیمت محاسبه نشد')) })
-        .catch(() => { if (live) setQuoteNote('ارتباط برقرار نشد؛ دوباره تلاش کنید') })
+        .then(({ ok, data }) => {
+          if (!live) return
+          if (ok && data?.price > 0) setQuote(data)
+          else setQuoteNote(displayLocale === 'fa-IR' ? String(data?.error || quoteCopy.quoteFailed) : quoteCopy.quoteFailed)
+        })
+        .catch(() => {
+          if (live) setQuoteNote(displayLocale === 'fa-IR' ? 'ارتباط برقرار نشد؛ دوباره تلاش کنید' : quoteCopy.quoteFailed)
+        })
     }, 450)
     return () => { live = false; window.clearTimeout(timer) }
-  }, [open, openAmount, openCurrency, props.productId])
+  }, [open, openAmount, openCurrency, props.productId, displayLocale, quoteCopy.quoteFailed])
 
   // Values per axis, so each attribute becomes its own row of options.
   const axes = useMemo(() => props.axes.map((axis) => ({ ...axis, values: [...new Set(props.variants.map((row) => row.attributes[axis.key]).filter(Boolean))] })).filter((axis) => axis.values.length), [props.axes, props.variants])
@@ -349,8 +360,11 @@ function ProductBuyBox(props: BuyBoxProps) {
     </fieldset>}
 
     <div className="sx-buy-card">
-      {props.orderPauseNotice && <p className="sx-buy-msg" role="status">{props.orderPauseNotice}</p>}
-      {salePause && <p className="sx-unavailable is-box" role="status"><strong>فروش این گزینه موقتاً متوقف است</strong><br />{salePause}</p>}
+      {props.orderPauseNotice && <p className="sx-buy-msg" role="status" dir="auto"
+        lang={props.orderPauseNotice === DEFAULT_ORDER_PAUSE_NOTICE ? checkoutLocale : undefined}>
+        {props.orderPauseNotice === DEFAULT_ORDER_PAUSE_NOTICE ? quoteCopy.ordersPaused : props.orderPauseNotice}
+      </p>}
+      {salePause && <p className="sx-unavailable is-box" role="status"><strong><bdi lang={checkoutLocale}>{quoteCopy.salePaused}</bdi></strong><br />{salePause}</p>}
       <ul className="sx-buy-facts">
         <li><StoreIcon name="store" size={18} /><span>{props.seller ? <Link href={props.seller.href}><b>{props.seller.name}</b></Link> : <b>فروشگاه {site.brand}</b>}<small>{props.seller ? props.seller.label : <bdi lang={checkoutLocale}>{detailCopy.officialSeller}</bdi>}</small></span></li>
         {props.warranty && <li><StoreIcon name="shield" size={18} /><span>{props.warranty}</span></li>}
@@ -359,34 +373,38 @@ function ProductBuyBox(props: BuyBoxProps) {
       {props.kind === 'PHYSICAL' && <p aria-live="polite" lang={checkoutLocale}>{salePause || props.orderPauseNotice ? detailCopy.cannotOrder : available ? props.preorder ? detailCopy.canPreorder : detailCopy.available : checkoutLocale && checkoutLocale !== 'fa' ? actionCopy.unavailable : 'ناموجود'}</p>}
       {props.deliveryEstimate && available && !salePause && !props.orderPauseNotice && <ProductDeliveryEstimate key={variantId ?? 'base'} productId={props.productId} variantId={variantId} />}
 
-      {available && open && !salePause && <div className="sx-open">
-        <label className="sx-open-amount"><span>مبلغی که باید پرداخت شود</span>
+      {available && open && !salePause && <div className="sx-open" lang={checkoutLocale}>
+        <label className="sx-open-amount"><bdi>{quoteCopy.amount}</bdi>
           <span className="sx-open-row">
             <input className="num" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="49.99" value={openAmount} disabled={accountLocked} onChange={(event) => { setOpenAmount(event.target.value); setAdded(false) }} aria-describedby="sx-open-hint" />
             {open.currencies.length > 1
-              ? <select value={openCurrency} disabled={accountLocked} onChange={(event) => { setOpenCurrency(event.target.value); setAdded(false) }} aria-label="واحد پول">{open.currencies.map((code) => <option key={code} value={code}>{code}</option>)}</select>
+              ? <select value={openCurrency} disabled={accountLocked} onChange={(event) => { setOpenCurrency(event.target.value); setAdded(false) }} aria-label={quoteCopy.currency}>{open.currencies.map((code) => <option key={code} value={code}>{code}</option>)}</select>
               : <b>{openCurrency}</b>}
           </span>
         </label>
-        {(open.min || open.max) && <small id="sx-open-hint">{open.min && <>حداقل <b className="num" dir="ltr">{open.min}</b></>}{open.min && open.max && ' · '}{open.max && <>حداکثر <b className="num" dir="ltr">{open.max}</b></>} {openCurrency}</small>}
+        {(open.min || open.max) && <small id="sx-open-hint" dir="auto">{open.min && <>{quoteCopy.minimum} <b className="num" dir="ltr">{open.min}</b></>}{open.min && open.max && ' · '}{open.max && <>{quoteCopy.maximum} <b className="num" dir="ltr">{open.max}</b></>} <bdi>{openCurrency}</bdi></small>}
         <div className="sx-open-quote" role="status" aria-live="polite">
           {quote ? <>
-            <span>هزینهٔ سفارش شما</span>
-            <Amount value={quote.price} currency={props.currency} className="is-large" />
-            <small>نرخ هر {openCurrency}: <b className="num">{Math.round(quote.rate).toLocaleString('fa-IR')}</b> تومان · کارمزد و خدمات: <b className="num">{Math.round(quote.fee).toLocaleString('fa-IR')}</b></small>
-            <small>قیمت نهایی هنگام پرداخت با نرخ همان لحظه حساب می‌شود.</small>
-          </> : <span className="is-muted">{quoteNote || (openAmount.trim() ? 'در حال محاسبه…' : 'مبلغ را وارد کنید تا هزینه به تومان محاسبه شود')}</span>}
+            <bdi>{quoteCopy.cost}</bdi>
+            <Amount value={quote.price} currency={props.currency} className="is-large" language={displayLocale} />
+            <small dir="auto">{quoteCopy.rate} <bdi>{openCurrency}</bdi>: <b className="num">{localNumber(Math.round(quote.rate))}</b> {displayLocale === 'fa-IR' ? 'تومان' : 'IRT'} · {quoteCopy.fee}: <b className="num">{localNumber(Math.round(quote.fee))}</b></small>
+            <small dir="auto">{quoteCopy.terms}</small>
+          </> : <span className="is-muted" dir="auto">{quoteNote || (openAmount.trim() ? quoteCopy.calculating : quoteCopy.prompt)}</span>}
         </div>
       </div>}
 
       {available && !open && <div className="sx-buy-price">
         <span className="sx-price-caption" lang={checkoutLocale}>{limit > 1 ? detailCopy.unitPrice : detailCopy.productPrice}</span>
         {discount > 0 && <div className="sx-price-was"><s className="num">{Math.round(listPrice).toLocaleString('fa-IR')}</s><span className="sx-off">{fa(discount)}٪</span></div>}
-        {props.fileAccess?.reason === 'free' ? <strong>رایگان برای حساب شما</strong> : <Amount value={price} currency={props.currency} className="is-large" language={displayLocale} />}
-        {props.vipFree && !props.vip.member && <div className="sx-buy-vip">دریافت رایگان با عضویت VIP <Link href="/vip">مشاهدهٔ عضویت</Link></div>}
+        {props.fileAccess?.reason === 'free' ? <strong lang={checkoutLocale} dir="auto">{entitlementCopy.freeForAccount}</strong> : <Amount value={price} currency={props.currency} className="is-large" language={displayLocale} />}
+        {props.vipFree && !props.vip.member && <div className="sx-buy-vip" lang={checkoutLocale} dir="auto">{entitlementCopy.freeWithMembership} <Link href="/vip">{entitlementCopy.viewMembership}</Link></div>}
         {props.saleEndsAt && discount > 0 && <div className="sx-buy-timer"><StoreIcon name="clock" size={15} />پایان پیشنهاد <Countdown until={props.saleEndsAt} /></div>}
-        {vipPrice > 0 && <div className="sx-buy-vip">{props.vip.member ? <>قیمت شما با عضویت VIP: <Amount value={vipPrice} currency={props.currency} /></> : <>قیمت اعضای VIP: <Amount value={vipPrice} currency={props.currency} /> <Link href="/vip">عضو شوید</Link></>}</div>}
-        {props.vip.giftDays > 0 && <div className="sx-buy-vip"><StoreIcon name="star" size={15} />{fa(props.vip.giftDays)} روز اشتراک VIP هدیه با این خرید</div>}
+        {vipPrice > 0 && <div className="sx-buy-vip" lang={checkoutLocale} dir="auto">
+          {props.vip.member ? entitlementCopy.yourMemberPrice : entitlementCopy.memberPrice}{' '}
+          <Amount value={vipPrice} currency={props.currency} language={displayLocale} />
+          {!props.vip.member && <> <Link href="/vip">{entitlementCopy.joinMembership}</Link></>}
+        </div>}
+        {props.vip.giftDays > 0 && <div className="sx-buy-vip" lang={checkoutLocale} dir="auto"><StoreIcon name="star" size={15} />{entitlementCopy.membershipGift.replace('{count}', localNumber(props.vip.giftDays))}</div>}
         {clubPoints > 0 && <div className="sx-buy-club"><StoreIcon name="star" size={15} />با این خرید <b className="num">{fa(clubPoints)}</b> امتیاز باشگاه مشتریان می‌گیرید</div>}
         {installmentsNote.length > 0 && <ul className="sx-buy-installments">{installmentsNote.map((row) => <li key={row.label}><StoreIcon name="clock" size={15} /><span>{row.label}: <b className="num">{fa(row.count)}</b> قسط <b className="num">{fa(row.each)}</b> تومانی</span></li>)}</ul>}
       </div>}
@@ -401,11 +419,11 @@ function ProductBuyBox(props: BuyBoxProps) {
         <label className="sh-check"><input type="checkbox" checked={separateAccount} disabled={accountLocked || !!busy} aria-describedby={accountHint} onChange={(event) => {
           if (event.target.checked) clearAccountInputs()
           setSeparateAccount(event.target.checked); setAdded(false); setMessage('')
-        }} />ثبت اطلاعات برای حساب جداگانه</label>
-        <small id={accountHint}>با فعال‌کردن این گزینه، فرم برای ورود اطلاعات تازه پاک می‌شود. تعداد برای همان حساب است و نتیجهٔ آن جداگانه تحویل می‌شود.</small>
+        }} /><bdi lang={checkoutLocale}>{accountCopy.separate}</bdi></label>
+        <small id={accountHint} lang={checkoutLocale} dir="auto">{accountCopy.hint}</small>
       </div>}
       {available && !salePause && !membersOnly && !props.fileAccess?.open && fields.length > 0 && <fieldset className="sx-ask" disabled={accountLocked}>
-        <legend>اطلاعات لازم برای انجام سفارش</legend>
+        <legend lang={checkoutLocale} dir="auto">{accountCopy.heading}</legend>
         {status === 'authenticated' && <ServiceDestinationPicker key={accountRevision} fields={fields} onApply={(destination) => { if (!accountLocked) { setAnswers((current) => destination(current)); setAdded(false) } }} />}
         {fields.map((field) => <label key={field.key} className="sx-ask-field">
           <span>{field.label}{field.required && <i aria-hidden="true"> *</i>}</span>
@@ -413,23 +431,23 @@ function ProductBuyBox(props: BuyBoxProps) {
             ? <textarea rows={3} dir="auto" maxLength={2000} required={field.required} value={answers[field.key] || ''} onChange={(event) => { setAnswers({ ...answers, [field.key]: event.target.value }); setAdded(false) }} />
             : <span className="sx-ask-input">
                 <input type={field.kind === 'secret' ? (shown[field.key] ? 'text' : 'password') : field.kind === 'email' ? 'email' : field.kind === 'url' ? 'url' : 'text'} dir={field.kind === 'text' ? 'auto' : 'ltr'} autoComplete={field.kind === 'secret' ? 'new-password' : 'off'} maxLength={500} required={field.required} value={answers[field.key] || ''} onChange={(event) => { setAnswers({ ...answers, [field.key]: event.target.value }); setAdded(false) }} />
-                {field.kind === 'secret' && <button type="button" className="sx-link" aria-pressed={!!shown[field.key]} onClick={() => setShown({ ...shown, [field.key]: !shown[field.key] })}>{shown[field.key] ? 'پنهان' : 'نمایش'}</button>}
+                {field.kind === 'secret' && <button type="button" className="sx-link" lang={checkoutLocale} dir="auto" aria-pressed={!!shown[field.key]} onClick={() => setShown({ ...shown, [field.key]: !shown[field.key] })}>{shown[field.key] ? accountCopy.hide : accountCopy.show}</button>}
               </span>}
           {field.help && <small>{field.help}</small>}
         </label>)}
-        <p className="sx-ask-note"><StoreIcon name="shield" size={15} />این اطلاعات رمزنگاری‌شده نگه داشته می‌شود، فقط کارشناسِ همین سفارش آن را می‌بیند و پس از انجام سفارش پاک می‌شود.</p>
+        <p className="sx-ask-note"><StoreIcon name="shield" size={15} /><bdi lang={checkoutLocale}>{accountCopy.protection}</bdi></p>
       </fieldset>}
 
       {accountAttempt ? <div className="sx-buy-actions">
           {quantityPicker}
-          <p className="sx-buy-msg" role={busy === 'cart' ? 'status' : 'alert'}>{busy === 'cart' ? 'در حال بررسی ثبت حساب جداگانه…' : unknownAccountResult}</p>
-          <button type="button" className="sx-btn is-primary is-block" ref={accountRetryButton} disabled={!!busy || status === 'loading'} onClick={() => void sendAccount(accountAttempt)}>ارسال دوبارهٔ همان درخواست</button>
+          <p className="sx-buy-msg" lang={checkoutLocale} dir="auto" role={busy === 'cart' ? 'status' : 'alert'}>{busy === 'cart' ? accountCopy.checking : accountCopy.uncertain}</p>
+          <button type="button" className="sx-btn is-primary is-block" lang={checkoutLocale} dir="auto" ref={accountRetryButton} disabled={!!busy || status === 'loading'} onClick={() => void sendAccount(accountAttempt)}>{accountCopy.retrySame}</button>
         </div>
-        : props.fileAccess?.open ? <div className="sx-buy-added"><span><StoreIcon name="check" size={18} />{props.fileAccess.reason === 'purchased' ? 'این محصول را خریده‌اید' : 'دریافت برای حساب شما رایگان است'}</span><a href="#downloads" className="sx-btn is-primary is-block">مشاهده و دریافت فایل‌ها</a></div>
-        : membersOnly ? <div className="sx-buy-members"><b>این کالا مخصوص اعضای ویژه است</b><Link href="/vip" className="sx-btn is-primary is-block">عضویت VIP</Link></div>
+        : props.fileAccess?.open ? <div className="sx-buy-added" lang={checkoutLocale} dir="auto"><span><StoreIcon name="check" size={18} />{props.fileAccess.reason === 'purchased' ? entitlementCopy.alreadyPurchased : entitlementCopy.freeForAccount}</span><a href="#downloads" className="sx-btn is-primary is-block">{entitlementCopy.getFiles}</a></div>
+        : membersOnly ? <div className="sx-buy-members" lang={checkoutLocale} dir="auto"><b>{entitlementCopy.membersOnly}</b><Link href="/vip" className="sx-btn is-primary is-block">{entitlementCopy.membership}</Link></div>
         : available && !salePause && (added
           ? <div className="sx-buy-added" role="status" ref={accountResult} tabIndex={accountAdded ? -1 : undefined}>
-              <span><StoreIcon name="check" size={18} />{accountAdded ? 'حساب جداگانه به سبد خرید اضافه شد' : <bdi lang={checkoutLocale}>{actionCopy.added}</bdi>}</span>
+              <span><StoreIcon name="check" size={18} /><bdi lang={checkoutLocale}>{accountAdded ? accountCopy.accountAdded : actionCopy.added}</bdi></span>
               <Link href={storeCheckoutLanguagePath(checkoutPath('/cart', surface), props.checkoutLocale ?? 'fa')}
                 lang={props.checkoutLocale} dir="auto" className="sx-btn is-primary is-block">
                 {props.continueToCart}

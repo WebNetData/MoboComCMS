@@ -539,7 +539,7 @@ async function main() {
       linkedFigure.replace('/products/linked-figure', 'javascript:void(0)'),
       linkedFigure.replace('target="_self"', 'target="_blank"'),
       linkedFigure.replace('target="_self"', 'rel="nofollow"'),
-      linkedFigure.replace('توضیح تصویر پیونددار', '<strong>توضیح تصویر پیونددار</strong>'),
+      linkedFigure.replace('توضیح تصویر پیونددار', '<img src="/images/second.png" alt="عکس دوم">'),
       linkedFigure.replace('</a>', 'متن پیوند</a>'),
     ]) assert.equal(scheduledLegacyDocument(unsupportedFigure), null)
     const linkedParagraph = scheduledLegacyDocument('<p><a href="/products/image"><img src="/images/paragraph.png" alt="تصویر"></a></p>')
@@ -551,8 +551,23 @@ async function main() {
       + '<div class="mc-decor mc-decor-columns" data-mc-decoration="columns">'
       + '<div><p>پیش از تصویر</p><a href="/products/column-image"><img src="/images/column.png" alt="عکس ستون" width="640" height="360"></a><p>پس از تصویر</p></div>'
       + '<div>' + linkedFigure.replace('/products/linked-figure', '/products/column-figure').replace('/images/linked.png', '/images/column-figure.png')
-      + '<figure><img src="/images/second-column.png" alt="عکس دیگر"><figcaption>توضیح ستون</figcaption></figure><p>ستون دوم</p></div></div>'
-    const legacyHtml = '<h2>راهنمای خرید</h2><p>برای دیدن <a href="/products/test" target="_blank">محصول</a> کلیک کنید.</p><ul><li>مورد اول</li><li>مورد دوم</li></ul><figure><img src="https://example.invalid/fixture.png" alt="تصویر نمونه" width="800"><figcaption>توضیح عکس</figcaption></figure><pre><code>echo original-code</code></pre>' + tableHtml + decorations + linkedFigure
+      + '<figure style="text-align: center"><img src="/images/second-column.png" alt="عکس دیگر" width="640"><figcaption><em>توضیح ستون</em> <a href="/blog">راهنما</a></figcaption></figure><p>ستون دوم</p></div></div>'
+    const { cleanRichText } = load('src/shared/content/sanitize.ts')
+    const savedStructure = cleanRichText('<blockquote dir="ltr"><p>نقل قول نمونه</p></blockquote><ol start="4" dir="rtl"><li>بند شماره‌دار</li></ol>')
+    const richStructure = scheduledLegacyDocument(savedStructure).blocks[0].props.content.content
+    assert.deepEqual(richStructure.map(node => [node.type, node.attrs.dir, node.attrs.start]), [
+      ['blockquote', 'ltr', undefined], ['orderedList', 'rtl', 4],
+    ])
+    assert.equal(scheduledLegacyDocument(savedStructure.replace('dir="ltr"', 'dir="invalid"')), null)
+    assert.equal(scheduledLegacyDocument('<p>متن قدیمی</p><ul></ul>'), null)
+    assert.match(cleanRichText('<ol start="0"><li>بند</li></ol>'), /^<ol>/)
+    const savedCode = cleanRichText('<pre><code>echo original-code &lt;literal&gt; &amp;&amp; ls</code></pre>')
+    assert.match(savedCode, /tabindex="0" role="region" aria-label="بلوک کد"/)
+    assert.equal(scheduledLegacyDocument(savedCode.replace('tabindex="0"', 'tabindex="1"')), null)
+    const groupedList = '<ul><li><div class="archive-summary"><h1>عنوان گروه</h1><p>توضیح <a href="/blog">گروه</a></p><img src="/images/archive.png" alt="عکس آرشیو" width="640" height="360"><p><img src="/images/item.png" alt="عکس بند" width="320"></p></div><div class="archive-space"></div><h2>عنوان بعدی</h2></li></ul>'
+    assert.equal(scheduledLegacyDocument(groupedList.replace('class="archive-summary"', 'class="archive-summary" onclick="alert(1)"')), null)
+    assert.equal(scheduledLegacyDocument(groupedList.replace('/images/archive.png', 'javascript:void(0)')), null)
+    const legacyHtml = '<h2>راهنمای خرید</h2><p>برای دیدن <a href="/products/test" target="_blank">محصول</a> کلیک کنید.</p><ul><li>مورد اول</li><li>مورد دوم</li></ul><figure><img src="https://example.invalid/fixture.png" alt="تصویر نمونه" width="800"><figcaption>توضیح عکس</figcaption></figure>' + savedCode + savedStructure + groupedList + tableHtml + decorations + linkedFigure
     await db.page.update({ where: { id: backgroundLegacyPage.id }, data: { editorFormat: 'legacy', content: legacyHtml } })
     const legacySource = await db.page.findUniqueOrThrow({ where: { id: backgroundLegacyPage.id } })
     const legacyQueue = '/api/admin/content-translations/batch?kind=pages&locale=es&view=automatic&after=' + (backgroundLegacyPage.id - 1)
@@ -604,7 +619,13 @@ async function main() {
     assert.equal(nestedFigure.link, '/products/column-figure')
     assert.equal(nestedFigure.image.src, '/images/column-figure.png')
     assert.match(nestedFigure.image.caption, /Traducción de prueba/)
-    assert.match(secondColumn.children[1].props.image.caption, /Traducción de prueba/)
+    const formattedImage = secondColumn.children[1].props.image
+    assert.equal(formattedImage.align, 'center')
+    assert.equal(formattedImage.width, 640)
+    const formattedCaption = formattedImage.captionRich.content[0].content
+    assert.match(formattedCaption[0].text, /Traducción de prueba/)
+    assert.equal(formattedCaption[0].marks[0].type, 'italic')
+    assert.deepEqual(formattedCaption.at(-1).marks, [{ type: 'link', attrs: { href: '/blog' } }])
     const translatedFigure = migratedDocument.blocks.at(-1).props
     assert.equal(translatedFigure.link, '/products/linked-figure')
     assert.equal(translatedFigure.image.src, '/images/linked.png')
@@ -616,7 +637,22 @@ async function main() {
     assert.equal(migratedDocument.blocks[1].props.image.src, 'https://example.invalid/fixture.png')
     assert.equal(migratedDocument.blocks[1].props.image.width, 800)
     assert.match(converted.document, /\/products\/test/)
-    assert.match(converted.document, /echo original-code/)
+    assert.match(converted.document, /echo original-code <literal> && ls/)
+    const refreshedStructure = migratedDocument.blocks[2].props.content.content.filter(node => node.type === 'blockquote' || node.type === 'orderedList')
+    assert.deepEqual(refreshedStructure.map(node => [node.type, node.attrs.dir, node.attrs.start]), [
+      ['blockquote', 'auto', undefined], ['orderedList', 'auto', 4],
+    ])
+    const group = migratedDocument.blocks[2].props.content.content.find(node => node.type === 'bulletList').content[0].content[0]
+    assert.equal(group.type, 'legacyTextGroup')
+    assert.equal(group.attrs.className, 'archive-summary')
+    assert.deepEqual(group.content.map(node => node.type), ['heading', 'paragraph', 'legacyGroupImage', 'paragraph'])
+    assert.equal(group.content[0].attrs.level, 2)
+    assert.match(group.content[0].content[0].text, /Traducción de prueba/)
+    assert.equal(group.content[1].content.at(-1).marks[0].attrs.href, '/blog')
+    assert.equal(group.content[2].attrs.src, '/images/archive.png')
+    assert.equal(group.content[2].attrs.height, 360)
+    assert.match(group.content[2].attrs.alt, /Traducción de prueba/)
+    assert.equal(group.content[3].content[0].attrs.src, '/images/item.png')
     const table = migratedDocument.blocks[2].props.content.content.find(node => node.type === 'table')
     assert.deepEqual(table.content.map(row => row.content.map(cell => [cell.type, cell.attrs.colspan, cell.attrs.rowspan])), [
       [['tableHeader', 2, 1], ['tableHeader', 1, 1]],
@@ -663,11 +699,33 @@ async function main() {
     assert.equal(await db.contentTranslation.count({ where: { pageId: unsupported.id } }), 0)
     const longPage = await make('pages')
     const sourceLine = ('بند نمونه با پیوند https://example.invalid/path و شماره ۱۲۳ و نشان 🧪. ').repeat(230).trim()
-    const embeddedFixture = 'https://player.vimeo.com/video/123456789'
-    assert.equal(scheduledLegacyDocument(`<iframe src="${embeddedFixture}#t=60s" width="640" height="480"></iframe>`), null)
+    const embeddedFixture = 'https://player.vimeo.com/video/123456789#t=60s'
+    assert.equal(scheduledLegacyDocument(`<iframe src="${embeddedFixture.replace('#', '?autoplay=1#')}" width="640" height="480"></iframe>`), null)
     assert.equal(scheduledLegacyDocument(`<iframe src="${embeddedFixture}" width="640" height="160"></iframe>`), null)
-    const longHtml = '<div><div><p>' + sourceLine + '</p></div><div><details open><summary>پرسش نمونه</summary><p>پاسخ با <a href="/blog">پیوند اصلی</a></p></details></div>' +
-      `<iframe src="${embeddedFixture}" title="ویدیو نمونه" width="640" height="480" loading="lazy"></iframe></div>`
+    const formShortcode = '[form slug="fixture-validation"]'
+    assert.equal(scheduledLegacyDocument('<p>[form id="42"]</p>'), null)
+    const { editorialMediaHtml } = load('src/shared/media/editorial.ts')
+    const listedAudio = editorialMediaHtml({
+      kind: 'audio', src: '/files/legacy-list-audio.mp3', title: 'صوت داخل فهرست',
+      poster: '/files/legacy-list-art.jpg', ratio: '4:3', audioKind: 'voice',
+    })
+    const listedVideo = editorialMediaHtml({ kind: 'embed', src: embeddedFixture, title: 'ویدیو داخل فهرست' })
+      .replace('</figure>', `<div class="mc-media-slot" data-mc-player="">${listedAudio}</div></figure>`)
+    const listedMedia = `<ul><li style="text-align: center"><p>رسانهٔ آزمایشی</p>${listedVideo}</li></ul>`
+    const audio = editorialMediaHtml({
+      kind: 'audio', src: '/files/test-podcast.mp3', title: 'گفت‌وگو', caption: 'توضیح قسمت',
+      audioKind: 'podcast',
+    })
+    const video = cleanRichText(editorialMediaHtml({
+      kind: 'video', src: '/files/test-video.mp4', poster: '/files/test-poster.jpg', title: 'نمایش نمونه', ratio: '4:3',
+    }))
+    assert.equal(scheduledLegacyDocument(audio.replace('توضیح قسمت', '<strong>توضیح قسمت</strong>')), null)
+    const checklist = '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label>' +
+      '<div><p>بند اول <a href="/blog">پیوند راهنما</a></p></div></li><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>بند دوم</p></div></li></ul>'
+    assert.equal(scheduledLegacyDocument(checklist.replace('data-checked="true"', 'data-checked="false"')), null)
+    const longHtml = '<div><div><p dir="rtl" style="text-align: center;">' + sourceLine + '</p></div><div><details open><summary>پرسش نمونه</summary><p>پاسخ با <a href="/blog">پیوند اصلی</a></p></details></div>' +
+      `<iframe src="${embeddedFixture}" title="ویدیو نمونه" width="640" height="480" loading="lazy"></iframe>${audio}${video}${checklist}<p>H<sub>2</sub>O · x<sup>2</sup></p><p style="line-height:1.6"><span style="font-size:18px;color:#ea0060"><span style="background-color:#ffffff">عبارت آزمون</span></span></p>${listedMedia}<p>${formShortcode}</p></div>`
+    assert.deepEqual(scheduledLegacyDocument(longHtml).blocks[0].props.content.content[0].attrs, { dir: 'rtl', textAlign: 'center' })
     await db.page.update({ where: { id: longPage.id }, data: { editorFormat: 'legacy', content: longHtml } })
     await pointAtPage(longPage.id)
     const priorReply = modelReply
@@ -681,7 +739,8 @@ async function main() {
       }
       assert.ok(JSON.stringify(segments).length <= 8_000)
       return { segments: segments.map(({ id, context, text }) => ({
-        id, text: context === 'search description' ? 'Resumen ' + (text.match(/⟦\d+⟧/g) ?? []).join(' ') : text.replaceAll('بند', 'Párrafo'),
+        id, text: context === 'search description' ? 'Resumen ' + (text.match(/⟦\d+⟧/g) ?? []).join(' ')
+          : text.replaceAll('بند', 'Párrafo').replaceAll('گفت‌وگو', 'Conversación').replaceAll('توضیح قسمت', 'Texto del episodio'),
       })) }
     }
     try {
@@ -691,12 +750,40 @@ async function main() {
       assert.equal(row.publishedAt, null)
       const blocks = JSON.parse(row.document).blocks
       assert.equal(blocks[0].props.content.content[0].content[0].text, sourceLine.replaceAll('بند', 'Párrafo'))
+      assert.deepEqual(blocks[0].props.content.content[0].attrs, { dir: 'auto', textAlign: 'center' })
       assert.equal(blocks[1].type, 'content.faq')
       assert.equal(blocks[1].props.open, 'all')
       assert.deepEqual(blocks[1].props.items[0].answer.content[0].content.at(-1).marks, [{ type: 'link', attrs: { href: '/blog' } }])
       assert.equal(blocks[2].type, 'content.embed')
       assert.equal(blocks[2].props.embed.url, embeddedFixture)
+      const lastParagraph = blocks.at(-1).props.content.content.at(-1)
+      assert.equal(lastParagraph.content[0].text, formShortcode)
       assert.equal(blocks[2].props.ratio, '4:3')
+      assert.equal(blocks[3].type, 'content.audio')
+      assert.equal(blocks[3].props.audioKind, 'podcast')
+      assert.equal(blocks[3].props.title, 'Conversación')
+      assert.equal(blocks[3].props.file.src, '/files/test-podcast.mp3')
+      assert.equal(blocks[3].props.file.caption, 'Texto del episodio')
+      assert.equal(blocks[4].type, 'content.video')
+      assert.equal(blocks[4].props.file.src, '/files/test-video.mp4')
+      assert.equal(blocks[4].props.poster.src, '/files/test-poster.jpg')
+      assert.equal(blocks[4].props.ratio, '4:3')
+      const tasks = blocks[5].props.content.content[0]
+      assert.equal(tasks.type, 'taskList')
+      assert.deepEqual(tasks.content.map(item => item.attrs.checked), [true, false])
+      assert.equal(tasks.content[0].content[0].content[1].marks[0].attrs.href, '/blog')
+      const notation = blocks[5].props.content.content[1].content.filter(node => node.marks)
+      assert.deepEqual(notation.map(node => [node.text, node.marks[0].type]), [['2', 'subscript'], ['2', 'superscript']])
+      const styled = blocks[5].props.content.content[2]
+      assert.deepEqual(styled.attrs.typography, { 'line-height': '1.6' })
+      assert.deepEqual(styled.content[0].marks[0].attrs.typography, { 'font-size': '18px', color: '#ea0060', 'background-color': '#ffffff' })
+      const listItem = blocks[5].props.content.content[3].content[0]
+      assert.equal(listItem.attrs.textAlign, 'center')
+      assert.deepEqual(listItem.content.slice(1).map(node => [node.type, node.attrs.media.kind, node.attrs.media.src]), [
+        ['editorialMedia', 'embed', embeddedFixture], ['editorialMedia', 'audio', '/files/legacy-list-audio.mp3'],
+      ])
+      assert.equal(listItem.content[2].attrs.media.poster, '/files/legacy-list-art.jpg')
+      assert.equal(listItem.content[2].attrs.media.audioKind, 'voice')
       assert.equal((await db.page.findUniqueOrThrow({ where: { id: longPage.id } })).content, longHtml)
     } finally { modelReply = priorReply }
 
@@ -1050,24 +1137,33 @@ async function main() {
 
     const { createSearchFamilies, clearSearchFamilies } = require('./search-family-fixture.cjs')
     const { prepareBackgroundCatalogDraft } = load('src/modules/content/server/translations/catalog-background.ts')
-    const businessesKey = 'extension.businesses.state.v1'
-    const businessesBefore = await db.setting.findUnique({ where: { key: businessesKey } })
-    const fixture = await createSearchFamilies(db, 'translation' + crypto.randomBytes(9).toString('hex'), catalogAdmin.id)
+    const extensionKeys = ['extension.businesses.state.v1', 'extension.hosting.state.v1', 'extension.repository.state.v1', 'repository.vendor.v1']
+    const previousSettings = await db.setting.findMany({ where: { key: { in: extensionKeys } } })
+    const namespace = 'translation' + crypto.randomBytes(9).toString('hex')
+    const fixture = await createSearchFamilies(db, namespace, catalogAdmin.id)
+    const refs = fixture.refs.filter(({ type }) => catalog.catalogType(type))
+    let packageRecord
     try {
       const enabled = '{"enabled":true,"settings":{}}'
-      await db.setting.upsert({ where: { key: businessesKey }, create: { key: businessesKey, value: enabled }, update: { value: enabled } })
+      for (const key of extensionKeys) {
+        await db.setting.upsert({ where: { key }, create: { key, value: enabled }, update: { value: enabled } })
+      }
+      packageRecord = await db.repoProduct.create({ data: {
+        slug: namespace + '-plugin', name: 'بستهٔ آزمایشی', summary: 'معرفی بسته', kind: 'PLUGIN', active: true,
+        releases: { create: { version: '1.0.0', fileId: namespace, sha256: '0'.repeat(64), size: 1, published: true } },
+      } })
+      refs.push({ type: 'repository-package', id: packageRecord.id })
       assert.equal((await toggleCatalog(catalogSession, true)).status, 200)
       const current = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key } })).value)
       await db.setting.update({ where: { key }, data: { value: JSON.stringify({ ...current, settings: { ...current.settings, languages } }) } })
       modelReply = (segments, system) => segments
         ? { segments: segments.map(({ id, text }) => ({ id, text })) }
         : { title: 'Catalog fixture ' + system.match(/Persian to ([a-z-]+)[.]/)?.[1], summary: 'Synthetic catalogue draft' }
-      const refs = fixture.refs.filter(({ type }) => catalog.catalogType(type))
       assert.deepEqual(refs.map(row => row.type).sort(), (await registry.enabledItemTypes()).filter(catalog.catalogType).sort())
-      assert.equal(refs.length, 12)
+      assert.equal(refs.length, 14)
       for (const { type, id } of refs) {
         const card = await registry.itemCard({ type, id }, true)
-        assert.equal(card.access, 'PUBLIC', type)
+        assert.equal(card?.access, 'PUBLIC', type)
         const source = catalog.catalogDigest(card)
         for (const locale of translatedLocales) {
           assert.equal(await prepareBackgroundCatalogDraft({ type, id, locale }, catalogAdmin.id, source), true, `${type} ${locale}`)
@@ -1084,13 +1180,17 @@ async function main() {
       }
       console.log(`Catalog generation matrix: ${refs.length * translatedLocales.length} unpublished drafts across ${refs.length} kinds and 25 locales`)
     } finally {
-      if (businessesBefore) await db.setting.update({ where: { key: businessesKey }, data: { value: businessesBefore.value } })
-      else await db.setting.deleteMany({ where: { key: businessesKey } })
+      await db.setting.deleteMany({ where: { key: { in: extensionKeys } } })
+      if (previousSettings.length) await db.setting.createMany({ data: previousSettings })
       await db.auditLog.deleteMany({ where: {
         actorUserId: catalogAdmin.id, action: 'content.catalog.automatic', targetId: {
-          in: fixture.refs.filter(({ type }) => catalog.catalogType(type)).flatMap(({ type, id }) => translatedLocales.map(locale => `${locale}:${type}:${id}`)),
+          in: refs.flatMap(({ type, id }) => translatedLocales.map(locale => `${locale}:${type}:${id}`)),
         },
       } })
+      if (packageRecord) {
+        await db.catalogEdition.deleteMany({ where: { type: 'repository-package', itemId: packageRecord.id } })
+        await db.repoProduct.delete({ where: { id: packageRecord.id } })
+      }
       await clearSearchFamilies(db, fixture)
     }
     console.log('content translations: AI draft, formatting, language paths, version claims, public projections, revisions and developer downloads passed')
