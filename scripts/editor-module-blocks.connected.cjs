@@ -20,14 +20,18 @@ const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db }, '@/platform/cache/kv': { cached: async (_key, _ttl, work) => work(), invalidate: async () => {} },
   '@/platform/observability/logger': { logEvent: () => {}, requestIdFrom: () => stamp }, react: { ...require('react'), cache: fn => fn },
   '@/modules/content/server/events': { contentChanged: (...args) => events.push(args) },
-  '@/modules/search/server/search': { reindexItem: async ref => { assert.equal(ref.type, 'page'); assert.ok(ref.id > 0) } },
   '@/modules/site/server/maintenance': { closedSectionPlugins: async () => closed },
   '@/modules/identity/server/access': {
     requireContentScope: async (_req, manager, author) => permission(viewer, manager) ? { admin: viewer, authorId: null } : author && permission(viewer, author) ? { admin: viewer, authorId: viewer.id } : null,
     requirePerm: async (_req, needed) => permission(viewer, needed) ? viewer : null,
   },
   '@/modules/identity/server/admin-guard': { adminGuard: async (_req, module, perms) => states[module] === false || !perms.some(needed => permission(viewer, needed)) ? { response: new Response('', { status: 403 }) } : { admin: viewer } },
-  '@/extensions/server/modules': { isModuleEnabled: async name => states[name] === true, getModuleStates: async () => states, getModuleSettings: async () => ({}) },
+  '@/extensions/server/modules': {
+    isModuleEnabled: async name => states[name] === true,
+    moduleGuard: async name => states[name] === true ? null : new Response(null, { status: 404 }),
+    getModuleStates: async () => states,
+    getModuleSettings: async () => ({}),
+  },
 })
 const editor = load('src/modules/editor/server/documents.ts'), api = load('src/modules/editor/server/http/documents.ts'), history = load('src/modules/content/server/http/history.ts')
 const { defaultProps } = load('src/modules/editor/domain/fields.ts'), { escapeHtml } = load('src/modules/editor/domain/rich-text.ts')

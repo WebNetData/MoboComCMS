@@ -7,6 +7,10 @@ on:
         description: Run release checks without publishing
         type: boolean
         default: false
+      postgres_checks:
+        description: Space-separated PostgreSQL checks to diagnose in validation-only mode
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -23,6 +27,7 @@ env:
 jobs:
   build:
     if: github.repository == 'WebNetData/MoboComCMS' && (github.ref == 'refs/heads/main' || inputs.validate_only)
+      && (!inputs.validate_only || inputs.postgres_checks == '')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -77,6 +82,7 @@ jobs:
       - name: Connected PostgreSQL checks
         env:
           PGPASSWORD: ci-only-password
+          RELEASE_FOCUSED_PG_CHECKS: ${{ inputs.validate_only && inputs.postgres_checks || '' }}
         run: |
           psql -h 127.0.0.1 -U ci -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE ci_release LOGIN PASSWORD 'ci-release-fixture-only' NOSUPERUSER NOCREATEDB NOCREATEROLE;
@@ -84,6 +90,11 @@ jobs:
           SQL
           export DATABASE_URL="postgresql://ci_release:ci-release-fixture-only@127.0.0.1:5432/mobocom_pay_test_release?schema=public"
           npm run deploy:migrate
+          if [[ -n "$RELEASE_FOCUSED_PG_CHECKS" ]]; then
+            read -ra checks <<< "$RELEASE_FOCUSED_PG_CHECKS"
+            node scripts/run-pg-checks.cjs "${checks[@]}"
+            exit
+          fi
           pay_status=0
           pg_status=0
           npm run test:pay || pay_status=$?
