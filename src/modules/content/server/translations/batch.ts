@@ -10,7 +10,7 @@ import { db } from '@/platform/database/prisma'
 import { err } from '@/platform/http/response'
 import { isTranslationKind, isTranslationLocale, localizedPath, translationSlug } from '../../domain/publication-locales'
 import { translationPermission } from './commands'
-import { generationSourceDigest, sourceDigest, journalTranslationsOpen, postFields, sourceFields, translationSourceIsPublic } from './source'
+import { generationSourceDigest, reviewedSourceDigest, journalTranslationsOpen, postFields, sourceFields, translationSourceIsPublic } from './source'
 
 export async function GET(req: NextRequest) {
   const search = req.nextUrl.searchParams
@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
   if (search.get('view') === 'automatic' && !(await automaticDraftLocales()).includes(locale)) {
     return err('تهیهٔ خودکار پیش‌نویس برای این زبان فعال نیست.', 403)
   }
+  const queued = search.get('view') === 'queue'
   const legacyOnly = search.get('view') === 'automatic' && (await backgroundTranslationLocales()).includes(locale)
   const where = {
     id: { gt: after }, status: 'PUBLISHED',
@@ -62,7 +63,8 @@ export async function GET(req: NextRequest) {
   const items = (await Promise.all(browserSources.map(async source => await translationSourceIsPublic(source) ? {
     id: source.id, title: source.title, legacy: source.editorFormat !== 'blocks-v1',
     sourceVersion: generationSourceDigest(source),
-    ...(audit ? { publication: publication(source.id, sourceDigest(source)) } : {}),
+    ...(queued && source.editorFormat !== 'blocks-v1' ? { reviewLegacy: !scheduledLegacyDocument(source.content) } : {}),
+    ...(audit ? { publication: publication(source.id, reviewedSourceDigest(source)) } : {}),
   } : null))).filter(item => item !== null)
   const freeReady = !audit && !review && await isModuleEnabled('ai-assistant') && await freeGenerationReady().catch(() => false)
   return Response.json({ items, freeReady, nextAfter: candidates.length === take ? page.at(-1)?.id : null }, {

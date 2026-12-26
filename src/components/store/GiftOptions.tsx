@@ -1,13 +1,14 @@
 'use client'
 
 import type { StoreCheckoutLocale } from '@/modules/checkout/domain/language'
+import { checkoutText, type CheckoutCopy } from '@/modules/checkout/domain/checkout-copy'
 
 export type GiftChoice = { enabled: boolean; recipient: string; message: string; wrap: boolean }
 
-export default function GiftOptions({ value, onChange, wrapEnabled, disabled, locale = 'fa' }: {
-  value: GiftChoice; onChange: (value: GiftChoice) => void; wrapEnabled: boolean; disabled: boolean; locale?: StoreCheckoutLocale
+export default function GiftOptions({ value, onChange, wrapEnabled, disabled, locale = 'fa', copy }: {
+  value: GiftChoice; onChange: (value: GiftChoice) => void; wrapEnabled: boolean; disabled: boolean; locale?: StoreCheckoutLocale; copy?: CheckoutCopy
 }) {
-  const L = (fa: string, en: string) => locale === 'en' ? en : fa
+  const L = checkoutText(locale, copy)
   return <section className="sh-panel" aria-labelledby="sh-gift-title">
     <h2 id="sh-gift-title">{L('هدیه برای عزیزان شما', 'Gift options')}</h2>
     <fieldset disabled={disabled} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>

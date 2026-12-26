@@ -1,10 +1,20 @@
+import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
+
 export const CHECKOUT_RESULT_LOCALE_HEADER = 'x-mobocom-checkout-language'
 
+export type PaymentResultLocale = 'fa' | TranslationLocale
+
+export function paymentResultLocale(input: unknown): PaymentResultLocale | undefined {
+  return input === 'fa' || isTranslationLocale(input) ? input : undefined
+}
+
 /** A display preference stored when a supported public checkout placed the order. */
-export function storedPaymentResultLocale(raw: string | null | undefined): 'en' | undefined {
+export function storedPaymentResultLocale(raw: string | null | undefined): TranslationLocale | undefined {
   try {
     const meta = JSON.parse(raw || '{}')
-    if (meta?.checkoutResultLocale === 'en' && (meta.checkoutSurface == null || meta.checkoutSurface === 'public')) return 'en'
+    if (isTranslationLocale(meta?.checkoutResultLocale) && (meta.checkoutSurface == null || meta.checkoutSurface === 'public')) {
+      return meta.checkoutResultLocale
+    }
   } catch { /* legacy orders can lack valid metadata */ }
 }
 
@@ -27,7 +37,8 @@ export function paymentResultTarget(input: { invoice?: unknown; order?: unknown;
     const reason = typeof input.reason === 'string' ? input.reason.replace(/[<>]/g, '').slice(0, 240) : ''
     if (reason) params.set('reason', reason)
   }
-  if (input.locale === 'en' || input.locale === 'fa') params.set('locale', input.locale)
+  const locale = paymentResultLocale(input.locale)
+  if (locale) params.set('locale', locale)
   const query = params.toString()
   return { invoiceNumber, orderId, href: '/payment/result' + (query ? `?${query}` : '') }
 }

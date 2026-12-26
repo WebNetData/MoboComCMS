@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { MAX_ADDRESSES, PROVINCES, formatAddress, validateAddress, ShippingError } from '@/modules/shipping/domain/shipping'
 import LocationPicker from '@/components/site/LocationPicker'
 import type { StoreCheckoutLocale } from '@/modules/checkout/domain/language'
+import { checkoutText, type CheckoutCopy } from '@/modules/checkout/domain/checkout-copy'
 
 export type SavedAddress = {
   id: number; title: string; recipient: string; mobile: string; province: string; city: string
@@ -56,24 +57,26 @@ async function request<T>(url: string, init?: RequestInit): Promise<{ ok: true; 
 }
 
 /** Loads the signed-in customer's addresses; `reload` refreshes after changes. */
-export function useAddresses(locale: StoreCheckoutLocale = 'fa') {
+export function useAddresses(locale: StoreCheckoutLocale = 'fa', copy?: CheckoutCopy) {
   const [addresses, setAddresses] = useState<SavedAddress[] | null>(null)
   const [error, setError] = useState('')
   const reload = useCallback(async () => {
     const result = await request<{ addresses: SavedAddress[] }>('/api/addresses')
     if (result.ok && Array.isArray(result.data?.addresses) && result.data.addresses.every(isSavedAddress)) { setAddresses(result.data.addresses); setError('') }
     else {
-      setError(locale === 'en' ? 'We could not load your addresses. Try again.' : result.ok ? 'آدرس‌ها به‌درستی دریافت نشدند. دوباره تلاش کنید.' : result.error)
+      const notice = checkoutText(locale, copy)('آدرس‌ها به‌درستی دریافت نشدند. دوباره تلاش کنید.', 'We could not load your addresses. Try again.')
+      setError(locale === 'en' || copy || result.ok ? notice : result.error)
       setAddresses((current) => current || [])
     }
-  }, [locale])
+  }, [locale, copy])
   useEffect(() => { void reload() }, [reload])
   return { addresses, error, reload }
 }
 
 /** One address as the courier reads it. */
-export function AddressSummary({ address, locale = 'fa' }: { address: SavedAddress; locale?: StoreCheckoutLocale }) {
+export function AddressSummary({ address, locale = 'fa', copy }: { address: SavedAddress; locale?: StoreCheckoutLocale; copy?: CheckoutCopy }) {
   const english = locale === 'en'
+  const L = checkoutText(locale, copy)
   const province = PROVINCES.find((name) => name === address.province)
   const line = english ? [
     province ? ENGLISH_PROVINCES[province] : address.province,
@@ -86,18 +89,18 @@ export function AddressSummary({ address, locale = 'fa' }: { address: SavedAddre
   return <div className="sh-address-summary">
     <p className="sh-address-line" dir="auto">{line}</p>
     <ul className="sh-address-meta">
-      <li><span className="sh-meta-key">{english ? 'Recipient' : 'گیرنده'}</span><bdi>{address.recipient}</bdi></li>
-      <li><span className="sh-meta-key">{english ? 'Mobile' : 'موبایل'}</span><bdi dir="ltr">{english ? address.mobile : fa(address.mobile)}</bdi></li>
-      <li><span className="sh-meta-key">{english ? 'Postal code' : 'کد پستی'}</span><bdi dir="ltr">{english ? address.postalCode : fa(address.postalCode)}</bdi></li>
-      {address.lat != null && address.lng != null && <li><span className="sh-meta-key">{english ? 'Map' : 'نقشه'}</span>{english ? 'Location saved' : 'موقعیت ثبت شده'}</li>}
+      <li><span className="sh-meta-key">{L('گیرنده', 'Recipient')}</span><bdi>{address.recipient}</bdi></li>
+      <li><span className="sh-meta-key">{L('موبایل', 'Mobile')}</span><bdi dir="ltr">{english || copy ? address.mobile : fa(address.mobile)}</bdi></li>
+      <li><span className="sh-meta-key">{L('کد پستی', 'Postal code')}</span><bdi dir="ltr">{english || copy ? address.postalCode : fa(address.postalCode)}</bdi></li>
+      {address.lat != null && address.lng != null && <li><span className="sh-meta-key">{L('نقشه', 'Map')}</span>{L('موقعیت ثبت شده', 'Location saved')}</li>}
     </ul>
   </div>
 }
 
 /** Add or edit form; saves through the API and hands back the stored address. */
-export function AddressForm({ initial, onSaved, onCancel, locale = 'fa' }: { initial?: SavedAddress | null; onSaved: (address: SavedAddress) => void; onCancel?: () => void; locale?: StoreCheckoutLocale }) {
+export function AddressForm({ initial, onSaved, onCancel, locale = 'fa', copy }: { initial?: SavedAddress | null; onSaved: (address: SavedAddress) => void; onCancel?: () => void; locale?: StoreCheckoutLocale; copy?: CheckoutCopy }) {
   const english = locale === 'en'
-  const L = (fa: string, en: string) => english ? en : fa
+  const L = checkoutText(locale, copy)
   const [draft, setDraft] = useState<Draft>(initial ? { ...initial } : EMPTY)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -182,8 +185,8 @@ export function AddressForm({ initial, onSaved, onCancel, locale = 'fa' }: { ini
 }
 
 /** Modal wrapper around the form (native <dialog>: focus trap, Esc, backdrop). */
-export function AddressDialog({ open, initial, onClose, onSaved, locale = 'fa' }: { open: boolean; initial?: SavedAddress | null; onClose: () => void; onSaved: (address: SavedAddress) => void; locale?: StoreCheckoutLocale }) {
-  const english = locale === 'en'
+export function AddressDialog({ open, initial, onClose, onSaved, locale = 'fa', copy }: { open: boolean; initial?: SavedAddress | null; onClose: () => void; onSaved: (address: SavedAddress) => void; locale?: StoreCheckoutLocale; copy?: CheckoutCopy }) {
+  const L = checkoutText(locale, copy)
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
@@ -193,10 +196,10 @@ export function AddressDialog({ open, initial, onClose, onSaved, locale = 'fa' }
   }, [open])
   return <dialog ref={ref} className="sh-dialog" aria-labelledby="sh-dialog-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
     <header className="sh-dialog-head">
-      <h2 id="sh-dialog-title">{initial ? (english ? 'Edit address' : 'ویرایش آدرس') : (english ? 'Add a new address' : 'افزودن آدرس جدید')}</h2>
-      <button type="button" className="sh-icon-btn" aria-label={english ? 'Close' : 'بستن'} onClick={onClose}>×</button>
+      <h2 id="sh-dialog-title">{initial ? L('ویرایش آدرس', 'Edit address') : L('افزودن آدرس جدید', 'Add a new address')}</h2>
+      <button type="button" className="sh-icon-btn" aria-label={L('بستن', 'Close')} onClick={onClose}>×</button>
     </header>
-    {open && <AddressForm key={initial?.id || 'new'} initial={initial} onSaved={onSaved} onCancel={onClose} locale={locale} />}
+    {open && <AddressForm key={initial?.id || 'new'} initial={initial} onSaved={onSaved} onCancel={onClose} locale={locale} copy={copy} />}
   </dialog>
 }
 

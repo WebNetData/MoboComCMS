@@ -38,6 +38,21 @@ export function embedOf(value: unknown): EmbedValue | null {
   return null
 }
 
+export const LEGACY_FRAME_ATTRIBUTES = ['src', 'title', 'width', 'height', 'frameborder', 'allow', 'allowfullscreen', 'loading']
+
+/** Convert only frame settings represented by the native video block. */
+export function legacyFrameEmbed(src = '', width?: string, height?: string, title = '') {
+  const embed = embedOf(src)
+  if (!embed || /[?#]/.test(src) || title.length > 200) return null
+  if (width === undefined && height === undefined) return { embed, title, ratio: '16:9' as const }
+  if (!width || !height || !/^[1-9][0-9]{0,4}$/.test(width) || !/^[1-9][0-9]{0,4}$/.test(height)) return null
+  const pixelsWide = Number(width)
+  const pixelsHigh = Number(height)
+  const ratios = [[16, 9, '16:9'], [4, 3, '4:3'], [1, 1, '1:1'], [9, 16, '9:16']] as const
+  const ratio = ratios.find(([w, h]) => pixelsWide * h === pixelsHigh * w)?.[2]
+  return ratio ? { embed, title, ratio } : null
+}
+
 export const playableFile = (src: string, kind: 'video' | 'audio') => (kind === 'video' ? /\.(mp4|webm|m4v|mov)$/i : /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i).test(src.split(/[?#]/)[0]) || /^\/api\/media\/transfers\/[a-f0-9-]+$/i.test(src)
 const cleanText = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max) : ''
 export function editorialMedia(value: unknown): EditorialMedia | null {

@@ -32,6 +32,14 @@ export function sourceDigest(source: TranslationSource) {
   return createHash('sha256').update(JSON.stringify([source.title, source.contentDocument || source.content])).digest('hex')
 }
 
+export function reviewedSourceDigest(source: TranslationSource) {
+  const digest = sourceDigest(source)
+  // Older article hashes did not verify the excerpt. A new review covers both.
+  return 'excerpt' in source
+    ? createHash('sha256').update(JSON.stringify(['post-review-v2', digest, source.excerpt])).digest('hex')
+    : digest
+}
+
 export function generationSourceDigest(source: TranslationSource) {
   return createHash('sha256').update(JSON.stringify([
     sourceDigest(source), source.slug, source.editorFormat, source.updatedAt, 'excerpt' in source ? source.excerpt : '',

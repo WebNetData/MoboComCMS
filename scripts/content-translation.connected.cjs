@@ -255,6 +255,15 @@ async function main() {
     const liveSeo = await batchList(seoList)
     const coverageReport = await batchList(coverageList)
     assert.equal(coverageReport.counts.find(row => row.code === 'es').live, 1)
+    const spanishAddress = { kind: 'pages', locale: 'es', slug: spanish.slug }
+    const canonical = await db.contentTranslationPath.delete({ where: { kind_locale_slug: spanishAddress } })
+    try {
+      const { live, stale, unpublished, missing } = (await batchList(coverageList)).counts.find(row => row.code === 'es')
+      assert.deepEqual({ live, stale, unpublished, missing }, { live: 0, stale: 0, unpublished: 1, missing: 0 })
+      assert.equal(await published.readLocalizedPublication('pages', 'es', spanish.slug), null)
+    } finally {
+      await db.contentTranslationPath.create({ data: canonical })
+    }
     assert.equal(new Set(coverageReport.counts.map(row => row.code)).size, coverageReport.counts.length)
     assert.equal(liveSeo.freeReady, false)
     assert.equal(liveSeo.items[0].publication.path, spanishPath)
@@ -408,10 +417,13 @@ async function main() {
     assert.equal((await published.listLocalizedPublications('en', 'pages')).length, 1)
 
     version = await send('pages', page, manager, 'PATCH', { action: 'details', updatedAt: draftAfter.updatedAt, title: 'Buying guide', summary: 'Learn how to buy.', slug: value + '-new' }, 200)
-    await db.page.update({ where: { id: page.id }, data: { title: 'Edited source' } })
+    await db.page.update({ where: { id: page.id }, data: { title: 'Edited source ' + value } })
     await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: version.updatedAt, sourceVersion: version.sourceVersion }, 409)
     const latest = (await send('pages', page, manager, 'GET', undefined, 200)).translation
     assert.equal(latest.sourceChanged, true)
+    const oldPublication = (await batchList(coverageList)).counts.find(row => row.code === 'en')
+    assert.equal(oldPublication.live, 0)
+    assert.equal(oldPublication.stale, 1)
     failPublicationAudit = true
     try {
       await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: latest.updatedAt, sourceVersion: latest.sourceVersion }, 500)
@@ -420,6 +432,9 @@ async function main() {
     assert.equal((await published.readLocalizedPublication('pages', 'en', value)).redirect, false)
     assert.equal(await db.contentRevision.count({ where: { entityType: 'content-translations', entityId: version.id, snapshot: { contains: value + '-new' } } }), 1)
     version = await send('pages', page, manager, 'PATCH', { action: 'publish', updatedAt: latest.updatedAt, sourceVersion: latest.sourceVersion }, 200)
+    const reviewedPublication = (await batchList(coverageList)).counts.find(row => row.code === 'en')
+    assert.equal(reviewedPublication.live, 1)
+    assert.equal(reviewedPublication.stale, 0)
     assert.equal((await published.readLocalizedPublication('pages', 'en', value)).redirect, true)
     assert.match((await published.readLocalizedPublication('pages', 'en', value + '-new')).document, /Unpublished edit/)
     await db.page.update({ where: { id: page.id }, data: { status: 'DRAFT' } })
@@ -434,10 +449,22 @@ async function main() {
     assert.ok(await db.contentRevision.count({ where: { entityType: 'content-translations', entityId: version.id } }) >= 6)
     assert.ok(await db.auditLog.count({ where: { targetType: 'content-translations', targetId: String(version.id), action: 'content.translation.publish' } }) === 2)
 
+    await db.post.update({ where: { id: article.id }, data: { title: value + ' article', excerpt: 'Original article excerpt' } })
     let postVersion = await send('posts', article, journal, 'PATCH', draft, 201)
     assert.equal((await published.englishStoryCards([article.id])).size, 0)
     postVersion = await send('posts', article, journal, 'PUT', { updatedAt: postVersion.updatedAt, document: document('English article') }, 200)
+    postVersion = await send('posts', article, journal, 'PATCH', { action: 'publish', updatedAt: postVersion.updatedAt, sourceVersion: postVersion.sourceVersion }, 200)
+    const postReport = '/api/admin/content-translations/batch?kind=posts&locale=en&view=coverage&q=' + value
+    const englishPostCoverage = async () => (await batchList(postReport, journal)).counts.find(row => row.code === 'en')
+    assert.equal((await englishPostCoverage()).live, 1)
+    await db.post.update({ where: { id: article.id }, data: { excerpt: 'Revised article excerpt' } })
+    assert.equal((await englishPostCoverage()).live, 0)
+    assert.equal((await englishPostCoverage()).stale, 1)
+    await send('posts', article, journal, 'PATCH', { action: 'publish', updatedAt: postVersion.updatedAt, sourceVersion: postVersion.sourceVersion }, 409)
+    postVersion = (await send('posts', article, journal, 'GET', undefined, 200)).translation
+    assert.equal(postVersion.sourceChanged, true)
     await send('posts', article, journal, 'PATCH', { action: 'publish', updatedAt: postVersion.updatedAt, sourceVersion: postVersion.sourceVersion }, 200)
+    assert.equal((await englishPostCoverage()).live, 1)
     assert.match((await published.readLocalizedPublication('posts', 'en', value)).document, /English article/)
     assert.deepEqual((await published.englishStoryCards([article.id])).get(article.id),
       { title: draft.title, summary: draft.summary, path: '/en/blog/' + value })
@@ -634,13 +661,99 @@ async function main() {
     assert.equal(await background.runBackgroundTranslation(), 'skipped')
     assert.equal(freeCalls, beforeUnsupported)
     assert.equal(await db.contentTranslation.count({ where: { pageId: unsupported.id } }), 0)
+    const longPage = await make('pages')
+    const sourceLine = ('بند نمونه با پیوند https://example.invalid/path و شماره ۱۲۳ و نشان 🧪. ').repeat(230).trim()
+    const embeddedFixture = 'https://player.vimeo.com/video/123456789'
+    assert.equal(scheduledLegacyDocument(`<iframe src="${embeddedFixture}#t=60s" width="640" height="480"></iframe>`), null)
+    assert.equal(scheduledLegacyDocument(`<iframe src="${embeddedFixture}" width="640" height="160"></iframe>`), null)
+    const longHtml = '<div><div><p>' + sourceLine + '</p></div><div><details open><summary>پرسش نمونه</summary><p>پاسخ با <a href="/blog">پیوند اصلی</a></p></details></div>' +
+      `<iframe src="${embeddedFixture}" title="ویدیو نمونه" width="640" height="480" loading="lazy"></iframe></div>`
+    await db.page.update({ where: { id: longPage.id }, data: { editorFormat: 'legacy', content: longHtml } })
+    await pointAtPage(longPage.id)
+    const priorReply = modelReply
+    const segmentIds = new Set()
+    let longRequests = 0
+    modelReply = segments => {
+      longRequests++
+      for (const { id } of segments) {
+        assert.ok(!segmentIds.has(id))
+        segmentIds.add(id)
+      }
+      assert.ok(JSON.stringify(segments).length <= 8_000)
+      return { segments: segments.map(({ id, context, text }) => ({
+        id, text: context === 'search description' ? 'Resumen ' + (text.match(/⟦\d+⟧/g) ?? []).join(' ') : text.replaceAll('بند', 'Párrafo'),
+      })) }
+    }
+    try {
+      assert.equal(await background.runBackgroundTranslation(), 'draft-created')
+      assert.ok(longRequests >= 2, 'the long paragraph must cross provider request boundaries')
+      const row = await db.contentTranslation.findUniqueOrThrow({ where: { pageId_locale: { pageId: longPage.id, locale: 'es' } } })
+      assert.equal(row.publishedAt, null)
+      const blocks = JSON.parse(row.document).blocks
+      assert.equal(blocks[0].props.content.content[0].content[0].text, sourceLine.replaceAll('بند', 'Párrafo'))
+      assert.equal(blocks[1].type, 'content.faq')
+      assert.equal(blocks[1].props.open, 'all')
+      assert.deepEqual(blocks[1].props.items[0].answer.content[0].content.at(-1).marks, [{ type: 'link', attrs: { href: '/blog' } }])
+      assert.equal(blocks[2].type, 'content.embed')
+      assert.equal(blocks[2].props.embed.url, embeddedFixture)
+      assert.equal(blocks[2].props.ratio, '4:3')
+      assert.equal((await db.page.findUniqueOrThrow({ where: { id: longPage.id } })).content, longHtml)
+    } finally { modelReply = priorReply }
+
+    const { translatedLocales } = load('src/i18n/publication-languages.ts')
+    const matrix = []
+    const original = '<p>متن قدیمی و <a href="/blog">پیوند نمونه</a> با شماره ۱۲۳</p>'
+    const modern = JSON.stringify(document('عنوان تازه ۱۲۳'))
+    for (const kind of ['pages', 'posts']) {
+      const owner = kind === 'pages' ? db.page : db.post
+      for (const [editorFormat, fields] of [['legacy', { content: original }], ['blocks-v1', { contentDocument: modern }]]) {
+        const row = await make(kind)
+        const source = await owner.update({ where: { id: row.id }, data: { editorFormat, ...fields } })
+        matrix.push({ kind, row: source, owner })
+      }
+    }
+    const languageSetting = await db.setting.findUniqueOrThrow({ where: { key } })
+    const enabled = JSON.parse(languageSetting.value)
+    const languages = translatedLocales.join(',')
+    try {
+      await db.setting.update({ where: { key }, data: { value: JSON.stringify({ ...enabled, settings: { ...enabled.settings, languages } }) } })
+      const lanes = translatedLocales.flatMap(locale => ['pages', 'posts'].map(kind => `${kind}:${locale}`))
+      const expected = new Set()
+      const beforeMatrix = modelCalls
+      for (const { kind, row, owner } of matrix) {
+        for (const locale of translatedLocales) {
+          const lane = `${kind}:${locale}`
+          const predecessor = lanes.at(lanes.indexOf(lane) - 1)
+          await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ last: predecessor, [lane]: row.id - 1 }) } })
+          await db.setting.deleteMany({ where: { key: backgroundLeaseKey } })
+          assert.equal(await background.runBackgroundTranslation(), 'draft-created', `${kind} ${row.editorFormat} ${locale}`)
+          const target = kind === 'pages' ? { pageId: row.id } : { postId: row.id }
+          const result = await db.contentTranslation.findFirstOrThrow({ where: { ...target, locale } })
+          assert.equal(result.publishedAt, null)
+          assert.match(result.document, /۱۲۳/)
+          assert.equal(result.document.includes('/blog'), row.editorFormat === 'legacy')
+          expected.add(result.id)
+        }
+        const source = await owner.findUniqueOrThrow({ where: { id: row.id } })
+        assert.equal(source.content, row.content)
+        assert.equal(source.contentDocument, row.contentDocument)
+      }
+      assert.equal(expected.size, 100)
+      assert.equal(await db.contentTranslationPath.count({ where: { translationId: { in: [...expected] } } }), 0)
+      assert.equal(modelCalls, beforeMatrix)
+      console.log('Translation generation matrix: 25 locales, 100 unpublished page/article drafts, both source formats, original content and links retained')
+    } finally {
+      await db.setting.update({ where: { key }, data: { value: languageSetting.value } })
+    }
+
     const unsupportedTable = await make('pages')
     await db.page.update({ where: { id: unsupportedTable.id }, data: { editorFormat: 'legacy',
       content: '<table><tbody><tr><td colspan="3">جدول ناقص</td></tr><tr><td>ردیف ناسازگار</td></tr></tbody></table>' } })
     assert.ok((await batchList(legacyQueue)).items.some(item => item.id === unsupportedTable.id))
     await pointAtPage(unsupportedTable.id)
+    const beforeUnsupportedTable = freeCalls
     assert.equal(await background.runBackgroundTranslation(), 'skipped')
-    assert.equal(freeCalls, beforeUnsupported)
+    assert.equal(freeCalls, beforeUnsupportedTable)
     assert.equal(await db.contentTranslation.count({ where: { pageId: unsupportedTable.id } }), 0)
     const another = await make('pages')
     await db.page.update({ where: { id: another.id }, data: {
@@ -902,6 +1015,84 @@ async function main() {
     assert.equal(freeCalls, beforeForms + 3)
     assert.equal(modelCalls, counts.paid)
     console.log('Form background queue: opt-in bound to full admin, existing and new public forms drafted with no browser, private and unpublished forms skipped, revoked opt-in prevents persistence.')
+
+    const formMatrix = await makeForm('matrix-form')
+    const formOriginal = await db.siteForm.findUniqueOrThrow({ where: { id: formMatrix } })
+    assert.equal((await toggleForms(catalogSession, true)).status, 200)
+    const formEditionSetting = await db.setting.findUniqueOrThrow({ where: { key } })
+    const matrixSetting = JSON.parse(formEditionSetting.value)
+    const formKeys = translatedLocales.map(locale => `forms.translation.${formMatrix}.${locale}`)
+    try {
+      await db.setting.update({ where: { key }, data: { value: JSON.stringify({ ...matrixSetting, settings: { ...matrixSetting.settings, languages } }) } })
+      modelReply = segments => ({ segments: segments.map(({ id, text }) => ({
+        id, text: ['Borrador', ...(text.match(/⟦\d+⟧/g) || [])].join(' '),
+      })) })
+      for (const [index, locale] of translatedLocales.entries()) {
+        const lane = 'forms:' + locale
+        const previous = 'forms:' + translatedLocales.at(index - 1)
+        await db.setting.update({ where: { key: last }, data: { value: JSON.stringify({ last: previous, [lane]: formMatrix - 1 }) } })
+        await clearLease()
+        assert.equal(await background.runBackgroundTranslation(), 'draft-created', locale)
+        const draft = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key: formKeys[index] } })).value)
+        assert.equal(draft.draft.values.title, 'Borrador')
+        assert.equal(draft.live, null)
+      }
+      assert.deepEqual(await db.siteForm.findUniqueOrThrow({ where: { id: formMatrix } }), formOriginal)
+      assert.equal(await db.setting.count({ where: { key: { in: formKeys } } }), translatedLocales.length)
+      assert.equal(await db.auditLog.count({ where: {
+        actorUserId: catalogAdmin.id, action: 'forms.translation.background', targetId: String(formMatrix), requestId: 'background',
+      } }), translatedLocales.length)
+      console.log('Form generation matrix: 25 unpublished drafts, original form and audit ownership preserved')
+    } finally {
+      await db.setting.deleteMany({ where: { key: { in: formKeys } } })
+      await db.setting.update({ where: { key }, data: { value: formEditionSetting.value } })
+    }
+
+    const { createSearchFamilies, clearSearchFamilies } = require('./search-family-fixture.cjs')
+    const { prepareBackgroundCatalogDraft } = load('src/modules/content/server/translations/catalog-background.ts')
+    const businessesKey = 'extension.businesses.state.v1'
+    const businessesBefore = await db.setting.findUnique({ where: { key: businessesKey } })
+    const fixture = await createSearchFamilies(db, 'translation' + crypto.randomBytes(9).toString('hex'), catalogAdmin.id)
+    try {
+      const enabled = '{"enabled":true,"settings":{}}'
+      await db.setting.upsert({ where: { key: businessesKey }, create: { key: businessesKey, value: enabled }, update: { value: enabled } })
+      assert.equal((await toggleCatalog(catalogSession, true)).status, 200)
+      const current = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key } })).value)
+      await db.setting.update({ where: { key }, data: { value: JSON.stringify({ ...current, settings: { ...current.settings, languages } }) } })
+      modelReply = (segments, system) => segments
+        ? { segments: segments.map(({ id, text }) => ({ id, text })) }
+        : { title: 'Catalog fixture ' + system.match(/Persian to ([a-z-]+)[.]/)?.[1], summary: 'Synthetic catalogue draft' }
+      const refs = fixture.refs.filter(({ type }) => catalog.catalogType(type))
+      assert.deepEqual(refs.map(row => row.type).sort(), (await registry.enabledItemTypes()).filter(catalog.catalogType).sort())
+      assert.equal(refs.length, 12)
+      for (const { type, id } of refs) {
+        const card = await registry.itemCard({ type, id }, true)
+        assert.equal(card.access, 'PUBLIC', type)
+        const source = catalog.catalogDigest(card)
+        for (const locale of translatedLocales) {
+          assert.equal(await prepareBackgroundCatalogDraft({ type, id, locale }, catalogAdmin.id, source), true, `${type} ${locale}`)
+        }
+        const rows = await db.catalogEdition.findMany({ where: { type, itemId: id } })
+        assert.equal(rows.length, translatedLocales.length)
+        for (const row of rows) {
+          assert.equal(row.editedBy, catalogAdmin.id)
+          assert.equal(row.publishedAt, null)
+          assert.equal(row.sourceHash, source)
+          assert.equal(row.title, 'Catalog fixture ' + row.locale)
+        }
+        assert.equal(catalog.catalogDigest(await registry.itemCard({ type, id }, true)), source)
+      }
+      console.log(`Catalog generation matrix: ${refs.length * translatedLocales.length} unpublished drafts across ${refs.length} kinds and 25 locales`)
+    } finally {
+      if (businessesBefore) await db.setting.update({ where: { key: businessesKey }, data: { value: businessesBefore.value } })
+      else await db.setting.deleteMany({ where: { key: businessesKey } })
+      await db.auditLog.deleteMany({ where: {
+        actorUserId: catalogAdmin.id, action: 'content.catalog.automatic', targetId: {
+          in: fixture.refs.filter(({ type }) => catalog.catalogType(type)).flatMap(({ type, id }) => translatedLocales.map(locale => `${locale}:${type}:${id}`)),
+        },
+      } })
+      await clearSearchFamilies(db, fixture)
+    }
     console.log('content translations: AI draft, formatting, language paths, version claims, public projections, revisions and developer downloads passed')
   } finally {
     await db.setting.deleteMany({ where: { key: { in: backgroundKeys } } })

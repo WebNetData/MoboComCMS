@@ -52,9 +52,10 @@ function mutationOriginRefusal(req: NextRequest): NextResponse | null {
 function applySecurityHeaders(req: NextRequest, response: Response, nonce: string | null) {
   const path = req.nextUrl.pathname
   const cloudPrivate = /^\/cloud\/dashboard(?:\/|$)/.test(path)
+  const sharedCart = /^\/(?:shared-cart|api\/cart\/share)(?:\/|$)/.test(path)
   response.headers.set('x-content-type-options', 'nosniff')
-  // The reset link carries its token in the URL; never leak it to other sites.
-  response.headers.set('referrer-policy', cloudPrivate || path === '/reset-password' || path.startsWith('/pay/') ? 'no-referrer' : 'strict-origin-when-cross-origin')
+  // Reset, payment and share links carry private identifiers in their URLs.
+  response.headers.set('referrer-policy', cloudPrivate || sharedCart || path === '/reset-password' || path.startsWith('/pay/') ? 'no-referrer' : 'strict-origin-when-cross-origin')
   response.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)')
   // Private areas stay out of search results even when a link to them is found elsewhere.
   if (/^\/(admin|dashboard)(\/|$)/.test(path)) response.headers.set('x-robots-tag', 'noindex, nofollow')

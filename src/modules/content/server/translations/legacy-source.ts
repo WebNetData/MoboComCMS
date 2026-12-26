@@ -3,6 +3,7 @@ import { DOCUMENT_VERSION, type MoboComBlock, type MoboComDocument } from '@/mod
 import { normalizeRichText, safeLinkHref, type RichTextMark, type RichTextNode } from '@/modules/editor/domain/rich-text'
 import { TABLE_LIMITS, validTable } from '@/modules/editor/domain/rich-table'
 import { renderBBCode } from '@/shared/content/bbcode'
+import { LEGACY_FRAME_ATTRIBUTES, legacyFrameEmbed } from '@/shared/media/editorial'
 
 type HtmlNode = ReturnType<typeof parseDocument>['children'][number]
 type HtmlTag = Extract<HtmlNode, { attribs: Record<string, string> }>
@@ -239,6 +240,17 @@ function decorationBlock(node: HtmlTag, id: string): MoboComBlock {
   } }
 }
 
+function detailsBlock(node: HtmlTag, id: string): MoboComBlock {
+  allowAttributes(node, ['open'])
+  const [heading, ...body] = node.children.filter(child => !insignificant(child))
+  if (!heading || !DomUtils.isTag(heading) || heading.name !== 'summary' || body.length === 0) return invalid()
+  allowAttributes(heading, [])
+  return { id, type: 'content.faq', version: 1, props: {
+    open: Object.hasOwn(node.attribs, 'open') ? 'all' : 'none',
+    items: [{ question: decorationTitle(heading.children, 300), answer: richDocument(body) }],
+  } }
+}
+
 /** Convert common legacy article markup into the canonical editor without changing the original. */
 function legacyTranslationDocument(html: string): MoboComDocument {
   if (html.length > 160_000 || /\[(?:form|فرم)\s/i.test(html)) return invalid()
@@ -254,20 +266,47 @@ function legacyTranslationDocument(html: string): MoboComDocument {
     }
     text = []
   }
-  for (const node of root.children) {
-    if (DomUtils.isTag(node) && Object.hasOwn(node.attribs, 'data-mc-decoration')) {
-      flush()
-      blocks.push(decorationBlock(node, `legacy_translation_${blocks.length}`))
-      continue
-    }
-    const image = singleImage(node)
-    if (image) {
-      flush()
-      append('content.image', 1, image)
-    } else {
-      text.push(node)
+  function walk(nodes: HtmlNode[], depth: number) {
+    if (depth > 12) invalid()
+    for (const node of nodes) {
+      // Attribute-free containers have no presentation or interaction to migrate.
+      // Keep their text boundaries so adjacent containers cannot form one paragraph.
+      if (DomUtils.isTag(node) && node.name === 'div' && Object.keys(node.attribs).length === 0) {
+        flush()
+        walk(node.children, depth + 1)
+        flush()
+        continue
+      }
+      if (DomUtils.isTag(node) && Object.hasOwn(node.attribs, 'data-mc-decoration')) {
+        flush()
+        blocks.push(decorationBlock(node, `legacy_translation_${blocks.length}`))
+        continue
+      }
+      if (DomUtils.isTag(node) && node.name === 'details') {
+        flush()
+        blocks.push(detailsBlock(node, `legacy_translation_${blocks.length}`))
+        continue
+      }
+      if (DomUtils.isTag(node) && node.name === 'iframe') {
+        allowAttributes(node, LEGACY_FRAME_ATTRIBUTES)
+        if (node.children.some(child => !insignificant(child))) invalid()
+        const video = legacyFrameEmbed(node.attribs.src, node.attribs.width, node.attribs.height, node.attribs.title)
+        if (!video) return invalid()
+        flush()
+        append('content.embed', 1, video)
+        continue
+      }
+      const image = singleImage(node)
+      if (image) {
+        flush()
+        append('content.image', 1, image)
+      } else {
+        text.push(node)
+      }
+      if (blocks.length > 100) invalid()
     }
   }
+  walk(root.children, 0)
   flush()
   if (!blocks.length || blocks.length > 100) return invalid()
   return { version: DOCUMENT_VERSION, blocks }

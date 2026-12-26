@@ -5,7 +5,7 @@ import type { EngineBlock } from '@/modules/editor/adapters/gutenberg/convert'
 import { engineName, newEngineAttributes } from '@/modules/editor/adapters/gutenberg/convert'
 import type { BlockRegistry } from '@/modules/editor/domain/registry'
 import { richTextExtensions } from './RichTextField'
-import { editorialMedia, embedOf, mediaShortcodes } from '@/shared/media/editorial'
+import { editorialMedia, LEGACY_FRAME_ATTRIBUTES, legacyFrameEmbed, mediaShortcodes } from '@/shared/media/editorial'
 import { renderBBCode } from '@/shared/content/bbcode'
 
 /**
@@ -69,8 +69,14 @@ export function legacyToEngineBlocks(html: string, registry: BlockRegistry): { b
     }
     const frame = element.tagName === 'IFRAME' ? element : element.children.length === 1 && element.children[0].tagName === 'IFRAME' && !element.textContent?.trim() ? element.children[0] : null
     if (frame) {
-      const src = frame.getAttribute('src') || ''
-      if (embedOf(src)) { flush(); blocks.push(block('content.embed', { embed: { provider: '', url: src }, title: frame.getAttribute('title') || '' })) } else dropped += 1
+      const video = Array.from(frame.attributes).every(attr => LEGACY_FRAME_ATTRIBUTES.includes(attr.name)) && legacyFrameEmbed(
+        frame.getAttribute('src') ?? undefined, frame.getAttribute('width') ?? undefined, frame.getAttribute('height') ?? undefined,
+        frame.getAttribute('title') ?? undefined,
+      )
+      if (video) {
+        flush()
+        blocks.push(block('content.embed', video))
+      } else dropped += 1
       continue
     }
     const image = imageOf(element)

@@ -1,9 +1,13 @@
 import { CartCheckoutView, checkoutMetadata } from '@/modules/store/server/pages/cart'
-import { storeCheckoutLocale } from '@/modules/checkout/domain/language'
+import { resolvePublicCartLanguage } from '@/modules/store/server/cart-language'
+import { checkoutCopy } from '@/modules/checkout/server/checkout-copy'
+import { checkoutText } from '@/modules/checkout/domain/checkout-copy'
 
 export const dynamic = 'force-dynamic'
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ locale?: string | string[] }> }) {
-  return storeCheckoutLocale((await searchParams).locale) === 'en' ? { ...checkoutMetadata, title: 'Checkout' } : checkoutMetadata
+  const { language } = await resolvePublicCartLanguage((await searchParams).locale)
+  const copy = await checkoutCopy(language)
+  return { ...checkoutMetadata, title: checkoutText(language === 'en' ? 'en' : 'fa', copy)('تکمیل سفارش', 'Checkout') }
 }
 export default async function CartCheckoutRoute({ searchParams }: { searchParams: Promise<{ locale?: string | string[] }> }) {
   return <CartCheckoutView localeParam={(await searchParams).locale} />

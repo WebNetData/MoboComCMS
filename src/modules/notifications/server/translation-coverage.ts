@@ -23,6 +23,7 @@ import { reviewApprovalNotice } from '@/modules/notifications/domain/review-appr
 import { trashDecisionNotice } from '@/modules/notifications/domain/trash-decision-notice-copy'
 import { entitlementNotice } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeOrderNumberDigits, storeTransactionTemplates } from '@/modules/notifications/domain/store-transaction-notice-copy'
+import { refundNoticeTemplates } from '@/modules/notifications/domain/refund-notice-copy'
 import { cartReminderNotice } from '@/modules/notifications/domain/cart-reminder-copy'
 import type { NotificationCoverageModule, NotificationTranslationCoverage } from '@/modules/notifications/domain/translation-coverage'
 import { db } from '@/platform/database/prisma'
@@ -38,6 +39,9 @@ const trashTemplates = Prisma.join(trashDecisionNotice.templates.map(template =>
 const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTransactionTemplates].map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text,
     ${'binding' in template ? template.binding : null}::text)`))
+const refundTemplates = Prisma.join(refundNoticeTemplates.map(template =>
+  Prisma.sql`(${template.owner}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text,
+    ${template.body}::text, ${template.bindOrder}::boolean)`))
 const { automatic, manual } = hostingRenewalNotice
 const { reminder: domainReminder, expiry: domainExpiry, path: domainPath } = domainLifecycleNotice
 const { received: domainReceived, active: domainActive, cancelled: domainCancelled } = domainOrderNotice
@@ -63,7 +67,8 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
     WITH page AS (
       SELECT id, kind, "expiresAt", CASE WHEN kind = ${followedNotice.kind}
         THEN COALESCE(followed.owner, split_part(href, '/', 2))
-        WHEN kind = ${trashDecisionNotice.kind} THEN trash.owner END AS section,
+        WHEN kind = ${trashDecisionNotice.kind} THEN trash.owner
+        WHEN kind = 'ORDER_REFUND' THEN refund.owner END AS section,
         TRIM(${whitespace} FROM "titleFa") AS title_fa, TRIM(${whitespace} FROM "titleEn") AS title_en,
         TRIM(${whitespace} FROM "bodyFa") AS body_fa, TRIM(${whitespace} FROM "bodyEn") AS body_en,
         (kind = ${cartReminderNotice.kind} AND href = ${cartReminderNotice.href} AND "titleFa" = ${cartReminderNotice.title}) AS cart_reminder,
@@ -159,7 +164,7 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
           AND href ~ ${reviewApprovalNotice.path} AND "titleFa" = ${reviewApprovalNotice.title}
           AND "bodyFa" ~ ${reviewApprovalNotice.body}) AS localized_review,
         trash.owner IS NOT NULL AS localized_trash,
-        inbox_template.notice_kind IS NOT NULL AS localized_template,
+        (inbox_template.notice_kind IS NOT NULL OR refund.owner IS NOT NULL) AS localized_template,
         forum.notice_kind IS NOT NULL AS localized_forum
       FROM "UserNotification"
       LEFT JOIN (VALUES ${followedTemplates}) AS followed(owner, dedupe_pattern, path_pattern, title_pattern)
@@ -176,6 +181,10 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
         AND (inbox_template.binding IS NULL OR translate(substring("titleFa" FROM inbox_template.title_pattern),
           ${storeOrderNumberDigits}, '0123456789') = split_part("dedupeKey", ':', 2))
         AND (inbox_template.binding IS DISTINCT FROM 'order-title-and-path' OR href = '/admin/store/orders/' || split_part("dedupeKey", ':', 2))
+      LEFT JOIN (VALUES ${refundTemplates}) AS refund(owner, dedupe_pattern, path_pattern, title_pattern, body_pattern, bind_order)
+        ON kind = 'ORDER_REFUND' AND "dedupeKey" ~ refund.dedupe_pattern AND href ~ refund.path_pattern
+        AND "titleFa" ~ refund.title_pattern AND "bodyFa" ~ refund.body_pattern
+        AND (NOT refund.bind_order OR href = '/dashboard/orders/' || split_part("dedupeKey", ':', 2))
       LEFT JOIN (VALUES ${forumTemplates}) AS forum(notice_kind, dedupe_pattern, path_pattern, title_pattern, binding)
         ON kind = forum.notice_kind AND "titleFa" ~ forum.title_pattern AND "dedupeKey" ~ forum.dedupe_pattern
         AND href ~ forum.path_pattern
@@ -212,9 +221,10 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
       : JOURNAL_NOTICE_KINDS.includes(row.kind) ? 'journal'
       : row.kind === reviewApprovalNotice.kind ? 'reviews'
       : row.kind === trashDecisionNotice.kind ? row.section
+      : row.kind === 'ORDER_REFUND' ? row.section
       : row.section && followedSections.has(row.section) ? row.section : null)
     const id = owner ?? 'other'
-    const label = id === 'studios' ? 'استودیوهای سازنده' : owner ? extensionById.get(owner)?.name ?? owner : 'سایر اعلان‌ها'
+    const label = id === 'studios' ? 'استودیوهای سازنده' : id === 'billing' ? 'امور مالی' : owner ? extensionById.get(owner)?.name ?? owner : 'سایر اعلان‌ها'
     const entry = modules.get(id) ?? { id, label, total: 0, english: 0, localizedSupport: 0, localized: 0 }
     entry.total += row.total
     entry.english += row.english

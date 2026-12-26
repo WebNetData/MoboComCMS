@@ -1,6 +1,7 @@
 import { languageTag } from '@/i18n/language-direction'
 import type { TranslationLocale } from '@/i18n/publication-languages'
 import { storeOrderNoticeTranslations } from './store-order-notice-translations'
+import { secureStoreNoticeCopy, secureStoreNoticeTemplates } from './secure-store-notice-copy'
 
 type Copy = readonly [
   gift: string, giftReady: string, giftEmail: string, receipt: string, repair: string,
@@ -48,7 +49,7 @@ const ticketPath = '^/dashboard/tickets/' + orderId + '$'
 export const storeOrderNumberDigits = '۰۱۲۳۴۵۶۷۸۹٬'
 const adminOrderPath = '/admin/store/orders/'
 
-export const storeTransactionTemplates = [
+const templates = [
   { type: 'giftReady', kind: 'GIFT_CARD', key: giftKey, path: giftPath, title: giftTitle,
     body: '^کد کارت در «کارت‌های هدیهٔ من» در دسترس است\\.$' },
   { type: 'giftEmail', kind: 'GIFT_CARD', key: giftKey, path: giftPath, title: giftTitle,
@@ -72,7 +73,9 @@ export const storeTransactionTemplates = [
     title: '^هدیهٔ دیجیتال شما آماده است$', body: '^هدیه را در حساب کاربری خود باز کنید\\.$' },
 ] as const
 
-const patterns = storeTransactionTemplates.map(template => ({
+export const storeTransactionTemplates = [...templates, ...secureStoreNoticeTemplates] as const
+
+const patterns = templates.map(template => ({
   ...template,
   key: new RegExp(template.key), path: new RegExp(template.path),
   title: new RegExp(template.title), body: new RegExp(template.body.replaceAll('[:space:]', '\\s')),
@@ -88,6 +91,8 @@ export function storeTransactionNoticeCopy(
   locale: TranslationLocale,
 ) {
   if (!notice.dedupeKey) return undefined
+  if (notice.kind === 'ORDER_REFUND') return refundNoticeCopy(notice, locale)
+  if (notice.kind === 'STORE_INPUT_READY' || notice.dedupeKey.startsWith('store-secure')) return secureStoreNoticeCopy(notice, locale)
   const [gift, giftReady, giftEmail, receipt, repair, receiptBody, ready, readyBody, reissue, reissueBody] = copies[locale]
   const [action, actionBody, reply, replyBody, reminder, reminderBody, digitalGift, digitalGiftBody] = storeOrderNoticeTranslations[locale]
   const lang = languageTag(locale)
@@ -118,3 +123,4 @@ export function storeTransactionNoticeCopy(
     }
   }
 }
+import { refundNoticeCopy } from './refund-notice-copy'

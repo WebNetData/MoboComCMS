@@ -1,9 +1,10 @@
 import { CartView, cartMetadata } from '@/modules/store/server/pages/cart'
-import { storeCheckoutLocale } from '@/modules/checkout/domain/language'
+import { resolvePublicCartLanguage } from '@/modules/store/server/cart-language'
 
 export const dynamic = 'force-dynamic'
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ locale?: string | string[] }> }) {
-  return storeCheckoutLocale((await searchParams).locale) === 'en' ? { ...cartMetadata, title: 'Shopping cart' } : cartMetadata
+  const { copy } = await resolvePublicCartLanguage((await searchParams).locale)
+  return copy ? { ...cartMetadata, title: copy.cartTitle } : cartMetadata
 }
 export default async function CartRoute({ searchParams }: { searchParams: Promise<{ locale?: string | string[] }> }) {
   return <CartView localeParam={(await searchParams).locale} />
