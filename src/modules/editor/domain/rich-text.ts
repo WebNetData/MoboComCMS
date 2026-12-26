@@ -5,6 +5,8 @@
  */
 import type { DocumentIssue } from '@/modules/editor/domain/document'
 import { TABLE_LIMITS, validTable } from '@/modules/editor/domain/rich-table'
+import { contentTypographyStyle, normalizeContentTypography } from '@/shared/content/fonts'
+import { editorialMedia, editorialMediaHtml, safeMediaSrc } from '@/shared/media/editorial'
 
 export interface RichTextMark { type: string; attrs?: Record<string, unknown> }
 export interface RichTextNode { type: string; attrs?: Record<string, unknown>; content?: RichTextNode[]; text?: string; marks?: RichTextMark[] }
@@ -17,13 +19,15 @@ export const TEXT_DIRECTIONS = ['rtl', 'ltr', 'auto'] as const
 export const TEXT_COLORS = ['accent', 'muted', 'success', 'warning', 'danger'] as const
 export const CODE_LANGUAGES = ['plain', 'bash', 'json', 'javascript', 'typescript', 'html', 'css', 'sql', 'python', 'php', 'yaml', 'ini', 'nginx'] as const
 
-const BLOCK_NODES = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'codeBlock', 'horizontalRule', 'hardBreak', 'text', 'table', 'tableRow', 'tableCell', 'tableHeader'])
-const MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link', 'highlight', 'textStyle'])
+const BLOCK_NODES = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'legacyTextGroup', 'legacyGroupImage', 'legacyInlineImage', 'taskList', 'taskItem', 'blockquote', 'codeBlock', 'horizontalRule', 'hardBreak', 'text', 'table', 'tableRow', 'tableCell', 'tableHeader', 'editorialMedia'])
+const MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link', 'highlight', 'textStyle', 'subscript', 'superscript', 'contentTypography'])
+export const LIST_ITEM_BLOCKS = ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'editorialMedia', 'legacyTextGroup'] as const
 const CHILDREN: Record<string, readonly string[]> = {
-  doc: ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'horizontalRule', 'table'],
-  paragraph: ['text', 'hardBreak'], heading: ['text', 'hardBreak'],
+  doc: ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'horizontalRule', 'table', 'editorialMedia'],
+  paragraph: ['text', 'hardBreak', 'legacyInlineImage'], heading: ['text', 'hardBreak', 'legacyInlineImage'],
   bulletList: ['listItem'], orderedList: ['listItem'], taskList: ['taskItem'],
-  listItem: ['paragraph', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock'],
+  listItem: LIST_ITEM_BLOCKS,
+  legacyTextGroup: ['paragraph', 'heading', 'legacyGroupImage'],
   taskItem: ['paragraph', 'bulletList', 'orderedList', 'taskList'],
   blockquote: ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'codeBlock'],
   codeBlock: ['text'],
@@ -97,6 +101,21 @@ export function safeLinkHref(value: unknown): string | null {
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): T | null => (typeof value === 'string' && (list as readonly string[]).includes(value) ? (value as T) : null)
 
+export function legacyTextGroupClass(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= 256 && value === value.trim()
+    && /^[a-z_][a-z0-9_-]{0,63}(?:[ \t]+[a-z_][a-z0-9_-]{0,63}){0,7}$/i.test(value) ? value : null
+}
+
+export function legacyGroupImage(attrs: Record<string, unknown>) {
+  const src = safeMediaSrc(attrs.src)
+  const alt = attrs.alt ?? ''
+  const width = Number(attrs.width || 0)
+  const height = Number(attrs.height || 0)
+  if (!src || typeof alt !== 'string' || alt.length > 300
+    || ![width, height].every(value => Number.isInteger(value) && value >= 0 && value <= 20_000)) return null
+  return { src, alt, ...(width && { width }), ...(height && { height }) }
+}
+
 /**
  * The checked copy of a rich text value. Unknown nodes, marks and attributes are left out and
  * reported; the result only ever holds what the renderer knows how to write.
@@ -121,6 +140,10 @@ export function normalizeRichText(input: unknown, path = 'content'): { doc: Rich
         const color = oneOf(TEXT_COLORS, attrs.color)
         if (color) out.push({ type, attrs: { color } })
         else if (attrs.color != null) issue(at, 'rich-text.color', 'a text colour is not a theme colour')
+      } else if (type === 'contentTypography') {
+        const typography = normalizeContentTypography(attrs.typography)
+        if (typography) out.push({ type, attrs: { typography } })
+        else issue(at, 'rich-text.typography', 'one or more text properties are outside the editor vocabulary')
       } else out.push({ type })
     }
     return out.length ? out : undefined
@@ -144,8 +167,30 @@ export function normalizeRichText(input: unknown, path = 'content'): { doc: Rich
       return { type, text, ...(marks ? { marks } : {}) }
     }
     const attrs: Record<string, unknown> = {}
-    if (type === 'paragraph' || type === 'heading') {
+    if (type === 'editorialMedia') {
+      const media = editorialMedia(attrsIn.media)
+      if (!media) { issue(at, 'rich-text.media', 'the editorial media source is not supported'); return null }
+      return { type, attrs: { media } }
+    }
+    if (type === 'legacyTextGroup') {
+      const className = legacyTextGroupClass(attrsIn.className)
+      if (!className) { issue(at, 'rich-text.group', 'a legacy text group needs a bounded class list'); return null }
+      attrs.className = className
+    }
+    if (type === 'legacyGroupImage' || type === 'legacyInlineImage') {
+      const image = legacyGroupImage(attrsIn)
+      if (!image) { issue(at, 'rich-text.image', 'a legacy list image needs a supported source and bounded attributes'); return null }
+      return { type, attrs: image }
+    }
+    if (type === 'paragraph' || type === 'heading' || type === 'listItem') {
       const align = oneOf(TEXT_ALIGNS, attrsIn.textAlign); if (align) attrs.textAlign = align
+      if (attrsIn.typography != null) {
+        const typography = normalizeContentTypography(attrsIn.typography)
+        if (typography) attrs.typography = typography
+        else issue(at, 'rich-text.typography', 'one or more block text properties are outside the editor vocabulary')
+      }
+    }
+    if (['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote'].includes(type)) {
       const dir = oneOf(TEXT_DIRECTIONS, attrsIn.dir); if (dir) attrs.dir = dir
     }
     if (type === 'heading') {
@@ -168,6 +213,7 @@ export function normalizeRichText(input: unknown, path = 'content'): { doc: Rich
       const children = Array.isArray(node.content) ? node.content : []
       out.content = children.map((child, index) => walk(child, type, `${at}.content[${index}]`, depth + 1)).filter((child): child is RichTextNode => child !== null)
       if (type === 'table' && !validTable(out.content)) { issue(at, 'rich-text.table', 'a table must be a bounded rectangular grid'); return null }
+      if (type === 'listItem' && !out.content.length) out.content = [{ type: 'paragraph', content: [] }]
       if ((type === 'tableCell' || type === 'tableHeader') && !out.content.length) out.content = [{ type: 'paragraph', content: [] }]
     }
     return out
@@ -182,9 +228,11 @@ export function normalizeRichText(input: unknown, path = 'content'): { doc: Rich
 
 export const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
-const MARK_TAG: Record<string, string> = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', code: 'code', highlight: 'mark' }
+const MARK_TAG: Record<string, string> = {
+  bold: 'strong', italic: 'em', underline: 'u', strike: 's', code: 'code', highlight: 'mark', subscript: 'sub', superscript: 'sup',
+}
 // Marks are written in one order whatever order they were stored in, so the same text always gives the same HTML.
-const MARK_ORDER = ['link', 'textStyle', 'highlight', 'bold', 'italic', 'underline', 'strike', 'code']
+const MARK_ORDER = ['link', 'contentTypography', 'textStyle', 'highlight', 'bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'code']
 
 function textHtml(node: RichTextNode): string {
   let html = escapeHtml(node.text || '')
@@ -198,6 +246,9 @@ function textHtml(node: RichTextNode): string {
     } else if (mark.type === 'textStyle') {
       const color = oneOf(TEXT_COLORS, mark.attrs?.color)
       if (color) html = `<span class="mcb-color-${color}">${html}</span>`
+    } else if (mark.type === 'contentTypography') {
+      const style = contentTypographyStyle(mark.attrs?.typography)
+      if (style) html = `<span style="${escapeHtml(style)}">${html}</span>`
     } else if (MARK_TAG[mark.type]) html = `<${MARK_TAG[mark.type]}>${html}</${MARK_TAG[mark.type]}>`
   }
   return html
@@ -213,7 +264,8 @@ function dirAttr(node: RichTextNode, inherited?: unknown): string {
 
 function blockAttrs(node: RichTextNode, inherited?: unknown): string {
   const align = oneOf(TEXT_ALIGNS, node.attrs?.textAlign)
-  return `${align ? ` class="mcb-align-${align}"` : ''}${dirAttr(node, inherited)}`
+  const style = contentTypographyStyle(node.attrs?.typography)
+  return `${align ? ` class="mcb-align-${align}"` : ''}${style ? ` style="${escapeHtml(style)}"` : ''}${dirAttr(node, inherited)}`
 }
 
 function nodeHtml(node: RichTextNode, inherited?: unknown): string {
@@ -226,10 +278,17 @@ function nodeHtml(node: RichTextNode, inherited?: unknown): string {
     case 'heading': { const level = Math.min(6, Math.max(2, Number(node.attrs?.level) || 2)); return `<h${level}${blockAttrs(node, inherited)}>${inner()}</h${level}>` }
     case 'bulletList': return `<ul${dirAttr(node, inherited)}>${inner()}</ul>`
     case 'orderedList': { const start = Number(node.attrs?.start); return `<ol${Number.isInteger(start) && start > 1 ? ` start="${start}"` : ''}${dirAttr(node, inherited)}>${inner()}</ol>` }
-    case 'listItem': return `<li>${inner()}</li>`
+    case 'listItem': return `<li${node.attrs && Object.keys(node.attrs).length ? blockAttrs(node, inherited) : ''}>${inner()}</li>`
+    case 'legacyTextGroup': return `<div class="${node.attrs?.className}">${inner()}</div>`
+    case 'legacyGroupImage':
+    case 'legacyInlineImage': {
+      const image = legacyGroupImage(node.attrs || {})
+      return image ? `<img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}"${image.width ? ` width="${image.width}"` : ''}${image.height ? ` height="${image.height}"` : ''} loading="lazy">` : ''
+    }
     case 'taskList': return `<ul class="mcb-tasks"${dirAttr(node, inherited)}>${inner()}</ul>`
     case 'taskItem': return `<li class="mcb-task${node.attrs?.checked === true ? ' is-done' : ''}"><input type="checkbox" disabled${node.attrs?.checked === true ? ' checked' : ''}><div>${inner()}</div></li>`
     case 'blockquote': return `<blockquote${dirAttr(node, inherited)}>${inner()}</blockquote>`
+    case 'editorialMedia': return editorialMediaHtml(node.attrs?.media)
     case 'codeBlock': { const language = oneOf(CODE_LANGUAGES, node.attrs?.language) || 'plain'; return `<pre dir="ltr" tabindex="0" role="region" aria-label="بلوک کد"><code class="language-${language}">${(node.content || []).map((child) => escapeHtml(child.text || '')).join('')}</code></pre>` }
     case 'table': return `<div class="mcb-table-scroll" tabindex="0" role="region" aria-label="جدول"><table><tbody>${inner()}</tbody></table></div>`
     case 'tableRow': return `<tr>${inner()}</tr>`
@@ -251,6 +310,13 @@ export function richTextFacts(input: unknown): RichTextFacts {
   const lines: string[] = []
   const plain = (node: RichTextNode): string => (node.type === 'text' ? node.text || '' : node.type === 'hardBreak' ? '\n' : (node.content || []).map(plain).join(''))
   const walk = (node: RichTextNode) => {
+    if (node.type === 'editorialMedia') {
+      const media = editorialMedia(node.attrs?.media)
+      if (media?.title) lines.push(media.title)
+      if (media?.caption) lines.push(media.caption)
+      return
+    }
+    if ((node.type === 'legacyGroupImage' || node.type === 'legacyInlineImage') && typeof node.attrs?.alt === 'string') lines.push(node.attrs.alt)
     if (node.type === 'text') { for (const mark of node.marks || []) if (mark.type === 'link' && typeof mark.attrs?.href === 'string') facts.links.push({ href: mark.attrs.href, text: node.text || '' }); return }
     if (node.type === 'heading') facts.headings.push({ level: Number(node.attrs?.level) || 2, text: plain(node).trim() })
     if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') { const line = plain(node).trim(); if (line) lines.push(line) }

@@ -56,11 +56,12 @@ function AssetControl({ spec, value, onChange, label }: { spec: Extract<FieldSpe
         <span className="components-button is-secondary" aria-disabled={busy}>{busy ? 'در حال بارگذاری…' : 'بارگذاری از رایانه'}</span>
         <input type="file" accept={spec.accept === 'image' ? 'image/*' : spec.accept === 'video' ? 'video/*' : spec.accept === 'audio' ? 'audio/*' : undefined} disabled={busy} onChange={(event) => { void pick(event.target.files?.[0]); event.target.value = '' }} />
       </label>
-      <LibraryPicker kind={spec.accept === 'file' ? undefined : spec.accept} onSelect={picked => onChange({ ...asset, src: picked.url, alt: picked.alt, caption: picked.caption, width: picked.width, height: picked.height, mime: picked.mime })} />
+      <LibraryPicker kind={spec.accept === 'file' ? undefined : spec.accept} onSelect={picked => onChange({ src: picked.url, alt: picked.alt, caption: picked.caption, width: picked.width, height: picked.height, mime: picked.mime })} />
       <RemoteCopy url={asset.src} kind={spec.accept === 'image' ? 'image' : 'file'} onCopied={src => void setSrc(src)} />
       {error ? <p className="mc-field-error" role="alert">{error}</p> : null}
       {spec.accept === 'image' ? <TextControl __nextHasNoMarginBottom label="متن جایگزین" help="تصویر چه چیزی را نشان می‌دهد؟ برای نابینایان و موتورهای جست‌وجو" value={asset.alt} onChange={(alt) => onChange({ ...asset, alt })} /> : null}
-      <TextControl __nextHasNoMarginBottom label="زیرنویس" value={asset.caption} onChange={(caption) => onChange({ ...asset, caption })} />
+      {asset.captionRich ? <RichTextField value={asset.captionRich} label="زیرنویس" compact onChange={captionRich => onChange({ ...asset, caption: '', captionRich })} />
+        : <TextControl __nextHasNoMarginBottom label="زیرنویس" value={asset.caption} onChange={(caption) => onChange({ ...asset, caption })} />}
     </fieldset>
   )
 }

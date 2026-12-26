@@ -70,7 +70,7 @@ const forms = []
 const get = (user, form, locale = 'en') => GET(new NextRequest(`${base}/api/admin/forms/localization?form=${form}&locale=${locale}`, {
   headers: { 'x-fixture-account': String(user.id) },
 }))
-const coverage = (user, after) => GET(new NextRequest(`${base}/api/admin/forms/localization?view=coverage&after=${after}`, {
+const coverage = (user, after, scope) => GET(new NextRequest(`${base}/api/admin/forms/localization?view=coverage&after=${after}${scope ? '&scope=' + scope : ''}`, {
   headers: user ? { 'x-fixture-account': String(user.id) } : {},
 }))
 const write = (user, patch, origin = base) => PUT(new NextRequest(`${base}/api/admin/forms/localization?form=${formId}`, {
@@ -105,6 +105,20 @@ async function main() {
   assert.equal(settings.status, 200)
   assert.equal(settings.headers.get('cache-control'), 'private, no-store')
   const initial = await settings.json()
+  const validationTotal = initial.entries.filter(entry => entry.validation).length
+  assert.ok(validationTotal > 0)
+  const validationCoverage = async (state, total = validationTotal) => {
+    const response = await coverage(manager, row.id - 1, 'validation')
+    assert.equal(response.status, 200)
+    const report = await response.json()
+    assert.equal(report.total, total)
+    assert.deepEqual(report.counts.map(row => row.code), ['en', 'ar'])
+    assert.equal(report.counts[0][state], total)
+    assert.equal(report.counts[1].missing, total)
+    assert.equal(report.counts[1].live, 0)
+  }
+  await validationCoverage('missing')
+  assert.equal((await coverage(handler, row.id - 1, 'validation')).status, 403)
   const values = Object.fromEntries(initial.entries.map(({ key, source }) => [key, 'EN ' + source]))
   values.title = 'Delivery form'
   values['field.choice.option.0'] = 'Shipping'
@@ -116,11 +130,13 @@ async function main() {
   assert.equal((await write(manager, { ...draft, values: { ...values, 'field.secret.value': 'replace' } })).status, 422)
   assert.equal((await write(manager, draft)).status, 200)
   await scopedCoverage('unpublished')
+  await validationCoverage('unpublished')
   assert.equal((await formPublication(parseForm(row), 'en')).copy, null)
   assert.deepEqual(await formSitemapRows('en', row.id - 1, row.id), [])
   assert.equal((await write(manager, { ...draft, operation: 'publish' })).status, 409)
   assert.equal((await write(manager, { ...draft, operation: 'publish', version: 1 })).status, 200)
   await scopedCoverage('live')
+  await validationCoverage('live')
   const published = await formPublication(parseForm(row), 'en')
   assert.equal(published.form.title, 'Delivery form')
   assert.equal(published.copy['field.choice.option.0'], 'Shipping')
@@ -165,8 +181,10 @@ async function main() {
   await db.siteForm.update({ where: { id: row.id }, data: { title: row.title } })
   await db.siteForm.update({ where: { id: row.id }, data: { title: 'عنوان به‌روز' } })
   await scopedCoverage('stale')
+  await validationCoverage('stale')
   await db.siteForm.update({ where: { id: row.id }, data: { settings: JSON.stringify({ requireLogin: true }) } })
   const privateCoverage = await (await coverage(manager, row.id - 1)).json()
+  await validationCoverage('missing', 0)
   assert.equal(privateCoverage.total, 0)
   assert.ok(privateCoverage.counts.every(count => count.live + count.stale + count.missing + count.unpublished === 0))
   await db.siteForm.update({ where: { id: row.id }, data: { title: row.title, settings: row.settings } })

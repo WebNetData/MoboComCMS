@@ -5,7 +5,7 @@ export type StoreCheckoutLocale = 'fa' | 'en'
 /** Keep the selected language on cart, shared cart and checkout navigation. */
 export function storeCheckoutLanguagePath(path: string, locale: string) {
   if (!isTranslationLocale(locale)) return path
-  const match = /^(\/cart|\/shared-cart\/[a-f0-9]{48}|\/checkout\/cart|\/(?:checkout\/product|products)\/[^/\\?#]+)(\?[^#]*)?(#.*)?$/.exec(path)
+  const match = /^(\/cart|\/shared-cart\/[a-f0-9]{48}|\/checkout\/cart|\/(?:checkout\/product|products)\/[^/\\?#]+|\/dashboard\/orders(?:\/[1-9]\d{0,9}(?:\/gift)?)?)(\?[^#]*)?(#.*)?$/.exec(path)
   if (!match) return path
   const [, pathname, search, fragment = ''] = match
   try {

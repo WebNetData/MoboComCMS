@@ -8,6 +8,7 @@ import { getServerLocale, getServerTheme } from '@/i18n/server'
 import SiteHeader from '@/components/SiteHeader'
 import SiteFooter from '@/components/SiteFooter'
 import QueryLanguageMenu from '@/components/site/QueryLanguageMenu'
+import { storeCheckoutLanguagePath } from '@/modules/checkout/domain/language'
 import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
 import { formatAmount } from '@/shared/money/format'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -148,7 +149,7 @@ export default async function PaymentResultPage({
             {contentPath && orderMeta.kind !== 'form' && paid && delivered && <Link href={contentPath} className="btn btn-primary">{copy.openPurchase}</Link>}
             <Link href={vipHref || serviceHref || (subscription ? `/dashboard/subscriptions/${subscription.id}` : orderMeta.kind === 'form' ? '/dashboard/requests' : contentPath ? '/dashboard/purchases' : '/dashboard/invoices')} className={contentPath && paid ? 'btn btn-ghost' : 'btn btn-primary'}>{vipHref ? copy.membership : serviceHref ? copy.service : subscription ? copy.subscription : orderMeta.kind === 'form' ? copy.requests : contentPath ? copy.purchases : copy.account}</Link>
             {view && <Link href={checkoutPath(`/invoice/${view.number}`, surface)} className="btn btn-ghost">{copy.viewInvoice}</Link>}
-            {view?.productId && view.orderId && <Link href={`/dashboard/orders/${view.orderId}`} className="btn btn-ghost">{copy.trackOrder}</Link>}
+            {view?.productId && view.orderId && <Link href={storeCheckoutLanguagePath(`/dashboard/orders/${view.orderId}`, locale)} className="btn btn-ghost">{copy.trackOrder}</Link>}
             {view && paid && !delivered && <Link href={checkoutPath(paymentResultTarget({ invoice: view.number, locale: preferredLocale }).href, surface)} className="btn btn-ghost">{copy.checkAgain}</Link>}
             {view && !paid && view.status === 'UNPAID' && <Link href={checkoutPath(`/invoice/${view.number}`, surface)} className="btn btn-ghost">{failed ? copy.tryAgain : copy.resumePayment}</Link>}
             {failed && (!view || view.status !== 'UNPAID') && <Link href={view?.kind === 'WALLET_TOPUP' ? checkoutPath('/dashboard/wallet', surface) : await isModuleEnabled('vpn') ? '/plans' : '/dashboard/invoices'} className="btn btn-ghost">{copy.tryAgain}</Link>}

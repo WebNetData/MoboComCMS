@@ -3,21 +3,76 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import CopyText from '@/components/software/CopyText'
+import QueryLanguageMenu from '@/components/site/QueryLanguageMenu'
+import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
+import type { TranslationLocale } from '@/i18n/publication-languages'
+import type { CheckoutCopy } from '@/modules/checkout/domain/checkout-copy'
+import { storeCheckoutLanguagePath } from '@/modules/checkout/domain/language'
+import { orderLineDeliveryCopy } from '@/modules/store/domain/order-line-delivery-copy'
 import type { PurchaseInfo } from '@/modules/store/domain/purchase-info'
+import { virtualPurchasesCopy } from '@/modules/store/domain/virtual-purchases-copy'
 import { PurchaseTermsAndGuides } from './PurchasePromise'
 import s from './VirtualPurchases.module.css'
 
 type Item = { id:number; line:number; orderId:number; productId:number|null; name:string; accountLabel?:string; variantName:string; image:string; quantity:number; mode:'PHYSICAL'|'FILES'|'CODES'|'MANUAL'; status:string; statusLabel:string; canAccess:boolean; deliveredAt:string|null; expiresAt:string|null; purchaseInfo:PurchaseInfo|null; createdAt:string; orderHref:string; supportHref:string; legacy?:boolean }
 type Detail = { details:{items:{label:string;value:string;secret:boolean}[];note:string}|null; codes:string[]; files:{id:number;label:string;filename:string;sizeBytes:string;href:string}[] }
-const labels = { fa: { title:'محصولات مجازی من', search:'جست‌وجو در خریدها', status:'همهٔ وضعیت‌ها', type:'همهٔ انواع', available:'قابل استفاده', expired:'منقضی‌شده', revoked:'لغوشده', pending:'در انتظار تحویل', files:'فایل‌ها', codes:'کدها', manual:'حساب و تحویل دستی', empty:'موردی پیدا نشد.', loading:'در حال بارگذاری…', error:'بارگذاری خریدها ناموفق بود.', retry:'تلاش دوباره', prev:'قبلی', next:'بعدی', order:'سفارش', guide:'راهنمای استفاده', expiry:'اعتبار تا', delivered:'تحویل', reveal:'نمایش اطلاعات تحویل', show:'نمایش', hide:'پنهان‌کردن', download:'دریافت فایل', noDetails:'جزئیات تحویل هنوز آماده نیست.' }, en: { title:'My virtual products', search:'Search purchases', status:'All statuses', type:'All types', available:'Available', expired:'Expired', revoked:'Revoked', pending:'Awaiting delivery', files:'Files', codes:'Codes', manual:'Accounts & manual delivery', empty:'No purchases found.', loading:'Loading…', error:'Could not load purchases.', retry:'Try again', prev:'Previous', next:'Next', order:'Order', guide:'Usage guide', expiry:'Valid until', delivered:'Delivered', reveal:'Show delivery details', show:'Reveal', hide:'Hide', download:'Download file', noDetails:'Delivery details are not ready yet.' } }
+type Language = 'fa' | TranslationLocale
+type Copy = ReturnType<typeof virtualPurchasesCopy>
+const statuses = ['available', 'expired', 'revoked', 'pending'] as const
+const modes = ['FILES', 'CODES', 'MANUAL'] as const
 
-function SecretCopy({ value, label, secret, locale }: { value:string; label:string; secret:boolean; locale:'fa'|'en' }) {
-  const [visible,setVisible]=useState(!secret)
-  return <>{visible?<><CopyText value={value} label={label}/>{secret&&<button type="button" className={s.quiet} onClick={()=>setVisible(false)}>{labels[locale].hide}</button>}</>:<button type="button" className={s.quiet} onClick={()=>setVisible(true)}>{labels[locale].show} · {label}</button>}</>
+function SecretCopy({ value, label, secret, locale, copy, clipboard }: {
+  value: string
+  label: string
+  secret: boolean
+  locale: Language
+  copy: Copy
+  clipboard: Pick<ReturnType<typeof orderLineDeliveryCopy>, 'copy' | 'copied'>
+}) {
+  const [visible, setVisible] = useState(!secret)
+  if (!visible) return <button type="button" className={s.quiet} onClick={() => setVisible(true)}>{copy.show} · <bdi>{label}</bdi></button>
+
+  return <>
+    <CopyText value={value} label={label} copy={locale === 'fa' ? undefined : {
+      name: clipboard.copy + ' · ' + label, button: clipboard.copy, copied: clipboard.copied,
+    }} />
+    {secret && <button type="button" className={s.quiet} onClick={() => setVisible(false)}>{copy.hide}</button>}
+  </>
 }
 
-export default function VirtualPurchases({ locale = 'fa' }: { locale?: 'fa'|'en' }) {
-  const copy = labels[locale]
+function DeliveryDetails({ item, detail, copy, locale, termsCopy }: {
+  item: Item; detail: Detail; copy: Copy; locale: Language; termsCopy?: CheckoutCopy
+}) {
+  const clipboard = orderLineDeliveryCopy(locale)
+  return <>
+    <div className={s.detailRows}>
+      {detail.details?.items.map((row, index) => <div key={row.label + ':' + index}>
+        <span dir="auto">{row.label}</span>
+        <SecretCopy {...row} locale={locale} copy={copy} clipboard={clipboard} />
+      </div>)}
+    </div>
+    {detail.codes?.map((code, index) => {
+      const label = copy.codes + ' ' + (index + 1).toLocaleString(locale === 'fa' ? 'fa-IR' : locale)
+      return <div key={index}><span>{label}</span>
+        <SecretCopy value={code} label={label} secret locale={locale} copy={copy} clipboard={clipboard} />
+      </div>
+    })}
+    {detail.files?.map(file => <a className={s.file} key={file.id} href={file.href}>
+      <bdi>{file.label || file.filename}</bdi> · {copy.download}
+    </a>)}
+    {item.canAccess && item.purchaseInfo && <PurchaseTermsAndGuides info={item.purchaseInfo} purchasedPlan={item.variantName}
+      isFa={locale === 'fa'} copy={termsCopy} />}
+    {item.purchaseInfo?.instructions && <section><h3>{copy.guide}</h3><p dir="auto">{item.purchaseInfo.instructions}</p></section>}
+    {detail.details?.note && <p dir="auto">{detail.details.note}</p>}
+  </>
+}
+
+export default function VirtualPurchases({ locale = 'fa', languages = [], termsCopy }: {
+  locale?: Language
+  languages?: TranslationLocale[]
+  termsCopy?: CheckoutCopy
+}) {
+  const copy = virtualPurchasesCopy(locale)
   const [q,setQ]=useState(''), [status,setStatus]=useState(''), [type,setType]=useState('')
   const [items,setItems]=useState<Item[]>([]), [cursor,setCursor]=useState(''), [nextCursor,setNextCursor]=useState<string|null>(null), [history,setHistory]=useState<string[]>([]), [busy,setBusy]=useState(true), [failed,setFailed]=useState(false)
   const [open,setOpen]=useState<number|null>(null), [detail,setDetail]=useState<Record<number,Detail>>({}), [detailError,setDetailError]=useState<Record<number,boolean>>({}), [detailBusy,setDetailBusy]=useState(false)
@@ -30,14 +85,73 @@ export default function VirtualPurchases({ locale = 'fa' }: { locale?: 'fa'|'en'
   function moveCursor(next:string){detailRequest.current?.abort();listSequence.current++;setItems([]);setBusy(true);setOpen(null);setDetail({});setCursor(next)}
   async function toggle(item:Item){ if(open===item.id){detailRequest.current?.abort();setOpen(null);setDetail(old=>{const next={...old};delete next[item.id];return next});return}detailRequest.current?.abort();setOpen(item.id);if(item.legacy)return;const controller=new AbortController();detailRequest.current=controller;setDetailBusy(true);setDetail(old=>{const next={...old};delete next[item.id];return next});setDetailError(old=>({...old,[item.id]:false}));try{const r=await fetch(`/api/store/orders/${item.orderId}/lines/${item.id}`,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();const d=await r.json();if(!controller.signal.aborted)setDetail(old=>({...old,[item.id]:d.line}))}catch{if(!controller.signal.aborted)setDetailError(old=>({...old,[item.id]:true}))}finally{if(!controller.signal.aborted)setDetailBusy(false)} }
   async function retry(item:Item){detailRequest.current?.abort();const controller=new AbortController();detailRequest.current=controller;setDetailBusy(true);setDetail(old=>{const next={...old};delete next[item.id];return next});setDetailError(old=>({...old,[item.id]:false}));try{const r=await fetch(`/api/store/orders/${item.orderId}/lines/${item.id}`,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();const d=await r.json();if(!controller.signal.aborted)setDetail(old=>({...old,[item.id]:d.line}))}catch{if(!controller.signal.aborted)setDetailError(old=>({...old,[item.id]:true}))}finally{if(!controller.signal.aborted)setDetailBusy(false)}}
-  const date=(v:string|null)=>v?new Date(v).toLocaleDateString(locale==='fa'?'fa-IR':'en-US'):''
-  return <section className={s.root} dir={locale==='fa'?'rtl':'ltr'}>
-    <header className={s.header}><div><h1>{copy.title}</h1></div><Link href="/dashboard/orders">{locale==='fa'?'سفارش‌های من':'My orders'}</Link></header>
-    <div className={s.filters}><input type="search" value={q} placeholder={copy.search} aria-label={copy.search} onChange={e=>resetFilters({q:e.target.value.slice(0,100)})}/><select aria-label={copy.status} value={status} onChange={e=>resetFilters({status:e.target.value})}><option value="">{copy.status}</option>{['available','expired','revoked','pending'].map(x=><option key={x} value={x}>{copy[x as keyof typeof copy]}</option>)}</select><select aria-label={copy.type} value={type} onChange={e=>resetFilters({type:e.target.value})}><option value="">{copy.type}</option>{[['FILES',copy.files],['CODES',copy.codes],['MANUAL',copy.manual]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
-    {failed?<div role="alert" className={s.notice}>{copy.error} <button type="button" onClick={()=>{const controller=new AbortController();void load(controller.signal)}}>{copy.retry}</button></div>:busy?<p role="status" className={s.notice}>{copy.loading}</p>:items.length===0?<p className={s.notice}>{copy.empty}</p>:<div className={s.list}>{items.map(item=><article key={item.id} className={s.item}>
-      <div className={s.summary}>{item.image?<img src={item.image} alt=""/>:<span className={s.art} aria-hidden="true">{item.mode==='FILES'?'↓':item.mode==='CODES'?'#':'◈'}</span>}<div className={s.main}><strong>{item.name}{item.variantName?` · ${item.variantName}`:''}{item.accountLabel?` · ${item.accountLabel}`:''}</strong><span>{copy[item.status as keyof typeof copy]||item.statusLabel} · {date(item.createdAt)}</span><div className={s.meta}>{item.expiresAt&&<span>{copy.expiry}: {date(item.expiresAt)}</span>}{item.deliveredAt&&<span>{copy.delivered}: {date(item.deliveredAt)}</span>}</div></div>{item.legacy?<Link className={s.action} href={item.orderHref}>{copy.order} #{item.orderId}</Link>:<button type="button" className={s.action} onClick={()=>void toggle(item)} aria-expanded={open===item.id}>{open===item.id?'−':'+'} {copy.reveal}</button>}</div>
-      {open===item.id&&<div className={s.details}>{detailBusy&&!detail[item.id]?<p>{copy.loading}</p>:detailError[item.id]?<p role="alert">{copy.error} <button type="button" onClick={()=>void retry(item)}>{copy.retry}</button></p>:!detail[item.id]?<p>{copy.noDetails}</p>:<><div className={s.detailRows}>{detail[item.id].details?.items.map((row,i)=><div key={`${row.label}:${i}`}><span>{row.label}</span><SecretCopy value={row.value} label={row.label} secret={row.secret} locale={locale}/></div>)}</div>{detail[item.id].codes?.map((code,i)=><div key={i}><span>{copy.codes} {i+1}</span><SecretCopy value={code} label={`${copy.codes} ${i+1}`} secret locale={locale}/></div>)}{detail[item.id].files?.map(file=><a className={s.file} key={file.id} href={file.href}>{file.label||file.filename} · {copy.download}</a>)}{item.canAccess && item.purchaseInfo && <PurchaseTermsAndGuides info={item.purchaseInfo} purchasedPlan={item.variantName} isFa={locale === 'fa'} />}{item.purchaseInfo?.instructions&&<section><h3>{copy.guide}</h3><p>{item.purchaseInfo.instructions}</p></section>}{detail[item.id].details?.note&&<p>{detail[item.id].details?.note}</p>}</>}<footer><Link href={item.orderHref}>{copy.order} #{item.orderId}</Link><Link href={item.supportHref}>{locale==='fa'?'پشتیبانی':'Support'}</Link></footer></div>}
-    </article>)}</div>}
-    <nav className={s.pagination} aria-label={locale==='fa'?'صفحه‌بندی':'Pagination'}><button disabled={history.length===0||busy} onClick={()=>{const previous=history[history.length-1]||'';setHistory(stack=>stack.slice(0,-1));moveCursor(previous)}}>{copy.prev}</button><button disabled={!nextCursor||busy} onClick={()=>{if(nextCursor){setHistory(stack=>[...stack,cursor]);moveCursor(nextCursor)}}}>{copy.next}</button></nav>
+  const date = (value: string) => new Date(value).toLocaleDateString(locale === 'fa' ? 'fa-IR' : locale)
+  const number = (value: number) => value.toLocaleString(locale === 'fa' ? 'fa-IR' : locale)
+  const modesCopy = { FILES: copy.files, CODES: copy.codes, MANUAL: copy.manual }
+  return <section className={s.root} lang={languageTag(locale)} dir={directionOfLanguage(locale)}>
+    <header className={s.header}>
+      <div><h1>{copy.title}</h1></div>
+      <Link href={storeCheckoutLanguagePath('/dashboard/orders', locale)}>{copy.orders}</Link>
+      <QueryLanguageMenu current={locale} languages={languages} />
+    </header>
+    <div className={s.filters}>
+      <input type="search" value={q} placeholder={copy.search} aria-label={copy.search} onChange={event => resetFilters({ q: event.target.value.slice(0, 100) })} />
+      <select aria-label={copy.status} value={status} onChange={event => resetFilters({ status: event.target.value })}>
+        <option value="">{copy.status}</option>
+        {statuses.map(key => <option key={key} value={key}>{copy[key]}</option>)}
+      </select>
+      <select aria-label={copy.type} value={type} onChange={event => resetFilters({ type: event.target.value })}>
+        <option value="">{copy.type}</option>
+        {modes.map(key => <option key={key} value={key}>{modesCopy[key]}</option>)}
+      </select>
+    </div>
+    {failed ? <div role="alert" className={s.notice}>{copy.error} <button type="button" onClick={() => {
+      const controller = new AbortController()
+      void load(controller.signal)
+    }}>{copy.retry}</button></div> : busy ? <p role="status" className={s.notice}>{copy.loading}</p> : items.length === 0 ?
+      <p className={s.notice}>{copy.empty}</p> : <div className={s.list}>{items.map(item => {
+        const orderHref = storeCheckoutLanguagePath(item.orderHref, locale)
+        const openDetails = open === item.id
+        const result = detail[item.id]
+        const statusText = statuses.find(key => key === item.status)
+        return <article key={item.id} className={s.item}>
+          <div className={s.summary}>
+            {item.image ? <img src={item.image} alt="" /> : <span className={s.art} aria-hidden="true">{item.mode === 'FILES' ? '↓' : item.mode === 'CODES' ? '#' : '◈'}</span>}
+            <div className={s.main}>
+              <strong><bdi>{item.name}</bdi>{item.variantName && <> · <bdi>{item.variantName}</bdi></>}{item.accountLabel && <> · <bdi>{item.accountLabel}</bdi></>}</strong>
+              <span><bdi lang={statusText ? undefined : 'fa'}>{statusText ? copy[statusText] : item.statusLabel}</bdi> · {date(item.createdAt)}</span>
+              <div className={s.meta}>
+                {item.expiresAt && <span>{copy.expiry}: {date(item.expiresAt)}</span>}
+                {item.deliveredAt && <span>{copy.delivered}: {date(item.deliveredAt)}</span>}
+              </div>
+            </div>
+            {item.legacy ? <Link className={s.action} href={orderHref}>{copy.order} #{number(item.orderId)}</Link> :
+              <button type="button" className={s.action} onClick={() => void toggle(item)} aria-expanded={openDetails}>
+                <span aria-hidden="true">{openDetails ? '−' : '+'}</span> {copy.reveal}
+              </button>}
+          </div>
+          {openDetails && <div className={s.details}>
+            {detailBusy && !result ? <p role="status">{copy.loading}</p> :
+              detailError[item.id] ? <p role="alert">{copy.error} <button type="button" onClick={() => void retry(item)}>{copy.retry}</button></p> :
+                result ? <DeliveryDetails item={item} detail={result} copy={copy} locale={locale} termsCopy={termsCopy} /> : <p>{copy.noDetails}</p>}
+            <footer>
+              <Link href={orderHref}>{copy.order} #{number(item.orderId)}</Link>
+              <Link href={storeCheckoutLanguagePath(item.supportHref, locale)}>{copy.support}</Link>
+            </footer>
+          </div>}
+        </article>
+      })}</div>}
+    <nav className={s.pagination} aria-label={copy.pagination}>
+      <button type="button" disabled={history.length === 0 || busy} onClick={() => {
+        const previous = history.at(-1) || ''
+        setHistory(stack => stack.slice(0, -1))
+        moveCursor(previous)
+      }}>{copy.prev}</button>
+      <button type="button" disabled={!nextCursor || busy} onClick={() => {
+        if (!nextCursor) return
+        setHistory(stack => [...stack, cursor])
+        moveCursor(nextCursor)
+      }}>{copy.next}</button>
+    </nav>
   </section>
 }

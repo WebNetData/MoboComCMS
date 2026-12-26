@@ -561,7 +561,7 @@ async function main() {
     assert.equal(carts.english, 2, 'legacy generic English text does not count as a translated cart reminder')
     assert.equal(carts.modules.find(row => row.id === 'store').localized, 2)
     const { shipmentNoticeCopy, shipmentNotice } = load('src/modules/notifications/domain/shipment-notice-copy.ts')
-    const shipments = ['shared', 'ready', 'updated', 'failed', 'redelivery'].map(key => fixture(shipmentNotice.kind, {
+    const shipments = ['shared', 'ready', 'updated', 'failed', 'redelivery', 'declined'].map(key => fixture(shipmentNotice.kind, {
       href: '/dashboard/orders/42', titleFa: shipmentNotice[key][0], bodyFa: shipmentNotice[key][1],
     }))
     const invalidShipments = [
@@ -570,6 +570,7 @@ async function main() {
       { ...shipments[2], bodyFa: 'متن سفارشی رهگیری و شمارهٔ خصوصی' },
       { ...shipments[3], titleFa: shipmentNotice.redelivery[0] + ' ' },
       { ...shipments[4], href: '/dashboard/orders/0' },
+      { ...shipments[5], bodyFa: 'متن اختصاصی فروشگاه' },
     ].map(row => ({ ...row, dedupeKey: randomUUID() }))
     for (const locale of codes.filter(code => code !== 'en')) {
       for (const shipment of shipments) {
@@ -583,9 +584,9 @@ async function main() {
     await db.userNotification.createMany({ data: [...shipments, ...invalidShipments,
       { ...shipments[0], dedupeKey: randomUUID(), expiresAt: new Date(0) }] })
     const shipping = await page(admin, { after: carts.until, until: (await page(admin)).until })
-    assert.equal(shipping.total, 10)
-    assert.equal(shipping.localized, 5)
-    assert.equal(shipping.modules.find(row => row.id === 'store').localized, 5)
+    assert.equal(shipping.total, 12)
+    assert.equal(shipping.localized, 6)
+    assert.equal(shipping.modules.find(row => row.id === 'store').localized, 6)
     const { communityNoticeCopy } = load('src/modules/notifications/domain/community-notice-copy.ts')
     const social = [
       ['COMMUNITY_LIKE', '@member_1 پست شما را پسندید'],
@@ -1116,6 +1117,29 @@ async function main() {
       { ...refundInvoices[1], dedupeKey: 'store-express-deadline:756', href: '/dashboard/orders/757' },
       { ...refundInvoices[1], dedupeKey: 'return:758:REFUNDED' },
     ]
+    const customerReturns = ['نقد', 'کارت', 'کیف پول'].map((method, index) => {
+      const request = 760 + index
+      return fixture('ORDER_REFUND', {
+        dedupeKey: `return:${request}:REFUNDED`, href: '/dashboard/orders/1502', titleFa: `برگشت وجه RMA-000${request}`,
+        bodyFa: `۱۲۳٬۴۵۶ تومان بابت سفارش ۱٬۵۰۲ به ${method} برگشت داده شد.`, titleEn: '', bodyEn: '',
+      })
+    })
+    customRefunds.push(
+      { ...customerReturns[0], dedupeKey: 'return:763:REFUNDED' },
+      { ...customerReturns[1], dedupeKey: 'return:764:REFUNDED', titleFa: 'برگشت وجه RMA-000764', href: '/dashboard/orders/1503' },
+      { ...customerReturns[2], dedupeKey: 'return:765:REFUNDED', titleFa: 'برگشت وجه RMA-0000765' },
+    )
+    const requestNote = 'یادداشت $& ثابت\nخط دوم'
+    const returnDecisions = [
+      fixture('ORDER_REFUND', {
+        dedupeKey: 'return:766:APPROVED', href: '/dashboard/orders/1502', titleFa: 'درخواست RMA-000766: تأیید شد؛ در انتظار دریافت کالا',
+        bodyFa: `درخواست شما تأیید شد. ${requestNote} پس از دریافت کالا، مبلغ به کیف پول شما برمی‌گردد.`, titleEn: '', bodyEn: '',
+      }),
+      fixture('ORDER_REFUND', {
+        dedupeKey: 'return:767:REJECTED', href: '/dashboard/orders/1502', titleFa: 'درخواست RMA-000767: رد شد',
+        bodyFa: 'درخواست شما رد شد: ' + requestNote, titleEn: '', bodyEn: '',
+      }),
+    ]
     for (const locale of codes) {
       const [invoice, express] = refundInvoices.map(row => storeTransactionNoticeCopy(row, locale))
       assert.equal(invoice.lang.toLowerCase(), locale)
@@ -1123,13 +1147,166 @@ async function main() {
       assert.ok(invoice.title.includes('INV-$&-752'))
       assert.ok(invoice.body.includes('۲۴۶٫۹۰ USD'))
       assert.notEqual(invoice.title, express.title)
+      const methods = customerReturns.map(row => storeTransactionNoticeCopy(row, locale))
+      assert.equal(new Set(methods.map(copy => copy.body)).size, 3)
+      methods.forEach((copy, i) => {
+        assert.equal(copy.lang.toLowerCase(), locale)
+        assert.ok(copy.title.includes(`RMA-000${760 + i}`))
+        assert.ok(copy.body.includes('۱۲۳٬۴۵۶ تومان'))
+      })
+      const [approved, rejected] = returnDecisions.map(row => storeTransactionNoticeCopy(row, locale))
+      assert.equal(approved.note, requestNote)
+      assert.equal(rejected.note, requestNote)
+      assert.equal(approved.bodyLang.toLowerCase(), locale)
+      assert.ok(approved.body.trim())
+      assert.equal(rejected.body, '')
+      assert.equal(storeTransactionNoticeCopy(returnDecisions[0], locale, 'delivery'), undefined)
       for (const notice of customRefunds) assert.equal(storeTransactionNoticeCopy(notice, locale), undefined)
     }
-    await db.userNotification.createMany({ data: [...refundInvoices, ...customRefunds] })
+    await db.userNotification.createMany({ data: [...refundInvoices, ...customerReturns, ...customRefunds, ...returnDecisions] })
     const refundReport = await page(admin, { after: localizedInboxReport.until, until: (await page(admin)).until })
-    assert.deepEqual([refundReport.total, refundReport.localized, refundReport.english], [5, 2, 2])
+    assert.deepEqual([refundReport.total, refundReport.localized, refundReport.english], [13, 7, 7])
     assert.deepEqual(Object.fromEntries(refundReport.modules.map(row => [row.id, [row.total, row.localized]])),
-      { billing: [1, 1], store: [1, 1], other: [3, 0] })
+      { billing: [1, 1], store: [6, 6], other: [6, 0] })
+
+    const { invoiceNoticeCopy } = load('src/modules/notifications/domain/invoice-notice-copy.ts')
+    const { closeMessage } = load('src/modules/billing/domain/invoice-rules.ts')
+    const number = 'INV-$&-901'
+    const issued = fixture('INVOICE', {
+      dedupeKey: 'invoice:issued:901', href: '/invoice/' + number, titleFa: 'فاکتور تازه: نمونه $&',
+      bodyFa: `سه‌ماهه — فاکتور ${number} برای شما صادر شد.`, titleEn: 'A new invoice', bodyEn: '',
+    })
+    const closed = [
+      closeMessage('EXPIRED', number, null, false), closeMessage('EXPIRED', number),
+      closeMessage('OVERDUE', number), closeMessage('FX_RATE', number),
+      closeMessage('FX_RATE', number, { code: 'USD', from: 61000, to: 64000 }),
+    ].map(({ title, body }, index) => fixture('INVOICE', {
+      dedupeKey: `invoice:closed:${902 + index}`, href: index ? '/dashboard/invoices' : '/dashboard/requests',
+      titleFa: title, bodyFa: body, titleEn: 'Your invoice was closed', bodyEn: '',
+    }))
+    const unmatched = [
+      { ...issued, dedupeKey: 'invoice:issued:910', href: '/invoice/INV-OTHER' },
+      { ...closed[0], dedupeKey: 'invoice:closed:911', bodyFa: 'متن سفارشی مدیر' },
+      { ...closed[3], dedupeKey: 'invoice:closed:912', href: '/dashboard/orders/912' },
+    ]
+    for (const locale of codes) {
+      const localized = [issued, ...closed].map(row => invoiceNoticeCopy(row, locale))
+      assert.equal(localized.length, 6)
+      assert.ok(localized.every(row => row?.lang.toLowerCase() === locale))
+      assert.ok(localized[0].title.includes('نمونه $&') && localized[0].body.includes(number))
+      assert.equal(new Set(localized.slice(1).map(row => row.body)).size, 5)
+      assert.ok(localized.at(-1).body.includes('USD: ۶۱٬۰۰۰ → ۶۴٬۰۰۰ IRT'))
+      assert.ok(unmatched.every(row => !invoiceNoticeCopy(row, locale)))
+    }
+    await db.userNotification.createMany({ data: [issued, ...closed, ...unmatched] })
+    const invoiceReport = await page(admin, { after: refundReport.until, until: (await page(admin)).until })
+    assert.deepEqual([invoiceReport.total, invoiceReport.localized, invoiceReport.english], [9, 6, 6])
+    assert.deepEqual(invoiceReport.modules.map(row => [row.id, row.total, row.localized]), [['billing', 9, 6]])
+
+    const { storeStatusNoticeCopy } = load('src/modules/notifications/domain/store-status-notice-copy.ts')
+    const { FULFILMENT_LABEL } = load('src/modules/store/domain/store.ts')
+    const orderId = 1931
+    const orderPath = '/dashboard/orders/' + orderId
+    const persianOrderId = orderId.toLocaleString('fa-IR')
+    const orderStatus = (dedupeKey, titleFa, bodyFa, kind = 'ORDER_STATUS') =>
+      fixture(kind, { dedupeKey, titleFa, bodyFa, titleEn: '', bodyEn: '', href: orderPath })
+    const followup = orderStatus('store-followup-link:932', 'پیگیری سفارش به گفت‌وگوی اصلی متصل شد',
+      'سوابق قبلی حفظ شده است؛ پیام‌های بعدی را در گفت‌وگوی اصلی همین سفارش ارسال کنید.')
+    const accepted = orderStatus('store-input-amendment:933:ACCEPTED', 'اصلاح مشخصات سفارش پذیرفته شد',
+      'نتیجه را در بخش اصلاح مشخصات سفارش ببینید.')
+    const reviewed = orderStatus('store-input-amendment:934:REJECTED', 'نتیجهٔ بررسی اصلاح مشخصات',
+      'نتیجه را در بخش اصلاح مشخصات سفارش ببینید.')
+    const held = orderStatus(`store-expert-hold:${orderId}:2`, 'وضعیت سفارش ' + persianOrderId,
+      'رسیدگی سفارش موقتاً متوقف شده و در زمان تعیین‌شده پیگیری می‌شود.')
+    const trackingCode = 'IR-$&-935'
+    const fulfilment = ['PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED'].map(status => orderStatus(
+      `store-order:${orderId}:${status}`, `سفارش ${persianOrderId}: ${FULFILMENT_LABEL[status]}`,
+      status === 'SHIPPED' ? 'کد رهگیری: ' + trackingCode : 'جزئیات را در بخش سفارش‌های من ببینید.',
+      status === 'DELIVERED' ? 'PRODUCT_DELIVERED' : 'ORDER_STATUS',
+    ))
+    const knownStatus = [followup, accepted, reviewed, held, ...fulfilment]
+    const unknownStatus = [
+      { ...held, dedupeKey: `store-expert-hold:${orderId}:3`, href: '/dashboard/orders/9999' },
+      { ...held, dedupeKey: `store-expert-hold:${orderId}:4`, titleFa: 'وضعیت سفارش ۹۹۹' },
+      { ...followup, dedupeKey: 'store-followup-link:936', href: '/dashboard/tickets/932' },
+      { ...reviewed, dedupeKey: 'store-input-amendment:937:ACCEPTED' },
+      { ...fulfilment[2], dedupeKey: 'store-order:1932:SHIPPED' },
+      orderStatus(`store-order:${orderId}:note:937`, 'پیام دربارهٔ سفارش ' + persianOrderId, 'متن آزاد کارشناس'),
+    ]
+    for (const locale of codes) {
+      const localized = knownStatus.map(row => storeStatusNoticeCopy(row, locale))
+      assert.ok(localized.every(row => row?.lang.toLowerCase() === locale))
+      assert.ok(localized.every(row => row.bodyLang === row.lang && row.body))
+      assert.notEqual(localized[1].title, localized[2].title)
+      assert.equal(new Set(localized.slice(4).map(row => row.title)).size, 6)
+      assert.ok(localized[6].body.includes(trackingCode))
+      assert.ok(unknownStatus.every(row => !storeStatusNoticeCopy(row, locale)))
+    }
+    await db.userNotification.createMany({ data: [...knownStatus, ...unknownStatus] })
+    const statusReport = await page(admin, { after: invoiceReport.until, until: (await page(admin)).until })
+    assert.deepEqual([statusReport.total, statusReport.localized, statusReport.english], [16, 10, 10])
+    assert.deepEqual(statusReport.modules.map(row => [row.id, row.total, row.localized]), [['store', 16, 10]])
+    assert.ok(!JSON.stringify(statusReport).includes(trackingCode))
+    const codeRecall = orderStatus(`store-code-recall:81:${orderId}`, 'یکی از کدهای سفارش شما فراخوان شد', 'جزئیات پیگیری و جایگزینی را در سفارش ببینید.', 'PRODUCT_RECALL')
+    const fileRecall = orderStatus(`store-file-recall:catalog:91:${orderId}`, 'یکی از فایل‌های سفارش شما فراخوان شد', 'وضعیت فایل را در جزئیات سفارش ببینید.', 'PRODUCT_RECALL')
+    const replaced = orderStatus('code-replaced:82', 'کد سفارش شما جایگزین شد', 'کد تازه در صفحهٔ سفارش شماست.', 'PRODUCT_DELIVERED')
+    const validRecalls = [codeRecall, fileRecall, { ...fileRecall, dedupeKey: `store-file-recall:delivery:91:${orderId}` }, replaced]
+    const invalidRecalls = [
+      { ...codeRecall, dedupeKey: `store-code-recall:82:${orderId}`, href: '/dashboard/orders/82' },
+      { ...fileRecall, dedupeKey: `store-file-recall:delivery:92:${orderId}`, bodyFa: fileRecall.bodyFa + ' توضیح مالک' },
+      { ...fileRecall, dedupeKey: `store-file-recall:catalog:93:${orderId + 1}` },
+      { ...replaced, dedupeKey: 'code-replaced:83', bodyFa: 'اطلاعات سفارشی' },
+    ]
+    for (const locale of codes) {
+      assert.ok(validRecalls.every(row => storeStatusNoticeCopy(row, locale)?.lang.toLowerCase() === locale))
+      assert.ok(invalidRecalls.every(row => !storeStatusNoticeCopy(row, locale)))
+    }
+    await db.userNotification.createMany({ data: [...validRecalls, ...invalidRecalls] })
+    const recalls = await page(admin, { after: statusReport.until, until: (await page(admin)).until })
+    assert.deepEqual([recalls.total, recalls.localized, recalls.english], [8, 4, 4])
+    assert.deepEqual(recalls.modules.map(row => [row.id, row.total, row.localized]), [['store', 8, 4]])
+    const invoiceNumber = 'MBC-2026-001931'
+    const delayed = fixture('DELIVERY_DELAYED', {
+      dedupeKey: 'fulfillment:1931:delayed', titleFa: 'فعال‌سازی سرویس با تأخیر روبه‌رو شد',
+      bodyFa: `پرداخت فاکتور ${invoiceNumber} تأیید شده است. تحویل سرویس دوباره تلاش می‌شود.`,
+      titleEn: '', bodyEn: '', href: '/invoice/' + invoiceNumber,
+    })
+    const delayedWrongPath = { ...delayed, dedupeKey: 'fulfillment:1932:delayed', href: '/invoice/MBC-2026-001932' }
+    const delayedCustomBody = { ...delayed, dedupeKey: 'fulfillment:1933:delayed', bodyFa: delayed.bodyFa + ' توضیح مالک' }
+    for (const locale of codes) {
+      const localized = invoiceNoticeCopy(delayed, locale)
+      assert.equal(localized?.lang.toLowerCase(), locale)
+      assert.ok(localized.body.includes(invoiceNumber))
+      assert.equal(invoiceNoticeCopy(delayedWrongPath, locale), undefined)
+      assert.equal(invoiceNoticeCopy(delayedCustomBody, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [delayed, delayedWrongPath, delayedCustomBody] })
+    const delays = await page(admin, { after: recalls.until, until: (await page(admin)).until })
+    assert.deepEqual([delays.total, delays.localized, delays.english], [3, 1, 1])
+    assert.deepEqual(delays.modules.map(row => [row.id, row.total, row.localized]), [['store', 3, 1]])
+    const { releaseNotice, releaseNoticeCopy } = load('src/modules/notifications/domain/release-notice-copy.ts')
+    const version = '1.7.47'
+    const release = fixture(releaseNotice.kind, {
+      href: releaseNotice.path, dedupeKey: 'update:' + version + ':82',
+      titleFa: releaseNotice.titlePrefix + version + releaseNotice.titleSuffix, bodyFa: releaseNotice.body,
+      titleEn: 'Version 1.7.47 is available', bodyEn: '',
+    })
+    const otherSystem = [
+      { ...release, dedupeKey: 'update:1.7.48:82' },
+      { ...release, dedupeKey: 'update:1.7.47:83', bodyFa: 'پیام اختصاصی مدیر' },
+      { ...release, dedupeKey: 'update:1.7.47:84', href: '/admin' },
+    ]
+    for (const locale of codes) {
+      const notice = releaseNoticeCopy(release, locale)
+      assert.equal(notice.lang.toLowerCase(), locale)
+      assert.ok(notice.title.includes(version) && notice.body.trim())
+      assert.ok(otherSystem.every(row => !releaseNoticeCopy(row, locale)))
+    }
+    await db.userNotification.createMany({ data: [release, ...otherSystem] })
+    const updates = await page(admin, { after: delays.until, until: (await page(admin)).until })
+    assert.deepEqual([updates.total, updates.localized, updates.english], [4, 1, 1])
+    assert.equal(updates.modules.find(row => row.id === 'updater').localized, 1)
+    assert.equal(updates.modules.find(row => row.id === 'other').localized, 0)
   } finally {
     await db.user.deleteMany({ where: { id: { in: users } } })
     await db.role.delete({ where: { id: editorRole.id } })

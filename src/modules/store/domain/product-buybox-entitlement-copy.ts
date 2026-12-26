@@ -1,0 +1,41 @@
+import type { TranslationLocale } from '@/i18n/publication-languages'
+
+const keys = [
+  'freeForAccount', 'freeWithMembership', 'viewMembership', 'yourMemberPrice', 'memberPrice',
+  'joinMembership', 'membershipGift', 'alreadyPurchased', 'getFiles', 'membersOnly', 'membership',
+] as const
+type Copy = Record<(typeof keys)[number], string>
+type TextRow<Fields> = { readonly [Index in keyof Fields]: string }
+
+const rows: Record<'fa' | TranslationLocale, TextRow<typeof keys>> = {
+  fa: ['رایگان برای حساب شما', 'دریافت رایگان با عضویت VIP', 'مشاهدهٔ عضویت', 'قیمت شما با عضویت VIP', 'قیمت اعضای VIP', 'عضو شوید', 'هدیهٔ عضویت VIP با این خرید ({count} روز)', 'این محصول را خریده‌اید', 'مشاهده و دریافت فایل‌ها', 'این کالا مخصوص اعضای ویژه است', 'عضویت VIP'],
+  en: ['Free for your account', 'Free with VIP membership', 'View membership', 'Your VIP price', 'VIP member price', 'Join VIP', 'VIP membership gift with this purchase (days: {count})', 'You purchased this product', 'View and download files', 'This product is for VIP members', 'VIP membership'],
+  ar: ['مجاني لحسابك', 'مجاني مع عضوية VIP', 'عرض العضوية', 'سعرك مع عضوية VIP', 'سعر أعضاء VIP', 'انضم إلى VIP', 'هدية عضوية VIP مع هذا الشراء (الأيام: {count})', 'لقد اشتريت هذا المنتج', 'عرض الملفات وتنزيلها', 'هذا المنتج مخصص لأعضاء VIP', 'عضوية VIP'],
+  tr: ['Hesabınız için ücretsiz', 'VIP üyelikle ücretsiz', 'Üyeliği görüntüle', 'VIP üye fiyatınız', 'VIP üye fiyatı', 'VIP üyesi olun', 'Bu alışverişe VIP üyelik hediyesi ({count} gün)', 'Bu ürünü satın aldınız', 'Dosyaları görüntüle ve indir', 'Bu ürün VIP üyelerine özeldir', 'VIP üyelik'],
+  de: ['Für Ihr Konto kostenlos', 'Mit VIP-Mitgliedschaft kostenlos', 'Mitgliedschaft ansehen', 'Ihr VIP-Preis', 'Preis für VIP-Mitglieder', 'VIP-Mitglied werden', 'VIP-Mitgliedschaft als Kaufgeschenk (Tage: {count})', 'Sie haben dieses Produkt gekauft', 'Dateien ansehen und herunterladen', 'Dieses Produkt ist VIP-Mitgliedern vorbehalten', 'VIP-Mitgliedschaft'],
+  fr: ['Gratuit pour votre compte', 'Gratuit avec l’adhésion VIP', 'Voir l’adhésion', 'Votre prix VIP', 'Prix réservé aux membres VIP', 'Devenir membre VIP', 'Adhésion VIP offerte avec cet achat (jours : {count})', 'Vous avez acheté ce produit', 'Voir et télécharger les fichiers', 'Ce produit est réservé aux membres VIP', 'Adhésion VIP'],
+  es: ['Gratis para tu cuenta', 'Gratis con la membresía VIP', 'Ver la membresía', 'Tu precio VIP', 'Precio para miembros VIP', 'Hazte miembro VIP', 'Membresía VIP de regalo con esta compra (días: {count})', 'Has comprado este producto', 'Ver y descargar archivos', 'Este producto es exclusivo para miembros VIP', 'Membresía VIP'],
+  it: ['Gratis per il tuo account', 'Gratis con l’iscrizione VIP', 'Visualizza l’iscrizione', 'Il tuo prezzo VIP', 'Prezzo per gli iscritti VIP', 'Diventa membro VIP', 'Iscrizione VIP in omaggio con questo acquisto (giorni: {count})', 'Hai acquistato questo prodotto', 'Visualizza e scarica i file', 'Questo prodotto è riservato ai membri VIP', 'Iscrizione VIP'],
+  pt: ['Grátis para a sua conta', 'Grátis com a adesão VIP', 'Ver adesão', 'O seu preço VIP', 'Preço para membros VIP', 'Torne-se membro VIP', 'Adesão VIP de oferta com esta compra (dias: {count})', 'Comprou este produto', 'Ver e descarregar ficheiros', 'Este produto é exclusivo para membros VIP', 'Adesão VIP'],
+  ru: ['Бесплатно для вашего аккаунта', 'Бесплатно с подпиской VIP', 'Посмотреть подписку', 'Ваша цена с подпиской VIP', 'Цена для участников VIP', 'Оформить VIP', 'Подписка VIP в подарок за покупку (дней: {count})', 'Вы купили этот товар', 'Посмотреть и скачать файлы', 'Этот товар доступен участникам VIP', 'Подписка VIP'],
+  uk: ['Безкоштовно для вашого облікового запису', 'Безкоштовно з підпискою VIP', 'Переглянути підписку', 'Ваша ціна з підпискою VIP', 'Ціна для учасників VIP', 'Оформити підписку VIP', 'Підписка VIP у подарунок за покупку (днів: {count})', 'Ви придбали цей товар', 'Переглянути й завантажити файли', 'Цей товар доступний учасникам VIP', 'Підписка VIP'],
+  nl: ['Gratis voor je account', 'Gratis met VIP-lidmaatschap', 'Lidmaatschap bekijken', 'Jouw VIP-prijs', 'Prijs voor VIP-leden', 'Word VIP-lid', 'VIP-lidmaatschap cadeau bij deze aankoop (dagen: {count})', 'Je hebt dit product gekocht', 'Bestanden bekijken en downloaden', 'Dit product is voor VIP-leden', 'VIP-lidmaatschap'],
+  sv: ['Gratis för ditt konto', 'Gratis med VIP-medlemskap', 'Visa medlemskap', 'Ditt VIP-pris', 'Pris för VIP-medlemmar', 'Bli VIP-medlem', 'VIP-medlemskap som gåva vid köp (dagar: {count})', 'Du har köpt den här produkten', 'Visa och ladda ner filer', 'Produkten är för VIP-medlemmar', 'VIP-medlemskap'],
+  pl: ['Bezpłatnie dla Twojego konta', 'Bezpłatnie z członkostwem VIP', 'Zobacz członkostwo', 'Twoja cena VIP', 'Cena dla członków VIP', 'Dołącz do VIP', 'Członkostwo VIP w prezencie za zakup (dni: {count})', 'Ten produkt został już przez Ciebie kupiony', 'Wyświetl i pobierz pliki', 'Ten produkt jest dla członków VIP', 'Członkostwo VIP'],
+  hi: ['आपके खाते के लिए मुफ़्त', 'VIP सदस्यता के साथ मुफ़्त', 'सदस्यता देखें', 'आपकी VIP कीमत', 'VIP सदस्यों की कीमत', 'VIP सदस्य बनें', 'इस खरीदारी पर VIP सदस्यता उपहार (दिन: {count})', 'आपने यह उत्पाद खरीदा है', 'फ़ाइलें देखें और डाउनलोड करें', 'यह उत्पाद VIP सदस्यों के लिए है', 'VIP सदस्यता'],
+  ur: ['آپ کے اکاؤنٹ کے لیے مفت', 'VIP رکنیت کے ساتھ مفت', 'رکنیت دیکھیں', 'آپ کی VIP قیمت', 'VIP اراکین کی قیمت', 'VIP رکن بنیں', 'اس خریداری کے ساتھ VIP رکنیت کا تحفہ (دن: {count})', 'آپ نے یہ پروڈکٹ خریدی ہے', 'فائلیں دیکھیں اور ڈاؤن لوڈ کریں', 'یہ پروڈکٹ VIP اراکین کے لیے ہے', 'VIP رکنیت'],
+  bn: ['আপনার অ্যাকাউন্টের জন্য বিনামূল্যে', 'VIP সদস্যপদে বিনামূল্যে', 'সদস্যপদ দেখুন', 'আপনার VIP মূল্য', 'VIP সদস্যদের মূল্য', 'VIP সদস্য হন', 'এই কেনাকাটায় VIP সদস্যপদ উপহার (দিন: {count})', 'আপনি এই পণ্যটি কিনেছেন', 'ফাইল দেখুন ও ডাউনলোড করুন', 'এই পণ্যটি VIP সদস্যদের জন্য', 'VIP সদস্যপদ'],
+  ja: ['お使いのアカウントでは無料', 'VIP会員は無料', '会員プランを見る', 'あなたのVIP価格', 'VIP会員価格', 'VIP会員になる', 'この購入でVIP会員資格をプレゼント（{count}日間）', 'この商品は購入済みです', 'ファイルの表示とダウンロード', 'この商品はVIP会員限定です', 'VIP会員プラン'],
+  ko: ['내 계정에서 무료', 'VIP 멤버십으로 무료 이용', '멤버십 보기', '내 VIP 가격', 'VIP 회원 가격', 'VIP 가입하기', '구매 시 VIP 멤버십 증정({count}일)', '이미 구매한 상품입니다', '파일 보기 및 다운로드', 'VIP 회원 전용 상품입니다', 'VIP 멤버십'],
+  'zh-cn': ['您的账户可免费获取', 'VIP 会员可免费获取', '查看会员权益', '您的 VIP 价格', 'VIP 会员价', '加入 VIP', '购买即赠 VIP 会员资格（{count} 天）', '您已购买此商品', '查看并下载文件', '此商品仅对 VIP 会员开放', 'VIP 会员'],
+  'zh-tw': ['您的帳號可免費取得', 'VIP 會員可免費取得', '查看會員權益', '您的 VIP 價格', 'VIP 會員價', '加入 VIP', '購買即贈 VIP 會員資格（{count} 天）', '您已購買此商品', '查看並下載檔案', '此商品僅供 VIP 會員購買', 'VIP 會員'],
+  az: ['Hesabınız üçün pulsuz', 'VIP üzvlüklə pulsuz', 'Üzvlüyə baxın', 'Sizin VIP qiymətiniz', 'VIP üzvlər üçün qiymət', 'VIP üzv olun', 'Bu alışla VIP üzvlük hədiyyəsi ({count} gün)', 'Bu məhsulu almısınız', 'Fayllara baxın və endirin', 'Bu məhsul VIP üzvlərə məxsusdur', 'VIP üzvlük'],
+  id: ['Gratis untuk akun Anda', 'Gratis dengan keanggotaan VIP', 'Lihat keanggotaan', 'Harga VIP Anda', 'Harga anggota VIP', 'Jadi anggota VIP', 'Hadiah keanggotaan VIP untuk pembelian ini ({count} hari)', 'Anda telah membeli produk ini', 'Lihat dan unduh berkas', 'Produk ini khusus anggota VIP', 'Keanggotaan VIP'],
+  he: ['חינם לחשבון שלך', 'חינם עם חברות VIP', 'הצגת אפשרויות חברות', 'מחיר ה־VIP שלך', 'מחיר לחברי VIP', 'הצטרפות ל־VIP', 'חברות VIP במתנה עם רכישה זו (ימים: {count})', 'רכשת את המוצר הזה', 'הצגה והורדה של קבצים', 'המוצר מיועד לחברי VIP', 'חברות VIP'],
+  ckb: ['بۆ هەژمارەکەت بەخۆڕاییە', 'لەگەڵ ئەندامێتی VIP بەخۆڕاییە', 'بینینی ئەندامێتی', 'نرخی VIP بۆ تۆ', 'نرخی ئەندامانی VIP', 'ببە بە ئەندامی VIP', 'دیاریی ئەندامێتی VIP لەگەڵ ئەم کڕینە ({count} ڕۆژ)', 'ئەم بەرهەمەت کڕیوە', 'بینین و داگرتنی فایلەکان', 'ئەم بەرهەمە تایبەتە بە ئەندامانی VIP', 'ئەندامێتی VIP'],
+  ps: ['ستاسو د حساب لپاره وړیا', 'له VIP غړیتوب سره وړیا', 'غړیتوب وګورئ', 'ستاسو د VIP بیه', 'د VIP غړو بیه', 'د VIP غړی شئ', 'له دې پېرود سره د VIP غړیتوب ډالۍ ({count} ورځې)', 'تاسو دا محصول پېرودلی دی', 'فایلونه وګورئ او ښکته یې کړئ', 'دا محصول د VIP غړو لپاره دی', 'VIP غړیتوب'],
+}
+
+export function productBuyboxEntitlementCopy(locale: 'fa' | TranslationLocale = 'fa'): Copy {
+  return Object.fromEntries(keys.map((key, index) => [key, rows[locale][index]])) as Copy
+}

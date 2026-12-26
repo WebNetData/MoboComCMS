@@ -61,6 +61,7 @@ export async function getSiteConfigFrom(reader: Pick<Prisma.TransactionClient, '
   return { ...defaultSite, brand: values.brandName || defaultSite.brand, tagline: { ...defaultSite.tagline, fa: values.brandTagline || defaultSite.tagline.fa } }
 }
 export const getSiteConfig = cache(() => getSiteConfigFrom(db))
+export const getStrictSiteConfig = cache(() => getSiteConfigFrom(db, true))
 
 /** Filter only public rendering; keep the editable configuration intact. Track and album links in menus and home
  * sections are given their final address here, so a visitor is not redirected. */

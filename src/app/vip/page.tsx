@@ -16,6 +16,7 @@ import JsonLd from '@/components/site/JsonLd'
 import { siteBase } from '@/modules/site/server/seo'
 import { publicationAlternates } from '@/modules/content/domain/publication-locales'
 import { membershipAccountPath, membershipPlanSelection } from '@/modules/membership/domain/presentation'
+import { vipLandingFaq } from '@/modules/membership/domain/landing-faq'
 import { authEntryHref } from '@/modules/identity/domain/continuation'
 
 export const dynamic = 'force-dynamic'
@@ -56,17 +57,7 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
     journal && { icon: '📰', title: fa ? 'مطالب ویژه مجله' : 'Premium articles', text: fa ? 'خواندن کامل مقاله‌ها و آموزش‌های مخصوص اعضا' : 'Read members-only articles and guides in full', href: '/blog' },
     { icon: '⚡', title: fa ? 'فعال‌سازی فوری' : 'Instant activation', text: fa ? 'پرداخت با کیف پول یا درگاه؛ روزهای جدید روی اشتراک فعلی اضافه می‌شود' : 'Pay with wallet or gateway; new days stack on top', href: '' },
   ].filter(Boolean) as { icon: string; title: string; text: string; href: string }[]
-  const faqs: [string, string][] = fa ? [
-    ['اشتراک ویژه چطور فعال می‌شود؟', 'بلافاصله بعد از پرداخت موفق، عضویت شما فعال می‌شود و نشان VIP در حساب کاربری‌تان نمایش داده می‌شود.'],
-    ['اگر قبل از پایان اشتراک تمدید کنم چه می‌شود؟', 'هیچ روزی از دست نمی‌رود؛ روزهای جدید به انتهای اشتراک فعلی اضافه می‌شود.'],
-    ['آیا می‌توانم VIP را هدیه بگیرم؟', 'بله، برخی پلن‌های VPN و محصولات فروشگاه چند روز VIP هدیه دارند که بعد از خرید خودکار اضافه می‌شود.'],
-    ['روش پرداخت چیست؟', 'ابتدا از موجودی کیف پول استفاده می‌شود و باقی مبلغ با درگاه‌های فعال سایت پرداخت می‌شود.'],
-  ] : [
-    ['How is VIP activated?', 'Right after a successful payment your membership is active and the VIP badge shows on your account.'],
-    ['What if I renew early?', 'You never lose days — new days are added after your current period.'],
-    ['Can I get VIP as a gift?', 'Yes. Some VPN plans and store products include bonus VIP days, added automatically after purchase.'],
-    ['How do I pay?', 'Your wallet balance is used first; any remainder goes through the site’s active payment gateways.'],
-  ]
+  const faq = vipLandingFaq(locale)
 
   return (
     <MediaShell section="vip">
@@ -100,8 +91,8 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
           </div>
         </section>
         <section className="vip-section">
-          <header className="vip-section-head"><h2>{fa ? 'پرسش‌های رایج' : 'FAQ'}</h2></header>
-          <div className="vip-faq">{faqs.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+          <header className="vip-section-head"><h2>{faq.title}</h2></header>
+          <div className="vip-faq">{faq.entries.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
         </section>
       </div>
     </MediaShell>

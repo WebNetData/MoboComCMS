@@ -89,9 +89,10 @@ function whole(pattern: RegExp, value: string) {
 export function storeTransactionNoticeCopy(
   notice: { kind: string; dedupeKey?: string; titleFa: string; bodyFa: string; href: string },
   locale: TranslationLocale,
+  surface: 'inbox' | 'delivery' = 'inbox',
 ) {
   if (!notice.dedupeKey) return undefined
-  if (notice.kind === 'ORDER_REFUND') return refundNoticeCopy(notice, locale)
+  if (notice.kind === 'ORDER_REFUND') return refundNoticeCopy(notice, locale, surface)
   if (notice.kind === 'STORE_INPUT_READY' || notice.dedupeKey.startsWith('store-secure')) return secureStoreNoticeCopy(notice, locale)
   const [gift, giftReady, giftEmail, receipt, repair, receiptBody, ready, readyBody, reissue, reissueBody] = copies[locale]
   const [action, actionBody, reply, replyBody, reminder, reminderBody, digitalGift, digitalGiftBody] = storeOrderNoticeTranslations[locale]

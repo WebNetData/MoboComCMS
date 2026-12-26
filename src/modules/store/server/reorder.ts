@@ -9,6 +9,7 @@ import { groupDeal } from '@/modules/account/server/user-groups'
 import { minorToNumber } from '@/shared/money'
 import { readOrderFields } from '@/modules/store/domain/order-inputs'
 import { addToCart, cartView, type CartOwner } from '@/modules/store/server/cart'
+import { reorderCopy, reorderTemplate, type ReorderIssue } from '@/modules/store/domain/reorder-copy'
 
 type ReorderLine = {
   sourceLineId: number
@@ -25,10 +26,12 @@ type ReorderLine = {
   eligible: boolean
   needsReview: boolean
   issue: string
+  issueCode: ReorderIssue | null
   productUrl: string
 }
 
 const orderWhere = (userId: number, orderId: number) => ({ id: orderId, userId, productId: { not: null } })
+const persian = reorderCopy('fa').copy
 
 /** Reorder preview is always derived from the customer's owned order and today's catalogue. */
 export async function previewReorder(userId: number, orderId: number) {
@@ -59,32 +62,33 @@ export async function previewReorder(userId: number, orderId: number) {
     const variantId = variant?.id ?? null
     const variantName = variant?.name || ''
     const needsReview = !!(line.savedInputs && line.savedInputs !== '[]') || !!product?.openAmount || product?.isService === true || readOrderFields(product?.orderFields || '').length > 0
-    let issue = ''
+    let issueCode: ReorderIssue | null = null
     let availableQuantity = 0
     let currentUnitPrice: number | null = null
     let priceChanged = product?.currency !== order.currency
     let visible = false
-    if (!product || !isPublishedProduct(product) || !await userOpensAudience(product.audienceGroups, 'product', userId)) issue = 'این کالا دیگر در فروشگاه در دسترس نیست'
-    else if (product.access === 'MEMBERS' && !member) issue = 'این کالا مخصوص اعضای ویژه است'
-    else if (await ruleRefusal(userId, [{ ownerType: 'product', ownerId: product.id }])) issue = 'این کالا برای سطح دسترسی شما باز نیست'
-    else if ((line.variantKey && !variant) || (!line.variantKey && product.variants.some(row => row.active))) issue = 'نوع کالا تغییر کرده؛ گزینهٔ فعلی را در صفحهٔ کالا انتخاب کنید'
+    if (!product || !isPublishedProduct(product) || !await userOpensAudience(product.audienceGroups, 'product', userId)) issueCode = 'unavailable'
+    else if (product.access === 'MEMBERS' && !member) issueCode = 'members'
+    else if (await ruleRefusal(userId, [{ ownerType: 'product', ownerId: product.id }])) issueCode = 'restricted'
+    else if ((line.variantKey && !variant) || (!line.variantKey && product.variants.some(row => row.active))) issueCode = 'variantChanged'
     else {
       visible = true
       const limit = lineLimit(product.stock, variant ? variant.stock : null, product.maxPerOrder)
       availableQuantity = Math.min(line.quantity, limit)
-      if (limit < 1) issue = 'این کالا یا نوع انتخاب‌شده ناموجود است'
-      else if (availableQuantity < line.quantity) issue = `فقط ${availableQuantity.toLocaleString('fa-IR')} عدد موجود است؛ تعداد سفارش تغییر کرده`
-      else if (needsReview) issue = 'اطلاعات لازم برای این خدمت را دوباره در صفحهٔ کالا وارد کنید'
+      if (limit < 1) issueCode = 'soldOut'
+      else if (availableQuantity < line.quantity) issueCode = 'limited'
+      else if (needsReview) issueCode = 'reviewInputs'
       const priced = unitPrice(product, variant, member, new Date(), deals)
       currentUnitPrice = minorToNumber(priced.unitMinor, priced.currency)
       priceChanged = priceChanged || (line.oldUnitMinor !== null && priced.unitMinor !== line.oldUnitMinor)
     }
-    if (needsReview && !issue) issue = 'اطلاعات این خدمت را دوباره در صفحهٔ کالا وارد کنید'
+    if (needsReview && !issueCode) issueCode = 'reenterDetails'
+    const issue = issueCode ? reorderTemplate(persian[issueCode], { count: availableQuantity.toLocaleString('fa-IR') }) : ''
     const eligible = !needsReview && availableQuantity > 0 && currentUnitPrice !== null
     lines.push({
       sourceLineId: line.sourceLineId, productId: line.productId || 0, variantId, slug: visible ? product!.slug : '',
       name: visible ? product!.name : line.oldName, variantName: visible ? variantName || line.oldVariantName : line.oldVariantName, quantity: line.quantity,
-      currency: visible ? product!.currency : order.currency, currentUnitPrice, priceChanged: visible && priceChanged, availableQuantity, eligible, needsReview, issue,
+      currency: visible ? product!.currency : order.currency, currentUnitPrice, priceChanged: visible && priceChanged, availableQuantity, eligible, needsReview, issue, issueCode,
       productUrl: visible ? `/products/${encodeURIComponent(product!.slug)}` : '/products',
     })
   }
@@ -101,17 +105,17 @@ export async function addReorderToCart(owner: CartOwner, orderId: number, source
   const chosen = preview.lines.filter(line => selected.has(line.sourceLineId))
   if (chosen.length !== selected.size) throw new StoreError('برخی ردیف‌ها دیگر در سفارش نیستند؛ پیش‌نمایش را تازه کنید', 409, 'REORDER_CHANGED')
   const added: number[] = []
-  const skipped: { sourceLineId: number; reason: string }[] = []
+  const skipped: { sourceLineId: number; reason: string; reasonCode: ReorderIssue; availableQuantity?: number }[] = []
   for (const line of chosen) {
     if (!line.eligible || line.variantId === undefined) {
-      skipped.push({ sourceLineId: line.sourceLineId, reason: line.issue || 'این کالا برای افزودن دوباره آماده نیست' })
+      skipped.push({ sourceLineId: line.sourceLineId, reason: line.issue || persian.noLongerEligible, reasonCode: line.issueCode ?? 'noLongerEligible', availableQuantity: line.availableQuantity })
       continue
     }
     try {
       await addToCart(owner, { productId: line.productId, variantId: line.variantId, quantity: line.quantity })
       added.push(line.sourceLineId)
     } catch (error) {
-      skipped.push({ sourceLineId: line.sourceLineId, reason: error instanceof StoreError ? error.message : 'افزودن کالا انجام نشد؛ دوباره بررسی کنید' })
+      skipped.push({ sourceLineId: line.sourceLineId, reason: error instanceof StoreError ? error.message : persian.addFailed, reasonCode: 'addFailed' })
     }
   }
   const cart = await cartView(owner)

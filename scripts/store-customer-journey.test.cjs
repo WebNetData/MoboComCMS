@@ -8,6 +8,7 @@ const load = require('./connected-source-loader.cjs')({
 })
 const { publicProductOffer } = load('src/modules/store/server/public-offer.ts')
 const { customerOrderJourney } = load('src/modules/store/domain/customer-order-journey.ts')
+const { translatedLocales } = load('src/i18n/publication-languages.ts')
 const { productJsonLd } = load('src/modules/site/server/seo.ts')
 
 const now = new Date('2026-12-11T12:00:00Z')
@@ -59,4 +60,17 @@ test('physical tracking accounts for mixed package states, pickup, refunds and o
   }
   assert.equal(customerOrderJourney({ ...paid, returns }).action, '#order-returns')
   assert.equal(customerOrderJourney({ ...paid, payment: 'REFUNDED' }).steps[0].status, 'بازپرداخت شد')
+  const spanish = customerOrderJourney({ ...paid, fulfilment: 'DELIVERED', shipment }, 'es')
+  assert.equal(spanish.steps[3].status, 'Entregado parcialmente')
+  assert.equal(spanish.action, partial.action)
+  const cases = [paid, { ...paid, pickup: 'READY' }, { ...paid, payment: 'PENDING' }, { ...paid, returns }, { ...paid, fulfilment: 'DELIVERED', shipment }]
+  for (const locale of translatedLocales) {
+    for (const input of cases) {
+      const source = customerOrderJourney(input)
+      const output = customerOrderJourney(input, locale)
+      assert.equal(output.action, source.action, locale)
+      assert.ok(output.title && output.next && output.steps.every(step => step.label && step.status), locale)
+      if (output.action) assert.ok(output.actionLabel, locale)
+    }
+  }
 })

@@ -4,6 +4,7 @@ import { generateJSON } from '@tiptap/core'
 import type { EngineBlock } from '@/modules/editor/adapters/gutenberg/convert'
 import { engineName, newEngineAttributes } from '@/modules/editor/adapters/gutenberg/convert'
 import type { BlockRegistry } from '@/modules/editor/domain/registry'
+import { safeLinkHref } from '@/modules/editor/domain/rich-text'
 import { richTextExtensions } from './RichTextField'
 import { editorialMedia, LEGACY_FRAME_ATTRIBUTES, legacyFrameEmbed, mediaShortcodes } from '@/shared/media/editorial'
 import { renderBBCode } from '@/shared/content/bbcode'
@@ -35,7 +36,7 @@ export function legacyToEngineBlocks(html: string, registry: BlockRegistry): { b
     const images = node.querySelectorAll('img')
     // A paragraph or figure that holds one image and no words of its own is that image.
     const words = (node.tagName === 'FIGURE' ? [...node.childNodes].filter((child) => (child as Element).tagName !== 'FIGCAPTION') : [...node.childNodes]).map((child) => child.textContent || '').join('').trim()
-    return (node.tagName === 'P' || node.tagName === 'FIGURE' || node.tagName === 'DIV') && images.length === 1 && !words ? images[0] : null
+    return ['P', 'FIGURE', 'DIV', 'A'].includes(node.tagName) && images.length === 1 && !words ? images[0] : null
   }
   for (const node of [...body.childNodes]) {
     if (node.nodeType === Node.TEXT_NODE) { if (node.textContent?.trim()) pending.push(`<p>${node.textContent.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`); continue }
@@ -85,7 +86,14 @@ export function legacyToEngineBlocks(html: string, registry: BlockRegistry): { b
       if (!src) { dropped += 1; continue }
       flush()
       const size = (name: string) => { const n = Number(image.getAttribute(name)); return Number.isInteger(n) && n > 0 ? n : 0 }
-      blocks.push(block('content.image', { image: { src, alt: image.getAttribute('alt') || '', caption: element.querySelector('figcaption')?.textContent?.trim() || '', width: size('width'), height: size('height'), mime: '' } }))
+      const wrapper = image.closest('a')
+      const link = wrapper && element.contains(wrapper) ? safeLinkHref(wrapper.getAttribute('href')) : null
+      const caption = element.querySelector('figcaption')
+      if (caption?.childElementCount || (wrapper && (!link || wrapper.getAttribute('target') === '_blank'))) dropped += 1
+      blocks.push(block('content.image', {
+        image: { src, alt: image.getAttribute('alt') || '', caption: caption?.textContent?.trim() || '', width: size('width'), height: size('height'), mime: '' },
+        ...(link ? { link } : {}),
+      }))
       continue
     }
     // Images inside running text have no place in rich text: they are counted, the words around them are kept.

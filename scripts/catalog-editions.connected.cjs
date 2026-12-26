@@ -16,13 +16,17 @@ const providerInstructions = []
 let actor = null,
   open = true,
   enabled = true
+let repositoryEnabled = true
+let hostingEnabled = true
 const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db },
   '@/platform/audit/server': { auditAdmin: async () => {}, auditSystemStrict: async () => {} },
   '@/modules/identity/server/access': { requireAdmin: async () => actor },
   '@/extensions/server/modules': {
     isModuleEnabled: async () => true,
-    getModuleStates: async () => ({ store: enabled }),
+    moduleGuard: async id =>
+      (id === 'repository' && !repositoryEnabled) || (id === 'hosting' && !hostingEnabled) ? new Response(null, { status: 404 }) : null,
+    getModuleStates: async () => ({ store: enabled, repository: repositoryEnabled, hosting: hostingEnabled }),
   },
   '@/modules/site/server/maintenance': { closedSectionPlugins: async () => new Set(open ? [] : ['store']) },
   '@/platform/http/rate-limit': { rateLimitStrict: async () => ({ ok: true }) },
@@ -67,6 +71,116 @@ const coverage = (after, type = 'product') => {
   const params = new URLSearchParams({ after: String(after), type })
   return GET(new NextRequest('https://site.invalid/api/admin/content-translations/catalog?' + params))
 }
+async function repositoryEditions() {
+  const type = 'repository-package'
+  const key = 'repository.vendor.v1'
+  const previous = await db.setting.findUnique({ where: { key } })
+  const records = []
+  async function make(suffix, state) {
+    const row = await db.repoProduct.create({ data: {
+      slug: slug + suffix, name: 'بستهٔ آزمایشی', summary: 'معرفی بسته', description: '',
+      active: true, ...(state.kind && { kind: state.kind }),
+      releases: { create: { version: '1.0.0', fileId: slug, size: 1, sha256: '0'.repeat(64), ...state.release } },
+    } })
+    records.push(row.id)
+    return row
+  }
+  try {
+    await db.setting.upsert({ where: { key }, create: { key, value: '{"enabled":true}' }, update: { value: '{"enabled":true}' } })
+    const published = await make('', { release: { published: true } })
+    await make('-d', { release: { published: false } })
+    await make('-s', { release: { storageState: 'STAGING', published: false, uploadTokenHash: '0'.repeat(64) } })
+    await make('-p', { kind: 'PLATFORM' })
+    const list = async () => (await (await send('list', { type, q: slug })).json()).items
+    const count = async () => {
+      const report = await coverage(published.id - 1, type)
+      assert.equal(report.status, 200)
+      const data = await report.json()
+      assert.equal(data.total, 1)
+      return data.counts.find(row => row.code === 'en').live
+    }
+    const draft = { ...(await list())[0], type, title: 'Test package', summary: 'Translated summary', body: '' }
+    assert.equal(draft.id, published.id)
+    assert.equal((await list()).length, 1)
+    assert.equal(await count(), 0)
+    assert.equal((await send('save', draft)).status, 200)
+    assert.equal(await catalogDetail(type, published.id, 'en'), null)
+    assert.equal((await send('publish', { ...(await list())[0], type })).status, 200)
+    const detail = await catalogDetail(type, published.id, 'en')
+    assert.equal(detail.body, draft.body)
+    assert.equal(detail.defaultPath, '/repository/' + published.slug)
+    assert.deepEqual(await catalogLanguagePaths({ type, id: published.id }), { en: '/en/catalog/' + type + '/' + published.id })
+    assert.equal(await count(), 1)
+    repositoryEnabled = false
+    assert.equal(await catalogDetail(type, published.id, 'en'), null)
+    assert.equal((await coverage(0, type)).status, 404)
+    repositoryEnabled = true
+    await db.repoProduct.update({ where: { id: published.id }, data: { description: 'متن به‌روز بسته' } })
+    assert.equal(await catalogDetail(type, published.id, 'en'), null)
+    assert.deepEqual(await catalogLanguagePaths({ type, id: published.id }), {})
+    assert.equal(await count(), 0)
+    const revised = { ...(await list())[0], type, body: 'Translated description' }
+    assert.equal((await send('save', revised)).status, 200)
+    assert.equal((await send('publish', { ...(await list())[0], type })).status, 200)
+    assert.equal((await catalogDetail(type, published.id, 'en')).body, revised.body)
+    assert.equal(await count(), 1)
+  } finally {
+    repositoryEnabled = true
+    await db.catalogEdition.deleteMany({ where: { type, itemId: { in: records } } })
+    await db.repoProduct.deleteMany({ where: { id: { in: records } } })
+    if (previous) await db.setting.update({ where: { key }, data: { value: previous.value } })
+    else await db.setting.deleteMany({ where: { key } })
+  }
+}
+async function hostingEditions() {
+  const type = 'hosting-plan'
+  const records = []
+  async function create(suffix, active, currency) {
+    const offer = await db.hostingProduct.create({ data: {
+      slug: slug + suffix, name: 'سرور آزمایشی ' + slug, kind: 'VPS', active, currency: 'IRT',
+      tagline: 'معرفی سرور', description: 'توضیحات تکمیلی سرور',
+      prices: { create: { currency, amountMinor: 2500n, cycle: 'MONTH' } },
+    } })
+    records.push(offer.id)
+    return offer
+  }
+  try {
+    const offer = await create('', true, 'IRT')
+    await create('-hidden', false, 'IRT')
+    await create('-wrong-currency', true, 'USD')
+    const list = async () => (await (await send('list', { type, q: slug })).json()).items
+    const report = async () => {
+      const response = await coverage(offer.id - 1, type)
+      assert.equal(response.status, 200)
+      const data = await response.json()
+      return [data.total, data.counts.find(row => row.code === 'en').live]
+    }
+    const items = await list()
+    assert.deepEqual(items.map(item => item.id), [offer.id])
+    assert.deepEqual(await report(), [1, 0])
+    const draft = { ...items[0], type, title: 'Test server', summary: 'Test server summary', body: 'Translated server description' }
+    assert.equal((await send('save', draft)).status, 200)
+    assert.equal(await catalogDetail(type, offer.id, 'en'), null)
+    assert.equal((await send('publish', { ...(await list())[0], type })).status, 200)
+    const detail = await catalogDetail(type, offer.id, 'en')
+    assert.equal(detail.body, draft.body)
+    assert.equal(detail.defaultPath, '/servers?plan=' + offer.slug + '#plan-' + offer.slug)
+    assert.deepEqual(await report(), [1, 1])
+    hostingEnabled = false
+    assert.equal(await catalogDetail(type, offer.id, 'en'), null)
+    assert.equal((await coverage(0, type)).status, 404)
+    hostingEnabled = true
+    await db.hostingProduct.update({ where: { id: offer.id }, data: { description: 'ویرایش توضیحات' } })
+    assert.equal(await catalogDetail(type, offer.id, 'en'), null)
+    assert.deepEqual(await report(), [1, 0])
+    await db.hostingPrice.deleteMany({ where: { productId: offer.id } })
+    assert.deepEqual(await report(), [0, 0])
+  } finally {
+    hostingEnabled = true
+    await db.catalogEdition.deleteMany({ where: { type, itemId: { in: records } } })
+    await db.hostingProduct.deleteMany({ where: { id: { in: records } } })
+  }
+}
 async function main() {
   for (const type of ITEM_TYPES.filter((t) => t !== 'post')) {
     assert.equal(catalogType(type), true)
@@ -96,6 +210,8 @@ async function main() {
     assert.equal((await send('list')).status, 403)
     assert.equal((await coverage(0)).status, 403)
     actor.roleId = null
+    await repositoryEditions()
+    await hostingEditions()
     assert.equal((await coverage(-1)).status, 400)
     assert.equal((await coverage(0, 'post')).status, 400)
     assert.equal((await send('list', { locale: 'es' })).status, 404)
@@ -346,6 +462,22 @@ async function main() {
     assert.equal(requests, beforeBodyRevocation + 2, 'revocation blocks transmission of the second body batch')
     actor.roleId = null
     answerBody = validReply
+
+    const extendedSource = longBody.replace('</p>', 'متنِ بازبینی گسترش‌یافته. '.repeat(850) + '</p>')
+    const reviewedBody = '<p>' + '公開前に内容を手動で確認しました。 '.repeat(1600).trim() + '</p>'
+    assert.ok(extendedSource.length > 12_000 && Buffer.byteLength(reviewedBody) > 80_000)
+    await db.product.update({ where: { id }, data: { description: extendedSource } })
+    const reviewEntry = await read()
+    const reviewInput = { id, hash: reviewEntry.hash, version: reviewEntry.version, title: reviewEntry.title, summary: reviewEntry.summary }
+    assert.equal((await (await send('generate', reviewInput)).json()).bodyDeferred, true)
+    assert.equal((await send('save', { ...reviewInput, body: reviewedBody })).status, 200)
+    assert.equal(await detail(), null, 'the long draft is private until it is published')
+    const extendedDraft = await read()
+    assert.equal(extendedDraft.body, reviewedBody)
+    assert.equal(extendedDraft.bodyHtml, reviewedBody)
+    assert.equal((await send('publish', { ...reviewInput, version: extendedDraft.version, body: reviewedBody })).status, 200)
+    assert.equal((await detail()).body, reviewedBody)
+    assert.equal((await db.product.findUniqueOrThrow({ where: { id } })).description, extendedSource)
 
     const suffix = slug + '-coverage-'
     const publicData = { name: 'Coverage', priceMinor: 200n, approval: 'APPROVED', active: true }

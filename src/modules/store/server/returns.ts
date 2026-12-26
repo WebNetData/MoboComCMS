@@ -16,9 +16,9 @@ export { refundReturn, recoverInterruptedRefunds } from './returns/refunds'
 export { counterReturnLookup, createCounterReturn, counterReturnResult } from './returns/counter'
 import { StoreError } from '@/modules/store/domain/store'
 import {
-  MAX_RETURN_PHOTOS, MAX_RETURN_PHOTO_BYTES, RETURN_KIND_LABEL, RETURN_STATUS_LABEL, clampRefund, eligibility, normalizeChoices,
+  MAX_RETURN_PHOTOS, MAX_RETURN_PHOTO_BYTES, RETURN_ELIGIBILITY_REASON_LABEL, RETURN_KIND_LABEL, RETURN_LINE_RESTRICTION_LABEL, RETURN_STATUS_LABEL, clampRefund, eligibility, normalizeChoices,
   normalizeReturnSettings, reasonLabel, reasonsFor, reasonsForGoods, returnNumber, returnRefundMinor,
-  type Eligibility,
+  type Eligibility, type ReturnLineRestriction,
   type LineChoice, type RefundLine, type ReturnKind, type ReturnSettings, type ReturnStatus,
 } from '@/modules/store/domain/returns'
 import { heldCodes } from '@/modules/store/server/digital-codes'
@@ -106,11 +106,11 @@ async function orderEligibility(order: LoadedOrder, settings: ReturnSettings, he
     codes: held.size > 0,
   }, settings)
   if ((view.cancel || view.return) && await (await import('@/modules/store/server/order-services')).alternativeChargeBlocksClosing(client, order.id)) {
-    return { ...view, cancel: false, return: false, reason: 'ابتدا وضعیت فاکتور اختلاف مبلغ جایگزین را از پشتیبانی پیگیری کنید.' }
+    return { ...view, cancel: false, return: false, reason: RETURN_ELIGIBILITY_REASON_LABEL.exchange, reasonCode: 'exchange' } satisfies Eligibility
   }
   if (view.cancel) {
     const { splitHandoffExists } = await import('@/modules/shipping/server/dispatch-plan')
-    if (await splitHandoffExists(client, order.id)) return { ...view, cancel: false, reason: 'بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست.' }
+    if (await splitHandoffExists(client, order.id)) return { ...view, cancel: false, reason: RETURN_ELIGIBILITY_REASON_LABEL.partial, reasonCode: 'partial' } satisfies Eligibility
   }
   return view
 }
@@ -141,7 +141,8 @@ export async function customerReturnInfo(userId: number, orderId: number) {
       const code = held.has(line.line)
       const gone = line.quantity - (book.lines.find((item) => item.line === line.line)?.returnedQuantity || 0) <= 0
       const unit = line.quantity > 0 ? returnRefundMinor([{ line: line.line, quantity: 1 }], book.lines.map((item) => ({ ...item, returnedQuantity: 0 })), book) : 0n
-      return { line: line.line, name: line.name, variantName: line.variantName, image: line.image, kind: line.kind, quantity: line.quantity, returnable: left, code, off: left > 0 ? '' : gone ? 'قبلاً مرجوع شده' : code ? 'کد تحویل‌شده' : line.kind !== 'PHYSICAL' ? 'کالای مجازی' : 'مهلت مرجوعی گذشته', unitRefund: minorToNumber(unit, currency) }
+      const offCode: ReturnLineRestriction | undefined = left > 0 ? undefined : gone ? 'returned' : code ? 'code' : line.kind !== 'PHYSICAL' ? 'digital' : 'expired'
+      return { line: line.line, name: line.name, variantName: line.variantName, image: line.image, kind: line.kind, quantity: line.quantity, returnable: left, code, off: offCode ? RETURN_LINE_RESTRICTION_LABEL[offCode] : '', offCode, unitRefund: minorToNumber(unit, currency) }
     }),
     requests: order.returns.map((row) => requestView(row, order)),
   }
@@ -155,7 +156,7 @@ async function savePhotos(files: File[]) {
       if (file.size > MAX_RETURN_PHOTO_BYTES) throw new StoreError('حجم هر تصویر حداکثر ۵ مگابایت است', 413)
       const bytes = Buffer.from(await file.arrayBuffer())
       const type = sniffImage(bytes)
-      if (!type) throw new StoreError('تصویرها باید JPG، PNG یا WebP باشند')
+      if (!type) throw new StoreError('تصویرها باید JPG، PNG یا WebP باشند', 400, 'RETURN_PHOTO_TYPE')
       const name = `${randomUUID()}.${type.extension}`
       await writeFile(join(returnsDirectory(), name), bytes, { flag: 'wx', mode: 0o600 })
       saved.push(name)
@@ -199,7 +200,7 @@ export async function createReturnRequest(req: NextRequest, userId: number, orde
   const reason = (kind === 'CANCEL' ? reasonsFor(kind) : reasonsForGoods(kind, going)).find((item) => item.key === field('reason'))
   if (!reason) throw new StoreError('دلیل درخواست را انتخاب کنید')
   const description = plain(field('description'), 1500)
-  if (reason.key === 'other' && description.length < 5) throw new StoreError('لطفاً دلیل را کوتاه توضیح دهید')
+  if (reason.key === 'other' && description.length < 5) throw new StoreError('لطفاً دلیل را کوتاه توضیح دهید', 400, 'RETURN_DESCRIPTION_REQUIRED')
 
   const photos = form.getAll('photos').filter((item): item is File => typeof item !== 'string' && item.size > 0)
   if (photos.length > MAX_RETURN_PHOTOS) throw new StoreError(`حداکثر ${MAX_RETURN_PHOTOS.toLocaleString('fa-IR')} تصویر`)

@@ -9,11 +9,16 @@ const KEY = 'site.section-names.v1'
 const history = () => createSectionSettingsHistory(KEY, 'settings-section-names', (raw) => ({ names: normalizeSectionNames((raw as { names?: unknown } | null)?.names) }), (settings) => ({ sections: Object.keys(settings.names) }), { action: 'sections.names.update', targetId: KEY })
 
 const g = globalThis as typeof globalThis & { __mcSectionNames?: { at: number; names: SectionNames } }
+
+export function storedSectionNames(): Promise<SectionNames> {
+  return history().read().then(settings => settings.names)
+}
+
 /** Every custom name; a few seconds of memory so one page asks once. */
 export async function getSectionNames(): Promise<SectionNames> {
   const cached = g.__mcSectionNames
   if (cached && Date.now() - cached.at < 5000) return cached.names
-  const names = await history().read().then((s) => s.names).catch(() => cached?.names || {})
+  const names = await storedSectionNames().catch(() => cached?.names || {})
   g.__mcSectionNames = { at: Date.now(), names }
   setSectionNames(names)
   return names

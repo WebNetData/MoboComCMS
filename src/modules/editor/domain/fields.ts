@@ -4,7 +4,7 @@
  * string or a script: layout choices are names from a list, sizes are bounded numbers.
  */
 import type { DocumentIssue } from '@/modules/editor/domain/document'
-import { emptyRichText, normalizeRichText, safeLinkHref, type RichTextDoc } from '@/modules/editor/domain/rich-text'
+import { emptyRichText, normalizeRichText, richTextFacts, safeLinkHref, type RichTextDoc } from '@/modules/editor/domain/rich-text'
 import { embedOf, playableFile, safeMediaSrc } from '@/shared/media/editorial'
 export { embedOf } from '@/shared/media/editorial'
 
@@ -12,7 +12,10 @@ export const BREAKPOINTS = ['desktop', 'tablet', 'mobile'] as const
 export type Breakpoint = (typeof BREAKPOINTS)[number]
 export type Responsive<T> = Record<Breakpoint, T>
 
-export interface AssetValue { src: string; alt: string; caption: string; width: number; height: number; mime: string }
+export interface AssetValue {
+  src: string; alt: string; caption: string; captionRich?: RichTextDoc; align?: 'left' | 'center' | 'right'
+  width: number; height: number; mime: string
+}
 export interface EmbedValue { provider: string; url: string }
 
 export type FieldSpec =
@@ -89,7 +92,17 @@ export function checkField(spec: FieldSpec, value: unknown, path: string, issues
       if (src && spec.accept === 'video' && !playableFile(src, 'video')) return bad('field.asset.type', 'must be a video')
       if (src && spec.accept === 'audio' && !playableFile(src, 'audio')) return bad('field.asset.type', 'must be audio')
       const size = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= 20000 ? n : 0)
-      return { src, alt: text(raw.alt, 300), caption: text(raw.caption, 500), width: size(raw.width), height: size(raw.height), mime: /^[a-z]+\/[a-z0-9.+-]{1,60}$/.test(String(raw.mime || '')) ? String(raw.mime) : '' } satisfies AssetValue
+      let captionRich: RichTextDoc | undefined
+      if (spec.accept === 'image' && raw.captionRich != null) {
+        const checked = normalizeRichText(raw.captionRich, `${path}.captionRich`)
+        issues.push(...checked.issues.slice(0, Math.max(0, 200 - issues.length)))
+        const caption = richTextFacts(checked.doc).text
+        if (checked.doc.content.some(node => node.type !== 'paragraph') || caption.length > 500) {
+          if (issues.length < 200) issues.push({ level: 'error', path: `${path}.captionRich`, code: 'field.asset.caption', message: 'A formatted image caption must contain up to 500 characters of paragraph text' })
+        } else if (caption) captionRich = checked.doc
+      }
+      const align = spec.accept === 'image' && (raw.align === 'left' || raw.align === 'center' || raw.align === 'right') ? raw.align : undefined
+      return { src, alt: text(raw.alt, 300), caption: text(raw.caption, 500), ...(captionRich && { captionRich }), ...(align && { align }), width: size(raw.width), height: size(raw.height), mime: /^[a-z]+\/[a-z0-9.+-]{1,60}$/.test(String(raw.mime || '')) ? String(raw.mime) : '' } satisfies AssetValue
     }
     case 'embed': {
       const raw = typeof value === 'object' && value && !Array.isArray(value) ? (value as Record<string, unknown>).url : value

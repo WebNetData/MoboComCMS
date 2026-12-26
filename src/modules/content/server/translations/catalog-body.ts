@@ -30,11 +30,11 @@ const safeHtml = (html: string) => sanitizeHtml(html, {
   },
 })
 
-export function catalogBodyInput(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > CATALOG_BODY_MAX || value.includes('\u0000')) return null
+export function catalogBodyInput(value: unknown, limit = CATALOG_BODY_MAX): string | null {
+  if (typeof value !== 'string' || value.length > limit || value.includes('\u0000')) return null
   if (!markup.test(value)) return /[<>]/.test(value) ? null : value.trim()
   const html = safeHtml(value).trim()
-  return html && html.length <= CATALOG_BODY_MAX ? html : null
+  return html && html.length <= limit ? html : null
 }
 
 export function catalogBodyHtml(value: string): string {

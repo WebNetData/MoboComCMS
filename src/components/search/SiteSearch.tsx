@@ -6,13 +6,9 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import { useI18n } from '@/i18n/LocaleProvider'
+import { searchDialogCopy } from '@/modules/search/domain/dialog-copy'
 
 type Suggestion = { type: string; title: string; subtitle: string; url: string; image: string }
-const TYPE_LABEL: Record<string, [string, string]> = {
-  software: ['نرم‌افزار', 'Software'], game: ['بازی', 'Game'], title: ['فیلم و سریال', 'Film & TV'],
-  album: ['آلبوم', 'Album'], track: ['آهنگ', 'Track'], artist: ['هنرمند', 'Artist'],
-  product: ['محصول', 'Product'], post: ['مقاله', 'Article'], thread: ['تالار', 'Forum'],
-}
 
 /**
  * Header search: a button (and the "/" or Ctrl+K shortcut) opens a dialog with
@@ -21,7 +17,7 @@ const TYPE_LABEL: Record<string, [string, string]> = {
 export default function SiteSearch({ className = '', floating = false }: { className?: string; floating?: boolean }) {
   const enabled = useModuleEnabled('search')
   const { dir, locale } = useI18n()
-  const fa = locale === 'fa'
+  const { text, itemType } = searchDialogCopy(locale)
   const router = useRouter()
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -35,8 +31,8 @@ export default function SiteSearch({ className = '', floating = false }: { class
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
 
-  const label = fa ? 'جست‌وجو در سایت' : 'Search the site'
-  const suggestionsLabel = fa ? 'پیشنهادها' : 'Suggestions'
+  const label = text('label')
+  const suggestionsLabel = text('suggestions')
 
   const open = useCallback(() => {
     if (floating) { setPresent(true); return }
@@ -127,7 +123,7 @@ export default function SiteSearch({ className = '', floating = false }: { class
         <div className="ss-box">
           {floating && <div className="ss-heading">
             <h2>{label}</h2>
-            <button type="button" className="ss-close" onClick={close} aria-label={fa ? 'بستن' : 'Close'}>
+            <button type="button" className="ss-close" onClick={close} aria-label={text('close')}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </div>}
@@ -142,10 +138,10 @@ export default function SiteSearch({ className = '', floating = false }: { class
                 setError(false)
                 setLoading(next.trim().length >= 2)
               }} onKeyDown={onKeyDown}
-              placeholder={fa ? 'نرم‌افزار، بازی، فیلم، آهنگ، محصول…' : 'Software, games, films, music, products…'} aria-label={fa ? 'عبارت جست‌وجو' : 'Search query'} role="combobox" aria-expanded={results.length > 0}
+              placeholder={text('examples')} aria-label={text('query')} role="combobox" aria-expanded={results.length > 0}
               aria-controls={listId} aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined} autoComplete="off" enterKeyHint="search"
             />
-            {!floating && <button type="button" className="ss-close" onClick={close} aria-label={fa ? 'بستن' : 'Close'}>Esc</button>}
+            {!floating && <button type="button" className="ss-close" onClick={close} aria-label={text('close')}>Esc</button>}
           </div>
           <ul id={listId} role="listbox" className="ss-results" aria-label={suggestionsLabel} aria-busy={loading}>
             {results.map((item, index) => (
@@ -154,16 +150,16 @@ export default function SiteSearch({ className = '', floating = false }: { class
                   tabIndex={-1} onClick={close} className={index === active ? 'is-active' : ''} onMouseEnter={() => setActive(index)}>
                   {item.image ? <img src={item.image} alt="" loading="lazy" /> : <span className="ss-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>}
                   <span className="ss-text"><b dir="auto">{item.title}</b>{item.subtitle && <small dir="auto">{item.subtitle}</small>}</span>
-                  <span className="ss-type">{TYPE_LABEL[item.type]?.[fa ? 0 : 1] || item.type}</span>
+                  <span className="ss-type">{itemType(item.type)}</span>
                 </Link>
               </li>
             ))}
           </ul>
           <div className="ss-foot" aria-live="polite">
-            {query.trim().length >= 2 && !loading && !error && !results.length && <span>{fa ? 'نتیجه‌ای پیدا نشد. عبارت دیگری را امتحان کنید.' : 'No results. Try a different query.'}</span>}
-            {loading && <span>{fa ? 'در حال جست‌وجو…' : 'Searching…'}</span>}
-            {error && <span>{fa ? 'پیشنهادها بارگیری نشدند.' : 'Suggestions could not be loaded.'}</span>}
-            {query.trim() && <button type="button" className="btn btn-ghost btn-sm" onClick={() => go(fullResults)}>{fa ? 'نمایش همهٔ نتایج' : 'Show all results'}</button>}
+            {query.trim().length >= 2 && !loading && !error && !results.length && <span>{text('empty')}</span>}
+            {loading && <span>{text('loading')}</span>}
+            {error && <span>{text('loadError')}</span>}
+            {query.trim() && <button type="button" className="btn btn-ghost btn-sm" onClick={() => go(fullResults)}>{text('full')}</button>}
           </div>
         </div>
       </dialog>
@@ -173,7 +169,7 @@ export default function SiteSearch({ className = '', floating = false }: { class
     <>
       <button type="button" className={`ss-trigger ${className}`} onClick={open} aria-haspopup="dialog" aria-controls={floating && !present ? undefined : dialogId} aria-label={label} title={label}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-        <span className="ss-trigger-label">{fa ? 'جست‌وجو' : 'Search'}</span>
+        <span className="ss-trigger-label">{text('trigger')}</span>
         <kbd aria-hidden="true">/</kbd>
       </button>
       {floating ? present && createPortal(panel, document.body) : panel}

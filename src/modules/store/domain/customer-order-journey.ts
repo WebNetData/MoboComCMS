@@ -1,15 +1,35 @@
+import type { TranslationLocale } from '@/i18n/publication-languages'
+import { customerOrderJourneyCopy } from './customer-order-journey-copy'
+import { RETURN_KIND_LABEL } from './returns'
+
+type ReturnRequest = { status: string; kind?: string; kindLabel: string; statusLabel: string }
 type JourneyInput = {
   payment: string
   fulfilment: string
   pickup?: string
   shipment?: { status: string; packages: readonly { status: string }[] }
-  returns?: { requests: readonly { status: string; kindLabel: string; statusLabel: string }[]; eligibility: { return: boolean; cancel: boolean } }
+  returns?: { requests: readonly ReturnRequest[]; eligibility: { return: boolean; cancel: boolean } }
 }
 
 const moving = new Set(['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'])
+type JourneyCopy = ReturnType<typeof customerOrderJourneyCopy>
+const returnStatusKey = { REQUESTED: 'requested', APPROVED: 'approved', REJECTED: 'rejected', WITHDRAWN: 'withdrawn' } as const
+const refundStatusKeys = ['refundedCash', 'refundedCard', 'refundedWallet'] as const
+const originalCopy = customerOrderJourneyCopy('fa')
 
-export function customerOrderJourney(input: JourneyInput) {
+function translatedReturn(request: ReturnRequest, copy: JourneyCopy) {
+  const kind = request.kind
+    ?? (request.kindLabel === RETURN_KIND_LABEL.CANCEL ? 'CANCEL' : request.kindLabel === RETURN_KIND_LABEL.RETURN ? 'RETURN' : undefined)
+  const label = kind === 'CANCEL' ? copy.cancelKind : kind === 'RETURN' ? copy.returnKind : request.kindLabel
+  const status = request.status === 'REFUNDED'
+    ? refundStatusKeys.find(key => request.statusLabel === originalCopy[key]) ?? 'refunded'
+    : Object.hasOwn(returnStatusKey, request.status) ? returnStatusKey[request.status as keyof typeof returnStatusKey] : undefined
+  return `${label} · ${status ? copy[status] : request.statusLabel}`
+}
+
+export function customerOrderJourney(input: JourneyInput, locale: 'fa' | TranslationLocale = 'fa') {
   const { payment, fulfilment, pickup, shipment, returns } = input
+  const copy = locale === 'fa' ? originalCopy : customerOrderJourneyCopy(locale)
   const packages = shipment?.packages.filter(parcel => parcel.status !== 'CANCELLED') ?? []
   const paid = payment === 'PAID'
   const closed = (!paid && payment !== 'PENDING') || fulfilment === 'CANCELLED'
@@ -22,22 +42,26 @@ export function customerOrderJourney(input: JourneyInput) {
   const prepared = delivered || partial || inMotion || fulfilment === 'PACKED' || pickup === 'READY' || shipment?.status === 'READY'
   const request = returns?.requests.find(item => item.status === 'REQUESTED' || item.status === 'APPROVED') ?? returns?.requests[0]
   const activeRequest = request?.status === 'REQUESTED' || request?.status === 'APPROVED'
+  const returnStatus = request
+    ? locale === 'fa' ? `${request.kindLabel} · ${request.statusLabel}` : translatedReturn(request, copy)
+    : returned ? copy.parcelReturned : copy.noRequest
 
   const steps = [
-    { label: 'پرداخت', status: payment === 'REFUNDED' ? 'بازپرداخت شد' : paid ? 'پرداخت شد' : closed ? 'لغو شد' : 'در انتظار پرداخت' },
-    { label: 'آماده‌سازی', status: closed ? 'سفارش بسته شد' : prepared ? 'آماده شد' : paid ? fulfilment === 'PROCESSING' ? 'در حال آماده‌سازی' : 'در صف آماده‌سازی' : 'پس از پرداخت' },
-    { label: pickup ? 'دریافت حضوری' : 'ارسال', status: pickup ? pickup === 'READY' ? 'آمادهٔ مراجعه' : delivered ? 'دریافت شد' : 'در انتظار آماده‌سازی'
-      : returned ? 'برگشت به فرستنده' : delivered ? 'ارسال شد' : partial ? 'ارسال چندبسته‌ای' : inMotion ? 'در مسیر' : closed ? 'سفارش بسته شد' : 'در انتظار ارسال' },
-    { label: 'تحویل', status: returned ? 'مرسوله برگشت خورد' : delivered ? 'تحویل داده شد' : partial ? 'بخشی تحویل شد' : closed ? 'سفارش بسته شد' : 'در انتظار تحویل' },
-    { label: 'لغو و مرجوعی', status: request ? `${request.kindLabel} · ${request.statusLabel}` : returned ? 'مرسوله برگشت خورد' : 'درخواستی ثبت نشده' },
+    { label: copy.payment, status: payment === 'REFUNDED' ? copy.refunded : paid ? copy.paid : closed ? copy.cancelled : copy.awaitPayment },
+    { label: copy.preparation, status: closed ? copy.closed : prepared ? copy.prepared : paid ? fulfilment === 'PROCESSING' ? copy.preparing : copy.prepareQueue : copy.afterPayment },
+    { label: pickup ? copy.collection : copy.shipping, status: pickup ? pickup === 'READY' ? copy.readyPickup : delivered ? copy.collected : copy.awaitPreparation
+      : returned ? copy.toSender : delivered ? copy.shipped : partial ? copy.multiplePackages : inMotion ? copy.inTransit : closed ? copy.closed : copy.awaitShipping },
+    { label: copy.delivery, status: returned ? copy.parcelReturned : delivered ? copy.delivered : partial ? copy.partDelivered : closed ? copy.closed : copy.awaitDelivery },
+    { label: copy.returns, status: returnStatus },
   ]
 
-  if (activeRequest) return { steps, next: 'وضعیت درخواست را در بخش لغو و مرجوعی پیگیری کنید.', action: '#order-returns', actionLabel: 'مشاهدهٔ درخواست' }
-  if (closed) return { steps, next: 'سفارش بسته شده است.', action: request ? '#order-returns' : '', actionLabel: 'مشاهدهٔ نتیجه' }
-  if (!paid) return { steps, next: 'برای شروع آماده‌سازی، وضعیت پرداخت را بررسی کنید.', action: '#order-payment', actionLabel: 'مشاهدهٔ وضعیت پرداخت' }
-  if (returned) return { steps, next: 'مرسوله به فرستنده برگشته است.', action: shipment && shipment.status !== 'CANCELLED' ? '#order-shipment' : '', actionLabel: 'مشاهدهٔ مرسوله' }
-  if (delivered) return { steps, next: returns?.eligibility.return ? 'در صورت نیاز می‌توانید درخواست مرجوعی ثبت کنید.' : 'تحویل سفارش ثبت شده است.', action: returns?.eligibility.return ? '#order-returns' : '', actionLabel: 'مشاهدهٔ گزینه‌های مرجوعی' }
-  if (pickup === 'READY') return { steps, next: 'برای دریافت کالا با کد تحویل به فروشگاه مراجعه کنید.', action: '#order-pickup', actionLabel: 'مشاهدهٔ کد تحویل' }
-  if (shipment && shipment.status !== 'CANCELLED') return { steps, next: 'وضعیت هر بسته و کدهای رهگیری در بخش مرسوله نمایش داده می‌شود.', action: '#order-shipment', actionLabel: 'مشاهدهٔ مرسوله' }
-  return { steps, next: 'وضعیت ارسال یا تحویل حضوری پس از آماده‌شدن کالا در همین صفحه نمایش داده می‌شود.', action: '', actionLabel: '' }
+  const journey = (next: string, action = '', actionLabel = '') => ({ title: copy.title, steps, next, action, actionLabel })
+  if (activeRequest) return journey(copy.requestNext, '#order-returns', copy.viewRequest)
+  if (closed) return journey(copy.closedNext, request ? '#order-returns' : '', copy.viewResult)
+  if (!paid) return journey(copy.paymentNext, '#order-payment', copy.viewPayment)
+  if (returned) return journey(copy.returnedNext, shipment && shipment.status !== 'CANCELLED' ? '#order-shipment' : '', copy.viewShipment)
+  if (delivered) return journey(returns?.eligibility.return ? copy.eligibleNext : copy.deliveredNext, returns?.eligibility.return ? '#order-returns' : '', copy.viewReturns)
+  if (pickup === 'READY') return journey(copy.pickupNext, '#order-pickup', copy.viewPickupCode)
+  if (shipment && shipment.status !== 'CANCELLED') return journey(copy.shipmentNext, '#order-shipment', copy.viewShipment)
+  return journey(copy.waitingNext)
 }

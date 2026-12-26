@@ -3,6 +3,7 @@ import type { FieldSchema } from '@/modules/editor/domain/fields'
 import type { BlockRegistry } from '@/modules/editor/domain/registry'
 import type { RichTextDoc, RichTextNode } from '@/modules/editor/domain/rich-text'
 import { FORM_SHORTCODE } from '@/modules/forms/domain/embed'
+import type { EditorialMedia } from '@/shared/media/editorial'
 
 export type TranslationSection = { blockId: string } | 'title' | 'summary'
 type Fragment = { id: number; context: string; text: string; section: TranslationSection; apply: (text: string) => boolean }
@@ -45,6 +46,19 @@ export function translationText(source: MoboComDocument, registry: BlockRegistry
 
   function rich(node: RichTextNode, context: string, section: TranslationSection) {
     if (node.type === 'codeBlock') return
+    if ((node.type === 'legacyGroupImage' || node.type === 'legacyInlineImage') && node.attrs) {
+      const image = node.attrs
+      collect(image.alt, 'media alternative text', section, 300, text => { image.alt = text })
+      return
+    }
+    if (node.type === 'editorialMedia') {
+      const media = node.attrs?.media as EditorialMedia | undefined
+      if (media) {
+        collect(media.title, 'media title', section, 200, text => { media.title = text })
+        collect(media.caption, 'media caption', section, 500, text => { media.caption = text })
+      }
+      return
+    }
     if (node.attrs?.dir === 'rtl' || node.attrs?.dir === 'ltr') node.attrs.dir = 'auto'
     if (node.attrs?.textAlign === 'right' || node.attrs?.textAlign === 'left') node.attrs.textAlign = 'start'
     if (!node.marks?.some(mark => mark.type === 'code')) {
@@ -64,7 +78,9 @@ export function translationText(source: MoboComDocument, registry: BlockRegistry
       if (field.kind === 'asset' && value && typeof value === 'object') {
         const asset = value as Record<string, unknown>
         collect(asset.alt, 'media alternative text', section, 300, text => { asset.alt = text })
-        collect(asset.caption, 'media caption', section, 500, text => { asset.caption = text })
+        const formatted = asset.captionRich as RichTextDoc | undefined
+        if (formatted?.content?.length) formatted.content.forEach(node => rich(node, 'media caption', section))
+        else collect(asset.caption, 'media caption', section, 500, text => { asset.caption = text })
       }
       if (field.kind === 'list' && Array.isArray(value)) {
         value.forEach((item, index) => fields(field.item, item, `${context} ${name} ${index + 1}`, section))

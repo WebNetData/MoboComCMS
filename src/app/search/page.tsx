@@ -6,6 +6,7 @@ import { MAX_SCANNED_MATCHES, searchSite, suggestSearchCorrection } from '@/modu
 import { searchEditions, suggestEditionCorrection, wantsSearchEdition } from '@/modules/search/server/editions'
 import { siteEditions } from '@/modules/content/server/translations/editions'
 import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
+import { isTranslationLocale } from '@/i18n/publication-languages'
 import { NO_FACETS, facetParams, hasFacets, type SearchFacets } from '@/modules/search/domain/facets'
 import { ITEM_LABEL } from '@/modules/content/domain/items'
 import type { SearchType } from '@/modules/search/domain/types'
@@ -39,11 +40,12 @@ const SUGGESTED = [
   { term: 'موزیک', icon: 'music', description: 'آهنگ، آلبوم و هنرمندان' },
   { term: 'گوشی', icon: 'phone', description: 'محصولات، راهنماها و بررسی‌ها' },
 ]
-const TYPE_LABEL = { ...ITEM_LABEL, page: { one: 'برگه', many: 'برگه‌ها' }, form: { one: 'فرم', many: 'فرم‌ها' }, 'hosting-plan': { one: 'پلن ابر', many: 'پلن‌های ابر' } }
+const TYPE_LABEL = { ...ITEM_LABEL, page: { one: 'برگه', many: 'برگه‌ها' }, form: { one: 'فرم', many: 'فرم‌ها' } }
 const TYPE_ICON: Record<SearchType, string> = {
   software: 'devices', game: 'gamepad', studio: 'code', title: 'film', person: 'user',
   album: 'music', track: 'music', artist: 'mic', product: 'bag', post: 'book',
   thread: 'chat', business: 'store', prompt: 'sparkles', page: 'file', form: 'file', 'hosting-plan': 'server',
+  'repository-package': 'code',
 }
 
 /** Marks query tokens inside a title (comparison on normalized text, display on the original). */
@@ -66,15 +68,15 @@ export default async function SearchPage({ searchParams }: Props) {
     getViewer(),
     siteEditions(),
   ])
-  const locale = 'locale' in data ? data.locale : null
+  const locale = 'locale' in data && isTranslationLocale(data.locale) ? data.locale : null
   const languageParam = locale ? '&lang=' + encodeURIComponent(locale) : ''
   const language = locale ? languageTag(locale) : undefined
   const titleDirection = language ? directionOfLanguage(language) : undefined
   const q = data.query
   let correction: string | null = null
   if (q && !data.hits.length && data.total === 0 && !hasFacets(data.facets) && !params.cursor && (!params.page || Number(params.page) === 1)) {
-    if ('locale' in data && data.locale) correction = await suggestEditionCorrection(q, data.locale, data.type)
-    else if (!('locale' in data)) correction = await suggestSearchCorrection(q, data.type)
+    if (locale) correction = await suggestEditionCorrection(q, locale, data.type)
+    else if (!editionMode) correction = await suggestSearchCorrection(q, data.type)
   }
   const words = [...new Set(normalizePersian(q).split(' ').filter(word => word.length >= 2))]
   const narrowerTerms = words.length > 1 && words.length <= 8 && !hasFacets(data.facets)

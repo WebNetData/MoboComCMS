@@ -1,5 +1,7 @@
 'use client'
 
+import { MAX_CATALOG_REVIEW_BODY } from '@/modules/content/domain/catalog-edition-limits'
+
 import { useState } from 'react'
 import { ITEM_LABEL, ITEM_TYPES } from '@/modules/content/domain/items'
 import { languageName } from '@/i18n/language-direction'
@@ -285,7 +287,7 @@ export default function CatalogEditor({
               rows={6}
               value={entry.body}
               disabled={busy}
-              maxLength={12000}
+              maxLength={MAX_CATALOG_REVIEW_BODY}
               onChange={(e) => select({ ...entry, body: e.target.value, bodyHtml: undefined })}
             />
           </label>

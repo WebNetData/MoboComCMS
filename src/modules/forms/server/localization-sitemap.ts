@@ -2,10 +2,11 @@ import { siteEditions } from '@/modules/content/server/translations/editions'
 import { FORM_SLUG } from '@/modules/forms/domain/embed'
 import { parseForm, parseStoredFormSettings } from '@/modules/forms/domain/forms'
 import { formTranslationPrefix, localizedFormPath } from '@/modules/forms/domain/localization'
+import { validationTemplateMatches } from '@/modules/forms/domain/validation-copy'
 import { db } from '@/platform/database/prisma'
 import type { TranslationLocale } from '@/i18n/publication-languages'
 import { formsAvailable } from './availability'
-import { currentFormPath, formCopyHash, readFormTranslation } from './localization'
+import { currentFormPath, formCopyHash, formTranslationSource, readFormTranslation } from './localization'
 
 const batchSize = 250
 const publicForms = { published: true } as const
@@ -21,7 +22,7 @@ async function publicFormTranslations(rows: SitemapForm[], codes: readonly Trans
   const publicRows = rows.flatMap(row => {
     if (!FORM_SLUG.test(row.slug)) return []
     const form = parseForm(row)
-    return form.settings?.requireLogin ? [] : [{ row, source: formCopyHash(form) }]
+    return form.settings?.requireLogin ? [] : [{ row, form, source: formCopyHash(form) }]
   })
   if (!publicRows.length) return []
   const keys = publicRows.flatMap(({ row }) => codes.map(code => formTranslationPrefix(row.id) + code))
@@ -50,10 +51,32 @@ async function indexedForms(rows: SitemapForm[], codes: readonly TranslationLoca
   })
 }
 
-export async function formTranslationCoverage(after: number, codes: readonly TranslationLocale[]) {
+export async function formTranslationCoverage(after: number, codes: readonly TranslationLocale[], scope: 'forms' | 'validation' = 'forms') {
   const limit = 100
   const rows = await findForms(after, undefined, limit + 1)
   const forms = await publicFormTranslations(rows.slice(0, limit), codes)
+  const nextAfter = rows.length > limit ? rows[limit - 1].id : null
+  if (scope === 'validation') {
+    const sources = forms.map(entry => ({ ...entry, messages: formTranslationSource(entry.form).entries.filter(item => item.validation) }))
+    const total = sources.reduce((sum, entry) => sum + entry.messages.length, 0)
+    const counts = codes.map(code => {
+      const count = { code, live: 0, stale: 0, unpublished: 0, missing: 0, incomplete: 0 }
+      for (const { row, source, snapshots, messages } of sources) {
+        const state = snapshots.get(formTranslationPrefix(row.id) + code)
+        for (const entry of messages) {
+          const live = state?.live?.values[entry.key]
+          const draft = state?.draft?.values[entry.key]
+          if (live?.trim() && validationTemplateMatches(entry.source, live)) {
+            if (state?.live?.source === source) count.live++
+            else count.stale++
+          } else if (draft?.trim() && validationTemplateMatches(entry.source, draft)) count.unpublished++
+          else count.missing++
+        }
+      }
+      return count
+    })
+    return { counts, total, nextAfter }
+  }
   const counts = codes.map(code => {
     const count = { code, live: 0, stale: 0, unpublished: 0, missing: 0, incomplete: 0 }
     for (const { row, source, snapshots } of forms) {
@@ -66,7 +89,7 @@ export async function formTranslationCoverage(after: number, codes: readonly Tra
     }
     return count
   })
-  return { counts, total: forms.length, nextAfter: rows.length > limit ? rows[limit - 1].id : null }
+  return { counts, total: forms.length, nextAfter }
 }
 
 async function eligibleLocales(locale: TranslationLocale) {

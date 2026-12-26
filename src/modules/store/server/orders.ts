@@ -171,7 +171,7 @@ export async function customerOrders(userId: number, tab: CustomerTab, actionsEn
     counts: Object.fromEntries(CUSTOMER_TABS.map((item, index) => [item.key, counts[index]])) as Record<CustomerTab, number>,
     orders: orders.map((order) => ({
       id: order.id, createdAt: order.createdAt, total: minorToNumber(order.totalMinor, order.currency), currency: order.currency,
-      state: orderState(order), invoiceNumber: order.invoice?.number || '', paymentUrl: order.status === 'PENDING' ? order.paymentUrl : '',
+      state: orderState(order), paymentStatus: order.status, invoiceNumber: order.invoice?.number || '', paymentUrl: order.status === 'PENDING' ? order.paymentUrl : '',
       lines: orderLines(order), needsAction: actionOrders.has(order.id),
     })),
   }

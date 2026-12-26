@@ -46,7 +46,11 @@ function fieldFacts(spec: FieldSpec, value: unknown, block: MoboComBlock, facts:
       const asset = value as AssetValue
       if (!asset.src) return
       if (spec.accept === 'image') { facts.images.push({ src: asset.src, alt: asset.alt || '', blockId: block.id }); if (!asset.alt?.trim()) facts.imagesWithoutAlt += 1 }
-      if (asset.caption) lines.push(asset.caption)
+      if (asset.captionRich) {
+        const caption = richTextFacts(asset.captionRich)
+        if (caption.text) lines.push(caption.text)
+        for (const link of caption.links) facts.links.push({ ...link, blockId: block.id })
+      } else if (asset.caption) lines.push(asset.caption)
       return
     }
     case 'list': { if (Array.isArray(value)) for (const item of value) schemaFacts(spec.item, item as Record<string, unknown>, block, facts, lines, level); return }
@@ -100,10 +104,15 @@ const anchor = (value: unknown) => (typeof value === 'string' && /^[A-Za-z][\w-]
 
 function imageHtml(asset: AssetValue | undefined, href?: string | null): string {
   if (!asset?.src) return ''
-  const size = asset.width && asset.height ? ` width="${asset.width}" height="${asset.height}"` : ''
+  const dimension = (key: 'width' | 'height') => {
+    const value = asset[key]
+    return Number.isInteger(value) && value > 0 && value <= 20_000 ? ` ${key}="${value}"` : ''
+  }
+  const size = dimension('width') + dimension('height')
   const img = `<img src="${escapeHtml(asset.src)}" alt="${escapeHtml(asset.alt || '')}"${size} loading="lazy" decoding="async">`
   const media = href ? `<a href="${escapeHtml(href)}">${img}</a>` : img
-  return asset.caption ? `<figure>${media}<figcaption>${escapeHtml(asset.caption)}</figcaption></figure>` : media
+  const caption = asset.captionRich ? richTextHtml(asset.captionRich) : escapeHtml(asset.caption || '')
+  return caption ? `<figure>${media}<figcaption>${caption}</figcaption></figure>` : media
 }
 
 export type ModuleBlockHtml = (block: MoboComBlock) => string | undefined
@@ -131,8 +140,10 @@ function blockHtml(block: MoboComBlock, registry: BlockRegistry, moduleHtml?: Mo
     case 'content.richText': return `<div class="${name}"${p.dir === 'rtl' || p.dir === 'ltr' ? ` dir="${p.dir}"` : ''}>${renderBBCode(mediaShortcodes(richTextHtml(p.content, p.dir)))}</div>`
     case 'content.heading': { const level = Math.min(6, Math.max(2, Number(p.level) || 2)); const dir = textDirection(p.text); return `<h${level} class="${cls(name, token('mcb-align', p.align))}"${anchor(p.anchor)}${dir ? ` dir="${dir}"` : ''}>${escapeHtml(String(p.text || ''))}</h${level}>` }
     case 'content.image': {
-      const image = imageHtml(p.image as AssetValue, safeLinkHref(p.link))
-      return image ? `<div class="${cls(name, token('mcb-width', p.width), p.rounded === true && 'is-rounded')}">${image}</div>` : ''
+      const asset = p.image as AssetValue | undefined
+      const image = imageHtml(asset, safeLinkHref(p.link))
+      const align = asset?.align === 'left' || asset?.align === 'center' || asset?.align === 'right' ? asset.align : ''
+      return image ? `<div class="${cls(name, token('mcb-width', p.width), p.rounded === true && 'is-rounded', align && `mcb-image-align-${align}`)}">${image}</div>` : ''
     }
     case 'content.gallery': return `<div class="${cls(name, responsive('mcb-cols', p.columns), token('mcb-gap', p.gap))}">${(Array.isArray(p.images) ? p.images : []).map((item) => imageHtml((item as { image?: AssetValue }).image)).join('')}</div>`
     case 'content.embed': {

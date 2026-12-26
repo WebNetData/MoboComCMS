@@ -12,6 +12,7 @@ import { updateJsonSetting } from '@/modules/settings/server'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { freeGenerationReady } from '@/modules/ai/server/generation'
 import { isTranslationLocale } from '../../domain/publication-locales'
+import { MAX_CATALOG_REVIEW_BODY } from '../../domain/catalog-edition-limits'
 import { itemCard, itemCards, latestItemCards, searchItemCards } from '../registry'
 import { catalogDigest, catalogPath, catalogPublicationMatches, catalogType } from './catalog'
 import { catalogBodyHtml, catalogBodyInput } from './catalog-body'
@@ -31,7 +32,8 @@ export async function POST(req: NextRequest) {
   const actor = await requireAdmin(req)
   if (!actor || actor.roleId != null) return err('دسترسی مدیریت کامل لازم است.', 403)
   if (!(await rateLimitStrict('catalog-editions:' + actor.id, 90, 60_000)).ok) return err('کمی صبر کنید.', 429)
-  const input = await readJsonObject(req, 80000).catch(() => null)
+  // A JSON-escaped UTF-16 code unit can consume six bytes. Reserve room for the rest of the draft.
+  const input = await readJsonObject(req, 6 * (MAX_CATALOG_REVIEW_BODY + 1_000) + 2_000).catch(() => null)
   if (!input) return err('درخواست نامعتبر است.')
   const { type, locale, action, id, version } = input
   if (!catalogType(type) || !isTranslationLocale(locale) || !(await siteEditions()).codes.includes(locale))
@@ -215,7 +217,7 @@ export async function POST(req: NextRequest) {
   if (action !== 'publish' && action !== 'save' && action !== 'withdraw') return err('عملیات نامعتبر است.')
   const title = text(input.title, 200),
     summary = text(input.summary, 600),
-    checkedBody = catalogBodyInput(input.body)
+    checkedBody = catalogBodyInput(input.body, MAX_CATALOG_REVIEW_BODY)
   if (action !== 'withdraw' && (!title || !summary || checkedBody === null))
     return err('عنوان، خلاصه و قالب متن تکمیلی را بررسی کنید.')
   const body = checkedBody ?? ''

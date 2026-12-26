@@ -5,6 +5,7 @@ export const shipmentNotice = {
   kind: 'SHIPMENT_TRACKING',
   pathPattern: '^/dashboard/orders/[1-9][0-9]{0,9}$',
   shared: ['بارنامهٔ ارسال مشترک صادر شد', 'رهگیری مشترک در صفحهٔ سفارش‌ها در دسترس است.'],
+  declined: ['درخواست ارسال مشترک رد شد', 'فروشگاه درخواست ارسال مشترک را رد کرد.'],
   ready: ['اطلاعات رهگیری سفارش شما ثبت شد', 'شرکت حمل و کد رهگیری هر بسته در صفحه سفارش شما در دسترس است.'],
   updated: ['رهگیری یکی از بسته‌های سفارش ثبت شد', 'وضعیت و کد رهگیری بسته‌ها در صفحه سفارش شما در دسترس است.'],
   failed: ['تحویل یکی از بسته‌ها ناموفق بود', 'جزئیات را در بخش پیگیری بسته‌های سفارش ببینید.'],
@@ -43,6 +44,32 @@ const copies: Record<AdditionalLanguage, Copy> = {
 }
 
 const orderPath = new RegExp(shipmentNotice.pathPattern)
+const declinedCopy: Record<AdditionalLanguage, readonly [title: string, body: string]> = {
+  ar: ['رُفض طلب الشحن المشترك', 'رفض المتجر طلب شحن هذه الطلبات معًا.'],
+  tr: ['Birleşik gönderi talebi reddedildi', 'Mağaza bu siparişleri birlikte gönderme talebinizi reddetti.'],
+  de: ['Gemeinsamer Versand abgelehnt', 'Der Shop hat Ihre Anfrage abgelehnt, diese Bestellungen gemeinsam zu versenden.'],
+  fr: ['Demande d’envoi groupé refusée', 'La boutique a refusé votre demande d’expédier ces commandes ensemble.'],
+  es: ['Solicitud de envío conjunto rechazada', 'La tienda rechazó tu solicitud de enviar juntos estos pedidos.'],
+  it: ['Richiesta di spedizione congiunta rifiutata', 'Il negozio ha rifiutato la richiesta di spedire insieme questi ordini.'],
+  pt: ['Solicitação de envio conjunto recusada', 'A loja recusou a solicitação de enviar esses pedidos juntos.'],
+  ru: ['Заявка на общую отправку отклонена', 'Магазин отклонил вашу заявку на отправку этих заказов вместе.'],
+  uk: ['Заявку на спільне відправлення відхилено', 'Магазин відхилив вашу заявку на відправлення цих замовлень разом.'],
+  nl: ['Verzoek voor gezamenlijke verzending afgewezen', 'De winkel heeft je verzoek om deze bestellingen samen te verzenden afgewezen.'],
+  sv: ['Begäran om gemensam leverans avslagen', 'Butiken avslog din begäran om att skicka de här beställningarna tillsammans.'],
+  pl: ['Zgłoszenie wspólnej wysyłki odrzucone', 'Sklep odrzucił zgłoszenie dotyczące wspólnej wysyłki tych zamówień.'],
+  hi: ['संयुक्त शिपमेंट का अनुरोध अस्वीकार हुआ', 'स्टोर ने इन ऑर्डरों को एक साथ भेजने का अनुरोध अस्वीकार कर दिया।'],
+  ur: ['مشترکہ ترسیل کی درخواست مسترد', 'دکان نے یہ آرڈرز ایک ساتھ بھیجنے کی درخواست مسترد کر دی۔'],
+  bn: ['সম্মিলিত চালানের অনুরোধ প্রত্যাখ্যাত', 'দোকান এই অর্ডারগুলো একসঙ্গে পাঠানোর অনুরোধ প্রত্যাখ্যান করেছে।'],
+  ja: ['まとめ発送のリクエストが却下されました', 'ショップがこれらの注文をまとめて発送するリクエストを却下しました。'],
+  ko: ['묶음 배송 요청이 거절되었습니다', '스토어가 이 주문들을 함께 배송해 달라는 요청을 거절했습니다.'],
+  'zh-cn': ['合并发货申请已被拒绝', '店铺拒绝了将这些订单一起发货的申请。'],
+  'zh-tw': ['合併出貨申請已遭拒絕', '商店拒絕了將這些訂單一起出貨的申請。'],
+  az: ['Birləşdirilmiş göndəriş sorğusu rədd edildi', 'Mağaza bu sifarişləri birlikdə göndərmək sorğunuzu rədd etdi.'],
+  id: ['Permintaan pengiriman gabungan ditolak', 'Toko menolak permintaan untuk mengirim pesanan ini bersama-sama.'],
+  he: ['הבקשה למשלוח מאוחד נדחתה', 'החנות דחתה את בקשתכם לשלוח את ההזמנות האלה יחד.'],
+  ckb: ['داواکاریی ناردنی هاوبەش ڕەت کرایەوە', 'فرۆشگا داواکاریی ناردنی ئەم داواکارییانەی بەیەکەوە ڕەت کردەوە.'],
+  ps: ['د ګډ لېږد غوښتنه رد شوه', 'پلورنځي د دغو سپارښتنو د یوځای لېږلو غوښتنه رد کړه.'],
+}
 const same = (notice: { titleFa: string; bodyFa: string }, pair: readonly [string, string]) =>
   notice.titleFa === pair[0] && notice.bodyFa === pair[1]
 
@@ -50,6 +77,10 @@ export function shipmentNoticeCopy(notice: { kind: string; href: string; titleFa
   if (notice.kind !== shipmentNotice.kind || orderPath.exec(notice.href)?.[0] !== notice.href) return undefined
   const copy = copies[locale], lang = languageTag(locale)
   if (same(notice, shipmentNotice.shared)) return { title: copy[0], body: copy[1], lang }
+  if (same(notice, shipmentNotice.declined)) {
+    const [title, body] = declinedCopy[locale]
+    return { title, body, lang }
+  }
   if (same(notice, shipmentNotice.ready)) return { title: copy[2], body: copy[3], lang }
   if (same(notice, shipmentNotice.updated)) return { title: copy[4], body: copy[5], lang }
   if (same(notice, shipmentNotice.failed)) return { title: copy[6], body: copy[8], lang }

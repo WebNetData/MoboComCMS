@@ -1,6 +1,7 @@
 /** Per-type rating dimensions and the verified-experience badge shared by the API, pages and tests. */
 import type { ItemType } from '@/modules/content/domain/items'
 import { ReviewError } from '@/modules/reviews/domain/reviews'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 
 export type ReviewDimension = { key: string; label: string; labelEn: string; hint: string }
 
@@ -91,6 +92,11 @@ export const EXPERIENCE_LABEL: Record<ExperienceKind, { label: string; labelEn: 
   DOWNLOAD: { label: 'دانلود کرده', labelEn: 'Downloaded' },
   WATCH: { label: 'تماشا کرده', labelEn: 'Watched' },
   LISTEN: { label: 'شنیده', labelEn: 'Listened' },
+}
+export function reviewDimensionCoverage(locales: readonly TranslationLocale[]) {
+  const labels = [...Object.values(REVIEW_DIMENSIONS).flat(), ...Object.values(EXPERIENCE_LABEL)]
+  const english = labels.filter(row => row.labelEn.trim()).length
+  return { total: labels.length, live: Object.fromEntries(locales.map(locale => [locale, locale === 'en' ? english : 0])) }
 }
 export const isExperienceKind = (value: unknown): value is ExperienceKind => (EXPERIENCE_KINDS as readonly string[]).includes(String(value))
 

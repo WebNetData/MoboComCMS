@@ -6,7 +6,7 @@
  */
 
 import { toInternalPath } from '@/shared/routing/aliases'
-export const ITEM_TYPES = ['software', 'game', 'studio', 'title', 'person', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business', 'prompt'] as const
+export const ITEM_TYPES = ['software', 'game', 'studio', 'title', 'person', 'album', 'track', 'artist', 'product', 'post', 'thread', 'business', 'prompt', 'repository-package', 'hosting-plan'] as const
 export type ItemType = typeof ITEM_TYPES[number]
 export type ItemRef = { type: ItemType; id: number }
 
@@ -16,10 +16,12 @@ export const isItemType = (value: unknown): value is ItemType => (ITEM_TYPES as 
 export const ITEM_MODULE: Record<ItemType, string> = {
   software: 'software', game: 'games', studio: 'games', title: 'cinema', album: 'music', track: 'music', artist: 'music',
   product: 'store', post: 'journal', thread: 'forum', business: 'businesses',
-  person: 'cinema', prompt: 'prompt-master',
+  person: 'cinema', prompt: 'prompt-master', 'repository-package': 'repository', 'hosting-plan': 'hosting',
 }
 
 export const ITEM_LABEL: Record<ItemType, { one: string; many: string; icon: string }> = {
+  'hosting-plan': { one: 'پلن میزبانی', many: 'پلن‌های عمومی ابر', icon: '☁' },
+  'repository-package': { one: 'بستهٔ مخزن', many: 'بسته‌های منتشرشدهٔ مخزن', icon: '⬡' },
   prompt: { one: 'الگوی پرامپت', many: 'پرامپت‌ها', icon: '✦' },
   business: { one: 'کسب‌وکار', many: 'کسب‌وکارها', icon: '⭐' },
   person: { one: 'بازیگر / کارگردان', many: 'عوامل سینما', icon: '🎭' },
@@ -48,6 +50,8 @@ export const LINKABLE: readonly ItemType[] = ITEM_TYPES.filter((type) => type !=
 export function itemPath(type: ItemType, key: { slug?: string | null; id: number }): string {
   const slug = encodeURIComponent(key.slug || String(key.id))
   switch (type) {
+    case 'hosting-plan': return '/hosting' // The source card supplies the actual hosting or servers plan URL.
+    case 'repository-package': return `/repository/${slug}`
     case 'prompt': return `/prompts/templates/${slug}`
     case 'business': return `/businesses/${slug}`
     case 'software': return `/software/${slug}`
@@ -70,12 +74,23 @@ export function itemPath(type: ItemType, key: { slug?: string | null; id: number
  */
 export function parseItemPath(input: string): { type: ItemType; slug: string; id?: number } | null {
   let path = String(input || '').trim()
-  try { if (/^https?:\/\//i.test(path)) path = new URL(path).pathname } catch { return null }
+  try {
+    if (/^https?:\/\//i.test(path)) {
+      const url = new URL(path)
+      path = url.pathname + url.search
+    }
+  } catch { return null }
+  const [pathname, query] = path.split('#')[0].split('?')
   // Sections may be published under other addresses (/game for /games …).
-  path = toInternalPath(path.split(/[?#]/)[0])
+  path = toInternalPath(pathname)
+  if (/^\/(hosting|servers)\/?$/.test(path)) {
+    const plan = new URLSearchParams(query).get('plan')
+    return plan ? { type: 'hosting-plan', slug: plan } : null
+  }
   let slug = ''
   const match = (pattern: RegExp) => { const m = pattern.exec(path); if (m) { try { slug = decodeURIComponent(m[1]) } catch { slug = m[1] } } return !!m }
   if (match(/^\/businesses\/([^/]+)\/?$/)) return { type: 'business', slug }
+  if (match(/^\/repository\/([^/]+)\/?$/)) return { type: 'repository-package', slug }
   if (match(/^\/prompts\/templates\/([^/]+)\/?$/)) return { type: 'prompt', slug }
   if (match(/^\/software\/([^/]+)\/?$/) && slug !== 'browse') return { type: 'software', slug }
   if (match(/^\/games\/([^/]+)\/?$/) && slug !== 'browse') return { type: 'game', slug }

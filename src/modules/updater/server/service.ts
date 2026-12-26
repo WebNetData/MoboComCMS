@@ -9,6 +9,7 @@ import { applyMigrations, buildProvider } from '@/platform/database/migrate'
 import { logEvent } from '@/platform/observability/logger'
 import { readJsonSetting, writeJsonSetting } from '@/modules/settings/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { releaseNotice } from '@/modules/notifications/domain/release-notice-copy'
 import {
   UpdateError, chooseMethod, compareVersions, effectiveStatus, isSafeRef, isValidRepo, normalizeRelease, parseRunState, parseVersion, pendingMigrations, pickUpdate, safeHookUrl,
   type Environment, type Release,
@@ -198,8 +199,9 @@ export async function notifyNewVersion() {
   if (!latest || check.notified === latest.version) return false
   const admins = await db.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true }, take: 20 })
   await Promise.all(admins.map((admin) => createInboxEvent({
-    userId: admin.id, kind: 'SYSTEM', dedupeKey: `update:${latest.version}:${admin.id}`, titleFa: `نسخهٔ ${latest.version} منتشر شد`, titleEn: `Version ${latest.version} is available`,
-    bodyFa: 'برای مشاهدهٔ تغییرات و به‌روزرسانی، صفحهٔ «به‌روزرسانی سایت» را باز کنید.', bodyEn: '', href: '/admin/updates',
+    userId: admin.id, kind: releaseNotice.kind, dedupeKey: `update:${latest.version}:${admin.id}`,
+    titleFa: releaseNotice.titlePrefix + latest.version + releaseNotice.titleSuffix, titleEn: `Version ${latest.version} is available`,
+    bodyFa: releaseNotice.body, bodyEn: '', href: releaseNotice.path,
   }).catch(() => undefined)))
   await writeJsonSetting(CHECK_KEY, { ...check, notified: latest.version })
   logEvent('info', 'updates.available', { version: latest.version })

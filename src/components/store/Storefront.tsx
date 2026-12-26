@@ -19,10 +19,10 @@ import { RatingMeter } from '@/components/engage/RatingMeter'
 const fa = (value: number) => value.toLocaleString('fa-IR')
 
 /** Amount with its unit set smaller (IRT/IRR), or the locale currency format. */
-export function Money({ amount, currency, className }: { amount: number; currency: string; className?: string }) {
-  const unit = iranianUnit(currency, 'fa-IR')
-  if (unit) return <span className={`sx-money ${className || ''}`}><b className="num">{Math.round(amount).toLocaleString('fa-IR')}</b><small>{unit}</small></span>
-  return <span className={`sx-money ${className || ''}`}><b className="num">{new Intl.NumberFormat('fa-IR', { style: 'currency', currency }).format(amount)}</b></span>
+export function Money({ amount, currency, className, language = 'fa-IR' }: { amount: number; currency: string; className?: string; language?: string }) {
+  const unit = iranianUnit(currency, language)
+  if (unit) return <span className={`sx-money ${className || ''}`}><b className="num">{Math.round(amount).toLocaleString(language)}</b><small>{unit}</small></span>
+  return <span className={`sx-money ${className || ''}`}><b className="num">{new Intl.NumberFormat(language, { style: 'currency', currency }).format(amount)}</b></span>
 }
 
 export function PriceBlock({ price, listPrice, discount, currency, compact = false }: { price: number; listPrice: number; discount: number; currency: string; compact?: boolean }) {

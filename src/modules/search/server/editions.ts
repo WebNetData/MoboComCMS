@@ -23,7 +23,6 @@ const RESULT_LOOKAHEAD = 4000
 const SUGGEST_LOOKAHEAD = 320
 export const isSearchEditionType = (type: unknown): type is EditionType => type === 'page' || type === 'form' || isItemType(type)
 type EditionType = ItemType | 'page' | 'form'
-type RequestedEditionType = EditionType | 'hosting-plan'
 type EditionHit = Omit<SearchHit, 'type'> & { type: EditionType }
 export type EditionSearchResult = Omit<SearchResult, 'type' | 'hits' | 'counts'> & {
   type: EditionType | 'all'
@@ -62,7 +61,7 @@ async function projectBatch(locale: TranslationLocale, batch: EditionCandidate[]
     .filter(row => row !== undefined)
 }
 
-async function editionScope(type: EditionType | 'all', types?: readonly RequestedEditionType[]) {
+async function editionScope(type: EditionType | 'all', types?: readonly EditionType[]) {
   const [closed, enabled] = await Promise.all([closedSectionPlugins(), enabledItemTypes()])
   const allowed = (kind: EditionType) => (type === 'all' || type === kind) && (!types?.length || types.includes(kind))
   return {
@@ -112,7 +111,7 @@ export async function searchEditions(input: {
   q: unknown
   locale: unknown
   type?: unknown
-  types?: readonly RequestedEditionType[]
+  types?: readonly EditionType[]
   page?: unknown
   suggestion?: boolean
   log?: boolean

@@ -1,4 +1,5 @@
 import type { LocalText, SiteConfig } from './types'
+import type { TranslationLocale } from '@/i18n/publication-languages'
 
 export const footerCopy = {
   eyebrow: { label: 'عنوان کوتاه معرفی', fa: 'جایی برای کشف‌های تازه', en: 'A place for new discoveries' },
@@ -22,4 +23,15 @@ export function getFooterCopy(copy: SiteConfig['copy'], slot: FooterCopySlot): L
     fa: scoped?.fa || legacy?.fa || fa,
     en: scoped?.en || legacy?.en || en,
   }
+}
+
+/** Counts language overrides from the studio’s canonical slots, without the render-time fallback. */
+export function footerCopyCoverage(copy: SiteConfig['copy'], codes: readonly TranslationLocale[]) {
+  const slots = Object.keys(footerCopy) as FooterCopySlot[]
+  const live = Object.fromEntries(codes.map(code => [code, slots.filter(slot => {
+    const text = copy?.[footerCopyKey(slot)]?.[code]
+    // Saving a Persian studio edit can copy the unchanged built-in English into storage.
+    return typeof text === 'string' && text.trim() !== '' && (code !== 'en' || text.trim() !== footerCopy[slot].en)
+  }).length]))
+  return { total: slots.length, live }
 }

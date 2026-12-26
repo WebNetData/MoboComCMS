@@ -100,7 +100,33 @@ const STAGE = ['PENDING', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'] as con
 const stageIndex = (status: string) => STAGE.indexOf(status as (typeof STAGE)[number])
 
 /** `goods`: what a return may hold right now, shipped goods and delivered codes each by its own window. */
-export type Eligibility = { cancel: boolean; return: boolean; reason: string; returnUntil: Date | null; goods: { physical: boolean; codes: boolean } }
+export type Eligibility = {
+  cancel: boolean; return: boolean; reason: string; returnUntil: Date | null; goods: { physical: boolean; codes: boolean }
+  reasonCode?: ReturnEligibilityReason; reasonDays?: number
+}
+
+export const RETURN_ELIGIBILITY_REASON_LABEL = {
+  disabled: 'ثبت درخواست لغو یا مرجوعی فعلاً فعال نیست.',
+  unpaid: 'سفارش پرداخت‌نشده نیاز به لغو ندارد؛ پس از مدتی خودکار بسته می‌شود.',
+  refunded: 'مبلغ این سفارش قبلاً کامل برگشت داده شده است.',
+  open: 'یک درخواست باز برای این سفارش در حال بررسی است.',
+  closed: 'این سفارش بسته شده است.',
+  inTransit: 'سفارش در راه است؛ پس از تحویل می‌توانید درخواست مرجوعی ثبت کنید.',
+  code: 'کد تحویل‌شده قابل مرجوع کردن نیست؛ در صورت مشکل تیکت ثبت کنید.',
+  digital: 'کالای مجازی پس از تحویل قابل مرجوع کردن نیست؛ در صورت مشکل تیکت ثبت کنید.',
+  expired: 'مهلت {days} روزهٔ مرجوعی این سفارش تمام شده است.',
+  exchange: 'ابتدا وضعیت فاکتور اختلاف مبلغ جایگزین را از پشتیبانی پیگیری کنید.',
+  partial: 'بخشی از سفارش ارسال شده و لغو کل سفارش در دسترس نیست.',
+} as const
+export type ReturnEligibilityReason = keyof typeof RETURN_ELIGIBILITY_REASON_LABEL
+
+export const RETURN_LINE_RESTRICTION_LABEL = {
+  returned: 'قبلاً مرجوع شده',
+  code: 'کد تحویل‌شده',
+  digital: 'کالای مجازی',
+  expired: 'مهلت مرجوعی گذشته',
+} as const
+export type ReturnLineRestriction = keyof typeof RETURN_LINE_RESTRICTION_LABEL
 
 /**
  * What the customer may ask for right now. `open` = an unfinished request
@@ -112,22 +138,27 @@ export function eligibility(input: {
   codes?: boolean
 }, settings: ReturnSettings, now = new Date()): Eligibility {
   const nothing = { physical: false, codes: false }
-  const none = (reason: string): Eligibility => ({ cancel: false, return: false, reason, returnUntil: null, goods: nothing })
-  if (!settings.enabled) return none('ثبت درخواست لغو یا مرجوعی فعلاً فعال نیست.')
-  if (!input.paid) return none('سفارش پرداخت‌نشده نیاز به لغو ندارد؛ پس از مدتی خودکار بسته می‌شود.')
-  if (input.fullyRefunded) return none('مبلغ این سفارش قبلاً کامل برگشت داده شده است.')
-  if (input.open) return none('یک درخواست باز برای این سفارش در حال بررسی است.')
+  const none = (reasonCode: ReturnEligibilityReason): Eligibility => ({ cancel: false, return: false, reason: RETURN_ELIGIBILITY_REASON_LABEL[reasonCode], reasonCode, returnUntil: null, goods: nothing })
+  if (!settings.enabled) return none('disabled')
+  if (!input.paid) return none('unpaid')
+  if (input.fullyRefunded) return none('refunded')
+  if (input.open) return none('open')
   const stage = stageIndex(input.fulfilment || 'PENDING')
-  if (stage < 0) return none('این سفارش بسته شده است.')
+  if (stage < 0) return none('closed')
   if (stage < stageIndex(settings.cancelBefore)) return { cancel: true, return: false, reason: '', returnUntil: null, goods: nothing }
-  if (input.fulfilment !== 'DELIVERED') return none('سفارش در راه است؛ پس از تحویل می‌توانید درخواست مرجوعی ثبت کنید.')
+  if (input.fulfilment !== 'DELIVERED') return none('inTransit')
   const window = (days: number) => { const until = new Date((input.deliveredAt || now).getTime() + days * 86_400_000); return { days, until, open: days > 0 && now <= until } }
   const physical = input.physical ? window(settings.windowDays) : null
   const codes = input.codes ? window(settings.codeReturnDays) : null
-  if (!physical && (!codes || codes.days === 0)) return none(codes ? 'کد تحویل‌شده قابل مرجوع کردن نیست؛ در صورت مشکل تیکت ثبت کنید.' : 'کالای مجازی پس از تحویل قابل مرجوع کردن نیست؛ در صورت مشکل تیکت ثبت کنید.')
+  if (!physical && (!codes || codes.days === 0)) return none(codes ? 'code' : 'digital')
   if (!physical?.open && !codes?.open) {
     const closed = physical || codes!
-    return { ...none(`مهلت ${closed.days.toLocaleString('fa-IR')} روزهٔ مرجوعی این سفارش تمام شده است.`), returnUntil: closed.until }
+    return {
+      ...none('expired'),
+      reason: RETURN_ELIGIBILITY_REASON_LABEL.expired.replace('{days}', closed.days.toLocaleString('fa-IR')),
+      reasonDays: closed.days,
+      returnUntil: closed.until,
+    }
   }
   const until = [physical, codes].filter((item) => item?.open).map((item) => item!.until).sort((a, b) => b.getTime() - a.getTime())[0]
   return { cancel: false, return: true, reason: '', returnUntil: until, goods: { physical: Boolean(physical?.open), codes: Boolean(codes?.open) } }

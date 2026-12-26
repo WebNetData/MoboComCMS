@@ -33,8 +33,8 @@ const hashKey = (key: string) => sha256(`license:${key}`)
 const money = (minor: bigint) => `${minor.toLocaleString('fa-IR')} تومان`
 
 export interface VendorConfig { enabled: boolean; name: string; archiveRecoveryEnabled?: boolean }
-export async function getVendorConfig(): Promise<VendorConfig> {
-  const stored = await readJsonSetting(CONFIG_KEY)
+export async function getVendorConfig(reader?: Pick<Prisma.TransactionClient, 'setting'>): Promise<VendorConfig> {
+  const stored = await readJsonSetting(CONFIG_KEY, reader)
   return { enabled: stored?.enabled === true, name: String(stored?.name || '').slice(0, 80), archiveRecoveryEnabled: stored?.archiveRecoveryEnabled === true }
 }
 
@@ -46,12 +46,44 @@ export async function publicVendorConfig() {
 
 const publicExtension = { active: true, kind: { not: 'PLATFORM' } } satisfies Prisma.RepoProductWhereInput
 const readyRelease = { published: true, storageState: 'READY' } satisfies Prisma.RepoReleaseWhereInput
+const publishedExtensions = { ...publicExtension, releases: { some: readyRelease } } satisfies Prisma.RepoProductWhereInput
+
+/** Editorial projection of visible packages. Release binaries and licensing details stay in the repository. */
+export async function publicRepositoryEditionSources(
+  query: { id?: { in?: number[]; gt?: number }; slug?: string; text?: string; take: number; index: boolean },
+  client: Prisma.TransactionClient = db,
+) {
+  if (await moduleGuard('repository', client) || !(await getVendorConfig(client)).enabled) return []
+  const { id, slug, text, take, index } = query
+  const search = (ids = id) => client.repoProduct.findMany({
+    where: { ...publishedExtensions, id: ids, slug, ...(text && { OR: [
+      { name: { contains: text } }, { slug: { contains: text } }, { summary: { contains: text } },
+    ] }) },
+    select: { id: true, slug: true, name: true, summary: true, description: true, category: true,
+      icon: true, cover: true, createdAt: true, updatedAt: true, downloads: true },
+    orderBy: index ? { id: 'asc' } : [{ updatedAt: 'desc' }, { id: 'desc' }],
+    take,
+  })
+  const rows = await search()
+  const visible = rows.filter(row => isRepositoryProductSlug(row.slug))
+  if (!index || id?.in || rows.length < take || visible.length === take) return visible
+
+  // Old imports with invalid public slugs must not stop id-ordered coverage scans.
+  let after = rows.at(-1)!.id
+  while (visible.length < take) {
+    const next = await search({ gt: after })
+    visible.push(...next.filter(row => isRepositoryProductSlug(row.slug)))
+    if (next.length < take) break
+    after = next.at(-1)!.id
+  }
+  return visible.slice(0, take)
+}
 
 /** Search engine sources contain the same public products as the visitor catalog. */
 export async function publicRepositorySeoRows(after: number, limit: number) {
   if (!await publicVendorConfig()) return null
   const rows = await db.repoProduct.findMany({
-    where: { ...publicExtension, id: { gt: after }, releases: { some: readyRelease } },
+    where: { ...publishedExtensions, id: { gt: after } },
     select: { id: true, slug: true, updatedAt: true },
     orderBy: { id: 'asc' }, take: limit,
   })

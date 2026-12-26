@@ -13,7 +13,10 @@ export const catalogType = (value: unknown): value is Exclude<ItemType, 'post'> 
 export const catalogPath = (locale: string, ref: ItemRef) => '/' + locale + '/catalog/' + ref.type + '/' + ref.id
 export const catalogPublicationCards = (refs: ItemRef[]) => itemCards(refs, db, true)
 export function catalogPublicationMatches(row: Pick<CatalogEdition, 'liveHash'>, source: ItemCard) {
-  return row.liveHash === catalogDigest(source) || (!!source.catalogBody && row.liveHash === catalogCardDigest(source))
+  if (row.liveHash === catalogDigest(source)) return true
+  // These types gained editions after body-aware hashes were introduced.
+  if (source.type === 'repository-package' || source.type === 'hosting-plan') return false
+  return !!source.catalogBody && row.liveHash === catalogCardDigest(source)
 }
 
 const catalogCardDigest = (item: ItemCard) =>

@@ -6,7 +6,7 @@ import type { NotificationCoverageModule } from '@/modules/notifications/domain/
 
 export type ContentCoverageScope = { kind: TranslationKind; locale: TranslationLocale; query: string }
   | { kind: 'forms' } | { type: Exclude<ItemType, 'post'> }
-export type CoverageScope = ContentCoverageScope | { kind: 'menu'; scope: MenuTranslationScope } | { kind: 'notifications' }
+export type CoverageScope = ContentCoverageScope | { kind: 'menu'; scope: MenuTranslationScope } | { kind: 'notifications' } | { kind: 'form-validation' }
 
 export type CoveragePage = {
   total: number
@@ -31,7 +31,10 @@ export async function readCoveragePage(scope: CoverageScope, after: number, sign
     endpoint = '/api/admin/content-translations/catalog'
   } else {
     params.set('view', 'coverage')
-    if (scope.kind === 'forms') endpoint = '/api/admin/forms/localization'
+    if (scope.kind === 'forms' || scope.kind === 'form-validation') {
+      endpoint = '/api/admin/forms/localization'
+      if (scope.kind === 'form-validation') params.set('scope', 'validation')
+    }
     else if (scope.kind === 'notifications') {
       endpoint = '/api/admin/notifications'
       params.set('view', 'translation-coverage')
