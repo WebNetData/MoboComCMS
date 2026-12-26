@@ -23,7 +23,7 @@ export async function eraseAccount(req:NextRequest,input:Record<string,unknown>)
     if(input.confirmation!==plan.public.identifier)throw new AccountErasureError('شناسهٔ حساب با تأیید شما یکسان نیست')
     const now=new Date(),old=plan.user
     const removed=await tx.user.updateMany({where:{id,updatedAt:old.updatedAt,erasedAt:null},data:{erasedAt:now,status:'BANNED',role:'CUSTOMER',roleId:null,email:`erased-${randomBytes(24).toString('hex')}@erased.invalid`,phone:'',phoneVerifiedAt:null,name:'حساب حذف‌شده',note:'',passwordHash:'!',passwordSetupRequired:true,passwordChangedAt:now,sessionsRevokedAt:now,loginPolicy:JSON.stringify({password:false,sms:false,email:false,google:false,telegram:false}),telegramId:null,telegramUsername:'',telegramName:'',telegramPhoto:'',telegramLinkedAt:null,googleId:null,googleEmail:'',googleLinkedAt:null,profileData:'{}',profileCompletedAt:null,totpSecret:'',totpEnabledAt:null,totpBackup:'[]',totpLastStep:0,marketingOptIn:false,marketingConsentAt:null,smsAlerts:false,emailAlerts:false,pushAlerts:false,recommendationOptIn:false,recommendationListeningOptIn:false,
-      recommendationHomeOptIn:false,recommendationStoreOptIn:false}})
+      dashboardLayout:'',recommendationHomeOptIn:false,recommendationStoreOptIn:false}})
     if(removed.count!==1)throw new AccountErasureError('حساب هم‌زمان تغییر کرد',409)
     await eraseFinancialIdentity(tx,id)
     await eraseAuthoredText(tx,id)
