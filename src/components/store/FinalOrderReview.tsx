@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { StoreCheckoutOption, StoreCheckoutReview } from '@/modules/checkout/domain/store-review'
 import type { StoreCheckoutLocale } from '@/modules/checkout/domain/language'
+import { checkoutCopyLanguage, checkoutText, type CheckoutCopy } from '@/modules/checkout/domain/checkout-copy'
 import { deliveryDate, deliverySlotLabel } from '@/modules/checkout/ui/delivery-language'
 import type { PurchaseInfo } from '@/modules/store/domain/purchase-info'
 import PreorderNotice from './PreorderNotice'
@@ -15,13 +16,13 @@ import { minorToNumber } from '@/shared/money'
 
 export type ReviewLine = { id: number; name: string; accountLabel?: string; variantName?: string; quantity: number; kind: string; inputs?: { label: string; value: string }[]; purchaseInfo?: PurchaseInfo }
 type Quote = StoreCheckoutReview
-type Props = { request: Record<string, unknown>; lines: ReviewLine[]; destination: string; schedule: string; disabled: boolean; busy: boolean; locale?: StoreCheckoutLocale; onConfirm: (fingerprint: string, dispatchChoice?: PhysicalDispatchChoice, storeOption?: StoreCheckoutOption) => void }
+type Props = { request: Record<string, unknown>; lines: ReviewLine[]; destination: string; schedule: string; disabled: boolean; busy: boolean; locale?: StoreCheckoutLocale; copy?: CheckoutCopy; onConfirm: (fingerprint: string, dispatchChoice?: PhysicalDispatchChoice, storeOption?: StoreCheckoutOption) => void }
 
 /** Mounted with the current checkout context as key, so edits discard old consent. */
-export default function FinalOrderReview({ request, lines, destination, schedule, disabled, busy, onConfirm, locale = 'fa' }: Props) {
+export default function FinalOrderReview({ request, lines, destination, schedule, disabled, busy, onConfirm, locale = 'fa', copy }: Props) {
   const english = locale === 'en'
-  const L = (fa: string, en: string) => english ? en : fa
-  const numberLocale = english ? 'en-US' : 'fa-IR'
+  const L = checkoutText(locale, copy)
+  const { numbers: numberLocale, direction } = checkoutCopyLanguage(locale, copy)
   const formatAmount = (amount: number, currency: string) => money(amount, currency, numberLocale)
   const formatMinor = (amount: string, currency: string) => formatAmount(minorToNumber(BigInt(amount), currency), currency)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -44,7 +45,7 @@ export default function FinalOrderReview({ request, lines, destination, schedule
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    const unavailable = english ? 'Order review could not be loaded.' : 'بازبینی سفارش دریافت نشد'
+    const unavailable = checkoutText(locale, copy)('بازبینی سفارش دریافت نشد', 'Order review could not be loaded.')
     setQuote(null); setError('')
     void fetch('/api/store/checkout-review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal: controller.signal, cache: 'no-store' }).then(async response => {
       if (!response.ok) {
@@ -61,7 +62,7 @@ export default function FinalOrderReview({ request, lines, destination, schedule
       setStoreOptions(current.express || current.deposit ? { express: current.express, deposit: current.deposit, currency: current.currency } : null)
     }).catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : unavailable) })
     return () => controller.abort()
-  }, [open, payload, attempt, english])
+  }, [open, payload, attempt, locale, copy])
   const close = () => { dialog.current?.close(); setOpen(false); setQuote(null); trigger.current?.focus() }
   const chooseDispatch = (choice: PhysicalDispatchChoice) => {
     if (choice === dispatchChoice) return
@@ -75,15 +76,22 @@ export default function FinalOrderReview({ request, lines, destination, schedule
   }
   return <>
     <button ref={trigger} type="button" className="sh-btn sh-btn-primary sh-pay" disabled={disabled || busy} onClick={() => setOpen(true)}>{busy ? L('در حال ثبت سفارش…', 'Placing your order…') : L('بازبینی نهایی و ادامه', 'Review and continue')}</button>
-    {open && <dialog ref={dialog} className={styles.dialog} dir={english ? 'ltr' : 'rtl'} aria-labelledby="final-review-title" aria-describedby="final-review-note" onCancel={event => { event.preventDefault(); close() }}>
+    {open && <dialog ref={dialog} className={styles.dialog} dir={direction} aria-labelledby="final-review-title" aria-describedby="final-review-note" onCancel={event => { event.preventDefault(); close() }}>
       <header className={styles.header}><div><h2 id="final-review-title">{L('آخرین نگاه به سفارش', 'Final order review')}</h2><p id="final-review-note">{L('اطلاعات و شرایط را بررسی کنید؛ هنوز سفارشی ثبت نشده است', 'Review the details and terms before placing your order.')}</p></div><button type="button" className={styles.close} aria-label={L('بستن بازبینی سفارش', 'Close order review')} onClick={close}>×</button></header>
       <div className={styles.body}>
         <ol className={styles.lines}>{(quote?.lines || lines).map(line => <li key={line.id}>
           <div className={styles.lineHead}><h3>{line.name}{line.accountLabel ? ` · ${line.accountLabel}` : ''}</h3><span>{line.quantity.toLocaleString(numberLocale)} {L('عدد', 'units')}</span></div>
           {line.variantName && <p>{line.variantName}</p>}
           {!!line.inputs?.length && <dl className={styles.inputs}>{line.inputs.map((input, index) => <div key={`${index}:${input.label}`}><dt>{input.label}</dt><dd dir="auto">{input.value}</dd></div>)}</dl>}
-          {line.purchaseInfo?.preorder && <PreorderNotice terms={line.purchaseInfo.preorder} />}
-          {line.purchaseInfo && <details><summary>{L('خروجی و شرایط این محصول', 'Product details and terms')}</summary><ul>{line.purchaseInfo.includes.map((item, index) => <li key={`${index}:${item}`}>{item}</li>)}</ul>{line.purchaseInfo.preparationHours > 0 && <p>زمان آماده‌سازی اعلام‌شده: {line.purchaseInfo.preparationHours.toLocaleString(numberLocale)} ساعت</p>}{line.purchaseInfo.requirements && <p>پیش‌نیازها: {line.purchaseInfo.requirements}</p>}{line.purchaseInfo.support && <p>پشتیبانی: {line.purchaseInfo.support}</p>}<PurchaseTermsAndGuides info={line.purchaseInfo} purchasedPlan={line.variantName || ''} /></details>}
+          {line.purchaseInfo?.preorder && <PreorderNotice terms={line.purchaseInfo.preorder} locale={locale} copy={copy} />}
+          {line.purchaseInfo && <details>
+            <summary>{L('خروجی و شرایط این محصول', 'Product details and terms')}</summary>
+            <ul>{line.purchaseInfo.includes.map((item, index) => <li key={`${index}:${item}`} dir="auto">{item}</li>)}</ul>
+            {line.purchaseInfo.preparationHours > 0 && <p>{L('زمان آماده‌سازی اعلام‌شده:', 'Stated preparation time:')} {line.purchaseInfo.preparationHours.toLocaleString(numberLocale)} {L('ساعت', line.purchaseInfo.preparationHours === 1 ? 'hour' : 'hours')}</p>}
+            {line.purchaseInfo.requirements && <p>{L('پیش‌نیازها:', 'Requirements:')} <bdi>{line.purchaseInfo.requirements}</bdi></p>}
+            {line.purchaseInfo.support && <p>{L('پشتیبانی:', 'Support:')} <bdi>{line.purchaseInfo.support}</bdi></p>}
+            <PurchaseTermsAndGuides info={line.purchaseInfo} purchasedPlan={line.variantName || ''} isFa={!english && !copy} copy={copy} />
+          </details>}
         </li>)}</ol>
         <section className={styles.destination}>
           <h3>{L('دریافت سفارش', 'Delivery or pickup')}</h3>
@@ -110,7 +118,7 @@ export default function FinalOrderReview({ request, lines, destination, schedule
         {storeOptions && <fieldset className={styles.dispatch}>
           <legend>{L('شیوهٔ ثبت سفارش', 'Order option')}</legend>
           <label><input type="radio" name="store-purchase-option" checked={!storeOption} onChange={() => chooseStoreOption()} />
-            <span>خرید عادی <small>{L('پرداخت کامل با روش انتخاب‌شده', 'Pay in full with the selected method')}</small></span>
+            <span>{L('خرید عادی', 'Standard purchase')} <small>{L('پرداخت کامل با روش انتخاب‌شده', 'Pay in full with the selected method')}</small></span>
           </label>
           {storeOptions.express && <label><input type="radio" name="store-purchase-option" checked={storeOption === 'EXPRESS'} disabled={!storeOptions.express.canPay} onChange={() => chooseStoreOption('EXPRESS')} />
             <span>{L('سرویس فوری', 'Express service')} <small>{L('شروع کار تا', 'Starts within')} {storeOptions.express.startWithinMinutes.toLocaleString(numberLocale)} {L('دقیقه پس از پرداخت کامل از کیف پول', 'minutes of full wallet payment')} · {formatMinor(storeOptions.express.surchargeMinor, storeOptions.currency)} {L('هزینهٔ اضافه', 'surcharge')}</small>
@@ -137,7 +145,7 @@ export default function FinalOrderReview({ request, lines, destination, schedule
           {quote.walletApplied > 0 && <div><dt>{quote.storeOption === 'DEPOSIT' ? L('بیعانه از کیف پول', 'Wallet deposit') : L('از کیف پول', 'From wallet')}</dt><dd>{formatAmount(quote.walletApplied, quote.currency)}</dd></div>}
           {quote.storeOption && <div><dt>{L('جمع سفارش', 'Order total')}</dt><dd>{formatAmount(quote.total, quote.currency)}</dd></div>}
           <div className={styles.due}><dt>{quote.storeOption === 'DEPOSIT' ? L('مانده برای پرداخت بعدی', 'Remaining balance') : L('قابل پرداخت', 'Amount due')}</dt><dd>{formatAmount(quote.amountDue, quote.currency)}</dd></div>
-        </dl><p className={styles.payment}>{L('روش پرداخت:', 'Payment method')} {quote.gatewayLabel}{quote.gatewayFeePercent > 0 && L(`؛ کارمزد اعلام‌شدهٔ درگاه ${quote.gatewayFeePercent.toLocaleString(numberLocale)}٪ است و پیش از پرداخت در فاکتور نمایش داده می‌شود`, `. Your invoice will show the provider’s ${quote.gatewayFeePercent.toLocaleString(numberLocale)}% fee before payment.`)}</p><p className={styles.payment}>{L('موجودی و ظرفیت پس از ثبت سفارش رزرو می‌شود. تغییر اطلاعات یا قیمت، به بازبینی دوباره نیاز دارد.', 'Stock and delivery capacity are reserved when you place the order. Changes to details or prices require another review.')}</p></section>}
+        </dl><p className={styles.payment}>{L('روش پرداخت:', 'Payment method')} {quote.gatewayLabel}{quote.gatewayFeePercent > 0 && L('؛ کارمزد اعلام‌شدهٔ درگاه {percent}٪ است و پیش از پرداخت در فاکتور نمایش داده می‌شود', '. Your invoice will show the provider’s {percent}% fee before payment.').replace('{percent}', () => quote.gatewayFeePercent.toLocaleString(numberLocale))}</p><p className={styles.payment}>{L('موجودی و ظرفیت پس از ثبت سفارش رزرو می‌شود. تغییر اطلاعات یا قیمت، به بازبینی دوباره نیاز دارد.', 'Stock and delivery capacity are reserved when you place the order. Changes to details or prices require another review.')}</p></section>}
       </div>
       <footer className={styles.footer}><button type="button" className="sh-btn" onClick={close}>{L('برگشت و ویرایش', 'Back to editing')}</button><button type="button" className="sh-btn sh-btn-primary" disabled={!quote || quote.storeOption !== storeOption || disabled || busy} onClick={() => { if (quote) { const { fingerprint, dispatch, storeOption } = quote; close(); onConfirm(fingerprint, dispatch?.choice === 'READY_FIRST' ? dispatch.choice : undefined, storeOption) } }}>{quote?.storeOption === 'DEPOSIT' ? L('پرداخت بیعانه و ثبت سفارش', 'Pay deposit and place order') : quote?.storeOption === 'EXPRESS' ? L('پرداخت و ثبت سرویس فوری', 'Pay and place express order') : L('تأیید و ثبت سفارش', 'Confirm and place order')}</button></footer>
     </dialog>}

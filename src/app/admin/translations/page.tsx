@@ -9,7 +9,8 @@ import { publicItemTypes } from '@/modules/content/server/registry'
 import { formsAvailable } from '@/modules/forms/server/availability'
 import { MEGA_SECTIONS } from '@/modules/navigation/domain/megamenu'
 import type { CoverageScope } from '@/components/admin/edition-coverage-reader'
-import { dictionaryCoverage } from '@/i18n/dictionary-coverage'
+import { dictionaryCoverage, guestCartDictionaryCoverage, inboxInterfaceDictionaryCoverage, paymentResultDictionaryCoverage, productBuyboxDictionaryCoverage, sharedCartDictionaryCoverage } from '@/i18n/dictionary-coverage'
+import { checkoutDictionaryCoverage } from '@/modules/checkout/server/checkout-copy'
 
 async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: TranslationLocale[]): Promise<ModuleCoverageGroup[]> {
   const modules = new Map<string, Extract<ModuleCoverageGroup, { scopes: CoverageScope[] }>>()
@@ -32,6 +33,25 @@ async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: 
     id: 'interface-dictionary', label: 'متن‌های ثبت‌شدهٔ رابط کاربری', unit: 'text',
     snapshot: dictionaryCoverage(codes),
     detail: 'مبنای شمارش، متن‌هایی است که در فرهنگ رابط فارسی کلید دارند.',
+  }, ...(modules.has('store') ? [{
+    id: 'guest-cart-copy', label: 'متن‌های رابط سبد فروشگاه', unit: 'text' as const,
+    snapshot: guestCartDictionaryCoverage(codes),
+    detail: 'متن‌های سبد عمومی و کنترل اشتراک‌گذاری، به تفکیک زبان.',
+  }, {
+    id: 'shared-cart-copy', label: 'متن‌های صفحهٔ دریافت سبد مشترک', unit: 'text' as const,
+    snapshot: sharedCartDictionaryCoverage(codes),
+  }, {
+    id: 'payment-result-copy', label: 'متن‌های نتیجهٔ عمومی پرداخت', unit: 'text' as const,
+    snapshot: paymentResultDictionaryCoverage(codes),
+  }, {
+    id: 'checkout-copy', label: 'متن‌های ثابت رابط تسویه', unit: 'text' as const,
+    snapshot: await checkoutDictionaryCoverage(codes),
+  }, {
+    id: 'product-buybox-copy', label: 'کنترل‌های اصلی خرید کالا', unit: 'text' as const,
+    snapshot: productBuyboxDictionaryCoverage(codes),
+  }] : []), {
+    id: 'inbox-interface-copy', label: 'متن‌های رابط صندوق اعلان', unit: 'text',
+    snapshot: inboxInterfaceDictionaryCoverage(codes),
   }, {
     id: 'notifications', label: 'اعلان‌های صندوق کاربری', unit: 'notice',
     scopes: [{ kind: 'notifications' }],

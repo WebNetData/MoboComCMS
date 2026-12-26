@@ -9,8 +9,9 @@ import { AddressDialog, AddressSummary, addressTitle, useAddresses, type SavedAd
 import { fetchWalletBalance, money, startCheckout, type CheckoutGatewayChoice } from '@/modules/checkout/ui/client'
 import type { ScheduleDay } from '@/modules/shipping/domain/shipping'
 import type { StoreCheckoutLocale } from '@/modules/checkout/domain/language'
-import { deliveryCalendar, deliveryDate, deliverySlotLabel, deliveryWeekday } from '@/modules/checkout/ui/delivery-language'
-import { paymentResultTarget } from '@/modules/billing/domain/payment-result'
+import { checkoutDeliveryCalendar, deliveryDate, deliverySlotLabel, deliveryWeekday } from '@/modules/checkout/ui/delivery-language'
+import { checkoutCopyLanguage, checkoutText, type CheckoutCopy } from '@/modules/checkout/domain/checkout-copy'
+import { paymentResultTarget, type PaymentResultLocale } from '@/modules/billing/domain/payment-result'
 
 type Item = {
   productId: number; name: string; image: string; variantId: number | null; variantName: string; inStock: boolean
@@ -32,14 +33,14 @@ const SHIPPING_ERRORS = new Map([
   ['MEMBERS_ONLY', 'This item is available to members only.'],
 ])
 
-export default function ProductCheckout({ item, delivery, gateways, productPath, orderPauseNotice = '', locale }: { orderPauseNotice?: string; item: Item; delivery: Delivery; gateways: CheckoutGatewayChoice[]; productPath: string; locale: StoreCheckoutLocale }) {
-  const english = locale === 'en'
-  const L = (fa: string, en: string) => english ? en : fa
-  const numberLocale = english ? 'en-US' : 'fa-IR'
-  const { full: fullDate, dayMonth } = deliveryCalendar[locale]
+export default function ProductCheckout({ item, delivery, gateways, productPath, orderPauseNotice = '', locale, resultLocale = locale, copy }: { orderPauseNotice?: string; item: Item; delivery: Delivery; gateways: CheckoutGatewayChoice[]; productPath: string; locale: StoreCheckoutLocale; resultLocale?: PaymentResultLocale; copy?: CheckoutCopy }) {
+  const L = checkoutText(locale, copy)
+  const { numbers: numberLocale, direction } = checkoutCopyLanguage(locale, copy)
+  const displayLocale = copy?.language ?? locale
+  const { full: fullDate, dayMonth } = checkoutDeliveryCalendar(displayLocale)
   const router = useRouter()
   const [pickup,setPickup]=useState(false)
-  const { addresses, error: addressError, reload } = useAddresses(locale)
+  const { addresses, error: addressError, reload } = useAddresses(locale, copy)
   const [addressId, setAddressId] = useState(0)
   const [chooser, setChooser] = useState(false)
   const [dialog, setDialog] = useState<{ open: boolean; edit: SavedAddress | null }>({ open: false, edit: null })
@@ -106,11 +107,11 @@ export default function ProductCheckout({ item, delivery, gateways, productPath,
     inFlight.current = true
     setBusy(true); setError(null)
     try {
-      const result = await startCheckout(attempt.current, locale)
+      const result = await startCheckout(attempt.current, resultLocale)
       if (result.ok) {
         setPending(false); attempt.current = null
         if (!result.paid && result.paymentUrl) window.location.href = result.paymentUrl
-        else if (result.invoiceNumber) router.push(paymentResultTarget({ invoice: result.invoiceNumber, locale: english ? locale : undefined }).href)
+        else if (result.invoiceNumber) router.push(paymentResultTarget({ invoice: result.invoiceNumber, locale: resultLocale === 'fa' ? undefined : resultLocale }).href)
         else if (result.invoiceUrl) router.push(result.invoiceUrl)
         else router.push(`/dashboard/orders/${result.orderId}`)
         return
@@ -125,7 +126,7 @@ export default function ProductCheckout({ item, delivery, gateways, productPath,
     } finally { inFlight.current = false; setBusy(false) }
   }
 
-  return <div className="sh-checkout" dir={english ? 'ltr' : 'rtl'}>
+  return <div className="sh-checkout" dir={direction}>
     <ol className="sh-steps" aria-label={L('مراحل خرید', 'Checkout steps')}>
       <li className="is-done"><Link href={productPath}>{L('انتخاب کالا', 'Product')}</Link></li>
       <li className="is-current" aria-current="step">{L('آدرس و زمان ارسال', 'Delivery address and time')}</li>
@@ -150,13 +151,13 @@ export default function ProductCheckout({ item, delivery, gateways, productPath,
             <button type="button" className="sh-btn sh-btn-primary" onClick={() => setDialog({ open: true, edit: null })}>{L('+ افزودن آدرس', '+ Add address')}</button>
           </div> : !chooser && address ? <div className="sh-selected-address">
             <span className="sh-pin" aria-hidden="true" />
-            <div><b>{addressTitle(address.title, locale)}</b><AddressSummary address={address} locale={locale} /></div>
+            <div><b>{addressTitle(address.title, locale)}</b><AddressSummary address={address} locale={locale} copy={copy} /></div>
           </div> : <div id="sh-address-list">
             <ul className="sh-address-options" role="radiogroup" aria-label={L('انتخاب آدرس', 'Choose an address')}>
               {addresses.map((a) => <li key={a.id}>
                 <label className={`sh-option${a.id === addressId ? ' is-selected' : ''}`}>
                   <input type="radio" name="address" checked={a.id === addressId} onChange={() => { setAddressId(a.id); setChooser(false) }} />
-                  <div><b>{addressTitle(a.title, locale)}{a.isDefault && <span className="sh-badge">{L('پیش‌فرض', 'Default')}</span>}</b><AddressSummary address={a} locale={locale} /></div>
+                  <div><b>{addressTitle(a.title, locale)}{a.isDefault && <span className="sh-badge">{L('پیش‌فرض', 'Default')}</span>}</b><AddressSummary address={a} locale={locale} copy={copy} /></div>
                 </label>
                 <button type="button" className="sh-link sh-option-edit" onClick={() => setDialog({ open: true, edit: a })}>{L('ویرایش', 'Edit')}</button>
               </li>)}
@@ -177,13 +178,13 @@ export default function ProductCheckout({ item, delivery, gateways, productPath,
                   {days.map((d) => {
                     const open = d.slots.some((s) => s.available)
                     return <button key={d.date} type="button" aria-pressed={d.date === date} className="sh-day" disabled={!open} onClick={() => { setDate(d.date); setSlotId('') }}>
-                      <span className="sh-day-name">{deliveryWeekday(d, locale)}</span>
+                      <span className="sh-day-name">{deliveryWeekday(d, displayLocale)}</span>
                       <span className="sh-day-date">{dayMonth.format(deliveryDate(d.date))}</span>
                       {!open && <span className="sh-day-full">{L('تکمیل', 'Full')}</span>}
                     </button>
                   })}
                 </div>
-                {day && <div className="sh-slots" role="radiogroup" aria-label={`${L('بازهٔ زمانی', 'Delivery times for')} ${deliveryWeekday(day, locale)}`}>
+                {day && <div className="sh-slots" role="radiogroup" aria-label={`${L('بازهٔ زمانی', 'Delivery times for')} ${deliveryWeekday(day, displayLocale)}`}>
                   {day.slots.map((s) => <label key={s.id} className={`sh-slot${s.id === slotId ? ' is-selected' : ''}${s.available ? '' : ' is-full'}`}>
                     <input type="radio" name="slot" value={s.id} checked={s.id === slotId} disabled={!s.available} onChange={() => setSlotId(s.id)} />
                     <span className="sh-slot-time">{L('ساعت ', '')}{deliverySlotLabel(s.label, locale)}</span>
@@ -222,6 +223,7 @@ export default function ProductCheckout({ item, delivery, gateways, productPath,
         </div> : <><FinalOrderReview
           key={JSON.stringify([checkoutInput, item, balance])}
           locale={locale}
+          copy={copy}
           request={{ ...checkoutInput, kind: 'product' }}
           lines={[{ id: item.productId, name: item.name, variantName: item.variantName, quantity: 1, kind: 'PHYSICAL', purchaseInfo: item.purchaseInfo }]}
           destination={pickup ? L('تحویل حضوری: ', 'Store pickup: ') + (delivery.pickup?.address || '') : address ? [address.recipient, address.city, address.address].join(L('؛ ', ', ')) : ''}
@@ -238,7 +240,7 @@ export default function ProductCheckout({ item, delivery, gateways, productPath,
       </aside>
     </div>
 
-    <AddressDialog locale={locale} open={dialog.open} initial={dialog.edit} onClose={() => setDialog({ open: false, edit: null })} onSaved={async (saved) => {
+    <AddressDialog locale={locale} copy={copy} open={dialog.open} initial={dialog.edit} onClose={() => setDialog({ open: false, edit: null })} onSaved={async (saved) => {
       setDialog({ open: false, edit: null }); await reload(); setAddressId(saved.id); setChooser(false)
     }} />
   </div>

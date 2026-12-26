@@ -1,5 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
+const { secureStore, repository } = require('./notification-localized-system-fixture.cjs')
 
 // Database concurrency, rollback and queue dedupe live in the registered connected check.
 test('inbox replay preserves its owner and delivery distinguishes retryable provider failures', async () => {
@@ -42,6 +43,7 @@ test('inbox delivery selects complete English copy and preserves Persian fallbac
     titleFa: 'عنوان فارسی', bodyFa: 'متن فارسی', titleEn: 'English title', bodyEn: 'English body',
   }
   let row = event
+  let conversationCurrent = true
   const localeReads = [], emailCalls = [], pushCalls = [], smsCalls = []
   const load = require('./connected-source-loader.cjs')({
     '@/platform/database/prisma': { db: { userNotification: { findUnique: async () => row } } },
@@ -50,6 +52,7 @@ test('inbox delivery selects complete English copy and preserves Persian fallbac
     },
     '@/modules/mail/server/mailer': { notifyUserEmail: async (...args) => { emailCalls.push(args); return true } },
     '@/modules/push/server/push': { pushToUser: async (...args) => { pushCalls.push(args); return { sent: 1 } } },
+    '@/modules/store/server/order-conversation': { orderConversationNoticeCurrent: async () => conversationCurrent },
     '@/modules/sms/server/sms': {
       notifyUserEventResult: async (...args) => { smsCalls.push(args); return { status: 'SENT', sent: true, logId: 1 } },
     },
@@ -59,7 +62,7 @@ test('inbox delivery selects complete English copy and preserves Persian fallbac
     assert.deepEqual(await deliverInboxCopy(event.id, 'email'), { sent: true })
     assert.deepEqual(await deliverInboxCopy(event.id, 'push'), { sent: true })
     assert.deepEqual(emailCalls.splice(0), [[row, copy]])
-    assert.deepEqual(pushCalls.splice(0), [[event.userId, { title: copy.title, body: copy.body, url: event.href, tag: event.kind }]])
+    assert.deepEqual(pushCalls.splice(0), [[row.userId, { title: copy.title, body: copy.body, url: row.href, tag: row.kind }]])
   }
   await deliverInboxCopy(event.id, 'sms', { attempts: 2 })
   assert.deepEqual(smsCalls, [[event, { deliveryKey: 'notification:1:sms', legacyAttempt: true }]])
@@ -72,4 +75,38 @@ test('inbox delivery selects complete English copy and preserves Persian fallbac
   row = { ...event, titleEn: event.titleFa, bodyEn: event.bodyFa }
   await verifyCopy(persian)
   assert.deepEqual(localeReads, [])
+  row = { ...event, ...secureStore[3], bodyEn: '' }
+  conversationCurrent = false
+  assert.deepEqual(await deliverInboxCopy(event.id, 'email'), { skipped: 'order-conversation-changed' })
+  assert.deepEqual(emailCalls, [])
+  conversationCurrent = true
+  await verifyCopy({
+    locale: 'en', title: 'A requested document is ready for review', body: 'Open the secure requests section of the order.',
+  })
+  assert.deepEqual(localeReads, [row.userId, row.userId])
+})
+
+test('system copy localizes known secure-order and license notices and preserves fallback for mismatched snapshots', () => {
+  const load = require('./connected-source-loader.cjs')()
+  const { translatedLocales } = load('src/i18n/publication-languages.ts')
+  const { storeTransactionNoticeCopy } = load('src/modules/notifications/domain/store-transaction-notice-copy.ts')
+  const { entitlementNoticeCopy } = load('src/modules/notifications/domain/entitlement-notice-copy.ts')
+  assert.equal(translatedLocales.length, 25)
+  for (const [renderer, fixtures] of [[storeTransactionNoticeCopy, secureStore], [entitlementNoticeCopy, repository]]) {
+    for (const locale of translatedLocales) {
+      const localized = fixtures.map(event => renderer(event, locale))
+      assert.equal(new Set(localized.map(copy => copy?.title)).size, fixtures.length)
+      for (const [index, event] of fixtures.entries()) {
+        const copy = localized[index]
+        assert.equal(copy?.lang.toLowerCase(), locale)
+        assert.equal(copy.bodyLang, copy.lang)
+        assert.ok(copy.title && copy.title !== event.titleFa)
+        assert.ok(copy.body && copy.body !== event.bodyFa)
+        for (const mismatch of [
+          { kind: 'TEST' }, { dedupeKey: 'fixture' }, { dedupeKey: event.dedupeKey + '\n' },
+          { href: event.href + '?custom=1' }, { titleFa: event.titleFa + ' ویژه' }, { bodyFa: event.bodyFa + '\nمتن سفارشی' },
+        ]) assert.equal(renderer({ ...event, ...mismatch }, locale), undefined)
+      }
+    }
+  }
 })

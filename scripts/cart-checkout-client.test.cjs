@@ -30,9 +30,9 @@ function directCheckoutFixture(replies, storageDenied = false) {
 test('checkout language travels separately from order details and the original retry key', async () => {
  for (const create of [fixture, directCheckoutFixture]) {
   const scenario = create([new Error('lost response'), {status: 200, body: {orderId: 19}}])
-  await assert.rejects(scenario.checkout('en'), /lost response/)
+  await assert.rejects(scenario.checkout('ar'), /lost response/)
   assert.equal((await scenario.checkout('fa')).orderId, 19)
-  assert.deepEqual(scenario.inputs.map(x => x.headers[paymentResult.CHECKOUT_RESULT_LOCALE_HEADER]), ['en', undefined])
+  assert.deepEqual(scenario.inputs.map(x => x.headers[paymentResult.CHECKOUT_RESULT_LOCALE_HEADER]), ['ar', undefined])
   assert.equal(scenario.keys[0], scenario.keys[1])
   assert.equal(scenario.inputs[0].body, scenario.inputs[1].body)
  }
@@ -88,6 +88,7 @@ test('the actual cart checkout sends unpaid bank payments to the gateway before 
    if (name === './FinalOrderReview') return {default: ReviewMarker}
    if (name === './GiftOptions') return giftOptions
    if (name === './CheckoutClubRewards') return { default: () => null }
+   if (name === '@/modules/checkout/domain/checkout-copy') return require('./connected-source-loader.cjs')()('src/modules/checkout/domain/checkout-copy.ts')
    if (name.startsWith('@/')) return {}
    return require(name)
   }, mod, mod.exports, {location: {assign: url => navigations.push({url, full: true})}})

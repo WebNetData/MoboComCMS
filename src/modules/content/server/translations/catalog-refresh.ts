@@ -24,8 +24,7 @@ export async function generateCatalogRefresh(plan: Plan, source: ItemCard, draft
   const metadata = await translateCatalogMetadata(source, locale, plan.metadata, terms, signal)
   if (!metadata) return null
   if (fragmentCount) {
-    await ensureCurrent()
-    if (!await translateCatalogBody(source.title, locale, work, terms, signal)) return null
+    if (!await translateCatalogBody(source.title, locale, work, terms, signal, ensureCurrent)) return null
   }
   if (!plan.body || !pieces) return { title: draft.title, summary: draft.summary, body: draft.body, ...metadata }
 

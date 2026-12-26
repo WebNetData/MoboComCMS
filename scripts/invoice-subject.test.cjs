@@ -38,9 +38,23 @@ test('payment result login returns to the same invoice or order without path/que
   assert.equal(paymentResultTarget({ order: '23', locale: ['en', 'fa'] }).href, '/payment/result?order=23')
 })
 
-test('only a stored public English display choice can localize a gateway result', () => {
+test('all supported public result languages can survive a gateway return without changing its locator', () => {
+  const { translatedLocales } = load('src/i18n/publication-languages.ts')
+  const { paymentResultCopy } = load('src/modules/billing/domain/payment-result-copy.ts')
+  const { paymentResultDictionaryCoverage } = load('src/i18n/dictionary-coverage.ts')
+  const faKeys = Object.keys(paymentResultCopy('fa')).sort()
+  const coverage = paymentResultDictionaryCoverage(translatedLocales)
+  assert.equal(coverage.total, 33)
   assert.equal(storedPaymentResultLocale('{"checkoutResultLocale":"en"}'), 'en')
-  for (const meta of [null, '{}', '{', '[]', '{"checkoutResultLocale":"fr"}', '{"checkoutResultLocale":"en","checkoutSurface":"dashboard"}', '{"checkoutResultLocale":"en","checkoutSurface":"cloud"}']) {
+  for (const locale of translatedLocales) {
+    assert.equal(paymentResultTarget({ order: '23', locale }).href, '/payment/result?order=23&locale=' + locale)
+    assert.equal(storedPaymentResultLocale(JSON.stringify({ checkoutSurface: 'public', checkoutResultLocale: locale })), locale)
+    const copy = paymentResultCopy(locale)
+    assert.deepEqual(Object.keys(copy).sort(), faKeys)
+    assert.equal(coverage.live[locale], coverage.total)
+    assert.equal(new Set([copy.paidTitle, copy.pendingTitle, copy.failedTitle, copy.refundedTitle]).size, 4)
+  }
+  for (const meta of [null, '{}', '{', '[]', '{"checkoutResultLocale":"invalid"}', '{"checkoutResultLocale":"fa"}', '{"checkoutResultLocale":"fr","checkoutSurface":"dashboard"}', '{"checkoutResultLocale":"ar","checkoutSurface":"cloud"}']) {
     assert.equal(storedPaymentResultLocale(meta), undefined)
   }
 })

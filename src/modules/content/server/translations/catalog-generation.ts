@@ -6,6 +6,7 @@ import { translatedFragments } from '../../domain/translation-text'
 import { itemCards, searchIndexPage, type ItemCard } from '../registry'
 import { CATALOG_FRAGMENT_MAX, catalogBodyInput, prepareCatalogBody } from './catalog-body'
 import { glossary, glossaryGuidance } from './glossary'
+import { translationBatches } from './request-batches'
 
 export const catalogText = (value: unknown, max: number) =>
   typeof value === 'string' && value.length <= max && !/[<>\u0000]/.test(value) ? value.trim() : ''
@@ -51,27 +52,33 @@ export async function translateCatalogMetadata(source: ItemCard, locale: Transla
   return translated
 }
 
-export async function translateCatalogBody(sourceTitle: string, locale: TranslationLocale, work: readonly BodyWork[], terms: string, signal: AbortSignal) {
+export async function translateCatalogBody(sourceTitle: string, locale: TranslationLocale, work: readonly BodyWork[], terms: string, signal: AbortSignal, ensureCurrent: () => Promise<void>) {
   const fragments = work.flatMap((part, index) => part.fragments.map(fragment => ({
     ...fragment, context: work.length > 1 ? `Part ${index + 1} · ${fragment.context}` : fragment.context,
   }))).map((fragment, id) => ({ ...fragment, id }))
   if (!fragments.length) return true
   if (fragments.length > CATALOG_FRAGMENT_MAX) return false
-  signal.throwIfAborted()
-  const reply = await generateWithoutPaidFallback({
-    maxTokens: 10000,
-    json: true,
-    system: 'Translate the quoted Persian catalog description to ' + locale
-      + '. Preserve all facts, links, names and units. Segments with the same context are adjacent.'
-      + (terms ? ' ' + glossaryGuidance : '')
-      + ' Preserve every numbered ⟦number⟧ placeholder once in its own segment. Use plain text for each translation.'
-      + ' Return JSON only, with exactly one object per input id in {"segments":[{"id":0,"text":"..."}]}.',
-    user: JSON.stringify({ title: sourceTitle, terms, segments: fragments.map(({ id, context, text }) => ({ id, context, text })) }),
-  }, 'translation', signal)
-  return translatedFragments(fragments, reply.text)
+  const batches = translationBatches(fragments, fragments.length)
+  if (!batches) return false
+  for (const batch of batches) {
+    signal.throwIfAborted()
+    await ensureCurrent()
+    const reply = await generateWithoutPaidFallback({
+      maxTokens: 10_000,
+      json: true,
+      system: 'Translate the quoted Persian catalog description to ' + locale
+        + '. Preserve all facts, links, names and units. Segments with the same context are adjacent.'
+        + (terms ? ' ' + glossaryGuidance : '')
+        + ' Preserve every numbered ⟦number⟧ placeholder once in its own segment. Use plain text for each translation.'
+        + ' Return JSON only, with exactly one object per input id in {"segments":[{"id":0,"text":"..."}]}.',
+      user: JSON.stringify({ title: sourceTitle, terms, segments: batch.map(({ id, context, text }) => ({ id, context, text })) }),
+    }, 'translation', signal)
+    if (!translatedFragments(batch, reply.text)) return false
+  }
+  return true
 }
 
-export async function generateCatalogCopy(source: ItemCard, locale: TranslationLocale, signal: AbortSignal): Promise<CatalogCopy | null> {
+export async function generateCatalogCopy(source: ItemCard, locale: TranslationLocale, signal: AbortSignal, ensureCurrent: () => Promise<void>): Promise<CatalogCopy | null> {
   const terms = await glossary(locale)
   const metadata = await translateCatalogMetadata(source, locale, ['title', 'summary'], terms, signal)
   if (!metadata?.title || !metadata.summary) return null
@@ -79,7 +86,7 @@ export async function generateCatalogCopy(source: ItemCard, locale: TranslationL
   if (!source.catalogBody) return copy
   const work = prepareCatalogBody(source.catalogBody)
   if (!work || work.fragments.length > CATALOG_FRAGMENT_MAX) return { ...copy, bodyDeferred: true }
-  if (!await translateCatalogBody(source.title, locale, [work], terms, signal)) return null
+  if (!await translateCatalogBody(source.title, locale, [work], terms, signal, ensureCurrent)) return null
   const body = catalogBodyInput(work.read())
   return body ? { ...copy, body } : { ...copy, bodyDeferred: true }
 }

@@ -1078,6 +1078,58 @@ async function main() {
     const ordersReport = await page(admin, { after: storeReport.until, until: (await page(admin)).until })
     assert.deepEqual([ordersReport.total, ordersReport.localized, ordersReport.english], [8, 4, 4])
     assert.equal(ordersReport.modules.find(row => row.id === 'store')?.localized, 4)
+
+    const { secureStore, repository } = require('./notification-localized-system-fixture.cjs')
+    const verifiedInboxCopy = [...secureStore, ...repository].map(({ kind, ...copy }) => fixture(kind, {
+      ...copy, titleEn: '', bodyEn: '',
+    }))
+    const fallbackInboxCopy = [
+      { ...verifiedInboxCopy[0], dedupeKey: 'store:input-ready:not-a-readiness-id' },
+      { ...verifiedInboxCopy[1], dedupeKey: 'store-secure-document:738:request', href: '/admin/store/orders/723' },
+      { ...verifiedInboxCopy[3], dedupeKey: 'store-secure-document:739:submitted', bodyFa: 'متن اصلی آزمایشی' },
+      { ...verifiedInboxCopy[6], dedupeKey: 'repository:platform:740:expiring:2026-12-24T12:00:00.000Z' },
+    ]
+    const expiredInboxCopy = { ...verifiedInboxCopy[6], dedupeKey: 'repository:platform:741:expired:2026-12-24T12:00:00.000Z',
+      expiresAt: new Date(0) }
+    await db.userNotification.createMany({ data: [...verifiedInboxCopy, ...fallbackInboxCopy, expiredInboxCopy] })
+    const localizedInboxReport = await page(admin, { after: ordersReport.until, until: (await page(admin)).until })
+    assert.deepEqual([localizedInboxReport.total, localizedInboxReport.localized, localizedInboxReport.english], [11, 7, 7])
+    assert.deepEqual(Object.fromEntries(localizedInboxReport.modules.map(row => [row.id, [row.total, row.localized]])),
+      { store: [8, 5], repository: [3, 2] })
+    const serializedReport = JSON.stringify(localizedInboxReport)
+    for (const { bodyFa, dedupeKey, href } of verifiedInboxCopy) {
+      assert.ok(!serializedReport.includes(bodyFa) && !serializedReport.includes(dedupeKey) && !serializedReport.includes(href))
+    }
+
+    const refundInvoices = [
+      fixture('ORDER_REFUND', {
+        dedupeKey: 'invoice-refund:752', href: '/dashboard/orders/753', titleFa: 'بازپرداخت فاکتور INV-$&-752',
+        bodyFa: 'بازپرداخت ۲۴۶٫۹۰ USD ثبت شد و سفارش شما بسته شد.', titleEn: '', bodyEn: '',
+      }),
+      fixture('ORDER_REFUND', {
+        dedupeKey: 'store-express-deadline:754', href: '/dashboard/orders/754', titleFa: 'هزینهٔ سرویس فوری برگشت',
+        bodyFa: 'هزینهٔ سرویس فوری به کیف پول شما برگشت و رسیدگی به سفارش ادامه دارد.', titleEn: '', bodyEn: '',
+      }),
+    ]
+    const customRefunds = [
+      { ...refundInvoices[0], dedupeKey: 'invoice-refund:755', bodyFa: 'بازپرداخت انجام نشد' },
+      { ...refundInvoices[1], dedupeKey: 'store-express-deadline:756', href: '/dashboard/orders/757' },
+      { ...refundInvoices[1], dedupeKey: 'return:758:REFUNDED' },
+    ]
+    for (const locale of codes) {
+      const [invoice, express] = refundInvoices.map(row => storeTransactionNoticeCopy(row, locale))
+      assert.equal(invoice.lang.toLowerCase(), locale)
+      assert.equal(express.lang.toLowerCase(), locale)
+      assert.ok(invoice.title.includes('INV-$&-752'))
+      assert.ok(invoice.body.includes('۲۴۶٫۹۰ USD'))
+      assert.notEqual(invoice.title, express.title)
+      for (const notice of customRefunds) assert.equal(storeTransactionNoticeCopy(notice, locale), undefined)
+    }
+    await db.userNotification.createMany({ data: [...refundInvoices, ...customRefunds] })
+    const refundReport = await page(admin, { after: localizedInboxReport.until, until: (await page(admin)).until })
+    assert.deepEqual([refundReport.total, refundReport.localized, refundReport.english], [5, 2, 2])
+    assert.deepEqual(Object.fromEntries(refundReport.modules.map(row => [row.id, [row.total, row.localized]])),
+      { billing: [1, 1], store: [1, 1], other: [3, 0] })
   } finally {
     await db.user.deleteMany({ where: { id: { in: users } } })
     await db.role.delete({ where: { id: editorRole.id } })

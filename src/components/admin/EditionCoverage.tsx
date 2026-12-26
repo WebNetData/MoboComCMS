@@ -123,10 +123,10 @@ export default function EditionCoverage({ scope }: { scope: ContentCoverageScope
                 : '—'}
             </strong>
             <small>
-              {fa(row.live)} منتشرشده · {!forms && (fa(row.incomplete) + ' بدون خلاصه · ')}
-              {fa(row.unpublished)} نسخهٔ منتشرنشده ·{' '}
+              {fa(row.live)} انتشار به‌روز · {!forms && (fa(row.incomplete) + ' بدون خلاصه · ')}
+              {fa(row.unpublished)} بدون انتشار معتبر ·{' '}
               {fa(row.missing)} فاقد نسخه
-              {(catalog || forms) && (' · ' + fa(row.stale ?? 0) + ' انتشار قدیمی')}
+              {' · ' + fa(row.stale ?? 0) + ' انتشار قدیمی'}
               {catalog && (' · ' + fa(row.withoutBody ?? 0) + ' نسخهٔ منتشرشده بدون متن تکمیلی')}
             </small>
             {!!stats.total && <progress aria-label={languageName(row.code)} value={row.live} max={stats.total} />}

@@ -328,6 +328,25 @@ async function main() {
     assert.equal(deferred.bodyDeferred, true)
     assert.equal(deferred.body, undefined)
 
+    const longBody = '<p>' + 'بند طولانی با شناسه ۱۲۳ و متن نمونه برای ترجمه. '.repeat(210).trim() + '</p>'
+    assert.ok(longBody.length > 8_000 && longBody.length < 12_000)
+    await db.product.update({ where: { id }, data: { description: longBody } })
+    const beforeLong = requests
+    answerBody = parts => parts.map(({ id, text }) => ({ id, text: text.replaceAll('بند', 'Text') }))
+    const long = await send('generate', await read())
+    assert.equal(long.status, 200)
+    assert.equal((await long.json()).body, longBody.replaceAll('بند', 'Text'))
+    assert.ok(requests > beforeLong + 2, 'one metadata request and multiple body requests are required')
+    const beforeBodyRevocation = requests
+    answerBody = parts => {
+      actor.roleId = 4
+      return parts.map(({ id, text }) => ({ id, text }))
+    }
+    assert.equal((await send('generate', await read())).status, 409)
+    assert.equal(requests, beforeBodyRevocation + 2, 'revocation blocks transmission of the second body batch')
+    actor.roleId = null
+    answerBody = validReply
+
     const suffix = slug + '-coverage-'
     const publicData = { name: 'Coverage', priceMinor: 200n, approval: 'APPROVED', active: true }
     try {
@@ -372,6 +391,19 @@ async function main() {
     assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), false)
     assert.equal(requests, beforeRestricted)
     await db.product.update({ where: { id }, data: { access: 'PUBLIC' } })
+    await db.product.update({ where: { id }, data: { description: longBody } })
+    const longScheduledHash = (await read()).hash
+    const beforeLeaseExpiry = requests
+    let activeLease = true
+    answerBody = parts => {
+      activeLease = false
+      return validReply(parts)
+    }
+    assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, longScheduledHash, async () => activeLease), false)
+    assert.equal(requests, beforeLeaseExpiry + 2, 'lease loss after the first body batch prevents its successor')
+    assert.equal(await db.catalogEdition.findUnique({ where: { type_itemId_locale: targetKey } }), null)
+    answerBody = validReply
+    await db.product.update({ where: { id }, data: { description: scheduledSource } })
     assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), true)
     const draft = await db.catalogEdition.findUniqueOrThrow({ where: { type_itemId_locale: targetKey } })
     assert.match(draft.body, /<a href="\/shop">Translated<\/a>/)

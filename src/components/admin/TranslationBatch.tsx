@@ -10,7 +10,7 @@ import { prepareLegacyTranslation } from './prepareLegacyTranslation'
 import op from './Operations.module.css'
 import styles from './TranslationManager.module.css'
 
-type Item = { id: number; title: string; legacy: boolean; sourceVersion: string; publication?: { title: string; path: string; hasSummary: boolean; sourceChanged: boolean } | null }
+type Item = { id: number; title: string; legacy: boolean; reviewLegacy?: boolean; sourceVersion: string; publication?: { title: string; path: string; hasSummary: boolean; sourceChanged: boolean } | null }
 type List = { items: Item[]; nextAfter: number | null; freeReady: boolean }
 type Result = { status: 'running' | 'done' | 'error'; message: string }
 const batchSize = 5
@@ -184,6 +184,11 @@ export default function TranslationBatch({ enabled = [], initialPublished = fals
         return <li key={item.id}>
           {!published && !review && <label><input type="checkbox" checked={checked} disabled={running || status?.status === 'done' || !checked && eligible.length >= batchSize}
             onChange={event => chooseItem(item.id, event.target.checked)} /> {item.title}</label>}
+          {item.reviewLegacy && <div>
+            <p className="sa-hint">کارگر پس‌زمینه این ساختار را تبدیل نمی‌کند. تبدیل در مرورگر را امتحان کنید. اگر تبدیل کامل نبود، قالب‌بندی مبدأ را در ویرایشگر بررسی کنید.</p>
+            <Link href={`/admin/${kind}/translations/${item.id}?locale=${locale}`}>ساخت پیش‌نویس دستی «{item.title}»</Link>
+            <Link href={`/admin/editor/${kind}/${item.id}`}>بررسی متن مبدأ «{item.title}»</Link>
+          </div>}
           {published && <div>
             <strong dir="auto">{item.publication?.title || item.title}</strong>
             {item.publication ? <>

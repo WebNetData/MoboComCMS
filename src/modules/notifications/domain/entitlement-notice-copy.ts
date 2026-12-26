@@ -1,6 +1,7 @@
 import { languageTag } from '@/i18n/language-direction'
 import type { TranslationLocale } from '@/i18n/publication-languages'
 import { entitlementNoticeTranslations } from './entitlement-notice-translations'
+import { repositoryRenewalNoticeCopy, repositoryRenewalTemplates } from './repository-renewal-notice-copy'
 
 const id = '[1-9][0-9]{0,9}'
 const iso = '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z'
@@ -41,7 +42,7 @@ const templates = [
     title: '^خرید «(.*)» انجام شد$', body: fixed('دسترسی دائمی شما فعال شد؛ همیشه از «خریدهای من» در دسترس است.') },
 ] as const
 
-export const entitlementNotice = { templates } as const
+export const entitlementNotice = { templates: [...templates, ...repositoryRenewalTemplates] } as const
 
 const patterns = templates.map(template => ({
   ...template, keyPattern: new RegExp(template.key), pathPattern: new RegExp(template.path),
@@ -64,6 +65,9 @@ export function entitlementNoticeCopy(
   surface: 'inbox' | 'delivery' = 'inbox',
 ) {
   if (!notice.dedupeKey) return undefined
+  if (notice.kind === 'REPOSITORY_PLATFORM_EXPIRING' || notice.kind === 'REPOSITORY_PLATFORM_EXPIRED') {
+    return surface === 'inbox' ? repositoryRenewalNoticeCopy(notice, locale) : undefined
+  }
   const [
     active, gift, validUntil, lifetime, giftReady, giftInstructions, applicationReceived, applicationPending,
     applicationApproved, applicationDeclined, refunded, renewFailed, renewHint, expiring, daysLeft, autoRenew,

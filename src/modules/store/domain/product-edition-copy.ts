@@ -1,0 +1,30 @@
+import type { TranslationLocale } from '@/i18n/publication-languages'
+
+// Keep the editorial edition and the canonical store purchase controls connected.
+export const openProductInStore: Record<TranslationLocale, string> = {
+  en: 'View product in the store',
+  ar: 'عرض المنتج في المتجر',
+  tr: 'Ürünü mağazada görüntüle',
+  de: 'Produkt im Shop ansehen',
+  fr: 'Voir le produit en boutique',
+  es: 'Ver el producto en la tienda',
+  it: 'Vedi il prodotto nel negozio',
+  pt: 'Ver o produto na loja',
+  ru: 'Открыть товар в магазине',
+  uk: 'Відкрити товар у магазині',
+  nl: 'Product in de winkel bekijken',
+  sv: 'Visa produkten i butiken',
+  pl: 'Zobacz produkt w sklepie',
+  hi: 'स्टोर में उत्पाद देखें',
+  ur: 'دکان میں مصنوعات دیکھیں',
+  bn: 'দোকানে পণ্যটি দেখুন',
+  ja: 'ストアで商品を見る',
+  ko: '스토어에서 상품 보기',
+  'zh-cn': '在商店查看商品',
+  'zh-tw': '在商店檢視商品',
+  az: 'Məhsula mağazada bax',
+  id: 'Lihat produk di toko',
+  he: 'הצגת המוצר בחנות',
+  ckb: 'کاڵاکە لە فرۆشگا ببینە',
+  ps: 'توکی په پلورنځي کې وګورئ',
+}

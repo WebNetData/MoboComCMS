@@ -5,7 +5,8 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { usePathname, useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
 import Icon from '@/components/site/Icon'
-import { inboxCategories, inboxCategoryLabels, isInboxCategory, type InboxCategory } from '@/modules/notifications/domain/inbox-categories'
+import { inboxCategories, isInboxCategory, type InboxCategory } from '@/modules/notifications/domain/inbox-categories'
+import { inboxInterfaceCopy } from '@/modules/notifications/domain/inbox-interface-copy'
 import { englishNoticeText } from '@/modules/notifications/domain/policy'
 import { supportNoticeCopy } from '@/modules/notifications/domain/support-notice-copy'
 import { cloudNoticeCopy } from '@/modules/notifications/domain/cloud-notice-copy'
@@ -28,7 +29,7 @@ import { trashDecisionNoticeCopy } from '@/modules/notifications/domain/trash-de
 import { entitlementNoticeCopy } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeTransactionNoticeCopy } from '@/modules/notifications/domain/store-transaction-notice-copy'
 import { hostingRenewalNoticeCopy } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
-import { languageName } from '@/i18n/language-direction'
+import { directionOfLanguage, languageName, languageTag } from '@/i18n/language-direction'
 import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 
 type Notice = { id: number; kind: string; dedupeKey?: string; titleEn: string; titleFa: string; bodyEn: string; bodyFa: string; href: string; readAt: string | null; createdAt: string }
@@ -42,6 +43,9 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
   const router = useRouter()
   const categoryId = useId()
   const selectedLanguage = viewLanguage ?? locale
+  const interfaceCopy = inboxInterfaceCopy(selectedLanguage)
+  const lang = languageTag(selectedLanguage)
+  const formatLocale = selectedLanguage === 'fa' ? 'fa-IR' : selectedLanguage === 'en' ? 'en-US' : lang
   const fa = selectedLanguage !== 'en'
   const additionalLanguage = isTranslationLocale(selectedLanguage) && selectedLanguage !== 'en' ? selectedLanguage : null
   const destination = (href: string) => pathname.startsWith('/miniapp') ? href.replace(/^\/dashboard\/tickets\//, '/miniapp/support/').replace(/^\/dashboard\/subscriptions\//, '/miniapp/subscriptions/') : href
@@ -121,21 +125,21 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
     }
   }
 
-  return <div className="dash-page np-page nc-page" lang={fa ? 'fa' : 'en'} dir={fa ? 'rtl' : 'ltr'}>
+  return <div className="dash-page np-page nc-page" lang={lang} dir={directionOfLanguage(lang)}>
     <header className="nc-header">
       <span className="np-header-icon"><Icon name="bell" size={24} /></span>
-      <div className="nc-header-copy"><h1>{fa ? 'اعلان‌ها' : 'Notifications'}</h1><p>{fa ? 'تازه‌ترین خبرها و فعالیت‌های حساب شما' : 'Recent news and activity for your account'}</p></div>
-      <Link href="/dashboard/notifications/preferences" className="btn btn-ghost nc-settings"><Icon name="sliders" size={17} />{fa ? 'تنظیمات اعلان‌ها' : 'Preferences'}</Link>
+      <div className="nc-header-copy"><h1>{interfaceCopy.heading}</h1><p>{interfaceCopy.description}</p></div>
+      <Link href="/dashboard/notifications/preferences" className="btn btn-ghost nc-settings"><Icon name="sliders" size={17} />{interfaceCopy.preferences}</Link>
     </header>
 
-    <section className="nc-panel" aria-label={fa ? 'فهرست اعلان‌ها' : 'Notification list'}>
+    <section className="nc-panel" aria-label={interfaceCopy.list}>
       <div className="nc-toolbar">
         {viewLanguage !== undefined && !noticeLanguages?.length && <Link className="btn btn-ghost btn-sm"
           href={`/dashboard/notifications?lang=${fa ? 'en' : 'fa'}`} lang={fa ? 'en' : 'fa'}>
           {fa ? 'Read in English' : 'نمایش فارسی'}
         </Link>}
         {!!noticeLanguages?.length && <label className="nc-category">
-          <span>{fa ? 'زبان متن اعلان' : 'Notification language'}</span>
+          <span>{interfaceCopy.language}</span>
           <select value={selectedLanguage} onChange={event => {
             router.push(`/dashboard/notifications?lang=${encodeURIComponent(event.target.value)}`)
           }}>
@@ -144,23 +148,23 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
             {noticeLanguages.map(language => <option value={language} lang={language} key={language}>{languageName(language)}</option>)}
           </select>
         </label>}
-        <div className="nc-tabs" role="group" aria-label={fa ? 'نمایش اعلان‌ها' : 'Notification view'}>
-          <button type="button" disabled={marking} className={filter === 'all' ? 'is-active' : ''} aria-pressed={filter === 'all'} onClick={() => selectFilter('all')}>{fa ? 'همه' : 'All'}</button>
-          <button type="button" disabled={marking} className={filter === 'unread' ? 'is-active' : ''} aria-pressed={filter === 'unread'} onClick={() => selectFilter('unread')}>{fa ? 'خوانده‌نشده' : 'Unread'}{!loading && visibleUnread > 0 && <span className="nc-count">{visibleUnread.toLocaleString(fa ? 'fa-IR' : 'en-US')}</span>}</button>
+        <div className="nc-tabs" role="group" aria-label={interfaceCopy.view}>
+          <button type="button" disabled={marking} className={filter === 'all' ? 'is-active' : ''} aria-pressed={filter === 'all'} onClick={() => selectFilter('all')}>{interfaceCopy.all}</button>
+          <button type="button" disabled={marking} className={filter === 'unread' ? 'is-active' : ''} aria-pressed={filter === 'unread'} onClick={() => selectFilter('unread')}>{interfaceCopy.unread}{!loading && visibleUnread > 0 && <span className="nc-count">{visibleUnread.toLocaleString(formatLocale)}</span>}</button>
         </div>
         <div className="nc-category">
-          <label htmlFor={categoryId}>{fa ? 'دستهٔ اعلان' : 'Notification category'}</label>
+          <label htmlFor={categoryId}>{interfaceCopy.category}</label>
           <select id={categoryId} value={category} disabled={marking} onChange={event => selectCategory(event.target.value)}>
-            <option value="">{fa ? 'همهٔ دسته‌ها' : 'All categories'}</option>
-            {inboxCategories.map(key => <option key={key} value={key}>{inboxCategoryLabels[key][fa ? 'fa' : 'en']}</option>)}
+            <option value="">{interfaceCopy.allCategories}</option>
+            {inboxCategories.map(key => <option key={key} value={key}>{interfaceCopy[key]}</option>)}
           </select>
         </div>
-        {!loading && visibleUnread > 0 && <button type="button" className="btn btn-ghost btn-sm nc-mark-all" disabled={marking} onClick={() => mark()}><Icon name="check" size={16} />{category ? (fa ? 'خواندن اعلان‌های این دسته' : 'Mark category read') : (fa ? 'خواندن همه' : 'Mark all read')}</button>}
+        {!loading && visibleUnread > 0 && <button type="button" className="btn btn-ghost btn-sm nc-mark-all" disabled={marking} onClick={() => mark()}><Icon name="check" size={16} />{category ? interfaceCopy.markCategory : interfaceCopy.markAll}</button>}
       </div>
 
-      {error && <div className="np-alert nc-error" role="alert"><span>{fa ? 'دریافت یا ثبت اعلان انجام نشد.' : 'Could not load or update notifications.'}</span><button className="btn btn-ghost btn-sm" onClick={() => load()}>{fa ? 'تلاش دوباره' : 'Retry'}</button></div>}
-      {loading && rows.length === 0 && <div className="np-loading" role="status" aria-label={fa ? 'در حال دریافت اعلان‌ها' : 'Loading notifications'}>{Array.from({ length: 4 }, (_, index) => <span key={index} />)}</div>}
-      {!loading && rows.length === 0 && !error && !cursor && <div className="nc-empty"><span className="nc-empty-icon"><Icon name={filter === 'unread' ? 'check' : 'bell'} size={26} /></span><strong>{filter === 'unread' ? (fa ? 'خوانده‌نشده‌ای وجود ندارد' : 'No unread notifications') : (fa ? 'اعلانی وجود ندارد' : 'No notifications')}</strong></div>}
+      {error && <div className="np-alert nc-error" role="alert"><span>{interfaceCopy.failed}</span><button className="btn btn-ghost btn-sm" onClick={() => load()}>{interfaceCopy.retry}</button></div>}
+      {loading && rows.length === 0 && <div className="np-loading" role="status" aria-label={interfaceCopy.loading}>{Array.from({ length: 4 }, (_, index) => <span key={index} />)}</div>}
+      {!loading && rows.length === 0 && !error && !cursor && <div className="nc-empty"><span className="nc-empty-icon"><Icon name={filter === 'unread' ? 'check' : 'bell'} size={26} /></span><strong>{filter === 'unread' ? interfaceCopy.noUnread : interfaceCopy.empty}</strong></div>}
 
       <div className="nc-list">{rows.map(row => {
         const cartCopy = isTranslationLocale(selectedLanguage) ? localizedCartReminder(row, selectedLanguage) : undefined
@@ -190,7 +194,7 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         <span className="nc-item-icon"><Icon name="bell" size={17} /></span>
         <div className="nc-item-copy">
           <div className="nc-item-title">
-            {!row.readAt && <span className="nc-unread-dot" role="img" aria-label={fa ? 'خوانده‌نشده' : 'Unread'} />}
+            {!row.readAt && <span className="nc-unread-dot" role="img" aria-label={interfaceCopy.unread} />}
             <Link href={destination(row.href)} onClick={() => { if (!row.readAt) void mark(row.id) }}>
               <bdi lang={translated?.lang ?? (englishTitle ? 'en' : 'fa')}>{translated?.title ?? englishTitle ?? row.titleFa}</bdi>
             </Link>
@@ -198,12 +202,12 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
           {body && <p dir="auto" lang={copyWithNote?.lang ?? fixedTitleCopy?.bodyLang ?? translated?.lang ?? (englishBody ? 'en' : 'fa')}>
             {body}{copyWithNote?.note && <> · <bdi dir="auto" lang="" className="nc-notice-note">{copyWithNote.note}</bdi></>}
           </p>}
-          <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(fa ? 'fa-IR' : 'en-US')}</time>
+          <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(formatLocale)}</time>
         </div>
-        {!row.readAt && <button type="button" className="btn btn-ghost btn-sm nc-mark-one" disabled={loading || marking} onClick={() => mark(row.id)}>{fa ? 'خواندم' : 'Mark read'}</button>}
+        {!row.readAt && <button type="button" className="btn btn-ghost btn-sm nc-mark-one" disabled={loading || marking} onClick={() => mark(row.id)}>{interfaceCopy.markOne}</button>}
         </article>
       })}</div>
-      {cursor && <button type="button" className="btn btn-ghost nc-more" disabled={loading || marking} onClick={() => load(cursor)}>{fa ? 'نمایش بیشتر' : 'Load more'}</button>}
+      {cursor && <button type="button" className="btn btn-ghost nc-more" disabled={loading || marking} onClick={() => load(cursor)}>{interfaceCopy.more}</button>}
     </section>
   </div>
 }

@@ -7,7 +7,9 @@ import s from '@/components/Growth.module.css'
 import { EditionCoverageError, readCoveragePage, type CoverageScope } from './edition-coverage-reader'
 import type { NotificationCoverageModule } from '@/modules/notifications/domain/translation-coverage'
 
-type Counts = { total: number; live: Partial<Record<TranslationLocale, number>>; modules?: NotificationCoverageModule[] }
+type PendingTranslations = { missing: number; unpublished: number; stale: number }
+type Counts = { total: number; live: Partial<Record<TranslationLocale, number>>;
+  pending?: Partial<Record<TranslationLocale, PendingTranslations>>; modules?: NotificationCoverageModule[] }
 export type ModuleCoverageGroup = { id: string; label: string; unit?: 'text' | 'notice'; detail?: string } & (
   { scopes: CoverageScope[]; snapshot?: never } | { snapshot: Counts; scopes?: never }
 )
@@ -73,9 +75,18 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
             setError('زبان‌های انتشار تغییر کرده‌اند. صفحه را دوباره بارگذاری کنید.')
             return
           }
-          const current: Counts = { total: result.current.total + page.total, live: { ...result.current.live },
+          const current = { total: result.current.total + page.total, live: { ...result.current.live },
+            pending: { ...result.current.pending },
             ...(page.modules && { modules: appendNotificationModules(result.current.modules, page.modules) }) }
-          for (const { code, live } of page.counts) current.live[code] = (current.live[code] ?? 0) + live
+          for (const { code, live, missing, unpublished, stale } of page.counts) {
+            current.live[code] = (current.live[code] ?? 0) + live
+            const previous = current.pending[code]
+            current.pending[code] = {
+              missing: (previous?.missing ?? 0) + missing,
+              unpublished: (previous?.unpublished ?? 0) + unpublished,
+              stale: (previous?.stale ?? 0) + (stale ?? 0),
+            }
+          }
           if (page.nextAfter !== null) result = { ...result, current, after: page.nextAfter, until: page.until }
           else if (result.source + 1 < scopes.length) result = { ...result, current, source: result.source + 1, after: 0, until: undefined }
           else result = finishGroup(current)
@@ -115,12 +126,16 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
       {groups.map(({ id, label, unit, snapshot, detail }, index) => {
         const entry = snapshot ?? report.finished[index]
         const live = typeof entry === 'object' ? entry.live[locale] ?? 0 : 0
+        const remaining = typeof entry === 'object' ? entry.pending?.[locale] : undefined
         return <li className={s.row} key={id}>
           <div>
             <strong>{label}</strong>
             {!entry ? <small>در انتظار بررسی</small> : entry === 'unavailable' ? <small>در دسترس نیست</small> :
               entry.total === 0 ? <small>{unit === 'notice' ? 'اعلان قابل بررسی ندارد' : unit === 'text' ? 'متن قابل بررسی ندارد' : 'محتوای عمومی ندارد'}</small> : <>
-                <small>{formatNumber.format(live)} از {formatNumber.format(entry.total)} {unit === 'notice' ? 'اعلان با نسخهٔ مستقل' : snapshot ? 'متن مستقل' : unit === 'text' ? 'متن با ترجمهٔ به‌روز' : 'مورد'}</small>
+                <small>{formatNumber.format(live)} از {formatNumber.format(entry.total)} {unit === 'notice' ? 'اعلان با نسخهٔ مستقل' : snapshot ? 'متن مستقل' : unit === 'text' ? 'متن با ترجمهٔ به‌روز' : 'محتوای با ترجمهٔ به‌روز'}</small>
+                {remaining && unit !== 'notice' && live < entry.total && <small>
+                  {formatNumber.format(remaining.missing)} فاقد ترجمه · {formatNumber.format(remaining.unpublished)} بدون انتشار معتبر · {formatNumber.format(remaining.stale)} انتشار قدیمی
+                </small>}
                 <progress value={live} max={entry.total} aria-label={label + ' · ' + languageName(locale)} />
               </>}
             {detail && <small>{detail}</small>}

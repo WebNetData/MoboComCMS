@@ -56,6 +56,7 @@ import { quoteStoreExpress, reserveStoreExpress, startStoreExpressClock } from '
 import { configuredStoreDeposit, eligibleStoreDepositGateway, recordStoreDeposit } from '@/modules/store/server/deposit-plan'
 import { storeDepositPresentation } from '@/modules/store/domain/deposit-plan'
 import { paymentResultTarget } from '@/modules/billing/domain/payment-result'
+import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 
 export interface CheckoutCommand {
   /** Store-owned reviewed proposal; discount/lines remain server-resolved. */
@@ -117,7 +118,7 @@ export interface CheckoutCommand {
   channel?: 'web' | 'telegram'
   checkoutDevice?: StoreCheckoutDevice | null
   checkoutCampaign?: string | null
-  checkoutResultLocale?: 'en'
+  checkoutResultLocale?: TranslationLocale
   surface?: 'dashboard' | 'cloud'
 }
 
@@ -210,7 +211,7 @@ async function runCheckout(command: CheckoutCommand, preview: boolean, previewGu
   if ((hostingProductId || hostingRenewServiceId || hostingAddon || domainOrder || domainRenew) && !await isModuleEnabled('hosting')) return fail(403, 'HOSTING_DISABLED', 'فروش میزبانی و سرور در حال حاضر فعال نیست')
   if (membershipPlanId && !await isModuleEnabled('membership')) return fail(403, 'MEMBERSHIP_DISABLED', 'اشتراک ویژه در حال حاضر فعال نیست')
   const checkoutResultLocale = (productId || membershipPlanId) && command.channel === 'web' && !command.surface
-    && command.checkoutResultLocale === 'en' ? 'en' : undefined
+    && isTranslationLocale(command.checkoutResultLocale) ? command.checkoutResultLocale : undefined
   // VIP status decides member-only items, member prices and member-only codes.
   const member = await isMember(command.userId)
   // Members-only plans and products are open to everybody while the VIP module is off; member prices are not.

@@ -35,17 +35,25 @@ export async function prepareBackgroundCatalogDraft(
     return { actor, source }
   }
   const saved = await withCatalogDraftClaim(key, async ownsClaim => {
+    const stillOwns = async (reader: Prisma.TransactionClient = db) =>
+      await ownsClaim(reader) && (!ownsLease || await ownsLease(reader))
     const before = await readScope()
-    if (!before) return false
+    if (!before || !await stillOwns()) return false
     let copy
-    try { copy = await generateCatalogCopy(before.source, locale, AbortSignal.timeout(90_000)) }
-    catch { throw new TranslationError('سرویس رایگان برای ترجمهٔ کاتالوگ آماده نیست.', 503) }
+    try {
+      copy = await generateCatalogCopy(before.source, locale, AbortSignal.timeout(90_000), async () => {
+        if (!await stillOwns() || !await readScope()) throw new TranslationError('مجوز یا محتوای مرجع تغییر کرده است.', 409)
+      })
+    } catch (error) {
+      if (error instanceof TranslationError && error.status === 409) return false
+      throw new TranslationError('سرویس رایگان برای ترجمهٔ کاتالوگ آماده نیست.', 503)
+    }
     if (!copy) throw new TranslationError('پاسخ سرویس ترجمهٔ کاتالوگ معتبر نیست.', 502)
 
     try {
       return await db.$transaction(async tx => {
         const fresh = await readScope(tx)
-        if (!fresh || !await ownsClaim(tx) || (ownsLease && !await ownsLease(tx))) return false
+        if (!fresh || !await stillOwns(tx)) return false
         const draft = { title: copy.title, summary: copy.summary, body: copy.body ?? '' }
         const inserted = await tx.catalogEdition.createMany({
           data: [{

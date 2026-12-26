@@ -15,6 +15,9 @@ import { unitPrice } from '@/modules/store/server/pricing'
 import { publicProductOffer } from '@/modules/store/server/public-offer'
 import { getReturnSettings } from '@/modules/store/server/returns'
 import { lineLimit } from '@/modules/store/domain/store'
+import { guestCartCopy } from '@/modules/store/domain/guest-cart-copy'
+import { productBuyboxActionCopy } from '@/modules/store/domain/product-buybox-action-copy'
+import { productBuyboxDetailCopy } from '@/modules/store/domain/product-buybox-detail-copy'
 import { destinationPauseNotice, orderPauseMessage } from '@/modules/store/server/order-acceptance'
 import { serviceCapacity } from '@/modules/store/server/expert-operations'
 import { ItemActionBar } from '@/components/engage/Engagement'
@@ -58,6 +61,7 @@ import { catalogItemAlternates } from '@/modules/site/server/catalog-alternates'
 import PurchasePromise from '@/components/store/PurchasePromise'
 import { preorderIssue, readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { independentAccountsAllowed } from '@/modules/store/domain/account-lines'
+import { activePaymentResultLocale } from '@/modules/billing/server/payment-result-languages'
 
 
 async function loadProduct(slug: string, preview = false) {
@@ -100,15 +104,19 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   })
 }
 
-export default async function ProductPage({ params: paramsPromise, preview, surface = 'public', selectedVariantId }: { params: Promise<{ slug: string }>; preview?: BuilderPreview; surface?: CheckoutSurface; selectedVariantId?: number }) {
+export default async function ProductPage({ params: paramsPromise, preview, surface = 'public', selectedVariantId, checkoutLocaleParam }: { params: Promise<{ slug: string }>; preview?: BuilderPreview; surface?: CheckoutSurface; selectedVariantId?: number; checkoutLocaleParam?: unknown }) {
   const params = await contentRouteParams(paramsPromise)
   if (!isPreview(preview) && await isStoreEnabled()) {
     const canonical = await resolveCanonicalAliasSlug('product', params.slug)
     if (canonical) redirect(canonical)
   }
-  const [locale, theme, requestHeaders] = await Promise.all([getServerLocale(), getServerTheme(), headers()])
+  const [locale, theme, requestHeaders, checkoutLocale] = await Promise.all([
+    getServerLocale(), getServerTheme(), headers(),
+    surface === 'public' && !isPreview(preview) ? activePaymentResultLocale(checkoutLocaleParam) : undefined,
+  ])
   const t = dict(locale)
   const isFa = locale === 'fa'
+  const { increaseQuantity, decreaseQuantity, continueCheckout } = guestCartCopy(checkoutLocale ?? 'fa')
 
   const product = await loadProduct(params.slug, isPreview(preview))
   if (!product || (!isPreview(preview) && (product.active !== true || product.approval !== 'APPROVED' || !await opensAudience(product.audienceGroups, 'product')))) notFound()
@@ -230,6 +238,11 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
         deliveryTemplate: parseJson(product.deliveryTemplate, { rows: [], notices: [] }),
       }} isFa={isFa} />
       <BuyBox surface={surface} independentAccounts={storeSettings.independentAccountsEnabled && independentAccountsAllowed(product)}
+        checkoutLocale={checkoutLocale}
+        actionCopy={productBuyboxActionCopy(checkoutLocale)}
+        detailCopy={productBuyboxDetailCopy(checkoutLocale)}
+        quantityCopy={{ increaseQuantity, decreaseQuantity }}
+        continueToCart={checkoutLocale && checkoutLocale !== 'fa' ? continueCheckout : 'مشاهدهٔ سبد خرید و ادامه'}
         serviceCapacity={capacity}
         preorder={purchaseInfo.preorder}
         seller={seller ? { name: seller.shopName, label: seller.performance.label, href: `/shop/${seller.slug}` } : null}

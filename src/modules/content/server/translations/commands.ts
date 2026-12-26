@@ -10,7 +10,7 @@ import type { NextRequest } from 'next/server'
 import { normalizePersian } from '@/shared/text/persian'
 import { publicationBodyText } from './search-text'
 import { translationSlug, type TranslationKind, type TranslationLocale } from '../../domain/publication-locales'
-import { generationSourceDigest, readTranslationSource, sourceDigest, translationBaselineStamp, translationOwnerEnabled, translationSourceIsPublic } from './source'
+import { generationSourceDigest, readTranslationSource, reviewedSourceDigest, translationBaselineStamp, translationOwnerEnabled, translationSourceIsPublic } from './source'
 import { backgroundTranslationActor, backgroundTranslationLocales } from './background-authority'
 import { readTranslationBaseline, serializeTranslationBaseline, translationSourceState, type TranslationBaseline, type TranslationSourceState } from './translation-baseline'
 import { translationText, type TranslationSection } from '../../domain/translation-text'
@@ -31,7 +31,7 @@ export const readTranslation = (target: TranslationTarget, reader: Prisma.Transa
   reader.contentTranslation.findFirst({ where: ownerWhere(target) })
 
 export function translationInfo(row: ContentTranslation, source: NonNullable<Awaited<ReturnType<typeof readTranslationSource>>>) {
-  const sourceVersion = sourceDigest(source)
+  const sourceVersion = reviewedSourceDigest(source)
   const baseline = source.editorFormat === 'blocks-v1' ? readTranslationBaseline(row.translationBaseline) : null
   return {
     id: row.id, slug: row.slug, title: row.title, summary: row.summary,
@@ -158,7 +158,7 @@ async function writeTranslationWithAuthority(writer: TranslationWriter, target: 
         const document = JSON.stringify(checked.document)
         if (command.action === 'document') patch.document = document
         else {
-          const reviewedSource = sourceDigest(source)
+          const reviewedSource = reviewedSourceDigest(source)
           if (command.sourceVersion !== reviewedSource) throw changed()
           if (!await translationSourceIsPublic(source, tx)) throw new TranslationError('محتوای مرجع باید عمومی و منتشرشده باشد.', 409)
           if (!translationSlug(current.slug) || !current.title || !current.summary || !checked.document.blocks.length || !html.trim()) {

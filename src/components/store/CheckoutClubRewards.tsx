@@ -3,14 +3,15 @@
 import { useId, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import type { StoreCheckoutLocale } from '@/modules/checkout/domain/language'
+import { checkoutCopyLanguage, checkoutText, type CheckoutCopy } from '@/modules/checkout/domain/checkout-copy'
 
 type Scope = 'STORE' | 'MEMBERSHIP'
 type Prize = { id: string; name: string; toman: number; points: number; days: number; reward: Scope }
 type Coupon = { code: string; name: string; toman: number }
 type Rewards = { memberId: number; balance: number; coupons: Coupon[]; prizes: Prize[] }
 
-export default function CheckoutClubRewards({ scope, subtotal, locale, disabled, onCode }: {
-  scope: Scope; subtotal: number; locale: StoreCheckoutLocale; disabled: boolean; onCode: (code: string) => void
+export default function CheckoutClubRewards({ scope, subtotal, locale, disabled, onCode, copy }: {
+  scope: Scope; subtotal: number; locale: StoreCheckoutLocale; disabled: boolean; onCode: (code: string) => void; copy?: CheckoutCopy
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -20,8 +21,9 @@ export default function CheckoutClubRewards({ scope, subtotal, locale, disabled,
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const english = locale === 'en'
-  const L = (fa: string, en: string) => english ? en : fa
-  const format = (value: number) => value.toLocaleString(english ? 'en-US' : 'fa-IR')
+  const L = checkoutText(locale, copy)
+  const { numbers } = checkoutCopyLanguage(locale, copy)
+  const format = (value: number) => value.toLocaleString(numbers)
   const applicable = (item: { toman: number }) => item.toman <= subtotal
   const coupons = rewards?.coupons.filter(applicable) || []
   const prizes = rewards?.prizes.filter(applicable) || []

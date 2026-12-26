@@ -11,6 +11,8 @@ import { toPublicPath } from '@/platform/routing/aliases'
 import { languageTag } from '@/i18n/language-direction'
 import { translatedPageJsonLd } from '@/shared/seo/json-ld'
 import JsonLd from '@/components/site/JsonLd'
+import { storeCheckoutLanguagePath } from '@/modules/checkout/domain/language'
+import { openProductInStore } from '@/modules/store/domain/product-edition-copy'
 
 type Props={params:Promise<{type:string;id:string}>}
 const context={route:'page'} as const
@@ -25,7 +27,7 @@ async function read({params}:Props){
   const profile = await catalogProfileRoutes(type, Number(id))
   const alternate = profile?.links[entry.locale]
   if (alternate && alternate !== entry.path) redirect(alternate)
-  return { ...entry, ...profile }
+  return { ...entry, ...profile, itemType: type }
 }
 
 export async function generateMetadata(props:Props){
@@ -52,7 +54,9 @@ export default async function CatalogPage(props:Props){
         <p>{entry.summary}</p>
         {entry.bodyHtml ? <div dangerouslySetInnerHTML={{ __html: entry.bodyHtml }} /> :
           entry.body && <div style={{whiteSpace:'pre-line'}}>{entry.body}</div>}
-        <p><a lang="fa" dir="rtl" hrefLang="fa" href={sourcePath}>مشاهدهٔ نسخهٔ اصلی در موبوکام</a></p>
+        <p>{entry.itemType === 'product'
+          ? <a href={toPublicPath(storeCheckoutLanguagePath(entry.defaultPath, entry.locale))}>{openProductInStore[entry.locale]}</a>
+          : <a lang="fa" dir="rtl" hrefLang="fa" href={sourcePath}>مشاهدهٔ نسخهٔ اصلی در موبوکام</a>}</p>
       </article>
     </main>
     <ThemeFooter context={context} locale="en"/>

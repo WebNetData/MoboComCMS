@@ -621,6 +621,77 @@ test('the member dashboard: one quiet system, and a menu entry is current only a
   assert.match(css, /\.member-shell \.app-main \.dt-balance \{[^}]*background: var\(--card\); color: var\(--text\);/)
 })
 
+test('public cart continuation preserves the requested language without changing payment and product routes', () => {
+  const { storeCartLocale, storeCheckoutLocale, storeCheckoutLanguagePath } = load('src/modules/checkout/domain/language')
+  const { guestCartCopy } = load('src/modules/store/domain/guest-cart-copy')
+  const { guestCartDictionaryCoverage, sharedCartDictionaryCoverage } = load('src/i18n/dictionary-coverage')
+  const { sharedCartPageCopy } = load('src/modules/store/domain/shared-cart-page-copy')
+  const { translatedLocales } = load('src/i18n/publication-languages')
+  const coverage = guestCartDictionaryCoverage(translatedLocales)
+  const sharedCoverage = sharedCartDictionaryCoverage(translatedLocales)
+  const values = copy => {
+    const { share, ...cart } = copy
+    return { ...cart, ...Object.fromEntries(Object.entries(share).map(([field, value]) => ['share.' + field, value])) }
+  }
+  const source = values(guestCartCopy('fa'))
+  const sharedSource = sharedCartPageCopy('fa')
+  const sharePath = '/shared-cart/' + 'a'.repeat(48)
+  const placeholders = value => (value.match(/\{[a-z]+\}/g) || []).sort()
+  assert.equal(coverage.total, 54)
+  assert.equal(sharedCoverage.total, 14)
+  for (const locale of translatedLocales) {
+    const copy = guestCartCopy(locale)
+    assert.equal(coverage.live[locale], coverage.total)
+    assert.equal(sharedCoverage.live[locale], sharedCoverage.total)
+    const translated = values(copy)
+    assert.deepEqual(Object.keys(translated).sort(), Object.keys(source).sort(), locale)
+    for (const [field, value] of Object.entries(source)) {
+      assert.ok(translated[field].trim(), locale + ' ' + field)
+      assert.deepEqual(placeholders(translated[field]), placeholders(value), locale + ' ' + field)
+    }
+    assert.equal(storeCartLocale(locale), locale)
+    assert.equal(storeCheckoutLocale(locale), locale === 'en' ? 'en' : 'fa', 'checkout payment language')
+    assert.equal(storeCheckoutLanguagePath('/checkout/cart', locale), '/checkout/cart?locale=' + locale)
+    assert.equal(storeCheckoutLanguagePath('/cart?campaign=sample#cart', locale), '/cart?campaign=sample&locale=' + locale + '#cart')
+    assert.equal(storeCheckoutLanguagePath('/cart?locale=en', locale), '/cart?locale=en')
+    assert.equal(storeCheckoutLanguagePath('/checkout/product/sample?variant=42', locale), '/checkout/product/sample?variant=42&locale=' + locale)
+    assert.equal(storeCheckoutLanguagePath('/products/sample?variant=42', locale), '/products/sample?variant=42&locale=' + locale)
+    assert.equal(storeCheckoutLanguagePath('/products/%2Foutside', locale), '/products/%2Foutside')
+    assert.equal(storeCheckoutLanguagePath('/api/cart', locale), '/api/cart')
+    assert.equal(storeCheckoutLanguagePath(sharePath, locale), sharePath + '?locale=' + locale)
+    assert.equal(storeCheckoutLanguagePath('/shared-cart/not-a-token', locale), '/shared-cart/not-a-token')
+    const shared = sharedCartPageCopy(locale)
+    assert.deepEqual(Object.keys(shared).sort(), Object.keys(sharedSource).sort(), locale)
+    for (const [field, value] of Object.entries(sharedSource)) {
+      assert.ok(shared[field].trim(), locale + ' ' + field)
+      assert.deepEqual(placeholders(shared[field]), placeholders(value), locale + ' ' + field)
+    }
+  }
+  assert.equal(storeCartLocale(['ar', 'fa']), 'fa')
+  assert.equal(storeCheckoutLanguagePath('/checkout/product/sample', 'en'), '/checkout/product/sample?locale=en')
+})
+
+test('checkout catalogs cover the same UI phrases and preserve interpolation in each publication language', async () => {
+  const { translatedLocales } = load('src/i18n/publication-languages')
+  const { checkoutCopy, checkoutDictionaryCoverage } = require('./connected-source-loader.cjs')()('src/modules/checkout/server/checkout-copy.ts')
+  const { labels: reference } = await checkoutCopy('ar')
+  const keys = Object.keys(reference).sort()
+  const placeholders = value => (value.match(/\{[a-z]+\}/g) || []).sort()
+  assert.equal(keys.length, 226)
+  for (const locale of translatedLocales.filter(locale => locale !== 'en')) {
+    const copy = await checkoutCopy(locale)
+    assert.equal(copy.language, locale)
+    assert.deepEqual(Object.keys(copy.labels).sort(), keys, locale)
+    for (const [field, value] of Object.entries(reference)) {
+      assert.ok(copy.labels[field].trim(), locale + ' ' + field)
+      assert.deepEqual(placeholders(copy.labels[field]), placeholders(value), locale + ' ' + field)
+    }
+  }
+  const coverage = await checkoutDictionaryCoverage(translatedLocales)
+  assert.equal(Object.keys(coverage.live).length, translatedLocales.length)
+  assert.ok(Object.values(coverage.live).every(covered => covered === keys.length))
+})
+
 test('menu coverage compares all publication languages against the same saved text fields', async () => {
   const { menuCoveragePage, menuTranslationScopes, menuTranslationCandidates, applyMenuTranslations } = load('src/modules/navigation/domain/menu-translation')
   const { translatedLocales } = load('src/i18n/publication-languages')

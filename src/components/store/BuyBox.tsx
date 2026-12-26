@@ -1,6 +1,11 @@
 'use client'
 
 import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'
+import { storeCheckoutLanguagePath } from '@/modules/checkout/domain/language'
+import { paymentResultTarget, type PaymentResultLocale } from '@/modules/billing/domain/payment-result'
+import type { ProductBuyboxActionCopy } from '@/modules/store/domain/product-buybox-action-copy'
+import type { ProductBuyboxDetailCopy } from '@/modules/store/domain/product-buybox-detail-copy'
+import type { GuestCartCopy } from '@/modules/store/domain/guest-cart-copy'
 
 
 import Link from '@/components/AppLink'
@@ -33,6 +38,11 @@ export type BuyVariant = { id: number; name: string; attributes: Record<string, 
 export const VARIANT_IMAGE_EVENT = 'store:variant-image'
 export type BuyBoxProps = {
   surface?: CheckoutSurface
+  checkoutLocale?: PaymentResultLocale
+  actionCopy: ProductBuyboxActionCopy
+  detailCopy: ProductBuyboxDetailCopy
+  quantityCopy: Pick<GuestCartCopy, 'increaseQuantity' | 'decreaseQuantity'>
+  continueToCart: string
   /** Marketplace seller of this product; the site itself when absent. */
   seller?: { name: string; label: string; href: string } | null
   productId: number
@@ -88,9 +98,10 @@ function accountResultUnknown(result: CartResult, attempt: AccountAttempt) {
   return result.status === 0 || result.status >= 500 || (result.status >= 200 && result.status < 300) || [408, 425, 429].includes(result.status)
 }
 
-function Amount({ value, currency, className }: { value: number; currency: string; className?: string }) {
-  const unit = iranianUnit(currency, 'fa-IR')
-  return <span className={`sx-money ${className || ''}`}><b className="num">{unit ? Math.round(value).toLocaleString('fa-IR') : new Intl.NumberFormat('fa-IR', { style: 'currency', currency }).format(value)}</b>{unit && <small>{unit}</small>}</span>
+function Amount({ value, currency, className, language = 'fa-IR' }: { value: number; currency: string; className?: string; language?: string }) {
+  const localUnit = iranianUnit(currency, language)
+  const unit = localUnit && !language.startsWith('fa') ? currency === 'IRR' ? 'IRR' : 'IRT' : localUnit
+  return <span className={`sx-money ${className || ''}`}><b className="num">{unit ? Math.round(value).toLocaleString(language) : new Intl.NumberFormat(language, { style: 'currency', currency }).format(value)}</b>{unit && <small>{unit}</small>}</span>
 }
 
 /** "Let me know when it's back" for an out-of-stock product or variant. */
@@ -136,6 +147,9 @@ export default function BuyBox(props: BuyBoxProps) {
 
 function ProductBuyBox(props: BuyBoxProps) {
   const site = useSite()
+  const { actionCopy, checkoutLocale, detailCopy, quantityCopy } = props
+  const displayLocale = !checkoutLocale || checkoutLocale === 'fa' ? 'fa-IR' : checkoutLocale
+  const localNumber = (value: number) => value.toLocaleString(displayLocale)
   const router = useRouter()
   const { status } = useSession()
   const [variantId, setVariantId] = useState<number | null>(() => props.initialVariantId ?? (props.variants.find(variant => variant.limit > 0 && !variant.salePauseNotice) || props.variants.find(variant => variant.limit > 0) || props.variants[0])?.id ?? null)
@@ -279,15 +293,20 @@ function ProductBuyBox(props: BuyBoxProps) {
 
   async function buyNow() {
     if (accountLocked || accountWriting.current || salePause) return
-    if (status !== 'authenticated') { router.push(`/login?next=${encodeURIComponent(`/products/${props.slug}`)}`); return }
+    const checkoutLocale = surface === 'public' ? props.checkoutLocale : undefined
+    const nativeProduct = `/products/${encodeURIComponent(props.slug)}${variant ? `?variant=${variant.id}` : ''}`
+    const productPath = storeCheckoutLanguagePath(nativeProduct, checkoutLocale ?? 'fa')
+    if (status !== 'authenticated') { router.push(`/login?next=${encodeURIComponent(productPath)}`); return }
     setBusy('buy'); setError(null)
     try {
       const gateways = await fetchCheckoutGateways(props.currency)
       const gateway = gateways.find((row) => row.isDefault) || gateways[0]
-      const result = await startCheckout({ surface: surface === 'dashboard' ? 'dashboard' : undefined, productId: props.productId, variantId: variant?.id, gatewayRef: gateway?.ref, expectedQuote: { amountMinor: toMinor(String(price), props.currency).toString(), currency: props.currency } })
+      const result = await startCheckout({ surface: surface === 'dashboard' ? 'dashboard' : undefined, productId: props.productId, variantId: variant?.id, gatewayRef: gateway?.ref, expectedQuote: { amountMinor: toMinor(String(price), props.currency).toString(), currency: props.currency } }, checkoutLocale)
       if (result.ok) {
         if (surface === 'dashboard') { const destination = checkoutDestination(result, surface); if (destination) window.location.assign(destination) }
-        else if (result.paid || result.invoiceUrl) router.push(`/payment/result?invoice=${result.invoiceNumber}`)
+        else if (result.paid || result.invoiceUrl) router.push(paymentResultTarget({
+          invoice: result.invoiceNumber, order: result.orderId, locale: checkoutLocale,
+        }).href)
         else if (result.paymentUrl) window.location.href = result.paymentUrl
         return
       }
@@ -297,12 +316,12 @@ function ProductBuyBox(props: BuyBoxProps) {
     } finally { setBusy('') }
   }
 
-  const quantityPicker = limit > 1 && !open && <div className="sx-count-row" role="group" aria-label="تعداد">
-    <span>تعداد</span>
+  const quantityPicker = limit > 1 && !open && <div className="sx-count-row" role="group" lang={checkoutLocale} aria-label={detailCopy.qty}>
+    <span>{detailCopy.qty}</span>
     <div className="sx-qty">
-    <button type="button" onClick={() => setQuantity((q) => Math.min(limit, q + 1))} disabled={accountLocked || quantity >= limit} aria-label="افزایش تعداد"><StoreIcon name="plus" size={16} /></button>
-    <output className="num" aria-live="polite">{fa(quantity)}</output>
-    <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={accountLocked || quantity <= 1} aria-label="کاهش تعداد"><StoreIcon name="minus" size={16} /></button>
+    <button type="button" onClick={() => setQuantity((q) => Math.min(limit, q + 1))} disabled={accountLocked || quantity >= limit} aria-label={quantityCopy.increaseQuantity}><StoreIcon name="plus" size={16} /></button>
+    <output className="num" aria-live="polite">{localNumber(quantity)}</output>
+    <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={accountLocked || quantity <= 1} aria-label={quantityCopy.decreaseQuantity}><StoreIcon name="minus" size={16} /></button>
     </div>
   </div>
 
@@ -310,12 +329,13 @@ function ProductBuyBox(props: BuyBoxProps) {
     {axes.map((axis) => {
       const current = variant?.attributes[axis.key] || ''
       return <fieldset key={axis.key} className="sx-axis" disabled={accountLocked}>
-        <legend>{axis.label}: <b>{current || 'انتخاب کنید'}</b></legend>
+        <legend>{axis.label}: <b>{current || <bdi lang={checkoutLocale}>{detailCopy.select}</bdi>}</b></legend>
         <div className={axis.color ? 'sx-swatches' : 'sx-options'}>
           {axis.values.map((value) => {
             const { inStock, changesOtherOptions } = variantOption(props.variants, variant, axis.key, value)
             const color = axis.color ? swatch(value) : ''
-            const label = `${axis.label}: ${value}${!inStock ? '، ناموجود برای انتخاب فعلی' : changesOtherOptions ? '، گزینه‌های دیگر تغییر می‌کنند' : ''}`
+            const suffix = !inStock ? detailCopy.unavailableForSelection : changesOtherOptions ? detailCopy.changesOtherOptions : ''
+            const label = `${axis.label}: ${value}${suffix ? (displayLocale === 'fa-IR' ? '، ' : ' · ') + suffix : ''}`
             return <button key={value} type="button" aria-label={label} aria-pressed={current === value} className={`${axis.color ? 'sx-swatch' : 'sx-option'}${current === value ? ' is-selected' : ''}${inStock ? '' : ' is-out'}`} onClick={() => pick(axis.key, value)} title={label}>
               {axis.color ? <><span style={{ background: color || 'var(--sx-subtle)' }} />{!color && value}<span className="sx-sr">{value}</span></> : value}
             </button>
@@ -324,7 +344,7 @@ function ProductBuyBox(props: BuyBoxProps) {
       </fieldset>
     })}
     {!axes.length && props.variants.length > 0 && <fieldset className="sx-axis" disabled={accountLocked}>
-      <legend>نوع کالا: <b>{variant?.name || 'انتخاب کنید'}</b></legend>
+      <legend><bdi lang={checkoutLocale}>{detailCopy.variant}</bdi>: <b>{variant?.name || <bdi lang={checkoutLocale}>{detailCopy.select}</bdi>}</b></legend>
       <div className="sx-options">{props.variants.map((row) => <button key={row.id} type="button" aria-pressed={row.id === variantId} className={`sx-option${row.id === variantId ? ' is-selected' : ''}${row.limit > 0 ? '' : ' is-out'}`} onClick={() => chooseVariant(row.id)}>{row.name}{row.salePauseNotice ? ' · فروش متوقف' : ''}</button>)}</div>
     </fieldset>}
 
@@ -332,11 +352,11 @@ function ProductBuyBox(props: BuyBoxProps) {
       {props.orderPauseNotice && <p className="sx-buy-msg" role="status">{props.orderPauseNotice}</p>}
       {salePause && <p className="sx-unavailable is-box" role="status"><strong>فروش این گزینه موقتاً متوقف است</strong><br />{salePause}</p>}
       <ul className="sx-buy-facts">
-        <li><StoreIcon name="store" size={18} /><span>{props.seller ? <Link href={props.seller.href}><b>{props.seller.name}</b></Link> : <b>فروشگاه {site.brand}</b>}<small>{props.seller ? props.seller.label : 'فروشندهٔ رسمی'}</small></span></li>
+        <li><StoreIcon name="store" size={18} /><span>{props.seller ? <Link href={props.seller.href}><b>{props.seller.name}</b></Link> : <b>فروشگاه {site.brand}</b>}<small>{props.seller ? props.seller.label : <bdi lang={checkoutLocale}>{detailCopy.officialSeller}</bdi>}</small></span></li>
         {props.warranty && <li><StoreIcon name="shield" size={18} /><span>{props.warranty}</span></li>}
-        <li>{props.kind === 'PHYSICAL' ? <StoreIcon name="truck" size={18} /> : <StoreIcon name="bolt" size={18} />}<span>{props.kind === 'PHYSICAL' ? props.shipping : props.instant ? 'تحویل آنی پس از پرداخت در حساب کاربری' : 'تحویل دیجیتال در حساب کاربری پس از تأیید سفارش'}</span></li>
+        <li>{props.kind === 'PHYSICAL' ? <StoreIcon name="truck" size={18} /> : <StoreIcon name="bolt" size={18} />}<span>{props.kind === 'PHYSICAL' ? props.shipping : <bdi lang={checkoutLocale}>{props.instant ? detailCopy.instantDelivery : detailCopy.manualDigitalDelivery}</bdi>}</span></li>
       </ul>
-      {props.kind === 'PHYSICAL' && <p aria-live="polite">{salePause || props.orderPauseNotice ? 'فعلاً قابل سفارش نیست' : available ? props.preorder ? 'قابل پیش‌سفارش' : 'موجود و قابل سفارش' : 'ناموجود'}</p>}
+      {props.kind === 'PHYSICAL' && <p aria-live="polite" lang={checkoutLocale}>{salePause || props.orderPauseNotice ? detailCopy.cannotOrder : available ? props.preorder ? detailCopy.canPreorder : detailCopy.available : checkoutLocale && checkoutLocale !== 'fa' ? actionCopy.unavailable : 'ناموجود'}</p>}
       {props.deliveryEstimate && available && !salePause && !props.orderPauseNotice && <ProductDeliveryEstimate key={variantId ?? 'base'} productId={props.productId} variantId={variantId} />}
 
       {available && open && !salePause && <div className="sx-open">
@@ -360,9 +380,9 @@ function ProductBuyBox(props: BuyBoxProps) {
       </div>}
 
       {available && !open && <div className="sx-buy-price">
-        <span className="sx-price-caption">{limit > 1 ? 'قیمت واحد' : 'قیمت محصول'}</span>
+        <span className="sx-price-caption" lang={checkoutLocale}>{limit > 1 ? detailCopy.unitPrice : detailCopy.productPrice}</span>
         {discount > 0 && <div className="sx-price-was"><s className="num">{Math.round(listPrice).toLocaleString('fa-IR')}</s><span className="sx-off">{fa(discount)}٪</span></div>}
-        {props.fileAccess?.reason === 'free' ? <strong>رایگان برای حساب شما</strong> : <Amount value={price} currency={props.currency} className="is-large" />}
+        {props.fileAccess?.reason === 'free' ? <strong>رایگان برای حساب شما</strong> : <Amount value={price} currency={props.currency} className="is-large" language={displayLocale} />}
         {props.vipFree && !props.vip.member && <div className="sx-buy-vip">دریافت رایگان با عضویت VIP <Link href="/vip">مشاهدهٔ عضویت</Link></div>}
         {props.saleEndsAt && discount > 0 && <div className="sx-buy-timer"><StoreIcon name="clock" size={15} />پایان پیشنهاد <Countdown until={props.saleEndsAt} /></div>}
         {vipPrice > 0 && <div className="sx-buy-vip">{props.vip.member ? <>قیمت شما با عضویت VIP: <Amount value={vipPrice} currency={props.currency} /></> : <>قیمت اعضای VIP: <Amount value={vipPrice} currency={props.currency} /> <Link href="/vip">عضو شوید</Link></>}</div>}
@@ -373,8 +393,8 @@ function ProductBuyBox(props: BuyBoxProps) {
 
       {props.preorder && <PreorderNotice terms={props.preorder} />}
       {props.serviceCapacity && available && !salePause && !membersOnly && <ServiceCapacityNotice state={props.serviceCapacity} />}
-      {available && stockLeft >= 0 && stockLeft <= Math.max(props.lowStockAt, 3) && <p className="sx-low is-box">{props.preorder ? `ظرفیت پیش‌سفارش ${fa(stockLeft)} عدد` : `تنها ${fa(stockLeft)} عدد در انبار باقی مانده`}</p>}
-      {!available && <p className="sx-unavailable is-box">{props.variants.length && !variant ? 'یکی از گزینه‌ها را انتخاب کنید' : 'این کالا فعلاً موجود نیست'}</p>}
+      {available && stockLeft >= 0 && stockLeft <= Math.max(props.lowStockAt, 3) && <p className="sx-low is-box" lang={checkoutLocale} dir="auto">{(props.preorder ? detailCopy.preorderLow : detailCopy.stockLow).replace('{count}', localNumber(stockLeft))}</p>}
+      {!available && <p className="sx-unavailable is-box"><bdi lang={checkoutLocale}>{props.variants.length && !variant ? detailCopy.selectOption : actionCopy.unavailable}</bdi></p>}
       {!available && !membersOnly && !(props.variants.length && !variant) && <StockAlert productId={props.productId} variantId={variant?.id ?? null} slug={props.slug} />}
 
       {available && !salePause && !membersOnly && !props.fileAccess?.open && canSeparateAccount && <div className="sx-ask-field">
@@ -409,14 +429,17 @@ function ProductBuyBox(props: BuyBoxProps) {
         : membersOnly ? <div className="sx-buy-members"><b>این کالا مخصوص اعضای ویژه است</b><Link href="/vip" className="sx-btn is-primary is-block">عضویت VIP</Link></div>
         : available && !salePause && (added
           ? <div className="sx-buy-added" role="status" ref={accountResult} tabIndex={accountAdded ? -1 : undefined}>
-              <span><StoreIcon name="check" size={18} />{accountAdded ? 'حساب جداگانه به سبد خرید اضافه شد' : 'به سبد خرید اضافه شد'}</span>
-              <Link href={checkoutPath('/cart', surface)} className="sx-btn is-primary is-block">مشاهدهٔ سبد خرید و ادامه</Link>
-              <button type="button" className="sx-link" onClick={() => setAdded(false)}>افزودن دوباره</button>
+              <span><StoreIcon name="check" size={18} />{accountAdded ? 'حساب جداگانه به سبد خرید اضافه شد' : <bdi lang={checkoutLocale}>{actionCopy.added}</bdi>}</span>
+              <Link href={storeCheckoutLanguagePath(checkoutPath('/cart', surface), props.checkoutLocale ?? 'fa')}
+                lang={props.checkoutLocale} dir="auto" className="sx-btn is-primary is-block">
+                {props.continueToCart}
+              </Link>
+              <button type="button" className="sx-link" lang={checkoutLocale} dir="auto" onClick={() => setAdded(false)}>{actionCopy.addAgain}</button>
             </div>
           : <div className="sx-buy-actions">
               {quantityPicker}
-              <button type="button" className="sx-btn is-primary is-block is-large" disabled={!!busy || status === 'loading'} onClick={() => void addCart()}><StoreIcon name="cart" size={19} />{busy === 'cart' ? 'در حال افزودن…' : props.preorder ? 'افزودن پیش‌سفارش به سبد' : 'افزودن به سبد خرید'}</button>
-              {props.kind !== 'PHYSICAL' && !props.preorder && !open && !(props.orderFields || []).length && <button type="button" className="sx-btn is-block" disabled={!!busy || status === 'loading' || !!props.orderPauseNotice} onClick={() => void buyNow()}><StoreIcon name="bolt" size={18} />{busy === 'buy' ? 'در حال انتقال…' : 'خرید فوری'}</button>}
+              <button type="button" className="sx-btn is-primary is-block is-large" lang={checkoutLocale} dir="auto" disabled={!!busy || status === 'loading'} onClick={() => void addCart()}><StoreIcon name="cart" size={19} />{busy === 'cart' ? actionCopy.adding : props.preorder ? actionCopy.addPreorder : actionCopy.add}</button>
+              {props.kind !== 'PHYSICAL' && !props.preorder && !open && !(props.orderFields || []).length && <button type="button" className="sx-btn is-block" lang={checkoutLocale} dir="auto" disabled={!!busy || status === 'loading' || !!props.orderPauseNotice} onClick={() => void buyNow()}><StoreIcon name="bolt" size={18} />{busy === 'buy' ? actionCopy.redirecting : actionCopy.buyNow}</button>}
             </div>)}
       {message && <p className="sx-buy-msg" role="alert">{message}</p>}
       {error && <CheckoutError code={error.code} message={error.message} needed={error.needed} currency={error.currency || props.currency} />}

@@ -16,6 +16,7 @@ import { backgroundTranslationActor, backgroundTranslationLocales } from './back
 import { scheduledLegacyDocument } from './legacy-source'
 import { readTranslationBaseline, prepareTranslationMerge, translationSourceState, TranslationMergeConflict } from './translation-baseline'
 import { withTranslationClaim, type OwnsTranslationClaim } from './generation-claims'
+import { translationBatches } from './request-batches'
 
 const untrustedOutput = () => new TranslationError('پاسخ سرویس ترجمه کامل یا معتبر نبود. دوباره تلاش کنید یا مدل دیگری را در تنظیمات هوش مصنوعی انتخاب کنید.', 502)
 const tooLong = () => new TranslationError('متن از ظرفیت یک درخواست ترجمه بیشتر است. آن را در چند بخش ترجمه کنید.', 422)
@@ -23,26 +24,6 @@ const refreshConflict = () => new TranslationError('تغییر متن مرجع �
 
 type Fragment = ReturnType<typeof translationText>['fragments'][number]
 const promptFragment = ({ id, context, text }: Fragment) => ({ id, context, text })
-
-function batchesFor(fragments: Fragment[]): Fragment[][] {
-  const batches: Fragment[][] = []
-  let batch: Fragment[] = [], size = 0
-  for (const fragment of fragments) {
-    const length = fragment.text.length + fragment.context.length + 36
-    if (length > 8_000) throw tooLong()
-    if (size + length > 8_000 || batch.length >= 100) {
-      batches.push(batch)
-      batch = []
-      size = 0
-    }
-    batch.push(fragment)
-    size += length
-  }
-  if (batch.length) batches.push(batch)
-  if (batches.length > 6) throw tooLong()
-  return batches
-}
-
 export async function machineTranslation(req: NextRequest, target: TranslationTarget, actor: AuthedUser, input: Record<string, unknown>) {
   if (input.refreshChanged !== true) return translate({ req }, target, actor, input)
   const slot = [target.kind, target.id, target.locale].join(':')
@@ -114,7 +95,8 @@ async function translate(writer: { req: NextRequest; ownsClaim?: OwnsTranslation
     }
   }
   const shouldTranslate = merge?.changed
-  const batches = batchesFor(shouldTranslate ? work.fragments.filter(fragment => shouldTranslate(fragment.section)) : work.fragments)
+  const batches = translationBatches(shouldTranslate ? work.fragments.filter(fragment => shouldTranslate(fragment.section)) : work.fragments, work.fragments.length)
+  if (!batches) throw tooLong()
   if (!merge && batches.length === 0) throw new TranslationError('متن قابل ترجمه پیدا نشد.', 422)
   const terms = batches.length ? await glossary(target.locale) : ''
   const language = `${languageName(target.locale, 'en')} (${languageTag(target.locale)})`

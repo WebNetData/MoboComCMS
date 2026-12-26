@@ -2,6 +2,7 @@ import type { AccountTerms, PurchaseInfo, PurchaseProductContext } from '@/modul
 import { activationGuidesForPurchase, inferPurchaseIncludes } from '@/modules/store/domain/purchase-info'
 import styles from './PurchasePromise.module.css'
 import { StoreIcon } from './StoreIcons'
+import { checkoutCopyLanguage, checkoutText, type CheckoutCopy } from '@/modules/checkout/domain/checkout-copy'
 
 const labels = {
   FILE: ['فایل دیجیتال', 'Digital files'], ACCOUNT: ['حساب کاربری', 'Account'], CODE: ['کد دیجیتال', 'Digital code'],
@@ -21,41 +22,46 @@ const accountLabels = {
   },
 }
 
-function AccountConditions({ terms, isFa, heading: Heading }: { terms: AccountTerms; isFa: boolean; heading: 'h3' | 'h4' }) {
-  const text = isFa ? accountLabels.fa : accountLabels.en
-  const formatCount = (value: number | undefined) => value?.toLocaleString(isFa ? 'fa-IR' : 'en-US')
+function AccountConditions({ terms, isFa, copy, heading: Heading }: { terms: AccountTerms; isFa: boolean; copy?: CheckoutCopy; heading: 'h3' | 'h4' }) {
+  const locale = isFa ? 'fa' : 'en'
+  const L = checkoutText(locale, copy)
+  const word = (key: keyof typeof accountLabels.en) => L(accountLabels.fa[key], accountLabels.en[key])
+  const { numbers } = checkoutCopyLanguage(locale, copy)
+  const formatCount = (value: number | undefined) => value?.toLocaleString(numbers)
   const rows = [
-    [text.type, text[terms.ownership ?? '']],
-    [text.simultaneousUsers, formatCount(terms.simultaneousUsers)],
-    [text.devices, formatCount(terms.devices)],
-    [text.changeEmail, text[terms.changeEmail ?? '']],
-    [text.changePassword, text[terms.changePassword ?? '']],
-    [text.transfer, text[terms.transfer ?? '']],
+    [word('type'), word(terms.ownership ?? '')],
+    [word('simultaneousUsers'), formatCount(terms.simultaneousUsers)],
+    [word('devices'), formatCount(terms.devices)],
+    [word('changeEmail'), word(terms.changeEmail ?? '')],
+    [word('changePassword'), word(terms.changePassword ?? '')],
+    [word('transfer'), word(terms.transfer ?? '')],
   ]
 
   return <section className={styles.terms}>
-    <Heading>{text.title}</Heading>
+    <Heading>{word('title')}</Heading>
     <dl>{rows.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   </section>
 }
 
-export function PurchaseTermsAndGuides({ info, isFa = true, purchasedPlan }: {
+export function PurchaseTermsAndGuides({ info, isFa = true, purchasedPlan, copy }: {
   info: Pick<PurchaseInfo, 'accountTerms' | 'activationGuides'>
   isFa?: boolean
   purchasedPlan?: string
+  copy?: CheckoutCopy
 }) {
+  const L = checkoutText(isFa ? 'fa' : 'en', copy)
   const Heading = purchasedPlan === undefined ? 'h3' : 'h4'
   const guides = purchasedPlan === undefined ? info.activationGuides ?? [] : activationGuidesForPurchase(info.activationGuides, purchasedPlan)
   return <>
-    {info.accountTerms && <AccountConditions terms={info.accountTerms} isFa={isFa} heading={Heading} />}
+    {info.accountTerms && <AccountConditions terms={info.accountTerms} isFa={isFa} copy={copy} heading={Heading} />}
     {guides.length > 0 && <section className={styles.activation}>
-      <Heading>{isFa ? 'راهنمای فعال‌سازی' : 'Activation guide'}</Heading>
+      <Heading>{L('راهنمای فعال‌سازی', 'Activation guide')}</Heading>
       {guides.map(guide => <details className={styles.instructions} key={JSON.stringify([guide.region, guide.plan])}>
         <summary>
-          {guide.region && <span>{isFa ? 'منطقه' : 'Region'} <bdi>{guide.region}</bdi></span>}
+          {guide.region && <span>{L('منطقه', 'Region')} <bdi>{guide.region}</bdi></span>}
           {guide.region && guide.plan && <span aria-hidden="true"> · </span>}
-          {guide.plan && <span>{isFa ? 'طرح' : 'Plan'} <bdi>{guide.plan}</bdi></span>}
-          {!guide.region && !guide.plan && (isFa ? 'راهنمای عمومی' : 'General guide')}
+          {guide.plan && <span>{L('طرح', 'Plan')} <bdi>{guide.plan}</bdi></span>}
+          {!guide.region && !guide.plan && L('راهنمای عمومی', 'General guide')}
         </summary>
         <ol>{guide.steps.map((step, index) => <li key={`${index}:${step}`} dir="auto">{step}</li>)}</ol>
       </details>)}

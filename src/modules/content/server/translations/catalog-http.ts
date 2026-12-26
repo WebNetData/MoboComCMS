@@ -161,11 +161,19 @@ export async function POST(req: NextRequest) {
     if (!(await rateLimitStrict('ai:translation:' + actor.id, 10, 600000)).ok) return err('محدودیت تولید ترجمه', 429)
     try {
       const signal = AbortSignal.any([req.signal, AbortSignal.timeout(90_000)])
+      const ensureCurrent = async () => {
+        const [current, operator, editions, enabled] = await Promise.all([
+          itemCard({ type, id }, true), requireAdmin(req), siteEditions(), isModuleEnabled('ai-assistant'),
+        ])
+        if (!current || current.access !== 'PUBLIC' || catalogDigest(current) !== sourceHash
+          || operator?.id !== actor.id || operator.roleId != null || !editions.codes.includes(locale) || !enabled) {
+          throw new CatalogRefreshChanged()
+        }
+      }
       if (action === 'generate') {
-        const copy = await generateCatalogCopy(source, locale, signal)
+        const copy = await generateCatalogCopy(source, locale, signal, ensureCurrent)
         if (copy) {
-          const current = await itemCard({ type, id }, true)
-          if (!current || current.access !== 'PUBLIC' || catalogDigest(current) !== sourceHash) return conflict()
+          await ensureCurrent()
           return ok({ ...copy, ...(copy.body ? { bodyHtml: catalogBodyHtml(copy.body) } : {}) })
         }
       } else {
@@ -174,7 +182,7 @@ export async function POST(req: NextRequest) {
           if (!fresh || fresh.access !== 'PUBLIC' || catalogDigest(fresh) !== sourceHash ||
               await db.catalogEdition.findUnique({ where: { type_itemId_locale: key }, select: { version: true } }) ||
               (await backgroundTranslationLocales(undefined, 'background_catalog_drafts')).includes(locale)) return false
-          const copy = await generateCatalogCopy(fresh, locale, signal)
+          const copy = await generateCatalogCopy(fresh, locale, signal, ensureCurrent)
           if (!copy) throw new Error('Invalid catalog translation')
           signal.throwIfAborted()
           const [current, enabled] = await Promise.all([requireAdmin(req), automaticDraftLocales()])
@@ -198,7 +206,8 @@ export async function POST(req: NextRequest) {
         await audit()
         return ok({ saved: true })
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof CatalogRefreshChanged) return conflict()
       /* No paid fallback or provider data in responses. */
     }
     return err('ترجمهٔ رایگان قابل استفاده نبود.', 503)
