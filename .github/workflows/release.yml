@@ -1,0 +1,91 @@
+name: Publish MoboCom release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobocom-release
+  cancel-in-progress: false
+
+env:
+  NEXTAUTH_URL: http://localhost:3000
+  NEXTAUTH_SECRET: release-fixture-only-not-a-production-secret
+  PANEL_CREDENTIAL_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+
+jobs:
+  build:
+    if: github.repository == 'WebNetData/MoboComCMS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DATABASE_URL: postgresql://ci:ci-only-password@127.0.0.1:5999/none?schema=public
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run release:check
+      - run: npm run build
+
+  upgrade:
+    if: github.repository == 'WebNetData/MoboComCMS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: mobocom_release_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d mobocom_release_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ci:ci-only-password@127.0.0.1:5432/mobocom_release_test?schema=public
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Rehearse upgrade, idempotency and backup recovery
+        env:
+          RELEASE_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash scripts/rehearse-release-upgrade.sh
+      - name: Connected PostgreSQL checks
+        run: npm run test:pg
+
+  publish:
+    needs: [build, upgrade]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # SHA-256 of the deployed Ed25519 public key (DER SPKI).
+      MOBOCOM_PUBLIC_SPKI_SHA256: 70ccde101ede265fc88789302b1a3303692883defc030593ddcc6672b67a1f93
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the offline-signed draft and publish
+        run: bash scripts/publish-release-draft.sh
