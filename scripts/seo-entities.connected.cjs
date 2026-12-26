@@ -1590,6 +1590,7 @@ async function main() {
 
   const translatedCatalogPrefix = `${seed}-catalog-language-matrix-`
   const matrixSlug = type => translatedCatalogPrefix + type
+  const packageSlug = seed + '-matrix-plugin'
   const matrixTitle = type => ({ slug: matrixSlug(type), title: matrixSlug(type), ...live })
   const matrixText = (type, locale) => Array.from({ length: 130 }, (_, index) =>
     `${seed}${type}${locale.replaceAll('-', '')}term${index}`).join(' ')
@@ -1609,8 +1610,8 @@ async function main() {
       prices: { create: { currency: 'IRT', cycle: 'HOURLY', amountMinor: 1000n } },
     } })
     const repoPackage = await prisma.repoProduct.create({ data: {
-      slug: matrixSlug('repository-package'), name: matrixSlug('repository-package'), active: true, kind: 'PLUGIN',
-      releases: { create: { version: '1.0.0', fileId: matrixSlug('repository-package') + '.zip',
+      slug: packageSlug, name: matrixSlug('repository-package'), active: true, kind: 'PLUGIN',
+      releases: { create: { version: '1.0.0', fileId: packageSlug + '.zip',
         size: 12, sha256: 'a'.repeat(64), published: true, storageState: 'READY' } },
     } })
     vendorEnabled = true
@@ -1620,7 +1621,7 @@ async function main() {
     const { ITEM_TYPES } = load('src/modules/content/domain/items.ts')
     assert.deepEqual(Object.keys(items).sort(), ITEM_TYPES.filter(type => type !== 'post').sort())
     const matrixCards = await catalogPublicationCards(refs)
-    assert.equal(matrixCards.size, refs.length)
+    assert.deepEqual(refs.filter(({ type, id }) => !matrixCards.has(`${type}:${id}`)), [], 'every fixture has a public card')
     const cases = await Promise.all(refs.map(async ({ type, id }) => {
       const card = matrixCards.get(`${type}:${id}`)
       assert.equal(card?.access, 'PUBLIC', type)
@@ -1654,7 +1655,8 @@ async function main() {
     editions = ['en', 'ar']
     vendorEnabled = false
     await prisma.catalogEdition.deleteMany({ where: { editedBy: user.id, liveTitle: { startsWith: translatedCatalogPrefix } } })
-    for (const model of [prisma.page, prisma.softwareTitle, prisma.cinemaTitle, prisma.musicTrack, prisma.musicAlbum, prisma.businessProfile, prisma.promptTemplate, prisma.hostingProduct, prisma.repoProduct]) {
+    await prisma.repoProduct.deleteMany({ where: { slug: packageSlug } })
+    for (const model of [prisma.page, prisma.softwareTitle, prisma.cinemaTitle, prisma.musicTrack, prisma.musicAlbum, prisma.businessProfile, prisma.promptTemplate, prisma.hostingProduct]) {
       await model.deleteMany({ where: { slug: { startsWith: translatedCatalogPrefix } } })
     }
     await prisma.musicArtist.delete({ where: { id: matrixArtist.id } })

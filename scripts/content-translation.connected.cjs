@@ -1142,17 +1142,11 @@ async function main() {
     const namespace = 'translation' + crypto.randomBytes(9).toString('hex')
     const fixture = await createSearchFamilies(db, namespace, catalogAdmin.id)
     const refs = fixture.refs.filter(({ type }) => catalog.catalogType(type))
-    let packageRecord
     try {
       const enabled = '{"enabled":true,"settings":{}}'
       for (const key of extensionKeys) {
         await db.setting.upsert({ where: { key }, create: { key, value: enabled }, update: { value: enabled } })
       }
-      packageRecord = await db.repoProduct.create({ data: {
-        slug: namespace + '-plugin', name: 'بستهٔ آزمایشی', summary: 'معرفی بسته', kind: 'PLUGIN', active: true,
-        releases: { create: { version: '1.0.0', fileId: namespace, sha256: '0'.repeat(64), size: 1, published: true } },
-      } })
-      refs.push({ type: 'repository-package', id: packageRecord.id })
       assert.equal((await toggleCatalog(catalogSession, true)).status, 200)
       const current = JSON.parse((await db.setting.findUniqueOrThrow({ where: { key } })).value)
       await db.setting.update({ where: { key }, data: { value: JSON.stringify({ ...current, settings: { ...current.settings, languages } }) } })
@@ -1187,10 +1181,6 @@ async function main() {
           in: refs.flatMap(({ type, id }) => translatedLocales.map(locale => `${locale}:${type}:${id}`)),
         },
       } })
-      if (packageRecord) {
-        await db.catalogEdition.deleteMany({ where: { type: 'repository-package', itemId: packageRecord.id } })
-        await db.repoProduct.delete({ where: { id: packageRecord.id } })
-      }
       await clearSearchFamilies(db, fixture)
     }
     console.log('content translations: AI draft, formatting, language paths, version claims, public projections, revisions and developer downloads passed')
