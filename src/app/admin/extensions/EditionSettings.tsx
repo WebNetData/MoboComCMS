@@ -8,7 +8,8 @@ export default function EditionSettings({ row, previous, fa, busy, onSave }: {
   row: ExtensionRow; previous: unknown; fa: boolean; busy: boolean; onSave: (settings: Record<string, unknown>) => void
 }) {
   const [status, setStatus] = useState('')
-  const active = row.state.settings.auto_drafts === true
+  const publishing = row.state.settings.background_publish === true
+  const active = !publishing && row.state.settings.auto_drafts === true
   const background = row.state.settings.background_drafts === true
   const catalogBackground = row.state.settings.background_catalog_drafts === true
   useEffect(() => {
@@ -47,12 +48,15 @@ export default function EditionSettings({ row, previous, fa, busy, onSave }: {
     {inherited && <button type="button" className="btn btn-primary" onClick={() => onSave({ languages: selected.join(',') })}>
       {fa ? 'ذخیرهٔ فهرست مستقل' : 'Save independent list'}
     </button>}
-    <p>{background
+    <p>{publishing
+      ? fa ? 'انتشار خودکار روشن است. هر ترجمه برای همهٔ بازدیدکنندگان ذخیره می‌شود. پیش‌نویس‌های قبلی برای بازبینی شما باقی می‌مانند.'
+        : 'Automatic publication is on. Visitors share each saved translation. Existing drafts stay available for your review.'
+      : background
       ? fa ? 'پیش‌نویس محتوای عمومی بلوکی و HTML سازگار در پس‌زمینه ساخته می‌شود. محتوای قدیمیِ دارای ساختار ناسازگار را در ویرایشگر بازبینی کنید.'
         : 'Public block-editor content and supported legacy HTML are drafted in the background. Review unsupported markup in the editor.'
       : fa ? 'برای تهیهٔ خودکار در زمان باز بودن مدیریت، گزینهٔ مربوط را فعال کنید. پیش از انتشار، پیش‌نویس‌ها را بازبینی کنید.'
         : 'Enable the browser option to prepare drafts while Admin is open. Review each draft before publication.'}</p>
-    {catalogBackground && <p>{fa ? 'پیش‌نویس عنوان و خلاصهٔ اقلام عمومی کاتالوگ هم هنگام بسته بودن مدیریت آماده می‌شود.'
+    {!publishing && catalogBackground && <p>{fa ? 'پیش‌نویس عنوان و خلاصهٔ اقلام عمومی کاتالوگ هم هنگام بسته بودن مدیریت آماده می‌شود.'
       : 'Public catalog titles and summaries are also drafted while Admin is closed.'}</p>}
     {active && <p role="status">{messages[status] || (fa ? 'بررسی دوره‌ای صف فعال است.' : 'Periodic queue checks enabled.')}</p>}
   </fieldset>

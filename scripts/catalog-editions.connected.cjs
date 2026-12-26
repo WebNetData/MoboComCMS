@@ -6,13 +6,24 @@ const db = new PrismaClient()
 const slug = 'edition-' + randomUUID()
 let automatic = false
 let scheduler = false
+let autoPublish = false
 let answerBody = segments => segments.map(({ id, text }) => ({
   id, text: 'Translated ' + (text.match(/⟦\d+⟧/g) || []).join(' '),
 }))
 let requests = 0
+let backgroundRequests = 0
 let afterMetadata = () => {}
+let afterFreeExhaustion = () => {}
 const providerInputs = []
 const providerInstructions = []
+async function providerAnswer(prompt) {
+  requests += 1
+  const input = JSON.parse(prompt.user)
+  providerInputs.push(input)
+  providerInstructions.push(prompt.system)
+  if (!input.segments) afterMetadata()
+  return { text: JSON.stringify(input.segments ? { segments: await answerBody(input.segments) } : { title: 'Product', summary: 'A test item' }) }
+}
 let actor = null,
   open = true,
   enabled = true
@@ -32,13 +43,12 @@ const load = require('./connected-source-loader.cjs')({
   '@/platform/http/rate-limit': { rateLimitStrict: async () => ({ ok: true }) },
   '@/modules/ai/server/generation': {
     freeGenerationReady: async () => true,
-    async generateWithoutPaidFallback(prompt) {
-      requests += 1
-      const input = JSON.parse(prompt.user)
-      providerInputs.push(input)
-      providerInstructions.push(prompt.system)
-      if (!input.segments) afterMetadata()
-      return { text: JSON.stringify(input.segments ? { segments: await answerBody(input.segments) } : { title: 'Product', summary: 'A test item' }) }
+    generateWithoutPaidFallback: providerAnswer,
+    async generateBackgroundCopy(prompt, _signal, beforeFallback) {
+      afterFreeExhaustion()
+      await beforeFallback()
+      backgroundRequests += 1
+      return providerAnswer(prompt)
     },
   },
   './editions': {
@@ -46,6 +56,7 @@ const load = require('./connected-source-loader.cjs')({
     siteEditions: async () => ({ codes: ['en', 'ar'] }),
   },
   './background-authority': {
+    backgroundPublicationEnabled: async () => autoPublish,
     backgroundTranslationActor: async () => scheduler ? actor : null,
     backgroundTranslationLocales: async () => scheduler ? ['ar'] : [],
   },
@@ -543,6 +554,45 @@ async function main() {
     assert.equal(draft.publishedAt, null)
     assert.equal(await catalogDetail('product', id, 'ar'), null)
     assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), false)
+    assert.equal(backgroundRequests, 0)
+
+    autoPublish = true
+    assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), false)
+    assert.equal(backgroundRequests, 0, 'an existing draft stays under review')
+    await db.catalogEdition.delete({ where: { type_itemId_locale: targetKey } })
+
+    afterFreeExhaustion = () => { autoPublish = false }
+    assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), false)
+    assert.equal(backgroundRequests, 0, 'a revoked mode blocks configured AI after free exhaustion')
+    afterFreeExhaustion = () => {}
+    autoPublish = true
+    answerBody = parts => {
+      autoPublish = false
+      return validReply(parts)
+    }
+    assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), false)
+    assert.equal(await db.catalogEdition.findUnique({ where: { type_itemId_locale: targetKey } }), null)
+
+    autoPublish = true
+    answerBody = validReply
+    const beforePublication = backgroundRequests
+    assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), 'published')
+    assert.equal(backgroundRequests, beforePublication + 2)
+    const scheduledPublication = await db.catalogEdition.findUniqueOrThrow({ where: { type_itemId_locale: targetKey } })
+    assert.equal(scheduledPublication.publishedBy, actor.id)
+    assert.equal(scheduledPublication.liveHash, scheduledHash)
+    assert.equal(scheduledPublication.liveBody, scheduledPublication.body)
+    assert.match(scheduledPublication.liveSearchText, /Translated/i)
+    assert.equal((await catalogDetail('product', id, 'ar'))?.title, scheduledPublication.title)
+    assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, scheduledHash), false)
+
+    await db.catalogEdition.delete({ where: { type_itemId_locale: targetKey } })
+    await db.product.update({ where: { id }, data: { description: '<div><iframe src="https://example.invalid/"></iframe></div>' } })
+    const deferredHash = (await read()).hash
+    assert.equal(await prepareBackgroundCatalogDraft(target, actor.id, deferredHash), true)
+    const deferredDraft = await db.catalogEdition.findUniqueOrThrow({ where: { type_itemId_locale: targetKey } })
+    assert.equal(deferredDraft.publishedAt, null)
+    assert.equal(await catalogDetail('product', id, 'ar'), null)
   } finally {
     await db.setting.deleteMany({ where: { key: { in: glossaryKeys } } })
     if (previousGlossaries.length) await db.setting.createMany({ data: previousGlossaries })

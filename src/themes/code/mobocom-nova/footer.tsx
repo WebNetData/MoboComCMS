@@ -41,7 +41,7 @@ export default function Footer({ navPages }: ThemeFooterProps) {
     <footer className="nv-footer" data-testid="site-footer">
       <div className="nv-width">
         <div className="nv-signature">
-          <div><Brand footer /><p>{intro[locale] || intro.fa}</p></div>
+          <div><Brand footer /><p>{intro[menuLocale] || intro[locale] || intro.fa}</p></div>
           <ThemeNewsletterForm compact />
         </div>
         <div className="nv-sitemap">
@@ -51,7 +51,7 @@ export default function Footer({ navPages }: ThemeFooterProps) {
           <ThemeTrustSeals className="nv-seals" />
         </div>
         <div className="nv-legal">
-          <span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} {site.brand} · {site.copyright[locale] || site.copyright.fa}</span>
+          <span>© {site.footerYear && <bdi>{site.footerYear}</bdi>} {site.brand} · {site.copyright[menuLocale] || site.copyright[locale] || site.copyright.fa}</span>
           {help && <Link href="/dashboard/tickets"><ThemeIcon name="chat" size={18} />{fa ? 'پشتیبانی' : 'Support'}</Link>}
           <a href="#">{fa ? 'ابتدای صفحه' : 'Back to top'} ↑</a>
         </div>

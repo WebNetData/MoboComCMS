@@ -29,7 +29,7 @@ import {
  * entry opens a mega panel of that category's sub-categories and featured items.
  */
 
-const SETTINGS_KEY = 'site.megamenu.v1'
+export const MEGA_MENU_SETTINGS_KEY = 'site.megamenu.v1'
 const CACHE_MS = 60_000
 
 const live = () => ({ status: 'PUBLISHED', publishedAt: { lte: new Date() }, audienceGroups: '' })
@@ -55,8 +55,8 @@ function itemsFromTree(nodes: Node[], cfg: SectionMenuConfig, features: (root: N
   })))
 }
 
-async function taxonomyNodes(taxonomy: Taxonomy): Promise<{ nodes: Node[]; all: Awaited<ReturnType<typeof listTerms>> }> {
-  const all = await safe(listTerms(taxonomy), [])
+async function taxonomyNodes(taxonomy: Taxonomy, reader?: Prisma.TransactionClient): Promise<{ nodes: Node[]; all: Awaited<ReturnType<typeof listTerms>> }> {
+  const all = await safe(listTerms(taxonomy, reader), [])
   const nodes = all.map((term) => ({ id: term.id, parentId: term.parentId, label: term.name, href: termPath(taxonomy, all, term.id), count: term.count, slug: term.slug, icon: term.icon, inMenu: term.inMenu }))
   return { nodes, all }
 }
@@ -67,10 +67,10 @@ async function ownersUnder(taxonomy: Taxonomy, all: { id: number; parentId: numb
   return [...new Set(rows.map((row) => row.ownerId))]
 }
 
-const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => Promise<Built>> = {
+const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string, reader?: Prisma.TransactionClient) => Promise<Built>> = {
   ...additionalSectionSources,
-  async software(cfg) {
-    const { nodes, all } = await taxonomyNodes('software')
+  async software(cfg, _locale, reader) {
+    const { nodes, all } = await taxonomyNodes('software', reader)
     const quick = [{ label: 'به‌روزشده‌ها', href: '/software/browse' }, { label: 'پردانلودها', href: '/software/browse?sort=popular' }, { label: 'رایگان‌ها', href: '/software/browse?license=FREE' }]
     if (nodes.length) {
       const items = await itemsFromTree(nodes, cfg, async (root) => {
@@ -89,8 +89,8 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
     return { items, quick, searchCategories: [] }
   },
 
-  async games(cfg) {
-    const { nodes, all } = await taxonomyNodes('games')
+  async games(cfg, _locale, reader) {
+    const { nodes, all } = await taxonomyNodes('games', reader)
     const rows = await safe(db.gameTitle.findMany({ where: live(), select: { platforms: true }, take: 5000 }), [])
     const platformItem: SectionBarItem = { key: 'platforms', label: 'پلتفرم‌ها', href: '/games/browse', features: [], columns: [{ title: 'بازی برای', links: facetCounts(rows.map((r) => r.platforms), cfg.linksPerColumn).map((p) => ({ label: p.name, href: `/games/browse${q({ platform: p.name })}`, count: p.count })) }].filter((c) => c.links.length) }
     const items = nodes.length ? await itemsFromTree(nodes, cfg, async (root) => {
@@ -101,8 +101,8 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
     return { nodes, items: [...items, ...(platformItem.columns.length ? [platformItem] : [])], quick: [{ label: 'تازه‌ترین‌ها', href: '/games/browse' }, { label: 'تقویم انتشار', href: '/games/calendar' }, { label: 'برترین‌ها', href: '/games/top' }, { label: 'مجموعه‌ها', href: '/games/franchises' }], searchCategories: nodes.filter((n) => n.parentId === null).map((n) => ({ value: n.slug, label: n.label })) }
   },
 
-  async music(cfg) {
-    const [{ nodes }, languages] = await Promise.all([taxonomyNodes('music'), taxonomyNodes('music-language')])
+  async music(cfg, _locale, reader) {
+    const [{ nodes }, languages] = await Promise.all([taxonomyNodes('music', reader), taxonomyNodes('music-language', reader)])
     const items = nodes.length ? await itemsFromTree(nodes, cfg, async () => []) : []
     // Music is filed a second way, by the language or dialect of a song: one entry that opens the list of them.
     const languageLinks = menuNodes(languages.nodes, cfg).filter((node) => node.parentId === null).slice(0, Math.max(6, cfg.linksPerColumn * 2)).map((node) => ({ categoryKey: `c${node.id}`, label: node.label, href: node.href, count: node.count, icon: node.icon }))
@@ -110,8 +110,8 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
     return { nodes: [...nodes, ...languages.nodes], items, quick: [{ label: 'تازه‌ترین آهنگ‌ها', href: '/music/browse' }, { label: 'پربازدیدها', href: '/music/browse?sort=popular' }, { label: 'آلبوم‌ها', href: '/music/albums' }, { label: 'هنرمندان', href: '/music/artists' }, { label: 'پلی‌لیست‌ها', href: '/music/playlists' }, { label: 'پلی‌لیست‌های من', href: '/music/my-playlists' }, { label: 'آهنگ‌های دلخواه', href: '/favorites?type=track' }], searchCategories: [] }
   },
 
-  async cinema(cfg) {
-    const { nodes, all } = await taxonomyNodes('cinema')
+  async cinema(cfg, _locale, reader) {
+    const { nodes, all } = await taxonomyNodes('cinema', reader)
     const items = nodes.length ? await itemsFromTree(nodes, cfg, async (root) => {
       const ids = await ownersUnder('cinema', all, root.id)
       const titles = await safe(db.cinemaTitle.findMany({ where: { ...live(), id: { in: ids }, poster: { not: '' } }, orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }], take: cfg.features, select: { title: true, slug: true, poster: true } }), [])
@@ -130,8 +130,8 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
     return { nodes, items: await itemsFromTree(nodes, cfg, async () => []), quick: [{ label: 'تازه‌ترین‌ها', href: '/forum/latest' }, { label: 'برترین‌ها', href: '/forum/top' }, { label: 'بی‌پاسخ‌ها', href: '/forum/unanswered' }, { label: 'موضوع جدید', href: '/forum/new' }], searchCategories: [] }
   },
 
-  async shop(cfg, locale) {
-    const categories = await safe(db.productCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true, icon: true, _count: { select: { products: { where: publicProductWhere } } } }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }), [])
+  async shop(cfg, locale, reader = db) {
+    const categories = await safe(reader.productCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true, icon: true, _count: { select: { products: { where: publicProductWhere } } } }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }), [])
     const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, labelEn: c.nameEn || undefined, href: `/products${q({ category: c.slug })}`, count: c._count.products, slug: c.slug, icon: c.icon }))
     const items = await itemsFromTree(nodes, cfg, async (root) => {
       const ids = descendants(categories, root.id)
@@ -145,8 +145,8 @@ const SOURCES: Record<MegaSection, (cfg: SectionMenuConfig, locale: string) => P
     }
   },
 
-  async blog(cfg, locale) {
-    const categories = await safe(db.postCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true } }), [])
+  async blog(cfg, locale, reader = db) {
+    const categories = await safe(reader.postCategory.findMany({ select: { id: true, parentId: true, name: true, nameEn: true, slug: true } }), [])
     const nodes = categories.map((c) => ({ id: c.id, parentId: c.parentId, label: locale === 'en' && c.nameEn || c.name, labelEn: c.nameEn || undefined, href: `/blog${q({ category: c.slug })}`, slug: c.slug }))
     return { nodes, items: await itemsFromTree(nodes, cfg, async () => []), quick: [{ label: 'تازه‌ترین مطالب', href: '/blog' }], searchCategories: [] }
   },
@@ -179,7 +179,7 @@ const SEARCH: Partial<Record<MegaSection, { action: string; placeholder: string;
 }
 
 export async function getMegaConfig(fresh = false): Promise<MegaMenuConfig> {
-  const stored = await readJsonSetting(SETTINGS_KEY, fresh ? db : undefined).catch(() => undefined)
+  const stored = await readJsonSetting(MEGA_MENU_SETTINGS_KEY, fresh ? db : undefined).catch(() => undefined)
   return stored ? normalizeMegaConfig(stored, defaultMegaConfig()) : defaultMegaConfig()
 }
 
@@ -189,7 +189,7 @@ export function invalidateSectionBars() { cache.clear() }
 
 export const megaConfigRevision = (config: MegaMenuConfig) => createHash('sha256').update(JSON.stringify(config)).digest('hex')
 export async function saveMegaConfig(input: unknown, options: { revision?: string; beforeCommit?: (tx: Prisma.TransactionClient, config: MegaMenuConfig, previous: MegaMenuConfig) => Promise<void> } = {}): Promise<MegaMenuConfig> {
-  const next = await updateJsonSetting(SETTINGS_KEY, async (stored, tx) => {
+  const next = await updateJsonSetting(MEGA_MENU_SETTINGS_KEY, async (stored, tx) => {
     const current = normalizeMegaConfig(stored)
     if (options.revision !== undefined && options.revision !== megaConfigRevision(current)) throw new MegaMenuError('تنظیمات توسط مدیر دیگری تغییر کرده؛ صفحه را تازه‌سازی کنید', 409)
     const next = normalizeMegaConfig(input, current)
@@ -203,6 +203,10 @@ export async function saveMegaConfig(input: unknown, options: { revision?: strin
 }
 
 /** Builds one section's bar with the given settings (also used by the admin preview). */
+export function megaCustomItemKey(id: string) {
+  return `custom-${id.length > 73 ? createHash('sha256').update(id).digest('hex') : id}`
+}
+
 export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConfig, locale = 'fa', menuLocale = locale): Promise<SectionBar> {
   const built = await SOURCES[section](cfg, locale).catch((): Built => ({ items: [], quick: [], searchCategories: [] }))
   const [runtime, storeOn, apiOn] = await Promise.all([getPublicExtensionRuntime(), isStoreEnabled(), isPublicApiEnabled()])
@@ -220,7 +224,7 @@ export async function buildSectionBar(section: MegaSection, cfg: SectionMenuConf
   }
   const customItems = (await itemsFromTree(customNodes, { ...cfg, hiddenItems: [], nodeOverrides: {}, itemOrder: [], features: 0 }, async () => [], groupTitle, false)).map((item, index) => {
     const id = customRoots[index]?.id || String(index)
-    return { ...item, key: `custom-${id.length > 73 ? createHash('sha256').update(id).digest('hex') : id}` }
+    return { ...item, key: megaCustomItemKey(id) }
   })
   const allItems = [...built.items, ...customItems].map(item => {
     const override = cfg.nodeOverrides?.[item.key]
@@ -270,6 +274,19 @@ export async function getCategoryDraftLinks(section: MegaSection, config: MegaMe
   // Use the same public category source as the panel, with its featured-content reads disabled.
   const { categoryCatalog = [] } = await buildSectionBar(section, { ...cfg, features: 0 })
   return categoryDraftLinks(categoryCatalog, cfg)
+}
+
+/** Use the category owner's live source within the publication transaction. */
+export async function getBackgroundCategoryLinks(section: MegaSection, config: MegaMenuConfig, reader: Prisma.TransactionClient, allowed: (href: string) => boolean | Promise<boolean>) {
+  if (section === 'forum' || section === 'businesses' || section === 'celebrities' || section === 'prompts') return []
+  const cfg = config.sections[section]
+  const { nodes = [] } = await SOURCES[section]({ ...cfg, features: 0 }, 'fa', reader)
+  const categories = await Promise.all(nodes.map(async node => ({
+    key: `c${node.id}`, parentKey: node.parentId === null ? null : `c${node.parentId}`,
+    label: node.label, labelEn: node.labelEn, href: node.href, icon: node.icon,
+    inMenu: node.inMenu !== false, available: await allowed(node.href),
+  })))
+  return categoryDraftLinks(categories, cfg)
 }
 
 /** Admin view: every section with its settings and a live preview. */

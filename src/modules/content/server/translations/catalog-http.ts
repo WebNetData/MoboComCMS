@@ -1,4 +1,3 @@
-import { recordMilestone } from '@/modules/automation/server/milestones'
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { auditAdmin } from '@/platform/audit/server'
@@ -6,8 +5,6 @@ import { err, ok } from '@/platform/http/response'
 import { readJsonObject } from '@/platform/http/read-json'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { requireAdmin } from '@/modules/identity/server/access'
-import { normalizePersian } from '@/shared/text/persian'
-import { catalogBodyText } from './catalog-search-text'
 import { updateJsonSetting } from '@/modules/settings/server'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { freeGenerationReady } from '@/modules/ai/server/generation'
@@ -17,6 +14,7 @@ import { itemCard, itemCards, latestItemCards, searchItemCards } from '../regist
 import { catalogDigest, catalogPath, catalogPublicationMatches, catalogType } from './catalog'
 import { catalogBodyHtml, catalogBodyInput } from './catalog-body'
 import { CatalogRefreshConflict, catalogTranslationBaseline, prepareCatalogRefresh, readCatalogTranslationBaseline } from './catalog-baseline'
+import { catalogLiveCopy, recordCatalogPublication } from './catalog-publication'
 import { generateCatalogRefresh } from './catalog-refresh'
 import { automaticDraftLocales, siteEditions } from './editions'
 import { glossary, glossaryKey } from './glossary'
@@ -231,15 +229,6 @@ export async function POST(req: NextRequest) {
         : catalogTranslationBaseline(sourceHash, source, draft),
     } : {}),
   }
-  const live = {
-    liveHash: sourceHash,
-    liveTitle: title,
-    liveSummary: summary,
-    liveBody: body,
-    liveSearchText: normalizePersian(catalogBodyText(body)),
-    publishedAt: new Date(),
-    publishedBy: actor.id,
-  }
   if (
     action === 'publish' &&
     (!old || old.sourceHash !== sourceHash || old.title !== title || old.summary !== summary || old.body !== body)
@@ -260,15 +249,11 @@ export async function POST(req: NextRequest) {
         where: { ...key, version: old.version },
         data: {
           version: { increment: 1 },
-          ...(action === 'withdraw' ? { publishedAt: null, publishedBy: null } : action === 'publish' ? live : data),
+          ...(action === 'withdraw' ? { publishedAt: null, publishedBy: null } : action === 'publish' ? catalogLiveCopy(draft, sourceHash, actor.id) : data),
         },
       })
       if (claim.count === 1 && action === 'publish') {
-        await recordMilestone(tx, {
-          name: 'catalog.published',
-          id: [type, id, locale, old.version].join(':'),
-          facts: { type, locale },
-        })
+        await recordCatalogPublication(tx, key, old.version)
       }
       return claim
     })

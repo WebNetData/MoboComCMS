@@ -24,7 +24,9 @@ const load = sourceLoader({
   react: { ...require('react'), cache: fn => fn },
   '@/modules/ai/server/generation': {
     AiError: class extends Error {},
-    async generate(prompt) {
+    async generate() { assert.fail('refresh must not use a paid route') },
+    async generateWithoutPaidFallback(prompt, purpose) {
+      assert.equal(purpose, 'translation')
       const { segments } = JSON.parse(prompt.user)
       calls.push(segments.map(segment => segment.text))
       if (duringGeneration) await duringGeneration()

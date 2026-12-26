@@ -2,9 +2,10 @@ import { glossary, glossaryGuidance } from './glossary'
 import type { NextRequest } from 'next/server'
 import { createHash } from 'node:crypto'
 import { cached } from '@/platform/cache/kv'
+import { db } from '@/platform/database/prisma'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { languageName, languageTag } from '@/i18n/language-direction'
-import { AiError, generate, generateWithoutPaidFallback } from '@/modules/ai/server/generation'
+import { AiError, generateBackgroundCopy, generateWithoutPaidFallback } from '@/modules/ai/server/generation'
 import { prepareDocument } from '@/modules/editor/server/document-validation'
 import { syncedPatternIds } from '@/modules/editor/domain/module-blocks'
 import type { AuthedUser } from '@/modules/identity/server/access'
@@ -12,7 +13,7 @@ import { translationSlug } from '../../domain/publication-locales'
 import { translatedFragments, translationText } from '../../domain/translation-text'
 import { changed, readTranslation, TranslationError, writeBackgroundTranslation, writeTranslation, type TranslationTarget } from './commands'
 import { generationSourceDigest, journalTranslationsOpen, readTranslationSource, translationBaselineStamp, translationSourceIsPublic } from './source'
-import { backgroundTranslationActor, backgroundTranslationLocales } from './background-authority'
+import { backgroundPublicationEnabled, backgroundTranslationActor, backgroundTranslationLocales } from './background-authority'
 import { scheduledLegacyDocument } from './legacy-source'
 import { readTranslationBaseline, prepareTranslationMerge, translationSourceState, TranslationMergeConflict } from './translation-baseline'
 import { withTranslationClaim, type OwnsTranslationClaim } from './generation-claims'
@@ -25,18 +26,25 @@ const refreshConflict = () => new TranslationError('تغییر متن مرجع �
 type Fragment = ReturnType<typeof translationText>['fragments'][number]
 const promptFragment = ({ id, context, text }: Fragment) => ({ id, context, text })
 export async function machineTranslation(req: NextRequest, target: TranslationTarget, actor: AuthedUser, input: Record<string, unknown>) {
-  if (input.refreshChanged !== true) return translate({ req }, target, actor, input)
   const slot = [target.kind, target.id, target.locale].join(':')
   const result = await withTranslationClaim('document.refresh', slot, ownsClaim => translate({ req, ownsClaim }, target, actor, input))
   if (!result) throw new TranslationError('به‌روزرسانی این ترجمه در حال انجام است.', 409, 'TRANSLATION_REFRESH_BUSY')
   return result
 }
 
-export function generateBackgroundTranslation(target: TranslationTarget, actor: AuthedUser, sourceVersion: string, ownsClaim: OwnsTranslationClaim) {
-  return translate({ background: true, ownsClaim }, target, actor, { sourceVersion, updatedAt: null, freeBatch: true })
+export async function generateBackgroundTranslation(target: TranslationTarget, actor: AuthedUser, sourceVersion: string, ownsLease: OwnsTranslationClaim, publish = false) {
+  const input = { sourceVersion, updatedAt: null, freeBatch: true }
+  if (!publish) return translate({ background: true, publish, ownsClaim: ownsLease }, target, actor, input)
+  const slot = [target.kind, target.id, target.locale].join(':')
+  const result = await withTranslationClaim('document.refresh', slot, owns => translate({
+    background: true, publish, ownsClaim: async tx => await owns(tx) && await ownsLease(tx),
+  }, target, actor, input))
+  if (!result) throw changed()
+  return result
 }
 
-async function checkBackgroundSource(target: TranslationTarget, actorId: number, sourceVersion: string) {
+async function checkBackgroundSource(target: TranslationTarget, actorId: number, sourceVersion: string, publish: boolean) {
+  if (await backgroundPublicationEnabled() !== publish || !await isModuleEnabled('ai-assistant')) throw changed()
   const [actor, locales, source, draft] = await Promise.all([
     backgroundTranslationActor(), backgroundTranslationLocales(), readTranslationSource(target.kind, target.id), readTranslation(target),
   ])
@@ -45,7 +53,7 @@ async function checkBackgroundSource(target: TranslationTarget, actorId: number,
       (target.kind === 'posts' && !await journalTranslationsOpen())) throw changed()
 }
 
-async function translate(writer: { req: NextRequest; ownsClaim?: OwnsTranslationClaim } | { background: true; ownsClaim: OwnsTranslationClaim }, target: TranslationTarget, actor: AuthedUser, input: Record<string, unknown>) {
+async function translate(writer: { req: NextRequest; ownsClaim: OwnsTranslationClaim } | { background: true; publish: boolean; ownsClaim: OwnsTranslationClaim }, target: TranslationTarget, actor: AuthedUser, input: Record<string, unknown>) {
   if (!await isModuleEnabled('ai-assistant')) throw new TranslationError('افزونهٔ دستیار هوش مصنوعی را از بخش افزونه‌ها فعال کنید.', 503)
   if (target.kind === 'posts' && !await journalTranslationsOpen()) throw new TranslationError('مجله در دسترس عمومی نیست.', 404)
   const [source, draft] = await Promise.all([readTranslationSource(target.kind, target.id), readTranslation(target)])
@@ -112,16 +120,20 @@ async function translate(writer: { req: NextRequest; ownsClaim?: OwnsTranslation
         maxTokens: 10_000, json: true,
       }
       if (grouped) {
-        // Only resume a validated free batch for the same source version and exact
+        // Only resume a validated batch for the same mode, source version and exact
         // editorial context. Do not cache errors, share draft metadata or bypass review.
         const key = createHash('sha256').update(JSON.stringify([
           target.kind, target.id, target.locale, sourceVersion, prompt,
         ])).digest('hex')
         let applied = false
-        const text = await cached('translation:free:v1:' + key, 6 * 3600_000, async () => {
-          if ('background' in writer) await checkBackgroundSource(target, actor.id, sourceVersion)
-          const reply = await generateWithoutPaidFallback(prompt, 'translation', signal)
-          if ('background' in writer) await checkBackgroundSource(target, actor.id, sourceVersion)
+        const publish = 'background' in writer && writer.publish
+        const text = await cached((publish ? 'translation:publish:v1:' : 'translation:free:v1:') + key, 6 * 3600_000, async () => {
+          if ('background' in writer) await checkBackgroundSource(target, actor.id, sourceVersion, publish)
+          const reply = publish ? await generateBackgroundCopy(prompt, signal, async () => {
+            if (!await writer.ownsClaim(db)) throw changed()
+            await checkBackgroundSource(target, actor.id, sourceVersion, true)
+          }) : await generateWithoutPaidFallback(prompt, 'translation', signal)
+          if ('background' in writer) await checkBackgroundSource(target, actor.id, sourceVersion, publish)
           if (!translatedFragments(batch, reply.text)) throw untrustedOutput()
           applied = true
           return reply.text
@@ -129,15 +141,15 @@ async function translate(writer: { req: NextRequest; ownsClaim?: OwnsTranslation
         signal.throwIfAborted()
         if (!applied && (typeof text !== 'string' || !translatedFragments(batch, text))) throw untrustedOutput()
       } else {
-        const { text } = await generate(prompt, undefined, 'translation', signal)
+        const { text } = await generateWithoutPaidFallback(prompt, 'translation', signal)
         if (!translatedFragments(batch, text)) throw untrustedOutput()
       }
     }
   } catch (error) {
     if (signal.aborted) throw new TranslationError('زمان ترجمه پایان یافت. دوباره تلاش کنید.', 504)
-    if (error instanceof AiError) throw new TranslationError(grouped
-      ? 'سرویس مجاز ترجمهٔ گروهی آماده نیست. سیاست «انتخاب خودکار کم‌هزینه» را در تنظیمات هوش مصنوعی بررسی کنید.'
-      : 'سرویس ترجمه پاسخ نداد. مسیر «ترجمهٔ خودکار محتوا» را در تنظیمات هوش مصنوعی بررسی کنید.', 503)
+    if (error instanceof AiError) throw new TranslationError('background' in writer && writer.publish
+      ? 'سرویس ترجمه آماده نیست. تنظیمات هوش مصنوعی و سقف مصرف ترجمه را بررسی کنید.'
+      : 'ترجمهٔ رایگان انجام نشد. در تنظیمات هوش مصنوعی، دسترسی به مدل محلی Ollama یا سهمیهٔ رایگان OpenRouter را در «انتخاب خودکار کم‌هزینه» بررسی کنید.', 503)
     throw error
   }
   const slug = draft?.slug || translationSlug(work.details.title.replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-').slice(0, 110))
@@ -150,6 +162,6 @@ async function translate(writer: { req: NextRequest; ownsClaim?: OwnsTranslation
     ownsClaim: writer.ownsClaim,
   }
   if ('req' in writer) return writeTranslation(writer.req, target, command)
-  await checkBackgroundSource(target, actor.id, sourceVersion)
-  return writeBackgroundTranslation(actor.id, target, command)
+  await checkBackgroundSource(target, actor.id, sourceVersion, writer.publish)
+  return writeBackgroundTranslation(actor.id, target, command, writer.publish)
 }

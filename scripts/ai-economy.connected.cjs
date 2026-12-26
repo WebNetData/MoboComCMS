@@ -20,14 +20,20 @@ const req=(id,method='GET',body)=>new NextRequest('http://localhost:3000/api/adm
  assert.notEqual(store.economySourceId(base),store.economySourceId({...base,apiKey:encrypted+'changed'}),'replaced credentials reset stale source cooldowns');
  assert.notEqual(store.economySourceId({...base,credentialVersion:'1'}),store.economySourceId({...base,credentialVersion:'2'}),'pool revision is included in source binding');
  await db.setting.create({data:{key:'ai.config.v1',value:JSON.stringify(base)}});
+ await assert.rejects(api.generate({system:'',user:'direct paid route',maxTokens:10},undefined,'translation'),e=>e.status===409);
+ assert.equal(calls,0,'translation cannot use the default paid model');
+ assert.equal(await api.freeGenerationReady(),true);
  assert(!JSON.stringify(await(await http.GET(req(users[0]))).json()).includes('owned-only-test-secret'));
  const config={generation:{text:{source:'api',provider:'economy',model:'auto'},image:{source:'chat-web'},confirmed:true},cover:false,inline:0};
  const bound=await production.prepareProductionConfig(config,true);assert.match(bound.generation.text.binding,/^[a-f0-9]{64}$/);
  const result=await api.generateWithoutPaidFallback({system:'',user:'one',maxTokens:10},'translation');assert.equal(result.provider,'openrouter');assert.equal(result.model,'openrouter/free');assert.equal(calls,1);
  const policy2=await store.readEconomyPolicy();await store.saveEconomyPolicy({...policy2,enabled:false},{req:req(users[0]),actor:{id:users[0],email:`${stamp}-ADMIN@invalid.test`},action:'ai.economy.update',targetType:'setting',targetId:'ai.economy.v1'});
  await assert.rejects(production.productionProvider(bound,'text',true,true),e=>e.status===409);
+ assert.equal(await api.backgroundGenerationReady(),true);
+ const fallback=await api.generateBackgroundCopy({system:'',user:'site fallback',maxTokens:10},AbortSignal.timeout(10000),async()=>{});
+ assert.equal(fallback.model,base.model);assert.equal(calls,2);
  const observational=await store.economyHealth();assert.equal(Object.keys(observational).length,1);
- console.log('Economy PostgreSQL: permission, revision CAS, secret projection, free-only transport, observations and production revocation passed; one controlled inference, no real API');
+ console.log('Economy PostgreSQL: permission, CAS, secret projection, free-only drafts, configured publisher fallback and production revocation passed with two controlled calls');
 }finally{
  await db.auditLog.deleteMany({where:{actorUserId:{in:users}}});
  await db.user.deleteMany({where:{id:{in:users},email:{startsWith:stamp}}});

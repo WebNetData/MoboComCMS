@@ -1,7 +1,9 @@
 import { db } from '@/platform/database/prisma'
+import type { Prisma } from '@prisma/client'
 import { activeLists } from '@/modules/vocabulary/server/vocabulary'
 import { CELEBRITY_ROLES } from '@/modules/celebrities/domain/celebrities'
 import type { MegaColumn, MegaLink, SectionBarItem } from '@/modules/navigation/domain/megamenu'
+import type { SectionMenuConfig } from '@/modules/navigation/domain/megamenu'
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { siteLinkDisabled } from '@/modules/site/config/visibility'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
@@ -20,10 +22,10 @@ export const additionalSectionSources = {
    * help, each a dropdown of the site's own pages, then the company pages. A link to a section that is off (or the
    * shop while it is off) is left out, and a dropdown left empty is dropped.
    */
-  async home() {
+  async home(_cfg: SectionMenuConfig, _locale: string, reader: Prisma.TransactionClient = db) {
     const [pages, legal, runtime, storeOn] = await Promise.all([
-      db.page.findMany({ where: { status: 'PUBLISHED', OR: [{ slug: { in: ['about', 'contact'] } }, { showInNav: true }] }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: 100, select: { id: true, slug: true, title: true } }),
-      db.page.findMany({ where: { status: 'PUBLISHED', slug: { in: ['faq', 'terms', 'refund', 'privacy'] } }, select: { slug: true, title: true } }),
+      reader.page.findMany({ where: { status: 'PUBLISHED', OR: [{ slug: { in: ['about', 'contact'] } }, { showInNav: true }] }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: 100, select: { id: true, slug: true, title: true } }),
+      reader.page.findMany({ where: { status: 'PUBLISHED', slug: { in: ['faq', 'terms', 'refund', 'privacy'] } }, select: { slug: true, title: true } }),
       getPublicExtensionRuntime(), isStoreEnabled().catch(() => false),
     ])
     const on = (href: string) => !siteLinkDisabled(href, runtime) && (storeOn || !/^\/(?:products|cart|track|compare)(?:[/?#]|$)/.test(href))

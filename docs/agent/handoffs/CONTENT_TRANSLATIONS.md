@@ -1,4 +1,21 @@
-# Site editions and editorial review · 2026-12-13
+# Site editions and editorial review · 2026-12-27
+
+## Shared public translations · 2026-12-27
+
+Worktree `.mobocom/free-only-translations`, branch `fix/free-only-translations`, base `e28de7eb` (1.7.47). These instructions supersede the older draft-only operation below. See [the operator guide](../../specs/multilingual-publication/SPEC.md) for Persian setup instructions.
+
+A full administrator selects target languages and enables automatic public translation and publication in `/admin/languages`. The new switch defaults off. No key, scheduler or account changes are applied on upgrade. The existing background job needs a running scheduler. Every three minutes it advances the persisted cursor across languages and sections, skips up to eight empty lanes and processes at most one item or group of strings. Large documents may use several requests. Visitors read stored editions. The job fills missing translations for existing and newly published content. Changed originals use the existing editorial refresh flow so drafts, manual edits and withdrawals survive.
+
+In `/admin/ai?tab=settings` enable economy routing with local Ollama or OpenRouter pinned to `openrouter/free`. The translation economy route excludes unverified gateways. Manual and scheduled draft flows stay free-only. The new public publisher can use the configured translation route or site default when eligible capacity is absent or exhausted. This can incur charges, including from the first job if there is no eligible economy source. Configure the translation quota before enabling. Ambiguous failures, timeouts, refusals and invalid output do not trigger immediate paid retry.
+
+The existing content, catalog, forms, navigation and site owners persist their own translations. They check eligibility and publication authority, preserve protected fragments and reject stale writes. Structure and completeness checks cannot certify semantic accuracy. Eligible sources include published pages and magazine posts, visible catalog items, public forms, verifiable public menu labels, active announcements, footer copy and supported legacy English home sections. Private and hidden content, admin routes, unverifiable link targets, arbitrary builder and extension strings and unsupported category labels are outside automatic publication. Existing public URLs, editorial controls and source visibility continue to apply.
+
+### Verification and rollback
+
+- TypeScript, architecture and generated extension checks passed. Regenerating the developer kit also synchronized existing embedded authorship and code-package guidance. The focused run passed 111 tests. The broader AI run passed 121 of 122 in the Linux container. Its workspace patch test needs the missing `/usr/bin/git`.
+- Five PostgreSQL suites used the isolated `mobocom_translation_test_20261227` database and controlled model responses. Three public sources including duplicate titles produced three calls. Nine visitor reads added none. Tests covered withdrawal, saved menu/footer copy, skipping admin links, revocation, provider fallback and queue recovery. The separate 475-draft matrix covered 25 target languages, including 14 catalog kinds. This matrix measures draft generation.
+- Isolated Edge component checks covered Persian mobile and English desktop settings, keyboard operation and axe (zero violations), plus Spanish and Arabic saved copy and preserved links in the announcement and three footers. React Doctor reported complexity warnings and incomplete maintainability analysis. Authenticated application checks, live model quality, latency, throughput and recovery remain open.
+- Disable automatic publishing to stop future work. Previously saved editions remain in place and can be withdrawn individually. No schema change. The local review copies are temporary. Before restoring any file from `/tmp/mobo-free-translation-1747-e28de7eb/before-local-v2` inside `mobocom-app`, compare the current overlay to the tested candidate and preserve subsequent changes.
 
 ## Ownership and operation
 
