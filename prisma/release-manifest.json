@@ -1433,37 +1433,127 @@
           "sha256": "4be90f2019057dedc8aab4c2e4ba5c5ea6d3840d03f36d9e67c7ae29c34825bc"
         }
       ]
+    },
+    "1.7.47": {
+      "migrations": [
+        {
+          "name": "20270612120000_pay_capacity_sample_index",
+          "sha256": "9440929c29d57ef4e2f57446ea4911d76af66f3e7ee8056f719f32ef072df3e9"
+        },
+        {
+          "name": "20270613120000_journal_reading_marks",
+          "sha256": "84ff5f3a782dc1d1d229d57acd24e0135d8358e9562ea79c69d0e1ce69daf6c2"
+        },
+        {
+          "name": "20270614120000_content_translation_baseline",
+          "sha256": "c1fdb15233725b878983e755398e3f5fa76ed311e912a629d34cdf489f742ed3"
+        },
+        {
+          "name": "20270615120000_catalog_translation_baseline",
+          "sha256": "861f21f9fd6ab34d2c4ebcda66329c15e025e66360fc4b1378be3b2786262488"
+        },
+        {
+          "name": "20270615120000_club_mission_review_lookup",
+          "sha256": "8a3c636433ae922b7b3fd3115592d34764f38f2a2e476a3519a67a81c14fad51"
+        },
+        {
+          "name": "20270616120000_club_leaderboard_consent",
+          "sha256": "c5645fd1bb5eac6b65ec379e58bc96707bd003e55fa5ea9e9e0bdb0f947aeb74"
+        },
+        {
+          "name": "20270616120000_publication_search_text",
+          "sha256": "b883858ca579fcb250a790f610252d434449201d0c397a3356b40e6c134982b7"
+        },
+        {
+          "name": "20270617120000_club_medal_activity_lookup",
+          "sha256": "02eb353451af80fbeb2ae668f5c1bc84b23aba24eaea3af39adf5390febf51ee"
+        },
+        {
+          "name": "20270618120000_club_prize_coupons",
+          "sha256": "e4b50227325f36801f1aabf6c5b21916a9c4cdba9f057cf26173d0754caf8732"
+        },
+        {
+          "name": "20270619120000_catalog_search_text",
+          "sha256": "1d9dffd4eb122abc332da9432ef2fd3bc5778c0c7b689db2bd19bdb1c6da52c4"
+        },
+        {
+          "name": "20270620120000_hosting_resource_samples",
+          "sha256": "e8434cc9244824386346370f535b1d5c9415d10bdbca412a0678f225bd38a3de"
+        },
+        {
+          "name": "20270621120000_cloud_incident_publication",
+          "sha256": "950843ec74183321b848bff5457b4aa8ef00fc28fa22225405ea6d286277963c"
+        },
+        {
+          "name": "20270622120000_hosting_resource_monitor",
+          "sha256": "87f326e5bd4f97de04e62557bbb54e7e0798fdcf7b5f1dc9c8aa8d21d90723ed"
+        },
+        {
+          "name": "20270623120000_hosting_cost_invoice_index",
+          "sha256": "1d4cb951829fce5cea94712473bcd073bc193a0cce5ec83c90319d57ebb667af"
+        },
+        {
+          "name": "20270624120000_domain_nameserver_requests",
+          "sha256": "19bacbc8a1b2ea78af326117c518c1b33dadf38f21c56c81b10148a0246aa318"
+        },
+        {
+          "name": "20270625120000_joker_nameserver_operations",
+          "sha256": "f2367f44fef10cb454fef3b22ea0334051909322ad5c55b7204e0f8eec16070f"
+        },
+        {
+          "name": "20270626120000_hosting_capacity_alerts",
+          "sha256": "e2eea132c572060a5c3d27c44933adfb22924b4bbe34067b5bb1d0f42661b852"
+        },
+        {
+          "name": "20270627120000_member_dashboard_layout",
+          "sha256": "ee74086b54c829ed2f6ea529888cdbb2f8430a938c744770e201397f52e761f8"
+        },
+        {
+          "name": "20270628120000_home_recommendation_consent",
+          "sha256": "bdda1ab734bac39c8fb888d278b3d1427b719b54b295b747a86cabe516d3dfda"
+        },
+        {
+          "name": "20270629120000_store_recommendation_consent",
+          "sha256": "e90c0eacc823985757e439f82e31e1a1a4b7cbea7bd788cfd4a120277a4eae16"
+        },
+        {
+          "name": "20270630120000_store_order_overhead",
+          "sha256": "f8043a2933d521804ae0dc4d5ad556c7bdc1732625523245ebdaf9e19d96ff5c"
+        },
+        {
+          "name": "20270701120000_pay_settlement_schedule_utc",
+          "sha256": "e201a6dc8b17134e528e8a4984824691567f3d18d02865a8bdda576557123e37"
+        },
+        {
+          "name": "20270702120000_hosting_backup_restore",
+          "sha256": "2f9fed0c5a02d66949a84a7c254adf9ebe931d4509ec20c1ab749a0cc61f4633"
+        },
+        {
+          "name": "20270703120000_hosting_traffic_alerts",
+          "sha256": "241232fd34d50483bf3253bfa35d9f52baf0bb7892e5ec975ce501257710fae9"
+        },
+        {
+          "name": "20270704120000_personal_promotion_recipient",
+          "sha256": "0f25832fa78be2c4632b62bf2120cc2e24137ce7256d4b6f1f6be845f04648b0"
+        },
+        {
+          "name": "20270705120000_pay_bank_purpose_guard_utc",
+          "sha256": "dd996c5ff78f71fba725384d1e9cb222152b06d3cb263e19a40f1b7867e3d114"
+        },
+        {
+          "name": "20270706120000_pay_webhook_guard_utc",
+          "sha256": "fa703ec98746cfe6d20d7af273d0f37b4f63d05839dd11290aa2c8ae06f2058f"
+        },
+        {
+          "name": "20270707120000_pay_gateway_health_window",
+          "sha256": "927cf1c59f90a0835d62763737d3729fe7d3a2ffc2b7d86a735471746a0b2bfa"
+        },
+        {
+          "name": "20270708120000_pay_bank_rotation_pause",
+          "sha256": "bd84c98372e1badeecd2849d0e960ccaf5828e683a2d9f7a37d3c908f12ce4fd"
+        }
+      ]
     }
   },
-  "unreleased": [
-    "20270612120000_pay_capacity_sample_index",
-    "20270613120000_journal_reading_marks",
-    "20270614120000_content_translation_baseline",
-    "20270615120000_catalog_translation_baseline",
-    "20270615120000_club_mission_review_lookup",
-    "20270616120000_club_leaderboard_consent",
-    "20270616120000_publication_search_text",
-    "20270617120000_club_medal_activity_lookup",
-    "20270618120000_club_prize_coupons",
-    "20270619120000_catalog_search_text",
-    "20270620120000_hosting_resource_samples",
-    "20270621120000_cloud_incident_publication",
-    "20270622120000_hosting_resource_monitor",
-    "20270623120000_hosting_cost_invoice_index",
-    "20270624120000_domain_nameserver_requests",
-    "20270625120000_joker_nameserver_operations",
-    "20270626120000_hosting_capacity_alerts",
-    "20270627120000_member_dashboard_layout",
-    "20270628120000_home_recommendation_consent",
-    "20270629120000_store_recommendation_consent",
-    "20270630120000_store_order_overhead",
-    "20270701120000_pay_settlement_schedule_utc",
-    "20270702120000_hosting_backup_restore",
-    "20270703120000_hosting_traffic_alerts",
-    "20270704120000_personal_promotion_recipient",
-    "20270705120000_pay_bank_purpose_guard_utc",
-    "20270706120000_pay_webhook_guard_utc",
-    "20270707120000_pay_gateway_health_window",
-    "20270708120000_pay_bank_rotation_pause"
-  ]
+  "unreleased": []
 }
