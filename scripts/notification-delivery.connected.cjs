@@ -1,11 +1,10 @@
-// Local PostgreSQL check: node --env-file=.env scripts/notification-delivery.connected.cjs
+// Run against an isolated, migrated PostgreSQL test database.
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript-api')
+const loader = require('./connected-source-loader.cjs')
 const { PrismaClient } = require('@prisma/client')
 
-process.env.DATABASE_URL = 'postgresql://mobocom:mobocom-local@127.0.0.1:5435/mobocom?schema=public'
+assert.match(new URL(process.env.DATABASE_URL).pathname, /test|check/i)
+assert.notEqual(process.getuid?.(), 0)
 const db = new PrismaClient()
 const seed = `codex-delivery-${Date.now()}`
 let userId = 0, notificationId = 0
@@ -13,12 +12,9 @@ let userId = 0, notificationId = 0
 async function main() {
   const user = await db.user.create({ data: { email: `${seed}@example.invalid`, passwordHash: 'test-only' } })
   userId = user.id
-  const source = fs.readFileSync(path.join(__dirname, '../src/modules/notifications/server/inbox.ts'), 'utf8')
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', compiled)((name) => name === '@/platform/database/prisma' ? { db } : require(name), loaded, loaded.exports)
+  const inbox = loader({ '@/platform/database/prisma': { db } })('src/modules/notifications/server/inbox.ts')
   const event = { userId, kind: 'STOCK_BACK', dedupeKey: seed, titleEn: 'Stock back', titleFa: 'موجود شد', href: '/products/test' }
-  const results = await Promise.all(Array.from({ length: 20 }, () => loaded.exports.createInboxEvent(event)))
+  const results = await Promise.all(Array.from({ length: 20 }, () => inbox.createInboxEvent(event)))
   notificationId = results[0].id
   assert.ok(results.every((row) => row.id === notificationId))
   assert.equal(await db.userNotification.count({ where: { dedupeKey: seed } }), 1)
@@ -34,24 +30,21 @@ async function main() {
     deleteMany: ({ where }) => db.backgroundJob.deleteMany({ where: { ...where, dedupeKey: { startsWith: prefix } } }),
   } }
   let failEmail = true
-  const queueSource = fs.readFileSync(path.join(__dirname, '../src/modules/operations/server/queue.ts'), 'utf8')
-  const queueCompiled = ts.transpileModule(queueSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  const queue = { exports: {} }
-  new Function('require', 'module', 'exports', queueCompiled)((name) => {
-    if (name === '@/platform/database/prisma') return { db: jobDb }
-    if (name === '@/platform/observability/logger') return { logEvent: () => undefined }
-    if (name === '@/modules/notifications/server/inbox') return { deliverInboxCopy: async (_id, channel) => {
+  const queue = loader({
+    '@/platform/database/prisma': { db: jobDb },
+    '@/platform/observability/logger': { logEvent: () => undefined },
+    './runtime': { runtimeOwnsBackgroundWork: () => true },
+    '@/modules/notifications/server/inbox': { deliverInboxCopy: async (_id, channel) => {
       if (channel === 'email' && failEmail) { failEmail = false; throw new Error('temporary mail provider failure') }
       return { sent: true }
-    } }
-    return require(name)
-  }, queue, queue.exports)
-  assert.equal((await queue.exports.runQueue(1000)).ran, 3)
+    } },
+  })('src/modules/operations/server/queue.ts')
+  assert.equal((await queue.runQueue(1000)).ran, 3)
   const delayed = await db.backgroundJob.findUnique({ where: { dedupeKey: `${prefix}email` } })
   assert.equal(delayed.status, 'QUEUED')
   assert.equal(delayed.attempts, 1)
   await db.backgroundJob.update({ where: { id: delayed.id }, data: { runAt: new Date(0) } })
-  assert.equal((await queue.exports.runQueue(1000)).ran, 1)
+  assert.equal((await queue.runQueue(1000)).ran, 1)
   const finished = await db.backgroundJob.findMany({ where: { dedupeKey: { startsWith: prefix } } })
   assert.ok(finished.every((job) => job.status === 'DONE'))
   console.log('Notification delivery PostgreSQL: concurrent dedupe, durable channel jobs and independent retry state OK')

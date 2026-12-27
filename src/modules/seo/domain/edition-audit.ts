@@ -9,7 +9,7 @@ import type { AuditIssue } from './seo'
 export const editionAuditSections = ['page', 'form', ...ITEM_TYPES] as const
 export const editionAuditSampleSize = 100
 export type EditionAuditSection = typeof editionAuditSections[number]
-export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'community-tag', 'repository-index', 'repository-package', 'magazine-category', 'store-listing'] as const
+export const sitemapDirectorySections = ['taxonomy', 'forum-category', 'directory', 'media-home', 'section-directory', 'studio-section', 'site-index', 'magazine-index', 'membership-index', 'public-service', 'software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'community-tag', 'repository-index', 'repository-package', 'magazine-category', 'store-listing', 'package-page', 'seller-shop', 'community-profile'] as const
 export type SitemapDirectorySection = typeof sitemapDirectorySections[number]
 export const isSitemapDirectorySection = (section: string): section is SitemapDirectorySection =>
   sitemapDirectorySections.some(value => value === section)
@@ -67,6 +67,9 @@ export function editionAuditSectionLabel(section: ScheduledMarkupSection) {
   if (section === 'membership-index') return 'صفحهٔ عضویت ویژه'
   if (section === 'cloud-entry') return 'ورودی‌های عمومی ابر'
   if (section === 'public-service') return 'صفحه‌های معرفی خدمات'
+  if (section === 'package-page') return 'صفحه‌های عمومی افزونه و قالب'
+  if (section === 'seller-shop') return 'فروشگاه‌های فروشندگان'
+  if (section === 'community-profile') return 'پروفایل‌های عمومی جامعه'
   if (section === 'studio-section') return 'بخش‌های ساخته‌شده در استودیو'
   if (section === 'software-release') return 'جزئیات نسخه‌های نرم‌افزار'
   if (section === 'repository-index') return 'فهرست مخزن افزونه و قالب'
@@ -128,11 +131,27 @@ export function isCanonicalListingPath(path: string, section?: 'magazine-categor
   } catch { return false }
 }
 
+/** A plan links to a fragment of a cloud directory, never a separate document to fetch. */
+export function isHostingPlanReference(path: string) {
+  const [base, suffix, ...extra] = path.split('?')
+  if (extra.length || !suffix || ![toPublicPath('/hosting'), toPublicPath('/servers')].includes(base)) return false
+  const match = /^plan=([^#&]+)#plan-\1$/.exec(suffix)
+  if (!match || match[1].length > 720) return false
+  try {
+    const slug = decodeURIComponent(match[1])
+    return encodeURIComponent(slug) === match[1] && validEditionAuditPath('/' + match[1]) && !/[?#%]/.test(slug)
+  } catch { return false }
+}
+
 export function validMarkupPath(path: string, section: ScheduledMarkupSection) {
   if (section === 'magazine-category' || section === 'store-listing') return isCanonicalListingPath(path, section)
   if (section === 'community-tag') return isCommunityTagPath(path)
   if (section === 'repository-index') return path === '/repository'
-  if (section === 'repository-package') return path.startsWith('/repository/') && isRepositoryProductSlug(path.slice('/repository/'.length))
+  if (section === 'repository-package') {
+    const locale = path.split('/')[1]
+    return isTranslationLocale(locale) ? isEditionPath(path, locale, section)
+      : path.startsWith('/repository/') && isRepositoryProductSlug(path.slice('/repository/'.length))
+  }
   return section === 'site-index' && path === '/' ||
     section === 'section-directory' && isCelebrityDirectoryTab(path) || validEditionAuditPath(path)
 }
@@ -156,7 +175,8 @@ export function auditEditionPaths(
   const findings: AuditIssue[] = []
   const issue = (code: string) => findings.push({ severity: 'error', code, kind: section, title: entry.title, path: entry.path })
   if (!isEditionPath(entry.path, locale, section)) issue('edition-canonical-invalid')
-  if (!validEditionAuditPath(entry.defaultPath) || isTranslationLocale(entry.defaultPath.split('/')[1])) {
+  const validSource = section === 'hosting-plan' ? isHostingPlanReference(entry.defaultPath) : validEditionAuditPath(entry.defaultPath)
+  if (!validSource || isTranslationLocale(entry.defaultPath.split('/')[1])) {
     issue('edition-source-invalid')
   }
   if (entry.links[locale] !== entry.path) issue('edition-alternate-self-mismatch')

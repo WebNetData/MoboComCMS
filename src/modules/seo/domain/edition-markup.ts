@@ -1,5 +1,5 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { editionAuditSampleSize, validMarkupPath, type ScheduledMarkupSection, type EditionMarkupSample } from './edition-audit'
+import { editionAuditSampleSize, isHostingPlanReference, validMarkupPath, type ScheduledMarkupSection, type EditionMarkupSample } from './edition-audit'
 import { inspectEditionStructuredData, type StructuredDataFinding } from './edition-structured-data'
 
 export type MarkupFinding = {
@@ -74,7 +74,9 @@ export async function readSeoHtml(response: Response): Promise<string | null> {
 }
 
 function publicationPaths(sample: EditionMarkupSample) {
-  const paths = [...new Set([sample.path, ...Object.values(sample.alternatePaths ?? {})])]
+  const alternates = Object.entries(sample.alternatePaths ?? {}).filter(([language, path]) =>
+    !(sample.section === 'hosting-plan' && (language === 'fa' || language === 'x-default') && isHostingPlanReference(path)))
+  const paths = [...new Set([sample.path, ...alternates.map(([, path]) => path)])]
   if (paths.length > 26 || !paths.every(path => validMarkupPath(path, sample.section))) throw new Error('Invalid public publication routes')
   return paths
 }

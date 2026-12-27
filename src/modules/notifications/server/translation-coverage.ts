@@ -24,6 +24,8 @@ import { trashDecisionNotice } from '@/modules/notifications/domain/trash-decisi
 import { entitlementNotice } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeOrderNumberDigits, storeTransactionTemplates } from '@/modules/notifications/domain/store-transaction-notice-copy'
 import { storeStatusNoticeTemplates } from '@/modules/notifications/domain/store-status-notice-copy'
+import { storeFulfillmentNoticeTemplates } from '@/modules/notifications/domain/store-fulfillment-notice-copy'
+import { storeWorkflowNoticeTemplates } from '@/modules/notifications/domain/store-workflow-notice-copy'
 import { refundNoticeTemplates } from '@/modules/notifications/domain/refund-notice-copy'
 import { invoiceNoticeTemplates } from '@/modules/notifications/domain/invoice-notice-copy'
 import { releaseNotice } from '@/modules/notifications/domain/release-notice-copy'
@@ -39,7 +41,7 @@ const followedTemplates = Prisma.join(followedNotice.templates.map(template =>
   Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text)`))
 const trashTemplates = Prisma.join(trashDecisionNotice.templates.map(template =>
   Prisma.sql`(${template.module}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text, ${template.bindId}::boolean)`))
-const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTransactionTemplates, ...storeStatusNoticeTemplates].map(template =>
+const inboxTemplates = Prisma.join([...entitlementNotice.templates, ...storeTransactionTemplates, ...storeStatusNoticeTemplates, ...storeFulfillmentNoticeTemplates, ...storeWorkflowNoticeTemplates].map(template =>
   Prisma.sql`(${template.kind}::text, ${template.key}::text, ${template.path}::text, ${template.title}::text, ${template.body}::text,
     ${'binding' in template ? template.binding : null}::text)`))
 const refundTemplates = Prisma.join(refundNoticeTemplates.map(template =>
@@ -187,11 +189,13 @@ export async function notificationTranslationCoverage(after: number, ceiling: nu
         ON kind = inbox_template.notice_kind AND "dedupeKey" ~ inbox_template.dedupe_pattern
         AND href ~ inbox_template.path_pattern AND "titleFa" ~ inbox_template.title_pattern AND "bodyFa" ~ inbox_template.body_pattern
         AND (kind <> 'LOYALTY' OR substring("bodyFa" FROM inbox_template.body_pattern) = split_part("dedupeKey", ':', 3))
-        AND (inbox_template.binding IS NULL OR inbox_template.binding = 'last-key-and-dashboard-path' OR translate(substring("titleFa" FROM inbox_template.title_pattern),
+        AND (inbox_template.binding IS NULL OR inbox_template.binding IN ('last-key-and-dashboard-path', 'first-key-and-admin-path', 'first-key-and-dashboard-path') OR translate(substring("titleFa" FROM inbox_template.title_pattern),
           ${storeOrderNumberDigits}, '0123456789') = split_part("dedupeKey", ':', 2))
         AND (inbox_template.binding IS DISTINCT FROM 'order-title-and-path' OR href = '/admin/store/orders/' || split_part("dedupeKey", ':', 2))
         AND (inbox_template.binding IS DISTINCT FROM 'order-title-and-dashboard-path' OR href = '/dashboard/orders/' || split_part("dedupeKey", ':', 2))
         AND (inbox_template.binding IS DISTINCT FROM 'last-key-and-dashboard-path' OR href = '/dashboard/orders/' || split_part("dedupeKey", ':', -1))
+        AND (inbox_template.binding IS DISTINCT FROM 'first-key-and-admin-path' OR href = '/admin/store/orders/' || split_part("dedupeKey", ':', 2))
+        AND (inbox_template.binding IS DISTINCT FROM 'first-key-and-dashboard-path' OR href = '/dashboard/orders/' || split_part("dedupeKey", ':', 2))
       LEFT JOIN (VALUES ${refundTemplates}) AS refund(owner, dedupe_pattern, path_pattern, title_pattern, body_pattern, bind_order, variant)
         ON kind = 'ORDER_REFUND' AND "dedupeKey" ~ refund.dedupe_pattern AND href ~ refund.path_pattern
         AND "titleFa" ~ refund.title_pattern AND "bodyFa" ~ refund.body_pattern

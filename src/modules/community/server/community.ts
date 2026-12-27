@@ -5,6 +5,7 @@ import { db } from '@/platform/database/prisma'
 import { rateLimitHit } from '@/platform/http/rate-limit'
 import { logEvent } from '@/platform/observability/logger'
 import { getModuleSettings, isModuleEnabled } from '@/extensions/server/modules'
+import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { itemCards, type ItemCard } from '@/modules/content/server/registry'
 import { isItemType, itemKey, type ItemRef } from '@/modules/content/domain/items'
@@ -156,6 +157,20 @@ async function publicHashtagPosts(since?: Date) {
 export async function publicCommunityTagPaths() {
   const posts = await publicHashtagPosts()
   return [...new Set(posts.flatMap(row => hashtagsIn(row.content)))].slice(0, 5000).map(communityTagPath)
+}
+
+/** Advance over private rows without ever exposing their addresses to the crawler. */
+export async function publicCommunityProfileSeoRows(after: number, take: number) {
+  if (!await isModuleEnabled('community') || (await closedSectionPlugins()).has('community')) return []
+  const rows = await db.userProfile.findMany({
+    where: { userId: { gt: after }, user: { status: 'ACTIVE', erasedAt: null } },
+    select: { userId: true, username: true, privacy: true }, orderBy: { userId: 'asc' }, take,
+  })
+  return rows.map(({ userId, username, privacy }) => ({
+    id: userId,
+    path: normalizePrivacy(privacy).profile === 'PUBLIC' && /^[a-z0-9_]{3,20}$/.test(username)
+      ? `/u/${username}` : null,
+  }))
 }
 
 async function filterByProfilePrivacy<T extends { authorId: number }>(rows: T[], viewerId: number | null): Promise<T[]> {

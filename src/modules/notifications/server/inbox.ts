@@ -9,6 +9,8 @@ import { cinemaFollowDeliveryEnabled, englishNoticeText, isCinemaFollowNotice, J
 import { entitlementNoticeCopy } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeTransactionNoticeCopy } from '@/modules/notifications/domain/store-transaction-notice-copy'
 import { storeStatusNoticeCopy } from '@/modules/notifications/domain/store-status-notice-copy'
+import { storeFulfillmentNoticeCopy } from '@/modules/notifications/domain/store-fulfillment-notice-copy'
+import { storeWorkflowNoticeCopy } from '@/modules/notifications/domain/store-workflow-notice-copy'
 import { invoiceNoticeCopy } from '@/modules/notifications/domain/invoice-notice-copy'
 import { hostingRenewalNoticeCopy } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
 
@@ -85,7 +87,7 @@ async function outgoingCopy(event: {
   const persian = { locale: 'fa' as const, title: titleFa, body: bodyFa }
   const cartCopy = event.kind === 'CART_REMINDER'
     ? (await import('@/modules/notifications/domain/cart-reminder-copy')).localizedCartReminder(event, 'en') : undefined
-  const localized = cartCopy ?? invoiceNoticeCopy(event, 'en') ?? storeStatusNoticeCopy(event, 'en') ?? storeTransactionNoticeCopy(event, 'en', 'delivery')
+  const localized = cartCopy ?? invoiceNoticeCopy(event, 'en') ?? storeStatusNoticeCopy(event, 'en') ?? storeWorkflowNoticeCopy(event, 'en') ?? storeFulfillmentNoticeCopy(event, 'en') ?? storeTransactionNoticeCopy(event, 'en', 'delivery')
     ?? entitlementNoticeCopy(event, 'en', 'delivery') ?? hostingRenewalNoticeCopy(event, 'en')
   if (localized && localized.bodyLang !== 'en') return persian
   const title = localized?.title ?? englishNoticeText(titleFa, titleEn)
@@ -126,7 +128,10 @@ export async function deliverInboxCopy(notificationId: number, channel: string, 
   }
   if (channel === 'sms') {
     const { notifyUserEventResult } = await import('@/modules/sms/server/sms')
-    const result = await notifyUserEventResult(event, { deliveryKey: `notification:${event.id}:sms`, legacyAttempt: Number(delivery.attempts || 0) > 1 })
+    const result = await notifyUserEventResult(event, {
+      deliveryKey: `notification:${event.id}:sms`, legacyAttempt: Number(delivery.attempts || 0) > 1,
+      copy: () => outgoingCopy(event),
+    })
     return result ? { sent: result.sent, delivery: result.status, logId: result.logId } : { sent: false }
   }
   const copy = await outgoingCopy(event)

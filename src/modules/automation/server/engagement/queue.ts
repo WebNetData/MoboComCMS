@@ -2,7 +2,8 @@ import { automationAvailable, assertAutomationAvailable } from '@/modules/automa
 import { db } from '@/platform/database/prisma';
 import { createInboxEvent } from '@/modules/notifications/server/inbox';
 import { getSettings } from '@/modules/settings/server';
-import { eventForJourney, engagementMessage } from '../../domain/engagement';
+import { eventForJourney } from '../../domain/engagement';
+import { engagementNoticeCopy } from '../../domain/engagement-copy';
 import { engagementClock, endOfEngagementDay, inEngagementWindow } from '../../domain/engagement-clock';
 import { getEngagementSettings, journeySource } from './settings';
 import { engagementAudience } from './audience';
@@ -93,10 +94,7 @@ export async function queueEngagement(journeyId: string, userId: number, now = n
           userId,
           kind: eventForJourney(journey.kind),
           dedupeKey,
-          titleFa: engagementMessage(journey.title, values),
-          titleEn: '',
-          bodyFa: engagementMessage(journey.body, values),
-          bodyEn: '',
+          ...engagementNoticeCopy(journey, values),
           href: audience.href,
           channels: journey.channels,
           marketingSource: journeySource(journey),

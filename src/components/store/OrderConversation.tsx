@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { EXPERT_TICKET_SECURITY, type ExpertOrderTicket as Ticket } from '@/modules/support/domain/expert-order-ticket'
+import { expertServiceCopy, type ServiceLocale } from '@/modules/store/domain/expert-service-copy'
+import { inputAmendmentCopy } from '@/modules/store/domain/input-amendment-copy'
+import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
+import { orderLineDeliveryCopy } from '@/modules/store/domain/order-line-delivery-copy'
+import { type ExpertOrderTicket as Ticket } from '@/modules/support/domain/expert-order-ticket'
 import type { OrderConversationDelivery } from '@/modules/store/domain/order-conversation'
 import type { DeliveryNotice } from '@/modules/store/domain/delivery-details'
 import type { DeliveryCardData } from '@/modules/store/domain/card-designs'
@@ -18,7 +22,12 @@ type Message = { id: number; staff: boolean; text: string; createdAt?: string; a
 type ConversationTicket = Ticket & { messages: Message[] }
 type Snapshot = { ticket: ConversationTicket | null; delivery: OrderConversationDelivery | null; assigneeName: string | null; status: string }
 
-export default function OrderConversation({ orderId, resultOnly = false, presentation }: { orderId: number; resultOnly?: boolean; presentation?: { notices?: DeliveryNotice[]; card?: DeliveryCardData | null; note?: string } }) {
+export default function OrderConversation({ orderId, resultOnly = false, presentation, locale = 'fa' }: { orderId: number; locale?: ServiceLocale; resultOnly?: boolean; presentation?: { notices?: DeliveryNotice[]; card?: DeliveryCardData | null; note?: string } }) {
+  const copy = expertServiceCopy(locale)
+  const deliveryCopy = orderLineDeliveryCopy(locale)
+  const common = inputAmendmentCopy(locale)
+  const language = languageTag(locale)
+  const localized = { lang: language, dir: directionOfLanguage(locale) }
   const router = useRouter()
   const endpoint = `/api/store/orders/${orderId}/conversation`
   const conversationRoot = useRef<HTMLElement>(null)
@@ -71,16 +80,16 @@ export default function OrderConversation({ orderId, resultOnly = false, present
     finally { if (mounted.current) setBusy(false) }
   }
 
-  if (resultOnly) return data?.delivery ? <section className={s.result} aria-label="نتیجهٔ سفارش"><h3>نتیجهٔ سفارش</h3><DeliveredDetails orderId={orderId} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></section> : null
+  if (resultOnly) return data?.delivery ? <section className={s.result} {...localized} aria-label={deliveryCopy.details}><h3>{deliveryCopy.details}</h3><DeliveredDetails orderId={orderId} locale={locale} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></section> : null
 
-  if (!data && !error) return <section className="sx-my-card" id="order-conversation" aria-busy="true"><p id="order-secure-input" role="status">در حال دریافت گفت‌وگوی سفارش…</p></section>
-  if (error && !data) return <section className="sx-my-card" id="order-conversation"><p role="alert">{error}</p><button className="sx-link" type="button" onClick={() => { setError(''); setRevision(value => value + 1) }}>تلاش دوباره</button></section>
-  return <section ref={conversationRoot} className="sx-my-card" id="order-conversation" aria-labelledby={`order-conversation-${orderId}`}>
-    <header><h2 id={`order-conversation-${orderId}`}>گفتگو دربارهٔ سفارش</h2><p>{data?.assigneeName ? `کارشناس: ${data.assigneeName}` : 'تیم فروشگاه پاسخ‌گوی شماست'}</p></header>
+  if (!data && !error) return <section className="sx-my-card" id="order-conversation" {...localized} aria-busy="true"><p id="order-secure-input" role="status">{common.loading}</p></section>
+  if (error && !data) return <section className="sx-my-card" id="order-conversation" {...localized}><p role="alert">{locale === 'fa' ? error : common.readFailed}</p><button className="sx-link" type="button" onClick={() => { setError(''); setRevision(value => value + 1) }}>{deliveryCopy.retry}</button></section>
+  return <section ref={conversationRoot} className="sx-my-card" id="order-conversation" {...localized} aria-labelledby={`order-conversation-${orderId}`}>
+    <header><h2 id={`order-conversation-${orderId}`}>{copy.conversation}</h2><p>{data?.assigneeName ? <>{copy.specialist} <bdi>{data.assigneeName}</bdi></> : copy.team}</p></header>
     <BuyerOperationsStatus orderId={orderId} />
-    {data?.delivery && <div className={s.result}><h3>نتیجهٔ انجام سفارش</h3>{data.delivery.deliveredAt && <time>{new Date(data.delivery.deliveredAt).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })}</time>}{presentation?.note && <p>{presentation.note}</p>}<DeliveredDetails orderId={orderId} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></div>}
-    {error && <p role="alert">{error}</p>}
-    {data?.ticket ? <ol className={s.thread} aria-label="پیام‌های گفتگو" tabIndex={0}>{data.ticket.messages.map(item => <li key={item.id} data-message-id={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? 'کارشناس' : 'شما'}</b>{item.createdAt && <time>{new Date(item.createdAt).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</time>}</div><p dir="auto">{item.text}</p><TicketAttachmentList files={item.attachments} />{!item.staff && <MessageReceipt value={item.receipt} />}</li>)}</ol> : <p className={s.hint}>برای این سفارش هنوز گفتگویی ثبت نشده است. در صورت نیاز پیام خود را ارسال کنید.</p>}
-    {data?.status !== 'CANCELLED' && <>{!data?.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="customer" />}{!resultOnly && <form className={s.composer} onSubmit={send}><label><span>پیام شما</span><textarea className="input" rows={3} value={reply} onChange={event => setReply(event.target.value)} maxLength={4000} disabled={busy} aria-describedby={`order-conversation-security-${orderId}`} /></label><TicketAttachmentPicker files={files} onChange={setFiles} disabled={busy} /><small id={`order-conversation-security-${orderId}`} className={s.hint}>{EXPERT_TICKET_SECURITY}</small><div className={s.actions}><button type="submit" className="btn btn-primary" disabled={busy || !reply.trim() && !files.length}>{busy ? 'در حال ارسال…' : 'ارسال پاسخ'}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); setRevision(value => value + 1) }}>تازه‌سازی</button></div></form>}</>}
+    {data?.delivery && <div className={s.result}><h3>{deliveryCopy.details}</h3>{data.delivery.deliveredAt && <time>{new Date(data.delivery.deliveredAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</time>}{presentation?.note && <p>{presentation.note}</p>}<DeliveredDetails orderId={orderId} locale={locale} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></div>}
+    {error && <p role="alert">{locale === 'fa' ? error : common.connectionFailed}</p>}
+    {data?.ticket ? <ol className={s.thread} aria-label={copy.conversation} tabIndex={0}>{data.ticket.messages.map(item => <li key={item.id} data-message-id={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? copy.specialist : copy.you}</b>{item.createdAt && <time>{new Date(item.createdAt).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })}</time>}</div><p dir="auto" lang="">{item.text}</p><TicketAttachmentList files={item.attachments} />{!item.staff && <MessageReceipt value={item.receipt} />}</li>)}</ol> : <p className={s.hint}>{copy.empty}</p>}
+    {data?.status !== 'CANCELLED' && <>{!data?.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="customer" />}{!resultOnly && <form className={s.composer} onSubmit={send}><label><span>{copy.message}</span><textarea className="input" rows={3} value={reply} onChange={event => setReply(event.target.value)} maxLength={4000} disabled={busy} aria-describedby={`order-conversation-security-${orderId}`} /></label><TicketAttachmentPicker files={files} onChange={setFiles} disabled={busy} /><small id={`order-conversation-security-${orderId}`} className={s.hint}>{copy.security}</small><div className={s.actions}><button type="submit" className="btn btn-primary" disabled={busy || !reply.trim() && !files.length}>{busy ? common.saving : copy.send}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); setRevision(value => value + 1) }}>{common.refresh}</button></div></form>}</>}
   </section>
 }

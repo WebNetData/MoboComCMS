@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from '@/components/AppLink';
 import Icon from '@/components/site/Icon';
 import { ENGAGEMENT_DEFAULTS, ENGAGEMENT_KINDS, ENGAGEMENT_LABELS, type EngagementKind, type EngagementJourney, type EngagementSettings } from '@/modules/automation/domain/engagement';
+import { engagementStarterCopy } from '@/modules/automation/domain/engagement-copy';
 import JourneyEditor from './JourneyEditor';
 import DeliverySettings from './DeliverySettings';
 import CommunicationLog from './CommunicationLog';
@@ -14,8 +15,7 @@ const starter = (kind: EngagementKind): EngagementJourney => ({
   name: ENGAGEMENT_LABELS[kind],
   kind,
   enabled: false,
-  title: kind === 'birthday' ? '{name} عزیز، تولدت مبارک' : kind === 'winback' ? '{name} عزیز، خوشحال می‌شویم دوباره ببینیمتان' : 'پیشنهادی برای شما',
-  body: kind === 'birthday' ? '{name} عزیز، برایت سالی پر از اتفاق‌های خوب آرزو می‌کنیم. با مهر، {brand}' : kind === 'product-interest' ? 'برای بررسی پیشنهاد فعلیِ {product}، صفحهٔ کالا را ببینید. {brand}' : kind === 'winback' ? 'از آخرین دیدارتان مدتی گذشته؛ هر زمان به ما نیاز داشتید کنارتان هستیم. {brand}' : 'پیشنهادهای فعلی ما را در سایت بررسی کنید. {brand}',
+  ...engagementStarterCopy(kind),
   href: '/products',
   channels: [],
   segment: 'all',

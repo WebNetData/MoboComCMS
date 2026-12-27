@@ -25,6 +25,8 @@ import { businessSitemapRows } from '@/modules/businesses/server/businesses'
 import { cloudRequestOrigin, publicCloudCanonicalUrls } from '@/modules/site/server/cloud-urls'
 import { publicCommunityTagPaths } from '@/modules/community/server/community'
 import { publicRepositorySeoRows } from '@/modules/repository/server/vendor'
+import { publicPackagePagePaths } from '@/modules/packages/server/runtime'
+import { publicShopSeoRows } from '@/modules/marketplace/server/marketplace'
 
 type SitemapSource = MetadataRoute.Sitemap[number] & { section?: 'page' | 'form' | ItemType | SitemapDirectorySection }
 
@@ -37,7 +39,6 @@ export async function publicSitemapSources() {
 
   const entries: SitemapSource[] = [
     { url: `${base}/`, section: 'site-index', lastModified: now, changeFrequency: 'daily', priority: 1 },
-    { url: `${base}/plans`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
     ...(settings?.storeEnabled === 'true' ? [{ url: `${base}/products`, section: 'section-directory' as const, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.8 }] : []),
     { url: `${base}/blog`, section: 'magazine-index', lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/blog?page=1`, section: 'magazine-category', changeFrequency: 'weekly', priority: 0.4 },
@@ -163,6 +164,17 @@ export async function publicSitemapSources() {
   // A section in maintenance leaves the sitemap too: its pages answer 503 until it is opened again.
   const maintenance = await loadMaintenance().catch(() => null), bases = maintenanceBases()
   const closed = await closedSectionPlugins()
+  if (runtime?.vpn?.enabled && !closed.has('vpn')) {
+    entries.push({ url: base + '/plans', section: 'public-service', lastModified: now, changeFrequency: 'daily', priority: 0.9 })
+  }
+  for (const path of await publicPackagePagePaths().catch(() => [])) {
+    entries.push({ url: base + path, section: 'package-page', changeFrequency: 'weekly', priority: 0.4 })
+  }
+  if (runtime?.marketplace?.enabled && settings?.storeEnabled === 'true') {
+    for (const { path } of await publicShopSeoRows(0, 5000)) {
+      entries.push({ url: base + path, section: 'seller-shop', changeFrequency: 'weekly', priority: 0.4 })
+    }
+  }
   entries.push({ url: base + '/newsletter', section: 'public-service', changeFrequency: 'monthly', priority: 0.4 })
   for (const [module, path] of [['ads', '/advertise'], ['copyright', '/copyright']] as const) {
     if (runtime?.[module]?.enabled && !closed.has(module)) {

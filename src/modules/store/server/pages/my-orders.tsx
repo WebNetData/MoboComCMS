@@ -275,12 +275,12 @@ export async function MyOrderView({ id: idParam, base = '/dashboard/orders', loc
     </li>)}</ol>}
     {pendingHandoff && <HandoffCard delivery={pendingHandoff} tracker={tracker} />}
     {!pendingHandoff && tracker && <section className="sx-my-card"><h2>پیگیری کارشناس</h2><ServiceOrderTracker tracker={tracker} /></section>}
-    {showConversation && <OrderConversation orderId={order.id} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
+    {showConversation && <OrderConversation orderId={order.id} locale={locale} {...(handoff ? { presentation: { notices: handoff.notices, card: handoff.card, note: handoff.note } } : {})} />}
     {showConversation && <ServicesPanel orderId={order.id} role="customer" />}
     {report && <DownloadCompletionReport orderId={order.id} />}
     {hasLineDelivery && <CustomerQueueStatus orderId={order.id} />}
-    {showStoreActions && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderEscalations orderId={order.id} role="customer" />}
-    {showStoreActions && !closed && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderPauseRequests orderId={order.id} role="customer" />}
+    {showStoreActions && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderEscalations orderId={order.id} locale={locale} role="customer" />}
+    {showStoreActions && !closed && hasLineDelivery && (!mixedCart || hasManualConversation) && <OrderPauseRequests orderId={order.id} locale={locale} role="customer" />}
     {hasLineDelivery && <OrderInputAmendments orderId={order.id} locale={locale} />}
     {hasLineDelivery && <OrderLineDeliveries orderId={order.id} locale={locale} lines={order.lines.flatMap((line, index) => line.kind === 'VIRTUAL' && line.lineId > 0 ? [{ lineId: line.lineId, line: index + 1, name: line.name, variantName: line.variantName, quantity: line.quantity, kind: line.kind }] : [])} />}
     {codes.length > 0 && !hasLineDelivery && <section className="sx-my-card sx-my-codes" aria-label="کدهای خریداری‌شده">

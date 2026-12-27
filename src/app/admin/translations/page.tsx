@@ -9,7 +9,7 @@ import { publicItemTypes } from '@/modules/content/server/registry'
 import { formsAvailable } from '@/modules/forms/server/availability'
 import { MEGA_SECTIONS, SECTION_LABEL } from '@/modules/navigation/domain/megamenu'
 import { editionCopy } from '@/i18n/edition-copy'
-import { extensionCardCoverage } from '@/i18n/extension-card-coverage'
+import { extensionAdminMenuCoverage, extensionCardCoverage, extensionDictionaryCoverage } from '@/i18n/extension-card-coverage'
 import type { CoverageScope } from '@/components/admin/edition-coverage-reader'
 import { customerOrderDictionaryCoverage, dictionaryCoverage, digitalGiftScheduleDictionaryCoverage, guestCartDictionaryCoverage, inboxInterfaceDictionaryCoverage, orderLineDeliveryDictionaryCoverage, paymentResultDictionaryCoverage, productBuyboxDictionaryCoverage, productDownloadDictionaryCoverage, receivedDigitalGiftDictionaryCoverage, sharedCartDictionaryCoverage, virtualPurchasesDictionaryCoverage } from '@/i18n/dictionary-coverage'
 import { checkoutDictionaryCoverage } from '@/modules/checkout/server/checkout-copy'
@@ -28,8 +28,26 @@ import { authoredSectionNameCoverage } from '@/modules/site/domain/section-names
 import { storedSectionNames } from '@/modules/site/server/section-names'
 import { reviewDimensionCoverage } from '@/modules/reviews/domain/dimensions'
 import { searchDialogCoverage } from '@/modules/search/domain/dialog-copy'
+import { expertServiceCoverage } from '@/modules/store/domain/expert-service-copy'
 
-async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: TranslationLocale[]): Promise<ModuleCoverageGroup[]> {
+const interfaceOwners: Record<string, string> = {
+  'interface-dictionary': 'core', 'edition-landing-copy': 'publication-languages', 'form-validation': 'forms',
+  'guest-cart-copy': 'store', 'shared-cart-copy': 'store', 'payment-result-copy': 'store', 'checkout-copy': 'store',
+  'product-buybox-copy': 'store', 'product-download-copy': 'store', 'customer-order-copy': 'store',
+  'order-line-delivery-copy': 'store', 'digital-gift-schedule-copy': 'store', 'virtual-purchases-copy': 'store',
+  'received-digital-gift-copy': 'store', 'return-panel-copy': 'store', 'reorder-copy': 'store',
+  'consolidation-copy': 'store', 'delivery-change-copy': 'store', 'physical-gift-copy': 'store',
+  'order-input-amendment-copy': 'store', 'inbox-interface-copy': 'core', 'review-dimension-copy': 'reviews',
+  'search-dialog-copy': 'search', 'membership-landing-faq': 'membership',
+}
+
+const publicOwners: Record<string, string> = {
+  pages: 'core', navigation: 'core', footer: 'core', 'footer-copy': 'core', announcement: 'announcement',
+}
+
+type Runtime = Awaited<ReturnType<typeof getPublicExtensionRuntime>>
+
+async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: TranslationLocale[], enabled: Runtime): Promise<ModuleCoverageGroup[]> {
   const modules = new Map<string, Extract<ModuleCoverageGroup, { scopes: CoverageScope[] }>>()
   const [publicTypes, storedSite] = await Promise.all([
     publicItemTypes(),
@@ -66,7 +84,7 @@ async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: 
   const footerGroup: ModuleCoverageGroup = storedSite
     ? { ...footer, snapshot: footerCopyCoverage(storedSite.copy, codes), detail: 'متن‌های ثبت‌شده در جایگاه‌های ویرایشگر پایین صفحه، بدون عبارت‌های پیش‌فرض.' }
     : { ...footer, unmeasured: true, detail: 'تنظیمات ذخیره‌شدهٔ سایت در دسترس نیست.' }
-  return [...modules.values(), footerGroup, ...await additionalModuleGroups(new Set(modules.keys()), codes), {
+  const groups: ModuleCoverageGroup[] = [...modules.values(), footerGroup, ...await additionalModuleGroups(new Set(modules.keys()), codes, enabled), {
     id: 'interface-dictionary', label: 'متن‌های ثبت‌شدهٔ رابط کاربری', unit: 'text',
     snapshot: dictionaryCoverage(codes),
     detail: 'مبنای شمارش، متن‌هایی است که در فرهنگ رابط فارسی کلید دارند.',
@@ -124,6 +142,9 @@ async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: 
     id: 'physical-gift-copy', label: 'بخش هدیه و رسید سفارش', unit: 'text' as const,
     snapshot: physicalGiftCoverage(codes),
   }, {
+    id: 'expert-service-copy', label: 'گفت‌وگو، توقف و بررسی سفارش', unit: 'text' as const,
+    owner: 'store', surface: 'interface' as const, snapshot: expertServiceCoverage(codes),
+  }, {
     id: 'order-input-amendment-copy', label: 'رابط اصلاح مشخصات سفارش', unit: 'text' as const,
     snapshot: inputAmendmentCoverage(codes),
   }] : []), {
@@ -134,10 +155,18 @@ async function coverageGroups(locale: TranslationLocale, forms: boolean, codes: 
     scopes: [{ kind: 'notifications' }],
     detail: 'اعلان‌های منقضی‌نشده بر اساس ماژول. نسخه‌های مستقل متن سیستمی صندوق شمرده می‌شوند. نام‌ها و متن اصلی کاربران در پیام‌های قالب‌دار حفظ می‌شوند.',
   }]
+  return groups.map(group => {
+    if (group.owner || group.unmeasured) return group
+    const owner = interfaceOwners[group.id]
+    if (owner) return { ...group, owner, surface: 'interface' }
+    if (group.id.startsWith('megamenu:')) return { ...group, owner: 'mega-menu', surface: 'public' }
+    if (publicOwners[group.id] || modules.has(group.id)) return { ...group, owner: publicOwners[group.id] || group.id, surface: 'public' }
+    return group
+  })
 }
 
-async function additionalModuleGroups(covered: Set<string>, codes: readonly TranslationLocale[]): Promise<ModuleCoverageGroup[]> {
-  const [enabled, names] = await Promise.all([getPublicExtensionRuntime(), storedSectionNames().catch(() => null)])
+async function additionalModuleGroups(covered: Set<string>, codes: readonly TranslationLocale[], enabled: Runtime): Promise<ModuleCoverageGroup[]> {
+  const names = await storedSectionNames().catch(() => null)
   const announcement = enabled.announcement?.enabled ? (await getPublicSiteConfig()).announcement : undefined
   const groups = extensionCatalog.flatMap<ModuleCoverageGroup>(module => {
     if (!enabled[module.id]?.enabled || covered.has(module.id) || module.id === 'mega-menu') return []
@@ -150,19 +179,31 @@ async function additionalModuleGroups(covered: Set<string>, codes: readonly Tran
         detail: 'متن و برچسب پیوند نوار فعال، بر اساس متن ثبت‌شده برای همان زبان.',
       }]
     }
-    if (module.kind === 'module') return [{ id: module.id, label: module.name, unmeasured: true }]
-    if (module.kind === 'plugin' && module.capabilities?.some(value => value === 'ui' || value === 'admin')) {
-      return [{ id: module.id, label: module.name, unmeasured: true, detail: 'منبع شمارش برای این افزونه ثبت نشده است.' }]
-    }
     return []
   })
   for (const manifest of extensionCatalog) {
     if (!enabled[manifest.id]?.enabled) continue
     groups.push({
       id: `extension-card:${manifest.id}`, label: `کارت مدیریت «${manifest.name}»`, unit: 'text',
+      owner: manifest.id, surface: 'admin',
       snapshot: extensionCardCoverage(manifest, codes),
       detail: 'نام، توضیح و برچسب‌های ثبت‌شدهٔ کارت افزونه. پوشش کل قابلیت‌های افزونه جداگانه سنجیده می‌شود.',
     })
+    const menu = extensionAdminMenuCoverage(manifest, codes)
+    if (menu) groups.push({
+      id: `extension-admin-menu:${manifest.id}`, label: `منوی مدیریت «${manifest.name}»`, unit: 'text',
+      owner: manifest.id, surface: 'admin', snapshot: menu,
+      detail: 'عنوان بخش و برچسب‌های ثبت‌شدهٔ پیوندهای منوی مدیریت.',
+    })
+  }
+  const localeScopes = { public: 'نمای عمومی', admin: 'مدیریت', interface: 'رابط کاربران' }
+  for (const owner of [{ id: 'core', name: 'هستهٔ موبوکام' }, ...extensionCatalog.filter(module => enabled[module.id]?.enabled)]) {
+    for (const { surface, snapshot } of extensionDictionaryCoverage(owner.id, codes)) {
+      groups.push({
+        id: `extension-dictionary:${owner.id}:${surface}`, label: `${localeScopes[surface]} «${owner.name}»`, unit: 'text',
+        owner: owner.id, surface, snapshot, detail: 'کلیدهای مستقل فرهنگ و جایگاه‌های ثابت متن در کد رابط. متن پویا و محتوای کاربران در این شمارش نیست.',
+      })
+    }
   }
   if (enabled.reviews?.enabled) groups.push({
     id: 'review-dimension-copy', label: 'برچسب امتیازها و نشان‌های دیدگاه', unit: 'text',
@@ -180,6 +221,7 @@ async function additionalModuleGroups(covered: Set<string>, codes: readonly Tran
       if (!enabled[module.id]?.enabled || !name?.fa) continue
       groups.push({
         id: `section-name:${module.id}`, label: `نام اختصاصی بخش «${module.name}»`, unit: 'text',
+        owner: module.id, surface: 'interface',
         snapshot: authoredSectionNameCoverage(name, codes),
         detail: 'فقط نام‌های ثبت‌شدهٔ مالک در تنظیمات همان بخش شمارش می‌شوند.',
       })
@@ -197,9 +239,12 @@ export default async function AdminTranslations({ searchParams }: { searchParams
   const [{ kind, locale, view }, { codes }, forms] = await Promise.all([searchParams, siteEditions(), formsAvailable()])
   const language = isTranslationLocale(locale) ? locale : codes[0] ?? 'en'
   const reportLocale = codes.includes(language) ? language : codes[0]
-  const groups = reportLocale ? await coverageGroups(reportLocale, forms, codes) : []
+  const enabled = reportLocale ? await getPublicExtensionRuntime() : {}
+  const groups = reportLocale ? await coverageGroups(reportLocale, forms, codes, enabled) : []
+  const owners = [{ id: 'core', label: 'هستهٔ موبوکام' }, ...extensionCatalog.filter(module => enabled[module.id]?.enabled)
+    .map(module => ({ id: module.id, label: module.name })).sort((a, b) => a.label.localeCompare(b.label, 'fa'))]
   return <>
-    {reportLocale && <ModuleEditionCoverage key={codes.join(',')} groups={groups} codes={codes} initialLocale={reportLocale} />}
+    {reportLocale && <ModuleEditionCoverage key={codes.join(',')} groups={groups} owners={owners} codes={codes} initialLocale={reportLocale} />}
     <CatalogEditor enabled={codes} initialLocale={language}/>
     <TranslationBatch key={[kind, language, view].join('/')} enabled={codes} initialPublished={view === 'published'} initialLocale={language} initialReview={view === 'review'} initialKind={kind === 'posts' ? 'posts' : 'pages'} />
     {forms && !!codes.length && <EditionCoverage scope={{ kind: 'forms' }} />}

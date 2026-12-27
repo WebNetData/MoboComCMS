@@ -1307,6 +1307,23 @@ async function main() {
     assert.deepEqual([updates.total, updates.localized, updates.english], [4, 1, 1])
     assert.equal(updates.modules.find(row => row.id === 'updater').localized, 1)
     assert.equal(updates.modules.find(row => row.id === 'other').localized, 0)
+    const lateOrder = fixture('ORDER_LATE', {
+      dedupeKey: 'store-order:1234567:late', titleFa: 'سفارش ۱٬۲۳۴٬۵۶۷ از زمان وعده‌داده گذشته است',
+      bodyFa: 'مشتری منتظر تحویل است؛ سفارش را تکمیل کنید.', href: '/admin/store/orders/1234567', titleEn: '', bodyEn: '',
+    })
+    const feedback = fixture('STORE_DELIVERY_FEEDBACK', {
+      dedupeKey: 'store-delivery-feedback:794', titleFa: 'از خریدتان چه تجربه‌ای داشتید؟',
+      bodyFa: 'برای ثبت نظر دربارهٔ خرید، جزئیات سفارش را باز کنید.', href: '/dashboard/orders/794', titleEn: '', bodyEn: '',
+    })
+    await db.userNotification.createMany({ data: [
+      lateOrder, feedback,
+      { ...lateOrder, dedupeKey: 'store-order:1234568:late', href: '/admin/store/orders/1234568' },
+      { ...feedback, dedupeKey: 'store-delivery-feedback:795' },
+      { ...feedback, dedupeKey: 'store-delivery-feedback:796', href: '/dashboard/orders/796', bodyFa: 'متن اختصاصی' },
+    ] })
+    const deliveryCoverage = await page(admin, { after: updates.until, until: (await page(admin)).until })
+    assert.deepEqual([deliveryCoverage.total, deliveryCoverage.localized, deliveryCoverage.english], [5, 2, 2])
+    assert.deepEqual(deliveryCoverage.modules.map(row => [row.id, row.total, row.localized]), [['store', 5, 2]])
   } finally {
     await db.user.deleteMany({ where: { id: { in: users } } })
     await db.role.delete({ where: { id: editorRole.id } })

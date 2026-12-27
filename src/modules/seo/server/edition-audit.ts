@@ -1,4 +1,4 @@
-import { nextDocumentSitemapId, publishedIndexes, sampleDocumentSitemapRows } from '@/modules/content/server/translations/public'
+import { nextDocumentSitemapId, publishedIndexes, publishedRedirectPaths, sampleDocumentSitemapRows } from '@/modules/content/server/translations/public'
 import { nextCatalogSitemapId, sampleCatalogSitemapRows } from '@/modules/content/server/translations/catalog-sitemap'
 import { nextFormSitemapId, nextOriginalFormSitemapRow, sampleFormSitemapRows } from '@/modules/forms/server/localization-sitemap'
 import { nextBusinessSitemapRow } from '@/modules/businesses/server/businesses'
@@ -22,13 +22,15 @@ import { publicStudioReviewSitemapRows } from '@/modules/studios/server/reviews'
 import { publicForumProfileSeoRows, publicForumTagSitemapRows } from '@/modules/forum/server/seo-sources'
 import { publicEntityArchiveRows } from '@/modules/forum/server/related'
 import { publicJournalPagination } from '@/modules/journal/server/seo'
+import { publicCommunityProfileSeoRows } from '@/modules/community/server/community'
+import { publicShopSeoRows } from '@/modules/marketplace/server/marketplace'
 
 const pageSize = 50
 const cursorCatalogSections = ['software', 'game', 'studio', 'title', 'album', 'track', 'thread', 'prompt'] as const
 const cursorCatalogSection = (section: ScheduledMarkupSection): section is typeof cursorCatalogSections[number] => cursorCatalogSections.some(kind => kind === section)
 const cursorDirectorySections = { form: nextOriginalFormSitemapRow, business: nextBusinessSitemapRow }
 const cursorDirectorySection = (section: EditionAuditSection): section is keyof typeof cursorDirectorySections => section === 'form' || section === 'business'
-const publicDetailSections = ['software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'repository-package'] as const
+const publicDetailSections = ['software-release', 'music-playlist', 'studio-reviews', 'forum-tag', 'forum-profile', 'forum-related', 'repository-package', 'community-profile', 'seller-shop'] as const
 const publicDetailSection = (section: ScheduledMarkupSection): section is typeof publicDetailSections[number] =>
   publicDetailSections.some(value => value === section)
 const publicDetailSources = {
@@ -37,6 +39,8 @@ const publicDetailSources = {
   'studio-reviews': { item: 'studio', read: publicStudioReviewSitemapRows },
   'forum-tag': { item: 'thread', read: publicForumTagSitemapRows },
   'forum-profile': { item: 'thread', read: publicForumProfileSeoRows },
+  'community-profile': { item: null, read: publicCommunityProfileSeoRows },
+  'seller-shop': { item: null, read: publicShopSeoRows },
   'forum-related': { item: 'thread', read: publicEntityArchiveRows },
   'repository-package': { item: null, read: async (after: number, limit: number) => await publicRepositorySeoRows(after, limit) ?? [] },
 } as const
@@ -171,6 +175,7 @@ async function runOriginalAudit(codes: TranslationLocale[], section: EditionAudi
 
 type SectionProgress<T> = Partial<Record<EditionAuditSection, T>>
 export type ScheduledEditionProgress = {
+  redirectRounds?: Partial<Record<TranslationLocale, Partial<Record<'page' | 'post', number>>>>
   originals: Partial<Record<ScheduledMarkupSection, string>>
   originalIds?: Partial<Record<ScheduledMarkupSection, number>>
   originalCelebrityId?: number
@@ -205,6 +210,8 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
   const originalIds = { ...progress.originalIds }
   let originalCelebrityId = progress.originalCelebrityId
   const translations = { ...progress.translations }
+  const redirectRounds = { ...progress.redirectRounds }
+  const redirects: { path: string; canonical: string; section: 'page' | 'post' }[] = []
   for (const [section, entries] of bySection) {
     if (cursorCatalogSection(section) || cursorDirectorySection(section) || section === 'artist' || section === 'person') continue
     const paths = [...entries].sort()
@@ -318,10 +325,25 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
       return { section, next, sample: entries[0] ? editionSample(section, entries[0]) : null }
     }))
     for (const { section, next, sample } of variants) {
+      // Advance the alias index only after a full pass over the documents in this family.
+      if (next !== null && (section === 'page' || section === 'post') && next <= (visited[section] ?? 0)) {
+        const round = (redirectRounds[locale]?.[section] ?? 0) + 1
+        redirectRounds[locale] = { ...redirectRounds[locale], [section]: round }
+      }
       if (next === null) delete visited[section]
       else visited[section] = next
       if (sample?.alternatePaths) {
+        if (next !== null && (section === 'page' || section === 'post')) {
+          const paths = await publishedRedirectPaths(locale, section === 'page' ? 'pages' : 'posts', next, sample.path)
+          const round = redirectRounds[locale]?.[section] ?? 0
+          if (paths.length) redirects.push({ path: paths[round % paths.length], canonical: sample.path, section })
+        }
         const path = sample.alternatePaths.fa
+        // The native plan anchor belongs to the cloud landing, checked separately by the worker.
+        if (section === 'hosting-plan') {
+          samples.push(sample)
+          continue
+        }
         const original = { ...sample, path }
         const index = originalSampleIndexes.get(path)
         if (index === undefined) {
@@ -333,7 +355,7 @@ export async function scheduledEditionSamples(previousLocale: TranslationLocale 
     }
     translations[locale] = visited
   }
-  return { publicOrigin, samples, locale, progress: { originals, originalIds, originalCelebrityId, translations } }
+  return { publicOrigin, samples, redirects, locale, progress: { originals, originalIds, originalCelebrityId, translations, redirectRounds } }
 }
 
 export async function runEditionAudit(filters: URLSearchParams): Promise<EditionAudit | null> {

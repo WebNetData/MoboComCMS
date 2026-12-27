@@ -1,6 +1,8 @@
 // Automation rules: "when this happens, and these hold, do these". Pure: the catalogue of what can start a rule,
 // what it can check and what it can do, and the checks on a rule an admin saves. The engine is server/engine.ts.
 
+import { sameTemplateFields } from './template-fields'
+
 export class AutomationError extends Error {
   constructor(message: string, readonly status = 400) { super(message) }
 }
@@ -56,19 +58,21 @@ export const triggerOf = (id: string) => TRIGGERS.find((trigger) => trigger.id =
 
 export type ActionDef = { id: string; label: string; needs?: TriggerDef['subject'][]; needsUser?: boolean; fields: Field[] }
 const MESSAGE: Field = { key: 'text', label: 'متن', type: 'text' }
+const ENGLISH_MESSAGE: Field = { key: 'textEn', label: 'متن انگلیسی با همان جایگزین‌ها (اختیاری)', type: 'text' }
+const ENGLISH_NOTICE: Field[] = [{ key: 'titleEn', label: 'عنوان انگلیسی (اختیاری)', type: 'text' }, ENGLISH_MESSAGE]
 export const ACTIONS: ActionDef[] = [
   { id:'telegram_performance',label:'گزارش ثابت به تلگرام خصوصی مدیر ذخیره‌کننده',needs:['site'],fields:[] },
-  { id: 'notify_user', label: 'اعلان در حساب کاربر', needsUser: true, fields: [{ key: 'title', label: 'عنوان', type: 'text' }, MESSAGE, { key: 'href', label: 'پیوند (مسیر سایت)', type: 'text' }] },
+  { id: 'notify_user', label: 'اعلان در حساب کاربر', needsUser: true, fields: [{ key: 'title', label: 'عنوان', type: 'text' }, MESSAGE, { key: 'href', label: 'پیوند (مسیر سایت)', type: 'text' }, ...ENGLISH_NOTICE] },
   { id: 'email_user', label: 'ایمیل به کاربر', needsUser: true, fields: [{ key: 'subject', label: 'موضوع', type: 'text' }, MESSAGE] },
-  { id: 'sms_user', label: 'پیامک به کاربر (فقط شمارهٔ تأییدشده و با رضایت)', needsUser: true, fields: [MESSAGE] },
-  { id: 'discount_user', label: 'ساخت کد تخفیف شخصی و فرستادن برای کاربر', needsUser: true, fields: [{ key: 'percent', label: 'درصد تخفیف', type: 'number' }, { key: 'days', label: 'اعتبار (روز)', type: 'number' }, { key: 'title', label: 'عنوان اعلان', type: 'text' }, { key: 'text', label: 'متن (کد با {code})', type: 'text' }] },
-  { id: 'notify_staff', label: 'اعلان به کارمندان', fields: [{ key: 'to', label: 'به', type: 'choice', options: ['managers', 'handlers', 'support'] }, { key: 'title', label: 'عنوان', type: 'text' }, MESSAGE] },
+  { id: 'sms_user', label: 'پیامک به کاربر (فقط شمارهٔ تأییدشده و با رضایت)', needsUser: true, fields: [MESSAGE, ENGLISH_MESSAGE] },
+  { id: 'discount_user', label: 'ساخت کد تخفیف شخصی و فرستادن برای کاربر', needsUser: true, fields: [{ key: 'percent', label: 'درصد تخفیف', type: 'number' }, { key: 'days', label: 'اعتبار (روز)', type: 'number' }, { key: 'title', label: 'عنوان اعلان', type: 'text' }, { key: 'text', label: 'متن (کد با {code})', type: 'text' }, ...ENGLISH_NOTICE] },
+  { id: 'notify_staff', label: 'اعلان به کارمندان', fields: [{ key: 'to', label: 'به', type: 'choice', options: ['managers', 'handlers', 'support'] }, { key: 'title', label: 'عنوان', type: 'text' }, MESSAGE, ...ENGLISH_NOTICE] },
   { id: 'email_staff', label: 'ایمیل به یک نشانی (مثلاً مدیر)', fields: [{ key: 'to', label: 'نشانی ایمیل', type: 'text' }, { key: 'subject', label: 'موضوع', type: 'text' }, MESSAGE] },
   { id: 'sms_admins', label: 'پیامک به شماره‌های مدیر (تنظیمات پیامک)', fields: [MESSAGE] },
   { id: 'assign_form', label: 'سپردن درخواست به کارمند', needs: ['form'], fields: [{ key: 'mode', label: 'روش', type: 'choice', options: ['least_loaded'] }] },
   { id: 'set_form_stage', label: 'تغییر وضعیت درخواست', needs: ['form'], fields: [{ key: 'stage', label: 'وضعیت', type: 'choice', options: ['OPEN', 'IN_PROGRESS', 'DONE', 'REJECTED'] }] },
-  { id: 'close_ticket', label: 'بستن تیکت (با پیام اختیاری)', needs: ['ticket'], fields: [MESSAGE] },
-  { id: 'ticket_to_user', label: 'باز کردن تیکت برای کاربر', needsUser: true, fields: [{ key: 'subject', label: 'موضوع', type: 'text' }, MESSAGE] },
+  { id: 'close_ticket', label: 'بستن تیکت (با پیام اختیاری)', needs: ['ticket'], fields: [MESSAGE, ENGLISH_MESSAGE] },
+  { id: 'ticket_to_user', label: 'باز کردن تیکت برای کاربر', needsUser: true, fields: [{ key: 'subject', label: 'موضوع', type: 'text' }, MESSAGE, ...ENGLISH_NOTICE] },
   { id: 'webhook', label: 'فرستادن به وب‌هوک', fields: [{ key: 'url', label: 'نشانی https', type: 'text' }, { key: 'secret', label: 'کلید امضا', type: 'text' }] },
 ]
 export const actionOf = (id: string) => ACTIONS.find((action) => action.id === id)
@@ -112,7 +116,15 @@ export function normalizeRule(input: unknown): Rule {
     if (def.needsUser && !trigger.fields.some((field) => field.key === 'user_name')) throw new AutomationError(`«${def.label}» کاربری می‌خواهد و رویداد «${trigger.label}» کاربر ندارد`)
     const given = (row.params && typeof row.params === 'object' ? row.params : {}) as Record<string, unknown>
     const params: Record<string, string> = {}
-    for (const field of def.fields) params[field.key] = text(given[field.key], field.key === 'text' ? 2000 : 300)
+    for (const field of def.fields) {
+      const value = text(given[field.key], field.key === 'text' || field.key === 'textEn' ? 2000 : 300)
+      if (!value && (field.key === 'titleEn' || field.key === 'textEn')) continue
+      params[field.key] = value
+    }
+    if (params.titleEn || params.textEn) {
+      if (!sameTemplateFields(params.title || params.subject || '', params.titleEn || '') || !sameTemplateFields(params.text || '', params.textEn || ''))
+        throw new AutomationError('عنوان و متن انگلیسی باید همان جایگزین‌های نسخهٔ اصلی را داشته باشند')
+    }
     checkAction(def, params)
     return { type: def.id, params }
   })

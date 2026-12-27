@@ -1,3 +1,17 @@
+## Remaining localization and SEO — 2026-12-27
+
+Owner review on `feat/remaining-localization-seo` from `155bfe2b`. In `.mobocom/free-only-translations` run `gh pr view feat/remaining-localization-seo --json state,url,baseRefName,headRefOid`. Independent check `node scripts/extension-dictionary-usage.cjs --check`. The next application check requires an authenticated reviewer. Keep the 14 field checks open for their owners. See [the evidence and rollback record](../docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md).
+
+Reviewed source and scripts digest `31dd7166d332dbcb3924b10bb796df5effae1313e5c43f42cce49a1010de5801`. No pending code candidate. The local overlay `9ed45b4f7e9882c9d88c1571ffc451c240f216bf6eafd9da1af4e796252a7aef` includes 213 release prerequisites and 47 changed source files. Only the latter are source edits in the PR. The backup in `var/compat-9ed45b4f/before` and adjacent scope manifest record 136 originals and 124 absent paths. The container copy is under `/tmp/mobo-remaining-155bfe2b-compat-9ed45b4f-before`. No startup mount changes. Retained-source restart of mobocom-app restored host access. Post-restart `node var/sync-review-9ed4.cjs verify` matched all 260 files in `var/compat-9ed45b4f/local.log`. Run `node var/remaining-live.cjs` for the anonymous Edge check in `var/remaining-live.json`. Health, blog and products returned 200.
+
+Final source and scripts digest `8eea718aa47a63a36524dc69957170a0969e74d0b4cf0c5c2b2fa655bc104f71` and runtime file map digest `880af9ebf6bfdffbe93b3d4ebfb95af64a5e5d2345fabaeda6a42fce26102bf7` supersede the previews above after removing one trailing blank line in each of two files. For current parity use `node var/verify-remaining-final.cjs verify`. All 260 files and the backup matched. All three affected tests passed again. The anonymous browser reached the login page from the translation desk.
+
+### Local receipts
+
+- TypeScript passed on the review candidate and the compatibility preview. See var/remaining-type.log and var/compat-9ed45b4f/type.log.
+- 97 tests passed in var/remaining-local-tests.log. Ten isolated PostgreSQL suites passed, including reruns for the affected coverage and SEO cases. See var/remaining-*.log.
+- Scoped production HTML receipts under var/seo-review/restart-review/candidate-SeoReplay4 and candidate-SeoReplay5. Edge component fixture `node var/remaining-browser.cjs` covered the Store controls, CRM and coverage selector. Full-site build, authenticated application review and real-provider validation remain separate. Helpers under var are ignored.
+
 ## Shared public translations — 2026-12-27
 
 Work in `.mobocom/free-only-translations` on `fix/free-only-translations` from release `e28de7eb`. Start with `node var/check-translation.cjs id` and compare `var/id.log` to active candidate `ddd77e55af6ee63e0efa952e4a98f74ff9f358fa686e8d22d7494ec16b09f20c`. No pending candidate. Next acceptance needs a full-admin test session and a controlled provider environment to measure semantic quality, latency, throughput and recovery. No provider, credential, scheduler or production changes were made. See [the translation handoff](../docs/agent/handoffs/CONTENT_TRANSLATIONS.md).

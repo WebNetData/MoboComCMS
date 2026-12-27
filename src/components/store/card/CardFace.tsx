@@ -1,5 +1,8 @@
 'use client'
 
+import { expertServiceCopy, type ServiceLocale } from '@/modules/store/domain/expert-service-copy'
+import { orderLineDeliveryCopy } from '@/modules/store/domain/order-line-delivery-copy'
+
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { patternDataUrl, presetOf, type CardDesign } from '@/modules/store/domain/card-designs'
 import { placeOf, type DeliveryItem } from '@/modules/store/domain/delivery-details'
@@ -30,7 +33,7 @@ function Decode({ value, shown }: { value: string; shown: boolean }) {
 }
 
 /** A scratch-off strip over a gift card's code; scratching most of it (or the button beside the card) reveals it. */
-function Scratch({ onDone, children }: { onDone: () => void; children: ReactNode }) {
+function Scratch({ onDone, children, label }: { label: string; onDone: () => void; children: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const strokes = useRef(0)
   useEffect(() => {
@@ -41,9 +44,9 @@ function Scratch({ onDone, children }: { onDone: () => void; children: ReactNode
     ctx.fillStyle = '#b8bec8'; ctx.fillRect(0, 0, element.width, element.height)
     ctx.fillStyle = 'rgba(0, 0, 0, .08)'
     for (let x = -element.height; x < element.width; x += 10) { ctx.beginPath(); ctx.moveTo(x, element.height); ctx.lineTo(x + element.height, 0); ctx.lineTo(x + element.height + 3, 0); ctx.lineTo(x + 3, element.height); ctx.fill() }
-    ctx.fillStyle = '#3b4250'; ctx.font = `700 ${Math.round(element.height * .42)}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'
-    ctx.fillText('بتراشید', element.width / 2, element.height / 2)
-  }, [])
+    ctx.fillStyle = '#3b4250'; ctx.font = `700 ${Math.round(element.height * .42)}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = getComputedStyle(element).direction === 'rtl' ? 'rtl' : 'ltr'
+    ctx.fillText(label, element.width / 2, element.height / 2, element.width * .95)
+  }, [label])
   function scratch(event: PointerEvent<HTMLCanvasElement>) {
     if (event.buttons !== 1 && event.pointerType === 'mouse') return
     const element = canvas.current, ctx = element?.getContext('2d')
@@ -64,12 +67,14 @@ function Scratch({ onDone, children }: { onDone: () => void; children: ReactNode
  * product's own), the product, then its rows by place: large (an amount), on the card, and the email part. Rows placed
  * beside the card are left to the caller. Every drawn text carries `data-draw` so the saved image matches it exactly.
  */
-export default function CardFace({ design, brand, product, items, shown, face, photo, tilt = true, animateSecrets = true, copied, onCopy, onReveal }: {
+export default function CardFace({ locale = 'fa', design, brand, product, items, shown, face, photo, tilt = true, animateSecrets = true, copied, onCopy, onReveal }: {
   design: CardDesign; brand: CardBrand; product: string; items: DeliveryItem[]; shown: boolean
   /** Another preset chosen by the viewer; the product's own design when unset. */ face?: string
   /** A photo from the viewer's own device (stays in the browser). */ photo?: string | null
-  tilt?: boolean; animateSecrets?: boolean; copied?: string; onCopy?: (item: DeliveryItem, key: string) => void; onReveal?: () => void
+  locale?: ServiceLocale; tilt?: boolean; animateSecrets?: boolean; copied?: string; onCopy?: (item: DeliveryItem, key: string) => void; onReveal?: () => void
 }) {
+  const copy = expertServiceCopy(locale)
+  const labels = orderLineDeliveryCopy(locale)
   const preset = presetOf(face || design.preset)
   const own = !face, image = photo || (own ? design.background : '')
   const accent = (own && design.accent) || preset.accent
@@ -91,13 +96,13 @@ export default function CardFace({ design, brand, product, items, shown, face, p
   const row = (item: DeliveryItem, key: string, big = false) => {
     const hidden = item.secret && !shown && !scratched[key]
     const content = item.secret ? (animateSecrets ? <Decode value={item.value} shown={!hidden} /> : hidden ? MASK : item.value) : item.value
-    const value = onCopy ? <button type="button" dir="ltr" className={big ? styles.heroValue : styles.value} data-draw data-value={item.value} aria-label={`کپی ${item.label}`} onClick={() => onCopy(item, key)}>{content}</button>
+    const value = onCopy ? <button type="button" dir="ltr" className={big ? styles.heroValue : styles.value} data-draw data-value={item.value} aria-label={`${labels.copy} ${item.label}`} onClick={() => onCopy(item, key)}>{content}</button>
       : <span dir="ltr" className={big ? styles.heroValue : styles.value} data-draw data-value={item.value}>{content}</span>
     return <div key={key} className={big ? styles.hero : styles.row}>
       <dt data-draw>{item.label}</dt>
       <dd>
-        {scratchMode && item.secret && !scratched[key] ? <Scratch onDone={() => { setScratched((current) => ({ ...current, [key]: true })); onReveal?.() }}>{value}</Scratch> : value}
-        {copied === key && <span className={styles.copied} role="status">کپی شد</span>}
+        {scratchMode && item.secret && !scratched[key] ? <Scratch label={copy.scratch} onDone={() => { setScratched((current) => ({ ...current, [key]: true })); onReveal?.() }}>{value}</Scratch> : value}
+        {copied === key && <span className={styles.copied} role="status">{labels.copied}</span>}
       </dd>
     </div>
   }
@@ -120,7 +125,7 @@ export default function CardFace({ design, brand, product, items, shown, face, p
       {groups.hero.length > 0 && <dl className={styles.heroes}>{groups.hero.map((item, index) => row(item, `hero-${index}`, true))}</dl>}
       {groups.card.length > 0 && <dl className={styles.rows}>{groups.card.map((item, index) => row(item, `card-${index}`))}</dl>}
       {groups.email.length > 0 && <div className={styles.email}>
-        <span className={styles.emailTitle} data-draw>اطلاعات ایمیل</span>
+        <span className={styles.emailTitle} data-draw>{copy.email}</span>
         <dl className={styles.rows}>{groups.email.map((item, index) => row(item, `email-${index}`))}</dl>
       </div>}
       {preset.stripe && <div className={styles.stripe} aria-hidden="true">{preset.stripe.map((color) => <i key={color} style={{ background: color }} data-draw-fill />)}</div>}

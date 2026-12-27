@@ -1,6 +1,19 @@
 import { db } from '@/platform/database/prisma'
 import { performanceLabel, ratingSummary } from '@/modules/marketplace/domain/marketplace'
 import { marketplaceEnabled } from '@/modules/marketplace/server/marketplace/core'
+import { isStoreEnabled } from '@/modules/catalog/server/storefront'
+import { closedSectionPlugins } from '@/modules/site/server/maintenance'
+
+export async function publicShopSeoRows(after: number, take: number) {
+  if (!await marketplaceEnabled() || !await isStoreEnabled()) return []
+  const closed = await closedSectionPlugins()
+  if (closed.has('store') || closed.has('marketplace')) return []
+  const rows = await db.seller.findMany({
+    where: { id: { gt: after }, status: 'ACTIVE' },
+    select: { id: true, slug: true }, orderBy: { id: 'asc' }, take,
+  })
+  return rows.map(({ id, slug }) => ({ id, path: '/shop/' + encodeURIComponent(slug) }))
+}
 
 export function publicSeller(seller: { id: number; slug: string; shopName: string; logo: string; banner: string; about: string; city: string; ratingSum: number; ratingCount: number; salesCount: number; createdAt: Date; status: string }) {
   const rating = ratingSummary(seller.ratingSum, seller.ratingCount)

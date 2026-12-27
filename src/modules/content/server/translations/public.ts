@@ -184,6 +184,18 @@ async function indexedPublications(locale: TranslationLocale, kind: TranslationK
   return output
 }
 
+/** Only return former addresses of a source that is still public at the sampled canonical URL. */
+export async function publishedRedirectPaths(locale: TranslationLocale, kind: TranslationKind, id: number, canonical: string) {
+  if (!(await siteEditions()).codes.includes(locale)) return []
+  const row = await db.contentTranslation.findFirst({
+    where: { id, kind, locale, publishedAt: { not: null }, OR: publicTranslationSources() },
+    select: registeredProjection,
+  })
+  if (!row || (await registeredPublication(row))?.path !== canonical) return []
+  return row.paths.filter(({ slug }) => slug !== row.liveSlug && translationSlug(slug) === slug)
+    .map(({ slug }) => localizedPath(locale, kind, slug)).sort()
+}
+
 export async function sampleDocumentSitemapRows(locale: TranslationLocale, kind: TranslationKind, limit: number, after = 0) {
   if (!(await siteEditions()).codes.includes(locale) || (kind === 'posts' && !await journalOpen())) return { entries: [], next: null }
   const rows = await db.contentTranslation.findMany({

@@ -68,7 +68,10 @@ export default function JourneyEditor({
           title: e.target.value
         })} /></label><label>متن پیام<textarea className="input" required rows={4} maxLength={1500} value={journey.body} onChange={e => patch({
           body: e.target.value
-        })} /></label><p className="muted">جایگزین‌ها: {'{name}'} نام کاربر، {'{product}'} نام کالا و {'{brand}'} نام سایت. کد تخفیف واقعی را از بخش کوپن‌ها بسازید و در متن بنویسید؛ قیمت و اعتبار نهایی را فروشگاه بررسی می‌کند.</p><label>پیوند همین سایت<input className="input" dir="ltr" maxLength={500} value={journey.href} onChange={e => patch({
+        })} /></label>
+        <label>عنوان انگلیسی اعلان (اختیاری)<input className="input" dir="ltr" maxLength={160} value={journey.titleEn ?? ''} onChange={e => patch({ titleEn: e.target.value })} /></label>
+        <label>متن انگلیسی اعلان با همان جایگزین‌ها (اختیاری)<textarea className="input" dir="ltr" rows={4} maxLength={1500} value={journey.bodyEn ?? ''} onChange={e => patch({ bodyEn: e.target.value })} /></label>
+        <p className="muted">جایگزین‌ها: {'{name}'} نام کاربر، {'{product}'} نام کالا و {'{brand}'} نام سایت. کد تخفیف واقعی را از بخش کوپن‌ها بسازید و در متن بنویسید؛ قیمت و اعتبار نهایی را فروشگاه بررسی می‌کند.</p><label>پیوند همین سایت<input className="input" dir="ltr" maxLength={500} value={journey.href} onChange={e => patch({
           href: e.target.value
         })} /></label><div className="ce-channel-group" role="group" aria-label="کانال‌های بیرون از حساب"><b>اعلان حساب همیشه ثبت می‌شود؛ کپی بیرون از حساب:</b>{ENGAGEMENT_CHANNELS.map(channel => <label className="ce-check" key={channel}><input type="checkbox" checked={journey.channels.includes(channel)} onChange={e => patch({
             channels: e.target.checked ? [...journey.channels, channel] : journey.channels.filter(c => c !== channel)

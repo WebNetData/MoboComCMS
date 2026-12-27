@@ -70,7 +70,8 @@ function readProgress(value: unknown): ScheduledEditionProgress {
   const originalIds = record(stored.originalIds)
   const translated = record(stored.translations)
   const nativeCursors: NonNullable<ScheduledEditionProgress['originalIds']> = {}
-  const progress: ScheduledEditionProgress = { originals: {}, originalIds: nativeCursors, translations: {} }
+  const redirectRounds: NonNullable<ScheduledEditionProgress['redirectRounds']> = {}
+  const progress: ScheduledEditionProgress = { originals: {}, originalIds: nativeCursors, translations: {}, redirectRounds }
   const validCursor = (id: unknown): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0 && id <= 2_147_483_647
   if (validCursor(stored.originalCelebrityId)) progress.originalCelebrityId = stored.originalCelebrityId
   for (const section of scheduledMarkupSections) {
@@ -82,6 +83,11 @@ function readProgress(value: unknown): ScheduledEditionProgress {
     if (validCursor(id)) nativeCursors[section] = id
   }
   for (const locale of translatedLocales) {
+    const rounds = record(record(stored.redirectRounds)[locale])
+    for (const section of ['page', 'post'] as const) {
+      const round = rounds[section]
+      if (validCursor(round)) redirectRounds[locale] = { ...redirectRounds[locale], [section]: round }
+    }
     if (!Object.hasOwn(translated, locale)) continue
     const cursor = record(translated[locale])
     const sections: NonNullable<ScheduledEditionProgress['translations'][typeof locale]> = {}
@@ -124,6 +130,19 @@ export async function runScheduledMarkup(now = new Date()): Promise<ScheduledMar
     const section = sampleSections.get(path)
     return section ? [{ section, path, issues: findings.length }] : []
   })
+  // The target HTML was inspected above. Never follow an untrusted Location header.
+  for (const { path, canonical, section } of inventory.redirects) {
+    if (!publicProbePath(path) || !sampleSections.has(canonical)) continue
+    let matches = false
+    try {
+      const response = await readPublicSeoDocument(path, publicOrigin, { signal: deadline })
+      await response.body?.cancel()
+      const location = response.headers.get('location')
+      matches = response.status === 308 && !!location &&
+        new URL(location, new URL(path, publicOrigin)).href === new URL(canonical, publicOrigin).href
+    } catch { deadline.throwIfAborted() }
+    rows.push({ path, section, issues: matches ? 0 : 1 })
+  }
   const cloudEntries = [...cloudUrls]
   const previousCloud = progress.originals['cloud-entry']
   const cloud = cloudEntries[cloudEntries.findIndex(([path]) => path === previousCloud) + 1] ?? cloudEntries[0]
