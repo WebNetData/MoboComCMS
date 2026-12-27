@@ -29,7 +29,7 @@ function Decode({ value, shown }: { value: string; shown: boolean }) {
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [shown, value])
-  return <>{text}</>
+  return <>{shown ? text : MASK}</>
 }
 
 /** A scratch-off strip over a gift card's code; scratching most of it (or the button beside the card) reveals it. */
@@ -81,7 +81,7 @@ export default function CardFace({ locale = 'fa', design, brand, product, items,
   const dark = !!image || !preset.light
   const ink = image ? '#ffffff' : preset.ink
   const frame = useRef<HTMLDivElement>(null)
-  const [scratched, setScratched] = useState<Record<string, boolean>>({})
+  const [scratched, setScratched] = useState<Record<string, DeliveryItem>>({})
   const scratchMode = design.reveal === 'scratch' && !shown
 
   function move(event: PointerEvent<HTMLDivElement>) {
@@ -94,14 +94,15 @@ export default function CardFace({ locale = 'fa', design, brand, product, items,
 
   const groups = { hero: items.filter((item) => placeOf(item) === 'hero'), card: items.filter((item) => placeOf(item) === 'card'), email: items.filter((item) => placeOf(item) === 'email') }
   const row = (item: DeliveryItem, key: string, big = false) => {
-    const hidden = item.secret && !shown && !scratched[key]
+    const previous = scratched[key]
+    const hidden = item.secret && !shown && !(scratchMode && previous?.value === item.value && previous.label === item.label)
     const content = item.secret ? (animateSecrets ? <Decode value={item.value} shown={!hidden} /> : hidden ? MASK : item.value) : item.value
-    const value = onCopy ? <button type="button" dir="ltr" className={big ? styles.heroValue : styles.value} data-draw data-value={item.value} aria-label={`${labels.copy} ${item.label}`} onClick={() => onCopy(item, key)}>{content}</button>
-      : <span dir="ltr" className={big ? styles.heroValue : styles.value} data-draw data-value={item.value}>{content}</span>
+    const value = onCopy ? <button type="button" dir="ltr" className={big ? styles.heroValue : styles.value} data-draw data-value={hidden ? MASK : item.value} aria-label={`${labels.copy} ${item.label}`} onClick={() => onCopy(item, key)}>{content}</button>
+      : <span dir="ltr" className={big ? styles.heroValue : styles.value} data-draw data-value={hidden ? MASK : item.value}>{content}</span>
     return <div key={key} className={big ? styles.hero : styles.row}>
       <dt data-draw>{item.label}</dt>
       <dd>
-        {scratchMode && item.secret && !scratched[key] ? <Scratch label={copy.scratch} onDone={() => { setScratched((current) => ({ ...current, [key]: true })); onReveal?.() }}>{value}</Scratch> : value}
+        {scratchMode && hidden ? <Scratch label={copy.scratch} onDone={() => { setScratched((current) => ({ ...current, [key]: item })); onReveal?.() }}>{value}</Scratch> : value}
         {copied === key && <span className={styles.copied} role="status">{labels.copied}</span>}
       </dd>
     </div>

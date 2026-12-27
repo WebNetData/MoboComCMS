@@ -20,11 +20,15 @@ export default function DeliveryCard({ orderId, items, card, text, locale = 'fa'
   const aside = items.filter((item) => placeOf(item) === 'aside'), onCard = items.filter((item) => placeOf(item) !== 'aside')
   const [face, setFace] = useState<string>('')
   const [photo, setPhoto] = useState<string | null>(null)
-  const [shown, setShown] = useState(false)
+  const [revealed, setRevealed] = useState<DeliveryItem[] | null>(null)
+  const shown = revealed?.length === items.length && items.every((item, index) => {
+    const old = revealed[index]
+    return item.value === old.value && item.label === old.label && item.secret === old.secret && placeOf(item) === placeOf(old)
+  })
   const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
-  const hasSecret = onCard.some((item) => item.secret)
+  const hasSecret = items.some((item) => item.secret)
   const own = presetOf(card.design.preset)
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo) }, [photo])
@@ -40,12 +44,12 @@ export default function DeliveryCard({ orderId, items, card, text, locale = 'fa'
   return <div className="sx-dcard-wrap">
     <div className="sx-dcard-stage" ref={stage}>
       <div className="sx-dcard-main">
-        <CardFace locale={locale} design={card.design} brand={card.brand} product={card.product} items={onCard} shown={shown} face={face || undefined} photo={photo} copied={done} onCopy={(item, key) => void copy(item.value, key)} onReveal={() => undefined} />
-        {hasSecret && <button type="button" className="sx-dcard-eye" aria-pressed={shown} onClick={() => setShown((value) => !value)}>{shown ? (locale === 'fa' ? 'پنهان کردن رمز و کد' : labels.hide) : card.design.reveal === 'scratch' ? ui.withoutScratch : (locale === 'fa' ? 'نمایش رمز و کد' : labels.reveal)}</button>}
+        <CardFace key={shown ? 'open' : 'masked'} locale={locale} design={card.design} brand={card.brand} product={card.product} items={onCard} shown={shown} face={face || undefined} photo={photo} copied={done} onCopy={(item, key) => void copy(item.value, key)} onReveal={() => undefined} />
+        {hasSecret && <button type="button" className="sx-dcard-eye" aria-pressed={shown} onClick={() => setRevealed(shown ? null : items)}>{shown ? (locale === 'fa' ? 'پنهان کردن رمز و کد' : labels.hide) : card.design.reveal === 'scratch' ? ui.withoutScratch : (locale === 'fa' ? 'نمایش رمز و کد' : labels.reveal)}</button>}
       </div>
       {aside.length > 0 && <dl className="sx-dcard-aside">{aside.map((item, index) => <div key={`${item.label}-${index}`}>
         <dt><bdi>{item.label}</bdi></dt>
-        <dd><button type="button" dir="ltr" aria-label={`${locale === 'fa' ? 'کپی پاسخ' : labels.copy} ${item.label}`} onClick={() => void copy(item.value, `aside-${index}`)}>{item.value}</button>{done === `aside-${index}` && <span className="sx-dcard-copied" role="status">{labels.copied}</span>}</dd>
+        <dd><button type="button" dir="ltr" aria-label={`${locale === 'fa' ? 'کپی پاسخ' : labels.copy} ${item.label}`} onClick={() => void copy(item.value, `aside-${index}`)}>{item.secret && !shown ? '••••••••' : item.value}</button>{done === `aside-${index}` && <span className="sx-dcard-copied" role="status">{labels.copied}</span>}</dd>
       </div>)}</dl>}
     </div>
 

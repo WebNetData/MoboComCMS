@@ -1,3 +1,13 @@
+## Localization verification after PR 665 — 2026-12-27
+
+Active checkout `.mobocom/free-only-translations`, branch `feat/localization-review-coverage`, base `40d577e4`. Owner requested that Docker stay stopped and the PR be prepared. Review with `gh pr view feat/localization-review-coverage --json state,url,baseRefName,headRefOid,isDraft`. Independent fallback `node --test scripts/localization-coverage.test.cjs scripts/store-delivery-masking.test.cjs`.
+
+Do not restart Docker or reuse the earlier runtime commands. Desktop failed during the final rebuild. A subsequent startup reported a refused filesystem format. The local virtual disk has no verified full backup. Leave recovery to a separately authorized task. The verified six-file source backup remains in `var/finish-local-4e5220ae6a75/before` and is unrelated to database recovery.
+
+Candidate `170a5a26c6e2` passed the production build, TypeScript, all 1085 trace manifests and six isolated PostgreSQL suites. Receipts in `var/mobocom-finish-170a5a26c6e2-{build,pg}.log`. The current `4e5220ae6a75` restores the scratch strip on a replacement value. Edge and the four markup regressions passed. The rebuild in `var/mobocom-finish-4e5220ae6a75-build.log` ended before completion. Authenticated application validation remains open.
+
+See [the follow-up evidence](../docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md). The 14 destination checks remain open for their owners.
+
 ## Remaining localization and SEO — 2026-12-27
 
 Owner review on `feat/remaining-localization-seo` from `155bfe2b`. In `.mobocom/free-only-translations` run `gh pr view feat/remaining-localization-seo --json state,url,baseRefName,headRefOid`. Independent check `node scripts/extension-dictionary-usage.cjs --check`. The next application check requires an authenticated reviewer. Keep the 14 field checks open for their owners. See [the evidence and rollback record](../docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md).

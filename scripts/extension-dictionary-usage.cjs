@@ -33,6 +33,42 @@ function ownerAndSurface(file) {
   return [owner, surface]
 }
 
+function unwrap(expression) {
+  while (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression)
+    || ts.isNonNullExpression(expression) || ts.isSatisfiesExpression(expression)) expression = expression.expression
+  return expression
+}
+
+// Only these two UI lookups use the catalog's uppercase enum namespaces.
+// Never treat an arbitrary runtime prefix, user input or an open key as a match.
+function dynamicKeys(expression, file, seen = new Set()) {
+  const value = unwrap(expression)
+  if (ts.isStringLiteralLike(value)) return [value.text]
+  if (ts.isConditionalExpression(value)) return [
+    ...dynamicKeys(value.whenTrue, file, seen), ...dynamicKeys(value.whenFalse, file, seen),
+  ]
+  if (ts.isIdentifier(value) && !seen.has(value)) {
+    const block = value.parent
+    let scope = block
+    while (scope && !ts.isBlock(scope) && !ts.isSourceFile(scope)) scope = scope.parent
+    for (const statement of scope?.statements ?? []) {
+      if (statement.pos >= value.pos || !ts.isVariableStatement(statement)
+        || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name) && declaration.name.text === value.text && declaration.initializer) {
+          return dynamicKeys(declaration.initializer, file, new Set([...seen, value]))
+        }
+      }
+    }
+  }
+  if (!ts.isTemplateExpression(value) || value.templateSpans.length !== 1 || value.templateSpans[0].literal.text) return []
+  const prefix = value.head.text
+  const field = value.templateSpans[0].expression.getText()
+  if (!(file === 'src/components/StatusBadge.tsx' && prefix === 'st' && field === 'value')
+    && !(file === 'src/app/admin/finance/page.tsx' && prefix === 'exp' && field === 'e.category')) return []
+  return Object.keys(sourceCatalog).filter(key => key.startsWith(prefix) && /^[A-Z][A-Z_]*$/.test(key.slice(prefix.length)))
+}
+
 function collect(file) {
   const text = fs.readFileSync(file, 'utf8')
   if (!file.endsWith('.tsx') && !/\b(useI18n|dict)\b/.test(text)) return
@@ -74,18 +110,19 @@ function collect(file) {
         if (expression.text === 'dict' && ts.isIdentifier(name)) dictionaries.add(name.text)
       }
     }
-    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && ts.isIdentifier(node.expression)) {
-      const key = ts.isPropertyAccessExpression(node) ? node.name.text : ts.isStringLiteral(node.argumentExpression) ? node.argumentExpression.text : null
-      if (key) reads.push([node.expression.text, key])
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const receiver = unwrap(node.expression)
+      if (ts.isIdentifier(receiver)) reads.push([receiver.text, node])
     }
     ts.forEachChild(node, visit)
   }
   visit(tree)
-  for (const [variable, key] of reads) {
-    if (!dictionaries.has(variable) || !Object.hasOwn(sourceCatalog, key)) continue
+  for (const [variable, node] of reads) {
+    if (!dictionaries.has(variable)) continue
+    const keys = ts.isPropertyAccessExpression(node) ? [node.name.text] : dynamicKeys(node.argumentExpression, file)
     const bucket = owner.join(':')
     if (!buckets.has(bucket)) buckets.set(bucket, new Set())
-    buckets.get(bucket).add(key)
+    for (const key of keys) if (Object.hasOwn(sourceCatalog, key)) buckets.get(bucket).add(key)
   }
 }
 

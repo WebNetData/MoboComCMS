@@ -8,6 +8,18 @@ const { expertServiceCopy, expertServiceCoverage } = load('src/modules/store/dom
 const { storeWorkflowNoticeCopy } = load('src/modules/notifications/domain/store-workflow-notice-copy.ts')
 const { storeFulfillmentNoticeCopy } = load('src/modules/notifications/domain/store-fulfillment-notice-copy.ts')
 
+test('dynamic status and expense keys count once and stay in the consuming surface', () => {
+  const inventory = require('../src/i18n/extension-dictionary-usage.generated.json')
+  const { dictionaries } = load('src/i18n/dictionaries.ts')
+  for (const [surface, namespace] of [['interface', /^st[A-Z_]+$/], ['admin', /^exp[A-Z_]+$/]]) {
+    const expected = Object.keys(dictionaries.fa).filter(key => namespace.test(key)).sort()
+    assert.ok(expected.length > 0)
+    const actual = inventory['core:' + surface].keys.filter(key => namespace.test(key))
+    assert.deepEqual(actual, expected)
+    assert.ok(!inventory['core:public'].keys.some(key => namespace.test(key)))
+  }
+})
+
 test('each extension has three distinct inventories and no credited fallback', () => {
   const sources = require('../src/i18n/extension-dictionary-usage.generated.json')
   for (const { id } of [...extensionCatalog, { id: 'core' }]) {
