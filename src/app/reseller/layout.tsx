@@ -1,4 +1,5 @@
 'use client'
+import { readProfile, type ResellerProfile } from './profile'
 import '@/app/ticket-center.css'
 import '@/app/workspace-shell.css'
 
@@ -19,7 +20,7 @@ import BrandLockup from '@/components/site/SiteLogo'
  */
 export default function ResellerLayout({ children }: { children: React.ReactNode }) {
   const site = useSite()
-  const { data: session, status } = useSession()
+  const { status } = useSession()
   const pathname = usePathname()
   const { t, locale } = useI18n()
   const theme = getCookie('theme') || 'dark'
@@ -37,18 +38,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open])
-  const [me, setMe] = useState<{ isReseller?: boolean; resellerActive?: boolean; resellerIsOwner?: boolean; resellerPermissions?: string[]; role?: string } | null>(null)
-  const [loaded, setLoaded] = useState(false)
-
-  useEffect(() => {
-    fetch('/api/me')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        setMe(d)
-        setLoaded(true)
-      })
-      .catch(() => setLoaded(true))
-  }, [])
+  const me = useResellerProfile(status === 'authenticated')
 
   useEffect(() => {
     if (status === 'unauthenticated') window.location.href = '/login?next=/reseller'
@@ -56,28 +46,19 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
   const allowed = Boolean(me?.isReseller)
   useEffect(() => {
-    if (loaded && me && !allowed) window.location.href = '/dashboard'
-  }, [loaded, me, allowed])
+    if (me && !allowed) window.location.href = '/dashboard'
+  }, [me, allowed])
 
-  const can = (name: string) => Boolean(me?.resellerIsOwner || me?.resellerPermissions?.includes(name) || (name === 'sales.view' && me?.resellerPermissions?.includes('sales.review')) || (name.endsWith('.view') && me?.resellerPermissions?.includes(name.replace('.view', '.manage'))))
-  const NAV = [
-    ...(can('accounts.manage') ? [{ href: '/reseller', label: t.resellerOverview, icon: 'grid', exact: true }] : []),
-    ...(can('accounts.view') ? [{ href: '/reseller/accounts', label: t.myAccounts, icon: 'devices' }] : []),
-    ...(can('offers.view') ? [{ href: '/reseller/offers', label: locale === 'fa' ? 'پلن‌ها و قیمت فروش' : 'Offers & retail prices', icon: 'grid' }] : []),
-    ...(can('sales.view') ? [{ href: '/reseller/bot', label: locale === 'fa' ? 'سفارش‌های ربات' : 'Bot orders', icon: 'support' }] : []),
-    ...(can('sales.view') ? [{ href: '/reseller/reports', label: locale === 'fa' ? 'گزارش فروش' : 'Sales reports', icon: 'grid' }] : []),
-    ...(me?.resellerIsOwner ? [{ href: '/reseller/team', label: locale === 'fa' ? 'تیم نمایندگی' : 'Agency team', icon: 'devices' }] : []),
-  ]
-
+  const { NAV, canManage } = resellerLinks(me, t, locale)
+  const landing = allowed && !canManage && pathname === '/reseller' ? NAV[0]?.href : undefined
   useEffect(() => {
-    if (loaded && me?.isReseller && !can('accounts.manage') && pathname === '/reseller' && NAV.length) window.location.replace(NAV[0].href)
-  }, [loaded, me, pathname])
+    if (landing) window.location.replace(landing)
+  }, [landing])
 
   if (status !== 'authenticated' || !allowed) {
     return <div className="container py-20 text-center muted">{t.loading}</div>
   }
 
-  const initial = (session?.user?.name || session?.user?.email || '?').charAt(0).toUpperCase()
   const isOn = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href))
 
   const navLinks = (
@@ -114,16 +95,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           <BrandLockup />
         </Link>
 
-        <div className="side-user">
-          <span className="avatar" style={{ background: 'var(--primary)' }}>{session?.user?.image ? <img src={session.user.image} alt="" /> : initial}</span>
-          <div className="min-w-0">
-            <div className="font-semibold text-sm truncate">{session?.user?.name || '—'}</div>
-            <div className="muted text-xs truncate" dir="ltr">{session?.user?.email}</div>
-            <span className={`badge ${me?.resellerActive === false ? 'badge-red' : 'badge-purple'} mt-1`}>
-              {me?.resellerActive === false ? t.resellerInactive : t.reseller}
-            </span>
-          </div>
-        </div>
+        <ResellerIdentity active={me?.resellerActive} />
 
         <nav className="side-nav" aria-label={t.resellerPanel}>{navLinks}</nav>
 
@@ -149,5 +121,49 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
         <main className="app-main">{children}</main>
       </div>
     </div>
+  )
+}
+
+function useResellerProfile(active: boolean) {
+  const [me, setMe] = useState<ResellerProfile | null>(null)
+  useEffect(() => {
+    if (!active) return
+    const controller = new AbortController()
+    void readProfile(controller.signal).then(data => {
+      if (!controller.signal.aborted) setMe(data)
+    }).catch(() => { if (!controller.signal.aborted) setMe(null) })
+    return () => controller.abort()
+  }, [active])
+  return active ? me : null
+}
+
+function resellerLinks(me: ResellerProfile | null, t: ReturnType<typeof useI18n>['t'], locale: string) {
+  const can = (name: string) => Boolean(me?.resellerIsOwner || me?.resellerPermissions?.includes(name) || (name === 'sales.view' && me?.resellerPermissions?.includes('sales.review')) || (name.endsWith('.view') && me?.resellerPermissions?.includes(name.replace('.view', '.manage'))))
+  const NAV = [
+    ...(can('accounts.manage') ? [{ href: '/reseller', label: t.resellerOverview, icon: 'grid', exact: true }] : []),
+    ...(can('accounts.view') ? [{ href: '/reseller/accounts', label: t.myAccounts, icon: 'devices' }] : []),
+    ...(can('offers.view') ? [{ href: '/reseller/offers', label: locale === 'fa' ? 'پلن‌ها و قیمت فروش' : 'Offers & retail prices', icon: 'grid' }] : []),
+    ...(can('sales.view') ? [{ href: '/reseller/bot', label: locale === 'fa' ? 'سفارش‌های ربات' : 'Bot orders', icon: 'support' }] : []),
+    ...(can('sales.view') ? [{ href: '/reseller/reports', label: locale === 'fa' ? 'گزارش فروش' : 'Sales reports', icon: 'grid' }] : []),
+    ...(me?.resellerIsOwner ? [{ href: '/reseller/team', label: locale === 'fa' ? 'تیم نمایندگی' : 'Agency team', icon: 'devices' }] : []),
+  ]
+  return { NAV, canManage: can('accounts.manage') }
+}
+
+function ResellerIdentity({ active }: { active?: boolean }) {
+  const { data: session } = useSession()
+  const { t } = useI18n()
+  const initial = (session?.user?.name || session?.user?.email || '?').charAt(0).toUpperCase()
+  return (
+        <div className="side-user">
+          <span className="avatar" style={{ background: 'var(--primary)' }}>{session?.user?.image ? <img src={session.user.image} alt="" /> : initial}</span>
+          <div className="min-w-0">
+            <div className="font-semibold text-sm truncate">{session?.user?.name || '—'}</div>
+            <div className="muted text-xs truncate" dir="ltr">{session?.user?.email}</div>
+            <span className={`badge ${active === false ? 'badge-red' : 'badge-purple'} mt-1`}>
+              {active === false ? t.resellerInactive : t.reseller}
+            </span>
+          </div>
+        </div>
   )
 }

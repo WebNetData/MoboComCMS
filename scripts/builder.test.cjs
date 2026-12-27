@@ -480,7 +480,7 @@ test('layout: a column lays its blocks in a row or a column with its own style, 
   assert.ok(renderer.includes('{styleTag(column.id, column.adv)}') && renderer.includes('br-flow-${column.layout.dir}'))
   // The accordion: one open at a time through the native details group, words as text.
   assert.ok(renderer.includes("const group = props.single === '0' ? undefined : `acc-${widget.id}`"))
-  assert.ok(renderer.includes('<div className="br-acc-body">{String(item.text || \'\').split('), 'the accordion draws its words as text')
+  assert.ok(renderer.includes('<div className="br-acc-body">{keyedItems(String(item.text || \'\').split(') && renderer.includes('<p key={key}>{line}</p>'), 'the accordion draws its words as text')
 })
 
 test('the global kit: an untouched kit writes nothing, a set one writes only listed values, and advanced style can point at its colours', () => {

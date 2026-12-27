@@ -30,7 +30,9 @@ import CategoryChecklist from '@/components/admin/CategoryChecklist'
 import { mediaPublicationIssues } from '@/modules/media/domain/publication'
 import type { MediaOption, MediaOptionPage, MediaOptionSource } from '@/modules/media/domain/admin-options'
 import MediaOptionPicker from './MediaOptionPicker'
-import { fetchMediaOptions, hydrateMediaOptions } from './media-options'
+import { fetchMediaOptions, hydrateMediaOptions, loadLinkedMedia, loadTermOptions, type TermOption } from './media-options'
+import { useEditorRows } from './use-editor-rows'
+import { keyedItems } from '@/shared/keyed-items'
 
 const AiAutofill = dynamic(() => import('./AiAutofill'))
 const PeoplePicker = dynamic(() => import('./PeoplePicker'))
@@ -172,15 +174,159 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
   const fields = useMemo(() => (vipOn ? allFields : allFields.filter((field) => !VIP_FIELD_KEYS.includes(field.key))), [allFields, vipOn])
   const { locale } = useI18n()
   const fa = locale === 'fa'
-  const [rows, setRows] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [form, setForm] = useState<Record<string, any> | null>(null)
-  const [editId, setEditId] = useState<number | null>(null)
-  const qualityEnabled = ['cinema-titles', 'games', 'software'].includes(type)
-  usePublicationFocus(qualityEnabled && form !== null && editId !== null)
-  useAiPageRecord(type, editId, form !== null)
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const list = useMediaList(type, fa)
+  const { rows, loading, query, setQuery, page, setPage, pageSize, setPageSize, pages, total, overall, vip, mine, trashed, load } = list
+  const draft = useMediaDraft({ type, fields, fa, busy, setBusy, setMsg, load })
+  const { form, setForm, editId, qualityEnabled, hasStatus, open } = draft
+  const tableFields = fields.filter(field => field.table)
+  const visible = rows
+  const actions = useMediaActions({ type, titleKey, fa, mine, busy, setBusy, setMsg, load, visible })
+  const { selected, clearSelection, bulkProgress, bulkEnabled, visibleIds, allVisibleSelected, toggleSelected, toggleAllVisible, remove, restore, applyBulk } = actions
+
+  return (
+    <div className="cms-workspace mx-workspace">
+      <MediaHeader title={title} subtitle={subtitle} fa={fa} qualityEnabled={qualityEnabled}
+        msg={list.error || msg} busy={busy} form={form !== null} toggleForm={() => form ? setForm(null) : open()} />
+
+      {form && <MediaDraftForm key={editId ?? 'new'} form={form} draft={draft} type={type} titleKey={titleKey} fa={fa} mine={mine} busy={busy} setBusy={setBusy} paywall={paywall} />}
+
+      <MediaSummary fa={fa} overall={overall} vip={vip} trashed={trashed} mine={mine} query={query} setQuery={setQuery} />
+
+      <AdminPagination fa={fa} page={page} pages={pages} size={pageSize} total={total} shown={rows.length} busy={loading || busy} onPage={setPage} onSize={(size) => { setPage(1); setPageSize(size) }} />
+      {bulkEnabled && <BulkActions count={selected.size} canPublish={hasStatus} fa={fa} busy={busy} progress={bulkProgress} onApply={applyBulk} onClear={clearSelection} />}
+      <MediaTable fa={fa} loading={loading} busy={busy} bulkEnabled={bulkEnabled} visibleIds={visibleIds}
+        visible={visible} allVisibleSelected={allVisibleSelected} selected={selected} titleKey={titleKey}
+        tableFields={tableFields} mine={mine} publicPath={publicPath} toggleAllVisible={toggleAllVisible}
+        toggleSelected={toggleSelected} open={open} restore={restore} remove={remove} />
+      <AdminPagination fa={fa} page={page} pages={pages} size={pageSize} total={total} shown={rows.length} busy={loading || busy} onPage={setPage} onSize={(size) => { setPage(1); setPageSize(size) }} />
+    </div>
+  )
+}
+
+function MediaHeader({ title, subtitle, fa, qualityEnabled, msg, busy, form, toggleForm }: {
+  title: string; subtitle?: string; fa: boolean; qualityEnabled: boolean; msg: MediaMessage | null;
+  busy: boolean; form: boolean; toggleForm: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+      <div>
+        <span className="content-eyebrow">{fa ? 'کتابخانه رسانه' : 'Media library'}</span>
+        <h1 className="h2 mt-3">{title}</h1>
+        {subtitle && <p className="muted text-sm mt-3">{subtitle}</p>}
+      </div>
+      <div className="flex gap-2 items-center">
+        {qualityEnabled && <Link href="/admin/publication-quality" className="btn btn-ghost">{fa ? 'کنترل کیفیت انتشار' : 'Publication quality'}</Link>}
+        {msg && <span className={msg.tone === 'err' ? 'error-text' : 'badge badge-green'}>{msg.text}</span>}
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={toggleForm}>{form ? (fa ? 'انصراف' : 'Cancel') : `+ ${fa ? 'افزودن' : 'Add'}`}</button>
+      </div>
+    </div>
+  )
+}
+
+function MediaSummary({ fa, overall, vip, trashed, mine, query, setQuery }: {
+  fa: boolean; overall: number; vip: number | null; trashed: number; mine: boolean;
+  query: string; setQuery: (value: string) => void;
+}) {
+  return (
+    <div className="cms-summary mx-toolbar">
+      <div><span>{fa ? 'همه موارد' : 'Total'}</span><b>{overall.toLocaleString(fa ? 'fa-IR' : 'en-US')}</b></div>
+      {vip !== null && <div data-vip=""><span>{fa ? 'ویژه اعضای VIP' : 'VIP only'}</span><b>{vip.toLocaleString(fa ? 'fa-IR' : 'en-US')}</b></div>}
+      {trashed > 0 && <div><span>{mine ? 'در سطل زباله، منتظر مدیر' : 'در سطل زباله، منتظر تصمیم شما'}</span><b>{trashed.toLocaleString('fa-IR')}</b></div>}
+      <label className="cms-search"><span>{fa ? 'جست‌وجو' : 'Search'}</span><input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={fa ? 'عنوان یا نشانی…' : 'Title or slug…'} /></label>
+    </div>
+  )
+}
+
+function useMediaActions({ type, titleKey, fa, mine, busy, setBusy, setMsg, load, visible }: {
+  type: string; titleKey: string; fa: boolean; mine: boolean; busy: boolean;
+  setBusy: (busy: boolean) => void; setMsg: SetMessage; load: () => Promise<void>; visible: Record<string, any>[];
+}) {
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [bulkProgress, setBulkProgress] = useState(0)
+  async function remove(row: any) {
+    if (busy) return
+    if (!confirm(mine ? `«${row[titleKey] || row.name}» به سطل زباله می‌رود و از سایت برداشته می‌شود؛ حذف نهایی یا بازگردانی آن با مدیر بخش است. ادامه می‌دهید؟` : fa ? `«${row[titleKey] || row.name}» حذف شود؟` : `Delete “${row[titleKey] || row.name}”?`)) return
+    const res = await fetch(`${API}?type=${type}&id=${row.id}`, { method: 'DELETE' }).catch(() => null)
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => null)
+      setMsg({ tone: 'err', text: data?.error || (fa ? 'حذف ناموفق بود' : 'Delete failed') })
+    } else if ((await res.json().catch(() => null))?.trashed) setMsg({ tone: 'ok', text: 'به سطل زباله رفت و منتظر تصمیم مدیر بخش است.' })
+    else setSelected((current) => { const next = new Set(current); next.delete(row.id); return next })
+    load()
+  }
+
+  /** A manager puts a trashed item back as it was. */
+  async function restore(row: any) {
+    if (busy) return
+    const res = await fetch(`${API}?type=${type}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: row.id, restore: true }) }).catch(() => null)
+    if (res?.ok) setMsg({ tone: 'ok', text: 'از سطل زباله برگشت.' })
+    else {
+      const data = await res?.json().catch(() => null)
+      setMsg({ tone: 'err', text: data?.error || 'بازگردانی ناموفق بود' })
+    }
+    load()
+  }
+
+  const bulkEnabled = type !== 'vip-plans'
+  const visibleIds = visible.map((row) => Number(row.id))
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id))
+  const toggleSelected = (id: number) => setSelected((current) => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  const toggleAllVisible = () => setSelected((current) => {
+    const next = new Set(current)
+    if (visibleIds.every((id) => next.has(id))) visibleIds.forEach((id) => next.delete(id))
+    else visibleIds.forEach((id) => next.add(id))
+    return next
+  })
+  async function applyBulk(action: BulkAction) {
+    const ids = [...selected]
+    if (!ids.length || busy) return
+    setBusy(true)
+    setBulkProgress(0)
+    setMsg(null)
+    try {
+      const result = await runBulkAction(API, type, ids, action, setBulkProgress)
+      setSelected(new Set(result.failed.map((item) => item.id)))
+      setMsg(bulkNotice(fa, action, result))
+      await load()
+    } catch {
+      setMsg({ tone: 'err', text: fa ? 'عملیات گروهی ناموفق بود' : 'Bulk action failed' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return {
+    selected, clearSelection: () => setSelected(new Set()), bulkProgress, bulkEnabled, visibleIds,
+    allVisibleSelected, toggleSelected, toggleAllVisible, remove, restore, applyBulk,
+  }
+}
+
+type MediaMessage = { tone: 'ok' | 'err'; text: string }
+type SetMessage = (message: MediaMessage | null) => void
+
+function bulkNotice(fa: boolean, action: BulkAction, { failed, succeeded }: Awaited<ReturnType<typeof runBulkAction>>): MediaMessage {
+  const labels = {
+    delete: ['حذف', 'deleted'],
+    draft: ['پیش‌نویس', 'moved to draft'],
+    publish: ['منتشر', 'published'],
+  }
+  const label = labels[action][fa ? 0 : 1]
+  const reasons = failed.slice(0, 3).map(item => `#${item.id} ${item.reason}`).join(fa ? '، ' : ', ')
+  const done = fa ? `${succeeded.length.toLocaleString('fa-IR')} مورد ${label} شد.` : `${succeeded.length} items ${label}.`
+  const problems = fa ? `${failed.length.toLocaleString('fa-IR')} مورد ناموفق بود: ${reasons}` : `${failed.length} failed: ${reasons}`
+  return failed.length ? { tone: 'err', text: done + ' ' + problems } : { tone: 'ok', text: done }
+}
+
+function useMediaList(type: string, fa: boolean) {
+  const [error, setError] = useState<MediaMessage | null>(null)
+  const [rows, setRows] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -193,28 +339,6 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
   const [mine, setMine] = useState(false)
   const [trashed, setTrashed] = useState(0)
   const loadId = useRef(0)
-  const [targets, setTargets] = useState<OptionTargets | null>(null)
-  const [firstPages, setFirstPages] = useState<Partial<Record<MediaOptionSource, MediaOptionPage>>>({})
-  const [sources, setSources] = useState<Partial<Record<MediaOptionSource, MediaOption[]>>>({})
-  const [hydrationFailed, setHydrationFailed] = useState(false)
-  const [optionRetry, setOptionRetry] = useState(0)
-  const [aiKeys, setAiKeys] = useState<Set<string>>(new Set())
-  const [review, setReview] = useState(false)
-  const [originalStatus, setOriginalStatus] = useState('')
-  const [selected, setSelected] = useState<Set<number>>(new Set())
-  const [bulkProgress, setBulkProgress] = useState(0)
-  const rememberOptions = useCallback((resource: MediaOptionSource, options: MediaOption[]) => {
-    if (!options.length) return
-    setSources(current => {
-      const merged = new Map((current[resource] || []).map(option => [option.value, option]))
-      for (const option of options) merged.set(option.value, option)
-      return { ...current, [resource]: [...merged.values()] }
-    })
-  }, [])
-  const sourceChoice=(resource:MediaOptionSource,id:unknown)=>(sources[resource]||[]).find(o=>o.value===String(id))
-  const sourceLabel=(resource:MediaOptionSource,id:unknown)=>sourceChoice(resource,id)?.label||''
-  const assetOrganization:AssetOrganization|undefined=form?{artistId:Number(form.artistId)||undefined,artistEn:sourceChoice('music-artists',form.artistId)?.foreignName,titleEn:form.titleEn,section:type==='cinema-titles'?form.kind==='SERIES'?'series':'film':type.startsWith('music-')?'music':type,title:form.originalTitle||form.titleEn||form.title||form.name,category:String(form.category||form.genres||'').split(/[,،]/)[0],artist:type==='music-artists'?form.nameEn||form.name:sourceLabel('music-artists',form.artistId),album:type==='music-albums'?form.titleEn||form.title:sourceLabel('music-albums',form.albumId),artistImage:type==='music-artists'}:undefined
-
   const load = useCallback(async () => {
     const requestId = ++loadId.current
     setLoading(true)
@@ -223,6 +347,7 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
     const data = await res?.json().catch(() => null)
     if (requestId !== loadId.current) return
     if (res?.ok && Array.isArray(data?.rows)) {
+      setError(null)
       setRows(data.rows)
       setTotal(data.total)
       setOverall(data.overall)
@@ -231,7 +356,7 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
       setTrashed(Number(data.trashed) || 0)
       setPages(data.pages)
       if (data.page !== page) setPage(data.page)
-    } else setMsg({ tone: 'err', text: data?.error || (fa ? 'بارگذاری ناموفق بود' : 'Could not load') })
+    } else setError({ tone: 'err', text: data?.error || (fa ? 'بارگذاری ناموفق بود' : 'Could not load') })
     setLoading(false)
   }, [type, fa, page, pageSize, search])
 
@@ -241,6 +366,36 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
     const timer = setTimeout(() => { setPage(1); setSearch(query.trim()) }, 300)
     return () => clearTimeout(timer)
   }, [query])
+
+  return { rows, loading, query, setQuery, page, setPage, pageSize, setPageSize, pages, total, overall, vip, mine, trashed, load, error }
+}
+
+function useMediaDraft({ type, fields, fa, busy, setBusy, setMsg, load }: {
+  type: string; fields: MediaField[]; fa: boolean; busy: boolean; setBusy: (busy: boolean) => void;
+  setMsg: SetMessage; load: () => Promise<void>;
+}) {
+  const [form, setForm] = useState<Record<string, any> | null>(null)
+  const [editId, setEditId] = useState<number | null>(null)
+  const qualityEnabled = ['cinema-titles', 'games', 'software'].includes(type)
+  usePublicationFocus(qualityEnabled && form !== null && editId !== null)
+  useAiPageRecord(type, editId, form !== null)
+  const [targets, setTargets] = useState<OptionTargets | null>(null)
+  const [firstPages, setFirstPages] = useState<Partial<Record<MediaOptionSource, MediaOptionPage>>>({})
+  const [sources, setSources] = useState<Partial<Record<MediaOptionSource, MediaOption[]>>>({})
+  const [hydrationFailed, setHydrationFailed] = useState(false)
+  const [optionRetry, setOptionRetry] = useState(0)
+  const [aiKeys, setAiKeys] = useState<Set<string>>(new Set())
+  const [review, setReview] = useState(false)
+  const [originalStatus, setOriginalStatus] = useState('')
+  const rememberOptions = useCallback((resource: MediaOptionSource, options: MediaOption[]) => {
+    if (!options.length) return
+    setSources(current => {
+      const merged = new Map((current[resource] || []).map(option => [option.value, option]))
+      for (const option of options) merged.set(option.value, option)
+      return { ...current, [resource]: [...merged.values()] }
+    })
+  }, [])
+  const assetOrganization = draftOrganization(type, form, sources)
 
   const formOpen = form !== null
   useEffect(() => {
@@ -262,19 +417,7 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
   }, [formOpen, targets, optionRetry, rememberOptions])
 
   // Opened from a public page ("edit this film"): ?edit=<id> loads that one row and opens its form.
-  const linked = useRef(false)
-  useEffect(() => {
-    if (linked.current) return
-    linked.current = true
-    const id = Number(new URLSearchParams(window.location.search).get('edit'))
-    if (!Number.isSafeInteger(id) || id <= 0) return
-    fetch(`${API}?type=${type}&id=${id}`).then((res) => res.ok ? res.json() : null).then((data) => {
-      const row = (Array.isArray(data) ? data : data?.rows || []).find((item: any) => item.id === id)
-      if (row) open(row); else setMsg({ tone: 'err', text: fa ? 'این مورد پیدا نشد' : 'Item not found' })
-    }).catch(() => undefined)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  function open(row?: any) {
+  const open = useCallback((row?: any) => {
     const next: Record<string, any> = {}
     for (const field of fields) next[field.key] = row ? toFormValue(field, row[field.key]) : emptyValue(field)
     setTargets(optionTargets(fields, next))
@@ -287,16 +430,33 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
     setAiKeys(new Set())
     setMsg(null)
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  }, [fields, setMsg])
+
+  const linked = useRef(false)
+  useEffect(() => {
+    if (linked.current) return
+    const id = Number(new URLSearchParams(window.location.search).get('edit'))
+    if (!Number.isSafeInteger(id) || id <= 0) return
+    const controller = new AbortController()
+    void loadLinkedMedia(type, id, controller.signal).then(row => {
+      if (controller.signal.aborted) return
+      linked.current = true
+      if (row) open(row)
+      else setMsg({ tone: 'err', text: fa ? 'این مورد پیدا نشد' : 'Item not found' })
+    }).catch(() => {
+      if (!controller.signal.aborted) setMsg({ tone: 'err', text: fa ? 'بارگذاری ناموفق بود' : 'Could not load' })
+    })
+    return () => controller.abort()
+  }, [type, fa, open, setMsg])
 
   // Publishing (a new entry, a draft going live, or anything the assistant filled) goes through a final review.
   const hasStatus = fields.some((field) => field.key === 'status')
-  const needsReview = () => !!form && (hasStatus ? form.status === 'PUBLISHED' && (!editId || originalStatus !== 'PUBLISHED' || aiKeys.size > 0) : !editId || aiKeys.size > 0)
+  const needsReview = form != null && shouldReviewMedia(form, hasStatus, editId, originalStatus, aiKeys.size > 0)
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
     if (!form || busy) return
-    if (needsReview()) { setReview(true); return }
+    if (needsReview) { setReview(true); return }
     await persist()
   }
 
@@ -315,17 +475,6 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
     if (!res?.ok) { setMsg({ tone: 'err', text: data?.error || (fa ? 'ذخیره ناموفق بود' : 'Save failed') }); return }
     setForm(null); setEditId(null)
     setMsg({ tone: 'ok', text: fa ? 'ذخیره شد' : 'Saved' })
-    load()
-  }
-
-  async function remove(row: any) {
-    if (busy) return
-    if (!confirm(mine ? `«${row[titleKey] || row.name}» به سطل زباله می‌رود و از سایت برداشته می‌شود؛ حذف نهایی یا بازگردانی آن با مدیر بخش است. ادامه می‌دهید؟` : fa ? `«${row[titleKey] || row.name}» حذف شود؟` : `Delete “${row[titleKey] || row.name}”?`)) return
-    const res = await fetch(`${API}?type=${type}&id=${row.id}`, { method: 'DELETE' })
-    const data = await res.json().catch(() => null)
-    if (!res.ok) setMsg({ tone: 'err', text: data?.error || (fa ? 'حذف ناموفق بود' : 'Delete failed') })
-    else if (data?.trashed) setMsg({ tone: 'ok', text: 'به سطل زباله رفت و منتظر تصمیم مدیر بخش است.' })
-    else setSelected((current) => { const next = new Set(current); next.delete(row.id); return next })
     load()
   }
 
@@ -385,9 +534,19 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
       }
       return next
     })
-    setAiKeys((current) => { const next = new Set(current); for (const key of Object.keys(values)) if (!filled.includes(key)) next.delete(key); for (const key of filled) next.add(key); return next })
+    const filledKeys = new Set(filled)
+    setAiKeys((current) => { const next = new Set(current); for (const key of Object.keys(values)) if (!filledKeys.has(key)) next.delete(key); for (const key of filledKeys) next.add(key); return next })
   }
   const { shownFields, sections } = formLayout(fields, form)
+  const reviewRows = publicationReview(type, form, shownFields, optionsOf, aiKeys)
+  return {
+    form, setForm, editId, setEditId, qualityEnabled, hasStatus, open, hydrationFailed, setHydrationFailed,
+    setOptionRetry, aiFields, targets, prepareAiFields, applyAi, setAiKeys, sections, firstPages, sources,
+    rememberOptions, aiKeys, assetOrganization, set, needsReview, review, reviewRows, setReview, persist, save,
+  }
+}
+
+function publicationReview(type: string, form: Record<string, any> | null, shownFields: MediaField[], optionsOf: (field: MediaField) => Opt[] | undefined, aiKeys: Set<string>) {
   const reviewRows: ReviewRow[] = form ? shownFields.map((field) => {
     const value = previewValue(form[field.key], optionsOf(field))
     return { key: field.key, label: field.label, value, state: !value && field.required ? 'missing' : aiKeys.has(field.key) ? 'ai' : value ? 'ok' : 'empty' }
@@ -405,105 +564,120 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
     if (existing >= 0) reviewRows[existing] = { ...reviewRows[existing], label: issue.label, state: 'missing', href: row.href }
     else reviewRows.push(row)
   }
-  const tableFields = fields.filter((f) => f.table)
-  const visible = rows
-  /** A manager puts a trashed item back as it was. */
-  async function restore(row: any) {
-    if (busy) return
-    const res = await fetch(`${API}?type=${type}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: row.id, restore: true }) })
-    const data = await res.json().catch(() => null)
-    setMsg(res.ok ? { tone: 'ok', text: 'از سطل زباله برگشت.' } : { tone: 'err', text: data?.error || 'بازگردانی ناموفق بود' })
-    load()
-  }
+  return reviewRows
+}
 
-  const bulkEnabled = type !== 'vip-plans'
-  const visibleIds = visible.map((row) => Number(row.id))
-  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id))
-  const toggleSelected = (id: number) => setSelected((current) => {
-    const next = new Set(current)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    return next
-  })
-  const toggleAllVisible = () => setSelected((current) => {
-    const next = new Set(current)
-    if (visibleIds.every((id) => next.has(id))) visibleIds.forEach((id) => next.delete(id))
-    else visibleIds.forEach((id) => next.add(id))
-    return next
-  })
-  async function applyBulk(action: BulkAction) {
-    const ids = [...selected]
-    if (!ids.length || busy) return
-    setBusy(true)
-    setBulkProgress(0)
-    setMsg(null)
-    const result = await runBulkAction(API, type, ids, action, setBulkProgress)
-    setSelected(new Set(result.failed.map((item) => item.id)))
-    const label = action === 'delete' ? (fa ? 'حذف' : 'deleted') : action === 'draft' ? (fa ? 'پیش‌نویس' : 'moved to draft') : (fa ? 'منتشر' : 'published')
-    setMsg({ tone: result.failed.length ? 'err' : 'ok', text: fa
-      ? `${result.succeeded.length.toLocaleString('fa-IR')} مورد ${label} شد.${result.failed.length ? ` ${result.failed.length.toLocaleString('fa-IR')} مورد ناموفق بود: ${result.failed.slice(0, 3).map((item) => `#${item.id} ${item.reason}`).join('، ')}` : ''}`
-      : `${result.succeeded.length} items ${label}.${result.failed.length ? ` ${result.failed.length} failed: ${result.failed.slice(0, 3).map((item) => `#${item.id} ${item.reason}`).join(', ')}` : ''}` })
-    await load()
-    setBusy(false)
-  }
-
+function MediaDraftForm({ form, draft, type, titleKey, fa, mine, busy, setBusy, paywall }: {
+  form: Record<string, any>; draft: ReturnType<typeof useMediaDraft>; type: string; titleKey: string;
+  fa: boolean; mine: boolean; busy: boolean; setBusy: (busy: boolean) => void; paywall?: Props['paywall'];
+}) {
+  const {
+    editId, setForm, aiFields, targets,
+    prepareAiFields, applyAi, setAiKeys,
+    save,
+  } = draft
   return (
-    <div className="cms-workspace mx-workspace">
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-        <div>
-          <span className="content-eyebrow">{fa ? 'کتابخانه رسانه' : 'Media library'}</span>
-          <h1 className="h2 mt-3">{title}</h1>
-          {subtitle && <p className="muted text-sm mt-3">{subtitle}</p>}
-        </div>
-        <div className="flex gap-2 items-center">
-          {qualityEnabled && <a href="/admin/publication-quality" className="btn btn-ghost">{fa ? 'کنترل کیفیت انتشار' : 'Publication quality'}</a>}
-          {msg && <span className={msg.tone === 'err' ? 'error-text' : 'badge badge-green'}>{msg.text}</span>}
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => (form ? setForm(null) : open())}>{form ? (fa ? 'انصراف' : 'Cancel') : `+ ${fa ? 'افزودن' : 'Add'}`}</button>
-        </div>
-      </div>
-
-      {form && (
-        <form key={editId ?? 'new'} onSubmit={save} className="card mb-6 mx-form">
-        <div className="mx-form-head"><strong>{editId ? (fa ? `ویرایش #${editId}` : `Edit #${editId}`) : (fa ? 'مورد جدید' : 'New entry')}</strong>{editId && <a className="mx-form-history" href={`/admin/history?type=${encodeURIComponent(type)}&id=${editId}`} target="_blank" rel="noreferrer">{fa ? 'تاریخچهٔ نسخه‌ها' : 'Version history'}</a>}</div>
-        {hydrationFailed && <div className="flex items-center gap-2 flex-wrap">
-          <p role="status" className="muted text-sm">{fa ? 'نام برخی انتخاب‌های قبلی بارگیری نشد.' : 'Some saved choice labels could not be loaded.'}</p>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setHydrationFailed(false); setOptionRetry(retry => retry + 1) }}>{fa ? 'تلاش دوباره' : 'Retry'}</button>
-        </div>}
+    <form key={editId ?? 'new'} onSubmit={save} className="card mb-6 mx-form">
+        <DraftHeading draft={draft} type={type} fa={fa} />
         {editId && !mine && ['cinema-titles', 'games', 'software'].includes(type) && <CanonicalAliasPanel kind={type === 'cinema-titles' ? 'cinema' : type === 'games' ? 'game' : 'software'} sourceId={editId} />}
           <AiAutofill section={type} fields={aiFields} prepareFields={targets?.size ? prepareAiFields : undefined} form={form} onApply={applyAi} />
           {type === 'cinema-titles' && !mine && <CinemaMetadataLookup key={editId ?? 'new'} value={form.imdbId} kind={form.kind} onApply={(values, replace) => { setForm(current => current ? applyCinemaMetadata(current,values,replace,!editId) : current);setAiKeys(current=>new Set([...current,...Object.keys(values)])) }} />}
-          {sections.map((section) => {
-            const body = section.fields.map((field) => {
-              const resource = field.source?.type
-              const choices = resource ? { initial: firstPages[resource], selected: sources[resource] || [], remember: (option: MediaOption) => rememberOptions(resource, [option]) } : undefined
-              return <FieldBox key={field.key} field={field} value={form[field.key]} ai={aiKeys.has(field.key)} organization={assetOrganization}
-                choices={choices} fa={fa} onBusy={setBusy} titleHint={form.title || form.name || ''}
-                onChange={(value, projected) => { if (projected) setForm((current) => (current ? { ...current, ...projected, [field.key]: value } : current)); else set(field.key, value) }} />
-            })
-            return section.title
-              ? <fieldset key={section.title} className="mx-section"><legend className="mx-section-title">{section.title}</legend><div className="mx-grid">{body}</div></fieldset>
-              : <div key="fields" className="mx-grid">{body}</div>
-          })}
+          <DraftFields form={form} draft={draft} fa={fa} setBusy={setBusy} />
           {paywall && <ItemAudiencePanel type={paywall.ownerType} id={editId} noun={paywall.noun} />}
           {paywall && <PaidAccessPanel ownerType={paywall.ownerType} ownerId={editId} noun={paywall.noun} />}
-          <div className="flex gap-2 mt-4">
-            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '…' : needsReview() ? (fa ? 'بازبینی و انتشار' : 'Review & publish') : editId ? (fa ? 'ذخیره تغییرات' : 'Save changes') : (fa ? 'ایجاد' : 'Create')}</button>
-            <button type="button" className="btn btn-ghost" onClick={() => { setForm(null); setEditId(null) }}>{fa ? 'انصراف' : 'Cancel'}</button>
-          </div>
-          <PublishReview open={review} title={String(form[titleKey] || form.title || form.name || '')} rows={reviewRows} busy={busy} onCancel={() => setReview(false)} onConfirm={() => void persist()} />
+          <DraftActions draft={draft} form={form} titleKey={titleKey} fa={fa} busy={busy} />
         </form>
-      )}
+  )
+}
 
-      <div className="cms-summary mx-toolbar">
-        <div><span>{fa ? 'همه موارد' : 'Total'}</span><b>{overall.toLocaleString(fa ? 'fa-IR' : 'en-US')}</b></div>
-        {vip !== null && <div data-vip=""><span>{fa ? 'ویژه اعضای VIP' : 'VIP only'}</span><b>{vip.toLocaleString(fa ? 'fa-IR' : 'en-US')}</b></div>}
-        {trashed > 0 && <div><span>{mine ? 'در سطل زباله، منتظر مدیر' : 'در سطل زباله، منتظر تصمیم شما'}</span><b>{trashed.toLocaleString('fa-IR')}</b></div>}
-        <label className="cms-search"><span>{fa ? 'جست‌وجو' : 'Search'}</span><input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={fa ? 'عنوان یا نشانی…' : 'Title or slug…'} /></label>
-      </div>
+function DraftHeading({ draft, type, fa }: { draft: ReturnType<typeof useMediaDraft>; type: string; fa: boolean }) {
+  const { editId, hydrationFailed, setHydrationFailed, setOptionRetry } = draft
+  return <>
+    <div className="mx-form-head"><strong>{editId ? (fa ? `ویرایش #${editId}` : `Edit #${editId}`) : (fa ? 'مورد جدید' : 'New entry')}</strong>{editId && <Link className="mx-form-history" href={`/admin/history?type=${encodeURIComponent(type)}&id=${editId}`} target="_blank" rel="noreferrer">{fa ? 'تاریخچهٔ نسخه‌ها' : 'Version history'}</Link>}</div>
+    {hydrationFailed && <div className="flex items-center gap-2 flex-wrap">
+      <p role="status" className="muted text-sm">{fa ? 'نام برخی انتخاب‌های قبلی بارگیری نشد.' : 'Some saved choice labels could not be loaded.'}</p>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setHydrationFailed(false); setOptionRetry(retry => retry + 1) }}>{fa ? 'تلاش دوباره' : 'Retry'}</button>
+    </div>}
+  </>
+}
 
-      <AdminPagination fa={fa} page={page} pages={pages} size={pageSize} total={total} shown={rows.length} busy={loading || busy} onPage={setPage} onSize={(size) => { setPage(1); setPageSize(size) }} />
-      {bulkEnabled && <BulkActions count={selected.size} canPublish={hasStatus} fa={fa} busy={busy} progress={bulkProgress} onApply={applyBulk} onClear={() => setSelected(new Set())} />}
-      <div className="card overflow-x-auto">
+function draftActionLabel(needsReview: boolean, editing: boolean, fa: boolean) {
+  if (needsReview) return fa ? 'بازبینی و انتشار' : 'Review & publish'
+  if (editing) return fa ? 'ذخیره تغییرات' : 'Save changes'
+  return fa ? 'ایجاد' : 'Create'
+}
+
+function DraftActions({ draft, form, titleKey, fa, busy }: {
+  draft: ReturnType<typeof useMediaDraft>; form: Record<string, any>; titleKey: string; fa: boolean; busy: boolean;
+}) {
+  const { editId, setEditId, setForm, needsReview, review, reviewRows, setReview, persist } = draft
+  return <>
+    <div className="flex gap-2 mt-4">
+      <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '…' : draftActionLabel(needsReview, !!editId, fa)}</button>
+      <button type="button" className="btn btn-ghost" onClick={() => { setForm(null); setEditId(null) }}>{fa ? 'انصراف' : 'Cancel'}</button>
+    </div>
+    <PublishReview open={review} title={String(form[titleKey] || form.title || form.name || '')} rows={reviewRows} busy={busy} onCancel={() => setReview(false)} onConfirm={() => void persist()} />
+  </>
+}
+
+function DraftFields({ form, draft, fa, setBusy }: {
+  form: Record<string, any>; draft: ReturnType<typeof useMediaDraft>; fa: boolean; setBusy: (busy: boolean) => void;
+}) {
+  const { sections, firstPages, sources, rememberOptions, aiKeys, assetOrganization, setForm, set } = draft
+  return <>
+    {sections.map((section) => {
+      const body = section.fields.map((field) => {
+        const resource = field.source?.type
+        const choices = resource ? { initial: firstPages[resource], selected: sources[resource] || [], remember: (option: MediaOption) => rememberOptions(resource, [option]) } : undefined
+        return <FieldBox key={field.key} field={field} value={form[field.key]} ai={aiKeys.has(field.key)} organization={assetOrganization}
+          choices={choices} fa={fa} onBusy={setBusy} titleHint={form.title || form.name || ''}
+          onChange={(value, projected) => { if (projected) setForm((current) => (current ? { ...current, ...projected, [field.key]: value } : current)); else set(field.key, value) }} />
+      })
+      return section.title
+        ? <fieldset key={section.title} className="mx-section"><legend className="mx-section-title">{section.title}</legend><div className="mx-grid">{body}</div></fieldset>
+        : <div key="fields" className="mx-grid">{body}</div>
+    })}
+  </>
+}
+
+function shouldReviewMedia(form: Record<string, any>, hasStatus: boolean, editId: number | null, originalStatus: string, filledByAi: boolean) {
+  if (!hasStatus) return !editId || filledByAi
+  return form.status === 'PUBLISHED' && (!editId || originalStatus !== 'PUBLISHED' || filledByAi)
+}
+
+function draftOrganization(type: string, form: Record<string, any> | null, sources: Partial<Record<MediaOptionSource, MediaOption[]>>): AssetOrganization | undefined {
+  if (!form) return
+  const lookup = (resource: MediaOptionSource, id: unknown) => sources[resource]?.find(option => option.value === String(id))
+  const artist = lookup('music-artists', form.artistId)
+  const album = lookup('music-albums', form.albumId)
+  const cinema = form.kind === 'SERIES' ? 'series' : 'film'
+  const section = type === 'cinema-titles' ? cinema : type.startsWith('music-') ? 'music' : type
+  return {
+    artistId: Number(form.artistId) || undefined,
+    artistEn: artist?.foreignName,
+    titleEn: form.titleEn,
+    section,
+    title: form.originalTitle || form.titleEn || form.title || form.name,
+    category: String(form.category || form.genres || '').split(/[,،]/)[0],
+    artist: type === 'music-artists' ? form.nameEn || form.name : artist?.label || '',
+    album: type === 'music-albums' ? form.titleEn || form.title : album?.label || '',
+    artistImage: type === 'music-artists',
+  }
+}
+
+function MediaTable({
+  fa, loading, busy, bulkEnabled, visibleIds, visible, allVisibleSelected, selected, titleKey,
+  tableFields, mine, publicPath, toggleAllVisible, toggleSelected, open, restore, remove,
+}: {
+  fa: boolean; loading: boolean; busy: boolean; bulkEnabled: boolean; visibleIds: number[];
+  visible: Record<string, any>[]; allVisibleSelected: boolean; selected: Set<number>; titleKey: string;
+  tableFields: MediaField[]; mine: boolean; publicPath?: Props['publicPath'];
+  toggleAllVisible: () => void; toggleSelected: (id: number) => void;
+  open: (row: Record<string, any>) => void; restore: (row: Record<string, any>) => void;
+  remove: (row: Record<string, any>) => void;
+}) {
+  return (
+    <div className="card overflow-x-auto">
         {loading ? <p className="muted text-center py-6">{fa ? 'در حال بارگذاری…' : 'Loading…'}</p> : (
           <table className="data">
             <thead><tr>{bulkEnabled && <th><input type="checkbox" aria-label={fa ? 'انتخاب همه موارد نمایش‌داده‌شده' : 'Select all visible items'} checked={allVisibleSelected} disabled={busy || !visibleIds.length} onChange={toggleAllVisible} /></th>}<th>#</th>{tableFields.map((f) => <th key={f.key}>{f.label}</th>)}<th>{fa ? 'عملیات' : 'Actions'}</th></tr></thead>
@@ -534,8 +708,6 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
           </table>
         )}
       </div>
-      <AdminPagination fa={fa} page={page} pages={pages} size={pageSize} total={total} shown={rows.length} busy={loading || busy} onPage={setPage} onSize={(size) => { setPage(1); setPageSize(size) }} />
-    </div>
   )
 }
 
@@ -561,8 +733,14 @@ function FieldBox({ field, value, ai, organization, choices, fa, onBusy, titleHi
   </div>
 }
 
-function FieldInput({ field, value, onChange, choices, fa, onBusy, titleHint }: { field: MediaField; value: any; onChange: (value: unknown, projected?: Record<string, string>) => void; choices?: SourceChoices; fa: boolean; onBusy: (busy: boolean) => void; titleHint: string }) {
-  const options = field.options
+type MediaFieldInput = { field: MediaField; value: any; onChange: (value: unknown, projected?: Record<string, string>) => void; choices?: SourceChoices; fa: boolean; onBusy: (busy: boolean) => void; titleHint: string }
+
+function ImageField({ field, value, onChange, onBusy, titleHint }: MediaFieldInput) {
+  return <div className="mx-image"><CoverField value={value || ''} title={titleHint} onChange={onChange} onBusy={onBusy} mode={field.frame ?? (field.key === 'poster' ? 'poster' : 'media')} role={imageRole(field.key === 'image' ? 'cover' : field.key)} /></div>
+}
+
+function BasicField(props: MediaFieldInput) {
+  const { field, value, onChange } = props
   switch (field.type) {
     case 'checkbox':
       return <label className="flex items-center gap-2 text-sm mx-check"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{field.label}</label>
@@ -570,15 +748,32 @@ function FieldInput({ field, value, onChange, choices, fa, onBusy, titleHint }: 
       return <RichEditor value={String(value || '')} onChange={(next) => onChange(next)} placeholder={field.placeholder} dir={field.dir || 'rtl'} minHeight={170} assetSection={field.upload || 'general'} />
     case 'textarea':
       return <textarea className="textarea" aria-label={field.label} rows={5} dir={field.dir} value={value || ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} required={field.required} />
-    case 'select':
-      if (field.source && choices) return <MediaOptionPicker source={field.source.type} initial={choices.initial}
-        label={field.label} placeholder={field.source.empty} fa={fa} selected={preservedOption(choices.selected, String(value ?? ''))}
-        onPick={option => { choices.remember(option); onChange(option.value) }} onClear={field.required ? undefined : () => onChange('')} />
-      return <select className="select" aria-label={field.label} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{(options || []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+    case 'select': return <SelectField {...props} />
     case 'image':
-      return <div className="mx-image"><CoverField value={value || ''} title={titleHint} onChange={onChange} onBusy={onBusy} mode={field.frame ?? (field.key === 'poster' ? 'poster' : 'media')} role={imageRole(field.key === 'image' ? 'cover' : field.key)} /></div>
+      return <ImageField {...props} />
     case 'date': case 'datetime':
       return <JalaliDateInput withTime={field.type === 'datetime'} aria-label={field.label} value={value || ''} onChange={onChange} />
+    default: return <PlainField {...props} />
+  }
+}
+
+function SelectField({ field, value, onChange, choices, fa }: MediaFieldInput) {
+  const options = field.options
+    if (field.source && choices) return <MediaOptionPicker source={field.source.type} initial={choices.initial}
+      label={field.label} placeholder={field.source.empty} fa={fa} selected={preservedOption(choices.selected, String(value ?? ''))}
+      onPick={option => { choices.remember(option); onChange(option.value) }} onClear={field.required ? undefined : () => onChange('')} />
+    return <select className="select" aria-label={field.label} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{(options || []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+}
+
+function PlainField({ field, value, onChange, fa }: MediaFieldInput) {
+  if (field.key === 'trailerUrl') return <div className="mx-upload-field"><input className="input" aria-label={field.label} dir="ltr" value={value??''} onChange={e=>onChange(e.target.value)} placeholder={field.placeholder}/><CopyToServer kind="file" section="cinema" url={/\.(mp4|webm|mkv|mov)(\?|$)/i.test(String(value))?String(value):''} onCopied={onChange}/></div>
+  if (field.upload) return <div className="mx-upload-field"><input className="input" aria-label={field.label} dir={field.dir || 'ltr'} value={value ?? ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} required={field.required} /><FileUpload section={field.upload} accept={field.accept} onUploaded={(file) => onChange(file.url)} label={fa ? 'بارگذاری از رایانه' : 'Upload'} /><CopyToServer kind="file" section={field.upload} url={String(value || '')} onCopied={onChange} /></div>
+  return <input className="input" aria-label={field.label} dir={field.dir} type={field.type === 'number' ? 'number' : 'text'} step={field.type === 'number' ? 'any' : undefined} value={value ?? ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} required={field.required} />
+}
+
+function FieldInput(props: MediaFieldInput) {
+  const { field, value, onChange, choices, fa } = props
+  switch (field.type) {
     case 'links':
       return <LinksEditor value={Array.isArray(value) ? value : []} onChange={onChange} fa={fa} section={field.upload || 'general'} priced={field.upload === 'cinema' || field.upload === 'software' || field.upload === 'games'} />
     case 'records':
@@ -587,6 +782,14 @@ function FieldInput({ field, value, onChange, choices, fa, onBusy, titleHint }: 
       return <SeasonsEditor value={Array.isArray(value) ? value : []} onChange={onChange} fa={fa} />
     case 'requirements':
       return <RequirementsEditor value={value && typeof value === 'object' ? value : { min: {}, rec: {} }} onChange={onChange} fa={fa} />
+    default: return <RelationField {...props} />
+  }
+}
+
+function RelationField(props: MediaFieldInput) {
+  const { field, value, onChange, choices, fa } = props
+  const options = field.options
+  switch (field.type) {
     case 'terms':
       return <TermPicker taxonomy={field.taxonomy || ''} value={value && typeof value === 'object' && Array.isArray(value.ids) ? value : { ids: [], primary: null }} onChange={onChange} />
     case 'people':
@@ -597,16 +800,12 @@ function FieldInput({ field, value, onChange, choices, fa, onBusy, titleHint }: 
       return <StudioPicker value={String(value ?? '')} onChange={(next) => onChange(next)} label={field.label} fa={fa} />
     case 'chips':
       return <ChipPicker value={value} options={options || []} onChange={onChange} label={field.label} fa={fa} />
-    default:
-      if (field.key === 'trailerUrl') return <div className="mx-upload-field"><input className="input" aria-label={field.label} dir="ltr" value={value??''} onChange={e=>onChange(e.target.value)} placeholder={field.placeholder}/><CopyToServer kind="file" section="cinema" url={/\.(mp4|webm|mkv|mov)(\?|$)/i.test(String(value))?String(value):''} onCopied={onChange}/></div>
-      if (field.upload) return <div className="mx-upload-field"><input className="input" aria-label={field.label} dir={field.dir || 'ltr'} value={value ?? ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} required={field.required} /><FileUpload section={field.upload} accept={field.accept} onUploaded={(file) => onChange(file.url)} label={fa ? 'بارگذاری از رایانه' : 'Upload'} /><CopyToServer kind="file" section={field.upload} url={String(value || '')} onCopied={onChange} /></div>
-      return <input className="input" aria-label={field.label} dir={field.dir} type={field.type === 'number' ? 'number' : 'text'} step={field.type === 'number' ? 'any' : undefined} value={value ?? ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} required={field.required} />
+    default: return <BasicField {...props} />
   }
 }
 
 // ------------------------------------------------------------------ nested editors
 
-type TermOption = { id: number; name: string; slug?: string; facet?: string; depth: number; parentId: number | null; count: number }
 type TermValue = { ids: number[]; primary: number | null }
 
 /** Category tree checkboxes with a “main category” choice (used for URLs and breadcrumbs). */
@@ -614,17 +813,11 @@ export function TermPicker({ taxonomy, value, onChange }: { taxonomy: string; va
   const [result, setResult] = useState<{ taxonomy: string; options: TermOption[] | null } | null>(null)
   useEffect(() => {
     const controller = new AbortController()
-    async function load() {
-      try {
-        const response = await fetch(`/api/admin/taxonomy?tax=${encodeURIComponent(taxonomy)}&options=1`, { cache: 'no-store', signal: controller.signal })
-        if (!response.ok) throw new Error('Taxonomy options failed to load')
-        const { options } = await response.json() as { options: TermOption[] }
-        if (!controller.signal.aborted) setResult({ taxonomy, options })
-      } catch {
-        if (!controller.signal.aborted) setResult({ taxonomy, options: null })
-      }
-    }
-    void load()
+    void loadTermOptions(taxonomy, controller.signal).then(options => {
+      if (!controller.signal.aborted) setResult({ taxonomy, options })
+    }).catch(() => {
+      if (!controller.signal.aborted) setResult({ taxonomy, options: null })
+    })
     return () => controller.abort()
   }, [taxonomy])
   const manage = <Link href={`/admin/taxonomy?tax=${taxonomy}`} target="_blank" className="text-sm">مدیریت دسته‌ها ↗</Link>
@@ -673,38 +866,39 @@ export function LinksEditor({ value, onChange, fa, compact, section = 'general',
   // The shared link lists: audio sides (dub, original, studios…) and suggested qualities, managed by the owner.
   const linkLists = useSectionLists('media')
   const qualityList = `mx-q-${useId().replace(/:/g, '')}`
-  const update = (index: number, patch: Partial<LinkRow>) => onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+  const { entries, update: updateRow } = useEditorRows(value, onChange)
+  const update = (id: number, patch: Partial<LinkRow>) => updateRow(id, () => patch)
   return (
     <div className={`mx-links${compact ? ' is-compact' : ''}`}>
       <datalist id={qualityList}>{(linkLists.QUALITY || []).map((entry) => <option key={entry.code} value={entry.code} />)}</datalist>
-      {value.map((row, index) => (
-        <div key={index} className="mx-link-row">
+      {entries.map(({ row, id }, index) => (
+        <div key={id} className="mx-link-row">
           <div className="mx-link-main">
-            <input className="input" placeholder={fa ? 'برچسب (مثلاً نسخه بلوری)' : 'Label (e.g. BluRay)'} value={row.label} onChange={(e) => update(index, { label: e.target.value })} />
-            <select className="select" value={row.kind} onChange={(e) => update(index, { kind: e.target.value })} aria-label="kind"><option value="DOWNLOAD">{fa ? 'دانلود' : 'Download'}</option><option value="STREAM">{fa ? 'پخش آنلاین' : 'Stream'}</option>{section === 'cinema' && <><option value="SUBTITLE">{fa ? 'فایل زیرنویس' : 'Subtitle file'}</option><option value="AUDIO">{fa ? 'فایل صوت جدا' : 'Separate audio'}</option></>}</select>
-            <input aria-label="کیفیت" className="input" dir="ltr" placeholder="1080p" list={qualityList} value={row.quality} onChange={(e) => update(index, { quality: e.target.value })} />
-            <input aria-label="حجم فایل" className="input" dir="ltr" placeholder="2.1 GB" value={row.size} onChange={(e) => update(index, { size: e.target.value })} />
-            {row.kind === 'SUBTITLE' || row.kind === 'AUDIO' ? <select className="select" value={row.language || ''} onChange={(e) => update(index, { language: e.target.value })} aria-label="language"><option value="">{fa ? 'زبان: —' : 'Language: —'}</option>{Object.entries(TRACK_LANGUAGES).map(([code, name]) => <option key={code} value={code}>{fa ? name.fa : name.en}</option>)}</select> : <><select className="select" value={row.audio} onChange={(e) => update(index, { audio: e.target.value })} aria-label="audio"><option value="">{fa ? 'صدا: —' : 'Audio: —'}</option>{Object.entries(optionsOf(linkLists.AUDIO, row.audio ? [row.audio] : [])).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select>
-            <label className="mx-mini-check"><input type="checkbox" checked={row.subtitle} onChange={(e) => update(index, { subtitle: e.target.checked })} />{fa ? 'زیرنویس' : 'Subs'}</label></>}
-            <select className="select" value={row.access} onChange={(e) => update(index, { access: e.target.value })} aria-label="access" data-vip=""><option value="PUBLIC">{fa ? 'عمومی' : 'Public'}</option><option value="MEMBERS">VIP</option></select>
+            <input className="input" placeholder={fa ? 'برچسب (مثلاً نسخه بلوری)' : 'Label (e.g. BluRay)'} value={row.label} onChange={(e) => update(id, { label: e.target.value })} />
+            <select className="select" value={row.kind} onChange={(e) => update(id, { kind: e.target.value })} aria-label="kind"><option value="DOWNLOAD">{fa ? 'دانلود' : 'Download'}</option><option value="STREAM">{fa ? 'پخش آنلاین' : 'Stream'}</option>{section === 'cinema' && <><option value="SUBTITLE">{fa ? 'فایل زیرنویس' : 'Subtitle file'}</option><option value="AUDIO">{fa ? 'فایل صوت جدا' : 'Separate audio'}</option></>}</select>
+            <input aria-label="کیفیت" className="input" dir="ltr" placeholder="1080p" list={qualityList} value={row.quality} onChange={(e) => update(id, { quality: e.target.value })} />
+            <input aria-label="حجم فایل" className="input" dir="ltr" placeholder="2.1 GB" value={row.size} onChange={(e) => update(id, { size: e.target.value })} />
+            {row.kind === 'SUBTITLE' || row.kind === 'AUDIO' ? <select className="select" value={row.language || ''} onChange={(e) => update(id, { language: e.target.value })} aria-label="language"><option value="">{fa ? 'زبان: —' : 'Language: —'}</option>{Object.entries(TRACK_LANGUAGES).map(([code, name]) => <option key={code} value={code}>{fa ? name.fa : name.en}</option>)}</select> : <><select className="select" value={row.audio} onChange={(e) => update(id, { audio: e.target.value })} aria-label="audio"><option value="">{fa ? 'صدا: —' : 'Audio: —'}</option>{Object.entries(optionsOf(linkLists.AUDIO, row.audio ? [row.audio] : [])).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select>
+            <label className="mx-mini-check"><input type="checkbox" checked={row.subtitle} onChange={(e) => update(id, { subtitle: e.target.checked })} />{fa ? 'زیرنویس' : 'Subs'}</label></>}
+            <select className="select" value={row.access} onChange={(e) => update(id, { access: e.target.value })} aria-label="access" data-vip=""><option value="PUBLIC">{fa ? 'عمومی' : 'Public'}</option><option value="MEMBERS">VIP</option></select>
           </div>
           {section === 'software' && <div className="mx-software-link-meta">
-            <label><span>{fa ? 'سیستم‌عامل فایل' : 'File OS'}</span><input className="input" list="software-platform-options" value={row.platform || ''} onChange={(e) => update(index, { platform: e.target.value })} placeholder="Windows" /></label>
-            <label><span>{fa ? 'معماری پردازنده' : 'CPU architecture'}</span><input className="input" list="software-architecture-options" dir="ltr" value={row.architecture || ''} onChange={(e) => update(index, { architecture: e.target.value })} placeholder="x64" /></label>
-            <label><span>SHA-256</span><input className="input" dir="ltr" value={row.checksum || ''} onChange={(e) => update(index, { checksum: e.target.value })} placeholder="64 hex characters" /></label>
+            <label><span>{fa ? 'سیستم‌عامل فایل' : 'File OS'}</span><input className="input" list="software-platform-options" value={row.platform || ''} onChange={(e) => update(id, { platform: e.target.value })} placeholder="Windows" /></label>
+            <label><span>{fa ? 'معماری پردازنده' : 'CPU architecture'}</span><input className="input" list="software-architecture-options" dir="ltr" value={row.architecture || ''} onChange={(e) => update(id, { architecture: e.target.value })} placeholder="x64" /></label>
+            <label><span>SHA-256</span><input className="input" dir="ltr" value={row.checksum || ''} onChange={(e) => update(id, { checksum: e.target.value })} placeholder="64 hex characters" /></label>
           </div>}
           <div className="mx-link-file">
-            <input aria-label="نشانی فایل" className="input mx-link-url" dir="ltr" placeholder="https://dl.example.com/file.mkv" value={row.url} onChange={(e) => update(index, { url: e.target.value })} />
-            <FileUpload compact section={section} onUploaded={(file) => update(index, { url: file.url, size: row.size || humanSize(file.size), label: row.label || file.name.replace(/\.[^.]+$/, '') })} label={fa ? 'بارگذاری' : 'Upload'} />
+            <input aria-label="نشانی فایل" className="input mx-link-url" dir="ltr" placeholder="https://dl.example.com/file.mkv" value={row.url} onChange={(e) => update(id, { url: e.target.value })} />
+            <FileUpload compact section={section} onUploaded={(file) => updateRow(id, current => ({ url: file.url, size: current.size || humanSize(file.size), label: current.label || file.name.replace(/\.[^.]+$/, '') }))} label={fa ? 'بارگذاری' : 'Upload'} />
           </div>
           <div className="mx-link-foot">
             {priced && <span className={`mx-link-price${row.price ? ' is-on' : ''}`} title={fa ? 'قیمت جدا برای همین لینک (مثلاً نسخهٔ 4K)؛ خالی = تابع قیمت/دسترسی خود مورد' : 'Own price for this link; empty = follows the item'}>
-              <input className="input" dir="ltr" inputMode="numeric" placeholder={fa ? 'قیمت جدا (تومان)' : 'Own price (Toman)'} value={row.price ?? ''} onChange={(e) => update(index, { price: e.target.value.replace(/[^\d۰-۹]/g, '') })} aria-label={fa ? 'قیمت جدای لینک' : 'Link price'} />
-              {row.price ? <select className="select" value={row.priceVip || 'FREE'} onChange={(e) => update(index, { priceVip: e.target.value })} aria-label="VIP"><option value="FREE">{fa ? 'VIP رایگان' : 'VIP free'}</option><option value="NONE">{fa ? 'VIP هم می‌خرد' : 'VIP pays'}</option></select> : null}
+              <input className="input" dir="ltr" inputMode="numeric" placeholder={fa ? 'قیمت جدا (تومان)' : 'Own price (Toman)'} value={row.price ?? ''} onChange={(e) => update(id, { price: e.target.value.replace(/[^\d۰-۹]/g, '') })} aria-label={fa ? 'قیمت جدای لینک' : 'Link price'} />
+              {row.price ? <select className="select" value={row.priceVip || 'FREE'} onChange={(e) => update(id, { priceVip: e.target.value })} aria-label="VIP"><option value="FREE">{fa ? 'VIP رایگان' : 'VIP free'}</option><option value="NONE">{fa ? 'VIP هم می‌خرد' : 'VIP pays'}</option></select> : null}
               {!!row.sales && <span className="muted text-sm">🛒 {row.sales.toLocaleString(fa ? 'fa-IR' : 'en-US')}</span>}
             </span>}
             {row.url && <PlaybackBadge url={row.url} kind={row.kind} fa={fa} />}
-            <label className={`mx-mini-check${row.disabled ? ' is-danger' : ''}`} title={fa ? 'لینک غیرفعال در سایت نمایش داده نمی‌شود (لینک خراب یا حذف به‌خاطر حق نشر)' : 'Disabled links are hidden on the site'}><input type="checkbox" checked={!!row.disabled} onChange={(e) => update(index, { disabled: e.target.checked })} />{fa ? 'غیرفعال' : 'Disabled'}</label>
+            <label className={`mx-mini-check${row.disabled ? ' is-danger' : ''}`} title={fa ? 'لینک غیرفعال در سایت نمایش داده نمی‌شود (لینک خراب یا حذف به‌خاطر حق نشر)' : 'Disabled links are hidden on the site'}><input type="checkbox" checked={!!row.disabled} onChange={(e) => update(id, { disabled: e.target.checked })} />{fa ? 'غیرفعال' : 'Disabled'}</label>
             {!!row.clicks && <span className="muted text-sm" title={fa ? 'تعداد کلیک' : 'Clicks'}>⤓ {row.clicks.toLocaleString(fa ? 'fa-IR' : 'en-US')}</span>}
             <div className="mx-row-tools">
               <button type="button" className="badge badge-gray" onClick={() => onChange(move(value, index, -1))} aria-label="up">↑</button>
@@ -723,22 +917,17 @@ export function LinksEditor({ value, onChange, fa, compact, section = 'general',
 }
 
 function RecordsEditor({ value, keys, onChange, fa, source, choices }: { value: Record<string, string>[]; keys: NonNullable<MediaField['recordKeys']>; onChange: (value: Record<string, string>[]) => void; fa: boolean; source?: MediaOptionSource; choices?: SourceChoices }) {
-  const [orderVersion, setOrderVersion] = useState(0)
-  const update = (index: number, key: string, next: string) => onChange(value.map((row, i) => i === index ? { ...row, [key]: next } : row))
-  const reorder = (next: Record<string, string>[]) => {
-    setOrderVersion(version => version + 1)
-    onChange(next)
-  }
+  const { entries, update } = useEditorRows(value, onChange)
   return (
     <div className="mx-records">
-      {value.map((row, index) => (
-        <div key={index} className="mx-record-row">
+      {entries.map(({ row, id }, index) => (
+        <div key={id} className="mx-record-row">
           {keys.map(k => {
             const current = row[k.key] || ''
             const options = Array.isArray(k.options) ? k.options : undefined
-            const change = (next: string) => update(index, k.key, next)
+            const change = (next: string) => update(id, () => ({ [k.key]: next }))
             return <div key={k.key} className={k.wide ? 'is-wide' : undefined}>
-              {k.options === 'source' && source && choices ? <MediaOptionPicker key={orderVersion} source={source} initial={choices.initial}
+              {k.options === 'source' && source && choices ? <MediaOptionPicker source={source} initial={choices.initial}
                 label={`${k.label} ${(index + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}`} fa={fa} selected={preservedOption(choices.selected, current)}
                 onPick={option => { choices.remember(option); change(option.value) }} onClear={() => change('')} />
                 : options ? <select className="select" aria-label={k.label} value={current} onChange={event => change(event.target.value)}>
@@ -751,8 +940,8 @@ function RecordsEditor({ value, keys, onChange, fa, source, choices }: { value: 
             </div>
           })}
           <div className="mx-row-tools">
-            <button aria-label="جابه‌جایی به بالا" type="button" className="badge badge-gray" onClick={() => reorder(move(value, index, -1))}>↑</button>
-            <button aria-label="حذف" type="button" className="badge badge-red" onClick={() => reorder(value.filter((_, i) => i !== index))}>✕</button>
+            <button aria-label="جابه‌جایی به بالا" type="button" className="badge badge-gray" onClick={() => onChange(move(value, index, -1))}>↑</button>
+            <button aria-label="حذف" type="button" className="badge badge-red" onClick={() => onChange(value.filter((_, i) => i !== index))}>✕</button>
           </div>
         </div>
       ))}
@@ -872,12 +1061,14 @@ function ChipPicker({ value, options, onChange, label, fa }: { value: unknown; o
 function PickList({ value, options, onChange, fa, source, choices }: { value: string[]; options: Opt[]; onChange: (value: string[]) => void; fa: boolean; source?: MediaOptionSource; choices?: SourceChoices }) {
   const [q, setQ] = useState('')
   const chosen = value.map((id) => preservedOption(choices?.selected || options, id) || { value: id, label: `#${id}` })
-  const pool = options.filter((o) => o.value && !value.includes(o.value) && o.label.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())).slice(0, 40)
+  const taken = new Set(value)
+  const term = q.trim().toLocaleLowerCase()
+  const pool = options.filter((o) => o.value && !taken.has(o.value) && o.label.toLocaleLowerCase().includes(term)).slice(0, 40)
   return (
     <div className="mx-pick">
       <ol className="mx-pick-list">
-        {chosen.map((o, index) => (
-          <li key={`${o.value}-${index}`}><span>{index + 1}. <bdi>{o.label}</bdi></span><span className="mx-row-tools">
+        {keyedItems(chosen, option => option.value).map(({ value: o, key }, index) => (
+          <li key={key}><span>{index + 1}. <bdi>{o.label}</bdi></span><span className="mx-row-tools">
             <button aria-label={fa ? 'جابه‌جایی به بالا' : 'Move up'} type="button" className="badge badge-gray" disabled={index === 0} onClick={() => onChange(move(value, index, -1))}>↑</button>
             <button aria-label={fa ? 'جابه‌جایی به پایین' : 'Move down'} type="button" className="badge badge-gray" disabled={index === value.length - 1} onClick={() => onChange(move(value, index, 1))}>↓</button>
             <button aria-label={fa ? 'حذف' : 'Remove'} type="button" className="badge badge-red" onClick={() => onChange(value.filter((_, i) => i !== index))}>✕</button>

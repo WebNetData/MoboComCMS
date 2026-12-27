@@ -33,5 +33,14 @@ const nextConfig = {
 // Development and production output must not overwrite each other during preview.
 module.exports = (phase) => ({
   ...nextConfig,
+  // A local preview traverses many unrelated sections. Keep hot routes, but let
+  // Webpack retire inactive entries and use Node's module cache for server-only SDKs.
+  ...(phase === 'phase-development-server' ? {
+    onDemandEntries: { maxInactiveAge: 65_000, pagesBufferLength: 3 },
+    serverExternalPackages: [
+      ...nextConfig.serverExternalPackages,
+      '@anthropic-ai/sdk', 'imapflow', 'mailparser', 'nodemailer', 'web-push', 'sanitize-html', 'qrcode',
+    ],
+  } : {}),
   distDir: phase === 'phase-development-server' ? '.next-dev' : '.next',
 })

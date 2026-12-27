@@ -15,7 +15,7 @@ import { groupDeal } from '@/modules/account/server/user-groups'
 import { unitPrice } from '@/modules/store/server/pricing'
 import { setDigitalMode } from '@/modules/store/server/digital-codes'
 import { StoreError } from '@/modules/store/domain/store'
-import { transitionOrder } from '@/modules/store/server/orders'
+import { transitionOrder } from '@/modules/store/server/order-transition'
 import { fileRecallReason } from '@/modules/store/server/file-recall'
 
 export const productFileView = (row: { id: number; label: string; filename: string; sizeBytes: bigint; sha256: string; active: boolean }) => ({ id: row.id, label: row.label, filename: row.filename, sizeBytes: row.sizeBytes.toString(), sha256: row.sha256, active: row.active })

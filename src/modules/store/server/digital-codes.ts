@@ -5,7 +5,7 @@ import { decryptDigitalDelivery, digitalFingerprint, encryptDigitalDelivery } fr
 import { StoreError } from '@/modules/store/domain/store'
 import { readPurchaseInfo } from '@/modules/store/domain/purchase-info'
 import { composeDelivery, maskCode, missingCodes, normalizeCodesWhenEmpty, normalizeDigitalMode, parseCodes, type DeliveredLine, type DigitalMode } from '@/modules/store/domain/digital-codes'
-import { transitionOrder } from '@/modules/store/server/orders'
+import { transitionOrder } from '@/modules/store/server/order-transition'
 import { lockProduct, openOrders, syncCodeStock } from '@/modules/catalog/server/code-stock'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 

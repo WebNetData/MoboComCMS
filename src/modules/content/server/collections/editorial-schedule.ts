@@ -4,7 +4,7 @@ import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { requireAdmin, resolveCurrentUser, adminNeedsTwoFactor, type AuthedUser } from '@/modules/identity/server/access'
 import { CONTENT_EDIT_PERMISSIONS, hasPermission } from '@/modules/identity/rbac'
-import { CollectionError, getCollection } from '@/modules/content/server/collections'
+import { CollectionError, getCollection } from './read'
 
 const maySchedule = (actor: AuthedUser | null): actor is AuthedUser => !!actor && actor.role === 'ADMIN' && (actor.roleId == null || CONTENT_EDIT_PERMISSIONS.some(permission => hasPermission(actor.permissions || [], permission)))
 const reset = { publishAt: null, scheduledById: null, scheduleAuthorizedAt: null, scheduleError: '' }

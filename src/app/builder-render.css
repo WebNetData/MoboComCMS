@@ -300,7 +300,8 @@ html[dir='rtl'] .br-bar-track span { background: linear-gradient(270deg, var(--p
    ============================================================ */
 
 /* ---------- flip box: turns on hover or focus; the back carries the next step ---------- */
-.br-flip { --br-flip-h: 280px; perspective: 1100px; outline: none; }
+.br-flip-trigger { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; z-index: 1; opacity: 0; cursor: pointer; }
+.br-flip { position: relative; --br-flip-h: 280px; perspective: 1100px; outline: none; }
 .br-flip.h-sm { --br-flip-h: 220px; } .br-flip.h-lg { --br-flip-h: 360px; }
 .br-flip-inner { position: relative; height: var(--br-flip-h); border-radius: 22px; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.2, .7, .2, 1); }
 .br-flip-face { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 26px; border: 1px solid var(--border); border-radius: 22px; text-align: center; -webkit-backface-visibility: hidden; backface-visibility: hidden; overflow: hidden; }
@@ -310,9 +311,11 @@ html[dir='rtl'] .br-bar-track span { background: linear-gradient(270deg, var(--p
 .br-flip-face.is-back span { color: rgb(255 255 255 / .86); }
 .br-flip-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: var(--primary-soft); color: var(--primary); }
 .br-flip.is-vertical .br-flip-face.is-back { transform: rotateX(180deg); }
-.br-flip:is(:hover, :focus-within) .br-flip-inner { transform: rotateY(180deg); }
-.br-flip.is-vertical:is(:hover, :focus-within) .br-flip-inner { transform: rotateX(180deg); }
-.br-flip:focus-visible .br-flip-inner { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 60%, transparent); }
+.br-flip:is(:hover, :has(.br-flip-trigger:checked), :has(.br-flip-inner:focus-within)) .br-flip-inner { transform: rotateY(180deg); }
+.br-flip.is-vertical:is(:hover, :has(.br-flip-trigger:checked), :has(.br-flip-inner:focus-within)) .br-flip-inner { transform: rotateX(180deg); }
+.br-flip:is(:hover, :has(.br-flip-trigger:checked)) .br-flip-inner { z-index: 2; pointer-events: none; }
+.br-flip .br-flip-face.is-back a { pointer-events: auto; }
+.br-flip-trigger:focus-visible + .br-flip-inner { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 60%, transparent); }
 
 /* ---------- animated headline ---------- */
 .br-ah { margin: 0; font-size: clamp(28px, 4vw, 52px); font-weight: 900; line-height: 1.4; text-wrap: balance; }
@@ -455,9 +458,9 @@ html[dir='rtl'] .br-bar-track span { background: linear-gradient(270deg, var(--p
 }
 @media (prefers-reduced-motion: reduce) {
   .br-flip-inner { transition: none; }
-  .br-flip:is(:hover, :focus-within) .br-flip-inner, .br-flip.is-vertical:is(:hover, :focus-within) .br-flip-inner { transform: none; }
-  .br-flip:is(:hover, :focus-within) .br-flip-face.is-front { visibility: hidden; }
-  .br-flip:is(:hover, :focus-within) .br-flip-face.is-back { transform: none; }
+  .br-flip:is(:hover, :has(.br-flip-trigger:checked), :has(.br-flip-inner:focus-within)) .br-flip-inner, .br-flip.is-vertical:is(:hover, :has(.br-flip-trigger:checked), :has(.br-flip-inner:focus-within)) .br-flip-inner { transform: none; }
+  .br-flip:is(:hover, :has(.br-flip-trigger:checked), :has(.br-flip-inner:focus-within)) .br-flip-face.is-front { visibility: hidden; }
+  .br-flip:is(:hover, :has(.br-flip-trigger:checked), :has(.br-flip-inner:focus-within)) .br-flip-face.is-back { transform: none; }
   .br-ah-caret, .br-ah-word { animation: none; }
   .br-tl-card, .br-steps li, .br-member-photo img, .br-member-copy, .br-member-copy > span, .br-vb-cover img, .br-vb-play, .br-logos-track img { transition: none; }
   .br-logos-track { flex-wrap: wrap; justify-content: center; width: auto; }

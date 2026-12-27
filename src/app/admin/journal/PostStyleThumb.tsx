@@ -1,3 +1,4 @@
+import '@/app/journal-post-styles.css'
 import type { CSSProperties } from 'react'
 import type { PostStyleAlign, PostStyleBase } from '@/modules/journal/domain/post-styles'
 import css from './post-styles.module.css'

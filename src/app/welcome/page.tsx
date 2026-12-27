@@ -7,11 +7,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { signOut } from 'next-auth/react'
 import Link from '@/components/AppLink'
 import BrandLockup from '@/components/site/SiteLogo'
-import { useSite } from '@/components/site/SiteProvider'
 import LocationPicker, { type Pin } from '@/components/site/LocationPicker'
 import { PROVINCES } from '@/modules/shipping/domain/shipping'
 import { authEntryHref, safeNext } from '@/modules/identity/domain/continuation'
 import { PasswordInput } from '@/app/login/AuthFields'
+import { loadCompletion } from './load-completion'
 import PhoneStep from './PhoneStep'
 
 type Field = { key: string; label: string; type: string; builtin?: string; required: boolean; placeholder: string; help: string; options: string[] }
@@ -23,9 +23,9 @@ type Status = {
 
 const EMPTY_ADDRESS: Address = { province: '', city: '', address: '', plaque: '', unit: '', postalCode: '', mobile: '', lat: null, lng: null }
 
+
 /** «تکمیل مشخصات»: the first stop after sign-up until the required fields are filled. */
 export default function WelcomePage() {
-  const site = useSite()
   const [status, setStatus] = useState<Status | null>(null)
   const [values, setValues] = useState<Record<string, unknown>>({})
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS)
@@ -41,11 +41,10 @@ export default function WelcomePage() {
     const controller = new AbortController()
     const destination = safeNext(new URLSearchParams(window.location.search).get('next')) || '/dashboard'
     setNext(destination)
-    fetch('/api/profile/completion', { cache: 'no-store', signal: controller.signal }).then(async (response) => {
-      if (response.status === 401) { window.location.replace(authEntryHref('/login', destination)); return }
-      const data = await response.json().catch(() => null) as Status | null
+    void loadCompletion<Status>(controller.signal).then(({ unauthorized, data }) => {
       if (controller.signal.aborted) return
-      if (!response.ok || !data?.values) { setMessage('بارگذاری انجام نشد؛ دوباره تلاش کنید.'); return }
+      if (unauthorized) { window.location.replace(authEntryHref('/login', destination)); return }
+      if (!data?.values) { setMessage('بارگذاری انجام نشد؛ دوباره تلاش کنید.'); return }
       setStatus(data)
       setValues({ firstName: data.values.firstName, lastName: data.values.lastName, username: '', email: data.values.email, ...data.values.custom })
       setAddress(data.values.address ? { ...EMPTY_ADDRESS, ...data.values.address } : { ...EMPTY_ADDRESS, mobile: data.values.phone })
@@ -101,20 +100,10 @@ export default function WelcomePage() {
     }
   }
 
-  const missingCount = status.missing.length
-  const requiredCount = status.fields.filter((field) => field.required).length + (status.needsPasswordSetup ? 1 : 0)
-  const progress = requiredCount ? Math.round(((requiredCount - Math.min(missingCount, requiredCount)) / requiredCount) * 100) : 100
+
   return <main className="wl" dir="rtl">
     <form className="wl-card" onSubmit={submit} noValidate>
-      <header className="wl-head">
-        <Link href="/" className="wl-brand"><BrandLockup /></Link>
-        <h1>{status.needsCompletion ? 'خوش آمدید! مشخصات خود را تکمیل کنید' : 'مشخصات حساب'}</h1>
-        {status.intro && <p>{status.intro}</p>}
-        {status.needsCompletion && <div className="wl-progress">
-          <span className="wl-badge">{missingCount.toLocaleString('fa-IR')} مورد ضروری باقی مانده</span>
-          <span className="wl-meter" role="progressbar" aria-label="پیشرفت تکمیل مشخصات" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ inlineSize: `${progress}%` }} /></span>
-        </div>}
-      </header>
+      <WelcomeHeader status={status} />
 
       {phoneField && <PhoneStep phone={status.values.phone} verified={status.values.phoneVerified} required={phoneField.required} label={phoneField.label} help={phoneField.help} error={errors.phone} onVerified={() => void refreshStatus()} />}
 
@@ -123,13 +112,7 @@ export default function WelcomePage() {
         <div className="dash-grid">
           {personal.map((field) => <div key={field.key} className="wl-field">
             <label htmlFor={`wl-${field.key}`}>{field.label} {req(field)}</label>
-            {field.builtin === 'username'
-              ? <span className="pe-prefix" dir="ltr"><span>@</span><input id="wl-username" className="input" value={String(values.username || '')} maxLength={20} placeholder={status.values.username} onChange={(e) => set('username', e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} /></span>
-              : field.builtin === 'email' && status.values.emailLocked
-                ? <input id="wl-email" className="input" dir="ltr" value={status.values.email} readOnly />
-                : <input id={`wl-${field.key}`} className="input" dir={field.builtin === 'email' ? 'ltr' : undefined} type={field.builtin === 'email' ? 'email' : 'text'} autoComplete={field.builtin === 'firstName' ? 'given-name' : field.builtin === 'lastName' ? 'family-name' : field.builtin === 'email' ? 'email' : undefined} value={String(values[field.key] || '')} maxLength={field.builtin === 'email' ? 190 : 40} placeholder={field.placeholder} required={field.required} aria-describedby={errors[field.key] ? `wl-${field.key}-error` : undefined} aria-invalid={!!errors[field.key]} onChange={(e) => set(field.key, e.target.value)} />}
-            {field.builtin === 'username' && <small>خالی بگذارید تا همین نام بماند: <bdi dir="ltr">@{status.values.username}</bdi></small>}
-            {field.help && field.builtin !== 'username' && <small>{field.help}</small>}
+            <PersonalInput field={field} status={status} values={values} errors={errors} set={set} />
             {err(field.key)}
           </div>)}
         </div>
@@ -175,12 +158,56 @@ export default function WelcomePage() {
       </section>}
 
       {message && <p className="dash-note is-error" role="alert">{message}</p>}
+      <WelcomeActions status={status} busy={busy} next={next} />
+    </form>
+  </main>
+}
+
+function completionProgress(status: Status) {
+  const missingCount = status.missing.length
+  const requiredCount = status.fields.filter((field) => field.required).length + (status.needsPasswordSetup ? 1 : 0)
+  const progress = requiredCount ? Math.round(((requiredCount - Math.min(missingCount, requiredCount)) / requiredCount) * 100) : 100
+  return { missingCount, progress }
+}
+
+function WelcomeHeader({ status }: { status: Status }) {
+  const { missingCount, progress } = completionProgress(status)
+  return (
+      <header className="wl-head">
+        <Link href="/" className="wl-brand"><BrandLockup /></Link>
+        <h1>{status.needsCompletion ? 'خوش آمدید! مشخصات خود را تکمیل کنید' : 'مشخصات حساب'}</h1>
+        {status.intro && <p>{status.intro}</p>}
+        {status.needsCompletion && <div className="wl-progress">
+          <span className="wl-badge">{missingCount.toLocaleString('fa-IR')} مورد ضروری باقی مانده</span>
+          <span className="wl-meter" role="progressbar" aria-label="پیشرفت تکمیل مشخصات" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ inlineSize: `${progress}%` }} /></span>
+        </div>}
+      </header>
+  )
+}
+
+function PersonalInput({ field, status, values, errors, set }: { field: Field; status: Status; values: Record<string, unknown>; errors: Record<string, string>; set: (key: string, value: unknown) => void }) {
+  return <>
+            {field.builtin === 'username'
+              ? <span className="pe-prefix" dir="ltr"><span>@</span><input id="wl-username" className="input" value={String(values.username || '')} maxLength={20} placeholder={status.values.username} onChange={(e) => set('username', e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} /></span>
+              : field.builtin === 'email' && status.values.emailLocked
+                ? <input id="wl-email" aria-label={field.label} className="input" dir="ltr" value={status.values.email} readOnly />
+                : <IdentityInput field={field} values={values} errors={errors} set={set} />}
+            {field.builtin === 'username' && <small>خالی بگذارید تا همین نام بماند: <bdi dir="ltr">@{status.values.username}</bdi></small>}
+            {field.help && field.builtin !== 'username' && <small>{field.help}</small>}
+  </>
+}
+
+function WelcomeActions({ status, busy, next }: { status: Status; busy: boolean; next: string }) {
+  return (
       <footer className="wl-foot">
         {/* A member who cannot finish now, or signed in with the wrong account, must be able to leave. */}
         {status.needsCompletion && <button type="button" className="btn btn-ghost" onClick={() => void signOut({ callbackUrl: '/' })}>خروج از حساب</button>}
         {!status.needsCompletion && <Link href={next} className="btn btn-ghost">بازگشت</Link>}
         <button type="submit" className="btn btn-primary wl-submit" disabled={busy}>{busy ? 'در حال ذخیره…' : status.needsPasswordSetup ? 'ذخیره و ورود با رمز جدید' : status.needsCompletion ? 'ذخیره و ادامه' : 'ذخیره'}</button>
       </footer>
-    </form>
-  </main>
+  )
+}
+
+function IdentityInput({ field, values, errors, set }: { field: Field; values: Record<string, unknown>; errors: Record<string, string>; set: (key: string, value: unknown) => void }) {
+  return <input id={`wl-${field.key}`} className="input" dir={field.builtin === 'email' ? 'ltr' : undefined} type={field.builtin === 'email' ? 'email' : 'text'} autoComplete={field.builtin === 'firstName' ? 'given-name' : field.builtin === 'lastName' ? 'family-name' : field.builtin === 'email' ? 'email' : undefined} value={String(values[field.key] || '')} maxLength={field.builtin === 'email' ? 190 : 40} placeholder={field.placeholder} required={field.required} aria-describedby={errors[field.key] ? `wl-${field.key}-error` : undefined} aria-invalid={!!errors[field.key]} onChange={(e) => set(field.key, e.target.value)} />
 }

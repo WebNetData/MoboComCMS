@@ -6,7 +6,7 @@ function load(query) {
     if (name === '@/platform/database/prisma') return {db: {$queryRaw: query}}
     if (name === '@/platform/cache/kv') return {}
     // Re-exported settings owners are unrelated to the lease under test.
-    if (name === '@/modules/settings/server/general' || name === '@/modules/settings/server/section-history') return {}
+    if (['@/modules/settings/server/general', '@/modules/settings/server/section-history', '@/modules/settings/server/json-mutation'].includes(name)) return {}
     throw Error(`Unexpected dependency ${name}`)
   }, mod, mod.exports)
   return mod.exports.acquireLease

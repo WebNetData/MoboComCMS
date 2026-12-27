@@ -8,7 +8,7 @@ import '@/app/server-panel.css'
 import '@/app/dashboard-shell.css'
 import '@/app/marketplace.css'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useMemo, useEffect, useState } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import Link from '@/components/AppLink'
 import { usePathname } from '@/platform/routing/navigation'
@@ -34,12 +34,10 @@ type Account = { signupOpen: boolean; terms: string; seller: SellerAccount | nul
 
 /** Seller panel shell: shows the application or its status until the shop is approved. */
 export default function SellerLayout({ children }: { children: React.ReactNode }) {
-  const site = useSite()
   const { status } = useSession()
   const pathname = usePathname()
   const [account, setAccount] = useState<Account | null>(null)
   const [error, setError] = useState('')
-  const [open, setOpen] = useState(false)
 
   const load = useCallback(async () => {
     const response = await fetch('/api/seller', { cache: 'no-store' }).catch(() => null)
@@ -53,10 +51,15 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
   if (status !== 'authenticated' || (!account && !error)) return <div className="sl-center"><div className="sa-skeleton" aria-busy="true" /></div>
   if (error) return <div className="sl-center"><div className="sa-card sl-state"><h1>پنل فروشندگی</h1><p>{error}</p><Link href="/" className="btn btn-ghost">بازگشت به سایت</Link></div></div>
 
-  const seller = account!.seller
+  return <SellerStatus account={account!} load={load}>{children}</SellerStatus>
+}
+
+function SellerStatus({ account, load, children }: {account: Account; load: () => Promise<void>; children: React.ReactNode}) {
+  const site = useSite()
+  const seller = account.seller
   if (!seller || seller.status === 'REJECTED') {
-    if (!seller && !account!.signupOpen) return <div className="sl-center"><div className="sa-card sl-state"><h1>ثبت‌نام فروشنده بسته است</h1><p>در حال حاضر فروشندهٔ تازه پذیرفته نمی‌شود.</p><Link href="/" className="btn btn-ghost">بازگشت به سایت</Link></div></div>
-    return <div className="sl-page" dir="rtl"><SellerTop brand={site.brand} /><div className="sl-narrow"><ApplyForm previous={seller} terms={account!.terms} onDone={() => void load()} /></div></div>
+    if (!seller && !account.signupOpen) return <div className="sl-center"><div className="sa-card sl-state"><h1>ثبت‌نام فروشنده بسته است</h1><p>در حال حاضر فروشندهٔ تازه پذیرفته نمی‌شود.</p><Link href="/" className="btn btn-ghost">بازگشت به سایت</Link></div></div>
+    return <div className="sl-page" dir="rtl"><SellerTop brand={site.brand} /><div className="sl-narrow"><ApplyForm previous={seller} terms={account.terms} onDone={() => void load()} /></div></div>
   }
   if (seller.status !== 'ACTIVE') {
     const pending = seller.status === 'PENDING'
@@ -67,6 +70,13 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
       <div className="sl-state-actions"><Link href="/dashboard/tickets" className="btn btn-ghost">تماس با پشتیبانی</Link><Link href="/" className="btn btn-ghost">بازگشت به سایت</Link></div>
     </div></div></div>
   }
+  return <ActiveSeller seller={seller} load={load}>{children}</ActiveSeller>
+}
+
+function ActiveSeller({ seller, load, children }: { seller: SellerAccount; load: () => Promise<void>; children: React.ReactNode }) {
+  const pathname = usePathname()
+  const [open, setOpen] = useState(false)
+  const context = useMemo(() => ({ seller, reload: () => void load() }), [seller, load])
 
   const isOn = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href) && !(href === '/seller/products' && pathname === '/seller/products/new'))
   const links = <>
@@ -78,7 +88,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
     </div>
   </>
 
-  return <SellerContext.Provider value={{ seller, reload: () => void load() }}>
+  return <SellerContext.Provider value={context}>
     <div className="app-shell user-shell sl-shell" dir="rtl">
       <aside className="side">
         <Link href="/" className="side-brand"><BrandLockup /></Link>
@@ -94,7 +104,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
           <Link href="/seller" className="side-brand" style={{ padding: 0 }}><span className="brand-mark"><BrandMark /></span> {seller.shopName}</Link>
           <button className="icon-btn" aria-label={open ? 'بستن منو' : 'باز کردن منو'} aria-expanded={open} aria-controls="seller-mobile-nav" onClick={() => setOpen((v) => !v)}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M6 6l12 12M6 18 18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg></button>
         </div>
-        <nav id="seller-mobile-nav" className="mobile-drawer" hidden={!open} aria-label="پنل فروشندگی">{links}</nav>
+        <nav id="seller-mobile-nav" className="mobile-drawer" hidden={!open} aria-label="منوی موبایل فروشندگی">{links}</nav>
         <main className="app-main sl-main">{children}</main>
       </div>
     </div>

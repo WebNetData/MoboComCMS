@@ -2,7 +2,7 @@ import { assertFormsAvailable, formsAvailable } from '@/modules/forms/server/ava
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { repairPhone, repairConflict } from './repair-access'
-import { repairEvent } from './repair-work'
+import { repairEvent } from './repair-work/history'
 import { logEvent } from '@/platform/observability/logger'
 import { parsePermissions } from '@/modules/identity/rbac'
 import { sendMail } from '@/modules/mail/server/mailer'

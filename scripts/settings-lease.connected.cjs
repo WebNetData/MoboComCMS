@@ -10,7 +10,7 @@ function load() {
   const code = ts.transpileModule(fs.readFileSync('src/modules/settings/server.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText
   new Function('require', 'module', 'exports', code)(name => {
     if (name === '@/platform/database/prisma') return {db}
-    if (name === '@/modules/settings/server/general' || name === '@/modules/settings/server/section-history') return {}
+    if (['@/modules/settings/server/general', '@/modules/settings/server/section-history', '@/modules/settings/server/json-mutation'].includes(name)) return {}
     if (name === '@/platform/cache/kv') return {cached: (key, _ttl, fn) => {
       assert(!key.startsWith('settings:key:lease.'), 'lease reads cannot use the shared settings cache')
       return fn()

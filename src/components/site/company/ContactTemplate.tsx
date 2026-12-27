@@ -1,3 +1,4 @@
+import { keyedItems } from '@/shared/keyed-items'
 import Link from '@/components/AppLink'
 import NavigationIcon from '@/components/site/NavigationIcon'
 import { PublicForm } from '@/components/site/OptionalSections'
@@ -44,7 +45,7 @@ export default async function ContactTemplate({ title, body, form }: { title: st
 
     {questions.length > 0 && <section className={shared.block} aria-labelledby="contact-faq-title">
       <header className={shared.blockHead}><span className={shared.eyebrow}>پیش از ارسال پیام</span><h2 id="contact-faq-title">پرسش‌های پرتکرار</h2></header>
-      <div className={styles.faq}>{questions.map((question, index) => <details key={index}><summary><NavigationIcon name={question.icon || 'chat'} size={18} /><span>{question.title.fa}</span></summary><p>{question.text.fa}</p></details>)}</div>
+      <div className={styles.faq}>{keyedItems(questions).map(({ value: question, key }) => <details key={key}><summary><NavigationIcon name={question.icon || 'chat'} size={18} /><span>{question.title.fa}</span></summary><p>{question.text.fa}</p></details>)}</div>
     </section>}
   </div>
 }

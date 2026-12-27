@@ -1,3 +1,4 @@
+import { keyedItems } from '@/shared/keyed-items'
 import { DASHBOARD_PARTS, DYNAMIC_FIELDS, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
 import BuilderHosting from './BuilderHosting'
 import './specialist-homes.css'
@@ -247,14 +248,14 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'stats':
       return frame(widget, ctx, <div className="br-stats">
-        {itemsOf(props.items).map((item, index) => <div className="br-stat" key={index}>
+        {keyedItems(itemsOf(props.items)).map(({ value: item, key }) => <div className="br-stat" key={key}>
           <strong>{item.value || ''}</strong>
           <span>{pick(locale, item.label, item.labelEn)}</span>
         </div>)}
       </div>)
     case 'list': {
       const title = pick(locale, props.title, props.titleEn)
-      const cards = itemsOf(props.items).map((item, index) => <article className="br-card" style={radius} key={index}>
+      const cards = keyedItems(itemsOf(props.items)).map(({ value: item, key }) => <article className="br-card" style={radius} key={key}>
         {item.icon && <span className="br-card-icon" aria-hidden="true">{item.icon}</span>}
         <h3>{pick(locale, item.title, item.titleEn)}</h3>
         <p>{pick(locale, item.text, item.textEn)}</p>
@@ -266,7 +267,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const title = pick(locale, props.title, props.titleEn)
       return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}
         <div className="br-faq">
-          {itemsOf(props.items).map((item, index) => <details key={index}>
+          {keyedItems(itemsOf(props.items)).map(({ value: item, key }) => <details key={key}>
             <summary>{pick(locale, item.q, item.qEn)}</summary>
             <p>{pick(locale, item.a, item.aEn)}</p>
           </details>)}
@@ -287,7 +288,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     case 'testimonials': {
       const title = pick(locale, props.title, props.titleEn)
       return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}
-        <div className="br-quotes">{itemsOf(props.items).map((item, index) => { const quote = pick(locale, item.quote, item.quoteEn); const avatar = safeSrc(item.avatar); return quote ? <figure className="br-quote" style={radius} key={index}>
+        <div className="br-quotes">{keyedItems(itemsOf(props.items)).map(({ value: item, key }) => { const quote = pick(locale, item.quote, item.quoteEn); const avatar = safeSrc(item.avatar); return quote ? <figure className="br-quote" style={radius} key={key}>
           <blockquote>{quote}</blockquote>
           <figcaption>{avatar ? <SiteImage source={avatar} requestWidth={160} alt="" loading="lazy" decoding="async" /> : <span className="br-quote-initial" aria-hidden="true">{(item.name || '؟').trim().slice(0, 1)}</span>}<span><strong>{item.name || ''}</strong><small>{pick(locale, item.role, item.roleEn)}</small></span></figcaption>
         </figure> : null })}</div>
@@ -295,7 +296,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'counters':
       return frame(widget, ctx, <div className="br-stats br-counters">
-        {itemsOf(props.items).map((item, index) => { const typed = latinDigits(String(item.value || '')).replace(/[,٬\s]/g, ''), value = /^-?\d+(\.\d+)?$/.test(typed) ? Number(typed) : NaN; return <div className="br-stat" key={index}>
+        {keyedItems(itemsOf(props.items)).map(({ value: item, key }) => { const typed = latinDigits(String(item.value || '')).replace(/[,٬\s]/g, ''), value = /^-?\d+(\.\d+)?$/.test(typed) ? Number(typed) : NaN; return <div className="br-stat" key={key}>
           <strong>{Number.isFinite(value) ? <BuilderCounter value={value} suffix={(item.suffix || '').slice(0, 6)} locale={locale} /> : item.value || ''}</strong>
           <span>{pick(locale, item.label, item.labelEn)}</span>
         </div> })}
@@ -304,7 +305,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const pictures = itemsOf(props.items).map((item) => ({ src: safeSrc(item.src), alt: item.alt || '' })).filter((item) => item.src)
       if (!pictures.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
       return frame(widget, ctx, <div className="br-gallery" style={{ ['--br-gallery-cols' as string]: ['2', '3', '4', '5'].includes(props.columns) ? props.columns : '3' }}>
-        {pictures.map((picture, index) => <a key={index} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}><SiteImage source={picture.src} requestWidth={640} alt={picture.alt} loading="lazy" decoding="async" /></a>)}
+        {keyedItems(pictures).map(({ value: picture, key }) => <a key={key} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}><SiteImage source={picture.src} requestWidth={640} alt={picture.alt} loading="lazy" decoding="async" /></a>)}
       </div>)
     }
     case 'accordion': {
@@ -312,15 +313,16 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       if (!rows.length) return null
       const group = props.single === '0' ? undefined : `acc-${widget.id}`
       return frame(widget, ctx, <div className={`br-acc is-${['lines', 'boxed'].includes(props.look) ? props.look : 'cards'} icon-${props.icon === 'plus' ? 'plus' : 'chevron'}`}>
-        {rows.map((item, index) => <details key={index} name={group} open={props.first !== '0' && index === 0}>
+        {keyedItems(rows).map(({ value: item, key }, index) => <details key={key} name={group} open={props.first !== '0' && index === 0}>
           <summary><span>{item.title}</span><i aria-hidden="true" /></summary>
-          <div className="br-acc-body">{String(item.text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line, at) => <p key={at}>{line}</p>)}</div>
+          <div className="br-acc-body">{keyedItems(String(item.text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)).map(({ value: line, key }) => <p key={key}>{line}</p>)}</div>
         </details>)}
       </div>)
     }
     case 'flip-box': {
       const href = props.href && safeHref(props.href) !== '#' ? safeHref(props.href) : ''
-      return frame(widget, ctx, <div className={`br-flip is-${props.direction === 'vertical' ? 'vertical' : 'horizontal'} h-${['sm', 'lg'].includes(props.height) ? props.height : 'md'}`} tabIndex={0}>
+      return frame(widget, ctx, <div className={`br-flip is-${props.direction === 'vertical' ? 'vertical' : 'horizontal'} h-${['sm', 'lg'].includes(props.height) ? props.height : 'md'}`}>
+        <input type="checkbox" className="br-flip-trigger" aria-label={props.backTitle || props.title || (locale === 'fa' ? 'نمایش سمت دیگر کارت' : 'Show other side')} />
         <div className="br-flip-inner" style={radius}>
           <div className="br-flip-face is-front" style={radius}><span className="br-flip-icon"><Icon name={props.icon || 'sparkles'} size={30} /></span>{props.title && <strong>{props.title}</strong>}{props.text && <span>{props.text}</span>}</div>
           <div className="br-flip-face is-back" style={radius}>{props.backTitle && <strong>{props.backTitle}</strong>}{props.backText && <span>{props.backText}</span>}{props.label && href && <Link className="btn btn-primary" href={href}>{props.label}</Link>}</div>
@@ -339,11 +341,11 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, <div style={radius} className="br-ba-frame"><BeforeAfter before={before} after={after} beforeLabel={props.beforeLabel || ''} afterLabel={props.afterLabel || ''} alt={props.alt || ''} start={Number(props.start) || 50} fa={locale === 'fa'} /></div>)
     }
     case 'timeline':
-      return frame(widget, ctx, <ol className="br-tl">{itemsOf(props.items).map((item, index) => <li key={index}><span className="br-tl-dot" aria-hidden="true" /><div className="br-tl-card">{item.date && <span className="br-tl-date">{item.date}</span>}{item.title && <strong>{item.title}</strong>}{item.text && <p>{item.text}</p>}</div></li>)}</ol>)
+      return frame(widget, ctx, <ol className="br-tl">{keyedItems(itemsOf(props.items)).map(({ value: item, key }) => <li key={key}><span className="br-tl-dot" aria-hidden="true" /><div className="br-tl-card">{item.date && <span className="br-tl-date">{item.date}</span>}{item.title && <strong>{item.title}</strong>}{item.text && <p>{item.text}</p>}</div></li>)}</ol>)
     case 'team':
-      return frame(widget, ctx, <ul className="br-team" style={{ ['--br-team-cols' as string]: ['2', '4'].includes(props.columns) ? props.columns : '3' }}>{itemsOf(props.items).map((item, index) => {
+      return frame(widget, ctx, <ul className="br-team" style={{ ['--br-team-cols' as string]: ['2', '4'].includes(props.columns) ? props.columns : '3' }}>{keyedItems(itemsOf(props.items)).map(({ value: item, key }) => {
         const photo = safeSrc(item.photo), href = item.href && safeHref(item.href) !== '#' ? safeHref(item.href) : ''
-        return <li key={index} className="br-member" style={radius}>
+        return <li key={key} className="br-member" style={radius}>
           <span className="br-member-photo">{photo ? <img src={photo} alt="" loading="lazy" /> : <span aria-hidden="true">{(item.name || '؟').slice(0, 1)}</span>}</span>
           <span className="br-member-copy">{item.name && <strong>{item.name}</strong>}{item.role && <small>{item.role}</small>}{item.text && <span>{item.text}</span>}{href && <Link href={href}>{locale === 'fa' ? 'پروفایل' : 'Profile'}</Link>}</span>
         </li>
@@ -351,25 +353,25 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     case 'logos': {
       const logos = itemsOf(props.items).map((item) => ({ src: safeSrc(item.src), alt: item.alt || '', href: item.href && safeHref(item.href) !== '#' ? safeHref(item.href) : '' })).filter((item) => item.src || item.alt)
       if (!logos.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" />) : null
-      const row = (hidden: boolean) => logos.map((logo, index) => { const mark = logo.src ? <img src={logo.src} alt={hidden ? '' : logo.alt} loading="lazy" /> : <span>{logo.alt}</span>; return <li key={`${hidden ? 'b' : 'a'}${index}`} aria-hidden={hidden || undefined}>{logo.href && !hidden ? <Link href={logo.href}>{mark}</Link> : mark}</li> })
+      const row = (hidden: boolean) => keyedItems(logos).map(({ value: logo, key }) => { const mark = logo.src ? <img src={logo.src} alt={hidden ? '' : logo.alt} loading="lazy" /> : <span>{logo.alt}</span>; return <li key={`${hidden ? 'b' : 'a'}${key}`} aria-hidden={hidden || undefined}>{logo.href && !hidden ? <Link href={logo.href}>{mark}</Link> : mark}</li> })
       return frame(widget, ctx, <div className={`br-logos is-${['slow', 'fast'].includes(props.speed) ? props.speed : 'normal'}`}>{props.title && <p className="br-logos-title">{props.title}</p>}<div className="br-logos-window"><ul className="br-logos-track">{row(false)}{row(true)}</ul></div></div>)
     }
     case 'marquee': {
       const words = String(props.text || '').split(/\r?\n/).map((word) => word.trim()).filter(Boolean).slice(0, 12)
       if (!words.length) return null
       const mark = props.separator === 'star' ? '✦' : props.separator === 'slash' ? '/' : '•'
-      const line = (hidden: boolean) => <span className="br-mq-run" aria-hidden={hidden || undefined}>{words.map((word, index) => <span key={index}>{word}<i aria-hidden="true">{mark}</i></span>)}</span>
+      const line = (hidden: boolean) => <span className="br-mq-run" aria-hidden={hidden || undefined}>{keyedItems(words).map(({ value: word, key }) => <span key={key}>{word}<i aria-hidden="true">{mark}</i></span>)}</span>
       return frame(widget, ctx, <div className={`br-mq is-${['slow', 'fast'].includes(props.speed) ? props.speed : 'normal'} size-${['sm', 'lg'].includes(props.size) ? props.size : 'md'}`}><div className="br-mq-track">{line(false)}{line(true)}</div></div>)
     }
     case 'steps':
-      return frame(widget, ctx, <ol className={`br-steps is-${props.layout === 'column' ? 'column' : 'row'}`}>{itemsOf(props.items).map((item, index) => <li key={index}><span className="br-step-no num" aria-hidden="true">{(index + 1).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')}</span><div>{item.title && <strong>{item.title}</strong>}{item.text && <p>{item.text}</p>}</div></li>)}</ol>)
+      return frame(widget, ctx, <ol className={`br-steps is-${props.layout === 'column' ? 'column' : 'row'}`}>{keyedItems(itemsOf(props.items)).map(({ value: item, key }, index) => <li key={key}><span className="br-step-no num" aria-hidden="true">{(index + 1).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')}</span><div>{item.title && <strong>{item.title}</strong>}{item.text && <p>{item.text}</p>}</div></li>)}</ol>)
     case 'comparison': {
       const names = String(props.names || '').split(/\r?\n/).map((name) => name.trim()).filter(Boolean).slice(0, 4)
       const highlight = Number(props.highlight) || 0
       const cell = (value: string) => value === 'yes' ? <span className="br-cmp-yes" role="img" aria-label={locale === 'fa' ? 'دارد' : 'Yes'}>✓</span> : value === 'no' ? <span className="br-cmp-no" role="img" aria-label={locale === 'fa' ? 'ندارد' : 'No'}>—</span> : value
       return frame(widget, ctx, <div className="br-cmp-wrap"><table className="br-cmp">
-        <thead><tr><th scope="col"><span className="sr-only">{locale === 'fa' ? 'ویژگی' : 'Feature'}</span></th>{names.map((name, index) => <th scope="col" key={index} className={highlight === index + 1 ? 'is-pick' : undefined}>{name}</th>)}</tr></thead>
-        <tbody>{itemsOf(props.items).map((row, index) => <tr key={index}><th scope="row">{row.feature}</th>{names.map((_, at) => <td key={at} className={highlight === at + 1 ? 'is-pick' : undefined}>{cell(row[`v${at + 1}`] || '')}</td>)}</tr>)}</tbody>
+        <thead><tr><th scope="col"><span className="sr-only">{locale === 'fa' ? 'ویژگی' : 'Feature'}</span></th>{keyedItems(names).map(({ value: name, key }, index) => <th scope="col" key={key} className={highlight === index + 1 ? 'is-pick' : undefined}>{name}</th>)}</tr></thead>
+        <tbody>{keyedItems(itemsOf(props.items)).map(({ value: row, key }) => <tr key={key}><th scope="row">{row.feature}</th>{keyedItems(names).map(({ key: cellKey }, at) => <td key={cellKey} className={highlight === at + 1 ? 'is-pick' : undefined}>{cell(row[`v${at + 1}`] || '')}</td>)}</tr>)}</tbody>
       </table></div>)
     }
     case 'video-box': {
@@ -399,13 +401,13 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const slides = itemsOf(props.items).map((item) => ({ src: safeSrc(item.src), alt: item.alt || '', title: pick(locale, item.title, item.titleEn), href: item.href && safeHref(item.href) !== '#' ? safeHref(item.href) : '' })).filter((item) => item.src)
       if (!slides.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
       return frame(widget, ctx, <div className="br-carousel" role="region" aria-roledescription="carousel" aria-label={locale === 'fa' ? 'اسلایدر تصویر' : 'Image carousel'} tabIndex={0}>
-        {slides.map((slide, index) => { const picture = <><img src={slide.src} alt={slide.alt} loading={index ? 'lazy' : 'eager'} />{slide.title && <span>{slide.title}</span>}</>; return slide.href ? <Link key={index} className="br-slide" style={radius} href={slide.href}>{picture}</Link> : <div key={index} className="br-slide" style={radius}>{picture}</div> })}
+        {keyedItems(slides).map(({ value: slide, key }, index) => { const picture = <><img src={slide.src} alt={slide.alt} loading={index ? 'lazy' : 'eager'} />{slide.title && <span>{slide.title}</span>}</>; return slide.href ? <Link key={key} className="br-slide" style={radius} href={slide.href}>{picture}</Link> : <div key={key} className="br-slide" style={radius}>{picture}</div> })}
       </div>)
     }
     case 'pricing': {
       const title = pick(locale, props.title, props.titleEn)
       return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}
-        <div className="br-pricing">{itemsOf(props.items).map((item, index) => { const name = pick(locale, item.title, item.titleEn); const label = pick(locale, item.label, item.labelEn); return name ? <article className={`br-price${item.featured === '1' ? ' is-featured' : ''}`} style={radius} key={index}>
+        <div className="br-pricing">{keyedItems(itemsOf(props.items)).map(({ value: item, key }) => { const name = pick(locale, item.title, item.titleEn); const label = pick(locale, item.label, item.labelEn); return name ? <article className={`br-price${item.featured === '1' ? ' is-featured' : ''}`} style={radius} key={key}>
           <h3>{name}</h3>
           <p className="br-price-amount"><strong>{pick(locale, item.price, item.priceEn)}</strong>{pick(locale, item.period, item.periodEn) && <small>{pick(locale, item.period, item.periodEn)}</small>}</p>
           <ul>{pick(locale, item.features, item.featuresEn).split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 12).map((line, row) => <li key={row}>{line}</li>)}</ul>
@@ -420,11 +422,11 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'social':
       return frame(widget, ctx, <ul className="br-social">
-        {itemsOf(props.items).map((item, index) => { const network = (SOCIAL_NETWORKS as readonly string[]).includes(item.network) ? item.network : 'website'; const href = network === 'email' && item.href && !/^mailto:/.test(item.href) ? `mailto:${item.href}` : item.href; return href && safeHref(href) !== '#' ? <li key={index}><a href={safeHref(href)} target="_blank" rel="noopener noreferrer me" aria-label={SOCIAL_NAME[network] || network} title={SOCIAL_NAME[network] || network}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SOCIAL_PATH[network] || SOCIAL_PATH.website} /></svg></a></li> : null })}
+        {keyedItems(itemsOf(props.items)).map(({ value: item, key }) => { const network = (SOCIAL_NETWORKS as readonly string[]).includes(item.network) ? item.network : 'website'; const href = network === 'email' && item.href && !/^mailto:/.test(item.href) ? `mailto:${item.href}` : item.href; return href && safeHref(href) !== '#' ? <li key={key}><a href={safeHref(href)} target="_blank" rel="noopener noreferrer me" aria-label={SOCIAL_NAME[network] || network} title={SOCIAL_NAME[network] || network}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SOCIAL_PATH[network] || SOCIAL_PATH.website} /></svg></a></li> : null })}
       </ul>)
     case 'progress':
       return frame(widget, ctx, <div className="br-progress">
-        {itemsOf(props.items).map((item, index) => { const value = Math.max(0, Math.min(100, Math.round(Number(item.value) || 0))); const label = pick(locale, item.label, item.labelEn); return <div className="br-bar" key={index}>
+        {keyedItems(itemsOf(props.items)).map(({ value: item, key }) => { const value = Math.max(0, Math.min(100, Math.round(Number(item.value) || 0))); const label = pick(locale, item.label, item.labelEn); return <div className="br-bar" key={key}>
           <div className="br-bar-head"><span>{label}</span><b className="num">{value.toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')}٪</b></div>
           <div className="br-bar-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label={label}><span style={{ inlineSize: `${value}%` }} /></div>
         </div> })}
@@ -624,7 +626,7 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
     {styleTag(section.id, section.adv)}
     <div className={`br-container br-width-${width}`} style={section.style.widthPct ? { inlineSize: `min(${section.style.widthPct}%, 100% - 1.5rem)` } : undefined}>
       <div className={`br-cols br-valign-${valign}${section.style.gap ? ` br-gap-${section.style.gap}` : ''}${section.style.stackM === 'keep' ? ' br-keep-m' : ''}${section.style.reverseM ? ' br-rev-m' : ''}`}>
-        {section.columns.map((column, index) => <div className={`br-col${column.layout ? ` br-flow-${column.layout.dir} br-cgap-${column.layout.gap} br-cjust-${column.layout.justify} br-calign-${column.layout.align}${column.layout.wrap ? ' br-cwrap' : ''}` : ''}${advClass(column.id, column.adv)}`} style={{ flex: `${column.width} 1 0%` }} data-cid={nested ? undefined : column.id} key={column.id || index}>
+        {section.columns.map((column) => <div className={`br-col${column.layout ? ` br-flow-${column.layout.dir} br-cgap-${column.layout.gap} br-cjust-${column.layout.justify} br-calign-${column.layout.align}${column.layout.wrap ? ' br-cwrap' : ''}` : ''}${advClass(column.id, column.adv)}`} style={{ flex: `${column.width} 1 0%` }} data-cid={nested ? undefined : column.id} key={column.id}>
           {styleTag(column.id, column.adv)}
           {column.widgets.map((widget) => <div className={`br-cell${advClass(widget.id, widget.adv)}`} key={widget.id}>{styleTag(widget.id, widget.adv)}{renderWidget(widget, ctx)}</div>)}
         </div>)}
@@ -661,6 +663,28 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const kit = kitCss(await getBuilderKit(!!preview))
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
+  const { templates, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context)
+
+  const [landing, navPages, theme, postResults, productResults, modules, mediaResults] = await Promise.all([
+    data ?? (landingWidgets.size ? getBuilderLandingData(landingWidgets) : null),
+    needsNav ? getPublicNavigationPages() : null,
+    needsTheme ? getServerTheme() : 'dark',
+    Promise.all([...postQueries].map(async ([key, q]) => [key, await getBuilderPosts(q)] as const)),
+    Promise.all([...productQueries].map(async ([key, q]) => [key, await getBuilderProducts(q)] as const)),
+    getModuleStates(),
+    Promise.all([...mediaQueries].map(async ([key, q]) => [key, await getBuilderMedia(q.source, q.limit)] as const)),
+  ])
+
+  const ctx: Ctx = {
+    locale, landing, templates, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
+    posts: new Map(postResults), products: new Map(productResults), media: new Map(mediaResults), theme: String(theme || 'dark'), modules,
+  }
+  // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
+  const pointer = [doc, ...(templates ? [...templates.values()] : [])].some((entry) => JSON.stringify(entry.sections).includes('"pointer":'))
+  return <div className="br-doc">{kit && <style>{kit}</style>}{doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index)))}{pointer && <PointerEffects />}</div>
+}
+
+async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: BuilderContext) {
   const ownWidgets = doc.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets))
   const needsTemplates = ownWidgets.some((widget) => widget.type === 'template')
   const userTemplates = needsTemplates ? await listUserTemplates() : null
@@ -690,21 +714,5 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
     if (widget.type === 'products') { const q = productQueryOf(widget, context); productQueries.set(productQueryKey(q), q) }
   }
 
-  const [landing, navPages, theme, postResults, productResults, modules, mediaResults] = await Promise.all([
-    data ?? (landingWidgets.size ? getBuilderLandingData(landingWidgets) : null),
-    needsNav ? getPublicNavigationPages() : null,
-    needsTheme ? getServerTheme() : 'dark',
-    Promise.all([...postQueries].map(async ([key, q]) => [key, await getBuilderPosts(q)] as const)),
-    Promise.all([...productQueries].map(async ([key, q]) => [key, await getBuilderProducts(q)] as const)),
-    getModuleStates(),
-    Promise.all([...mediaQueries].map(async ([key, q]) => [key, await getBuilderMedia(q.source, q.limit)] as const)),
-  ])
-
-  const ctx: Ctx = {
-    locale, landing, templates, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
-    posts: new Map(postResults), products: new Map(productResults), media: new Map(mediaResults), theme: String(theme || 'dark'), modules,
-  }
-  // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
-  const pointer = [doc, ...(templates ? [...templates.values()] : [])].some((entry) => JSON.stringify(entry.sections).includes('"pointer":'))
-  return <div className="br-doc">{kit && <style>{kit}</style>}{doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index)))}{pointer && <PointerEffects />}</div>
+  return { templates, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
 }

@@ -315,7 +315,7 @@ test('the magazine permission is named only where the magazine is guarded', () =
     'src/modules/ai/server/http/admin.ts', 'src/modules/content/server/http/history.ts', 'src/modules/editor/server/documents.ts', 'src/modules/editor/server/document-validation.ts', 'src/modules/editor/server/http/documents.ts', 'src/modules/downloads/server/http/files.ts', 'src/modules/identity/domain/sections.ts', 'src/modules/identity/rbac.ts', 'src/modules/journal/server/body-proposals.ts', 'src/modules/journal/server/http/routes.ts', 'src/modules/journal/server/review-bulk.ts', 'src/modules/journal/server/review.ts',
     'src/modules/mail/server/http/newsletter.ts', 'src/modules/moderation/domain/queue.ts', 'src/modules/paywall/server/http/paywall.ts', 'src/modules/site/server/builder.ts',
     'src/modules/reporting/server/workdesk.ts',
-    'src/modules/site/server/http/admin/builder/post-template/route.ts', 'src/modules/site/server/http/admin/cms/route.ts', 'src/modules/site/server/http/admin/comments/route.ts',
+    'src/modules/site/server/http/admin/cms/route.ts', 'src/modules/site/server/http/admin/comments/route.ts',
     'src/modules/site/server/http/builder/post-template.ts', 'src/modules/site/server/http/builder/targets.ts', 'src/modules/site/server/http/theme/templates.ts', 'src/modules/site/server/pages/blog/[slug]/page.tsx', 'src/plugins/journal/manifest.json',
     // The magazine's managed list (post formats): managed with the magazine's own permission.
     'src/modules/vocabulary/domain/registry.ts',
@@ -475,7 +475,8 @@ test('an author permission is taken only by the content owners, through the scop
   // Every read and write of the two owners is narrowed by that id.
   for (const piece of ["const own = type === 'posts' && caller.authorId ? { authorId: caller.authorId } : null", "if (!held || (caller.authorId && held.authorId !== caller.authorId)) return err('not found', 404)", "if (type === 'posts' && caller.authorId) {", "const own = type === 'posts' && caller.authorId ? { authorId: caller.authorId } : {}"]) assert.ok(cms.includes(piece), piece)
   const media = read('src/modules/media/server/admin.ts').split('\r\n').join('\n')
-  for (const piece of ["const own = caller.authorId && trashable(type) ? { createdById: caller.authorId } : null", "if (!held || (caller.authorId && held.createdById !== caller.authorId)) return err('not found', 404)", "const own = caller.authorId ? { createdById: caller.authorId } : {}", "create({ data: AUTHORED[type] && actor ? { ...data, createdById: actor.id } : data })"]) assert.ok(media.includes(piece), piece)
+  assert.ok(read('src/modules/media/server/admin-read.ts').includes("const own = caller.authorId && canTrash ? { createdById: caller.authorId } : null"))
+  for (const piece of ["return readMedia(req, type, resource, caller, trashable(type), failure", "if (!held || (caller.authorId && held.createdById !== caller.authorId)) return err('not found', 404)", "const own = caller.authorId ? { createdById: caller.authorId } : {}", "create({ data: AUTHORED[type] && actor ? { ...data, createdById: actor.id } : data })"]) assert.ok(media.includes(piece), piece)
   // The games admin of its own: the list, its batches and a game's updates go through the same guard and are narrowed the same way.
   const games = read('src/modules/games/server/http/routes.ts').split('\r\n').join('\n'), owner = read('src/modules/games/server/admin.ts').split('\r\n').join('\n')
   assert.ok(games.includes("const caller = await requireContentScope(req, 'games.manage', 'games.author')"))

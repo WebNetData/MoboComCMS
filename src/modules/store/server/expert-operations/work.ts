@@ -11,7 +11,7 @@ import { EXPERT_ASSIGNMENT_SCOPE, expertProductId, isMixedOrder } from '@/module
 import { assertExpertAssignment, autoAssignExpertOrder, staffHasOrderAccess } from './routing'
 import type { NextRequest } from 'next/server'
 import { auditAdminStrict } from '@/platform/audit/server'
-import { safeText } from '@/modules/store/server/order-services/shared'
+import { safeText } from '@/modules/store/domain/service-note'
 
 type CommandAudit = { req?: NextRequest; email?: string }
 async function recordWork(tx: Prisma.TransactionClient, input: CommandAudit & { orderId: number; actorId: number }, action: string, summary = '') {

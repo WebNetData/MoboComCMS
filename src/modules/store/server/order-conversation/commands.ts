@@ -1,4 +1,3 @@
-import type { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
@@ -7,24 +6,14 @@ import { StoreError } from '@/modules/store/domain/store'
 import { decryptDigitalDelivery, digitalFingerprint } from '@/modules/catalog/server/digital-delivery'
 import { ORDER_CONVERSATION_SCOPE, isMixedOrder } from './scope'
 import { lockOrderWork } from '@/modules/store/server/order-work'
-import { transitionOrder } from '@/modules/store/server/orders'
-import { ticketWorkflowSelect } from '@/modules/support/server/ticket-workflow'
+import { transitionOrder } from '@/modules/store/server/order-transition'
 import { persistTicketReply } from '@/modules/support/server/ticket-reply'
 import { customerOrderConversation } from './read'
+import { ensureOrderConversation } from './ticket'
+export { ensureOrderConversation } from './ticket'
 
 type Actor = { id: number; email: string }
 const versionOf = (input: unknown) => input === null ? null : Number.isSafeInteger(input) && Number(input) > 0 ? Number(input) : undefined
-
-/** Only this linked ticket belongs to the source Order; no arbitrary ticket can become its conversation. */
-export async function ensureOrderConversation(tx: Prisma.TransactionClient, orderId: number, userId: number, assignedToId: number | null) {
-  const key = `store:${orderId}`
-  const found = await tx.ticket.findUnique({ where: { expertRequestKey: key }, select: { ...ticketWorkflowSelect, userId: true, messages: { where: { internal: false }, orderBy: { id: 'desc' }, take: 1, select: { id: true } } } })
-  if (found) {
-    if (found.orderId !== orderId || found.userId !== userId) throw new StoreError('گفت‌وگو با سفارش مطابقت ندارد', 409)
-    return found
-  }
-  return tx.ticket.create({ data: { expertRequestKey: key, orderId, userId, assignedToId, subject: `گفت‌وگوی سفارش ${orderId.toLocaleString('fa-IR')}`, department: 'GENERAL' }, select: { ...ticketWorkflowSelect, userId: true, messages: { where: { internal: false }, orderBy: { id: 'desc' }, take: 1, select: { id: true } } } })
-}
 
 export async function completeExpertOrder(req: NextRequest, actor: Actor, orderId: number, input: Record<string, unknown>) {
   if (typeof input.requestKey !== 'string' || !/^[a-f0-9-]{36}$/i.test(input.requestKey)) throw new StoreError('شناسهٔ ثبت نتیجه معتبر نیست')

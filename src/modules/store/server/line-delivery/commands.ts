@@ -10,7 +10,7 @@ import { lineDeliveryMode, returnedLineQuantity } from '@/modules/store/domain/l
 import { StoreError } from '@/modules/store/domain/store'
 import { lockOrderDispatch } from '@/modules/store/server/packing'
 import { lockOrderWork } from '@/modules/store/server/order-work'
-import { ensureOrderConversation } from '@/modules/store/server/order-conversation'
+import { ensureOrderConversation } from '@/modules/store/server/order-conversation/ticket'
 import { persistTicketReply } from '@/modules/support/server/ticket-reply'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { customerOrderLineDeliveries } from './read'

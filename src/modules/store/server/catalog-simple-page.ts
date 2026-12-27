@@ -36,12 +36,25 @@ type Result = {
 type Offer = { price: number; inStock: boolean; discount: number; currency: string }
 type Override = { id: number; price: number; available: boolean; discount: number }
 
+// For standard online offers a parent with variants advertises the cheapest in-stock
+// active choice, or the cheapest active choice if the parent or all choices are sold out.
+// No active choices means the parent price is shown as unavailable. Discount, pause,
+// preorder and legacy price inputs stay with publicProductOffer.
+const variantSummary = Prisma.sql`LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS choices,
+    MIN(v."priceMinor") FILTER (WHERE v.active) AS advertised,
+    MIN(v."priceMinor") FILTER (WHERE v.active AND v.stock <> 0) AS purchasable,
+    BOOL_OR(v.active AND (v."priceMinor" <= 0 OR v."compareAtMinor" <> 0)) AS special,
+    BOOL_OR(v.active AND v.attributes <> '{}') AS attributes
+  FROM "ProductVariant" v WHERE v."productId" = product.id
+) variants ON TRUE`
+
 const needsOffer = Prisma.sql`product."purchaseInfo" <> '{}' OR product."onlineSalePauses" <> '[]'
   OR product."compareAtMinor" <> 0 OR product."priceMinor" <= 0
-  OR EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = product.id)`
+  OR variants.special IS TRUE`
 
 /** Keep the common case to one statement. For sparse exceptions only, evaluate the actual
- * offers and the surrounding page in the same snapshot. Dense catalogs use bounded batches. */
+ * offers and the surrounding page in the same snapshot. Dense exceptional catalogs use bounded batches. */
 export async function simplePage(query: ShopQuery, scope: CatalogSqlScope, size: number, paused: boolean, evaluate: (row: ListingRow) => Offer) {
   if (query.q || query.rating || query.discounted || query.instant || Object.keys(query.specs).length || paused) return null
   const filter = query.brands.length ? Prisma.sql`"brandId" IN (
@@ -51,7 +64,7 @@ export async function simplePage(query: ShopQuery, scope: CatalogSqlScope, size:
   if (direct) return direct
   return db.$transaction(async tx => {
     const ids = await tx.$queryRaw<{ id: number }[]>`
-      SELECT product.id FROM "Product" product
+      SELECT product.id FROM "Product" product ${variantSummary}
       WHERE ${catalogProductScope(scope)} AND ${filter} AND (${needsOffer}) LIMIT 129`
     if (!ids.length || ids.length > 128) return null
     const rows = await tx.product.findMany({ where: { id: { in: ids.map(row => row.id) } }, select: LISTING_SELECT })
@@ -73,12 +86,14 @@ async function snapshot(tx: Prisma.TransactionClient, query: ShopQuery, scope: C
 
   const [result] = await tx.$queryRaw<Result[]>`
     WITH scope AS MATERIALIZED (
-      SELECT product.id, product."brandId", COALESCE(o.price, product."priceMinor") AS "priceMinor",
-        product.stock, product.currency, COALESCE(o.available, product.stock <> 0) AS available,
+      SELECT product.id, product."brandId", COALESCE(o.price, CASE WHEN product.stock <> 0 THEN variants.purchasable END,
+          variants.advertised, product."priceMinor") AS "priceMinor",
+        product.stock, product.currency, COALESCE(o.available, product.stock <> 0 AND
+          (variants.choices = 0 OR variants.purchasable IS NOT NULL)) AS available,
         COALESCE(o.discount, 0) AS discount, o.id IS NULL AND (${needsOffer}) AS unresolved,
         product."createdAt", product."soldCount", product.views, product.kind, product."digitalMode",
-        product.specifications, product."categoryId"
-      FROM "Product" AS product
+        product.specifications, product."categoryId", variants.attributes
+      FROM "Product" AS product ${variantSummary}
       LEFT JOIN jsonb_to_recordset(${JSON.stringify(overrides)}::jsonb)
         AS o(id int, price bigint, available boolean, discount int) ON o.id = product.id
       WHERE ${catalogProductScope(scope)}
@@ -102,9 +117,7 @@ async function snapshot(tx: Prisma.TransactionClient, query: ShopQuery, scope: C
       SELECT NOT EXISTS (
         SELECT 1 FROM chosen WHERE currency <> 'IRT'
           OR unresolved OR "priceMinor" > ${BigInt(Number.MAX_SAFE_INTEGER)}
-          OR ((specifications <> '{}' OR EXISTS (
-            SELECT 1 FROM "ProductVariant" v WHERE v."productId" = chosen.id AND v.active AND v.attributes <> '{}'
-          )) AND EXISTS (
+          OR ((specifications <> '{}' OR attributes IS TRUE) AND EXISTS (
             SELECT 1 FROM chosen c JOIN "ProductCategory" cat ON cat.id = c."categoryId"
             WHERE cat."attributeGroupId" IS NOT NULL OR cat."parentId" IS NOT NULL
           ))

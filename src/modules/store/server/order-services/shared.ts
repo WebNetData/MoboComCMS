@@ -3,8 +3,7 @@ import type { NextRequest } from 'next/server'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { StoreError } from '@/modules/store/domain/store'
-import { containsExpertSecret } from '@/modules/support/domain/expert-order-ticket'
-import { richTextToPlain, sanitizeMessage } from '@/shared/content/sanitize'
+import { sanitizeMessage } from '@/shared/content/sanitize'
 import { VIRTUAL_ORDER } from '@/modules/store/server/staff-delivery'
 import { lockOrderWork } from '@/modules/store/server/order-work'
 import { ensureOrderConversation, notifyOrderCustomerReply } from '@/modules/store/server/order-conversation'
@@ -14,12 +13,7 @@ import { notifyTicketReply } from '@/modules/support/server/ticket-reply'
 export type ServiceActor = { id: number; email: string }
 export const identifier = (value: unknown) => { const id = Number(value); if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw new StoreError('شناسه معتبر نیست'); return id }
 export const revision = (value: unknown) => identifier(value)
-export function safeText(value: unknown, limit: number, required = true) {
-  if (typeof value !== 'string' || value.length > limit) throw new StoreError('متن معتبر نیست یا بیش از حد طولانی است')
-  const text = richTextToPlain(sanitizeMessage(value), limit).trim()
-  if ((required && !text) || containsExpertSecret(text)) throw new StoreError('فقط توضیح غیرحساس بنویسید؛ رمز و کد را در قسمت امن ثبت کنید')
-  return text
-}
+export { safeText } from '@/modules/store/domain/service-note'
 export async function source(tx: Prisma.TransactionClient, orderId: number, actor: ServiceActor, staff: boolean, lock = true) {
   if (staff && lock) await lockOrderWork(tx, orderId, { actorId: actor.id, manager: false })
   const order = await tx.order.findFirst({ where: { id: orderId, status: 'PAID', ...VIRTUAL_ORDER, ...(staff ? { assigneeId: actor.id } : { userId: actor.id }), productDelivery: { is: { status: { in: ['PENDING', 'PROCESSING', 'DELIVERED'] } } } }, include: { productDelivery: true, expertWork: true } })

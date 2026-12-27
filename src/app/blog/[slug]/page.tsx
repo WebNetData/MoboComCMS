@@ -1,3 +1,4 @@
+import '@/app/journal-post-styles.css'
 import PostView from '@/modules/site/server/pages/blog/[slug]/page'
 
 export const dynamic = 'force-dynamic'

@@ -74,6 +74,14 @@ export async function merchantFor(actor: PayActor, tx: Prisma.TransactionClient,
   if (claimed.count !== 1) throw new PayError('وضعیت پذیرنده تغییر کرده؛ دوباره تلاش کنید', 409)
   return merchant
 }
+
+export async function merchantRead(actor: PayActor, tx: Prisma.TransactionClient) {
+  await payContext(actor, tx)
+  const merchant = await tx.payMerchant.findUnique({ where: { userId: actor.id } })
+  if (!merchant || merchant.status !== 'ACTIVE') throw new PayError('این پنل فقط برای پذیرندگان فعال است', 403, 'PAY_MERCHANT_INACTIVE')
+  return merchant
+}
+
 export async function payActor(req: NextRequest, machine = false): Promise<PayActor> {
   if (!(await isModuleEnabled('mobocom-pay'))) throw new PayError('درگاه غیرفعال است', 404, 'PAY_DISABLED')
   let actor: PayActor
