@@ -1,6 +1,14 @@
 # Localization and scheduled SEO follow-up
 
-PR #665 merged as `40d577e4` and #666 as `fdcbd41d`. The historical release score stays unchanged.
+PR #665 merged as `40d577e4`, #666 as `fdcbd41d` and #667 as `2d3dcd55`. The historical release score stays unchanged.
+
+## Merged PR #667 verification, 2026-12-27
+
+- All 6,242 inputs matched candidate `036517567aae` before the build. In the isolated fixture, PostgreSQL applied all 343 migrations and the five delivery masking tests passed. The production webpack build completed TypeScript and generated 146 static pages. The trace check excluded runtime storage across 1,085 manifests and 643,117 entries.
+- React Doctor 0.9.17 completed all six changed source files with zero errors, warnings or skipped checks. The [documented wrapper](../FRONTEND_QUALITY.md) raised the duplicate JSX limit to 200,000 nodes in memory. This resolves the earlier skipped analysis below. A supplementary Knip scan reported 542 records outside these files and none on them. Neither check establishes a clean repository-wide baseline.
+- In Edge, a synthetic administrator opened the production build. The coverage panel showed 12 language options and 40 owner filter options including the combined view. The Arabic scan completed with 225 report rows, zero awaiting review and 24 rows after filtering to Store. These counts describe the report only. The panel had no horizontal overflow or axe violations at 390 and 1440 px in both light and dark themes.
+- Deleting the first of two conditions and actions preserved the remaining rows. Preview and save submitted the same rule values without editor IDs. Reopening the saved rule confirmed the disabled state, remaining condition and English notification text. The CRM engagement route also loaded. The browser recorded no page errors or failed requests.
+- The temporary test containers stopped. The six reviewed source files still matched on localhost and readiness returned HTTP 200. The isolated run used no live provider and sent no customer notifications. The 14 destination checks remain open. Local receipts are listed in the [workstate](../../../.ai/MOBOCOM_WORKSTATE.md).
 
 ## Automation and delivery state after PR #666
 

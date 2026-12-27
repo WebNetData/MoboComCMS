@@ -1,3 +1,9 @@
+## Merged automation and delivery validation — 2026-12-27
+
+PR #667 merged as `2d3dcd55`. In `.mobocom/free-only-translations` the local checks for candidate `036517567aae` are complete. All 6,242 build inputs matched. Isolated PostgreSQL migrations, five masking tests, the production build, authenticated Edge checks and scoped React Doctor with no skipped checks passed. The test containers are stopped. The six localhost files matched and readiness returned 200. See `docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md` for evidence and limits.
+
+Next step is owner review of this evidence on `chore/verify-automation-delivery`. Run `gh pr view chore/verify-automation-delivery --json state,url,baseRefName,headRefOid`. Offline fallback is `git diff --stat 2d3dcd55 HEAD`. Local receipts are `var/resume-667-build.log`, `var/resume-667-admin.json`, `var/verify-667-doctor.json` and `var/verify-667-knip.json`. No local rerun is pending. The 14 destination checks still need owner evidence.
+
 ## Automation and Store state review — 2026-12-27
 
 PR #666 merged at `fdcbd41d`. Active checkout `.mobocom/free-only-translations`, branch `fix/automation-delivery-state`, candidate `22500d42a386`. Owner review with `gh pr view fix/automation-delivery-state --json state,url,baseRefName,headRefOid`. Independent fallback `node --test scripts/store-delivery-masking.test.cjs`. No second candidate pending.
