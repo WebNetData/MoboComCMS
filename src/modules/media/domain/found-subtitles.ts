@@ -161,7 +161,7 @@ export function readScan(raw: string): SubtitleScan | null {
 }
 
 /** A copy that has not moved for this long is taken as stopped (a lost job), and the file is looked at again. */
-export const READING_STALE_MS = 30 * 60_000
+const READING_STALE_MS = 30 * 60_000
 /** Whether this address needs no new look: finished, or being copied and still moving. */
 export function scanSettled(scan: SubtitleScan | null, key: string, now = Date.now()) {
   if (!scan || scan.key !== key) return false

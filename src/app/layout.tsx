@@ -28,7 +28,6 @@ import './software-portal.css'
 import './games-portal.css'
 import './games-posts.css'
 import './store-front.css'
-import './store-cards.css'
 import './account-home.css'
 import './paywall.css'
 import './livechat.css'
@@ -199,7 +198,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     languageLinks[toPublicPath('/blog')] = '/' + storedLanguage + '/blog'
   }
   const scope = !studioPreview && editionsConfig.widget && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
-  const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
+  const translationCookie = scope === 'public' || scope === 'guest' ? cookieStore.get('googtrans')?.value : undefined
   const requestedTarget = translationTarget(translationCookie)
   const allowWidget = !storedLanguage || (storedLanguage === requestedTarget && translation?.settings.translate_gaps !== false)
   const target = allowWidget && offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''

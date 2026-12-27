@@ -60,6 +60,9 @@ module.exports = async function measureEditions(db, docs, runs, output) {
         kind: 'pages', locale: 'es', slug, translationId: id,
       })) })
     }
+    // Autovacuum cannot see the uncommitted fixture. Without fresh estimates
+    // the planner can assume one row and rescan the entire path table per page.
+    await tx.$executeRaw`ANALYZE "Page", "ContentTranslation", "ContentTranslationPath"`
     const load = loadSource({
       '@/platform/database/prisma': { db: {
         $queryRaw: (strings, ...args) => tx.$queryRaw(Prisma.sql`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${Prisma.sql(strings, ...args)}`),

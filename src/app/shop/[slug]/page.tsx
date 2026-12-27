@@ -1,5 +1,6 @@
 import '@/app/store-pro.css'
 import '@/app/store-shop.css'
+import '@/app/store-cards.css'
 import '@/app/marketplace.css'
 import { SellerShopView, shopMetadata } from '@/modules/marketplace/server/pages/shop'
 

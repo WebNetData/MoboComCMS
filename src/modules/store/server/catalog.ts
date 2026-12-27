@@ -510,10 +510,6 @@ export function countProductView(id: number) {
   void db.product.update({ where: { id }, data: { views: { increment: 1 } } }).catch(() => {})
 }
 
-export async function brandBySlug(slug: string) {
-  return db.productBrand.findUnique({ where: { slug } })
-}
-
 // ------------------------------------------------------------------ file store
 
 /** What a file product's card shows about its files: never a download address, only their kinds, count and size. */
