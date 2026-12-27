@@ -1,3 +1,4 @@
+import { visibleDesign } from './builder-visibility'
 import type { BuilderDoc, BuilderWidget } from './builder'
 import { plainText } from '@/shared/text/plain'
 
@@ -5,12 +6,19 @@ const WIDGET_MODULE: Partial<Record<string, string>> = { hosting: 'hosting', pla
 export const builderMediaModule = (source: string) => source.startsWith('software-') ? 'software' : source.startsWith('cinema-') ? 'cinema' : source.startsWith('games-') ? 'games' : 'music'
 export const builderWidgetModule = (widget: BuilderWidget) => widget.type === 'media' ? builderMediaModule(widget.props.source || '') : WIDGET_MODULE[widget.type]
 
+export function linkedTemplates(widget: BuilderWidget) {
+  const { type, props } = widget
+  if (type === 'content-switch') return [props.templateId, props.otherId].filter(Boolean)
+  return (type === 'template' || type === 'panel') && props.templateId ? [props.templateId] : []
+}
+
 const TEXT_FIELDS: Partial<Record<BuilderWidget['type'], string[]>> = {
   heading: ['text'], hero: ['eyebrow', 'title', 'text'], cta: ['title', 'text'], 'icon-box': ['title', 'text'],
   list: ['title'], faq: ['title'], testimonials: ['title'], pricing: ['title'], countdown: ['title', 'text'],
   posts: ['title'], products: ['title'], media: ['title'], 'vip-cta': ['title', 'text'],
 }
 const ITEM_FIELDS: Partial<Record<BuilderWidget['type'], string[]>> = {
+  hotspots: ['title', 'text'], 'filter-gallery': ['title', 'group'],
   list: ['title', 'text'], faq: ['q', 'a'], tabs: ['title', 'text'], testimonials: ['quote', 'name', 'role'],
   stats: ['value', 'label'], counters: ['value', 'label'], progress: ['label'], carousel: ['title'],
 }
@@ -27,14 +35,13 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
   const pick = (row: Record<string, unknown>, key: string) => locale === 'fa' ? row[key] || row[key+'En'] : row[key+'En'] || row[key]
   const visit = (current: BuilderDoc, depth: number) => {
     if (depth === 0 && current.mode === 'code') { add(current.code.html); return }
-    for (const section of current.sections) for (const column of section.columns) for (const widget of column.widgets) {
+    for (const section of visibleDesign(current, locale, modules).sections) for (const column of section.columns) for (const widget of column.widgets) {
       if (++visited > 1000 || characters >= 2000) return
       const owner = builderWidgetModule(widget), props = widget.props
       if (owner && modules[owner] === false) continue
-      if (widget.type === 'template') {
-        const nested = templates.get(props.templateId || '')
-        if (nested && depth < 3) visit(nested, depth + 1)
-        continue
+      if (depth < 3) for (const id of linkedTemplates(widget)) {
+        const nested = templates.get(id)
+        if (nested) visit(nested, depth + 1)
       }
       if (widget.type === 'text') add(locale === 'fa' ? props.html : props.htmlEn || props.html)
       else if (widget.type === 'html') add(props.html)

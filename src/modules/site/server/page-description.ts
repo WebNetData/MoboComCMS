@@ -1,3 +1,4 @@
+import { linkedTemplates } from '@/modules/site/domain/builder-content'
 import { plainText } from '@/shared/text/plain'
 import { pageBlocksHtml } from '@/modules/editor/server/documents'
 import { getModuleStates } from '@/extensions/server/modules'
@@ -16,7 +17,7 @@ export async function pageDescription(page: PageContent, locale: 'fa' | 'en', te
   const body = plainText(blocks ?? (locale === 'fa' ? page.content : page.contentEn || page.content))
   let design = ''
   if (doc) {
-    const needsTemplates = doc.sections.some(section => section.columns.some(column => column.widgets.some(widget => widget.type === 'template')))
+    const needsTemplates = doc.sections.some(section => section.columns.some(column => column.widgets.some(widget => linkedTemplates(widget).length > 0)))
     const [modules, saved] = await Promise.all([getModuleStates(), needsTemplates ? listUserTemplates() : Promise.resolve([])])
     const templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(entry => [entry.id, entry.doc]))
     design = builderContentText(doc, locale, templates, modules)

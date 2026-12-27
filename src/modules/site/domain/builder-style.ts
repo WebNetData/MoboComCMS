@@ -58,6 +58,11 @@ export type AdvancedStyle = {
   /** Height in percent of the screen (10–100), for a block, column or section that fills the view. */
   minHeightVh?: number
   alignM?: typeof MOBILE_ALIGNS[number]
+  widthT?: number; widthM?: number
+  minHeightT?: number; minHeightM?: number
+  orderT?: number; orderM?: number
+  hiddenT?: boolean
+  gapT?: number; gapM?: number
   /** Extra class names for the theme's own CSS (letters, digits, dash, underscore). */
   classes?: string[]
   /** The element's own CSS. `selector` stands for this element; declarations alone apply to it directly. */
@@ -101,6 +106,11 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   set('loop', pick(raw.loop, LOOPS)); set('surface', pick(raw.surface, SURFACES)); set('textFx', pick(raw.textFx, TEXT_EFFECTS))
   const opacity = int(raw.opacity, 0, 100); if (opacity !== null && opacity < 100) out.opacity = opacity
   set('zIndex', int(raw.zIndex, -1, 100), 0); set('minHeight', size(raw.minHeight, 40, 1600)); set('minHeightVh', size(raw.minHeightVh, 10, 100)); set('maxWidth', size(raw.maxWidth, 120, 2400))
+  set('widthT', size(raw.widthT, 10, 100)); set('widthM', size(raw.widthM, 10, 100))
+  set('minHeightT', size(raw.minHeightT, 1, 1600)); set('minHeightM', size(raw.minHeightM, 1, 1600))
+  set('orderT', int(raw.orderT, -12, 12), 0); set('orderM', int(raw.orderM, -12, 12), 0)
+  set('gapT', int(raw.gapT, 0, 160)); set('gapM', int(raw.gapM, 0, 160))
+  if (raw.hiddenT === true) out.hiddenT = true
   set('alignM', pick(raw.alignM, MOBILE_ALIGNS))
   set('sticky', pick(raw.sticky, STICKY)); if (out.sticky) set('stickyOffset', int(raw.stickyOffset, 0, 300), 0)
   set('parallax', int(raw.parallax, -60, 60), 0); set('scrollFx', pick(raw.scrollFx, SCROLL_FX))
@@ -182,6 +192,13 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined): string 
   if (adv.fontWeight) text.push(`font-weight: ${adv.fontWeight};`)
   if (adv.lineHeight) text.push(`line-height: ${adv.lineHeight / 100};`)
   if (adv.letterSpacing) text.push(`letter-spacing: ${adv.letterSpacing / 10}px;`)
+  if (adv.hiddenT) tablet.push('display:none!important;')
+  if (adv.widthT) tablet.push(`max-inline-size:${adv.widthT}%;`)
+  if (adv.widthM) phone.push(`max-inline-size:${adv.widthM}%;`)
+  if (adv.orderT) tablet.push(`order:${adv.orderT};`)
+  if (adv.orderM) phone.push(`order:${adv.orderM};`)
+  if (adv.minHeightT) tablet.push(`min-height:${adv.minHeightT}px;`)
+  if (adv.minHeightM) phone.push(`min-height:${adv.minHeightM}px;`)
   if (adv.marginT) tablet.push(sides('margin', adv.marginT))
   if (adv.paddingT) tablet.push(sides('padding', adv.paddingT))
   if (adv.alignT) tablet.push(`text-align: ${adv.alignT};`)
@@ -195,6 +212,9 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined): string 
   if (text.length) out.push(`${sel}, ${sel} ${TEXT} { ${text.join(' ')} }`)
   if (tablet.length || tabletText.length) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${tablet.length ? `${sel} { ${tablet.join(' ')} } ` : ''}${tabletText.length ? `${sel}, ${sel} ${TEXT} { ${tabletText.join(' ')} }` : ''} }`)
   if (phone.length || phoneText.length) out.push(`@media (max-width: 767px) { ${phone.length ? `${sel} { ${phone.join(' ')} } ` : ''}${phoneText.length ? `${sel}, ${sel} ${TEXT} { ${phoneText.join(' ')} }` : ''} }`)
+  const gap = (value: number) => `${sel}.br-col, ${sel}.br-section > .br-container > .br-cols { gap:${value}px; }`
+  if (adv.gapT !== undefined) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${gap(adv.gapT)} }`)
+  if (adv.gapM !== undefined) out.push(`@media (max-width: 767px) { ${gap(adv.gapM)} }`)
   if (adv.surface) out.push(surfaceCss(sel, adv.surface))
   if (adv.textFx) out.push(textCss(sel, adv.textFx))
   if (adv.hover) {
@@ -255,3 +275,11 @@ function textCss(sel: string, effect: typeof TEXT_EFFECTS[number]): string {
 
 /** Whether anything is set (the inspector shows a dot on the tab). */
 export const hasAdvancedStyle = (adv: AdvancedStyle | undefined) => !!adv && Object.keys(adv).length > 0
+
+/** Device visibility belongs to the destination and is independent of pasted visual choices. */
+export function transferableStyle(source: AdvancedStyle, target?: AdvancedStyle) {
+  const result = { ...source }
+  if (target?.hiddenT) result.hiddenT = true
+  else delete result.hiddenT
+  return validateAdvancedStyle(result)
+}

@@ -1,0 +1,38 @@
+.bri-map,.bri-collection,.bri-switch,.bri-toc{margin:0;min-inline-size:0;overflow-wrap:anywhere}
+.bri-map,.bri-collection{container-type:inline-size}
+.bri-picture{position:relative}
+.bri-picture>img{display:block;width:100%;height:auto;border-radius:var(--radius,16px)}
+.bri-pin,.bri-close{display:grid;place-items:center;min-height:44px;min-width:44px;padding:0;border:1px solid var(--border);border-radius:50%;font:inherit;font-weight:700;color:var(--text);background:var(--bg);cursor:pointer}
+.bri-pin{position:absolute;transform:translate(-50%,-50%);box-shadow:0 0 0 5px color-mix(in srgb,var(--bg) 36%,transparent)}
+.bri-pin[aria-pressed=true],.bri-choice button[aria-pressed=true]{color:var(--bg);background:var(--text);border-color:var(--text)}
+.bri-detail,.bri-toc{padding:1rem 1.25rem;border-inline-start:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--bg));border-radius:12px}
+.bri-detail{margin-block-start:12px}.bri-detail p{margin-block:.4rem 0}.bri-detail a{text-decoration:underline;text-underline-offset:.2em}
+.bri-choice,.bri-caption,.bri-reader{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bri-choice{margin-block-end:18px}
+.bri-choice button,.bri-toc button{font:inherit;border:1px solid var(--border);background:var(--bg);color:var(--text);padding:8px 18px;min-block-size:44px;border-radius:100px;cursor:pointer}
+.bri-grid{display:grid;grid-template-columns:repeat(var(--bri-cols),minmax(0,1fr));gap:clamp(8px,2cqw,20px)}
+.bri-photo{position:relative;display:block;overflow:hidden;padding:0;cursor:zoom-in;border:none;background:var(--bg);border-radius:14px;aspect-ratio:4/3;font:inherit}
+.bri-grid[data-shape=square] .bri-photo{aspect-ratio:1}.bri-grid[data-shape=portrait] .bri-photo{aspect-ratio:3/4}
+.bri-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.bri-photo span{position:absolute;inset:auto 0 0;text-align:start;padding:2rem .85rem .75rem;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.86));font-weight:600;line-height:1.55}
+.bri-dialog{width:min(92vw,46rem);max-height:92dvh;max-width:100%;overscroll-behavior:contain;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:20px;box-shadow:0 12px 64px #0003;padding:16px;margin:auto}
+.bri-dialog::backdrop{background:#070c1bc2;backdrop-filter:blur(4px)}
+.bri-dialog[data-size=compact]{width:min(92vw,26rem)}.bri-dialog[data-size=wide]{width:min(92vw,72rem)}
+.bri-dialog:is([data-position=start],[data-position=end]){height:100dvh;max-height:100dvh;border-radius:0}
+.bri-dialog[data-position=start]{margin-inline-start:0}.bri-dialog[data-position=end]{margin-inline-end:0}
+.bri-dialog[data-position=bottom]{margin-block-end:0;border-end-end-radius:0;border-end-start-radius:0}
+.bri-close{margin-inline-start:auto;margin-block-end:10px;font-size:1.5rem;position:sticky;top:0;z-index:2}
+.bri-lightbox{width:min(96vw,72rem)}.bri-lightbox>img{width:100%;max-height:65dvh;object-fit:contain}
+.bri-caption{justify-content:space-between;margin-block-start:12px;overflow-wrap:anywhere}
+.bri-progress{display:block;border:0;width:100%;height:5px;accent-color:var(--accent);pointer-events:none}
+.bri-progress:not([data-edge=inline]){position:fixed;inset-inline:0;z-index:60}.bri-progress[data-edge=top]{top:0}.bri-progress[data-edge=bottom]{bottom:0}
+.bri-reader span{overflow-wrap:anywhere;user-select:all}.bri-toc ol{padding-inline-start:1.4rem;margin-block:.6rem 0}
+.bri-toc li[data-level=H3]{margin-inline-start:1rem}.bri-toc li[data-level=H4]{margin-inline-start:2rem}
+.bri-toc button{background:transparent;color:inherit;padding:5px;text-align:start;border:none;border-radius:6px}
+.bri-toc button:hover{text-decoration:underline}
+:is(.bri-map,.bri-collection,.bri-switch,.bri-dialog,.bri-toc) :is(a,button):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@container(max-width:620px){.bri-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:310px){.bri-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){.bri-photo img{transition:transform .28s ease}.bri-photo:hover img{transform:scale(1.045)}}
+.bri-choice :is(input,select){max-inline-size:100%;min-inline-size:0;flex:1 1 12rem}.bri-caption{margin-block:14px}.bri-caption button{min-block-size:44px}
+.bri-progress::-webkit-progress-bar{background:var(--bg-soft)}.bri-progress::-webkit-progress-value{background:var(--accent)}

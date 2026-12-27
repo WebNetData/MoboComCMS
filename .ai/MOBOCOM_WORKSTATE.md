@@ -1,3 +1,15 @@
+## Professional visual builder — 2026-12-28
+
+Active goal. Work in `.mobocom/perf-platform-1748`, branch `feat/studio-pro-1748`,
+base `5ea07dd8`. [Matrix](../docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)
+and [evidence](../docs/agent/handoffs/VISUAL_SITE_STUDIO.md). Existing mobocom-app
+retained source parity across 6246 tracked files except the Next tsconfig variant.
+Next runnable work is a reusable card template with bounded owner-driven
+pagination. Start with `git grep -n "postQueryOf" -- src/components/content/builder/BuilderRenderer.tsx`.
+Verify using `node var/pro-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+and authenticated `node var/pro-browser.cjs`. Independent work can extend layout
+composition without changing query owners. No production changes or owner merge.
+
 ## Visual studio defaults — 2026-12-28
 
 Owner review on `feat/visual-studio-defaults-1748` from `.mobocom/perf-platform-1748`

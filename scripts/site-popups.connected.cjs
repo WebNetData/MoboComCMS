@@ -44,6 +44,26 @@ async function main() {
   const sees = async (user, id, now = new Date()) => { one.forgetLivePopups(); return (await one.popupsFor(user, now)).some((popup) => popup.id === id) }
   const show = (user, id, now) => { one.forgetLivePopups(); return one.recordSeen(id, user, now) }
 
+  for (const trigger of [{ kind: 'scroll', percent: 35 }, { kind: 'exit' }, { kind: 'click', anchor: '#mc-popup-details' }]) {
+    const saved = await make({ pages: '/music', trigger })
+    assert.deepEqual((await two.popupsFor(null)).find(row => row.id === saved.id).trigger, trigger)
+    assert.equal((await two.popupsFor(null, new Date(), false)).some(row => row.id === saved.id), false)
+    const displayVersion = (await two.popupsFor(null)).find(row => row.id === saved.id).displayVersion
+    const display = { revision: saved.revision, path: '/music', trigger, displayVersion }
+    assert.equal((await two.popupsFor(null,new Date(),true,{path:'/games',fine:true})).some(row => row.id === saved.id),false)
+    assert.equal((await two.popupsFor(null,new Date(),true,{path:'/music',fine:false})).some(row => row.id === saved.id),trigger.kind !== 'exit')
+    const claim = change => two.recordSeen(saved.id, null, new Date(), { ...display, ...change })
+    assert.equal(await claim({ path: '/games' }), false)
+    assert.equal(await claim({ revision: saved.revision + 1 }), false)
+    assert.equal(await claim({ trigger: { kind: 'page' } }), false)
+    assert.equal(await claim({}), true)
+    await one.savePopup({id:saved.id,title:'تغییر هم‌زمان',trigger,pages:'/music',status:'ACTIVE'},null)
+    assert.equal(await claim({}), false, 'a stale face does not open or count')
+    await one.setPopupStatus(saved.id, 'PAUSED')
+    assert.equal(await claim({}), false)
+  }
+  await assert.rejects(() => make({ trigger: { kind: 'click', anchor: 'a[href]' } }))
+  await assert.rejects(() => make({ trigger: { kind: 'scroll', percent: 101 } }))
   // New faces use the same durable owner, projection and audience; old rows need no backfill.
   for (const design of ['campaign', 'ticket', 'membership']) {
     const saved = await make({ design, presentation: { badge: 'پیشنهاد آزمایشی', highlight: 'تا ۷۸٪', highlightLabel: 'تخفیف', code: 'TEST-ONLY', detail: 'شرایط نمونه' } })

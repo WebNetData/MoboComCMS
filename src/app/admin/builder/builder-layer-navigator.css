@@ -1,0 +1,28 @@
+.bld-layer-results {
+  display: grid;
+  gap: .25rem;
+  max-block-size: 15rem;
+  margin: 0 0 .75rem;
+  padding: .125rem;
+  overflow: auto;
+  list-style: none;
+}
+
+.bld-layer-result.btn {
+  display: grid;
+  justify-items: start;
+  gap: .125rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bld-layer-result > small {
+  color: var(--muted);
+}
+
+.bld-layer-result[aria-current="true"] {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}

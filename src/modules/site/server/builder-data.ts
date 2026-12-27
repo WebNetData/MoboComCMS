@@ -7,12 +7,14 @@ import { livePostWhere } from '@/modules/journal/domain/journal'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 
 /** Post query of a builder "posts" block. `categoryId` wins over `category` (slug). */
-export type PostQuery = { category: string; categoryId: number | null; limit: number; exclude: number | null }
-export type ProductQuery = { category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
+type FeedOptions = { sort?: string; skip?: number; featured?: boolean }
+export type PostQuery = FeedOptions & { category: string; categoryId: number | null; limit: number; exclude: number | null }
+export type ProductQuery = FeedOptions & { category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
 
-export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}`
-export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}`
+export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
+export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
 
+const clampSkip = (n = 0) => Math.min(24, Math.max(0, Math.round(n) || 0))
 const clampLimit = (n: number) => Math.min(12, Math.max(1, Math.round(n) || 3))
 
 export async function getBuilderPosts(q: PostQuery): Promise<LandingPost[]> {
@@ -24,7 +26,14 @@ export async function getBuilderPosts(q: PostQuery): Promise<LandingPost[]> {
     where = { ...where, ...categoryMembership(categoryDescendants(nodes, selected.id)) }
   }
   if (q.exclude) where = { ...where, id: { not: q.exclude } }
-  const posts = await db.post.findMany({ where, include: { category: true }, orderBy: { publishedAt: 'desc' }, take: clampLimit(q.limit) }).catch(() => [])
+  if (q.featured) where = { ...where, featured: true }
+  const posts = await db.post.findMany({
+    where, skip: clampSkip(q.skip), take: clampLimit(q.limit),
+    orderBy: q.sort === 'popular' ? [{ views: 'desc' }, { id: 'desc' }]
+      : q.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }]
+      : q.sort === 'oldest' ? [{ publishedAt: 'asc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true, category: { select: { name: true, nameEn: true } } },
+  }).catch(() => [])
   return posts.map((post) => ({
     id: post.id,
     slug: post.slug,
@@ -50,7 +59,13 @@ export async function getBuilderProducts(q: ProductQuery): Promise<LandingProduc
     where = { ...where, categoryId: { in: categoryDescendants(nodes, selected.id) } }
   }
   if (q.exclude) where = { ...where, id: { not: q.exclude } }
-  const products = await db.product.findMany({ where, include: { category: true }, orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }], take: clampLimit(q.limit) }).catch(() => [])
+  if (q.featured) where = { ...where, featured: true }
+  const products = await db.product.findMany({
+    where, skip: clampSkip(q.skip), take: clampLimit(q.limit),
+    orderBy: q.sort === 'title' ? [{ name: 'asc' }, { id: 'asc' }] : q.sort === 'newest' ? [{ id: 'desc' }]
+      : [{ featured: 'desc' }, { sortOrder: 'asc' }, { id: 'asc' }],
+    select: { id: true, slug: true, name: true, nameEn: true, price: true, currency: true, image: true, category: { select: { name: true, nameEn: true } } },
+  }).catch(() => [])
   return products.map((product) => ({
     id: product.id,
     slug: product.slug,

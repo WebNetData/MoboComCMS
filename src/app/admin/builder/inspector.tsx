@@ -9,6 +9,7 @@ import {
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import AiCodePanel from './AiCodePanel'
+import DisplayRules from './DisplayRules'
 import ComponentFields from './ComponentFields'
 
 type Field = {
@@ -25,6 +26,14 @@ type Field = {
 const limitOptions = [{ value: '2', en: '2 items', fa: '۲ مورد' }, { value: '3', en: '3 items', fa: '۳ مورد' }, { value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }]
 const feedLimits = [...limitOptions, { value: '8', en: '8 items', fa: '۸ مورد' }, { value: '9', en: '9 items', fa: '۹ مورد' }, { value: '12', en: '12 items', fa: '۱۲ مورد' }]
 
+const gridFields: Field[] = [
+  { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
+  { key: 'skip', en: 'Skip first', fa: 'رد کردن از ابتدا', kind: 'select', options: ['0','1','2','3','4','6','8','12','24'].map(value => ({ value, fa: value, en: value })) },
+  { key: 'pageSize', en: 'Cards per page', fa: 'تعداد در هر صفحه', kind: 'select', options: [{ value: '0', en: 'No paging', fa: 'بدون صفحه‌بندی' }, ...limitOptions] },
+  { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: [
+    { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' }, { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
+  ] },
+]
 const FIELDS: Partial<Record<WidgetType, Field[]>> = {
   'dynamic-value': [{ key: 'field', en: 'Current entry value', fa: 'دادهٔ همین محتوا', kind: 'select', options: DYNAMIC_FIELDS.map(value => ({value,en:value,fa:DYNAMIC_LABELS[value]})) }, {key:'as',en:'Text element',fa:'عنصر متن',kind:'select',options:['h1','h2','h3','p'].map(value=>({value,en:value,fa:value}))},{key:'fallback',en:'Fallback text',fa:'متن جایگزین در نبود داده',kind:'text'}],
   'dashboard-part': [{ key: 'part', en: 'Dashboard part', fa: 'بخش پیشخوان', kind: 'select', options: DASHBOARD_PARTS.map(value => ({value,en:value,fa:DASHBOARD_LABELS[value]})) }],
@@ -45,6 +54,39 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'items', en: 'Testimonials', fa: 'نظرها', kind: 'items' },
   ],
   counters: [{ key: 'items', en: 'Counters', fa: 'شمارنده‌ها', kind: 'items' }],
+  hotspots: [
+    { key: 'src', en: 'Main image', fa: 'تصویر اصلی', kind: 'image' },
+    { key: 'alt', en: 'Alternative text', fa: 'متن جایگزین', kind: 'text' },
+    { key: 'items', en: 'Points', fa: 'نقاط', kind: 'items' },
+  ],
+  'filter-gallery': [
+    { key: 'columns', en: 'Columns', fa: 'ستون‌ها', kind: 'select', options: ['2', '3', '4', '5'].map(value => ({ value, en: value, fa: value })) },
+    { key: 'shape', en: 'Frame', fa: 'قاب', kind: 'select', options: [{ value: 'landscape', en: 'Landscape', fa: 'افقی' }, { value: 'square', en: 'Square', fa: 'مربع' }, { value: 'portrait', en: 'Portrait', fa: 'عمودی' }] },
+    { key: 'items', en: 'Photos', fa: 'تصاویر', kind: 'items' },
+  ],
+  'content-switch': [
+    { key: 'templateId', en: 'First template', fa: 'قالب اول', kind: 'template' },
+    { key: 'label', en: 'First label', fa: 'نام اول', kind: 'text' },
+    { key: 'labelEn', en: 'First label (EN)', fa: 'نام اول (EN)', kind: 'text', ltr: true },
+    { key: 'otherId', en: 'Second template', fa: 'قالب دوم', kind: 'template' },
+    { key: 'other', en: 'Second label', fa: 'نام دوم', kind: 'text' },
+    { key: 'otherEn', en: 'Second label (EN)', fa: 'نام دوم (EN)', kind: 'text', ltr: true },
+  ],
+  panel: [
+    { key: 'templateId', en: 'Panel template', fa: 'قالب داخل پنل', kind: 'template' },
+    { key: 'label', en: 'Open button', fa: 'متن دکمه', kind: 'text' },
+    { key: 'labelEn', en: 'Open button (EN)', fa: 'متن دکمه (EN)', kind: 'text', ltr: true },
+    { key: 'position', en: 'Position', fa: 'محل نمایش', kind: 'select', options: [{ value: 'center', en: 'Dialog', fa: 'وسط صفحه' }, { value: 'start', en: 'Start', fa: 'ابتدای سطر' }, { value: 'end', en: 'End', fa: 'انتهای سطر' }, { value: 'bottom', en: 'Bottom sheet', fa: 'پایین صفحه' }] },
+    { key: 'size', en: 'Width', fa: 'عرض', kind: 'select', options: [{ value: 'compact', en: 'Compact', fa: 'کوچک' }, { value: 'medium', en: 'Medium', fa: 'متوسط' }, { value: 'wide', en: 'Wide', fa: 'عریض' }] },
+  ],
+  toc: [
+    { key: 'title', en: 'Title', fa: 'عنوان', kind: 'text' },
+    { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
+    { key: 'depth', en: 'Through level', fa: 'تا سطح تیتر', kind: 'select', options: ['2', '3', '4'].map(value => ({ value, en: 'H' + value, fa: 'H' + value })) },
+  ],
+  'reading-progress': [{ key: 'edge', en: 'Position', fa: 'جایگاه', kind: 'select', options: [{ value: 'top', en: 'Top', fa: 'بالا' }, { value: 'bottom', en: 'Bottom', fa: 'پایین' }, { value: 'inline', en: 'In place', fa: 'در محل بلوک' }] }],
+  'share-tools': [{ key: 'label', en: 'Button', fa: 'متن دکمه', kind: 'text' }, { key: 'labelEn', en: 'Button (EN)', fa: 'متن دکمه (EN)', kind: 'text', ltr: true }],
+  'back-top': [{ key: 'label', en: 'Button', fa: 'متن دکمه', kind: 'text' }, { key: 'labelEn', en: 'Button (EN)', fa: 'متن دکمه (EN)', kind: 'text', ltr: true }],
   gallery: [
     { key: 'columns', en: 'Columns', fa: 'ستون‌ها', kind: 'select', options: ['2', '3', '4', '5'].map((value) => ({ value, en: value, fa: value })) },
     { key: 'items', en: 'Pictures', fa: 'تصویرها', kind: 'items' },
@@ -228,12 +270,16 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'limit', en: 'Max plans', fa: 'حداکثر پلن', kind: 'select', options: limitOptions },
   ],
   posts: [
+    { key: 'sort', en: 'Order', fa: 'ترتیب', kind: 'select', options: [{ value: 'latest', en: 'Latest', fa: 'تازه‌ترین' }, { value: 'oldest', en: 'Oldest', fa: 'قدیمی‌ترین' }, { value: 'popular', en: 'Most viewed', fa: 'پربازدیدترین' }, { value: 'title', en: 'Title', fa: 'عنوان' }] },
+    ...gridFields,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'category', en: 'Category', fa: 'دسته‌بندی', kind: 'post-category', hint: ['“This section / post” follows the section or article the block is shown on.', '«همین بخش / همین پست» مطابق بخش یا مقاله‌ای که بلوک در آن نمایش داده می‌شود عمل می‌کند.'] },
     { key: 'limit', en: 'Max posts', fa: 'حداکثر مطلب', kind: 'select', options: feedLimits },
   ],
   products: [
+    { key: 'sort', en: 'Order', fa: 'ترتیب', kind: 'select', options: [{ value: 'default', en: 'Store order', fa: 'ترتیب فروشگاه' }, { value: 'newest', en: 'Newest', fa: 'جدیدترین' }, { value: 'title', en: 'Name', fa: 'نام محصول' }] },
+    ...gridFields,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'category', en: 'Category', fa: 'دسته‌بندی', kind: 'product-category' },
@@ -300,6 +346,23 @@ const ITEM_KEYS: Record<string, Field[]> = {
     { key: 'suffix', en: 'Suffix (+, %, k)', fa: 'پسوند (+، ٪، k)', kind: 'text' },
     { key: 'label', en: 'Label (FA)', fa: 'برچسب (فا)', kind: 'text' },
     { key: 'labelEn', en: 'Label (EN)', fa: 'برچسب (EN)', kind: 'text', ltr: true },
+  ],
+  hotspots: [
+    { key: 'x', en: 'From left (%)', fa: 'درصد از چپ', kind: 'text', ltr: true },
+    { key: 'y', en: 'From top (%)', fa: 'درصد از بالا', kind: 'text', ltr: true },
+    { key: 'title', en: 'Title', fa: 'عنوان', kind: 'text' },
+    { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
+    { key: 'text', en: 'Details', fa: 'توضیح', kind: 'area' },
+    { key: 'textEn', en: 'Details (EN)', fa: 'توضیح (EN)', kind: 'area', ltr: true },
+    { key: 'href', en: 'Link', fa: 'پیوند', kind: 'text', ltr: true },
+  ],
+  'filter-gallery': [
+    { key: 'src', en: 'Picture address', fa: 'نشانی تصویر', kind: 'text', ltr: true },
+    { key: 'alt', en: 'Alternative text', fa: 'متن جایگزین', kind: 'text' },
+    { key: 'title', en: 'Caption', fa: 'زیرنویس', kind: 'text' },
+    { key: 'titleEn', en: 'Caption (EN)', fa: 'زیرنویس (EN)', kind: 'text', ltr: true },
+    { key: 'group', en: 'Filter', fa: 'گروه فیلتر', kind: 'text' },
+    { key: 'groupEn', en: 'Filter (EN)', fa: 'گروه فیلتر (EN)', kind: 'text', ltr: true },
   ],
   gallery: [
     { key: 'src', en: 'Picture address', fa: 'نشانی تصویر', kind: 'text', ltr: true },
@@ -399,7 +462,7 @@ function Row({ label, children, ltr }: { label: string; children: React.ReactNod
   return <label className="bld-field"><span>{label}</span><div dir={ltr ? 'ltr' : undefined}>{children}</div></label>
 }
 
-function ItemsField({ value, onChange, widgetType, L }: { value: string; onChange: (next: string) => void; widgetType: WidgetType; L: L }) {
+function ItemsField({ value, onBusy, onChange, widgetType, L }: { onBusy: (busy: boolean) => void; value: string; onChange: (next: string) => void; widgetType: WidgetType; L: L }) {
   let items: Record<string, string>[] = []
   let broken = false
   try {
@@ -428,7 +491,9 @@ function ItemsField({ value, onChange, widgetType, L }: { value: string; onChang
           <button type="button" aria-label={L('Delete', 'حذف')} onClick={() => emit(items.filter((_, i) => i !== index))}>×</button>
         </div>
       </div>
-      {keys.map((key) => key.kind === 'area'
+      {keys.map((key) => key.key === 'src' && widgetType === 'filter-gallery'
+        ? <CoverField key={key.key} mode="section" onBusy={onBusy} role="gallery" title={item.title || 'gallery'} value={item.src || ''} onChange={(src) => emit(items.map((entry, i) => i === index ? { ...entry, src } : entry))} />
+        : key.kind === 'area'
         ? <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><textarea dir={key.ltr ? 'ltr' : undefined} rows={key.rows || 2} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)))} /></label>
         : <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><input className="input" dir={key.ltr ? 'ltr' : undefined} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)))} /></label>)}
     </div>)}
@@ -506,7 +571,7 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
-    if (field.kind === 'items') return <ItemsField key={field.key} value={value} widgetType={widget.type} L={L} onChange={(next) => onProp(field.key, next)} />
+    if (field.kind === 'items') return <ItemsField key={field.key} onBusy={onBusy} value={value} widgetType={widget.type} L={L} onChange={(next) => onProp(field.key, next)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
@@ -623,7 +688,8 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
             </div>
           </div>
         </div>
-        <AdvancedStyleFields key={section.id} section value={section.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, { sectionId: section.id }, adv), sel, !!history)} />
+        <DisplayRules key={'display-' + section.id} value={section.display} L={L} onChange={display => onChange(patchSection(doc, section.id, { display }), sel, true)} />
+      <AdvancedStyleFields key={section.id} section value={section.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, { sectionId: section.id }, adv), sel, !!history)} />
       </div>
       <div className="bld-actions">
         <button type="button" className="btn btn-ghost btn-sm" aria-label={L('Move up', 'انتقال به بالا')} disabled={doc.sections[0]?.id === section.id} onClick={() => onChange(nudgeSection(doc, section.id, -1), sel)}>↑</button>
@@ -660,6 +726,7 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
           {column.layout && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(patchColumn(doc, section.id, column.id, { layout: undefined }), sel, true)}>{L('Back to the default layout', 'بازگشت به چیدمان پیش‌فرض')}</button>}
         </>
       })()}
+      <DisplayRules key={'display-' + column.id} value={column.display} L={L} onChange={display => onChange(patchColumn(doc, section.id, column.id, { display }), sel, true)} />
       <AdvancedStyleFields key={column.id} section value={column.adv} L={L} onChange={(adv, history) => onChange(patchColumn(doc, section.id, column.id, { adv }), sel, !!history)} />
       <div className="bld-actions">
         <button type="button" className="btn btn-ghost btn-sm" disabled={section.columns.length <= 1} onClick={() => onChange(removeColumn(doc, section.id, column.id), { kind: 'section', sectionId: section.id })}>{L('Delete column', 'حذف ستون')}</button>
@@ -724,6 +791,7 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
           </div>
         </label>
       </details>
+      <DisplayRules key={'display-' + widget.id} value={widget.display} L={L} onChange={display => onChange(patchWidget(doc, ref, { display }), sel, true)} />
       <AdvancedStyleFields key={widget.id} value={widget.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, ref, adv), sel, !!history)} />
     </div>
     <div className="bld-actions">

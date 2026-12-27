@@ -5,7 +5,7 @@ import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { WIDGET_TYPES, cloneSections, emptyDoc, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
 import {
-  addSection as addSectionOp, addWidget, duplicateSection, duplicateWidget,
+  addSection as addSectionOp, addWidget,
   insertSectionAt, insertSectionNear, insertSections, locateWidget, moveSection, moveSectionTo, moveWidget,
   removeColumn, removeSection, removeWidget,
   type Sel,
@@ -22,6 +22,9 @@ import { workspaceInstruction } from '@/modules/ai/domain/workspace'
 import { useBuilderLivePreview } from './use-live-preview'
 import './studio.css'
 import { ensureTemplateForms } from './template-forms'
+import LayerTools from './LayerTools'
+import { layerShortcut, selectedLayer } from './productivity'
+import { useLayerTools } from './use-layer-tools'
 
 type Meta = { title: string; titleEn: string; path: string; status?: string }
 
@@ -36,10 +39,8 @@ const previewUrl = (pageId: string, version: number | string) => `/builder-previ
 
 const selKey = (sel: Sel | null | undefined) => (!sel ? '' : sel.kind === 'widget' ? `w:${sel.widgetId}` : sel.kind === 'column' ? `c:${sel.columnId}` : `s:${sel.sectionId}`)
 
-const isTyping = (target: EventTarget | null) => {
-  const el = target as HTMLElement | null
-  return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)
-}
+const isTyping = (target: EventTarget | null) => target instanceof HTMLElement
+  && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"], [role="combobox"], [role="spinbutton"]') !== null)
 
 function backTarget(pageId: string): { href: string; label: [string, string] } {
   if (pageId.startsWith('tpl-')) return { href: '/admin/theme-builder', label: ['Theme builder', 'سازندهٔ قالب'] }
@@ -171,6 +172,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     setDoc(next)
     if (newSel !== undefined) setSel(newSel)
   }, [])
+  const layerTools = useLayerTools({ docRef, selRef, onChange, notice: setMessage, L })
+  const runLayerCommand = layerTools.run
+  const layer = selectedLayer(doc, sel)
 
   const undo = useCallback(() => {
     const previous = past[past.length - 1]
@@ -181,7 +185,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     docRef.current = previous
     lastEdit.current = { key: '', at: 0 }
     setDoc(previous)
-    setSel(null)
+    setSel(current => selectedLayer(previous, current) ? current : null)
   }, [past])
 
   const redo = useCallback(() => {
@@ -193,7 +197,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     docRef.current = next
     lastEdit.current = { key: '', at: 0 }
     setDoc(next)
-    setSel(null)
+    setSel(current => selectedLayer(next, current) ? current : null)
   }, [future])
 
   const save = useCallback(async () => {
@@ -358,8 +362,25 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const redoRef = useRef(redo)
   useEffect(() => { saveRef.current = save; undoRef.current = undo; redoRef.current = redo }, [save, undo, redo])
 
+  const findLayer = useCallback(() => {
+    if (docRef.current?.mode !== 'builder') return
+    setPanels(current => ({ ...current, left: true }))
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.builder-panel [data-layer-search] input')?.focus())
+  }, [])
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || showTemplates || showKit) return
+      if (!isTyping(event.target)) {
+        const command = layerShortcut(event)
+        if (command && runLayerCommand(command)) { event.preventDefault(); return }
+        if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.isComposing
+          && !event.repeat && event.code === 'KeyF' && docRef.current?.mode === 'builder') {
+          event.preventDefault()
+          findLayer()
+          return
+        }
+      }
       if (!(event.ctrlKey || event.metaKey)) return
       const key = event.key.toLowerCase()
       if (key === 's') { event.preventDefault(); void save(); return }
@@ -370,7 +391,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [save, undo, redo])
+  }, [save, undo, redo, showTemplates, showKit, runLayerCommand, findLayer])
 
   useEffect(() => {
     const onBefore = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = '' } }
@@ -436,11 +457,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     setDrag(null)
   }
 
-  const duplicateSelection = () => {
-    if (!doc || !sel) return
-    if (sel.kind === 'widget') { const result = duplicateWidget(doc, { sectionId: sel.sectionId, columnId: sel.columnId, widgetId: sel.widgetId }); onChange(result.doc, result.sel) }
-    else if (sel.kind === 'section') { const result = duplicateSection(doc, sel.sectionId); onChange(result.doc, result.sel) }
-  }
+  const duplicateSelection = () => runLayerCommand('duplicate')
 
   const removeSelection = () => {
     if (!doc || !sel) return
@@ -505,6 +522,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           title={L('Toggle blocks panel', 'نمایش/مخفی‌کردن پنل بلوک‌ها')}
           onClick={() => setPanels((previous) => ({ ...previous, left: !previous.left }))}
         >{L('◦ Blocks', '◦ بلوک‌ها')}</button>
+        {doc.mode === 'builder' && <button type="button" className="btn btn-ghost btn-sm"
+          aria-keyshortcuts="Alt+Shift+F" title="Alt+Shift+F" onClick={findLayer}>
+          {L('Find a layer', 'یافتن لایه')}
+        </button>}
         <button
           type="button"
           className={`btn btn-ghost${panels.right ? '' : ' is-on'}`}
@@ -551,6 +572,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         {meta?.path && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? previewSrc : meta.path} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
         {meta?.status && /^\d+$/.test(pageId) && <Link className="btn btn-ghost" href={`/admin/pages?edit=${pageId}`}>{L('Publication & page settings', 'انتشار و تنظیمات صفحه')}</Link>}
         <Link className="btn btn-ghost" href={`/admin/history?type=${encodeURIComponent(`builder:${pageId}`)}&id=1`} title={L('Every saved version of this design; an earlier one can be put back', 'هر نسخهٔ ذخیره‌شدهٔ این طرح؛ می‌توانید نسخهٔ قبلی را برگردانید')}>{L('History', 'تاریخچه')}</Link>
+        {layer && sel && <LayerTools {...layerTools}
+          layer={sel.kind === 'section' ? L('Section', 'بخش') : sel.kind === 'column' ? L('Column', 'ستون') : L('Block', 'بلوک')}
+          L={L} canCopy={!!layer.advanced} canDuplicate={layer.canDuplicate !== false} visibility={layer.visibility} />}
 
       </div></details></div>
     </header>

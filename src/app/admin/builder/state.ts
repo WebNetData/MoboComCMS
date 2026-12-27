@@ -106,8 +106,23 @@ export function duplicateSection(doc: BuilderDoc, sectionId: string): { doc: Bui
   if (index < 0) return { doc, sel: { kind: 'section', sectionId } }
   const [copy] = cloneSections([doc.sections[index]])
   const sections = [...doc.sections]
-  sections.splice(index + 1, 0, copy)
+  sections.splice(index + 1, 0, { ...copy, anchor: '' })
   return { doc: { ...doc, sections }, sel: { kind: 'section', sectionId: copy.id } }
+}
+
+export function duplicateColumn(doc: BuilderDoc, sectionId: string, columnId: string): { doc: BuilderDoc; sel: Sel } {
+  const section = getSection(doc, sectionId)
+  const sel = { kind: 'column' as const, sectionId, columnId }
+  const index = section?.columns.findIndex((column) => column.id === columnId) ?? -1
+  if (!section || index < 0 || section.columns.length >= 4) return { doc, sel }
+
+  const source = section.columns[index]
+  const [copy] = cloneSections([{ ...section, columns: [source] }])[0].columns
+  const columns = [...section.columns]
+  const firstWidth = Math.max(5, Math.floor(source.width / 2))
+  const secondWidth = Math.max(5, source.width - firstWidth)
+  columns.splice(index, 1, { ...source, width: firstWidth }, { ...copy, width: secondWidth })
+  return { doc: patchSection(doc, sectionId, { columns }), sel: { ...sel, columnId: copy.id } }
 }
 
 export function removeSection(doc: BuilderDoc, sectionId: string): BuilderDoc {
@@ -230,6 +245,7 @@ export function insertSections(doc: BuilderDoc, sections: BuilderSection[]): { d
 export function patchAdvanced(doc: BuilderDoc, target: { sectionId: string; columnId?: string; widgetId?: string }, adv: BuilderWidget['adv']): BuilderDoc {
   const strip = <T extends { adv?: BuilderWidget['adv'] }>(element: T): T => { const { adv: _old, ...rest } = element; return (adv ? { ...rest, adv } : rest) as T }
   if (target.widgetId && target.columnId) return mapSections(doc, target.sectionId, (section) => mapColumns(section, target.columnId!, (column) => ({ ...column, widgets: column.widgets.map((widget) => (widget.id === target.widgetId ? strip(widget) : widget)) })))
+  if (target.columnId) return mapSections(doc, target.sectionId, (section) => mapColumns(section, target.columnId!, strip))
   return mapSections(doc, target.sectionId, (section) => strip(section))
 }
 

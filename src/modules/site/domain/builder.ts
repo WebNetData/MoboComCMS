@@ -1,3 +1,4 @@
+import { displayFields, type DisplayRule } from './builder-visibility'
 import { DASHBOARD_PARTS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import { validatePageBlocks, type PageBlock } from './page-blocks'
 import { validateAdvancedStyle, type AdvancedStyle } from './builder-style'
@@ -17,6 +18,7 @@ export const WIDGET_TYPES = [
   'accordion',
   'flip-box', 'animated-headline', 'before-after', 'timeline', 'team', 'logos', 'marquee', 'steps', 'comparison', 'video-box', 'alert', 'rating',
   'component',
+  'hotspots', 'filter-gallery', 'content-switch', 'panel', 'toc', 'share-tools', 'reading-progress', 'back-top',
 ] as const
 export type WidgetType = typeof WIDGET_TYPES[number]
 
@@ -46,14 +48,14 @@ export const VISIBILITY_RULES = ['none', 'mobile', 'desktop'] as const
 export const SECTION_WIDTHS = ['boxed', 'narrow', 'full'] as const
 export const COLUMN_ALIGNS = ['start', 'center', 'end', 'stretch'] as const
 /** `adv`: the advanced style (spacing, typography, background, border, shadow, hover, motion…); absent when nothing is set. */
-export type BuilderWidget = { id: string; type: WidgetType; props: Record<string, string>; style: WidgetStyle; adv?: AdvancedStyle }
+export type BuilderWidget = { id: string; type: WidgetType; props: Record<string, string>; style: WidgetStyle; adv?: AdvancedStyle; display?: DisplayRule }
 export const COLUMN_DIRS = ['column', 'row'] as const
 export const COLUMN_JUSTIFY = ['start', 'center', 'end', 'between'] as const
 export const COLUMN_GAPS = ['md', 'none', 'sm', 'lg', 'xl'] as const
 /** How a column lays out its blocks: one under another (the default) or side by side, with gap and alignment. */
 export type ColumnLayout = { dir: typeof COLUMN_DIRS[number]; gap: typeof COLUMN_GAPS[number]; justify: typeof COLUMN_JUSTIFY[number]; align: typeof COLUMN_ALIGNS[number]; wrap: boolean }
 /** `layout` and `adv` are absent while nothing is set, so older documents are unchanged. */
-export type BuilderColumn = { id: string; width: number; widgets: BuilderWidget[]; layout?: ColumnLayout; adv?: AdvancedStyle }
+export type BuilderColumn = { id: string; width: number; widgets: BuilderWidget[]; layout?: ColumnLayout; adv?: AdvancedStyle; display?: DisplayRule }
 export type BuilderSectionStyle = {
   bg: string
   bgImage: string
@@ -71,7 +73,7 @@ export type BuilderSectionStyle = {
   stackM?: 'stack' | 'keep'
   reverseM?: boolean
 }
-export type BuilderSection = { id: string; anchor: string; style: BuilderSectionStyle; columns: BuilderColumn[]; adv?: AdvancedStyle }
+export type BuilderSection = { id: string; anchor: string; style: BuilderSectionStyle; columns: BuilderColumn[]; adv?: AdvancedStyle; display?: DisplayRule }
 export type BuilderCode = { html: string; css: string; js: string; advanced: boolean }
 /** Per-page chrome: hide the shared site header/footer for a full-bleed page. */
 /** `postStyle`: on an article template, the magazine page style its header and reading column wear (`ps-…`, `psc-…`). */
@@ -123,6 +125,14 @@ export const WIDGET_LABELS: Record<WidgetType, { fa: string; en: string }> = {
   tabs: { fa: 'تب‌ها', en: 'Tabs' },
   testimonials: { fa: 'نظر مشتریان', en: 'Testimonials' },
   counters: { fa: 'شمارنده‌ها', en: 'Counters' },
+  hotspots: { fa: 'نقاط تعاملی تصویر', en: 'Image hotspots' },
+  'filter-gallery': { fa: 'گالری فیلترپذیر', en: 'Filterable gallery' },
+  'content-switch': { fa: 'تغییر بین دو قالب', en: 'Content switch' },
+  panel: { fa: 'پنجره و پنل کناری', en: 'Modal and off-canvas panel' },
+  toc: { fa: 'فهرست تیترها', en: 'Table of contents' },
+  'share-tools': { fa: 'اشتراک‌گذاری صفحه', en: 'Share buttons' },
+  'reading-progress': { fa: 'پیشرفت مطالعه', en: 'Reading progress' },
+  'back-top': { fa: 'بازگشت به بالا', en: 'Back to top' },
   gallery: { fa: 'گالری تصویر', en: 'Image gallery' },
   carousel: { fa: 'اسلایدر تصویر', en: 'Image carousel' },
   pricing: { fa: 'جدول قیمت', en: 'Pricing table' },
@@ -174,6 +184,13 @@ export const SOCIAL_NETWORKS = ['telegram', 'instagram', 'x', 'youtube', 'aparat
 type PropRule = { max?: number; json?: number; enum?: readonly string[]; url?: 'image' | 'link' | 'any' }
 const TEXT = (max: number): PropRule => ({ max })
 
+const FEED_CONTROLS = {
+  featured: { enum: ['all', 'only'] },
+  skip: { enum: ['0','1','2','3','4','6','8','12','24'] },
+  pageSize: { enum: ['0','2','3','4','6'] },
+  filter: { enum: ['none','category','search','both'] },
+}
+
 const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   'surface-content': {},
   'dashboard-part': { part: { enum: DASHBOARD_PARTS } },
@@ -189,6 +206,14 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   list: { items: { json: 12 }, title: TEXT(300), titleEn: TEXT(300) },
   faq: { items: { json: 24 }, title: TEXT(300), titleEn: TEXT(300) },
   html: { html: TEXT(60000), css: TEXT(40000), js: TEXT(30000), advanced: { enum: ['', '1'] } },
+  hotspots: { src: { url: 'image' }, alt: TEXT(180), items: { json: 24 } },
+  'filter-gallery': { items: { json: 48 }, columns: { enum: ['3', '2', '4', '5'] }, shape: { enum: ['landscape', 'square', 'portrait'] } },
+  'content-switch': { templateId: TEXT(80), otherId: TEXT(80), label: TEXT(90), labelEn: TEXT(90), other: TEXT(90), otherEn: TEXT(90) },
+  panel: { templateId: TEXT(80), label: TEXT(90), labelEn: TEXT(90), position: { enum: ['center', 'start', 'end', 'bottom'] }, size: { enum: ['medium', 'compact', 'wide'] } },
+  toc: { title: TEXT(120), titleEn: TEXT(120), depth: { enum: ['3', '2', '4'] } },
+  'share-tools': { label: TEXT(90), labelEn: TEXT(90) },
+  'reading-progress': { edge: { enum: ['top', 'bottom', 'inline'] } },
+  'back-top': { label: TEXT(90), labelEn: TEXT(90) },
   template: { templateId: { max: 80 } },
   component: { componentId: { max: 20 }, values: TEXT(20000) },
   hero: {
@@ -197,8 +222,8 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   },
   cta: { title: TEXT(400), titleEn: TEXT(400), text: TEXT(1600), textEn: TEXT(1600), label: TEXT(100), labelEn: TEXT(100), href: { url: 'link' } },
   plans: { title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['2', '3', '4', '6'] } },
-  posts: { title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 } },
-  products: { title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 }, kind: { enum: ['', 'VIRTUAL', 'PHYSICAL'] } },
+  posts: { ...FEED_CONTROLS, sort: { enum: ['latest','oldest','popular','title'] }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 } },
+  products: { ...FEED_CONTROLS, sort: { enum: ['default','newest','title'] }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 }, kind: { enum: ['', 'VIRTUAL', 'PHYSICAL'] } },
   network: { title: TEXT(300), titleEn: TEXT(300), text: TEXT(1200), textEn: TEXT(1200) },
   form: { title: TEXT(300), titleEn: TEXT(300), slug: { max: 80 } },
   nav: {},
@@ -328,6 +353,7 @@ export function createWidget(type: WidgetType): BuilderWidget {
     else if (rule.json !== undefined) props[key] = '[]'
     else props[key] = ''
   }
+  if (type === 'hotspots') props.items = JSON.stringify([{ x: '50', y: '50', title: 'نقطهٔ اول', titleEn: 'First point' }])
   if (type === 'list' && props.items === '[]') props.items = JSON.stringify([{ title: 'ویژگی اول', titleEn: 'First feature', text: 'توضیح کوتاه', textEn: 'Short description' }])
   if (type === 'stats' && props.items === '[]') props.items = JSON.stringify([{ value: '۹۹٪', label: 'رضایت مشتری', labelEn: 'Happy customers' }])
   if (type === 'icon-box') { props.title = 'عنوان ویژگی'; props.titleEn = 'Feature title'; props.text = 'یک توضیح کوتاه دربارهٔ این ویژگی.'; props.textEn = 'A short line about this feature.' }
@@ -463,6 +489,7 @@ export function validateBuilderDoc(input: unknown): BuilderDoc {
       const layout: ColumnLayout | null = lay ? { dir: enumOf(lay.dir, COLUMN_DIRS, 'column'), gap: enumOf(lay.gap, COLUMN_GAPS, 'md'), justify: enumOf(lay.justify, COLUMN_JUSTIFY, 'start'), align: enumOf(lay.align, COLUMN_ALIGNS, 'stretch'), wrap: lay.wrap === true } : null
       const colAdv = validateAdvancedStyle(col.adv)
       return {
+        ...displayFields(col.display),
         ...(layout ? { layout } : {}),
         ...(colAdv ? { adv: colAdv } : {}),
         id: takeId(col.id),
@@ -471,12 +498,13 @@ export function validateBuilderDoc(input: unknown): BuilderDoc {
           const w = (wRaw && typeof wRaw === 'object' ? wRaw : {}) as Record<string, unknown>
           const type = enumOf(w.type, WIDGET_TYPES, 'heading')
           const adv = validateAdvancedStyle(w.adv)
-          return { id: takeId(w.id), type, props: validateProps(type, w.props), style: validateWidgetStyle(w.style), ...(adv ? { adv } : {}) }
+          return { ...displayFields(w.display), id: takeId(w.id), type, props: validateProps(type, w.props), style: validateWidgetStyle(w.style), ...(adv ? { adv } : {}) }
         }),
       }
     })
     if (!columns.length) columns.push({ id: takeId(newId('c')), width: 100, widgets: [] })
     return {
+      ...displayFields(s.display),
       id: takeId(s.id),
       anchor: string(s.anchor, 64).replace(/[^a-zA-Z0-9-_]/g, ''),
       style: {

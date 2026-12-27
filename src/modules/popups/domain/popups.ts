@@ -1,3 +1,4 @@
+import type { PopupTrigger } from './triggers'
 // Announcement popups: what a popup says and looks like, who sees it, and how often. Pure, shared by the server and the browser.
 import { isSiteGroupKey } from '@/modules/account/domain/site-groups'
 import { popupPresentation, type PopupPresentation } from './campaigns'
@@ -70,8 +71,8 @@ export const popupDesignPath = (id: number, revision: number) => `/popup-design/
 /** The face of a popup, as the visitor's browser receives it. */
 export type PopupFace = Pick<PopupInput, 'title' | 'body' | 'kind' | 'design' | 'effect' | 'position' | 'image' | 'actionLabel' | 'actionUrl' | 'closeLabel' | 'mustConfirm'> & { presentation?: PopupPresentation }
 
-/** What the browser needs to place and repeat a popup. Audience is decided on the server and never sent. */
-export type ServedPopup = PopupFace & { id: number; revision: number; repeatHours: number; maxViews: number; delaySeconds: number; pages: string; audience: PopupAudience }
+/** What the browser needs to place and repeat a popup. Membership rules remain on the server. */
+export type ServedPopup = PopupFace & { id: number; revision: number; repeatHours: number; maxViews: number; delaySeconds: number; pages: string; audience: PopupAudience; trigger?: PopupTrigger; displayVersion?: string }
 
 export type PopupViewer = { signedIn: boolean; staff: boolean; sections: readonly string[]; groupIds: readonly string[] }
 export type PopupRule = { audience: string; groupIds: readonly string[]; sections: readonly string[] }

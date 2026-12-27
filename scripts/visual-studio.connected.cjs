@@ -23,7 +23,40 @@ const api=load('src/modules/site/server/http/admin/page-builder/route.ts'),theme
 const request=(path,method='GET',body,origin=true)=>new NextRequest('http://site.invalid'+path,{method,headers:{host:'site.invalid',cookie:'owned-fixture=1',...(origin?{origin:'http://site.invalid'}:{}),'content-type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{})})
 async function call(handler,method,path,body,origin=true){const response=await handler(request(path,method,body,origin));return{status:response.status,body:await response.json()}}
 function doc(text){const d=domain.emptyDoc(),s=domain.createSection(1),w=domain.createWidget('heading');w.props.text=text;s.columns[0].widgets.push(w);d.sections.push(s);return d}
+async function liveGrid() {
+  const cat = await db.postCategory.create({ data:{ name:stamp,slug:stamp } })
+  let group
+  try {
+    group = await db.productCategory.create({ data:{ name:stamp,slug:stamp } })
+    for (const [index, title] of ['B','A','Hidden','Draft','Ordinary'].entries()) {
+      const common = { slug:stamp+'-'+index, featured:index!==4, audienceGroups:index===2?'["scoped"]':'' }
+      await db.post.create({ data:{ ...common, title, views: 10+index, categoryId:cat.id, status:index===3?'DRAFT':'PUBLISHED', publishedAt:new Date(Date.now()-10000), content:stamp } })
+      await db.product.create({ data:{ ...common, name:title, categoryId:group.id, approval:'APPROVED', active:index!==3, price:1, priceMinor:100n, currency:'USD' } })
+    }
+    const grid = require('./connected-source-loader.cjs')({
+      '@/platform/database/prisma':{db}, '@/modules/settings/server':{getSettings:async()=>({storeEnabled:'true'})},
+    })('src/modules/site/server/builder-data.ts')
+    const query = {category:stamp,limit:12,featured:true,sort:'title'}
+    const posts = await grid.getBuilderPosts(query)
+    assert.deepEqual(posts.map(row=>row.title), ['A','B'])
+    assert.deepEqual((await grid.getBuilderPosts({...query,sort:'popular',skip:1})).map(row=>row.title),['B'])
+    assert.deepEqual((await grid.getBuilderPosts({...query,exclude:posts[0].id})).map(row=>row.title),['B'])
+    assert.deepEqual((await grid.getBuilderProducts(query)).map(row=>row.name),['A','B'])
+    assert.deepEqual((await grid.getBuilderProducts({...query,sort:'newest',skip:1})).map(row=>row.name),['B'])
+    assert.notEqual(grid.postQueryKey(query),grid.postQueryKey({...query,skip:1}))
+    assert.notEqual(grid.productQueryKey(query),grid.productQueryKey({...query,featured:false}))
+  } finally {
+    await db.post.deleteMany({where:{categoryId:cat.id}})
+    await db.postCategory.delete({where:{id:cat.id}})
+    if(group) {
+      await db.product.deleteMany({where:{categoryId:group.id}})
+      await db.productCategory.delete({where:{id:group.id}})
+    }
+  }
+}
+
 async function main(){
+  await liveGrid()
   const owner=await db.user.create({data:{email:stamp+'@invalid.test',name:'Owned designer',role:'ADMIN',passwordHash:'unused'}});ids.push(owner.id);viewer=owner
   const role=await db.role.create({data:{name:stamp,nameFa:'pages only',permissions:'dashboard.view,cms.pages'}})
   const editor=await db.user.create({data:{email:stamp+'-editor@invalid.test',role:'ADMIN',roleId:role.id,passwordHash:'unused'}});ids.push(editor.id)

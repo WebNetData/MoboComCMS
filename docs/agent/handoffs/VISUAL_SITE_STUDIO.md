@@ -1,5 +1,56 @@
 # Visual site studio — 2026-11-07
 
+## Interactive design and editor tools — 2026-12-28
+
+The [capability matrix](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)
+tracks the broader professional builder objective. This batch extends the same
+document, templates, kit, data owners and popup campaigns.
+
+- Open the editor's tools for layer search, selected-layer actions and five
+  named browser-session styles. Alt+Shift with F, C, V or D finds layers,
+  copies or pastes advanced style, or duplicates the selection.
+- Interactive design adds image points, a filterable photo collection with a
+  keyboard lightbox, switches between linked templates, modal/side/bottom
+  panels, heading navigation, reading progress, sharing and back-to-top.
+  Two full-page and three section starters use the new controls.
+- Conditions use device-local time converted to UTC, locale and explicit module
+  state. They run before collecting feed queries. Protected native slots survive
+  unavailable parents and keep unrelated siblings filtered. Publication lint
+  conservatively checks all scheduled content. Display rules are presentation.
+- Blog and store grids preserve public selection. Enable sorting, skip, featured
+  selection, pagination and category/search controls per block. In-browser
+  filtering and paging apply to the bounded list, up to 12 items.
+- Configure a popup under /admin/popups. Scroll accepts 5–95%, pointer exit
+  requires a fine pointer, and a click target is an exact local hash such as
+  #mc-popup-offer. Set that value as a button link. The existing JSON field
+  stores the trigger. Old clients receive only page-load messages. The current
+  client confirms the campaign face, revision, path and eligibility before
+  display. Ordinary edits do not reset guest frequency.
+
+Checks on the existing mobocom-app port 3000 and isolated PostgreSQL passed.
+The 46 focused builder tests cover styles, document round-trips, clipboard,
+visibility, linked content and templates. PostgreSQL suites visual-studio,
+builder-history, site-identity-homepages and site-popups cover public selection,
+stale edits, member frequency claims, roles, restore and direct popup writes.
+TypeScript, architecture and whitespace checks passed. React Doctor examined
+16 TSX files with zero errors and 38 warnings including complexity, effects,
+labels and keys. No production release or migration.
+
+Authenticated Chromium used temporary staff and a draft. It tested popup trigger
+settings without publishing, layer navigation, duplication and persistence.
+An authenticated document save populated the widget fixture. Preview exercised
+gallery filtering, lightbox Escape, hotspot selection, panel focus restoration,
+template switching, language exclusion, live search and pagination.
+Responsive heights were checked at 390, 767, 768, 820, 1024, 1025 and 1440.
+Scoped axe on the interaction controls and defaults panel passed at 390 and 1440.
+On the home route the popup list and claim responses were intercepted so no real
+campaign counts changed. Click, exit, scroll and automatic fallback after a
+denied stale candidate displayed and dismissed correctly.
+
+Rollback by pausing event-driven popups and restoring earlier designs using
+these widgets before reverting the code. Older editors cannot safely resave
+new widget types. No claims of add-on parity or comparative benchmarks.
+
 ## Destination defaults and quick styles — 2026-12-28
 
 Open `/admin/design-studio` → `/admin/homepage` (optional `?destination=music`).

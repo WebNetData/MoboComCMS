@@ -6,7 +6,9 @@ import PopupDialog, { PopupBody } from '@/components/site/popups/PopupDialog'
 import { EMPTY_PRESENTATION, POPUP_CAMPAIGNS, isCampaignDesign, type PopupPresentation, type CampaignDesign } from '@/modules/popups/domain/campaigns'
 import CampaignGallery from './CampaignGallery'
 import CustomDesignFields from './CustomDesignFields'
+import PopupTriggerFields from './PopupTriggerFields'
 import { DEFAULT_CUSTOM_STYLE, customPopupStyle } from '@/modules/popups/domain/custom'
+import { POPUP_CLICK_ANCHOR_PATTERN, type PopupTrigger } from '@/modules/popups/domain/triggers'
 import { POPUP_AUDIENCES, POPUP_DESIGNS, POPUP_EFFECTS, POPUP_KINDS, POPUP_POSITIONS, POPUP_REPEATS, POPUP_STATUS_LABEL, frequencyLabel } from '@/modules/popups/domain/popups'
 import { SITE_GROUP_FAMILIES, type SiteGroup } from '@/modules/account/domain/site-groups'
 import { ImageField } from '../ads/shared'
@@ -18,6 +20,7 @@ type Draft = {
   actionLabel: string; actionUrl: string; closeLabel: string; mustConfirm: boolean; status: string; startsAt: string; endsAt: string
   audience: string; groupIds: string[]; sections: string[]; repeatHours: number; maxViews: number; delaySeconds: number; pages: string; priority: number
   presentation?: PopupPresentation
+  trigger?: PopupTrigger
 }
 type Row = Draft & { id: number; startsAt: string | null; endsAt: string | null; guestViews: number; memberViews: number; people: number; clicks: number; timing: string }
 type Data = { popups: Row[]; groups: SiteGroup[]; sections: { id: string; label: string }[]; templates?: { id: string; name: string }[]; page: number; pages: number; total: number }
@@ -44,11 +47,18 @@ export default function PopupsPage() {
   const [busy, setBusy] = useState(false)
   const [replay, setReplay] = useState(0)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [triggerInvalid, setTriggerInvalid] = useState(false)
+  const startDraft = (value: Draft) => {
+    setNotice(null)
+    setTriggerInvalid(false)
+    setDraft(value)
+    setReplay(replay => replay + 1)
+  }
   const chooseCampaign = (id: CampaignDesign) => {
     const preset = POPUP_CAMPAIGNS.find(item => item.id === id)!
-    setNotice(null); setDraft({ ...EMPTY, title: preset.title, body: preset.body, kind: 'OFFER', design: preset.id, effect: preset.effect, actionLabel: preset.actionLabel, actionUrl: preset.actionUrl, closeLabel: 'فعلاً نه', presentation: { ...preset.presentation } }); setReplay(value => value + 1)
+    startDraft({ ...EMPTY, title: preset.title, body: preset.body, kind: 'OFFER', design: preset.id, effect: preset.effect, actionLabel: preset.actionLabel, actionUrl: preset.actionUrl, closeLabel: 'فعلاً نه', presentation: { ...preset.presentation } })
   }
-  const createCustom = () => { setNotice(null); setDraft({ ...EMPTY, design: 'custom', closeLabel: 'متوجه شدم', presentation: { ...EMPTY_PRESENTATION, custom: { ...DEFAULT_CUSTOM_STYLE } } }); setReplay(value => value + 1) }
+  const createCustom = () => startDraft({ ...EMPTY, design: 'custom', closeLabel: 'متوجه شدم', presentation: { ...EMPTY_PRESENTATION, custom: { ...DEFAULT_CUSTOM_STYLE } } })
   const duplicate = (row: Row) => { edit(row); setDraft(current => current ? { ...current, id: undefined, status: 'DRAFT', startsAt: '', endsAt: '' } : current); setNotice({ tone: 'ok', text: 'یک نسخهٔ قابل ویرایش آماده شد؛ تا زمان ذخیره و انتشار نمایش داده نمی‌شود.' }) }
 
   const audienceName = useMemo(() => (row: Row) => {
@@ -70,9 +80,22 @@ export default function PopupsPage() {
   }
   async function save(status?: string) {
     if (!draft) return
-    if (await run({ op: 'save', popup: { ...draft, status: status || draft.status } }, 'پاپ‌آپ ذخیره شد.')) setDraft(null)
+    const trigger = draft.trigger ?? { kind: 'page' }
+    if (trigger.kind === 'click' && !POPUP_CLICK_ANCHOR_PATTERN.test(trigger.anchor.trim())) {
+      setTriggerInvalid(true)
+      setNotice({ tone: 'error', text: 'برای نمایش پس از کلیک، نشانی معتبر دکمه یا لینک را در بخش زمان شروع نمایش وارد کنید.' })
+      return
+    }
+    if (trigger.kind === 'scroll' && (!Number.isInteger(trigger.percent) || trigger.percent < 5 || trigger.percent > 95)) {
+      setTriggerInvalid(true)
+      setNotice({ tone: 'error', text: 'درصد پیمایش باید یک عدد صحیح از ۵ تا ۹۵ باشد.' })
+      return
+    }
+    setTriggerInvalid(false)
+    const value = trigger.kind === 'click' ? { ...trigger, anchor: trigger.anchor.trim() } : trigger
+    if (await run({ op: 'save', popup: { ...draft, trigger: value, status: status || draft.status } }, 'پاپ‌آپ ذخیره شد.')) setDraft(null)
   }
-  const edit = (row: Row) => { setNotice(null); setDraft({ ...row, startsAt: row.startsAt || '', endsAt: row.endsAt || '' }); setReplay((value) => value + 1); window.scrollTo({ top: 0 }) }
+  const edit = (row: Row) => { startDraft({ ...row, startsAt: row.startsAt || '', endsAt: row.endsAt || '' }); window.scrollTo({ top: 0 }) }
   const remove = (row: Row) => { if (window.confirm(`پاپ‌آپ «${row.title}» حذف شود؟ آمار آن هم پاک می‌شود.`)) void run({ op: 'delete', id: row.id }, 'پاپ‌آپ حذف شد.') }
   const restart = (row: Row) => { if (window.confirm(`«${row.title}» دوباره به همه نشان داده شود؟ شمارش نمایش از صفر شروع می‌شود.`)) void run({ op: 'restart', id: row.id }, 'شمارش از نو شروع شد.') }
 
@@ -82,7 +105,7 @@ export default function PopupsPage() {
   return <div className="sa pm" dir="rtl">
     <header className="sa-head">
       <div><h1>پاپ‌آپ اطلاعیه</h1><p className="sa-hint">اطلاعیه، خبر یا هشدار مهم را برای گروهی که می‌خواهید و با تعداد نمایش دلخواه نشان دهید.</p></div>
-      {!draft && <div className="sa-head-actions"><button type="button" className="btn btn-primary" onClick={createCustom}>طراحی دلخواه</button><button type="button" className="btn btn-ghost" onClick={() => { setNotice(null); setDraft({ ...EMPTY }); setReplay((value) => value + 1) }}>پاپ‌آپ تازه</button></div>}
+      {!draft && <div className="sa-head-actions"><button type="button" className="btn btn-primary" onClick={createCustom}>طراحی دلخواه</button><button type="button" className="btn btn-ghost" onClick={() => startDraft({ ...EMPTY })}>پاپ‌آپ تازه</button></div>}
     </header>
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
@@ -139,9 +162,11 @@ export default function PopupsPage() {
           <div className="pm-row">
             {custom && <label className="sa-field"><span>هر چند ساعت</span><input className="input" type="number" dir="ltr" min={1} max={8760} value={draft.repeatHours} onChange={(event) => set('repeatHours', Number(event.target.value) || 1)} /></label>}
             {showing && <label className="sa-field"><span>حداکثر تعداد نمایش به هر کاربر (۰ یعنی بدون سقف)</span><input className="input" type="number" dir="ltr" min={0} value={draft.maxViews} onChange={(event) => set('maxViews', Number(event.target.value) || 0)} /></label>}
-            <label className="sa-field"><span>تأخیر پس از باز شدن صفحه (ثانیه)</span><input className="input" type="number" dir="ltr" min={0} max={120} value={draft.delaySeconds} onChange={(event) => set('delaySeconds', Number(event.target.value) || 0)} /></label>
             <label className="sa-field"><span>اولویت (عدد بزرگ‌تر زودتر نمایش داده می‌شود)</span><input className="input" type="number" dir="ltr" min={0} max={1000} value={draft.priority} onChange={(event) => set('priority', Number(event.target.value) || 0)} /></label>
           </div>
+          <PopupTriggerFields trigger={draft.trigger} delay={draft.delaySeconds} invalid={triggerInvalid}
+            onTrigger={(trigger) => { setTriggerInvalid(false); set('trigger', trigger) }}
+            onDelay={(delay) => set('delaySeconds', delay)} />
           <div className="pm-row">
             <label className="sa-field"><span>شروع (اختیاری)</span><JalaliDateInput withTime className="input" value={draft.startsAt} onChange={(startsAt) => set('startsAt', startsAt)} /></label>
             <label className="sa-field"><span>پایان (اختیاری)</span><JalaliDateInput withTime className="input" value={draft.endsAt} onChange={(endsAt) => set('endsAt', endsAt)} /></label>

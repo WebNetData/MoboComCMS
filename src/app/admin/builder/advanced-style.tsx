@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
+import ResponsiveLayout from './ResponsiveLayout'
 import LookRecipes from './LookRecipes'
-import { BORDER_STYLES, FONT_WEIGHTS, HOVERS, LOOPS, MOBILE_ALIGNS, MOTIONS, POINTERS, SCROLL_FX, SHADOWS, STICKY, SURFACES, TEXT_EFFECTS, validateAdvancedStyle, type AdvancedStyle, type Box } from '@/modules/site/domain/builder-style'
+import { BORDER_STYLES, FONT_WEIGHTS, HOVERS, LOOPS, MOBILE_ALIGNS, MOTIONS, POINTERS, SCROLL_FX, SHADOWS, STICKY, SURFACES, TEXT_EFFECTS, transferableStyle, validateAdvancedStyle, type AdvancedStyle, type Box } from '@/modules/site/domain/builder-style'
 
 // The "Advanced" part of the inspector, for a block or a section: spacing per side (with phone values),
 // typography, background and gradient, border and corners, shadow and opacity, hover and entrance motion,
@@ -66,7 +67,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
   const [note, setNote] = useState('')
   // A style copied here can be pasted on any block or section, on this device (it is a convenience, not stored).
   const copyStyle = () => { try { window.localStorage.setItem('mc-builder-style', JSON.stringify(adv)); setNote(L('Style copied', 'استایل کپی شد')) } catch { setNote(L('Could not copy here', 'کپی در این مرورگر ممکن نشد')) } }
-  const pasteStyle = () => { try { const copied = validateAdvancedStyle(JSON.parse(window.localStorage.getItem('mc-builder-style') || 'null')); if (!copied) { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')); return } onChange(copied, true); setNote(L('Style pasted', 'استایل چسبانده شد')) } catch { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')) } }
+  const pasteStyle = () => { try { const source = validateAdvancedStyle(JSON.parse(window.localStorage.getItem('mc-builder-style') || 'null')); const copied = source && transferableStyle(source, value); if (!copied) { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')); return } onChange(copied, true); setNote(L('Style pasted', 'استایل چسبانده شد')) } catch { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')) } }
   const patch = (change: Partial<AdvancedStyle>, history = false) => onChange(validateAdvancedStyle({ ...adv, ...change }), history)
   const number = (key: keyof AdvancedStyle, raw: string) => patch({ [key]: raw === '' ? undefined : Number(raw) } as Partial<AdvancedStyle>)
   const choice = <T extends string>(key: keyof AdvancedStyle, label: string, list: readonly T[], names: Record<T, string>) => <label className="bld-field"><span>{label}</span>
@@ -108,6 +109,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       : phone
       ? <label className="bld-field"><span>{L('Font size on phones', 'اندازهٔ قلم در موبایل')} · {adv.fontSizeM ? `${adv.fontSizeM}px` : L('same', 'همان دسکتاپ')}</span><input type="range" min={0} max={96} step={1} value={adv.fontSizeM || 0} onChange={(event) => number('fontSizeM', event.target.value === '0' ? '' : event.target.value)} /></label>
       : <label className="bld-field"><span>{L('Font size', 'اندازهٔ قلم')} · {adv.fontSize ? `${adv.fontSize}px` : L('theme', 'قالب')}</span><input type="range" min={0} max={120} step={1} value={adv.fontSize || 0} onChange={(event) => number('fontSize', event.target.value === '0' ? '' : event.target.value)} /></label>}
+    {(phone || tablet) && <ResponsiveLayout adv={adv} tablet={tablet} container={section} patch={patch} L={L} />}
     {tablet
       ? choice('alignT', L('Alignment on tablets', 'چیدمان در تبلت'), MOBILE_ALIGNS, { start: L('Start', 'ابتدا'), center: L('Centre', 'وسط'), end: L('End', 'انتها') })
       : phone
