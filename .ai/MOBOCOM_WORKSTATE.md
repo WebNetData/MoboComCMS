@@ -1,3 +1,11 @@
+## PR 666 ready for owner review — 2026-12-27
+
+In `.mobocom/free-only-translations` run `gh pr view 666 --json state,url,baseRefName,headRefOid,isDraft` on `feat/localization-review-coverage`. Independent check `node --test scripts/localization-coverage.test.cjs scripts/store-delivery-masking.test.cjs`. Owner merges. The 14 destination checks remain open. No pending implementation candidate.
+
+The owner resumed Docker work after the previous stop. The original app and PostgreSQL containers were identified. Local readiness returned 200 and all six backed-up file changes matched. These checks do not establish full disk integrity or a backup of the database.
+
+Code `a3835f7a` with tracked regression tests produced candidate `504c6fd420d9`. All 6,241 build inputs matched. The isolated production build and TypeScript passed including 1,085 trace manifests in `var/resume-666-build.log`. All 343 migrations and six suites passed in the temporary PostgreSQL fixture. See `var/mobocom-finish-170a5a26c6e2-pg.log`. The suffix identifies the reused container. The final authenticated run in `var/mobocom-finish-170a5a26c6e2-admin.json` records 225 rows, 24 Store rows and none waiting. See [the review evidence](../docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md).
+
 ## Remaining localization and SEO — 2026-12-27
 
 Owner review on `feat/remaining-localization-seo` from `155bfe2b`. In `.mobocom/free-only-translations` run `gh pr view feat/remaining-localization-seo --json state,url,baseRefName,headRefOid`. Independent check `node scripts/extension-dictionary-usage.cjs --check`. The next application check requires an authenticated reviewer. Keep the 14 field checks open for their owners. See [the evidence and rollback record](../docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md).

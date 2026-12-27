@@ -1,6 +1,21 @@
 # Localization and scheduled SEO follow-up
 
-This work continues the internal 1.7.47 acceptance items on `feat/remaining-localization-seo`, based on `155bfe2b`. The historical release score stays unchanged.
+PR #665 merged as `40d577e4`. Work continues on `feat/localization-review-coverage`. The historical release score stays unchanged.
+
+## Follow-up verification
+
+- The inventory now resolves dictionary reads through casts, literal choices and local constants. The status badge and Finance expense list use bounded catalog namespaces. They account for 17 status labels (one previously counted) and six expense categories. A total of 22 distinct missing entries were added in the existing Core interface and admin groups. This measures available labels in the source, not their frequency on a live site. Unrecognized computed expressions remain outside the count.
+- A delivery card now masks secret answers alongside the card. Plain rows and card controls do not carry a reveal action across a replacement value. The drawing code gets the mask while the value is hidden. Copying or downloading the entire text still intentionally includes the delivered values for the buyer. This is display privacy. Order authorization remains server-owned.
+- Conversation polling pauses during a reply. The automation editor now rejects a missing JSON result, releases busy state in a finalizer and guards numeric wait input.
+- The new server-render regression checks the entire initial HTML for four delivery placements and plain rows. Before the drawing fix, three card cases embedded the synthetic secret in a data attribute. All four passed after the fix. Edge verified revealing, replacing and masking rows and side answers, scratching a code, receiving a replacement strip, and changing the export value when the code is shown or hidden. The same fixture exercised the report at 390 px in Arabic and 1280 px in English.
+- The isolated PostgreSQL fixture applied all migrations and passed six suites covering notification translation counts, automation recovery, specialist delivery and operations, pauses and escalations. No customer database was used.
+
+- The 63 focused localization, automation and SEO checks plus four delivery markup checks passed. The generated inventory still has 141 groups. Architecture checks passed. A simulated post that stayed pending beyond the 12-second polling interval preserved its confirmation and cleared the composer in both browser sizes.
+- React Doctor 0.9.17 offline found no errors. The review against the merged base reports 11 warnings on five changed React files. Against the pre-665 base it reports 66 warnings across 24 files. Both runs mark the baseline degraded. Five prior warnings disappeared. The broader run includes a previously untracked notification helper. Warnings include component complexity and index keys. The URL cleanup and the conversation finalizer were retained. No rules were disabled.
+- Local review used the same development app with a separate six-file backup under `var/finish-local-4e5220ae6a75/before`. All six matched the merged base before synchronization and the selected files after restart. Readiness returned 200 after startup compilation. Revert this follow-up by reverting its commit. For the local overlay compare against its saved manifest before restoring the six originals. No schema or persisted format changed.
+
+- After Docker recovery, the complete production build on `a3835f7a` included the final scratch-strip correction. All 6,241 build inputs matched. TypeScript and runtime storage checks passed across 1,085 manifests and 643,123 entries. All 343 migrations and the six PostgreSQL suites passed on the disposable database. Readiness on the separate development app returned HTTP 200.
+- Edge signed in to the isolated production build using synthetic accounts. The role-bound admin received the expected 403 for owner-only catalog coverage. With full access, the all-module scan completed with 225 rows and none waiting. The Store filter returned 24 rows. The fixture offered 12 languages. English and Arabic selection worked. The report had zero horizontal overflow and zero axe violations in both light and dark themes at 390 and 1,440 px. The automation rule editor opened and the CRM engagement page rendered. No rules or campaigns were saved.
 
 ## Translation owners
 
@@ -15,7 +30,7 @@ The sitemap, content registry and module readers supply eligible public routes t
 
 For each sampled translated page and post the worker reads at most one registered former URL. It advances the alias index on each complete pass through the family. It requires a direct 308 to the current public URL and checks the target HTML independently. The probe never follows a response location. Existing reports without rotation state start at the first alias.
 
-## Local evidence and limits
+## PR #665 local evidence and limits
 
 - Scoped Next.js production build with an isolated PostgreSQL fixture, archive `3acae835b4f65e1e06be13a1050d18f81bda217a16ca3b426c34370274f8922a`. Later worker-only validation reused the public build. The runtime evidence stays under the ignored `var/seo-review/restart-review` directory.
 - `candidate-SeoReplay4/seo-production-matrix.log` records 17 translated families in 25 locales, 425 HTTP 200 responses, 39 native documents, 50 former page and article addresses, 50 translated documents under conflicting guest language preferences and two native controls. All 26 reports were saved. The same-day repeat was suppressed. This is a sample matrix, not an exhaustive crawl of every production URL.

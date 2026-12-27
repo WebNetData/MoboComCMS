@@ -15,7 +15,8 @@ type Data = { rules: Saved[]; runs: Run[]; recovery?: Recovery; triggers: Trigge
 type Preview = { kind: string; found: number; sample: { subject: string; facts: Record<string, unknown> }[]; note: string }
 
 const fa = (n: number) => n.toLocaleString('fa-IR')
-const when = (iso: string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' }).format(new Date(iso))
+const dateFormat = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' })
+const when = (iso: string) => dateFormat.format(new Date(iso))
 const STATUS: Record<string, string> = { DONE: 'انجام شد', PARTIAL: 'نیمه‌کاره', FAILED: 'ناموفق' }
 const blank = (trigger: string): Rule => ({ name: '', description: '', enabled: false, trigger, wait: 0, conditions: [], logic: 'all', actions: [], cooldownHours: 0 })
 
@@ -23,7 +24,7 @@ async function call<T>(method: 'GET' | 'POST', body?: unknown, query = ''): Prom
   const response = await fetch(`/api/admin/automation${query}`, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
   const data = await response?.json().catch(() => null)
   if (!response) return { ok: false, error: 'ارتباط با سرور برقرار نشد' }
-  return response.ok ? { ok: true, data: data as T } : { ok: false, error: String(data?.error || 'انجام نشد') }
+  return response.ok && data != null ? { ok: true, data: data as T } : { ok: false, error: String(data?.error || 'انجام نشد') }
 }
 
 /**
@@ -61,16 +62,14 @@ export default function AutomationAdmin() {
   async function save() {
     if (!draft) return
     setBusy(true)
-    const result = await call<Saved>('POST', draft)
-    setBusy(false)
+    const result = await call<Saved>('POST', draft).finally(() => setBusy(false))
     if (!result.ok) { setNotice({ tone: 'error', text: result.error }); return }
     setNotice({ tone: 'ok', text: !draft.enabled ? 'قانون در حالت خاموش ذخیره شد.' : draft.id ? 'قانون به‌روز شد.' : 'قانون فعال شد.' }); setDraft(null); setPreview(null); void load()
   }
   async function tryIt() {
     if (!draft) return
     setBusy(true)
-    const result = await call<Preview>('POST', { op: 'preview', rule: draft })
-    setBusy(false)
+    const result = await call<Preview>('POST', { op: 'preview', rule: draft }).finally(() => setBusy(false))
     if (result.ok) setPreview(result.data); else setNotice({ tone: 'error', text: result.error })
   }
   async function op(name: 'toggle' | 'delete', id: number) {
@@ -111,7 +110,7 @@ export default function AutomationAdmin() {
         <h3>وقتی…</h3>
         <select className="input" value={draft.trigger} onChange={(e) => pickTrigger(e.target.value)} aria-label="رویداد">{groups.map((group) => <optgroup key={group} label={group}>{data.triggers.filter((item) => item.group === group).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>)}</select>
         {trigger && <p className="sa-hint">{trigger.description}</p>}
-        {trigger?.wait && <label className="sa-field am-wait"><span>{trigger.wait.label}</span><input className="input" type="number" dir="ltr" min={trigger.wait.min} max={trigger.wait.max} value={draft.wait} onChange={(e) => set({ wait: Number(e.target.value) })} /></label>}
+        {trigger?.wait && <label className="sa-field am-wait"><span>{trigger.wait.label}</span><input className="input" type="number" dir="ltr" min={trigger.wait.min} max={trigger.wait.max} value={draft.wait} onChange={(e) => { const wait = e.currentTarget.valueAsNumber; if (Number.isFinite(wait)) set({ wait }) }} /></label>}
       </div></div>
 
       <div className="am-step"><span className="am-step-no">۲</span><div>

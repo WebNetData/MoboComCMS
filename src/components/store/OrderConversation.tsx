@@ -59,9 +59,9 @@ export default function OrderConversation({ orderId, resultOnly = false, present
     return () => controller.abort()
   }, [load, revision])
   useEffect(() => {
-    const timer = window.setInterval(() => { if (!document.hidden) void load().catch(() => undefined) }, 12_000)
+    const timer = window.setInterval(() => { if (!busy && !document.hidden) void load().catch(() => undefined) }, 12_000)
     return () => window.clearInterval(timer)
-  }, [load])
+  }, [load, busy])
 
   useMessageViews(conversationRoot, resultOnly ? null : `${endpoint}/seen`, data?.ticket?.messages.filter(message => message.staff && !message.receipt?.viewedAt).map(message => message.id) || [])
 
