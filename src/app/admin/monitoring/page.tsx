@@ -3,6 +3,7 @@ import { keyedItems } from '@/shared/keyed-items'
 
 import Hotspots from './Hotspots'
 import RequestTiming from './RequestTiming'
+import { clock, fullDate } from './clock'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Notice, fa } from '../store/shared'
@@ -43,9 +44,6 @@ type Overview = {
 
 const GB = (bytes: number) => `${(bytes / 1024 ** 3).toLocaleString('fa-IR', { maximumFractionDigits: 1 })} گیگ`
 const MB = (bytes: number) => `${Math.round(bytes / 1024 ** 2).toLocaleString('fa-IR')} مگ`
-const clockFormat = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })
-const fullDate = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'medium' })
-const clock = (value: string) => clockFormat.format(new Date(value))
 const uptime = (s: number) => (s > 86400 ? `${fa(Math.floor(s / 86400))} روز` : s > 3600 ? `${fa(Math.floor(s / 3600))} ساعت` : `${fa(Math.floor(s / 60))} دقیقه`)
 const VITAL: Record<string, [string, string]> = { LCP: ['بزرگ‌ترین محتوا (LCP)', 'زمان نمایش بخش اصلی صفحه'], INP: ['پاسخ به کلیک (INP)', 'تأخیر واکنش به کلیک و لمس'], CLS: ['پرش صفحه (CLS)', 'جابه‌جایی ناگهانی اجزا'], FCP: ['اولین نمایش (FCP)', 'اولین محتوای دیده‌شده'], TTFB: ['پاسخ سرور (TTFB)', 'زمان رسیدن اولین بایت'] }
 const RATING: Record<string, [string, string]> = { good: ['خوب', 'is-ok'], needs: ['نیاز به بهبود', 'is-warn'], poor: ['ضعیف', 'is-bad'] }
@@ -294,7 +292,7 @@ function CdnHealth({ data, busy, act }: { data: Overview; busy: string; act: (bo
 function CacheHealth({ data }: { data: Overview }) {
   return (
         <li className={data.cache.backend === 'redis' ? 'is-ok' : data.cache.degraded ? 'is-bad' : 'is-warn'}><b>کش و محدودیت مشترک (Redis):</b> {data.cache.backend === 'redis' ? 'فعال'
-          : data.cache.degraded ? <>تنظیم شده ولی در دسترس نیست{data.cache.degradedSince ? <> از <bdi dir="ltr">{fullDate.format(new Date(data.cache.degradedSince))}</bdi></> : null}؛ سایت روی حافظهٔ داخلی همین نسخه کار می‌کند و خودکار دوباره وصل می‌شود ({fa(data.cache.reconnectAttempts || 0)} تلاش). تا آن زمان محدودیت‌های ورود فقط در همین نسخه شمرده می‌شوند و ورود با گوگلی که به نسخهٔ دیگری برگردد رد می‌شود.{data.cache.lastError ? <> آخرین خطا: <bdi dir="ltr">{data.cache.lastError}</bdi></> : null}</>
+          : data.cache.degraded ? <>تنظیم شده ولی در دسترس نیست{data.cache.degradedSince ? <> از <bdi dir="ltr">{clock(data.cache.degradedSince, fullDate)}</bdi></> : null}؛ سایت روی حافظهٔ داخلی همین نسخه کار می‌کند و خودکار دوباره وصل می‌شود ({fa(data.cache.reconnectAttempts || 0)} تلاش). تا آن زمان محدودیت‌های ورود فقط در همین نسخه شمرده می‌شوند و ورود با گوگلی که به نسخهٔ دیگری برگردد رد می‌شود.{data.cache.lastError ? <> آخرین خطا: <bdi dir="ltr">{data.cache.lastError}</bdi></> : null}</>
           : 'غیرفعال — برای اجرای چند نسخهٔ برنامه، REDIS_URL را در .env تنظیم کنید.'}</li>
   )
 }
