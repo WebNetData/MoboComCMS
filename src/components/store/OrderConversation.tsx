@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { expertServiceCopy, type ServiceLocale } from '@/modules/store/domain/expert-service-copy'
 import { inputAmendmentCopy } from '@/modules/store/domain/input-amendment-copy'
@@ -22,12 +22,55 @@ type Message = { id: number; staff: boolean; text: string; createdAt?: string; a
 type ConversationTicket = Ticket & { messages: Message[] }
 type Snapshot = { ticket: ConversationTicket | null; delivery: OrderConversationDelivery | null; assigneeName: string | null; status: string }
 
-export default function OrderConversation({ orderId, resultOnly = false, presentation, locale = 'fa' }: { orderId: number; locale?: ServiceLocale; resultOnly?: boolean; presentation?: { notices?: DeliveryNotice[]; card?: DeliveryCardData | null; note?: string } }) {
+type ConversationProps = { orderId: number; locale?: ServiceLocale; resultOnly?: boolean; presentation?: { notices?: DeliveryNotice[]; card?: DeliveryCardData | null; note?: string } }
+
+export default function OrderConversation(props: ConversationProps) {
+  // Changing orders discards the old draft, attachments and delivery before the next paint.
+  return <OrderThread key={props.orderId} {...props} />
+}
+
+function OrderThread({ orderId, resultOnly = false, presentation, locale = 'fa' }: ConversationProps) {
   const copy = expertServiceCopy(locale)
   const deliveryCopy = orderLineDeliveryCopy(locale)
   const common = inputAmendmentCopy(locale)
   const language = languageTag(locale)
   const localized = { lang: language, dir: directionOfLanguage(locale) }
+  const conversation = useConversation(orderId, resultOnly)
+  const { conversationRoot, data, error, refresh } = conversation
+  if (resultOnly) return data?.delivery ? <section className={s.result} {...localized} aria-label={deliveryCopy.details}><h3>{deliveryCopy.details}</h3><DeliveredDetails orderId={orderId} locale={locale} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></section> : null
+
+  if (!data && !error) return <section className="sx-my-card" id="order-conversation" {...localized} aria-busy="true"><p id="order-secure-input" role="status">{common.loading}</p></section>
+  if (!data) return <section className="sx-my-card" id="order-conversation" {...localized}><p role="alert">{locale === 'fa' ? error : common.readFailed}</p><button className="sx-link" type="button" onClick={refresh}>{deliveryCopy.retry}</button></section>
+  return <section ref={conversationRoot} className="sx-my-card" id="order-conversation" {...localized} aria-labelledby={`order-conversation-${orderId}`}>
+    <header><h2 id={`order-conversation-${orderId}`}>{copy.conversation}</h2><p>{data.assigneeName ? <>{copy.specialist} <bdi>{data.assigneeName}</bdi></> : copy.team}</p></header>
+    <BuyerOperationsStatus orderId={orderId} />
+    {data.delivery && <ThreadDelivery orderId={orderId} delivery={data.delivery} locale={locale} presentation={presentation} />}
+    {error && <p role="alert">{locale === 'fa' ? error : common.connectionFailed}</p>}
+    <Messages ticket={data.ticket} locale={locale} />
+    {data.status !== 'CANCELLED' && <>
+      {!data.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="customer" />}
+      <Composer orderId={orderId} locale={locale} conversation={conversation} />
+    </>}
+  </section>
+}
+
+function ThreadDelivery({ delivery, orderId, locale = 'fa', presentation }: ConversationProps & { delivery: OrderConversationDelivery }) {
+  const date = useMemo(() => new Intl.DateTimeFormat(languageTag(locale), { dateStyle: 'medium', timeStyle: 'short' }), [locale])
+  return <div className={s.result}>
+    <h3>{orderLineDeliveryCopy(locale).details}</h3>
+    {delivery.deliveredAt && <time dateTime={delivery.deliveredAt}>{date.format(new Date(delivery.deliveredAt))}</time>}
+    {presentation?.note && <p>{presentation.note}</p>}
+    <DeliveredDetails orderId={orderId} locale={locale} items={delivery.items} note={delivery.note} files={delivery.files} notices={presentation?.notices} card={presentation?.card} />
+  </div>
+}
+
+function Messages({ ticket, locale }: { ticket?: ConversationTicket | null; locale: ServiceLocale }) {
+  const copy = expertServiceCopy(locale)
+  const date = useMemo(() => new Intl.DateTimeFormat(languageTag(locale), { dateStyle: 'short', timeStyle: 'short' }), [locale])
+  return ticket ? <ol className={s.thread} aria-label={copy.conversation} tabIndex={0}>{ticket.messages.map(item => <li key={item.id} data-message-id={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? copy.specialist : copy.you}</b>{item.createdAt && <time dateTime={item.createdAt}>{date.format(new Date(item.createdAt))}</time>}</div><p dir="auto" lang="">{item.text}</p><TicketAttachmentList files={item.attachments} />{!item.staff && <MessageReceipt value={item.receipt} />}</li>)}</ol> : <p className={s.hint}>{copy.empty}</p>
+}
+
+function useConversation(orderId: number, resultOnly: boolean) {
   const router = useRouter()
   const endpoint = `/api/store/orders/${orderId}/conversation`
   const conversationRoot = useRef<HTMLElement>(null)
@@ -38,6 +81,7 @@ export default function OrderConversation({ orderId, resultOnly = false, present
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
   const requestSequence = useRef(0)
+  const sending = useRef(false)
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; requestSequence.current += 1 } }, [])
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -59,14 +103,16 @@ export default function OrderConversation({ orderId, resultOnly = false, present
     return () => controller.abort()
   }, [load, revision])
   useEffect(() => {
-    const timer = window.setInterval(() => { if (!busy && !document.hidden) void load().catch(() => undefined) }, 12_000)
+    const timer = window.setInterval(() => { if (!sending.current && !document.hidden) void load().catch(() => undefined) }, 12_000)
     return () => window.clearInterval(timer)
-  }, [load, busy])
+  }, [load])
 
   useMessageViews(conversationRoot, resultOnly ? null : `${endpoint}/seen`, data?.ticket?.messages.filter(message => message.staff && !message.receipt?.viewedAt).map(message => message.id) || [])
 
   async function send(event: React.FormEvent) {
-    event.preventDefault(); if (busy || !reply.trim() && !files.length) return
+    event.preventDefault()
+    if (sending.current || (!reply.trim() && !files.length)) return
+    sending.current = true
     setBusy(true); setError('')
     const sequence = ++requestSequence.current
     try {
@@ -77,19 +123,28 @@ export default function OrderConversation({ orderId, resultOnly = false, present
       setData(result); setReply(''); setFiles([])
       router.refresh()
     } catch (problem) { if (mounted.current && requestSequence.current === sequence) setError(problem instanceof Error ? problem.message : 'ارسال پاسخ ممکن نشد.') }
-    finally { if (mounted.current) setBusy(false) }
+    finally {
+      sending.current = false
+      setBusy(false)
+    }
   }
 
-  if (resultOnly) return data?.delivery ? <section className={s.result} {...localized} aria-label={deliveryCopy.details}><h3>{deliveryCopy.details}</h3><DeliveredDetails orderId={orderId} locale={locale} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></section> : null
+  function refresh() {
+    setError('')
+    setRevision(value => value + 1)
+  }
 
-  if (!data && !error) return <section className="sx-my-card" id="order-conversation" {...localized} aria-busy="true"><p id="order-secure-input" role="status">{common.loading}</p></section>
-  if (error && !data) return <section className="sx-my-card" id="order-conversation" {...localized}><p role="alert">{locale === 'fa' ? error : common.readFailed}</p><button className="sx-link" type="button" onClick={() => { setError(''); setRevision(value => value + 1) }}>{deliveryCopy.retry}</button></section>
-  return <section ref={conversationRoot} className="sx-my-card" id="order-conversation" {...localized} aria-labelledby={`order-conversation-${orderId}`}>
-    <header><h2 id={`order-conversation-${orderId}`}>{copy.conversation}</h2><p>{data?.assigneeName ? <>{copy.specialist} <bdi>{data.assigneeName}</bdi></> : copy.team}</p></header>
-    <BuyerOperationsStatus orderId={orderId} />
-    {data?.delivery && <div className={s.result}><h3>{deliveryCopy.details}</h3>{data.delivery.deliveredAt && <time>{new Date(data.delivery.deliveredAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</time>}{presentation?.note && <p>{presentation.note}</p>}<DeliveredDetails orderId={orderId} locale={locale} items={data.delivery.items} note={data.delivery.note} files={data.delivery.files} notices={presentation?.notices} card={presentation?.card} /></div>}
-    {error && <p role="alert">{locale === 'fa' ? error : common.connectionFailed}</p>}
-    {data?.ticket ? <ol className={s.thread} aria-label={copy.conversation} tabIndex={0}>{data.ticket.messages.map(item => <li key={item.id} data-message-id={item.id} className={item.staff ? s.fromStaff : s.fromCustomer}><div className={s.messageHead}><b>{item.staff ? copy.specialist : copy.you}</b>{item.createdAt && <time>{new Date(item.createdAt).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })}</time>}</div><p dir="auto" lang="">{item.text}</p><TicketAttachmentList files={item.attachments} />{!item.staff && <MessageReceipt value={item.receipt} />}</li>)}</ol> : <p className={s.hint}>{copy.empty}</p>}
-    {data?.status !== 'CANCELLED' && <>{!data?.delivery?.deliveredAt && <SecureRequests orderId={orderId} role="customer" />}{!resultOnly && <form className={s.composer} onSubmit={send}><label><span>{copy.message}</span><textarea className="input" rows={3} value={reply} onChange={event => setReply(event.target.value)} maxLength={4000} disabled={busy} aria-describedby={`order-conversation-security-${orderId}`} /></label><TicketAttachmentPicker files={files} onChange={setFiles} disabled={busy} /><small id={`order-conversation-security-${orderId}`} className={s.hint}>{copy.security}</small><div className={s.actions}><button type="submit" className="btn btn-primary" disabled={busy || !reply.trim() && !files.length}>{busy ? common.saving : copy.send}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); setRevision(value => value + 1) }}>{common.refresh}</button></div></form>}</>}
-  </section>
+  return { conversationRoot, data, reply, setReply, files, setFiles, error, busy, send, refresh }
+}
+
+function Composer({ orderId, locale, conversation }: { orderId: number; locale: ServiceLocale; conversation: ReturnType<typeof useConversation> }) {
+  const { reply, setReply, files, setFiles, busy, send, refresh } = conversation
+  const copy = expertServiceCopy(locale)
+  const common = inputAmendmentCopy(locale)
+  return <form className={s.composer} onSubmit={send}>
+    <label><span>{copy.message}</span><textarea className="input" rows={3} value={reply} onChange={event => setReply(event.target.value)} maxLength={4000} disabled={busy} aria-describedby={`order-conversation-security-${orderId}`} /></label>
+    <TicketAttachmentPicker files={files} onChange={setFiles} disabled={busy} />
+    <small id={`order-conversation-security-${orderId}`} className={s.hint}>{copy.security}</small>
+    <div className={s.actions}><button type="submit" className="btn btn-primary" disabled={busy || !reply.trim() && !files.length}>{busy ? common.saving : copy.send}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={refresh}>{common.refresh}</button></div>
+  </form>
 }
