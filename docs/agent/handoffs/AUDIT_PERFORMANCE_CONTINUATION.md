@@ -1,3 +1,45 @@
+## Platform review 2026-12-27
+
+Source `d02a1ec5` on `perf/platform-stability-1748`, based on `8dffd743`. Local development uses the existing `mobocom-local / mobocom-app` on port 3000. No migration, payment write, package upgrade or public URL change.
+
+### Inventory and maintenance
+
+Rebuild with `node docs/agent/audits/platform-inventory.cjs var/platform-after.json` after staging new files. The generator enumerates tracked files. At the source commit it counted 478 pages, 598 API files, 74 modules, 52 manifests, 4,409 source files and 16,874 static file edges. It did not infer owner hints for 153 pages and five API files. No route-level access conclusion follows from those counts.
+
+The static file graph went from nine cycles to eight. Extracting the vocabulary name read removed the only cycle spanning two modules. The aggregated owner graph still has cycles. The remaining file groups belong to Store (16 files), Forms (5), Billing (4), Content, Downloads, Media, Navigation and Settings (2 each). Leave financial state changes with their existing owners. The media endpoint retains module/role checks and write orchestration. The read, option query, shared resource type and restore transaction have separate files.
+
+`node scripts/run-pg-checks.cjs --inventory` needs no database. It found 468 connected files, 350 default and 59 optional checks, and 59 separate files including a translation worker helper. No missing or duplicate registrations. Store customer journey and development pack are explicit opt-ins with their own database guards. The inventory identifies standalone scripts and likely HTTP requirements, without executing them.
+
+The local read-only worktree census before commit found 228 registrations. 36 had tracked changes, 28 had untracked entries and 12 had commits outside the mainline snapshot. Groups overlap. 78 clean named entries met initial review criteria, including 25 with a local var directory. No ownership was inferred from last author. Preserve the active checkout, its parent, the Docker mount, evidence and all unconfirmed work. No pruning, archiving or deletion was performed.
+
+### Store evidence
+
+The PostgreSQL listing fixture checks 1,999, 2,000, 2,001 and 10,000 products, older cheap and hidden matches, effective variant stock, an expired discount, currency, brand counts, equal-price pages and the 500/501 boundary. The last product was reachable on page 1,000 with a test page size of ten. Extra-category counts, customer journey, checkout review, reservation expiry and fulfillment recovery passed on an isolated local database. No external gateway was contacted.
+
+The same synthetic category was measured with the old and new listing owners in alternating order. Ten measured runs per version followed a warm-up. Times cover the server function, with a public audience fixture and no HTTP rendering.
+
+| Products | Previous median ms | New median ms | Previous max ms | New max ms | Previous / new result count |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2,000 | 161 | 34.3 | 198.1 | 49.2 | 2,000 / 2,000 |
+| 5,000 | 175.1 | 50.9 | 231.9 | 66.1 | 2,000 / 5,000 |
+| 10,000 | 184.5 | 84 | 227.6 | 662.4 | 2,000 / 10,000 |
+
+The simple IRT case used 21 SQL statements, previously 11. At 10,000 rows the median sampled JS heap increase was about 3.2 MiB versus 12.1 MiB. This is a before/after heap sample with forced GC before each call, not a peak or retained-memory measure. One 662.4 ms sample warrants repeat measurements under controlled load. These development runs do not establish production tail latency. The general evaluator still visits all candidates in batches of 500 and retains numeric prices for exact quartiles. It bounds ranked rows by the requested page window and batch size. Large mixed catalogs and deep pages remain the main performance risk.
+
+### Other observed behavior
+
+- Translation audit found 497 used keys and 736 entries in each dictionary. An isolated missing global key returned exit 1 while a local imported section copy was ignored.
+- Observed Prisma reads for a heading-only builder were empty. The network/form pair read MapLocation and SiteForm. The software sidebar requested the 5,000-row tree only for legacy mode and skipped the count for detail.
+- With 10,000 synthetic artists, manual selection returned 20 per page, hydrated a selection from page 500 and deferred up to 400 permitted choices until autofill. Author, manager, disabled module, private draft, revision and conflict cases passed. No live AI provider was tested.
+- One and twelve journal marks used seven SQL statements each. The fixture excluded direct pricing, direct membership and inherited restrictions. Existing revision and edition checks passed.
+- `node scripts/search-measure.cjs --scratch-database --editions --docs=2000 --runs=3` uses rolled-back publications and EXPLAIN ANALYZE. Earlier common, rare and absent SQL medians were 535.1, 1393.2 and 1450.4 ms. After combining separator handling, the equivalent three-case sample measured 40.7, 79.1 and 79.0 ms. An extended run also found the normalized Persian query and a swapped-letter candidate, and excluded a draft. No index change was made.
+- The scoped TypeScript, architecture, Store, builder, media, AI schema, vocabulary, translated search, support claim, ticket workspace, extension state and job checks passed. React Doctor analyzed 12 files, with 0 errors and 65 warnings. No full release build or hosted workflow ran.
+- Local screenshots covered home, software, software browse and store at 390 and 1440 px. RTL, status 200 and viewport width were verified, including a separate available/cheap archive visit. Moving theme-builder CSS to Admin removed 29,033 decoded CSS bytes on each desktop route in the development sample. Dynamic elements varied across captures. The authenticated music picker passed keyboard selection, empty search and scoped axe checks at both widths. These checks cover the sampled surfaces only.
+
+A later development visit lost the layout chunk and connection. The same container recovered without a restart. Home and the layout chunk returned HTTP 200 again. Local demo data also referenced absent images. Restored 29 missing SVGs from the existing local archive to the development container only, with exclusive creates. All 29 linked files returned HTTP 200. These local fixtures are excluded from the branch. Keep their local receipts in var/restore-demo.json and var/restore-linked.json.
+
+Rollback via the code commit and the existing reviewed-source synchronization process. Keep stored content, orders and settings intact. Recheck the affected path and restore the previous listing only with awareness of its result caps.
+
 # Audit continuation — security, Redis and performance — 2026-11-10
 
 Owner authorized isolated production builds, a private bounded Redis fixture, request-safe Settings deduplication and an Admin-only CSS slice. No merge, release, deployment or production page-cache activation is authorized. The earlier four PRs remain open.

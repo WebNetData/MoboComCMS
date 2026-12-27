@@ -1,3 +1,10 @@
+## Store listing review — 2026-12-27
+
+[Platform review](AUDIT_PERFORMANCE_CONTINUATION.md#platform-review-2026-12-27) covers public display queries in `d02a1ec5`.
+The Store still owns offer, price and availability decisions. No change to payment writes, balance history, provider callbacks or migrations.
+The isolated PostgreSQL customer journey, checkout review, inventory expiry and fulfillment recovery checks passed. Independent source review flagged the page limit, fixed with database checks for pages 500, 501 and 1000.
+This evidence covers the listing change only. It grants no provider, settlement or release approval.
+
 ## Review gate follow-up — 2026-12-14
 
 [Review evidence](ROADMAP_INTEGRATIONS.md#review-infrastructure-follow-up) confirms the UI scan completed. External QA reported a provider quota limit. Independent financial review remains open and required before merge.
